@@ -133,13 +133,22 @@ internal static class Fights
     {
         var buyer = play.Squad.Where(soldier => soldier.IsHere).MaxBy(soldier => soldier.Pack.Count)!;
         var trade = journey.Trade(play, buyer, quartermaster);
-        foreach (var gear in trade.Offered.ToArray()) trade.Sell(gear);
-        var purse = trade.Purse;
-        var ware = trade.Wares.Where(gear => trade.CostOf(gear) <= purse).MaxBy(trade.CostOf);
-        if (ware is null) return;
-        var cost = trade.CostOf(ware);
-        Check.That(trade.Buy(ware) && trade.Purse == purse - cost, "a purchase costs what it says");
-        Console.WriteLine($"  sold for {purse}, bought {ware.Kind.Name} for {cost}");
+        foreach (var gear in buyer.Pack.ToArray()) Lay(new TacticsPackShelf(play, buyer), trade.GivenShelf, gear);
+        foreach (var gear in quartermaster.Pack.OrderByDescending(gear => gear.Kind.Value).ToArray())
+        {
+            Lay(new TacticsPackShelf(play, quartermaster), trade.WantedShelf, gear);
+            if (trade.Price <= trade.Worth) break;
+            Lay(trade.WantedShelf, new TacticsPackShelf(play, quartermaster), gear);
+        }
+        var (worth, price, bought) = (trade.Worth, trade.Price, trade.Wanted.ToArray());
+        Check.That(worth >= price && trade.Offer() && bought.All(buyer.Pack.Contains), "the quartermaster takes what is worth enough");
+        Console.WriteLine($"  gave what is worth {worth} for {string.Join(", ", bought.Select(gear => gear.Kind.Name))} at {price}");
+    }
+
+    private static void Lay(TacticsShelf from, TacticsShelf on, TacticsGear gear)
+    {
+        from.Remove(gear);
+        on.Put(gear);
     }
 
     /// <summary>A game saved in the bunker comes back the same.</summary>

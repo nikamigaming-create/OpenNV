@@ -24,7 +24,7 @@ internal sealed partial class TacticsSkilldex : TacticsPane
         {
             var (name, top) = (Skills[number].Name, FirstSkill + Step * number);
             var label = new TacticsLabel(pieces.Art.Type(TacticsFace.Lite), pieces.Text("skill", "name_" + name), new(44, 10), TacticsInks.Name, Centred: true);
-            Put(pieces.Button("Skill", 17, top, "Skill", () => use(name), label)).Help = pieces.Help("useskill");
+            Put(pieces.Button("Skill", 17, top, "Skill", () => use(name), label)).Help = TacticsPieces.Filled(pieces.Help("useskill"), pieces.Text("skill", "name_" + name), number + 1);
             _wheels[number] = Put(new TacticsWheels(pieces.Art, "spin_large", new(114, top + 5), 3, 15));
         }
         Put(pieces.Knob("med", 17, 434, pieces.Text("genericGui_close"), done));

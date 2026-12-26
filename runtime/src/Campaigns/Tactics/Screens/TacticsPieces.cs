@@ -21,6 +21,17 @@ internal sealed class TacticsPieces(TacticsArt art, TacticsClicks clicks, Tactic
 
     internal string Text(string file, string key) => texts[file][key] ?? key;
 
+    /// <summary>The texts have a sign like %s or %d wherever something is to be filled in.</summary>
+    internal static string Filled(string text, params object[] values)
+    {
+        foreach (var value in values)
+        {
+            var at = text.IndexOf('%');
+            text = text[..at] + value + text[(at + 2)..];
+        }
+        return text;
+    }
+
     internal TextureRect Picture(string name, float left, float top)
     {
         var picture = art.Picture(name);

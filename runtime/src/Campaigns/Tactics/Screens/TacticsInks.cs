@@ -9,6 +9,8 @@ internal static class TacticsInks
     internal static readonly Color Screen = Color.Color8(60, 248, 0);
     /// <summary>On plates and beside things.</summary>
     internal static readonly Color Plate = Color.Color8(224, 198, 84);
+    /// <summary>What stands on the keys of a keypad.</summary>
+    internal static readonly Color Key = Color.Color8(186, 164, 70);
     /// <summary>The names on the tabs of the squad.</summary>
     internal static readonly Color Name = Color.Color8(250, 249, 181);
     internal static readonly Color Warning = Color.Color8(252, 252, 84);

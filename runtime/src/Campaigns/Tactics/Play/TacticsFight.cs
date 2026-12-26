@@ -174,17 +174,32 @@ internal sealed class TacticsFight(TacticsPlay play)
             play.Tell(new TacticsRefused(soldier.Slot, TacticsRefusal.NoAmmunition));
             return false;
         }
-        // A gun holds one kind of round. What is left of another goes back into the pack.
-        if (weapon.Loaded is { } old && weapon.Left > 0 && old.Ammunition != rounds.Kind.Ammunition) return false;
-        var taken = Math.Min(gun.Magazine - weapon.Left, rounds.Count);
-        if (taken == 0) return true;
+        if (!Takes(weapon, rounds)) return false;
+        if (weapon.Left == gun.Magazine) return true;
         if (soldier.ActionPoints < ReloadPoints) return false;
         soldier.ActionPoints -= ReloadPoints;
+        Load(soldier, weapon, rounds);
+        return true;
+    }
+
+    /// <summary>Whether rounds go into a gun. It holds one kind at a time.</summary>
+    internal static bool Takes(TacticsGear weapon, TacticsGear rounds) =>
+        weapon.Kind.Weapon?.Calibre == rounds.Kind.Ammunition!.Calibre && (weapon.Left == 0 || weapon.Loaded?.Ammunition == rounds.Kind.Ammunition);
+
+    /// <summary>Fills a gun that has nothing in it with what is in somebody's pack, if anything fits.</summary>
+    internal void LoadFromPack(TacticsSoldier soldier, TacticsGear gear)
+    {
+        if (gear is { Left: 0, Kind.Weapon.Calibre.Length: > 0 } && Rounds(soldier, gear) is { } rounds) Load(soldier, gear, rounds);
+    }
+
+    /// <summary>Puts as many rounds out of somebody's pack into a gun as fit.</summary>
+    internal void Load(TacticsSoldier soldier, TacticsGear weapon, TacticsGear rounds)
+    {
+        var taken = Math.Min(weapon.Kind.Weapon!.Magazine - weapon.Left, rounds.Count);
         (weapon.Left, weapon.Loaded) = (weapon.Left + taken, rounds.Kind);
         rounds.Count -= taken;
         if (rounds.Count == 0) soldier.Pack.Remove(rounds);
         play.Tell(new TacticsReloaded(soldier.Slot));
-        return true;
     }
 
     private static void UseUp(TacticsSoldier soldier, TacticsGear weapon)

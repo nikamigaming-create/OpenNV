@@ -6,9 +6,6 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Screens;
 /// <summary>Somebody's face on one of the green screens of the interface, row by row bright and dark.</summary>
 internal sealed partial class TacticsPortrait : TextureRect
 {
-    /// <summary>As the faces are painted.</summary>
-    internal static readonly Vector2 Whole = new(75, 100);
-
     private static readonly Shader Screen = new()
     {
         Code = """
@@ -16,8 +13,8 @@ internal sealed partial class TacticsPortrait : TextureRect
             uniform float rows;
             const vec3 BRIGHT = vec3(.57, .88, .37), DARK = vec3(.19, .5, .02);
             void fragment() {
-                float grey = texture(TEXTURE, UV).g;
-                COLOR.rgb = grey * mix(DARK, BRIGHT, mod(floor(UV.y * rows), 2.));
+                vec4 dot_ = texture(TEXTURE, UV);
+                COLOR = vec4(dot_.g * mix(DARK, BRIGHT, mod(floor(UV.y * rows), 2.)), dot_.a);
             }
             """,
     };
@@ -29,9 +26,16 @@ internal sealed partial class TacticsPortrait : TextureRect
     {
         (_art, Position, Size) = (art, at, size);
         (ExpandMode, MouseFilter) = (ExpandModeEnum.IgnoreSize, MouseFilterEnum.Ignore);
+        Material = Glow(size.Y);
+    }
+
+    /// <summary>What makes a picture look as if it were on such a screen.</summary>
+    /// <param name="rows">How many rows of dots it is tall.</param>
+    internal static ShaderMaterial Glow(float rows)
+    {
         var screen = NativeHold.Keep(new ShaderMaterial { Shader = Screen });
-        screen.SetShaderParameter("rows", size.Y);
-        Material = screen;
+        screen.SetShaderParameter("rows", rows);
+        return screen;
     }
 
     /// <param name="name">The key of their name. Null when there is nobody.</param>

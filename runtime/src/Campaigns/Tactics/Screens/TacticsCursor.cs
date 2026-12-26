@@ -10,7 +10,7 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Screens;
 /// <param name="AlsoOnWindows">Whether it means that on a window as well.</param>
 internal sealed record TacticsPointing(string Cursor, string Told = "", bool AlsoOnWindows = false)
 {
-    internal static readonly TacticsPointing Plain = new("normal");
+    internal static readonly TacticsPointing Plain = new("normal"), Drags = new("drag");
 }
 
 /// <summary>The mouse, painted by the game itself. It also says what it points at.</summary>
@@ -23,6 +23,7 @@ internal sealed partial class TacticsCursor : Control
     private readonly TacticsType _type;
     private readonly Dictionary<string, (string Picture, Vector2 Tip)> _cursors = new(StringComparer.Ordinal);
     private TacticsPointing _pointing = TacticsPointing.Plain;
+    private string? _carried;
 
     internal TacticsCursor(TacticsInstall install, TacticsArt art)
     {
@@ -32,16 +33,18 @@ internal sealed partial class TacticsCursor : Control
                 _cursors[cursor.Groups["name"].Value] = (cursor.Groups["picture"].Value, new(cursor.Groups["x"].Value.ToInt(), cursor.Groups["y"].Value.ToInt()));
     }
 
-    internal void Show(TacticsPointing pointing, Vector2 at)
+    /// <param name="carried">The sprite of what the mouse carries, if it carries anything.</param>
+    internal void Show(TacticsPointing pointing, Vector2 at, string? carried)
     {
         Position = at;
-        if (_pointing == pointing) return;
-        _pointing = pointing;
+        if (_pointing == pointing && _carried == carried) return;
+        (_pointing, _carried) = (pointing, carried);
         QueueRedraw();
     }
 
     public override void _Draw()
     {
+        if (_carried is not null) _art.Item(_carried, large: false)?.DrawInMiddle(this, Vector2.Zero);
         var (picture, tip) = _cursors[_pointing.Cursor];
         DrawTexture(_art.Picture(picture), -tip);
         var at = ToldAt;

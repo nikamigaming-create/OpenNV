@@ -7,8 +7,15 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Screens;
 /// <summary>The fonts of the interface.</summary>
 internal enum TacticsFace { Lite, Monitor, Outlined, Medium, Large, TallThin }
 
-/// <summary>A thing as the interface shows it, and where its picture lies on a field for it.</summary>
-internal sealed record TacticsItemPicture(Texture2D Picture, Vector2 At);
+/// <summary>A thing as the interface shows it. It stands on the lower edge of a field.</summary>
+/// <param name="Left">How far its picture is from the left side of the field.</param>
+internal sealed record TacticsItemPicture(Texture2D Picture, float Left)
+{
+    /// <param name="ground">The lower left corner of the field.</param>
+    internal void Draw(CanvasItem on, Vector2 ground) => on.DrawTexture(Picture, ground + new Vector2(Left, TacticsFigureSheet.Margin - Picture.GetHeight()));
+
+    internal void DrawInMiddle(CanvasItem on, Vector2 middle) => on.DrawTexture(Picture, (middle - Picture.GetSize() / 2).Floor());
+}
 
 /// <summary>The pictures and fonts of the interface, as the installed game has them. Each is unpacked once.</summary>
 internal sealed class TacticsArt(TacticsInstall install)
@@ -75,14 +82,29 @@ internal sealed class TacticsArt(TacticsInstall install)
         return image;
     }
 
-    private TacticsItemPicture? UnpackItem(string file, string name)
+    /// <summary>Somebody as they stand there, looking down and to the right. This takes a moment and can be done away from the main thread.</summary>
+    internal Image? UnpackFigure(string file)
+    {
+        const int Towards = 4;
+        return install.Has(file) && PaintFirst(file, "Stand", Towards) is var (_, sheet) ? ImageOf(sheet) : null;
+    }
+
+    private static Image ImageOf(TacticsFigureSheet sheet) => Image.CreateFromData(sheet.Width, sheet.Height, false, Image.Format.Rgba8, sheet.Rgba);
+
+    /// <summary>The first picture of a movement in one direction. Null when the sprite does not have it.</summary>
+    private (TacticsSprite Sprite, TacticsFigureSheet Sheet)? PaintFirst(string file, string movement, int direction)
     {
         var reader = new TacticsReader(install.Read(file), file);
         var sprite = TacticsSprite.Read(reader);
-        if (sprite.Sequences.FirstOrDefault(sequence => sequence.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is not { } shown) return null;
-        var sheet = TacticsFigureSheet.Paint(sprite, TacticsSprite.ReadPictures(reader, sprite.Animations[shown.Animation])[0]);
-        using var image = Image.CreateFromData(sheet.Width, sheet.Height, false, Image.Format.Rgba8, sheet.Rgba);
-        var corner = new Vector2(sprite.FootX - sheet.FootX, sprite.FootY - sheet.FootY);
-        return new(NativeHold.Keep(ImageTexture.CreateFromImage(image)), corner);
+        if (sprite.Sequences.FirstOrDefault(sequence => sequence.Name.Equals(movement, StringComparison.OrdinalIgnoreCase)) is not { } shown) return null;
+        var animation = sprite.Animations[shown.Animation];
+        return (sprite, TacticsFigureSheet.Paint(sprite, TacticsSprite.ReadPictures(reader, animation)[direction % animation.Directions]));
+    }
+
+    private TacticsItemPicture? UnpackItem(string file, string name)
+    {
+        if (PaintFirst(file, name, 0) is not var (sprite, sheet)) return null;
+        using var image = ImageOf(sheet);
+        return new(NativeHold.Keep(ImageTexture.CreateFromImage(image)), sprite.FootX - sheet.FootX);
     }
 }

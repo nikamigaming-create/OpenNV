@@ -14,6 +14,10 @@ internal static class SmallRoom
         StaysOutWhenItIsLocked();
         ShootsTheTarget();
         SearchesTheChest();
+        LoadsAndUnloadsByHand();
+        CarriesNoMoreThanTheyCan();
+        SplitsAHeap();
+        BartersOnlyForEnough();
         GoesOnTheSameWay();
         IsLedByHand();
         FindsWhatIsPointedAt();
@@ -193,6 +197,70 @@ internal static class SmallRoom
         Check.That(play.TakeHappenings().OfType<TacticsSearched>().Single().Slot == Chest, "the soldier walks up to the chest and opens it");
         var chest = play.Store(Chest)!;
         Check.That(play.Handwork.Take(soldier, chest.Items, chest.Items[0]) && chest.Items.Count == 0 && soldier.Pack.Single().Count == 41, "what was in it lies with its like in the pack now");
+    }
+
+    private static void LoadsAndUnloadsByHand()
+    {
+        var play = Begin(locked: false);
+        var soldier = play.Soldier(Soldier)!;
+        var (gun, rounds) = (soldier.Hands[0]!, soldier.Pack[0]);
+        var (hand, pack) = (new TacticsHandShelf(play, soldier, 0), new TacticsPackShelf(play, soldier));
+        gun.Left = 1;
+        Check.That(hand.WhyNot(rounds, rounds.Count, pack) is null, "rounds that fit can be laid on the gun");
+        pack.Remove(rounds);
+        hand.Put(rounds);
+        Check.That(gun.Left == 4 && soldier.Pack.Single().Count == 37, "the gun takes three, and the others stay in the pack");
+        Check.That(new TacticsArmourShelf(soldier).WhyNot(gun, 1, hand) == TacticsRefusal.NotNow, "nobody wears a gun");
+        hand.Remove(gun);
+        pack.Put(gun);
+        Check.That(soldier.Hands[0] is null && soldier.Pack.Contains(gun), "what was in the hand is in the pack now");
+    }
+
+    private static void CarriesNoMoreThanTheyCan()
+    {
+        var play = Begin(locked: false);
+        var soldier = play.Soldier(Soldier)!;
+        var chest = new TacticsHeapShelf(play.Store(Chest)!.Items);
+        var pack = new TacticsPackShelf(play, soldier);
+        var rounds = chest.Things[0];
+        rounds.Count = 10000;
+        Check.That(pack.WhyNot(rounds, rounds.Count, chest) == TacticsRefusal.TooHeavy, "a ton of rounds is too heavy");
+        Check.That(pack.WhyNot(rounds, 10, chest) is null, "ten of them are not");
+        Check.That(new TacticsPackShelf(play, play.Soldier(Target)!).WhyNot(soldier.Pack[0], 1, pack) == TacticsRefusal.TooFar, "nobody hands anything through a wall");
+    }
+
+    private static void SplitsAHeap()
+    {
+        var play = Begin(locked: false);
+        var heap = play.Soldier(Soldier)!.Pack[0];
+        var part = play.Split(heap, 15);
+        Check.That(heap.Count == 25 && part.Count == 15 && part.IsLike(heap) && part != heap, "a heap of forty is one of twenty five and one of fifteen now");
+    }
+
+    private static void BartersOnlyForEnough()
+    {
+        var play = Begin(locked: false);
+        var (buyer, trader) = (play.Soldier(Soldier)!, play.Soldier(Target)!);
+        var coin = new TacticsGearKind("coin", "", "Money", 0, 1, "");
+        trader.Pack.Add(new(20, coin) { Count = 500 });
+        var trade = new TacticsTrade(play, buyer, trader, coin);
+        void Lay(TacticsShelf from, TacticsShelf on, TacticsGear gear)
+        {
+            from.Remove(gear);
+            on.Put(gear);
+        }
+        var (own, theirs) = (new TacticsPackShelf(play, buyer) { Owner = buyer }, new TacticsPackShelf(play, trader) { Owner = trader });
+        var coins = trader.Pack[0];
+        Check.That(own.WhyNot(coins, 1, theirs) is not null && trade.GivenShelf.WhyNot(coins, 1, theirs) is not null, "nobody takes what is still the trader's");
+        Lay(theirs, trade.WantedShelf, coins);
+        Check.That(trade.Price == 500 && !trade.Offer() && buyer.Pack.Count == 1, "five hundred coins are not to be had for nothing");
+        trade.Clear();
+        Check.That(trader.Pack.Single().Count == 500 && trade.Wanted.Count == 0, "and go back to whom they belong");
+        Lay(own, trade.GivenShelf, buyer.Pack[0]);
+        var few = play.Split(trader.Pack[0], trade.Worth);
+        trade.WantedShelf.Put(few);
+        Check.That(trade.Worth > 0 && trade.Offer(), "the trader takes what is worth as much");
+        Check.That(buyer.Pack.Single() == few && trader.Pack.Any(gear => gear.Kind.Name == "rounds") && trade.Given.Count == 0, "and the things change hands");
     }
 
     /// <summary>The same orders and the same dice have to lead to the same end, or nothing could be saved.</summary>

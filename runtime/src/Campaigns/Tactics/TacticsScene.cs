@@ -222,19 +222,19 @@ internal sealed partial class TacticsScene : Node3D
         {
             case "pause": _paused = !_paused; return true;
             case "skilldex": Windows.ToggleSkilldex(); return true;
-            case "pipboy": Windows.OpenPipboy(); return true;
-            case "pipboyMap": Windows.OpenPipboy().ShowMap(); return true;
+            case "pipboy": Windows.Toggle(function, () => Windows.OpenPipboy()); return true;
+            case "pipboyMap": Windows.Toggle(function, () => Windows.OpenPipboy().ShowMap()); return true;
             case "toggleMinimap": Windows.Display.Toggle(); return true;
             case "zoomInMinimap": Windows.Display.Map.Zoom(1); return true;
             case "zoomOutMinimap": Windows.Display.Map.Zoom(-1); return true;
             case "view": Hand.SwitchView(); return true;
             case "inventory":
-                if (Play!.Command.Chosen is [var first, ..]) Windows.OpenBag(first, null);
+                if (Play!.Command.Chosen is [var first, ..]) Windows.Toggle(function, () => Windows.OpenBag(first, null));
                 return true;
             case "save" or "quickSave": Asked?.Invoke("save"); return true;
             case "load" or "quickLoad": Asked?.Invoke("load"); return true;
             case "again" or "finish" or "leave": Asked?.Invoke(function); return true;
-            case "menu": Windows.OpenMenu(); return true;
+            case "menu": Windows.Toggle(function, Windows.OpenMenu); return true;
             default: return Hand.Do(function);
         }
     }
