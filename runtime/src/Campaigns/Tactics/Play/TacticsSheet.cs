@@ -30,6 +30,10 @@ internal sealed record TacticsSheet(string Name, string Tag, int Player, string 
     [JsonInclude]
     internal bool Holds { get; init; }
 
+    /// <summary>The file of the game that describes them, from which they get their body.</summary>
+    [JsonInclude]
+    internal string File { get; init; } = "";
+
     [JsonInclude]
     internal TacticsDuty Duty { get; init; }
 

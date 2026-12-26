@@ -10,7 +10,10 @@ internal sealed class TacticsOutfitter(TacticsContent content)
     private readonly TacticsRecruiter _recruiter = new(content.Item(TacticsMuster.PlainPunch));
     private readonly Dictionary<bool, TacticsGearKind> _money = [];
 
-    internal TacticsTraveller Recruit(string entity) => _recruiter.Traveller(content.Actor(entity));
+    internal TacticsTraveller Recruit(string entity) => _recruiter.Traveller(content.Actor(entity), entity);
+
+    /// <summary>Whether the installed game has a thing at all. Its lists name a few that it has not.</summary>
+    internal bool Has(string entity) => content.Install.Has(entity);
 
     internal IEnumerable<TacticsLuggage> Goods(string entity, int count)
     {

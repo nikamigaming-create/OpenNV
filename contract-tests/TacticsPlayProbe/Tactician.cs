@@ -165,6 +165,8 @@ internal sealed class Tactician(TacticsPlay play)
         if (best.Chance < GoodChance) return false;
         play.Command.Choose([soldier]);
         Kneel(soldier.Mode is { Metres: >= LongReach });
+        // Whoever is on their knees may not see over what lies between.
+        if (play.Fight.ChanceToHit(soldier, best.Enemy) < GoodChance) Kneel(false);
         play.Command.Attack(best.Enemy, again: true);
         return true;
     }

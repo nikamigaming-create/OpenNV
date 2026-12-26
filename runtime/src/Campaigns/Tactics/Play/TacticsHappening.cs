@@ -19,6 +19,8 @@ internal sealed record TacticsSpotted(int Soldier, int Enemy) : TacticsHappening
 
 internal sealed record TacticsSearched(int Soldier, int Slot) : TacticsHappening;
 
+/// <summary>Somebody has laid something on the ground.</summary>
+internal sealed record TacticsDropped(int Soldier, int Slot) : TacticsHappening;
 internal sealed record TacticsTalked(int Soldier, int Slot) : TacticsHappening;
 
 internal sealed record TacticsSkillUsed(int Soldier, TacticsSkill Skill, int Slot, bool Worked) : TacticsHappening;

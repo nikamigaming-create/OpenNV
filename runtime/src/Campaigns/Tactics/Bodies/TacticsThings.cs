@@ -46,7 +46,7 @@ internal sealed class TacticsThings(TacticsInstall install, TacticsLooks looks, 
     }
 
     /// <summary>The box a sprite fills, in metres.</summary>
-    internal Vector3 BoxOf(string sprite) => TacticsFigure.SizeOf(Beginning(sprite));
+    internal Vector3 BoxOf(string sprite) => TacticsFigures.SizeOf(Beginning(sprite));
 
     /// <summary>What a sprite can do, without its pictures.</summary>
     internal TacticsSprite Beginning(string sprite)
@@ -75,7 +75,7 @@ internal sealed class TacticsThings(TacticsInstall install, TacticsLooks looks, 
         var painted = TacticsSprite.Read(file);
         var movement = painted.Sequences[sequence];
         var pictures = TacticsSprite.ReadPictures(file, painted.Animations[movement.Animation]);
-        return TacticsFigures.Card(TacticsFigureSheet.Paint(painted, movement, pictures, colours), TacticsFigure.SizeOf(painted));
+        return TacticsFigures.Card(TacticsFigureSheet.Paint(painted, movement, pictures, colours), TacticsFigures.SizeOf(painted));
     }
 
     private static Node3D Named(Node3D node, string what)

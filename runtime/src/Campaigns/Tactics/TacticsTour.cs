@@ -1,6 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Campaigns.Tactics.Content;
-using OpenNV.Runtime.Campaigns.Tactics.People;
+using OpenNV.Runtime.Campaigns.Tactics.Bodies;
 using OpenNV.Runtime.Campaigns.Tactics.Play;
 using OpenNV.Runtime.Campaigns.Tactics.Screens;
 

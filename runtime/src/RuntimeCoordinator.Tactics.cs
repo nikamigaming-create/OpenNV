@@ -1,7 +1,7 @@
 using Godot;
 using OpenNV.Runtime.Campaigns.Tactics;
 using OpenNV.Runtime.Campaigns.Tactics.Content;
-using OpenNV.Runtime.Campaigns.Tactics.People;
+using OpenNV.Runtime.Campaigns.Tactics.Bodies;
 using OpenNV.Runtime.Formats.Tactics;
 
 namespace OpenNV.Runtime;
@@ -16,7 +16,7 @@ public partial class RuntimeCoordinator
             var mission = _options.GetValueOrDefault("tactics-mission", TacticsSetup.FirstMission);
             var content = await Task.Run(() => new TacticsContent(new TacticsInstall(installRoot)));
             TreeExited += content.Install.Dispose;
-            var maker = new TacticsBodyMaker(content.Install, _options.GetValueOrDefault("appearance-data-root"));
+            var maker = new TacticsBodyMaker(content, _options.GetValueOrDefault("appearance-data-root"));
             TreeExited += maker.Dispose;
             var tour = new TacticsTour(content, maker, _options.GetValueOrDefault("save-path"), _options.GetValueOrDefault("presentation") == "first-person") { Name = "TacticsTour" };
             AddChild(tour);

@@ -3,7 +3,7 @@ using System.Globalization;
 using Godot;
 using OpenNV.Runtime.Campaigns.Tactics;
 using OpenNV.Runtime.Campaigns.Tactics.Content;
-using OpenNV.Runtime.Campaigns.Tactics.People;
+using OpenNV.Runtime.Campaigns.Tactics.Bodies;
 using OpenNV.Runtime.Campaigns.Tactics.Play;
 using OpenNV.Runtime.Formats.Tactics;
 
@@ -46,11 +46,12 @@ public sealed partial class TacticsPlayAudit : Node3D
     {
         var clock = Stopwatch.StartNew();
         var install = new TacticsInstall(installRoot);
-        var maker = new TacticsBodyMaker(install, newVegasRoot);
+        var content = new TacticsContent(install);
+        var maker = new TacticsBodyMaker(content, newVegasRoot);
         TreeExited += maker.Dispose;
         TreeExited += install.Dispose;
         var isSave = mission.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
-        _tour = new(new(install), maker, isSave ? mission : null, atEyeLevel: false);
+        _tour = new(content, maker, isSave ? mission : null, atEyeLevel: false);
         AddChild(_tour);
         await _tour.Begin(mission);
         GD.Print($"TACTICS_PLAY_WORLD people={_tour.Scene?.Play!.Soldiers.Count} in {clock.ElapsedMilliseconds} ms");

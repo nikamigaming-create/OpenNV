@@ -6,7 +6,7 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Play;
 /// <param name="fist">What everybody strikes with who has no better way of their own.</param>
 internal sealed class TacticsRecruiter(TacticsItem fist)
 {
-    internal TacticsSoldier Soldier(TacticsActor actor, int slot, int player, TacticsGearReader gear)
+    internal TacticsSoldier Soldier(TacticsActor actor, int slot, int player, TacticsGearReader gear, string file = "")
     {
         var placed = actor.Placed;
         var nature = actor.Mind?.Nature ?? "";
@@ -14,6 +14,7 @@ internal sealed class TacticsRecruiter(TacticsItem fist)
         {
             // Everybody is told to hold their place who is not told anything else.
             Holds = nature == "Turret" || actor.Mind?.Tactic is null or "Hold",
+            File = placed.File ?? file,
             Duty = actor.Role.Recruiter ? TacticsDuty.Recruiter : actor.Role.Quartermaster ? TacticsDuty.Quartermaster : TacticsDuty.None,
             Trades = actor.Role.Trades,
             PaysInScrip = actor.Role.PaysInScrip || actor.Role.Quartermaster,
@@ -37,7 +38,7 @@ internal sealed class TacticsRecruiter(TacticsItem fist)
     }
 
     /// <summary>Somebody who joins the squad, as they come from a file of their own.</summary>
-    internal TacticsTraveller Traveller(TacticsActor actor) => TacticsTraveller.Of(Soldier(actor, 0, TacticsPlay.Human, new()));
+    internal TacticsTraveller Traveller(TacticsActor actor, string file) => TacticsTraveller.Of(Soldier(actor, 0, TacticsPlay.Human, new(), file));
 
     private static TacticsStance StanceOf(string? posture) => posture switch
     {

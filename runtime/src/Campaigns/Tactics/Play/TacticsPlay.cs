@@ -245,6 +245,7 @@ internal sealed class TacticsPlay
     {
         soldier.Pack.Remove(gear);
         _stores[gear.Slot] = new(gear.Slot, gear.Kind.Tag, soldier.Spot, lies: true) { Items = [gear] };
+        Tell(new TacticsDropped(soldier.Slot, gear.Slot));
     }
 
     /// <summary>Unpacks a thing that was not in the mission when it began, such as goods that have just come in.</summary>

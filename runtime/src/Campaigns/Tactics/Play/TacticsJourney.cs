@@ -169,6 +169,11 @@ internal sealed class TacticsJourney
     {
         foreach (var supply in Map.Supplies.Where(supply => AnyCase.Equals(supply.Tag, tag)))
         {
+            if (!_outfitter.Has(supply.Entity))
+            {
+                play.Story.Unsupported.Add($"the goods {supply.Entity}, which the game itself does not have");
+                continue;
+            }
             if (supply.Count > 0)
             {
                 foreach (var luggage in _outfitter.Goods(supply.Entity, supply.Count)) quartermaster.Stow(play.Bring(luggage));
