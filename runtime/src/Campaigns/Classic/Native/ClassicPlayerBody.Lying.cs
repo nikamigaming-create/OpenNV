@@ -24,6 +24,7 @@ internal sealed partial class ClassicPlayerBody
     private float _crawled;
 
     internal ClassicLying Lying { get; set; }
+    internal ClassicBodyPose? RestingPose { get; set; }
 
     private bool LeftArmAims => _heldPose is not null && Lying == ClassicLying.Aims;
     private bool RightArmAims => _heldPose is not null && Lying != ClassicLying.OnElbows;
@@ -57,6 +58,12 @@ internal sealed partial class ClassicPlayerBody
 
     private Vector3 LyingTurn(string bone)
     {
+        if (RestingPose is { } rest)
+        {
+            var still = rest.Turn(bone);
+            if (bone == "Bip01 Spine1") still.X += Breath * .48f * MathF.Sin((float)(_idleSeconds % SecondsOfBreath) / SecondsOfBreath * MathF.Tau);
+            return still;
+        }
         var turn = Known("lie").Turn(bone) + Known(_crawled >= 0 ? "crawl_left" : "crawl_right").Turn(bone) * MathF.Abs(_crawled);
         if (bone.Contains(" L ", StringComparison.Ordinal)) turn += Known(LeftArmAims ? "lie_aiming" : "lie_resting").Turn(bone);
         if (bone.Contains(" R ", StringComparison.Ordinal)) turn += Known(RightArmAims ? "lie_aiming" : "lie_resting").Turn(bone);

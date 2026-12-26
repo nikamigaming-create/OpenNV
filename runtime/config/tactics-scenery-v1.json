@@ -530,18 +530,17 @@
   "mountain_wall_stone_rockruff",
   "floor_gravel_slope\\w*top"
  ],
+ "WallPaint": {
+  "Tiles": [
+   "graffiti"
+  ]
+ },
  "Missing": [
   {
    "Tiles": [
     "barrelguts|object_wood_body_"
    ],
    "What": "bodies"
-  },
-  {
-   "Tiles": [
-    "graffiti"
-   ],
-   "What": "graffiti"
   },
   {
    "Tiles": [
@@ -798,19 +797,136 @@
   },
   {
    "Tiles": [
-    "object_wood_bed_"
+    "object_wood_bed_o1_1_"
    ],
    "Models": [
-    "meshes/furniture/bedframe01static.nif"
+    "own:tac_cot_1_1"
    ],
    "Fit": "Box"
   },
   {
    "Tiles": [
-    "bos_object_metal_bunk"
+    "object_wood_bed_o1_6_"
    ],
    "Models": [
-    "meshes/furniture/bedframe01bunkstatic.nif"
+    "own:tac_cot_1_6"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_bed_o2_2_"
+   ],
+   "Models": [
+    "own:tac_cot_2_2"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_bed_o2_3_"
+   ],
+   "Models": [
+    "own:tac_cot_2_3"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_bed_o2_4_"
+   ],
+   "Models": [
+    "own:tac_cot_2_4"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_bed_o2_5_"
+   ],
+   "Models": [
+    "own:tac_cot_2_5"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_bed_o6_1_"
+   ],
+   "Models": [
+    "own:tac_cot_6_1"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_bunk_o1_1_"
+   ],
+   "Models": [
+    "own:tac_bunk_1"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_bunk_o1_2_"
+   ],
+   "Models": [
+    "own:tac_bunk_2"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_bunk_o1_3_"
+   ],
+   "Models": [
+    "own:tac_bunk_3"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_bunk_o1_4_"
+   ],
+   "Models": [
+    "own:tac_bunk_4"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_bunk_o1_5_"
+   ],
+   "Models": [
+    "own:tac_bunk_5"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_bunk_o1_6_"
+   ],
+   "Models": [
+    "own:tac_bunk_6"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_bunk_o1_7_"
+   ],
+   "Models": [
+    "own:tac_bunk_7"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_bunk_o1_8_"
+   ],
+   "Models": [
+    "own:tac_bunk_8"
    ],
    "Fit": "Box"
   },

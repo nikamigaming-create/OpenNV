@@ -40,7 +40,13 @@ internal sealed record ClassicSiteThing(string Model, float[] Set)
         return new(Whole(thing[..cut]), [.. thing[(cut + 1)..].Split(',').Select(value => float.Parse(value, CultureInfo.InvariantCulture))]);
     }
 
-    private static string Whole(string model) => string.Join('+', model.Split('+', StringSplitOptions.TrimEntries).Select(Part));
+    private static string Whole(string model)
+    {
+        // A leading '=' keeps the native pivot of the entire assembly, including a single NIF.
+        var pivot = ClassicPropPiece.IsLaidOut(model);
+        var parts = (pivot ? model[1..] : model).Split('+', StringSplitOptions.TrimEntries);
+        return (pivot ? "=" : "") + string.Join('+', parts.Select(Part));
+    }
     private static string Part(string part)
     {
         if (part.Contains(':')) return part;
@@ -99,8 +105,23 @@ internal sealed class ClassicCountrySite
     internal float Yaw { get; }
     internal float Level { get; }
     internal ClassicSiteThing[] Things { get; }
-    /// <summary>How far from its middle the last of its things stands, in metres.</summary>
-    internal float Reach { get; }
+    private ClassicFootprint[] _floors = [];
+    /// <summary>How far from its middle the last thing or its foundation reaches, in metres.</summary>
+    internal float Reach { get; private set; }
+
+    internal ClassicFootprint[] Measure(IReadOnlyDictionary<string, ClassicFoundation> plans)
+    {
+        var floors = new List<ClassicFootprint>();
+        foreach (var thing in Things)
+        {
+            if (!plans.TryGetValue(thing.Model, out var plan)) continue;
+            var (spot, yaw) = Spot(thing);
+            var floor = plan.Put(spot, yaw, thing.Value(4, 1));
+            Reach = Math.Max(Reach, floor.Centre.DistanceTo(ClassicCountryMap.Ground(At)) + floor.Half.Length());
+            floors.Add(floor);
+        }
+        return _floors = [.. floors];
+    }
 
     /// <param name="walk">The road its things follow, from the metre where its middle is, or none.</param>
     internal ClassicCountrySite(ClassicSiteRecipe recipe, Vector2 at, float yaw, float level, ClassicCountryWalk? walk = null, float start = 0)
@@ -130,6 +151,7 @@ internal sealed class ClassicCountrySite
         if (far < Recipe.Clear + 1 + room) return true;
         if (far > Reach + Room + room) return false;
         var ground = ClassicCountryMap.Ground(at);
+        foreach (var floor in _floors) if (floor.Outside(ground) < room + Room) return true;
         return _spots.Any(spot => spot.DistanceTo(ground) < Room + room);
     }
 }

@@ -26,7 +26,13 @@ internal sealed class TacticsFight(TacticsPlay play)
         attacker.Mode is { } mode ? TacticsFightRules.ChanceToHit(attacker, target, attacker.Weapon!.Kind.Weapon!, mode, Measure(attacker, target, part)) : 0;
 
     private TacticsChance Measure(TacticsSoldier attacker, TacticsSoldier target, TacticsBodyPart part) =>
-        new(attacker.Spot.MetresTo(target.Spot), play.Sight.Shown(attacker, target), attacker.Spot.Y * Formats.Tactics.TacticsPoint.Metres - target.Spot.Y * Formats.Tactics.TacticsPoint.Metres, part);
+        new(attacker.Spot.MetresTo(target.Spot), play.Sight.Shown(attacker, target), attacker.Spot.Y * Formats.Tactics.TacticsPoint.Metres - target.Spot.Y * Formats.Tactics.TacticsPoint.Metres, part, InWay(attacker, target), play.Brightness.At(MiddleOf(target), play));
+
+    /// <summary>How many people stand in the line of fire.</summary>
+    private int InWay(TacticsSoldier attacker, TacticsSoldier target) =>
+        play.Soldiers.Count(other => other.IsHere && other != attacker && other != target && other.Body.Cuts(attacker.Eyes, MiddleOf(target)));
+
+    private static TacticsSpot MiddleOf(TacticsSoldier soldier) => soldier.Spot.Above(soldier.Bearing.Height / 2f);
 
     /// <summary>Goes on with an attack: waits for the points it takes, reloads, and strikes.</summary>
     internal void Pursue(TacticsSoldier attacker, TacticsAttack attack)
@@ -60,8 +66,8 @@ internal sealed class TacticsFight(TacticsPlay play)
     private TacticsRefusal? WhyNot(TacticsSoldier attacker, TacticsSoldier target)
     {
         if (attacker.Weapon is not { } weapon || attacker.Mode is not { } mode) return TacticsRefusal.NoWeapon;
-        if (!weapon.Kind.Weapon!.IsLoaded(weapon, mode) && Rounds(attacker, weapon) is null) return TacticsRefusal.NoAmmunition;
-        if (attacker.Spot.MetresTo(target.Spot) > mode.Metres) return TacticsRefusal.TooFar;
+        if (!HasRounds(attacker, weapon, mode)) return TacticsRefusal.NoAmmunition;
+        if (attacker.Spot.MetresTo(target.Spot) > TacticsFightRules.ReachOf(attacker, mode)) return TacticsRefusal.TooFar;
         return play.Sight.Shown(attacker, target) > 0 ? null : TacticsRefusal.NotSeen;
     }
 
@@ -80,6 +86,8 @@ internal sealed class TacticsFight(TacticsPlay play)
         var critical = hits > 0 && play.Dice.Hits(TacticsFightRules.CriticalChance(attacker, target, mode, chance));
         var harm = 0;
         for (var hit = 0; hit < hits; hit++) harm += Harm(attacker, target, kind, mode, loaded, critical && hit == 0);
+        // Whatever stops a part of the shots also takes some of their force.
+        harm = (int)MathF.Round(harm * (1 + chance.Shown) / 2);
         play.Tell(new TacticsAttacked(attacker.Slot, target.Slot, kind, mode, hits > 0, critical, harm));
         // Whoever attacks shows themselves.
         attacker.Sneaking = false;
@@ -87,6 +95,7 @@ internal sealed class TacticsFight(TacticsPlay play)
         target.Sleeps = false;
         Blame(target, attacker);
         Hurt(target, harm, attacker);
+        if (critical && harm > 0 && target.IsHere) play.Wounds.Strike(target, part, attacker);
         if (kind.BlastMetres > 0) Blast(attacker, target, kind, mode, loaded);
         play.Turns.Attacked(attacker, target);
     }
@@ -114,7 +123,7 @@ internal sealed class TacticsFight(TacticsPlay play)
     /// <summary>Everybody near what goes off is harmed, less the farther they are. Walls keep it away.</summary>
     private void Blast(TacticsSoldier attacker, TacticsSoldier target, TacticsArms kind, TacticsArmsMode mode, TacticsAmmunition? loaded)
     {
-        var middle = target.Spot.Above(target.Bearing.Height / 2f);
+        var middle = MiddleOf(target);
         foreach (var other in play.Soldiers.Where(soldier => soldier.IsHere && soldier != target).ToArray())
         {
             var metres = other.Spot.MetresTo(target.Spot);
@@ -160,21 +169,38 @@ internal sealed class TacticsFight(TacticsPlay play)
         if (best is not null) TacticsHandwork.Equip(soldier, best);
     }
 
-    private static bool IsOfUse(TacticsSoldier soldier, TacticsGear weapon) => weapon.Kind.Weapon!.Calibre.Length == 0 || weapon.Left > 0 || Rounds(soldier, weapon) is not null;
+    internal static bool IsOfUse(TacticsSoldier soldier, TacticsGear weapon) =>
+        weapon.Kind.Weapon is { Modes.Count: > 0 } gun && HasRounds(soldier, weapon, gun.Modes[Math.Min(weapon.Mode, gun.Modes.Count - 1)]);
+
+    private static bool HasRounds(TacticsSoldier soldier, TacticsGear weapon, TacticsArmsMode mode)
+    {
+        var gun = weapon.Kind.Weapon!;
+        if (gun.IsLoaded(weapon, mode)) return true;
+        return gun.Magazine >= mode.Rounds && Rounds(soldier, weapon, mode.Rounds - weapon.Left) is not null;
+    }
 
     /// <summary>The rounds in somebody's pack that fit a gun.</summary>
-    private static TacticsGear? Rounds(TacticsSoldier soldier, TacticsGear weapon) =>
-        soldier.Pack.FirstOrDefault(item => item.Count > 0 && item.Kind.Ammunition is { } rounds && rounds.Calibre == weapon.Kind.Weapon!.Calibre);
+    private static TacticsGear? Rounds(TacticsSoldier soldier, TacticsGear weapon, int least = 1) =>
+        soldier.Pack.FirstOrDefault(item => item.Count >= least && item.Kind.Ammunition is not null && Takes(weapon, item));
+
+    // An empty magazine can accept several variants. Choosing a short heap first would lock it to
+    // that variant, even though a second heap could supply the selected burst. Partial reloads are still useful.
+    private static TacticsGear? ForReload(TacticsSoldier soldier, TacticsGear weapon)
+    {
+        var modes = weapon.Kind.Weapon!.Modes;
+        var needed = modes.Count == 0 ? 1 : modes[Math.Min(weapon.Mode, modes.Count - 1)].Rounds - weapon.Left;
+        if (needed > 1 && Rounds(soldier, weapon, needed) is { } enough) return enough;
+        return Rounds(soldier, weapon);
+    }
 
     /// <summary>Fills the gun in the hand. Says no when nothing fits it.</summary>
     internal bool Reload(TacticsSoldier soldier)
     {
-        if (soldier.Weapon is not { Kind.Weapon: { Calibre.Length: > 0 } gun } weapon || Rounds(soldier, weapon) is not { } rounds)
+        if (soldier.Weapon is not { Kind.Weapon: { Calibre.Length: > 0 } gun } weapon || ForReload(soldier, weapon) is not { } rounds)
         {
             play.Tell(new TacticsRefused(soldier.Slot, TacticsRefusal.NoAmmunition));
             return false;
         }
-        if (!Takes(weapon, rounds)) return false;
         if (weapon.Left == gun.Magazine) return true;
         if (soldier.ActionPoints < ReloadPoints) return false;
         soldier.ActionPoints -= ReloadPoints;
@@ -189,7 +215,7 @@ internal sealed class TacticsFight(TacticsPlay play)
     /// <summary>Fills a gun that has nothing in it with what is in somebody's pack, if anything fits.</summary>
     internal void LoadFromPack(TacticsSoldier soldier, TacticsGear gear)
     {
-        if (gear is { Left: 0, Kind.Weapon.Calibre.Length: > 0 } && Rounds(soldier, gear) is { } rounds) Load(soldier, gear, rounds);
+        if (gear is { Left: 0, Kind.Weapon.Calibre.Length: > 0 } && ForReload(soldier, gear) is { } rounds) Load(soldier, gear, rounds);
     }
 
     /// <summary>Puts as many rounds out of somebody's pack into a gun as fit.</summary>

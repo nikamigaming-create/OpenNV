@@ -28,6 +28,8 @@ internal sealed class TacticsKeeper(IReadOnlyDictionary<int, TacticsGear> gear)
         IsAway = soldier.IsAway,
         IsMoving = soldier.IsMoving,
         HitPoints = soldier.HitPoints,
+        Injuries = soldier.Injuries,
+        RecoversAt = soldier.RecoversAt,
         ActionPoints = soldier.ActionPoints,
         Task = soldier.Task,
         Pack = [.. soldier.Pack.Select(Write)],
@@ -53,6 +55,7 @@ internal sealed class TacticsKeeper(IReadOnlyDictionary<int, TacticsGear> gear)
         (soldier.Stance, soldier.Sentry, soldier.LeastChance) = (saved.Stance, saved.Sentry, saved.LeastChance);
         (soldier.Sneaking, soldier.Sleeps, soldier.IsAway, soldier.IsMoving) = (saved.Sneaking, saved.Sleeps, saved.IsAway, saved.IsMoving);
         (soldier.HitPoints, soldier.ActionPoints, soldier.Task) = (saved.HitPoints, saved.ActionPoints, saved.Task);
+        (soldier.Injuries, soldier.RecoversAt) = (saved.Injuries, saved.RecoversAt);
         soldier.Pack.Clear();
         soldier.Pack.AddRange(saved.Pack.Select(Restore));
         for (var hand = 0; hand < soldier.Hands.Length; hand++) soldier.Hands[hand] = saved.Hands[hand] is { } held ? Restore(held) : null;

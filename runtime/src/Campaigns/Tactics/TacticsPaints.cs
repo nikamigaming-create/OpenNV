@@ -49,6 +49,7 @@ internal sealed class TacticsPaints
     private static readonly Dictionary<TacticsLook, (Shader All, Shader Below)> Programs = new()
     {
         [TacticsLook.Holed] = Both(Head.Replace("MODE", "") + BoxCorners + Dots.Replace("HOLES", Holes)),
+        [TacticsLook.WallPaint] = Both(Head.Replace("MODE", "depth_draw_never,") + BoxCorners + Dots.Replace("HOLES", "ALPHA = dot.a;")),
         // Its clear dots are only the jagged rim of the picture, and a seam would show the light behind it.
         [TacticsLook.Whole] = Both(Head.Replace("MODE", "") + BoxCorners + Dots.Replace("HOLES", "")),
         [TacticsLook.Card] = Both(Head.Replace("MODE", "cull_disabled,") + CardCorners + Dots.Replace("HOLES", Holes)),

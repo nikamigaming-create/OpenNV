@@ -11,12 +11,17 @@ internal sealed partial class TacticsSceneryView : Node3D
     private readonly Node3D _ceiling = new() { Name = "Ceiling" };
     private float? _cut;
 
+    public TacticsSceneryView()
+    {
+        // A painted mission never asks for model steps. Its view must own these nodes as well.
+        AddChild(_crowds);
+        AddChild(_ceiling);
+    }
+
     /// <summary>What has to be done on the main thread, in steps.</summary>
     /// <param name="sheets">The painted pictures, which guide the colours of the walls.</param>
     internal IEnumerable<Action> Steps(TacticsScenery scenery, IReadOnlyList<ImageTexture> sheets, ClassicOwnedWorldAssets assets, Action<string> missing)
     {
-        AddChild(_crowds);
-        AddChild(_ceiling);
         foreach (var what in scenery.Missing) missing(what);
         yield return () => ShowLand(scenery, assets);
         yield return () => ShowWalls(scenery, sheets, assets);

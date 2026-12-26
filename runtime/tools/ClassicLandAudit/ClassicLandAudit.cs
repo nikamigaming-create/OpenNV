@@ -17,6 +17,7 @@ public sealed partial class ClassicLandAudit : Node3D
     public override async void _Ready()
     {
         var status = 0;
+        var startOrphans = Node.GetOrphanNodeIds().Count;
         try
         {
             await Run();
@@ -34,6 +35,9 @@ public sealed partial class ClassicLandAudit : Node3D
             foreach (var child in GetChildren()) child.QueueFree();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             RenderingServer.ForceSync();
+            var remaining = Node.GetOrphanNodeIds().Count - startOrphans;
+            GD.Print($"OPENNV_CLASSIC_LAND_UNLOADED orphanChange={remaining}");
+            if (remaining > 0) throw new InvalidOperationException($"The country left {remaining} orphan nodes.");
         }
         catch (Exception error)
         {

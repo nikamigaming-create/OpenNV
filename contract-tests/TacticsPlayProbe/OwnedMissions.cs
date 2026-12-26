@@ -1,3 +1,4 @@
+using OpenNV.Runtime.Campaigns.Tactics;
 using OpenNV.Runtime.Campaigns.Tactics.Content;
 using OpenNV.Runtime.Campaigns.Tactics.Play;
 using OpenNV.Runtime.Formats.Tactics;
@@ -26,12 +27,54 @@ internal static class OwnedMissions
         using var install = new TacticsInstall(folder);
         var content = new TacticsContent(install);
         if (what == "list") List(content, names[0], names.ElementAtOrDefault(1));
+        else if (what == "standing") Standing(content, names);
         else if (what == "survey") Survey(Begin(content, names[0]), names[0]);
         else if (what == "save") Fights.SaveAndLoad(content);
-        else if (what == "first") Fights.First(content, names.Length > 0 ? Enum.Parse<TacticsFightMode>(names[0]) : default);
+        else if (what == "first") Fights.First(content, names.Length > 0 ? Enum.Parse<TacticsFightMode>(names[0]) : default, reloads: !names.Contains("without"));
         else if (what == "second") Fights.Second(content);
+        else if (what == "places") Places(content, names[0]);
         else if (what == "odds") Odds.Tell(Begin(content, names[0]));
         else Fights.Training(content, names);
+    }
+
+    private static void Standing(TacticsContent content, string[] names)
+    {
+        var total = 0;
+        var blocked = 0;
+        var sizes = new Dictionary<(string? Race, int? Height, bool Asleep), int>();
+        var maps = names.Length != 0 ? names.AsEnumerable() : content.Install.Files(".mis")
+            .Where(file => file.StartsWith("campaigns/missions/", StringComparison.OrdinalIgnoreCase))
+            .Select(file => file["campaigns/missions/".Length..^4]).Order(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in maps)
+        {
+            var mission = content.Mission(PathOf(name));
+            var map = mission.File.Map;
+            foreach (var fixture in mission.Fixtures.Where(f => f.Part is TacticsWaypoint))
+                if (fixture.Part is TacticsWaypoint { Next: { } written } point && written.Contains('.'))
+                    Console.WriteLine($"{name} waypoint {fixture.Placed.Tag} {point.Number} -> {written}");
+            var board = new TacticsBoard(map, TacticsGate.All(content.Install, mission.File.Entities));
+            var muster = new TacticsMuster(mission, board, content.Item(TacticsMuster.PlainPunch), new TacticsGround(map).UnderSky);
+            var play = muster.Begin(1);
+            foreach (var soldier in play.Soldiers.Where(person => person.IsHere))
+            {
+                var actor = mission.Actors.Single(actor => actor.Placed.Slot == soldier.Slot);
+                if (actor.Placed.Stand is not { } stand) continue;
+                total++;
+                var key = (actor.Race, actor.State.StandHeight, soldier.Sleeps);
+                sizes[key] = sizes.GetValueOrDefault(key) + 1;
+                var at = TacticsSpot.OfMetres((stand.Place.X, stand.Place.Y, stand.Place.Z));
+                if (board.TryLand(at, soldier.Bearing.Height, out var ground)) continue;
+                blocked++;
+                Console.WriteLine($"{actor.Race} stance={soldier.Stance} asleep={soldier.Sleeps} start={actor.State.StartHeight} height={actor.State.StandHeight} posture={actor.State.Posture} animation={actor.Placed.Sequence}");
+                Console.WriteLine($"{name} {soldier.Slot} {soldier.Sheet.Name} source={at.X:0.00},{at.Y:0.00},{at.Z:0.00} below={ground.Y} high={soldier.Bearing.Height} sprite={actor.Placed.Sprite}");
+                foreach (var tile in map.Placements.Where(tile => !tile.Traits.HasFlag(TacticsTraits.Ethereal)
+                    && tile.From.X < ground.X + 1 && tile.To.X > ground.X - 1 && tile.From.Z < ground.Z + 1 && tile.To.Z > ground.Z - 1
+                    && tile.To.Y >= at.Y - 4 && tile.From.Y < at.Y + soldier.Bearing.Height))
+                    Console.WriteLine($"  {map.Names[tile.Tile]} {tile.Traits} horizontal={tile.From.X - ground.X},{tile.From.Z - ground.Z}..{tile.To.X - ground.X},{tile.To.Z - ground.Z} vertical={tile.From.Y}..{tile.To.Y}");
+            }
+        }
+        foreach (var pair in sizes.OrderByDescending(pair => pair.Value)) Console.WriteLine($"size {pair.Key} count={pair.Value}");
+        Console.WriteLine($"standing people={total} blocked={blocked}");
     }
 
     /// <summary>Writes down who and what a mission holds, for whoever wants to play it by hand.</summary>
@@ -59,13 +102,29 @@ internal static class OwnedMissions
         }
     }
 
+    private static void Places(TacticsContent content, string name)
+    {
+        var mission = content.Mission(PathOf(name));
+        foreach (var start in mission.Fixtures.Where(fixture => fixture.Part is TacticsStart)) Console.WriteLine($"{start.Placed.Slot} {start.Placed.Name} player {start.Placed.Player} {start.Part} {start.Placed.Stand?.Place} ahead {start.Placed.Stand?.Ahead}");
+        foreach (var player in mission.File.Players) Console.WriteLine($"player {player}");
+        foreach (var team in mission.File.Teams) Console.WriteLine($"team {team}");
+        for (var one = 0; one < mission.File.Players.Count; one++) Console.WriteLine(string.Join(" ", Enumerable.Range(0, mission.File.Players.Count).Select(other => mission.File.Alliances[mission.File.Players[one].Team, mission.File.Players[other].Team])));
+        Console.WriteLine($"light {mission.File.Map.Shine}, under the sky {new TacticsGround(mission.File.Map).UnderSky}, {mission.Actors.Count(actor => actor.Mind?.TakesCover == true)} of {mission.Actors.Count} take cover");
+        foreach (var rule in mission.Rules) Console.WriteLine($"rule {rule.Name}: {string.Join("; ", rule.Actions)}");
+        foreach (var member in content.Campaign.File.Forces.SelectMany(force => force.Members).Select(member => member.Entity).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (!content.Install.Has(member)) Console.WriteLine($"missing {member}");
+            else if (member.Contains("/actors/", StringComparison.OrdinalIgnoreCase) && content.Actor(member) is { } actor) Console.WriteLine($"{Path.GetFileName(member)} {actor.Race} level {actor.Level} learned {actor.Abilities["experience"]} {actor.Mind?.Nature} {actor.Mind?.Tactic} always friend {actor.Role.AlwaysFriend} dead {actor.State.Dead} reward {actor.Reward} hit points {actor.Abilities["maxHitPoints"]} EN {actor.Abilities["endurance"]} smallGuns {actor.Abilities["smallGuns"]} cover {actor.Mind?.TakesCover} holds {actor.Hands.First?.Placed.Name} {actor.Things.Count} things");
+        }
+    }
+
     private static string Things(IEnumerable<TacticsGear> things) => string.Join(", ", things.Select(item => $"{item.Kind.Name}[{item.Kind.Tag}]x{item.Count}"));
 
     /// <param name="squad">Those who come along.</param>
     internal static TacticsPlay Begin(TacticsContent content, string name, ulong chance = 1, params IReadOnlyList<TacticsTraveller> squad)
     {
         var mission = content.Mission(PathOf(name));
-        var muster = new TacticsMuster(mission, new(mission.File.Map, TacticsGate.All(content.Install, mission.File.Entities)), content.Item(TacticsMuster.PlainPunch));
+        var muster = new TacticsMuster(mission, new(mission.File.Map, TacticsGate.All(content.Install, mission.File.Entities)), content.Item(TacticsMuster.PlainPunch), new TacticsGround(mission.File.Map).UnderSky);
         var play = muster.Begin(chance, squad);
         foreach (var missing in muster.Missing) Console.WriteLine($"  {name}: {missing}");
         return play;

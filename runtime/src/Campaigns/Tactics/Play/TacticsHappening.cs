@@ -10,6 +10,9 @@ internal sealed record TacticsBlasted(int Attacker, int Target, int Harm) : Tact
 
 internal sealed record TacticsDied(int Soldier, int? Killer) : TacticsHappening;
 
+/// <summary>A bad hit has left something behind.</summary>
+internal sealed record TacticsInjured(int Soldier, TacticsBodyPart Part, TacticsInjury Injury) : TacticsHappening;
+
 /// <summary>Somebody has reached a new level.</summary>
 internal sealed record TacticsRose(int Soldier, int Level) : TacticsHappening;
 
@@ -35,7 +38,7 @@ internal sealed record TacticsSwitched(int Thing, bool On) : TacticsHappening;
 /// <summary>Somebody could not do what they were told, and why.</summary>
 internal sealed record TacticsRefused(int Soldier, TacticsRefusal Why) : TacticsHappening;
 
-internal enum TacticsRefusal { NoWay, Locked, NoWeapon, NoAmmunition, TooFar, NotSeen, TooHeavy, WrongStance, NoKit, Hopeless, NoPoints, NotNow }
+internal enum TacticsRefusal { NoWay, Locked, NoWeapon, NoAmmunition, TooFar, NotSeen, TooHeavy, WrongStance, NoKit, Hopeless, NoPoints, NotNow, Crippled }
 
 /// <summary>In a fight by turns it is somebody else's turn now.</summary>
 /// <param name="Soldier">Whose turn it is. Null when a whole side acts at once.</param>

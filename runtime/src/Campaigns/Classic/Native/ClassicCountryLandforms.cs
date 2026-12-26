@@ -43,7 +43,8 @@ internal sealed record ClassicCountryStreet(string Name, float[][] Way);
 internal sealed record ClassicPowerLine(string Name, float[][] Way);
 
 /// <summary>All that was drawn into the land of a campaign by hand.</summary>
-internal sealed record ClassicCountryPlan(ClassicLandform[] Forms, ClassicCountryStreet[] Streets, ClassicPowerLine[] Lines);
+internal sealed record ClassicCountryPlan(ClassicLandform[] Forms, ClassicCountryStreet[] Streets, ClassicPowerLine[] Lines,
+    Dictionary<string, ClassicFoundation>? Foundations = null);
 
 /// <summary>The hand-drawn plans of all campaigns, read from the project's own configuration.</summary>
 internal sealed record ClassicLandformRecipes(string Schema, Dictionary<string, ClassicCountryPlan> Campaigns)

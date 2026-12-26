@@ -61,7 +61,8 @@ internal sealed partial class TacticsWorld : Node3D
         var places = sheets.Lay(tiles);
         var ground = new TacticsGround(mission.Map);
         var scenery = table is null ? null : new TacticsScenery(table, mission.Map, ground, TacticsLamp.All(mission).Select(lamp => lamp.Place), tiles, places);
-        var shape = new TacticsWorldShape(mission.Map, ground, tiles, places, tile => scenery is null || !scenery.Has(tile));
+        var shape = new TacticsWorldShape(mission.Map, ground, tiles, places, placed => scenery is null || !scenery.Has(placed));
+        if (scenery is not null) foreach (var mark in scenery.Masonry.Paint.Marks) shape.Paint(mark);
         return new(mission, ground.UnderSky, sheets.Sheets, shape, doorways.ConvertAll(doorway => doorway with { Picture = places[doorway.Tile] }), scenery);
     }
 
@@ -83,6 +84,7 @@ internal sealed partial class TacticsWorld : Node3D
             AddChild(new MeshInstance3D
             {
                 Mesh = Mesh(surface, _paints.Of(piece.Sheet, piece.Look)),
+                CastShadow = piece.Look == TacticsLook.WallPaint ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
                 // The engine knows only the feet of the cards.
                 ExtraCullMargin = piece.Look == TacticsLook.Card ? 12 : 0,
             });

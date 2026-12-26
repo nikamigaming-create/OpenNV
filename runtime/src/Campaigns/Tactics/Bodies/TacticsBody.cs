@@ -62,7 +62,7 @@ internal abstract partial class TacticsBody(TacticsMotions motions) : Node3D, IT
         return seconds;
     }
 
-    public void Reset()
+    public virtual void Reset()
     {
         _changing = 0;
         Course.Reset();

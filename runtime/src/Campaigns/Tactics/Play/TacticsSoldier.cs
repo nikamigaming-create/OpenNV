@@ -6,8 +6,8 @@ internal enum TacticsSentry { Off, Defensive, Aggressive }
 /// <summary>Somebody in a mission, as they are at this moment.</summary>
 internal sealed class TacticsSoldier(int slot, TacticsSheet sheet)
 {
-    private const int EachDieHard = 10;
-    private const float EachBonusMove = .2f;
+    private const int EachDieHard = 10, LostWithTheEyes = 5;
+    private const float EachBonusMove = .2f, Limping = .5f;
 
     /// <summary>The number of their entity.</summary>
     internal int Slot { get; } = slot;
@@ -28,6 +28,14 @@ internal sealed class TacticsSoldier(int slot, TacticsSheet sheet)
     internal bool Sneaking { get; set; }
     internal int HitPoints { get; set; } = sheet.MostHitPoints;
     internal float ActionPoints { get; set; } = sheet.MostActionPoints;
+    internal TacticsInjury Injuries { get; set; }
+    /// <summary>When what passes by itself is over, in the seconds of the mission.</summary>
+    internal double? RecoversAt { get; set; }
+    internal bool IsAwake => !Injuries.HasFlag(TacticsInjury.KnockedOut);
+    internal bool CanWalk => !Injuries.HasFlag(TacticsInjury.Legs);
+    private bool CanRun => (Injuries & (TacticsInjury.Legs | TacticsInjury.Winded)) == 0;
+    internal int Perception => Math.Max(1, Sheet[TacticsStat.Perception] - (Injuries.HasFlag(TacticsInjury.Blinded) ? LostWithTheEyes : 0));
+
     /// <summary>What they are about, or null when they just stand there.</summary>
     internal TacticsTask? Task { get; set; }
 
@@ -89,19 +97,22 @@ internal sealed class TacticsSoldier(int slot, TacticsSheet sheet)
 
     internal float MetresPerSecond(bool runs)
     {
-        var usual = runs ? TacticsBearing.RunMetresPerSecond : Stance == TacticsStance.Prone && Sheet.Rank("tunnelRat") > 0 ? TacticsBearing.Of(TacticsStance.Stand).MetresPerSecond : Bearing.MetresPerSecond;
+        var usual = runs && CanRun ? TacticsBearing.RunMetresPerSecond : Stance == TacticsStance.Prone && Sheet.Rank("tunnelRat") > 0 ? TacticsBearing.Of(TacticsStance.Stand).MetresPerSecond : Bearing.MetresPerSecond;
+        if ((Injuries & TacticsInjury.Legs) != 0) usual *= Limping;
         return usual * (1 + EachBonusMove * Sheet.Rank("bonusMove"));
     }
 
     /// <summary>Gets up to run. Few can do that without being heard.</summary>
     internal void GetUpToRun() => (Stance, Sneaking) = (TacticsStance.Stand, Sneaking && Sheet.Rank("silentRunning") > 0);
 
-    internal TacticsBearing Bearing => TacticsBearing.Of(Stance);
+    internal TacticsBearing BearingFor(TacticsStance stance) => TacticsBearing.Of(stance, Sheet.StandHeight);
+    internal bool Resting => Sleeps && Stance == TacticsStance.Prone && IsHere;
+    internal TacticsBearing Bearing => Resting ? TacticsBearing.Rest : BearingFor(Stance);
     internal TacticsSpot Eyes => Spot.Above(Bearing.EyeHeight);
     internal TacticsBox Body => TacticsBoard.Body(Foothold, Bearing.Height);
 
     /// <summary>What an attack is made with.</summary>
-    internal TacticsGear? Weapon => Hands[ActiveHand] is { Kind.Weapon: not null } held ? held : Hands[ActiveHand] is null ? Fist : null;
+    internal TacticsGear? Weapon => Injuries.HasFlag(TacticsInjury.Arms) ? Fist : Hands[ActiveHand] is { Kind.Weapon: not null } held ? held : Hands[ActiveHand] is null ? Fist : null;
 
     /// <summary>The chosen way of using it.</summary>
     internal TacticsArmsMode? Mode => Weapon is { Kind.Weapon.Modes: { Count: > 0 } modes } weapon ? modes[Math.Min(weapon.Mode, modes.Count - 1)] : null;

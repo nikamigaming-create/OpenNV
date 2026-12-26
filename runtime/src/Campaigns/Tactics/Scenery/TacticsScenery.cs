@@ -38,6 +38,8 @@ internal sealed class TacticsScenery
         }
         Land.Build(map.From.Y);
         Masonry.Build();
+        foreach (var mark in Masonry.Paint.Marks)
+            if (!Masonry.Paint.Has(mark.Placed)) Missing.Add($"No wall supports {map.Names[mark.Placed.Tile]} at {mark.Placed.From}");
         Standing.Settle(Land);
         if (!ground.UnderSky)
         {
@@ -50,7 +52,7 @@ internal sealed class TacticsScenery
     }
 
     /// <summary>Whether a tile is part of this scenery, so that its picture is not shown.</summary>
-    internal bool Has(int tile) => _made.Contains(tile);
+    internal bool Has(TacticsPlacement placed) => _made.Contains(placed.Tile) || Masonry.Paint.Has(placed);
 
     private void Take(TacticsPlacement placed, object? row, TacticsTile tile, TacticsSheetPlace picture, string name)
     {
@@ -61,6 +63,7 @@ internal sealed class TacticsScenery
                 if (open.Growth is { } growth) Standing.Grow(placed, growth);
                 break;
             case TacticsSolidRow solid: Masonry.Add(placed, solid, tile, picture); break;
+            case TacticsWallPaintRow: Masonry.Paint.Add(placed, picture); return;
             case TacticsThingRow thing: Standing.Add(placed, name, thing); break;
             case TacticsMissingRow missing:
                 Missing.Add(missing.What);

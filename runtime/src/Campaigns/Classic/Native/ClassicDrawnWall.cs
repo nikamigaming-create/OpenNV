@@ -224,7 +224,8 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
         }
         foreach (var wall in _walls)
         {
-            var root = new Node3D { Position = wall.Anchor };
+            // The distant town consumes panels only. It never parents individual wall nodes.
+            var root = sketch is null ? new Node3D { Position = wall.Anchor } : null;
             for (var index = 0; index < wall.Drawing.Runs.Length; index++)
             {
                 var run = wall.Drawing.Runs[index];
@@ -244,9 +245,9 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
                 var key = (wall.Key, index, lift, before, after, top, number);
                 if (!_meshes.TryGetValue(key, out var mesh))
                     _meshes.Add(key, mesh = Shape(wall.Key, index, wall.Drawing, run, lift / 16f, before / 8f, after / 8f, top, family, number));
-                root.AddChild(new MeshInstance3D { Mesh = mesh });
+                root!.AddChild(new MeshInstance3D { Mesh = mesh });
             }
-            wall.Place(root);
+            if (root is not null) wall.Place(root);
         }
         _walls.Clear();
     }

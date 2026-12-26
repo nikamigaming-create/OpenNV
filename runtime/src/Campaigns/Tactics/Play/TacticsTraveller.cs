@@ -23,8 +23,12 @@ internal sealed record TacticsLuggage(TacticsGearKind Kind, int Count, int Left,
 /// <summary>One of the squad between two missions, with all they own.</summary>
 internal sealed record TacticsTraveller(TacticsSheet Sheet, int HitPoints, int Kills, int ActiveHand, IReadOnlyList<TacticsLuggage?> Hands, TacticsLuggage? Armour, TacticsLuggage? Fist, IReadOnlyList<TacticsLuggage> Pack)
 {
+    /// <summary>What they still have of bad hits. What passes by itself is over by the time they arrive.</summary>
+    [JsonInclude]
+    internal TacticsInjury Injuries { get; init; }
+
     internal static TacticsTraveller Of(TacticsSoldier soldier) =>
-        new(soldier.Sheet, soldier.HitPoints, soldier.Kills, soldier.ActiveHand, [.. soldier.Hands.Select(Packed)], Packed(soldier.Armour), Packed(soldier.Fist), [.. soldier.Pack.Select(TacticsLuggage.Of)]);
+        new(soldier.Sheet, soldier.HitPoints, soldier.Kills, soldier.ActiveHand, [.. soldier.Hands.Select(Packed)], Packed(soldier.Armour), Packed(soldier.Fist), [.. soldier.Pack.Select(TacticsLuggage.Of)]) { Injuries = soldier.Injuries & ~TacticsInjury.Passing };
 
     private static TacticsLuggage? Packed(TacticsGear? gear) => gear is null ? null : TacticsLuggage.Of(gear);
 
@@ -35,6 +39,7 @@ internal sealed record TacticsTraveller(TacticsSheet Sheet, int HitPoints, int K
         {
             HitPoints = HitPoints,
             Kills = Kills,
+            Injuries = Injuries,
             ActiveHand = ActiveHand,
             Sentry = TacticsSentry.Defensive,
             Armour = Armour?.Unpack(numbers.NextNumber()),

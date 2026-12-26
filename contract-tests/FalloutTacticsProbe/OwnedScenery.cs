@@ -44,6 +44,7 @@ internal static class OwnedScenery
         TacticsGroundRow => "land",
         TacticsSolidRow => "solid",
         TacticsThingRow => "thing",
+        TacticsWallPaintRow => "wall paint",
         TacticsMissingRow => "missing",
         null => "unknown",
         _ => "hidden",

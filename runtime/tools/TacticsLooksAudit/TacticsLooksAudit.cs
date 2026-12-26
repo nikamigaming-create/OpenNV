@@ -102,7 +102,7 @@ public sealed partial class TacticsLooksAudit : Node3D
     // Fit both the posed skins and the source pictures. A six-legged machine needs more room than a rifleman.
     private void Frame(List<(Node3D Stand, int Pair, bool Back)> models, string[] names)
     {
-        var extent = models.Select(item => ClassicSceneryPlacement.Extent(item.Stand)).ToArray();
+        var extent = models.Select(item => item.Back ? ClassicSceneryPlacement.Extent(item.Stand) : Posed(item.Stand)).ToArray();
         var width = new float[names.Length];
         for (var index = 0; index < models.Count; index++)
         {
@@ -114,6 +114,7 @@ public sealed partial class TacticsLooksAudit : Node3D
                 continue;
             }
             width[pair] = Math.Max(width[pair], bounds.Size.X);
+            if (!back) GD.Print($"TACTICS_LOOKS_BOUNDS {names[pair]} feet={bounds.Position.Y:f3} top={bounds.End.Y:f3} size={bounds.Size}");
         }
         var gap = Math.Max(.22f, width.Max() * .08f);
         var view = _camera.Basis.Transposed();
@@ -146,6 +147,22 @@ public sealed partial class TacticsLooksAudit : Node3D
         var centre = _camera.Basis * middle;
         foreach (var (stand, _, _) in models) stand.Position -= new Vector3(centre.X, 0, centre.Z);
         _camera.Position = eye - new Vector3(centre.X, 0, centre.Z);
+    }
+
+    // A rest-pose AABB reports a standing person's height even while they are crawling.
+    // Measure the posed skin including attached armour, in metres relative to the feet.
+    private static Aabb? Posed(Node3D stand)
+    {
+        Aabb? extent = null;
+        var relative = stand.GlobalTransform.AffineInverse();
+        foreach (var mesh in stand.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+        {
+            if (!mesh.IsVisibleInTree() || mesh.Mesh is null) continue;
+            using var posed = mesh.Skin is null ? null : mesh.BakeMeshFromCurrentSkeletonPose();
+            var box = relative * mesh.GlobalTransform * (posed?.GetAabb() ?? mesh.Mesh.GetAabb());
+            extent = extent?.Merge(box) ?? box;
+        }
+        return extent ?? ClassicSceneryPlacement.Extent(stand);
     }
 
     /// <summary>The body somebody has now, and the painted one.</summary>
@@ -188,7 +205,13 @@ public sealed partial class TacticsLooksAudit : Node3D
         foreach (var body in bodies)
         {
             var seconds = 0d;
-            if (Enum.TryParse<TacticsStance>(what, true, out var stance)) body.Take(stance, atOnce: true);
+            if (body is TacticsHumanBody human) human.Resting = what == "sleep";
+            if (what == "sleep")
+            {
+                body.Hold(null);
+                body.Take(TacticsStance.Prone, atOnce: true);
+            }
+            else if (Enum.TryParse<TacticsStance>(what, true, out var stance)) body.Take(stance, atOnce: true);
             else if (Enum.TryParse<TacticsDeed>(what, true, out var deed)) seconds = body.Do(deed);
             else if (what is "go" or "run") seconds = 1;
             else if (what.StartsWith(Death, StringComparison.Ordinal)) seconds = body.Die(Enum.Parse<TacticsDeath>(what[Death.Length..], true));

@@ -26,6 +26,7 @@ internal sealed partial class TacticsHumanBody : TacticsBody
     private Label3D? _sign;
     private double _gone;
     private bool _moved;
+    internal bool Resting { get; set; }
     private (TacticsStance By, double Seconds)? _way;
 
     /// <param name="dress">Makes the person anew in other armour, by its sprite. Null when nobody has made that armour yet.</param>
@@ -47,6 +48,14 @@ internal sealed partial class TacticsHumanBody : TacticsBody
     {
         base.Wait(delta);
         _body.Wait(delta);
+    }
+
+    public override void Reset()
+    {
+        Resting = false;
+        _body.RestingPose = null;
+        _way = null;
+        base.Reset();
     }
 
     public override void Wear(TacticsGear? armour)
@@ -112,6 +121,7 @@ internal sealed partial class TacticsHumanBody : TacticsBody
     private void Prepare(float metresPerSecond, double delta)
     {
         Pass(delta);
+        _body.RestingPose = Resting && Course.Death is null ? _hands.Poses["sleep"] : null;
         var moves = metresPerSecond > 0 && Course.Death is null;
         if (moves != _moved) _body.Settle(Soon);
         _moved = moves;

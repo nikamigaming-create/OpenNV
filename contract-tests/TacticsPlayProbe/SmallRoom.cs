@@ -6,7 +6,7 @@ namespace OpenNV.TacticsPlayProbe;
 /// <summary>Two rooms with a door between them. A soldier stands in one, and a target with nothing to defend itself in the other.</summary>
 internal static class SmallRoom
 {
-    private const int Side = 60, Wall = 30, DoorFrom = 28, DoorTo = 34, Soldier = 1, Target = 2, Door = 3, Chest = 4;
+    private const int Side = 60, Wall = 30, DoorFrom = 28, DoorTo = 34, Soldier = 1, Target = 2, Door = 3, Chest = 4, Bystander = 5;
 
     internal static void Run()
     {
@@ -15,6 +15,7 @@ internal static class SmallRoom
         ShootsTheTarget();
         SearchesTheChest();
         LoadsAndUnloadsByHand();
+        ChoosesRoundsForABurst();
         CarriesNoMoreThanTheyCan();
         SplitsAHeap();
         BartersOnlyForEnough();
@@ -25,6 +26,51 @@ internal static class SmallRoom
         FightsByTurns(TacticsFightMode.Squad);
         ShootsAtWhoeverMoves();
         LearnsAndRemembers();
+        HitsLessFromAfar();
+        HidesBehindPeopleAndDarkness();
+        SuffersFromBadHits();
+        ReadsWaypointNumbers();
+        StandsBesideTheWall();
+        FitsTheActor();
+    }
+
+    private static void FitsTheActor()
+    {
+        var small = TacticsBearing.Of(TacticsStance.Stand, 2);
+        var big = TacticsBearing.Of(TacticsStance.Stand, 10);
+        Check.That(small.Height == 2 && small.EyeHeight is > 0 and < 2, "small creatures see from below their own height");
+        Check.That(big.Height == 10 && big.EyeHeight is > 8 and < 10, "tall actors can see over a human");
+        Check.That(TacticsBearing.Of(TacticsStance.Prone, 2).Height == 2, "going prone never makes a small creature taller");
+        Check.That(TacticsBearing.Of(TacticsStance.Crouch, null) == TacticsBearing.Of(TacticsStance.Crouch), "an unspecified height uses the usual stance");
+    }
+
+    private static void StandsBesideTheWall()
+    {
+        var board = Begin(locked: false, isArmed: false).Board;
+        var height = TacticsBearing.Of(TacticsStance.Stand).Height;
+        var place = new TacticsFoothold(12, 2, 15);
+        var body = TacticsBoard.Body(place, height);
+        Check.That(body.From + body.To == place.Spot * 2 + new TacticsSpot(0, height, 0), "body centred on feet");
+        var left = new TacticsBox(new(8, 2, 14), new(11, 6, 16));
+        var right = new TacticsBox(new(13, 2, 14), new(16, 6, 16));
+        Check.That(!body.Touches(left) && !body.Touches(right), "both sides of a passage have the same clearance");
+        Check.That(TacticsBoard.Body(place with { X = 13 }, height).Touches(right), "a step into solid scenery is obstructed");
+        Check.That(board.TryStand(12, Wall - 1, 1, height, out _) && board.TryStand(12, Wall + 3, 1, height, out _),
+            "feet can stand one unit away from either face of the wall");
+        Check.That(!board.TryStand(12, Wall, 1, height, out _) && !board.TryStand(12, Wall + 2, 1, height, out _),
+            "neither face of the wall permits a foot inside it");
+    }
+
+    private static void ReadsWaypointNumbers()
+    {
+        Check.That(TacticsMuster.Numbers("2.0, 0; -1.00 14").SequenceEqual([2, 0, 14]), "a waypoint can be written as a decimal whole number");
+        Check.That(TacticsMuster.Numbers(null).Length == 0, "a missing waypoint list ends the way");
+        try
+        {
+            TacticsMuster.Numbers("2.5");
+            throw new InvalidOperationException("A fractional waypoint must not silently go to another post.");
+        }
+        catch (OverflowException) { }
     }
 
     /// <summary>A fight by turns begins with the first blow, waits for the player, and gives back the points with every round.</summary>
@@ -174,6 +220,109 @@ internal static class SmallRoom
         Check.That(play.TakeHappenings() is [TacticsRefused { Why: TacticsRefusal.NoWay }], "and the soldier says so");
     }
 
+    /// <summary>The class of a weapon says from where on the distance counts.</summary>
+    private static void HitsLessFromAfar()
+    {
+        var play = Begin(locked: false);
+        var (soldier, target) = (play.Soldier(Soldier)!, play.Soldier(Target)!);
+        var mode = soldier.Mode! with { Metres = 60 };
+        int Chance(TacticsArmsMode with, float metres) => TacticsFightRules.ChanceToHit(soldier, target, soldier.Weapon!.Kind.Weapon!, with, new(metres, 1, 0, TacticsBodyPart.Torso));
+        var free = soldier.Perception * TacticsWeaponTable.MetresEachPerception("Short");
+        Check.That(Chance(mode, free) == Chance(mode, free - 2), "what the eyes are good for costs nothing");
+        Check.That(Chance(mode, free) - Chance(mode, free + 5) == 20, "and every metre beyond it four in a hundred");
+        var scoped = mode with { MetresEachPerception = TacticsWeaponTable.MetresEachPerception("Scoped") };
+        Check.That(Chance(scoped, free + 5) == Chance(mode, free), "a scope sees further");
+        var thrown = mode with { Skill = TacticsSkill.Throwing };
+        Check.That(TacticsFightRules.ReachOf(soldier, thrown) == soldier.Sheet[TacticsStat.Strength] * 3, "nobody throws further than they are strong");
+    }
+
+    private static void HidesBehindPeopleAndDarkness()
+    {
+        var play = Begin(locked: false);
+        play.Gate(Door)!.IsOpen = true;
+        var (soldier, target) = (play.Soldier(Soldier)!, play.Soldier(Target)!);
+        var open = play.Fight.ChanceToHit(soldier, target);
+        var bystander = Stand(new(Bystander, new("bystander", "", 2, "Human", "", false, 0, "Dummy", false, soldier.Sheet.Numbers)) { HitPoints = 10 }, 31, 40);
+        var crowded = Begin(locked: false, others: [bystander]);
+        crowded.Gate(Door)!.IsOpen = true;
+        Check.That(open - crowded.Fight.ChanceToHit(crowded.Soldier(Soldier)!, crowded.Soldier(Target)!) == 10, "somebody in the way costs ten in a hundred");
+        var lamp = new TacticsGleam(Chest, target.Spot.Above(10), 6, 1);
+        var dark = Begin(locked: false, brightness: new(0, []));
+        dark.Gate(Door)!.IsOpen = true;
+        var lit = Begin(locked: false, brightness: new(0, [lamp]));
+        lit.Gate(Door)!.IsOpen = true;
+        var (unseen, seen) = (dark.Fight.ChanceToHit(dark.Soldier(Soldier)!, dark.Soldier(Target)!), lit.Fight.ChanceToHit(lit.Soldier(Soldier)!, lit.Soldier(Target)!));
+        Check.That(unseen == 1 && seen > unseen && seen < open, $"a dim target is harder to hit until the minimum chance: {open}, {seen}, {unseen}");
+        // Repeat with enough accuracy to measure the full penalty before the one-percent floor.
+        soldier.Stance = dark.Soldier(Soldier)!.Stance = TacticsStance.Prone;
+        var steady = play.Fight.ChanceToHit(soldier, target);
+        var shaded = dark.Fight.ChanceToHit(dark.Soldier(Soldier)!, dark.Soldier(Target)!);
+        Check.That(steady - shaded == 40 && shaded > 1, $"a shot in darkness costs forty points: {steady}, {shaded}");
+    }
+
+    /// <summary>What bad hits leave behind hinders, goes into a saved game, and passes by itself or with a doctor.</summary>
+    private static void SuffersFromBadHits()
+    {
+        var play = Begin(locked: false);
+        play.Gate(Door)!.IsOpen = true;
+        var (soldier, target) = (play.Soldier(Soldier)!, play.Soldier(Target)!);
+        var whole = play.Fight.ChanceToHit(soldier, target);
+        soldier.Injuries = TacticsInjury.RightArm;
+        Check.That(whole - play.Fight.ChanceToHit(soldier, target) == 20, "with one arm it is harder to aim");
+        soldier.Injuries = TacticsInjury.Arms;
+        Check.That(soldier.Weapon?.Kind.Name != "gun", "without arms nobody holds a gun");
+        soldier.Injuries = TacticsInjury.Legs;
+        play.Command.Choose([soldier]);
+        play.Command.MoveTo(new(31, 1, 20), runs: false);
+        Check.That(soldier.Task is null && play.TakeHappenings().OfType<TacticsRefused>().Single().Why == TacticsRefusal.Crippled, "without legs nobody walks");
+        var kept = play.Save("", []).Write();
+        TacticsWounds.Mend(soldier);
+        play.Restore(TacticsSave.Read(kept));
+        Check.That(play.Soldier(Soldier)!.Injuries == TacticsInjury.Legs, "a saved game remembers it");
+        (soldier.Injuries, soldier.RecoversAt) = (TacticsInjury.KnockedOut | TacticsInjury.LeftArm, play.Seconds + 5);
+        Check.That(!play.Turns.MayAct(soldier), "whoever is out cold does nothing");
+        play.Advance(6);
+        Check.That(soldier.Injuries == TacticsInjury.LeftArm && play.Turns.MayAct(soldier), "they wake up, but the arm needs a doctor");
+        void Batter(TacticsPlay where)
+        {
+            for (var blow = 0; blow < 200; blow++) where.Wounds.Strike(where.Soldier(Target)!, TacticsBodyPart.LeftLeg, where.Soldier(Soldier)!);
+        }
+        Batter(play);
+        Check.That(target.Injuries == TacticsInjury.None, "a dummy has no bones to break");
+        var armed = Begin(locked: false, isArmed: true);
+        Batter(armed);
+        Check.That(armed.Soldier(Target)!.Injuries.HasFlag(TacticsInjury.LeftLeg) && !armed.Soldier(Target)!.IsDead, "a bad hit on a leg breaks it and kills nobody");
+    }
+
+    private static void ChoosesRoundsForABurst()
+    {
+        var play = Begin(locked: false);
+        var soldier = play.Soldier(Soldier)!;
+        var kind = soldier.Weapon!.Kind;
+        var single = kind.Weapon!.Modes[0];
+        var burst = single with { Name = "burst", Rounds = 3 };
+        var gun = new TacticsGear(10, kind with { Weapon = kind.Weapon with { Modes = [single, burst] } }) { Mode = 1 };
+        soldier.Hands[0] = gun;
+        var ball = soldier.Pack.Single();
+        var other = ball.Kind with { Name = "AP rounds", Ammunition = ball.Kind.Ammunition! with { Variant = "AP" } };
+        var one = new TacticsGear(15, other);
+        soldier.Pack.Insert(0, one);
+        soldier.ActionPoints = 6;
+        Check.That(TacticsFight.IsOfUse(soldier, gun) && play.Fight.Reload(soldier), "the later heap can supply a burst");
+        Check.That(gun.Loaded == ball.Kind && gun.Left == 4 && ball.Count == 36 && one.Count == 1 && soldier.ActionPoints == 4, "the burst uses the full heap and spends one reload");
+        gun.Left = 0;
+        gun.Loaded = null;
+        play.Fight.LoadFromPack(soldier, gun);
+        Check.That(gun.Loaded == ball.Kind && gun.Left == 4 && ball.Count == 32, "automatic loading respects the selected mode too");
+        gun.Left = 0;
+        gun.Loaded = null;
+        soldier.Pack.Remove(ball);
+        Check.That(!TacticsFight.IsOfUse(soldier, gun) && play.Fight.Reload(soldier) && gun.Left == 1 && gun.Loaded == other,
+            "a manual partial reload is possible without promising a burst");
+        soldier.Pack.Add(ball);
+        Check.That(!TacticsFight.IsOfUse(soldier, gun) && !play.Fight.Reload(soldier) && gun.Left == 1 && ball.Count == 32, "a magazine never mixes variants");
+    }
+
     private static void ShootsTheTarget()
     {
         var play = Begin(locked: false);
@@ -293,7 +442,7 @@ internal static class SmallRoom
     }
 
     /// <param name="isArmed">Whether the target is somebody who fights back.</param>
-    private static TacticsPlay Begin(bool locked, bool isArmed = false)
+    private static TacticsPlay Begin(bool locked, bool isArmed = false, TacticsSoldier[]? others = null, TacticsBrightness? brightness = null)
     {
         var gate = new TacticsGate(Door, "door", new(new(DoorFrom, 1, Wall), new(DoorTo, 11, Wall + 2)), seenThrough: false, difficulty: 0) { IsLocked = locked };
         var board = new TacticsBoard(Map(), [gate]);
@@ -307,7 +456,7 @@ internal static class SmallRoom
         var target = Stand(new(Target, new("target", "", 2, "Human", "", false, 10, isArmed ? "Aggressive" : "Dummy", false, numbers)) { HitPoints = isArmed ? 200 : new TacticsSheet("", "", 2, "", "", false, 0, "", false, numbers).MostHitPoints }, 31, 50);
         if (isArmed) (target.Hands[0], target.Ahead) = (new(13, gun) { Left = 4, Loaded = rounds }, new(0, 0, -1));
         var chest = new TacticsStore(Chest, "chest", new(50, 1, 10), lies: false) { Items = [new(12, rounds)] };
-        return new(new() { Board = board, Soldiers = [soldier, target], Stores = [chest], Feelings = new(Strangers()) }, new(7));
+        return new(new() { Board = board, Soldiers = [soldier, target, .. others ?? []], Stores = [chest], Feelings = new(Strangers()), Brightness = brightness ?? TacticsBrightness.Daylight }, new(7));
     }
 
     /// <summary>The seven numbers everybody is made of, written as a file has them.</summary>

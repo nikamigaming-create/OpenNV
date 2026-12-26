@@ -28,6 +28,7 @@ internal sealed class TacticsMasonry
     private readonly TacticsFilled _full, _shaped;
 
     internal Dictionary<Piece, TacticsFabric> Fabrics { get; } = [];
+    internal TacticsWallPaint Paint { get; } = new();
 
     /// <param name="stuffs">The numbers of what things are made of.</param>
     internal TacticsMasonry(TacticsPoint size, Dictionary<string, int> stuffs) => (_stuffs, _full, _shaped) = (stuffs, new(size), new(size));
@@ -66,10 +67,12 @@ internal sealed class TacticsMasonry
         foreach (var block in _blocks)
         {
             var work = new TacticsBlockWork(FabricOf(block), block.Placed, block.Picture, block.Row.Thick);
+            var first = work.Fabric.CornerCount;
             var (face, core) = (_stuffs[block.Row.Face], _stuffs[block.Row.Core ?? block.Row.Face]);
             if (block.Row.Shape != TacticsShape.Block) FormOf(block).Build(work.Fabric, block.Placed, block.Picture, face);
             else if (block.IsBroken) new TacticsBreak(work, block.Outline, face, core, block.Row.Core is not null).Build(Hides);
             else BuildWhole(work, block.Row.Profile ?? Straight, face);
+            Paint.On(block.Placed, work.Fabric, first);
         }
     }
 

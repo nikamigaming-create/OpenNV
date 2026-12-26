@@ -62,6 +62,8 @@ internal sealed record TacticsSavedSoldier
     public required bool IsAway { get; init; }
     public required bool IsMoving { get; init; }
     public required int HitPoints { get; init; }
+    public required TacticsInjury Injuries { get; init; }
+    public required double? RecoversAt { get; init; }
     public required float ActionPoints { get; init; }
     public required TacticsTask? Task { get; init; }
     public required IReadOnlyList<TacticsSavedGear> Pack { get; init; }

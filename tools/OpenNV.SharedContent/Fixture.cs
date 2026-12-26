@@ -18,7 +18,9 @@ internal static class Fixture
 {
     internal const string Game = "fallout-1";
 
-    private static readonly string[] People = ["killian", "gizmo", "tandi"], Moves = ["fall_back", "dead_back"], Commands = ["equal", "less", "add", "global_var"], Steps = ["always", "sees", "said", "addObjective", "say", "wait"];
+    // Keep two record-built faces in the small example. Gizmo exercises the sculpt,
+    // including sharing one file between the people and creature descriptions.
+    private static readonly string[] People = ["ian", "gizmo", "katja"], Moves = ["fall_back", "dead_back"], Commands = ["equal", "less", "add", "global_var"], Steps = ["always", "sees", "said", "addObjective", "say", "wait"];
 
     /// <summary>The games that have a fixture.</summary>
     internal static readonly string[] Games = [Game, TacticsSource.Game];
@@ -26,12 +28,12 @@ internal static class Fixture
     private static readonly IContentModule[] Modules =
     [
         new ExcerptModule(new PeopleModule(),
-            Excerpt.Of<DescribedPeople>("described", all => new([.. all.People.Where(person => People.Contains(person.Script))])),
+            Excerpt.Of<DescribedPeople>("described", all => new([.. People.Select(script => all.People.Single(person => person.Script == script))])),
             Excerpt.Of<PeopleMoves>("moves", all => new([.. all.Poses.Where(pose => Moves.Contains(pose.Name))], [.. all.Actions.Where(IsChosen)]))),
         new ExcerptModule(new ItemsModule(),
             Excerpt.Of<WeaponModels>("weapons", all => new([.. all.Weapons.Where(weapon => weapon.Model == "models/props/hunting_rifle.glb")]))),
         new ExcerptModule(new CreaturesModule(),
-            Excerpt.Of<CreatureModels>("models", all => new([.. all.Models.Where(body => body.Model == "models/creatures/jaw_robot.glb")]))),
+            Excerpt.Of<CreatureModels>("models", all => new([all.Models.Single(body => body.Model == "models/creatures/gizmo.glb")]))),
         new ExcerptModule(new TalkModule(),
             Excerpt.Of<CommandBook>("commands", all => new([.. all.Commands.Where(command => Commands.Contains(command.Name))], []))),
         new SampleWorld(),

@@ -2,6 +2,22 @@
   "Schema": "opennv-classic-country-plan/v1",
   "Campaigns": {
     "fallout-1": {
+      "Foundations": {
+        "=own:ruin_picture_house": {"Width": 31, "Depth": 42, "Z": -21},
+        "=own:ruin_tenements": {"Width": 44, "Depth": 18, "Z": -9},
+        "=own:ruin_arcade": {"Width": 52, "Depth": 28, "Z": -14},
+        "=own:ruin_bank": {"Width": 43, "Depth": 25, "Z": -12.5},
+        "=own:ruin_lot_hall": {"Width": 36, "Depth": 26, "Z": -13},
+        "=own:ruin_lot_row": {"Width": 42, "Depth": 15, "Z": -7.5},
+        "=own:ruin_low_block": {"Width": 44, "Depth": 19, "Z": -9.5},
+        "=own:ruin_offices_corner": {"Width": 27, "Depth": 19, "Z": -9.5},
+        "=own:ruin_offices_slab": {"Width": 46, "Depth": 18, "Z": -9},
+        "=own:ruin_warehouse": {"Width": 46, "Depth": 28, "Z": -14},
+        "=own:ruin_tower_art_deco": {"Width": 32, "Depth": 30, "Z": -15},
+        "=own:ruin_tower_frame": {"Width": 35, "Depth": 29, "Z": -14.5},
+        "=own:ruin_tower_glass": {"Width": 35, "Depth": 35, "Z": -17.5},
+        "=own:ruin_tower_fallen": {"Width": 88, "Depth": 22, "Z": -11}
+      },
       "Forms": [
         {"Name": "The surveyor's table", "Kind": "Mesa", "At": [335, 66], "Wide": 62, "High": 34, "Long": 1.5, "Turn": 20, "Steps": 2},
         {"Name": "Postman's gorge", "Kind": "Canyon", "At": [505, 110], "Wide": 26, "High": 12, "Way": [[548, 58], [512, 84], [490, 118], [478, 160]]},

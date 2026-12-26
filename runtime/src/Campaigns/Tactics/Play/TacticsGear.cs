@@ -66,7 +66,12 @@ internal enum TacticsSpread { Straight, Burst, Cone, Radial }
 /// <param name="Metres">How far it reaches.</param>
 /// <param name="Rounds">How many it uses up each time.</param>
 /// <param name="Aimed">Whether one can aim at a part of the body with it.</param>
-internal sealed record TacticsArmsMode(string Name, TacticsSkill Skill, string Movement, float Metres, TacticsSpread Spread, int Rounds, float DamageTimes, bool Aimed, int ActionPoints, int Critical, bool UsedUp);
+internal sealed record TacticsArmsMode(string Name, TacticsSkill Skill, string Movement, float Metres, TacticsSpread Spread, int Rounds, float DamageTimes, bool Aimed, int ActionPoints, int Critical, bool UsedUp)
+{
+    /// <summary>How many metres each point of perception is good for with it before the distance counts against whoever shoots.</summary>
+    [JsonInclude]
+    internal int MetresEachPerception { get; init; } = TacticsWeaponTable.MetresEachPerception("Short");
+}
 
 /// <param name="Family">Such as rifle or knife, by which people hold it.</param>
 /// <param name="Calibre">What it is loaded with. Empty when it needs nothing.</param>

@@ -14,8 +14,14 @@ internal sealed class TacticsLegs(TacticsPlay play)
     /// <param name="nearEnough">How far from it the way may end, in units.</param>
     internal bool Send(TacticsSoldier soldier, TacticsSpot target, float nearEnough, bool runs, TacticsTask? after = null)
     {
+        if (!soldier.CanWalk)
+        {
+            soldier.Task = null;
+            if (soldier.Sheet.Player == TacticsPlay.Human) play.Tell(new TacticsRefused(soldier.Slot, TacticsRefusal.Crippled));
+            return false;
+        }
         // Nobody runs on their knees.
-        runs &= play.Board.TryStand(soldier.Foothold.X, soldier.Foothold.Z, soldier.Foothold.Y, TacticsBearing.Of(TacticsStance.Stand).Height, out _);
+        runs &= play.Board.TryStand(soldier.Foothold.X, soldier.Foothold.Z, soldier.Foothold.Y, soldier.BearingFor(TacticsStance.Stand).Height, out _);
         if (runs) soldier.GetUpToRun();
         var way = play.Ways.Find(soldier.Foothold, target, nearEnough, Needs(soldier));
         if (way is null)
@@ -98,7 +104,7 @@ internal sealed class TacticsLegs(TacticsPlay play)
         soldier.Ahead = steer.Ahead;
         var metres = soldier.MetresPerSecond(steer.Runs && soldier.Stance == TacticsStance.Stand);
         var step = steer.Way * (metres * seconds / TacticsPoint.Metres);
-        soldier.IsMoving = step.Flat > 0 && play.Turns.CanGo(soldier, step.Flat, steer.Runs) && (TryStep(soldier, step) || TryStep(soldier, step with { Z = 0 }) || TryStep(soldier, step with { X = 0 }));
+        soldier.IsMoving = step.Flat > 0 && soldier.CanWalk && play.Turns.CanGo(soldier, step.Flat, steer.Runs) && (TryStep(soldier, step) || TryStep(soldier, step with { Z = 0 }) || TryStep(soldier, step with { X = 0 }));
     }
 
     private bool TryStep(TacticsSoldier soldier, TacticsSpot step)

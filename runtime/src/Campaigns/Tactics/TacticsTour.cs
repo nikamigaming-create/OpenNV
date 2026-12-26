@@ -165,7 +165,7 @@ internal sealed partial class TacticsTour : Node
             Scene?.Windows.Say(_desk.Pieces.Text("quickSave_noFile"));
             return;
         }
-        var save = TacticsGameSave.Read(_saveFile);
+        var save = TacticsGameSave.Read(_saveFile, _content);
         _before = save.Before;
         _journey.Restore(save.Journey);
         if (save.Mission is not { } mission) await ShowMap();

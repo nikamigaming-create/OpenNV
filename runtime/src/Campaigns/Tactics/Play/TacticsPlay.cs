@@ -9,6 +9,7 @@ internal sealed class TacticsStage
     internal required TacticsBoard Board { get; init; }
     internal required IReadOnlyList<TacticsSoldier> Soldiers { get; init; }
     internal required TacticsFeelings Feelings { get; init; }
+    internal TacticsBrightness Brightness { get; init; } = TacticsBrightness.Daylight;
     internal IReadOnlyList<TacticsStore> Stores { get; init; } = [];
     internal IReadOnlyList<TacticsThing> Things { get; init; } = [];
     internal IReadOnlyList<TacticsArea> Areas { get; init; } = [];
@@ -53,6 +54,7 @@ internal sealed class TacticsPlay
         Command = new(this);
         Turns = new(this);
         Growth = new(this);
+        Wounds = new(this);
         _minds = new(this, new(this, Legs, stage.Routes));
         _script = new(this, stage.Rules);
         foreach (var soldier in stage.Soldiers) Ways.Know(soldier.Foothold);
@@ -60,6 +62,7 @@ internal sealed class TacticsPlay
     }
 
     internal TacticsBoard Board => _stage.Board;
+    internal TacticsBrightness Brightness => _stage.Brightness;
     internal TacticsFeelings Feelings => _stage.Feelings;
     internal TacticsStory Story { get; } = new();
     internal TacticsPathfinder Ways { get; }
@@ -71,6 +74,7 @@ internal sealed class TacticsPlay
     internal TacticsSquad Command { get; }
     internal TacticsTurns Turns { get; }
     internal TacticsGrowth Growth { get; }
+    internal TacticsWounds Wounds { get; }
     internal double Seconds { get; private set; }
 
     /// <summary>How much has gone by of the way from the last step to the next one, from nothing to one. Whoever shows people shows them that far between the two.</summary>
@@ -135,9 +139,10 @@ internal sealed class TacticsPlay
         {
             soldier.Before = soldier.Spot;
             if (!soldier.IsHere) continue;
+            Wounds.Recover(soldier);
             if (Turns.MayAct(soldier)) Act(soldier);
             else if (soldier is { IsMoving: true, Task: TacticsWalk last }) Legs.Walk(soldier, last, Tick);
-            _minds.Think(soldier);
+            if (soldier.IsAwake) _minds.Think(soldier);
         }
         Turns.Step();
         _script.Step();

@@ -13,8 +13,8 @@
      "Files": [
       {
        "Path": "people/described.json",
-       "Bytes": 1717,
-       "Sha256": "6442290781a554ec95b21f045e7144c5c4380a70e00ab31f91d3d598f8a2000d",
+       "Bytes": 1568,
+       "Sha256": "20dfdd69dd5db5d4caa327a602d2bf882224d10ac24f8a4a30da116c4c2f17cb",
        "Origin": "authored",
        "Schema": "opennv-shared/people.described/v1.0"
       }
@@ -76,14 +76,14 @@
      "Files": [
       {
        "Path": "creatures/models.json",
-       "Bytes": 1073,
-       "Sha256": "41e688a331156dfc4587f0d349e747e02dc684d3e9b5e3e23ded2f41c2eff365",
+       "Bytes": 7334,
+       "Sha256": "d29ffe33381e6683351b6d5f5f1b004e1c9d6b4ba0f6da7524911ad4a7e27c5a",
        "Origin": "authored",
        "Schema": "opennv-shared/creatures.models/v1.0"
       }
      ],
      "Models": [
-      "creatures/jaw_robot.glb"
+      "creatures/gizmo.glb"
      ],
      "MadeFrom": [],
      "Unsupported": 0
@@ -190,12 +190,6 @@
    "Path": "models/creatures/gizmo.glb",
    "Bytes": 9133416,
    "Sha256": "7cf1a5160e2bddbc58bbe344835bb3c16a9c7a12f9af0e898799f61964d6d69f",
-   "Origin": "authored"
-  },
-  {
-   "Path": "models/creatures/jaw_robot.glb",
-   "Bytes": 192556,
-   "Sha256": "8432bd4c7dd8154c5a9a05ece9374fe9b20870e8f18b48632204089e7e7e91ee",
    "Origin": "authored"
   },
   {

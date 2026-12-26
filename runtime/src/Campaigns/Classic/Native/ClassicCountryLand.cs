@@ -57,7 +57,16 @@ internal sealed partial class ClassicCountryLand : Node3D
         Set("sea", ClassicCountryMap.Sea);
         var water = NativeHold.Keep(new ShaderMaterial { Shader = NativeHold.Keep(new Shader { Code = SeaProgram }) });
         water.SetShaderParameter("waves", assets.Texture("textures/landscape/watersandnv01_n.dds"));
+        // Shore colour and breakers follow the raised terrain, including any local changes to the coast.
+        var level = new byte[map.Heights.Length * sizeof(float)];
+        Buffer.BlockCopy(map.Heights, 0, level, 0, level.Length);
+        using var bed = Image.CreateFromData(map.Width, map.Height, false, Image.Format.Rf, level);
+        water.SetShaderParameter("bed", NativeHold.Keep(ImageTexture.CreateFromImage(bed)));
+        water.SetShaderParameter("east", ClassicCountryMap.East / ClassicCountryMap.Metres);
+        water.SetShaderParameter("south", ClassicCountryMap.South / ClassicCountryMap.Metres);
         var middle = ClassicCountryMap.Ground(new Vector2(map.Width, map.Height) / 2);
+        water.SetShaderParameter("centre", middle);
+        water.SetShaderParameter("sea_level", ClassicCountryMap.Sea);
         AddChild(new MeshInstance3D { Name = "Sea", Mesh = NativeHold.Keep(new PlaneMesh { Size = Vector2.One * 14000, SubdivideDepth = 20, SubdivideWidth = 20 }), Position = new(middle.X, ClassicCountryMap.Sea, middle.Y), MaterialOverride = water, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Layers = ClassicWorldPreview.PresentationLayer });
         Lay(Vector2I.Zero, new Vector2I(map.Width, map.Height) / Cells);
         LayBeyond();
@@ -415,13 +424,37 @@ internal sealed partial class ClassicCountryLand : Node3D
         shader_type spatial;
         render_mode cull_disabled;
         uniform sampler2D waves : filter_linear_mipmap_anisotropic, repeat_enable;
-        varying vec3 place;
-        void vertex() { place = (MODEL_MATRIX * vec4(VERTEX, 1)).xyz; }
+        uniform sampler2D bed : filter_linear, repeat_disable;
+        uniform vec2 east;
+        uniform vec2 south;
+        uniform vec2 centre;
+        uniform float sea_level;
+        varying vec2 sea_position;
+        // The country origin moves when the player crosses into town. Keep the surf in map coordinates.
+        void vertex() { sea_position = VERTEX.xz + centre; }
         void fragment() {
-            vec2 p = place.xz * .045; float far = clamp(length(VERTEX) / 500., 0., 1.);
-            vec3 a = texture(waves, p + TIME * vec2(.011, .006)).rgb, b = texture(waves, p.yx * 1.7 - TIME * vec2(.008, .013)).rgb;
-            NORMAL_MAP = normalize((a + b) * .5); NORMAL_MAP_DEPTH = mix(.9, .25, far);
-            ALBEDO = vec3(.028, .062, .068); ROUGHNESS = .12; METALLIC = 0.; SPECULAR = .6;
+            vec2 cells = vec2(dot(sea_position, east), dot(sea_position, south));
+            vec2 size = vec2(textureSize(bed, 0));
+            float bottom = texture(bed, (cells + .5) / size).r;
+            float outside = length(cells - clamp(cells, vec2(0.), size - 1.));
+            float depth = mix(max(0., sea_level - bottom), 12., smoothstep(0., 25., outside));
+            float distance_fade = smoothstep(65., 650., length(VERTEX));
+            vec2 p = sea_position;
+            vec2 a = texture(waves, p * .039 + TIME * vec2(.011, .006)).rg * 2. - 1.;
+            vec2 b = texture(waves, p.yx * vec2(.022, .09) - TIME * vec2(.008, .013)).gr * 2. - 1.;
+            vec2 swell = texture(waves, p * vec2(.0037, .0015) + TIME * vec2(.0013, .0006)).rg * 2. - 1.;
+            vec2 ripple = texture(waves, p * vec2(.0068,.018) + swell * .08 - TIME * vec2(.003,.002)).rg * 2. - 1.;
+            float crest = sin(dot(p, vec2(.14, .37)) + 3. * ripple.x - TIME * 1.1);
+            vec2 tilt = (a + b) * mix(.44, .16, distance_fade) + ripple * .32 + swell * .18
+                + crest * vec2(.009, .027) * (1. - distance_fade);
+            NORMAL = normalize(mat3(VIEW_MATRIX) * vec3(tilt.x, 1., tilt.y));
+            float surf = (1. - smoothstep(.18, 1.65, depth)) * smoothstep(.15, .98,
+                sin(depth * 7. + TIME * 1.55 + ripple.y * 5.) * .35 + .5 + a.x + b.y);
+            vec3 deep = vec3(.018,.047,.058) * clamp(1. + .9 * swell.y + .44 * ripple.x, .72, 1.28);
+            vec3 shallows = mix(vec3(.157,.143,.094), vec3(.046,.106,.102), smoothstep(.0, 2.3, depth));
+            ALBEDO = mix(mix(shallows, deep, smoothstep(1., 9., depth)), vec3(.46,.47,.39), surf * .61);
+            ROUGHNESS = .26 + .13 * distance_fade + .16 * surf;
+            SPECULAR = .38;
         }
         """;
 }

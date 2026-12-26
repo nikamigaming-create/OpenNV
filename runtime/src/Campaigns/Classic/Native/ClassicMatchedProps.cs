@@ -245,6 +245,9 @@ internal sealed partial class ClassicOwnedWorldAssets
             for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)
             {
                 if (mesh.GetActiveMaterial(surface) is not StandardMaterial3D plain) continue;
+                // A skinned, textured model can carry additional authored colour on the vertices
+                // (skin markings, hair roots and lips). Those are part of its material, not prop shade.
+                if (mesh.Skin is not null && plain.AlbedoTexture is not null && plain.VertexColorUseAsAlbedo) continue;
                 var name = plain.ResourceName.Split('.')[0];
                 if (MatchedRecipe.Value.Finishes?.GetValueOrDefault(name) is not { } finish)
                 {

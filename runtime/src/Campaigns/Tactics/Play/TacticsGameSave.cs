@@ -8,7 +8,7 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Play;
 /// <param name="Mission">Null while they are on the world map.</param>
 internal sealed record TacticsGameSave(int Version, TacticsSavedJourney Before, TacticsSavedJourney Journey, TacticsSave? Mission)
 {
-    internal const int CurrentVersion = 3;
+    internal const int CurrentVersion = 4;
 
     internal void Write(string file)
     {
@@ -19,10 +19,14 @@ internal sealed record TacticsGameSave(int Version, TacticsSavedJourney Before, 
         File.Move(beside, file, overwrite: true);
     }
 
-    internal static TacticsGameSave Read(string file)
+    internal static TacticsGameSave Read(string file, Content.TacticsContent? content = null)
     {
-        var save = JsonSerializer.Deserialize<TacticsGameSave>(File.ReadAllBytes(file), TacticsSave.Options) ?? throw new InvalidDataException("The save is empty.");
-        return save.Version == CurrentVersion ? save : throw new InvalidDataException($"The save has version {save.Version}, and only {CurrentVersion} can be read.");
+        using var document = JsonDocument.Parse(File.ReadAllBytes(file));
+        if (!document.RootElement.TryGetProperty(nameof(Version), out var field) || !field.TryGetInt32(out var version))
+            throw new InvalidDataException("The save has no version.");
+        if (version == 3 && content is not null) return TacticsEarlierSave.Read(document.RootElement, content);
+        if (version != CurrentVersion) throw new InvalidDataException($"Unsupported Tactics save version {version}.");
+        return document.Deserialize<TacticsGameSave>(TacticsSave.Options) ?? throw new InvalidDataException("The save is empty.");
     }
 
     /// <summary>Whether two squads are the same people with the same things.</summary>

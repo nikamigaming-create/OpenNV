@@ -82,6 +82,7 @@ internal sealed class ClassicCountryMap
             if (Washes[cell] > 0) foreach (var place in Places) if (!place.Under) Washes[cell] *= Mathf.SmoothStep(5, 70, Outside(place, new(cell % Width, cell / Width)) * (.45f + 1.1f * Fractal(cell % Width * .05f, cell / Width * .05f, 3, 91)));
         });
         Dig();
+        if (plan?.Foundations is { Count: > 0 } foundations) ClassicFootprint.Grade(this, foundations);
         var around = Soft(Soft(Heights, 9), 9);
         Hollow = [.. around.Zip(Heights, (whole, here) => whole - here)];
     }

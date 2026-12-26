@@ -100,7 +100,7 @@ public sealed partial class ClassicCastAudit : Node3D
             await Settle();
             if (OS.GetEnvironment("OPENNV_CAST_PORTRAIT").Length > 0)
             {
-                await Portrait(speaker, file);
+                await Portrait(body, speaker, file);
                 return speaker.SpeaksWith;
             }
             if (OS.GetEnvironment("OPENNV_CAST_TALK").Length > 0)
@@ -139,6 +139,18 @@ public sealed partial class ClassicCastAudit : Node3D
             .Where(mesh => mesh.IsVisibleInTree() && mesh.Mesh is not null && mesh.Mesh.GetSurfaceCount() > 0).ToArray();
         if (meshes.Length == 0 || !speaker.FacePosition.IsFinite()) throw new InvalidDataException("No visible body or finite face position.");
         var skinned = meshes.Where(mesh => mesh.Skin is not null && mesh.GetNodeOrNull<Skeleton3D>(mesh.Skeleton) is not null).ToArray();
+        var painted = 0;
+        foreach (var mesh in skinned)
+        {
+            for (var i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+            {
+                if (mesh.Mesh.SurfaceGetMaterial(i) is not StandardMaterial3D { VertexColorUseAsAlbedo: true, AlbedoTexture: not null }) continue;
+                if (mesh.GetActiveMaterial(i) is StandardMaterial3D { VertexColorUseAsAlbedo: false })
+                    throw new InvalidDataException($"Skin paint is disabled on {mesh.Name} surface {i}.");
+                painted++;
+            }
+        }
+        if (painted > 0) GD.Print($"OPENNV_CAST_PAINT person={person.Key} surfaces={painted}");
         if (skinned.Length == 0) throw new InvalidDataException("No visible mesh bound to a skeleton.");
         var rigs = skinned.Select(mesh => mesh.GetNode<Skeleton3D>(mesh.Skeleton)).Distinct().ToArray();
         var moving = Motion(body, rigs);
@@ -217,8 +229,12 @@ public sealed partial class ClassicCastAudit : Node3D
         return $"{(walk ? "walk" : "idle")}/{changed}";
     }
 
-    private async Task Portrait(IClassicSpeaker speaker, string file)
+    private async Task Portrait(Node3D body, IClassicSpeaker speaker, string file)
     {
+        var lids = body.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()
+            .Where(mesh => mesh.IsVisibleInTree() && mesh.Mesh is not null)
+            .SelectMany(mesh => new[] { "BlinkLeft", "BlinkRight" }.Select(name => (Mesh: mesh, Index: mesh.FindBlendShapeByName(name))))
+            .Where(row => row.Index >= 0).ToArray();
         var view = ClassicTalkingHead.Of(speaker, speaker.FacePosition + speaker.Facing, _camera)
             ?? throw new InvalidOperationException("The speaker is not visible.");
         view.Size = new Vector2I(776, 400);
@@ -232,6 +248,13 @@ public sealed partial class ClassicCastAudit : Node3D
                 for (var i = 0; i < FramesToAttend; i++)
                 {
                     speaker.AttendTo(view.Eye, .1);
+                    await Settle();
+                }
+                // Let a blink finish before comparing a still to an open-eyed reference.
+                // An eyelid stuck shut remains visible after half a second.
+                for (var wait = 0; wait < 10 && lids.Any(lid => lid.Mesh.GetBlendShapeValue(lid.Index) > .05f); wait++)
+                {
+                    speaker.AttendTo(view.Eye, .05);
                     await Settle();
                 }
                 using var picture = view.GetTexture().GetImage();

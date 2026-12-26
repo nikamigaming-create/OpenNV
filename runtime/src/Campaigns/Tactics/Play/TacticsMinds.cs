@@ -82,6 +82,7 @@ internal sealed class TacticsMinds(TacticsPlay play, TacticsPatrols patrols)
     /// <summary>The enemy they hit best, if the chance is good enough. A defensive sentry only shoots back.</summary>
     private TacticsSoldier? Pick(TacticsSoldier soldier, List<TacticsSoldier> enemies)
     {
+        if (soldier.Weapon is not { } weapon || !TacticsFight.IsOfUse(soldier, weapon)) return null;
         var worth = enemies.Where(enemy => soldier.Sentry == TacticsSentry.Aggressive || soldier.LastAttacker == enemy.Slot);
         var best = worth.Select(enemy => (Enemy: enemy, Chance: play.Fight.ChanceToHit(soldier, enemy))).OrderByDescending(one => one.Chance).FirstOrDefault();
         return best.Chance >= Math.Max(LeastChance(soldier), 1) ? best.Enemy : null;
@@ -105,6 +106,15 @@ internal sealed class TacticsMinds(TacticsPlay play, TacticsPatrols patrols)
         if (enemy.Spot.MetresTo(soldier.Home) <= metres) GoNear(soldier, enemy);
     }
 
+    /// <summary>Goes down on a knee to shoot, unless that hides the enemy.</summary>
+    private void Kneel(TacticsSoldier soldier, TacticsSoldier target)
+    {
+        if (soldier.Stance != TacticsStance.Stand || soldier.IsMoving) return;
+        var standing = play.Fight.ChanceToHit(soldier, target);
+        soldier.Stance = TacticsStance.Crouch;
+        if (play.Fight.ChanceToHit(soldier, target) <= standing || !play.Turns.TryPay(soldier, TacticsTurns.StancePoints)) soldier.Stance = TacticsStance.Stand;
+    }
+
     private void GoNear(TacticsSoldier soldier, TacticsSoldier enemy)
     {
         play.Legs.Send(soldier, enemy.Spot, CloseIn, runs: true);
@@ -112,8 +122,9 @@ internal sealed class TacticsMinds(TacticsPlay play, TacticsPatrols patrols)
         if (soldier.Task is TacticsWalk walk) soldier.Task = walk with { IsOwnIdea = true };
     }
 
-    private static void Attack(TacticsSoldier soldier, TacticsSoldier target)
+    private void Attack(TacticsSoldier soldier, TacticsSoldier target)
     {
+        if (soldier.Sheet.Player != TacticsPlay.Human && soldier.Sheet.TakesCover) Kneel(soldier, target);
         soldier.TakeUp(new TacticsAttack(target.Slot, TacticsBodyPart.Torso, Repeats: false));
     }
 }

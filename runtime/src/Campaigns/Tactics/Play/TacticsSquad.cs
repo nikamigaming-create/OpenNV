@@ -75,7 +75,7 @@ internal sealed class TacticsSquad(TacticsPlay play)
     internal void Steer(TacticsSoldier soldier, TacticsSpot way, TacticsSpot ahead, bool runs)
     {
         if (!soldier.IsHere || !play.Turns.MayAct(soldier) || soldier.Task is TacticsWalk || soldier.Task is not (null or TacticsSteer) && way.Flat == 0) return;
-        if (runs && way.Flat > 0 && play.Board.TryStand(soldier.Foothold.X, soldier.Foothold.Z, soldier.Foothold.Y, TacticsBearing.Of(TacticsStance.Stand).Height, out _)) soldier.GetUpToRun();
+        if (runs && way.Flat > 0 && play.Board.TryStand(soldier.Foothold.X, soldier.Foothold.Z, soldier.Foothold.Y, soldier.BearingFor(TacticsStance.Stand).Height, out _)) soldier.GetUpToRun();
         soldier.Task = new TacticsSteer(way, ahead, runs);
     }
 
@@ -146,7 +146,7 @@ internal sealed class TacticsSquad(TacticsPlay play)
 
     private void TakeStance(TacticsSoldier soldier, TacticsStance stance)
     {
-        if (!play.Board.TryStand(soldier.Foothold.X, soldier.Foothold.Z, soldier.Foothold.Y, TacticsBearing.Of(stance).Height, out _))
+        if (!play.Board.TryStand(soldier.Foothold.X, soldier.Foothold.Z, soldier.Foothold.Y, soldier.BearingFor(stance).Height, out _))
         {
             play.Tell(new TacticsRefused(soldier.Slot, TacticsRefusal.WrongStance));
             return;

@@ -72,6 +72,8 @@ internal sealed class TacticsPatrols(TacticsPlay play, TacticsLegs legs, IReadOn
 
     private bool Send(TacticsSoldier soldier, TacticsSpot target, float metres, bool runs)
     {
+        // Whoever went down on a knee to shoot gets up again.
+        if (soldier.Stance == TacticsStance.Crouch && soldier.Sheet.TakesCover && play.Board.TryStand(soldier.Foothold.X, soldier.Foothold.Z, soldier.Foothold.Y, TacticsBearing.Of(TacticsStance.Stand).Height, out _)) soldier.Stance = TacticsStance.Stand;
         if (!legs.Send(soldier, target, metres / TacticsPoint.Metres, runs)) return false;
         // Whatever they notice on the way comes first.
         if (soldier.Task is TacticsWalk walk) soldier.Task = walk with { IsOwnIdea = true };

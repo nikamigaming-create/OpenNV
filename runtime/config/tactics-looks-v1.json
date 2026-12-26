@@ -393,6 +393,7 @@
   },
   "Acts": {"Kick": 17, "DodgeOne": 13, "DodgeTwo": 13, "FallBack": 20, "FallForward": 21, "GetUpForward": 36, "GetUpBack": 37, "PickUp": 10, "Use": 11, "UseLow": 10},
   "Poses": {
+    "sleep": {"Bones":{"Bip01 NonAccum":[-90,0,0],"Bip01 Spine":[2,0,0],"Bip01 Spine1":[1,0,0],"Bip01 Spine2":[0,0,0],"Bip01 Neck":[-3,24,1],"Bip01 Head":[2,52,3],"Bip01 L Thigh":[2,0,-7],"Bip01 R Thigh":[0,0,4],"Bip01 L Foot":[-51,0,0],"Bip01 R Foot":[-54,0,0],"Bip01 L UpperArm":[-2,3,-4],"Bip01 R UpperArm":[2,-5,6]},"Move":[0,-0.690,0]},
     "lie": {"Bones": {"Bip01 NonAccum": [-84, 0, 0], "Bip01 Spine": [12, 0, 0], "Bip01 Spine1": [12, 0, 0], "Bip01 Spine2": [10, 0, 0], "Bip01 Neck": [10, 0, 0], "Bip01 Head": [32, 0, 0], "Bip01 L Thigh": [0, 0, -12], "Bip01 R Thigh": [0, 0, 14], "Bip01 L Foot": [-50, 0, 0], "Bip01 R Foot": [-50, 0, 0]}, "Move": [0, -0.78, 0]},
     "lie_aiming": {"Bones": {"Bip01 L UpperArm": [50, 0, 0], "Bip01 R UpperArm": [50, 0, 0]}},
     "lie_resting": {"Bones": {"Bip01 L UpperArm": [45, 0, 0], "Bip01 R UpperArm": [45, 0, 0], "Bip01 L Forearm": [85, 0, 0], "Bip01 R Forearm": [85, 0, 0]}},

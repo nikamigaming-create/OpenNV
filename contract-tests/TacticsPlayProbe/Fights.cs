@@ -11,7 +11,8 @@ internal static class Fights
     private static readonly string SavedInBunker = Path.Combine(AppContext.BaseDirectory, "bunker.json");
 
     /// <summary>The first mission of the campaign: the leader of the raiders has to die, and whoever lives has to get back to the exit.</summary>
-    internal static void First(TacticsContent content, TacticsFightMode mode = TacticsFightMode.Continuous)
+    /// <param name="reloads">Whether the player loads a saved game when somebody has died. Without that whoever dies stays dead.</param>
+    internal static void First(TacticsContent content, TacticsFightMode mode = TacticsFightMode.Continuous, bool reloads = true)
     {
         var (won, loads) = (0, 0);
         for (var chance = 1ul; chance <= Tries; chance++)
@@ -25,7 +26,7 @@ internal static class Fights
             journey.Arrive(first, OwnedMissions.PathOf(FirstMission));
             var start = first.Squad.First(soldier => soldier.IsHere).Spot;
             first.Turns.Choose(mode);
-            var tactician = new Tactician(first, Begin);
+            var tactician = new Tactician(first, reloads ? Begin : null);
             var isDead = tactician.Fight(tactician.Nearest, () => tactician.Play.Tagged("Leader").Single().IsDead, patience: 3000);
             Console.WriteLine($"  mission01 {mode} {chance}: the leader is {(isDead ? "dead" : "alive")} after {tactician.Play.Seconds:0} s and {tactician.Loads} loads, {tactician.Killed} killed");
             if (!isDead) tactician.Tell();
@@ -43,7 +44,7 @@ internal static class Fights
             foreach (var unsupported in play.Story.Unsupported) Console.WriteLine($"  not supported: {unsupported}");
         }
         Console.WriteLine($"mission01 {mode}: won {won} of {Tries}, with {loads} saved games loaded on the way");
-        Check.That(won > 0, "the first mission can be won by ordinary orders");
+        Check.That(won > 0 || !reloads, "the first mission can be won by ordinary orders");
     }
 
     /// <summary>After the first mission the squad comes to the bunker, where recruits and goods wait for it and the next mission opens.</summary>
@@ -94,7 +95,7 @@ internal static class Fights
     internal static void Second(TacticsContent content)
     {
         const string Bunker = "core/bunker01", Mission = "core/mission02";
-        var save = TacticsGameSave.Read(SavedInBunker);
+        var save = TacticsGameSave.Read(SavedInBunker, content);
         var journey = new TacticsJourney(content.Campaign, new(content));
         journey.Restore(save.Journey);
         var bunker = OwnedMissions.Begin(content, Bunker, 1, save.Mission!.Squad);

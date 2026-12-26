@@ -5,6 +5,7 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 internal sealed partial class ClassicWorldCamera : Camera3D
 {
     private Vector3 _focus;
+    private Aabb? _frameOnEntry;
     internal Vector3 Focus
     {
         get => _focus;
@@ -113,7 +114,15 @@ internal sealed partial class ClassicWorldCamera : Camera3D
     internal event Action? ToggleRoofs;
     internal void SwitchGrid() => GridDisplay.Cycle();
 
-    public override void _Ready() => UpdateCamera();
+    public override void _Ready()
+    {
+        if (_frameOnEntry is { } bounds)
+        {
+            _frameOnEntry = null;
+            FrameLevel(bounds);
+        }
+        else UpdateCamera();
+    }
 
     public override void _Process(double delta)
     {
@@ -190,6 +199,13 @@ internal sealed partial class ClassicWorldCamera : Camera3D
 
     internal void FrameLevel(Aabb bounds)
     {
+        // A streamed level can be prepared on a worker, with no viewport and no global transform.
+        // Fit it once it has joined the actual window, using that window's aspect ratio.
+        if (!IsInsideTree())
+        {
+            _frameOnEntry = bounds;
+            return;
+        }
         Focus = bounds.GetCenter();
         UpdateCamera();
         // Fit the selected elevation in the current orbit, including its

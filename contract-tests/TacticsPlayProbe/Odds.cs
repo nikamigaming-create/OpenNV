@@ -11,10 +11,12 @@ internal static class Odds
     {
         var squad = play.Squad.ToArray();
         foreach (var soldier in squad) TacticsFight.Arm(soldier);
+        var light = play.Soldiers.Where(soldier => soldier.IsHere).Select(soldier => play.Brightness.At(soldier.Spot.Above(4), play)).Order().ToArray();
+        Console.WriteLine($"light {play.Brightness.Everywhere:0.00} everywhere and {play.Brightness.Gleams.Count} lamps; people stand in {light[0]:0.00}, {light[light.Length / 2]:0.00} and {light[^1]:0.00}; {play.Soldiers.Count(soldier => soldier.Sheet.TakesCover)} take cover");
         var enemies = play.Soldiers.Where(other => play.AreEnemies(squad[0], other)).DistinctBy(other => (other.Sheet.MostHitPoints, other.Weapon?.Kind.Name, other.ArmorClass)).ToArray();
         foreach (var somebody in squad.Concat(enemies))
         {
-            Console.WriteLine($"{somebody.Sheet.Name} {somebody.Slot}: {somebody.HitPoints} hit points, armour {somebody.Armour?.Kind.Name ?? "none"}, class {somebody.ArmorClass}, threshold {somebody.ThresholdAgainst(TacticsHarm.Normal)}, resistance {somebody.ResistAgainst(TacticsHarm.Normal)}, {somebody.Sheet.MostActionPoints} points, sight {10 + 4 * somebody.Sheet[TacticsStat.Perception]} m");
+            Console.WriteLine($"{somebody.Sheet.Name} {somebody.Slot}: {somebody.HitPoints} hit points, armour {somebody.Armour?.Kind.Name ?? "none"}, class {somebody.ArmorClass}, threshold {somebody.ThresholdAgainst(TacticsHarm.Normal)}, resistance {somebody.ResistAgainst(TacticsHarm.Normal)}, {somebody.Sheet.MostActionPoints} points, perception {somebody.Perception}");
             foreach (var other in squad.Contains(somebody) ? enemies : squad) Duel(somebody, other);
         }
     }

@@ -38,7 +38,7 @@ public sealed partial class ClassicLandAudit
         {
             var clock = Stopwatch.StartNew();
             country.Anchor(square.Middle, Vector3.Zero);
-            towns.Raise(square);
+            await towns.Raise(square);
             var (ground, findings) = await Scan(country, towns, square);
             var scanned = clock.ElapsedMilliseconds;
             using (var sheet = await Sheet(country, pictures, square, ground, findings)) Save(sheet, folder, Called(square) + ".jpg");

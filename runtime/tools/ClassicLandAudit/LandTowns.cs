@@ -20,13 +20,13 @@ internal sealed class LandTowns(Node3D scene, ClassicCountry country, ClassicMap
     internal IReadOnlyDictionary<ClassicCountryPlace, ClassicWorldPreview> Whole => _whole;
 
     /// <summary>Has every town that reaches into a square stand there whole, on the land as it lies in the scene now.</summary>
-    internal void Raise(LandSquare square)
+    internal async Task Raise(LandSquare square)
     {
         var wanted = country.Map.Places.Where(place => !place.Under && !place.AtSea && !_unfit.Contains(place) && square.Meets(place)).ToArray();
         var missing = wanted.Where(place => !_whole.ContainsKey(place)).ToArray();
         var spare = _whole.Keys.Except(wanted).OrderByDescending(place => place.At.DistanceTo(square.Middle)).ToArray();
         foreach (var place in spare.Take(_whole.Count + missing.Length - Most)) Drop(place);
-        foreach (var place in missing) Build(place);
+        foreach (var place in missing) await Build(place);
         foreach (var (place, town) in _whole)
         {
             var ground = ClassicCountryMap.Ground(place.At);
@@ -43,16 +43,16 @@ internal sealed class LandTowns(Node3D scene, ClassicCountry country, ClassicMap
         town.Free();
     }
 
-    private void Build(ClassicCountryPlace place)
+    private async Task Build(ClassicCountryPlace place)
     {
         try
         {
             var entrance = place.Ways[0].Resolve(catalog);
             var work = Task.Factory.StartNew(() => ClassicWorldPreview.BuildAside(false, catalog, entrance.MapPath, entrance.Elevation, assets, CancellationToken.None),
                 CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-            // The other thread waits for the renderer now and then, which only this one can serve.
-            while (!work.IsCompleted) RenderingServer.ForceSync();
-            var town = work.GetAwaiter().GetResult() ?? throw new InvalidOperationException("The town was given up.");
+            // The loader can request resources which finish on the main thread. RenderingServer
+            // synchronisation alone does not dispatch those tasks. Give the scene tree its frames.
+            var town = await work ?? throw new InvalidOperationException("The town was given up.");
             if (!town.Outdoors)
             {
                 town.Discard();

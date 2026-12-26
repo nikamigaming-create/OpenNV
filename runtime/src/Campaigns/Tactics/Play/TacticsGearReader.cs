@@ -49,7 +49,10 @@ internal sealed class TacticsGearReader
     {
         var spread = Enum.TryParse<TacticsSpread>(mode.Spread, true, out var wide) ? wide : TacticsSpread.Straight;
         return new(mode.Name ?? "", mode.Skill is { } skill ? SkillOf(skill) : TacticsSkill.SmallGuns, mode.Movement ?? "Single", mode.Range ?? TacticsWeaponTable.ArmsLengthMetres, spread, mode.AmmoUse ?? 0,
-            mode.DamageFactor ?? 1, mode.CanAim, TacticsWeaponTable.ActionPoints(mode.Cost ?? ""), mode.CriticalChance ?? 0, mode.UsesItUp);
+            mode.DamageFactor ?? 1, mode.CanAim, TacticsWeaponTable.ActionPoints(mode.Cost ?? ""), mode.CriticalChance ?? 0, mode.UsesItUp)
+        {
+            MetresEachPerception = TacticsWeaponTable.MetresEachPerception(mode.RangeClass ?? ""),
+        };
     }
 
     private static TacticsSkill SkillOf(string name) => Enum.Parse<TacticsSkill>(name, ignoreCase: true);

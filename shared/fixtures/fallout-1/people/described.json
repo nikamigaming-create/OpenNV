@@ -2,58 +2,28 @@
  "Schema": "opennv-shared/people.described/v1.0",
  "People": [
   {
-   "Id": "fallout-1/person/tandi",
-   "Script": "tandi",
-   "Who": "Tandi at sixteen, bored and brave",
-   "Female": true,
-   "Age": "young",
-   "Height": 0.96,
-   "Shoulders": 1,
-   "Waist": 0.94,
-   "Years": 17,
-   "Features": {
-    "SkinEven": 2,
-    "SkinLight": -3,
-    "EyesLarge": 3,
-    "LipsFull": 2
-   },
-   "Wears": [
-    "OutfitMemphisKid"
-   ],
-   "Voice": {
-    "Like": "button",
-    "Depth": "middling",
-    "Age": "in the teens",
-    "Pace": "brisk",
-    "Accent": "Western American",
-    "Manner": "bored, bold, teasing"
-   }
-  },
-  {
-   "Id": "fallout-1/person/killian",
-   "Script": "killian",
-   "Who": "Killian Darkwater, mayor and shopkeeper, sandy hair on end and a hard-worn face",
+   "Id": "fallout-1/person/ian",
+   "Script": "ian",
+   "Who": "Ian, a caravan guard between jobs, dark hair and a leather jacket",
    "Female": false,
    "Age": "adult",
    "Height": 1,
-   "Shoulders": 1.06,
+   "Shoulders": 1,
    "Waist": 1,
    "Features": {
-    "JawWide": 2,
-    "Stubble": 4,
-    "CheekLines": 2,
-    "SkinLight": -2
+    "Stubble": 5,
+    "JawWide": 2
    },
    "Wears": [
-    "OutfitRepublican02"
+    "OutfitKings"
    ],
    "Voice": {
-    "Like": "flint",
-    "Depth": "low",
+    "Like": "silt",
+    "Depth": "middling",
     "Age": "grown",
-    "Pace": "brisk",
+    "Pace": "even",
     "Accent": "Western American",
-    "Manner": "dry, fair, unafraid"
+    "Manner": "dry, dependable"
    }
   },
   {
@@ -77,6 +47,30 @@
     "Pace": "slow",
     "Accent": "Western American",
     "Manner": "wheezing, greedy, contemptuous"
+   }
+  },
+  {
+   "Id": "fallout-1/person/katja",
+   "Script": "katja",
+   "Who": "Katja, who grew up on the street and picks locks",
+   "Female": true,
+   "Age": "young",
+   "Height": 1,
+   "Shoulders": 1,
+   "Waist": 1,
+   "Features": {
+    "EyesLarge": 2
+   },
+   "Wears": [
+    "OutfitMerc05"
+   ],
+   "Voice": {
+    "Like": "bramble",
+    "Depth": "middling",
+    "Age": "young",
+    "Pace": "brisk",
+    "Accent": "Western American",
+    "Manner": "street-quick, flirting"
    }
   }
  ]

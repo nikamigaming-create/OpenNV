@@ -24,6 +24,7 @@ internal sealed class TacticsSceneryTable
     {
         Rows = rows;
         Know(rows.Hidden, Hidden);
+        if (rows.WallPaint is { } paint) Know(paint.Tiles, paint);
         foreach (var row in rows.Missing) Know(row.Tiles, row);
         foreach (var row in rows.Things) Know(row.Tiles, row);
         foreach (var row in rows.Grounds) Know(row.Tiles, row);

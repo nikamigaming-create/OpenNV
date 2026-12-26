@@ -6,7 +6,8 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Play;
 
 /// <summary>Calls up everybody and everything a mission holds, as they stand when it begins.</summary>
 /// <param name="fist">The plain punch of whoever has learned no better one.</param>
-internal sealed class TacticsMuster(TacticsMissionContent mission, TacticsBoard board, Content.TacticsItem fist)
+/// <param name="underSky">Whether it is open land and not a set of rooms.</param>
+internal sealed class TacticsMuster(TacticsMissionContent mission, TacticsBoard board, Content.TacticsItem fist, bool underSky)
 {
     internal const string PlainPunch = "entities/weapons/punches/punchversion0.ent";
 
@@ -34,6 +35,7 @@ internal sealed class TacticsMuster(TacticsMissionContent mission, TacticsBoard 
         Commands = Commands(),
         Areas = mission.File.Zones.Select(TacticsArea.Of).ToArray(),
         Feelings = new(mission.File),
+        Brightness = TacticsBrightness.Of(mission, underSky),
         Speeches = mission.File.Speeches,
         Rules = mission.Rules,
     }, new(chance));
@@ -80,7 +82,17 @@ internal sealed class TacticsMuster(TacticsMissionContent mission, TacticsBoard 
     private void Place(TacticsSoldier soldier, TacticsStand stand)
     {
         var place = Spot(stand.Place);
-        if (!board.TryLand(place, soldier.Bearing.Height, out var foothold))
+        var fits = board.TryLand(place, soldier.Bearing.Height, out var foothold);
+        // Sleeping can also mean an idle sentry. Only put them flat if the mission starts them
+        // under a low ceiling with room for a resting body at the original position.
+        if (!fits && soldier.IsHere && soldier.Sleeps && board.TryLand(place, TacticsBearing.Rest.Height, out var bed)
+            && bed.Y == (int)MathF.Round(place.Y))
+        {
+            soldier.Stance = TacticsStance.Prone;
+            foothold = bed;
+            fits = true;
+        }
+        if (!fits)
         {
             // Some people sit in or lean on things. They stay there until they are told to go.
             foothold = new((int)MathF.Round(place.X), (int)MathF.Round(place.Y), (int)MathF.Round(place.Z));
@@ -147,9 +159,11 @@ internal sealed class TacticsMuster(TacticsMissionContent mission, TacticsBoard 
         return routes;
     }
 
-    /// <summary>Less than nothing means that the way ends.</summary>
-    private static int[] Numbers(string? written) =>
-        (written ?? "").Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries).Select(number => int.Parse(number, CultureInfo.InvariantCulture)).Where(number => number >= 0).ToArray();
+    /// <summary>Some missions write a whole index with a decimal point. Negative indices end the route.</summary>
+    internal static int[] Numbers(string? written) =>
+        (written ?? "").Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(number => int.Parse(number, NumberStyles.Integer | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture))
+            .Where(number => number >= 0).ToArray();
 
     private Dictionary<int, TacticsCommand> Commands()
     {

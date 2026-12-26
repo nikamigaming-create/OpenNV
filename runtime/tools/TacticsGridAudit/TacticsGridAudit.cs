@@ -11,7 +11,8 @@ namespace OpenNV.Runtime.Tools;
 /// <summary>
 /// Cuts a mission of an owned Fallout Tactics into sectors and photographs each: as the game painted it, as it is now from the same side, and as
 /// somebody sees it who stands there. The three lie beside each other in one picture. A table lists the sectors for whoever judges them.
-/// Arguments: install folder, New Vegas data folder, mission, folder for pictures, and then the sectors as COLUMN,ROW. Without any, all of them.
+/// Arguments: install folder, New Vegas data folder, mission, folder for pictures, and then the sectors as COLUMN,ROW.
+/// Without any, all of them. "paint" photographs the writing on the actual walls instead.
 /// </summary>
 public sealed partial class TacticsGridAudit : Node3D
 {
@@ -38,11 +39,15 @@ public sealed partial class TacticsGridAudit : Node3D
             var content = new TacticsContent(install);
             using var maker = new TacticsBodyMaker(content, arguments[1]);
             var file = content.Mission(mission).File;
-            Furnish(install, file, maker);
-            _sight = new(file.Map);
-            var sectors = arguments.Length > 4 ? arguments[4..].Select(Sector) : _sight.Sectors(Side);
-            foreach (var sector in sectors) await Photograph(sector, folder);
-            File.WriteAllLines(Path.Combine(folder, "sectors.csv"), _rows.Prepend("sector,frame ms,draws"));
+            var paint = Furnish(install, file, maker);
+            if (arguments.ElementAtOrDefault(4) == "paint") await Paint(paint, folder);
+            else
+            {
+                _sight = new(file.Map);
+                var sectors = arguments.Length > 4 ? arguments[4..].Select(Sector) : _sight.Sectors(Side);
+                foreach (var sector in sectors) await Photograph(sector, folder);
+                File.WriteAllLines(Path.Combine(folder, "sectors.csv"), _rows.Prepend("sector,frame ms,draws,stood,eye x,eye y,eye z"));
+            }
             foreach (var what in maker.StillMissing) GD.Print($"TACTICS_GRID_MISSING {what}");
             GD.Print("TACTICS_GRID_PASS");
             GetTree().Quit();
@@ -52,6 +57,12 @@ public sealed partial class TacticsGridAudit : Node3D
             GD.PushError($"TACTICS_GRID_FAILED {error}");
             GetTree().Quit(1);
         }
+        finally
+        {
+            // Swap deliberately leaves one representation off the tree. On failure this can be either one.
+            foreach (var node in new Node?[] { _painted, _made, _camera })
+                if (node is not null && GodotObject.IsInstanceValid(node) && node.GetParent() is null) node.Free();
+        }
     }
 
     private static Vector2I Sector(string word)
@@ -60,12 +71,13 @@ public sealed partial class TacticsGridAudit : Node3D
         return new(int.Parse(parts[0], CultureInfo.InvariantCulture), int.Parse(parts[1], CultureInfo.InvariantCulture));
     }
 
-    private void Furnish(TacticsInstall install, TacticsMission mission, TacticsBodyMaker maker)
+    private TacticsWallPaint Furnish(TacticsInstall install, TacticsMission mission, TacticsBodyMaker maker)
     {
         var table = TacticsSceneryTable.Read(Godot.FileAccess.GetFileAsBytes("res://" + TacticsSceneryTable.Path));
         var began = Time.GetTicksMsec();
         _painted = new(TacticsWorld.Prepare(install, mission, null));
-        _made = new(TacticsWorld.Prepare(install, mission, table));
+        var scene = TacticsWorld.Prepare(install, mission, table);
+        _made = new(scene);
         GD.Print($"TACTICS_GRID_READ {Time.GetTicksMsec() - began} ms");
         AddChild(_camera);
         AddChild(_made);
@@ -76,6 +88,29 @@ public sealed partial class TacticsGridAudit : Node3D
             if (Time.GetTicksMsec() - start > 100) GD.Print($"TACTICS_GRID_SLOW_STEP {Time.GetTicksMsec() - start} ms");
         }
         GD.Print($"TACTICS_GRID_FURNISHED {Time.GetTicksMsec() - began} ms");
+        return scene.Scenery!.Masonry.Paint;
+    }
+
+    private async Task Paint(TacticsWallPaint paint, string folder)
+    {
+        _made.Show(false, null);
+        _made.ShowSky(true);
+        var number = 0;
+        foreach (var mark in paint.Marks)
+        {
+            if (!paint.Has(mark.Placed)) continue;
+            var bounds = new Aabb(mark.Surface.Corners[0], Vector3.Zero);
+            foreach (var vertex in mark.Surface.Corners) bounds = bounds.Expand(vertex);
+            var normal = mark.Surface.Normals[0];
+            var distance = Math.Max(1.5f, bounds.Size.Length() * 1.3f);
+            var target = bounds.GetCenter();
+            _camera.Fov = 55;
+            _camera.LookAtFromPosition(target + distance * normal.Rotated(Vector3.Up, .21f), target);
+            using var view = await Shot();
+            if (view.SaveJpg(Path.Combine(folder, $"mark-{++number:00}.jpg"), .92f) != Error.Ok) throw new IOException("The picture could not be written.");
+            GD.Print($"TACTICS_GRID_MARK {number} tile={mark.Placed.Tile} at={mark.Placed.From} triangles={mark.Surface.Corners.Count / 3}");
+        }
+        GD.Print($"TACTICS_GRID_PAINT {number}/{paint.Marks.Count()}");
     }
 
     private async Task Photograph(Vector2I sector, string folder)
@@ -87,14 +122,17 @@ public sealed partial class TacticsGridAudit : Node3D
         // Houses are cut open a little above whoever would stand there.
         var cut = middle.Y + 2.6f;
         Swap(_painted, _made);
+        _painted.ShowSky(false);
         _painted.Show(true, cut);
         using var original = await Shot();
         Swap(_made, _painted);
+        _made.ShowSky(false);
         _made.Show(true, cut);
         using var above = await Shot();
         _made.Show(false, null);
         _made.ShowSky(true);
-        var (eye, way) = _sight.Best(new Rect2(new Vector2(sector.X, sector.Y) * Side, Vector2.One * Side), EyeHeight);
+        var (eye, way, stood) = _sight.Best(new Rect2(new Vector2(sector.X, sector.Y) * Side, Vector2.One * Side), EyeHeight);
+        if (!stood) GD.Print($"TACTICS_GRID_NO_FOOTHOLD {sector}");
         eye = _made.Ground(eye - Vector3.Up * EyeHeight) + Vector3.Up * EyeHeight;
         _camera.Fov = 60;
         _camera.LookAtFromPosition(eye, eye + way + Vector3.Down * .08f);
@@ -107,7 +145,7 @@ public sealed partial class TacticsGridAudit : Node3D
         for (var one = 0; one < three.Length; one++) all.BlitRect(three[one], new(Vector2I.Zero, View), new(View.X * one, 0));
         all.Resize(View.X * 3 * 3 / 4, View.Y * 3 / 4, Image.Interpolation.Lanczos);
         if (all.SaveJpg(Path.Combine(folder, $"{sector.X:00}-{sector.Y:00}.jpg"), .88f) != Error.Ok) throw new IOException("The picture could not be written.");
-        _rows.Add(string.Create(CultureInfo.InvariantCulture, $"{sector.X:00}-{sector.Y:00},{took:f1},{Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)}"));
+        _rows.Add(string.Create(CultureInfo.InvariantCulture, $"{sector.X:00}-{sector.Y:00},{took:f1},{Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)},{stood},{eye.X:f2},{eye.Y:f2},{eye.Z:f2}"));
     }
 
     private void Swap(TacticsWorld shown, TacticsWorld hidden)

@@ -15,6 +15,7 @@ internal sealed class TacticsChronicle(TacticsSetup setup)
     internal TacticsTold? Of(TacticsPlay play, TacticsHappening happening) => happening switch
     {
         TacticsAttacked attack => OfAttack(play, attack),
+        TacticsInjured hurt => new("", Text("combat", hurt.Injury.HasFlag(TacticsInjury.KnockedOut) ? "POPUP_knockOut" : $"POPUP_injury{hurt.Part}"), hurt.Soldier),
         TacticsBlasted blast => new(Reason("log_tookDamage", ("thing", NameOf(play, blast.Target)), ("amount", blast.Harm.ToString())), $"<Cr>-{blast.Harm}", blast.Target),
         TacticsDied died => new(Filled(Text("combat", "ExtraHumanoidDeath"), ("person", NameOf(play, died.Soldier)))),
         // What the others mutter to themselves is not for the player.
@@ -62,6 +63,7 @@ internal sealed class TacticsChronicle(TacticsSetup setup)
         TacticsRefusal.TooHeavy => "tooHeavy",
         TacticsRefusal.NoKit => "healRequiresFirstAid",
         TacticsRefusal.NoPoints => "badAP",
+        TacticsRefusal.Crippled => "legBroken",
         _ => "cannotDoThat",
     };
 

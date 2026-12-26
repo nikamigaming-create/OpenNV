@@ -29,7 +29,7 @@ internal sealed record TacticsSetup(string Name, TacticsContent Content, Tactics
     {
         // The doors of an earlier try stand as they were left.
         var board = new TacticsBoard(Mission.File.Map, TacticsGate.All(Content.Install, Mission.File.Entities));
-        var muster = new TacticsMuster(Mission, board, Content.Item(TacticsMuster.PlainPunch));
+        var muster = new TacticsMuster(Mission, board, Content.Item(TacticsMuster.PlainPunch), World.UnderSky);
         var play = muster.Begin(chance, Squad);
         foreach (var what in muster.Missing) missing(what);
         return play;

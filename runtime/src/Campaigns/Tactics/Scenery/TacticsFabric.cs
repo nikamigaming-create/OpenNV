@@ -13,6 +13,9 @@ internal sealed class TacticsFabric
     private readonly List<int> _corners = [];
 
     internal bool IsEmpty => _corners.Count == 0;
+    internal int CornerCount => _corners.Count;
+    internal Vector3 Position(int corner) => _points[_corners[corner]];
+    internal Vector3 Normal(int corner) => _normals[_corners[corner]];
 
     /// <param name="dot">Where the painted picture shows this place.</param>
     /// <param name="stuff">The number of what it is made of.</param>

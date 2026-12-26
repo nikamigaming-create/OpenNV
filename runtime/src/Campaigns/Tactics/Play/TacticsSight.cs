@@ -23,7 +23,7 @@ internal sealed class TacticsSight(TacticsBoard board)
 
     private static float Metres(TacticsSoldier one, TacticsSoldier other)
     {
-        var metres = LeastMetres + MetresEachPerception * one.Sheet[TacticsStat.Perception];
+        var metres = LeastMetres + MetresEachPerception * one.Perception;
         var way = other.Spot - one.Spot;
         if (way.X * one.Ahead.X + way.Z * one.Ahead.Z < 0) metres *= Behind;
         metres *= other.Stance switch { TacticsStance.Prone => Lying, TacticsStance.Crouch => Crouching, _ => 1 };

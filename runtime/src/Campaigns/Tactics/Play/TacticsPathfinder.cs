@@ -6,7 +6,7 @@ internal sealed record TacticsWalkerNeeds(int Height, Func<TacticsGate, bool> Ca
 /// <summary>Finds the shortest way over the ground, up and down ladders and through doors.</summary>
 internal sealed class TacticsPathfinder
 {
-    // Half a metre at a time. People are three units wide, so no wall is thin enough to be stepped over.
+    // Half a metre at a time, the width of a person's two-unit footprint.
     private const int Stride = 2;
     // Opening a door takes as long as walking two metres.
     private const float DoorCost = 8;
@@ -50,7 +50,8 @@ internal sealed class TacticsPathfinder
     internal List<TacticsFoothold>? Find(TacticsFoothold from, TacticsSpot to, float nearEnough, TacticsWalkerNeeds needs)
     {
         var near = Math.Max(nearEnough, Stride);
-        if (!_rooms.MayReach(from, to, (int)MathF.Ceiling(near), needs.CanOpen)) return null;
+        // The room index is made for a crawling person. Smaller animals can pass through lower gaps.
+        if (needs.Height >= TacticsBearing.Of(TacticsStance.Prone).Height && !_rooms.MayReach(from, to, (int)MathF.Ceiling(near), needs.CanOpen)) return null;
         var open = new PriorityQueue<Step, float>();
         var best = new Dictionary<TacticsFoothold, float> { [from] = 0 };
         var nearest = new Step(from, null, 0);

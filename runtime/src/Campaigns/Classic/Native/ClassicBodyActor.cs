@@ -111,7 +111,7 @@ internal sealed partial class ClassicPlayerBody
         return turn;
     }
 
-    private Vector3 ShiftIn(string? pose) => pose is not null ? Known(pose).Shift : Gait == ClassicGait.Lie ? Known("lie").Shift : _stance?.Shift ?? Vector3.Zero;
+    private Vector3 ShiftIn(string? pose) => pose is not null ? Known(pose).Shift : Gait == ClassicGait.Lie ? (RestingPose ?? Known("lie")).Shift : _stance?.Shift ?? Vector3.Zero;
 
     private ClassicBodyPose Known(string name) => _poses.TryGetValue(name, out var pose) ? pose : throw new InvalidDataException("Unknown body pose: " + name);
 

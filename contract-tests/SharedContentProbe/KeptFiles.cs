@@ -13,6 +13,11 @@ internal static class KeptFiles
         Expect.None(SchemaFiles.Drift(Path.Combine(Shared, "schemas")), "Run the command schemas");
         var today = scratch.Folder();
         OpenNV.SharedContent.Fixture.Write(OurRepository.Root, today);
+        var sample = ExportManifest.Read(Path.Combine(today, OpenNV.SharedContent.Fixture.Game));
+        var users = sample.Modules.Where(module => module.Parts.Any(part => part.Models.Contains("creatures/gizmo.glb")));
+        Expect.That(users.Select(module => module.Name).Order().SequenceEqual(["creatures", "people"])
+            && sample.Models.Count(file => file.Path == "models/creatures/gizmo.glb") == 1,
+            "The same sculpt used by two modules should be written only once.");
         foreach (var game in OpenNV.SharedContent.Fixture.Games)
         {
             var kept = Path.Combine(Shared, "fixtures", game);

@@ -48,9 +48,9 @@ internal sealed class TacticsTurns(TacticsPlay play)
     /// <summary>Whether nothing goes on until the player gives an order.</summary>
     internal bool Waits => IsPlayers && Active.All(IsIdle) && !play.Soldiers.Any(soldier => soldier.IsMoving);
 
-    private IEnumerable<TacticsSoldier> Active => _order[_at].Select(slot => play.Soldier(slot)!).Where(soldier => soldier.IsHere);
+    private IEnumerable<TacticsSoldier> Active => _order[_at].Select(slot => play.Soldier(slot)!).Where(soldier => soldier is { IsHere: true, IsAwake: true });
 
-    internal bool MayAct(TacticsSoldier soldier) => !IsOn || _order[_at].Contains(soldier.Slot) && !_watchers.Contains(soldier.Slot);
+    internal bool MayAct(TacticsSoldier soldier) => soldier.IsAwake && (!IsOn || _order[_at].Contains(soldier.Slot) && !_watchers.Contains(soldier.Slot));
 
     internal bool IsWatching(TacticsSoldier soldier) => _watchers.Contains(soldier.Slot);
 
@@ -146,7 +146,7 @@ internal sealed class TacticsTurns(TacticsPlay play)
     internal void Step()
     {
         if (!IsOn) return;
-        foreach (var watcher in _watchers.Select(slot => play.Soldier(slot)!).Where(watcher => watcher.IsHere).ToArray()) Interrupt(watcher);
+        foreach (var watcher in _watchers.Select(slot => play.Soldier(slot)!).Where(watcher => watcher is { IsHere: true, IsAwake: true }).ToArray()) Interrupt(watcher);
         var isOver = true;
         foreach (var soldier in Active.ToArray())
         {

@@ -14,7 +14,7 @@ internal sealed class TacticsSurface
 }
 
 /// <summary>How a tile is shown: as a box with holes in it, as a box without any, or as an upright card.</summary>
-internal enum TacticsLook { Holed, Whole, Card }
+internal enum TacticsLook { Holed, Whole, Card, WallPaint }
 
 /// <summary>
 /// Turns the scenery of a mission into solid shapes. The game paints every tile from one fixed direction, so its picture is laid back
@@ -32,18 +32,27 @@ internal sealed class TacticsWorldShape
     internal Dictionary<Piece, TacticsSurface> Surfaces { get; } = [];
 
     /// <param name="isPainted">Whether a tile is shown by its picture. All others have a better body.</param>
-    internal TacticsWorldShape(TacticsMap map, TacticsGround ground, IReadOnlyDictionary<int, TacticsTile> tiles, IReadOnlyDictionary<int, TacticsSheetPlace> places, Func<int, bool> isPainted)
+    internal TacticsWorldShape(TacticsMap map, TacticsGround ground, IReadOnlyDictionary<int, TacticsTile> tiles, IReadOnlyDictionary<int, TacticsSheetPlace> places, Func<TacticsPlacement, bool> isPainted)
     {
         var looks = tiles.ToDictionary(row => row.Key, row => LookOf(row.Value));
         foreach (var placed in map.Placements)
         {
-            if (placed.Traits.HasFlag(TacticsTraits.Invisible) || !places.TryGetValue(placed.Tile, out var place) || !isPainted(placed.Tile)) continue;
+            if (placed.Traits.HasFlag(TacticsTraits.Invisible) || !places.TryGetValue(placed.Tile, out var place) || !isPainted(placed)) continue;
             var look = looks[placed.Tile];
             var surface = SurfaceAt(placed, place.Sheet, look);
             if (look == TacticsLook.Card) AddCard(surface, placed, place);
             else AddBox(surface, placed, place);
         }
-        foreach (var bank in ground.Banks().Where(bank => isPainted(bank.Floor.Tile))) AddBank(bank, places[bank.Floor.Tile]);
+        foreach (var bank in ground.Banks().Where(bank => isPainted(bank.Floor))) AddBank(bank, places[bank.Floor.Tile]);
+    }
+
+    internal void Paint(Scenery.TacticsWallPaint.Mark mark)
+    {
+        if (mark.Surface.Corners.Count == 0) return;
+        var surface = SurfaceAt(mark.Placed, mark.Sheet, TacticsLook.WallPaint);
+        surface.Corners.AddRange(mark.Surface.Corners);
+        surface.Normals.AddRange(mark.Surface.Normals);
+        surface.Dots.AddRange(mark.Surface.Dots);
     }
 
     /// <summary>The game's Z axis points the other way than Godot's.</summary>

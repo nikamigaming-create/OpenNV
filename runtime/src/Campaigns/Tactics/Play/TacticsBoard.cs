@@ -13,7 +13,8 @@ internal sealed class TacticsBoard
 {
     // Half a metre up or down is a step. People drop a metre without being told to jump.
     internal const int Step = 2, Drop = 4;
-    // People are three units wide and deep.
+    // Foot positions are coordinates, not cell indices. A reach of one extends one unit on each
+    // side of the foot, up to but not into the next column, just like TacticsBox and map placements.
     private const int Reach = 1;
 
     private readonly TacticsSolids _solids;
@@ -40,8 +41,8 @@ internal sealed class TacticsBoard
     private bool TryStand(int x, int z, int nearY, int drop, int height, out TacticsFoothold foothold)
     {
         var ground = int.MinValue;
-        for (var row = z - Reach; row <= z + Reach; row++)
-            for (var column = x - Reach; column <= x + Reach; column++)
+        for (var row = z - Reach; row < z + Reach; row++)
+            for (var column = x - Reach; column < x + Reach; column++)
                 foreach (var span in _solids.At(column, row))
                     if (span.Top <= nearY + Step && span.Top > ground) ground = span.Top;
         foothold = new(x, ground, z);
@@ -50,8 +51,8 @@ internal sealed class TacticsBoard
 
     private bool HasRoom(int x, int z, int ground, int height)
     {
-        for (var row = z - Reach; row <= z + Reach; row++)
-            for (var column = x - Reach; column <= x + Reach; column++)
+        for (var row = z - Reach; row < z + Reach; row++)
+            for (var column = x - Reach; column < x + Reach; column++)
                 foreach (var span in _solids.At(column, row))
                     if (span.Bottom < ground + height && span.Top > ground) return false;
         return true;
@@ -66,7 +67,7 @@ internal sealed class TacticsBoard
 
     /// <summary>The room somebody takes up on a foothold.</summary>
     internal static TacticsBox Body(TacticsFoothold foothold, int height) =>
-        new(new(foothold.X - Reach, foothold.Y, foothold.Z - Reach), new(foothold.X + Reach + 1, foothold.Y + height, foothold.Z + Reach + 1));
+        new(new(foothold.X - Reach, foothold.Y, foothold.Z - Reach), new(foothold.X + Reach, foothold.Y + height, foothold.Z + Reach));
 
     /// <summary>The shut door that stands in the way of a body, if any.</summary>
     internal TacticsGate? ShutGateAt(TacticsBox body)

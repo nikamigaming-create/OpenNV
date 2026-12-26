@@ -58,6 +58,10 @@ internal sealed record TacticsThingRow(string[] Tiles, string[] Models, TacticsF
 /// <summary>What nobody has a model of yet. It stays painted.</summary>
 internal sealed record TacticsMissingRow(string[] Tiles, string What);
 
+/// <summary>Paint that belongs to a wall, including writing that spans several different tiles.</summary>
+internal sealed record TacticsWallPaintRow(string[] Tiles);
+
 /// <param name="Hidden">Tiles that only covered seams of the painted ground, or are part of a neighbour.</param>
 /// <remarks>Tiles are given by patterns of their names. Of all rows, in the order written here, the first that fits counts.</remarks>
-internal sealed record TacticsSceneryRows(string Schema, Dictionary<string, TacticsStuff> Stuffs, TacticsRoomsRow Rooms, string[] Hidden, TacticsMissingRow[] Missing, TacticsThingRow[] Things, TacticsGroundRow[] Grounds, TacticsSolidRow[] Solids);
+internal sealed record TacticsSceneryRows(string Schema, Dictionary<string, TacticsStuff> Stuffs, TacticsRoomsRow Rooms, string[] Hidden, TacticsMissingRow[] Missing, TacticsThingRow[] Things, TacticsGroundRow[] Grounds, TacticsSolidRow[] Solids,
+    TacticsWallPaintRow? WallPaint = null);

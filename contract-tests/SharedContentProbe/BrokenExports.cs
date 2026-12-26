@@ -60,7 +60,8 @@ internal sealed class BrokenExports(Scratch scratch)
         Refused("who is not there.", folder => EditPeople(folder, people => people[0]!["Who"] = "fallout-1/person/nobody"));
 
         var shared = scratch.CopyOf(KeptFiles.Shared);
-        File.WriteAllBytes(Path.Combine(shared, "retired.json"), SharedDocument.Write(new RetiredIdentities([new("fallout-1/person/tandi", "A try.")])));
+        var first = SharedDocument.Read<OpenNV.SharedContent.People.DescribedPeople>(File.ReadAllBytes(Path.Combine(KeptFiles.Fixture, Described))).People[0].Id;
+        File.WriteAllBytes(Path.Combine(shared, "retired.json"), SharedDocument.Write(new RetiredIdentities([new(first, "A try.")])));
         var complaints = new ExportCheck(KeptFiles.Fixture, shared).Run();
         Expect.That(complaints is [var only] && only.Contains("was retired"), "A retired identity came back unnoticed.");
     }

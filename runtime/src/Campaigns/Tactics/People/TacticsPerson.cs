@@ -79,8 +79,9 @@ internal sealed class TacticsPerson
     /// <summary>What they hold, how they stand and what they wear may have changed.</summary>
     private void Dress()
     {
+        if (_body is TacticsHumanBody human) human.Resting = _soldier.Resting;
         if (_soldier.Stance != _body.Stance) _body.Take(_soldier.Stance);
-        var weapon = _soldier.Weapon == _soldier.Fist ? null : _soldier.Weapon;
+        var weapon = _soldier.Resting || _soldier.Weapon == _soldier.Fist ? null : _soldier.Weapon;
         if (weapon != _held) _body.Hold(_held = weapon);
         if (_soldier.Armour?.Kind.Sprite == _worn) return;
         _worn = _soldier.Armour?.Kind.Sprite;

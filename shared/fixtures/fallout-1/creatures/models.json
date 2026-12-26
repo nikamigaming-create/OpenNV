@@ -2,65 +2,376 @@
  "Schema": "opennv-shared/creatures.models/v1.0",
  "Models": [
   {
-   "Model": "models/creatures/jaw_robot.glb",
+   "Model": "models/creatures/gizmo.glb",
    "Nodes": [
     {
-     "Name": "head",
+     "Name": "Bip01 L Toe0",
      "HasMesh": false,
-     "Parent": "body",
+     "Parent": "Bip01 L Foot",
      "IsBone": true
     },
     {
-     "Name": "gun",
+     "Name": "Bip01 L Foot",
      "HasMesh": false,
-     "Parent": "neck",
+     "Parent": "Bip01 L Calf",
      "IsBone": true
     },
     {
-     "Name": "neck",
+     "Name": "Bip01 L Calf",
      "HasMesh": false,
-     "Parent": "body",
+     "Parent": "Bip01 L Thigh",
      "IsBone": true
     },
     {
-     "Name": "body",
+     "Name": "Bip01 L Thigh",
      "HasMesh": false,
-     "Parent": "jaw_robot_bones",
+     "Parent": "Bip01 Pelvis",
      "IsBone": true
     },
     {
-     "Name": "jaw_robot",
+     "Name": "Bip01 R Toe0",
+     "HasMesh": false,
+     "Parent": "Bip01 R Foot",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 R Foot",
+     "HasMesh": false,
+     "Parent": "Bip01 R Calf",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 R Calf",
+     "HasMesh": false,
+     "Parent": "Bip01 R Thigh",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 R Thigh",
+     "HasMesh": false,
+     "Parent": "Bip01 Pelvis",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 L Finger12",
+     "HasMesh": false,
+     "Parent": "Bip01 L Finger11",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 L Finger11",
+     "HasMesh": false,
+     "Parent": "Bip01 L Finger1",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 L Finger1",
+     "HasMesh": false,
+     "Parent": "Bip01 L Hand",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 L Finger22",
+     "HasMesh": false,
+     "Parent": "Bip01 L Finger21",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 L Finger21",
+     "HasMesh": false,
+     "Parent": "Bip01 L Finger2",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 L Finger2",
+     "HasMesh": false,
+     "Parent": "Bip01 L Hand",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 L Finger32",
+     "HasMesh": false,
+     "Parent": "Bip01 L Finger31",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 L Finger31",
+     "HasMesh": false,
+     "Parent": "Bip01 L Finger3",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 L Finger3",
+     "HasMesh": false,
+     "Parent": "Bip01 L Hand",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 L Finger42",
+     "HasMesh": false,
+     "Parent": "Bip01 L Finger41",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 L Finger41",
+     "HasMesh": false,
+     "Parent": "Bip01 L Finger4",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 L Finger4",
+     "HasMesh": false,
+     "Parent": "Bip01 L Hand",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 L Thumb12",
+     "HasMesh": false,
+     "Parent": "Bip01 L Thumb11",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 L Thumb11",
+     "HasMesh": false,
+     "Parent": "Bip01 L Thumb1",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 L Thumb1",
+     "HasMesh": false,
+     "Parent": "Bip01 L Hand",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 L Hand",
+     "HasMesh": false,
+     "Parent": "Bip01 L Forearm",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 L Forearm",
+     "HasMesh": false,
+     "Parent": "Bip01 L UpperArm",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 L UpperArm",
+     "HasMesh": false,
+     "Parent": "Bip01 L Clavicle",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 L Clavicle",
+     "HasMesh": false,
+     "Parent": "Bip01 Neck",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 Head",
+     "HasMesh": false,
+     "Parent": "Bip01 Neck1",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 Neck1",
+     "HasMesh": false,
+     "Parent": "Bip01 Neck",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 R Finger12",
+     "HasMesh": false,
+     "Parent": "Bip01 R Finger11",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 R Finger11",
+     "HasMesh": false,
+     "Parent": "Bip01 R Finger1",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 R Finger1",
+     "HasMesh": false,
+     "Parent": "Bip01 R Hand",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 R Finger22",
+     "HasMesh": false,
+     "Parent": "Bip01 R Finger21",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 R Finger21",
+     "HasMesh": false,
+     "Parent": "Bip01 R Finger2",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 R Finger2",
+     "HasMesh": false,
+     "Parent": "Bip01 R Hand",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 R Finger32",
+     "HasMesh": false,
+     "Parent": "Bip01 R Finger31",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 R Finger31",
+     "HasMesh": false,
+     "Parent": "Bip01 R Finger3",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 R Finger3",
+     "HasMesh": false,
+     "Parent": "Bip01 R Hand",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 R Finger42",
+     "HasMesh": false,
+     "Parent": "Bip01 R Finger41",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 R Finger41",
+     "HasMesh": false,
+     "Parent": "Bip01 R Finger4",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 R Finger4",
+     "HasMesh": false,
+     "Parent": "Bip01 R Hand",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 R Thumb12",
+     "HasMesh": false,
+     "Parent": "Bip01 R Thumb11",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 R Thumb11",
+     "HasMesh": false,
+     "Parent": "Bip01 R Thumb1",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 R Thumb1",
+     "HasMesh": false,
+     "Parent": "Bip01 R Hand",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 R Hand",
+     "HasMesh": false,
+     "Parent": "Bip01 R Forearm",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 R Forearm",
+     "HasMesh": false,
+     "Parent": "Bip01 R UpperArm",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 R UpperArm",
+     "HasMesh": false,
+     "Parent": "Bip01 R Clavicle",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 R Clavicle",
+     "HasMesh": false,
+     "Parent": "Bip01 Neck",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 Neck",
+     "HasMesh": false,
+     "Parent": "Bip01 Spine2",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 Spine2",
+     "HasMesh": false,
+     "Parent": "Bip01 Spine1",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 Spine1",
+     "HasMesh": false,
+     "Parent": "Bip01 Spine",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 Spine",
+     "HasMesh": false,
+     "Parent": "Bip01 Pelvis",
+     "IsBone": true
+    },
+    {
+     "Name": "Bip01 Pelvis",
+     "HasMesh": false,
+     "Parent": "gizmo_bones",
+     "IsBone": true
+    },
+    {
+     "Name": "gizmo_clothes",
      "HasMesh": true,
-     "Parent": "jaw_robot_bones",
+     "Parent": "gizmo_bones",
      "IsBone": false
     },
     {
-     "Name": "jaw_robot_bones",
+     "Name": "gizmo_hands",
+     "HasMesh": true,
+     "Parent": "gizmo_bones",
+     "IsBone": false
+    },
+    {
+     "Name": "gizmo_head",
+     "HasMesh": true,
+     "Parent": "gizmo_bones",
+     "IsBone": false
+    },
+    {
+     "Name": "gizmo_mouth",
+     "HasMesh": true,
+     "Parent": "gizmo_bones",
+     "IsBone": false
+    },
+    {
+     "Name": "gizmo_trimmings",
+     "HasMesh": true,
+     "Parent": "gizmo_bones",
+     "IsBone": false
+    },
+    {
+     "Name": "gizmo_bones",
      "HasMesh": false,
      "IsBone": false
     }
    ],
-   "Clips": [
-    {
-     "Name": "idle",
-     "Seconds": 3.0416667
-    },
-    {
-     "Name": "walk",
-     "Seconds": 1.0416666
-    },
-    {
-     "Name": "attack",
-     "Seconds": 0.7916667
-    },
-    {
-     "Name": "hit",
-     "Seconds": 0.625
-    },
-    {
-     "Name": "death",
-     "Seconds": 1.0416666
-    }
+   "Clips": [],
+   "FaceShapes": [
+    "Aah",
+    "DST",
+    "Ee",
+    "FV",
+    "Th",
+    "BMP",
+    "Oh",
+    "OohQ",
+    "BlinkLeft",
+    "BlinkRight",
+    "Anger",
+    "Happy"
    ]
   }
  ]

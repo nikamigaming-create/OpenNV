@@ -195,10 +195,13 @@ internal sealed class TacticsHandwork(TacticsPlay play, TacticsLegs legs)
         return true;
     }
 
+    // First aid is for wounds. Whoever cannot see, walk or wake up needs a doctor.
+    private static bool Needs(TacticsSoldier hurt, TacticsSkill skill) => hurt.HitPoints < hurt.Sheet.MostHitPoints || skill == TacticsSkill.Doctor && hurt.Injuries != TacticsInjury.None;
+
     /// <summary>Takes one use of a kit. The game says nobody heals without one.</summary>
     private bool? Heal(TacticsSoldier soldier, TacticsUseSkill use, (int Least, int Most) gain)
     {
-        if (play.Soldier(use.Slot) is not { IsHere: true } hurt || hurt.HitPoints >= hurt.Sheet.MostHitPoints) return null;
+        if (play.Soldier(use.Slot) is not { IsHere: true } hurt || !Needs(hurt, use.Skill)) return null;
         if (soldier.Carried.FirstOrDefault(item => item.Kind.Kit == use.Skill && item.Left > 0) is not { } bag)
         {
             play.Tell(new TacticsRefused(soldier.Slot, TacticsRefusal.NoKit));
@@ -207,6 +210,7 @@ internal sealed class TacticsHandwork(TacticsPlay play, TacticsLegs legs)
         bag.Left--;
         if (bag.Left == 0) soldier.Pack.Remove(bag);
         if (!play.Dice.Hits(Math.Min(soldier.Sheet.Skill(use.Skill), BestChance))) return false;
+        if (use.Skill == TacticsSkill.Doctor) TacticsWounds.Mend(hurt);
         var healer = soldier.Sheet.Rank("healer");
         hurt.Heal(play.Dice.Roll(gain.Least + healer * EachHealer.Least, gain.Most + healer * EachHealer.Most));
         return true;
