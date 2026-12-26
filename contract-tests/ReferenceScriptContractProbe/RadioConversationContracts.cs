@@ -116,10 +116,16 @@ internal static class RadioConversationContracts
         RejectVoice(voice with { Advance = true });
         RejectVoice(voice with { Conversation = saved with { InfoSha256 = new('f', 64) } });
         RejectVoice(voice with { Conversation = saved with { Info = Key(201) } });
-        RuntimeNativeSpeech.ValidateFinishedState(records, world, history with { ActiveRadio =
-            [voice with { Samples = samples with { Playing = false, Position = 0, StartPending = true } }] });
-        RuntimeNativeSpeech.ValidateFinishedState(records, world, history with { ActiveRadio =
-            [voice with { Samples = samples with { Playing = false, Position = samples.Frames }, Advance = true }] });
+        RuntimeNativeSpeech.ValidateFinishedState(records, world, history with
+        {
+            ActiveRadio =
+            [voice with { Samples = samples with { Playing = false, Position = 0, StartPending = true } }]
+        });
+        RuntimeNativeSpeech.ValidateFinishedState(records, world, history with
+        {
+            ActiveRadio =
+            [voice with { Samples = samples with { Playing = false, Position = samples.Frames }, Advance = true }]
+        });
         Reject(() => RuntimeNativeSpeech.ValidateFinishedState(records, world, history with { ActiveRadio = [voice, voice] }));
     }
     private static void CheckFinishedCold(FalloutPluginStack records, FalloutReferenceWorld world, FalloutQuestState quests,
@@ -181,7 +187,8 @@ internal static class RadioConversationContracts
         try
         {
             action();
-        } catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException)
+        }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException)
         {
             return;
         }

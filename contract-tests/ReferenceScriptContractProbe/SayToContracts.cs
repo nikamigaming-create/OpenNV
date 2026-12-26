@@ -209,7 +209,8 @@ internal static class SayToContracts
         try
         {
             action();
-        } catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or FalloutPluginFormatException)
+        }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or FalloutPluginFormatException)
         {
             return;
         }

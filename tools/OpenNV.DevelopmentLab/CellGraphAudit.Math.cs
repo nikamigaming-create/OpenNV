@@ -56,10 +56,18 @@ internal static partial class CellGraphAudit
                 }
                 catch (ConvexListProjectionBoundary error)
                 {
-                    row.Failures.Add(new { lane = "collision-floor-projection", block = error.Shape, type = "bhkConvexListShape",
-                        nativeImplementationOwner = "NativeNifCollisionBuilder.BuildConvexList", nativeAdmission = "unverified",
-                        sourceOperation = "ordered-independent-convex-leaf-union", declarations = error.Declarations,
-                        mathProjection = "uninspected", error = error.Message });
+                    row.Failures.Add(new
+                    {
+                        lane = "collision-floor-projection",
+                        block = error.Shape,
+                        type = "bhkConvexListShape",
+                        nativeImplementationOwner = "NativeNifCollisionBuilder.BuildConvexList",
+                        nativeAdmission = "unverified",
+                        sourceOperation = "ordered-independent-convex-leaf-union",
+                        declarations = error.Declarations,
+                        mathProjection = "uninspected",
+                        error = error.Message
+                    });
                 }
                 catch (Exception error)
                 {
@@ -80,8 +88,9 @@ internal static partial class CellGraphAudit
         {
             switch (source.ReadObject(index))
             {
-                case FalloutNifMoppShape mopp: WalkShape(source, mopp.Child, pose, units, mass, triangles, row, active);
-                break;
+                case FalloutNifMoppShape mopp:
+                    WalkShape(source, mopp.Child, pose, units, mass, triangles, row, active);
+                    break;
                 case FalloutNifListShape list:
                     foreach (var child in list.Children) WalkShape(source, child, pose, units, mass, triangles, row, active);
                     break;
@@ -122,8 +131,8 @@ internal static partial class CellGraphAudit
                 case FalloutNifCapsuleShape capsule:
                     if (capsule.FirstRadius <= 0 || MathF.Abs(capsule.FirstRadius - capsule.SecondRadius) > float.Epsilon)
                         throw new NotSupportedException("Capsule radii violate the native owner contract.");
-                        row.CollisionShapes++;
-                        break;
+                    row.CollisionShapes++;
+                    break;
                 default: throw new NotSupportedException("Collision shape has no native owner: " + source.Blocks[index].TypeName);
             }
         }

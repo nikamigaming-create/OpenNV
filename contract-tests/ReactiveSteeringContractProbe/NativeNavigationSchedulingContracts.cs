@@ -120,7 +120,7 @@ internal static class NativeNavigationSchedulingContracts
         var used = schedule.Register();
         Require(schedule.TryBegin(used, 5, 5) && unused.Snapshot.SkippedInactiveTurns == 1,
             "An unrequested synchronous cursor blocked asynchronous work.");
-            schedule.Finish(used, .5);
+        schedule.Finish(used, .5);
         unused.Retire("cancelled");
         used.Retire("cancelled");
     }

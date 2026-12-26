@@ -110,12 +110,21 @@ internal static class CorpseEquipmentContracts
             }
             AtomicReject(records, Replace(complete, retiredLaunch with { ProjectileLaunch = new(0, 0) }));
             AtomicReject(records, Replace(complete, retiredLaunch with { Injury = retiredLaunch.Injury! with { Dead = false } }));
-            AtomicReject(records, Replace(complete, retiredLaunch with { CorpseEquipment = retiredLaunch.CorpseEquipment! with
-                { LaunchRefusal = refusal with { Actor = Key(0x902) } } }));
-            AtomicReject(records, Replace(complete, retiredLaunch with { CorpseEquipment = retiredLaunch.CorpseEquipment! with
-                { LaunchRefusal = refusal with { Kind = "arbitrary-combat-failure" } } }));
-            AtomicReject(records, Replace(complete, retiredLaunch with { CorpseEquipment = retiredLaunch.CorpseEquipment! with
-                { LaunchRefusal = refusal with { Weapon = refusal.Weapon with { Sha256 = new string('0', 64) } } } }));
+            AtomicReject(records, Replace(complete, retiredLaunch with
+            {
+                CorpseEquipment = retiredLaunch.CorpseEquipment! with
+                { LaunchRefusal = refusal with { Actor = Key(0x902) } }
+            }));
+            AtomicReject(records, Replace(complete, retiredLaunch with
+            {
+                CorpseEquipment = retiredLaunch.CorpseEquipment! with
+                { LaunchRefusal = refusal with { Kind = "arbitrary-combat-failure" } }
+            }));
+            AtomicReject(records, Replace(complete, retiredLaunch with
+            {
+                CorpseEquipment = retiredLaunch.CorpseEquipment! with
+                { LaunchRefusal = refusal with { Weapon = refusal.Weapon with { Sha256 = new string('0', 64) } } }
+            }));
             CorpseEquippedLootContracts.Run(records, retiredSet);
             Console.WriteLine("OPENNV_CORPSE_LAUNCH_REFUSAL_PASS deadOnly=true sourceBound=true handlingPrefix=true unknownRemainsUnknown=true coldNoReplay=true lootPreservesHistory=true foreignAndGenericFaultsRefused=true");
             VirtualMagazineContracts(records);

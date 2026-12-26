@@ -37,13 +37,13 @@ internal static class CaravanSourceContracts
             0x6a,0,0x51,0xd9,5,0,0,0,0,0xd9,0x1c,0x24,0x6a,0,0x68,0,0,0,0,0x6a,0,0x8d,0x4d,0xd0,
             0xe8,0,0,0,0,0x50,0xe8,0,0,0,0,0x83,0xc4,0x18];
         unequipShape.CopyTo(unequipCode, 0);
-        U32(1).CopyTo(unequipCode,1);
-        U32(2).CopyTo(unequipCode,25);
-        U32(3).CopyTo(unequipCode,46);
-        U32(4).CopyTo(unequipCode,56);
+        U32(1).CopyTo(unequipCode, 1);
+        U32(2).CopyTo(unequipCode, 25);
+        U32(3).CopyTo(unequipCode, 46);
+        U32(4).CopyTo(unequipCode, 56);
         var unequip = FalloutExecutableStringTable.ReadUnequipItemNotice(unequipCode,
             address => address == 2 ? "%s %s." : address == 4 ? "neutral.dds" : null,
-            new Dictionary<uint,string> { [1] = "sUnequipItemOnPlayer" }, address => address == 3 ? 2 : float.NaN);
+            new Dictionary<uint, string> { [1] = "sUnequipItemOnPlayer" }, address => address == 3 ? 2 : float.NaN);
         if (unequip.Format != "%s %s." || unequip.Icon != "neutral.dds" || unequip.Seconds != 2)
             throw new InvalidDataException("Unequip notice lost its source format/icon/lifetime.");
         var equipCode = (byte[])unequipCode.Clone();
@@ -53,7 +53,7 @@ internal static class CaravanSourceContracts
         equipCode[32] = 0x52;
         var equip = FalloutExecutableStringTable.ReadEquipItemNotice(equipCode,
             address => address == 2 ? "%s %s." : address == 4 ? "neutral.dds" : null,
-            new Dictionary<uint,string> { [1] = "sEquipItemOnPlayer" }, address => address == 3 ? 2 : float.NaN);
+            new Dictionary<uint, string> { [1] = "sEquipItemOnPlayer" }, address => address == 3 ? 2 : float.NaN);
         if (equip != unequip) throw new InvalidDataException("Equip declaration lost its actual alternate compiler-register binding.");
         foreach (var equipping in new[] { true, false })
         {
@@ -87,7 +87,7 @@ internal static class CaravanSourceContracts
             !FalloutInventoryCommands.ReadEquipmentFlag(-1, false)) throw new InvalidDataException("Equipment flags lost native signed-integer comparisons.");
         unequipCode[64] = 0xd4;
         Reject(() => FalloutExecutableStringTable.ReadUnequipItemNotice(unequipCode, _ => null,
-            new Dictionary<uint,string> { [1] = "sUnequipItemOnPlayer" }, _ => 2));
+            new Dictionary<uint, string> { [1] = "sUnequipItemOnPlayer" }, _ => 2));
         var quickCode = new byte[48];
         byte[] quickPrefix = [0x6a, 0, 0x51, 0xd9, 5, 0, 0, 0, 0, 0xd9, 0x1c, 0x24, 0x6a, 0, 0x68];
         quickPrefix.CopyTo(quickCode, 0);
@@ -365,8 +365,11 @@ internal static class CaravanSourceContracts
         var upgraded = FalloutNativeCampaignSave.AdmitPreviousOwnerSchema(prior);
         if (upgraded.Schema != FalloutNativeCampaignSave.ExpectedSchema || upgraded.PlayerCaravanCards is not null)
             throw new InvalidDataException("Legacy save admission invented Caravan collection history.");
-        var v62 = upgraded with { Schema = FalloutNativeCampaignSave.BeforeExecutableNoticeSchema,
-            PlayerCaravanCards = new([new("Fixture.esm", 0x20)], []) };
+        var v62 = upgraded with
+        {
+            Schema = FalloutNativeCampaignSave.BeforeExecutableNoticeSchema,
+            PlayerCaravanCards = new([new("Fixture.esm", 0x20)], [])
+        };
         if (FalloutNativeCampaignSave.AdmitPreviousOwnerSchema(v62).PlayerCaravanCards?.First.Count != 1)
             throw new InvalidDataException("Previous save schema lost its known Caravan collection.");
         var notifications = new FalloutHudNotifications();
@@ -374,7 +377,7 @@ internal static class CaravanSourceContracts
         var withNotice = upgraded with { Scripts = new FalloutQuestScriptsSnapshot([], [], notifications.Capture()) };
         var noticeCold = JsonSerializer.Deserialize<FalloutNativeCampaignState>(JsonSerializer.Serialize(withNotice))!;
         var previous = FalloutNativeCampaignSave.AdmitPreviousOwnerSchema(noticeCold with
-            { Schema = FalloutNativeCampaignSave.BeforePackageStartLocationSchema });
+        { Schema = FalloutNativeCampaignSave.BeforePackageStartLocationSchema });
         if (previous.Schema != FalloutNativeCampaignSave.ExpectedSchema || previous.Scripts?.Notifications?.Pending.Count != 1)
             throw new InvalidDataException("Previous save schema lost executable notifications during package-start location admission.");
         var restored = new FalloutHudNotifications();
@@ -382,14 +385,14 @@ internal static class CaravanSourceContracts
         if (restored.Capture().Pending.Single().Event.Text != "sCardCountText")
             throw new InvalidDataException("Cold save lost the source executable notice.");
         Reject(() => FalloutNativeCampaignSave.AdmitPreviousOwnerSchema(withNotice with
-            { Schema = FalloutNativeCampaignSave.BeforeExecutableNoticeSchema }));
+        { Schema = FalloutNativeCampaignSave.BeforeExecutableNoticeSchema }));
         Reject(() => FalloutNativeCampaignSave.AdmitPreviousOwnerSchema(prior with { PlayerCaravanCards = new([], []) }));
         var unknown = upgraded with { PlayerCaravanCards = new([], [], Known: false) };
         var cold = JsonSerializer.Deserialize<FalloutNativeCampaignState>(JsonSerializer.Serialize(unknown))!;
         if (FalloutNativeCampaignSave.AdmitPreviousOwnerSchema(cold).PlayerCaravanCards is not { Known: false, First.Count: 0, Second.Count: 0 })
             throw new InvalidDataException("Campaign save lost unknown Caravan collection history.");
         Reject(() => FalloutNativeCampaignSave.AdmitPreviousOwnerSchema(unknown with
-            { PlayerCaravanCards = new([new("Fixture.esm", 0x20)], [], Known: false) }));
+        { PlayerCaravanCards = new([new("Fixture.esm", 0x20)], [], Known: false) }));
     }
     private static void MatchRules()
     {

@@ -56,9 +56,13 @@ internal static class ClassicAssetInventory
         using var nv = RuntimeLiveContentSource.Open(args[2], RuntimeLiveContentSource.FalloutNewVegasGame);
         using var fo3 = RuntimeLiveContentSource.Open(args[3], RuntimeLiveContentSource.Fallout3Game);
         var donors = new[] { nv, fo3 };
-        var donorCatalog = donors.Select(source => new { game = source.Game, stack = source.StackId,
+        var donorCatalog = donors.Select(source => new
+        {
+            game = source.Game,
+            stack = source.StackId,
             meshesAndAnimations = source.ResourcePathsUnder("meshes").Select(Canonical).Order().ToArray(),
-            textures = source.ResourcePathsUnder("textures").Select(Canonical).Order().ToArray() }).ToArray();
+            textures = source.ResourcePathsUnder("textures").Select(Canonical).Order().ToArray()
+        }).ToArray();
         File.WriteAllText(Path.Combine(output, "donor-catalog.json"), JsonSerializer.Serialize(donorCatalog, Json));
         var all = new List<Asset>();
         var campaigns = new List<object>();
@@ -179,9 +183,25 @@ internal static class ClassicAssetInventory
                                 row.InventoryEntries++;
                                 row.InventoryQuantity += placed.Quantity;
                             }
-                            placements.WriteLine(JsonSerializer.Serialize(new { campaign, map = mapPath, asset = row.Key,
-                                placed.Serial, parent, placed.Pid, placed.Fid, placed.Tile, placed.Elevation, placed.Rotation,
-                                placed.PixelX, placed.PixelY, placed.Frame, placed.Flags, placed.ScriptId, placed.Quantity }, Json));
+                            placements.WriteLine(JsonSerializer.Serialize(new
+                            {
+                                campaign,
+                                map = mapPath,
+                                asset = row.Key,
+                                placed.Serial,
+                                parent,
+                                placed.Pid,
+                                placed.Fid,
+                                placed.Tile,
+                                placed.Elevation,
+                                placed.Rotation,
+                                placed.PixelX,
+                                placed.PixelY,
+                                placed.Frame,
+                                placed.Flags,
+                                placed.ScriptId,
+                                placed.Quantity
+                            }, Json));
                         }
                         catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or ArgumentException)
                         { failures.Add(new { campaign, source = mapPath + " object " + placed.Serial, error = error.Message }); }
@@ -200,8 +220,15 @@ internal static class ClassicAssetInventory
                                 if (roof) row.RoofTiles += indices.Length; else row.FloorTiles += indices.Length;
                                 row.Maps[mapPath + " / " + catalog.ElevationName(mapPath, elevation)] =
                                     row.Maps.GetValueOrDefault(mapPath + " / " + catalog.ElevationName(mapPath, elevation)) + indices.Length;
-                                placements.WriteLine(JsonSerializer.Serialize(new { campaign, map = mapPath, elevation,
-                                    asset = row.Key, layer = roof ? "roof" : "floor", indices }, Json));
+                                placements.WriteLine(JsonSerializer.Serialize(new
+                                {
+                                    campaign,
+                                    map = mapPath,
+                                    elevation,
+                                    asset = row.Key,
+                                    layer = roof ? "roof" : "floor",
+                                    indices
+                                }, Json));
                             }
                 }
                 catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or ArgumentException)
@@ -264,18 +291,38 @@ internal static class ClassicAssetInventory
                 }
             }
             all.AddRange(assets.Values);
-            var summary = new { campaign, source.ProfileId, sourceMaps = catalog.Maps.Count, decodedMaps, elevations,
-                artFiles = artPaths.Length, assetFamilies = assets.Count, prototypeCount, worldObjects = objects, nestedInventoryEntries = nested,
-                routes = assets.Values.GroupBy(row => row.Route).ToDictionary(group => group.Key, group => new {
-                    families = group.Count(), visiblePlacements = group.Sum(row => row.VisiblePlacements) }) };
+            var summary = new
+            {
+                campaign,
+                source.ProfileId,
+                sourceMaps = catalog.Maps.Count,
+                decodedMaps,
+                elevations,
+                artFiles = artPaths.Length,
+                assetFamilies = assets.Count,
+                prototypeCount,
+                worldObjects = objects,
+                nestedInventoryEntries = nested,
+                routes = assets.Values.GroupBy(row => row.Route).ToDictionary(group => group.Key, group => new
+                {
+                    families = group.Count(),
+                    visiblePlacements = group.Sum(row => row.VisiblePlacements)
+                })
+            };
             campaigns.Add(summary);
             Console.WriteLine(JsonSerializer.Serialize(summary, Json));
         }
         placements.Flush();
-        var data = new { schema = "opennv-classic-asset-inventory/v1", generatedUtc = DateTime.UtcNow,
+        var data = new
+        {
+            schema = "opennv-classic-asset-inventory/v1",
+            generatedUtc = DateTime.UtcNow,
             scope = "Effective disk art, indexed PRO identities, all stored MAP elevations and nested inventory. No script-spawn or visual-parity completion claim.",
-            campaigns, failures, assets = all.OrderByDescending(row => row.VisiblePlacements).ThenBy(row => row.Campaign).ThenBy(row => row.Key),
-            donors = donorCatalog.Select(row => new { row.game, modelsAndAnimations = row.meshesAndAnimations.Length, textures = row.textures.Length }) };
+            campaigns,
+            failures,
+            assets = all.OrderByDescending(row => row.VisiblePlacements).ThenBy(row => row.Campaign).ThenBy(row => row.Key),
+            donors = donorCatalog.Select(row => new { row.game, modelsAndAnimations = row.meshesAndAnimations.Length, textures = row.textures.Length })
+        };
         var serialized = JsonSerializer.Serialize(data, Json);
         File.WriteAllText(Path.Combine(output, "inventory.json"), serialized);
         File.WriteAllText(Path.Combine(output, "index.html"), ClassicInventoryPage.Render(serialized));

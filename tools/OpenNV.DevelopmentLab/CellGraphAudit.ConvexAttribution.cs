@@ -43,16 +43,28 @@ internal static partial class CellGraphAudit
                 };
                 uint? material = obj switch
                 {
-                    FalloutNifConvexListShape list => list.Material, FalloutNifListShape list => list.Material,
+                    FalloutNifConvexListShape list => list.Material,
+                    FalloutNifListShape list => list.Material,
                     FalloutNifConvexTransformShape transform => transform.Material,
-                    FalloutNifConvexVerticesShape convex => convex.Material, FalloutNifBoxShape box => box.Material,
-                    FalloutNifSphereShape sphere => sphere.Material, FalloutNifCapsuleShape capsule => capsule.Material,
+                    FalloutNifConvexVerticesShape convex => convex.Material,
+                    FalloutNifBoxShape box => box.Material,
+                    FalloutNifSphereShape sphere => sphere.Material,
+                    FalloutNifCapsuleShape capsule => capsule.Material,
                     _ => null
                 };
-                rows.Add(new { block = index, type = obj.Block.TypeName, role, shapePath = path,
-                    sourceChildOrdinals = ordinals, childReferences = children, sourceMaterial = material,
+                rows.Add(new
+                {
+                    block = index,
+                    type = obj.Block.TypeName,
+                    role,
+                    shapePath = path,
+                    sourceChildOrdinals = ordinals,
+                    childReferences = children,
+                    sourceMaterial = material,
                     sourceMatrix = obj is FalloutNifConvexTransformShape declaredTransform ? declaredTransform.MatrixRowMajor.ToArray() : null,
-                    nativeAdmission = "unverified", mathProjection = "uninspected" });
+                    nativeAdmission = "unverified",
+                    mathProjection = "uninspected"
+                });
                 for (var ordinal = 0; ordinal < children.Length; ordinal++)
                     Walk(children[ordinal], path, ordinals.Append(ordinal).ToArray());
             }

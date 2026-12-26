@@ -55,10 +55,18 @@ internal static partial class CellGraphAudit
             catch (Exception error) { groupErrors.Add(new { lane = "source-world-group", error = error.Message }); }
             if (record.Signature is not ("CELL" or "WRLD" or "NAVM" or "LAND" or "ADDN") && !PlacedSignatures.Contains(record.Signature) &&
                 cell is null && world is null && groupErrors.Count == 0) continue;
-            var row = new SourceGraphRow { Identity = record.FormKey.ToString(), Signature = record.Signature,
-                Winner = record.Plugin.Name, Flags = record.Flags, Deleted = record.IsDeleted,
-                InitiallyDisabled = (record.Flags & 0x800) != 0, ParentCell = cell?.ToString(), ParentWorldspace = world?.ToString(),
-                Disposition = record.IsDeleted ? "winning-deletion" : "winning-source-record" };
+            var row = new SourceGraphRow
+            {
+                Identity = record.FormKey.ToString(),
+                Signature = record.Signature,
+                Winner = record.Plugin.Name,
+                Flags = record.Flags,
+                Deleted = record.IsDeleted,
+                InitiallyDisabled = (record.Flags & 0x800) != 0,
+                ParentCell = cell?.ToString(),
+                ParentWorldspace = world?.ToString(),
+                Disposition = record.IsDeleted ? "winning-deletion" : "winning-source-record"
+            };
             row.Failures.AddRange(groupErrors);
             graph.Rows.Add(record.FormKey, row);
             if (cell is { } cellParent)
@@ -70,8 +78,13 @@ internal static partial class CellGraphAudit
             {
                 row.Sha256 = Hash(record.ReadData());
                 var fields = record.ReadSubrecords().ToArray();
-                row.SourceFields = fields.Select((field, index) => (object)new { index, field.Signature,
-                    bytes = field.Data.Length, sha256 = Hash(field.Data.Span) }).ToArray();
+                row.SourceFields = fields.Select((field, index) => (object)new
+                {
+                    index,
+                    field.Signature,
+                    bytes = field.Data.Length,
+                    sha256 = Hash(field.Data.Span)
+                }).ToArray();
                 if (record.IsDeleted)
                 {
                     row.Projection = "excluded-by-winning-deletion";
@@ -82,9 +95,14 @@ internal static partial class CellGraphAudit
                 {
                     var definition = FalloutCellSceneReader.ReadDefinition(records, record.FormKey);
                     graph.Definitions.Add(record.FormKey, definition);
-                    row.Definition = new { formKey = definition.FormKey.ToString(), definition.EditorId, definition.Flags,
+                    row.Definition = new
+                    {
+                        formKey = definition.FormKey.ToString(),
+                        definition.EditorId,
+                        definition.Flags,
                         coordinates = definition.Coordinates is { } grid ? new { grid.X, grid.Y } : null,
-                        worldspace = definition.Worldspace?.ToString() };
+                        worldspace = definition.Worldspace?.ToString()
+                    };
                     row.Disposition = (definition.Flags & FalloutCellSceneReader.InteriorCellFlag) != 0 ? "interior-cell" : "exterior-cell";
                 }
                 else if (record.Signature == "WRLD")
@@ -99,9 +117,14 @@ internal static partial class CellGraphAudit
                     if (parentFields.Length == 1) parent = record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(parentFields[0].Data.Span));
                     if (parent is { } owner && (!records.TryGetEffective(owner, out var target) || target.Signature != "WRLD"))
                         throw new InvalidDataException("WRLD parent is absent, deleted, or not WRLD: " + owner);
-                    row.SourceSemantics = new { parent = parent?.ToString(), parentFlags = flags.Length == 0 ? (ushort?)null :
-                        BinaryPrimitives.ReadUInt16LittleEndian(flags[0].Data.Span), lodWorldName = FalloutExteriorLod.Shown(records, record.FormKey).Name,
-                        environmentWaterWeatherAndLodResidency = "unverified; all field extents remain accounted for" };
+                    row.SourceSemantics = new
+                    {
+                        parent = parent?.ToString(),
+                        parentFlags = flags.Length == 0 ? (ushort?)null :
+                        BinaryPrimitives.ReadUInt16LittleEndian(flags[0].Data.Span),
+                        lodWorldName = FalloutExteriorLod.Shown(records, record.FormKey).Name,
+                        environmentWaterWeatherAndLodResidency = "unverified; all field extents remain accounted for"
+                    };
                     row.Disposition = "worldspace";
                 }
                 else if (PlacedSignatures.Contains(record.Signature))
@@ -115,8 +138,12 @@ internal static partial class CellGraphAudit
                     if (!records.TryGetEffective(basis, out _) && primitive is null)
                         throw new InvalidDataException("Placed base is missing or deleted without an exact source primitive: " + basis);
                     row.Disposition = row.InitiallyDisabled ? "initially-disabled-reference" : "source-reference";
-                    row.SourceSemantics = new { primitive, placementAndBaseProjection = "must join the existing whole CELL scene reader",
-                        enableAlternative = "both independent root states through reference owner; native alternatives unverified" };
+                    row.SourceSemantics = new
+                    {
+                        primitive,
+                        placementAndBaseProjection = "must join the existing whole CELL scene reader",
+                        enableAlternative = "both independent root states through reference owner; native alternatives unverified"
+                    };
                 }
                 else if (record.Signature == "NAVM")
                 {
@@ -130,17 +157,29 @@ internal static partial class CellGraphAudit
                     catch (Exception error) { row.Failures.Add(new { lane = "navm-source-adjacency", error = error.Message }); }
                     if (cell != mesh.Cell) throw new InvalidDataException("NAVM DATA CELL differs from its source CELL ancestry.");
                     var externalTargets = navigationTargets.Inspect(record, mesh, row.Failures);
-                    row.SourceSemantics = new { cell = mesh.Cell.ToString(), mesh.Version, vertices = mesh.Vertices.Length,
-                        triangles = mesh.Triangles.Length, edges = mesh.Edges.Select(edge => new { edge.Type, target = edge.Mesh.ToString(), edge.Triangle,
-                            winningTarget = records.TryGetEffective(edge.Mesh, out var target) && target.Signature == "NAVM" }),
+                    row.SourceSemantics = new
+                    {
+                        cell = mesh.Cell.ToString(),
+                        mesh.Version,
+                        vertices = mesh.Vertices.Length,
+                        triangles = mesh.Triangles.Length,
+                        edges = mesh.Edges.Select(edge => new
+                        {
+                            edge.Type,
+                            target = edge.Mesh.ToString(),
+                            edge.Triangle,
+                            winningTarget = records.TryGetEffective(edge.Mesh, out var target) && target.Signature == "NAVM"
+                        }),
                         doors = mesh.Doors.Select(door => new { target = door.Door.ToString(), door.Triangle }),
-                        sourceDisabledIsNotInspectionExclusion = row.InitiallyDisabled, sharedAdjacencyValidated,
+                        sourceDisabledIsNotInspectionExclusion = row.InitiallyDisabled,
+                        sharedAdjacencyValidated,
                         adjacencyTrianglesExcludedByFlags = Enumerable.Range(0, mesh.Triangles.Length)
                             .Where(index => (mesh.Triangles[index].Flags & 8) != 0).ToArray(),
                         externalTargetDeclarations = externalTargets,
                         externalTargetTriangleBoundsUninspected = externalTargets.Where(target => target.TargetTriangles is null)
                             .Select(target => new { target.SourceEntry, target.Target, target.Triangle }).ToArray(),
-                        adjacencyScope = "Exact shared internal reciprocal/shared-edge and local external-index rules plus decoded winning-target triangle bounds; flag-excluded source adjacency remains uninspected. Native activation, directed path execution and contacts remain unverified." };
+                        adjacencyScope = "Exact shared internal reciprocal/shared-edge and local external-index rules plus decoded winning-target triangle bounds; flag-excluded source adjacency remains uninspected. Native activation, directed path execution and contacts remain unverified."
+                    };
                     row.Disposition = "source-cell-navm";
                 }
                 else if (record.Signature == "LAND")
@@ -152,9 +191,15 @@ internal static partial class CellGraphAudit
                 {
                     row.Disposition = "source-addon";
                     row.Projection = "source-addon-catalog";
-                    row.SourceSemantics = new { catalog = "component.addonCatalog", sourceOwner = "FalloutAddonNodes",
+                    row.SourceSemantics = new
+                    {
+                        catalog = "component.addonCatalog",
+                        sourceOwner = "FalloutAddonNodes",
                         indexModelAndSound = "exact selected catalog provenance; catalog/resource refusals retained independently",
-                        nativeInstances = "unverified", composedCollision = "uninspected", audio = "SNAM native owner unbound" };
+                        nativeInstances = "unverified",
+                        composedCollision = "uninspected",
+                        audio = "SNAM native owner unbound"
+                    };
                 }
                 else
                 {
@@ -226,23 +271,37 @@ internal static partial class CellGraphAudit
         var report = new
         {
             scope = completeSource ? "all-winning-cell-world-reference-graphs" : "explicit-interior-diagnostic-component",
-            denominator = new { winningCells = rows.Count(row => row.Signature == "CELL"),
+            denominator = new
+            {
+                winningCells = rows.Count(row => row.Signature == "CELL"),
                 effectiveCells = rows.Count(row => row.Signature == "CELL" && !row.Deleted),
                 deletedCells = rows.Count(row => row.Signature == "CELL" && row.Deleted),
-                winningWorldspaces = rows.Count(row => row.Signature == "WRLD"), deletedWorldspaces = rows.Count(row => row.Signature == "WRLD" && row.Deleted),
+                winningWorldspaces = rows.Count(row => row.Signature == "WRLD"),
+                deletedWorldspaces = rows.Count(row => row.Signature == "WRLD" && row.Deleted),
                 winningReferences = rows.Count(row => PlacedSignatures.Contains(row.Signature)),
                 deletedReferences = rows.Count(row => PlacedSignatures.Contains(row.Signature) && row.Deleted),
                 initiallyDisabledReferences = rows.Count(row => PlacedSignatures.Contains(row.Signature) && !row.Deleted && row.InitiallyDisabled),
-                winningNavMeshes = rows.Count(row => row.Signature == "NAVM"), deletedNavMeshes = rows.Count(row => row.Signature == "NAVM" && row.Deleted),
+                winningNavMeshes = rows.Count(row => row.Signature == "NAVM"),
+                deletedNavMeshes = rows.Count(row => row.Signature == "NAVM" && row.Deleted),
                 initiallyDisabledNavMeshes = rows.Count(row => row.Signature == "NAVM" && !row.Deleted && row.InitiallyDisabled),
-                winningLandscapes = rows.Count(row => row.Signature == "LAND"), deletedLandscapes = rows.Count(row => row.Signature == "LAND" && row.Deleted),
+                winningLandscapes = rows.Count(row => row.Signature == "LAND"),
+                deletedLandscapes = rows.Count(row => row.Signature == "LAND" && row.Deleted),
                 winningCellAndWorldChildren = rows.Count(row => row.ParentCell is not null || row.ParentWorldspace is not null),
-                rowsWithSourceFailures = rows.Count(row => row.Failures.Count != 0), sourceFailureEvents,
+                rowsWithSourceFailures = rows.Count(row => row.Failures.Count != 0),
+                sourceFailureEvents,
                 failedProjectionRows = rows.Count(row => row.Projection == "failed-scene-projection"),
-                runtimeOwnersUnverified, selectedCells = selected.Count },
-            invariants = new { winnerIdentityUnique = identityUnique, everyEffectiveCellSelected = effectiveCellsSelected,
-                noDeletedWinnerProjected = deletedExcluded, everyProjectedReferenceHasWinningSource = projectedAreWinning },
-            rows = rows.OrderBy(row => row.Identity, StringComparer.Ordinal), graphFailures = graph.Failures,
+                runtimeOwnersUnverified,
+                selectedCells = selected.Count
+            },
+            invariants = new
+            {
+                winnerIdentityUnique = identityUnique,
+                everyEffectiveCellSelected = effectiveCellsSelected,
+                noDeletedWinnerProjected = deletedExcluded,
+                everyProjectedReferenceHasWinningSource = projectedAreWinning
+            },
+            rows = rows.OrderBy(row => row.Identity, StringComparer.Ordinal),
+            graphFailures = graph.Failures,
             finiteDomain = "All winning source graph rows and authored declaration alternatives; combinations, arbitrary source script states and native outcomes are independent unverified owners.",
             readiness = "unverified; this source inventory never certifies gameplay, native execution, or final pixels"
         };

@@ -75,16 +75,30 @@ internal static class OwnedQuestUpdateProbe
                 Require(coldQueue.ConsumeQuestUpdateCancellation(false) && coldQueue.Capture().Pending.Count == 0 &&
                     !coldSession.AutoDisplayObjectives && JsonSerializer.Serialize(coldQuests.Capture()) == JsonSerializer.Serialize(quests.Capture()),
                     "Cold restoration lost a pending cancellation, objective flags or session policy.");
-                samples.Add(new { sourceStage = stage, declaredObjectives = declared.Count, selectedCommands = commands.Length,
-                    completed = after.Objectives!.Count, displayed = after.Objectives.Count(value => value.Displayed) });
+                samples.Add(new
+                {
+                    sourceStage = stage,
+                    declaredObjectives = declared.Count,
+                    selectedCommands = commands.Length,
+                    completed = after.Objectives!.Count,
+                    displayed = after.Objectives.Count(value => value.Displayed)
+                });
             }
             Require(samples.Count != 0 && SHA256.HashData(quest.ReadData()).AsSpan().SequenceEqual(hash),
                 "No owned completion sequence was audited or its source bytes changed.");
             Console.WriteLine(JsonSerializer.Serialize(new
             {
-                schema = "opennv-owned-quest-updates-audit/v1", quest = quest.FormKey, winner = quest.Plugin.Name,
-                samples, sourceOrder = true, questProgressRetained = true, displayRetained = true,
-                coldCancellation = true, sessionPolicyRetained = true, sourceReadOnly = true, recording = false,
+                schema = "opennv-owned-quest-updates-audit/v1",
+                quest = quest.FormKey,
+                winner = quest.Plugin.Name,
+                samples,
+                sourceOrder = true,
+                questProgressRetained = true,
+                displayRetained = true,
+                coldCancellation = true,
+                sessionPolicyRetained = true,
+                sourceReadOnly = true,
+                recording = false,
                 boundary = "isolated-owned-result-command-slice;stage-entry-ordinary-input-HUD-pixels-and-retail-parity-unverified"
             }));
         }

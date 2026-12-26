@@ -60,12 +60,15 @@ internal sealed class OpenNvRigEngineControl : IParityRigEngineControl, IDisposa
                 switch (request.Operation)
                 {
                     case "checkpoint.save":
-                    case "checkpoint.load": await Checkpoint(request, evidence, cancellationToken);
-                    break;
-                    case "rig.prepare": await Prepare(request, evidence, cancellationToken);
-                    break;
-                    case "rig.action": await Action(request, evidence, cancellationToken);
-                    break;
+                    case "checkpoint.load":
+                        await Checkpoint(request, evidence, cancellationToken);
+                        break;
+                    case "rig.prepare":
+                        await Prepare(request, evidence, cancellationToken);
+                        break;
+                    case "rig.action":
+                        await Action(request, evidence, cancellationToken);
+                        break;
                     default: throw new NotSupportedException($"No OpenNV rig adapter operation {request.Operation}.");
                 }
                 result = Receipt(request, evidence);

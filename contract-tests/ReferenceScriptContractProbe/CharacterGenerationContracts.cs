@@ -177,7 +177,8 @@ internal static class CharacterGenerationContracts
         try
         {
             action();
-        } catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException)
+        }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException)
         {
             return;
         }

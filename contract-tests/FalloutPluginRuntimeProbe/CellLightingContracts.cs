@@ -77,15 +77,31 @@ internal static class CellLightingContracts
                 lighting.FogClipDistance == BinaryPrimitives.ReadSingleLittleEndian(source.Span[32..]), "Owned optional prefix values changed.");
             Require(lighting.FogPowerSource is null, "Absent owned fog power was fabricated.");
             Reject(() => _ = lighting.FogPower);
-            legacy.Add(new { reference = scene.Cell.FormKey.ToString(), scene.Cell.EditorId, layout.Record.FormVersion,
-                winner = layout.Record.Plugin.Name, sha256 = Convert.ToHexString(SHA256.HashData(layout.Record.ReadData())),
-                sourceExtent = source.Length, references = scene.References.Count, lighting, presentationDefaultOwned = false });
+            legacy.Add(new
+            {
+                reference = scene.Cell.FormKey.ToString(),
+                scene.Cell.EditorId,
+                layout.Record.FormVersion,
+                winner = layout.Record.Plugin.Name,
+                sha256 = Convert.ToHexString(SHA256.HashData(layout.Record.ReadData())),
+                sourceExtent = source.Length,
+                references = scene.References.Count,
+                lighting,
+                presentationDefaultOwned = false
+            });
         }
         var localWorldWater = OwnedLocalWorldWater(records);
         Require(legacy.Count != 0 || localWorldWater.Length != 0, "Owned audit did not reach legacy XCLL or local parent-world water.");
-        File.WriteAllText(output, JsonSerializer.Serialize(new { content.SaveCompatibilityId, runtimeBuild = typeof(FalloutCellLighting).Module.ModuleVersionId,
+        File.WriteAllText(output, JsonSerializer.Serialize(new
+        {
+            content.SaveCompatibilityId,
+            runtimeBuild = typeof(FalloutCellLighting).Module.ModuleVersionId,
             layouts = layouts.GroupBy(layout => new { layout.Bytes, layout.Record.FormVersion }).Select(group => new { group.Key, count = group.Count() }),
-            legacy, localWorldWater, sourceReadOnly = true, nativePresentationVerified = false }, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true }));
+            legacy,
+            localWorldWater,
+            sourceReadOnly = true,
+            nativePresentationVerified = false
+        }, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true }));
         Console.WriteLine($"OPENNV_OWNED_CELL_LIGHTING_PASS scope=legacy-XCLL-and-local-parent-world-water legacy={legacy.Count} water={localWorldWater.Length}");
     }
 
@@ -140,9 +156,15 @@ internal static class CellLightingContracts
             var actual = FalloutGrassWater.Read(records, new(cell.FormKey, "", data.Span[0], null, world, null));
             Require(actual == expected, "Owned bit-clear parent WRLD lost its own default water.");
             checkedWorlds.Add(world);
-            rows.Add(new { cell = cell.FormKey.ToString(), world = world.ToString(),
-                parentFlags = BinaryPrimitives.ReadUInt16LittleEndian(flags.Span), expected, actual,
-                sha256 = Convert.ToHexString(SHA256.HashData(source.ReadData())) });
+            rows.Add(new
+            {
+                cell = cell.FormKey.ToString(),
+                world = world.ToString(),
+                parentFlags = BinaryPrimitives.ReadUInt16LittleEndian(flags.Span),
+                expected,
+                actual,
+                sha256 = Convert.ToHexString(SHA256.HashData(source.ReadData()))
+            });
         }
         return rows.ToArray();
     }

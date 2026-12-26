@@ -335,7 +335,16 @@ internal static class SmallRoom
         var feelings = new TacticsReader(new byte[TacticsTeam.Most * TacticsTeam.Most], "feelings");
         return new(Map(), [])
         {
-            Head = null!, Groups = ([], []), Zones = [], Players = [], Teams = [], Alliances = TacticsAlliances.Read(feelings), Speeches = [], Marks = [], Triggers = [], Rules = null!,
+            Head = null!,
+            Groups = ([], []),
+            Zones = [],
+            Players = [],
+            Teams = [],
+            Alliances = TacticsAlliances.Read(feelings),
+            Speeches = [],
+            Marks = [],
+            Triggers = [],
+            Rules = null!,
         };
     }
 

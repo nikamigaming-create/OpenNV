@@ -17,9 +17,19 @@ internal static class ClassicCombatProbe
             try
             {
                 var map = OpenNV.Runtime.Content.Fallout1NativeMapReader.Read(catalog.Read(path, out _));
-                summaries.Add(new { path, map.MapIndex, map.EnteringTile, map.EnteringElevation,
-                    elevations = map.Elevations.Select(pair => new { elevation = pair.Key, squares = pair.Value.Length,
-                        empty = pair.Value.Count(value => (value & 0xfff) == 1) }).ToArray() });
+                summaries.Add(new
+                {
+                    path,
+                    map.MapIndex,
+                    map.EnteringTile,
+                    map.EnteringElevation,
+                    elevations = map.Elevations.Select(pair => new
+                    {
+                        elevation = pair.Key,
+                        squares = pair.Value.Length,
+                        empty = pair.Value.Count(value => (value & 0xfff) == 1)
+                    }).ToArray()
+                });
             }
             catch (Exception error) { summaries.Add(new { path, error = error.Message }); }
         }
@@ -30,23 +40,54 @@ internal static class ClassicCombatProbe
             .Where(id => id != 1).Select(id =>
             {
                 var frame = OpenNV.Runtime.Content.Fallout1NativeFrmReader.ReadFrame(catalog.Read("art/tiles/" + names[id], out _), 0, 0);
-                return new { id, art = names[id], frame.Width, frame.Height,
+                return new
+                {
+                    id,
+                    art = names[id],
+                    frame.Width,
+                    frame.Height,
                     transparent = frame.PaletteIndexes.Count(index => index == 0),
-                    opaqueBlack = frame.PaletteIndexes.Count(index => index != 0 && palette[index * 3] == 0 && palette[index * 3 + 1] == 0 && palette[index * 3 + 2] == 0) };
+                    opaqueBlack = frame.PaletteIndexes.Count(index => index != 0 && palette[index * 3] == 0 && palette[index * 3 + 1] == 0 && palette[index * 3 + 2] == 0)
+                };
             }).ToArray();
         var floors = level.Map.Elevations.Select(pair =>
         {
             var navigation = new ClassicMapNavigation(level.Map, level.Objects, pair.Key);
-            return new { elevation = pair.Key, floorIds = pair.Value.Select(value => (int)(value & 0xfff)).ToArray(),
-                blocked = navigation.Blocked.Order().ToArray(), walkable = navigation.Walkable.Order().ToArray(),
-                floorBacked = navigation.FloorBacked.Order().ToArray() };
+            return new
+            {
+                elevation = pair.Key,
+                floorIds = pair.Value.Select(value => (int)(value & 0xfff)).ToArray(),
+                blocked = navigation.Blocked.Order().ToArray(),
+                walkable = navigation.Walkable.Order().ToArray(),
+                floorBacked = navigation.FloorBacked.Order().ToArray()
+            };
         }).ToArray();
-        File.WriteAllText(output, JsonSerializer.Serialize(new { campaign, profile = catalog.ProfileId,
-            selectedMap = level.Path, level.Sha256, floors, tileNames = names, tileArt,
-            objects = level.Objects.TopLevelObjects.Select(row => new { row.Serial, row.Pid, row.Fid, row.Tile, row.Elevation,
-                row.Rotation, row.Flags, row.ScriptId, row.Prototype.ObjectType, row.Prototype.LogicalPath,
+        File.WriteAllText(output, JsonSerializer.Serialize(new
+        {
+            campaign,
+            profile = catalog.ProfileId,
+            selectedMap = level.Path,
+            level.Sha256,
+            floors,
+            tileNames = names,
+            tileArt,
+            objects = level.Objects.TopLevelObjects.Select(row => new
+            {
+                row.Serial,
+                row.Pid,
+                row.Fid,
+                row.Tile,
+                row.Elevation,
+                row.Rotation,
+                row.Flags,
+                row.ScriptId,
+                row.Prototype.ObjectType,
+                row.Prototype.LogicalPath,
                 world = row.Tile < 0 ? null : new[] { OpenNV.Runtime.Campaigns.Fallout1.Fo1HexMath.Center(row.Tile).X, 0f,
-                    OpenNV.Runtime.Campaigns.Fallout1.Fo1HexMath.Center(row.Tile).Z } }).ToArray(), catalog = summaries }));
+                    OpenNV.Runtime.Campaigns.Fallout1.Fo1HexMath.Center(row.Tile).Z }
+            }).ToArray(),
+            catalog = summaries
+        }));
         Console.WriteLine($"OPENNV_CLASSIC_MAP_SPACE campaign={campaign} maps={summaries.Count} selected={level.Path} nativeAcceptance=false");
         return 0;
     }
@@ -79,11 +120,27 @@ internal static class ClassicCombatProbe
                 var row = group.First();
                 var bytes = catalog.Read(row.Prototype.LogicalPath!, out _);
                 int Word(int offset) => BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(offset));
-                Console.WriteLine(JsonSerializer.Serialize(new { path, group.Key.Elevation, group.Key.Pid,
-                    group.Key.ScriptId, script = row.ScriptId == uint.MaxValue ? null : names[level.Map.LiveScripts.Single(slot => slot.ScriptId == row.ScriptId).ScriptProgramIndex], prototypeScript = Word(28), flags = Word(44), count = group.Count(),
-                    ai = row.InstanceValues[5], team = row.InstanceValues[6], hp = row.InstanceValues[8], maximumAp = Word(80) + Word(220),
-                    intelligence = Word(64) + Word(204), firstSerial = row.Serial, firstTile = row.Tile,
-                    inventory = row.Inventory.Count, sourceFid = row.Fid, instance = row.InstanceValues }));
+                Console.WriteLine(JsonSerializer.Serialize(new
+                {
+                    path,
+                    group.Key.Elevation,
+                    group.Key.Pid,
+                    group.Key.ScriptId,
+                    script = row.ScriptId == uint.MaxValue ? null : names[level.Map.LiveScripts.Single(slot => slot.ScriptId == row.ScriptId).ScriptProgramIndex],
+                    prototypeScript = Word(28),
+                    flags = Word(44),
+                    count = group.Count(),
+                    ai = row.InstanceValues[5],
+                    team = row.InstanceValues[6],
+                    hp = row.InstanceValues[8],
+                    maximumAp = Word(80) + Word(220),
+                    intelligence = Word(64) + Word(204),
+                    firstSerial = row.Serial,
+                    firstTile = row.Tile,
+                    inventory = row.Inventory.Count,
+                    sourceFid = row.Fid,
+                    instance = row.InstanceValues
+                }));
             }
         }
         Console.WriteLine(System.Text.Encoding.Latin1.GetString(catalog.Read("data/ai.txt", out _)));

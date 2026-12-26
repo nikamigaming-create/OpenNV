@@ -34,11 +34,18 @@ if (args is ["--actor", var actorRoot, var actorHex])
     using var content = RuntimeLiveContentSource.Current!;
     using var records = FalloutPluginStack.Load(content.PluginSources);
     var appearance = FalloutNpcAppearanceResolver.Resolve(records, records.RuntimeFormKey(Convert.ToUInt32(actorHex, 16)));
-    Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { appearance.Npc, appearance.Race,
-        appearance.Hair, appearance.Eyes, hclr = Convert.ToHexString(appearance.HairColorBytes),
+    Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
+    {
+        appearance.Npc,
+        appearance.Race,
+        appearance.Hair,
+        appearance.Eyes,
+        hclr = Convert.ToHexString(appearance.HairColorBytes),
         faceHashes = new[] { appearance.FaceGen.SymmetricGeometry, appearance.FaceGen.AsymmetricGeometry,
             appearance.FaceGen.SymmetricTexture }.Select(bytes => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))).ToArray(),
-        appearance.Models, appearance.EquippedArmor }));
+        appearance.Models,
+        appearance.EquippedArmor
+    }));
     return;
 }
 
@@ -53,9 +60,12 @@ if (args is ["--settings", var settingsRoot, var prefix])
         var id = Encoding.UTF8.GetString(rows.Single(row => row.Signature == "EDID").Data.Span).TrimEnd('\0');
         if (!id.Contains(prefix, StringComparison.OrdinalIgnoreCase)) continue;
         var data = rows.Single(row => row.Signature == "DATA").Data.Span;
-        var value = id[0] switch { 'f' => BinaryPrimitives.ReadSingleLittleEndian(data).ToString("R"),
+        var value = id[0] switch
+        {
+            'f' => BinaryPrimitives.ReadSingleLittleEndian(data).ToString("R"),
             'i' => BinaryPrimitives.ReadInt32LittleEndian(data).ToString(),
-            _ => Encoding.UTF8.GetString(data).TrimEnd('\0') };
+            _ => Encoding.UTF8.GetString(data).TrimEnd('\0')
+        };
         Console.WriteLine($"{id}={value}");
     }
     return;

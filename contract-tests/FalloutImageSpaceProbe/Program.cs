@@ -73,7 +73,8 @@ if (args is ["--programs", var ownedRoot])
     var visionSamples = new List<(int Sampler, Vector2 Coordinate)>();
     var vision = programs.DoubleVision.Evaluate(new(0.95f, 0.5f), new Dictionary<int, Vector4>
     {
-        [0] = Vector4.Zero, [1] = new(0.1f, 0.2f, 1, 1),
+        [0] = Vector4.Zero,
+        [1] = new(0.1f, 0.2f, 1, 1),
     }, (sampler, coordinate) =>
     {
         visionSamples.Add((sampler, coordinate));
@@ -194,11 +195,14 @@ try
     using (var plugin = FalloutPlugin.Open(path)) modifier = FalloutImageSpaceModifierReader.Read(plugin.Records.Single(record => record.Signature == "IMAD"));
     var sunlightModifier = modifier with
     {
-        Animated = true, Duration = 2,
+        Animated = true,
+        Duration = 2,
         Multiply = Enumerable.Range(0, 21).Select(index => index == 11
             ? new FalloutImageFloatKey[] { new(0, 2), new(1, 4) } : []).ToArray(),
         Add = Enumerable.Range(0, 21).Select(_ => Array.Empty<FalloutImageFloatKey>()).ToArray(),
-        Effects = new Dictionary<string, FalloutImageFloatKey[]>(), Tint = [], Fade = []
+        Effects = new Dictionary<string, FalloutImageFloatKey[]>(),
+        Tint = [],
+        Fade = []
     };
     var sunlightState = new FalloutImageSpaceState();
     sunlightState.Apply(sunlightModifier);
@@ -255,7 +259,9 @@ try
             19 => new FalloutImageFloatKey[] { new(0, .25f) },
             _ => [],
         }).ToArray(),
-        Effects = new Dictionary<string, FalloutImageFloatKey[]>(), Tint = [], Fade = [],
+        Effects = new Dictionary<string, FalloutImageFloatKey[]>(),
+        Tint = [],
+        Fade = [],
     };
     var gradingState = new FalloutImageSpaceState();
     var gradingWeather = new[] { new FalloutWeatherImageModifier(4, gradingModifier, .3f),
@@ -282,8 +288,11 @@ try
     });
     Require(capture.BlurRadius == 6 && capture.Active.Count == 3 && state.Active.Count == 2 && state.Compose(classic).BlurRadius == 4,
         "Temporary menu composition mutated the saved gameplay modifier owner.");
-    state.Apply(blurModifier with { Form = new("Synthetic.esm", 0x883),
-        Effects = new Dictionary<string, FalloutImageFloatKey[]> { ["BNAM"] = [new(0, 3)] } });
+    state.Apply(blurModifier with
+    {
+        Form = new("Synthetic.esm", 0x883),
+        Effects = new Dictionary<string, FalloutImageFloatKey[]> { ["BNAM"] = [new(0, 3)] }
+    });
     Require(state.Compose(classic).BlurRadius == 4 && !state.Compose(classic).UnboundChannels.Any(value => value.EndsWith("/BNAM", StringComparison.Ordinal)),
         "Active blur modifiers summed instead of selecting the strongest source request.");
     state.Advance(1);

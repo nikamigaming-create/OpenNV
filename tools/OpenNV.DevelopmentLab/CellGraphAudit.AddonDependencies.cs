@@ -78,28 +78,43 @@ internal static partial class CellGraphAudit
             });
         }
 
-        internal bool CatalogPassed { get
+        internal bool CatalogPassed
         {
-            ReadInventory();
-            return _catalogFailure is null;
-        } }
-        internal IReadOnlyList<string> ModelRoots { get
+            get
+            {
+                ReadInventory();
+                return _catalogFailure is null;
+            }
+        }
+        internal IReadOnlyList<string> ModelRoots
         {
-            ReadInventory();
-            return _modelRoots;
-        } }
+            get
+            {
+                ReadInventory();
+                return _modelRoots;
+            }
+        }
         internal object Coverage
         {
             get
             {
                 ReadInventory();
-                return new { catalog = "actual FalloutAddonNodes; every effective ADDN", effectiveRecords = _records.EffectiveRecords("ADDN").Count,
-                    catalogPassed = _catalogFailure is null, catalogAttempts = _catalogAttempts,
+                return new
+                {
+                    catalog = "actual FalloutAddonNodes; every effective ADDN",
+                    effectiveRecords = _records.EffectiveRecords("ADDN").Count,
+                    catalogPassed = _catalogFailure is null,
+                    catalogAttempts = _catalogAttempts,
                     catalogFailure = _catalogFailure is null ? null : new { type = _catalogFailure.GetType().Name, error = _catalogFailure.Message },
-                    definitions = _definitions, decodedValueDeclarations = _captured, addonBearingRootModels = _rootInspected.Count,
-                    visitedAddonIndices = _visited.Count, nativeInstances = (int?)null, nativeAdmission = "unverified",
+                    definitions = _definitions,
+                    decodedValueDeclarations = _captured,
+                    addonBearingRootModels = _rootInspected.Count,
+                    visitedAddonIndices = _visited.Count,
+                    nativeInstances = (int?)null,
+                    nativeAdmission = "unverified",
                     audio = "SNAM retains the existing OPENNV_ADDON_AUDIO_UNBOUND owner",
-                    instanceCollision = "uninspected; no nested placement shapes were fabricated" };
+                    instanceCollision = "uninspected; no nested placement shapes were fabricated"
+                };
             }
         }
 
@@ -119,12 +134,23 @@ internal static partial class CellGraphAudit
         private static AddonDependencyDeclaration Declaration(ResourceRow row, FalloutNifNode node)
         {
             var value = node.Value ?? throw new ArgumentException("Node has no encoded ADDN index.", nameof(node));
-            return new() { Resource = row.Path, ResourceSource = row.Source, ResourceSha256 = row.Sha256,
-                Block = node.Block.Index, Offset = node.Block.Offset, Bytes = node.Block.Size, Type = node.Block.TypeName,
-                Node = node.Name, NodeFlags = node.Flags,
+            return new()
+            {
+                Resource = row.Path,
+                ResourceSource = row.Source,
+                ResourceSha256 = row.Sha256,
+                Block = node.Block.Index,
+                Offset = node.Block.Offset,
+                Bytes = node.Block.Size,
+                Type = node.Block.TypeName,
+                Node = node.Name,
+                NodeFlags = node.Flags,
                 Translation = [node.Transform.Translation.X, node.Transform.Translation.Y, node.Transform.Translation.Z],
-                Rotation = node.Transform.RotationRowMajor.ToArray(), Scale = node.Transform.Scale,
-                Index = value.Value, ValueFlags = value.Flags };
+                Rotation = node.Transform.RotationRowMajor.ToArray(),
+                Scale = node.Transform.Scale,
+                Index = value.Value,
+                ValueFlags = value.Flags
+            };
         }
 
         private bool TryCatalog(out FalloutAddonNodes? catalog)
@@ -225,7 +251,7 @@ internal static partial class CellGraphAudit
                         {
                             Refuse(frame.Resource, use, _catalogFailure is null ? "nif-addon-index" : "nif-addon-catalog",
                                 binding.Failure!.Message);
-                                continue;
+                            continue;
                         }
                         use.Definition = definition;
                         use.NativeAudio = definition.Sound.AudioOwner;
@@ -273,8 +299,17 @@ internal static partial class CellGraphAudit
 
         private static void Refuse(ResourceRow row, AddonDependencyDeclaration use, string lane, string error, uint[]? ancestors = null)
         {
-            var failure = new { lane, resource = row.Path, block = use.Block, index = use.Index,
-                valueFlags = use.ValueFlags, addon = use.Definition?.Form, ancestors, error };
+            var failure = new
+            {
+                lane,
+                resource = row.Path,
+                block = use.Block,
+                index = use.Index,
+                valueFlags = use.ValueFlags,
+                addon = use.Definition?.Form,
+                ancestors,
+                error
+            };
             use.Failures.Add(failure);
             row.Failures.Add(failure);
             if (lane is "nif-addon-value-flags" or "nif-addon-configuration-flags") use.NativeConfiguration = "refused; source flags have no native owner";

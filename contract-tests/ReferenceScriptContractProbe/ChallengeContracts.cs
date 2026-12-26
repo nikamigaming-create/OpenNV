@@ -94,11 +94,15 @@ internal static class ChallengeContracts
             using var records = FalloutPluginStack.Load(directory.FullName, ["Challenge.esm"]);
             var rewards = new List<FalloutFormKey>();
             var counted = 0;
-            var owner = new FalloutChallenges(records, new()) { Reward = (challenge, script) => rewards.Add(script), CountCompleted = () =>
+            var owner = new FalloutChallenges(records, new())
+            {
+                Reward = (challenge, script) => rewards.Add(script),
+                CountCompleted = () =>
             {
                 counted++;
                 return true;
-            } };
+            }
+            };
             var kill = new FalloutDeed(FalloutDeedKind.Kill, 1, Key(0x400), Key(0x301)) { Skill = 41, WeaponKind = 4 };
             owner.Report(kill with { Skill = 34 });
             owner.Report(kill with { WeaponKind = 6 });

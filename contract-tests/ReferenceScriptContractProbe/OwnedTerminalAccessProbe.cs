@@ -62,10 +62,22 @@ internal static class OwnedTerminalAccessProbe
         if (cold.GetLocked(selected.Reference) != 1 || cold.GetLockLevel(selected.Reference) != 255 ||
             Hash(quest) != questHash || Hash(terminal) != terminalHash)
             throw new InvalidDataException("Owned terminal relock or source identity changed.");
-        Console.WriteLine(JsonSerializer.Serialize(new { schema = "opennv-owned-terminal-access/v1", quest = quest.FormKey.ToString(),
-            reference = selected.Reference.ToString(), terminal = terminal.FormKey.ToString(), questHash, terminalHash,
-            initialLocked, initialLevel, sourceCommand = true, cold = true, sourceUnchanged = true,
-            boundary = "isolated-original-terminal-command; campaign-prefix-and-terminal-menu-unverified", recording = false }));
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            schema = "opennv-owned-terminal-access/v1",
+            quest = quest.FormKey.ToString(),
+            reference = selected.Reference.ToString(),
+            terminal = terminal.FormKey.ToString(),
+            questHash,
+            terminalHash,
+            initialLocked,
+            initialLevel,
+            sourceCommand = true,
+            cold = true,
+            sourceUnchanged = true,
+            boundary = "isolated-original-terminal-command; campaign-prefix-and-terminal-menu-unverified",
+            recording = false
+        }));
         Console.WriteLine("OPENNV_OWNED_TERMINAL_ACCESS_PASS originalLock255=true cold=true sourceUnchanged=true campaign=false framesRecorded=false");
     }
 }

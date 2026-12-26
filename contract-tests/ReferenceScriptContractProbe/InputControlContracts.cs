@@ -20,8 +20,12 @@ internal static class InputControlContracts
                 reads++;
                 return name switch
                 {
-                    "Forward" => "0011FF13", "Back" => "001FFF14", "Activate" => "0012FF0A",
-                    "Use" => "00FF0011", "Block" => "00380110", _ => "00FFFFFF",
+                    "Forward" => "0011FF13",
+                    "Back" => "001FFF14",
+                    "Activate" => "0012FF0A",
+                    "Use" => "00FF0011",
+                    "Block" => "00380110",
+                    _ => "00FFFFFF",
                 };
             }
             var controls = new FalloutInputControls(Source, profile);

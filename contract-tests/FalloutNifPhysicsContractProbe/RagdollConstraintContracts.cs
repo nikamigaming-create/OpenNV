@@ -6,27 +6,27 @@ internal static class RagdollConstraintContracts
     internal static void Run()
     {
         foreach (var version in new uint[] { 32, 34 })
-        foreach (var type in new[] { "bhkRagdollConstraint", "bhkLimitedHingeConstraint", "bhkMalleableConstraint" })
-        {
-            var payload = Payload(type);
-            var parsed = Read(type, payload, version);
-            Require(parsed.Header.EntityA == 0 && parsed.Header.EntityB == 1 && parsed.Header.Priority == 1,
-                "Constraint changed the source body graph.");
-            Require(parsed.TwistA == new FalloutNifVector3(1, 0, 0) && parsed.PlaneB == new FalloutNifVector3(0, 0, 1) &&
-                parsed.PivotA == new FalloutNifVector3(.1f, .2f, .3f) && parsed.PivotB == new FalloutNifVector3(-.4f, .5f, -.6f),
-                "Joint frames changed axes, pivots or padding interpretation.");
-            Require(parsed.TwistMinimum == -.3f && parsed.TwistMaximum == .6f && parsed.Friction == 12 &&
-                parsed.Strength == (type == "bhkMalleableConstraint" ? .8f : 1) &&
-                parsed.Cone == (type == "bhkLimitedHingeConstraint" ? 0 : .9f), "Joint limits or malleable strength changed.");
-            Reject(() => Read(type, payload[..^1], version));
-            Reject(() => Read(type, [.. payload, 0], version));
-            var motor = (byte[])payload.Clone();
-            motor[^(type == "bhkMalleableConstraint" ? 5 : 1)] = 1;
-            Reject(() => Read(type, motor, version));
-            var nonfinite = (byte[])payload.Clone();
-            BitConverter.GetBytes(float.NaN).CopyTo(nonfinite, type == "bhkMalleableConstraint" ? 36 : 16);
-            Reject(() => Read(type, nonfinite, version));
-        }
+            foreach (var type in new[] { "bhkRagdollConstraint", "bhkLimitedHingeConstraint", "bhkMalleableConstraint" })
+            {
+                var payload = Payload(type);
+                var parsed = Read(type, payload, version);
+                Require(parsed.Header.EntityA == 0 && parsed.Header.EntityB == 1 && parsed.Header.Priority == 1,
+                    "Constraint changed the source body graph.");
+                Require(parsed.TwistA == new FalloutNifVector3(1, 0, 0) && parsed.PlaneB == new FalloutNifVector3(0, 0, 1) &&
+                    parsed.PivotA == new FalloutNifVector3(.1f, .2f, .3f) && parsed.PivotB == new FalloutNifVector3(-.4f, .5f, -.6f),
+                    "Joint frames changed axes, pivots or padding interpretation.");
+                Require(parsed.TwistMinimum == -.3f && parsed.TwistMaximum == .6f && parsed.Friction == 12 &&
+                    parsed.Strength == (type == "bhkMalleableConstraint" ? .8f : 1) &&
+                    parsed.Cone == (type == "bhkLimitedHingeConstraint" ? 0 : .9f), "Joint limits or malleable strength changed.");
+                Reject(() => Read(type, payload[..^1], version));
+                Reject(() => Read(type, [.. payload, 0], version));
+                var motor = (byte[])payload.Clone();
+                motor[^(type == "bhkMalleableConstraint" ? 5 : 1)] = 1;
+                Reject(() => Read(type, motor, version));
+                var nonfinite = (byte[])payload.Clone();
+                BitConverter.GetBytes(float.NaN).CopyTo(nonfinite, type == "bhkMalleableConstraint" ? 36 : 16);
+                Reject(() => Read(type, nonfinite, version));
+            }
         Console.WriteLine("OPENNV_RAGDOLL_CONSTRAINT_CONTRACT_PASS sourceFrames=true hinge=true ragdoll=true malleable=true padding=true malformed=true");
     }
 

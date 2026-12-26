@@ -47,8 +47,9 @@ internal static class OwnedFarewellProbe
                 case FalloutReferenceEffectKind.EquipItem when effect.Target == player:
                     inventory.Equip(records, effect.Argument!.Value);
                     break;
-                case FalloutReferenceEffectKind.PipBoyReset: pipBoy.Reset();
-                break;
+                case FalloutReferenceEffectKind.PipBoyReset:
+                    pipBoy.Reset();
+                    break;
                 case FalloutReferenceEffectKind.ScriptActivate:
                     if (!effect.Enable) throw new InvalidDataException("Fixture expects script activation admission.");
                     var result = scripts!.Activate(effect.Target!.Value, effect.Argument!.Value);
@@ -62,14 +63,18 @@ internal static class OwnedFarewellProbe
                 case FalloutReferenceEffectKind.PlayerControls:
                     controls = new FalloutPlayerControlCommand(effect.Enable, effect.Controls!).Apply(controls);
                     break;
-                case FalloutReferenceEffectKind.Hardcore: questScripts.Session.Hardcore = effect.Enable;
-                break;
-                case FalloutReferenceEffectKind.AutoDisplayObjectives: questScripts.Session.AutoDisplayObjectives = effect.Enable;
-                break;
-                case FalloutReferenceEffectKind.Achievement: questScripts.Session.AddAchievement(effect.Value);
-                break;
-                case FalloutReferenceEffectKind.SetStage: stages!.Enter(effect.Target!.Value, effect.Stage);
-                break;
+                case FalloutReferenceEffectKind.Hardcore:
+                    questScripts.Session.Hardcore = effect.Enable;
+                    break;
+                case FalloutReferenceEffectKind.AutoDisplayObjectives:
+                    questScripts.Session.AutoDisplayObjectives = effect.Enable;
+                    break;
+                case FalloutReferenceEffectKind.Achievement:
+                    questScripts.Session.AddAchievement(effect.Value);
+                    break;
+                case FalloutReferenceEffectKind.SetStage:
+                    stages!.Enter(effect.Target!.Value, effect.Stage);
+                    break;
                 case FalloutReferenceEffectKind.ReferenceEnable: break; // World state was already published; no presentation is attached.
                 default: throw new NotSupportedException($"Farewell fixture effect {effect.Kind} is unbound.");
             }
@@ -97,8 +102,17 @@ internal static class OwnedFarewellProbe
         if (conversation.Phase != "closed" || conversation.Error is not null || !pipBoy.Available || pipBoy.Revision != 1 ||
             world.Get(door).Destroyed || !quests.IsRunning(timer) || !controls.PipBoy || inventory.Items.All(item => item.RecordType != "WEAP"))
             throw new InvalidDataException("Owned farewell handoff differs: " + System.Text.Json.JsonSerializer.Serialize(new
-            { conversation.Phase, conversation.Error, infos, pipBoy.Available, pipBoy.Revision, world.Get(door).Destroyed,
-                timerRunning = quests.IsRunning(timer), controls.PipBoy, items = inventory.Items.Select(item => item.EditorId).ToArray() }));
+            {
+                conversation.Phase,
+                conversation.Error,
+                infos,
+                pipBoy.Available,
+                pipBoy.Revision,
+                world.Get(door).Destroyed,
+                timerRunning = quests.IsRunning(timer),
+                controls.PipBoy,
+                items = inventory.Items.Select(item => item.EditorId).ToArray()
+            }));
         if (!questScripts.TryTakeMessage(out var message) || message!.Request!.Caller != hardcore)
             throw new InvalidDataException("Hardcore activation did not own its message result.");
         questScripts.SelectMessage(message.Request, 1);

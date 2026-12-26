@@ -174,9 +174,17 @@ internal static partial class ScriptSourceStringProbe
                 script = script.FormKey.ToString(),
                 pluginSha256 = records.Plugins.Single(plugin => plugin.Plugin.Name == setup.EntryPlugin).Sha256,
                 settings = values,
-                iniSetting = new { name = iniName, slot = iniSlot.Index, actual = state.Variable(iniSlot.Owner, iniSlot.Index),
-                    expected = iniExpected, origin = iniOrigin, canonicalKind = iniDeclaration.Kind,
-                    collection = iniDeclaration.Collection.ToString(), compiledLiteral = true },
+                iniSetting = new
+                {
+                    name = iniName,
+                    slot = iniSlot.Index,
+                    actual = state.Variable(iniSlot.Owner, iniSlot.Index),
+                    expected = iniExpected,
+                    origin = iniOrigin,
+                    canonicalKind = iniDeclaration.Kind,
+                    collection = iniDeclaration.Collection.ToString(),
+                    compiledLiteral = true
+                },
                 sourceBinding = "explicit-complete-graph",
                 ambientSource = false,
                 sourceIsolation = true,

@@ -72,11 +72,17 @@ internal static class OwnedQuestStagePersistenceProbe
             content.SaveCompatibilityId,
             runtimeMvid = typeof(FalloutQuestStages).Assembly.ManifestModule.ModuleVersionId,
             selected = new { quest = quest.ToString(), stage, winner = record.Plugin.Name, sha256 = hash },
-            results, driver, nativeEffectsReached = effects.Select(effect => effect.Kind.ToString()).ToArray(),
+            results,
+            driver,
+            nativeEffectsReached = effects.Select(effect => effect.Kind.ToString()).ToArray(),
             exactClosedSourceFailure = failed.Message,
             proof = "unchanged source program at explicit native component boundary; not actual later campaign GetDetected reproduction",
-            coldResultAndPredicateReplay = false, consumedQuestWorldRandomAndSourceRetained = true,
-            sourceReadOnly = true, nativeExecution = false, campaignCheckpoint = false, parity = "unverified"
+            coldResultAndPredicateReplay = false,
+            consumedQuestWorldRandomAndSourceRetained = true,
+            sourceReadOnly = true,
+            nativeExecution = false,
+            campaignCheckpoint = false,
+            parity = "unverified"
         }));
     }
 

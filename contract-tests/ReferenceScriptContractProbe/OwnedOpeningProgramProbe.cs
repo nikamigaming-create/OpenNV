@@ -52,8 +52,9 @@ internal static class OwnedOpeningProgramProbe
         {
             switch (effect.Kind)
             {
-                case FalloutReferenceEffectKind.SetStage: stages!.Enter(effect.Target!.Value, effect.Stage);
-                break;
+                case FalloutReferenceEffectKind.SetStage:
+                    stages!.Enter(effect.Target!.Value, effect.Stage);
+                    break;
                 case FalloutReferenceEffectKind.PlayerControls:
                     controls = new FalloutPlayerControlCommand(effect.Enable, effect.Controls!).Apply(controls);
                     break;
@@ -73,7 +74,7 @@ internal static class OwnedOpeningProgramProbe
                 case FalloutReferenceEffectKind.HeadTracking:
                     _ = FalloutHeadTrackingPrograms.RequiresProcess(records.GetEffective(effect.Target!.Value), cell.Cell.FormKey,
                         cell.References.Any(reference => reference.FormKey == effect.Target));
-                        break;
+                    break;
                 case FalloutReferenceEffectKind.ScriptPackage:
                     if (effect.Argument is null) break;
                     var package = FalloutScriptPackage.Read(records.GetEffective(effect.Argument!.Value));
@@ -94,11 +95,13 @@ internal static class OwnedOpeningProgramProbe
                     var owner = records.GetEffective(effect.Source);
                     scripts.ShowMessage(effect.Target!.Value, FalloutScriptLocals.AttachedScript(records, owner)?.FormKey,
                         owner.Signature == "QUST" ? null : owner.FormKey);
-                        break;
-                case FalloutReferenceEffectKind.AutoDisplayObjectives: scripts.Session.AutoDisplayObjectives = effect.Enable;
-                break;
-                case FalloutReferenceEffectKind.PlayerScale: scripts.Session.SetPlayerScale(effect.Scale);
-                break;
+                    break;
+                case FalloutReferenceEffectKind.AutoDisplayObjectives:
+                    scripts.Session.AutoDisplayObjectives = effect.Enable;
+                    break;
+                case FalloutReferenceEffectKind.PlayerScale:
+                    scripts.Session.SetPlayerScale(effect.Scale);
+                    break;
                 default: throw new NotSupportedException($"Opening fixture effect {effect.Kind} is unbound.");
             }
         }
@@ -120,8 +123,9 @@ internal static class OwnedOpeningProgramProbe
                     var overrideWeather = FalloutSkyLightingState.ReadForceWeatherOverride(arguments);
                     sky.ForceWeather(bindings.Form(arguments[0]).FormKey, overrideWeather);
                     break;
-                case "releaseweatheroverride": sky.ReleaseWeatherOverride();
-                break;
+                case "releaseweatheroverride":
+                    sky.ReleaseWeatherOverride();
+                    break;
                 case "playmusic":
                     var music = FalloutMusicType.Read(bindings.Form(arguments.Single()));
                     if (music.Path is { } musicPath && !content.TryResolve(musicPath, null, out _))
@@ -131,11 +135,13 @@ internal static class OwnedOpeningProgramProbe
                     if (records.RuntimeFormId(target) != 0x14 || !cell.References.Any(reference => reference.FormKey == bindings.Reference(arguments.Single())))
                         throw new InvalidDataException("Opening MoveTo is not a resident player destination.");
                     break;
-                case "setscale": if (arguments.Single() != "1") throw new NotSupportedException("Opening fixture scale.");
-                break;
+                case "setscale":
+                    if (arguments.Single() != "1") throw new NotSupportedException("Opening fixture scale.");
+                    break;
                 case "clearscreensplatter" or "removescriptpackage": break;
-                case "unequipitem": world.UnequipItem(target, bindings.Form(arguments.Single()).FormKey, 1, globals);
-                break;
+                case "unequipitem":
+                    world.UnequipItem(target, bindings.Form(arguments.Single()).FormKey, 1, globals);
+                    break;
                 case "playidle":
                     // Names in this opcode are strings; they do not require SCRO.
                     var idle = FalloutActorIdleSource.Resolve(records, FalloutDialogueTopic.Find(records, "IDLE", arguments.Single().Trim('"')));
@@ -145,11 +151,13 @@ internal static class OwnedOpeningProgramProbe
                 case "resetai":
                     if (!cell.References.Any(reference => reference.FormKey == target)) throw new InvalidDataException("Opening ResetAI lost its actor.");
                     break;
-                case "getplayername": namesEntered++;
-                break;
-                case "showracemenu": raceMenus++;
-                racePending = true;
-                break;
+                case "getplayername":
+                    namesEntered++;
+                    break;
+                case "showracemenu":
+                    raceMenus++;
+                    racePending = true;
+                    break;
                 case "sexchange":
                     var female = arguments[0].Equals("female", StringComparison.OrdinalIgnoreCase);
                     if (female != character.Female)
@@ -159,8 +167,9 @@ internal static class OwnedOpeningProgramProbe
                         character = creation.Selection;
                     }
                     break;
-                case "autosave": saveRequested = true;
-                break;
+                case "autosave":
+                    saveRequested = true;
+                    break;
                 default: throw new NotSupportedException($"Opening native command {command} has no preflight binding.");
             }
         }

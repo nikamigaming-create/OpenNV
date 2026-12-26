@@ -127,10 +127,12 @@ internal static class HelperCommandContracts
             Check(world.ToldToWait(Key(One), Key(Follow)) && !world.ToldToWait(Key(One), Key(Stroll)) && !world.ToldToWait(Key(Two), Key(Stroll)), "A follower does not wait when told to, or somebody else does.");
             Check(world.DistantLandInRuins && records.WaterNow(Key(Dirty)) == Key(Clean) && records.WaterNow(Key(Clean)) == Key(Clean), "The bomb left no ruins, or the water is still dirty.");
             var facts = JsonSerializer.Deserialize<FalloutScriptFact[]>(JsonSerializer.Serialize(world.CaptureScriptFacts()))!;
-            using (var cold = new FalloutReferenceWorld(records)) { cold.LoadCell(FalloutCellSceneReader.Read(records, Key(0x80)));
-            cold.RestoreScriptFacts([]);
-            cold.RestoreScriptFacts(facts);
-            Check(!cold.CanActivate(Key(One)), "A saved game forgot who may not be used.");
+            using (var cold = new FalloutReferenceWorld(records))
+            {
+                cold.LoadCell(FalloutCellSceneReader.Read(records, Key(0x80)));
+                cold.RestoreScriptFacts([]);
+                cold.RestoreScriptFacts(facts);
+                Check(!cold.CanActivate(Key(One)), "A saved game forgot who may not be used.");
                 Check(cold.ToldToWait(Key(One), Key(Follow)) && cold.DistantLandInRuins && records.WaterNow(Key(Dirty)) == Key(Clean), "A saved game forgot who waits, the ruins or the clean water.");
                 cold.ForgetScriptFact(FalloutScriptFactKind.WaterChanged, Key(Dirty));
                 Check(records.WaterNow(Key(Dirty)) == Key(Dirty), "A water does not become itself again.");

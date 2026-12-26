@@ -102,12 +102,27 @@ internal static class OwnedPlayerActorValueProbe
         Require(sourceHash.AsSpan().SequenceEqual(SHA256.HashData(records.GetEffective(source.Player).ReadData())), "Owned player input changed.");
         Console.WriteLine(JsonSerializer.Serialize(new
         {
-            schema = "opennv-owned-player-actor-values-audit/v1", player = source.Player, playerWinner = source.PlayerWinner,
-            statsOwner = source.StatsOwner, statsWinner = source.StatsWinner, reference = FalloutPlayerActorValues.PlayerReference,
-            baseValues = cold.BaseSpecial.Values, permanentBefore = permanent, currentBefore = current,
-            sourceBook = bookReference, sourceOrder = order, budget = coldBook.Budget, remaining = coldBook.Remaining,
-            immediateBase = true, modifierPoolsRetained = true, liveSkillsAndVitals = true, cold = true, atomicSourceFailure = rejected,
-            legacy = true, sourceReadOnly = true, recording = false,
+            schema = "opennv-owned-player-actor-values-audit/v1",
+            player = source.Player,
+            playerWinner = source.PlayerWinner,
+            statsOwner = source.StatsOwner,
+            statsWinner = source.StatsWinner,
+            reference = FalloutPlayerActorValues.PlayerReference,
+            baseValues = cold.BaseSpecial.Values,
+            permanentBefore = permanent,
+            currentBefore = current,
+            sourceBook = bookReference,
+            sourceOrder = order,
+            budget = coldBook.Budget,
+            remaining = coldBook.Remaining,
+            immediateBase = true,
+            modifierPoolsRetained = true,
+            liveSkillsAndVitals = true,
+            cold = true,
+            atomicSourceFailure = rejected,
+            legacy = true,
+            sourceReadOnly = true,
+            recording = false,
             boundary = "isolated-owned-player-and-book-session-component; production-menu-input-save-retirement-campaign-and-retail-parity-unverified"
         }));
     }

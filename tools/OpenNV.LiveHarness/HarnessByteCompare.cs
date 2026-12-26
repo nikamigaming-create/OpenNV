@@ -19,10 +19,17 @@ internal static class HarnessByteCompare
                 ++differences;
             }
         if (a.Length != b.Length) first ??= extent;
-        return new { equal = first is null, firstByteDifference = first, differingSharedBytes = differences,
-            leftBytes = a.Length, rightBytes = b.Length,
-            leftWindow = Window(a, first), rightWindow = Window(b, first),
-            interpretation = "exact-bytes-only;semantic-and-frame-alignment-must-be-established-separately" };
+        return new
+        {
+            equal = first is null,
+            firstByteDifference = first,
+            differingSharedBytes = differences,
+            leftBytes = a.Length,
+            rightBytes = b.Length,
+            leftWindow = Window(a, first),
+            rightWindow = Window(b, first),
+            interpretation = "exact-bytes-only;semantic-and-frame-alignment-must-be-established-separately"
+        };
     }
 
     private static byte[] Read(JsonElement descriptor)

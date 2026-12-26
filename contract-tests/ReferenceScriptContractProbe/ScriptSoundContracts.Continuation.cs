@@ -76,8 +76,11 @@ internal static partial class ScriptSoundContracts
                 nextQuests.Variable(quest, 1) == 1 && nextQuests.Variable(quest, 2) == 1,
                 "Cold completed continuation discarded history or replayed transient audio/prefix.");
         }
-        var changed = captured with { Instances = captured.Instances.Select(value => value with
-            { PendingCommand = value.PendingCommand! with { SourceSha256 = new string('f', 64) } }).ToArray() };
+        var changed = captured with
+        {
+            Instances = captured.Instances.Select(value => value with
+            { PendingCommand = value.PendingCommand! with { SourceSha256 = new string('f', 64) } }).ToArray()
+        };
         Reject(() => new FalloutQuestScripts(records, new(records), new HashSet<FalloutFormKey>(), new FalloutPlayerInventory(), defaultProcessingDelay: 0).Restore(changed));
         Console.WriteLine("OPENNV_QUEST_SOUND_CONTINUATION_CONTRACT_PASS legacyUniqueSite=true capturedSite=true hashValidation=true boundAdmission=true prefixRetained=true branchRetained=true suffixOnce=true clockOnce=true historicalFaultPersisted=true coldNoReplay=true");
         LeveledItemContinuations(directory);

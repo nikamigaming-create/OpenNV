@@ -37,7 +37,8 @@ internal static partial class PlayerDisplayContracts
             FalloutConversation Talk() => new(records, quests, _ => 0, (info, begin) =>
             {
                 if (begin) said.Add(info.Record.FormKey.ObjectId);
-            }) { Heard = heard };
+            })
+            { Heard = heard };
             var talk = Talk();
             talk.Start(Key(0x920), Key(0x800));
             talk.CompleteResponse();

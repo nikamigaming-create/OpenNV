@@ -36,7 +36,8 @@ var emptyRejected = false;
 try
 {
     FalloutNifControllerClock.Validate(directClock with { StopTime = directClock.StartTime });
-} catch (NotSupportedException)
+}
+catch (NotSupportedException)
 {
     emptyRejected = true;
 }

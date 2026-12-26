@@ -109,7 +109,7 @@ internal static class FightRun
                     var group = weapon.AnimationGroup;
                     Try("strike with a weapon", () =>
                     {
-                        
+
                         foreach (var path in Strikes([.. weapon.AttackGroups, "2haattack", "2hrattackloop"]))
                             if (Moments(path, weapon.Automatic && weapon.AttackAnimation == 74 || path.Contains("attackloop", StringComparison.OrdinalIgnoreCase)) == 0) throw new NotSupportedException("Nothing marks the blow or shot: " + path);
                     });

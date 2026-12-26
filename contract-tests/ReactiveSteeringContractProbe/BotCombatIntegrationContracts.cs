@@ -79,8 +79,12 @@ internal static class BotCombatIntegrationContracts
 
     private static void SuspendedCombatReacquiresGoal()
     {
-        var combat = Observation() with { Forward = Vector3.UnitX, AimedReference = null,
-            Targets = [Observation().Targets[0] with { TargetsPlayer = false, ProtectedTarget = "protected-actor" }] };
+        var combat = Observation() with
+        {
+            Forward = Vector3.UnitX,
+            AimedReference = null,
+            Targets = [Observation().Targets[0] with { TargetsPlayer = false, ProtectedTarget = "protected-actor" }]
+        };
         var routes = new List<Vector3>();
         var bot = new ReactiveReferenceBot(identity => identity == ReactiveReferenceBot.CombatObservationIdentity
                 ? Goal(combat) with { Target = Vector3.Zero, Aim = Vector3.Zero } : Goal(combat),

@@ -49,7 +49,7 @@ internal static class ActorRetirementContracts
                 var entry = State.AnimationSoundEvents.Events.Last();
                 var proof = new FalloutFiniteSoundVoice(73, State.Reference, generation, source.FormKey,
                     entry.SoundSha256, entry.Path!, entry.MediaSha256!);
-                    Voices.Add(proof);
+                Voices.Add(proof);
                 Bindings.Add(records.SoundVoices.Register(source.FormKey, State.Reference, "synthetic-retirement-finite",
                     () => State.AnimationSoundEvents.Events.Single(value => value.Generation == generation).End == FalloutAnimationSoundEnd.Active,
                     () => State.AnimationSoundEvents.Complete(generation, FalloutAnimationSoundEnd.SourceStopped),

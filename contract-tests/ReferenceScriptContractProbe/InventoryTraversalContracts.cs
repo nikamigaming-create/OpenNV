@@ -142,8 +142,11 @@ internal static partial class IngestibleContracts
                 cold.LeveledItems.Additions(Key(0x160)).Count == 2,
                 "Cold inventory selection lost its world mutation owner or collapsed duplicate entries.");
             var beforeChanges = JsonSerializer.Serialize(cold.LeveledItems.Capture());
-            Reject(() => cold.LeveledItems.Restore(saved with { Lists = saved.Lists.Select((list, index) =>
-                index == 0 ? list with { Sha256 = new string('0', 64) } : list).ToArray() }));
+            Reject(() => cold.LeveledItems.Restore(saved with
+            {
+                Lists = saved.Lists.Select((list, index) =>
+                index == 0 ? list with { Sha256 = new string('0', 64) } : list).ToArray()
+            }));
             Check(beforeChanges == JsonSerializer.Serialize(cold.LeveledItems.Capture()), "Rejected leveled state restore partially published entries.");
             Reject(() => mutable.LeveledItems.Add(Key(0x162), Key(8), 1, 1, 101));
             Reject(() => mutable.LeveledItems.Add(Key(8), Key(6), 1, 1, 100));

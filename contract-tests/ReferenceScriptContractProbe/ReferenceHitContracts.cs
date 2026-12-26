@@ -222,7 +222,8 @@ internal static class ReferenceHitContracts
         try
         {
             action();
-        } catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or KeyNotFoundException)
+        }
+        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or KeyNotFoundException)
         {
             return;
         }

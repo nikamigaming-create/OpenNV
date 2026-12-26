@@ -78,16 +78,16 @@ internal static class ModContentContracts
     {
         var path = Path.Combine(root, "root.bsa");
         foreach (var folder in new[] { Array.Empty<byte>(), new byte[] { 0 } })
-        foreach (var payload in new[] { "", "data" })
-        {
-            WriteArchive(path, payload, folder);
-            foreach (var offset in new[] { false, true })
+            foreach (var payload in new[] { "", "data" })
             {
-                using var archive = new FalloutBsaArchive(path, offset);
-                Require(archive.MemberPaths.SequenceEqual(["shared.dds"]) &&
-                    Encoding.UTF8.GetString(archive.Read("SHARED.DDS")) == payload, "Root BSA member extent changed.");
+                WriteArchive(path, payload, folder);
+                foreach (var offset in new[] { false, true })
+                {
+                    using var archive = new FalloutBsaArchive(path, offset);
+                    Require(archive.MemberPaths.SequenceEqual(["shared.dds"]) &&
+                        Encoding.UTF8.GetString(archive.Read("SHARED.DDS")) == payload, "Root BSA member extent changed.");
+                }
             }
-        }
         WriteArchive(path, "", [65]);
         Reject(() => new FalloutBsaArchive(path).Dispose());
         Reject(() => new FalloutBsaArchive(path, true).Dispose());

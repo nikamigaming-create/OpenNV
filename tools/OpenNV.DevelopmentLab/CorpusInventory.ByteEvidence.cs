@@ -23,10 +23,17 @@ internal sealed class CorpusByteEvidenceCache : IDisposable
 
     internal object State => new
     {
-        fileHashReads = _fileReads, fileLeaseHits = _leaseHits, memberByteReads = _memberReads, memberDigestHits = _memberHits,
-        fileEvictions = _fileEvictions, memberEvictions = _memberEvictions, liveFileLeases = _leases.Count,
-        retainedMemberDigests = _members.Count, baselineFiles = _baseline.Count,
-        maximumFileLeases = MaximumFileLeases, maximumMemberDigests = MaximumMemberDigests,
+        fileHashReads = _fileReads,
+        fileLeaseHits = _leaseHits,
+        memberByteReads = _memberReads,
+        memberDigestHits = _memberHits,
+        fileEvictions = _fileEvictions,
+        memberEvictions = _memberEvictions,
+        liveFileLeases = _leases.Count,
+        retainedMemberDigests = _members.Count,
+        baselineFiles = _baseline.Count,
+        maximumFileLeases = MaximumFileLeases,
+        maximumMemberDigests = MaximumMemberDigests,
         fileEvictionPolicy = "smallest-complete-source-byte-cost-oldest-on-ties",
         sourceBuffersRetained = 0,
         boundary = "Bounded read leases and digest reuse; one finite baseline per encountered original source file. An evicted lease rehashes before reuse. Each selection independently resolves its winner. No selection, byte-read failure or unknown decode/runtime lane is removed by eviction."

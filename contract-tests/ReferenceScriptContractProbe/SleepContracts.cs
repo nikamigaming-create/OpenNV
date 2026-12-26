@@ -96,9 +96,14 @@ internal static partial class FurnitureContracts
         world.Get(actor).PackageMotion = motion with { Sleep = progress with { Furniture = true } };
         foreach (var phase in new[] { 1, 2, 3, 4 })
         {
-            world.Get(actor).FurnitureContinuation = physical with { Phase = phase,
-                Approach = phase == 1 ? pose : null, ApproachFloor = phase == 1 ? [1, 2, 3] : null,
-                PendingPackage = phase == 4 ? new("Find.esp", 0x400) : null, PendingSelectionAccepted = phase == 4 };
+            world.Get(actor).FurnitureContinuation = physical with
+            {
+                Phase = phase,
+                Approach = phase == 1 ? pose : null,
+                ApproachFloor = phase == 1 ? [1, 2, 3] : null,
+                PendingPackage = phase == 4 ? new("Find.esp", 0x400) : null,
+                PendingSelectionAccepted = phase == 4
+            };
             world.Get(actor).ProcedureCaptureBlocker = FalloutActorFurnitureContinuation.CaptureBlocker;
             using var cold = new FalloutReferenceWorld(records);
             cold.Restore(world.Capture());

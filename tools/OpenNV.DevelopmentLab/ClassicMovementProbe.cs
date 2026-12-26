@@ -77,10 +77,19 @@ internal static class ClassicMovementProbe
                 File.WriteAllBytes(save, JsonSerializer.SerializeToUtf8Bytes(state with { Campaign = "fallout-2" }));
                 Reject(() => ClassicPlayerSession.Restore(source, save), "Fallout 2 state was admitted to Fallout 1.");
                 var bytes = source.Read(premade.GcdPath).Bytes;
-                Console.WriteLine(JsonSerializer.Serialize(new { premade.Character.Name, premade.Character.Female,
-                    start = origin, destination = player.Tile, steps = player.CompletedSteps, rotations = rotations.Order().ToArray(),
-                    stats = player.Stats, savedGcdStats = Enumerable.Range(8, 4).Select(index => System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(index * 4))).ToArray(),
-                    coldRestore = true, stopAtNextHex = true }));
+                Console.WriteLine(JsonSerializer.Serialize(new
+                {
+                    premade.Character.Name,
+                    premade.Character.Female,
+                    start = origin,
+                    destination = player.Tile,
+                    steps = player.CompletedSteps,
+                    rotations = rotations.Order().ToArray(),
+                    stats = player.Stats,
+                    savedGcdStats = Enumerable.Range(8, 4).Select(index => System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(index * 4))).ToArray(),
+                    coldRestore = true,
+                    stopAtNextHex = true
+                }));
             }
             foreach (var path in new[] { "iface", "numbers", "hlgrn", "sattkbup", "chaup", "chadn", "invbutup", "invbutdn", "pipup", "pipdn", "mapup", "mapdn", "optiup", "optidn" })
                 _ = Fallout1NativeFrmReader.ReadFirstFrame(source.Read("art/intrface/" + path + ".frm").Bytes);

@@ -376,8 +376,12 @@ internal static class PlayerActorValueContracts
         var cold = new FalloutPlayerActorValues(records, JsonSerializer.Deserialize<FalloutPlayerActorValuesSnapshot>(JsonSerializer.Serialize(saved))!);
         cold.BindConstantModifiers((_, _) => []);
         Require(cold.Capture() == saved || JsonSerializer.Serialize(cold.Capture()) == JsonSerializer.Serialize(saved), "Cold Karma lost its actual pools/source receipt.");
-        var old = saved with { Schema = FalloutPlayerActorValues.BeforeKarmaSchema, KarmaSource = null,
-            Values = saved.Values.Where(pair => pair.Key != 23).ToDictionary() };
+        var old = saved with
+        {
+            Schema = FalloutPlayerActorValues.BeforeKarmaSchema,
+            KarmaSource = null,
+            Values = saved.Values.Where(pair => pair.Key != 23).ToDictionary()
+        };
         var historical = new FalloutPlayerActorValues(records, old);
         historical.BindConstantModifiers((_, _) => []);
         Reject(() => historical.KarmaInteger());
@@ -509,8 +513,12 @@ internal static class PlayerActorValueContracts
         cold.BindConstantModifiers((_, _) => []);
         Require(cold.ReadCurrent(21) == 121.5f && cold.ReadPermanent(21) == 125 && cold.ReadCurrent(72) == 1,
             "Cold movement values lost their distinct saved pools or inherited a SPECIAL clamp.");
-        var old = saved with { Schema = FalloutPlayerActorValues.SpecialOnlySchema,
-            Values = saved.Values.Where(pair => pair.Key is >= 5 and <= 11).ToDictionary(), KarmaSource = null };
+        var old = saved with
+        {
+            Schema = FalloutPlayerActorValues.SpecialOnlySchema,
+            Values = saved.Values.Where(pair => pair.Key is >= 5 and <= 11).ToDictionary(),
+            KarmaSource = null
+        };
         var migrated = new FalloutPlayerActorValues(records, old);
         migrated.BindConstantModifiers((_, _) => []);
         Require(migrated.ReadCurrent(21) == 100 && migrated.ReadCurrent(72) == 0 &&

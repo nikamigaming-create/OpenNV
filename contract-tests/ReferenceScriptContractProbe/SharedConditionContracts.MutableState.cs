@@ -50,8 +50,11 @@ internal static partial class SharedConditionContracts
         Require(cold.FormLists.Entries(Key(0x77)).SequenceEqual(lists.Entries(Key(0x77))) &&
             cold.FormLists.Entries(Key(0x76)).SequenceEqual(lists.Entries(Key(0x76))) &&
             cold.FormLists.Entries(Key(0x79)).Contains(playerReference), "Cold form-list order or engine player identity changed.");
-        Reject(() => cold.FormLists.Restore(captured with { Lists = captured.Lists.Select((entry, index) =>
-            index == 0 ? entry with { Sha256 = new string('0', 64) } : entry).ToArray() }));
+        Reject(() => cold.FormLists.Restore(captured with
+        {
+            Lists = captured.Lists.Select((entry, index) =>
+            index == 0 ? entry with { Sha256 = new string('0', 64) } : entry).ToArray()
+        }));
         Require(cold.FormLists.Entries(Key(0x77)).SequenceEqual(lists.Entries(Key(0x77))),
             "Rejected form-list restore partially replaced current state.");
         Reject(() => lists.Add(Key(0x77), Key(0xffffff)));

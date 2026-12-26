@@ -38,8 +38,14 @@ internal sealed class SequentialInputCommandClient : IDisposable
             throw new ArgumentException("A sequential input client requires an existing absolute private channel, actual process and bounded receipt deadline.");
         (_directory, _engine, _processId, _timeoutMilliseconds, _clock) = (Path.GetFullPath(directory), engine, processId, timeoutMilliseconds, clock);
         _ownershipPath = Path.Combine(_directory, "sequential-input.owner");
-        _token = JsonSerializer.Serialize(new { owner = "OpenNV.SequentialInput", token = Guid.NewGuid(),
-            process = Environment.ProcessId, targetProcess = processId, engine }, Program.Json);
+        _token = JsonSerializer.Serialize(new
+        {
+            owner = "OpenNV.SequentialInput",
+            token = Guid.NewGuid(),
+            process = Environment.ProcessId,
+            targetProcess = processId,
+            engine
+        }, Program.Json);
         using var publication = LockWriter(_directory);
         _ownership = new(_ownershipPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.Read);
         Process? process = null;

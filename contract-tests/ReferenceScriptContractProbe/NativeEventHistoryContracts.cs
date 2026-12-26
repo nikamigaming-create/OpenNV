@@ -115,10 +115,16 @@ internal static class NativeEventHistoryContracts
         coldPcm.BindPlayback(pcmGeneration, () => playback);
         Require(JsonSerializer.Serialize(coldPcm.Capture()) == JsonSerializer.Serialize(activePcm),
             "Cold PCM ownership changed its fractional source clock or selected history.");
-        Reject(() => (activePcm with { Events = [activePcm.Events[0] with
-            { Playback = playback with { EmitterPath = "../DifferentEmitter" } }] }).Validate());
-        Reject(() => (activePcm with { Events = [activePcm.Events[0] with
-            { Playback = playback with { Samples = samples with { Position = double.NaN } } }] }).Validate());
+        Reject(() => (activePcm with
+        {
+            Events = [activePcm.Events[0] with
+            { Playback = playback with { EmitterPath = "../DifferentEmitter" } }]
+        }).Validate());
+        Reject(() => (activePcm with
+        {
+            Events = [activePcm.Events[0] with
+            { Playback = playback with { Samples = samples with { Position = double.NaN } } }]
+        }).Validate());
         Require(ownedPcm.ActiveEvents.Single().Generation == pcmGeneration && ownedPcm.HasPlaybackBinding(pcmGeneration),
             "Live ledger index lost its actual active playback generation.");
         ownedPcm.Complete(pcmGeneration, FalloutAnimationSoundEnd.NativeFinished);

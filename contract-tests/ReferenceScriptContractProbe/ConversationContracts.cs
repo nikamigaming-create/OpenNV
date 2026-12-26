@@ -134,7 +134,9 @@ internal static class ConversationContracts
                 {
                     asked.Add(info.Difficulty);
                     return works;
-                }, Odds = info => info.IsChallenge ? "[40%]" : null, Verdict = done => done ? "[YES]" : "[NO]"
+                },
+                Odds = info => info.IsChallenge ? "[40%]" : null,
+                Verdict = done => done ? "[YES]" : "[NO]"
             };
             var talker = Talker();
             talker.Start(Key(0x900), Key(0x81c));

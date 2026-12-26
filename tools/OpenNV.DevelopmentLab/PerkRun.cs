@@ -18,11 +18,15 @@ internal static class PerkRun
         foreach (var record in records.EffectiveRecords("PERK"))
             attempt("perk", record, () =>
             {
-                using var world = new FalloutReferenceWorld(records) { ActorEffectCondition = (_, _) =>
+                using var world = new FalloutReferenceWorld(records)
+                {
+                    ActorEffectCondition = (_, _) =>
                 {
                     questions++;
                     return 1;
-                }, HitRoll = () => 1 };
+                },
+                    HitRoll = () => 1
+                };
                 var source = FalloutLevelUpPerkSource.Read(records, record.FormKey);
                 var most = Math.Max(1, (int)source.MaximumRank);
                 var told = new HashSet<int>();

@@ -53,3 +53,8 @@
 /runtime/assets/tactics/robots/*.webp*
 /runtime/assets/tactics/robots/*.jpg*
 /runtime/assets/tactics/*.jpg*
+/runtime/assets/tactics/*/*_colour.jpg*
+/runtime/assets/tactics/*/*_normal.jpg*
+/runtime/assets/tactics/*/*_orm.jpg*
+/runtime/assets/tactics/*/*_glow.jpg*
+/runtime/assets/tactics/*/*.webp*

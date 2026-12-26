@@ -407,7 +407,8 @@ internal static class ClassicQuestRun
                     {
                         _best = now;
                         Mark(_best);
-                    } else if (!Again()) return;
+                    }
+                    else if (!Again()) return;
                 }
                 else if (++idle % 2 == 0 || now > _best + .01)
                 {
@@ -664,23 +665,23 @@ internal static class ClassicQuestRun
             // A gang that is counted down by its deaths falls together.
             var crowd = _roots.Where(row => row.Event.Equals("destroy_p_proc", StringComparison.OrdinalIgnoreCase)).SelectMany(row => _map.Plan.Tolls(row.Program)).ToHashSet();
             foreach (var serial in crowd.Count == 0 ? rows : [.. rows, .. player.Level.Objects.TopLevelObjects.Where(row => row.Prototype.ObjectType == 1).Select(row => row.Serial).Except(rows)])
+            {
+                if (Ended || player.MapPath != map) return;
+                if (!player.Actors.Contains(serial))
                 {
-                    if (Ended || player.MapPath != map) return;
-                    if (!player.Actors.Contains(serial))
-                    {
-                        if (!Calm && (violent || random.Next(3) == 0)) Damage(serial);
-                        continue;
-                    }
-                    if (player.Combat.Dead(serial) || player.Actors.Program(serial) is not { } mind) continue;
-                    // Early rounds only take on whoever the quest wants dead.
-                    if (!Asked(mind.Identity, "destroy_p_proc") && !crowd.Overlaps(_map.Plan.Tolls(mind.Identity)) && (Calm || violent ? Calm || random.Next(3) == 0 : random.Next(3) != 0 || !_map.SettlesByDeath(target.Variable, mind.Identity))) continue;
-                    Act("kill", () =>
-                    {
-                        player.Combat.RecordHealth(map, serial, null, 0, 20);
-                        player.Actors.Dispatch(serial, 18, sourceObject: Dude);
-                    });
-                    Collect();
+                    if (!Calm && (violent || random.Next(3) == 0)) Damage(serial);
+                    continue;
                 }
+                if (player.Combat.Dead(serial) || player.Actors.Program(serial) is not { } mind) continue;
+                // Early rounds only take on whoever the quest wants dead.
+                if (!Asked(mind.Identity, "destroy_p_proc") && !crowd.Overlaps(_map.Plan.Tolls(mind.Identity)) && (Calm || violent ? Calm || random.Next(3) == 0 : random.Next(3) != 0 || !_map.SettlesByDeath(target.Variable, mind.Identity))) continue;
+                Act("kill", () =>
+                {
+                    player.Combat.RecordHealth(map, serial, null, 0, 20);
+                    player.Actors.Dispatch(serial, 18, sourceObject: Dude);
+                });
+                Collect();
+            }
             if (_told) Console.WriteLine($"    fought {target.Variable} on {Path.GetFileNameWithoutExtension(player.MapPath)} 373={player.Doors.Globals.GetValueOrDefault(373)} 377={player.Doors.Globals.GetValueOrDefault(377)} cost {Cost():0.0} best {_best:0.0}");
             Collect();
             // Somebody is waiting for this to be left here.

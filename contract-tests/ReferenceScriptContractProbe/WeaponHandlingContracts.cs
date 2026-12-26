@@ -167,7 +167,7 @@ internal static class WeaponHandlingContracts
         Reject(() => FalloutWeaponRecharge.Advance(empty with { RechargeSeconds = 1 }, weapon, 0));
         Reject(() => FalloutWeaponRecharge.Advance(empty, weapon, double.NaN));
         Reject(() => new FalloutWeaponHandling(target).Restore(handling.Capture() with
-            { Magazines = [handling.Capture().Magazines.Single() with { UsesInventoryAmmo = true }] }, _ => weapon));
+        { Magazines = [handling.Capture().Magazines.Single() with { UsesInventoryAmmo = true }] }, _ => weapon));
     }
     internal static void RechargeShot(FalloutPluginStack records, FalloutWeaponPresentation weapon, FalloutWeaponShot shot)
     {

@@ -52,9 +52,16 @@ internal static class OwnedRadioBroadcastProbe
                 baseHash.AsSpan().SequenceEqual(SHA256.HashData(sourceBase.ReadData())), "Broadcast audit changed owned source bytes.");
             Console.WriteLine(JsonSerializer.Serialize(new
             {
-                schema = "opennv-owned-radio-broadcast-audit/v1", quest = quest.FormKey, winner = quest.Plugin.Name, stage,
-                station = station.Reference, sourceContinuous = station.Continuous, continuousBroadcast = world.GetBroadcastState(reference.Reference),
-                cold = true, sourceReadOnly = true, recording = false,
+                schema = "opennv-owned-radio-broadcast-audit/v1",
+                quest = quest.FormKey,
+                winner = quest.Plugin.Name,
+                stage,
+                station = station.Reference,
+                sourceContinuous = station.Continuous,
+                continuousBroadcast = world.GetBroadcastState(reference.Reference),
+                cold = true,
+                sourceReadOnly = true,
+                recording = false,
                 boundary = "isolated-original-station-command;broadcast-timeline-and-ordinary-campaign-unverified"
             }));
         }

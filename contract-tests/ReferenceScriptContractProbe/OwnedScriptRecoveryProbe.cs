@@ -37,8 +37,13 @@ internal static class OwnedScriptRecoveryProbe
             var result = scripts.Dispatch(state.Reference, eventName);
             if (result.RecoveredError != state.ScriptError || result.Error == state.ScriptError)
                 throw new InvalidDataException($"Source read failure stayed latched for {state.Reference}: {result.Error}");
-            reports.Add(new { reference = state.Reference.ToString(), previous = state.ScriptError,
-                next = result.Error, completedBlocks = result.Blocks });
+            reports.Add(new
+            {
+                reference = state.Reference.ToString(),
+                previous = state.ScriptError,
+                next = result.Error,
+                completedBlocks = result.Blocks
+            });
         }
         var after = world.Capture();
         using var cold = new FalloutReferenceWorld(records);

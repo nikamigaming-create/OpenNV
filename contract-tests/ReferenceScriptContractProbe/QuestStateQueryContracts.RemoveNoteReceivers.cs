@@ -110,7 +110,7 @@ internal static partial class QuestStateQueryContracts
             {
                 using var invalid = new Fixture("set result to player.GetHasNote CollectedNote\nset suffix to 1", shared,
                     bindPlayer: binding != "player", bindNote: binding != "note");
-                    invalid.Tick();
+                invalid.Tick();
                 Require(invalid.Error is not null && invalid.Value(3) == 0, "Qualified query bypassed absent SCRO binding.");
             }
             using var skipped = new Fixture("if 0 && MissingReceiver.GetHasNote MissingNote\nset result to 99\nendif\n" +

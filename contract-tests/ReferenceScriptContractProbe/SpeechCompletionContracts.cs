@@ -172,11 +172,14 @@ internal static partial class SpeechCompletionContracts
         var endReceipt = Receipt(actor.Reference, 0x602);
         var endOwner = new FalloutSpeechCompletionEvents();
         var settled = 0;
-        void FinishEnd() { endOwner.Complete(endReceipt, pending =>
+        void FinishEnd()
+        {
+            endOwner.Complete(endReceipt, pending =>
             {
                 scripts.ExecuteResult(FalloutDialogueTopic.Decode(records.GetEffective(Key(0x602))), actor.Reference, false);
                 Deliver(scripts, pending);
-            }, () => ++settled); }
+            }, () => ++settled);
+        }
         Reject(FinishEnd);
         Reject(FinishEnd);
         Require(endOwner.Active && ReferenceEquals(endOwner.Dispatching, endReceipt) && actor.Read(5) == 1 && actor.Read(1) == 1 &&
@@ -290,7 +293,8 @@ internal static partial class SpeechCompletionContracts
         try
         {
             action();
-        } catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or KeyNotFoundException)
+        }
+        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or KeyNotFoundException)
         {
             return;
         }

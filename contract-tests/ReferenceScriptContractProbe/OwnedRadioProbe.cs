@@ -76,12 +76,22 @@ internal static class OwnedRadioProbe
                 SHA256.HashData(transmitter.ReadData()).AsSpan().SequenceEqual(sourceHash), "Radio audit changed owned source bytes.");
             Console.WriteLine(JsonSerializer.Serialize(new
             {
-                schema = "opennv-owned-radio-refresh-audit/v1", quest = quest.FormKey, winner = quest.Plugin.Name,
-                transmitter = transmitter.FormKey, stationBase = radioSource.Base, sourceRange = radioSource.Range.ToString(),
-                transmitters = radio.Reception.Count, ranges = radio.Reception.GroupBy(value => value.Station.Range).Select(group => new { range = group.Key.ToString(), count = group.Count() }),
-                retainedDistanceDivergences = radio.Reception.Count(value => value.Error is not null), appliedEnable = true,
-                forcedSourceCommand = true, onceOnlyDiscovery = true, coldRefresh = true, ownedHudDeclarations = true,
-                sourceReadOnly = true, recording = false,
+                schema = "opennv-owned-radio-refresh-audit/v1",
+                quest = quest.FormKey,
+                winner = quest.Plugin.Name,
+                transmitter = transmitter.FormKey,
+                stationBase = radioSource.Base,
+                sourceRange = radioSource.Range.ToString(),
+                transmitters = radio.Reception.Count,
+                ranges = radio.Reception.GroupBy(value => value.Station.Range).Select(group => new { range = group.Key.ToString(), count = group.Count() }),
+                retainedDistanceDivergences = radio.Reception.Count(value => value.Error is not null),
+                appliedEnable = true,
+                forcedSourceCommand = true,
+                onceOnlyDiscovery = true,
+                coldRefresh = true,
+                ownedHudDeclarations = true,
+                sourceReadOnly = true,
+                recording = false,
                 boundary = "isolated-owned-result-command-and-cold-state;ordinary-campaign-radio-tuning-playback-cadence-and-retail-parity-unverified"
             }));
         }

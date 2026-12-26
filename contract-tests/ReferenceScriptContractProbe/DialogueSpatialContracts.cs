@@ -35,8 +35,10 @@ internal static class DialogueSpatialContracts
             var identity = new FalloutDialogueSpeaker(Key(0x100), Key(0x100), Key(0x850), "Synthetic", null, false);
             var positions = new Dictionary<FalloutFormKey, Vector3>
             {
-                [Key(0x900)] = Vector3.Zero, [Key(0x901)] = new(3, 4, 12),
-                [Key(0x902)] = new(3, 4, 32), [records.RuntimeFormKey(0x14)] = new(3, 4, 2),
+                [Key(0x900)] = Vector3.Zero,
+                [Key(0x901)] = new(3, 4, 12),
+                [Key(0x902)] = new(3, 4, 32),
+                [records.RuntimeFormKey(0x14)] = new(3, 4, 2),
             };
             (FalloutFormKey Subject, FalloutFormKey Target)? queried = null;
             float Query(FalloutFormKey subject, FalloutFormKey goal)
@@ -99,7 +101,9 @@ internal static class DialogueSpatialContracts
 
             var deaths = new Dictionary<FalloutFormKey, bool>
             {
-                [Key(0x900)] = false, [Key(0x902)] = true, [records.RuntimeFormKey(0x14)] = false,
+                [Key(0x900)] = false,
+                [Key(0x902)] = true,
+                [records.RuntimeFormKey(0x14)] = false,
             };
             FalloutFormKey? deathSubject = null;
             bool IsDead(FalloutFormKey subject)

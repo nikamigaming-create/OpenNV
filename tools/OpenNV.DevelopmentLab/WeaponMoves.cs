@@ -20,18 +20,18 @@ internal static class WeaponMoves
             Console.WriteLine("FILE " + path);
             try
             {
-            if (path.EndsWith(".kf", StringComparison.OrdinalIgnoreCase))
-            {
-                var file = FalloutNifFile.Read(bytes);
-                foreach (var link in FalloutKfSequenceSource.Primary(file).ControlledBlocks) Console.WriteLine($"  {link.NodeName} | {link.ControllerType} | {link.PropertyType} | {link.Variable1} | {link.Variable2} | {(link.Interpolator < 0 ? "-" : file.Blocks[link.Interpolator].TypeName)}");
-            }
-            else if (path.EndsWith(".nif", StringComparison.OrdinalIgnoreCase))
-            {
-                var nif = FalloutNifFile.Read(bytes);
-                for (var block = 0; block < nif.Blocks.Count; block++)
-                    if (nif.Blocks[block].TypeName is "NiNode" or "BSFadeNode" && nif.ReadObject(block) is FalloutNifNode node)
-                        Console.WriteLine($"  {node.Name} at={node.Transform.Translation} turn={string.Join(",", node.Transform.RotationRowMajor.Select(v => v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)))}");
-            }
+                if (path.EndsWith(".kf", StringComparison.OrdinalIgnoreCase))
+                {
+                    var file = FalloutNifFile.Read(bytes);
+                    foreach (var link in FalloutKfSequenceSource.Primary(file).ControlledBlocks) Console.WriteLine($"  {link.NodeName} | {link.ControllerType} | {link.PropertyType} | {link.Variable1} | {link.Variable2} | {(link.Interpolator < 0 ? "-" : file.Blocks[link.Interpolator].TypeName)}");
+                }
+                else if (path.EndsWith(".nif", StringComparison.OrdinalIgnoreCase))
+                {
+                    var nif = FalloutNifFile.Read(bytes);
+                    for (var block = 0; block < nif.Blocks.Count; block++)
+                        if (nif.Blocks[block].TypeName is "NiNode" or "BSFadeNode" && nif.ReadObject(block) is FalloutNifNode node)
+                            Console.WriteLine($"  {node.Name} at={node.Transform.Translation} turn={string.Join(",", node.Transform.RotationRowMajor.Select(v => v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)))}");
+                }
             }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException)
             {

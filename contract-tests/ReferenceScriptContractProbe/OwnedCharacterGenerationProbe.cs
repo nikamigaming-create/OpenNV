@@ -45,10 +45,17 @@ internal static class OwnedCharacterGenerationProbe
             throw new InvalidDataException("Owned character-generation boundary discarded deferred XP or skipped leveling.");
         Console.WriteLine(JsonSerializer.Serialize(new
         {
-            schema = "opennv-owned-character-generation-audit/v1", quest = quest.FormKey,
-            winner = quest.Plugin.Name, commands = commands.Length, level = cold.State.Level,
-            deferredExperience = cold.State.ExperiencePoints, nextLevelExperience = cold.State.NextLevelExperiencePoints,
-            inCharGen = coldSession.InCharGen, cold = true, levelUpGapVisible = blocked, recording = false,
+            schema = "opennv-owned-character-generation-audit/v1",
+            quest = quest.FormKey,
+            winner = quest.Plugin.Name,
+            commands = commands.Length,
+            level = cold.State.Level,
+            deferredExperience = cold.State.ExperiencePoints,
+            nextLevelExperience = cold.State.NextLevelExperiencePoints,
+            inCharGen = coldSession.InCharGen,
+            cold = true,
+            levelUpGapVisible = blocked,
+            recording = false,
             boundary = "isolated-owned-command-component; XP-rewards-leveling-and-campaign-parity-unverified"
         }));
     }

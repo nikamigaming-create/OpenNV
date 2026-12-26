@@ -9,7 +9,7 @@ internal static class InputDefaultsContracts
         var names = Enumerable.Range(0, 28).Select(index => index == 0 ? "Forward" : index == 27 ? "Grab" : "Control " + index).ToArray();
         var literals = names.Select((name, index) => (name, address: 0x80000u + (uint)index * 32))
             .ToDictionary(row => row.address, row => row.name);
-            literals[0x90000] = "Controls";
+        literals[0x90000] = "Controls";
         var table = names.SelectMany((_, index) => BitConverter.GetBytes(0x80000u + (uint)index * 32)).ToArray();
         void Write(int at, params byte[] bytes) => bytes.CopyTo(code, at);
         void Word(int at, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(code.AsSpan(at), value);

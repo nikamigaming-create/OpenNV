@@ -126,8 +126,14 @@ internal static class OwnedStripGateActivationProbe
             var coldGlobals = FalloutGlobalState.Read(records);
             coldGlobals.Restore(retainedGlobals);
             cold.LoadCell(cell);
-            var coldBefore = JsonSerializer.Serialize(new { References = cold.Capture(), Overrides = cold.CaptureActorOverrides(),
-                Quests = coldQuests.Capture(), Globals = coldGlobals.Capture(), Values = cold.ScriptValues.Capture() });
+            var coldBefore = JsonSerializer.Serialize(new
+            {
+                References = cold.Capture(),
+                Overrides = cold.CaptureActorOverrides(),
+                Quests = coldQuests.Capture(),
+                Globals = coldGlobals.Capture(),
+                Values = cold.ScriptValues.Capture()
+            });
             Require(JsonSerializer.Serialize(cold.Capture()) == JsonSerializer.Serialize(retained) &&
                 JsonSerializer.Serialize(cold.CaptureActorOverrides()) == JsonSerializer.Serialize(retainedOverrides) &&
                 JsonSerializer.Serialize(coldQuests.Capture()) == JsonSerializer.Serialize(retainedQuests) &&
@@ -141,15 +147,36 @@ internal static class OwnedStripGateActivationProbe
                     throw new InvalidDataException("Latched gate queried furniture."), _ => retryEffects++, Globals: coldGlobals));
                 var retryResult = retry.Activate(gate.FormKey, player);
                 Require(retryResult.Error == result.Error && retryEffects == 0 && coldBefore == JsonSerializer.Serialize(new
-                    { References = cold.Capture(), Overrides = cold.CaptureActorOverrides(), Quests = coldQuests.Capture(),
-                        Globals = coldGlobals.Capture(), Values = cold.ScriptValues.Capture() }),
+                {
+                    References = cold.Capture(),
+                    Overrides = cold.CaptureActorOverrides(),
+                    Quests = coldQuests.Capture(),
+                    Globals = coldGlobals.Capture(),
+                    Values = cold.ScriptValues.Capture()
+                }),
                     "Cold gate retry replayed or erased its retained failure prefix.");
             }
-            Console.WriteLine(JsonSerializer.Serialize(new { kind = "owned-strip-gate-controlled-branch", mode,
-                gate = gate.FormKey, gateName, script = script.FormKey, actor = actor.FormKey, actorCell = world.Get(actor.FormKey).Cell,
-                marker = marker.FormKey, markerName, actorSelection = "explicit-owned-ACHR-fixture-input; no source initialization inferred",
-                result.Error, result.Blocks, defaultActivationEffects = effects.Count, controlledFixtureInputs = true,
-                ordinaryGameplay = false, ordinaryHost = false, nativePortalAndPixels = "unverified", coldState = true }));
+            Console.WriteLine(JsonSerializer.Serialize(new
+            {
+                kind = "owned-strip-gate-controlled-branch",
+                mode,
+                gate = gate.FormKey,
+                gateName,
+                script = script.FormKey,
+                actor = actor.FormKey,
+                actorCell = world.Get(actor.FormKey).Cell,
+                marker = marker.FormKey,
+                markerName,
+                actorSelection = "explicit-owned-ACHR-fixture-input; no source initialization inferred",
+                result.Error,
+                result.Blocks,
+                defaultActivationEffects = effects.Count,
+                controlledFixtureInputs = true,
+                ordinaryGameplay = false,
+                ordinaryHost = false,
+                nativePortalAndPixels = "unverified",
+                coldState = true
+            }));
 
             double Read(string name)
             {

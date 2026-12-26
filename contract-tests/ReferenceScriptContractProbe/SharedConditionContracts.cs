@@ -100,7 +100,9 @@ internal static partial class SharedConditionContracts
             var hour = 7f;
             var runtime = new FalloutConditionRuntime(records, quests, world)
             {
-                Globals = globals, Hour = () => hour, RandomPercent = () =>
+                Globals = globals,
+                Hour = () => hour,
+                RandomPercent = () =>
                 {
                     draws++;
                     return 10;

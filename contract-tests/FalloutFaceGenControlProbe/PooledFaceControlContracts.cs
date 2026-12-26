@@ -7,8 +7,12 @@ internal static class PooledFaceControlContracts
     {
         var settings = new Dictionary<uint, string>
         {
-            [100] = "sRSMShapeOption01", [120] = "sOtherShape", [140] = "sToneA", [160] = "sToneB",
-            [200] = "fOwnedMinimum", [220] = "fOwnedMaximum",
+            [100] = "sRSMShapeOption01",
+            [120] = "sOtherShape",
+            [140] = "sToneA",
+            [160] = "sToneB",
+            [200] = "fOwnedMinimum",
+            [220] = "fOwnedMaximum",
         };
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);

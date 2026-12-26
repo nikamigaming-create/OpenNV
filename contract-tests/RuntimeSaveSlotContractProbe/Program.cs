@@ -152,8 +152,13 @@ try
             throw new InvalidDataException("Native schema differs.");
     });
     var nativeSlot = native.Create(() => File.WriteAllText(Path.Combine(directory, "native.json"),
-        JsonSerializer.Serialize(new { Schema = "opennv-native-fnv-campaign-save/v18", PlayerName = "Courier",
-            ActiveCell = new { OwnerPlugin = "Source.esm", ObjectId = 0x123u }, Vitals = new { HitPoints = 32.5 } })));
+        JsonSerializer.Serialize(new
+        {
+            Schema = "opennv-native-fnv-campaign-save/v18",
+            PlayerName = "Courier",
+            ActiveCell = new { OwnerPlugin = "Source.esm", ObjectId = 0x123u },
+            Vitals = new { HitPoints = 32.5 }
+        })));
     if (nativeSlot.CharacterName != "Courier" || nativeSlot.MapName != "Source.esm:000123" || nativeSlot.HitPoints != 33 ||
         native.ReadSlots(true).Count != 2)
         throw new InvalidOperationException("Native metadata/current save did not survive the catalog.");

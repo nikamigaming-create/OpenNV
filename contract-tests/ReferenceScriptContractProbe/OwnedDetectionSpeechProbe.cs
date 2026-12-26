@@ -61,9 +61,18 @@ internal static class OwnedDetectionSpeechProbe
             var error = $"Reached native script command {selected.Site.Command} ({arguments.Count} arguments) has no owner.";
             var suffix = selected.Block.Program.MissingCommandContinuation(error, Fixed, selected.Site.Statement);
             if (suffix is not null && suffix.StartStatement == selected.Site.Statement) ++suffixes;
-            declared.Add(new { sourceBlock = selected.Ordinal, sourceEvent = selected.Block.Event, selected.Block.Filter,
-                statement = selected.Site.Statement, callingLocation = location.ToString(), processOwner = owner.ToString(),
-                signedLevel = level, requestedType = type, retainedFixedArgumentSuffixSupported = suffix is not null });
+            declared.Add(new
+            {
+                sourceBlock = selected.Ordinal,
+                sourceEvent = selected.Block.Event,
+                selected.Block.Filter,
+                statement = selected.Site.Statement,
+                callingLocation = location.ToString(),
+                processOwner = owner.ToString(),
+                signedLevel = level,
+                requestedType = type,
+                retainedFixedArgumentSuffixSupported = suffix is not null
+            });
         }
         // This independent creation fixture uses the original source placement
         // and an explicitly selected process tier. It does not reconstruct any
@@ -94,20 +103,45 @@ internal static class OwnedDetectionSpeechProbe
         using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         JsonSerializer.Serialize(stream, new
         {
-            schema = "opennv-owned-detection-speech-contract/v1", capturedUtc = DateTime.UtcNow,
+            schema = "opennv-owned-detection-speech-contract/v1",
+            capturedUtc = DateTime.UtcNow,
             runtimeMvid = typeof(FalloutReferenceScripts).Module.ModuleVersionId,
             saveCompatibilityId = content.SaveCompatibilityId,
-            sourceRecords = sources.Select((value, index) => new { form = value.FormKey.ToString(), value.Signature,
-                winner = value.Plugin.Name, masters = value.Plugin.Masters, sourceSha256 = hashes[index] }),
-            speaker = speaker.ToString(), script = script.FormKey.ToString(), info = info.ToString(), topic = topic.ToString(),
-            creationDeclarations = declared, supportedRetainedSuffixShapes = suffixes,
+            sourceRecords = sources.Select((value, index) => new
+            {
+                form = value.FormKey.ToString(),
+                value.Signature,
+                winner = value.Plugin.Name,
+                masters = value.Plugin.Masters,
+                sourceSha256 = hashes[index]
+            }),
+            speaker = speaker.ToString(),
+            script = script.FormKey.ToString(),
+            info = info.ToString(),
+            topic = topic.ToString(),
+            creationDeclarations = declared,
+            supportedRetainedSuffixShapes = suffixes,
             winningLifetimeSeconds = lifetimeSeconds,
-            lifetimeSource = new { name = lifetimeName, kind = executable is null ? "winning-GMST" : "owned-executable-default",
-                sourceSha256 = executableHash, numericSettings = records.NumericSettings.State },
-            fixture = new { processLevelExplicit = "High", placement = "winning source reference; not observed native pose",
-                simulationClock = "new disposable fixture clock; not a historical invocation", request, coldEventExact = true },
-            sourceReceiptBinding = identity.Source, receiverConsumerOwned = false, receiverRefused,
-            sourceUnchanged = true, recording = false,
+            lifetimeSource = new
+            {
+                name = lifetimeName,
+                kind = executable is null ? "winning-GMST" : "owned-executable-default",
+                sourceSha256 = executableHash,
+                numericSettings = records.NumericSettings.State
+            },
+            fixture = new
+            {
+                processLevelExplicit = "High",
+                placement = "winning source reference; not observed native pose",
+                simulationClock = "new disposable fixture clock; not a historical invocation",
+                request,
+                coldEventExact = true
+            },
+            sourceReceiptBinding = identity.Source,
+            receiverConsumerOwned = false,
+            receiverRefused,
+            sourceUnchanged = true,
+            recording = false,
             boundary = "read-only source/independent C# creation fixture; no guarded GameMode/audio/native/input/campaign save; actual fresh completion/cold Continue still required"
         }, new JsonSerializerOptions { WriteIndented = true });
         Console.WriteLine("OPENNV_OWNED_DETECTION_SPEECH_CONTRACT_PASS sourceDeclarations=true receiptBinding=true " +

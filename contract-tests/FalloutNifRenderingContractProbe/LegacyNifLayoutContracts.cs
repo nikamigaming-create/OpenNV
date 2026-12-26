@@ -78,13 +78,15 @@ internal static partial class LegacyNifLayoutContracts
                 unlit.FalloffStartOpacity == (version <= 26 ? 1 : .75f) && unlit.FalloffStopOpacity == (version <= 26 ? 0 : .25f),
                 "Versioned no-lighting falloff bytes or documented defaults differ.");
             Require(nif.ReadObject(5) is FalloutNifSimpleShapePhantom
-                { Shape: 4, Filter.Layer: 12, Filter.Flags: 0xa5, Filter.Group: 0x1234,
-                    WorldUnused: 0x98765432, BroadPhaseType: 2, BroadPhaseUnused: [4, 5, 6],
-                    Property: { Data: 7, Size: 8, CapacityAndFlags: 0x80000009 },
-                    Unused: [9, 10, 11, 12, 13, 14, 15, 16], MatrixRowMajor: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, -7, 9, 1] },
+            {
+                Shape: 4, Filter.Layer: 12, Filter.Flags: 0xa5, Filter.Group: 0x1234,
+                WorldUnused: 0x98765432, BroadPhaseType: 2, BroadPhaseUnused: [4, 5, 6],
+                Property: { Data: 7, Size: 8, CapacityAndFlags: 0x80000009 },
+                Unused: [9, 10, 11, 12, 13, 14, 15, 16], MatrixRowMajor: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, -7, 9, 1]
+            },
                 "Shaped phantom discarded its filter, property, transform or reserved bytes.");
             Require(nif.ReadObject(4) is FalloutNifConvexTransformShape
-                { Child: 3, Material: 7, Radius: .25f, Unused: [1, 2, 3, 4, 5, 6, 7, 8] } &&
+            { Child: 3, Material: 7, Radius: .25f, Unused: [1, 2, 3, 4, 5, 6, 7, 8] } &&
                 nif.ReadObject(6) is FalloutNifCollisionObject { Target: 0, Flags: 1, Body: 5, IsBlend: false },
                 "Transform shape or phantom attachment lost its source identity.");
             var padded = blocks.ToArray();

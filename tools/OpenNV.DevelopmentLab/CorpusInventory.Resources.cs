@@ -36,9 +36,18 @@ internal static partial class CorpusInventory
                         layout.Add(extent.Bytes);
                         ++count;
                         storedBytes += extent.Bytes;
-                        WriteRow(storedRows, new { archive = path, member, containerSha256,
-                            extent.Offset, storedBytes = extent.Bytes, extent.Compressed,
-                            lane = "stored-extent", winningByteRead = "separate-resource-row", decoding = "uninspected" });
+                        WriteRow(storedRows, new
+                        {
+                            archive = path,
+                            member,
+                            containerSha256,
+                            extent.Offset,
+                            storedBytes = extent.Bytes,
+                            extent.Compressed,
+                            lane = "stored-extent",
+                            winningByteRead = "separate-resource-row",
+                            decoding = "uninspected"
+                        });
                     }
                 }
                 catch (Exception error) when (SourceFailure(error))
@@ -48,8 +57,15 @@ internal static partial class CorpusInventory
                     failures.Add("archive-member-discovery", path, error);
                 }
                 archiveMembers += count;
-                archiveReports.Add(new { archive = path, containerSha256, discoveredMembers = count, storedMemberBytes = storedBytes,
-                    discoveryComplete = archiveComplete, remainingMemberDenominator = archiveComplete ? "known" : "unknown" });
+                archiveReports.Add(new
+                {
+                    archive = path,
+                    containerSha256,
+                    discoveredMembers = count,
+                    storedMemberBytes = storedBytes,
+                    discoveryComplete = archiveComplete,
+                    remainingMemberDenominator = archiveComplete ? "known" : "unknown"
+                });
             }
         }
         // Discover the entire loose namespace using the existing layered reader.
@@ -99,8 +115,13 @@ internal static partial class CorpusInventory
                     failures.Add("loose-subtree-discovery", path, error);
                 }
             }
-            looseReports.Add(new { root, discoveredPaths = count, discoveryComplete = rootComplete,
-                remainingPathDenominator = rootComplete ? "known" : "unknown" });
+            looseReports.Add(new
+            {
+                root,
+                discoveredPaths = count,
+                discoveryComplete = rootComplete,
+                remainingPathDenominator = rootComplete ? "known" : "unknown"
+            });
         }
         // Warmup errors remain an independent source refusal even when a loose winner
         // or the ordinary fallback can still read some discovered resources.
@@ -157,17 +178,38 @@ internal static partial class CorpusInventory
             {
                 failures.Add("winning-resource-bytes", identity ?? logical, error, new { logical, winningSource = identity, storedExtent = extentRow });
             }
-            WriteRow(rows, new { logical, winningSource = identity, storedExtent = extentRow, byteOutcome, bytes, sha256, originalFileSha256, readKind, archiveEncoding,
-                decoding = "uninspected", semantics = "uninspected", runtimeAcceptance = "uninspected" });
+            WriteRow(rows, new
+            {
+                logical,
+                winningSource = identity,
+                storedExtent = extentRow,
+                byteOutcome,
+                bytes,
+                sha256,
+                originalFileSha256,
+                readKind,
+                archiveEncoding,
+                decoding = "uninspected",
+                semantics = "uninspected",
+                runtimeAcceptance = "uninspected"
+            });
             if (++visited % 10000 == 0) Console.Error.WriteLine($"CORPUS resources={visited}/{candidates.Count} seconds={watch.Elapsed.TotalSeconds:F1}");
         }
         return new(candidates.Count, completed, discoveryComplete, new
         {
-            archives = archiveReports, archiveMembers, looseRoots = looseReports, discoveredLogicalPaths = candidates.Count,
-            rows = visited, completeWinningByteEvidence = completed, completeWinningBytes = byteCount,
+            archives = archiveReports,
+            archiveMembers,
+            looseRoots = looseReports,
+            discoveredLogicalPaths = candidates.Count,
+            rows = visited,
+            completeWinningByteEvidence = completed,
+            completeWinningBytes = byteCount,
             storedAssetTypes = storedTypes.OrderByDescending(pair => pair.Value.Count).Select(pair => new { extension = pair.Key, layout = pair.Value.Report() }).ToArray(),
-            remainingDenominator = discoveryComplete ? "known" : "unknown", discoveryComplete,
-            internalInactiveContainerDiscovery = "uninspected", formatDecoding = "uninspected", nativeConsumers = "uninspected"
+            remainingDenominator = discoveryComplete ? "known" : "unknown",
+            discoveryComplete,
+            internalInactiveContainerDiscovery = "uninspected",
+            formatDecoding = "uninspected",
+            nativeConsumers = "uninspected"
         });
     }
 }

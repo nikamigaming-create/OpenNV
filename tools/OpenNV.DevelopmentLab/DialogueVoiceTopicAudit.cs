@@ -31,20 +31,33 @@ internal static class DialogueVoiceTopicAudit
                 }
                 rows.Add(new
                 {
-                    info = info.Record.FormKey.ToString(), info.Record.Plugin.Name, info.Flags, info.Flags2,
-                    info.NextSpeaker, conditions = info.Conditions.Count, response = response.Number,
+                    info = info.Record.FormKey.ToString(),
+                    info.Record.Plugin.Name,
+                    info.Flags,
+                    info.Flags2,
+                    info.NextSpeaker,
+                    conditions = info.Conditions.Count,
+                    response = response.Number,
                     textSha256 = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(response.Text))),
-                    textLength = response.Text.Length, explicitSound = response.Sound?.ToString(),
-                    audio = binding?.AudioPath, error,
-                    eligibility = "uninspected", execution = "uninspected"
+                    textLength = response.Text.Length,
+                    explicitSound = response.Sound?.ToString(),
+                    audio = binding?.AudioPath,
+                    error,
+                    eligibility = "uninspected",
+                    execution = "uninspected"
                 });
             }
         }
         Console.WriteLine(JsonSerializer.Serialize(new
         {
-            schema = "opennv-dialogue-voice-topic-audit/v1", topic = topic.Topic.FormKey.ToString(),
-            actor = speaker.Actor.ToString(), voice = speaker.VoiceType.ToString(),
-            infos = topic.Infos.Count, responses = rows.Count, failures, rows
+            schema = "opennv-dialogue-voice-topic-audit/v1",
+            topic = topic.Topic.FormKey.ToString(),
+            actor = speaker.Actor.ToString(),
+            voice = speaker.VoiceType.ToString(),
+            infos = topic.Infos.Count,
+            responses = rows.Count,
+            failures,
+            rows
         }, new JsonSerializerOptions { WriteIndented = true }));
         return failures == 0 ? 0 : 1;
     }

@@ -220,7 +220,8 @@ internal static class ManualSavePreparationContracts
         var loop = new FalloutFormKey("Pose.esm", 0x6a);
         var loopProof = voice with
         {
-            Sound = loop, SoundSha256 = Convert.ToHexString(SHA256.HashData(records.GetEffective(loop).ReadData())),
+            Sound = loop,
+            SoundSha256 = Convert.ToHexString(SHA256.HashData(records.GetEffective(loop).ReadData())),
             Path = "sound\\fixture\\loop.wav"
         };
         var looping = new FalloutSoundVoices(records);

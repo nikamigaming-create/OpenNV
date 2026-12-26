@@ -37,10 +37,10 @@ var interpolated = FalloutD3D9PixelProgram.Read(Words(0xffff0200,
     0x0200001f, 0x80000000, 0xb00f0001,
     0x04000012, 0x800f0800, 0xa0e40000, 0xb0e40001, 0xa0e40001, 0xffff));
 var interpolation = interpolated.Evaluate(new(0.25f, 0.75f), new Dictionary<int, Vector4>
-    { [0] = new(0.5f), [1] = Vector4.One }, (_, _) => throw new Exception("An arithmetic program sampled a texture."));
+{ [0] = new(0.5f), [1] = Vector4.One }, (_, _) => throw new Exception("An arithmetic program sampled a texture."));
 if (interpolation != new Vector4(0.625f, 0.875f, 0.5f, 1)) throw new Exception("Source LRP or second texture-coordinate register changed.");
 var computeFunction = interpolated.ComputeFunction("source_filter", new Dictionary<int, string>
-    { [0] = "params.weight", [1] = "params.color" }, new Dictionary<int, string>());
+{ [0] = "params.weight", [1] = "params.color" }, new Dictionary<int, string>());
 if (!computeFunction.Contains("vec4 source_filter(vec2 coordinate)", StringComparison.Ordinal) ||
     !computeFunction.Contains("params.weight.xyzw", StringComparison.Ordinal) || computeFunction.Contains("uniform ", StringComparison.Ordinal))
     throw new Exception("Compute program did not preserve its body and external register bindings.");
@@ -51,8 +51,14 @@ if (args is [var root])
     var packages = Directory.GetFiles(Path.Combine(root, "Shaders"), "*.sdp");
     if (packages.Length == 0) throw new Exception("Owned shader packages are absent.");
     var count = 0;
-    var constants = new Dictionary<int, Vector4> { [0] = new(1f / 1280, 1f / 720, 0, 0), [1] = new(1, 0, 0, 0),
-        [2] = new(0, -1, 0, 0), [3] = new(0, -1, 0, 0), [4] = Vector4.One };
+    var constants = new Dictionary<int, Vector4>
+    {
+        [0] = new(1f / 1280, 1f / 720, 0, 0),
+        [1] = new(1, 0, 0, 0),
+        [2] = new(0, -1, 0, 0),
+        [3] = new(0, -1, 0, 0),
+        [4] = Vector4.One
+    };
     foreach (var path in packages)
     {
         var source = FalloutShaderPackage.Read(File.ReadAllBytes(path));

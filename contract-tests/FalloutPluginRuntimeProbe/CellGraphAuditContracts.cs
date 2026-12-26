@@ -56,8 +56,11 @@ internal static partial class CellGraphAuditContracts
             }
             File.WriteAllText(checkpoint, JsonSerializer.Serialize(new
             {
-                Schema = FalloutNativeCampaignSave.ExpectedSchema, SaveCompatibilityId = "different-owned-stack",
-                ActiveCell = Key(0x800), References = referenceState, Vitals = new { Level = 999 }
+                Schema = FalloutNativeCampaignSave.ExpectedSchema,
+                SaveCompatibilityId = "different-owned-stack",
+                ActiveCell = Key(0x800),
+                References = referenceState,
+                Vitals = new { Level = 999 }
             }));
             var output = Path.Combine(directory, "first");
             var arguments = Arguments(game, output, configuration, checkpoint, snapshot);
@@ -110,8 +113,10 @@ internal static partial class CellGraphAuditContracts
             Reject(() => CellGraphAudit.Run(arguments), "fresh directory");
             File.WriteAllText(checkpoint, JsonSerializer.Serialize(new
             {
-                Schema = FalloutNativeCampaignSave.ExpectedSchema, SaveCompatibilityId = compatibility,
-                ActiveCell = Key(0x800), References = referenceState
+                Schema = FalloutNativeCampaignSave.ExpectedSchema,
+                SaveCompatibilityId = compatibility,
+                ActiveCell = Key(0x800),
+                References = referenceState
             }));
             WriteSnapshot(snapshot, "mismatched-native-stack", null);
             var second = Path.Combine(directory, "second");
@@ -186,7 +191,8 @@ internal static partial class CellGraphAuditContracts
     {
         try { action(); }
         catch (Exception error) when ((error is IOException or InvalidDataException or ArgumentException) &&
-            error.Message.Contains(message, StringComparison.OrdinalIgnoreCase)) { return; }
+            error.Message.Contains(message, StringComparison.OrdinalIgnoreCase))
+        { return; }
         throw new InvalidDataException("Cell-graph contract expected rejection: " + message);
     }
 }

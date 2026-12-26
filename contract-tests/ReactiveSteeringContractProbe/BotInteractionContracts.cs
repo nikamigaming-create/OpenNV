@@ -40,14 +40,16 @@ internal static partial class BotInteractionContracts
         evidence.Begin("door", closed);
         evidence.End("door", closed with
         {
-            RequestedOutcome = "portal:source-destination", RequestOrdinal = 1,
+            RequestedOutcome = "portal:source-destination",
+            RequestOrdinal = 1,
             RequestedOutcomeKind = BotInteractionOutcomeKind.Portal
         }, true);
         evidence.Finish("door", true);
         Require(evidence.Observe("door", closed) == 0 &&
             evidence.Observe("door", closed with
             {
-                TargetOutcome = "portal:source-destination", TargetOutcomeKind = BotInteractionOutcomeKind.Portal,
+                TargetOutcome = "portal:source-destination",
+                TargetOutcomeKind = BotInteractionOutcomeKind.Portal,
                 TargetOutcomeOrdinal = 1
             }) == 1,
             "Source portal admission and observed destination arrival were conflated.");
@@ -204,8 +206,12 @@ internal static partial class BotInteractionContracts
             if (!activate) return;
             activations++;
             evidence.Begin("door", snapshot);
-            snapshot = snapshot with { RequestedOutcome = "portal:destination", RequestOrdinal = activations,
-                RequestedOutcomeKind = BotInteractionOutcomeKind.Portal };
+            snapshot = snapshot with
+            {
+                RequestedOutcome = "portal:destination",
+                RequestOrdinal = activations,
+                RequestedOutcomeKind = BotInteractionOutcomeKind.Portal
+            };
             evidence.End("door", snapshot, true);
             evidence.Finish("door", true);
         });
@@ -223,8 +229,12 @@ internal static partial class BotInteractionContracts
             evidence.ObserveInteraction("door", wrong).RequiresNativeGeometry(false),
             "A different settled destination suppressed geometry or completed the requested portal.");
         loading = false;
-        snapshot = snapshot with { TargetOutcome = "portal:destination", TargetOutcomeKind = BotInteractionOutcomeKind.Portal,
-            TargetOutcomeOrdinal = activations };
+        snapshot = snapshot with
+        {
+            TargetOutcome = "portal:destination",
+            TargetOutcomeKind = BotInteractionOutcomeKind.Portal,
+            TargetOutcomeOrdinal = activations
+        };
         bot.Tick(.016f);
         Require(Phase(bot) == "interaction-observed" && activations == 1 && input == default && geometryQueries == 1 &&
             evidence.ObserveInteraction("door", snapshot) is { Revision: 1, SettledPortal: true } &&
@@ -246,11 +256,15 @@ internal static partial class BotInteractionContracts
         }
         var untyped = new BotInteractionEvidence();
         untyped.Begin("door", closed);
-        untyped.End("door", snapshot with { TargetOutcome = null, TargetOutcomeKind = BotInteractionOutcomeKind.Other,
-            RequestedOutcomeKind = BotInteractionOutcomeKind.Other }, true);
+        untyped.End("door", snapshot with
+        {
+            TargetOutcome = null,
+            TargetOutcomeKind = BotInteractionOutcomeKind.Other,
+            RequestedOutcomeKind = BotInteractionOutcomeKind.Other
+        }, true);
         untyped.Finish("door", true);
         Require(untyped.ObserveInteraction("door", snapshot with { TargetOutcomeKind = BotInteractionOutcomeKind.Other }) is
-            { Revision: 1, SettledPortal: false }, "An arbitrary portal-prefixed token granted settled portal authority.");
+        { Revision: 1, SettledPortal: false }, "An arbitrary portal-prefixed token granted settled portal authority.");
 
         bot.Start("door", "interact", 1);
         loading = true;

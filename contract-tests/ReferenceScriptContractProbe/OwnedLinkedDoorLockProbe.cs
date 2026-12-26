@@ -48,9 +48,20 @@ internal static class OwnedLinkedDoorLockProbe
                 throw new InvalidDataException("Cold inherited Lock created a competing local owner.");
         }
         if (!sources.Select(Hash).SequenceEqual(hashes)) throw new InvalidDataException("Owned source records changed.");
-        Console.WriteLine(JsonSerializer.Serialize(new { first, second, level, hashes, sourceUnchanged = true,
-            noDestinationInstanceOnQuery = true, inheritedMutation = true, coldBothOrders = true,
-            ordinaryTraversal = false, parity = false, recording = false }));
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            first,
+            second,
+            level,
+            hashes,
+            sourceUnchanged = true,
+            noDestinationInstanceOnQuery = true,
+            inheritedMutation = true,
+            coldBothOrders = true,
+            ordinaryTraversal = false,
+            parity = false,
+            recording = false
+        }));
         Console.WriteLine("OPENNV_OWNED_LINKED_SOURCE_LOCK_PASS inherited=true sourceOwnerOnly=true queryReadOnly=true coldBothOrders=true recording=false");
     }
 

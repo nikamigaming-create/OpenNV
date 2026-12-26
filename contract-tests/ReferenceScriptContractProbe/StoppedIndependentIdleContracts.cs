@@ -68,8 +68,14 @@ internal static class StoppedIndependentIdleContracts
             "meshes/fixture/object.nif", new string('e', 64));
         var objectClock = new FalloutIdleAnimationPlayback(0, 2, 1, 2, keys, 2);
         objectClock.Advance(.875);
-        var withObject = animation with { Idle = Key(0x33), IdleSha256 = Hash(0x33),
-            Resource = "meshes/fixture/with-object.kf", Objects = [objectBinding], Clock = objectClock.Capture() };
+        var withObject = animation with
+        {
+            Idle = Key(0x33),
+            IdleSha256 = Hash(0x33),
+            Resource = "meshes/fixture/with-object.kf",
+            Objects = [objectBinding],
+            Clock = objectClock.Capture()
+        };
         var withObjectFailure = failure with { IndependentIdle = new("script", withObject) };
         var objectSnapshots = captured.Select(value => value with { PackageBindingFailure = withObjectFailure }).ToArray();
         using (var objects = new FalloutReferenceWorld(records))
@@ -108,7 +114,10 @@ internal static class StoppedIndependentIdleContracts
             fade.Advance(.125);
             var returning = new FalloutActorStoppedIdleAnimation("script", animation with
             {
-                Idle = Key(0x31), IdleSha256 = Hash(0x31), Resource = "meshes/fixture/chair-base.kf", Clock = finite.Capture()
+                Idle = Key(0x31),
+                IdleSha256 = Hash(0x31),
+                Resource = "meshes/fixture/chair-base.kf",
+                Clock = finite.Capture()
             }, blend, new(2, 3, fade.Capture()));
             returning.Validate(records);
             var restored = JsonSerializer.Deserialize<FalloutActorStoppedIdleAnimation>(JsonSerializer.Serialize(returning))!.Copy();
@@ -183,7 +192,8 @@ internal static class StoppedIndependentIdleContracts
             var outgoing = new FalloutCreatureOutgoingIdle("ambient", animation.Copy(), outgoingFade.Capture(), incoming, .875f);
             var replacement = held with
             {
-                Transition = null, ScriptPhase = new(2, 2),
+                Transition = null,
+                ScriptPhase = new(2, 2),
                 Requests = new(null, [outgoing], outgoingFade.Capture(), previousSource)
             };
             var replacementCold = JsonSerializer.Deserialize<FalloutActorStoppedIdleAnimation>(JsonSerializer.Serialize(replacement))!.Copy();
@@ -238,8 +248,10 @@ internal static class StoppedIndependentIdleContracts
             ReferenceEquals(upgraded.References, previous.References), "Prior-schema admission changed retained idle state.");
         Reject(() => FalloutNativeCampaignSave.AdmitPreviousOwnerSchema(previous with { References = objectSnapshots }));
         Reject(() => FalloutReferenceSnapshot.Validate(captured.Select(value => value with
-        { Engagement = new(Key(0x902), "idle", 1, false, "meshes/fixture/combat-idle.kf", new string('d', 64),
-            [2, 3, 4], [0, 0, 0, 1]) }).ToArray()));
+        {
+            Engagement = new(Key(0x902), "idle", 1, false, "meshes/fixture/combat-idle.kf", new string('d', 64),
+            [2, 3, 4], [0, 0, 0, 1])
+        }).ToArray()));
         Console.WriteLine("OPENNV_STOPPED_INDEPENDENT_IDLE_CONTRACT_PASS sourceIdle=true independentOfPackageCollection=true endlessPhase=true futureTextKeys=true baseClock=true rng=true faultRetained=true residualCopy=true invalidAtomic=true attachmentBindings=true missingOrChangedAttachmentsRefused=true priorSchema=true creatureQueuedRequest=true outgoingIndependentClock=true coldEaseAnchor=true nativePose=unverified");
     }
 

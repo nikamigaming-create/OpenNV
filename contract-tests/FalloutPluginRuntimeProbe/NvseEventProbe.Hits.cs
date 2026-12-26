@@ -319,7 +319,8 @@ internal static partial class NvseEventProbe
     {
         try { action(); }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or
-            KeyNotFoundException) { return; }
+            KeyNotFoundException)
+        { return; }
         throw new InvalidOperationException("Invalid hit registration, caller or retired owner was admitted.");
     }
 }

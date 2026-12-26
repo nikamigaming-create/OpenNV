@@ -54,11 +54,20 @@ internal static class OwnedPlayerMoveProbe
             throw new InvalidDataException("Cold startup lost its source choice/prefix or retained a transient menu frame.");
         Console.WriteLine(JsonSerializer.Serialize(new
         {
-            schema = "opennv-owned-player-move-audit/v1", source = quest.FormKey, script = script.FormKey,
-            winner = quest.Plugin.Name, setup.ActivePlugins, move, destination,
-            followingStatements = "executed-through-shared-quest-and-reference-owners", startup = bootstrap.State,
-            menuScheduling = "shared-quest-clock-with-owned-default-and-authored-delay", campaignChoice = new { choice.Form, buttons = choice.Buttons.Count },
-            prefixNotRepeated = true, cold = true, recording = false,
+            schema = "opennv-owned-player-move-audit/v1",
+            source = quest.FormKey,
+            script = script.FormKey,
+            winner = quest.Plugin.Name,
+            setup.ActivePlugins,
+            move,
+            destination,
+            followingStatements = "executed-through-shared-quest-and-reference-owners",
+            startup = bootstrap.State,
+            menuScheduling = "shared-quest-clock-with-owned-default-and-authored-delay",
+            campaignChoice = new { choice.Form, buttons = choice.Buttons.Count },
+            prefixNotRepeated = true,
+            cold = true,
+            recording = false,
             boundary = "explicit-owned-MenuMode-fixture; ordinary-campaign-start-travel-and-presentation-unverified"
         }));
     }

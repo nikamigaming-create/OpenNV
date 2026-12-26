@@ -75,26 +75,51 @@ internal static class CaravanSourceAudit
                     error = failure.Message;
                 }
             }
-            return new { script = group.Key.ToString(), cardReferences = group.Count(), sourceBodies = texts.Length,
-                compiledBodies = compiled.Length, compiledBytes = compiled.Sum(field => (long)field.Data.Length),
-                sourceDisposition = disposition, parsedEvents = events, error, execution = "unverified" };
+            return new
+            {
+                script = group.Key.ToString(),
+                cardReferences = group.Count(),
+                sourceBodies = texts.Length,
+                compiledBodies = compiled.Length,
+                compiledBytes = compiled.Sum(field => (long)field.Data.Length),
+                sourceDisposition = disposition,
+                parsedEvents = events,
+                error,
+                execution = "unverified"
+            };
         }).ToArray();
         Console.WriteLine(JsonSerializer.Serialize(new
         {
             schema = "opennv-caravan-source-audit/v1",
             cardDenominator = records.EffectiveRecords("CCRD").Count,
             deckDenominator = records.EffectiveRecords("CDCK").Count,
-            decodedCards = cards.Count, decodedDecks = decks.Count, failures,
-            interpretation = new { interpreted = interpreted.Count, interpretedDecks, failures = interpretationFailures,
+            decodedCards = cards.Count,
+            decodedDecks = decks.Count,
+            failures,
+            interpretation = new
+            {
+                interpreted = interpreted.Count,
+                interpretedDecks,
+                failures = interpretationFailures,
                 kinds = interpreted.GroupBy(card => card.Kind).Select(group => new { kind = group.Key.ToString(), count = group.Count() }),
-                boundary = "Static source interpretation; card behavior and retail gameplay remain unverified." },
-            acquisitionAdmission = new { admitted = acquisitionAdmitted, refused = acquisitionRefused,
-                boundary = "Static preflight only; no pickup, event or inventory mutation was attempted." },
+                boundary = "Static source interpretation; card behavior and retail gameplay remain unverified."
+            },
+            acquisitionAdmission = new
+            {
+                admitted = acquisitionAdmitted,
+                refused = acquisitionRefused,
+                boundary = "Static preflight only; no pickup, event or inventory mutation was attempted."
+            },
             cardRawIntegers = cards.GroupBy(card => new { card.FirstIntv, card.SecondIntv, card.Data })
                 .Select(group => new { group.Key.FirstIntv, group.Key.SecondIntv, group.Key.Data, count = group.Count() }),
             cardLabelCorrelations = cards.GroupBy(card => new { card.FirstIntv, card.SecondIntv })
-                .Select(group => new { group.Key.FirstIntv, group.Key.SecondIntv, count = group.Count(),
-                    labels = group.Select(card => card.Name).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray() }),
+                .Select(group => new
+                {
+                    group.Key.FirstIntv,
+                    group.Key.SecondIntv,
+                    count = group.Count(),
+                    labels = group.Select(card => card.Name).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray()
+                }),
             cardScripts = scripts,
             decks = decks.Select(deck => new { deck.Form, cards = deck.Cards.Count, distinctCards = deck.Cards.Distinct().Count(), deck.Data }),
             boundary = "Source records, references and script parsing only; script execution, card semantics, rules, AI, menu, wager and retail behavior are unverified."

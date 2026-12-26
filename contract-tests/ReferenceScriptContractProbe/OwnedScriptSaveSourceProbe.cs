@@ -22,18 +22,23 @@ internal static class OwnedScriptSaveSourceProbe
         if (Hash() != before) throw new InvalidDataException("Owned source changed during source-save inspection.");
         var result = new
         {
-            schema = "opennv-owned-script-save-source/v1", timestampUtc = DateTime.UtcNow,
+            schema = "opennv-owned-script-save-source/v1",
+            timestampUtc = DateTime.UtcNow,
             runtimeMvid = typeof(FalloutGameModeProgram).Module.ModuleVersionId,
-            source = source.FormKey.ToString(), sourceHash = before,
-            winner = source.Plugin.Name, masters = source.Plugin.Masters,
+            source = source.FormKey.ToString(),
+            sourceHash = before,
+            winner = source.Plugin.Name,
+            masters = source.Plugin.Masters,
             binding = binding.Source.ToString(),
             blocks = programs.Select(block => new
             {
-                sourceEvent = block.Event, block.Filter,
+                sourceEvent = block.Event,
+                block.Filter,
                 programHash = block.Program.ProgramSha256,
                 commands = block.Program.CommandNames.Distinct().ToArray()
             }).ToArray(),
-            sourceUnchanged = true, recording = false,
+            sourceUnchanged = true,
+            recording = false,
             boundary = "winning-reader/compiled-scope/source-program-only; no world instance, event, effect, save, native process or campaign continuation; SCDA authority and retail timing unverified"
         };
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);

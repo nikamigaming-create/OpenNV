@@ -38,7 +38,8 @@ internal static class ReferenceIdentityQueryContracts
                 throw new InvalidDataException("Reference query accepted a missing calling/compiled reference.");
             }
             catch (Exception error) when (error is NotSupportedException ||
-                error is InvalidDataException && error.Message == "Reference comparison has no winning placed source.") { }
+                error is InvalidDataException && error.Message == "Reference comparison has no winning placed source.")
+            { }
         }
         // A quest is no one, so it is not the player, nor anybody else.
         Query(world, "GetIsReference player", false, 0x871);

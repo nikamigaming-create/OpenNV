@@ -81,8 +81,15 @@ internal static class SingleGameRecording
             var muxErrors = mux.StandardError.ReadToEndAsync();
             await mux.WaitForExitAsync();
             if (mux.ExitCode != 0) throw new IOException(await muxErrors);
-            File.WriteAllText(Path.ChangeExtension(output, ".json"), JsonSerializer.Serialize(new { processId, seconds = frames.Count / 30d, maximumSeconds = seconds, frames,
-                audioDelaySeconds = delay, limitation = "Ordinary gameplay at 30 fps; repeated latest frames retained, exact audiovisual parity unverified." }, Program.Json));
+            File.WriteAllText(Path.ChangeExtension(output, ".json"), JsonSerializer.Serialize(new
+            {
+                processId,
+                seconds = frames.Count / 30d,
+                maximumSeconds = seconds,
+                frames,
+                audioDelaySeconds = delay,
+                limitation = "Ordinary gameplay at 30 fps; repeated latest frames retained, exact audiovisual parity unverified."
+            }, Program.Json));
             Console.WriteLine("OPENNV_SINGLE_GAME_RECORDING_COMPLETE " + output);
         }
         catch
@@ -104,8 +111,13 @@ internal static class SingleGameRecording
     }
     private static Process Start(string encoder, string[] arguments, bool input)
     {
-        var start = new ProcessStartInfo(encoder) { UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardInput = input, RedirectStandardError = true };
+        var start = new ProcessStartInfo(encoder)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = input,
+            RedirectStandardError = true
+        };
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         return Process.Start(start) ?? throw new IOException("Could not start video encoder.");
     }

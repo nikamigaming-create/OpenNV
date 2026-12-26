@@ -54,7 +54,7 @@ internal static class SoundCaptureDiagnosticContracts
         cancelledEvents.BindMedia(cancellation, new string('a', 64));
         cancelledEvents.Cancel(cancellation, "Actual emitter retirement.");
         Require(cancelledState.AnimationSoundCaptureDiagnostic!.Unsettled.Single() is
-            { End: FalloutAnimationSoundEnd.Cancelled, Error: "Actual emitter retirement." },
+        { End: FalloutAnimationSoundEnd.Cancelled, Error: "Actual emitter retirement." },
             "Cancellation diagnostics erased the actual reason or converted it to completion.");
         Reject(cancelled, caller, cancellation, sound, FalloutAnimationSoundEnd.Cancelled);
         var unloaded = new FalloutAnimationSoundEvents(caller);
@@ -174,7 +174,8 @@ internal static class SoundCaptureDiagnosticContracts
         catch (NotSupportedException error) when (error.Message.Contains(reference.ToString(), StringComparison.Ordinal) &&
             error.Message.Contains("generation=" + generation, StringComparison.Ordinal) &&
             error.Message.Contains("sound=" + sound, StringComparison.Ordinal) &&
-            error.Message.Contains("end=" + end, StringComparison.Ordinal)) { return; }
+            error.Message.Contains("end=" + end, StringComparison.Ordinal))
+        { return; }
         throw new InvalidDataException("Capture waived an unfinished sound or lost its exact refusal identity.");
     }
 
