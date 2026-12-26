@@ -151,7 +151,7 @@ internal sealed class TacticsHandwork(TacticsPlay play, TacticsLegs legs)
     /// <summary>Takes one chem. Says no when it does nothing that can be done yet.</summary>
     internal bool Swallow(TacticsSoldier soldier, TacticsGear gear)
     {
-        if (gear.Kind.Remedy is not { } remedy) return false;
+        if (gear.Kind.Remedy is not { } remedy || !play.Turns.TryPay(soldier, TacticsTurns.SwallowPoints)) return false;
         soldier.Heal(play.Dice.Roll(remedy.Least, remedy.Most));
         gear.Count--;
         if (gear.Count == 0) soldier.Pack.Remove(gear);

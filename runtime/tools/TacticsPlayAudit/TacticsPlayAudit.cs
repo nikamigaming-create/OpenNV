@@ -12,13 +12,16 @@ namespace OpenNV.Runtime.Tools;
 /// <summary>
 /// Plays a mission of an owned Fallout Tactics with the mouse and the keys a player has, as a list of steps says, and writes down what came of it.
 /// Arguments: install folder, mission or saved game, folder for pictures, New Vegas data folder, steps behind each other with semicolons between them:
-/// wait SECONDS; key NAME; down NAME; up NAME; answer (the first button of the open window); point X Y (as shares of the screen); click; turn X Y (dots);
+/// wait SECONDS; clear (answers every window and passes over films until none is left); skip (ends a running film, as Escape does); do FUNCTION (what a key stands for, by its name in the game); key NAME; down NAME; up NAME; answer (the first button of the open window); point X Y (as shares of the screen); click; turn X Y (dots);
 /// talk SLOT (sends the nearest to somebody); leave (sends the squad to the nearest exits); travel NAME (on the world map, by the end of a place's key);
-/// leader SLOT (looks from above at somebody); door (sends the squad to the nearest door that is not locked); see (writes down how things stand); picture NAME.
+/// hunt (sends the squad towards the nearest enemy); attack (everybody attacks the enemy the first hits best); leader SLOT (looks from above at somebody); door (sends the squad to the nearest door that is not locked); see (writes down how things stand); picture NAME.
 /// Fails when an error comes up or a step is not known.
 /// </summary>
 public sealed partial class TacticsPlayAudit : Node3D
 {
+    // Those who are in the squad at the end of the first mission. A bunker that is entered without a saved game would have nobody in it.
+    private static readonly string[] FirstSquad = ["entities/characters/demo/bos_03_smg.ent", "entities/recruits/hf03.ent", "entities/recruits/hm09.ent"];
+
     private readonly List<double> _frames = [];
     private TacticsTour _tour = null!;
     private string? _pictures;
@@ -53,9 +56,11 @@ public sealed partial class TacticsPlayAudit : Node3D
         var isSave = mission.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
         _tour = new(content, maker, isSave ? mission : null, atEyeLevel: false);
         AddChild(_tour);
-        await _tour.Begin(mission);
+        await _tour.Begin(mission, IsBunker(mission) ? FirstSquad : null);
         GD.Print($"TACTICS_PLAY_WORLD people={_tour.Scene?.Play!.Soldiers.Count} in {clock.ElapsedMilliseconds} ms");
     }
+
+    private static bool IsBunker(string mission) => Path.GetFileName(mission).StartsWith("bunker", StringComparison.OrdinalIgnoreCase);
 
     private TacticsScene Game => _tour.Scene ?? throw new InvalidOperationException("The squad is in no mission.");
 
@@ -89,6 +94,11 @@ public sealed partial class TacticsPlayAudit : Node3D
                 _tour.Atlas!.Go(goal);
                 break;
             case "answer": Game.Windows.Answer(); break;
+            case "clear": await Clear(); break;
+            case "skip": await Skip(); break;
+            case "do": Game.Do(step[1]); break;
+            case "hunt": Hunt(); break;
+            case "attack": Attack(); break;
             case "point":
                 _mouse = GetViewport().GetVisibleRect().Size * new Vector2(Number(1), Number(2));
                 Input.WarpMouse(_mouse);
@@ -107,6 +117,50 @@ public sealed partial class TacticsPlayAudit : Node3D
             default: throw new ArgumentException($"Nobody knows how to {step[0]}.");
         }
         await Pictures(2);
+    }
+
+    /// <summary>What a mission shows at its beginning comes a moment after the last window is closed.</summary>
+    private async Task Clear()
+    {
+        const int Most = 200, Quiet = 60;
+        var windows = 0;
+        for (var quiet = 0; quiet < Quiet; quiet++)
+        {
+            await Pictures(1);
+            if (!Game.Windows.IsOpen) continue;
+            quiet = 0;
+            if (++windows > Most) throw new InvalidOperationException("The windows do not come to an end.");
+            if (Game.Windows.Answer()) continue;
+            await Skip();
+        }
+    }
+
+    private async Task Skip()
+    {
+        Press("Escape", true);
+        await Pictures(2);
+        Press("Escape", false);
+    }
+
+    private IEnumerable<TacticsSoldier> Enemies(TacticsSoldier member) => Game.Play!.Soldiers.Where(other => other.IsHere && Game.Play.AreEnemies(member, other));
+
+    private void Hunt()
+    {
+        var play = Game.Play!;
+        play.Command.Choose(play.Command.Members);
+        var first = play.Command.Chosen[0];
+        if (Enemies(first).MinBy(other => other.Spot.MetresTo(first.Spot)) is { } enemy) play.Command.MoveTo(enemy.Spot, runs: false);
+    }
+
+    private void Attack()
+    {
+        var play = Game.Play!;
+        play.Command.Choose(play.Command.Members);
+        var first = play.Command.Chosen[0];
+        if (Enemies(first).MaxBy(other => play.Fight.ChanceToHit(first, other)) is not { } enemy) return;
+        GD.Print($"TACTICS_PLAY_ATTACK {enemy.Slot} {enemy.Sheet.Name} at {enemy.Spot.MetresTo(first.Spot):f1} m, {play.Fight.ChanceToHit(first, enemy)} %");
+        play.Command.Attack(enemy, again: true);
+        Game.Hand.LookAt((first.Spot.Metres() + enemy.Spot.Metres()) / 2);
     }
 
     private static void Press(string name, bool pressed)

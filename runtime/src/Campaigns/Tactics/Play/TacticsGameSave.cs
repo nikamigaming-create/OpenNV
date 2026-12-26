@@ -8,7 +8,7 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Play;
 /// <param name="Mission">Null while they are on the world map.</param>
 internal sealed record TacticsGameSave(int Version, TacticsSavedJourney Before, TacticsSavedJourney Journey, TacticsSave? Mission)
 {
-    internal const int CurrentVersion = 1;
+    internal const int CurrentVersion = 2;
 
     internal void Write(string file)
     {

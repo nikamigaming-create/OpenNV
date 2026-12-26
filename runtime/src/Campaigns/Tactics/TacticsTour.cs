@@ -43,10 +43,11 @@ internal sealed partial class TacticsTour : Node
     }
 
     /// <summary>Goes on where the game was saved, or begins with a mission.</summary>
-    internal Task Begin(string mission)
+    /// <param name="companions">The files of those who come along. Null when the mission says who does.</param>
+    internal Task Begin(string mission, IReadOnlyList<string>? companions = null)
     {
         if (_saveFile is not null && File.Exists(_saveFile)) return Load();
-        _journey.Begin(TacticsSetup.CompanionsOf(mission));
+        _journey.Begin(companions ?? TacticsSetup.CompanionsOf(mission));
         return Enter(mission, null);
     }
 

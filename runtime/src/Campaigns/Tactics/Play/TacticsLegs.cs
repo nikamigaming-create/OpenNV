@@ -48,13 +48,20 @@ internal sealed class TacticsLegs(TacticsPlay play)
             var way = next.Spot - soldier.Spot;
             var climbs = Math.Abs(way.Y) > TacticsBoard.Drop;
             var reach = climbs ? left * Climbing : left;
+            if (soldier.Spot == soldier.Foothold.Spot && !play.Turns.CanGo(soldier, way.Length, walk.Runs))
+            {
+                soldier.IsMoving = false;
+                return;
+            }
             soldier.Face(next.Spot);
             if (way.Length > reach)
             {
                 soldier.Spot += way * (reach / way.Length);
+                play.Turns.Go(soldier, reach, walk.Runs);
                 return;
             }
             left -= climbs ? way.Length / Climbing : way.Length;
+            play.Turns.Go(soldier, way.Length, walk.Runs);
             (soldier.Spot, soldier.Foothold) = (next.Spot, next);
             walk.Way.Dequeue();
         }
@@ -91,7 +98,7 @@ internal sealed class TacticsLegs(TacticsPlay play)
         soldier.Ahead = steer.Ahead;
         var metres = steer.Runs && soldier.Stance == TacticsStance.Stand ? TacticsBearing.RunMetresPerSecond : soldier.Bearing.MetresPerSecond;
         var step = steer.Way * (metres * seconds / TacticsPoint.Metres);
-        soldier.IsMoving = step.Flat > 0 && (TryStep(soldier, step) || TryStep(soldier, step with { Z = 0 }) || TryStep(soldier, step with { X = 0 }));
+        soldier.IsMoving = step.Flat > 0 && play.Turns.CanGo(soldier, step.Flat, steer.Runs) && (TryStep(soldier, step) || TryStep(soldier, step with { Z = 0 }) || TryStep(soldier, step with { X = 0 }));
     }
 
     private bool TryStep(TacticsSoldier soldier, TacticsSpot step)
@@ -106,6 +113,7 @@ internal sealed class TacticsLegs(TacticsPlay play)
             var body = TacticsBoard.Body(foothold, soldier.Bearing.Height);
             if (play.Board.ShutGateAt(body) is not null || play.Soldiers.Any(other => IsInWay(soldier, other) && other.Body.Touches(body))) return false;
         }
+        play.Turns.Go(soldier, step.Flat, soldier.Task is TacticsSteer { Runs: true });
         (soldier.Foothold, soldier.Spot) = (foothold, new(to.X, foothold.Y, to.Z));
         return true;
     }
@@ -125,7 +133,7 @@ internal sealed class TacticsLegs(TacticsPlay play)
             soldier.Task = null;
             return;
         }
-        if (soldier.Spot.MetresTo(leader.Spot) <= FollowMetres) return;
+        if (soldier.Spot.MetresTo(leader.Spot) <= FollowMetres || !play.Turns.CanGo(soldier, NearUnits, runs: true)) return;
         var runs = leader.Task is TacticsWalk { Runs: true };
         if (!runs) soldier.Stance = leader.Stance;
         if (!Send(soldier, leader.Spot, NearUnits, runs, follow)) soldier.Task = follow;

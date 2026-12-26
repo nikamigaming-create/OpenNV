@@ -28,7 +28,7 @@ internal static class OwnedMissions
         if (what == "list") List(content, names[0]);
         else if (what == "survey") Survey(Begin(content, names[0]), names[0]);
         else if (what == "save") Fights.SaveAndLoad(content);
-        else if (what == "first") Fights.First(content);
+        else if (what == "first") Fights.First(content, names.Length > 0 ? Enum.Parse<TacticsFightMode>(names[0]) : default);
         else Fights.Training(content, names);
     }
 

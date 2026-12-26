@@ -4,7 +4,7 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Play;
 internal sealed class TacticsMinds(TacticsPlay play, TacticsPatrols patrols)
 {
     // How often somebody looks around, in seconds.
-    private const double LookEvery = .5;
+    internal const double LookEvery = .5;
     // Who closes in on somebody comes at least this near before they look again, in units.
     private const float CloseIn = 6;
     // Those who sleep wake when somebody comes this near.
@@ -25,15 +25,15 @@ internal sealed class TacticsMinds(TacticsPlay play, TacticsPatrols patrols)
 
     internal void Think(TacticsSoldier soldier)
     {
-        if (soldier.IsDummy || !soldier.IsHere || play.Seconds < soldier.NextLook) return;
-        soldier.NextLook = play.Seconds + LookEvery;
         var isHuman = soldier.Sheet.Player == TacticsPlay.Human;
+        if (soldier.IsDummy || !soldier.IsHere || play.Seconds < soldier.NextLook || !isHuman && !play.Turns.MayAct(soldier)) return;
+        soldier.NextLook = play.Seconds + LookEvery;
         if (soldier.Sleeps && !Wakes(soldier)) return;
         if (!isHuman) Chat(soldier);
         var enemies = Seen(soldier);
         if (isHuman) Warn(soldier, enemies);
-        // An order comes first.
-        if (soldier.Task is not (null or TacticsFollow or TacticsWalk { IsOwnIdea: true })) return;
+        // An order comes first, and in turns nobody of the squad does anything without one.
+        if (isHuman && play.Turns.IsOn || soldier.Task is not (null or TacticsFollow or TacticsWalk { IsOwnIdea: true })) return;
         if (!isHuman && enemies.Count > 0)
         {
             TacticsFight.Arm(soldier);
@@ -74,6 +74,7 @@ internal sealed class TacticsMinds(TacticsPlay play, TacticsPatrols patrols)
             if (friend == soldier || !friend.IsHere || friend.Sheet.Player != soldier.Sheet.Player || friend.IsDummy) continue;
             if (points < Everywhere && friend.Spot.MetresTo(soldier.Spot) > points * MetresEachPoint) continue;
             friend.Sleeps = false;
+            play.Turns.Join(friend);
             if (!friend.Sheet.Holds && friend.Task is null) Chase(friend, enemy);
         }
     }

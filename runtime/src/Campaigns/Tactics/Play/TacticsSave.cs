@@ -33,6 +33,7 @@ internal sealed record TacticsSave
     /// <summary>The enemies the squad has already been warned of.</summary>
     public required IReadOnlyList<int> Spotted { get; init; }
     public required TacticsSavedChoice Choice { get; init; }
+    public required TacticsSavedTurns Turns { get; init; }
 
     internal byte[] Write() => JsonSerializer.SerializeToUtf8Bytes(this, Options);
 
@@ -111,6 +112,11 @@ internal sealed record TacticsSavedStory
 
 /// <param name="At">The action it is at, if it is at any.</param>
 internal sealed record TacticsSavedTrigger(double NextLook, double LastLook, bool Over, int? At, TacticsPauseOf? Pause);
+
+/// <param name="Order">Who acts together, one after another.</param>
+/// <param name="At">Whose turn of those it is.</param>
+/// <param name="LastDeeds">When each of them last got on with something, in the seconds of the mission.</param>
+internal sealed record TacticsSavedTurns(TacticsFightMode Mode, int Round, int At, bool IsSerious, IReadOnlyList<int[]> Order, IReadOnlyList<int> Fighters, IReadOnlyList<int> Watchers, IReadOnlyDictionary<int, double> LastDeeds);
 
 /// <summary>Whom the player has chosen, and the groups they made.</summary>
 internal sealed record TacticsSavedChoice(IReadOnlyList<int> Chosen, IReadOnlyList<int[]?> Groups);
