@@ -20,6 +20,11 @@ internal sealed record TacticsSeat(int Player, string Name, int Team, int Contro
 internal sealed record TacticsHead(IReadOnlyDictionary<int, string> Teams, IReadOnlyList<TacticsSeat> Seats, TacticsGame Game, int MostPlayers,
     string Texts, string Name, string Author, string Description, TacticsPicture? Picture)
 {
+    /// <summary>Where nobody ever chose a file, the editor writes only the ending of one.</summary>
+    private const string NoTexts = ".txt";
+
+    internal bool HasTexts => Texts is not ("" or NoTexts);
+
     internal static TacticsHead Read(TacticsReader reader)
     {
         if (reader.Part("<mph>") != 8) throw reader.Wrong("the head of the mission has an unknown version");

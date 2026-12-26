@@ -322,6 +322,7 @@ static void Owned(string folder)
         Interlocked.Add(ref placed, mission.Map.Placements.Count);
         Interlocked.Add(ref entities, mission.Entities.Count);
     });
+    OwnedContent.Check(install);
     Console.WriteLine($"tiles={tiles.Length} pictures={pictures.Length} sprites={sprites.Length} painted={painted} missions={missions} placed={placed} entities={entities}");
 }
 

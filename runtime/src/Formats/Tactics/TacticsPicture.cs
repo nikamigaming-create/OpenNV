@@ -16,6 +16,16 @@ internal sealed record TacticsPicture(int Width, int Height, byte[] Rgba)
         return new(width, height, Unpack(reader, reader.Take(reader.Count(1)), colours, shade, width * height));
     }
 
+    /// <summary>Goes past a picture with its own colours without unpacking it.</summary>
+    internal static void Skip(TacticsReader reader)
+    {
+        var (version, _, _) = ReadSize(reader);
+        if (reader.Byte() != 1) throw reader.Wrong("the picture has no colours of its own");
+        reader.Take(reader.Count(4) * 4);
+        if (version == 4) reader.Byte();
+        reader.Take(reader.Count(1));
+    }
+
     /// <summary>
     /// One layer of a sprite, whose colours stand elsewhere. Its dots of the shade are the shadow painted on the ground,
     /// and they stay clear: a thing in a solid world throws its own.
