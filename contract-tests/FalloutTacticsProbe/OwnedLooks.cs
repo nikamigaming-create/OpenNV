@@ -38,12 +38,12 @@ internal static class OwnedLooks
         Tell("files of their own", looks, uses.Where(use => use.Place is null));
         TellMissing(looks, uses, root);
         TellAppearances(looks, missions);
-        CheckNames(likeness, content);
+        CheckNames(likeness, missions.SelectMany(mission => mission.Actors).Concat(fromFiles.OfType<TacticsActor>()));
         CheckOurs(looks, root);
         if (newVegas is not null) CheckOwned(looks, root, newVegas);
     }
 
-    private static bool Has(TacticsInstall install, string plain) => install.Has(plain) || install.Has("sprites/" + plain);
+    private static bool Has(TacticsInstall install, string plain) => install.Has("sprites/" + plain);
 
     /// <summary>Whom the campaign can bring into play, though the game has no pictures of them.</summary>
     private static void TellAbsentPeople(TacticsContent content, TacticsInstall install)
@@ -79,17 +79,17 @@ internal static class OwnedLooks
         Console.WriteLine($"actors={people.Sum(look => look.Count())} in {people.Length} looks with colours, {people.Select(look => look.Key with { Dyes = new(null, null, null, null) }).Distinct().Count()} without");
         var plain = people.SelectMany(look => look.Select(person => (person.Name, Look: look.Key with { Dyes = new(null, null, null, null), Hand = "" }))).GroupBy(person => person.Look).OrderByDescending(look => look.Count());
         foreach (var look in plain.Take(Shown))
-            Console.WriteLine($"  {look.Count()} in {look.Select(person => person.Name).Distinct().Count()} missions: {look.Key.Sprite} {look.Key.Race} {look.Key.Armour} -> {looks.OriginOf(look.Key.Sprite)}");
+            Console.WriteLine($"  {look.Count()} in {look.Select(person => person.Name).Distinct().Count()} missions: {look.Key.Sprite} {look.Key.Race} {look.Key.Armour} -> {looks.OriginOf(look.Key.Sprite)?.ToString() ?? "no sprite"}");
     }
 
     private static Appearance Of(TacticsActor actor) => new(PlainOf(actor.Placed), actor.Hands.Armour is { } armour ? PlainOf(armour.Placed) : "", actor.Race ?? "", actor.Hands.First is { } hand ? PlainOf(hand.Placed) : "", actor.Dyes);
 
     private static string PlainOf(TacticsPlaced placed) => TacticsLooks.Plain(placed.Sprite ?? "");
 
-    private static void CheckNames(TacticsLikeness likeness, TacticsContent content)
+    private static void CheckNames(TacticsLikeness likeness, IEnumerable<TacticsActor> everybody)
     {
-        var strangers = likeness.Names.Where(name => content.Texts.NameOf(name) is null).ToArray();
-        if (strangers.Length > 0) throw new InvalidDataException($"The game knows nobody called {string.Join(' ', strangers)}.");
+        var strangers = likeness.Names.Except(everybody.Select(actor => actor.Placed.Name).OfType<string>(), StringComparer.OrdinalIgnoreCase).ToArray();
+        if (strangers.Length > 0) throw new InvalidDataException($"Nobody in the game is called {string.Join(' ', strangers)}.");
         Console.WriteLine($"people described by name={likeness.Names.Count}");
     }
 

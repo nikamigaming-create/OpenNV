@@ -96,7 +96,7 @@ internal sealed class TacticsBodyMaker : IDisposable
         return new(motions, _painter, new(sprite, TacticsColours.Of(actor.Dyes)), what, _things.BoxOf(sprite).Y, other => SpriteFile(_looks.Dressed(sprite, armour, other, who.Female).Sprite));
     }
 
-    private static string SpriteFile(string plain) => plain.StartsWith("tileset sprites/", StringComparison.Ordinal) ? plain : "sprites/" + plain;
+    private static string SpriteFile(string plain) => "sprites/" + plain;
 
     private TacticsHumanBody Person(TacticsActor actor, string sprite, TacticsWho who, TacticsMotions motions)
     {
