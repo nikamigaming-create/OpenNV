@@ -44,12 +44,15 @@ internal sealed partial class TacticsScene : Node3D
         _sounds = new(setup);
         Windows = new(setup, _sounds, journey);
         _controls = new(Elsewhere, Windows.Say);
-        Windows.Asked += function => _controls.Do([function]);
+        Windows.Asked += Do;
         Hand = new(_controls, TacticsKeys.Read(setup.Content.Install), atEyeLevel);
         foreach (var part in new Node[] { _world, _fittings, _people, _marks, _sounds, Hand, Windows }) AddChild(part);
     }
 
     internal TacticsSetup Setup => _setup;
+
+    /// <summary>Does what a key or a button asks for, by the name the game has for it.</summary>
+    internal void Do(string function) => _controls.Do([function]);
 
     /// <summary>Gives everybody a body and begins, or goes on where the mission was saved. Bodies take long, so somebody can be told how far it is.</summary>
     internal async Task Begin(TacticsBodyMaker maker, Action<int, int> progress, TacticsSave? saved)
@@ -106,6 +109,7 @@ internal sealed partial class TacticsScene : Node3D
     {
         var play = _setup.Begin((ulong)DateTime.UtcNow.Ticks, what => GD.PushWarning($"OPENNV_TACTICS_MISSING {what}"));
         play.Command.Choose(play.Command.Members);
+        play.Turns.Choose(_journey.FightMode);
         return play;
     }
 
@@ -157,6 +161,8 @@ internal sealed partial class TacticsScene : Node3D
                 if (play.Store(searched.Slot) is not null || play.Soldier(searched.Slot) is not null) Windows.OpenBag(play.Soldier(searched.Soldier)!, searched.Slot);
                 break;
             case TacticsTalked talked when play.Soldier(talked.Slot) is { Sheet: var host } && (host.Trades || host.Duty == TacticsDuty.Recruiter): Windows.Meet(play.Soldier(talked.Soldier)!, play.Soldier(talked.Slot)!); break;
+            case TacticsTurnBegan { Soldier: { } slot } when play.Soldier(slot) is { } next && _people.IsShown(next): Hand.LookAt(next.Spot.Metres()); break;
+            case TacticsTurnsEnded: Windows.Say("The fight is over"); break;
             case TacticsDropped: _fittings.Show(_maker, play); break;
             case TacticsRefused refused: Report(play, refused.Soldier, Why(refused.Why)); break;
             case TacticsSkillUsed used: Report(play, used.Soldier, $"{used.Skill} {(used.Worked ? "worked" : "failed")}"); break;
@@ -200,6 +206,8 @@ internal sealed partial class TacticsScene : Node3D
         TacticsRefusal.TooHeavy => "I cannot carry more",
         TacticsRefusal.WrongStance => "there is no room for that",
         TacticsRefusal.NoKit => "I need a kit for that",
+        TacticsRefusal.NoPoints => "I have too few action points left",
+        TacticsRefusal.NotNow => "not now",
         _ => "that will not work",
     };
 
@@ -209,6 +217,11 @@ internal sealed partial class TacticsScene : Node3D
         switch (function)
         {
             case "pause": _paused = !_paused; Windows.Say(_paused ? "Paused" : "On we go"); return true;
+            case "fightMode":
+                _journey.FightMode = (TacticsFightMode)(((int)_journey.FightMode + 1) % Enum.GetValues<TacticsFightMode>().Length);
+                Play!.Turns.Choose(_journey.FightMode);
+                Windows.Say($"Fights: {TacticsWindows.Named(_journey.FightMode)}");
+                return true;
             case "view": Hand.SwitchView(); return true;
             case "inventory":
                 if (Play!.Command.Chosen is [var first, ..]) Windows.OpenBag(first, null);

@@ -17,6 +17,70 @@ internal static class SmallRoom
         GoesOnTheSameWay();
         IsLedByHand();
         FindsWhatIsPointedAt();
+        FightsByTurns(TacticsFightMode.Individual);
+        FightsByTurns(TacticsFightMode.Squad);
+        ShootsAtWhoeverMoves();
+    }
+
+    /// <summary>A fight by turns begins with the first blow, waits for the player, and gives back the points with every round.</summary>
+    private static void FightsByTurns(TacticsFightMode mode)
+    {
+        var play = Begin(locked: false, isArmed: true);
+        var (soldier, target) = (play.Soldier(Soldier)!, play.Soldier(Target)!);
+        play.Gate(Door)!.IsOpen = true;
+        play.Turns.Choose(mode);
+        play.Command.Choose([soldier]);
+        play.Advance(1);
+        Check.That(!play.Turns.IsOn, "nobody takes turns before the first blow");
+        play.Command.Attack(target, again: true);
+        Until(play, () => play.Turns.IsOn);
+        Check.That(play.Turns is { Round: 1, IsPlayers: true } && soldier.ActionPoints == soldier.Sheet.MostActionPoints, "the first blow begins the first round");
+        play.Advance(2);
+        var seconds = play.Seconds;
+        play.Advance(10);
+        Check.That(play.Seconds == seconds && play.Turns.Waits, "the mission waits for the player");
+        var from = soldier.Spot;
+        void Walk(TacticsSpot to)
+        {
+            play.Command.MoveTo(to, runs: false);
+            for (var tries = 0; tries < 300 && !play.Turns.Waits; tries++) play.Advance(.1);
+            Check.That(play.Turns.Waits, "every walk comes to an end");
+        }
+        Walk(new(31, 1, 27));
+        var (gone, paid) = (soldier.Spot.MetresTo(from), soldier.Sheet.MostActionPoints - soldier.ActionPoints);
+        Check.That(gone > 3.5f && Math.Abs(paid - gone / soldier.Bearing.MetresPerSecond) < .3f, $"a walk of {gone:0.0} m costs {paid:0.0} points");
+        Walk(new(31, 1, 2));
+        Walk(new(31, 1, 27));
+        Check.That(soldier.ActionPoints < 1 && soldier.Spot.Z < 25 && play.TakeHappenings().OfType<TacticsRefused>().Any(refused => refused.Why == TacticsRefusal.NoPoints), "a walk ends where the points do");
+        play.Turns.EndTurn();
+        Check.That(!play.Turns.IsPlayers, "then it is the other's turn");
+        var stood = soldier.Spot;
+        play.Command.MoveTo(new(31, 1, 10), runs: false);
+        Check.That(play.TakeHappenings().OfType<TacticsRefused>().Any(refused => refused.Why == TacticsRefusal.NotNow), "nobody acts out of turn");
+        Until(play, () => play.Turns.IsPlayers || !play.Turns.IsOn);
+        Check.That(play.Turns.Round == 2 && soldier.Spot == stood, $"after everybody comes the next round, not {play.Turns.Round} with {soldier.Spot} instead of {stood}");
+        Check.That(soldier.ActionPoints == soldier.Sheet.MostActionPoints, "and with it all points come back");
+        Check.That(play.TakeHappenings().OfType<TacticsAttacked>().Any(attack => attack.Attacker == Target) || target.Spot.Z < 50, "the other did something with their turn");
+    }
+
+    private static void ShootsAtWhoeverMoves()
+    {
+        var play = Begin(locked: false, isArmed: true);
+        var (soldier, target) = (play.Soldier(Soldier)!, play.Soldier(Target)!);
+        play.Gate(Door)!.IsOpen = true;
+        play.Turns.Choose(TacticsFightMode.Squad);
+        play.Command.Choose([soldier]);
+        play.Command.Attack(target);
+        Until(play, () => play.Turns.IsOn);
+        target.Hands[0] = null;
+        soldier.LeastChance = 10;
+        play.TakeHappenings();
+        play.Command.Overwatch();
+        Check.That(play.Turns.IsWatching(soldier) && !play.Turns.IsPlayers, "whoever keeps watch is done with their turn");
+        play.Legs.Send(target, new(31, 1, 34), 2, runs: true);
+        Until(play, () => play.Turns.IsPlayers || !play.Turns.IsOn);
+        var shot = play.TakeHappenings().OfType<TacticsAttacked>().Where(attack => attack.Attacker == Soldier).ToArray();
+        Check.That(shot.Length == 1, $"they shoot once at whoever moves, and not {shot.Length} times");
     }
 
     /// <summary>As somebody goes who is seen through their own eyes.</summary>
@@ -131,7 +195,8 @@ internal static class SmallRoom
         return play.Seconds;
     }
 
-    private static TacticsPlay Begin(bool locked)
+    /// <param name="isArmed">Whether the target is somebody who fights back.</param>
+    private static TacticsPlay Begin(bool locked, bool isArmed = false)
     {
         var gate = new TacticsGate(Door, "door", new(new(DoorFrom, 1, Wall), new(DoorTo, 11, Wall + 2)), seenThrough: false, difficulty: 0) { IsLocked = locked };
         var board = new TacticsBoard(Map(), [gate]);
@@ -142,7 +207,8 @@ internal static class SmallRoom
         var gun = new TacticsGearKind("gun", "", "Weapon", 4, 100, "") { Weapon = new("Pistol", 5, 9, TacticsHarm.Normal, "9mm", 4, 0, 3, [single]) };
         soldier.Hands[0] = new(10, gun) { Left = 4, Loaded = rounds };
         soldier.Pack.Add(new(11, rounds) { Count = 40 });
-        var target = Stand(new(Target, new("target", "", 2, "Human", "", false, 10, "Dummy", false, numbers)), 31, 50);
+        var target = Stand(new(Target, new("target", "", 2, "Human", "", false, 10, isArmed ? "Aggressive" : "Dummy", false, numbers)) { HitPoints = isArmed ? 200 : new TacticsSheet("", "", 2, "", "", false, 0, "", false, numbers).MostHitPoints }, 31, 50);
+        if (isArmed) (target.Hands[0], target.Ahead) = (new(13, gun) { Left = 4, Loaded = rounds }, new(0, 0, -1));
         var chest = new TacticsStore(Chest, "chest", new(50, 1, 10), lies: false) { Items = [new(12, rounds)] };
         return new(new() { Board = board, Soldiers = [soldier, target], Stores = [chest], Feelings = new(Strangers()) }, new(7));
     }

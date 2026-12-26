@@ -115,7 +115,14 @@ internal sealed partial class TacticsWindows : CanvasLayer
     }
 
     internal void OpenMenu() => Open(new TacticsPage(_setup.Mission.File.Head.Name, "", null,
-        ("Go on", Close), Answer("Save", "save"), Answer("Load", "load"), Answer("Again", "again"), Answer("Leave", "leave")));
+        ("Go on", Close), Answer($"Fights: {Named(_play.Turns.Mode)}", "fightMode"), Answer("Save", "save"), Answer("Load", "load"), Answer("Again", "again"), Answer("Leave", "leave")));
+
+    internal static string Named(TacticsFightMode mode) => mode switch
+    {
+        TacticsFightMode.Individual => "one after another",
+        TacticsFightMode.Squad => "squad after squad",
+        _ => "without turns",
+    };
 
     private (string Text, Action Pressed) Answer(string text, string function) => (text, () =>
     {
@@ -145,10 +152,12 @@ internal sealed partial class TacticsWindows : CanvasLayer
         _sounds.Hush();
     }
 
-    /// <summary>Answers an open window with its first answer, for whoever plays without hands.</summary>
-    internal void Answer()
+    /// <summary>Answers an open window with its first answer, for whoever plays without hands. Says no when there is none, as during a film.</summary>
+    internal bool Answer()
     {
-        if (_window?.FindChildren("*", nameof(Button), true, false).OfType<Button>().FirstOrDefault() is { } first) first.EmitSignal(BaseButton.SignalName.Pressed);
+        if (_window?.FindChildren("*", nameof(Button), true, false).OfType<Button>().FirstOrDefault() is not { } first) return false;
+        first.EmitSignal(BaseButton.SignalName.Pressed);
+        return true;
     }
 
     /// <summary>Shows films one after another.</summary>

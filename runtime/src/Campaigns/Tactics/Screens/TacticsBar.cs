@@ -20,6 +20,9 @@ internal sealed partial class TacticsBar : Control
     private readonly Queue<(string Text, double Until)> _lines = [];
     private readonly List<Card> _shown = [];
     private readonly Action<string> _do;
+    private readonly PanelContainer _turn = TacticsArt.Plate(8);
+    private readonly Label _whoseTurn = TacticsArt.Line(size: 17, colour: TacticsArt.Bright);
+    private readonly HBoxContainer _turnKeys = new();
     private double _seconds;
 
     /// <param name="perform">Does what a button asks for, by the name the game has for it.</param>
@@ -39,6 +42,7 @@ internal sealed partial class TacticsBar : Control
         row.AddChild(_cards);
         row.AddChild(Hands());
         row.AddChild(Bearing());
+        AddChild(Turns());
         Put(_objectives, new(16, 12));
         Put(_clock, new(16, 170));
         _log.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft);
@@ -59,6 +63,21 @@ internal sealed partial class TacticsBar : Control
         line.AddThemeColorOverride("font_outline_color", Colors.Black);
         line.AddThemeConstantOverride("outline_size", 5);
         return line;
+    }
+
+    /// <summary>What there is to do in a fight by turns, in the middle of the upper edge.</summary>
+    private PanelContainer Turns()
+    {
+        _turn.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop);
+        (_turn.GrowHorizontal, _turn.OffsetTop, _turn.Visible) = (GrowDirection.Both, 8, false);
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 12);
+        row.AddChild(_whoseTurn);
+        row.AddChild(_turnKeys);
+        foreach (var (text, function) in new[] { ("Overwatch", "overwatch"), ("End turn", "squadEndTurn"), ("End fight", "toggleTurnBased") })
+            _turnKeys.AddChild(TacticsArt.Key(text, () => _do(function), 15));
+        _turn.AddChild(row);
+        return _turn;
     }
 
     private VBoxContainer Hands()
@@ -117,15 +136,17 @@ internal sealed partial class TacticsBar : Control
         }
         Write(_objectives, string.Join('\n', play.Story.Objectives.Select(objective => $"{(objective.Done ? "[x]" : "[  ]")} {textOf(objective.Text)}")));
         Write(_clock, string.Join('\n', play.Story.Timers.Values.Where(timer => timer.Shown).Select(timer => TimeSpan.FromSeconds(timer.Seconds).ToString(@"m\:ss"))));
-        if (play.Command.Chosen is [var first, ..]) Tell(first, nameOf);
+        (_turn.Visible, _turnKeys.Visible) = (play.Turns.IsOn, play.Turns.IsPlayers);
+        if (play.Turns.IsOn) Write(_whoseTurn, play.Turns.IsPlayers ? $"Round {play.Turns.Round}: your turn" : $"Round {play.Turns.Round}: the others");
+        if (play.Command.Chosen is [var first, ..]) Tell(first, nameOf, play.Turns.IsWatching(first));
     }
 
-    private void Tell(TacticsSoldier soldier, Func<string, string> nameOf)
+    private void Tell(TacticsSoldier soldier, Func<string, string> nameOf, bool isWatching)
     {
         var (weapon, mode) = (soldier.Weapon, soldier.Mode);
         var rounds = weapon?.Kind.Weapon is { Calibre.Length: > 0 } gun ? $"   {weapon.Left}/{gun.Magazine}" : "";
         Write(_weapon, weapon is null ? "Nothing to fight with" : nameOf(weapon.Kind.Name) + rounds);
-        Write(_state, $"{mode?.Name}{(mode is null ? "" : $", {mode.ActionPoints} AP")}{(soldier.Sneaking ? "   sneaking" : "")}\n{soldier.HitPoints}/{soldier.Sheet.MostHitPoints} HP   {soldier.ActionPoints:0}/{soldier.Sheet.MostActionPoints} AP   AC {soldier.ArmorClass}");
+        Write(_state, $"{mode?.Name}{(mode is null ? "" : $", {mode.ActionPoints} AP")}{(soldier.Sneaking ? "   sneaking" : "")}{(isWatching ? "   on watch" : "")}\n{soldier.HitPoints}/{soldier.Sheet.MostHitPoints} HP   {soldier.ActionPoints:0}/{soldier.Sheet.MostActionPoints} AP   AC {soldier.ArmorClass}");
         foreach (var (stance, button) in _stances) button.SetPressedNoSignal(soldier.Stance == stance);
         foreach (var (sentry, button) in _sentries) button.SetPressedNoSignal(soldier.Sentry == sentry);
     }

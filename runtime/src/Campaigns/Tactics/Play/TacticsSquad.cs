@@ -17,6 +17,17 @@ internal sealed class TacticsSquad(TacticsPlay play)
 
     internal IReadOnlyList<TacticsSoldier> Chosen => [.. Members.Where(soldier => soldier.IsHere && _chosen.Contains(soldier.Slot))];
 
+    /// <summary>Those of the chosen who may act now. In a fight by turns the others wait for theirs, and say so.</summary>
+    private TacticsSoldier[] Ready
+    {
+        get
+        {
+            var ready = Chosen.Where(play.Turns.MayAct).ToArray();
+            if (ready.Length == 0 && Chosen is [var first, ..]) play.Tell(new TacticsRefused(first.Slot, TacticsRefusal.NotNow));
+            return ready;
+        }
+    }
+
     internal bool IsChosen(TacticsSoldier soldier) => _chosen.Contains(soldier.Slot);
 
     /// <param name="more">Whether those who are chosen already stay so. Then somebody chosen twice is let go.</param>
@@ -47,7 +58,7 @@ internal sealed class TacticsSquad(TacticsPlay play)
     internal void MoveTo(TacticsSpot target, bool runs)
     {
         var number = 0;
-        foreach (var soldier in Chosen) play.Legs.Send(soldier, target + Beside(number++), Apart * 2, runs);
+        foreach (var soldier in Ready) play.Legs.Send(soldier, target + Beside(number++), Apart * 2, runs);
     }
 
     /// <summary>The first goes to the spot itself, the others around it.</summary>
@@ -63,7 +74,7 @@ internal sealed class TacticsSquad(TacticsPlay play)
     /// <summary>Leads somebody by hand. They finish climbing or walking somewhere first, and drop whatever else they do as soon as they are to go.</summary>
     internal void Steer(TacticsSoldier soldier, TacticsSpot way, TacticsSpot ahead, bool runs)
     {
-        if (!soldier.IsHere || soldier.Task is TacticsWalk || soldier.Task is not (null or TacticsSteer) && way.Flat == 0) return;
+        if (!soldier.IsHere || !play.Turns.MayAct(soldier) || soldier.Task is TacticsWalk || soldier.Task is not (null or TacticsSteer) && way.Flat == 0) return;
         if (runs && way.Flat > 0 && play.Board.TryStand(soldier.Foothold.X, soldier.Foothold.Z, soldier.Foothold.Y, TacticsBearing.Of(TacticsStance.Stand).Height, out _))
             (soldier.Stance, soldier.Sneaking) = (TacticsStance.Stand, false);
         soldier.Task = new TacticsSteer(way, ahead, runs);
@@ -126,12 +137,12 @@ internal sealed class TacticsSquad(TacticsPlay play)
 
     internal void Reload()
     {
-        foreach (var soldier in Chosen) play.Fight.Reload(soldier);
+        foreach (var soldier in Ready) play.Fight.Reload(soldier);
     }
 
     internal void Take(TacticsStance stance)
     {
-        foreach (var soldier in Chosen) TakeStance(soldier, stance);
+        foreach (var soldier in Ready) TakeStance(soldier, stance);
     }
 
     private void TakeStance(TacticsSoldier soldier, TacticsStance stance)
@@ -141,6 +152,7 @@ internal sealed class TacticsSquad(TacticsPlay play)
             play.Tell(new TacticsRefused(soldier.Slot, TacticsRefusal.WrongStance));
             return;
         }
+        if (soldier.Stance == stance || !play.Turns.TryPay(soldier, TacticsTurns.StancePoints)) return;
         soldier.Stance = stance;
         // Their way may lead where they fit no longer, or only now.
         if (soldier.Task is TacticsWalk walk) play.Legs.Send(soldier, walk.Target, Apart * 2, walk.Runs && stance == TacticsStance.Stand, walk.After);
@@ -160,15 +172,21 @@ internal sealed class TacticsSquad(TacticsPlay play)
         foreach (var soldier in Chosen) (soldier.Sentry, soldier.LeastChance) = (sentry, leastChance);
     }
 
+    /// <summary>In a fight by turns: they save their points for an enemy who comes into sight.</summary>
+    internal void Overwatch()
+    {
+        foreach (var soldier in Ready) play.Turns.Watch(soldier);
+    }
+
     /// <summary>One order for everybody chosen.</summary>
     private void Order(TacticsTask? task)
     {
-        foreach (var soldier in Chosen) soldier.TakeUp(task);
+        foreach (var soldier in Ready) soldier.TakeUp(task);
     }
 
     /// <summary>One pair of hands is enough for a door. The nearest goes.</summary>
     private void OrderNearest(TacticsTask task)
     {
-        if (play.Handwork.SpotOf(task) is { } spot && Chosen.MinBy(soldier => soldier.Spot.MetresTo(spot)) is { } soldier) soldier.TakeUp(task);
+        if (play.Handwork.SpotOf(task) is { } spot && Ready.MinBy(soldier => soldier.Spot.MetresTo(spot)) is { } soldier) soldier.TakeUp(task);
     }
 }
