@@ -96,7 +96,8 @@ internal static class PlayerAbilitySupplementContracts
 
     private static byte[] Fixture()
     {
-        var acbs = new byte[24]; acbs[8] = 1;
+        var acbs = new byte[24];
+        acbs[8] = 1;
         return Join(Record("TES4", 0, Field("HEDR", new byte[12])),
             Record("NPC_", 7, Field("ACBS", acbs), Field("DATA", [100, 0, 0, 0, 5, 5, 5, 5, 5, 5, 5])),
             NumericScript(0x30, 0x11, 0x22), NumericScript(0x31, 0xAA, 0xCC),
@@ -110,24 +111,35 @@ internal static class PlayerAbilitySupplementContracts
     {
         var bytes = Enumerable.Repeat(padding, 24).ToArray();
         BinaryPrimitives.WriteUInt32LittleEndian(bytes, index);
-        BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(8), payload); bytes[16] = flags;
+        BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(8), payload);
+        bytes[16] = flags;
         return Join(Field("SLSD", bytes), Field("SCVR", Text(name)));
     }
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static FalloutFormKey Key(uint id) => new("Cells.esm", id);
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action, string? message = null)
     {
         try { action(); }

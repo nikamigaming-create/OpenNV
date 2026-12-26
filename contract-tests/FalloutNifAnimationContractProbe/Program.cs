@@ -33,7 +33,13 @@ var plainClock = directClock with { Frequency = 1, Phase = 0 };
 Near((float)FalloutNifControllerClock.Resolve(plainClock with { Flags = 0x4a }, 3.9), 1.9f, "Back-and-forth clock on its way back");
 Near((float)FalloutNifControllerClock.Resolve(plainClock with { Flags = 0x58 }, .4), 2.4f, "Backwards clock");
 var emptyRejected = false;
-try { FalloutNifControllerClock.Validate(directClock with { StopTime = directClock.StartTime }); } catch (NotSupportedException) { emptyRejected = true; }
+try
+{
+    FalloutNifControllerClock.Validate(directClock with { StopTime = directClock.StartTime });
+} catch (NotSupportedException)
+{
+    emptyRejected = true;
+}
 Require(emptyRejected, "A clock with no span to run through was admitted.");
 foreach (var compactPoint in new[] { false, true })
 {
@@ -151,49 +157,107 @@ Near(floatState.Values.Single().Value, 10, "Scalar endpoint clamping");
 ExpectInvalid(() => floatState.Bind(floats, floatLink with { Variable1 = "Missing" }));
 ExpectInvalid(() => floatState.Add("Synthetic Joint", "Authored Parameter", 1));
 ExpectInvalid(() => new FalloutNifFloatAnimation(Wrap(("NiFloatInterpolator",
-    Bytes(writer => { writer.Write(float.MinValue); writer.Write(-1); }))), 0));
+    Bytes(writer =>
+    {
+        writer.Write(float.MinValue);
+        writer.Write(-1);
+    }))), 0));
 var constantFloat = new FalloutNifFloatAnimation(Wrap(("NiFloatInterpolator",
-    Bytes(writer => { writer.Write(4.25f); writer.Write(-1); }))), 0);
+    Bytes(writer =>
+    {
+        writer.Write(4.25f);
+        writer.Write(-1);
+    }))), 0);
 Near(constantFloat.Sample(9), 4.25f, "Authored constant scalar");
 Console.WriteLine("OPENNV_NIF_FLOAT_CHANNEL_OK declaredTargets=true arbitraryNames=true linearKeys=true constant=true missingTargetFails=true unsetFails=true");
 
 var declaredFloatController = (FalloutNifFloatExtraDataController)WrapNamed(["Arbitrary override"],
     ("NiFloatExtraDataController", Bytes(writer =>
     {
-        writer.Write(-1); writer.Write((ushort)8); writer.Write(1f); writer.Write(0f);
-        writer.Write(2f); writer.Write(9f); writer.Write(1); writer.Write(2); writer.Write(0);
-    })), ("NiFloatExtraData", Bytes(writer => { writer.Write(0); writer.Write(7f); })),
-    ("NiFloatInterpolator", Bytes(writer => { writer.Write(7f); writer.Write(-1); }))).ReadObject(0);
+        writer.Write(-1);
+        writer.Write((ushort)8);
+        writer.Write(1f);
+        writer.Write(0f);
+        writer.Write(2f);
+        writer.Write(9f);
+        writer.Write(1);
+        writer.Write(2);
+        writer.Write(0);
+    })), ("NiFloatExtraData", Bytes(writer =>
+    {
+        writer.Write(0);
+        writer.Write(7f);
+    })),
+    ("NiFloatInterpolator", Bytes(writer =>
+    {
+        writer.Write(7f);
+        writer.Write(-1);
+    }))).ReadObject(0);
 Require(declaredFloatController.Time.Target == 1 && declaredFloatController.Time.NextController == -1 &&
     declaredFloatController.Interpolator == 2 && declaredFloatController.ExtraDataName == "Arbitrary override" &&
     declaredFloatController.Time.StartTime == 2 && declaredFloatController.Time.StopTime == 9,
     "Float controller lost its target, name, chain or time declaration.");
 
-var booleanSource = Wrap(("NiBoolInterpolator", Bytes(writer => { writer.Write((byte)2); writer.Write(1); })),
+var booleanSource = Wrap(("NiBoolInterpolator", Bytes(writer =>
+{
+    writer.Write((byte)2);
+    writer.Write(1);
+})),
     ("NiBoolData", Bytes(writer =>
     {
-        writer.Write(2); writer.Write(5U);
-        writer.Write(1.0f); writer.Write((byte)0);
-        writer.Write(2.0f); writer.Write((byte)1);
+        writer.Write(2);
+        writer.Write(5U);
+        writer.Write(1.0f);
+        writer.Write((byte)0);
+        writer.Write(2.0f);
+        writer.Write((byte)1);
     })));
 var boolean = new FalloutNifBoolAnimation(booleanSource, 0);
 Require(boolean.ConstantValue is null, "Changing visibility was admitted as a constant.");
 foreach (var constant in new byte[] { 0, 1 })
 {
-    var constantSource = Wrap(("NiBoolInterpolator", Bytes(writer => { writer.Write(constant); writer.Write(-1); })));
+    var constantSource = Wrap(("NiBoolInterpolator", Bytes(writer =>
+    {
+        writer.Write(constant);
+        writer.Write(-1);
+    })));
     Require(new FalloutNifBoolAnimation(constantSource, 0).ConstantValue == (constant != 0), "Constant visibility lost its value.");
-    var keyedSource = Wrap(("NiBoolInterpolator", Bytes(writer => { writer.Write((byte)2); writer.Write(1); })),
-        ("NiBoolData", Bytes(writer => { writer.Write(2); writer.Write(5U); writer.Write(-1f); writer.Write(constant); writer.Write(0f); writer.Write(constant); })));
+    var keyedSource = Wrap(("NiBoolInterpolator", Bytes(writer =>
+    {
+        writer.Write((byte)2);
+        writer.Write(1);
+    })),
+        ("NiBoolData", Bytes(writer =>
+        {
+            writer.Write(2);
+            writer.Write(5U);
+            writer.Write(-1f);
+            writer.Write(constant);
+            writer.Write(0f);
+            writer.Write(constant);
+        })));
     Require(new FalloutNifBoolAnimation(keyedSource, 0).ConstantValue == (constant != 0), "Repeated boolean keys were not recognized as constant.");
 }
 Require(!boolean.Sample(-1) && !boolean.Sample(1.99f) && boolean.Sample(2) && boolean.Sample(10),
     "Boolean animation lost step timing or endpoint clamping.");
-ExpectInvalid(() => new FalloutNifBoolAnimation(Wrap(("NiBoolInterpolator", Bytes(writer => { writer.Write((byte)2); writer.Write(-1); }))), 0));
+ExpectInvalid(() => new FalloutNifBoolAnimation(Wrap(("NiBoolInterpolator", Bytes(writer =>
+{
+    writer.Write((byte)2);
+    writer.Write(-1);
+}))), 0));
 var morphSource = WrapNamed(["SyntheticBase", "SyntheticExpression"], ("NiMorphData", Bytes(writer =>
 {
-    writer.Write(2); writer.Write(1); writer.Write((byte)1);
-    writer.Write(0); writer.Write(2.0f); writer.Write(3.0f); writer.Write(4.0f);
-    writer.Write(1); writer.Write(-1.0f); writer.Write(0.0f); writer.Write(1.0f);
+    writer.Write(2);
+    writer.Write(1);
+    writer.Write((byte)1);
+    writer.Write(0);
+    writer.Write(2.0f);
+    writer.Write(3.0f);
+    writer.Write(4.0f);
+    writer.Write(1);
+    writer.Write(-1.0f);
+    writer.Write(0.0f);
+    writer.Write(1.0f);
 })));
 var morphData = (FalloutNifMorphData)morphSource.ReadObject(0);
 Require(morphData.RelativeTargets == 1 && morphData.Morphs[1].Name == "SyntheticExpression" &&
@@ -222,14 +286,29 @@ var cameraHierarchy = WrapNamed(["ProbeParent", "ProbeCamera"],
 var cameraClip = WrapNamed(["ProbeClip", "ProbeParent", "ProbeCamera", "NiTransformController"],
     ("NiControllerSequence", Bytes(writer =>
     {
-        writer.Write(0); writer.Write(2); writer.Write(0);
+        writer.Write(0);
+        writer.Write(2);
+        writer.Write(0);
         foreach (var target in new[] { 1, 2 })
         {
-            writer.Write(target); writer.Write(-1); writer.Write((byte)7);
-            writer.Write(target); writer.Write(-1); writer.Write(3); writer.Write(-1); writer.Write(-1);
+            writer.Write(target);
+            writer.Write(-1);
+            writer.Write((byte)7);
+            writer.Write(target);
+            writer.Write(-1);
+            writer.Write(3);
+            writer.Write(-1);
+            writer.Write(-1);
         }
-        writer.Write(1.0f); writer.Write(-1); writer.Write(2U); writer.Write(1.0f);
-        writer.Write(0.0f); writer.Write(1.0f); writer.Write(-1); writer.Write(1); writer.Write((ushort)0);
+        writer.Write(1.0f);
+        writer.Write(-1);
+        writer.Write(2U);
+        writer.Write(1.0f);
+        writer.Write(0.0f);
+        writer.Write(1.0f);
+        writer.Write(-1);
+        writer.Write(1);
+        writer.Write((ushort)0);
     })),
     ("NiTransformInterpolator", ConstantTransform(11)),
     ("NiTransformInterpolator", ConstantTransform(23)));
@@ -374,7 +453,10 @@ if (args.Length is 2 or 3)
         }
     }
     var sequences = source.Roots.Select(source.ReadControllerSequence).ToArray();
-    var transforms = 0; var other = 0; var animated = 0; var samples = 0;
+    var transforms = 0;
+    var other = 0;
+    var animated = 0;
+    var samples = 0;
     foreach (var sequence in sequences)
         foreach (var link in sequence.ControlledBlocks)
         {
@@ -413,49 +495,96 @@ if (args.Length is 2 or 3)
                 changed |= sample != first;
                 samples++;
             }
-            transforms++; if (changed) animated++;
+            transforms++;
+            if (changed) animated++;
         }
     Console.WriteLine($"OPENNV_NIF_ANIMATION_OWNED_AUDIT sequences={sequences.Length} transformChannels={transforms} " +
         $"changingChannels={animated} unboundNonTransformChannels={other} samples={samples} parity=unverified selection=unassigned");
 }
 
 static FalloutNifFile FloatKeys() => Wrap(
-    ("NiFloatInterpolator", Bytes(writer => { writer.Write(float.MinValue); writer.Write(1); })),
+    ("NiFloatInterpolator", Bytes(writer =>
+    {
+        writer.Write(float.MinValue);
+        writer.Write(1);
+    })),
     ("NiFloatData", Bytes(writer =>
     {
-        writer.Write(2); writer.Write(1U);
-        writer.Write(0.0f); writer.Write(2.0f);
-        writer.Write(1.0f); writer.Write(10.0f);
+        writer.Write(2);
+        writer.Write(1U);
+        writer.Write(0.0f);
+        writer.Write(2.0f);
+        writer.Write(1.0f);
+        writer.Write(10.0f);
     })));
 
 static FalloutNifFile MorphGeometryFixture(int weightCount = 3) => WrapNamed(["Arbitrary Geometry", "Arbitrary Base", "duplicate"],
     ("NiTriShape", Bytes(writer =>
     {
-        writer.Write(0); writer.Write(0); writer.Write(1); writer.Write(14U);
+        writer.Write(0);
+        writer.Write(0);
+        writer.Write(1);
+        writer.Write(14U);
         foreach (var value in new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1 }) writer.Write(value);
-        writer.Write(0); writer.Write(-1); writer.Write(3); writer.Write(-1);
-        writer.Write(0); writer.Write(-1); writer.Write((byte)0);
+        writer.Write(0);
+        writer.Write(-1);
+        writer.Write(3);
+        writer.Write(-1);
+        writer.Write(0);
+        writer.Write(-1);
+        writer.Write((byte)0);
     })),
     ("NiGeomMorpherController", Bytes(writer =>
     {
-        writer.Write(-1); writer.Write((ushort)76); writer.Write(1.0f); writer.Write(0.0f);
-        writer.Write(0.0f); writer.Write(1.0f); writer.Write(0); writer.Write((ushort)0); writer.Write(2); writer.Write((byte)0);
+        writer.Write(-1);
+        writer.Write((ushort)76);
+        writer.Write(1.0f);
+        writer.Write(0.0f);
+        writer.Write(0.0f);
+        writer.Write(1.0f);
+        writer.Write(0);
+        writer.Write((ushort)0);
+        writer.Write(2);
+        writer.Write((byte)0);
         writer.Write(weightCount);
-        for (var index = 0; index < weightCount; index++) { writer.Write(-1); writer.Write(0.0f); }
+        for (var index = 0; index < weightCount; index++)
+        {
+            writer.Write(-1);
+            writer.Write(0.0f);
+        }
     })),
     ("NiMorphData", Bytes(writer =>
     {
-        writer.Write(3); writer.Write(1); writer.Write((byte)1);
+        writer.Write(3);
+        writer.Write(1);
+        writer.Write((byte)1);
         foreach (var (name, value) in new[] { (1, new Vector3(2, 3, 4)), (2, new Vector3(-1, 0, 1)), (2, new Vector3(7, -2, 0)) })
-        { writer.Write(name); writer.Write(value.X); writer.Write(value.Y); writer.Write(value.Z); }
+        {
+            writer.Write(name);
+            writer.Write(value.X);
+            writer.Write(value.Y);
+            writer.Write(value.Z);
+        }
     })),
     ("NiTriShapeData", Bytes(writer =>
     {
-        writer.Write(0); writer.Write((ushort)1); writer.Write((ushort)0); writer.Write((byte)1);
-        writer.Write(99.0f); writer.Write(98.0f); writer.Write(97.0f); writer.Write((ushort)0); writer.Write((byte)0);
+        writer.Write(0);
+        writer.Write((ushort)1);
+        writer.Write((ushort)0);
+        writer.Write((byte)1);
+        writer.Write(99.0f);
+        writer.Write(98.0f);
+        writer.Write(97.0f);
+        writer.Write((ushort)0);
+        writer.Write((byte)0);
         for (var index = 0; index < 4; index++) writer.Write(0.0f);
-        writer.Write((byte)0); writer.Write((ushort)0); writer.Write(-1);
-        writer.Write((ushort)0); writer.Write(0U); writer.Write((byte)0); writer.Write((ushort)0);
+        writer.Write((byte)0);
+        writer.Write((ushort)0);
+        writer.Write(-1);
+        writer.Write((ushort)0);
+        writer.Write(0U);
+        writer.Write((byte)0);
+        writer.Write((ushort)0);
     })));
 
 static FalloutNifFile Spline(bool compact, uint count, float[] points, short[]? compressed = null)
@@ -463,16 +592,23 @@ static FalloutNifFile Spline(bool compact, uint count, float[] points, short[]? 
     return Wrap(
         (compact ? "NiBSplineCompTransformInterpolator" : "NiBSplineTransformInterpolator", Bytes(writer =>
         {
-            writer.Write(0.0f); writer.Write(1.0f); writer.Write(1); writer.Write(2);
+            writer.Write(0.0f);
+            writer.Write(1.0f);
+            writer.Write(1);
+            writer.Write(2);
             for (var index = 0; index < 8; index++) writer.Write(float.MinValue);
-            writer.Write(0U); writer.Write(65535U); writer.Write(65535U);
+            writer.Write(0U);
+            writer.Write(65535U);
+            writer.Write(65535U);
             if (compact)
                 foreach (var value in new float[] { 2, 5, float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue }) writer.Write(value);
         })),
         ("NiBSplineData", Bytes(writer =>
         {
-            writer.Write(points.Length); foreach (var point in points) writer.Write(point);
-            writer.Write(compressed?.Length ?? 0); foreach (var point in compressed ?? []) writer.Write(point);
+            writer.Write(points.Length);
+            foreach (var point in points) writer.Write(point);
+            writer.Write(compressed?.Length ?? 0);
+            foreach (var point in compressed ?? []) writer.Write(point);
         })),
         ("NiBSplineBasisData", Bytes(writer => writer.Write(count))));
 }
@@ -480,10 +616,17 @@ static FalloutNifFile Spline(bool compact, uint count, float[] points, short[]? 
 static FalloutNifFile PointSpline(bool compact, uint handle) => Wrap(
     (compact ? "NiBSplineCompPoint3Interpolator" : "NiBSplinePoint3Interpolator", Bytes(writer =>
     {
-        writer.Write(0f); writer.Write(1f); writer.Write(1); writer.Write(2);
+        writer.Write(0f);
+        writer.Write(1f);
+        writer.Write(1);
+        writer.Write(2);
         for (var i = 0; i < 3; i++) writer.Write(float.MinValue);
         writer.Write(handle);
-        if (compact) { writer.Write(2f); writer.Write(5f); }
+        if (compact)
+        {
+            writer.Write(2f);
+            writer.Write(5f);
+        }
     })),
     ("NiBSplineData", Bytes(writer =>
     {
@@ -498,8 +641,17 @@ static FalloutNifFile PointSpline(bool compact, uint handle) => Wrap(
 static FalloutNifFile ScalarSpline(bool compact, uint handle) => Wrap(
     (compact ? "NiBSplineCompFloatInterpolator" : "NiBSplineFloatInterpolator", Bytes(writer =>
     {
-        writer.Write(0f); writer.Write(1f); writer.Write(1); writer.Write(2); writer.Write(4.25f); writer.Write(handle);
-        if (compact) { writer.Write(2f); writer.Write(5f); }
+        writer.Write(0f);
+        writer.Write(1f);
+        writer.Write(1);
+        writer.Write(2);
+        writer.Write(4.25f);
+        writer.Write(handle);
+        if (compact)
+        {
+            writer.Write(2f);
+            writer.Write(5f);
+        }
     })),
     ("NiBSplineData", Bytes(writer =>
     {
@@ -517,19 +669,28 @@ static FalloutNifFile Keyed(string interpolator = "NiTransformInterpolator") => 
     })),
     ("NiTransformData", Bytes(writer =>
     {
-        writer.Write(1); writer.Write(4U);
+        writer.Write(1);
+        writer.Write(4U);
         foreach (var angle in new[] { 0.0f, MathF.PI * 0.5f, MathF.PI * 0.5f })
         {
-            writer.Write(2); writer.Write(2U);
+            writer.Write(2);
+            writer.Write(2U);
             foreach (var time in new[] { 0.0f, 1.0f })
             {
-                writer.Write(time); writer.Write(angle); writer.Write(0.0f); writer.Write(0.0f);
+                writer.Write(time);
+                writer.Write(angle);
+                writer.Write(0.0f);
+                writer.Write(0.0f);
             }
         }
-        writer.Write(2); writer.Write(1U);
+        writer.Write(2);
+        writer.Write(1U);
         foreach (var time in new[] { 0.0f, 1.0f })
         {
-            writer.Write(time); writer.Write(10 * time); writer.Write(0.0f); writer.Write(0.0f);
+            writer.Write(time);
+            writer.Write(10 * time);
+            writer.Write(0.0f);
+            writer.Write(0.0f);
         }
         writer.Write(0);
     })));
@@ -542,10 +703,18 @@ static FalloutNifFile StepRotation() => Wrap(
     })),
     ("NiTransformData", Bytes(writer =>
     {
-        writer.Write(2); writer.Write(5u);
+        writer.Write(2);
+        writer.Write(5u);
         foreach (var time in new[] { 0f, 1f })
-        { writer.Write(time); writer.Write(1 - time); writer.Write(0f); writer.Write(0f); writer.Write(time); }
-        writer.Write(0); writer.Write(0);
+        {
+            writer.Write(time);
+            writer.Write(1 - time);
+            writer.Write(0f);
+            writer.Write(0f);
+            writer.Write(time);
+        }
+        writer.Write(0);
+        writer.Write(0);
     })));
 
 static FalloutNifFile TbcTransformFixture(FalloutNifScalarKey[] scales, FalloutNifVectorKey[] positions, int extraPositionKeys) => Wrap(
@@ -559,21 +728,28 @@ static FalloutNifFile TbcTransformFixture(FalloutNifScalarKey[] scales, FalloutN
         static void Parameters(BinaryWriter output, FalloutNifVector3? parameters)
         {
             if (parameters is not { } tbc) return;
-            output.Write(tbc.X); output.Write(tbc.Y); output.Write(tbc.Z);
+            output.Write(tbc.X);
+            output.Write(tbc.Y);
+            output.Write(tbc.Z);
         }
         writer.Write(0);
         writer.Write(positions.Length + extraPositionKeys);
         if (positions.Length + extraPositionKeys != 0) writer.Write(3U);
         foreach (var key in positions)
         {
-            writer.Write(key.Time); writer.Write(key.Value.X); writer.Write(key.Value.Y); writer.Write(key.Value.Z);
+            writer.Write(key.Time);
+            writer.Write(key.Value.X);
+            writer.Write(key.Value.Y);
+            writer.Write(key.Value.Z);
             Parameters(writer, key.Tbc);
         }
         writer.Write(scales.Length);
         if (scales.Length != 0) writer.Write(3U);
         foreach (var key in scales)
         {
-            writer.Write(key.Time); writer.Write(key.Value); Parameters(writer, key.Tbc);
+            writer.Write(key.Time);
+            writer.Write(key.Value);
+            Parameters(writer, key.Tbc);
         }
     })));
 
@@ -581,22 +757,34 @@ static byte[] Bytes(Action<BinaryWriter> emit)
 {
     using var stream = new MemoryStream();
     using var writer = new BinaryWriter(stream);
-    emit(writer); return stream.ToArray();
+    emit(writer);
+    return stream.ToArray();
 }
 
 static byte[] Node(int name, float z, int[] children) => Bytes(writer =>
 {
-    writer.Write(name); writer.Write(0); writer.Write(-1); writer.Write((ushort)14); writer.Write((ushort)0);
-    writer.Write(0.0f); writer.Write(0.0f); writer.Write(z);
+    writer.Write(name);
+    writer.Write(0);
+    writer.Write(-1);
+    writer.Write((ushort)14);
+    writer.Write((ushort)0);
+    writer.Write(0.0f);
+    writer.Write(0.0f);
+    writer.Write(z);
     foreach (var value in new float[] { 1, 0, 0, 0, 1, 0, 0, 0, 1 }) writer.Write(value);
-    writer.Write(1.0f); writer.Write(0); writer.Write(-1); writer.Write(children.Length);
+    writer.Write(1.0f);
+    writer.Write(0);
+    writer.Write(-1);
+    writer.Write(children.Length);
     foreach (var child in children) writer.Write(child);
     writer.Write(0);
 });
 
 static byte[] ConstantTransform(float z) => Bytes(writer =>
 {
-    writer.Write(0.0f); writer.Write(0.0f); writer.Write(z);
+    writer.Write(0.0f);
+    writer.Write(0.0f);
+    writer.Write(z);
     for (var index = 0; index < 5; index++) writer.Write(float.MinValue);
     writer.Write(-1);
 });
@@ -606,32 +794,66 @@ static FalloutNifFile Wrap(params (string Type, byte[] Bytes)[] blocks) => WrapN
 static FalloutNifFile PathFixture(ushort flags) => Wrap(
     ("NiPathInterpolator", Bytes(w =>
     {
-        w.Write(flags); w.Write(1); w.Write(0f); w.Write(0f); w.Write((ushort)0); w.Write(1); w.Write(2);
+        w.Write(flags);
+        w.Write(1);
+        w.Write(0f);
+        w.Write(0f);
+        w.Write((ushort)0);
+        w.Write(1);
+        w.Write(2);
     })),
     ("NiPosData", Bytes(w =>
     {
-        w.Write(3); w.Write(1U);
+        w.Write(3);
+        w.Write(1U);
         foreach (var (time, x) in new[] { (0f, 0f), (.5f, 1f), (1f, 11f) })
-        { w.Write(time); w.Write(x); w.Write(0f); w.Write(0f); }
+        {
+            w.Write(time);
+            w.Write(x);
+            w.Write(0f);
+            w.Write(0f);
+        }
     })),
-    ("NiFloatData", Bytes(w => { w.Write(2); w.Write(1U); w.Write(0f); w.Write(0f); w.Write(10f); w.Write(1f); })));
+    ("NiFloatData", Bytes(w =>
+    {
+        w.Write(2);
+        w.Write(1U);
+        w.Write(0f);
+        w.Write(0f);
+        w.Write(10f);
+        w.Write(1f);
+    })));
 
 static FalloutNifFile WrapNamed(string[] strings, params (string Type, byte[] Bytes)[] blocks)
 {
     var bytes = Bytes(writer =>
     {
         writer.Write(Encoding.ASCII.GetBytes("Gamebryo File Format, Version 20.2.0.7\n"));
-        writer.Write(FalloutNifFile.Version); writer.Write((byte)1); writer.Write(FalloutNifFile.UserVersion);
-        writer.Write(blocks.Length); writer.Write(34U); writer.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
+        writer.Write(FalloutNifFile.Version);
+        writer.Write((byte)1);
+        writer.Write(FalloutNifFile.UserVersion);
+        writer.Write(blocks.Length);
+        writer.Write(34U);
+        writer.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
         writer.Write((ushort)blocks.Length);
-        foreach (var block in blocks) { writer.Write(block.Type.Length); writer.Write(Encoding.ASCII.GetBytes(block.Type)); }
+        foreach (var block in blocks)
+        {
+            writer.Write(block.Type.Length);
+            writer.Write(Encoding.ASCII.GetBytes(block.Type));
+        }
         for (var index = 0; index < blocks.Length; index++) writer.Write((ushort)index);
         foreach (var block in blocks) writer.Write(block.Bytes.Length);
-        writer.Write(strings.Length); writer.Write(strings.Length == 0 ? 0 : strings.Max(value => value.Length));
-        foreach (var value in strings) { writer.Write(value.Length); writer.Write(Encoding.ASCII.GetBytes(value)); }
+        writer.Write(strings.Length);
+        writer.Write(strings.Length == 0 ? 0 : strings.Max(value => value.Length));
+        foreach (var value in strings)
+        {
+            writer.Write(value.Length);
+            writer.Write(Encoding.ASCII.GetBytes(value));
+        }
         writer.Write(0U);
         foreach (var block in blocks) writer.Write(block.Bytes);
-        writer.Write(1U); writer.Write(0);
+        writer.Write(1U);
+        writer.Write(0);
     });
     return FalloutNifFile.Read(bytes);
 }

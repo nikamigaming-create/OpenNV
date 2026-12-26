@@ -15,11 +15,14 @@ internal sealed class FalloutFortune(int luck, Func<double> next)
     internal int Whole(int below) => Math.Min((int)(next() * below), below - 1);
     internal T Choose<T>(Func<T> draw, Func<T, double> worth, int strength = 1)
     {
-        var first = draw(); var lean = luck - 5;
+        var first = draw();
+        var lean = luck - 5;
         if (lean == 0 || next() >= Math.Abs(lean) * PerPoint * strength) return first;
-        var second = draw(); var better = worth(second) - worth(first);
+        var second = draw();
+        var better = worth(second) - worth(first);
         if (better == 0 || better > 0 != lean > 0) return first;
-        Felt = Math.Sign(lean); return second;
+        Felt = Math.Sign(lean);
+        return second;
     }
 }
 
@@ -47,8 +50,13 @@ internal sealed class FalloutBlackjack(FalloutCasino casino, FalloutFortune fort
 
     internal static (int Total, bool Soft) Count(IEnumerable<FalloutPlayingCard> cards)
     {
-        var total = 0; var ace = false;
-        foreach (var card in cards) { total += card.Worth; ace |= card.Rank == 1; }
+        var total = 0;
+        var ace = false;
+        foreach (var card in cards)
+        {
+            total += card.Worth;
+            ace |= card.Rank == 1;
+        }
         return ace && total <= 11 ? (total + 10, true) : (total, false);
     }
     private static bool Natural(List<FalloutPlayingCard> hand) => hand.Count == 2 && Count(hand).Total == 21;
@@ -61,62 +69,110 @@ internal sealed class FalloutBlackjack(FalloutCasino casino, FalloutFortune fort
     internal void Deal(int bet)
     {
         if (Playing || bet < 1) throw new InvalidOperationException("A round cannot begin now.");
-        var whole = casino.Decks * 52; Shuffled = false;
+        var whole = casino.Decks * 52;
+        Shuffled = false;
         if (_shoe.Count == 0 || _shoe.Count <= Math.Max(whole * casino.ShuffleAt, 20))
         {
-            _shoe.Clear(); Shuffled = true;
+            _shoe.Clear();
+            Shuffled = true;
             for (var deck = 0; deck < casino.Decks; deck++) for (var suit = 0; suit < 4; suit++) for (var rank = 1; rank <= 13; rank++) _shoe.Add(new(suit, rank));
         }
-        fortune.Begin(); _dealer.Clear(); foreach (var hand in _hands) hand.Clear();
-        _bets[0] = bet; _bets[1] = 0; _stands[0] = _stands[1] = false; Hands = 1; Active = 0; Staked = bet; Returned = 0; Playing = true;
-        for (var card = 0; card < 2; card++) { Take(_hands[0], true); Take(_dealer, false); }
+        fortune.Begin();
+        _dealer.Clear();
+        foreach (var hand in _hands) hand.Clear();
+        _bets[0] = bet;
+        _bets[1] = 0;
+        _stands[0] = _stands[1] = false;
+        Hands = 1;
+        Active = 0;
+        Staked = bet;
+        Returned = 0;
+        Playing = true;
+        for (var card = 0; card < 2; card++)
+        {
+            Take(_hands[0], true);
+            Take(_dealer, false);
+        }
         if (Natural(_hands[0]) || Natural(_dealer)) Finish();
     }
 
     internal void Hit()
     {
-        Require(Playing); Take(_hands[Active], true);
+        Require(Playing);
+        Take(_hands[Active], true);
         // Seven cards are all that the table has room for, and seven that hold are as good as it gets.
         if (Count(_hands[Active]).Total >= 21 || _hands[Active].Count == 7) Stay();
     }
     internal void Stay()
     {
-        Require(Playing); _stands[Active] = true;
+        Require(Playing);
+        _stands[Active] = true;
         if (Hands == 2 && !_stands[1 - Active]) Active = 1 - Active; else Finish();
     }
-    internal void Switch() { Require(CanSwitch); Active = 1 - Active; }
-    internal void Double() { Require(CanDouble); Staked += _bets[Active]; _bets[Active] *= 2; Take(_hands[Active], true); Stay(); }
+    internal void Switch()
+    {
+        Require(CanSwitch);
+        Active = 1 - Active;
+    }
+    internal void Double()
+    {
+        Require(CanDouble);
+        Staked += _bets[Active];
+        _bets[Active] *= 2;
+        Take(_hands[Active], true);
+        Stay();
+    }
     internal void Split()
     {
-        Require(CanSplit); Hands = 2; _bets[1] = _bets[0]; Staked += _bets[1];
-        _hands[1].Add(_hands[0][1]); _hands[0].RemoveAt(1); Take(_hands[0], true); Take(_hands[1], true);
+        Require(CanSplit);
+        Hands = 2;
+        _bets[1] = _bets[0];
+        Staked += _bets[1];
+        _hands[1].Add(_hands[0][1]);
+        _hands[0].RemoveAt(1);
+        Take(_hands[0], true);
+        Take(_hands[1], true);
         for (var hand = 0; hand < 2; hand++) _stands[hand] = Count(_hands[hand]).Total == 21;
         if (_stands[0] && _stands[1]) Finish(); else if (_stands[0]) Active = 1;
     }
-    internal void Surrender() { Require(CanSurrender); Playing = false; Returned = _bets[0] / 2; }
-    private static void Require(bool may) { if (!may) throw new InvalidOperationException("The table does not allow this now."); }
+    internal void Surrender()
+    {
+        Require(CanSurrender);
+        Playing = false;
+        Returned = _bets[0] / 2;
+    }
+    private static void Require(bool may)
+    {
+        if (!may) throw new InvalidOperationException("The table does not allow this now.");
+    }
 
     // A card is worth the more to whoever gets it the nearer it brings them to 21 without going over.
     private void Take(List<FalloutPlayingCard> hand, bool player)
     {
         var at = fortune.Choose(() => fortune.Whole(_shoe.Count), index =>
         {
-            var total = Count([.. hand, _shoe[index]]).Total; var good = total > 21 ? -1 : total; return player ? good : -good;
+            var total = Count([.. hand, _shoe[index]]).Total;
+            var good = total > 21 ? -1 : total;
+            return player ? good : -good;
         });
-        hand.Add(_shoe[at]); _shoe.RemoveAt(at);
+        hand.Add(_shoe[at]);
+        _shoe.RemoveAt(at);
     }
 
     private void Finish()
     {
-        Playing = false; var split = Hands == 2;
+        Playing = false;
+        var split = Hands == 2;
         var naturals = Enumerable.Range(0, Hands).Select(hand => !split && Natural(_hands[hand])).ToArray();
         // Once everybody is out or has a natural there is nothing left for the dealer to play for.
         if (Enumerable.Range(0, Hands).Any(hand => Count(_hands[hand]).Total <= 21 && !naturals[hand]))
             while (_dealer.Count < 7 && Count(_dealer) is var (total, soft) && (total < 17 || total == 17 && soft && !casino.DealerStaysOnSoft17)) Take(_dealer, false);
-        var house = Count(_dealer).Total; var houseNatural = Natural(_dealer);
+        var house = Count(_dealer).Total;
+        var houseNatural = Natural(_dealer);
         for (var hand = 0; hand < Hands; hand++)
         {
-            var total = Count(_hands[hand]).Total; if (total > 21) continue;
+            var total = Count(_hands[hand]).Total;
+            if (total > 21) continue;
             if (naturals[hand] && !houseNatural) Returned += _bets[hand] + (int)(_bets[hand] * casino.BlackjackPays);
             else if (houseNatural && !naturals[hand]) continue;
             else if (house > 21 || total > house) Returned += _bets[hand] * 2;
@@ -151,7 +207,10 @@ internal static class FalloutRoulette
         for (var across = 0; across < 6; across++)
             for (var along = 1; along <= 24; along++)
             {
-                var street = along / 2; var between = along % 2 == 1; var row = (across - 1) / 2; var numbers = new List<int>();
+                var street = along / 2;
+                var between = along % 2 == 1;
+                var row = (across - 1) / 2;
+                var numbers = new List<int>();
                 int[] rows = across == 0 ? [0, 1, 2] : across % 2 == 1 ? [row] : [row, row + 1];
                 if (between && street == 0)
                     numbers.AddRange(across switch { 0 => [0, DoubleZero, 1, 2, 3], 1 => [0, 1], 2 => [0, 1, 2], 3 => [0, DoubleZero, 2], 4 => [DoubleZero, 2, 3], _ => [DoubleZero, 3] });
@@ -160,10 +219,18 @@ internal static class FalloutRoulette
                 yield return new($"{(char)('A' + across)}{along:00}", numbers);
             }
         var all = Enumerable.Range(1, 36).ToArray();
-        yield return new("S01", [DoubleZero]); yield return new("S02", [0, DoubleZero]); yield return new("S03", [0]);
-        yield return new("S04", all[..12]); yield return new("S07", all[12..24]); yield return new("S10", all[24..]);
-        yield return new("S05", all[..18]); yield return new("S06", [.. all.Where(number => number % 2 == 0)]); yield return new("S08", [.. all.Where(Red)]);
-        yield return new("S09", [.. all.Where(number => !Red(number))]); yield return new("S11", [.. all.Where(number => number % 2 == 1)]); yield return new("S12", all[18..]);
+        yield return new("S01", [DoubleZero]);
+        yield return new("S02", [0, DoubleZero]);
+        yield return new("S03", [0]);
+        yield return new("S04", all[..12]);
+        yield return new("S07", all[12..24]);
+        yield return new("S10", all[24..]);
+        yield return new("S05", all[..18]);
+        yield return new("S06", [.. all.Where(number => number % 2 == 0)]);
+        yield return new("S08", [.. all.Where(Red)]);
+        yield return new("S09", [.. all.Where(number => !Red(number))]);
+        yield return new("S11", [.. all.Where(number => number % 2 == 1)]);
+        yield return new("S12", all[18..]);
         for (var row = 0; row < 3; row++) yield return new($"S{13 + row}", [.. all.Where(number => (number - 1) % 3 == row)]);
     }
 
@@ -172,7 +239,10 @@ internal static class FalloutRoulette
         bets.Where(bet => Spots[bet.Key].Numbers.Contains(number)).Sum(bet => checked(bet.Value * (Spots[bet.Key].Pays + 1)));
 
     internal static int Spin(FalloutFortune fortune, IReadOnlyDictionary<string, int> bets)
-    { fortune.Begin(); return fortune.Choose(() => fortune.Whole(Pockets), number => Returned(bets, number)); }
+    {
+        fortune.Begin();
+        return fortune.Choose(() => fortune.Whole(Pockets), number => Returned(bets, number));
+    }
 }
 
 internal static class FalloutSlotMachine
@@ -196,8 +266,10 @@ internal static class FalloutSlotMachine
         return fortune.Choose(() => new[] { Reel(), Reel(), Reel() }, reels => Pays(reels), 3);
         int Reel()
         {
-            var at = fortune.Whole(FalloutCasino.Stops * 2); if (at % 2 == 1) return Blank;
-            at /= 2; for (var symbol = 0; symbol < 7; symbol++) if ((at -= casino.ReelStops[symbol]) < 0) return symbol;
+            var at = fortune.Whole(FalloutCasino.Stops * 2);
+            if (at % 2 == 1) return Blank;
+            at /= 2;
+            for (var symbol = 0; symbol < 7; symbol++) if ((at -= casino.ReelStops[symbol]) < 0) return symbol;
             return Blank;
         }
     }

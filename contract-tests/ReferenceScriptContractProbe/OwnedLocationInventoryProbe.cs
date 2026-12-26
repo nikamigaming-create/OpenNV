@@ -83,10 +83,15 @@ internal static class OwnedLocationInventoryProbe
                 marker = fields.Any(field => field.Signature == "XMRK");
                 teleport = fields.Any(field => field.Signature == "XTEL");
             }
-            catch (Exception error) when (SourceFailure(error)) { Issue(reference, "reference-fields", error); continue; }
+            catch (Exception error) when (SourceFailure(error))
+            {
+                Issue(reference, "reference-fields", error);
+                continue;
+            }
             if (marker)
             {
-                ++markerCandidates; Bind(reference);
+                ++markerCandidates;
+                Bind(reference);
                 try
                 {
                     var source = FalloutMapMarker.Read(reference);
@@ -106,7 +111,8 @@ internal static class OwnedLocationInventoryProbe
                 catch (Exception error) when (SourceFailure(error)) { Issue(reference, "map-marker", error); }
             }
             if (!teleport) continue;
-            ++teleportCandidates; Bind(reference);
+            ++teleportCandidates;
+            Bind(reference);
             FalloutFormKey? from = null;
             FalloutFormKey? target = null;
             try
@@ -184,7 +190,8 @@ internal static class OwnedLocationInventoryProbe
             var names = record.ReadSubrecords().Where(field => field.Signature == "NAME").ToArray();
             if (names.Length != 1 || names[0].Data.Length != 4) throw new InvalidDataException("XTEL endpoint has invalid NAME.");
             var basis = record.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(names[0].Data.Span));
-            var definition = records.GetEffective(basis); Bind(definition);
+            var definition = records.GetEffective(basis);
+            Bind(definition);
             if (definition.Signature != "DOOR") throw new InvalidDataException("XTEL endpoint base is not DOOR.");
             var cell = FalloutCellSceneReader.ParentCell(record);
             return cell is { } key && cellKeys.Contains(key) ? key : throw new InvalidDataException("XTEL endpoint has no winning CELL ancestry.");

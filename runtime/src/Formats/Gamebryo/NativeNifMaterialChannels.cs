@@ -154,7 +154,11 @@ internal sealed partial class RuntimeNativeNifMaterialChannels
                 throw new InvalidDataException("External KF texture operation has no unique source controller.");
             var sampler = new FalloutNifFloatAnimation(source, link.Interpolator);
             var materials = EffectMaterials(target);
-            return time => { var value = sampler.Sample(time); foreach (var material in materials) NativeNifTextureTransform.Apply(material, operation, value); };
+            return time =>
+            {
+                var value = sampler.Sample(time);
+                foreach (var material in materials) NativeNifTextureTransform.Apply(material, operation, value);
+            };
         }
         if (link.ControllerType == "BSMaterialEmittanceMultController" && link.Variable1.Length == 0 &&
             target.Property is FalloutNifMaterialProperty)
@@ -227,7 +231,8 @@ internal sealed partial class RuntimeNativeNifMaterialChannels
                     var parameter = material.ResourceName == NativeNifEffectMaterial.ResourceIdentity ? SourceColorMultiplierParameter :
                         material.ResourceName == NativeNifLightingMaterial.ResourceIdentity ? BaseFactorParameter :
                         throw new NotSupportedException("External KF alpha material is unsupported.");
-                    var color = shader.GetShaderParameter(parameter).AsVector4(); color.W = alpha;
+                    var color = shader.GetShaderParameter(parameter).AsVector4();
+                    color.W = alpha;
                     shader.SetShaderParameter(parameter, color);
                 }
             };
@@ -262,7 +267,8 @@ internal sealed partial class RuntimeNativeNifMaterialChannels
             };
             if (time.Target != target.Property.Block.Index || (time.Flags & 0x40) == 0)
                 throw new NotSupportedException("Actor property controller has an invalid target or disables scaled time.");
-            yield return controller; cursor = time.NextController;
+            yield return controller;
+            cursor = time.NextController;
         }
     }
 }

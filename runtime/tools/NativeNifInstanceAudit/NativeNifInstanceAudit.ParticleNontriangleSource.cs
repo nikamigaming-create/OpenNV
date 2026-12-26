@@ -14,17 +14,24 @@ public partial class NativeNifInstanceAudit
         blocks[2] = ("NiPSysMeshEmitter", Bytes(writer =>
         {
             writer.Write(volume.AsSpan(0, volume.Length - 16));
-            writer.Write(1); writer.Write(0);
-            writer.Write(0U); writer.Write(3U);
-            writer.Write(1f); writer.Write(0f); writer.Write(0f);
+            writer.Write(1);
+            writer.Write(0);
+            writer.Write(0U);
+            writer.Write(3U);
+            writer.Write(1f);
+            writer.Write(0f);
+            writer.Write(0f);
         }));
         var file = FalloutNifFile.Read(WriteParticleShapeColorNif(blocks, baseline.Strings.ToArray()));
         var runtime = new RuntimeNifParticleSystem();
-        var fixture = new Node3D(); AddChild(fixture);
+        var fixture = new Node3D();
+        AddChild(fixture);
         try
         {
-            var emitter = new Node3D(); var plane = new Node3D();
-            fixture.AddChild(emitter); fixture.AddChild(plane);
+            var emitter = new Node3D();
+            var plane = new Node3D();
+            fixture.AddChild(emitter);
+            fixture.AddChild(plane);
             runtime.Configure(file, (FalloutNifParticleSystem)file.ReadObject(0),
                 new Dictionary<int, Node3D> { [0] = runtime, [10] = emitter, [13] = plane },
                 new ShaderMaterial
@@ -32,7 +39,8 @@ public partial class NativeNifInstanceAudit
                     ResourceName = NativeNifEffectMaterial.ResourceIdentity,
                     Shader = new Shader { Code = "shader_type spatial; uniform bool source_particle_atlas;" }
                 }, 1);
-            fixture.AddChild(runtime); runtime.SetProcess(false);
+            fixture.AddChild(runtime);
+            runtime.SetProcess(false);
             void Advance(float delta)
             {
                 runtime.BeginParentMotion(delta);
@@ -50,7 +58,8 @@ public partial class NativeNifInstanceAudit
                 throw new InvalidDataException("Dormant particle source lost its typed declaration or invented a birth.");
             var link = new FalloutNifControllerLink("Particles", "", "NiPSysEmitterCtlr", "Emitter", "BirthRate", 7, 9, 0);
             runtime.Bind(file, link).Apply(0);
-            runtime.EmissionEnabled = false; Advance(.1f);
+            runtime.EmissionEnabled = false;
+            Advance(.1f);
             if (runtime.BirthCount != 0) throw new InvalidDataException("Disabled particle emission sampled an unbound source.");
             runtime.EmissionEnabled = true;
             Advance(1f / 60);

@@ -26,7 +26,10 @@ internal sealed partial class ClassicPlayerController
             speaker.Say(seconds, length);
             if (lip is not null) speaker.Shape(seconds is { } now ? lip.At(now) : default);
         });
-        if (lip is null) speech.BindFace(voice => { if (IsInstanceValid(speaker as Node)) speaker.Shape(voice.Mouth()); }, recording?.Pcm);
+        if (lip is null) speech.BindFace(voice =>
+        {
+            if (IsInstanceValid(speaker as Node)) speaker.Shape(voice.Mouth());
+        }, recording?.Pcm);
     }
 
     private void InterruptSpeaker(int handle)
@@ -71,7 +74,11 @@ internal sealed partial class ClassicPlayerController
                     Data = sound.Pcm,
                 });
                 try { speech = SpatialSpeech.Recorded(this, stream, Anchor, settings.Decibels, ownsStream: true); }
-                catch { stream.Dispose(); throw; }
+                catch
+                {
+                    stream.Dispose();
+                    throw;
+                }
             }
             else
             {

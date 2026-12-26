@@ -1,24 +1,33 @@
 using System.Text.Json;
 using OpenNV.Runtime.SharedContent;
+using OpenNV.SharedContent.Models;
 
 namespace OpenNV.SharedContent;
 
 /// <summary>
-/// Makes the parts that are asked for and out of date, and collects them. A part is first made in a folder of its own. Only
-/// when it is complete does it take the place of the older one, so that a run that fails leaves the export as it was.
+/// Makes the parts that are asked for and out of date, and collects them. Every part is first made in a folder of its own. Only
+/// when all are complete do they take the place of the older ones, so that a run that fails leaves the export as it was.
 /// </summary>
 internal sealed class Exporter(ExportJob job, IReadOnlyList<IContentModule> modules)
 {
     /// <summary>Raised when the exporter itself writes the same content differently.</summary>
     internal const int Version = 1;
 
-    private readonly InputHashes _inputs = new(job);
+    private readonly List<(string Made, string Place)> _finished = [];
 
     internal void Run(IReadOnlyList<ExportChoice> choices, string sourceRevision)
     {
         var older = ExportManifest.ReadIfPresent(job.Folder);
         Directory.CreateDirectory(job.Folder);
         var exported = modules.Select(module => Export(module, choices, older)).OfType<ExportedModule>().ToArray();
+        // Parts that stay as they are were looked through when they were made, but their models may be gone since.
+        foreach (var part in (older?.Modules ?? []).SelectMany(module => module.Parts).Intersect(exported.SelectMany(module => module.Parts)))
+            MissingModels.Refuse(job.Repository, part.Models, job.Folder, part.Files.Where(file => file.Schema is not null).Select(file => file.Path));
+        foreach (var (made, place) in _finished)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(place)!);
+            File.Move(made, place, overwrite: true);
+        }
         var models = CopyModels(exported);
         var manifest = new ExportManifest(job.Game, Version, sourceRevision, exported, models);
         manifest.Write(job.Folder);
@@ -49,22 +58,18 @@ internal sealed class Exporter(ExportJob job, IReadOnlyList<IContentModule> modu
 
     private bool IsCurrent(ExportedPart? part, ExportedModule? before, IContentModule module, ExportManifest? older) =>
         part is not null && older!.Exporter == Version && before!.Version == module.Version
-        && _inputs.AreUnchanged(part.MadeFrom) && part.Files.All(file => file.IsIntact(job.Folder));
+        && job.Hashes.AreUnchanged(part.MadeFrom) && part.Files.All(file => file.IsIntact(job.Folder));
 
-    /// <summary>Moves a finished part from its folder into the export.</summary>
+    /// <summary>Looks through a finished part and has its files wait until the others are finished too.</summary>
     private ExportedPart Collect(IContentModule module, string name)
     {
         var staging = job.StagingOf(module, name);
         var handover = JsonSerializer.Deserialize<SharedHandover>(File.ReadAllBytes(Path.Combine(staging, SharedPart.HandoverName)), SharedDocument.Spelling)!;
+        MissingModels.Refuse(job.Repository, handover.Models, staging, handover.Files.Where(file => file.Schema is not null).Select(file => file.Path));
         var files = handover.Files.ToList();
         if (handover.Unsupported.Length > 0) files.Add(WriteUnsupported(module, name, staging, handover.Unsupported));
-        foreach (var file in files)
-        {
-            var place = Path.Combine(job.Folder, file.Path);
-            Directory.CreateDirectory(Path.GetDirectoryName(place)!);
-            File.Move(Path.Combine(staging, file.Path), place, overwrite: true);
-        }
-        return new(name, [.. files.Select(file => ExportedFile.Describe(Path.Combine(job.Folder, file.Path), file.Path, file.Origin, file.Schema))],
+        _finished.AddRange(files.Select(file => (Path.Combine(staging, file.Path), Path.Combine(job.Folder, file.Path))));
+        return new(name, [.. files.Select(file => ExportedFile.Describe(Path.Combine(staging, file.Path), file.Path, file.Origin, file.Schema))],
             handover.Models, handover.MadeFrom, handover.Unsupported.Length);
     }
 

@@ -61,5 +61,8 @@ internal static class OwnedRadioBroadcastProbe
         finally { RuntimeLiveContentSource.Clear(); }
     }
 
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
 }

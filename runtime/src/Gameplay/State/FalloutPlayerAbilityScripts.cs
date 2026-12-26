@@ -38,7 +38,10 @@ internal sealed class FalloutPlayerAbilityScripts : IFalloutAbilityScriptLifetim
         Func<FalloutCondition, float> condition, FalloutPlayerAbilityScriptsSnapshot? restore = null,
         FalloutPlayerAbilitySaveAdmission? originalAdmission = null)
     {
-        _records = records; _selection = selection; _condition = condition; _declarations = new(records);
+        _records = records;
+        _selection = selection;
+        _condition = condition;
+        _declarations = new(records);
         _player = FalloutPlayerActorValueSource.Read(records);
         if (restore is null) return;
         Validate(restore);
@@ -81,7 +84,8 @@ internal sealed class FalloutPlayerAbilityScripts : IFalloutAbilityScriptLifetim
         var execute = _execute ?? throw new NotSupportedException("Player active effects have no genuine script executor.");
         // Every value that is read comes by here, and most people have no effect with a script to it.
         if (_entries.Count == 0 && Array.TrueForAll(selection, form => _declarations.Scripts(form).Count == 0)) return;
-        _synchronizing = true; _synchronizingSelection = selection;
+        _synchronizing = true;
+        _synchronizingSelection = selection;
         try
         {
             var candidates = selection.SelectMany(form => _declarations.Scripts(form)).ToArray();
@@ -91,7 +95,8 @@ internal sealed class FalloutPlayerAbilityScripts : IFalloutAbilityScriptLifetim
                 {
                     var generation = checked(_generation + 1);
                     var entry = Build(definition, generation, null);
-                    _entries.Add((definition.Spell, definition.EffectOrdinal), entry); _generation = generation;
+                    _entries.Add((definition.Spell, definition.EffectOrdinal), entry);
+                    _generation = generation;
                 }
             var active = candidates.Where(effect => FalloutCondition.AllPass(effect.Conditions, _condition, evaluateRunOn: true))
                 .Select(effect => (effect.Spell, effect.EffectOrdinal)).ToHashSet();
@@ -111,7 +116,8 @@ internal sealed class FalloutPlayerAbilityScripts : IFalloutAbilityScriptLifetim
                 {
                     var generation = checked(_generation + 1);
                     entry = Build(definition, generation, null);
-                    _entries[key] = entry; _generation = generation;
+                    _entries[key] = entry;
+                    _generation = generation;
                 }
                 entry.State = entry.State with { Active = true };
                 if (entry.State.Started) continue;
@@ -132,7 +138,11 @@ internal sealed class FalloutPlayerAbilityScripts : IFalloutAbilityScriptLifetim
                 }
             }
         }
-        finally { _synchronizingSelection = []; _synchronizing = false; }
+        finally
+        {
+            _synchronizingSelection = [];
+            _synchronizing = false;
+        }
     }
 
     /// <summary>Lets the scripts of effects that are there do what they do all the while.</summary>
@@ -141,7 +151,8 @@ internal sealed class FalloutPlayerAbilityScripts : IFalloutAbilityScriptLifetim
         if (seconds <= 0 || _synchronizing) return;
         foreach (var entry in _entries.Values.Where(entry => entry.State is { Active: true, Started: true, Error: null } && entry.Blocks.ContainsKey("ScriptEffectUpdate")).ToArray())
         {
-            entry.Locals.Elapsed = entry.State.Elapsed + seconds; entry.State = entry.State with { Elapsed = entry.Locals.Elapsed };
+            entry.Locals.Elapsed = entry.State.Elapsed + seconds;
+            entry.State = entry.State with { Elapsed = entry.Locals.Elapsed };
             Run(entry, "ScriptEffectUpdate");
         }
     }

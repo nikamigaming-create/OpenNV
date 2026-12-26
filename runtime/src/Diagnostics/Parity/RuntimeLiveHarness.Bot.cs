@@ -25,7 +25,11 @@ internal sealed partial class RuntimeLiveHarness
         (_bot ?? throw new NotSupportedException("Bot observation/input adapter is unavailable.")).Start(reference, mode, distance, combatTakeover: false, pauseAfter: false);
     internal string WalkingNow => _bot?.Doing ?? "";
     internal BotCampaignSkill? Walking => _bot?.CampaignSkill;
-    internal void Halt() { _bot?.Stop(); ReleaseAll(); }
+    internal void Halt()
+    {
+        _bot?.Stop();
+        ReleaseAll();
+    }
 
     private void EnsureBotSkillLibrary()
     {
@@ -51,10 +55,14 @@ internal sealed partial class RuntimeLiveHarness
         try
         {
             AtomicWrite(Path.Combine(_directory, "bot-skills.json"), _botSkills.Serialize());
-            _botSkillsDirty = false; _botSkillsError = null;
+            _botSkillsDirty = false;
+            _botSkillsError = null;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException)
-        { _botSkillsError = error.Message; throw; }
+        {
+            _botSkillsError = error.Message;
+            throw;
+        }
     }
 
     private void DeliverBotCombatInput(SteeringIntent intent)
@@ -67,7 +75,8 @@ internal sealed partial class RuntimeLiveHarness
             if (_botAimInput != desired)
             {
                 ReleaseBotCombatInput();
-                _botAimInput = desired; DeliverPhysicalBotInput(desired, true);
+                _botAimInput = desired;
+                DeliverPhysicalBotInput(desired, true);
             }
             else if (desired.Key != Key.None) SetKey(desired.Key, true, 200);
         }

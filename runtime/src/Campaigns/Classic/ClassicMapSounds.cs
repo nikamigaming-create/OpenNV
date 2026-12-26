@@ -63,7 +63,11 @@ internal sealed partial record ClassicMapSounds(string? Music, IReadOnlyList<(st
         var row = new List<string>();
         for (var at = 0; at + pointer <= program.Length; at += pointer)
         {
-            if (Song(at) is { } song) { row.Add(song); continue; }
+            if (Song(at) is { } song)
+            {
+                row.Add(song);
+                continue;
+            }
             if (row.Count >= maps) return [.. row];
             row.Clear();
         }

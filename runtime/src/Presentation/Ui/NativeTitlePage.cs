@@ -92,7 +92,10 @@ internal sealed class NativeTitleStyle
     internal Button Choice(string name, string text, Action activate, string tile = "lb_item_hotrect")
     {
         var button = new Button { Name = name, Text = text, CustomMinimumSize = new(0, Row), Flat = false };
-        button.MouseEntered += () => { if (!button.Disabled) button.GrabFocus(); };
+        button.MouseEntered += () =>
+        {
+            if (!button.Disabled) button.GrabFocus();
+        };
         BindSounds(button, tile);
         button.Pressed += activate;
         return button;

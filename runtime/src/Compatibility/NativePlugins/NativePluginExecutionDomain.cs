@@ -22,7 +22,11 @@ internal sealed partial class NativePluginExecutionDomain : IDisposable
 
     private static void WriteReferenceLayout(BinaryWriter writer, string? referencePath)
     {
-        if (referencePath is null) { writer.Write(0); return; }
+        if (referencePath is null)
+        {
+            writer.Write(0);
+            return;
+        }
         using var stream = File.OpenRead(referencePath);
         using var image = new PEReader(stream);
         VerifyPe(image, dll: false);
@@ -152,12 +156,15 @@ internal sealed partial class NativePluginExecutionDomain : IDisposable
     internal NativePluginExecutionDomain(string companion, TimeSpan? timeout = null, int maximumDepth = 8, int maximumCallbacks = 32)
     {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("The native execution domain requires Windows.");
-        ArgumentOutOfRangeException.ThrowIfLessThan(maximumDepth, 1); ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumDepth, NativeMaximumDepth);
-        ArgumentOutOfRangeException.ThrowIfLessThan(maximumCallbacks, 1); ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumCallbacks, 64);
+        ArgumentOutOfRangeException.ThrowIfLessThan(maximumDepth, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumDepth, NativeMaximumDepth);
+        ArgumentOutOfRangeException.ThrowIfLessThan(maximumCallbacks, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumCallbacks, 64);
         _timeout = timeout ?? TimeSpan.FromSeconds(5);
         if (_timeout < TimeSpan.FromMilliseconds(50) || _timeout > TimeSpan.FromMinutes(1))
             throw new ArgumentOutOfRangeException(nameof(timeout));
-        _maximumDepth = maximumDepth; _maximumCallbacks = maximumCallbacks;
+        _maximumDepth = maximumDepth;
+        _maximumCallbacks = maximumCallbacks;
         var executable = Path.GetFullPath(companion);
         if (!File.Exists(executable)) throw new FileNotFoundException("Native x86 companion is absent.", executable);
         VerifyPe(executable, dll: false);
@@ -171,9 +178,11 @@ internal sealed partial class NativePluginExecutionDomain : IDisposable
             RedirectStandardError = true,
             WorkingDirectory = Path.GetDirectoryName(executable)!,
         };
-        start.ArgumentList.Add("--generation"); start.ArgumentList.Add(Generation.ToString(CultureInfo.InvariantCulture));
+        start.ArgumentList.Add("--generation");
+        start.ArgumentList.Add(Generation.ToString(CultureInfo.InvariantCulture));
         _process = Process.Start(start) ?? throw new InvalidOperationException("Native x86 companion did not start.");
-        ProcessId = _process.Id; _diagnosticDrain = DrainDiagnostics();
+        ProcessId = _process.Id;
+        _diagnosticDrain = DrainDiagnostics();
         try
         {
             using var reader = Exchange(NativePluginDomainOperation.Hello, []);
@@ -185,8 +194,14 @@ internal sealed partial class NativePluginExecutionDomain : IDisposable
         }
         catch (Exception error)
         {
-            MarkFault(error, null); StopOwnedChild(); DrainAfterExit();
-            if (ChildExited) { _process.Dispose(); _disposed = true; }
+            MarkFault(error, null);
+            StopOwnedChild();
+            DrainAfterExit();
+            if (ChildExited)
+            {
+                _process.Dispose();
+                _disposed = true;
+            }
             throw FaultException(error);
         }
     }
@@ -211,9 +226,16 @@ internal sealed partial class NativePluginExecutionDomain : IDisposable
             if (module.Handle == 0 || module.GuestBase == 0 || module.ExportCount == 0 || module.Entry.TlsAttach != 1 ||
                 module.Entry.DllAttach != 1 || module.Entry.TlsOrder == 0 || module.Entry.TlsOrder >= module.Entry.DllOrder)
                 throw new InvalidDataException("Native module lacks its actual loader-entry receipt.");
-            VerifyOwner(); _module = module; _moduleSource = source; return module;
+            VerifyOwner();
+            _module = module;
+            _moduleSource = source;
+            return module;
         }
-        catch (NativePluginDomainRefusal) { source.Dispose(); throw; }
+        catch (NativePluginDomainRefusal)
+        {
+            source.Dispose();
+            throw;
+        }
         catch (Exception error)
         {
             source.Dispose();
@@ -231,12 +253,18 @@ internal sealed partial class NativePluginExecutionDomain : IDisposable
             throw new ArgumentException("Native export names require nonempty ASCII without spaces or NUL.", nameof(export));
         try
         {
-            using var reader = Exchange(NativePluginDomainOperation.Resolve, Payload(writer => { writer.Write(module.Handle); writer.Write((uint)abi); WriteText(writer, export); }));
+            using var reader = Exchange(NativePluginDomainOperation.Resolve, Payload(writer =>
+            {
+                writer.Write(module.Handle);
+                writer.Write((uint)abi);
+                WriteText(writer, export);
+            }));
             var function = new NativePluginFunction(Generation, module.Handle, reader.ReadUInt64(), abi, export, reader.ReadUInt32());
             Finish(reader);
             if (function.Handle == 0 || function.GuestAddress == 0 || !_functions.TryAdd(function.Handle, function))
                 throw new InvalidDataException("Native function identity drifted.");
-            VerifyOwner(); return function;
+            VerifyOwner();
+            return function;
         }
         catch (NativePluginDomainRefusal) { throw; }
         catch (Exception error) { throw Fatal(error); }
@@ -253,12 +281,18 @@ internal sealed partial class NativePluginExecutionDomain : IDisposable
         try
         {
             using var reader = Exchange(NativePluginDomainOperation.Call, Payload(writer =>
-            { writer.Write(function.Module); writer.Write(function.Handle); writer.Write(first); writer.Write(second); }));
+            {
+                writer.Write(function.Module);
+                writer.Write(function.Handle);
+                writer.Write(first);
+                writer.Write(second);
+            }));
             var receipt = new NativePluginCallReceipt(reader.ReadUInt32(), reader.ReadInt32(), reader.ReadUInt32(), reader.ReadUInt32(), reader.ReadUInt32(), reader.ReadUInt32());
             Finish(reader);
             if (receipt.StackDelta != 0 || receipt.PreservedRegisters != 7 || receipt.ExceptionCode != 0)
                 throw new InvalidDataException("Native ABI receipt did not retain a clean call boundary.");
-            VerifyOwner(); return receipt;
+            VerifyOwner();
+            return receipt;
         }
         catch (NativePluginDomainRefusal) { throw; }
         catch (Exception error) { throw Fatal(error); }
@@ -272,10 +306,16 @@ internal sealed partial class NativePluginExecutionDomain : IDisposable
         try
         {
             using var reader = Exchange(NativePluginDomainOperation.Unload, Payload(writer => writer.Write(module.Handle)));
-            var receipt = new NativePluginUnloadReceipt(ReadLifetime(reader), reader.ReadUInt32() != 0); Finish(reader);
+            var receipt = new NativePluginUnloadReceipt(ReadLifetime(reader), reader.ReadUInt32() != 0);
+            Finish(reader);
             if (receipt.Lifetime.TlsDetach != 1 || receipt.Lifetime.DllDetach != 1 || receipt.MappingPresent)
                 throw new InvalidDataException("Native module retirement retains its image or lacks TLS/DllMain detach.");
-            VerifyOwner(); _module = null; _functions.Clear(); _moduleSource!.Dispose(); _moduleSource = null; return receipt;
+            VerifyOwner();
+            _module = null;
+            _functions.Clear();
+            _moduleSource!.Dispose();
+            _moduleSource = null;
+            return receipt;
         }
         catch (NativePluginDomainRefusal) { throw; }
         catch (Exception error) { throw Fatal(error); }
@@ -292,22 +332,36 @@ internal sealed partial class NativePluginExecutionDomain : IDisposable
             if (Fault is null)
             {
                 if (_module is not null) Unload(_module);
-                using var reader = Exchange(NativePluginDomainOperation.Retire, []); Finish(reader);
+                using var reader = Exchange(NativePluginDomainOperation.Retire, []);
+                Finish(reader);
                 _process.StandardInput.Close();
                 if (!_process.WaitForExit(checked((int)_timeout.TotalMilliseconds))) throw new TimeoutException("Native retirement acknowledgement did not produce process exit.");
                 DrainAfterExit();
                 if (_process.ExitCode != 0 || _diagnosticsTruncated || _diagnostics.Length != 0)
                     throw new InvalidDataException("Native retirement exited with a failure or unowned diagnostic output.");
-                _retired = true; ChildExited = true;
+                _retired = true;
+                ChildExited = true;
             }
         }
-        catch (Exception error) { MarkFault(error, null); failure = error; }
+        catch (Exception error)
+        {
+            MarkFault(error, null);
+            failure = error;
+        }
         finally
         {
             if (!_retired) StopOwnedChild();
-            DrainAfterExit(); _moduleSource?.Dispose(); _moduleSource = null; _module = null; _functions.Clear();
+            DrainAfterExit();
+            _moduleSource?.Dispose();
+            _moduleSource = null;
+            _module = null;
+            _functions.Clear();
             if (ChildExited) _process.Dispose();
-            else { MarkFault(new TimeoutException("The owned native child has not exited after bounded retirement."), null); failure ??= new TimeoutException("Owned child remains alive."); }
+            else
+            {
+                MarkFault(new TimeoutException("The owned native child has not exited after bounded retirement."), null);
+                failure ??= new TimeoutException("Owned child remains alive.");
+            }
             _disposed = true;
         }
         if (failure is not null) throw FaultException(failure);
@@ -317,14 +371,23 @@ internal sealed partial class NativePluginExecutionDomain : IDisposable
     {
         VerifyOwner();
         var root = _exchangeDepth++ == 0;
-        var previousOperation = _operation; var previousCall = _currentCall;
+        var previousOperation = _operation;
+        var previousCall = _currentCall;
         var request = ++_nextRequest;
-        lock (_faultGate) { _operation = operation.ToString(); _currentCall = request; }
+        lock (_faultGate)
+        {
+            _operation = operation.ToString();
+            _currentCall = request;
+        }
         if (root)
         {
-            _callbackCount = 0; _transaction = new CancellationTokenSource();
+            _callbackCount = 0;
+            _transaction = new CancellationTokenSource();
             _watchdog = _transaction.Token.Register(() =>
-            { MarkFault(new TimeoutException("Native transaction exceeded its complete call/callback deadline."), null); StopOwnedChild(); });
+            {
+                MarkFault(new TimeoutException("Native transaction exceeded its complete call/callback deadline."), null);
+                StopOwnedChild();
+            });
             _transaction.CancelAfter(_timeout);
         }
         try
@@ -338,18 +401,28 @@ internal sealed partial class NativePluginExecutionDomain : IDisposable
                 {
                     if (frame.Id != request || frame.Parent != _callbackOwner || frame.Operation != (uint)operation)
                         throw new InvalidDataException("Native fault does not belong to its waiting call frame.");
-                    using var fault = Reader(frame.Payload); var code = fault.ReadUInt32(); var reason = ReadText(fault); Finish(fault);
+                    using var fault = Reader(frame.Payload);
+                    var code = fault.ReadUInt32();
+                    var reason = ReadText(fault);
+                    Finish(fault);
                     if (code == 0 || reason.Length == 0)
                         throw new InvalidDataException("Native fault lacks a failure code or reason.");
-                    MarkFault(new InvalidDataException(reason), code); throw FaultException();
+                    MarkFault(new InvalidDataException(reason), code);
+                    throw FaultException();
                 }
-                if (frame.Kind == NativePluginDomainMessage.Callback) { DispatchCallback(frame, request); continue; }
+                if (frame.Kind == NativePluginDomainMessage.Callback)
+                {
+                    DispatchCallback(frame, request);
+                    continue;
+                }
                 if (frame.Kind != NativePluginDomainMessage.Reply || frame.Id != request || frame.Parent != _callbackOwner || frame.Operation != (uint)operation)
                     throw new InvalidDataException("Native reply does not belong to its waiting call frame.");
                 var reader = Reader(frame.Payload);
                 try
                 {
-                    var status = reader.ReadUInt32(); var liveModules = reader.ReadUInt32(); var reason = ReadText(reader);
+                    var status = reader.ReadUInt32();
+                    var liveModules = reader.ReadUInt32();
+                    var reason = ReadText(reader);
                     var expectedModules = operation switch
                     {
                         NativePluginDomainOperation.LoadAuthored => status == 0 ? 1U : 0U,
@@ -358,19 +431,36 @@ internal sealed partial class NativePluginExecutionDomain : IDisposable
                         _ => 0U,
                     };
                     if (liveModules != expectedModules) throw new InvalidDataException("Native module lifetime drifted across its request.");
-                    if (status != 0) { Finish(reader); throw new NativePluginDomainRefusal(status, liveModules, reason); }
+                    if (status != 0)
+                    {
+                        Finish(reader);
+                        throw new NativePluginDomainRefusal(status, liveModules, reason);
+                    }
                     if (reason.Length != 0) throw new InvalidDataException("Native success reply carries an unowned diagnostic.");
                     return reader;
                 }
-                catch { reader.Dispose(); throw; }
+                catch
+                {
+                    reader.Dispose();
+                    throw;
+                }
             }
         }
         catch (NativePluginDomainRefusal) { throw; }
         catch (Exception error) { throw Fatal(error); }
         finally
         {
-            if (root) { _watchdog.Dispose(); _transaction!.Dispose(); _transaction = null; }
-            lock (_faultGate) { _operation = previousOperation; _currentCall = previousCall; }
+            if (root)
+            {
+                _watchdog.Dispose();
+                _transaction!.Dispose();
+                _transaction = null;
+            }
+            lock (_faultGate)
+            {
+                _operation = previousOperation;
+                _currentCall = previousCall;
+            }
             --_exchangeDepth;
         }
     }
@@ -382,14 +472,19 @@ internal sealed partial class NativePluginExecutionDomain : IDisposable
         if (++_callbackCount > _maximumCallbacks) throw new InvalidDataException("Native callback budget exceeded.");
         _lastCallback = frame.Id;
         using var reader = Reader(frame.Payload);
-        var thread = reader.ReadUInt32(); var first = reader.ReadUInt32(); var second = reader.ReadUInt32(); Finish(reader);
+        var thread = reader.ReadUInt32();
+        var first = reader.ReadUInt32();
+        var second = reader.ReadUInt32();
+        Finish(reader);
         if (thread != NativeThread) throw new InvalidDataException("Native callback came from an unowned thread.");
         var handler = _callback ?? throw new InvalidOperationException("A native callback has no C# runtime owner.");
-        var previous = _callbackOwner; _callbackOwner = frame.Id;
+        var previous = _callbackOwner;
+        _callbackOwner = frame.Id;
         try
         {
             var value = handler(new(Generation, frame.Id, waitingCall, frame.Operation, first, second, thread));
-            VerifyOwner(); _transaction!.Token.ThrowIfCancellationRequested();
+            VerifyOwner();
+            _transaction!.Token.ThrowIfCancellationRequested();
             WriteFrame(new(NativePluginDomainMessage.CallbackReply, frame.Operation, Generation, frame.Id, waitingCall,
                 Payload(writer => writer.Write(value))));
         }
@@ -404,7 +499,8 @@ internal sealed partial class NativePluginExecutionDomain : IDisposable
     }
     private void VerifyOwner()
     {
-        VerifyThread(); ObjectDisposedException.ThrowIf(_disposed, this);
+        VerifyThread();
+        ObjectDisposedException.ThrowIf(_disposed, this);
         if (Fault is not null) throw FaultException();
         if (_retired) throw new ObjectDisposedException(nameof(NativePluginExecutionDomain));
     }
@@ -415,7 +511,9 @@ internal sealed partial class NativePluginExecutionDomain : IDisposable
     }
     private NativePluginDomainFaultException Fatal(Exception error)
     {
-        MarkFault(error, null); StopOwnedChild(); return FaultException(error);
+        MarkFault(error, null);
+        StopOwnedChild();
+        return FaultException(error);
     }
     private NativePluginDomainFaultException FaultException(Exception? inner = null) => new(Fault ??
         throw new InvalidOperationException("A native-domain fault has no retained owner."), this, inner);
@@ -449,7 +547,8 @@ internal sealed partial class NativePluginExecutionDomain : IDisposable
         {
             for (; ; )
             {
-                var count = await _process.StandardError.ReadAsync(buffer).ConfigureAwait(false); if (count == 0) return;
+                var count = await _process.StandardError.ReadAsync(buffer).ConfigureAwait(false);
+                if (count == 0) return;
                 lock (_faultGate)
                 {
                     var retained = Math.Min(count, 16384 - _diagnostics.Length);
@@ -469,7 +568,11 @@ internal sealed partial class NativePluginExecutionDomain : IDisposable
             {
                 ChildExited = true;
                 if (!_diagnosticDrain.Wait(TimeSpan.FromSeconds(1)))
-                    lock (_faultGate) { AppendDiagnostic(" Diagnostic drain did not complete."); _diagnosticsTruncated = true; }
+                    lock (_faultGate)
+                    {
+                        AppendDiagnostic(" Diagnostic drain did not complete.");
+                        _diagnosticsTruncated = true;
+                    }
             }
         }
         catch (InvalidOperationException) { }
@@ -486,7 +589,9 @@ internal sealed partial class NativePluginExecutionDomain : IDisposable
     }
     private static void VerifyPe(string path, bool dll)
     {
-        using var source = File.OpenRead(path); using var pe = new PEReader(source); VerifyPe(pe, dll);
+        using var source = File.OpenRead(path);
+        using var pe = new PEReader(source);
+        VerifyPe(pe, dll);
     }
     private static void VerifyPe(PEReader pe, bool dll)
     {

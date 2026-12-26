@@ -175,7 +175,9 @@ internal sealed class FalloutChallenges(FalloutPluginStack records, FalloutHudNo
         if (form == given) return true;
         if (!_lists.TryGetValue(form, out var members))
         {
-            members = []; _lists.Add(form, members); Gather(form, members, []);
+            members = [];
+            _lists.Add(form, members);
+            Gather(form, members, []);
         }
         return members.Contains(given);
     }
@@ -184,7 +186,11 @@ internal sealed class FalloutChallenges(FalloutPluginStack records, FalloutHudNo
     {
         if (!seen.Add(list) || !records.TryGetEffective(list, out var record) || record.Signature != "FLST") return;
         foreach (var field in record.ReadSubrecords().Where(field => field.Signature == "LNAM" && field.Data.Length == 4))
-            if (record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span)) is { } member) { members.Add(member); Gather(member, members, seen); }
+            if (record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span)) is { } member)
+            {
+                members.Add(member);
+                Gather(member, members, seen);
+            }
     }
 
     internal void RequireStatisticIncrement(ushort index)
@@ -254,7 +260,8 @@ internal sealed class FalloutChallenges(FalloutPluginStack records, FalloutHudNo
         foreach (var record in records.EffectiveRecordsInRegistrationOrder("CHAL"))
             try
             {
-                var definition = Definition(record.FormKey); if (definition.Name.Length == 0 || Locked(record.FormKey)) continue;
+                var definition = Definition(record.FormKey);
+                if (definition.Name.Length == 0 || Locked(record.FormKey)) continue;
                 var state = State(record.FormKey);
                 result.Add(new(record.FormKey, (FalloutDeedKind)definition.Type switch
                 {

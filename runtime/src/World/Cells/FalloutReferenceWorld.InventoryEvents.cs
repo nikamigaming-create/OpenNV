@@ -40,7 +40,8 @@ internal sealed partial class FalloutReferenceWorld
         stagedCards.Restore(PlayerCaravanCards.Capture());
         var cardsRevision = PlayerCaravanCards.Revision;
         FalloutInventoryChangeLease? cardsLease = null;
-        var taken = instance.Taken; var changedTaken = false;
+        var taken = instance.Taken;
+        var changedTaken = false;
         var lease = new FalloutInventoryChangeLease(() =>
         {
             var ownership = Ownership(reference);
@@ -54,7 +55,10 @@ internal sealed partial class FalloutReferenceWorld
             instance.Taken = true;
         }, () =>
         {
-            try { if (changedTaken) instance.Taken = taken; }
+            try
+            {
+                if (changedTaken) instance.Taken = taken;
+            }
             finally { cardsLease?.Dispose(); }
         }, () => cardsLease?.Complete());
         player.AddWithPreparedOwner(records, instance.Base, 1, level, false, lease, globals, variant,
@@ -73,7 +77,8 @@ internal sealed partial class FalloutReferenceWorld
                         if (name.Equals("AddCardToPlayer", StringComparison.OrdinalIgnoreCase) || name.Equals("addcard", StringComparison.OrdinalIgnoreCase))
                         {
                             if (arguments.Count != 0) throw new NotSupportedException("Card addition arguments are unowned.");
-                            stagedCards.Add(instance.Base); return;
+                            stagedCards.Add(instance.Base);
+                            return;
                         }
                         if (name.Equals("RemoveMe", StringComparison.OrdinalIgnoreCase) && arguments.Count == 0)
                         {
@@ -82,7 +87,8 @@ internal sealed partial class FalloutReferenceWorld
                             var indices = Enumerable.Range(0, variants.Count).Where(index =>
                                 variants[index] with { Count = 1 } == variant with { Count = 1 }).ToArray();
                             if (indices.Length != 1) throw new NotSupportedException("Incoming item variant is ambiguous.");
-                            staged.RemoveVariant(instance.Base, indices[0], 1, true, staged.Revision); return;
+                            staged.RemoveVariant(instance.Base, indices[0], 1, true, staged.Revision);
+                            return;
                         }
                         throw new NotSupportedException($"Item event command {name} has no staged owner.");
                     });

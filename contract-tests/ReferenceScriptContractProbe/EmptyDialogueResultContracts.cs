@@ -102,25 +102,35 @@ internal static class EmptyDialogueResultContracts
         Field("DATA", [0, 0, 0]), Field("QSTI", BitConverter.GetBytes(0x100u)), begin, Field("NEXT", []), end);
     private static byte[] Header()
     {
-        var data = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(data, 1.34f);
+        var data = new byte[12];
+        BinaryPrimitives.WriteSingleLittleEndian(data, 1.34f);
         return Record("TES4", 0, Field("HEDR", data));
     }
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length];
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
         Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Field(string signature, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
     private static FalloutFormKey Key(uint id) => new("Empty.esm", id);
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (InvalidDataException) { return; }

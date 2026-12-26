@@ -17,11 +17,16 @@ internal static class ClassicInteractionProbe
             first.Id, first.GcdSha256, first.BiographySha256, first.PortraitSha256, first.Character, null);
         var temporary = Path.Combine(Path.GetTempPath(), "opennv-door-" + Guid.NewGuid().ToString("N") + ".json");
         var tested = 0;
-        var timerCandidates = 0; var timed = 0;
+        var timerCandidates = 0;
+        var timed = 0;
         var all = maps is ["--all"];
         if (!all) ClassicMessageProbe.Run();
         if (all) maps = catalog.Maps.ToArray();
-        var admitted = 0; var scriptFailures = 0; var empty = 0; var errors = new List<string>(); var descriptions = 0;
+        var admitted = 0;
+        var scriptFailures = 0;
+        var empty = 0;
+        var errors = new List<string>();
+        var descriptions = 0;
         try
         {
             if (maps is ["--controls"]) return CheckControls(catalog, choice, temporary);
@@ -38,7 +43,11 @@ internal static class ClassicInteractionProbe
                 if (recovered.Tile != current.Tile || recovered.HitPoints != current.HitPoints || recovered.CompletedSteps != current.CompletedSteps)
                     throw new InvalidOperationException("Verified archive correction lost player state.");
                 File.WriteAllBytes(temporary, JsonSerializer.SerializeToUtf8Bytes(prior with { MapSha256 = new string('0', 64) }));
-                try { _ = ClassicPlayerSession.Restore(catalog, temporary); throw new InvalidOperationException("Unknown historical source hash was accepted."); }
+                try
+                {
+                    _ = ClassicPlayerSession.Restore(catalog, temporary);
+                    throw new InvalidOperationException("Unknown historical source hash was accepted.");
+                }
                 catch (InvalidDataException) { }
                 Console.WriteLine("PASS verified old-decoder save recovery retains player state and rejects arbitrary source hashes.");
             }
@@ -53,12 +62,17 @@ internal static class ClassicInteractionProbe
                     {
                         if (level.Objects.TopLevelObjects.Any(row => row.Elevation == elevation && ClassicDoorWorld.IsDoor(row)))
                             errors.Add(path + ":" + elevation + " has doors but no walkable source floor.");
-                        empty++; continue;
+                        empty++;
+                        continue;
                     }
                     var fixtureTile = navigation.Walkable.Order().First();
                     ClassicPlayerSession inspection;
                     try { inspection = new ClassicPlayerSession(catalog, path, choice, elevation, fixtureTile); }
-                    catch (Exception error) when (all) { errors.Add(path + ":" + elevation + " " + error.Message); continue; }
+                    catch (Exception error) when (all)
+                    {
+                        errors.Add(path + ":" + elevation + " " + error.Message);
+                        continue;
+                    }
                     admitted += inspection.Doors.Serials.Count;
                     scriptFailures += inspection.Doors.Failures.Count;
                     if (all)
@@ -118,13 +132,18 @@ internal static class ClassicInteractionProbe
                             }
                             if (used) CheckLazyLocals(player, serial, temporary, catalog);
                             if (used && timerCandidate && player.Doors.Pose(serial).Open)
-                            { CheckMetalDoorTimer(player, serial, temporary, catalog); timed++; }
+                            {
+                                CheckMetalDoorTimer(player, serial, temporary, catalog);
+                                timed++;
+                            }
                             continue;
                         }
                         if (!definition.CanUse) continue;
                         var before = player.Doors.Pose(serial);
-                        player.Doors.Use(serial); player.Doors.Advance(0.5 / definition.Fps);
-                        var partial = player.Doors.Pose(serial); player.Save(temporary);
+                        player.Doors.Use(serial);
+                        player.Doors.Advance(0.5 / definition.Fps);
+                        var partial = player.Doors.Pose(serial);
+                        player.Save(temporary);
                         var cold = ClassicPlayerSession.Restore(catalog, temporary);
                         if (cold.Doors.Pose(serial) != partial) throw new InvalidOperationException("Mid-animation door state did not survive reload.");
                         cold.Doors.Advance(definition.Frames / (double)definition.Fps);
@@ -135,13 +154,19 @@ internal static class ClassicInteractionProbe
                             !level.Objects.TopLevelObjects.Any(row => row.Serial != serial && row.Elevation == elevation &&
                                 row.Tile == definition.Object.Tile && row.Prototype.ObjectType is 1 or 2 or 3 && (row.Flags & 0x11) == 0) &&
                             !cold.Walkable.Contains(definition.Object.Tile)) throw new InvalidOperationException("Open door still blocks its source hex.");
-                        cold.Doors.Use(serial); cold.Doors.Advance(definition.Frames / (double)definition.Fps); cold.Save(temporary);
+                        cold.Doors.Use(serial);
+                        cold.Doors.Advance(definition.Frames / (double)definition.Fps);
+                        cold.Save(temporary);
                         var closed = ClassicPlayerSession.Restore(catalog, temporary);
                         if (closed.Doors.Pose(serial).Open != before.Open) throw new InvalidOperationException("Close/open reversal did not persist.");
                         var saved = JsonSerializer.Deserialize<ClassicPlayerSave>(File.ReadAllBytes(temporary))!;
                         var changed = saved.Doors!.Doors.Select(row => row.Serial == serial && row.Map == path ? row with { Identity = new string('0', 64) } : row).ToArray();
                         File.WriteAllBytes(temporary, JsonSerializer.SerializeToUtf8Bytes(saved with { Doors = saved.Doors with { Doors = changed } }));
-                        try { _ = ClassicPlayerSession.Restore(catalog, temporary); throw new InvalidOperationException("Changed source door accepted."); }
+                        try
+                        {
+                            _ = ClassicPlayerSession.Restore(catalog, temporary);
+                            throw new InvalidOperationException("Changed source door accepted.");
+                        }
                         catch (InvalidDataException) { }
                         tested++;
                     }
@@ -161,7 +186,10 @@ internal static class ClassicInteractionProbe
             Console.WriteLine($"PASS {campaign}: {tested} owned door open/close clocks, collision, cold/mid-animation restore and source-change rejection. Fixture placement; not campaign travel.");
             return 0;
         }
-        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+        }
     }
 
     private static void VerifyLiveWalks(ClassicMapCatalog catalog, ClassicCharacterDraft choice, string temporary, ClassicRetailRandomContract contract)
@@ -228,7 +256,11 @@ internal static class ClassicInteractionProbe
         var control = controls.First();
         if (ClassicHexGrid.Distance(origin, control.Tile) > 1)
         {
-            try { player.Animations.Interact(control.Serial); throw new InvalidDataException("Remote control use bypassed the approach."); }
+            try
+            {
+                player.Animations.Interact(control.Serial);
+                throw new InvalidDataException("Remote control use bypassed the approach.");
+            }
             catch (InvalidOperationException) { }
         }
         var approach = ClassicHexGrid.Neighbors(control.Tile).Where(player.Walkable.Contains)
@@ -401,7 +433,8 @@ internal static class ClassicInteractionProbe
         var pending = scheduled.Timers.Pending.Single(row => row.TargetHandle == serial + 1);
         if (pending.DueTick - scheduled.Timers.CurrentTick != 30 || pending.FixedParameter != 1)
             throw new InvalidOperationException("Owned metal-door use did not schedule its source three-second callback.");
-        player.Doors.Advance(.05); player.Save(temporary);
+        player.Doors.Advance(.05);
+        player.Save(temporary);
         var saved = JsonSerializer.Deserialize<ClassicPlayerSave>(File.ReadAllBytes(temporary))!;
         var cold = ClassicPlayerSession.Restore(catalog, temporary);
         if (JsonSerializer.Serialize(cold.Doors.Save().Clock) != JsonSerializer.Serialize(player.Doors.Save().Clock))
@@ -439,7 +472,11 @@ internal static class ClassicInteractionProbe
         })
         {
             File.WriteAllBytes(temporary, JsonSerializer.SerializeToUtf8Bytes(invalid));
-            try { _ = ClassicPlayerSession.Restore(catalog, temporary); throw new Exception("Incomplete/misbound native timer save accepted."); }
+            try
+            {
+                _ = ClassicPlayerSession.Restore(catalog, temporary);
+                throw new Exception("Incomplete/misbound native timer save accepted.");
+            }
             catch (InvalidDataException) { }
         }
         File.WriteAllBytes(temporary, JsonSerializer.SerializeToUtf8Bytes(saved));

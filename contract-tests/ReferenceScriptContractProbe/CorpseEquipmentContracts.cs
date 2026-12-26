@@ -17,11 +17,13 @@ internal static class CorpseEquipmentContracts
             WriteSource(Path.Combine(directory, "Corpse.esm"));
             using var records = FalloutPluginStack.Load(directory, ["Corpse.esm"]);
             using var world = new FalloutReferenceWorld(records);
-            var cell = FalloutCellSceneReader.Read(records, Key(0x800)); world.LoadCell(cell);
+            var cell = FalloutCellSceneReader.Read(records, Key(0x800));
+            world.LoadCell(cell);
             var state = world.Get(Key(0x900));
             state.Inventory = Inventory(records, Key(0x50), ammunition: true);
             var inventoryBefore = JsonSerializer.Serialize(state.Inventory.Capture());
-            state.Animation.Change("meshes/fixture/mtidle.kf", new string('a', 64)); state.Animation.Advance(8.125);
+            state.Animation.Change("meshes/fixture/mtidle.kf", new string('a', 64));
+            state.Animation.Advance(8.125);
             state.PackageBindingFailure = new(Key(0x20), Hash(records, 0x20), "Original source Travel procedure is unbound.",
                 [2, 3, 4], [1, 0, 0, 0, 1, 0, 0, 0, 1], false, 17, 2.125, new(4, 10, 2, 7.5f),
                 new(2, "POCA", Key(0x22), Hash(records, 0x22)));
@@ -72,7 +74,8 @@ internal static class CorpseEquipmentContracts
             state.SetCorpseEquipmentCaptureBlocker(equipmentOwner, null);
             Require(JsonSerializer.Serialize(world.Capture()) == JsonSerializer.Serialize(complete),
                 "Independent native capture binding changed the retained receipt.");
-            state.CanCaptureCorpseEquipment = null; state.CaptureCorpseEquipment = null;
+            state.CanCaptureCorpseEquipment = null;
+            state.CaptureCorpseEquipment = null;
             world.UnloadCell(cell.Cell.FormKey);
             Require(JsonSerializer.Serialize(world.Capture()) == JsonSerializer.Serialize(complete),
                 "Retiring a source-bound corpse changed its admitted equipment receipt.");
@@ -243,7 +246,8 @@ internal static class CorpseEquipmentContracts
         var inventory = Inventory(records, Key(0x52), ammunition: false);
         var before = JsonSerializer.Serialize(inventory.Capture());
         var weapon = FalloutWeaponPresentation.Read(records, Key(0x52), false);
-        var handling = new FalloutWeaponHandling(inventory.Contents, nativeNpc: true); handling.CompleteReload(weapon);
+        var handling = new FalloutWeaponHandling(inventory.Contents, nativeNpc: true);
+        handling.CompleteReload(weapon);
         var virtualMagazine = handling.Capture();
         Require(!virtualMagazine.Magazines.Single().UsesInventoryAmmo && virtualMagazine.Magazines.Single().Loaded == 12,
             "Source native-NPC ammo exemption did not remain a virtual magazine.");
@@ -300,7 +304,8 @@ internal static class CorpseEquipmentContracts
     }
     private static void AtomicReject(FalloutPluginStack records, FalloutReferenceSnapshot[] candidate)
     {
-        using var world = new FalloutReferenceWorld(records); Reject(() => world.Restore(candidate));
+        using var world = new FalloutReferenceWorld(records);
+        Reject(() => world.Restore(candidate));
         Require(world.InstanceCount == 0, "Invalid corpse state partially published a world.");
     }
     private static FalloutReferenceSnapshot[] Roundtrip(IReadOnlyList<FalloutReferenceSnapshot> snapshots) =>
@@ -310,28 +315,61 @@ internal static class CorpseEquipmentContracts
     private static FalloutFormKey Key(uint id) => new("Corpse.esm", id);
     private static string Hash(FalloutPluginStack records, uint id) => FalloutActorFurnitureContinuation.RecordHash(records.GetEffective(Key(id)));
     private static float[] Pose(float x = 2) => [1, 0, 0, 0, 1, 0, 0, 0, 1, x, 3, 4];
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action, string? text = null)
     {
         try { action(); }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException)
-        { if (text is null || error.Message.Contains(text, StringComparison.Ordinal)) return; throw; }
+        {
+            if (text is null || error.Message.Contains(text, StringComparison.Ordinal)) return;
+            throw;
+        }
         throw new InvalidDataException("Unowned or corrupt corpse continuation was admitted.");
     }
     private static void WriteSource(string path)
     {
-        var header = new byte[12]; Float(header, 0, 1.34f);
-        var data = new byte[11]; UInt(data, 0, 100);
-        var acbs = new byte[24]; UInt(acbs, 0, 0x10); BinaryPrimitives.WriteUInt16LittleEndian(acbs.AsSpan(8), 1);
-        var pkdt = new byte[12]; pkdt[4] = 6;
-        var part = new byte[84]; Float(part, 0, 1); part[4] = 1; part[6] = 100; Float(part, 24, 1); Float(part, 40, 1); Float(part, 80, 1);
-        var weapon = new byte[204]; UInt(weapon, 0, 3); Float(weapon, 4, 1); weapon[13] = 255; weapon[14] = 1;
-        weapon[41] = 32; UInt(weapon, 56, 2); Float(weapon, 60, 1); Float(weapon, 48, 4096);
-        var virtualWeapon = (byte[])weapon.Clone(); UInt(virtualWeapon, 56, 0); virtualWeapon[12] = 0x20;
-        var economics = new byte[15]; UInt(economics, 4, 100); economics[12] = 16; economics[14] = 12;
+        var header = new byte[12];
+        Float(header, 0, 1.34f);
+        var data = new byte[11];
+        UInt(data, 0, 100);
+        var acbs = new byte[24];
+        UInt(acbs, 0, 0x10);
+        BinaryPrimitives.WriteUInt16LittleEndian(acbs.AsSpan(8), 1);
+        var pkdt = new byte[12];
+        pkdt[4] = 6;
+        var part = new byte[84];
+        Float(part, 0, 1);
+        part[4] = 1;
+        part[6] = 100;
+        Float(part, 24, 1);
+        Float(part, 40, 1);
+        Float(part, 80, 1);
+        var weapon = new byte[204];
+        UInt(weapon, 0, 3);
+        Float(weapon, 4, 1);
+        weapon[13] = 255;
+        weapon[14] = 1;
+        weapon[41] = 32;
+        UInt(weapon, 56, 2);
+        Float(weapon, 60, 1);
+        Float(weapon, 48, 4096);
+        var virtualWeapon = (byte[])weapon.Clone();
+        UInt(virtualWeapon, 56, 0);
+        virtualWeapon[12] = 0x20;
+        var economics = new byte[15];
+        UInt(economics, 4, 100);
+        economics[12] = 16;
+        economics[14] = 12;
         var references = Join(Reference("ACHR", 0x900, 0x10), Reference("ACHR", 0x902, 0x11), Reference("REFR", 0x901, 0x40));
-        var group = new byte[24 + references.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
-        UInt(group, 4, (uint)group.Length); UInt(group, 8, 0x800); UInt(group, 12, 6); references.CopyTo(group, 24);
+        var group = new byte[24 + references.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+        UInt(group, 4, (uint)group.Length);
+        UInt(group, 8, 0x800);
+        UInt(group, 12, 6);
+        references.CopyTo(group, 24);
         byte[] Npc(uint id) => Record("NPC_", id, Field("ACBS", acbs), Field("DATA", data), Field("NAM4", BitConverter.GetBytes(6u)));
         byte[] Weapon(uint id, byte[] dnam) => Record("WEAP", id, [Field("EDID", Text("FixtureGun")),
             .. id == 0x52 ? Array.Empty<byte[]>() : new[] { Field("MODL", Text("fixture/weapon.nif")) },
@@ -354,13 +392,21 @@ internal static class CorpseEquipmentContracts
     private static void UInt(byte[] bytes, int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset), value);
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string kind, uint id, params byte[][] fields)
     {
         if (kind == "PACK") fields = [Field("EDID", Text("FixturePackage" + id)), .. fields];
-        var payload = Join(fields); var bytes = new byte[24 + payload.Length]; Encoding.ASCII.GetBytes(kind).CopyTo(bytes, 0);
-        UInt(bytes, 4, (uint)payload.Length); UInt(bytes, 12, id); payload.CopyTo(bytes, 24); return bytes;
+        var payload = Join(fields);
+        var bytes = new byte[24 + payload.Length];
+        Encoding.ASCII.GetBytes(kind).CopyTo(bytes, 0);
+        UInt(bytes, 4, (uint)payload.Length);
+        UInt(bytes, 12, id);
+        payload.CopyTo(bytes, 24);
+        return bytes;
     }
 }

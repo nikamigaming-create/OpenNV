@@ -13,16 +13,22 @@ internal static class OwnedEncounterZoneProbe
         var zones = records.EffectiveRecords("ECZN").Select(FalloutEncounterZone.Read).ToArray();
         var save = JsonSerializer.Deserialize<FalloutNativeCampaignState>(File.ReadAllText(savePath))!;
         using var world = new FalloutReferenceWorld(records);
-        world.RestoreEncounterZones(save.EncounterZones); world.Restore(save.References!); world.RestoreActorOverrides(save.ActorOverrides);
-        var globals = FalloutGlobalState.Read(records); globals.Restore(save.Globals!);
+        world.RestoreEncounterZones(save.EncounterZones);
+        world.Restore(save.References!);
+        world.RestoreActorOverrides(save.ActorOverrides);
+        var globals = FalloutGlobalState.Read(records);
+        globals.Restore(save.Globals!);
         var level = save.Vitals!.Level;
         var center = FalloutCellSceneReader.ReadDefinition(records, records.RuntimeFormKey(Convert.ToUInt32(cellId, 16)));
         var gridOwner = new FalloutExteriorGrid(records);
-        var coords = center.Coordinates!.Value; var space = center.Worldspace!.Value;
+        var coords = center.Coordinates!.Value;
+        var space = center.Worldspace!.Value;
         var grid = gridOwner.Resolve(space, gridOwner.PersistentCell(space), (coords.X + .5f) * 4096, (coords.Y + .5f) * 4096, 7);
-        var pending = new Queue<FalloutCellScene>(); pending.Enqueue(grid.Scene);
+        var pending = new Queue<FalloutCellScene>();
+        pending.Enqueue(grid.Scene);
         var visited = new HashSet<FalloutFormKey>(grid.Cells.Select(cell => cell.FormKey));
-        var actors = new List<object>(); var cells = new List<object>();
+        var actors = new List<object>();
+        var cells = new List<object>();
         while (pending.TryDequeue(out var authored))
         {
             var scene = world.ComposeResidency(authored, .0142875f, authored == grid.Scene ? grid.Cells : null);
@@ -36,12 +42,16 @@ internal static class OwnedEncounterZoneProbe
                     if (destination.Cell.Worldspace is null && visited.Add(destination.Cell.FormKey)) pending.Enqueue(destination);
                 }
                 if (scene.BaseObjects[reference.Base].Signature is not ("NPC_" or "CREA")) continue;
-                string? error = null; var enabled = world.IsEnabled(reference.FormKey); var absent = false; var resources = false;
+                string? error = null;
+                var enabled = world.IsEnabled(reference.FormKey);
+                var absent = false;
+                var resources = false;
                 try
                 {
                     if (enabled)
                     {
-                        var selection = world.InitializeActorTemplates(reference.FormKey, level, globals); absent = selection.Absent;
+                        var selection = world.InitializeActorTemplates(reference.FormKey, level, globals);
+                        absent = selection.Absent;
                         if (!absent && records.GetEffective(reference.Base).Signature == "NPC_")
                         {
                             var armor = world.EquippedArmor(reference.FormKey, level, globals);
@@ -66,7 +76,9 @@ internal static class OwnedEncounterZoneProbe
             }
         }
         var snapshots = world.CaptureEncounterZones();
-        using var cold = new FalloutReferenceWorld(records); cold.RestoreEncounterZones(snapshots); cold.Restore(world.Capture());
+        using var cold = new FalloutReferenceWorld(records);
+        cold.RestoreEncounterZones(snapshots);
+        cold.Restore(world.Capture());
         if (JsonSerializer.Serialize(cold.CaptureEncounterZones()) != JsonSerializer.Serialize(snapshots))
             throw new InvalidDataException("Owned encounter levels changed across a cold restore.");
         File.WriteAllText(output, JsonSerializer.Serialize(new { schema = "opennv-owned-encounter-audit/v1",

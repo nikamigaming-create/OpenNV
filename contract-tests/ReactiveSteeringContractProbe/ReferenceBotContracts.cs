@@ -9,9 +9,18 @@ internal static class ReferenceBotContracts
         var observation = new BotObservation("cell-a", Vector3.Zero, Vector3.UnitY, Vector3.UnitZ,
             new(0, 0, 6), new(0, 1, 6), null, false, true, true, true, null, "closed");
         SteeringIntent input = default;
-        var activations = 0; var routes = 0;
-        var bot = new ReactiveReferenceBot(_ => observation, (_, end, _) => { routes++; return new([end], end, end, true); },
-            (intent, activate) => { input = intent; if (activate) activations++; });
+        var activations = 0;
+        var routes = 0;
+        var bot = new ReactiveReferenceBot(_ => observation, (_, end, _) =>
+        {
+            routes++;
+            return new([end], end, end, true);
+        },
+            (intent, activate) =>
+            {
+                input = intent;
+                if (activate) activations++;
+            });
 
         bot.Start("actor", "approach", 2.5f);
         bot.Tick(.016f);
@@ -33,7 +42,8 @@ internal static class ReferenceBotContracts
             throw new Exception("Waypoint arrival tolerance disagrees with standoff arrival.");
 
         observation = observation with { Position = new(1, 0, 5), Camera = new(1, 1, 5), AimedReference = "bystander" };
-        bot.Start("actor", "interact", 1.5f); bot.Tick(.016f);
+        bot.Start("actor", "interact", 1.5f);
+        bot.Tick(.016f);
         if (activations != 0) throw new Exception("Bot activated the wrong reference.");
         observation = observation with { AimedReference = "actor" };
         bot.Tick(.016f);
@@ -76,9 +86,14 @@ internal static class ReferenceBotContracts
 
         var segments = 0;
         var partial = new ReactiveReferenceBot(_ => observation,
-            (from, end, _) => { segments++; return new([Vector3.Lerp(from, end, Math.Min(1, 2 / Vector3.Distance(from, end)))], end, end, false); },
+            (from, end, _) =>
+            {
+                segments++;
+                return new([Vector3.Lerp(from, end, Math.Min(1, 2 / Vector3.Distance(from, end)))], end, end, false);
+            },
             (intent, _) => input = intent);
-        partial.Start("actor", "travel", 1); partial.Tick(.016f);
+        partial.Start("actor", "travel", 1);
+        partial.Tick(.016f);
         observation = observation with { Position = new(0, 0, 2), Camera = new(0, 1, 2) };
         partial.Tick(.016f);
         if (Phase(partial) != "replanning-segment" || input.Forward)
@@ -89,7 +104,8 @@ internal static class ReferenceBotContracts
         observation = observation with { Position = Vector3.Zero, Camera = Vector3.UnitY };
 
         observation = observation with { Resident = false, TravelReady = true };
-        bot.Start("distant-door", "travel", 1); bot.Tick(.016f);
+        bot.Start("distant-door", "travel", 1);
+        bot.Tick(.016f);
         if (!input.Forward) throw new Exception("Known exterior destination could not be approached before streaming.");
         observation = observation with { Position = observation.Target, Camera = observation.Target + Vector3.UnitY };
         bot.Tick(.016f);
@@ -101,10 +117,12 @@ internal static class ReferenceBotContracts
         observation = observation with { Position = Vector3.Zero, Camera = Vector3.UnitY };
 
         var missing = new ReactiveReferenceBot(_ => throw new KeyNotFoundException("reference unloaded"), (_, end, _) => new([], end, end, true), (_, _) => { });
-        missing.Start("missing", "approach", 1); missing.Tick(.016f);
+        missing.Start("missing", "approach", 1);
+        missing.Tick(.016f);
         if (Phase(missing) != "blocked") throw new Exception("A missing reference escaped the failure owner.");
         var unavailableInput = new ReactiveReferenceBot(_ => observation, (_, end, _) => new([end], end, end, true), (_, _) => throw new IOException("transport lost"));
-        unavailableInput.Start("actor", "approach", 1); unavailableInput.Tick(.016f);
+        unavailableInput.Start("actor", "approach", 1);
+        unavailableInput.Tick(.016f);
         if (Phase(unavailableInput) != "blocked") throw new Exception("Failed input release escaped the failure owner.");
         CheckControlProgress();
         Console.WriteLine("Reference bot: moving targets, modal stop, standoff tolerance, exact-reference activation, observed completion, obstruction, missing reference and transport failure PASS.");
@@ -117,7 +135,11 @@ internal static class ReferenceBotContracts
         SteeringIntent input = default;
         var releases = 0;
         var bot = new ReactiveReferenceBot(_ => observation, (_, end, _) => new([end], end, end, true),
-            (intent, _) => { input = intent; if (!intent.Forward) releases++; });
+            (intent, _) =>
+            {
+                input = intent;
+                if (!intent.Forward) releases++;
+            });
         bot.Start("target", "approach", 1);
         for (var second = 0; second <= ReactiveReferenceBot.ControlWaitLimitSeconds; second++)
         {
@@ -130,7 +152,8 @@ internal static class ReferenceBotContracts
             throw new Exception("A locked camera/audio loop did not stop with a visible reason and released input.");
 
         observation = observation with { Camera = Vector3.UnitY, InteractionState = "idle" };
-        bot.Start("target", "approach", 1); bot.Tick(25);
+        bot.Start("target", "approach", 1);
+        bot.Tick(25);
         observation = observation with { Paused = true };
         bot.Tick(1000);
         observation = observation with { Paused = false, Loading = true };
@@ -143,7 +166,8 @@ internal static class ReferenceBotContracts
         bot.Tick(6);
         if (Phase(bot) != "blocked") throw new Exception("Suspending the clock erased its previous stalled-control interval.");
 
-        bot.Start("target", "approach", 1); bot.Tick(25);
+        bot.Start("target", "approach", 1);
+        bot.Tick(25);
         foreach (var update in new Func<BotObservation, BotObservation>[]
         {
             value => value with { ProgressRevision = value.ProgressRevision + 1 },
@@ -153,7 +177,8 @@ internal static class ReferenceBotContracts
         })
         {
             observation = update(observation);
-            bot.Tick(1); bot.Tick(24);
+            bot.Tick(1);
+            bot.Tick(24);
             if (Phase(bot) != "waiting-for-player-control")
                 throw new Exception("Actual quest/menu/control/scene progress did not renew the control wait.");
         }
@@ -168,7 +193,8 @@ internal static class ReferenceBotContracts
             throw new Exception("An unpaused modal lock was mistaken for an indefinitely suspended user pause.");
 
         observation = observation with { ModalInput = false, Paused = true, ExecutionFault = "source command failed" };
-        bot.Start("target", "approach", 1); bot.Tick(.016f);
+        bot.Start("target", "approach", 1);
+        bot.Tick(.016f);
         if (Phase(bot) != "blocked" || input.Forward || !Error(bot).Contains("source command failed", StringComparison.Ordinal))
             throw new Exception("An explicit execution fault waited for a timeout or retained input.");
         var cancellationFault = false;
@@ -178,7 +204,8 @@ internal static class ReferenceBotContracts
             {
                 if (cancellationFault) throw new IOException("route owner retired");
             });
-        failedCancellation.Start("target", "approach", 1); failedCancellation.Tick(.016f);
+        failedCancellation.Start("target", "approach", 1);
+        failedCancellation.Tick(.016f);
         if (!input.Forward) throw new Exception("Cancellation failure fixture did not own movement input.");
         observation = observation with { ExecutionFault = "source command failed" };
         cancellationFault = true;
@@ -197,7 +224,11 @@ internal static class ReferenceBotContracts
         SteeringIntent input = default;
         var activates = 0;
         var bot = new ReactiveReferenceBot(_ => observation, (_, end, _) => new([end], end, end, true),
-            (intent, activate) => { input = intent; if (activate) activates++; });
+            (intent, activate) =>
+            {
+                input = intent;
+                if (activate) activates++;
+            });
         bot.Start("target", "travel", 2);
         bot.Tick(.016f);
         if (activates != 1 || Phase(bot) != "exiting-furniture")

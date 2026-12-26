@@ -18,7 +18,10 @@ internal partial class RuntimeNativePlayer
                 : input is InputEventKey { Pressed: true, Echo: false } key && key.PhysicalKeycode == Key.Key1 + slot - 1;
             if (!pressed) continue;
             // The newer game keeps the second key for the kind of ammunition.
-            try { if (slot == 2 && _presentationRecords is { IsStandaloneFallout3: false }) SwapAmmunition(); else UseInventoryHotkey?.Invoke(slot); }
+            try
+            {
+                if (slot == 2 && _presentationRecords is { IsStandaloneFallout3: false }) SwapAmmunition(); else UseInventoryHotkey?.Invoke(slot);
+            }
             catch (Exception error) { GD.PushError($"OPENNV_INVENTORY_HOTKEY_FAILED slot={slot}: {error.Message}"); }
             return true;
         }

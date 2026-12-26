@@ -82,7 +82,12 @@ internal sealed class LiveHarnessFrameBuffer : IDisposable
         return null;
     }
 
-    public void Dispose() { _ready.Dispose(); _view.Dispose(); _mapping.Dispose(); }
+    public void Dispose()
+    {
+        _ready.Dispose();
+        _view.Dispose();
+        _mapping.Dispose();
+    }
 }
 
 internal sealed record LiveHarnessSurface(long Sequence, ulong Draw, long Nanoseconds, int Width, int Height, int Pitch, int Format, byte[] Bytes);

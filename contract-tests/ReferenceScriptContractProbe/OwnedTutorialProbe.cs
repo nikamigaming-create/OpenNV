@@ -66,7 +66,11 @@ internal static class OwnedTutorialProbe
                 _ => throw new NotSupportedException("Unbound tutorial fixture actor value " + name)
             },
             Inventory: inventoryQueries, IsDead: _ => vitals.State.HitPoints == 0,
-            HealthPercentage: _ => { healthReads++; return vitals.State.ExactHitPoints / vitals.State.MaximumHitPoints; },
+            HealthPercentage: _ =>
+            {
+                healthReads++;
+                return vitals.State.ExactHitPoints / vitals.State.MaximumHitPoints;
+            },
             MiscStatistic: name => messages.MiscStatistics.Read(FalloutMiscStatisticNames.Index(content, name)),
             IsSneaking: _ => false));
         stages = new(records, quests, executor.StageSteps, condition =>
@@ -87,7 +91,8 @@ internal static class OwnedTutorialProbe
             emitted.All(key => !FalloutSourceMessage.Read(records.GetEffective(key)).Modal),
             "Authored movement and grab stage messages did not reach the shared HUD queue.");
         var snapshot = JsonSerializer.Deserialize<FalloutQuestSnapshot[]>(JsonSerializer.Serialize(quests.Capture()))!;
-        var retained = new FalloutQuestState(records); retained.Restore(snapshot);
+        var retained = new FalloutQuestState(records);
+        retained.Restore(snapshot);
         Require(retained.StageDone(owner.FormKey, 2) && retained.StageDone(owner.FormKey, 20) && retained.StageDone(owner.FormKey, 22),
             "Tutorial source stage receipts did not survive cold state reconstruction.");
         Require(executor.CanRetryPlayerDeathRead(owner, script, program),

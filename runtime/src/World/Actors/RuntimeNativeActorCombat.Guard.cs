@@ -42,14 +42,36 @@ internal sealed partial class RuntimeNativeActorCombat
     {
         if (_guardBeat is not { } beat || beat.Package != package.FormKey)
             _guardBeat = beat = (package.FormKey, _actor.GlobalPosition, 2 + 6 * _state.SoundRandom.NextUnitFloat(), 0);
-        if (beat.Pause > 0) { _guardBeat = beat with { Pause = beat.Pause - delta }; return null; }
-        var near = _actor.GlobalPosition.DistanceTo(beat.To) <= .4f; beat.Patience -= delta;
-        if (!near && beat.Patience > 0) { _guardBeat = beat; return beat.To; }
-        if (near && beat.Patience > 0) { _guardBeat = beat with { Pause = 4 + 8 * _state.SoundRandom.NextUnitFloat(), Patience = 0 }; return null; }
-        var turn = Mathf.Tau * _state.SoundRandom.NextUnitFloat(); var away = source.Radius * _skeleton.UnitsToMetres * MathF.Sqrt(_state.SoundRandom.NextUnitFloat());
-        try { beat.To = ProjectPackageDestination(post + new Vector3(MathF.Cos(turn), 0, MathF.Sin(turn)) * away); beat.Patience = 5 + away; }
-        catch (Exception error) when (error is NotSupportedException or InvalidDataException) { beat.Pause = 3; } // no floor there: another spot after a while
-        _guardBeat = beat; return null;
+        if (beat.Pause > 0)
+        {
+            _guardBeat = beat with { Pause = beat.Pause - delta };
+            return null;
+        }
+        var near = _actor.GlobalPosition.DistanceTo(beat.To) <= .4f;
+        beat.Patience -= delta;
+        if (!near && beat.Patience > 0)
+        {
+            _guardBeat = beat;
+            return beat.To;
+        }
+        if (near && beat.Patience > 0)
+        {
+            _guardBeat = beat with { Pause = 4 + 8 * _state.SoundRandom.NextUnitFloat(), Patience = 0 };
+            return null;
+        }
+        var turn = Mathf.Tau * _state.SoundRandom.NextUnitFloat();
+        var away = source.Radius * _skeleton.UnitsToMetres * MathF.Sqrt(_state.SoundRandom.NextUnitFloat());
+        try
+        {
+            beat.To = ProjectPackageDestination(post + new Vector3(MathF.Cos(turn), 0, MathF.Sin(turn)) * away);
+            beat.Patience = 5 + away;
+        }
+        catch (Exception error) when (error is NotSupportedException or InvalidDataException)
+        {
+            beat.Pause = 3;
+        } // no floor there: another spot after a while
+        _guardBeat = beat;
+        return null;
     }
 
     private Vector3 GuardMarker(FalloutTravelProgress progress) => _actor.GetParent<Node3D>().ToGlobal(

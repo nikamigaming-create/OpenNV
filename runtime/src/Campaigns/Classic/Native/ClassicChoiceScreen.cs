@@ -36,7 +36,8 @@ internal sealed partial class ClassicChoiceScreen : Control
         };
         layer.AddChild(screen);
         screen.TreeExiting += layer.QueueFree;
-        screen._paused = screen.GetTree().Paused; screen._mouse = Input.MouseMode;
+        screen._paused = screen.GetTree().Paused;
+        screen._mouse = Input.MouseMode;
         Input.MouseMode = Input.MouseModeEnum.Visible;
         screen.GetTree().Paused = true;
         screen.GetViewport().SizeChanged += screen.Fit;
@@ -73,11 +74,13 @@ internal sealed partial class ClassicChoiceScreen : Control
         DrawRect(new Rect2(Vector2.Zero, Size), new Color("0d1514f4"));
         DrawRect(new Rect2(Vector2.Zero, Size), new Color("847557"), false);
         _font.Draw(this, _title, new Rect2(Margin, 10, Width - 2 * Margin - 70, _font.LineHeight), maximumLines: 1, tint: Cream);
-        DrawRect(Leave, new Color("1c2b20")); _font.Draw(this, "Close", Leave, HorizontalAlignment.Center, VerticalAlignment.Center, 1, tint: Green);
+        DrawRect(Leave, new Color("1c2b20"));
+        _font.Draw(this, "Close", Leave, HorizontalAlignment.Center, VerticalAlignment.Center, 1, tint: Green);
         _font.Draw(this, _note, new Rect2(Margin, 16 + _font.LineHeight, Width - 2 * Margin, Head), tint: Dim);
         for (var index = _top; index < Math.Min(_choices.Length, _top + Rows); index++)
         {
-            var row = Line(index); var choice = _choices[index];
+            var row = Line(index);
+            var choice = _choices[index];
             if (index == _at) DrawRect(row, new Color("384a39"));
             var tint = !choice.Enabled ? Dim : index == _at ? Cream : Green;
             _font.Draw(this, choice.Label, new Rect2(row.Position + new Vector2(6, 2), new(row.Size.X - 100, _font.LineHeight)), maximumLines: 1, tint: tint);
@@ -95,7 +98,8 @@ internal sealed partial class ClassicChoiceScreen : Control
     internal void Close()
     {
         if (IsQueuedForDeletion()) return;
-        GetTree().Paused = _paused; Input.MouseMode = _mouse;
+        GetTree().Paused = _paused;
+        Input.MouseMode = _mouse;
         QueueFree();
     }
 
@@ -107,28 +111,58 @@ internal sealed partial class ClassicChoiceScreen : Control
             GetViewport().SetInputAsHandled();
             switch (key.PhysicalKeycode)
             {
-                case Key.Up: _at--; break;
-                case Key.Down: _at++; break;
-                case Key.Pageup: _at -= Rows; break;
-                case Key.Pagedown: _at += Rows; break;
-                case Key.Enter or Key.KpEnter or Key.Space: Choose(); return;
-                case Key.Escape: Close(); return;
-                case >= Key.Key1 and <= Key.Key9 and var digit when digit - Key.Key1 < _choices.Length: _at = (int)(digit - Key.Key1); Choose(); return;
+                case Key.Up:
+                    _at--;
+                    break;
+                case Key.Down:
+                    _at++;
+                    break;
+                case Key.Pageup:
+                    _at -= Rows;
+                    break;
+                case Key.Pagedown:
+                    _at += Rows;
+                    break;
+                case Key.Enter or Key.KpEnter or Key.Space:
+                    Choose();
+                    return;
+                case Key.Escape:
+                    Close();
+                    return;
+                case >= Key.Key1 and <= Key.Key9 and var digit when digit - Key.Key1 < _choices.Length:
+                    _at = (int)(digit - Key.Key1);
+                    Choose();
+                    return;
             }
-            _at = Math.Clamp(_at, 0, Math.Max(0, _choices.Length - 1)); Fit();
+            _at = Math.Clamp(_at, 0, Math.Max(0, _choices.Length - 1));
+            Fit();
             return;
         }
         if (input is not InputEventMouse mouse) return;
         GetViewport().SetInputAsHandled();
         var point = GetGlobalTransformWithCanvas().AffineInverse() * mouse.Position;
         var under = Enumerable.Range(_top, Math.Min(Rows, _choices.Length - _top)).Cast<int?>().FirstOrDefault(index => Line(index!.Value).HasPoint(point));
-        if (input is InputEventMouseMotion && under is { } over && over != _at) { _at = over; QueueRedraw(); }
+        if (input is InputEventMouseMotion && under is { } over && over != _at)
+        {
+            _at = over;
+            QueueRedraw();
+        }
         if (input is not InputEventMouseButton { Pressed: true } click) return;
         if (click.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
-        { _at = Math.Clamp(_at + (click.ButtonIndex == MouseButton.WheelUp ? -1 : 1), 0, Math.Max(0, _choices.Length - 1)); Fit(); }
+        {
+            _at = Math.Clamp(_at + (click.ButtonIndex == MouseButton.WheelUp ? -1 : 1), 0, Math.Max(0, _choices.Length - 1));
+            Fit();
+        }
         else if (click.ButtonIndex == MouseButton.Left && Leave.HasPoint(point)) Close();
-        else if (click.ButtonIndex == MouseButton.Left && under is { } chosen) { _at = chosen; Choose(); }
+        else if (click.ButtonIndex == MouseButton.Left && under is { } chosen)
+        {
+            _at = chosen;
+            Choose();
+        }
     }
 
-    public override void _ExitTree() { if (_font is not null) GetViewport().SizeChanged -= Fit; }
+    public override void _ExitTree()
+    {
+        if (_font is not null) GetViewport().SizeChanged -= Fit;
+    }
 }

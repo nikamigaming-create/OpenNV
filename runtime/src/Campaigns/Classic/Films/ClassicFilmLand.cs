@@ -23,6 +23,9 @@ internal sealed class ClassicFilmLand
 
     internal bool Seen { set => _country.Visible = value; }
 
+    /// <summary>Whether anything grows on it. A film that brings its own foreground does without.</summary>
+    internal bool Grown { set => _country.Growth.Visible = value; }
+
     /// <summary>The ground below or above a place of the scene.</summary>
     internal Vector3 Foot(Vector3 at) => _country.Foot(at);
 
@@ -31,5 +34,6 @@ internal sealed class ClassicFilmLand
         _country.MoveTo(_home.Parent);
         _country.StandAt(_home.Position);
         _country.Visible = _home.Visible;
+        _country.Growth.Visible = true;
     }
 }

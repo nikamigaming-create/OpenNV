@@ -35,7 +35,11 @@ internal sealed class FalloutIdleDeactivation
     internal void Advance(double delta)
     {
         if (!double.IsFinite(delta) || delta < 0) throw new ArgumentOutOfRangeException(nameof(delta));
-        if (!Started) { Started = true; return; }
+        if (!Started)
+        {
+            Started = true;
+            return;
+        }
         if (!Complete) ElapsedSeconds = Math.Min(DurationSeconds, ElapsedSeconds + delta);
     }
 
@@ -46,6 +50,7 @@ internal sealed class FalloutIdleDeactivation
         saved.Validate();
         if (saved.DurationSeconds != DurationSeconds)
             throw new InvalidDataException("Saved idle deactivation differs from its source duration.");
-        ElapsedSeconds = saved.ElapsedSeconds; Started = saved.Started;
+        ElapsedSeconds = saved.ElapsedSeconds;
+        Started = saved.Started;
     }
 }

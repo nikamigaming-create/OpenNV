@@ -24,7 +24,8 @@ internal static class ClassicNativeSaveRecovery
             var prior = catalog.ReadForNativeSaveRecovery(map);
             if (ClassicPremadeReader.Hash(prior) != hash) throw new InvalidDataException("Saved source does not match either verified DAT1 decoder version.");
             verified.Add(map, (hash, Fallout1NativeObjectGraphReader.Read(prior, Fallout1NativeMapReader.Read(prior), catalog)));
-            changed = true; return current.Sha256;
+            changed = true;
+            return current.Sha256;
         }
         ClassicItemOrigin Origin(ClassicItemOrigin origin)
         {

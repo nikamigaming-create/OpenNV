@@ -27,7 +27,8 @@ internal sealed class ClassicMapNavigation
         Func<Fallout1NativeMapObject, bool?>? dynamicBlock = null,
         Func<Fallout1NativeMapObject, int>? currentTile = null)
     {
-        var tiles = map.Elevations[elevation]; var blocked = new HashSet<int>();
+        var tiles = map.Elevations[elevation];
+        var blocked = new HashSet<int>();
         foreach (var placed in graph.TopLevelObjects.Where(row => row.Elevation == elevation && row.Tile >= 0))
         {
             // OBJECT_HIDDEN / OBJECT_NO_BLOCK do not collide. Item and misc art

@@ -29,7 +29,10 @@ internal sealed partial class FalloutReferenceWorld
     private bool BelongsTo(FalloutFormKey actor, FalloutFormKey faction, int least)
     {
         try { return ActorFactions(actor).TryGetValue(faction, out var rank) && rank >= Math.Max(0, least); }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or KeyNotFoundException or OverflowException) { return false; }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or KeyNotFoundException or OverflowException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Whether somebody has this thing on them. Asking does not fill the pockets of people whose belongings nobody has looked at yet.</summary>
@@ -37,7 +40,10 @@ internal sealed partial class FalloutReferenceWorld
     {
         if (Get(actor).Inventory is { } carried) return carried.Contents.Item(item)?.Count > 0;
         try { return InventorySourceContribution(actor, item) > 0; }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or KeyNotFoundException or OverflowException) { return false; }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or KeyNotFoundException or OverflowException)
+        {
+            return false;
+        }
     }
 
     // A door with something to say about being tried is tried. Whether it lets anybody through is for its script to say.

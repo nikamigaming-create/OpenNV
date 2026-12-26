@@ -49,9 +49,15 @@ internal sealed partial class NativeXrRig : Node3D
             _pointAtPipBoy = value;
             // A trigger or stick held over the UI cannot become a world action
             // when that surface closes or changes during an equipment rebuild.
-            _rightInputReady = false; _pointerPressed = false; _snapReady = false;
+            _rightInputReady = false;
+            _pointerPressed = false;
+            _snapReady = false;
             WorldPointer = false;
-            if (_player is { } player && IsInstanceValid(player)) { player.XrFire(false); player.XrReleaseGrab(); }
+            if (_player is { } player && IsInstanceValid(player))
+            {
+                player.XrFire(false);
+                player.XrReleaseGrab();
+            }
         }
     }
     internal Action<Transform3D>? PoseWristDevice { get; set; }
@@ -93,7 +99,9 @@ internal sealed partial class NativeXrRig : Node3D
 
     internal NativeXrRig(RuntimeConfiguration configuration)
     {
-        Name = "NativeOpenXR"; ProcessMode = ProcessModeEnum.Always; ProcessPriority = -100;
+        Name = "NativeOpenXR";
+        ProcessMode = ProcessModeEnum.Always;
+        ProcessPriority = -100;
         _configuration = configuration;
         Origin = new XROrigin3D { Name = "TrackingOrigin", WorldScale = configuration.Xr.WorldScale, Current = true };
         AddChild(Origin);
@@ -103,12 +111,14 @@ internal sealed partial class NativeXrRig : Node3D
         LeftGrip = Controller("LeftGrip", "left_hand", "grip");
         RightGrip = Controller("RightGrip", "right_hand", "grip");
         RightAim = Controller("RightAim", "right_hand", "aim");
-        _canvas = new(Camera); AddChild(_canvas);
+        _canvas = new(Camera);
+        AddChild(_canvas);
     }
     private XRController3D Controller(string name, string tracker, string pose)
     {
         var controller = new XRController3D { Name = name, Tracker = tracker, Pose = pose, ProcessPriority = -200 };
-        Origin.AddChild(controller); return controller;
+        Origin.AddChild(controller);
+        return controller;
     }
     public override void _EnterTree()
     {
@@ -118,8 +128,15 @@ internal sealed partial class NativeXrRig : Node3D
     }
     public override void _ExitTree()
     {
-        try { if (PointAtPipBoy is not null) SetPipBoyHeld?.Invoke(false); }
-        finally { PointAtPipBoy = null; GetTree().NodeAdded -= RouteCanvas; }
+        try
+        {
+            if (PointAtPipBoy is not null) SetPipBoyHeld?.Invoke(false);
+        }
+        finally
+        {
+            PointAtPipBoy = null;
+            GetTree().NodeAdded -= RouteCanvas;
+        }
     }
     private void RouteCanvas(Node node)
     {
@@ -142,13 +159,19 @@ internal sealed partial class NativeXrRig : Node3D
     }
     internal void Attach(RuntimeNativePlayer player)
     {
-        _player = player; Reparent(player, false); Transform = Transform3D.Identity;
-        Origin.Position = Vector3.Zero; _calibrated = false; _stableFrames = 0;
+        _player = player;
+        Reparent(player, false);
+        Transform = Transform3D.Identity;
+        Origin.Position = Vector3.Zero;
+        _calibrated = false;
+        _stableFrames = 0;
         Camera.MakeCurrent();
     }
     private bool Edge(string key, bool value)
     {
-        var edge = value && !_buttons.GetValueOrDefault(key); _buttons[key] = value; return edge;
+        var edge = value && !_buttons.GetValueOrDefault(key);
+        _buttons[key] = value;
+        return edge;
     }
     public override void _Process(double delta)
     {
@@ -168,9 +191,14 @@ internal sealed partial class NativeXrRig : Node3D
                 GD.Print($"OPENNV_NATIVE_XR_CALIBRATED sourceHeight={height:R} desired={_configuration.Xr.DesiredEyeHeightMeters:R}");
             }
         }
-        var left = LeftGrip.GetHasTrackingData(); var right = RightGrip.GetHasTrackingData();
+        var left = LeftGrip.GetHasTrackingData();
+        var right = RightGrip.GetHasTrackingData();
         var aimTracked = RightAim.GetHasTrackingData();
-        if (!tracked || !right || !aimTracked) { _player?.XrReleaseGrab(); _rightInputReady = false; }
+        if (!tracked || !right || !aimTracked)
+        {
+            _player?.XrReleaseGrab();
+            _rightInputReady = false;
+        }
         else if (RightGrip.GetFloat(NativeXrActions.Fire) < _configuration.Xr.ActionThreshold && !RightGrip.IsButtonPressed(NativeXrActions.Reload) && !RightGrip.IsButtonPressed(NativeXrActions.Grab))
             _rightInputReady = true;
         if (Edge("menu", LeftGrip.IsButtonPressed(NativeXrActions.Menu) || RightGrip.IsButtonPressed(NativeXrActions.Menu)))
@@ -178,7 +206,12 @@ internal sealed partial class NativeXrRig : Node3D
             if (_player?.VatsMenuActive == true || left && right && LeftGrip.IsButtonPressed(NativeXrActions.Sprint))
                 _player?.XrVats();
             else if (CombatWheelOpen?.Invoke() == true)
-            { CloseCombatWheel?.Invoke(false); _heldWheel = null; _rightInputReady = false; _snapReady = false; }
+            {
+                CloseCombatWheel?.Invoke(false);
+                _heldWheel = null;
+                _rightInputReady = false;
+                _snapReady = false;
+            }
             else MenuRequested?.Invoke();
         }
         if (GridLocomotionActive is null) AdvanceCombatWheels(tracked, left, right, delta);
@@ -270,13 +303,18 @@ internal sealed partial class NativeXrRig : Node3D
                 var before = Camera.GlobalPosition;
                 var pivot = gridMovement ? (Node3D)Origin : _player!;
                 pivot.RotateY(-Mathf.DegToRad(degrees));
-                var correction = before - Camera.GlobalPosition; correction.Y = 0;
+                var correction = before - Camera.GlobalPosition;
+                correction.Y = 0;
                 // Rotate the reference space about the HMD, preserving room offset.
                 var referenceSpace = gridMovement ? Origin : (Node3D)this;
                 referenceSpace.GlobalPosition += correction;
                 MaximumSnapPivotError = MathF.Max(MaximumSnapPivotError, new Vector2(Camera.GlobalPosition.X - before.X, Camera.GlobalPosition.Z - before.Z).Length());
             }
-            if (!smooth) { SnapTurns++; _snapReady = false; }
+            if (!smooth)
+            {
+                SnapTurns++;
+                _snapReady = false;
+            }
         }
         // User VR policy: no floating gameplay HUD. Menus remain stereo world
         // surfaces; the wrist device runs without pausing the world or headset.
@@ -284,7 +322,12 @@ internal sealed partial class NativeXrRig : Node3D
         _canvas.Scroll(right && PointAtPipBoy is null && modal && CombatWheelOpen?.Invoke() != true ? RightGrip.GetVector2(NativeXrActions.Turn).Y : 0, delta);
         ScrollPipBoy?.Invoke(right && PointAtPipBoy is not null ? RightGrip.GetVector2(NativeXrActions.Turn).Y : 0, delta);
     }
-    internal bool ConsumeJump() { var value = JumpRequested; JumpRequested = false; return value; }
+    internal bool ConsumeJump()
+    {
+        var value = JumpRequested;
+        JumpRequested = false;
+        return value;
+    }
     internal void PublishWristInput()
     {
         PoseWristDevice?.Invoke(Camera.GlobalTransform);

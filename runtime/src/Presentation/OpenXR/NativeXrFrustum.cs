@@ -25,8 +25,10 @@ internal readonly record struct NativeXrFrustum(NativeXrFrustum.Eye Left, Native
             var rows = new Projection(new(clip.X.X, clip.Y.X, clip.Z.X, clip.W.X),
                 new(clip.X.Y, clip.Y.Y, clip.Z.Y, clip.W.Y), new(clip.X.Z, clip.Y.Z, clip.Z.Z, clip.W.Z),
                 new(clip.X.W, clip.Y.W, clip.Z.W, clip.W.W));
-            _left = rows.W + rows.X; _right = rows.W - rows.X;
-            _bottom = rows.W + rows.Y; _top = rows.W - rows.Y;
+            _left = rows.W + rows.X;
+            _right = rows.W - rows.X;
+            _bottom = rows.W + rows.Y;
+            _top = rows.W - rows.Y;
             var forward = -pose.Basis.Z.Normalized();
             _near = new(forward.X, forward.Y, forward.Z, -forward.Dot(Position) - near);
             _far = new(-forward.X, -forward.Y, -forward.Z, forward.Dot(Position) + far);

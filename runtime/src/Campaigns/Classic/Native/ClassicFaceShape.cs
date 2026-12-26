@@ -50,7 +50,8 @@ internal sealed class ClassicFaceShape(FalloutCtlFile sliders)
 
     internal FalloutNpcFaceGen Move(FalloutNpcFaceGen face, FalloutNpcFaceGen race, int? years, IReadOnlyDictionary<string, float> features)
     {
-        var bones = face.SymmetricGeometry; var skin = face.SymmetricTexture;
+        var bones = face.SymmetricGeometry;
+        var skin = face.SymmetricTexture;
         if (years is { } age)
         {
             bones = FalloutFaceGenControls.SetAttribute(bones, race.SymmetricGeometry, AgeAxes(0), 0, age);
@@ -60,7 +61,8 @@ internal sealed class ClassicFaceShape(FalloutCtlFile sliders)
         foreach (var (word, amount) in features)
         {
             if (word == Even) continue;
-            var (group, index, sign) = Words[word]; var axis = sliders.Controls[group][index].Axis;
+            var (group, index, sign) = Words[word];
+            var axis = sliders.Controls[group][index].Axis;
             if (group == Bones) bones = FalloutFaceGenControls.SetControl(bones, race.SymmetricGeometry, axis, sign * amount);
             else skin = FalloutFaceGenControls.SetControl(skin, race.SymmetricTexture, axis, sign * amount);
         }
@@ -69,7 +71,8 @@ internal sealed class ClassicFaceShape(FalloutCtlFile sliders)
 
     private byte[] Evened(byte[] skin, byte[] race, float tenths)
     {
-        var (group, index, _) = Words["SkinLight"]; var shade = sliders.Controls[group][index].Axis;
+        var (group, index, _) = Words["SkinLight"];
+        var shade = sliders.Controls[group][index].Axis;
         var dark = FalloutFaceGenControls.Project(skin, race, shade);
         return FalloutFaceGenControls.SetControl(FalloutFaceGenControls.Soften(skin, race, shade.Length, 1 - tenths / 10), race, shade, dark);
     }

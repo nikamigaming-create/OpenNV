@@ -38,10 +38,12 @@ try
     // First-party opaque payloads exercise source selection/identity only;
     // the decoder is deliberately outside this pure record/runtime probe.
     File.WriteAllBytes(Path.Combine(fixtureRoot, "FalloutNV.esm"), Record("TES4", 0, []));
-    var sourceDirectory = Path.Combine(fixtureRoot, "sound", "fx"); Directory.CreateDirectory(sourceDirectory);
+    var sourceDirectory = Path.Combine(fixtureRoot, "sound", "fx");
+    Directory.CreateDirectory(sourceDirectory);
     var alternatePath = Path.Combine(sourceDirectory, "fallback.ogg");
     var exactPath = Path.Combine(sourceDirectory, "fallback.wav");
-    byte[] alternateBytes = [3, 17, 29, 41]; File.WriteAllBytes(alternatePath, alternateBytes);
+    byte[] alternateBytes = [3, 17, 29, 41];
+    File.WriteAllBytes(alternatePath, alternateBytes);
     var archiveIni = Path.Combine(fixtureRoot, "fixture.ini");
     var bootstrapArchive = Path.Combine(fixtureRoot, "Fixture.bsa");
     WriteSoundBootstrapArchive(bootstrapArchive);
@@ -77,7 +79,8 @@ try
         Require(FalloutSoundRecordReader.Read(requests, new("Master.esm", 0x18)).LogicalPath == "sound\\fx\\fallback.wav",
             "Missing-WAV fallback replaced an available exact request without a codec-priority owner.");
     }
-    File.Delete(exactPath); File.Delete(alternatePath);
+    File.Delete(exactPath);
+    File.Delete(alternatePath);
     using (var content = RuntimeLiveContentSource.Open(fixtureRoot, RuntimeLiveContentSource.FalloutNewVegasGame,
         activePlugins: ["Master.esm", "Patch.esp"], archiveIniPath: archiveIni, includeImplicitPlugins: false))
     using (var requests = FalloutPluginStack.Load(content.PluginSources))
@@ -92,7 +95,11 @@ try
         Require(FalloutSoundRecordReader.Find(independent, "BaseSound").FormKey == new FalloutFormKey("Master.esm", 0x10),
             "A sound name index leaked another load order's winner.");
     var oldNameFound = false;
-    try { _ = FalloutSoundRecordReader.Find(stack, "BaseSound"); oldNameFound = true; }
+    try
+    {
+        _ = FalloutSoundRecordReader.Find(stack, "BaseSound");
+        oldNameFound = true;
+    }
     catch (InvalidDataException) { }
     Require(!oldNameFound, "The overridden sound name remains bound.");
     var winner = FalloutSoundRecordReader.Read(stack, new FalloutFormKey("Master.esm", 0x10));
@@ -446,12 +453,25 @@ static void WriteSoundBootstrapArchive(string path)
     var name = System.Text.Encoding.ASCII.GetBytes("bootstrap.bin\0");
     byte[] payload = "OpenNV fixture bootstrap"u8.ToArray();
     using var writer = new BinaryWriter(File.Create(path));
-    writer.Write(0x00415342u); writer.Write(104u); writer.Write(36u); writer.Write(3u);
-    writer.Write(1u); writer.Write(1u); writer.Write((uint)folder.Length); writer.Write((uint)name.Length); writer.Write(0u);
-    writer.Write(0ul); writer.Write(1u); writer.Write((uint)(52 + name.Length));
-    writer.Write((byte)folder.Length); writer.Write(folder);
-    writer.Write(0ul); writer.Write((uint)payload.Length); writer.Write((uint)(52 + 1 + folder.Length + 16 + name.Length));
-    writer.Write(name); writer.Write(payload);
+    writer.Write(0x00415342u);
+    writer.Write(104u);
+    writer.Write(36u);
+    writer.Write(3u);
+    writer.Write(1u);
+    writer.Write(1u);
+    writer.Write((uint)folder.Length);
+    writer.Write((uint)name.Length);
+    writer.Write(0u);
+    writer.Write(0ul);
+    writer.Write(1u);
+    writer.Write((uint)(52 + name.Length));
+    writer.Write((byte)folder.Length);
+    writer.Write(folder);
+    writer.Write(0ul);
+    writer.Write((uint)payload.Length);
+    writer.Write((uint)(52 + 1 + folder.Length + 16 + name.Length));
+    writer.Write(name);
+    writer.Write(payload);
 }
 
 static void Require(bool condition, string message)

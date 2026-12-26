@@ -27,23 +27,30 @@ internal sealed partial class ClassicInventory
                 if (checked(occupied + count * entry.Definition.Size) > hostDefinition.ContainerSize) throw new InvalidOperationException("That container is full.");
             }
         }
-        var before = State; var beforeWeight = Weight;
+        var before = State;
+        var beforeWeight = Weight;
         try
         {
-            var stacks = Touch(entry.Origin); var current = stacks.Single(row => row.Id == entry.Id);
+            var stacks = Touch(entry.Origin);
+            var current = stacks.Single(row => row.Id == entry.Id);
             if (current.Amount == amount) stacks.Remove(current);
             else stacks[stacks.IndexOf(current)] = current with { Amount = current.Amount - amount };
             var moved = current with { Id = current.Amount == amount ? current.Id : NewId(entry.Origin), Location = destination, Amount = amount };
             var existing = stacks.FirstOrDefault(row => row.Location == destination && row.AmmoPid == moved.AmmoPid && row.InstanceValues.SequenceEqual(moved.InstanceValues));
             if (existing is null) stacks.Add(moved);
             else stacks[stacks.IndexOf(existing)] = existing with { Amount = checked(existing.Amount + moved.Amount) };
-            Set(entry.Origin, stacks); ValidateOwnership();
+            Set(entry.Origin, stacks);
+            ValidateOwnership();
             // A script can hand over more than the player can lift. Putting
             // some of it down must still work.
             if (Weight > Capacity && Weight > beforeWeight) throw new InvalidOperationException("You cannot carry that much.");
             ClearAbsentEquipment();
         }
-        catch { RestoreUnchecked(before); throw; }
+        catch
+        {
+            RestoreUnchecked(before);
+            throw;
+        }
         Changed?.Invoke();
         if (LeftHand != before.LeftHand || RightHand != before.RightHand || Armor != before.Armor) EquipmentChanged?.Invoke();
     }
@@ -98,7 +105,9 @@ internal sealed partial class ClassicInventory
                     (!long.TryParse(stack.Id[prefix.Length..], out var suffix) || suffix < 1 || suffix > _nextId))
                     throw new InvalidDataException("Saved stack identifier is outside its allocation sequence.");
                 if (stack.Location.Kind == "player")
-                { if (stack.Location != ClassicItemLocation.Player) throw new InvalidDataException("Player item has invalid location fields."); }
+                {
+                    if (stack.Location != ClassicItemLocation.Player) throw new InvalidDataException("Player item has invalid location fields.");
+                }
                 else if (stack.Location.Kind == "ground")
                 {
                     if (stack.Location.Map is null || stack.Location.Host is not null || stack.Location.Tile is not (>= 0 and < 40000) ||
@@ -148,20 +157,29 @@ internal sealed partial class ClassicInventory
     }
     private void RestoreUnchecked(ClassicInventoryState state)
     {
-        _changes.Clear(); Moved();
+        _changes.Clear();
+        Moved();
         RestoreGrants(state.Grants ?? []);
         foreach (var change in state.Changes)
             _changes.Add(Key(change.Origin), change with { Stacks = change.Stacks.Select(stack => stack with { InstanceValues = (int[])stack.InstanceValues.Clone() }).ToArray() });
         Moved();
-        LeftHand = state.LeftHand; RightHand = state.RightHand; Armor = state.Armor; ActiveHand = state.ActiveHand; _nextId = state.NextId;
-        _expenditures.Clear(); _expenditures.AddRange(state.Expenditures ?? []);
-        _residentHands.Clear(); foreach (var (key, id) in state.Hands ?? []) _residentHands[key] = id;
-        _programs.Clear(); foreach (var (id, program) in state.Programs ?? []) _programs[id] = program;
+        LeftHand = state.LeftHand;
+        RightHand = state.RightHand;
+        Armor = state.Armor;
+        ActiveHand = state.ActiveHand;
+        _nextId = state.NextId;
+        _expenditures.Clear();
+        _expenditures.AddRange(state.Expenditures ?? []);
+        _residentHands.Clear();
+        foreach (var (key, id) in state.Hands ?? []) _residentHands[key] = id;
+        _programs.Clear();
+        foreach (var (id, program) in state.Programs ?? []) _programs[id] = program;
     }
     internal void Restore(ClassicInventoryState state)
     {
         if (_changes.Count != 0) throw new InvalidOperationException("Inventory restore requires an empty owner.");
-        RestoreUnchecked(state); ValidateOwnership();
+        RestoreUnchecked(state);
+        ValidateOwnership();
         if (_nextId < 0 || ActiveHand is < 0 or > 1) throw new InvalidDataException("Saved inventory/equipment is invalid.");
         var equipment = new[] { LeftHand, RightHand, Armor }.Where(id => id is not null).ToArray();
         foreach (var id in equipment)

@@ -84,9 +84,13 @@ public partial class RuntimeCoordinator : Node3D
             _continueAfterRestart = _nextSessionContinue;
             _pauseAfterCheckpointLoad = _nextSessionPauseAfterCheckpointLoad;
             _pendingCheckpointRestore = _nextSessionCheckpoint;
-            _pendingSaveActivation = _nextSessionActivation; _nextSessionActivation = null;
-            _sessionLoadFailure = _nextSessionLoadFailure; _nextSessionLoadFailure = null;
-            _nextSessionOptions = null; _nextSessionContinue = false; _nextSessionPauseAfterCheckpointLoad = false;
+            _pendingSaveActivation = _nextSessionActivation;
+            _nextSessionActivation = null;
+            _sessionLoadFailure = _nextSessionLoadFailure;
+            _nextSessionLoadFailure = null;
+            _nextSessionOptions = null;
+            _nextSessionContinue = false;
+            _nextSessionPauseAfterCheckpointLoad = false;
             _nextSessionCheckpoint = null;
             if (_options.TryGetValue("parity-channel", out var parityChannel))
                 EnableParityPublisher(parityChannel, _options.GetValueOrDefault("parity-capture"));
@@ -136,7 +140,8 @@ public partial class RuntimeCoordinator : Node3D
                 harness.ConfigureRig(ResolveNativeRigReference, ControlNativeRig);
                 harness.ConfigureCampaign(ObserveNativeCampaign, _configuration.Player.DesktopInput.Save.Action,
                     _configuration.Player.DesktopInput.Cancel.Action);
-                AddChild(harness); LiveHarness = harness;
+                AddChild(harness);
+                LiveHarness = harness;
             }
             RenderingServer.SetDefaultClearColor(_configuration.Renderer.BackgroundColorRgba.Color());
             Engine.PhysicsTicksPerSecond = _configuration.Simulation.PhysicsTicksPerSecond;

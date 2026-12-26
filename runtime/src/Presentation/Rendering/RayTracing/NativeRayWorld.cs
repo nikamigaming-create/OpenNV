@@ -72,8 +72,11 @@ internal sealed class NativeRayWorld
             if (piece.Place < 0) continue;
             // The last one takes the place of the one that goes.
             var last = _standing[^1];
-            _standing[piece.Place] = last; _instances[piece.Place] = last.Instance; last.Place = piece.Place;
-            _standing.RemoveAt(_standing.Count - 1); _instances.RemoveAt(_instances.Count - 1);
+            _standing[piece.Place] = last;
+            _instances[piece.Place] = last.Instance;
+            last.Place = piece.Place;
+            _standing.RemoveAt(_standing.Count - 1);
+            _instances.RemoveAt(_instances.Count - 1);
         }
         using var frameWork = RuntimeFrameWork.Measure(RuntimeFrameWork.Owner.RayWorld);
         if (_standing.Count > _room)
@@ -95,7 +98,8 @@ internal sealed class NativeRayWorld
             piece.Instance.Blas = piece.Shape.Structure(device);
             piece.Instance.HitSbtRange = NativeRayHitTable.Entry(device);
             piece.Place = _standing.Count;
-            _standing.Add(piece); _instances.Add(piece.Instance);
+            _standing.Add(piece);
+            _instances.Add(piece.Instance);
         }
         _unfinished = _toStand.Count != 0;
     }
@@ -104,6 +108,10 @@ internal sealed class NativeRayWorld
     internal void Retire() => RenderingServer.CallOnRenderThread(Callable.From(() =>
     {
         if (_world.IsValid) RenderingServer.GetRenderingDevice()?.FreeRid(_world);
-        _world = default; _room = 0; _standing.Clear(); _instances.Clear(); _toStand.Clear();
+        _world = default;
+        _room = 0;
+        _standing.Clear();
+        _instances.Clear();
+        _toStand.Clear();
     }));
 }

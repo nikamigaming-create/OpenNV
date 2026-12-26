@@ -63,7 +63,8 @@ internal static class OwnedConversationProbe
             throw new InvalidOperationException("The complete authored questionnaire did not reach its calculation request, card cleanup and stage request.");
         using var coldWorld = new FalloutReferenceWorld(records);
         coldWorld.Restore(world.Capture());
-        var coldQuests = new FalloutQuestState(records); coldQuests.Restore(quests.Capture());
+        var coldQuests = new FalloutQuestState(records);
+        coldQuests.Restore(quests.Capture());
         if (System.Text.Json.JsonSerializer.Serialize(coldWorld.Capture()) != System.Text.Json.JsonSerializer.Serialize(world.Capture()) ||
             System.Text.Json.JsonSerializer.Serialize(coldQuests.Capture()) != System.Text.Json.JsonSerializer.Serialize(quests.Capture()))
             throw new InvalidOperationException("Cold state lost questionnaire locals or reference enable state.");

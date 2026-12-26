@@ -23,13 +23,27 @@ internal sealed class ClassicCast(FalloutPluginStack records, string stack)
 
     internal ClassicLook Look(ClassicHumanBinding binding, int identity, bool? sex = null, HashSet<uint>? taken = null)
     {
-        var id = unchecked((uint)identity); var kind = binding.Cast ?? "adult"; var either = kind == "child"; var races = binding.Races ?? [];
+        var id = unchecked((uint)identity);
+        var kind = binding.Cast ?? "adult";
+        var either = kind == "child";
+        var races = binding.Races ?? [];
         // Neighbours in the count are different people for as long as the group is large.
-        var group = Group(kind, races, sex ?? (either ? null : binding.Female)); if (group.Length == 0) throw new InvalidDataException($"Nobody in the owned game can stand for {binding.ArtBases[0]}.");
+        var group = Group(kind, races, sex ?? (either ? null : binding.Female));
+        if (group.Length == 0) throw new InvalidDataException($"Nobody in the owned game can stand for {binding.ArtBases[0]}.");
         // Two of one place who come out alike would be noticed: the later of them is the next in the group instead.
-        var turn = id % (uint)group.Length; for (var tries = 0; taken is not null && tries < group.Length && taken.Contains(group[turn]); tries++) turn = (turn + 1) % (uint)group.Length;
-        var face = group[turn]; taken?.Add(face); var female = sex ?? (either ? _members!.First(row => row.Id == face).Female : binding.Female);
-        float Share(uint salt) { var mix = unchecked((id + 1) * 2654435761u ^ salt * 2246822519u); mix ^= mix >> 15; mix = unchecked(mix * 3266489917u); mix ^= mix >> 13; return (mix & 0xffff) / 65535f; }
+        var turn = id % (uint)group.Length;
+        for (var tries = 0; taken is not null && tries < group.Length && taken.Contains(group[turn]); tries++) turn = (turn + 1) % (uint)group.Length;
+        var face = group[turn];
+        taken?.Add(face);
+        var female = sex ?? (either ? _members!.First(row => row.Id == face).Female : binding.Female);
+        float Share(uint salt)
+        {
+            var mix = unchecked((id + 1) * 2654435761u ^ salt * 2246822519u);
+            mix ^= mix >> 15;
+            mix = unchecked(mix * 3266489917u);
+            mix ^= mix >> 13;
+            return (mix & 0xffff) / 65535f;
+        }
         var clothes = binding.Outfits is { Length: > 0 } wardrobe ? wardrobe[(int)(id % (uint)wardrobe.Length)] : binding.Outfit;
         return new(new(Owner, face), female, clothes, either ? Mathf.Lerp(.84f, 1.05f, Share(1)) : Mathf.Lerp(.945f, 1.045f, (Share(1) + Share(2)) / 2),
             Math.Clamp(binding.ShoulderWidth * Mathf.Lerp(.95f, 1.06f, Share(3)), .8f, 1.3f), Math.Clamp(binding.WaistWidth * Mathf.Lerp(.93f, 1.12f, Share(4)), .8f, 1.2f));
@@ -41,7 +55,8 @@ internal sealed class ClassicCast(FalloutPluginStack records, string stack)
     {
         lock (_groups)
         {
-            var key = (kind, string.Join(",", descents), female is null ? 2 : female.Value ? 1 : 0); if (_groups.TryGetValue(key, out var group)) return group;
+            var key = (kind, string.Join(",", descents), female is null ? 2 : female.Value ? 1 : 0);
+            if (_groups.TryGetValue(key, out var group)) return group;
             _members ??= Known.GetOrAdd(stack, _ => new(Read)).Value;
             // In an order of their own, so that soldiers of one troop do not end up as one family of settlers.
             return _groups[key] = [.. _members.Where(row => (female is null || row.Female == female) && (row.Kind == kind || kind == "adult" && row.Kind == "old") && (descents.Length == 0 || descents.Contains(row.Descent)))
@@ -51,22 +66,36 @@ internal sealed class ClassicCast(FalloutPluginStack records, string stack)
 
     private Member[] Read()
     {
-        var races = records.EffectiveRecords("RACE").ToDictionary(row => row.FormKey, row => Text(row, "EDID"), FalloutFormKeyComparer.Instance); var seen = new HashSet<string>(); var clock = System.Diagnostics.Stopwatch.StartNew(); var members = new List<Member>();
+        var races = records.EffectiveRecords("RACE").ToDictionary(row => row.FormKey, row => Text(row, "EDID"), FalloutFormKeyComparer.Instance);
+        var seen = new HashSet<string>();
+        var members = new List<Member>();
         // Nobody in the crowd has the face of somebody known by name.
         var known = ClassicPeople.Known.Select(row => row.Face).ToHashSet();
         foreach (var record in records.EffectiveRecordsInRegistrationOrder("NPC_"))
         {
             if (!record.FormKey.OwnerPlugin.Equals(Owner, StringComparison.OrdinalIgnoreCase) || known.Contains(record.FormKey.ObjectId)) continue;
-            var fields = record.ReadSubrecords().ToArray(); var basis = fields.FirstOrDefault(row => row.Signature == "ACBS").Data; if (basis.Length != 24) continue;
+            var fields = record.ReadSubrecords().ToArray();
+            var basis = fields.FirstOrDefault(row => row.Signature == "ACBS").Data;
+            if (basis.Length != 24) continue;
             // Whoever borrows a face from somebody else is not another person, and the well-known stay who they are.
-            var flags = BinaryPrimitives.ReadUInt32LittleEndian(basis.Span); if ((flags & 0x22) != 0 || fields.Any(row => row.Signature == "TPLT") && (BinaryPrimitives.ReadUInt16LittleEndian(basis.Span[22..]) & 65) != 0) continue;
-            var shape = fields.FirstOrDefault(row => row.Signature == "FGGS").Data; if (shape.Length == 0) continue; var race = races.GetValueOrDefault(FalloutDialogueTopic.RequiredForm(record, "RNAM")) ?? "";
-            var kind = race.EndsWith("Child") ? "child" : race.EndsWith("Raider") ? "raider" : race.EndsWith("Old") || race.EndsWith("OldAged") ? "old" : race == "Ghoul" ? "ghoul" : race is "Caucasian" or "AfricanAmerican" or "Asian" or "Hispanic" ? "adult" : null; if (kind is null) continue;
+            var flags = BinaryPrimitives.ReadUInt32LittleEndian(basis.Span);
+            if ((flags & 0x22) != 0 || fields.Any(row => row.Signature == "TPLT") && (BinaryPrimitives.ReadUInt16LittleEndian(basis.Span[22..]) & 65) != 0) continue;
+            var shape = fields.FirstOrDefault(row => row.Signature == "FGGS").Data;
+            if (shape.Length == 0) continue;
+            var race = races.GetValueOrDefault(FalloutDialogueTopic.RequiredForm(record, "RNAM")) ?? "";
+            var kind = race.EndsWith("Child") ? "child" : race.EndsWith("Raider") ? "raider" : race.EndsWith("Old") || race.EndsWith("OldAged") ? "old" : race == "Ghoul" ? "ghoul" : race is "Caucasian" or "AfricanAmerican" or "Asian" or "Hispanic" ? "adult" : null;
+            if (kind is null) continue;
             if (!seen.Add(Convert.ToHexString(shape.Span))) continue;
-            try { if (!FalloutNpcAppearanceResolver.Resolve(records, record.FormKey, equippedArmor: []).CanConstruct) continue; } catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException) { continue; }
+            try
+            {
+                if (!FalloutNpcAppearanceResolver.Resolve(records, record.FormKey, equippedArmor: []).CanConstruct) continue;
+            }
+            catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException)
+            {
+                continue;
+            }
             members.Add(new(record.FormKey.ObjectId, (flags & 1) != 0, kind, new[] { "Caucasian", "AfricanAmerican", "Asian", "Hispanic" }.FirstOrDefault(race.StartsWith) ?? race));
         }
-        GD.Print($"OPENNV_CLASSIC_CAST {clock.ElapsedMilliseconds}ms {string.Join(" ", members.GroupBy(row => (row.Kind, row.Female)).OrderBy(row => row.Key.Kind).Select(row => $"{row.Key.Kind}-{(row.Key.Female ? "women" : "men")}={row.Count()}"))}");
         return [.. members];
     }
 

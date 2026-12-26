@@ -19,8 +19,16 @@ internal sealed partial class RuntimeNativeActorCombat
         var gone = new[] { _enemyObject, _packageWeapon }.OfType<NativeActorWeaponAttachment>()
             .Where(attachment => attachment.Attachment.Visible && after.Inventory.Items.All(item => item.FormKey != attachment.Weapon.Form)).ToArray();
         var before = _lootSettles;
-        return new(() => { foreach (var attachment in gone) attachment.Attachment.Visible = false; _lootSettles ??= LongestLootWait; },
-            () => { foreach (var attachment in gone) attachment.Attachment.Visible = true; _lootSettles = before; });
+        return new(() =>
+        {
+            foreach (var attachment in gone) attachment.Attachment.Visible = false;
+            _lootSettles ??= LongestLootWait;
+        },
+            () =>
+            {
+                foreach (var attachment in gone) attachment.Attachment.Visible = true;
+                _lootSettles = before;
+            });
     }
 
     private void AdvanceLootedBody(double delta)
@@ -34,25 +42,48 @@ internal sealed partial class RuntimeNativeActorCombat
     private void SettleLootedBody()
     {
         if (_lootSettles is null) return;
-        _lootSettles = null; var carried = _state.Inventory!.Contents; bool Gone(FalloutFormKey? form) => form is { } key && carried.Item(key) is null;
+        _lootSettles = null;
+        var carried = _state.Inventory!.Contents;
+        bool Gone(FalloutFormKey? form) => form is { } key && carried.Item(key) is null;
         var removed = new[] { _enemyObject, _packageWeapon }.OfType<NativeActorWeaponAttachment>().Where(attachment => Gone(attachment.Weapon.Form)).ToArray();
-        var handled = Gone(_enemyWeapon?.Form); var packaged = Gone(_packageWeapon?.Weapon.Form);
+        var handled = Gone(_enemyWeapon?.Form);
+        var packaged = Gone(_packageWeapon?.Weapon.Form);
         if (removed.Length != 0)
         {
             var materials = _skeleton.MaterialChannels.PrepareReplacement(removed.Select(attachment => attachment.Root).ToHashSet(), new());
-            var retirement = NativeActorWeaponAttachment.PrepareRetirement(removed, settled: false); retirement.Commit();
+            var retirement = NativeActorWeaponAttachment.PrepareRetirement(removed, settled: false);
+            retirement.Commit();
             _skeleton.MaterialChannels.ReplaceWith(materials);
             if (Gone(_enemyObject?.Weapon.Form)) _enemyObject = null;
-            if (packaged) { _packageWeapon = null; _packageWeaponPrepared = false; _packageWeaponType = 0; _packageAim = null; _packageGrip = null; }
+            if (packaged)
+            {
+                _packageWeapon = null;
+                _packageWeaponPrepared = false;
+                _packageWeaponType = 0;
+                _packageAim = null;
+                _packageGrip = null;
+            }
             retirement.Complete();
         }
         if (handled)
         {
             var muzzle = _embeddedMuzzle;
-            _enemyWeapon = null; _enemyWeaponHandling = null; _enemyMuzzle = null; _embeddedMuzzle = null;
-            _combatClips.Clear(); _combatAim = null; _combatGrip = null; _combatIdle = null;
-            _enemyDamage = null; _enemyShot = null; _enemyWeaponSpread = null;
-            if (muzzle is not null && GodotObject.IsInstanceValid(muzzle)) { muzzle.GetParent()?.RemoveChild(muzzle); muzzle.Free(); }
+            _enemyWeapon = null;
+            _enemyWeaponHandling = null;
+            _enemyMuzzle = null;
+            _embeddedMuzzle = null;
+            _combatClips.Clear();
+            _combatAim = null;
+            _combatGrip = null;
+            _combatIdle = null;
+            _enemyDamage = null;
+            _enemyShot = null;
+            _enemyWeaponSpread = null;
+            if (muzzle is not null && GodotObject.IsInstanceValid(muzzle))
+            {
+                muzzle.GetParent()?.RemoveChild(muzzle);
+                muzzle.Free();
+            }
         }
         else if (_enemyWeaponHandling is { } handling)
         {
@@ -91,13 +122,17 @@ internal sealed partial class RuntimeNativeActorCombat
         FalloutCorpseEquipmentInventoryChange change;
         try { change = FalloutCorpseEquipmentInventoryChange.Prepare(_records, equipment, before, after, _world.FormLists); }
         catch (NotSupportedException) { return LootUnsettled(after); }
-        var enemy = _enemyObject; var package = _packageWeapon;
-        var weapon = _enemyWeapon; var handling = _enemyWeaponHandling;
-        var muzzle = _embeddedMuzzle; var flash = _enemyMuzzle;
+        var enemy = _enemyObject;
+        var package = _packageWeapon;
+        var weapon = _enemyWeapon;
+        var handling = _enemyWeaponHandling;
+        var muzzle = _embeddedMuzzle;
+        var flash = _enemyMuzzle;
         var oldEquipment = _state.CorpseEquipment;
         var engagement = _state.Engagement;
         var activity = Activity.Capture();
-        var packagePrepared = _packageWeaponPrepared; var packageType = _packageWeaponType;
+        var packagePrepared = _packageWeaponPrepared;
+        var packageType = _packageWeaponType;
         var removed = new[] { enemy, package }.Where(attachment => attachment is not null &&
             change.RemovedWeapons.Contains(attachment.Weapon.Form)).Select(attachment => attachment!).ToArray();
         var attachments = NativeActorWeaponAttachment.PrepareRetirement(removed);
@@ -111,7 +146,8 @@ internal sealed partial class RuntimeNativeActorCombat
             reconciled.Restore(retained, key => _world.WeaponPresentation(key, false),
                 (key, mods) => _world.WeaponPresentation(key, false, mods));
         }
-        var muzzleParent = muzzle?.GetParent(); var muzzleIndex = muzzle?.GetIndex() ?? 0;
+        var muzzleParent = muzzle?.GetParent();
+        var muzzleIndex = muzzle?.GetIndex() ?? 0;
         return new(() =>
         {
             if (_state.PrepareNativeInventoryRemoval != PrepareNativeInventoryRemoval || !IsInsideTree() ||
@@ -124,12 +160,16 @@ internal sealed partial class RuntimeNativeActorCombat
             if (enemy is not null && change.RemovedWeapons.Contains(enemy.Weapon.Form)) _enemyObject = null;
             if (package is not null && change.RemovedWeapons.Contains(package.Weapon.Form))
             {
-                _packageWeapon = null; _packageWeaponPrepared = false; _packageWeaponType = 0;
+                _packageWeapon = null;
+                _packageWeaponPrepared = false;
+                _packageWeaponType = 0;
             }
             _enemyWeaponHandling = reconciled;
             if (change.RetiresHandling)
             {
-                _enemyWeapon = null; _enemyMuzzle = null; _embeddedMuzzle = null;
+                _enemyWeapon = null;
+                _enemyMuzzle = null;
+                _embeddedMuzzle = null;
                 if (muzzle is not null) muzzleParent!.RemoveChild(muzzle);
             }
             if (removed.Length != 0) _skeleton.MaterialChannels.ReplaceWith(materialAfter);
@@ -142,24 +182,40 @@ internal sealed partial class RuntimeNativeActorCombat
             attachments.Dispose();
             if (muzzle is not null && muzzle.GetParent() is null)
             {
-                muzzleParent!.AddChild(muzzle); muzzleParent.MoveChild(muzzle, muzzleIndex);
+                muzzleParent!.AddChild(muzzle);
+                muzzleParent.MoveChild(muzzle, muzzleIndex);
             }
-            _enemyObject = enemy; _packageWeapon = package; _enemyWeapon = weapon; _enemyWeaponHandling = handling;
-            _embeddedMuzzle = muzzle; _enemyMuzzle = flash;
-            _packageWeaponPrepared = packagePrepared; _packageWeaponType = packageType;
+            _enemyObject = enemy;
+            _packageWeapon = package;
+            _enemyWeapon = weapon;
+            _enemyWeaponHandling = handling;
+            _embeddedMuzzle = muzzle;
+            _enemyMuzzle = flash;
+            _packageWeaponPrepared = packagePrepared;
+            _packageWeaponType = packageType;
             if (removed.Length != 0) _skeleton.MaterialChannels.ReplaceWith(materialBefore);
             Activity.Restore(activity);
-            _state.CorpseEquipment = oldEquipment; _state.RestoreEngagement(engagement);
+            _state.CorpseEquipment = oldEquipment;
+            _state.RestoreEngagement(engagement);
         }, () =>
         {
             attachments.Complete();
             if (change.RetiresHandling)
             {
                 if (muzzle is not null && GodotObject.IsInstanceValid(muzzle)) muzzle.Free();
-                _combatClips.Clear(); _combatAim = null; _combatGrip = null; _combatIdle = null;
-                _enemyDamage = null; _enemyShot = null; _enemyWeaponSpread = null;
+                _combatClips.Clear();
+                _combatAim = null;
+                _combatGrip = null;
+                _combatIdle = null;
+                _enemyDamage = null;
+                _enemyShot = null;
+                _enemyWeaponSpread = null;
             }
-            if (_packageWeapon is null) { _packageAim = null; _packageGrip = null; }
+            if (_packageWeapon is null)
+            {
+                _packageAim = null;
+                _packageGrip = null;
+            }
         });
     }
 }

@@ -26,8 +26,13 @@ internal static partial class NativeCapsuleNavigation
         {
             if (!float.IsFinite(stepHeight) || stepHeight <= 0 || !float.IsFinite(spacing) || spacing <= 0)
                 throw new ArgumentOutOfRangeException(nameof(stepHeight));
-            _body = body; _stepHeight = stepHeight; _resident = resident; _probe = probe;
-            _rid = body.GetRid(); _identity = body.GetInstanceId(); _world = body.GetWorld3D().GetInstanceId();
+            _body = body;
+            _stepHeight = stepHeight;
+            _resident = resident;
+            _probe = probe;
+            _rid = body.GetRid();
+            _identity = body.GetInstanceId();
+            _world = body.GetWorld3D().GetInstanceId();
             _query = new() { Margin = body.SafeMargin, MaxCollisions = 4 };
             _steps = new(body);
             SampleLength = EdgeSampleLength(body, stepHeight, spacing);
@@ -43,13 +48,20 @@ internal static partial class NativeCapsuleNavigation
         {
             RequireOwner();
             if (!from.IsFinite() || !desired.IsFinite()) throw new InvalidDataException("Movement edge requires finite endpoints.");
-            var body = _body; var stepHeight = _stepHeight; var resident = _resident; var probe = _probe;
-            var query = _query; var hit = _hit; var stepQueries = _steps; var rid = _rid;
+            var body = _body;
+            var stepHeight = _stepHeight;
+            var resident = _resident;
+            var probe = _probe;
+            var query = _query;
+            var hit = _hit;
+            var stepQueries = _steps;
+            var rid = _rid;
             var floorCosine = MathF.Cos(body.FloorMaxAngle);
             var maximumDrop = stepHeight + Math.Max(stepHeight, body.FloorSnapLength);
             bool Sweep(Vector3 origin, Vector3 motion)
             {
-                query.From = new(basis, origin); query.Motion = motion;
+                query.From = new(basis, origin);
+                query.Motion = motion;
                 return NativeCharacterStep.TestMotion(rid, query, hit);
             }
             RejectionReason = null;
@@ -57,10 +69,16 @@ internal static partial class NativeCapsuleNavigation
             RejectedContact = null;
             landing = default;
             bool Reject(string reason, NativeNavigationContact? contact = null)
-            { RejectedContact = contact; RejectionReason = reason; probe?.Reject(reason, from, desired, contact); return false; }
+            {
+                RejectedContact = contact;
+                RejectionReason = reason;
+                probe?.Reject(reason, from, desired, contact);
+                return false;
+            }
             if (!resident(from)) return Reject("source-not-resident");
             if (!resident(desired)) return Reject("destination-not-resident");
-            var motion = desired - from; motion.Y = 0;
+            var motion = desired - from;
+            motion.Y = 0;
             var supportedFrom = from + motion;
             var drop = maximumDrop + body.SafeMargin * 8;
             // Ordinary flat motion needs no step headroom. Only test a raised
@@ -97,7 +115,11 @@ internal static partial class NativeCapsuleNavigation
             var walkable = false;
             var collisionCount = hit.GetCollisionCount();
             for (var index = 0; index < collisionCount; index++)
-                if (hit.GetCollisionNormal(index).Dot(Vector3.Up) >= floorCosine) { walkable = true; break; }
+                if (hit.GetCollisionNormal(index).Dot(Vector3.Up) >= floorCosine)
+                {
+                    walkable = true;
+                    break;
+                }
             if (!walkable &&
                 !NativeCharacterStep.TrySupport(body, landing, stepHeight, out reconciledFloor, stepQueries)) return Reject("landing-slope",
                     FirstContact(hit, supportedFrom, supportedFrom + downward));
@@ -132,7 +154,11 @@ internal static partial class NativeCapsuleNavigation
             var distance = new Vector2(desired.X - start.X, desired.Z - start.Z).Length();
             if (!float.IsFinite(distance)) throw new InvalidDataException("Movement segment extent overflowed.");
             var count = Math.Ceiling((double)distance / SampleLength);
-            if (count > NativeNavigationWorkSchedule.MaximumIteratorSteps) { reason = "segment-sample-bound"; return false; }
+            if (count > NativeNavigationWorkSchedule.MaximumIteratorSteps)
+            {
+                reason = "segment-sample-bound";
+                return false;
+            }
             var samples = Math.Max(1, (int)count);
             var basis = _body.GlobalBasis;
             for (var index = 1; index <= samples; ++index)
@@ -148,15 +174,32 @@ internal static partial class NativeCapsuleNavigation
                         RejectedContact is not { Normal.Y: > 0 } lip ||
                         (desired.Y - start.Y) * new Vector2(lip.Normal.X, lip.Normal.Z).Dot(
                             new Vector2(sample.X - landing.X, sample.Z - landing.Z)) >= 0)
-                    { reason = RejectionReason; return false; }
+                    {
+                        reason = RejectionReason;
+                        return false;
+                    }
                     var offset = (desired - start) / (3f * samples);
                     if (!TrySingleEdge(landing, sample - offset, basis, out var before))
-                    { reason = RejectionReason; return false; }
-                    if (sourceFloor?.Invoke(before) == false) { reason = "source-corridor-floor"; return false; }
+                    {
+                        reason = RejectionReason;
+                        return false;
+                    }
+                    if (sourceFloor?.Invoke(before) == false)
+                    {
+                        reason = "source-corridor-floor";
+                        return false;
+                    }
                     if (!TrySingleEdge(before, sample + offset, basis, out next))
-                    { reason = RejectionReason; return false; }
+                    {
+                        reason = RejectionReason;
+                        return false;
+                    }
                 }
-                if (sourceFloor?.Invoke(next) == false) { reason = "source-corridor-floor"; return false; }
+                if (sourceFloor?.Invoke(next) == false)
+                {
+                    reason = "source-corridor-floor";
+                    return false;
+                }
                 landing = next;
             }
             reason = null;
@@ -166,7 +209,9 @@ internal static partial class NativeCapsuleNavigation
         {
             if (_disposed) return;
             _disposed = true;
-            _query.Dispose(); _hit.Dispose(); _steps.Dispose();
+            _query.Dispose();
+            _hit.Dispose();
+            _steps.Dispose();
         }
     }
 

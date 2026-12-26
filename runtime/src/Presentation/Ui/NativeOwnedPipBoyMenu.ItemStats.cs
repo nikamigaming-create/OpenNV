@@ -161,7 +161,8 @@ internal sealed partial class NativeOwnedPipBoyMenu
             {
                 damageText = (InventoryDamage ?? throw new NotSupportedException("No actual selected player weapon damage owner."))(item.FormKey, extra);
                 _tiles.BindText(Tile(damageTile), "_Value", damageText);
-                Bind(damageTile, "visible", 1); Bind(damageTile, "alpha", 255);
+                Bind(damageTile, "visible", 1);
+                Bind(damageTile, "alpha", 255);
             }
             catch (NotSupportedException error) { missing.Add(damageTile + ":" + error.Message); }
             try
@@ -180,7 +181,8 @@ internal sealed partial class NativeOwnedPipBoyMenu
                 {
                     strengthText = (InventoryStrength ?? throw new NotSupportedException("No actual player requirement owner."))(item.FormKey);
                     _tiles.BindText(Tile("StrengthReqInfo"), "_Value", strengthText);
-                    Bind("StrengthReqInfo", "visible", 1); Bind("StrengthReqInfo", "alpha", 255);
+                    Bind("StrengthReqInfo", "visible", 1);
+                    Bind("StrengthReqInfo", "alpha", 255);
                 }
                 catch (NotSupportedException error) { missing.Add("StrengthReqInfo:" + error.Message); }
                 missing.Add("DPSInfo:effective-attack-cadence");

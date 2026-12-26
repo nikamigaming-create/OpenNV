@@ -16,7 +16,11 @@ internal sealed class ClassicHexSet : IReadOnlySet<int>
         Count = Size();
     }
 
-    private ClassicHexSet(ulong[] bits) { _bits = bits; Count = Size(); }
+    private ClassicHexSet(ulong[] bits)
+    {
+        _bits = bits;
+        Count = Size();
+    }
 
     public int Count { get; }
     public bool Contains(int tile) => (uint)tile < ClassicHexGrid.Count && (_bits[tile >> 6] & 1UL << (tile & 63)) != 0;
@@ -24,7 +28,12 @@ internal sealed class ClassicHexSet : IReadOnlySet<int>
     internal ClassicHexSet With(ClassicHexSet other) => new([.. _bits.Zip(other._bits, (left, right) => left | right)]);
     internal ClassicHexSet Without(ClassicHexSet other) => new([.. _bits.Zip(other._bits, (left, right) => left & ~right)]);
 
-    private int Size() { var count = 0; foreach (var word in _bits) count += BitOperations.PopCount(word); return count; }
+    private int Size()
+    {
+        var count = 0;
+        foreach (var word in _bits) count += BitOperations.PopCount(word);
+        return count;
+    }
 
     public IEnumerator<int> GetEnumerator()
     {

@@ -23,7 +23,10 @@ internal partial class RuntimeNativeSpeech
             GD.Print($"OPENNV_NATIVE_RADIO_REQUEST station={station} topic={conversation.Topic} active={conversation.Active} continuous={conversation.Broadcast} owner=source-radio-conversation");
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException or InvalidOperationException)
-        { Fail(error); throw; }
+        {
+            Fail(error);
+            throw;
+        }
     }
 
     private FalloutRadioConversation Conversation(FalloutFormKey station)
@@ -39,7 +42,10 @@ internal partial class RuntimeNativeSpeech
     /// <summary>How this somebody's own state answers each condition of a line, one sign for each: 1 holds, 0 does not, ? unanswered.</summary>
     internal string Judge(FalloutDialogueInfo info, FalloutFormKey speaker) => string.Concat(info.Asked.Select(condition =>
     {
-        try { return FalloutCondition.AllPass([condition with { Flags = (byte)(condition.Flags & ~1) }], asked => EvaluateRadioCondition(DialogueSubject(speaker), asked), true) ? '1' : '0'; }
+        try
+        {
+            return FalloutCondition.AllPass([condition with { Flags = (byte)(condition.Flags & ~1) }], asked => EvaluateRadioCondition(DialogueSubject(speaker), asked), true) ? '1' : '0';
+        }
         catch (Exception) { return '?'; }
     }));
 
@@ -57,7 +63,9 @@ internal partial class RuntimeNativeSpeech
     private void BindRadioSpeaker(Voice voice, FalloutPluginRecord station, Node3D? presentation, FalloutRadioConversation radio)
     {
         EndListenerAnimation(voice);
-        voice.Speaker = null; voice.Creature = null; voice.Presentation = presentation;
+        voice.Speaker = null;
+        voice.Creature = null;
+        voice.Presentation = presentation;
         voice.TalkingActivator = true;
         voice.DialogueSubject = station.FormKey;
         voice.Identity = radio.VoiceIdentity();
@@ -88,7 +96,11 @@ internal partial class RuntimeNativeSpeech
         // The transmitter clock continues without a receiver. Actual resident
         // ACTI radios, actor receivers and the player receiver determine whether it is audible.
         // Spatial attenuation and receiver toggle state remain explicit lanes.
-        if (voice.Radio!.Transient) { PlaceRadio(voice, tuned, nearby); return; }
+        if (voice.Radio!.Transient)
+        {
+            PlaceRadio(voice, tuned, nearby);
+            return;
+        }
         voice.Player.VolumeDb = audible ? 0 : -80;
         _unbound.Add("scripted-radio-physical-attenuation");
     }

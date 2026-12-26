@@ -105,11 +105,16 @@ internal sealed partial class FalloutPlayerSkills
         var before = _skillPools.GetValueOrDefault(value) ?? new();
         switch (operation.ToLowerInvariant())
         {
-            case "setav" or "setactorvalue": WriteUnmodifiedSkill(value, operand); return;
-            case "modav" or "modactorvalue": Publish(value, before with { Permanent = before.Permanent + operand }); return;
+            case "setav" or "setactorvalue":
+                WriteUnmodifiedSkill(value, operand);
+                return;
+            case "modav" or "modactorvalue":
+                Publish(value, before with { Permanent = before.Permanent + operand });
+                return;
             case "forceav" or "forceactorvalue":
                 var difference = operand - ReadSkill(value, FalloutActorValueRead.Current);
-                Publish(value, before with { Permanent = before.Permanent + difference }); return;
+                Publish(value, before with { Permanent = before.Permanent + difference });
+                return;
             default: throw new NotSupportedException($"Player skill command {operation} has no pool owner.");
         }
     }

@@ -12,7 +12,8 @@ internal static partial class NativeNavigationContracts
         for (var index = 0; index < 96; index++)
         {
             var column = index % 48;
-            var x = column % 8 * 8f; var y = column / 8 * 8f;
+            var x = column % 8 * 8f;
+            var y = column / 8 * 8f;
             var z = index < 48 ? 0f : 20f;
             float[][] points = [[x, y, z], [x + 4, y, z], [x, y + 4, z]];
             var flags = index == 0 ? 8 : 0;
@@ -47,7 +48,8 @@ internal static partial class NativeNavigationContracts
         var reference = Graph(separate.ToArray());
         for (var index = 0; index < 48; index++)
         {
-            var x = index % 8 * 8f; var y = index / 8 * 8f;
+            var x = index % 8 * 8f;
+            var y = index / 8 * 8f;
             foreach (var offset in new[] { Vector2.Zero, new Vector2(.75f, .75f), new Vector2(2, 2),
                          new Vector2(MathF.BitIncrement(4), 0), new Vector2(MathF.BitDecrement(4), 0) })
             {

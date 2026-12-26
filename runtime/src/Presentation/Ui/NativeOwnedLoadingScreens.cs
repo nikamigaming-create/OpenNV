@@ -42,7 +42,11 @@ internal sealed partial class NativeOwnedLoadingScreens : Control
             SetMeta("opennv_loading_location_specific_only", locationSpecificOnly);
             SetMeta("opennv_loading_ui_coverage", "partial: LSCR image/LSCT tip; ancillary LoadingMenu widgets unbound");
         }
-        catch { Free(); throw; }
+        catch
+        {
+            Free();
+            throw;
+        }
     }
 
     public override void _Process(double delta)
@@ -77,7 +81,11 @@ internal sealed partial class NativeOwnedLoadingScreens : Control
                     foreach (var word in paragraph.Split(' ', StringSplitOptions.RemoveEmptyEntries))
                     {
                         var next = line.Length == 0 ? word : line + " " + word;
-                        if (line.Length != 0 && _font.Font.Measure(next) > layout.Width) { lines.Add(line); line = word; }
+                        if (line.Length != 0 && _font.Font.Measure(next) > layout.Width)
+                        {
+                            lines.Add(line);
+                            line = word;
+                        }
                         else line = next;
                     }
                     lines.Add(line);

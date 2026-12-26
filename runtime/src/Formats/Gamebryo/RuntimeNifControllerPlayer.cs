@@ -185,8 +185,10 @@ internal sealed partial class RuntimeNifControllerPlayer : Node
         if (!float.IsFinite(sourceSeconds)) throw new ArgumentOutOfRangeException(nameof(sourceSeconds));
         var sample = Math.Clamp(sourceSeconds, _active.StartTime, _active.StopTime);
         _elapsedSeconds = ((double)sample - _active.StartTime) / _active.Frequency;
-        _includeStart = false; _generation++;
-        Apply(sample); SetProcess(false);
+        _includeStart = false;
+        _generation++;
+        Apply(sample);
+        SetProcess(false);
     }
 
     public override void _Process(double delta)
@@ -195,7 +197,11 @@ internal sealed partial class RuntimeNifControllerPlayer : Node
         if (_active is null)
             return;
         if (!double.IsFinite(delta) || delta < 0) throw new ArgumentOutOfRangeException(nameof(delta));
-        if (_active.DirectClock is not null) { _ = Advance(delta); return; }
+        if (_active.DirectClock is not null)
+        {
+            _ = Advance(delta);
+            return;
+        }
         do
         {
             var duration = ((double)_active.StopTime - _active.StartTime) / _active.Frequency;
@@ -210,7 +216,11 @@ internal sealed partial class RuntimeNifControllerPlayer : Node
                 // A boundary callback can replace the queued request. An
                 // immediate callback changes generation and already returned.
                 PlaySourceSequence(_pendingSequence!);
-                if (delta == 0) { _ = Advance(0); return; }
+                if (delta == 0)
+                {
+                    _ = Advance(0);
+                    return;
+                }
             }
             else if (delta == 0 || !Playing) return;
         }
@@ -298,7 +308,10 @@ internal sealed class RuntimeNifControllerChannel
     internal IReadOnlyList<float> BoundaryTimes { get; }
 
     internal RuntimeNifControllerChannel(Action<float> apply, IReadOnlyList<float>? boundaryTimes = null)
-    { _apply = apply; BoundaryTimes = boundaryTimes ?? []; }
+    {
+        _apply = apply;
+        BoundaryTimes = boundaryTimes ?? [];
+    }
 
     internal void Apply(float sourceTime) => _apply(sourceTime);
 }

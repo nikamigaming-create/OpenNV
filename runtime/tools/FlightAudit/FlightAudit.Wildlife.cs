@@ -35,7 +35,11 @@ public sealed partial class FlightAudit
         for (var seconds = 0.0; seconds < length;)
         {
             await Frames(1);
-            if (GetTree().Paused) { Answer(); continue; }
+            if (GetTree().Paused)
+            {
+                Answer();
+                continue;
+            }
             var delta = Math.Min(.1, GetProcessDeltaTime());
             seconds += delta;
             var (eye, look) = camera.Advance((float)delta);

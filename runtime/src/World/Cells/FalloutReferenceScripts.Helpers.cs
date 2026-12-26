@@ -75,50 +75,85 @@ internal sealed partial class FalloutReferenceScripts
     {
         switch (operation)
         {
-            case "print": Say(FalloutNvseNumericExpression.EvaluateValue(arguments, values, function, userFunction)); return true;
+            case "print":
+                Say(FalloutNvseNumericExpression.EvaluateValue(arguments, values, function, userFunction));
+                return true;
             case "printc":
                 var given = new List<FalloutScriptValue>();
                 for (var at = 0; at < arguments.Count;)
                 {
-                    var (value, count) = FalloutNvseNumericExpression.ReadOperand(arguments, values, function, userFunction, at); given.Add(value()); at += count;
+                    var (value, count) = FalloutNvseNumericExpression.ReadOperand(arguments, values, function, userFunction, at);
+                    given.Add(value());
+                    at += count;
                 }
                 if (given.Count != 0) Say(Filled(given[0].Stringize(values.FormName), given.Skip(1)));
                 return true;
             case "seteventhandler" or "removeeventhandler":
                 if (arguments.Count < 2) throw new InvalidDataException("An event handler needs an occasion and a function.");
-                var occasion = StringArgument(arguments[0]); FalloutFormKey? first = null, second = null;
+                var occasion = StringArgument(arguments[0]);
+                FalloutFormKey? first = null, second = null;
                 for (var index = 2; index < arguments.Count; index += 3)
                 {
                     if (index + 2 >= arguments.Count || arguments[index + 1] != "::") throw new InvalidDataException("An event filter is not a name, two colons and a form.");
                     var filter = FormOf(arguments[index + 2], name => values.Read(name).Number, bindings);
                     switch (arguments[index].Trim('"').ToLowerInvariant())
                     {
-                        case "first" or "1": first = filter; break;
-                        case "second" or "2": second = filter; break;
+                        case "first" or "1":
+                            first = filter;
+                            break;
+                        case "second" or "2":
+                            second = filter;
+                            break;
                         default: throw new InvalidDataException($"{arguments[index]} is no event filter.");
                     }
                 }
-                if (FalloutScriptHandlers.Named(occasion) is not { } known) { Diverges(source, operation + ":" + occasion, "names an occasion that this game does not tell of"); return true; }
+                if (FalloutScriptHandlers.Named(occasion) is not { } known)
+                {
+                    Diverges(source, operation + ":" + occasion, "names an occasion that this game does not tell of");
+                    return true;
+                }
                 // Whoever comes to have a thing is seen for the player alone.
                 if (known == FalloutScriptOccasion.Add && second != records.RuntimeFormKey(0x14))
                     Diverges(source, operation + ":" + occasion, "is told of the player's things and of nobody else's");
-                Handlers().Set(records, known, bindings.Form(arguments[1]).FormKey, operation == "seteventhandler", first, second); return true;
+                Handlers().Set(records, known, bindings.Form(arguments[1]).FormKey, operation == "seteventhandler", first, second);
+                return true;
             default:
-                _ = FalloutNvseNumericExpression.EvaluateValue([command, .. arguments], values, function, userFunction); return true;
+                _ = FalloutNvseNumericExpression.EvaluateValue([command, .. arguments], values, function, userFunction);
+                return true;
         }
 
         void Say(FalloutScriptValue what) => Console.WriteLine($"OPENNV_SCRIPT_PRINT source={source} text={what.Stringize(values.FormName)}");
         string Filled(string text, IEnumerable<FalloutScriptValue> filling)
         {
-            var rest = new Queue<FalloutScriptValue>(filling); var written = new StringBuilder();
+            var rest = new Queue<FalloutScriptValue>(filling);
+            var written = new StringBuilder();
             for (var at = 0; at < text.Length; at++)
             {
-                if (text[at] != '%' || at + 1 == text.Length) { written.Append(text[at]); continue; }
-                var end = at + 1; while (end < text.Length && (char.IsAsciiDigit(text[end]) || text[end] == '.')) ++end;
-                if (end == text.Length || !"%ingxfazrpq".Contains(char.ToLowerInvariant(text[end]))) { written.Append(text[at]); continue; }
-                var kind = char.ToLowerInvariant(text[end]); var places = text[(at + 1)..end]; at = end;
-                if (kind == '%') { written.Append('%'); continue; }
-                if (kind is 'r' or 'q') { written.Append(kind == 'r' ? '\n' : '"'); continue; }
+                if (text[at] != '%' || at + 1 == text.Length)
+                {
+                    written.Append(text[at]);
+                    continue;
+                }
+                var end = at + 1;
+                while (end < text.Length && (char.IsAsciiDigit(text[end]) || text[end] == '.')) ++end;
+                if (end == text.Length || !"%ingxfazrpq".Contains(char.ToLowerInvariant(text[end])))
+                {
+                    written.Append(text[at]);
+                    continue;
+                }
+                var kind = char.ToLowerInvariant(text[end]);
+                var places = text[(at + 1)..end];
+                at = end;
+                if (kind == '%')
+                {
+                    written.Append('%');
+                    continue;
+                }
+                if (kind is 'r' or 'q')
+                {
+                    written.Append(kind == 'r' ? '\n' : '"');
+                    continue;
+                }
                 if (!rest.TryDequeue(out var value)) continue;
                 written.Append(kind switch
                 {
@@ -147,25 +182,36 @@ internal sealed partial class FalloutReferenceScripts
             FalloutDestructible.Read(records, form)?.Health ?? 0;
     }
 
-    private static byte[] FormBytes(uint raw) { var bytes = new byte[4]; BinaryPrimitives.WriteUInt32LittleEndian(bytes, raw); return bytes; }
+    private static byte[] FormBytes(uint raw)
+    {
+        var bytes = new byte[4];
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes, raw);
+        return bytes;
+    }
 
     private FalloutScriptFunction? HelperFunction(string name, string operation, HelperCall call, Func<FalloutScriptFunction?> original)
     {
         const FalloutScriptArgumentKind Value = FalloutScriptArgumentKind.Value, Number = FalloutScriptArgumentKind.Number, Text = FalloutScriptArgumentKind.SourceString,
             MaybeValue = FalloutScriptArgumentKind.OptionalValue, Maybe = FalloutScriptArgumentKind.OptionalNumber, Name = FalloutScriptArgumentKind.Identifier;
-        var dot = name.LastIndexOf('.'); var player = records.RuntimeFormKey(0x14);
+        var dot = name.LastIndexOf('.');
+        var player = records.RuntimeFormKey(0x14);
         // A variable of that name is the script's own word.
         if (dot < 0 && call.Caller is null && call.Bindings.HasVariable(name)) return null;
 
         FalloutScriptFunction Asks(FalloutScriptArgumentKind[] kinds, Func<IReadOnlyList<FalloutScriptArgument>, double> answer) => new(kinds, answer) { ReadOnly = true };
         FalloutScriptFunction Finds(FalloutScriptArgumentKind[] kinds, Func<IReadOnlyList<FalloutScriptArgument>, FalloutFormKey?> answer) =>
             FalloutScriptFunction.Typed(kinds, arguments => FalloutScriptValue.Form(answer(arguments) is { } form ? records.RuntimeFormId(form) : 0), readOnly: true);
-        FalloutScriptFunction Does(FalloutScriptArgumentKind[] kinds, Action<IReadOnlyList<FalloutScriptArgument>> deed) => new(kinds, arguments => { deed(arguments); return 1; });
+        FalloutScriptFunction Does(FalloutScriptArgumentKind[] kinds, Action<IReadOnlyList<FalloutScriptArgument>> deed) => new(kinds, arguments =>
+        {
+            deed(arguments);
+            return 1;
+        });
         FalloutScriptFunction Lists(FalloutScriptArgumentKind[] kinds, Func<IReadOnlyList<FalloutScriptArgument>, IEnumerable<FalloutScriptValue>> answer) =>
             FalloutScriptFunction.Typed(kinds, arguments => List(answer(arguments)));
         FalloutScriptValue List(IEnumerable<FalloutScriptValue> entries)
         {
-            var arrays = world.ScriptValues.Arrays; var made = arrays.Construct("array");
+            var arrays = world.ScriptValues.Arrays;
+            var made = arrays.Construct("array");
             foreach (var entry in entries) arrays.Append(made, entry);
             return made;
         }
@@ -174,11 +220,17 @@ internal sealed partial class FalloutReferenceScripts
         // Whoever or whatever stands before the dot, and else who the script belongs to. It may be anything that has a number.
         FalloutFormKey Target()
         {
-            if (call.Caller is { } caller) { FalloutScriptFunction.RequireReference(caller); return caller.FormKey(records); }
+            if (call.Caller is { } caller)
+            {
+                FalloutScriptFunction.RequireReference(caller);
+                return caller.FormKey(records);
+            }
             if (dot < 0) return call.Source;
-            var who = name[..dot]; if (FalloutScriptBindings.IsPlayer(who)) return player;
+            var who = name[..dot];
+            if (FalloutScriptBindings.IsPlayer(who)) return player;
             if (call.Bindings.TryForm(who) is { } form) return form.FormKey;
-            var held = call.Read(who); return held == 0 ? throw new FalloutScriptNoReferenceException(who) : records.RuntimeFormKey(checked((uint)held));
+            var held = call.Read(who);
+            return held == 0 ? throw new FalloutScriptNoReferenceException(who) : records.RuntimeFormKey(checked((uint)held));
         }
         FalloutFormKey? Key(IReadOnlyList<FalloutScriptArgument> arguments, int index) => index >= arguments.Count || arguments[index].Value.Number == 0 ? null :
             arguments[index].Value.Kind == FalloutScriptValueKind.Number ? records.RuntimeFormKey(checked((uint)arguments[index].Number)) : arguments[index].Value.FormKey(records);
@@ -203,15 +255,19 @@ internal sealed partial class FalloutReferenceScripts
         {
             var before = Stored("switch", operation);
             if (arguments.Count == 0) return before;
-            Store("switch", operation, arguments[^1].Value.Kind == FalloutScriptValueKind.String ? 1 : arguments[^1].Number); Diverges(call.Source, operation, without); return before;
+            Store("switch", operation, arguments[^1].Value.Kind == FalloutScriptValueKind.String ? 1 : arguments[^1].Number);
+            Diverges(call.Source, operation, without);
+            return before;
         });
         FalloutReferencePlacement Place(FalloutFormKey who) => world.SpatialPlacement(who, Conditions.PlayerPlacement?.Invoke(), Conditions.UnitsToMetres());
         FalloutFormKey? Land(FalloutFormKey cell) => FalloutCellSceneReader.ReadDefinition(records, cell).Worldspace;
         double Apart(FalloutFormKey from, FalloutFormKey to, int axes)
         {
-            var here = Place(from); var there = Place(to);
+            var here = Place(from);
+            var there = Place(to);
             if (here.Cell != there.Cell && (Land(here.Cell) is not { } land || land != Land(there.Cell))) return Unreachable;
-            var sum = 0d; for (var axis = 0; axis < axes; axis++) sum += Math.Pow(here.Position[axis] - (double)there.Position[axis], 2);
+            var sum = 0d;
+            for (var axis = 0; axis < axes; axis++) sum += Math.Pow(here.Position[axis] - (double)there.Position[axis], 2);
             return Math.Sqrt(sum);
         }
         // How much of somebody is under the water that lies in their cell, from none to all.
@@ -221,8 +277,16 @@ internal sealed partial class FalloutReferenceScripts
             return FalloutWaterLook.InCell(records, FalloutCellSceneReader.ReadDefinition(records, at.Cell)) is { } water ? Math.Clamp((water.Height - at.Position[2]) / BodyHeight, 0, 1) : 0;
         }
         // A carried thing and who carries it.
-        (FalloutFormKey Who, FalloutFormKey Item) Carried() { var item = Target(); return (_carriers.GetValueOrDefault(item, player), item); }
-        FalloutFormKey? Carry(FalloutFormKey who, FalloutFormKey? item) { if (item is { } known) _carriers[known] = who; return item; }
+        (FalloutFormKey Who, FalloutFormKey Item) Carried()
+        {
+            var item = Target();
+            return (_carriers.GetValueOrDefault(item, player), item);
+        }
+        FalloutFormKey? Carry(FalloutFormKey who, FalloutFormKey? item)
+        {
+            if (item is { } known) _carriers[known] = who;
+            return item;
+        }
         double Condition(FalloutFormKey who, FalloutFormKey item) => Things().Inventory(who).Item(item) is { } held ? FalloutWeaponCondition.SelectedCondition(held) : 0;
         ReadOnlySpan<byte> Field(FalloutFormKey form, string signature) => records.GetEffective(form).ReadSubrecords().FirstOrDefault(field => field.Signature == signature).Data.Span;
         FalloutWeaponModification? Modification(IReadOnlyList<FalloutScriptArgument> arguments) => Key(arguments, 1) is { } weapon && records.GetEffective(Basis(weapon)).Signature == "WEAP"
@@ -289,7 +353,8 @@ internal sealed partial class FalloutReferenceScripts
             case "getperkflag":
                 return Asks([Value, Number], arguments =>
                 {
-                    var data = Field(Need(arguments, 0), "DATA"); if (records.GetEffective(Need(arguments, 0)).Signature != "PERK") throw new InvalidDataException("GetPerkFlag needs a perk.");
+                    var data = Field(Need(arguments, 0), "DATA");
+                    if (records.GetEffective(Need(arguments, 0)).Signature != "PERK") throw new InvalidDataException("GetPerkFlag needs a perk.");
                     var index = arguments[1].Number switch { 0 => 0, 1 => 3, 2 => 4, _ => throw new InvalidDataException("A perk has no such flag.") };
                     return index < data.Length && data[index] != 0 ? 1 : 0;
                 });
@@ -307,13 +372,15 @@ internal sealed partial class FalloutReferenceScripts
             case "setobjecteffect":
                 return Does([Value, Value], arguments =>
                 {
-                    var item = Basis(Need(arguments, 0)); if (records.GetEffective(item).Signature is not ("WEAP" or "ARMO")) throw new InvalidDataException("Only weapons and armour carry an effect.");
+                    var item = Basis(Need(arguments, 0));
+                    if (records.GetEffective(item).Signature is not ("WEAP" or "ARMO")) throw new InvalidDataException("Only weapons and armour carry an effect.");
                     records.ChangeField(item, "EITM", Key(arguments, 1) is { } effect ? FormBytes(records.OwnFormId(item, effect)) : null);
                 });
             case "setexplosiontraitform":
                 return Does([Value, Number, MaybeValue], arguments =>
                 {
-                    var blast = Need(arguments, 0); if (records.GetEffective(blast).Signature != "EXPL") throw new InvalidDataException("SetExplosionTraitForm needs an explosion.");
+                    var blast = Need(arguments, 0);
+                    if (records.GetEffective(blast).Signature != "EXPL") throw new InvalidDataException("SetExplosionTraitForm needs an explosion.");
                     // Its two sounds, the marks it leaves, its effect and what it does to the picture. Its light and the thing it leaves behind stay.
                     (string Field, int At, string[] Kinds)? trait = arguments[1].Number switch
                     {
@@ -324,35 +391,52 @@ internal sealed partial class FalloutReferenceScripts
                         6 => ("MNAM", 0, ["IMAD"]),
                         _ => null,
                     };
-                    if (trait is not var (field, at, kinds)) { Diverges(call.Source, operation, $"leaves trait {arguments[1].Number} of the explosion as it is"); return; }
+                    if (trait is not var (field, at, kinds))
+                    {
+                        Diverges(call.Source, operation, $"leaves trait {arguments[1].Number} of the explosion as it is");
+                        return;
+                    }
                     // Naming nothing, or a thing of another kind, takes it away. A name that stands for nothing changes nothing.
-                    var form = Key(arguments, 2); if (form is null && arguments.Count > 2) return;
+                    var form = Key(arguments, 2);
+                    if (form is null && arguments.Count > 2) return;
                     if (form is { } named && !kinds.Contains(records.GetEffective(Basis(named)).Signature)) form = null;
                     var id = form is { } kept ? FormBytes(records.OwnFormId(blast, Basis(kept))) : null;
-                    if (field == "DATA") { var data = Field(blast, "DATA").ToArray(); (id ?? new byte[4]).CopyTo(data, at); id = data; }
+                    if (field == "DATA")
+                    {
+                        var data = Field(blast, "DATA").ToArray();
+                        (id ?? new byte[4]).CopyTo(data, at);
+                        id = data;
+                    }
                     records.ChangeField(blast, field, id);
                 });
             case "setpackagetargetreference":
                 return Does([Value, Value], arguments =>
                 {
-                    var package = Need(arguments, 0); if (records.GetEffective(package).Signature != "PACK") throw new InvalidDataException("SetPackageTargetReference needs a package.");
+                    var package = Need(arguments, 0);
+                    if (records.GetEffective(package).Signature != "PACK") throw new InvalidDataException("SetPackageTargetReference needs a package.");
                     byte[] target = Field(package, "PTDT") is { Length: >= 12 } old ? old.ToArray() : new byte[16];
-                    BinaryPrimitives.WriteInt32LittleEndian(target, 0); FormBytes(records.OwnFormId(package, Need(arguments, 1))).CopyTo(target, 4); records.ChangeField(package, "PTDT", target);
+                    BinaryPrimitives.WriteInt32LittleEndian(target, 0);
+                    FormBytes(records.OwnFormId(package, Need(arguments, 1))).CopyTo(target, 4);
+                    records.ChangeField(package, "PTDT", target);
                 });
 
             case "actorhasbaseflag":
                 return Asks([Number], arguments =>
                 {
-                    var who = Target(); if (!IsPlacedActor(who)) return 0;
-                    var kind = records.GetEffective(Basis(who)); if (who != player) kind = FalloutActorTemplateOwner.Resolve(records, kind, (ushort)FalloutActorTemplateGroup.BaseData, world.Get(who).Templates);
+                    var who = Target();
+                    if (!IsPlacedActor(who)) return 0;
+                    var kind = records.GetEffective(Basis(who));
+                    if (who != player) kind = FalloutActorTemplateOwner.Resolve(records, kind, (ushort)FalloutActorTemplateGroup.BaseData, world.Get(who).Templates);
                     var flags = BinaryPrimitives.ReadUInt32LittleEndian(kind.ReadSubrecords().Single(field => field.Signature == "ACBS").Data.Span);
                     return arguments[0].Number is >= 0 and < 32 && (flags & 1u << (int)arguments[0].Number) != 0 ? 1 : 0;
                 });
             case "getcreaturetype":
                 return Asks([], _ =>
                 {
-                    var who = Target(); if (who == player || records.GetEffective(who).Signature != "ACRE") return -1;
-                    var actor = world.Get(who); var kind = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(actor.Base), 1, actor.Templates);
+                    var who = Target();
+                    if (who == player || records.GetEffective(who).Signature != "ACRE") return -1;
+                    var actor = world.Get(who);
+                    var kind = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(actor.Base), 1, actor.Templates);
                     return kind.ReadSubrecords().Single(field => field.Signature == "DATA").Data.Span[0];
                 });
             case "isowned":
@@ -365,7 +449,10 @@ internal sealed partial class FalloutReferenceScripts
             case "getavmod":
                 return Asks([Name, Number], arguments =>
                 {
-                    var who = Target(); var value = arguments[0].Identifier!; var basis = Actor(who, value, FalloutActorValueRead.Base); var lasting = Actor(who, value, FalloutActorValueRead.Permanent);
+                    var who = Target();
+                    var value = arguments[0].Identifier!;
+                    var basis = Actor(who, value, FalloutActorValueRead.Base);
+                    var lasting = Actor(who, value, FalloutActorValueRead.Permanent);
                     var now = Actor(who, value, FalloutActorValueRead.Current);
                     return arguments[1].Number switch
                     {
@@ -378,7 +465,8 @@ internal sealed partial class FalloutReferenceScripts
             case "setspeedmult":
                 return Does([Number], arguments =>
                 {
-                    var who = Target(); if (who != player && !world.IsPerson(who)) return;
+                    var who = Target();
+                    if (who != player && !world.IsPerson(who)) return;
                     (host.ChangeActorValue ?? world.ChangeActorValue)(who, "speedmult", "forceactorvalue", arguments[0].Number);
                 });
             case "addspellns": return Does([Value], arguments => world.GrantSpell(Target(), Need(arguments, 0), true));
@@ -388,7 +476,12 @@ internal sealed partial class FalloutReferenceScripts
             case "getdistance3d": return Asks([Value], arguments => Apart(Target(), Need(arguments, 0), 3));
             case "getparentcell": return Finds([], _ => Place(Target()).Cell);
             case "getparentworldspace": return Finds([], _ => Land(Place(Target()).Cell));
-            case "movetoeditorposition": return Does([], _ => { var who = Target(); world.MoveTo(who, world.EditorPlacement(who)); });
+            case "movetoeditorposition":
+                return Does([], _ =>
+            {
+                var who = Target();
+                world.MoveTo(who, world.EditorPlacement(who));
+            });
             case "getwaterimmersionperc": return Asks([], _ => Immersion(Target()));
             case "isinwater": return Asks([], _ => Immersion(Target()) > 0 ? 1 : 0);
             case "donnerreedkuruparty": return Does([Number], arguments => world.SetScriptFact(FalloutScriptFactKind.NotEdible, Target(), arguments[0].Number != 0 ? 1 : 0));
@@ -396,7 +489,8 @@ internal sealed partial class FalloutReferenceScripts
             case "setcombatdisabled":
                 return Does([Number], arguments =>
                 {
-                    var who = Target(); if (!IsPlacedActor(who)) return;
+                    var who = Target();
+                    if (!IsPlacedActor(who)) return;
                     world.SetScriptFact(FalloutScriptFactKind.CombatDisabled, who, arguments[0].Number != 0 ? 1 : 0);
                     if (arguments[0].Number != 0 && who != player && world.Get(who).Engagement is not null) world.StopCombat(who);
                 });
@@ -404,7 +498,8 @@ internal sealed partial class FalloutReferenceScripts
             case "getcellimagespace":
                 return Finds([Value], arguments =>
                 {
-                    var cell = Need(arguments, 0); if (world.ScriptFact(FalloutScriptFactKind.CellImageSpace, cell)?.Form is { } changed) return changed;
+                    var cell = Need(arguments, 0);
+                    if (world.ScriptFact(FalloutScriptFactKind.CellImageSpace, cell)?.Form is { } changed) return changed;
                     return Field(cell, "XCIM") is { Length: 4 } own ? records.GetEffective(cell).Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(own)) : null;
                 });
             case "enablenavmeshalt" or "disablenavmeshalt":
@@ -413,14 +508,21 @@ internal sealed partial class FalloutReferenceScripts
             case "haseffectshader": return Asks([Value], arguments => Ask(Target(), Need(arguments, 0)));
             case "showsleepwaitmenu": return Does([Number, Maybe], arguments => Do(operation, call.Source, [], arguments[0].Number));
             case "stopidle": return Does([], _ => Do(operation, Target(), []));
-            case "update3d": return Does([], _ => { if (Target() is var who && who != player) Do("redraw", who, []); });
+            case "update3d":
+                return Does([], _ =>
+            {
+                if (Target() is var who && who != player) Do("redraw", who, []);
+            });
             // Which kind of movement, and one of that kind. Only attacks and their heavy ones are told apart here.
             case "isanimplayingex": return Asks([Number, Maybe, Maybe], arguments => Ask(Target(), null, arguments[0].Number * 1000 + At(arguments, 1)));
 
             case "additemalt":
                 return Does([Value, Number, Maybe, Maybe], arguments =>
                 {
-                    var who = Target(); var item = Need(arguments, 0); var count = (int)Math.Clamp(Math.Truncate(arguments[1].Number), 0, int.MaxValue); if (count == 0) return;
+                    var who = Target();
+                    var item = Need(arguments, 0);
+                    var count = (int)Math.Clamp(Math.Truncate(arguments[1].Number), 0, int.MaxValue);
+                    if (count == 0) return;
                     Things().Execute(new(FalloutInventoryCommandKind.Add, who, Item: item, Count: count, Condition: arguments.Count > 2 ? (float)Math.Clamp(arguments[2].Number / 100, 0, 1) : null));
                     if (At(arguments, 3) != 0) Things().Execute(new(FalloutInventoryCommandKind.Equip, who, Item: item));
                 });
@@ -439,7 +541,8 @@ internal sealed partial class FalloutReferenceScripts
             case "getcurrentammo":
                 return Finds([], _ =>
                 {
-                    var who = Target(); if (Things().EquippedObject(who, 5) is not { } weapon || Things().Inventory(who) is var own && own.Item(weapon) is null) return null;
+                    var who = Target();
+                    if (Things().EquippedObject(who, 5) is not { } weapon || Things().Inventory(who) is var own && own.Item(weapon) is null) return null;
                     if (own.SelectedWeapon(weapon).Extra.Magazine is { } loaded) return loaded.Ammunition;
                     if (Field(weapon, "NAM0") is not { Length: 4 } field || records.GetEffective(weapon).Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(field)) is not { } ammunition) return null;
                     if (records.GetEffective(ammunition).Signature != "FLST") return ammunition;
@@ -450,7 +553,8 @@ internal sealed partial class FalloutReferenceScripts
             case "getcalculatedweapondamage":
                 return Asks([], _ =>
                 {
-                    var (who, weapon) = Carried(); if (records.GetEffective(weapon).Signature != "WEAP") return 0;
+                    var (who, weapon) = Carried();
+                    if (records.GetEffective(weapon).Signature != "WEAP") return 0;
                     return new FalloutWeaponDamageResolver(records, Things().Inventory(who), index => index < 0 ? 0 : (float)Actor(who, FalloutConditionRuntime.ActorValueName((uint)index), FalloutActorValueRead.Current),
                         () => []).Resolve(weapon, BinaryPrimitives.ReadInt16LittleEndian(Field(weapon, "DATA")[12..])).Amount;
                 });
@@ -459,12 +563,21 @@ internal sealed partial class FalloutReferenceScripts
                 {
                     if (arguments.Count != 0) return Key(arguments, 0) is null || !IsPlacedActor(Target()) ? 0 :
                         (original() ?? throw new NotSupportedException("isequipped has no owner in this game.")).Invoke(arguments);
-                    var (who, held) = Carried(); return Things().IsEquipped(who, held) ? 1 : 0;
+                    var (who, held) = Carried();
+                    return Things().IsEquipped(who, held) ? 1 : 0;
                 });
             case "equipme" or "unequipme":
-                return Does([Maybe, Maybe], _ => { var (who, item) = Carried(); Things().Execute(new(operation == "equipme" ? FalloutInventoryCommandKind.Equip : FalloutInventoryCommandKind.Unequip, who, Item: item)); });
+                return Does([Maybe, Maybe], _ =>
+                {
+                    var (who, item) = Carried();
+                    Things().Execute(new(operation == "equipme" ? FalloutInventoryCommandKind.Equip : FalloutInventoryCommandKind.Unequip, who, Item: item));
+                });
             case "removemeiralt":
-                return Does([Maybe, Maybe], _ => { var (who, item) = Carried(); if (Things().ItemCount(who, item) > 0) Things().Execute(new(FalloutInventoryCommandKind.Remove, who, Item: item, Count: 1)); });
+                return Does([Maybe, Maybe], _ =>
+                {
+                    var (who, item) = Carried();
+                    if (Things().ItemCount(who, item) > 0) Things().Execute(new(FalloutInventoryCommandKind.Remove, who, Item: item, Count: 1));
+                });
 
             case "scriptwait": return Does([Maybe], _ => Diverges(call.Source, operation, "goes on at once instead of waiting"));
             // Whether the program may use all the memory there is.

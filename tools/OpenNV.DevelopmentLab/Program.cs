@@ -157,7 +157,11 @@ if (args[0] is "classic-resource" or "classic-text")
     foreach (var path in args[2..])
     {
         var bytes = classic.Read(path, out _);
-        if (args[0] == "classic-text") { Console.WriteLine(System.Text.Encoding.Latin1.GetString(bytes)); continue; }
+        if (args[0] == "classic-text")
+        {
+            Console.WriteLine(System.Text.Encoding.Latin1.GetString(bytes));
+            continue;
+        }
         Console.WriteLine(JsonSerializer.Serialize(new
         {
             path,
@@ -209,7 +213,10 @@ if (args[0] == "classic-frm")
                 Console.WriteLine(JsonSerializer.Serialize(new { path, direction, first.Width, first.Height, first.FramesPerDirection, allFrames = true }));
             }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException or OverflowException)
-            { classicFrameFailures++; Console.WriteLine(JsonSerializer.Serialize(new { path, direction, error = error.Message })); }
+            {
+                classicFrameFailures++;
+                Console.WriteLine(JsonSerializer.Serialize(new { path, direction, error = error.Message }));
+            }
         }
     }
     return classicFrameFailures == 0 ? 0 : 1;

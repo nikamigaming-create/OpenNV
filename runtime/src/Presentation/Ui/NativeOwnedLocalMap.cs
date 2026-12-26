@@ -80,10 +80,12 @@ internal sealed partial class NativeOwnedLocalMap(World3D world, Vector3 player,
         if (!view.Initialized)
         {
             view.Magnification = Math.Clamp(1, source.MinimumZoom, source.MaximumZoom);
-            view.Center = source.Player; view.Initialized = true;
+            view.Center = source.Player;
+            view.Initialized = true;
         }
         view.Magnification = Math.Clamp(view.Magnification, source.MinimumZoom, source.MaximumZoom);
-        ClipContents = true; MouseFilter = MouseFilterEnum.Stop;
+        ClipContents = true;
+        MouseFilter = MouseFilterEnum.Stop;
         SetMeta("opennv_local_map_unbound", "native-map-shader,vertical-camera-coverage,ceiling-culling,secret-geometry,fog-exploration,marker-selection");
         _viewport = new()
         {
@@ -123,7 +125,8 @@ internal sealed partial class NativeOwnedLocalMap(World3D world, Vector3 player,
                 COLOR = vec4(map_tint.rgb * luminance, map_tint.a);
             }
             """ }) });
-        material.SetShaderParameter("map_tint", color); _image.Material = material;
+        material.SetShaderParameter("map_tint", color);
+        _image.Material = material;
         AddChild(_image);
         var menu = FalloutMenuXml.Expand(FalloutMenuXml.Read("menus/main/map_menu.xml"));
         var template = menu.Descendants("template").Single(tile => (string?)tile.Attribute("name") == "MapMarkerTemplate").Elements().Single();
@@ -134,12 +137,15 @@ internal sealed partial class NativeOwnedLocalMap(World3D world, Vector3 player,
         {
             var normalized = (door.Position - source.Bounds.Position) / source.Bounds.Size;
             if (normalized.X is < 0 or > 1 || normalized.Y is < 0 or > 1) continue;
-            var tile = new XElement(template); _parent.Add(tile);
+            var tile = new XElement(template);
+            _parent.Add(tile);
             _tiles.SetFilename(tile, "Interface/Icons/Local Map/icon_local_door.dds");
-            _tiles.Bind(tile, "_x", normalized.X); _tiles.Bind(tile, "_y", 1 - normalized.Y);
+            _tiles.Bind(tile, "_x", normalized.X);
+            _tiles.Bind(tile, "_y", 1 - normalized.Y);
             _tiles.Bind(tile, "_selected", 0);
         }
-        _overlay = new(_tiles) { MouseFilter = MouseFilterEnum.Ignore }; AddChild(_overlay);
+        _overlay = new(_tiles) { MouseFilter = MouseFilterEnum.Ignore };
+        AddChild(_overlay);
         _arrow = new()
         {
             // Native rotates the sampled cursor art by the opposite sign;
@@ -150,7 +156,9 @@ internal sealed partial class NativeOwnedLocalMap(World3D world, Vector3 player,
             StretchMode = TextureRect.StretchModeEnum.Scale,
             MouseFilter = MouseFilterEnum.Ignore
         };
-        AddChild(_arrow); Resized += UpdateProjection; UpdateProjection();
+        AddChild(_arrow);
+        Resized += UpdateProjection;
+        UpdateProjection();
     }
 
     private void UpdateProjection()
@@ -168,19 +176,25 @@ internal sealed partial class NativeOwnedLocalMap(World3D world, Vector3 player,
         _camera.Size = Size.Y / scale * source.UnitsToMetres;
         _viewport.Size = new(Math.Max(1, (int)MathF.Ceiling(Size.X)), Math.Max(1, (int)MathF.Ceiling(Size.Y)));
         var visible = new Rect2(pan, Vector2.One * CanvasSize).Intersection(new(Vector2.Zero, Size));
-        _image.Visible = visible.HasArea(); _image.Position = visible.Position; _image.Size = visible.Size;
+        _image.Visible = visible.HasArea();
+        _image.Position = visible.Position;
+        _image.Size = visible.Size;
         _image.Texture = NativeHold.Keep(new AtlasTexture { Atlas = _viewport.GetTexture(), Region = visible });
-        _tiles.Bind(_parent, "x", pan.X); _tiles.Bind(_parent, "y", pan.Y);
-        _tiles.Bind(_parent, "width", CanvasSize); _tiles.Bind(_parent, "height", CanvasSize);
+        _tiles.Bind(_parent, "x", pan.X);
+        _tiles.Bind(_parent, "y", pan.Y);
+        _tiles.Bind(_parent, "width", CanvasSize);
+        _tiles.Bind(_parent, "height", CanvasSize);
         var zoom = (view.Magnification - source.MinimumZoom) / (source.MaximumZoom - source.MinimumZoom);
         _tiles.Bind(_parent, "user0", Mathf.Lerp(source.MarkerMinimum, source.MarkerMaximum, zoom));
-        _overlay.Size = Size; _overlay.QueueRedraw();
+        _overlay.Size = Size;
+        _overlay.QueueRedraw();
         var width = Mathf.Lerp(source.CursorMinimum, source.CursorMaximum, zoom);
         var arrowSize = new Vector2(width, width * 1.28f);
         var texture = NativeOwnedMediaLoader.LoadTexture("textures/interface/icons/misc/glow_cursor.dds");
         var sample = NativeUiImage.Sample(new(Vector2.Zero, arrowSize), new(Vector2.Zero, texture.GetSize()), width * 3.5f, Vector2.Zero);
         _arrow.Texture = sample is { } region ? NativeHold.Keep(new AtlasTexture { Atlas = texture, Region = region.Source }) : null;
-        _arrow.Size = arrowSize; _arrow.PivotOffset = arrowSize / 2;
+        _arrow.Size = arrowSize;
+        _arrow.PivotOffset = arrowSize / 2;
         var playerPoint = (source.Player - view.Center) * scale;
         _arrow.Position = Size / 2 + new Vector2(playerPoint.X, -playerPoint.Y) - arrowSize / 2;
     }
@@ -204,7 +218,9 @@ internal sealed partial class NativeOwnedLocalMap(World3D world, Vector3 player,
         else if (input is InputEventMouseMotion motion && _dragging)
         {
             var delta = motion.Relative * source.Bounds.Size.Y / CanvasSize;
-            view.Center -= new Vector2(delta.X, -delta.Y); UpdateProjection(); AcceptEvent();
+            view.Center -= new Vector2(delta.X, -delta.Y);
+            UpdateProjection();
+            AcceptEvent();
         }
     }
 }

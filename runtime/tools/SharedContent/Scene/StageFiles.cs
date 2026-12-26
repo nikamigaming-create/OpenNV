@@ -8,7 +8,7 @@ namespace OpenNV.Runtime.Tools.SharedContent;
 internal sealed class StageFiles(string folder, ClassicOwnedWorldAssets assets)
 {
     private readonly string _folder = folder.Replace('\\', '/').TrimEnd('/') + "/";
-    private readonly Dictionary<string, SharedInput> _known = [];
+    private readonly Dictionary<string, string> _hashes = [];
 
     /// <summary>The path that the game itself knows a file by, or nothing where the file is not from there. An archive's file is given as "archive::path".</summary>
     internal string? Inside(string source)
@@ -21,8 +21,7 @@ internal sealed class StageFiles(string folder, ClassicOwnedWorldAssets assets)
 
     internal void Note(SharedPart part, string path)
     {
-        if (!_known.TryGetValue(path, out var input))
-            _known[path] = input = new(SharedStore.Stage, path, Convert.ToHexStringLower(SHA256.HashData(assets.Read(path))));
-        part.MadeFrom(input);
+        if (!_hashes.TryGetValue(path, out var hash)) _hashes[path] = hash = Convert.ToHexStringLower(SHA256.HashData(assets.Read(path)));
+        part.MadeFrom(SharedStore.Stage, path, hash);
     }
 }

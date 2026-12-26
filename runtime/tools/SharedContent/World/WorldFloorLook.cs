@@ -111,7 +111,7 @@ internal sealed partial class WorldFloorLook
     private string Ours(string name)
     {
         name = Path.ChangeExtension(name, null);
-        _part.ReadRepository(SharedContentHost.Repository, SharedModels.InRepository(name));
+        _part.ReadRepository(SharedContentHost.Repository, SharedModels.InRepository($"{name}.glb"));
         return _part.Model(name);
     }
 

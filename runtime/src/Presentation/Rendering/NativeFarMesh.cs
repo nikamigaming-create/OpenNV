@@ -27,7 +27,8 @@ internal static class NativeFarMesh
         var mesh = NativeHold.Keep(new ArrayMesh());
         foreach (var kind in parts.ToLookup(part => paint(part.Surface.Look.Paint)).OrderBy(kind => kind.First().Surface.Look.Paint))
         {
-            using var arrays = Arrays([.. kind]); using var coarser = grown ? NativeUnseenDetail.Of(arrays) : null;
+            using var arrays = Arrays([.. kind]);
+            using var coarser = grown ? NativeUnseenDetail.Of(arrays) : null;
             mesh.AddTriangles(arrays, Format, coarser: coarser);
             mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, kind.Key);
         }
@@ -39,7 +40,8 @@ internal static class NativeFarMesh
 
     private static Godot.Collections.Array Arrays(Part[] parts)
     {
-        var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = parts.SelectMany(part => Placed(part.Surface)).ToArray();
         arrays[(int)Mesh.ArrayType.Normal] = parts.SelectMany(part => Turned(part.Surface, part.Surface.Normals)).ToArray();
         arrays[(int)Mesh.ArrayType.Tangent] = parts.SelectMany(part => Tangents(part.Surface)).ToArray();
@@ -89,7 +91,8 @@ internal static class NativeFarMesh
 
     private static int[] Faces(IReadOnlyList<Part> parts, bool thinned = false)
     {
-        var faces = new List<int>(); var first = 0;
+        var faces = new List<int>();
+        var first = 0;
         foreach (var surface in parts.Select(part => part.Surface))
         {
             var step = thinned && surface.Look.Cut != 0 ? 6 : 3;

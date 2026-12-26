@@ -45,7 +45,9 @@ public partial class RuntimeCoordinator
             var records = _nativePluginStack ?? throw new InvalidOperationException("Campaign has no winning source stack.");
             if (!ReferenceEquals(records, _campaignGoalStack))
             {
-                _campaignGoalStack = records; _campaignTargets.Clear(); _campaignPortals = null;
+                _campaignGoalStack = records;
+                _campaignTargets.Clear();
+                _campaignPortals = null;
             }
             var questSnapshots = driver!.Quests.Capture();
             var hasActiveObjective = questSnapshots.Any(quest => quest.Active && !quest.Completed &&

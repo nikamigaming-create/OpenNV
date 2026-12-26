@@ -35,7 +35,8 @@ internal sealed partial class NativeLockpickMenu : Control
         var uiWidth = display.X > display.Y ? display.X / display.Y * 960 : 1280;
         var scale = uiWidth / display.X;
         var tiles = new NativeOwnedMenuTree(root) { Screen = new(uiWidth, display.Y * scale) };
-        var meter = Tile("LPM_DetectMeter"); var arrow = Tile("LPM_DetectArrow");
+        var meter = Tile("LPM_DetectMeter");
+        var arrow = Tile("LPM_DetectArrow");
         if ((int?)meter.Element("id") != 14 || (int?)arrow.Element("id") != 15 ||
             (int?)Tile("LPM_DetectArea").Element("id") != 13)
             throw new NotSupportedException("The winning lockpick input tile identities differ from the admitted owner.");
@@ -47,35 +48,52 @@ internal sealed partial class NativeLockpickMenu : Control
     {
         try
         {
-            _session = session; _closed = closed; _failed = failed;
+            _session = session;
+            _closed = closed;
+            _failed = failed;
             ProcessMode = ProcessModeEnum.Always;
             SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
             var background = new ColorRect { Color = new(0, 0, 0, .95f), MouseFilter = MouseFilterEnum.Stop };
-            background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); AddChild(background);
-            background.GuiInput += input => { if (Pointed && input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) _held = true; };
+            background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            AddChild(background);
+            background.GuiInput += input =>
+            {
+                if (Pointed && input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) _held = true;
+            };
             _models = models;
             if (models is not null)
             {
-                AddChild(models); models.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+                AddChild(models);
+                models.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
                 models.Publish(session.Position, session.Width, session.CylinderAngle);
             }
             var panel = new VBoxContainer { Position = new(80, 80), Size = new(640, 240) };
             AddChild(panel);
             panel.AddChild(new Label { Text = $"Pick lock — Force chance {session.Chance}%" });
             panel.AddChild(_help = new Label());
-            _status = new Label(); panel.AddChild(_status);
+            _status = new Label();
+            panel.AddChild(_status);
             var force = new Button { Text = "Force [F]" };
             var cancel = new Button { Text = "Exit [E / Esc]" };
-            panel.AddChild(force); panel.AddChild(cancel);
-            force.Pressed += Force; cancel.Pressed += Cancel;
+            panel.AddChild(force);
+            panel.AddChild(cancel);
+            force.Pressed += Force;
+            cancel.Pressed += Cancel;
         }
-        catch { Free(); throw; }
+        catch
+        {
+            Free();
+            throw;
+        }
     }
 
     private void Force()
     {
         if (_retired || _session.Turning || _session.ManualPhase is 3 or 4) return;
-        try { if (!_session.Force()) Retire(false); }
+        try
+        {
+            if (!_session.Force()) Retire(false);
+        }
         catch (Exception error)
         {
             try { Retire(false); }
@@ -83,7 +101,11 @@ internal sealed partial class NativeLockpickMenu : Control
         }
     }
 
-    private void Cancel() { _session.Cancel(); Retire(false); }
+    private void Cancel()
+    {
+        _session.Cancel();
+        Retire(false);
+    }
 
     public override void _Ready()
     {
@@ -96,7 +118,10 @@ internal sealed partial class NativeLockpickMenu : Control
 
     public override void _ExitTree()
     {
-        try { if (_viewport is not null && GodotObject.IsInstanceValid(_viewport)) _viewport.SizeChanged -= Cancel; }
+        try
+        {
+            if (_viewport is not null && GodotObject.IsInstanceValid(_viewport)) _viewport.SizeChanged -= Cancel;
+        }
         finally { Cancel(); }
     }
 

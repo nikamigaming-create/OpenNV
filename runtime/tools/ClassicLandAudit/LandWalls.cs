@@ -19,8 +19,10 @@ internal static class LandWalls
 
     internal static IEnumerable<LandFinding> Faults(IEnumerable<LandThing> things, LandGround ground, Vector2 metres, Transform3D toSquare, LandShapes shapes)
     {
-        var built = things.Where(thing => thing.Built).ToArray(); var gaps = new Dictionary<(int, int), LandFinding>();
-        var fromNorth = new List<Hit>[Mathf.CeilToInt(metres.X / Step)]; var fromWest = new List<Hit>[Mathf.CeilToInt(metres.Y / Step)];
+        var built = things.Where(thing => thing.Built).ToArray();
+        var gaps = new Dictionary<(int, int), LandFinding>();
+        var fromNorth = new List<Hit>[Mathf.CeilToInt(metres.X / Step)];
+        var fromWest = new List<Hit>[Mathf.CeilToInt(metres.Y / Step)];
         for (var index = 0; index < built.Length; index++)
             foreach (var (from, to) in Cut(built[index], ground, toSquare, shapes))
             {
@@ -29,7 +31,8 @@ internal static class LandWalls
             }
         Search(fromNorth, (ray, depth, height) => new(ray, height, depth));
         Search(fromWest, (ray, depth, height) => new(depth, height, ray));
-        var square = new Rect2(Vector2.Zero, metres); return gaps.Values.Where(gap => square.HasPoint(new(gap.At.X, gap.At.Z)));
+        var square = new Rect2(Vector2.Zero, metres);
+        return gaps.Values.Where(gap => square.HasPoint(new(gap.At.X, gap.At.Z)));
 
         void Search(List<Hit>[] rays, Func<float, float, float, Vector3> spot)
         {
@@ -50,9 +53,11 @@ internal static class LandWalls
         // Seen aslant a gap looks wider than it is, so the narrowest view of it counts.
         void Note(Hit end, Hit other, Vector3 from, Vector3 to)
         {
-            var pair = (Math.Min(end.Thing, other.Thing), Math.Max(end.Thing, other.Thing)); var wide = from.DistanceTo(to) - Step;
+            var pair = (Math.Min(end.Thing, other.Thing), Math.Max(end.Thing, other.Thing));
+            var wide = from.DistanceTo(to) - Step;
             if (wide > Widest || gaps.TryGetValue(pair, out var known) && known.Metres <= wide) return;
-            var wall = built[end.Thing]; gaps[pair] = new("gap", wall.Place, wall.Name, wall.Model, (from + to) / 2, (to - from).Abs(), wide, $"{built[other.Thing].Name} {built[other.Thing].Model}".Trim());
+            var wall = built[end.Thing];
+            gaps[pair] = new("gap", wall.Place, wall.Name, wall.Model, (from + to) / 2, (to - from).Abs(), wide, $"{built[other.Thing].Name} {built[other.Thing].Model}".Trim());
         }
     }
 
@@ -73,7 +78,10 @@ internal static class LandWalls
     {
         foreach (var piece in thing.Pieces)
         {
-            var at = toSquare * piece.At; var middle = at * piece.Mesh.GetAabb().GetCenter(); var height = ground.HeightAt(middle.X, middle.Z) + High; if (float.IsNaN(height)) continue;
+            var at = toSquare * piece.At;
+            var middle = at * piece.Mesh.GetAabb().GetCenter();
+            var height = ground.HeightAt(middle.X, middle.Z) + High;
+            if (float.IsNaN(height)) continue;
             var corners = shapes.Corners(piece.Mesh);
             for (var corner = 0; corner + 2 < corners.Length; corner += 3)
             {

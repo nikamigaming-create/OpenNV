@@ -15,15 +15,31 @@ internal sealed partial class ClassicCountryLand : Node3D
 
     internal void Configure(ClassicCountryMap map, ClassicOwnedWorldAssets assets)
     {
-        Name = "ClassicCountryLand"; _map = map;
+        Name = "ClassicCountryLand";
+        _map = map;
         _ground = new ShaderMaterial { Shader = NativeHold.Keep(new Shader { Code = Program }) };
-        void Set(string name, Variant value) { _ground.SetShaderParameter(name, value); _look.Add((name, value)); }
+        void Set(string name, Variant value)
+        {
+            _ground.SetShaderParameter(name, value);
+            _look.Add((name, value));
+        }
         void Texture(string name, string path) => Set(name, assets.Texture("textures/landscape/" + path + ".dds"));
-        Texture("dirt", "dirtwasteland01"); Texture("dirt_n", "dirtwasteland01_n"); Texture("scrub", "scrubdirtcanyon01"); Texture("scrub_n", "scrubdirtcanyon01_n");
-        Texture("stony", "dirtpebblescanyon01"); Texture("stony_n", "dirtpebblescanyon01_n"); Texture("rock", "nv_rocks/nv_rockformations_01_d"); Texture("rock_n", "nv_rocks/nv_rockformations_01_n");
-        Texture("scree", "rockcanyonrubbledes01"); Texture("scree_n", "rockcanyonrubble01_n");
-        Texture("asphalt", "asphaltwasteland01"); Texture("asphalt_n", "asphaltwasteland01_n"); Texture("sand", "watersandnv01"); Texture("sand_n", "watersandnv01_n");
-        using var paint = Image.CreateFromData(map.Width, map.Height, false, Image.Format.Rgba8, map.Colours); paint.GenerateMipmaps();
+        Texture("dirt", "dirtwasteland01");
+        Texture("dirt_n", "dirtwasteland01_n");
+        Texture("scrub", "scrubdirtcanyon01");
+        Texture("scrub_n", "scrubdirtcanyon01_n");
+        Texture("stony", "dirtpebblescanyon01");
+        Texture("stony_n", "dirtpebblescanyon01_n");
+        Texture("rock", "nv_rocks/nv_rockformations_01_d");
+        Texture("rock_n", "nv_rocks/nv_rockformations_01_n");
+        Texture("scree", "rockcanyonrubbledes01");
+        Texture("scree_n", "rockcanyonrubble01_n");
+        Texture("asphalt", "asphaltwasteland01");
+        Texture("asphalt_n", "asphaltwasteland01_n");
+        Texture("sand", "watersandnv01");
+        Texture("sand_n", "watersandnv01_n");
+        using var paint = Image.CreateFromData(map.Width, map.Height, false, Image.Format.Rgba8, map.Colours);
+        paint.GenerateMipmaps();
         var marks = new byte[map.Width * map.Height * 4];
         for (var index = 0; index < map.Road.Length; index++)
         {
@@ -31,9 +47,12 @@ internal sealed partial class ClassicCountryLand : Node3D
             (marks[index * 4 + 2], marks[index * 4 + 3]) = ((byte)(map.Washes[index] * 255), (byte)Math.Clamp(128 + map.Hollow[index] * 12, 0, 255));
         }
         using var ways = Image.CreateFromData(map.Width, map.Height, false, Image.Format.Rgba8, marks);
-        Set("paint", NativeHold.Keep(ImageTexture.CreateFromImage(paint))); Set("marks", NativeHold.Keep(ImageTexture.CreateFromImage(ways)));
-        Set("extent", new Vector2(map.Width, map.Height)); Set("sea", ClassicCountryMap.Sea);
-        var water = NativeHold.Keep(new ShaderMaterial { Shader = NativeHold.Keep(new Shader { Code = SeaProgram }) }); water.SetShaderParameter("waves", assets.Texture("textures/landscape/watersandnv01_n.dds"));
+        Set("paint", NativeHold.Keep(ImageTexture.CreateFromImage(paint)));
+        Set("marks", NativeHold.Keep(ImageTexture.CreateFromImage(ways)));
+        Set("extent", new Vector2(map.Width, map.Height));
+        Set("sea", ClassicCountryMap.Sea);
+        var water = NativeHold.Keep(new ShaderMaterial { Shader = NativeHold.Keep(new Shader { Code = SeaProgram }) });
+        water.SetShaderParameter("waves", assets.Texture("textures/landscape/watersandnv01_n.dds"));
         var middle = ClassicCountryMap.Ground(new Vector2(map.Width, map.Height) / 2);
         AddChild(new MeshInstance3D { Name = "Sea", Mesh = NativeHold.Keep(new PlaneMesh { Size = Vector2.One * 14000, SubdivideDepth = 20, SubdivideWidth = 20 }), Position = new(middle.X, ClassicCountryMap.Sea, middle.Y), MaterialOverride = water, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Layers = ClassicWorldPreview.PresentationLayer });
         Lay(Vector2I.Zero, new Vector2I(map.Width, map.Height) / Cells);
@@ -62,8 +81,15 @@ internal sealed partial class ClassicCountryLand : Node3D
     /// <summary>Where a map lies on the land, the land lies a little lower.</summary>
     internal void Under(bool here, ClassicGorge? gorge = null)
     {
-        _ground.SetShaderParameter("gorge_on", here && gorge is not null); if (gorge is not null) { _ground.SetShaderParameter("gorge", gorge.Mask); _ground.SetShaderParameter("gorge_origin", ClassicGorge.Origin); _ground.SetShaderParameter("gorge_width", ClassicGorge.MaskWidth); }
-        _ground.SetShaderParameter("here_on", here); _ground.SetShaderParameter("here_middle", new Vector2(ClassicCountry.Middle.X, ClassicCountry.Middle.Z));
+        _ground.SetShaderParameter("gorge_on", here && gorge is not null);
+        if (gorge is not null)
+        {
+            _ground.SetShaderParameter("gorge", gorge.Mask);
+            _ground.SetShaderParameter("gorge_origin", ClassicGorge.Origin);
+            _ground.SetShaderParameter("gorge_width", ClassicGorge.MaskWidth);
+        }
+        _ground.SetShaderParameter("here_on", here);
+        _ground.SetShaderParameter("here_middle", new Vector2(ClassicCountry.Middle.X, ClassicCountry.Middle.Z));
         _ground.SetShaderParameter("here_half", new Vector2(ClassicCountryMap.HalfAcross, ClassicCountryMap.HalfAlong));
     }
 
@@ -89,13 +115,18 @@ internal sealed partial class ClassicCountryLand : Node3D
     // long as lets a whole number of them fill the side.
     private void LayBeyond()
     {
-        var from = Vector2I.Zero; var to = (new Vector2I(_map.Width, _map.Height) / Cells + Vector2I.One) * Cells; var tiles = new List<(Vector2I Corner, Vector2I Step)>();
+        var from = Vector2I.Zero;
+        var to = (new Vector2I(_map.Width, _map.Height) / Cells + Vector2I.One) * Cells;
+        var tiles = new List<(Vector2I Corner, Vector2I Step)>();
         for (var step = 2; to.X - _map.Width < ClassicCountryMap.Outskirts; step *= 2)
         {
-            var deep = step * Cells; var across = Along(from.X, to.X, step).ToArray(); var down = Along(from.Y, to.Y, step).Prepend((from.Y - deep, step)).Append((to.Y, step)).ToArray();
+            var deep = step * Cells;
+            var across = Along(from.X, to.X, step).ToArray();
+            var down = Along(from.Y, to.Y, step).Prepend((from.Y - deep, step)).Append((to.Y, step)).ToArray();
             foreach (var (x, wide) in across) tiles.AddRange([(new(x, from.Y - deep), new(wide, step)), (new(x, to.Y), new(wide, step))]);
             foreach (var (y, tall) in down) tiles.AddRange([(new(from.X - deep, y), new(step, tall)), (new(to.X, y), new(step, tall))]);
-            from -= Vector2I.One * deep; to += Vector2I.One * deep;
+            from -= Vector2I.One * deep;
+            to += Vector2I.One * deep;
         }
         foreach (var (corner, shape) in tiles.AsParallel().Select(tile => (tile.Corner, Shape(tile.Corner, tile.Step))).ToArray()) Drawn(corner, shape);
 
@@ -108,22 +139,30 @@ internal sealed partial class ClassicCountryLand : Node3D
 
     private MeshInstance3D Drawn(Vector2I corner, (Vector3[] Points, Vector3[] Normals, Vector2[] Places) shape)
     {
-        using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
+        using var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
         (arrays[(int)Mesh.ArrayType.Vertex], arrays[(int)Mesh.ArrayType.Normal], arrays[(int)Mesh.ArrayType.TexUV], arrays[(int)Mesh.ArrayType.Index]) = (shape.Points, shape.Normals, shape.Places, Corners);
-        var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddTriangles(arrays); var ground = ClassicCountryMap.Ground(corner);
+        var mesh = NativeHold.Keep(new ArrayMesh());
+        mesh.AddTriangles(arrays);
+        var ground = ClassicCountryMap.Ground(corner);
         var tile = new MeshInstance3D { Mesh = mesh, MaterialOverride = _ground, Position = new(ground.X, 0, ground.Y), Layers = ClassicWorldPreview.PresentationLayer };
-        AddChild(tile); return tile;
+        AddChild(tile);
+        return tile;
     }
 
     // One row beyond each edge hangs down, so that no gap opens towards a tile with larger cells.
     private (Vector3[] Points, Vector3[] Normals, Vector2[] Places) Shape(Vector2I corner, Vector2I step)
     {
-        const int side = Cells + 3; var (points, normals, places) = (new Vector3[side * side], new Vector3[side * side], new Vector2[side * side]);
+        const int side = Cells + 3;
+        var (points, normals, places) = (new Vector3[side * side], new Vector3[side * side], new Vector2[side * side]);
         for (var row = 0; row < side; row++)
             for (var column = 0; column < side; column++)
             {
-                var off = new Vector2I(Math.Clamp(column - 1, 0, Cells), Math.Clamp(row - 1, 0, Cells)) * step; var at = corner + off; var ground = ClassicCountryMap.Ground(off);
-                var hangs = column is 0 or side - 1 || row is 0 or side - 1; var index = row * side + column;
+                var off = new Vector2I(Math.Clamp(column - 1, 0, Cells), Math.Clamp(row - 1, 0, Cells)) * step;
+                var at = corner + off;
+                var ground = ClassicCountryMap.Ground(off);
+                var hangs = column is 0 or side - 1 || row is 0 or side - 1;
+                var index = row * side + column;
                 (points[index], normals[index], places[index]) = (new(ground.X, _map.Cell(at.X, at.Y) - (hangs ? 2.5f * Math.Max(step.X, step.Y) : 0), ground.Y), Lie(at.X, at.Y), at);
             }
         return (points, normals, places);
@@ -137,8 +176,13 @@ internal sealed partial class ClassicCountryLand : Node3D
 
     private static int[] Order()
     {
-        const int side = Cells + 3; var order = new List<int>();
-        for (var y = 0; y + 1 < side; y++) for (var x = 0; x + 1 < side; x++) { var at = y * side + x; order.AddRange([at, at + 1, at + side, at + 1, at + side + 1, at + side]); }
+        const int side = Cells + 3;
+        var order = new List<int>();
+        for (var y = 0; y + 1 < side; y++) for (var x = 0; x + 1 < side; x++)
+        {
+            var at = y * side + x;
+            order.AddRange([at, at + 1, at + side, at + 1, at + side + 1, at + side]);
+        }
         return [.. order];
     }
 

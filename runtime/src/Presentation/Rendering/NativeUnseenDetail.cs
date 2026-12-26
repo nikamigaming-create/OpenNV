@@ -22,10 +22,13 @@ internal static class NativeUnseenDetail
     {
         var lists = new Godot.Collections.Dictionary();
         if (arrays[(int)Mesh.ArrayType.Index].AsInt32Array().Length < FewestTriangles * 3) return NativeHold.Keep(lists);
-        using var shape = new Godot.Collections.Array(); shape.Resize((int)Mesh.ArrayType.Max);
+        using var shape = new Godot.Collections.Array();
+        shape.Resize((int)Mesh.ArrayType.Max);
         foreach (var kept in new[] { Mesh.ArrayType.Vertex, Mesh.ArrayType.Normal, Mesh.ArrayType.TexUV, Mesh.ArrayType.Index }) shape[(int)kept] = arrays[(int)kept];
-        using var importer = new ImporterMesh(); importer.AddTriangles(shape);
-        using var bones = new Godot.Collections.Array(); importer.GenerateLods(Sharp, Sharp, bones);
+        using var importer = new ImporterMesh();
+        importer.AddTriangles(shape);
+        using var bones = new Godot.Collections.Array();
+        importer.GenerateLods(Sharp, Sharp, bones);
         for (var list = 0; list < importer.GetSurfaceLodCount(0); list++) lists[importer.GetSurfaceLodSize(0, list) * Safety] = importer.GetSurfaceLodIndices(0, list);
         return NativeHold.Keep(lists);
     }
@@ -34,7 +37,8 @@ internal static class NativeUnseenDetail
     /// <returns>The shorter lists by how thick the last twig left out is, in metres.</returns>
     internal static Godot.Collections.Dictionary OfTwigs(Godot.Collections.Array arrays)
     {
-        var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(); var corners = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+        var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        var corners = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
         var thickest = corners.Chunk(3).Select(face => (Face: face, Thick: Thickness(points[face[0]], points[face[1]], points[face[2]]))).OrderByDescending(one => one.Thick).ToArray();
         var lists = new Godot.Collections.Dictionary();
         for (var left = thickest.Length / 2; left >= FewestTriangles / 4; left /= 2) lists[thickest[left].Thick * Safety] = thickest.Take(left).SelectMany(one => one.Face).ToArray();

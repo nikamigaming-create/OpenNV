@@ -102,7 +102,12 @@ internal static partial class CellGraphAuditContracts
             }
             Console.WriteLine("OPENNV_AUDIT_SOURCE_OPTIONS_CONTRACT_PASS launcherSelection=true automaticOrder=true manualOrder=true sourceSettings=true looseWinner=true legacy=true malformedRefused=true");
 
-            string Folder(string name) { var path = Path.Combine(directory, name); Directory.CreateDirectory(path); return path; }
+            string Folder(string name)
+            {
+                var path = Path.Combine(directory, name);
+                Directory.CreateDirectory(path);
+                return path;
+            }
             void Refuse(string[] options, string message)
             {
                 Reject(() => DevelopmentLabSource.ParseCommand(["corpus", game, "output", .. options]), message);

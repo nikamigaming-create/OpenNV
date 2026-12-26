@@ -45,7 +45,10 @@ internal sealed class FalloutIdleTransition
     internal float IncomingHeldPhase => 0;
 
     private FalloutIdleTransition(ExecutionSlot slot, float durationSeconds)
-    { Slot = slot; DurationSeconds = durationSeconds; }
+    {
+        Slot = slot;
+        DurationSeconds = durationSeconds;
+    }
 
     internal static FalloutIdleTransition CreateSnapshot(Admission admission, Metadata incoming,
         Metadata? outgoing, Settings settings)

@@ -111,7 +111,8 @@ internal sealed partial class RuntimeNativeActorCombat : Node
         // or previously materialized actor without the field stays unknown.
         if (_newLaunchProcess && _state.ProjectileLaunch is null)
             _state.ProjectileLaunch = FalloutActorProjectileLaunch.NewProcess();
-        _state.StopCombat = StopCombat; _state.StopLooking = StopLooking;
+        _state.StopCombat = StopCombat;
+        _state.StopLooking = StopLooking;
         _hitReactionError = _state.CurrentHitReactionError;
         _state.CaptureEngagement = CaptureEngagement;
         _state.CanCaptureCorpseEquipment = CorpseEquipmentCaptureReady;
@@ -135,10 +136,18 @@ internal sealed partial class RuntimeNativeActorCombat : Node
         try
         {
             PrepareDeath();
-            if (Dead) { RestoreCorpseEquipment(); BeginDeath(); }
+            if (Dead)
+            {
+                RestoreCorpseEquipment();
+                BeginDeath();
+            }
             else BeginKnockdown();
         }
-        catch (Exception error) { Error = error.Message; GD.PushError($"OPENNV_ACTOR_DEATH_UNBOUND reference={_state.Reference} {Error}"); }
+        catch (Exception error)
+        {
+            Error = error.Message;
+            GD.PushError($"OPENNV_ACTOR_DEATH_UNBOUND reference={_state.Reference} {Error}");
+        }
     }
 
     internal byte HitPart(Node collider)
@@ -154,12 +163,17 @@ internal sealed partial class RuntimeNativeActorCombat : Node
         {
             var current = _skeleton.Node.GetBoneName(bone).ToString();
             var part = parts.SingleOrDefault(part => part.Node == current);
-            if (part is not null) { _parts.Add(name, part.Type); return part.Type; }
+            if (part is not null)
+            {
+                _parts.Add(name, part.Type);
+                return part.Type;
+            }
         }
         // The source torso is the residual body region; named limb roots carve
         // their descendants out of it. No synthetic capsule selects anatomy.
         var torso = parts.Single(part => part.Type == 0);
-        _parts.Add(name, torso.Type); return torso.Type;
+        _parts.Add(name, torso.Type);
+        return torso.Type;
     }
 
     internal FalloutActorHit Hit(Node collider, FalloutWeaponDamage damage, FalloutFormKey attacker,
@@ -170,9 +184,11 @@ internal sealed partial class RuntimeNativeActorCombat : Node
         try
         {
             // A blast that went off at no part of the body takes it as a whole; the nearest part is still the one that may be lost.
-            var nearest = HitPart(collider); var part = damage.Whole ? (byte)0 : nearest;
+            var nearest = HitPart(collider);
+            var part = damage.Whole ? (byte)0 : nearest;
             _hitConditionLocation = explosionDamage ? -1 : part;
-            _world.NoteBlow(_state.Reference, attacker, hitWeapon, damage.Blast); _world.BeforeActorHit(_state.Reference);
+            _world.NoteBlow(_state.Reference, attacker, hitWeapon, damage.Blast);
+            _world.BeforeActorHit(_state.Reference);
             if (!explosionDamage) _world.RecordActorWeaponContact(_state.Reference, attacker, hitWeapon, damage.WeaponScriptInstance);
             var strike = _world.Strike(damage, attacker, _state.Reference, hitWeapon, explosionDamage, Unaware(attacker));
             var defense = _world.Against(_world.Defense(_state.Reference, level, globals), strike, _state.Reference, attacker, hitWeapon);
@@ -181,7 +197,8 @@ internal sealed partial class RuntimeNativeActorCombat : Node
             if (attacker == _records.RuntimeFormKey(0x14))
                 _world.LastArmorStruck = (_state.Reference, defense.Shown(_records, strike.Amount, damage.AmmoEffects), _world.LastArmorStruck.Blow + 1);
             var health = _world.Health(_state.Reference);
-            var body = _world.BodyParts(_state.Reference); var bodyPart = body.Parts.Single(value => value.Type == part);
+            var body = _world.BodyParts(_state.Reference);
+            var bodyPart = body.Parts.Single(value => value.Type == part);
             var unprovoked = !Dead && !EngagedWith(attacker) && _world.ActorRelation(_state.Reference, attacker) != 1;
             bool Crippled(FalloutBodyPart limb) => limb.ActorValue is >= 25 and <= 31 && limb.HealthPercent > 0 &&
                 _world.LimbCondition(_state.Reference, limb.ActorValue) <= 0;
@@ -232,7 +249,11 @@ internal sealed partial class RuntimeNativeActorCombat : Node
             GD.Print($"OPENNV_ACTOR_HIT reference={hit.Reference} part={hit.Part} health={hit.HealthBefore:R}->{hit.HealthAfter:R} died={hit.Died}");
             return hit;
         }
-        catch (Exception error) { Error = error.Message; throw; }
+        catch (Exception error)
+        {
+            Error = error.Message;
+            throw;
+        }
         finally { _hitConditionLocation = -1; }
     }
 
@@ -251,7 +272,11 @@ internal sealed partial class RuntimeNativeActorCombat : Node
         int Chance(string name) => checked((int)FalloutGameSettingIntegers.Read(_records, name));
         var fate = FalloutWeaponOnHitRules.Fate(onHit, _world.BodyParts(_state.Reference), part, Chance("iCombatExplodePartChance"), Chance("iCombatDismemberPartChance"),
             mess, blast, nextRandomUnit ?? (() => throw new NotSupportedException("Losing a limb has no persistent random owner.")));
-        if (fate == FalloutLimbFate.Bursts) { BurstLimb(part); return; }
+        if (fate == FalloutLimbFate.Bursts)
+        {
+            BurstLimb(part);
+            return;
+        }
         if (fate == FalloutLimbFate.Stays)
         {
             _lastLimbEffect = new { part = part.Type, behavior = onHit, state = "stays" };
@@ -279,8 +304,13 @@ internal sealed partial class RuntimeNativeActorCombat : Node
             PrepareDeath();
             foreach (var limb in part.Type == 0 ? _world.BodyParts(_state.Reference).Parts.Where(other => other.Type != 0 && (other.Flags & 1) != 0) : (part.Flags & 1) != 0 ? [part] : [])
                 try { SeverLimb(limb.Type); }
-                catch (NotSupportedException error) { GD.Print($"OPENNV_ACTOR_LIMB_STAYS reference={_state.Reference} part={limb.Type} {error.Message}"); }
-            _world.BurstLimb(_state.Reference, part.Type); _ragdoll!.Burst(part.Type); EmitBurstEffect(part);
+                catch (NotSupportedException error)
+                {
+                    GD.Print($"OPENNV_ACTOR_LIMB_STAYS reference={_state.Reference} part={limb.Type} {error.Message}");
+                }
+            _world.BurstLimb(_state.Reference, part.Type);
+            _ragdoll!.Burst(part.Type);
+            EmitBurstEffect(part);
             _lastLimbEffect = new { part = part.Type, state = "burst" };
             GD.Print($"OPENNV_ACTOR_LIMB_BURST reference={_state.Reference} part={part.Type}");
         }
@@ -316,7 +346,8 @@ internal sealed partial class RuntimeNativeActorCombat : Node
     private void BeginDeath()
     {
         _state.HitKnockback = null;
-        _state.AggroWarning = null; _state.Investigation = null;
+        _state.AggroWarning = null;
+        _state.Investigation = null;
         _deathPresentationAttempted = true;
         RetireDeathPursuit();
         _state.KnockedDown = false;

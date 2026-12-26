@@ -87,10 +87,12 @@ public sealed partial class ClassicStudioAudit
         }
         // Exercise both perspectives at the destination and land a real step.
         var last = active.GetParent<ClassicWorldPreview>();
-        key(Key.V); await settle();
+        key(Key.V);
+        await settle();
         if (!last.Camera.FirstPerson) throw new InvalidDataException("Destination first person failed.");
         if (excerpt is not null) await HoldJourneyFrame(1780);
-        key(Key.V); await settle();
+        key(Key.V);
+        await settle();
         if (last.Camera.FirstPerson) throw new InvalidDataException("Destination hex view failed.");
         var grids = player.Level.Objects.TopLevelObjects.Where(row => row.Elevation == player.Elevation &&
             Fallout1NativeObjectGraphReader.IsExitGrid(row.Prototype)).Select(row => row.Tile).ToHashSet();
@@ -102,13 +104,16 @@ public sealed partial class ClassicStudioAudit
         await settle();
         var snapshot = (player.MapPath, player.Elevation, player.Tile, player.HitPoints, player.CompletedSteps,
             player.Choice.Character.Name, Items: JsonSerializer.Serialize(player.Inventory.State));
-        key(Key.Escape); await settle();
+        key(Key.Escape);
+        await settle();
         var leave = FindChild("ClassicReturnToBrowser", true, false) as Button;
         if (leave?.IsVisibleInTree() != true || leave.Disabled) throw new InvalidOperationException("No save and return action.");
-        click(leave); await settle();
+        click(leave);
+        await settle();
         var resume = FindChild("ClassicContinue", true, false) as Button;
         if (resume?.IsVisibleInTree() != true || resume.Disabled) throw new InvalidOperationException("No committed Continue.");
-        click(resume); await settle();
+        click(resume);
+        await settle();
         var loaded = Current().Player;
         if (ReferenceEquals(loaded, player) || snapshot != (loaded.MapPath, loaded.Elevation, loaded.Tile, loaded.HitPoints,
             loaded.CompletedSteps, loaded.Choice.Character.Name, JsonSerializer.Serialize(loaded.Inventory.State)))

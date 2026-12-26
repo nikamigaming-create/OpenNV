@@ -32,7 +32,8 @@ internal static class OwnedRadioProbe
             var radioSource = FalloutRadioStation.Read(records, transmitter);
             var sourceHash = SHA256.HashData(transmitter.ReadData());
             var position = world.EditorPlacement(transmitter.FormKey);
-            var queue = new FalloutHudNotifications(); var sounds = 0;
+            var queue = new FalloutHudNotifications();
+            var sounds = 0;
             var radio = new FalloutRadioStations(records, world, queue) { SignalDiscovered = () => ++sounds };
             radio.Refresh(position, notify: false);
             Require(radio.SourceErrors.Count == 0 && radio.Reception.Count > 0, "Installed transmitter corpus has an unbound layout.");
@@ -58,9 +59,11 @@ internal static class OwnedRadioProbe
             var retained = JsonSerializer.Deserialize<FalloutRadioStationsSnapshot>(JsonSerializer.Serialize(radio.Capture()))!;
             using var coldWorld = new FalloutReferenceWorld(records);
             coldWorld.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!);
-            var coldQueue = new FalloutHudNotifications(); coldQueue.Restore(queue.Capture());
+            var coldQueue = new FalloutHudNotifications();
+            coldQueue.Restore(queue.Capture());
             var cold = new FalloutRadioStations(records, coldWorld, coldQueue) { SignalDiscovered = () => throw new InvalidDataException("Cold radio discovery replayed.") };
-            cold.Restore(retained); cold.Refresh(position, force: true);
+            cold.Restore(retained);
+            cold.Refresh(position, force: true);
             Require(cold.Available.Any(value => value.Reference == transmitter.FormKey) && coldQueue.Capture().LastOrdinal == 1,
                 "Cold radio refresh lost enable/discovery or replayed a notice.");
             var declaration = FalloutExecutableStringTable.ReadRadioHudDeclaration(Path.Combine(baseRoot, "FalloutNV.exe"));
@@ -84,5 +87,8 @@ internal static class OwnedRadioProbe
         }
         finally { RuntimeLiveContentSource.Clear(); }
     }
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
 }

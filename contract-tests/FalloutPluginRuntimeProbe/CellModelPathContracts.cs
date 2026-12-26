@@ -27,7 +27,8 @@ internal static partial class CellModelPathContracts
                 ("STAT", "\\Architecture\\Rock.NIF", "meshes\\architecture\\rock.nif"),
                 ("TREE", "Meshes/Custom.SPT", "meshes\\custom.spt")
             ];
-            var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+            var header = new byte[12];
+            BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
             var records = new List<byte[]> { Record("TES4", 0, 0, Field("HEDR", header)), Record("CELL", 0x100, 0, Field("DATA", [1])) };
             var references = new List<byte[]>();
             for (var index = 0; index < cases.Length; index++)
@@ -39,7 +40,8 @@ internal static partial class CellModelPathContracts
                     Field("NAME", BitConverter.GetBytes(form)), Field("DATA", new byte[24])));
             }
             var children = references.SelectMany(value => value).ToArray();
-            var group = new byte[24]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+            var group = new byte[24];
+            Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
             BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), checked((uint)(group.Length + children.Length)));
             BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x100);
             BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
@@ -64,14 +66,16 @@ internal static partial class CellModelPathContracts
 
     private static byte[] Field(string signature, byte[] payload)
     {
-        var header = new byte[6]; Encoding.ASCII.GetBytes(signature).CopyTo(header, 0);
+        var header = new byte[6];
+        Encoding.ASCII.GetBytes(signature).CopyTo(header, 0);
         BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(4), checked((ushort)payload.Length));
         return header.Concat(payload).ToArray();
     }
     private static byte[] Record(string signature, uint form, uint flags, params byte[][] fields)
     {
         var payload = fields.SelectMany(value => value).ToArray();
-        var header = new byte[24]; Encoding.ASCII.GetBytes(signature).CopyTo(header, 0);
+        var header = new byte[24];
+        Encoding.ASCII.GetBytes(signature).CopyTo(header, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), checked((uint)payload.Length));
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(8), flags);
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), form);

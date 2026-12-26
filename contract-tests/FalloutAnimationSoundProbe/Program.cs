@@ -115,5 +115,12 @@ phase.Advance(100, Cross);
 Require(events.SequenceEqual(new[] { "NPCIdleSmokingIn", "NPCIdleSmokingOut", "NPCIdleSmokingIn", "NPCIdleSmokingOut" }),
     "Intro/repeat/outro traversal duplicated, omitted or reordered source sound events.");
 Console.WriteLine($"OPENNV_ANIMATION_SOUND_OWNED_PASS source={identity} orderedEvents={events.Count} originalWav=true ownedOggDirectoryVariants={ownedOggVariants.Count} sourceVariance=true reverb=unbound submersion=unbound visualSmoke=unproven");
-static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
-static void Reject(Action action) { try { action(); } catch (NotSupportedException) { return; } throw new InvalidDataException("Unsupported event behavior did not fail closed."); }
+static void Require(bool value, string message)
+{
+    if (!value) throw new InvalidDataException(message);
+}
+static void Reject(Action action)
+{
+    try { action(); } catch (NotSupportedException) { return; }
+    throw new InvalidDataException("Unsupported event behavior did not fail closed.");
+}

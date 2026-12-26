@@ -51,7 +51,8 @@ public partial class NativeNifInstanceAudit
                 if (first is MeshInstance3D left && second is MeshInstance3D right && left.Mesh is { } leftMesh && right.Mesh is { } rightMesh)
                     for (var surface = 0; surface < leftMesh.GetSurfaceCount(); ++surface)
                     {
-                        var la = leftMesh.SurfaceGetArrays(surface); var ra = rightMesh.SurfaceGetArrays(surface);
+                        var la = leftMesh.SurfaceGetArrays(surface);
+                        var ra = rightMesh.SurfaceGetArrays(surface);
                         if (!la[(int)Mesh.ArrayType.Vertex].AsVector3Array().SequenceEqual(ra[(int)Mesh.ArrayType.Vertex].AsVector3Array()) ||
                             !la[(int)Mesh.ArrayType.Index].AsInt32Array().SequenceEqual(ra[(int)Mesh.ArrayType.Index].AsInt32Array()))
                             throw new InvalidDataException($"Worker-built NIF mesh differs at {first.Name} surface {surface}.");
@@ -86,6 +87,10 @@ public partial class NativeNifInstanceAudit
                 .Any(node => node is RuntimeNifControllerPlayer or RuntimeNifParticleSystem or NativeNifBillboard or RuntimeNifHingeJoint or NativeNifWorldAxes);
             GD.Print($"OPENNV_OWNED_WORKER_BUILD_PASS nodes={direct.Nodes} surfaces={direct.Surfaces} collisionShapes={direct.CollisionShapes} particles={directParticles.Length} controllers={directControllers.Length} freshOwners={freshOwners} directMs={directMilliseconds:F3} workerMs={workerMilliseconds:F3} workerCacheWarm=true gpuAndGameplayTiming=unverified");
         }
-        finally { direct.Root.Free(); staged?.Root.Free(); }
+        finally
+        {
+            direct.Root.Free();
+            staged?.Root.Free();
+        }
     }
 }

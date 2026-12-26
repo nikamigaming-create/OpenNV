@@ -69,7 +69,11 @@ internal sealed partial class ClassicPlayerSession
     internal void RefreshResidents()
     {
         // Doors enter first and may already bring someone in; their owners follow.
-        if (Actors is null) { _level = Residents.Load(MapPath); return; }
+        if (Actors is null)
+        {
+            _level = Residents.Load(MapPath);
+            return;
+        }
         _level = Actors.Project(Residents.Load(MapPath));
         RefreshPassages();
     }
@@ -155,7 +159,8 @@ internal sealed partial class ClassicPlayerSession
         // mutate the identity of a game which has already started.
         Choice = JsonSerializer.Deserialize<ClassicCharacterDraft>(JsonSerializer.Serialize(choice))!;
         Stats = ClassicStartingStats.From(Choice.Character);
-        RestoreProgress(savedProgress); HitPoints = Stats.HitPoints;
+        RestoreProgress(savedProgress);
+        HitPoints = Stats.HitPoints;
         Initialization = initialization;
         RandomContract = randomContract;
         CombatContracts = combatContracts;
@@ -175,9 +180,13 @@ internal sealed partial class ClassicPlayerSession
         }
         Residents = new ClassicMapResidents(_catalog);
         Residents.Restore(savedActors?.Created ?? []);
-        _level = Residents.Load(mapPath); MapPath = _level.Path; _mapSha256 = _level.Sha256;
+        _level = Residents.Load(mapPath);
+        MapPath = _level.Path;
+        _mapSha256 = _level.Sha256;
         var map = _level.Map;
-        Elevation = elevation ?? map.EnteringElevation; Tile = tile ?? map.EnteringTile; Rotation = rotation ?? map.EnteringRotation;
+        Elevation = elevation ?? map.EnteringElevation;
+        Tile = tile ?? map.EnteringTile;
+        Rotation = rotation ?? map.EnteringRotation;
         _navigation = new(map, _level.Objects, Elevation);
         ActorMotion = new ClassicActorMotion(this);
         Sequences = new(this);
@@ -187,7 +196,12 @@ internal sealed partial class ClassicPlayerSession
         Doors = new ClassicDoorWorld(this);
         if (savedDoors is null) Doors.Enter(); else Doors.Restore(savedDoors);
         Actors = new ClassicActorScripts(this);
-        if (savedActors is null) Actors.Enter(); else { Actors.Restore(savedActors); RefreshResidents(); }
+        if (savedActors is null) Actors.Enter();
+        else
+        {
+            Actors.Restore(savedActors);
+            RefreshResidents();
+        }
         if (savedCombat is not null) Combat.Restore(savedCombat);
         Animations = new ClassicObjectAnimation(this);
         if (savedAnimations is null) Animations.Enter(); else Animations.Restore(savedAnimations);
@@ -198,7 +212,8 @@ internal sealed partial class ClassicPlayerSession
         Combat.CommittedExit += CampaignEvents.CommittedCombatExit;
         Combat.WorldChanged += RefreshNavigation;
         ActorMotion.Changed += RefreshNavigation;
-        Doors.PassageChanged += RefreshPassages; RefreshPassages();
+        Doors.PassageChanged += RefreshPassages;
+        RefreshPassages();
         if (Tile is < 0 or >= ClassicHexGrid.Count) throw new InvalidDataException("Source MAP entry is outside its map.");
     }
 
@@ -226,7 +241,9 @@ internal sealed partial class ClassicPlayerSession
         var place = PrepareMapStart(new(target.Tile % ClassicHexGrid.Width, target.Tile / ClassicHexGrid.Width, target.Elevation, Rotation));
         return () =>
         {
-            _path.Clear(); _redirect = null; StepFraction = 0;
+            _path.Clear();
+            _redirect = null;
+            StepFraction = 0;
             place();
             RefreshNavigation();
         };
@@ -247,7 +264,11 @@ internal sealed partial class ClassicPlayerSession
     {
         _navigation = ActorMotion.PlayerNavigation();
         if (Moving && StepFraction == 0 && !Walkable.Contains(NextTile))
-        { _path.Clear(); _redirect = null; Status = "The passage is blocked."; }
+        {
+            _path.Clear();
+            _redirect = null;
+            Status = "The passage is blocked.";
+        }
         Changed?.Invoke();
     }
 
@@ -268,7 +289,8 @@ internal sealed partial class ClassicPlayerSession
     {
         if (Moving) throw new InvalidOperationException("A map transition must occur at a completed hex.");
         Combat.RequireExploration();
-        var previousMap = MapPath; var previousElevation = Elevation;
+        var previousMap = MapPath;
+        var previousElevation = Elevation;
         var next = Actors.Project(Residents.Load(mapPath));
         // Some headers name a floor their map does not have. The nearest one it has is where the player stands.
         if (!next.Map.Elevations.ContainsKey(elevation)) elevation = next.Map.Elevations.Keys.OrderBy(floor => Math.Abs((long)floor - elevation)).First();
@@ -278,24 +300,48 @@ internal sealed partial class ClassicPlayerSession
         // Authored arrivals can share a hex with scenery or a resident. The map
         // script or the player's next step leaves it, exactly as after a door.
         if (tile is < 0 or >= ClassicHexGrid.Count) throw new InvalidDataException("Source exit arrival is outside its map.");
-        if (next.Path != MapPath) { Detonate(leaving: true); SettleConsequences(); CampaignEvents.LeavingMap(); Actors.Leave(); Sneaking = false; Progress = Progress with { InterfaceDisabled = false }; }
+        if (next.Path != MapPath)
+        {
+            Detonate(leaving: true);
+            SettleConsequences();
+            CampaignEvents.LeavingMap();
+            Actors.Leave();
+            Sneaking = false;
+            Progress = Progress with { InterfaceDisabled = false };
+        }
         Animations.Leave(next.Path);
         if (next.Path != MapPath) _leftMaps[MapPath] = Doors.CurrentGameTime ?? 0;
         var journey = 0;
         if (_chosenStop is { X: { } worldX, Y: { } worldY } stop && stop.MapPath == next.Path)
         {
-            if ((WorldPosition ?? TownPosition) is { } from) { journey = Journey(from, (worldX, worldY)); Cross(from, (worldX, worldY)); }
+            if ((WorldPosition ?? TownPosition) is { } from)
+            {
+                journey = Journey(from, (worldX, worldY));
+                Cross(from, (worldX, worldY));
+            }
             _worldPosition = (worldX, worldY);
         }
         if (_chosenStop is { } entered && First) Record("LOAD_MAP_INDEX", entered.Entry);
-        _chosenStop = null; _road = _afield = false;
+        _chosenStop = null;
+        _road = _afield = false;
         Doors.Leave(next.Path);
         Road(journey);
-        _level = next; _navigation = navigation; _mapSha256 = next.Sha256;
-        MapPath = next.Path; Elevation = elevation; Tile = tile; Rotation = rotation; StepFraction = 0; _redirect = null;
+        _level = next;
+        _navigation = navigation;
+        _mapSha256 = next.Sha256;
+        MapPath = next.Path;
+        Elevation = elevation;
+        Tile = tile;
+        Rotation = rotation;
+        StepFraction = 0;
+        _redirect = null;
         // A script can take the player to another town without a journey. A meeting on the road stays where it happened,
         // though the map it is on may belong to some place as well.
-        if (journey == 0 && _meeting?.Map != MapPath && _catalog.AreaOf(previousMap) != _catalog.AreaOf(MapPath) && TownPosition is { } town) { _worldPosition = town; Cross(town, town); }
+        if (journey == 0 && _meeting?.Map != MapPath && _catalog.AreaOf(previousMap) != _catalog.AreaOf(MapPath) && TownPosition is { } town)
+        {
+            _worldPosition = town;
+            Cross(town, town);
+        }
         BringCompanions(previousMap);
         Encounter();
         Park();
@@ -308,7 +354,9 @@ internal sealed partial class ClassicPlayerSession
         }
         RefreshNavigation();
         CampaignEvents.CommittedElevation(previousMap, previousElevation);
-        Status = "Click a floor hex to walk."; Changed?.Invoke(); LevelChanged?.Invoke();
+        Status = "Click a floor hex to walk.";
+        Changed?.Invoke();
+        LevelChanged?.Invoke();
     }
 
     /// <summary>Whether the player stands on the edge of the map.</summary>
@@ -360,41 +408,63 @@ internal sealed partial class ClassicPlayerSession
         if (Combat.Active != false && Combat.StepsLeft == 0)
         {
             Status = Combat.Phase == ClassicCombatPhase.PlayerTurn ? "No action points left to move." : "Wait for your turn.";
-            Changed?.Invoke(); return false;
+            Changed?.Invoke();
+            return false;
         }
         var from = Moving && StepFraction > 0 ? NextTile : Tile;
         if (destination != from && ClassicHexGrid.Path(from, destination, Walkable).Length == 0)
-        { Status = "That hex cannot be reached."; Changed?.Invoke(); return false; }
+        {
+            Status = "That hex cannot be reached.";
+            Changed?.Invoke();
+            return false;
+        }
         if (Moving && StepFraction > 0) _redirect = destination;
         else Plan(destination);
-        Changed?.Invoke(); return true;
+        Changed?.Invoke();
+        return true;
     }
 
     internal void Stop()
     {
         if (Moving && StepFraction > 0) _redirect = NextTile;
-        else { _path.Clear(); _redirect = null; }
-        Status = "Stopping at the next hex."; Changed?.Invoke();
+        else
+        {
+            _path.Clear();
+            _redirect = null;
+        }
+        Status = "Stopping at the next hex.";
+        Changed?.Invoke();
     }
 
     internal void SetCombatHealth(int after)
     {
-        HitPoints = Math.Clamp(after, 0, Stats.HitPoints); Changed?.Invoke();
+        HitPoints = Math.Clamp(after, 0, Stats.HitPoints);
+        Changed?.Invoke();
     }
 
     internal void AwardCombatExperience(int experience)
     {
         if (experience == 0 || HitPoints <= 0) return;
-        GainExperience(experience); Changed?.Invoke();
+        GainExperience(experience);
+        Changed?.Invoke();
     }
 
-    internal void Face(int rotation) { if (!Moving) Rotation = rotation; }
+    internal void Face(int rotation)
+    {
+        if (!Moving) Rotation = rotation;
+    }
 
     private void Plan(int destination)
     {
-        _path.Clear(); _redirect = null;
+        _path.Clear();
+        _redirect = null;
         foreach (var tile in ClassicHexGrid.Path(Tile, destination, Walkable)) _path.Enqueue(tile);
-        while (_path.Count > Combat.StepsLeft) { var kept = _path.Take(Combat.StepsLeft).ToArray(); _path.Clear(); foreach (var tile in kept) _path.Enqueue(tile); }
+        while (_path.Count > Combat.StepsLeft)
+        {
+            var kept = _path.Take(Combat.StepsLeft).ToArray();
+            _path.Clear();
+            foreach (var tile in kept) _path.Enqueue(tile);
+        }
         if (Moving) Rotation = ClassicHexGrid.Rotation(Tile, NextTile);
         Status = Moving ? $"Walking · {_path.Count} hexes" : "Click a floor hex to walk.";
     }
@@ -408,18 +478,36 @@ internal sealed partial class ClassicPlayerSession
         StepFraction += hexDistance;
         while (Moving && StepFraction >= 1)
         {
-            Tile = _path.Dequeue(); CompletedSteps++; StepFraction -= 1;
-            if (!Combat.PayStep()) { _path.Clear(); _redirect = null; }
+            Tile = _path.Dequeue();
+            CompletedSteps++;
+            StepFraction -= 1;
+            if (!Combat.PayStep())
+            {
+                _path.Clear();
+                _redirect = null;
+            }
             if (Spatial.Step() || _level.Objects.TopLevelObjects.Any(row => row.Tile == Tile && row.Elevation == Elevation &&
                 (row.Flags & 1) == 0 && Fallout1NativeObjectGraphReader.IsExitGrid(row.Prototype)))
-            { _path.Clear(); _redirect = null; break; }
+            {
+                _path.Clear();
+                _redirect = null;
+                break;
+            }
             if (_redirect is { } target) Plan(target);
             // A door can finish closing after this route was planned. Check
             // the live owner again at every completed edge before taking it.
-            if (Moving && !Walkable.Contains(NextTile)) { _path.Clear(); _redirect = null; }
+            if (Moving && !Walkable.Contains(NextTile))
+            {
+                _path.Clear();
+                _redirect = null;
+            }
             if (Moving) Rotation = ClassicHexGrid.Rotation(Tile, NextTile);
         }
-        if (!Moving) { StepFraction = 0; Status = "Click a floor hex to walk."; }
+        if (!Moving)
+        {
+            StepFraction = 0;
+            Status = "Click a floor hex to walk.";
+        }
         Changed?.Invoke();
         if (!Moving) Arrived?.Invoke();
     }
@@ -434,15 +522,23 @@ internal sealed partial class ClassicPlayerSession
             Elevation, Choice, Tile, Rotation, HitPoints, CompletedSteps, Items: Inventory.State, InitializationHash: Initialization?.Identity, Doors: Doors.Save(), Animations: Animations.Save(),
             Combat: Combat.Save(), CampaignEvents: CampaignEvents.Save(), CampaignRandom: CampaignRandom, Experience: Experience, ActorScripts: Actors.Save(), Spatial: Spatial.Save(),
             Afield: _afield ? true : null, LeftMaps: new Dictionary<string, long>(_leftMaps), WorldPosition: WorldPosition is { } at ? [at.X, at.Y] : null, Progress: Progress, Sequences: Sequences.Save(), WordsMet: _wordsMet.Order(StringComparer.Ordinal).ToArray());
-        var target = Path.GetFullPath(path); Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        var target = Path.GetFullPath(path);
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         if (_sourceRecoveryBackup is { } recovered)
         {
             var backup = target + ".before-dat1-fix-" + ClassicPremadeReader.Hash(recovered)[..12];
             if (!File.Exists(backup)) File.WriteAllBytes(backup, recovered);
         }
         var temporary = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try { File.WriteAllBytes(temporary, JsonSerializer.SerializeToUtf8Bytes(save)); File.Move(temporary, target, true); }
-        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+        try
+        {
+            File.WriteAllBytes(temporary, JsonSerializer.SerializeToUtf8Bytes(save));
+            File.Move(temporary, target, true);
+        }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+        }
     }
 
     internal static ClassicPlayerSession Restore(IFalloutClassicOwnedSource source, string path, ClassicRetailRandomContract? initializationContract = null, Func<bool?>? combatActive = null, ClassicCombatContracts? combatContracts = null)
@@ -457,7 +553,8 @@ internal sealed partial class ClassicPlayerSession
             throw new InvalidDataException("The current save requires its complete item state.");
         var sourceCatalog = source as ClassicMapCatalog ?? new ClassicMapCatalog(source, campaign);
         var recovered = ClassicNativeSaveRecovery.Rebase(sourceCatalog, save);
-        var sourceChanged = !ReferenceEquals(recovered, save); save = recovered;
+        var sourceChanged = !ReferenceEquals(recovered, save);
+        save = recovered;
         ClassicCampaignInitialization? initialization = null;
         if (save.InitializationHash is not null || initializationContract is not null)
         {
@@ -481,7 +578,11 @@ internal sealed partial class ClassicPlayerSession
         if (left.Any(row => row.Value < 0 || !sourceCatalog.Maps.Contains(row.Key)) || save.WorldPosition is { } saved && (saved.Length != 2 || saved.Any(value => value < 0)))
             throw new InvalidDataException("Saved travel history names an unknown map or position.");
         foreach (var (map, tick) in left) result._leftMaps[map] = tick;
-        if (save.WorldPosition is { } world) { result._worldPosition = (world[0], world[1]); result._road = result._afield = save.Afield == true; }
+        if (save.WorldPosition is { } world)
+        {
+            result._worldPosition = (world[0], world[1]);
+            result._road = result._afield = save.Afield == true;
+        }
         if (sourceChanged) result._sourceRecoveryBackup = originalBytes;
         if (save.Schema is SaveSchema or AnimationSaveSchema or ExportSaveSchema or ClockSaveSchema or DoorSaveSchema && save.Doors is null) throw new InvalidDataException("The current save requires its complete door state.");
         if (save.Schema is SaveSchema or AnimationSaveSchema or ExportSaveSchema && save.Doors?.ExternalOwners is null) throw new InvalidDataException("The current save requires exported-variable ownership.");
@@ -489,7 +590,11 @@ internal sealed partial class ClassicPlayerSession
         if (save.MapSha256 != result._mapSha256 || save.Elevation != result.Elevation || save.Tile is < 0 or >= ClassicHexGrid.Count ||
             save.Rotation is < 0 or >= 6 || save.HitPoints is < 0 || save.HitPoints > result.Stats.HitPoints || save.CompletedSteps < 0 || save.Experience < 0)
             throw new InvalidDataException("Saved player state no longer matches the owned map or character.");
-        result.Tile = save.Tile; result.Rotation = save.Rotation; result.HitPoints = save.HitPoints; result.CompletedSteps = save.CompletedSteps; result.Experience = save.Experience;
+        result.Tile = save.Tile;
+        result.Rotation = save.Rotation;
+        result.HitPoints = save.HitPoints;
+        result.CompletedSteps = save.CompletedSteps;
+        result.Experience = save.Experience;
         if (initialization is not null)
         {
             // Older native saves contained exploration and MAP item changes only.

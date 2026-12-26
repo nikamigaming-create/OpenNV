@@ -42,7 +42,9 @@ internal partial class RuntimeNativeNpc
         var retained = initializing ? _aiWorld?.Get(Appearance.Reference!.Value).PackageMotion : null;
         var restored = retained?.Package == package.FormKey ? retained.Escort : null;
         restored?.Validate();
-        _escortPackage = source; _escortProgress = restored ?? new(false, false); _escortDestination = null;
+        _escortPackage = source;
+        _escortProgress = restored ?? new(false, false);
+        _escortDestination = null;
         _escortStatus = restored is null ? "pending-target-observation" : "restored";
         _escortTargetDistance = _escortRemainingDistance = null;
         _aiPackage = package;
@@ -63,9 +65,16 @@ internal partial class RuntimeNativeNpc
             var player = NativeActorFollowTarget.Node(_aiStack!, _aiWorld!, Combat, source.Target, ResolvePackageTarget);
             if (player is null || !player.IsInsideTree() || source.Target == _aiStack!.RuntimeFormKey(0x14) &&
                 Combat.PackagePlayerCell is { } playerCell && playerCell != _aiCell!.Cell.FormKey)
-            { _escortStatus = "waiting-for-target-residency"; return; }
+            {
+                _escortStatus = "waiting-for-target-residency";
+                return;
+            }
             var reference = _aiCell!.References.SingleOrDefault(value => value.FormKey == source.Destination);
-            if (reference is null) { _escortStatus = "waiting-for-destination-residency"; return; }
+            if (reference is null)
+            {
+                _escortStatus = "waiting-for-destination-residency";
+                return;
+            }
             var local = _referenceTransform!(reference);
             var authored = GetParent<Node3D>().ToGlobal(local.Origin);
             if (_escortDestination is not { } previous || !previous.Authored.IsEqualApprox(authored))
@@ -97,7 +106,8 @@ internal partial class RuntimeNativeNpc
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or IOException)
         {
-            Combat.StopPackageMotion(); _aiError = error.Message;
+            Combat.StopPackageMotion();
+            _aiError = error.Message;
             _failedPackage = _aiPackage?.FormKey;
             GD.PushError($"OPENNV_NATIVE_ESCORT_DIVERGENCE reference={Appearance.Reference}: {_aiError}");
         }

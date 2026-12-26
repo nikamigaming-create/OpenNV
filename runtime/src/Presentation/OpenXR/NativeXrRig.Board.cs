@@ -120,7 +120,11 @@ internal sealed partial class NativeXrRig
 
     internal (NativeHexRay? Pointer, NativeHexRay? Click, NativeHexRay? Fire) ReadBoardRays(float ceiling)
     {
-        if (!BoardPointing) { _boardInputs.Clear(); return default; }
+        if (!BoardPointing)
+        {
+            _boardInputs.Clear();
+            return default;
+        }
         var aim = RightAim.GlobalTransform;
         var pointer = NativeHexRay.Trace(aim.Origin, -aim.Basis.Z, 40, ceiling);
         if (!_boardInputs.TryDequeue(out var request)) return (pointer, null, null);

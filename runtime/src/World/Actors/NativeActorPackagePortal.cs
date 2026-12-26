@@ -38,8 +38,17 @@ internal sealed class NativeActorPackagePortal(CharacterBody3D body, RuntimeNati
         state.ProcedureCaptureBlocker = null;
         if (!body.IsOnFloor() || body.GlobalPosition.DistanceTo(destination) > distance + .1f &&
             !process.PackagePortalContactInReach(door)) return true;
-        if (!playbackReady()) { Wait = "source-playback-awaiting-ordinary-retirement"; return true; }
-        if (_refusedFor > 0) { _refusedFor -= delta; Wait = "door-refused"; return true; }
+        if (!playbackReady())
+        {
+            Wait = "source-playback-awaiting-ordinary-retirement";
+            return true;
+        }
+        if (_refusedFor > 0)
+        {
+            _refusedFor -= delta;
+            Wait = "door-refused";
+            return true;
+        }
         Wait = null;
         Requested = process.RequestPackagePortal(door);
         if (Requested) state.ProcedureCaptureBlocker = Pending;
@@ -51,7 +60,13 @@ internal sealed class NativeActorPackagePortal(CharacterBody3D body, RuntimeNati
     {
         var region = world.TravelRegion(cell);
         if (world.TravelRegion(world.Placement(state.Reference).Cell) == region)
-        { Door = null; _destination = null; _targetRegion = null; Wait = null; return null; }
+        {
+            Door = null;
+            _destination = null;
+            _targetRegion = null;
+            Wait = null;
+            return null;
+        }
         if (Door is null || _targetRegion != region || !world.CanUseTravelPortal(state.Reference, Door.Value))
         {
             var selected = world.TravelPortal(state.Reference, cell) ??
@@ -108,7 +123,8 @@ internal sealed class NativeActorPackagePortal(CharacterBody3D body, RuntimeNati
         {
             _ = type == 7 ? FalloutFollowPackage.ReadAccompany(source) : FalloutFollowPackage.Read(source);
             if (motion.Travel is not null) throw new InvalidDataException("Follower portal retained another Travel procedure.");
-            receipt = new(door, destinationDoor); receipt.Validate();
+            receipt = new(door, destinationDoor);
+            receipt.Validate();
         }
         var position = GamebryoCoordinate.ConvertVector(new(placement.Position[0], placement.Position[1], placement.Position[2])) * unitsToMetres;
         var rotation = GamebryoCoordinate.ConvertReferenceEuler(new(placement.RotationRadians[0], placement.RotationRadians[1],
@@ -130,10 +146,15 @@ internal sealed class NativeActorPackagePortal(CharacterBody3D body, RuntimeNati
     internal void Finish(FalloutFormKey door, string? error)
     {
         if (Transferred || !Requested || Door != door) return;
-        if (error is not null) { failed(error); return; }
+        if (error is not null)
+        {
+            failed(error);
+            return;
+        }
         // The door's own script did not let them through. They stay by it and try again later.
         Retire();
-        Requested = false; _refusedFor = RefusedDoorSeconds;
+        Requested = false;
+        _refusedFor = RefusedDoorSeconds;
         GD.Print($"OPENNV_NATIVE_DOOR_REFUSED actor={state.Reference} door={door}");
     }
 

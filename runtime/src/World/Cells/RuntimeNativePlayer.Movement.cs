@@ -50,7 +50,10 @@ internal partial class RuntimeNativePlayer
     {
         get
         {
-            try { return new { runMetersPerSecond = PredictMovementSpeedMeters(true), walkMetersPerSecond = PredictMovementSpeedMeters(false), error = (string?)null }; }
+            try
+            {
+                return new { runMetersPerSecond = PredictMovementSpeedMeters(true), walkMetersPerSecond = PredictMovementSpeedMeters(false), error = (string?)null };
+            }
             catch (Exception error) { return new { runMetersPerSecond = (float?)null, walkMetersPerSecond = (float?)null, error = error.Message }; }
         }
     }

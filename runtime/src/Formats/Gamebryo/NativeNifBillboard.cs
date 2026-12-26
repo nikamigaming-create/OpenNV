@@ -63,10 +63,12 @@ internal sealed partial class NativeNifBillboard : Node
     {
         mode = WayOf(mode);
         if (mode is not (0 or 1 or 2 or 3 or 4)) throw new NotSupportedException($"NIF billboard mode {mode} is unbound.");
-        Name = "SourceBillboard"; ProcessPriority = 2;
+        Name = "SourceBillboard";
+        ProcessPriority = 2;
         foreach (var mesh in root.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
         {
-            var chain = Chain(mesh, root); var local = Local(chain);
+            var chain = Chain(mesh, root);
+            var local = Local(chain);
             for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)
             {
                 if (mesh.GetActiveMaterial(surface) is not ShaderMaterial
@@ -75,7 +77,8 @@ internal sealed partial class NativeNifBillboard : Node
                         NativeNifEffectMaterial.ResourceIdentity or NativeNifRefractionMaterial.ResourceIdentity or NativeNifLightingMaterial.ResourceIdentity
                     } material)
                     throw new NotSupportedException("Billboard surface has no source shader owner.");
-                material.SetShaderParameter(ModeParameter, (int)mode); material.SetShaderParameter(LocalParameter, local);
+                material.SetShaderParameter(ModeParameter, (int)mode);
+                material.SetShaderParameter(LocalParameter, local);
                 mesh.ExtraCullMargin = Math.Max(mesh.ExtraCullMargin, mesh.GetAabb().Size.Length() * 2);
                 _surfaces.Add(new(chain, material, local));
             }
@@ -111,9 +114,11 @@ internal sealed partial class NativeNifBillboard : Node
         using var frameWork = OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Measure(OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Owner.Billboard);
         for (var i = 0; i < _surfaces.Count; i++)
         {
-            var surface = _surfaces[i]; var local = Local(surface.Chain);
+            var surface = _surfaces[i];
+            var local = Local(surface.Chain);
             if (local == surface.Told) continue;
-            surface.Material.SetShaderParameter(LocalParameter, local); _surfaces[i] = surface with { Told = local };
+            surface.Material.SetShaderParameter(LocalParameter, local);
+            _surfaces[i] = surface with { Told = local };
         }
     }
 }

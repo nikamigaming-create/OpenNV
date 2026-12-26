@@ -26,13 +26,15 @@ internal sealed record FalloutUseWeaponPackage(FalloutFormKey Form, FalloutFormK
         if (FalloutPackageData.Read(record).Procedure != 16) throw new InvalidDataException("Package procedure is not Use Weapon.");
         var fields = record.ReadSubrecords().ToArray();
         var target = fields.Any(field => field.Signature == "PTDT") ? FalloutPackageTarget.Read(record) : null;
-        var weapon = target is { Type: 1, Form: { } named } ? named : (FalloutFormKey?)null; var kind = target?.Type == 2 ? target.RawTarget : 0;
+        var weapon = target is { Type: 1, Form: { } named } ? named : (FalloutFormKey?)null;
+        var kind = target?.Type == 2 ? target.RawTarget : 0;
         var marked = fields.Any(field => field.Signature == "PTD2");
         var rows = fields.Where(field => field.Signature == "PKW3").ToArray();
         // With nothing said about it a weapon is fired shot by shot for as long as the routine lasts.
         if (rows.Length == 0) return new(record.FormKey, weapon, kind, marked, false, false, false, false, true, true, 1, 1, 1, 1, 2);
         if (rows.Length != 1 || rows[0].Data.Length != 24) throw new InvalidDataException("Use Weapon has invalid PKW3 extent/count.");
-        var data = rows[0].Data.Span; var flags = BinaryPrimitives.ReadUInt32LittleEndian(data);
+        var data = rows[0].Data.Span;
+        var flags = BinaryPrimitives.ReadUInt32LittleEndian(data);
         int Short(ReadOnlySpan<byte> from) => BinaryPrimitives.ReadUInt16LittleEndian(from);
         var (fewest, most) = (Math.Max(1, Short(data[8..])), Math.Max(1, Short(data[10..])));
         var (shortest, longest) = (BinaryPrimitives.ReadSingleLittleEndian(data[12..]), BinaryPrimitives.ReadSingleLittleEndian(data[16..]));

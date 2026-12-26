@@ -17,14 +17,23 @@ internal static class LampShadows
     private static double _sinceLook;
     private static int _room = 6;
 
-    static LampShadows() => NativeRayScene.GivenUp += () => { foreach (var lamp in Lamps.Where(GodotObject.IsInstanceValid)) SeeWithoutRays(lamp); };
+    static LampShadows() => NativeRayScene.GivenUp += () =>
+    {
+        foreach (var lamp in Lamps.Where(GodotObject.IsInstanceValid)) SeeWithoutRays(lamp);
+    };
 
     internal static void Join(OmniLight3D lamp)
     {
         lamp.ShadowEnabled = false;
         if (NativeRayScene.Supported) lamp.ShadowCasterMask &= ~NativeRayScene.Layers;
         if (!Lamps.Add(lamp)) return;
-        lamp.TreeExiting += () => { LookedAt.Remove(lamp); AmongThings.Remove(lamp); Fading.Remove(lamp); _chosen.Remove(lamp); };
+        lamp.TreeExiting += () =>
+        {
+            LookedAt.Remove(lamp);
+            AmongThings.Remove(lamp);
+            Fading.Remove(lamp);
+            _chosen.Remove(lamp);
+        };
     }
 
     /// <summary>The lamps that burn within reach, nearest first.</summary>
@@ -52,9 +61,11 @@ internal static class LampShadows
         foreach (var lamp in chosen.Where(lamp => !lamp.ShadowEnabled))
         {
             LookAround(lamp);
-            lamp.ShadowOpacity = 0; lamp.ShadowEnabled = true;
+            lamp.ShadowOpacity = 0;
+            lamp.ShadowEnabled = true;
         }
-        Fading.UnionWith(chosen.Except(_chosen)); Fading.UnionWith(_chosen.Except(chosen));
+        Fading.UnionWith(chosen.Except(_chosen));
+        Fading.UnionWith(_chosen.Except(chosen));
         _chosen = chosen;
     }
 

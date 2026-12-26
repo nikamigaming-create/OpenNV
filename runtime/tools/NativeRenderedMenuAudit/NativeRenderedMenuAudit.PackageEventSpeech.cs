@@ -39,7 +39,9 @@ public partial class NativeRenderedMenuAudit
                 return parts.Length == 2 ? new(parts[0], Convert.ToUInt32(parts[1], 16)) :
                     throw new ArgumentException("Package speech fixture needs plugin:hex-object-id identities.");
             }
-            var actor = Key(actorIdentity); var package = Key(packageIdentity); var expectedInfo = Key(infoIdentity);
+            var actor = Key(actorIdentity);
+            var package = Key(packageIdentity);
+            var expectedInfo = Key(infoIdentity);
             RequireFinished(records.GetEffective(actor).Signature == "ACHR", "Package speech fixture requires a real winning ACHR.");
             var source = FalloutScriptPackage.Read(records.GetEffective(package));
             if (!source.EventPrograms.TryGetValue(eventKind, out var eventProgram) || eventProgram.Topic is not { } topic)
@@ -50,27 +52,41 @@ public partial class NativeRenderedMenuAudit
                 !FalloutDialogueTopic.CodeLines(expected.EndScript).Any(),
                 "Selected package voice must have actual responses and an independently empty source result body.");
             var configuration = RuntimeConfiguration.Load();
-            var world = new FalloutReferenceWorld(records); worlds.Add(world);
-            world.RestoreEncounterZones(saved.EncounterZones); world.Restore(saved.References!);
-            world.RestoreActorOverrides(saved.ActorOverrides); world.RestoreFactionRelations(saved.FactionRelations);
-            var quests = new FalloutQuestState(records); quests.Restore(saved.Quests!);
-            var globals = FalloutGlobalState.Read(records); globals.Restore(saved.Globals!);
+            var world = new FalloutReferenceWorld(records);
+            worlds.Add(world);
+            world.RestoreEncounterZones(saved.EncounterZones);
+            world.Restore(saved.References!);
+            world.RestoreActorOverrides(saved.ActorOverrides);
+            world.RestoreFactionRelations(saved.FactionRelations);
+            var quests = new FalloutQuestState(records);
+            quests.Restore(saved.Quests!);
+            var globals = FalloutGlobalState.Read(records);
+            globals.Restore(saved.Globals!);
             if (saved.Scripts?.Values is { } values) world.ScriptValues.Restore(values);
             var said = (saved.Scripts?.SaidInfos ?? []).ToHashSet();
             RequireFinished(!said.Contains(expectedInfo) && world.Get(actor).Injury?.Dead != true && world.IsEnabled(actor),
                 "Genuine checkpoint has already consumed the selected one-time voice or disabled/dead caller.");
-            var cell = FalloutCellSceneReader.Read(records, world.Placement(actor).Cell); world.LoadCell(cell);
+            var cell = FalloutCellSceneReader.Read(records, world.Placement(actor).Cell);
+            world.LoadCell(cell);
             body = FinishedSpeechBody(records, content, world, cell, actor, configuration.World.GameUnitsToMeters);
-            AddChild(body); body.SetProcess(false); body.SetPhysicsProcess(false);
+            AddChild(body);
+            body.SetProcess(false);
+            body.SetPhysicsProcess(false);
             var initialReferences = FinishedSpeechCopy(world.Capture().ToArray());
             var initialQuests = FinishedSpeechCopy(quests.Capture().ToArray());
             var initialValues = FinishedSpeechCopy(world.ScriptValues.Capture());
             var initialSaid = said.ToArray();
-            var results = 0; var notifications = 0; var sourceCompletions = 0;
+            var results = 0;
+            var notifications = 0;
+            var sourceCompletions = 0;
             var scripts = new FalloutReferenceScripts(records, world, quests, new((_, _) => false,
                 _ => throw new NotSupportedException("Package voice fixture reached an unowned original source effect."), Globals: globals));
             speech = PackageSpeechOwner(records, configuration, world, quests, said);
-            speech.ExecuteResults = (info, caller, begin) => { scripts.ExecuteResult(info, caller, begin); ++results; };
+            speech.ExecuteResults = (info, caller, begin) =>
+            {
+                scripts.ExecuteResult(info, caller, begin);
+                ++results;
+            };
             speech.InfoCompleted += info =>
             {
                 RequireFinished(info == expectedInfo, "Package voice completed an unexpected original INFO.");
@@ -92,7 +108,8 @@ public partial class NativeRenderedMenuAudit
                 FinishedSpeechVoiceField(voice, "PackageEvent").GetValue(voice) is not null &&
                 started.GetProperty("audioSha256").GetString() is { Length: 64 },
                 speech.Error ?? "Selected unchanged package event did not start its real native voice.");
-            var audioEnds = 0; player.Finished += () => ++audioEnds;
+            var audioEnds = 0;
+            player.Finished += () => ++audioEnds;
             RejectFinished(() => speech.CaptureFinishedState(), "Active source package voice was saved as finished history.");
             var randomAfterSelection = JsonSerializer.Serialize(world.ScriptValues.Capture());
             await WaitFinishedSpeech(speech, allowFailure: false);
@@ -111,22 +128,34 @@ public partial class NativeRenderedMenuAudit
                 randomAfterSelection == JsonSerializer.Serialize(world.ScriptValues.Capture()),
                 "Package event counter classification, generation or selection RNG changed at retirement.");
             var references = FinishedSpeechCopy(world.Capture().ToArray());
-            var valuesAfter = FinishedSpeechCopy(world.ScriptValues.Capture()); var saidAfter = said.ToArray();
-            speech._Process(0); speech._Process(0);
+            var valuesAfter = FinishedSpeechCopy(world.ScriptValues.Capture());
+            var saidAfter = said.ToArray();
+            speech._Process(0);
+            speech._Process(0);
             RequireFinished(JsonSerializer.Serialize(finished) == JsonSerializer.Serialize(speech.CaptureFinishedState()) &&
                 notifications == 1 && results == 0 && sourceCompletions == 0,
                 "Repeated native processing replayed the ended package callback/results.");
-            world.UnloadCell(cell.Cell.FormKey); scripts.UnloadCell(cell.Cell.FormKey);
-            speech.Free(); speech = null; body.Free(); body = null;
-            var cold = new FalloutReferenceWorld(records); worlds.Add(cold);
-            cold.ScriptValues.Restore(valuesAfter); cold.Restore(references);
-            var coldQuests = new FalloutQuestState(records); coldQuests.Restore(quests.Capture());
+            world.UnloadCell(cell.Cell.FormKey);
+            scripts.UnloadCell(cell.Cell.FormKey);
+            speech.Free();
+            speech = null;
+            body.Free();
+            body = null;
+            var cold = new FalloutReferenceWorld(records);
+            worlds.Add(cold);
+            cold.ScriptValues.Restore(valuesAfter);
+            cold.Restore(references);
+            var coldQuests = new FalloutQuestState(records);
+            coldQuests.Restore(quests.Capture());
             coldSpeech = PackageSpeechOwner(records, configuration, cold, coldQuests, saidAfter.ToHashSet());
             coldSpeech.ExecuteResults = (_, _, _) => throw new InvalidDataException("Cold package history replayed source results.");
             coldSpeech.InfoCompleted += _ => throw new InvalidDataException("Cold package history replayed INFO notification.");
             coldSpeech.SayToCompleted += _ => throw new InvalidDataException("Cold package history invented SayToDone.");
-            AddChild(coldSpeech); coldSpeech.SetProcess(false); coldSpeech.RestoreFinishedState(finished);
-            coldSpeech._Process(0); coldSpeech._Process(0);
+            AddChild(coldSpeech);
+            coldSpeech.SetProcess(false);
+            coldSpeech.RestoreFinishedState(finished);
+            coldSpeech._Process(0);
+            coldSpeech._Process(0);
             RequireFinished(!cold.IsResident(actor) && coldSpeech.GetChildren().Count == 0 && !coldSpeech.Active &&
                 coldSpeech.Error is null && JsonSerializer.Serialize(finished) == JsonSerializer.Serialize(coldSpeech.CaptureFinishedState()) &&
                 JsonSerializer.Serialize(valuesAfter) == JsonSerializer.Serialize(cold.ScriptValues.Capture()) &&
@@ -174,14 +203,19 @@ public partial class NativeRenderedMenuAudit
         }
         finally
         {
-            try { coldSpeech?.Free(); speech?.Free(); }
+            try
+            {
+                coldSpeech?.Free();
+                speech?.Free();
+            }
             finally
             {
                 try { body?.Free(); }
                 finally
                 {
                     foreach (var world in worlds) world.Dispose();
-                    records?.Dispose(); RuntimeLiveContentSource.Clear();
+                    records?.Dispose();
+                    RuntimeLiveContentSource.Clear();
                 }
             }
         }

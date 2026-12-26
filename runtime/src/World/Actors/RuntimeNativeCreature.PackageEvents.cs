@@ -102,7 +102,9 @@ internal sealed partial class RuntimeNativeCreature
         saved.Validate();
         if (ScriptIdleActive) throw new NotSupportedException("Creature package event idle cannot compose an active script idle.");
         animation.ApplySourceTime(clock.SourceSeconds);
-        _eventIdleAnimation = animation; _eventIdleClock = clock; _aiState!.PackageIdle = saved;
+        _eventIdleAnimation = animation;
+        _eventIdleClock = clock;
+        _aiState!.PackageIdle = saved;
     }
 
     private bool AdvanceEventIdle(double delta)
@@ -122,7 +124,10 @@ internal sealed partial class RuntimeNativeCreature
         else RuntimeNativeNifAnimation.ApplyLayers((_animation, SourceSeconds), (animation, clock.SourceSeconds));
         if (clock.Complete)
         {
-            _eventIdleAnimation = null; _eventIdleClock = null; _aiState.PackageIdle = null; _evaluateRequested = true;
+            _eventIdleAnimation = null;
+            _eventIdleClock = null;
+            _aiState.PackageIdle = null;
+            _evaluateRequested = true;
             GD.Print($"OPENNV_CREATURE_PACKAGE_IDLE_END reference={Appearance.Reference} idle={saved.Idle} sourceSeconds={clock.SourceSeconds:R}");
         }
         return true;

@@ -232,7 +232,11 @@ internal sealed partial class NativeGodotLauncher : Control
                 _toast.Text = string.Empty;
             }
             catch (Exception error) { ShowToast(error.Message); }
-            finally { CloseFileDialog(); Refresh(); }
+            finally
+            {
+                CloseFileDialog();
+                Refresh();
+            }
         }
     }
 

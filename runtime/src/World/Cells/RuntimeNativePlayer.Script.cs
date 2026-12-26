@@ -40,7 +40,8 @@ internal partial class RuntimeNativePlayer
         if (!float.IsFinite(force) || force < 0) throw new InvalidDataException("A shove has no force.");
         if (IsDefeated?.Invoke() == true || _knockbackNotPushable || force == 0) return;
         const float Seconds = .5f;
-        var way = GlobalPosition - from; way = (way with { Y = Math.Max(way.Y, .2f) }).Normalized();
+        var way = GlobalPosition - from;
+        way = (way with { Y = Math.Max(way.Y, .2f) }).Normalized();
         // The velocity fades away over its half second, so the push covers a quarter of what it starts at.
         var rate = way * (Math.Min(force, 20) / Seconds);
         _hitKnockback = new FalloutHitKnockback(rate.X, rate.Y, rate.Z, Seconds);

@@ -35,7 +35,11 @@ internal sealed class FalloutMiscStatistics
             $"Saved miscellaneous statistic {index} has no authoritative count.");
     }
 
-    internal int? TryRead(int index) { RequireIndex(index); return Error is null ? _values[index] : null; }
+    internal int? TryRead(int index)
+    {
+        RequireIndex(index);
+        return Error is null ? _values[index] : null;
+    }
     internal void RequireIncrement(int index)
     {
         RequireIndex(index);
@@ -50,7 +54,8 @@ internal sealed class FalloutMiscStatistics
     {
         RequireIndex(index);
         if (Error is not null || _values[index] is null) return false;
-        Increment(index, amount); return true;
+        Increment(index, amount);
+        return true;
     }
 
     internal void Increment(int index, int amount = 1)

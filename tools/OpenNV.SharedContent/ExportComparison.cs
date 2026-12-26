@@ -32,7 +32,7 @@ internal sealed class ExportComparison(string olderFolder, string newerFolder)
     private static Dictionary<string, string> Identities(string folder, ExportManifest manifest)
     {
         var said = new Dictionary<string, string>();
-        foreach (var file in manifest.Files.Where(file => file.Schema is not null)) Collect(JsonNode.Parse(File.ReadAllBytes(Path.Combine(folder, file.Path))), said);
+        foreach (var file in manifest.Files.Where(file => file.Schema is not null)) Collect(SharedDocument.Parse(File.ReadAllBytes(Path.Combine(folder, file.Path))), said);
         return said;
     }
 
@@ -44,19 +44,22 @@ internal sealed class ExportComparison(string olderFolder, string newerFolder)
         }
         else if (node is JsonObject row)
         {
-            if (row["Id"] is JsonValue id) said[id.ToString()] = row.ToJsonString();
+            // Whoever has an identity in one document is spoken of in others.
+            if ((row["Id"] ?? row["Person"]) is JsonValue name) said[name.ToString()] = said.GetValueOrDefault(name.ToString()) + row.ToJsonString();
             foreach (var (_, value) in row) Collect(value, said);
         }
     }
 
-    /// <summary>A kind of document that is new, gone or in a new major version. A new minor version only adds.</summary>
+    /// <summary>Kinds of documents that came in another major version. A new minor version only adds, and a new kind can be passed over.</summary>
     private IEnumerable<string> BrokenSchemas()
     {
-        var before = Majors(_older);
         var now = Majors(_newer);
-        return before.Except(now).Select(schema => $"{schema} is gone.").Concat(now.Except(before).Select(schema => $"{schema} is new."));
+        return Majors(_older).Where(before => now.TryGetValue(before.Key, out var major) && major != before.Value)
+            .Select(before => $"{before.Key} went from {before.Value} to {now[before.Key]}.");
     }
 
-    private static HashSet<string> Majors(ExportManifest manifest) =>
-        [.. manifest.Files.Select(file => file.Schema).OfType<string>().Append(SharedDocument.Kind(typeof(ExportManifest)).Schema).Select(schema => schema.Split('.').SkipLast(1)).Select(words => string.Join('.', words))];
+    /// <summary>The major version of every kind of document, both as they are spelled in a schema's name.</summary>
+    private static Dictionary<string, string> Majors(ExportManifest manifest) => manifest.Files.Select(file => file.Schema).OfType<string>()
+        .Append(SharedDocument.Kind(typeof(ExportManifest)).Schema).Select(schema => schema.Split('/')).DistinctBy(words => words[1])
+        .ToDictionary(words => words[1], words => words[2].Split('.')[0]);
 }

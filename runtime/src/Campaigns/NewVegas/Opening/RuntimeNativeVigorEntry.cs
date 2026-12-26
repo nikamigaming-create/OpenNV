@@ -17,11 +17,14 @@ internal partial class RuntimeNativeVigorEntry : CanvasLayer
     internal void Configure(FalloutNativeVigorContract contract, FalloutNativeSpecialState initial, FalloutPluginStack records,
         RuntimeNativeImageSpace? imageSpace = null)
     {
-        ArgumentNullException.ThrowIfNull(contract); ArgumentNullException.ThrowIfNull(initial);
+        ArgumentNullException.ThrowIfNull(contract);
+        ArgumentNullException.ThrowIfNull(initial);
         if (initial.Values.Any(value => value < contract.MinimumAttribute || value > contract.MaximumAttribute) ||
             initial.Values.Sum() > contract.RequiredTotal)
             throw new InvalidDataException("Native initial SPECIAL allocation is invalid.");
-        Name = "NativeVigorEntry"; Layer = 120; ProcessMode = ProcessModeEnum.Always;
+        Name = "NativeVigorEntry";
+        Layer = 120;
+        ProcessMode = ProcessModeEnum.Always;
         var menu = new NativeOwnedLoveTesterMenu(contract, initial, records)
         {
             LayoutMode = 1,

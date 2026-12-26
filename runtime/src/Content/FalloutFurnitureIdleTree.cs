@@ -47,7 +47,8 @@ internal sealed class FalloutFurnitureIdleTree
         var roots = new HashSet<FalloutFormKey>();
         foreach (var key in requested)
         {
-            var branch = byForm[key]; var seen = new HashSet<FalloutFormKey>();
+            var branch = byForm[key];
+            var seen = new HashSet<FalloutFormKey>();
             while (branch.Parent is { } parent)
             {
                 if (!seen.Add(branch.Record.FormKey)) throw new InvalidDataException("Procedure IDLE ancestry is cyclic.");

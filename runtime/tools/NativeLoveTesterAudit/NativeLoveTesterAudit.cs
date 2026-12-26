@@ -24,8 +24,10 @@ public partial class NativeLoveTesterAudit : Node
                 LayoutMode = 1,
                 AnchorsPreset = (int)Control.LayoutPreset.FullRect,
             };
-            FalloutNativeSpecialState? accepted = null; menu.Accepted += value => accepted = value;
-            layer.AddChild(menu); AddChild(layer);
+            FalloutNativeSpecialState? accepted = null;
+            menu.Accepted += value => accepted = value;
+            layer.AddChild(menu);
+            AddChild(layer);
             var animation = menu.FindChildren("*", "", true, false).OfType<RuntimeNifControllerPlayer>().Single();
             var pages = new List<object>();
             async Task Snapshot(int page)
@@ -68,7 +70,8 @@ public partial class NativeLoveTesterAudit : Node
             void FinishTurn()
             {
                 animation.SeekSourceTime(animation.SequenceRange(animation.ActiveSequence!).StopTime);
-                animation.SetProcess(false); menu._Process(0);
+                animation.SetProcess(false);
+                menu._Process(0);
             }
             var openingDeadline = Time.GetTicksMsec() + 10000;
             while (menu.GetMeta("opennv_love_tester_turning").AsBool() && Time.GetTicksMsec() < openingDeadline)
@@ -87,7 +90,8 @@ public partial class NativeLoveTesterAudit : Node
                 if (menu.GetMeta("opennv_love_tester_page").AsInt32() != page) throw new InvalidDataException("Source next-page click did not advance.");
                 await Snapshot(page);
                 menu._UnhandledInput(new InputEventKey { Keycode = Key.Up, Pressed = true });
-                Click("P1_RT_Btn:0"); FinishTurn();
+                Click("P1_RT_Btn:0");
+                FinishTurn();
             }
             await Snapshot(8);
             if (menu.GetMeta("opennv_love_tester_remaining").AsInt32() != 0) throw new InvalidDataException("Source controls did not allocate the authored total.");
@@ -97,11 +101,16 @@ public partial class NativeLoveTesterAudit : Node
             Click("Index_StrengthIncrease_Btn:0");
             for (var page = 7; page >= 0; page--)
             {
-                Click("P1_LT_Btn:0"); FinishTurn();
+                Click("P1_LT_Btn:0");
+                FinishTurn();
                 if (menu.GetMeta("opennv_love_tester_page").AsInt32() != page) throw new InvalidDataException($"Source reverse-page click did not advance to {page}: actual={menu.GetMeta("opennv_love_tester_page")} picked={menu.GetMeta("opennv_love_tester_pointer_geometry")} sequence={animation.ActiveSequence} time={animation.SourceTimeSeconds} turning={menu.GetMeta("opennv_love_tester_turning")} target={menu.Targets.Single(target => target.Geometry == "P1_LT_Btn:0")}.");
                 await Snapshot(page);
             }
-            for (var page = 1; page <= 8; page++) { Click(page == 1 ? "LookInside_Btn:0" : "P1_RT_Btn:0"); FinishTurn(); }
+            for (var page = 1; page <= 8; page++)
+            {
+                Click(page == 1 ? "LookInside_Btn:0" : "P1_RT_Btn:0");
+                FinishTurn();
+            }
             Click("P1_RT_Btn:0");
             if (accepted is null) throw new InvalidDataException("Complete source allocation was not accepted.");
             FalloutNativeVigorResolver.Validate(contract, accepted);
@@ -109,6 +118,10 @@ public partial class NativeLoveTesterAudit : Node
             GD.Print("OPENNV_LOVE_TESTER_AUDIT_PASS originalModels=true sourceControls=true forwardPages=8 reversePages=8 allocationBounds=true parity=unverified");
             GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
     }
 }

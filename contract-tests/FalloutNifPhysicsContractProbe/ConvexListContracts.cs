@@ -62,11 +62,23 @@ internal static class ConvexListContracts
 
     private static byte[] Encode(FalloutNifConvexListShape shape)
     {
-        using var output = new MemoryStream(); using var writer = new BinaryWriter(output);
-        writer.Write(shape.Children.Length); foreach (var child in shape.Children) writer.Write(child);
-        writer.Write(shape.Material); writer.Write(shape.Radius); writer.Write(shape.UnknownInteger); writer.Write(shape.UnknownFloatBits);
-        writer.Write(shape.ChildProperty.Data); writer.Write(shape.ChildProperty.Size); writer.Write(shape.ChildProperty.CapacityAndFlags);
-        writer.Write(shape.UseCachedAabb); writer.Write(shape.ClosestPointMinDistance); return output.ToArray();
+        using var output = new MemoryStream();
+        using var writer = new BinaryWriter(output);
+        writer.Write(shape.Children.Length);
+        foreach (var child in shape.Children) writer.Write(child);
+        writer.Write(shape.Material);
+        writer.Write(shape.Radius);
+        writer.Write(shape.UnknownInteger);
+        writer.Write(shape.UnknownFloatBits);
+        writer.Write(shape.ChildProperty.Data);
+        writer.Write(shape.ChildProperty.Size);
+        writer.Write(shape.ChildProperty.CapacityAndFlags);
+        writer.Write(shape.UseCachedAabb);
+        writer.Write(shape.ClosestPointMinDistance);
+        return output.ToArray();
     }
-    private static void Require(bool pass, string message) { if (!pass) throw new InvalidDataException(message); }
+    private static void Require(bool pass, string message)
+    {
+        if (!pass) throw new InvalidDataException(message);
+    }
 }

@@ -79,9 +79,11 @@ public partial class NativeReferenceEventsAudit
         var body = Record("REFR", 0x903, Field("EDID", Encoding.ASCII.GetBytes("ArrivalREF\0")),
             Field("NAME", BitConverter.GetBytes(0x706u)),
             Field("DATA", new[] { 32f, 64f, 96f, .2f, -.35f, .7f }.SelectMany(BitConverter.GetBytes).ToArray()));
-        var group = new byte[24 + body.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+        var group = new byte[24 + body.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x801); BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
+        BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x801);
+        BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
         body.CopyTo(group, 24);
         return Record("SCPT", 0x530, Field("SCHR", new byte[20]), Field("SCRO", BitConverter.GetBytes(0x903u)),
             Field("SCRO", BitConverter.GetBytes(0x901u)), Field("SCRO", BitConverter.GetBytes(0x14u)),

@@ -37,9 +37,11 @@ internal static class FalloutWeaponOnHitRules
     internal static FalloutLimbFate Fate(uint behavior, FalloutBodyPart part, int chancePercent, FalloutBloodyMess? mess, Func<float> random)
     {
         if (behavior > NoDismemberOrExplode) throw new NotSupportedException($"Weapon On Hit behavior {behavior} is unbound.");
-        var trunk = part.Type == 0; var spares = behavior == NoDismemberOrExplode;
+        var trunk = part.Type == 0;
+        var spares = behavior == NoDismemberOrExplode;
         if (mess is null && (trunk || spares)) return FalloutLimbFate.Stays;
-        var bursts = (part.Flags & 8) != 0 && (trunk || behavior != DismemberOnly); var comesOff = !trunk && (part.Flags & 1) != 0 && behavior != ExplodeOnly;
+        var bursts = (part.Flags & 8) != 0 && (trunk || behavior != DismemberOnly);
+        var comesOff = !trunk && (part.Flags & 1) != 0 && behavior != ExplodeOnly;
         if (!bursts && !comesOff) return FalloutLimbFate.Stays;
         var randomUnit = random();
         if (chancePercent is < 0 or > 100 || !float.IsFinite(randomUnit) || randomUnit is < 0 or >= 1)

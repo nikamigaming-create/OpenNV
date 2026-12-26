@@ -52,7 +52,8 @@ internal static class OwnedStripGateActivationProbe
             Require(field.Data.Length == 4, "Source compiled reference has an invalid extent.");
             var key = script.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span));
             if (records.RuntimeFormId(key) == 0x14) continue;
-            var record = records.GetEffective(key); Remember(record);
+            var record = records.GetEffective(key);
+            Remember(record);
             if (record.Signature is "QUST" or "REFR" or "ACHR" or "ACRE" && FalloutScriptLocals.AttachedScript(records, record) is { } attached)
                 Remember(attached);
         }
@@ -62,13 +63,15 @@ internal static class OwnedStripGateActivationProbe
         {
             using var world = new FalloutReferenceWorld(records);
             world.LoadCell(cell);
-            _ = world.Get(actor.FormKey); _ = world.Get(marker.FormKey);
+            _ = world.Get(actor.FormKey);
+            _ = world.Get(marker.FormKey);
             var globals = FalloutGlobalState.Read(records);
             var quests = new FalloutQuestState(records);
             var effects = new List<FalloutReferenceScriptEffect>();
             Write("VStreetFluffNPC.NPCNormal", mode == "no-population-move" ? 0 : 1);
             Write("Bot01", FalloutScriptValue.Form(mode == "null-actor" ? 0 : records.RuntimeFormId(actor.FormKey)));
-            Write("VStripMQCodeBox.iPlayerInArea", -7); Write("VStreetFluffNPC.iPlayerInArea", -7);
+            Write("VStripMQCodeBox.iPlayerInArea", -7);
+            Write("VStreetFluffNPC.iPlayerInArea", -7);
             foreach (var name in new[] { "bMoved", "bSpawned", "iCount" }) Write(box + "." + name, 7);
             var beforeReferences = world.Capture();
             var beforeOverrides = JsonSerializer.Serialize(world.CaptureActorOverrides());
@@ -109,15 +112,19 @@ internal static class OwnedStripGateActivationProbe
                 beforeActor == JsonSerializer.Serialize(world.Get(actor.FormKey).Capture()) && beforeMarker == JsonSerializer.Serialize(world.Get(marker.FormKey).Capture()) &&
                 !world.Get(gate.FormKey).DoorOpen && world.Get(gate.FormKey).DoorMotion is null,
                 "Controlled source gate fixture moved an actor/marker or invented door motion.");
-            var retained = world.Capture(); var retainedOverrides = world.CaptureActorOverrides();
-            var retainedQuests = quests.Capture(); var retainedGlobals = globals.Capture();
+            var retained = world.Capture();
+            var retainedOverrides = world.CaptureActorOverrides();
+            var retainedQuests = quests.Capture();
+            var retainedGlobals = globals.Capture();
             var retainedValues = world.ScriptValues.Capture();
             using var cold = new FalloutReferenceWorld(records);
             cold.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(retained))!);
             cold.RestoreActorOverrides(JsonSerializer.Deserialize<FalloutActorOverrides[]>(JsonSerializer.Serialize(retainedOverrides))!);
             cold.ScriptValues.Restore(JsonSerializer.Deserialize<FalloutScriptValueStoreSnapshot>(JsonSerializer.Serialize(retainedValues))!);
-            var coldQuests = new FalloutQuestState(records); coldQuests.Restore(retainedQuests);
-            var coldGlobals = FalloutGlobalState.Read(records); coldGlobals.Restore(retainedGlobals);
+            var coldQuests = new FalloutQuestState(records);
+            coldQuests.Restore(retainedQuests);
+            var coldGlobals = FalloutGlobalState.Read(records);
+            coldGlobals.Restore(retainedGlobals);
             cold.LoadCell(cell);
             var coldBefore = JsonSerializer.Serialize(new { References = cold.Capture(), Overrides = cold.CaptureActorOverrides(),
                 Quests = coldQuests.Capture(), Globals = coldGlobals.Capture(), Values = cold.ScriptValues.Capture() });
@@ -144,7 +151,11 @@ internal static class OwnedStripGateActivationProbe
                 result.Error, result.Blocks, defaultActivationEffects = effects.Count, controlledFixtureInputs = true,
                 ordinaryGameplay = false, ordinaryHost = false, nativePortalAndPixels = "unverified", coldState = true }));
 
-            double Read(string name) { var slot = bindings.Variable(name); return world.ReadVariable(quests, slot.Owner, slot.Index); }
+            double Read(string name)
+            {
+                var slot = bindings.Variable(name);
+                return world.ReadVariable(quests, slot.Owner, slot.Index);
+            }
             void Write(string name, FalloutScriptValue value)
             {
                 var slot = bindings.Variable(name);
@@ -167,6 +178,13 @@ internal static class OwnedStripGateActivationProbe
             ? new(parts[0], id) : throw new ArgumentException("Supply exact OwnerPlugin:hex identities.");
     }
     private static string RecordHash(FalloutPluginRecord record) => Convert.ToHexString(SHA256.HashData(record.ReadData()));
-    private static string FileHash(string path) { using var stream = File.OpenRead(path); return Convert.ToHexString(SHA256.HashData(stream)); }
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static string FileHash(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(stream));
+    }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
 }

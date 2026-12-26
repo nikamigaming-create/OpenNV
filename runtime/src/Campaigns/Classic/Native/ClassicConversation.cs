@@ -58,7 +58,8 @@ internal sealed record ClassicConversation(int Serial, int Action, ClassicIntDia
                 return (ClassicIntEvents.Execute(program, campaign, action, state, context, world, random, initializeModule: true), null);
             initialized = ClassicIntProcedureVm.Execute(program, program.StartupProcedure ?? throw new InvalidDataException("Classic module has no source startup entry."),
                 state, context with { ScriptAction = 0 }, world, random, 100000, initializeModule: true);
-            state = initialized.State; world = initialized.WorldObjects;
+            state = initialized.State;
+            world = initialized.WorldObjects;
             context = context with { ExternalVariables = initialized.ExternalVariables, ExternalOwners = initialized.ExternalOwners };
         }
         var frames = new Stack<ClassicIntDialogueFrame>(previous?.Frames ?? []);

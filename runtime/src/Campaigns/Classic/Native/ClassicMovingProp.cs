@@ -18,7 +18,11 @@ internal sealed class ClassicMovingProp
         foreach (var node in model.FindChildren("*", "Node3D", true, false).OfType<Node3D>())
         {
             var words = node.Name.ToString().Split('_');
-            if (words[0] is "shown" or "hidden") { found._parts.Add((node, node.Transform, words[0], Vector3.Zero, 0)); continue; }
+            if (words[0] is "shown" or "hidden")
+            {
+                found._parts.Add((node, node.Transform, words[0], Vector3.Zero, 0));
+                continue;
+            }
             if (words.Length < 3 || words[0] is not ("swing" or "slide" or "gather" or "spin") || !float.TryParse(words[2], CultureInfo.InvariantCulture, out var far)) continue;
             Vector3? axis = words[1] switch { "up" => Vector3.Up, "side" => Vector3.Right, "front" => Vector3.Back, _ => null };
             if (axis is { } line) found._parts.Add((node, node.Transform, words[0], line, far));
@@ -34,12 +38,24 @@ internal sealed class ClassicMovingProp
             if (!GodotObject.IsInstanceValid(node)) continue;
             switch (way)
             {
-                case "shown": node.Visible = share > 0; break;
-                case "hidden": node.Visible = share == 0; break;
-                case "swing": node.Transform = rest * new Transform3D(new Basis(axis, Mathf.DegToRad(far * share)), Vector3.Zero); break;
-                case "spin": node.Transform = rest * new Transform3D(new Basis(axis, Mathf.DegToRad(far * frame / Math.Max(1, count))), Vector3.Zero); break;
-                case "slide": node.Transform = rest * new Transform3D(Basis.Identity, axis * far * share / 100); break;
-                case "gather": node.Transform = rest * new Transform3D(Basis.FromScale(Vector3.One + axis * (far / 100 - 1) * share), Vector3.Zero); break;
+                case "shown":
+                    node.Visible = share > 0;
+                    break;
+                case "hidden":
+                    node.Visible = share == 0;
+                    break;
+                case "swing":
+                    node.Transform = rest * new Transform3D(new Basis(axis, Mathf.DegToRad(far * share)), Vector3.Zero);
+                    break;
+                case "spin":
+                    node.Transform = rest * new Transform3D(new Basis(axis, Mathf.DegToRad(far * frame / Math.Max(1, count))), Vector3.Zero);
+                    break;
+                case "slide":
+                    node.Transform = rest * new Transform3D(Basis.Identity, axis * far * share / 100);
+                    break;
+                case "gather":
+                    node.Transform = rest * new Transform3D(Basis.FromScale(Vector3.One + axis * (far / 100 - 1) * share), Vector3.Zero);
+                    break;
             }
         }
     }

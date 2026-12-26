@@ -124,5 +124,8 @@ internal static class OwnedBottleWeaponProbe
         }
     }
 
-    private static void Check(bool valid, string error) { if (!valid) throw new InvalidDataException(error); }
+    private static void Check(bool valid, string error)
+    {
+        if (!valid) throw new InvalidDataException(error);
+    }
 }

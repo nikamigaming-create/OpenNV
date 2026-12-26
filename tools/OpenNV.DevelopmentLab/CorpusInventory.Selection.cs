@@ -55,9 +55,16 @@ internal static partial class CorpusInventory
     internal static int RunCommand(string[] arguments)
     {
         Command command;
-        try { command = ParseCommand(arguments); _ = ConfiguredMods(command.Source.Selection); }
+        try
+        {
+            command = ParseCommand(arguments);
+            _ = ConfiguredMods(command.Source.Selection);
+        }
         catch (Exception error) when (SourceFailure(error))
-        { Console.Error.WriteLine(error); return 2; }
+        {
+            Console.Error.WriteLine(error);
+            return 2;
+        }
         var selectedRoot = command.Source.Arguments[1];
         var output = command.Source.Arguments[2];
         var selection = command.Source.Selection;
@@ -164,7 +171,9 @@ internal static partial class CorpusInventory
                     WriteRow(rows, new { variant.Mask, selection = variantSelection, admission = "failed", setup,
                         errorType = error.GetType().FullName, error = error.ToString(), corpus = "failed-or-uninspected", runtimeReady = false });
                 }
-                ++visited; rows.Flush(); Summary();
+                ++visited;
+                rows.Flush();
+                Summary();
             }
             complete = true;
         }

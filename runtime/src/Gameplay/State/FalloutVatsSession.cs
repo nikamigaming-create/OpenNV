@@ -129,7 +129,11 @@ internal sealed class FalloutVatsSession(FalloutPlayerVitals vitals)
         _impacts.Add(new(ordinal, reference, part, before, after));
     }
 
-    internal void Fail(Exception error) { Error ??= error.Message; CurrentPhase = Phase.Faulted; }
+    internal void Fail(Exception error)
+    {
+        Error ??= error.Message;
+        CurrentPhase = Phase.Faulted;
+    }
     private void Require(Phase phase)
     {
         if (CurrentPhase != phase) throw new InvalidOperationException("VATS action is unavailable in this phase.");

@@ -34,7 +34,11 @@ internal sealed partial class ClassicFilmScreen : Control
     /// <summary>Shows films one after the other, then goes on. Without a set they are all the originals.</summary>
     internal static void Show(Node owner, ClassicMapCatalog catalog, IReadOnlyList<string> films, ClassicFilmSet? set, Action done)
     {
-        if (films.Count == 0) { done(); return; }
+        if (films.Count == 0)
+        {
+            done();
+            return;
+        }
         Open(owner, catalog, films[0], set, () => Show(owner, catalog, [.. films.Skip(1)], set, done));
     }
 
@@ -60,6 +64,9 @@ internal sealed partial class ClassicFilmScreen : Control
 
     /// <summary>The number of the picture on the screen, 0 before the first.</summary>
     internal int Picture => _number;
+
+    /// <summary>Why the film cannot be shown, if it cannot.</summary>
+    internal string? Failure => _failure;
 
     public override void _Ready()
     {
@@ -156,7 +163,11 @@ internal sealed partial class ClassicFilmScreen : Control
     {
         var canvas = ClassicCanvas.Bounds(this).Size;
         DrawRect(new Rect2(Vector2.Zero, canvas), Colors.Black);
-        if (_failure is not null) { DrawFailure(canvas); return; }
+        if (_failure is not null)
+        {
+            DrawFailure(canvas);
+            return;
+        }
         if (_film is null || _number == 0) return;
         if (_stage is not null) DrawStage(_stage, canvas);
         else if (_picture is not null) DrawPicture(_picture, canvas);

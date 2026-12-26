@@ -269,7 +269,11 @@ internal sealed class NativeHexFloor(float spacing = 1f)
             if (here == end)
             {
                 var path = new Tile[cost];
-                for (int i = cost - 1; i >= 0; i--) { path[i] = here; here = reached[here].Prior!; }
+                for (int i = cost - 1; i >= 0; i--)
+                {
+                    path[i] = here;
+                    here = reached[here].Prior!;
+                }
                 return path;
             }
             foreach (var side in Sides)

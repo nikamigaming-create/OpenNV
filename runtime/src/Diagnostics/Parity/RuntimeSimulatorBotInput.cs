@@ -35,20 +35,24 @@ internal sealed class RuntimeSimulatorBotInput
         using var document = JsonDocument.Parse(status);
         if (!document.RootElement.TryGetProperty("controller_input_leases", out var leases) || !leases.GetBoolean())
             throw new NotSupportedException("Simulator must support bounded controller input leases before bot control.");
-        _directory = directory; _rig = rig;
+        _directory = directory;
+        _rig = rig;
     }
 
     internal void Submit(SteeringIntent intent, bool activate)
     {
         if (_combat is not null && intent.Combat is null)
         {
-            _firePending = _reloadPending = false; _combatUntil = 0; _combatRelease = true;
+            _firePending = _reloadPending = false;
+            _combatUntil = 0;
+            _combatRelease = true;
         }
         _combat = intent.Combat;
         _firePending |= intent.Combat?.Fire == true;
         _reloadPending |= intent.Combat?.Reload == true;
         _pausePending |= intent.Pause;
-        _intent = intent; _activation |= activate;
+        _intent = intent;
+        _activation |= activate;
         _headPosition = _rig.Camera.Position;
         var global = new Basis(Vector3.Up, intent.YawRadians) * _rig.Camera.GlobalBasis;
         global = new Basis(global.X.Normalized(), intent.PitchRadians) * global;
@@ -75,7 +79,8 @@ internal sealed class RuntimeSimulatorBotInput
         {
             LiveHarnessAtomicFile.Write(controllerPath, JsonSerializer.Serialize(new
             { hand = 1, trigger = 0, secondary = 0, primary = 0, buttonA = 0, grip = 0, thumbstickX = 0, thumbstickY = 0, leaseMilliseconds = 200 }));
-            _combatRelease = false; _pendingHands &= ~2;
+            _combatRelease = false;
+            _pendingHands &= ~2;
             return;
         }
         if (_firePending || _reloadPending)
@@ -112,13 +117,15 @@ internal sealed class RuntimeSimulatorBotInput
             {
                 LiveHarnessAtomicFile.Write(controllerPath, JsonSerializer.Serialize(new
                 { hand = 0, menu = 1, grip = 0, trigger = 0, thumbstickX = 0, thumbstickY = 0, leaseMilliseconds = 200 }));
-                _pausePending = false; _menuUntil = Stopwatch.GetTimestamp() + Stopwatch.Frequency / 10;
+                _pausePending = false;
+                _menuUntil = Stopwatch.GetTimestamp() + Stopwatch.Frequency / 10;
             }
             else if (Stopwatch.GetTimestamp() >= _menuUntil)
             {
                 LiveHarnessAtomicFile.Write(controllerPath, JsonSerializer.Serialize(new
                 { hand = 0, menu = 0, grip = 0, trigger = 0, thumbstickX = 0, thumbstickY = 0, leaseMilliseconds = 200 }));
-                _menuUntil = 0; _pendingHands &= ~1;
+                _menuUntil = 0;
+                _pendingHands &= ~1;
             }
             return;
         }
@@ -130,7 +137,8 @@ internal sealed class RuntimeSimulatorBotInput
             var now = Stopwatch.GetTimestamp();
             if (_activation)
             {
-                _primaryUntil = now + Stopwatch.Frequency / 10; _activation = false;
+                _primaryUntil = now + Stopwatch.Frequency / 10;
+                _activation = false;
                 LiveHarnessAtomicFile.Write(controllerPath, JsonSerializer.Serialize(new
                 { hand = 1, primary = 1, thumbstickY = 0, leaseMilliseconds = 500 }));
             }
@@ -165,7 +173,8 @@ internal sealed class RuntimeSimulatorBotInput
                 thumbstickY = 0,
                 leaseMilliseconds = 200
             }));
-            _pendingHands &= ~(1 << _hand); _hand = 1 - _hand;
+            _pendingHands &= ~(1 << _hand);
+            _hand = 1 - _hand;
             return;
         }
         // A simulated standing user's wrists stay below/in front of their eyes
@@ -204,6 +213,7 @@ internal sealed class RuntimeSimulatorBotInput
             menu = 0,
             leaseMilliseconds = _combat is null ? 500 : 200,
         }));
-        _pendingHands &= ~(1 << _hand); _hand = 1 - _hand;
+        _pendingHands &= ~(1 << _hand);
+        _hand = 1 - _hand;
     }
 }

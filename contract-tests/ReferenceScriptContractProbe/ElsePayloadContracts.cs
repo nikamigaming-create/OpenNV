@@ -48,7 +48,11 @@ internal static class ElsePayloadContracts
         var resumed = 0;
         continued.Execute(_ => throw new InvalidDataException("Continuation queried consumed prefix."),
             (_, _) => throw new InvalidDataException("Continuation replayed consumed prefix."),
-            (name, arguments) => { Require(name == "Fixed" && arguments.Count == 0, "Wrong continuation command."); resumed++; });
+            (name, arguments) =>
+            {
+                Require(name == "Fixed" && arguments.Count == 0, "Wrong continuation command.");
+                resumed++;
+            });
         Require(resumed == 1, "Baseline EndIf continuation lost the stopped command.");
         double menuValue = 0;
         FalloutGameModeProgram.Read("begin MenuMode 1001\nendif\nset value to 1\nendif\nend\n" +
@@ -80,7 +84,11 @@ internal static class ElsePayloadContracts
         }
         FalloutGameModeProgram.Read("begin GameMode\n" + source + "\nend").Execute(
             _ => throw new InvalidDataException("Ignored branch text queried a variable."),
-            (name, number) => { Require(name == "value", "Unexpected branch assignment."); value = number; },
+            (name, number) =>
+            {
+                Require(name == "value", "Unexpected branch assignment.");
+                value = number;
+            },
             (_, _) => throw new InvalidDataException("Ignored branch text dispatched a command."), Function);
         Require(value == expected && queries == expectedQueries, "Else payload changed branch selection or ElseIf condition evaluation.");
     }
@@ -90,8 +98,10 @@ internal static class ElsePayloadContracts
         var directory = Directory.CreateTempSubdirectory("opennv-else-activation-");
         try
         {
-            var header = new byte[20]; U32(1).CopyTo(header, 12);
-            var local = new byte[24]; U32(1).CopyTo(local, 0);
+            var header = new byte[20];
+            U32(1).CopyTo(header, 12);
+            var local = new byte[24];
+            U32(1).CopyTo(local, 0);
             // Original synthetic source: the earlier branch commits before
             // reaching the ignored Else tail, as in the owned gate failure.
             var program = "float counter\nbegin OnActivate\nendif\nif 1\nset counter to counter + 1\nActivate\nelse (UnknownQuery (1 / 0))\nset counter to 99\nelseif UnknownQuery\nset counter to 98\nendif\nendif\nMissingAfterActivation\nend";
@@ -104,7 +114,8 @@ internal static class ElsePayloadContracts
             using var records = FalloutPluginStack.Load(directory.FullName, ["Else.esm"]);
             var key = new FalloutFormKey("Else.esm", 0x90);
             var cell = FalloutCellSceneReader.Read(records, new("Else.esm", 0x80));
-            using var world = new FalloutReferenceWorld(records); world.LoadCell(cell);
+            using var world = new FalloutReferenceWorld(records);
+            world.LoadCell(cell);
             var quests = new FalloutQuestState(records);
             var activations = 0;
             var scripts = new FalloutReferenceScripts(records, world, quests, new((_, _) => false, effect =>
@@ -139,23 +150,40 @@ internal static class ElsePayloadContracts
         finally { directory.Delete(true); }
     }
 
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
     private static byte[] U32(uint value) => BitConverter.GetBytes(value);
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        U32((uint)data.Length).CopyTo(bytes, 4); U32(id).CopyTo(bytes, 12); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        U32((uint)data.Length).CopyTo(bytes, 4);
+        U32(id).CopyTo(bytes, 12);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Group(uint cell, params byte[][] rows)
     {
-        var data = Join(rows); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
-        U32((uint)bytes.Length).CopyTo(bytes, 4); U32(cell).CopyTo(bytes, 8); U32(6).CopyTo(bytes, 12); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(rows);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
+        U32((uint)bytes.Length).CopyTo(bytes, 4);
+        U32(cell).CopyTo(bytes, 8);
+        U32(6).CopyTo(bytes, 12);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
 }

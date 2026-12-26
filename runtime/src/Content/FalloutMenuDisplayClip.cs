@@ -21,7 +21,9 @@ internal sealed class FalloutMenuDisplayClip
             var sign = cross > 0 ? 1 : -1;
             for (var index = 0; index < 4; index++)
             {
-                var a = rectangle[index]; var b = rectangle[(index + 1) % 4]; var c = rectangle[(index + 2) % 4];
+                var a = rectangle[index];
+                var b = rectangle[(index + 1) % 4];
+                var c = rectangle[(index + 2) % 4];
                 if (Area(a, b, c) * sign <= 0)
                     throw new InvalidDataException("Menu clip rectangle is not convex or has an incomplete extent.");
                 _edges.Add(new(a, b, sign));
@@ -37,12 +39,15 @@ internal sealed class FalloutMenuDisplayClip
 
     internal IReadOnlyList<Vector2> Clip(Vector2 a, Vector2 b, Vector2 c)
     {
-        Require(a); Require(b); Require(c);
+        Require(a);
+        Require(b);
+        Require(c);
         List<Vector2> polygon = [a, b, c];
         foreach (var edge in _edges)
         {
             var next = new List<Vector2>(polygon.Count + 1);
-            var previous = polygon[^1]; var previousDistance = Distance(edge, previous);
+            var previous = polygon[^1];
+            var previousDistance = Distance(edge, previous);
             foreach (var current in polygon)
             {
                 var currentDistance = Distance(edge, current);
@@ -53,7 +58,8 @@ internal sealed class FalloutMenuDisplayClip
                         (float)(previous.Y + ((double)current.Y - previous.Y) * amount)));
                 }
                 if (currentDistance >= 0) Add(current);
-                previous = current; previousDistance = currentDistance;
+                previous = current;
+                previousDistance = currentDistance;
             }
             if (next.Count > 1 && next[0] == next[^1]) next.RemoveAt(next.Count - 1);
             if (next.Count < 3) return [];

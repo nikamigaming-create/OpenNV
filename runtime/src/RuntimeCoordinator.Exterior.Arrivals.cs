@@ -65,7 +65,11 @@ public partial class RuntimeCoordinator
                 continue;
             }
             // Somebody may have been sent elsewhere while they waited.
-            if (!_nativeReferences!.IsResident(reference)) { arrival.Discard(); continue; }
+            if (!_nativeReferences!.IsResident(reference))
+            {
+                arrival.Discard();
+                continue;
+            }
             if (PlaceNativeArrival(arrival) is { } node)
             {
                 _nativeReferencePresentation!.Register(reference, node);

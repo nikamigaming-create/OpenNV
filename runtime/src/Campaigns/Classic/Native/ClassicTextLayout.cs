@@ -17,13 +17,25 @@ internal static class ClassicTextLayout
             foreach (var word in paragraph.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             {
                 var joined = line.Length == 0 ? word : line + " " + word;
-                if (Measure(joined) <= width) { line = joined; continue; }
-                if (line.Length != 0) { Add(line); line = ""; }
+                if (Measure(joined) <= width)
+                {
+                    line = joined;
+                    continue;
+                }
+                if (line.Length != 0)
+                {
+                    Add(line);
+                    line = "";
+                }
                 // Only an individual word wider than the panel is split.
                 // No source character is dropped at a line boundary.
                 foreach (var character in word)
                 {
-                    if (line.Length != 0 && Measure(line + character) > width) { Add(line); line = ""; }
+                    if (line.Length != 0 && Measure(line + character) > width)
+                    {
+                        Add(line);
+                        line = "";
+                    }
                     line += character;
                 }
             }

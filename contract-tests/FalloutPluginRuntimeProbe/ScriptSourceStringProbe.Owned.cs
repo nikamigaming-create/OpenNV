@@ -42,10 +42,17 @@ internal static partial class ScriptSourceStringProbe
             Path.Combine(userIni, "Fallout.ini"), Path.Combine(userIni, "FalloutCustom.ini") };
         var iniHashes = iniFiles.Where(File.Exists).ToDictionary(path => path, path => SHA256.HashData(File.ReadAllBytes(path)));
         foreach (var path in iniFiles)
-            if (ReadOwnedIniFloat(path, iniName) is { } value) { iniExpected = value; iniOrigin = path; }
+            if (ReadOwnedIniFloat(path, iniName) is { } value)
+            {
+                iniExpected = value;
+                iniOrigin = path;
+            }
         foreach (var row in content.Settings)
             if ((row.Key + ":" + row.Section).Equals(iniName, StringComparison.OrdinalIgnoreCase))
-            { iniExpected = float.Parse(row.Value, System.Globalization.CultureInfo.InvariantCulture); iniOrigin = "profile"; }
+            {
+                iniExpected = float.Parse(row.Value, System.Globalization.CultureInfo.InvariantCulture);
+                iniOrigin = "profile";
+            }
         var overlay = Path.Combine(Path.GetTempPath(), "opennv-jdc-source-string-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(overlay);
         try
@@ -100,7 +107,8 @@ internal static partial class ScriptSourceStringProbe
                     origin = "owned-executable-default";
                 }
                 Require(double.IsFinite(expected), "JDC source numeric declaration is non-finite.");
-                var encoded = new byte[2 + name.Length]; BinaryPrimitives.WriteUInt16LittleEndian(encoded, (ushort)name.Length);
+                var encoded = new byte[2 + name.Length];
+                BinaryPrimitives.WriteUInt16LittleEndian(encoded, (ushort)name.Length);
                 Encoding.ASCII.GetBytes(name).CopyTo(encoded, 2);
                 Require(bytecode.Span.IndexOf(encoded) >= 0, "JDC bare-name source argument has no matching compiled literal.");
                 var actual = state.Variable(slot.Owner, slot.Index);
@@ -112,7 +120,8 @@ internal static partial class ScriptSourceStringProbe
                 "Selected JDC defaults/GMST denominator changed.");
             var reached = scripts.Capture().Instances.Single(instance => instance.Quest == quest.FormKey);
             var iniSlot = bindings.Variable(iniQuery.Groups[1].Value);
-            var iniEncoded = new byte[2 + iniName.Length]; BinaryPrimitives.WriteUInt16LittleEndian(iniEncoded, (ushort)iniName.Length);
+            var iniEncoded = new byte[2 + iniName.Length];
+            BinaryPrimitives.WriteUInt16LittleEndian(iniEncoded, (ushort)iniName.Length);
             Encoding.ASCII.GetBytes(iniName).CopyTo(iniEncoded, 2);
             Require(iniSlot.Index == 15 && bytecode.Span.IndexOf(iniEncoded) >= 0 &&
                 state.Variable(iniSlot.Owner, iniSlot.Index) == iniExpected && records.IniSettings.Get(iniName) == iniExpected,
@@ -190,12 +199,18 @@ internal static partial class ScriptSourceStringProbe
     {
         if (!File.Exists(path)) return null;
         var separator = identity.IndexOf(':');
-        var key = identity[..separator]; var expectedSection = identity[(separator + 1)..];
-        var section = ""; float? found = null;
+        var key = identity[..separator];
+        var expectedSection = identity[(separator + 1)..];
+        var section = "";
+        float? found = null;
         foreach (var raw in File.ReadLines(path))
         {
             var line = raw.Trim();
-            if (line.StartsWith('[') && line.EndsWith(']')) { section = line[1..^1]; continue; }
+            if (line.StartsWith('[') && line.EndsWith(']'))
+            {
+                section = line[1..^1];
+                continue;
+            }
             var equals = line.IndexOf('=');
             if (equals <= 0 || !section.Equals(expectedSection, StringComparison.OrdinalIgnoreCase) ||
                 !line[..equals].Trim().Equals(key, StringComparison.OrdinalIgnoreCase)) continue;

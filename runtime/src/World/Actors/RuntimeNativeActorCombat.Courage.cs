@@ -32,14 +32,21 @@ internal sealed partial class RuntimeNativeActorCombat
         if (!_weighing)
         {
             // Whoever has just run from a fight goes on running when they are found again.
-            _weighing = true; _untilWeighed = every;
-            _outmatched = (_state.Engagement!.Action == "flee" || _shaken > 0) && _threat!.Confidence is not (FalloutCourage.Cowardly or FalloutCourage.Foolhardy); _shaken = 0;
+            _weighing = true;
+            _untilWeighed = every;
+            _outmatched = (_state.Engagement!.Action == "flee" || _shaken > 0) && _threat!.Confidence is not (FalloutCourage.Cowardly or FalloutCourage.Foolhardy);
+            _shaken = 0;
         }
         if ((_untilWeighed -= delta) > 0) return;
         _untilWeighed = every;
         var confidence = _threat!.Confidence;
-        if (confidence is FalloutCourage.Cowardly or FalloutCourage.Foolhardy || !CanRun) { _outmatched = false; return; }
-        var self = _records.RuntimeFormKey(0x14); var target = _state.Engagement!.Target;
+        if (confidence is FalloutCourage.Cowardly or FalloutCourage.Foolhardy || !CanRun)
+        {
+            _outmatched = false;
+            return;
+        }
+        var self = _records.RuntimeFormKey(0x14);
+        var target = _state.Engagement!.Target;
         var radius = _records.NumericSettings.Float("fCombatFleeTargetGatherRadius") * _skeleton.UnitsToMetres;
         double own = Strength(), theirs = target == self ? PlayerStrength() : _opponent!.Strength();
         // The player counts for those who follow them, and for those whom they attack together with their followers.
@@ -63,6 +70,9 @@ internal sealed partial class RuntimeNativeActorCombat
     private void ForgetFight()
     {
         if (_outmatched) _shaken = _records.NumericSettings.Float("fCombatFleeWaitTime");
-        _outmatched = _weighing = false; _struckBy = null; _spotSource = null; _sinceLooked = LookEvery;
+        _outmatched = _weighing = false;
+        _struckBy = null;
+        _spotSource = null;
+        _sinceLooked = LookEvery;
     }
 }

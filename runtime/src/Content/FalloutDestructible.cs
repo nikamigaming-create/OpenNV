@@ -28,7 +28,10 @@ internal sealed record FalloutDestructible(FalloutFormKey Form, string Sha256, i
         {
             var data = fields[i].Data.Span;
             if (data.Length != 20) throw new InvalidDataException("DSTD extent is invalid.");
-            var percent = data[0]; var index = data[1]; var modelStage = data[2]; var flags = data[3];
+            var percent = data[0];
+            var index = data[1];
+            var modelStage = data[2];
+            var flags = data[3];
             var dps = BinaryPrimitives.ReadInt32LittleEndian(data[4..]);
             var explosion = record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(data[8..]));
             var debris = record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(data[12..]));

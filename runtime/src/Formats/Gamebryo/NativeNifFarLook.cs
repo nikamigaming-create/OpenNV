@@ -38,7 +38,8 @@ internal sealed record NativeNifFarLook(string Picture, string? Relief, string? 
     /// <summary>The look of a surface, or nothing if it cannot be seen at all.</summary>
     internal static NativeNifFarLook? Of(FalloutNifFile source, FalloutNifObject[] properties)
     {
-        var material = properties.OfType<FalloutNifMaterialProperty>().FirstOrDefault(); var alpha = properties.OfType<FalloutNifAlphaProperty>().FirstOrDefault();
+        var material = properties.OfType<FalloutNifMaterialProperty>().FirstOrDefault();
+        var alpha = properties.OfType<FalloutNifAlphaProperty>().FirstOrDefault();
         var both = properties.OfType<FalloutNifStencilProperty>().FirstOrDefault() is { } stencil && (stencil.Flags >> 10 & 3) == 3;
         return properties.OfType<FalloutNifNoLightingProperty>().FirstOrDefault() is { } bright ? OfBright(bright, material, alpha, both) :
             properties.OfType<FalloutNifShaderProperty>().FirstOrDefault() is { TextureSet: >= 0, RefractionStrength: 0 } lit &&

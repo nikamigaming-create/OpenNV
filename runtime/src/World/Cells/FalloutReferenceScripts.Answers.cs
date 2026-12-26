@@ -18,12 +18,16 @@ internal sealed partial class FalloutReferenceScripts
     {
         if (AnswerHelper(subject, condition) is { } told) return told;
         if (!FalloutCompiledScriptCommands.TryGetCommand((ushort)(FirstQuestion + condition.Function), out var question)) return null;
-        var numbers = new[] { condition.Argument1, condition.Argument2 }; var fields = new List<FalloutPluginSubrecord>(); var names = new string?[2];
+        var numbers = new[] { condition.Argument1, condition.Argument2 };
+        var fields = new List<FalloutPluginSubrecord>();
+        var names = new string?[2];
         for (var index = 0; index < Math.Min(2, question.ParameterSignature.Length); index++)
         {
             if (question.ParameterSignature[index] != (char)FalloutCompiledParameterWireKind.Reference || numbers[index] == 0) continue;
-            var data = new byte[4]; BinaryPrimitives.WriteUInt32LittleEndian(data, numbers[index]);
-            fields.Add(new("SCRO", data)); names[index] = $"$scro_{fields.Count}";
+            var data = new byte[4];
+            BinaryPrimitives.WriteUInt32LittleEndian(data, numbers[index]);
+            fields.Add(new("SCRO", data));
+            names[index] = $"$scro_{fields.Count}";
         }
         FalloutScriptFunction? asked = null;
         _ = Steps(subject, Bindings(condition.Owner, condition.Owner, fields), null!, null, 0, inspectFunctions: functions => asked = functions(question.Name));
@@ -73,7 +77,8 @@ internal sealed partial class FalloutReferenceScripts
         List<FalloutReferenceInstance> Side(FalloutFormKey who)
         {
             if (who == player) return [.. world.ResidentInstances.Where(other => other.PlayerTeammate && !world.IsDead(other.Reference))];
-            var own = world.Get(who); if (own.Engagement?.Target is not { } foe) return [own];
+            var own = world.Get(who);
+            if (own.Engagement?.Target is not { } foe) return [own];
             return [own, .. world.ResidentInstances.Where(other => other != own && other.Engagement?.Target is { } enemy && !world.IsDead(other.Reference) &&
                 (enemy == foe || world.ActorRelation(who, other.Reference) >= 2) && world.ActorRelation(who, other.Reference) != 1)];
         }

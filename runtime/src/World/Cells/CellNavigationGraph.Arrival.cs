@@ -9,9 +9,14 @@ internal sealed partial class CellNavigationGraph
     private HashSet<NavigationNode> Reach(NavigationNode first, Func<NavigationNode, bool> within)
     {
         var reached = new HashSet<NavigationNode> { first };
-        var queue = new Queue<NavigationNode>(); queue.Enqueue(first);
+        var queue = new Queue<NavigationNode>();
+        queue.Enqueue(first);
         while (queue.TryDequeue(out var current))
-            foreach (var neighbor in Neighbors(current)) if (!reached.Contains(neighbor) && within(neighbor)) { reached.Add(neighbor); queue.Enqueue(neighbor); }
+            foreach (var neighbor in Neighbors(current)) if (!reached.Contains(neighbor) && within(neighbor))
+            {
+                reached.Add(neighbor);
+                queue.Enqueue(neighbor);
+            }
         return reached;
     }
 

@@ -25,7 +25,8 @@ internal sealed partial class NativeOwnedPipBoyMenu
             if (!float.IsFinite(height) || height <= 0)
                 throw new InvalidDataException("Quest objective row has no finite source text extent.");
             _tiles.Bind(row, "height", height);
-            rows.Add((row, total)); total += height;
+            rows.Add((row, total));
+            total += height;
         }
         var available = _tiles.Number(list, "height");
         if (!float.IsFinite(available) || available <= 0)
@@ -42,7 +43,8 @@ internal sealed partial class NativeOwnedPipBoyMenu
         {
             _textOffset = offset;
             foreach (var (row, y) in rows) _tiles.Bind(row, "y", y - offset);
-            Layout(); QueueRedraw();
+            Layout();
+            QueueRedraw();
         });
     }
 }

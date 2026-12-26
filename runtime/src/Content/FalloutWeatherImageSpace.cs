@@ -31,7 +31,8 @@ internal sealed record FalloutWeatherImageSpace(FalloutFormKey Weather, FalloutI
     {
         var weights = Weights(climate, hour, extension, timeSamples);
         var result = new List<FalloutWeatherImageModifier>(2);
-        Add(weights.First, weights.FirstWeight); Add(weights.Second, weights.SecondWeight);
+        Add(weights.First, weights.FirstWeight);
+        Add(weights.Second, weights.SecondWeight);
         return result;
         void Add(int slot, float strength)
         {

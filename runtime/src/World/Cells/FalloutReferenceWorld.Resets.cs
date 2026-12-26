@@ -14,11 +14,13 @@ internal sealed record FalloutPlaceLeft(FalloutFormKey Place, double Hour, bool 
 /// </summary>
 internal sealed partial class FalloutReferenceWorld
 {
-    private const uint ReturnsFlag = 8, QuestItemFlag = 0x400; private const byte RefillsFlag = 2, NeverResetsFlag = 1;
+    private const uint ReturnsFlag = 8, QuestItemFlag = 0x400;
+    private const byte RefillsFlag = 2, NeverResetsFlag = 1;
     private readonly Dictionary<FalloutFormKey, double> _left = [];
     private readonly HashSet<FalloutFormKey> _asked = [];
     private HashSet<FalloutFormKey> _around = [];
-    private float? _hoursToReset; private int[]? _restockDays;
+    private float? _hoursToReset;
+    private int[]? _restockDays;
 
     /// <summary>The hours that have passed since the game began.</summary>
     internal Func<double>? HoursPassed { get; set; }
@@ -47,9 +49,11 @@ internal sealed partial class FalloutReferenceWorld
     internal (int Places, int Returned, int Refilled, int Gone) ResetDue(IEnumerable<FalloutFormKey> cells)
     {
         if (HoursPassed?.Invoke() is not { } now || _left.Count == 0 && _asked.Count == 0) return default;
-        now += HoursOnTheWay; var visited = cells.Where(cell => !_around.Contains(cell)).ToHashSet();
+        now += HoursOnTheWay;
+        var visited = cells.Where(cell => !_around.Contains(cell)).ToHashSet();
         var away = visited.Where(cell => _left.TryGetValue(cell, out var hour) && now - hour >= (_hoursToReset ??= (int)records.NumericSettings.Read("iHoursToRespawnCell"))).ToHashSet();
-        var due = away.Where(Resets).ToHashSet(); var asked = visited.Where(_asked.Contains).ToHashSet();
+        var due = away.Where(Resets).ToHashSet();
+        var asked = visited.Where(_asked.Contains).ToHashSet();
         if (away.Count == 0 && asked.Count == 0) return default;
         foreach (var cell in away) _left.Remove(cell);
         foreach (var cell in asked) _asked.Remove(cell);
@@ -66,10 +70,23 @@ internal sealed partial class FalloutReferenceWorld
             if (instance.Injury?.Dead == true && !instance.PlayerTeammate && Returns(instance) is { } returns)
             {
                 // A body that other things hang on stays, or they would go with it.
-                if (!returns && !held.Contains(instance.Reference) && (records.GetEffective(instance.Base).Flags & QuestItemFlag) == 0) { instance.Deleted = true; gone++; continue; }
-                if (returns && whole) { now_ = Renew(instance); returned++; }
+                if (!returns && !held.Contains(instance.Reference) && (records.GetEffective(instance.Base).Flags & QuestItemFlag) == 0)
+                {
+                    instance.Deleted = true;
+                    gone++;
+                    continue;
+                }
+                if (returns && whole)
+                {
+                    now_ = Renew(instance);
+                    returned++;
+                }
             }
-            else if (Refills(instance)) { Refill(instance); refilled++; }
+            else if (Refills(instance))
+            {
+                Refill(instance);
+                refilled++;
+            }
             now_.Happen("OnReset");
         }
         return (due.Concat(asked).Distinct().Count(), returned, refilled, gone);
@@ -79,11 +96,17 @@ internal sealed partial class FalloutReferenceWorld
     internal bool Restock(FalloutFormKey container)
     {
         if (HoursPassed?.Invoke() is not { } now) return false;
-        var today = (long)Math.Floor(now / 24); var before = _left.TryGetValue(container, out var hour) ? (long)Math.Floor(hour / 24) : today;
+        var today = (long)Math.Floor(now / 24);
+        var before = _left.TryGetValue(container, out var hour) ? (long)Math.Floor(hour / 24) : today;
         _left[container] = now;
-        var instance = Get(container); if (!Refills(instance)) return false;
+        var instance = Get(container);
+        if (!Refills(instance)) return false;
         _restockDays ??= [(int)records.NumericSettings.Read("iMerchantRespawnDay1"), (int)records.NumericSettings.Read("iMerchantRespawnDay2")];
-        for (var day = Math.Max(before + 1, today - 6); day <= today; day++) if (_restockDays.Contains((int)(day % 7))) { Refill(instance); return true; }
+        for (var day = Math.Max(before + 1, today - 6); day <= today; day++) if (_restockDays.Contains((int)(day % 7)))
+        {
+            Refill(instance);
+            return true;
+        }
         return false;
     }
 
@@ -101,7 +124,10 @@ internal sealed partial class FalloutReferenceWorld
         if ((record.Flags & 0x400) == 0 || FalloutCellSceneReader.ParentWorldspace(record) is not { } world) return instance.Cell;
         var data = records.GetEffective(instance.Reference).ReadSubrecords().FirstOrDefault(field => field.Signature == "DATA").Data;
         if (data.Length < 8) return instance.Cell;
-        try { return (_encounterGrid ??= new(records)).SpatialCell(world, BinaryPrimitives.ReadSingleLittleEndian(data.Span), BinaryPrimitives.ReadSingleLittleEndian(data.Span[4..])); }
+        try
+        {
+            return (_encounterGrid ??= new(records)).SpatialCell(world, BinaryPrimitives.ReadSingleLittleEndian(data.Span), BinaryPrimitives.ReadSingleLittleEndian(data.Span[4..]));
+        }
         catch (InvalidDataException) { return instance.Cell; } // beyond the land
     }
 
@@ -118,24 +144,40 @@ internal sealed partial class FalloutReferenceWorld
             return (BinaryPrimitives.ReadUInt32LittleEndian(flags.Span) & ReturnsFlag) != 0;
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException)
-        { Console.Error.WriteLine($"OPENNV_RESET_UNBOUND reference={instance.Reference} {error.Message}"); return null; }
+        {
+            Console.Error.WriteLine($"OPENNV_RESET_UNBOUND reference={instance.Reference} {error.Message}");
+            return null;
+        }
     }
 
     private bool Refills(FalloutReferenceInstance instance) => records.TryGetEffective(instance.Base, out var box) && box.Signature == "CONT" &&
         box.ReadSubrecords().FirstOrDefault(row => row.Signature == "DATA").Data is { Length: > 0 } flags && (flags.Span[0] & RefillsFlag) != 0;
 
     /// <summary>Whether what is put into this box is lost one day, because the box is filled anew.</summary>
-    internal bool LosesWhatIsKept(FalloutFormKey container) { var instance = Get(container); return Refills(instance) && Resets(HomeCell(instance)); }
+    internal bool LosesWhatIsKept(FalloutFormKey container)
+    {
+        var instance = Get(container);
+        return Refills(instance) && Resets(HomeCell(instance));
+    }
 
-    private static void Refill(FalloutReferenceInstance instance) { instance.Inventory = null; instance.Unlocked = false; instance.LockState = null; }
+    private static void Refill(FalloutReferenceInstance instance)
+    {
+        instance.Inventory = null;
+        instance.Unlocked = false;
+        instance.LockState = null;
+    }
 
     // Somebody new in the same place. The script goes on from where it was, and the dead are still counted.
     private FalloutReferenceInstance Renew(FalloutReferenceInstance old)
     {
         Strike(old);
-        _enableWork.Remove(old.WorldRegistrationOrder); _activationWork.Remove(old.WorldRegistrationOrder);
+        _enableWork.Remove(old.WorldRegistrationOrder);
+        _activationWork.Remove(old.WorldRegistrationOrder);
         var fresh = CreateInstance(old.Reference, old.WorldRegistrationOrder);
-        fresh.DeathCount = old.DeathCount; fresh.Enabled = old.Enabled; fresh.ReferenceEssential = old.ReferenceEssential; fresh.NoFade = old.NoFade;
+        fresh.DeathCount = old.DeathCount;
+        fresh.Enabled = old.Enabled;
+        fresh.ReferenceEssential = old.ReferenceEssential;
+        fresh.NoFade = old.NoFade;
         if (fresh.Script is { } script && old.Script?.Record.FormKey == script.Record.FormKey) foreach (var (index, value) in old.Variables) fresh.Variables[index] = value;
         foreach (var kind in new[] { FalloutScriptFactKind.CriticalStage, FalloutScriptFactKind.Eaten }) ForgetScriptFact(kind, old.Reference);
         return fresh;
@@ -147,12 +189,15 @@ internal sealed partial class FalloutReferenceWorld
 
     internal void RestorePlacesLeft(IReadOnlyList<FalloutPlaceLeft>? saved)
     {
-        var read = new Dictionary<FalloutFormKey, double>(); var asked = new HashSet<FalloutFormKey>();
+        var read = new Dictionary<FalloutFormKey, double>();
+        var asked = new HashSet<FalloutFormKey>();
         foreach (var row in saved ?? [])
             if (row is null || !double.IsFinite(row.Hour) || records.GetEffective(row.Place).Signature is not ("CELL" or "REFR") || !(row.Asked ? asked.Add(row.Place) : read.TryAdd(row.Place, row.Hour)))
                 throw new InvalidDataException("A saved place that was left is invalid or repeats.");
-        _left.Clear(); foreach (var (place, hour) in read) _left.Add(place, hour);
-        _asked.Clear(); _asked.UnionWith(asked);
+        _left.Clear();
+        foreach (var (place, hour) in read) _left.Add(place, hour);
+        _asked.Clear();
+        _asked.UnionWith(asked);
         _around = [];
     }
 }

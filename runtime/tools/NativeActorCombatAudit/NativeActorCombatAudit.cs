@@ -24,7 +24,14 @@ public partial class NativeActorCombatAudit : Node3D
             actor.BindPackagesAtArrival(placement, CheckBinding);
             if (actor.PackagePlayerPlacement() is not null) throw new InvalidOperationException("Arrival survived binding.");
             var failure = new InvalidDataException("Fixture rejects a package.");
-            try { actor.BindPackagesAtArrival(placement, () => { CheckBinding(); throw failure; }); }
+            try
+            {
+                actor.BindPackagesAtArrival(placement, () =>
+            {
+                CheckBinding();
+                throw failure;
+            });
+            }
             catch (InvalidDataException error) when (ReferenceEquals(error, failure)) { }
             if (actor.PackagePlayerPlacement() is not null) throw new InvalidOperationException("Arrival survived rejection.");
         }
@@ -104,7 +111,11 @@ public partial class NativeActorCombatAudit : Node3D
             GD.Print("OPENNV_NATIVE_ACTOR_COMBAT_AUDIT_PASS sourceContacts=true health=true ragdoll=true deathInventory=true coldRestore=true ordinaryGameplay=separate");
             GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError("OPENNV_NATIVE_ACTOR_COMBAT_AUDIT_FAIL " + error); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError("OPENNV_NATIVE_ACTOR_COMBAT_AUDIT_FAIL " + error);
+            GetTree().Quit(1);
+        }
     }
 
     private async Task Exercise(FalloutPluginStack records, RuntimeLiveContentSource content, FalloutGlobalState globals, string hex)
@@ -127,7 +138,8 @@ public partial class NativeActorCombatAudit : Node3D
             GamebryoCoordinate.ConvertVector(new(placed.Position[0], placed.Position[1], placed.Position[2])) * .0142875f);
         AddChild(actor);
         var floor = new StaticBody3D { Position = actor.GlobalPosition - Vector3.Up * .05f };
-        floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(20, .1f, 20) } }); AddChild(floor);
+        floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(20, .1f, 20) } });
+        AddChild(floor);
         RuntimeNativeActorContacts.Configure(actor, actor.Skeleton, 2);
         actor.Combat = RuntimeNativeActorCombat.Attach(actor, actor.Skeleton, actor.Appearance.SkeletonPath, world, world.Get(key), records, content, 2, 3);
         try
@@ -160,7 +172,9 @@ public partial class NativeActorCombatAudit : Node3D
             var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot>(JsonSerializer.Serialize(world.Get(key).Capture()))!;
             var authoredTransform = actor.Transform;
             actor.Free();
-            using var restored = new FalloutReferenceWorld(records); restored.Restore([saved]); restored.LoadCell(cell);
+            using var restored = new FalloutReferenceWorld(records);
+            restored.Restore([saved]);
+            restored.LoadCell(cell);
             var cold = RuntimeNativeCreature.Create(records, content, placed, restored.Get(key), .0142875f);
             cold.Transform = authoredTransform;
             RuntimeNativeActorContacts.Configure(cold, cold.Skeleton, 2);
@@ -168,7 +182,9 @@ public partial class NativeActorCombatAudit : Node3D
             cold.Combat = RuntimeNativeActorCombat.Attach(cold, cold.Skeleton, cold.Appearance.SkeletonPath, restored, restored.Get(key), records, content, 2, 3);
             // Production builds the whole cell off-tree before mounting it.
             // Exercise that ordering, including the parent's Ready traversal.
-            var coldCell = new Node3D(); coldCell.AddChild(cold); AddChild(coldCell);
+            var coldCell = new Node3D();
+            coldCell.AddChild(cold);
+            AddChild(coldCell);
             try
             {
                 var initialized = new TaskCompletionSource();
@@ -197,11 +213,19 @@ public partial class NativeActorCombatAudit : Node3D
             }
             finally { coldCell.Free(); }
         }
-        finally { if (IsInstanceValid(actor)) actor.Free(); floor.Free(); }
+        finally
+        {
+            if (IsInstanceValid(actor)) actor.Free();
+            floor.Free();
+        }
     }
 
     private async Task Frames(int count)
     {
-        for (var i = 0; i < count; i++) { await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        for (var i = 0; i < count; i++)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
     }
 }

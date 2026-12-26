@@ -45,7 +45,8 @@ internal sealed class FalloutCaravanMatch
     internal FalloutCaravanMatch(IReadOnlyList<Card> firstStock, IReadOnlyList<Card> secondStock,
         int firstPlayer, bool drawDuringOpening)
     {
-        ArgumentNullException.ThrowIfNull(firstStock); ArgumentNullException.ThrowIfNull(secondStock);
+        ArgumentNullException.ThrowIfNull(firstStock);
+        ArgumentNullException.ThrowIfNull(secondStock);
         if (firstPlayer is < 0 or > 1) throw new ArgumentOutOfRangeException(nameof(firstPlayer));
         if (firstStock.Count < 30 || secondStock.Count < 30)
             throw new InvalidDataException("Caravan requires at least thirty cards per deck.");
@@ -61,8 +62,13 @@ internal sealed class FalloutCaravanMatch
         _owners = firstStock.ToDictionary(card => card.Identity, _ => 0);
         foreach (var card in secondStock) _owners.Add(card.Identity, 1);
         _stock = [new(firstStock), new(secondStock)];
-        CurrentPlayer = firstPlayer; _drawDuringOpening = drawDuringOpening;
-        for (var i = 0; i < 8; ++i) { _hands[0].Add(_stock[0].Dequeue()); _hands[1].Add(_stock[1].Dequeue()); }
+        CurrentPlayer = firstPlayer;
+        _drawDuringOpening = drawDuringOpening;
+        for (var i = 0; i < 8; ++i)
+        {
+            _hands[0].Add(_stock[0].Dequeue());
+            _hands[1].Add(_stock[1].Dequeue());
+        }
     }
 
     internal IReadOnlyList<Card> Hand(int player) => Array.AsReadOnly(_hands[Player(player)].ToArray());
@@ -93,7 +99,8 @@ internal sealed class FalloutCaravanMatch
     // in the snapshot and are checked independently by Restore.
     internal static FalloutCaravanMatch RestoreFromSource(Snapshot snapshot, FalloutPluginStack records)
     {
-        ArgumentNullException.ThrowIfNull(snapshot); ArgumentNullException.ThrowIfNull(records);
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(records);
         if (snapshot.FirstCards is null || snapshot.SecondCards is null)
             throw new InvalidDataException("Saved Caravan card definitions are absent.");
         var sources = new Dictionary<FalloutFormKey, FalloutCaravanCard>();
@@ -132,12 +139,21 @@ internal sealed class FalloutCaravanMatch
             return card;
         }
         void Zone(IEnumerable<FalloutCaravanBoard.CardIdentity> ids, int owner, Action<Card> add)
-        { foreach (var identity in ids) add(Resolve(identity, owner)); }
+        {
+            foreach (var identity in ids) add(Resolve(identity, owner));
+        }
         for (var player = 0; player < 2; ++player)
-        { match._stock[player].Clear(); match._hands[player].Clear(); match._discard[player].Clear(); }
-        Zone(snapshot.FirstStock, 0, match._stock[0].Enqueue); Zone(snapshot.SecondStock, 1, match._stock[1].Enqueue);
-        Zone(snapshot.FirstHand, 0, match._hands[0].Add); Zone(snapshot.SecondHand, 1, match._hands[1].Add);
-        Zone(snapshot.FirstDiscard, 0, match._discard[0].Add); Zone(snapshot.SecondDiscard, 1, match._discard[1].Add);
+        {
+            match._stock[player].Clear();
+            match._hands[player].Clear();
+            match._discard[player].Clear();
+        }
+        Zone(snapshot.FirstStock, 0, match._stock[0].Enqueue);
+        Zone(snapshot.SecondStock, 1, match._stock[1].Enqueue);
+        Zone(snapshot.FirstHand, 0, match._hands[0].Add);
+        Zone(snapshot.SecondHand, 1, match._hands[1].Add);
+        Zone(snapshot.FirstDiscard, 0, match._discard[0].Add);
+        Zone(snapshot.SecondDiscard, 1, match._discard[1].Add);
         if (snapshot.Lanes.Count != 6) throw new InvalidDataException("Saved Caravan match requires six lanes.");
         for (var index = 0; index < snapshot.Lanes.Count; ++index)
         {
@@ -175,7 +191,8 @@ internal sealed class FalloutCaravanMatch
             (snapshot.Lanes.All(lane => lane.Entries.Count != 0) || snapshot.Lanes.Any(lane => lane.Entries.Count > 1 ||
                 lane.Entries.Any(entry => entry.Modifiers.Count != 0))))
             throw new InvalidDataException("Saved Caravan opening contains a completed or invalid opening board.");
-        match.CurrentPhase = snapshot.CurrentPhase; match.Winner = snapshot.Winner;
+        match.CurrentPhase = snapshot.CurrentPhase;
+        match.Winner = snapshot.Winner;
         return match;
     }
 
@@ -208,7 +225,9 @@ internal sealed class FalloutCaravanMatch
             foreach (var removedIdentity in removed) _discard[_owners[removedIdentity]].Add(_cards[removedIdentity]);
             if (card.Kind == Kind.Jack)
             {
-                _hands[CurrentPlayer].Remove(card); _discard[CurrentPlayer].Add(card); Draw();
+                _hands[CurrentPlayer].Remove(card);
+                _discard[CurrentPlayer].Add(card);
+                Draw();
             }
             else Consume(card, true);
             FinishTurn();
@@ -221,14 +240,16 @@ internal sealed class FalloutCaravanMatch
             _ => throw new InvalidOperationException("A number card cannot be used as a modifier."),
         };
         _board.PlayModifier(player, caravan, target, new(card.Identity, kind, card.Suit!.Value));
-        Consume(card, true); FinishTurn();
+        Consume(card, true);
+        FinishTurn();
     }
 
     internal void Discard(FalloutCaravanBoard.CardIdentity identity)
     {
         var card = InHand(identity);
         if (!MayDiscard) throw new InvalidOperationException("Nobody may discard while the caravans are being opened.");
-        _hands[CurrentPlayer].Remove(card); _discard[CurrentPlayer].Add(card);
+        _hands[CurrentPlayer].Remove(card);
+        _discard[CurrentPlayer].Add(card);
         Draw();
         if (CurrentPhase != Phase.Opening) FinishTurn();
     }

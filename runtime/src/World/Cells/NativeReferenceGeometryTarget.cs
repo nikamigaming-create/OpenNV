@@ -39,7 +39,8 @@ internal static class NativeReferenceGeometryTarget
         if (floor.Count == 0)
             throw new NotSupportedException($"Reference geometry goal has no native floor below its live model: " +
                 $"from={query.From} to={query.To} pivot={reference.GlobalPosition} bounds={merged} surface={surface.Aim}.");
-        var target = floor["position"].AsVector3(); var normal = floor["normal"].AsVector3();
+        var target = floor["position"].AsVector3();
+        var normal = floor["normal"].AsVector3();
         if (!target.IsFinite() || !normal.IsFinite() || normal.Dot(Vector3.Up) < MathF.Cos(player.FloorMaxAngle) || !resident(target))
             throw new NotSupportedException("Reference geometry goal has no resident walkable native floor.");
         return new(target, surface.Aim, merged, surface.Collider, surface.Shape,
@@ -71,7 +72,8 @@ internal static class NativeReferenceGeometryTarget
         bool Pick(Vector3 from, Vector3 to)
         {
             if (from.IsEqualApprox(to)) return false;
-            query.From = from; query.To = to;
+            query.From = from;
+            query.To = to;
             using var hit = space.IntersectRay(query);
             if (!hit.TryGetValue("collider", out var value) || value.AsGodotObject() is not Node node ||
                 !belongsToReference(node)) return false;

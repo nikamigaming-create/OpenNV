@@ -37,8 +37,16 @@ internal sealed partial class FalloutPlayerSkills
         FalloutFormKey actor, Func<FalloutFormKey> race, Func<bool> hardcore, Func<IReadOnlyList<FalloutFormKey>>? acquiredPerks = null,
         FalloutPlayerActorValues? actorValues = null)
     {
-        _records = records; _special = special; _tagged = tagged; _traits = traits; _globals = globals;
-        _inventory = inventory; _abilities = new(records); _actor = actor; _race = race; _hardcore = hardcore;
+        _records = records;
+        _special = special;
+        _tagged = tagged;
+        _traits = traits;
+        _globals = globals;
+        _inventory = inventory;
+        _abilities = new(records);
+        _actor = actor;
+        _race = race;
+        _hardcore = hardcore;
         _acquiredPerks = acquiredPerks ?? (() => []);
         _actorValues = actorValues;
         _skills = [.. FalloutNativeTagSkillResolver.UsesFallout3Skills(records) ? FalloutActorSkills.Fallout3 : FalloutActorSkills.NewVegas];
@@ -79,7 +87,8 @@ internal sealed partial class FalloutPlayerSkills
                         : Carried(_records, Weight(item), lighter) * item.Count);
                     _weightLighter = lighter;
                     if (!float.IsFinite(_carriedWeight)) throw new InvalidDataException("Carried weight exceeds finite storage.");
-                    _weightRevision = _inventory.Revision; _weightHardcore = _hardcore();
+                    _weightRevision = _inventory.Revision;
+                    _weightHardcore = _hardcore();
                     _weightQuestObjectRevision = _records.QuestObjects.Revision;
                 }
                 return _carriedWeight;
@@ -169,17 +178,26 @@ internal sealed partial class FalloutPlayerSkills
 
     private IEnumerable<FalloutFormKey> ConstantEffects() => (OwnConstantEffects() is var own && Granted is { } granted ? granted(own) : own).Concat(States?.Invoke() ?? []);
 
-    private readonly List<(FalloutFormKey Form, int Rank)> _ownSources = [], _ownAsked = []; private FalloutFormKey[]? _own;
+    private readonly List<(FalloutFormKey Form, int Rank)> _ownSources = [], _ownAsked = [];
+    private FalloutFormKey[]? _own;
     /// <summary>What race, perks and clothes give all the time. Every value of the player asks for it many times a frame, so it is only put together
     /// again once one of those has changed.</summary>
     private FalloutFormKey[] OwnConstantEffects()
     {
-        _ownAsked.Clear(); _ownAsked.Add((_race(), 0));
-        foreach (var trait in _traits()) { var perk = _records.RuntimeFormKey(trait.RuntimeFormId); _ownAsked.Add((perk, RankOf(perk))); }
+        _ownAsked.Clear();
+        _ownAsked.Add((_race(), 0));
+        foreach (var trait in _traits())
+        {
+            var perk = _records.RuntimeFormKey(trait.RuntimeFormId);
+            _ownAsked.Add((perk, RankOf(perk)));
+        }
         foreach (var perk in _acquiredPerks()) _ownAsked.Add((perk, RankOf(perk)));
         foreach (var worn in _inventory.Equipped) _ownAsked.Add((_records.RuntimeFormKey(worn), -1));
         if (_own is { } known && System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_ownAsked).SequenceEqual(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_ownSources))) return known;
-        var made = GatherConstantEffects().ToArray(); _ownSources.Clear(); _ownSources.AddRange(_ownAsked); return _own = made;
+        var made = GatherConstantEffects().ToArray();
+        _ownSources.Clear();
+        _ownSources.AddRange(_ownAsked);
+        return _own = made;
     }
 
     private IEnumerable<FalloutFormKey> GatherConstantEffects() =>

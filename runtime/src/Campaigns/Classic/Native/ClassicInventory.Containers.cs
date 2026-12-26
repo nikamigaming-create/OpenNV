@@ -43,14 +43,16 @@ internal sealed partial class ClassicInventory
             if (host.Prototype.ObjectType == 1)
             {
                 if (location.Map != player.MapPath) throw new InvalidOperationException("The containing character is on another map.");
-                CheckAccess(host.Serial); return;
+                CheckAccess(host.Serial);
+                return;
             }
             var key = location.Map + ":" + location.Host;
             var parent = _changes.TryGetValue(key, out var change)
                 ? Entry(change.Stacks.Single(row => row.AmmoPid is null)) : Locate(key + ":source");
             Check(parent);
         }
-        Check(entry); return entry;
+        Check(entry);
+        return entry;
     }
 
     internal IReadOnlyList<ClassicInventoryEntry> ContainerContents(string id)

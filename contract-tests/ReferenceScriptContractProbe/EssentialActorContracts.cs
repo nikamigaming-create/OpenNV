@@ -47,7 +47,8 @@ internal static partial class ScriptDeathContracts
             actor.Injury is { Dead: false, DeathEventPending: false, DeathInventoryGranted: false } && actor.Inventory is null && actor.DeathCount == 0,
             "Essential lethal damage created death, loot, history or failed to retain a living knockout.");
         using var cold = new FalloutReferenceWorld(records);
-        cold.Restore(Snapshot(world)); cold.LoadCell(cell);
+        cold.Restore(Snapshot(world));
+        cold.LoadCell(cell);
         var retained = cold.Get(actor.Reference);
         Require(retained.EssentialKnockout == actor.EssentialKnockout && cold.Health(actor.Reference).Current == 50,
             "Cold restoration lost a knockout waiting for native physical admission.");
@@ -59,7 +60,8 @@ internal static partial class ScriptDeathContracts
         cold.AdvanceEssentialKnockout(actor.Reference, .5f);
         retained.Unconscious = true;
         cold.AdvanceEssentialKnockout(actor.Reference, 20);
-        retained.Unconscious = false; retained.Restrained = true;
+        retained.Unconscious = false;
+        retained.Restrained = true;
         cold.AdvanceEssentialKnockout(actor.Reference, 20);
         Require(retained.EssentialKnockout.RemainingSeconds == 1.5f, "Script unconsciousness/restraint did not hold the essential clock.");
         retained.Restrained = false;

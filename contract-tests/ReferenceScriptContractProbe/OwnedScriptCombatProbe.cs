@@ -20,7 +20,11 @@ internal static class OwnedScriptCombatProbe
             if (names.Length != 1 || names[0].Data.Length != 4) continue;
             var form = reference.Plugin.AdjustFormId(System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(names[0].Data.Span));
             if (form != missing) continue;
-            if (reference.ReadSubrecords().Any(field => field.Signature == "XPRM")) { primitives++; sample ??= reference.FormKey; }
+            if (reference.ReadSubrecords().Any(field => field.Signature == "XPRM"))
+            {
+                primitives++;
+                sample ??= reference.FormKey;
+            }
             else other++;
         }
         if (sample is null || other != 0) throw new InvalidDataException("Primitive source population changed.");

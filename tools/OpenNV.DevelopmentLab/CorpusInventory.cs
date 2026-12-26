@@ -16,7 +16,10 @@ internal static partial class CorpusInventory
         internal readonly Dictionary<int, long> Lengths = [];
         internal void Add(int length)
         {
-            ++Count; Bytes += length; Minimum = Math.Min(Minimum, length); Maximum = Math.Max(Maximum, length);
+            ++Count;
+            Bytes += length;
+            Minimum = Math.Min(Minimum, length);
+            Maximum = Math.Max(Maximum, length);
             Lengths[length] = Lengths.GetValueOrDefault(length) + 1;
         }
         internal object Report() => new { Count, Bytes, Minimum, Maximum, distinctLengths = Lengths.Count,

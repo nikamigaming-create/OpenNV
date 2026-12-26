@@ -37,7 +37,8 @@ internal partial class RuntimeNativeWind : Node
     {
         if (!float.IsFinite(unitsToMetres) || unitsToMetres <= 0)
             throw new ArgumentOutOfRangeException(nameof(unitsToMetres));
-        _sample = sample; _units = unitsToMetres;
+        _sample = sample;
+        _units = unitsToMetres;
     }
 
     internal object State => new
@@ -63,7 +64,8 @@ internal partial class RuntimeNativeWind : Node
     public override void _EnterTree()
     {
         AddToGroup(WindGroup);
-        _scene = GetParent(); _tree = GetTree();
+        _scene = GetParent();
+        _tree = GetTree();
         foreach (var body in _scene.FindChildren("*", "", true, false).OfType<RuntimeNifRigidBody>()) Added(body);
         SceneGraph.SceneTreeWatch.Observe(_tree);
         SceneGraph.SceneTreeWatch.Entered += Added;
@@ -76,7 +78,10 @@ internal partial class RuntimeNativeWind : Node
             body.GetViewport() == _scene.GetViewport() && body.RespondsToWind) _bodies.Add(body);
     }
 
-    private void Removed(Node node) { if (node is RuntimeNifRigidBody body) _bodies.Remove(body); }
+    private void Removed(Node node)
+    {
+        if (node is RuntimeNifRigidBody body) _bodies.Remove(body);
+    }
 
     public override void _PhysicsProcess(double delta)
     {
@@ -95,6 +100,7 @@ internal partial class RuntimeNativeWind : Node
     {
         SceneGraph.SceneTreeWatch.Entered -= Added;
         SceneGraph.SceneTreeWatch.Left -= Removed;
-        _tree = null; _bodies.Clear();
+        _tree = null;
+        _bodies.Clear();
     }
 }

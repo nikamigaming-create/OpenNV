@@ -21,23 +21,57 @@ internal sealed partial class ClassicCountry : Node3D
     private readonly List<Node3D> _doors = [];
     internal void Configure(ClassicMapCatalog catalog, ClassicArtCache art, ClassicOwnedWorldAssets assets)
     {
-        Name = "ClassicCountry"; var sheet = catalog.TravelArt(); var tiles = sheet.Paths.Select(path => art.Frame(path).Texture).ToArray(); var size = (Vector2I)tiles[0].GetSize();
+        Name = "ClassicCountry";
+        var sheet = catalog.TravelArt();
+        var tiles = sheet.Paths.Select(path => art.Frame(path).Texture).ToArray();
+        var size = (Vector2I)tiles[0].GetSize();
         using var picture = Image.CreateEmpty(size.X * sheet.Columns, size.Y * (tiles.Length / sheet.Columns), false, Image.Format.Rgba8);
         for (var index = 0; index < tiles.Length; index++)
         {
-            using var tile = tiles[index].GetImage(); tile.ClearMipmaps(); tile.Convert(Image.Format.Rgba8);
+            using var tile = tiles[index].GetImage();
+            tile.ClearMipmaps();
+            tile.Convert(Image.Format.Rgba8);
             picture.BlitRect(tile, new(Vector2I.Zero, size), new(index % sheet.Columns * size.X, index / sheet.Columns * size.Y));
         }
-        var clock = System.Diagnostics.Stopwatch.StartNew(); long Lap() { var at = clock.ElapsedMilliseconds; clock.Restart(); return at; }
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        long Lap()
+        {
+            var at = clock.ElapsedMilliseconds;
+            clock.Restart();
+            return at;
+        }
         var (scenes, craters) = ClassicSiteRecipes.Of(catalog.Campaign);
         Map = new(picture.GetData(), picture.GetWidth(), picture.GetHeight(), catalog.Overland, Places(catalog, art, assets), scenes, craters);
-        var raised = Lap(); Land = new(); AddChild(Land); Land.Configure(Map, assets); var drawn = Lap();
-        Sites = new(); AddChild(Sites); Sites.Configure(Map, assets, Land.Drift()); Signs = new(); AddChild(Signs); Signs.Configure(Map, assets); var signs = Lap(); Growth = new(); AddChild(Growth); Growth.Configure(Map, assets, Signs.Standing); GD.Print($"OPENNV_CLASSIC_COUNTRY_RAISED map={raised}ms ground={drawn}ms signs={signs}ms growth={Lap()}ms missing={string.Join(" | ", Growth.Missing)}");
-        Lap(); FarTowns = new(); AddChild(FarTowns); FarTowns.Configure(Map, catalog, art, assets); GD.Print($"OPENNV_CLASSIC_COUNTRY_FAR towns={FarTowns.Count} corners={FarTowns.Corners} ms={Lap()}");
-        Wildlife = new(); AddChild(Wildlife); Wildlife.Configure(this, catalog, assets);
+        var raised = Lap();
+        Land = new();
+        AddChild(Land);
+        Land.Configure(Map, assets);
+        var drawn = Lap();
+        Sites = new();
+        AddChild(Sites);
+        Sites.Configure(Map, assets, Land.Drift());
+        Signs = new();
+        AddChild(Signs);
+        Signs.Configure(Map, assets);
+        var signs = Lap();
+        Growth = new();
+        AddChild(Growth);
+        Growth.Configure(Map, assets, Signs.Standing);
+        GD.Print($"OPENNV_CLASSIC_COUNTRY_RAISED map={raised}ms ground={drawn}ms signs={signs}ms growth={Lap()}ms missing={string.Join(" | ", Growth.Missing)}");
+        Lap();
+        FarTowns = new();
+        AddChild(FarTowns);
+        FarTowns.Configure(Map, catalog, art, assets);
+        GD.Print($"OPENNV_CLASSIC_COUNTRY_FAR towns={FarTowns.Count} corners={FarTowns.Corners} ms={Lap()}");
+        Wildlife = new();
+        AddChild(Wildlife);
+        Wildlife.Configure(this, catalog, assets);
         foreach (var place in Map.Places.Where(place => place.Under))
         {
-            var mouth = new Node3D { Name = "WayIn" + place.Area }; AddChild(mouth); var ground = ClassicCountryMap.Ground(place.At); mouth.Position = new(ground.X, place.Level - .1f, ground.Y);
+            var mouth = new Node3D { Name = "WayIn" + place.Area };
+            AddChild(mouth);
+            var ground = ClassicCountryMap.Ground(place.At);
+            mouth.Position = new(ground.X, place.Level - .1f, ground.Y);
             mouth.Rotation = new(0, Mathf.Atan2(place.Opens.X, place.Opens.Y), 0);
             foreach (var (mesh, at) in assets.Parts("meshes/landscape/rocks/cliffs/canyoncavesentrance03anv.nif", false)) mouth.AddChild(new MeshInstance3D { Mesh = mesh, Transform = at, Layers = ClassicWorldPreview.PresentationLayer });
             _doors.Add(mouth);
@@ -47,16 +81,25 @@ internal sealed partial class ClassicCountry : Node3D
     /// <summary>Lays the map of a place, or of a chance meeting where the traveller stands, over its ground.</summary>
     internal void Lay(ClassicCountryPlace? place, Vector2 at, bool here, ClassicGorge? gorge = null, ClassicCountryYard? yard = null)
     {
-        Clear(place is null ? at : null); if (yard is not null) Growth.Yard((place ?? Map.Clearing)!, yard);
-        Anchor(place?.At ?? at, Middle + Vector3.Down * .03f, (place ?? Map.Clearing)!.Level); Land.Under(here, gorge); Look(Middle);
+        Clear(place is null ? at : null);
+        if (yard is not null) Growth.Yard((place ?? Map.Clearing)!, yard);
+        Anchor(place?.At ?? at, Middle + Vector3.Down * .03f, (place ?? Map.Clearing)!.Level);
+        Land.Under(here, gorge);
+        Look(Middle);
     }
 
     /// <summary>Levels the land for a chance meeting at a spot, and gives back what was levelled before. Without a spot it only does the latter.</summary>
     internal void Clear(Vector2? at)
     {
-        var changed = new[] { Map.Clearing?.At, at }.OfType<Vector2>().ToArray(); if (changed.Length == 0) return;
+        var changed = new[] { Map.Clearing?.At, at }.OfType<Vector2>().ToArray();
+        if (changed.Length == 0) return;
         Map.Clear(at);
-        foreach (var spot in changed) { Land.Renew(spot); Growth.Replant(spot); Sites.Renew(spot); }
+        foreach (var spot in changed)
+        {
+            Land.Renew(spot);
+            Growth.Replant(spot);
+            Sites.Renew(spot);
+        }
         Growth.Finish();
     }
 
@@ -88,13 +131,33 @@ internal sealed partial class ClassicCountry : Node3D
         Land.Moved(origin);
     }
 
-    internal Vector2 MapPoint(Vector3 scene) { var local = scene - Position; return ClassicCountryMap.Map(new(local.X, local.Z)); }
-    internal Vector3 Foot(Vector3 scene) { scene.Y = Map.HeightAt(MapPoint(scene)) + Position.Y; return scene; }
-    internal Vector3 Scene(Vector2 at) { var ground = ClassicCountryMap.Ground(at); return Position + new Vector3(ground.X, Map.HeightAt(at), ground.Y); }
+    internal Vector2 MapPoint(Vector3 scene)
+    {
+        var local = scene - Position;
+        return ClassicCountryMap.Map(new(local.X, local.Z));
+    }
+    internal Vector3 Foot(Vector3 scene)
+    {
+        scene.Y = Map.HeightAt(MapPoint(scene)) + Position.Y;
+        return scene;
+    }
+    internal Vector3 Scene(Vector2 at)
+    {
+        var ground = ClassicCountryMap.Ground(at);
+        return Position + new Vector3(ground.X, Map.HeightAt(at), ground.Y);
+    }
 
     internal bool Blocks(Vector2 at, float girth) => Growth.Blocks(at, girth) || Sites.Blocks(at, girth);
-    internal void Look(Vector3 from) { Growth.Look(MapPoint(from)); Wildlife.Look(from); }
-    internal void Finish() { Growth.Finish(); Sites.Finish(); }
+    internal void Look(Vector3 from)
+    {
+        Growth.Look(MapPoint(from));
+        Wildlife.Look(from);
+    }
+    internal void Finish()
+    {
+        Growth.Finish();
+        Sites.Finish();
+    }
 
     /// <summary>Takes the whole land, as it is, into another scene.</summary>
     internal void MoveTo(Node scene)

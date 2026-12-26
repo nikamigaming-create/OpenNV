@@ -47,7 +47,11 @@ internal partial class RuntimeNativeSpeech
                 var conversation = Conversation(station.Reference);
                 conversation.Abandon();
                 conversation.Start(station.Reference);
-                if (conversation.Info is not { } info) { _offAirUntil[station.Reference] = _airTime + StationIdleSeconds; continue; }
+                if (conversation.Info is not { } info)
+                {
+                    _offAirUntil[station.Reference] = _airTime + StationIdleSeconds;
+                    continue;
+                }
                 StartCore(new(station.Reference.ToString(), "", conversation.Topic!.Value.ToString()), _stack.GetEffective(station.Reference),
                     conversation.Topic.Value, null, selectedInfo: info, radio: conversation);
             }
@@ -80,7 +84,10 @@ internal partial class RuntimeNativeSpeech
 
     private void LeaveAir(Voice voice, FalloutRadioConversation radio, double seconds)
     {
-        Release(voice); voice.Topic = null; voice.Radio = null; radio.Abandon();
+        Release(voice);
+        voice.Topic = null;
+        voice.Radio = null;
+        radio.Abandon();
         _offAirUntil[voice.Reference] = _airTime + seconds;
     }
 
@@ -110,7 +117,9 @@ internal partial class RuntimeNativeSpeech
         voice.Player.ProcessMode = ProcessModeEnum.Always;
         voice.Player.Stream = voice.Room!.Stream = stream;
         UpdateRadioListener(voice);
-        voice.Player.Play(); voice.Room.Play(); _stationFaults.Remove(voice.Reference);
+        voice.Player.Play();
+        voice.Room.Play();
+        _stationFaults.Remove(voice.Reference);
         GD.Print($"OPENNV_BROADCAST_LINE station={voice.Reference} info={info.Record.FormKey} response={response.Number} audio={path} seconds={stream.GetLength():0.0}");
     }
 

@@ -28,7 +28,8 @@ internal static class PlayerActorValueContracts
             var vitals = FalloutPlayerVitals.FromActorValues(records, owner);
             Require(owner.Source.Player == Key(7) && owner.Source.StatsOwner == Key(7) && owner.ReadBase(5) == 5 &&
                 owner.ReadPermanent(5) == 7 && owner.ReadCurrent(5) == 7, "Winning player source or unconditional ability permanent pool failed.");
-            inventory.Add(records, Key(23), 1, 1, true); inventory.Equip(records, Key(23));
+            inventory.Add(records, Key(23), 1, 1, true);
+            inventory.Equip(records, Key(23));
             Require(owner.ReadCurrent(6) == 8 && owner.ReadPermanent(6) == 5 && skills.Value("Perception") == 8,
                 "Apparel was included in permanent SPECIAL or omitted from the current skill consumer.");
             Require(skills.Value(13) == 290, "Inactive carry effect altered source capacity.");
@@ -73,7 +74,11 @@ internal static class PlayerActorValueContracts
             VerifyTemplate(directory);
             Console.WriteLine("OPENNV_PLAYER_ACTOR_VALUES_CONTRACT_PASS enginePlayer=true sourceTemplate=true pools=true sourceConditions=true immediateBase=true scriptAuthority=true derivedConsumers=true cold=true legacy=true atomic=true parity=unverified");
         }
-        finally { foreach (var file in Directory.EnumerateFiles(directory)) File.Delete(file); Directory.Delete(directory); }
+        finally
+        {
+            foreach (var file in Directory.EnumerateFiles(directory)) File.Delete(file);
+            Directory.Delete(directory);
+        }
     }
 
     private static FalloutPlayerSkills Skills(FalloutPluginStack records, FalloutPlayerActorValues owner,
@@ -87,7 +92,8 @@ internal static class PlayerActorValueContracts
 
     private static void VerifyVatsPublications(FalloutPluginStack records)
     {
-        var values = new FalloutPlayerActorValues(records); values.BindConstantModifiers((_, _) => []);
+        var values = new FalloutPlayerActorValues(records);
+        values.BindConstantModifiers((_, _) => []);
         var vitals = FalloutPlayerVitals.FromActorValues(records, values);
         var initial = vitals.State.ExactActionPoints;
         var session = new FalloutVatsSession(vitals);
@@ -95,14 +101,26 @@ internal static class PlayerActorValueContracts
         var instance = Guid.NewGuid();
         var target = new FalloutVatsSession.Target(Key(0x200), 1, "Actor", "Head", 95, 35, true, Key(28), 25);
         var draws = 0;
-        session.Add(Key(0x47), instance, target, () => { draws++; return 0; }, false, FalloutVatsActions.Of(4));
-        session.Add(Key(0x47), instance, target, () => { draws++; return uint.MaxValue; }, false, FalloutVatsActions.Of(4));
+        session.Add(Key(0x47), instance, target, () =>
+        {
+            draws++;
+            return 0;
+        }, false, FalloutVatsActions.Of(4));
+        session.Add(Key(0x47), instance, target, () =>
+        {
+            draws++;
+            return uint.MaxValue;
+        }, false, FalloutVatsActions.Of(4));
         Require(draws == 2 && session.Queue[0].Success && !session.Queue[1].Success && session.ReservedActionPoints == 70 &&
             vitals.State.ExactActionPoints == initial, "VATS queue spent reserved AP or resampled the chosen success.");
         session.Execute();
         var sightCalls = 0;
         var chosenRoll = session.CurrentAttack!.Roll;
-        session.ApplyActorLineOfSight(session.CurrentAttack.Ordinal, () => { sightCalls++; return false; });
+        session.ApplyActorLineOfSight(session.CurrentAttack.Ordinal, () =>
+        {
+            sightCalls++;
+            return false;
+        });
         Require(!session.CurrentAttack!.Success && session.CurrentAttack.Roll == chosenRoll && draws == 2 &&
             session.CompletedAttacks == 0 && session.ReservedActionPoints == 70 && vitals.State.ExactActionPoints == initial,
             "Covered VATS actor retired the queued shot, resampled success, or spent AP during sight admission.");
@@ -152,13 +170,16 @@ internal static class PlayerActorValueContracts
         var next = new FalloutVatsSession(vitals);
         next.Add(Key(0x47), Guid.NewGuid(), target with { ActionPointCost = 0 },
             () => throw new InvalidDataException("Always-hit incorrectly sampled RNG."), true, FalloutVatsActions.Of(9));
-        next.Execute(); next.CommitShot(next.CurrentAttack!.Ordinal); next.CompleteAttack(true);
+        next.Execute();
+        next.CommitShot(next.CurrentAttack!.Ordinal);
+        next.CompleteAttack(true);
         Require(next.CurrentPhase == FalloutVatsSession.Phase.Completed && next.Queue.Single().Roll is null &&
             next.Queue.Single().Action == FalloutVatsAction.Launcher && session.Impacts.Count == 2,
             "New VATS action reused the prior session's publication/result or invented an always-hit roll.");
         var sightOnly = new FalloutVatsSession(vitals);
         sightOnly.Add(Key(0x47), Guid.NewGuid(), target with { ActionPointCost = 0 }, () => 0, false, FalloutVatsAction.Rifle);
-        sightOnly.Execute(); sightOnly.ApplyActorLineOfSight(sightOnly.CurrentAttack!.Ordinal, () => true);
+        sightOnly.Execute();
+        sightOnly.ApplyActorLineOfSight(sightOnly.CurrentAttack!.Ordinal, () => true);
         Require(sightOnly.CurrentAttack!.Success, "Clear actor sight discarded a prepared partial-visibility success.");
         Refuse(() => sightOnly.ApplyActorLineOfSight(sightOnly.CurrentAttack.Ordinal + 1, () => true));
         sightOnly.CommitShot(sightOnly.CurrentAttack.Ordinal);
@@ -169,10 +190,18 @@ internal static class PlayerActorValueContracts
         Require(points[0] == new System.Numerics.Vector3(20, 30, 40) && points[1] == new System.Numerics.Vector3(50, 60, 70) &&
             points[2] == new System.Numerics.Vector3(2, 5, 4), "Cached sight targets replaced the permanent quarter-height candidate.");
         var tested = 0;
-        Require(FalloutActorSight.AnyClear(points, point => { tested++; return point == points[2]; }) && tested == 3,
+        Require(FalloutActorSight.AnyClear(points, point =>
+        {
+            tested++;
+            return point == points[2];
+        }) && tested == 3,
             "Blocked center/head/torso discarded an actor with a clear quarter-height sight candidate.");
         tested = 0;
-        Require(!FalloutActorSight.AnyClear(points, _ => { tested++; return false; }) && tested == 3,
+        Require(!FalloutActorSight.AnyClear(points, _ =>
+        {
+            tested++;
+            return false;
+        }) && tested == 3,
             "Fully blocked actor sight invented a clear candidate.");
         points = FalloutActorSight.Points(root, 8, null, null);
         Require(points[0].Y == 9 && points[1].Y == 7 && points[2].Y == 5 &&
@@ -195,7 +224,8 @@ internal static class PlayerActorValueContracts
     {
         foreach (var shared in new[] { false, true })
         {
-            var owner = new FalloutPlayerActorValues(records); owner.BindConstantModifiers((_, _) => []);
+            var owner = new FalloutPlayerActorValues(records);
+            owner.BindConstantModifiers((_, _) => []);
             var vitals = FalloutPlayerVitals.FromActorValues(records, owner);
             vitals.Damage(23.75f, 6, 1);
             vitals.Publish(vitals.State with { ActionPoints = 3, ExperiencePoints = 17, RadiationRads = 75 });
@@ -213,7 +243,8 @@ internal static class PlayerActorValueContracts
                     throw new InvalidDataException("Player values fabricated a placed reference."),
                 ChangeActorValue: (actor, name, operation, value) =>
                 {
-                    Require(actor == Key(0x14), "Source player write had a different receiver."); owner.Change(name, operation, value);
+                    Require(actor == Key(0x14), "Source player write had a different receiver.");
+                    owner.Change(name, operation, value);
                 }, ResetPlayerHealth: vitals.ResetHealth, RewardKarma: Reward));
             var scripts = new FalloutQuestScripts(records, quests, new HashSet<FalloutFormKey>(), new FalloutPlayerInventory(), defaultProcessingDelay: 0);
             scripts.Host = new((_, _) => throw new InvalidOperationException("Unexpected player stage."), name => owner.ReadCurrent(FalloutPlayerActorValues.PoolValue(name)),
@@ -232,7 +263,8 @@ internal static class PlayerActorValueContracts
             Require(vitals.State.ExactHitPoints == vitals.State.MaximumHitPoints && vitals.State.LimbDamage is null &&
                 vitals.State.ActionPoints == 3 && vitals.State.ExperiencePoints == 17 && vitals.State.RadiationRads == 75,
                 "Shared/fallback ResetHealth failed to cure HP and limbs or altered AP, XP or radiation.");
-            var script = records.GetEffective(Key(0x500)); var quest = records.GetEffective(Key(0x501));
+            var script = records.GetEffective(Key(0x500));
+            var quest = records.GetEffective(Key(0x501));
             var reset = FalloutGameModeProgram.Read("begin GameMode\nplayer.ResetHealth\nend");
             var unbound = new FalloutReferenceScripts(records, world, quests, new((_, _) => false, _ => throw new InvalidDataException("Unbound reset fabricated a player.")));
             var retained = JsonSerializer.Serialize(vitals.State);
@@ -252,7 +284,8 @@ internal static class PlayerActorValueContracts
 
     private static void VerifyVitalWrites(FalloutPluginStack records)
     {
-        var owner = new FalloutPlayerActorValues(records); owner.BindConstantModifiers((_, _) => []);
+        var owner = new FalloutPlayerActorValues(records);
+        owner.BindConstantModifiers((_, _) => []);
         var vitals = FalloutPlayerVitals.FromActorValues(records, owner);
         using var world = new FalloutReferenceWorld(records);
         var player = Key(0x14);
@@ -285,7 +318,8 @@ internal static class PlayerActorValueContracts
         Require(Math.Abs(anatomy.LimbCondition(25, vitals.State.MaximumHitPoints, vitals.State.LimbDamage) - 75) < .001f,
             "Reference-host anatomical restoration missed the actual injury owner.");
         // Giving back less than nothing takes away.
-        var whole = vitals.State.ExactHitPoints; Command("restoreav", "Health", -1);
+        var whole = vitals.State.ExactHitPoints;
+        Command("restoreav", "Health", -1);
         Require(Math.Abs(vitals.State.ExactHitPoints - (whole - 1)) < .001f, "A negative restoration did not harm.");
         Command("restoreav", "Health", 1);
         Command("setav", "PerceptionCondition", 50);
@@ -315,7 +349,8 @@ internal static class PlayerActorValueContracts
 
     private static void VerifyKarma(FalloutPluginStack records)
     {
-        var owner = new FalloutPlayerActorValues(records); owner.BindConstantModifiers((_, _) => []);
+        var owner = new FalloutPlayerActorValues(records);
+        owner.BindConstantModifiers((_, _) => []);
         Require(owner.ReadCurrent(23) == 0 && owner.Capture().KarmaSource?.Owner == Key(7), "Fresh Karma lost its source baseline/provenance.");
         foreach (var command in new[] { "setav", "modav", "forceav", "damageav", "restoreav" }) owner.Change("Karma", command, 100);
         Require(owner.ReadCurrent(23) == 0, "A non-modifiable source Karma value accepted an ordinary script write.");
@@ -343,8 +378,10 @@ internal static class PlayerActorValueContracts
         Require(cold.Capture() == saved || JsonSerializer.Serialize(cold.Capture()) == JsonSerializer.Serialize(saved), "Cold Karma lost its actual pools/source receipt.");
         var old = saved with { Schema = FalloutPlayerActorValues.BeforeKarmaSchema, KarmaSource = null,
             Values = saved.Values.Where(pair => pair.Key != 23).ToDictionary() };
-        var historical = new FalloutPlayerActorValues(records, old); historical.BindConstantModifiers((_, _) => []);
-        Reject(() => historical.KarmaInteger()); historical.Change("Karma", "modav", 50);
+        var historical = new FalloutPlayerActorValues(records, old);
+        historical.BindConstantModifiers((_, _) => []);
+        Reject(() => historical.KarmaInteger());
+        historical.Change("Karma", "modav", 50);
         Require(!historical.Capture().Values.ContainsKey(23), "Old unknown Karma history was fabricated from a new source baseline.");
         Reject(() => new FalloutPlayerActorValues(records, saved with { KarmaSource = null }));
         Reject(() => new FalloutPlayerActorValues(records, saved with { KarmaSource = saved.KarmaSource! with { Sha256 = new string('0', 64) } }));
@@ -354,17 +391,24 @@ internal static class PlayerActorValueContracts
     private static void VerifyKarmaNoticeDeclarations()
     {
         var names = new[] { "sKarmaMajorLost", "sKarmaMinorLost", "sKarmaMajorGained", "sKarmaMinorGained" };
-        var code = new byte[46 * names.Length]; var settings = new Dictionary<uint, string>();
+        var code = new byte[46 * names.Length];
+        var settings = new Dictionary<uint, string>();
         for (var index = 0; index < names.Length; ++index)
         {
             var at = index * 46;
-            new byte[] { 0x6a, 0, 0x51, 0xd9, 5 }.CopyTo(code, at); UInt(code, at + 5, 0x300);
+            new byte[] { 0x6a, 0, 0x51, 0xd9, 5 }.CopyTo(code, at);
+            UInt(code, at + 5, 0x300);
             new byte[] { 0xd9, 0x1c, 0x24, 0x6a, 0, 0xb9 }.CopyTo(code, at + 9);
-            UInt(code, at + 15, (uint)(0x200 + index)); code[at + 19] = 0xe8;
-            new byte[] { 0x50, 0x6a, 0, 0xb9 }.CopyTo(code, at + 24); UInt(code, at + 28, (uint)(0x100 + index));
-            code[at + 32] = 0xe8; code[at + 37] = 0x50; code[at + 38] = 0xe8;
+            UInt(code, at + 15, (uint)(0x200 + index));
+            code[at + 19] = 0xe8;
+            new byte[] { 0x50, 0x6a, 0, 0xb9 }.CopyTo(code, at + 24);
+            UInt(code, at + 28, (uint)(0x100 + index));
+            code[at + 32] = 0xe8;
+            code[at + 37] = 0x50;
+            code[at + 38] = 0xe8;
             new byte[] { 0x83, 0xc4, 0x18 }.CopyTo(code, at + 43);
-            settings[(uint)(0x100 + index)] = names[index]; settings[(uint)(0x200 + index)] = names[index] + "Image";
+            settings[(uint)(0x100 + index)] = names[index];
+            settings[(uint)(0x200 + index)] = names[index] + "Image";
         }
         var notices = FalloutExecutableStringTable.ReadKarmaNotices(code, settings, address => address == 0x300 ? 3.75f : float.NaN);
         Require(notices.Count == 4 && notices.All(pair => pair.Value.Seconds == 3.75f && pair.Value.ImageSetting == pair.Key + "Image"),
@@ -381,7 +425,8 @@ internal static class PlayerActorValueContracts
         var explosion = FalloutExplosion.Read(records, Key(0x692));
         explosion.RequireRuntimeDamageOwner();
         Require(explosion.TouchEnchantment?.Form == source.Form, "Explosion enchantment did not retain its source declaration.");
-        var owner = new FalloutPlayerActorValues(records); owner.BindConstantModifiers((_, _) => []);
+        var owner = new FalloutPlayerActorValues(records);
+        owner.BindConstantModifiers((_, _) => []);
         var prepared = owner.PrepareTouchEnchantment(source, _ => throw new InvalidDataException("Unconditional touch invented a condition."));
         Require(owner.ReadCurrent(22) == 190, "Touch preparation applied damage before commit.");
         prepared();
@@ -405,15 +450,19 @@ internal static class PlayerActorValueContracts
         var duplicates = area with { Effects = [area.Effects[0], area.Effects[0] with { Index = 1 }] };
         Require(FalloutTouchEffectContacts.Select(records, duplicates, contacts, new HashSet<FalloutFormKey> { Key(0x700), Key(0x701) },
             (_, _) => true).Values.All(effects => effects.Count == 1), "Equivalent source effect entries bypassed the caster-local duplicate rule.");
-        var secondBlast = owner.PrepareTouchEnchantment(area, _ => 1); secondBlast();
-        var thirdBlast = owner.PrepareTouchEnchantment(area, _ => 1); thirdBlast();
+        var secondBlast = owner.PrepareTouchEnchantment(area, _ => 1);
+        secondBlast();
+        var thirdBlast = owner.PrepareTouchEnchantment(area, _ => 1);
+        thirdBlast();
         Require(owner.ReadCurrent(22) == 154, "Independent blast identities suppressed a fresh instantaneous fatigue application.");
     }
 
     private static void VerifyFatigue(FalloutPluginStack records)
     {
-        var owner = new FalloutPlayerActorValues(records); owner.BindConstantModifiers((_, _) => []);
-        var level = 1; owner.BindFatigueLevel(() => level);
+        var owner = new FalloutPlayerActorValues(records);
+        owner.BindConstantModifiers((_, _) => []);
+        var level = 1;
+        owner.BindFatigueLevel(() => level);
         Require(owner.ReadBase(22) == 190, "Player fatigue did not derive from source Endurance and settings.");
         level = 3;
         Require(owner.ReadBase(22) == 210, "Player fatigue retained an obsolete level.");
@@ -421,7 +470,9 @@ internal static class PlayerActorValueContracts
         owner.AdvanceFatigue(.5);
         Require(owner.ReadCurrent(22) == 201.25f, "Fatigue recovery lost its fractional simulation time.");
         var saved = JsonSerializer.Deserialize<FalloutPlayerActorValuesSnapshot>(JsonSerializer.Serialize(owner.Capture()))!;
-        var cold = new FalloutPlayerActorValues(records, saved); cold.BindConstantModifiers((_, _) => []); cold.BindFatigueLevel(() => level);
+        var cold = new FalloutPlayerActorValues(records, saved);
+        cold.BindConstantModifiers((_, _) => []);
+        cold.BindFatigueLevel(() => level);
         cold.AdvanceFatigue(0);
         Require(cold.ReadCurrent(22) == 201.25f, "Cold/paused fatigue changed its saved damage pool.");
         cold.AdvanceFatigue(.25);
@@ -446,9 +497,11 @@ internal static class PlayerActorValueContracts
 
     private static void VerifyMovementValues(FalloutPluginStack records)
     {
-        var owner = new FalloutPlayerActorValues(records); owner.BindConstantModifiers((_, _) => []);
+        var owner = new FalloutPlayerActorValues(records);
+        owner.BindConstantModifiers((_, _) => []);
         Require(owner.ReadBase(21) == 100 && owner.ReadCurrent(72) == 0, "Movement defaults ignored ACBS or invented an ignore-limb flag.");
-        owner.Change("SpeedMult", "setav", 125); owner.AddModifier(21, FalloutActorValuePool.Temporary, -3.5f);
+        owner.Change("SpeedMult", "setav", 125);
+        owner.AddModifier(21, FalloutActorValuePool.Temporary, -3.5f);
         owner.Change("IgnoreCrippledLimbs", "modav", 1);
         var saved = owner.Capture();
         var cold = new FalloutPlayerActorValues(records,
@@ -458,7 +511,8 @@ internal static class PlayerActorValueContracts
             "Cold movement values lost their distinct saved pools or inherited a SPECIAL clamp.");
         var old = saved with { Schema = FalloutPlayerActorValues.SpecialOnlySchema,
             Values = saved.Values.Where(pair => pair.Key is >= 5 and <= 11).ToDictionary(), KarmaSource = null };
-        var migrated = new FalloutPlayerActorValues(records, old); migrated.BindConstantModifiers((_, _) => []);
+        var migrated = new FalloutPlayerActorValues(records, old);
+        migrated.BindConstantModifiers((_, _) => []);
         Require(migrated.ReadCurrent(21) == 100 && migrated.ReadCurrent(72) == 0 &&
             old.Values.All(pair => migrated.Capture().Values[pair.Key] == pair.Value),
             "Seven-pool migration lost old values or guessed newly supported movement values.");
@@ -470,7 +524,8 @@ internal static class PlayerActorValueContracts
         FalloutGlobalState globals, FalloutPlayerVitals vitals)
     {
         var snapshot = JsonSerializer.Deserialize<FalloutPlayerActorValuesSnapshot>(JsonSerializer.Serialize(owner.Capture()))!;
-        var cold = new FalloutPlayerActorValues(records, snapshot); var coldSkills = Skills(records, cold, inventory, globals);
+        var cold = new FalloutPlayerActorValues(records, snapshot);
+        var coldSkills = Skills(records, cold, inventory, globals);
         var coldVitals = FalloutPlayerVitals.FromActorValues(records, cold,
             JsonSerializer.Deserialize<GameplayVitals>(JsonSerializer.Serialize(vitals.State))!);
         Require(Enumerable.Range(5, 7).All(value => owner.ReadBase(value) == cold.ReadBase(value) &&
@@ -487,10 +542,12 @@ internal static class PlayerActorValueContracts
             snapshot with { Values = snapshot.Values.ToDictionary(pair => pair.Key, pair => pair.Key == 6 ? pair.Value with { Base = MathF.BitIncrement(2147483648f) } : pair.Value) },
         })
         {
-            Reject(() => cold.Restore(invalid)); Require(JsonSerializer.Serialize(cold.Capture()) == before, "Failed pool restore partially changed live values.");
+            Reject(() => cold.Restore(invalid));
+            Require(JsonSerializer.Serialize(cold.Capture()) == before, "Failed pool restore partially changed live values.");
         }
         Reject(() => cold.AddModifier(5, FalloutActorValuePool.Temporary, float.PositiveInfinity));
-        Reject(() => cold.WriteBaseInteger(4, 5)); Reject(() => cold.Change("Guns", "setav", 5));
+        Reject(() => cold.WriteBaseInteger(4, 5));
+        Reject(() => cold.Change("Guns", "setav", 5));
         Require(JsonSerializer.Serialize(cold.Capture()) == before, "Invalid mutation changed a supported player pool.");
         var legacy = new FalloutPlayerActorValues(records, legacy: new(4, 5, 6, 7, 8, 9, 10));
         legacy.BindConstantModifiers((_, _) => []);
@@ -513,8 +570,12 @@ internal static class PlayerActorValueContracts
 
     private static void VerifyTemplate(string directory)
     {
-        var acbs = new byte[24]; acbs[8] = 1; acbs[22] = 2; Float(acbs, 16, -12.75f);
-        var inherited = Actor(); Float(inherited, 16, 77.75f);
+        var acbs = new byte[24];
+        acbs[8] = 1;
+        acbs[22] = 2;
+        Float(acbs, 16, -12.75f);
+        var inherited = Actor();
+        Float(inherited, 16, 77.75f);
         File.WriteAllBytes(Path.Combine(directory, "Patch.esp"), Join(Header("Values.esm"),
             Record("NPC_", 7, Field("ACBS", acbs), Field("TPLT", BitConverter.GetBytes(28u))),
             Record("NPC_", 28, Field("ACBS", inherited), Field("DATA", [100, 0, 0, 0, 3, 4, 5, 6, 7, 8, 9]))));
@@ -534,8 +595,13 @@ internal static class PlayerActorValueContracts
 
     private static byte[] Fixture()
     {
-        var condition = new byte[28]; Float(condition, 4, 1); UInt(condition, 8, 74); UInt(condition, 12, 19);
-        var header = new byte[20]; UInt(header, 12, 3); header[16] = 1;
+        var condition = new byte[28];
+        Float(condition, 4, 1);
+        UInt(condition, 8, 74);
+        UInt(condition, 12, 19);
+        var header = new byte[20];
+        UInt(header, 12, 3);
+        header[16] = 1;
         var script = "short first\nshort second\nshort third\nbegin GameMode\nplayer.SetAV Strength 14\nplayer.ModAV Strength 2\n" +
             "set first to player.GetBaseAV Strength\nset second to player.GetPermanentActorValue Strength\n" +
             "player.ForceAV Strength 20\nset third to player.GetAV Strength\nplayer.ResetHealth\nplayer.SetAV SpeedMult 137\nplayer.ModAV SpeedMult -7\nplayer.SetAV IgnoreCrippledLimbs 1\nplayer.SetAV Karma 700\nplayer.ModAV Karma 5\nplayer.DamageAV Karma 2.4\nplayer.RestoreAV Karma 3.4\nplayer.ForceAV Karma -50\nplayer.RewardKarma 12.9\nRewardKarma -1\nend";
@@ -579,36 +645,88 @@ internal static class PlayerActorValueContracts
 
     private static byte[] VitalPart()
     {
-        var data = new byte[84]; Float(data, 0, 1); data[5] = 1; data[6] = 25; data[7] = 25;
-        Float(data, 24, 1); Float(data, 40, 1); Float(data, 80, 1);
+        var data = new byte[84];
+        Float(data, 0, 1);
+        data[5] = 1;
+        data[6] = 25;
+        data[7] = 25;
+        Float(data, 24, 1);
+        Float(data, 40, 1);
+        Float(data, 80, 1);
         return Join(Field("BPNN", Text("Head")), Field("BPNT", Text("Head")), Field("BPND", data));
     }
 
     private static byte[] Header(string? master = null) => Record("TES4", 0, Field("HEDR", new byte[12]),
         master is null ? [] : Join(Field("MAST", Text(master)), Field("DATA", new byte[8])));
-    private static byte[] Actor() { var result = new byte[24]; result[8] = 1; result[14] = 100; return result; }
-    private static byte[] FatigueActor() { var result = Actor(); result[0] = 0x10; result[4] = 10; result[8] = 3; return result; }
-    private static byte[] TouchDeclaration() { var result = Declaration(2); result[12] = 2; return result; }
+    private static byte[] Actor()
+    {
+        var result = new byte[24];
+        result[8] = 1;
+        result[14] = 100;
+        return result;
+    }
+    private static byte[] FatigueActor()
+    {
+        var result = Actor();
+        result[0] = 0x10;
+        result[4] = 10;
+        result[8] = 3;
+        return result;
+    }
+    private static byte[] TouchDeclaration()
+    {
+        var result = Declaration(2);
+        result[12] = 2;
+        return result;
+    }
     private static byte[] TouchModifier()
     {
-        var data = new byte[72]; UInt(data, 0, 0x75); UInt(data, 16, uint.MaxValue); UInt(data, 68, 22);
+        var data = new byte[72];
+        UInt(data, 0, 0x75);
+        UInt(data, 16, uint.MaxValue);
+        UInt(data, 68, 22);
         return Record("MGEF", 0x691, Field("DATA", data));
     }
     private static byte[] TouchEffect()
     {
-        var data = new byte[20]; UInt(data, 0, 12); UInt(data, 12, 1);
+        var data = new byte[20];
+        UInt(data, 0, 12);
+        UInt(data, 12, 1);
         return Join(Field("EFID", BitConverter.GetBytes(0x691u)), Field("EFIT", data));
     }
     private static byte[] TouchExplosion()
     {
-        var data = new byte[52]; Float(data, 4, 10); Float(data, 8, 128);
+        var data = new byte[52];
+        Float(data, 4, 10);
+        Float(data, 8, 128);
         return Record("EXPL", 0x692, Field("DATA", data), Field("EITM", BitConverter.GetBytes(0x690u)));
     }
-    private static byte[] Declaration(uint type) { var result = new byte[16]; UInt(result, 0, type); return result; }
-    private static byte[] Modifier(uint id, uint value) { var result = new byte[72]; UInt(result, 0, 2); UInt(result, 68, value); return Record("MGEF", id, Field("DATA", result)); }
-    private static byte[] Effect(uint id, uint magnitude) { var result = new byte[20]; UInt(result, 0, magnitude); return Join(Field("EFID", BitConverter.GetBytes(id)), Field("EFIT", result)); }
+    private static byte[] Declaration(uint type)
+    {
+        var result = new byte[16];
+        UInt(result, 0, type);
+        return result;
+    }
+    private static byte[] Modifier(uint id, uint value)
+    {
+        var result = new byte[72];
+        UInt(result, 0, 2);
+        UInt(result, 68, value);
+        return Record("MGEF", id, Field("DATA", result));
+    }
+    private static byte[] Effect(uint id, uint magnitude)
+    {
+        var result = new byte[20];
+        UInt(result, 0, magnitude);
+        return Join(Field("EFID", BitConverter.GetBytes(id)), Field("EFIT", result));
+    }
     private static byte[] Setting(uint id, string name, float value) => Record("GMST", id, Field("EDID", Text(name)), Field("DATA", BitConverter.GetBytes(value)));
-    private static byte[] Local(uint index, string name) { var result = new byte[24]; UInt(result, 0, index); return Join(Field("SLSD", result), Field("SCVR", Text(name))); }
+    private static byte[] Local(uint index, string name)
+    {
+        var result = new byte[24];
+        UInt(result, 0, index);
+        return Join(Field("SLSD", result), Field("SCVR", Text(name)));
+    }
     private static FalloutFormKey Key(uint id) => new("Values.esm", id);
     private static byte[] Text(string text) => Encoding.ASCII.GetBytes(text + '\0');
     private static byte[] Join(params byte[][] fields) => fields.SelectMany(field => field).ToArray();
@@ -616,15 +734,26 @@ internal static class PlayerActorValueContracts
     private static void Float(byte[] bytes, int offset, float value) => BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(offset), value);
     private static byte[] Field(string name, byte[] data)
     {
-        var result = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(result, 6); return result;
+        var result = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(result, 6);
+        return result;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var result = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
-        UInt(result, 4, (uint)data.Length); UInt(result, 12, id); data.CopyTo(result, 24); return result;
+        var data = Join(fields);
+        var result = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
+        UInt(result, 4, (uint)data.Length);
+        UInt(result, 12, id);
+        data.CopyTo(result, 24);
+        return result;
     }
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }

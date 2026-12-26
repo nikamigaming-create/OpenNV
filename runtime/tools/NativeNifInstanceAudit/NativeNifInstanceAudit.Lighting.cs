@@ -64,7 +64,11 @@ public partial class NativeNifInstanceAudit
                 if (colours.Count < 2) throw new InvalidDataException("The selected light did not exercise varying colour.");
                 GD.Print($"OPENNV_OWNED_LIGHT_CHANNEL_PASS ref={key} samples={samples} colours={colours.Count} range={range} pixels=unverified");
             }
-            finally { instance?.Free(); prototype.Scene.Root.Free(); }
+            finally
+            {
+                instance?.Free();
+                prototype.Scene.Root.Free();
+            }
         }
     }
 
@@ -122,29 +126,42 @@ public partial class NativeNifInstanceAudit
         tree.Root.AddChild(view);
         try
         {
-            var camera = new Camera3D(); view.AddChild(camera);
+            var camera = new Camera3D();
+            view.AddChild(camera);
             camera.GetWorld3D().Environment = environment;
-            Node3D? model = new Node3D(); view.AddChild(model);
+            Node3D? model = new Node3D();
+            view.AddChild(model);
             model.AddChild(new MeshInstance3D { Mesh = new BoxMesh() });
             var bridge = new NativeIsolatedViewLighting();
-            bridge.Configure(camera, camera, () => model, 1, 1); view.AddChild(bridge);
+            bridge.Configure(camera, camera, () => model, 1, 1);
+            view.AddChild(bridge);
             bridge._Process(0);
             // Free the actually bound model without an intervening lighting tick.
-            var retired = model; model = null; retired.Free();
+            var retired = model;
+            model = null;
+            retired.Free();
             view.AddChild(new MeshInstance3D { Mesh = new BoxMesh() });
             // Also cover a hidden/absent model observed before its later free.
-            model = new Node3D(); view.AddChild(model);
+            model = new Node3D();
+            view.AddChild(model);
             model.AddChild(new MeshInstance3D { Mesh = new BoxMesh() });
             bridge._Process(0);
-            retired = model; model = null; bridge._Process(0); retired.Free();
+            retired = model;
+            model = null;
+            bridge._Process(0);
+            retired.Free();
             view.AddChild(new MeshInstance3D { Mesh = new BoxMesh() });
-            model = new Node3D(); view.AddChild(model);
+            model = new Node3D();
+            view.AddChild(model);
             model.AddChild(new MeshInstance3D { Mesh = new BoxMesh() });
             bridge._Process(0);
             if (bridge.HasMeta("opennv_isolated_lighting_error"))
                 throw new InvalidOperationException("Isolated lighting failed to bind the actual replacement model.");
-            view.RemoveChild(bridge); bridge.Free();
-            retired = model; model = null; retired.Free();
+            view.RemoveChild(bridge);
+            bridge.Free();
+            retired = model;
+            model = null;
+            retired.Free();
             view.AddChild(new MeshInstance3D { Mesh = new BoxMesh() });
             GD.Print("OPENNV_ISOLATED_MODEL_LIFETIME_PASS retiredModel=true nullModel=true replacement=true ownerUnsubscribed=true pixels=unverified");
         }
@@ -193,7 +210,11 @@ public partial class NativeNifInstanceAudit
             if (resolved.AnimationFlags != flags) throw new InvalidOperationException("Source point-light flags were lost.");
         }
         var draws = 0;
-        uint Draw() { draws++; return 0; }
+        uint Draw()
+        {
+            draws++;
+            return 0;
+        }
         var ordinary = new FalloutLightFlicker(8, 8, Draw);
         if (ordinary.PhaseX != 0 || ordinary.PhaseY != 1 || ordinary.PhaseZ != 0)
             throw new InvalidOperationException("New point-light phases differ from the source constructor.");

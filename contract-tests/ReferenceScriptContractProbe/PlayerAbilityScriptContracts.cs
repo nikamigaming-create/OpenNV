@@ -38,7 +38,10 @@ internal static class PlayerAbilityScriptContracts
     private static void CheckHeaderLayout()
     {
         var bytes = new byte[20];
-        UInt(bytes, 0, 13); UInt(bytes, 4, 2); UInt(bytes, 8, 7); UInt(bytes, 12, 1);
+        UInt(bytes, 0, 13);
+        UInt(bytes, 4, 2);
+        UInt(bytes, 8, 7);
+        UInt(bytes, 12, 1);
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(16), 0x1234);
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(18), 0x5678);
         var header = FalloutScriptHeader.Read(bytes);
@@ -56,7 +59,8 @@ internal static class PlayerAbilityScriptContracts
         File.WriteAllBytes(Path.Combine(directory, Plugin), Fixture(false, declaredCompiledBytes: 7, compiledBytes: 2));
         using var records = FalloutPluginStack.Load(directory, [Plugin]);
         using var world = new FalloutReferenceWorld(records);
-        var actor = new FalloutPlayerActorValues(records); var skills = Skills(records, actor);
+        var actor = new FalloutPlayerActorValues(records);
+        var skills = Skills(records, actor);
         var effects = Bind(records, world, actor, skills);
         Reject(effects.Synchronize);
         Require(effects.Capture().Effects.Count == 0 && skills.CaptureValues().Pools.Count == 0 && world.InstanceCount == 0,
@@ -86,7 +90,8 @@ internal static class PlayerAbilityScriptContracts
         var savedEffects = JsonSerializer.Deserialize<FalloutPlayerAbilityScriptsSnapshot>(JsonSerializer.Serialize(effects.Capture()))!;
         using var coldWorld = new FalloutReferenceWorld(records);
         var coldActor = new FalloutPlayerActorValues(records, actor.Capture());
-        var coldSkills = Skills(records, coldActor); coldSkills.RestoreValues(savedSkills);
+        var coldSkills = Skills(records, coldActor);
+        coldSkills.RestoreValues(savedSkills);
         var coldEffects = Bind(records, coldWorld, coldActor, coldSkills, savedEffects);
         Require(coldActor.ReadPermanent(7) == 5 && coldSkills.ReadSkill("Barter", FalloutActorValueRead.Current) == 15 + amount &&
             JsonSerializer.Serialize(coldEffects.Capture()) == JsonSerializer.Serialize(savedEffects) && coldWorld.InstanceCount == 0,
@@ -110,7 +115,8 @@ internal static class PlayerAbilityScriptContracts
         File.WriteAllBytes(Path.Combine(directory, Plugin), Fixture(false, failure: true));
         using var records = FalloutPluginStack.Load(directory, [Plugin]);
         using var world = new FalloutReferenceWorld(records);
-        var actor = new FalloutPlayerActorValues(records); var skills = Skills(records, actor);
+        var actor = new FalloutPlayerActorValues(records);
+        var skills = Skills(records, actor);
         var effects = Bind(records, world, actor, skills);
         Reject(effects.Synchronize);
         var state = effects.Capture().Effects.Single();
@@ -156,11 +162,13 @@ internal static class PlayerAbilityScriptContracts
         File.WriteAllBytes(Path.Combine(directory, Plugin), Fixture(false, update: true));
         using var records = FalloutPluginStack.Load(directory, [Plugin]);
         using var world = new FalloutReferenceWorld(records);
-        var actor = new FalloutPlayerActorValues(records); var skills = Skills(records, actor);
+        var actor = new FalloutPlayerActorValues(records);
+        var skills = Skills(records, actor);
         var effects = Bind(records, world, actor, skills);
         effects.Synchronize();
         var before = skills.CaptureValues().Pools[32].Permanent;
-        effects.Advance(.5); effects.Advance(.25);
+        effects.Advance(.5);
+        effects.Advance(.25);
         Require(effects.Capture().Effects.Single() is { Started: true, Error: null, Elapsed: .75 } && skills.CaptureValues().Pools[32].Permanent != before,
             "What an ability's script does all the while was not done, or its time was not kept.");
     }
@@ -185,8 +193,10 @@ internal static class PlayerAbilityScriptContracts
                     Require(records.RuntimeFormId(reference) == 0x14, "Effect mutation used an unrelated actor identity.");
                     if (skills.IsSkill(name)) skills.ChangeSkill(name, operation, value); else actor.Change(name, operation, value);
                 }));
-        effects.BindExecutor(executor.ExecuteActiveEffect); skills.BindAbilityScripts(effects);
-        actor.BindConstantModifiers(skills.Modifiers); actor.BindAbilityLifecycle(effects.Synchronize);
+        effects.BindExecutor(executor.ExecuteActiveEffect);
+        skills.BindAbilityScripts(effects);
+        actor.BindConstantModifiers(skills.Modifiers);
+        actor.BindAbilityLifecycle(effects.Synchronize);
         return effects;
     }
 
@@ -214,29 +224,41 @@ internal static class PlayerAbilityScriptContracts
             "Start or source ordinal order differed from the retained activation.");
         var cold = new FalloutDeliveredEffects(records, Execute, saved);
         Require(events == 3, "Cold restore repeated Start.");
-        cold.Advance(10); cold.Advance(10);
+        cold.Advance(10);
+        cold.Advance(10);
         Require(events == 6 && cold.Capture()!.Active.Count == 0, "Cold activation lost its Finish or had it twice.");
         // The same effect on the same one again: the first has its end, and the second starts over.
         owner.Prepare(target, target, source)();
         Require(events == 12 && owner.Capture()!.Active.All(active => active.Elapsed == 0) && owner.Capture()!.Active.Count == 3, "An effect received again did not start over.");
         // Whoever is gone for good takes along what was at work on them.
         var gone = new FalloutDeliveredEffects(records, Execute, saved) { Exists = _ => false };
-        gone.Advance(10); Require(events == 12 && gone.Capture()!.Active.Count == 0, "An effect went on at work on somebody who is gone.");
+        gone.Advance(10);
+        Require(events == 12 && gone.Capture()!.Active.Count == 0, "An effect went on at work on somebody who is gone.");
         // One script that cannot be carried out is told of and ends; the others go on.
-        var told = 0; var some = 0;
-        var failing = new FalloutDeliveredEffects(records, (_, _, _, _) => { if (some++ == 0) throw new NotSupportedException("fixture command"); }, saved) { Failed = (_, _) => told++ };
-        failing.Advance(10); Require(told == 1 && some == 3 && failing.Capture()!.Active.Count == 0, "One script that failed kept the others from their end.");
+        var told = 0;
+        var some = 0;
+        var failing = new FalloutDeliveredEffects(records, (_, _, _, _) =>
+        {
+            if (some++ == 0) throw new NotSupportedException("fixture command");
+        }, saved) { Failed = (_, _) => told++ };
+        failing.Advance(10);
+        Require(told == 1 && some == 3 && failing.Capture()!.Active.Count == 0, "One script that failed kept the others from their end.");
         Reject(() => new FalloutDeliveredEffects(records, Execute, saved with
         { Active = [saved.Active[0] with { ScriptHash = new string('0', 64) }] }));
     }
 
     private static void CheckEffectShaderLayout(string directory)
     {
-        var shader = new byte[308]; shader[0] = 1;
-        UInt(shader, 24 * 4, 5); UInt(shader, 27 * 4, 6);
+        var shader = new byte[308];
+        shader[0] = 1;
+        UInt(shader, 24 * 4, 5);
+        UInt(shader, 27 * 4, 6);
         UInt(shader, 33 * 4, BitConverter.SingleToUInt32Bits(3.5f));
-        UInt(shader, 47 * 4, 0x00403020); UInt(shader, 50 * 4, BitConverter.SingleToUInt32Bits(.8f));
-        UInt(shader, 61 * 4, 0x42); UInt(shader, 69 * 4, 4); UInt(shader, 70 * 4, 2);
+        UInt(shader, 47 * 4, 0x00403020);
+        UInt(shader, 50 * 4, BitConverter.SingleToUInt32Bits(.8f));
+        UInt(shader, 61 * 4, 0x42);
+        UInt(shader, 69 * 4, 4);
+        UInt(shader, 70 * 4, 2);
         UInt(shader, 76 * 4, BitConverter.SingleToUInt32Bits(1.5f));
         File.WriteAllBytes(Path.Combine(directory, Plugin), Join(Record("TES4", 0, Field("HEDR", new byte[12])),
             Record("DEBR", 0x42), Record("EFSH", 0x43, Field("DATA", shader), Field("ICO2", Text("Effects/Particle.dds"))),
@@ -258,26 +280,43 @@ internal static class PlayerAbilityScriptContracts
     private static byte[] Fixture(bool duplicate, bool failure = false, bool update = false, uint? declaredCompiledBytes = null,
         int compiledBytes = 7, bool finish = false)
     {
-        var acbs = new byte[24]; acbs[8] = 1;
-        var spit = new byte[16]; UInt(spit, 0, 4);
-        var mgef = new byte[72]; UInt(mgef, 0, 0x70); UInt(mgef, 8, 0x30); UInt(mgef, 64, 1);
-        var efit = new byte[20]; BinaryPrimitives.WriteInt32LittleEndian(efit.AsSpan(16), -1);
-        var local = new byte[24]; UInt(local, 0, 1); local[16] = 1;
+        var acbs = new byte[24];
+        acbs[8] = 1;
+        var spit = new byte[16];
+        UInt(spit, 0, 4);
+        var mgef = new byte[72];
+        UInt(mgef, 0, 0x70);
+        UInt(mgef, 8, 0x30);
+        UInt(mgef, 64, 1);
+        var efit = new byte[20];
+        BinaryPrimitives.WriteInt32LittleEndian(efit.AsSpan(16), -1);
+        var local = new byte[24];
+        UInt(local, 0, 1);
+        local[16] = 1;
         // Authored source and its separately retained compiled extent. This
         // source-owner probe makes no bytecode execution acceptance assertion.
         var compiled = new byte[compiledBytes];
-        var schr = new byte[20]; UInt(schr, 0, 13); UInt(schr, 4, 2);
-        UInt(schr, 8, declaredCompiledBytes ?? (uint)compiled.Length); UInt(schr, 12, 1);
-        BinaryPrimitives.WriteUInt16LittleEndian(schr.AsSpan(16), 0x100); schr[18] = 1;
+        var schr = new byte[20];
+        UInt(schr, 0, 13);
+        UInt(schr, 4, 2);
+        UInt(schr, 8, declaredCompiledBytes ?? (uint)compiled.Length);
+        UInt(schr, 12, 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(schr.AsSpan(16), 0x100);
+        schr[18] = 1;
         var source = "short count\nbegin ScriptEffectStart\nif count == 0\nset count to 1\nplayer.ModAV Barter 3\n" +
             (failure ? "player.ModAV UnownedActorValue 1\n" : "player.ModAV Science 2\n") + "endif\nend\n" +
             (update ? "begin ScriptEffectUpdate\nplayer.ModAV Barter 9\nend\n" : "") +
             (finish ? "begin ScriptEffectFinish\nplayer.ModAV Science 1\nend\n" : "");
         var effect = Join(Field("EFID", BitConverter.GetBytes(0x22u)), Field("EFIT", efit));
-        var enchantment = new byte[16]; UInt(enchantment, 0, 2);
-        var touch = (byte[])efit.Clone(); UInt(touch, 8, 4); UInt(touch, 12, 1);
-        var shorterTouch = (byte[])touch.Clone(); UInt(shorterTouch, 8, 2);
-        var touchMgef = (byte[])mgef.Clone(); UInt(touchMgef, 16, uint.MaxValue);
+        var enchantment = new byte[16];
+        UInt(enchantment, 0, 2);
+        var touch = (byte[])efit.Clone();
+        UInt(touch, 8, 4);
+        UInt(touch, 12, 1);
+        var shorterTouch = (byte[])touch.Clone();
+        UInt(shorterTouch, 8, 2);
+        var touchMgef = (byte[])mgef.Clone();
+        UInt(touchMgef, 16, uint.MaxValue);
         var rows = new List<byte[]>
         {
             Record("TES4", 0, Field("HEDR", new byte[12])),
@@ -307,16 +346,27 @@ internal static class PlayerAbilityScriptContracts
     private static void UInt(byte[] bytes, int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset), value);
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        UInt(bytes, 4, (uint)data.Length); UInt(bytes, 12, id); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        UInt(bytes, 4, (uint)data.Length);
+        UInt(bytes, 12, id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static FalloutFormKey Key(uint id) => new(Plugin, id);
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }

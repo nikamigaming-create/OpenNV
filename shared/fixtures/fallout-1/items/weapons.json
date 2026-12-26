@@ -1,0 +1,117 @@
+{
+ "Schema": "opennv-shared/items.weapons/v1.0",
+ "Weapons": [
+  {
+   "Model": "models/props/hunting_rifle.glb",
+   "Nodes": [
+    {
+     "Name": "bolt",
+     "HasMesh": true,
+     "Parent": "hunting_rifle",
+     "IsBone": false
+    },
+    {
+     "Name": "clip",
+     "HasMesh": true,
+     "Parent": "hunting_rifle",
+     "IsBone": false
+    },
+    {
+     "Name": "trigger",
+     "HasMesh": true,
+     "Parent": "hunting_rifle",
+     "IsBone": false
+    },
+    {
+     "Name": "hunting_rifle",
+     "HasMesh": true,
+     "IsBone": false
+    }
+   ],
+   "Workings": {
+    "Feed": {
+     "Node": "clip",
+     "Kind": "rounds",
+     "Way": [
+      -7E-05,
+      0.09689,
+      -0
+     ],
+     "Grab": [
+      0.04627,
+      0.17056,
+      0
+     ],
+     "Each": 5,
+     "Open": true,
+     "Pull": false
+    },
+    "Loading": [
+     "open",
+     "letGo",
+     "takeSpare",
+     "insert",
+     "work",
+     "letGo"
+    ],
+    "Work": {
+     "Node": "bolt",
+     "Way": [
+      -0.04274,
+      1E-05,
+      -0
+     ],
+     "Grab": [
+      0.04871,
+      0.07794,
+      -0.0405
+     ],
+     "Springs": false,
+     "Stays": false,
+     "Chambers": true,
+     "Lifts": {
+      "Pivot": [
+       0.04119,
+       0.11259,
+       0
+      ],
+      "Axis": [
+       1,
+       0,
+       0
+      ],
+      "Angle": 0.6981317
+     },
+     "LiftShare": 0.2
+    },
+    "Trigger": {
+     "Node": "trigger",
+     "Turns": {
+      "Pivot": [
+       0.03924,
+       0.02506,
+       0
+      ],
+      "Axis": [
+       0,
+       0,
+       -1
+      ],
+      "Angle": 0.2268928
+     }
+    },
+    "Port": [
+     0.04689,
+     0.11258,
+     0.022
+    ],
+    "Seat": [
+     -0.036,
+     0.02,
+     0.004
+    ]
+   },
+   "Portrait": "art/inven/hrifle.frm"
+  }
+ ]
+}

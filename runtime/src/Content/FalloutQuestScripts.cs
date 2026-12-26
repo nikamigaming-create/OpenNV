@@ -207,14 +207,16 @@ internal sealed class FalloutScriptSession(FalloutNoActivationSound? noActivatio
             throw new NotSupportedException("Saved quest-object changes have no shared form owner.");
         questObjects?.Restore(state.QuestObjects);
         noActivationSound?.Restore(state.NoActivationSound);
-        Hardcore = state.Hardcore; AutoDisplayObjectives = state.AutoDisplayObjectives;
+        Hardcore = state.Hardcore;
+        AutoDisplayObjectives = state.AutoDisplayObjectives;
         LocationSpecificLoadScreensOnly = state.LocationSpecificLoadScreensOnly;
         InCharGen = state.InCharGen;
         SetPlayerYoung(state.PlayerYoung);
         SetPlayerToddler(state.PlayerToddler);
         SetPlayerScale(state.PlayerScale);
         PlayerPackage = state.PlayerPackage;
-        _achievements.Clear(); _achievements.UnionWith(state.Achievements);
+        _achievements.Clear();
+        _achievements.UnionWith(state.Achievements);
     }
 }
 
@@ -377,7 +379,8 @@ internal sealed partial class FalloutQuestScripts
         if (presented?.Request != request) return;
         var pending = _messages.ToArray();
         _messages.EnsureCapacity(checked(pending.Length + 1));
-        _messages.Clear(); _messages.Enqueue(presented!);
+        _messages.Clear();
+        _messages.Enqueue(presented!);
         foreach (var message in pending) _messages.Enqueue(message);
         _presentedMessage = null;
     }
@@ -587,7 +590,11 @@ internal sealed partial class FalloutQuestScripts
                     continue;
                 }
                 if (!_quests.IsRunning(instance.Quest.FormKey) || !instance.Clock.Advance((float)seconds)) continue;
-                if (execute && (gameMode || program.HasStatements)) { Execute(instance, Host, program); ++instance.Executions; }
+                if (execute && (gameMode || program.HasStatements))
+                {
+                    Execute(instance, Host, program);
+                    ++instance.Executions;
+                }
                 instance.Clock.CompleteInvocation();
             }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or KeyNotFoundException or OverflowException)
@@ -1343,7 +1350,9 @@ internal sealed partial class FalloutQuestScripts
                 case "sv_destruct" when arguments.Count > 0:
                     foreach (var argument in arguments) DestroyString(argument);
                     break;
-                case "short" or "int" or "long" or "float" when arguments.Count == 1: _ = Variable(arguments[0]); break;
+                case "short" or "int" or "long" or "float" when arguments.Count == 1:
+                    _ = Variable(arguments[0]);
+                    break;
                 case "showmessage" when arguments.Count == 1:
                     ShowMessage(Form(arguments[0]).FormKey, instance.Script.FormKey);
                     break;
@@ -1388,7 +1397,8 @@ internal sealed partial class FalloutQuestScripts
                     if (item.Signature == "NOTE")
                     {
                         (References ?? throw new NotSupportedException("Note acquisition has no shared world owner."))
-                            .AcquirePlayerNote(item.FormKey, _inventory.Notifications); break;
+                            .AcquirePlayerNote(item.FormKey, _inventory.Notifications);
+                        break;
                     }
                     if (item.Signature == "LVLI")
                     {

@@ -20,7 +20,8 @@ internal sealed partial class RuntimeNativeActorCombat
     {
         if (_bodyLook is not { } target || Dead || OwnsPose || _state.Unconscious || Walks) return;
         if (DeedPoint(target) is not { } point) return;
-        var way = point - _actor.GlobalPosition; way.Y = 0;
+        var way = point - _actor.GlobalPosition;
+        way.Y = 0;
         if (way.LengthSquared() > .01f) FacePackageDirection(way.Normalized(), delta);
     }
 }

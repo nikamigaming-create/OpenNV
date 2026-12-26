@@ -60,7 +60,8 @@ internal static class FalloutFinishedSpeechSourceBinding
     {
         if (info.Signature != "INFO") throw new InvalidDataException("Finished speech source is not INFO.");
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        hash.AppendData(info.ReadData()); hash.AppendData(Encoding.UTF8.GetBytes(info.FormKey + "\0"));
+        hash.AppendData(info.ReadData());
+        hash.AppendData(Encoding.UTF8.GetBytes(info.FormKey + "\0"));
         foreach (var group in info.Groups.Where(group => group.Type == 7))
             hash.AppendData(Encoding.UTF8.GetBytes(info.Plugin.AdjustFormId(group.LabelAsUInt32) + "\0"));
         foreach (var field in info.ReadSubrecords().Where(field => field.Signature == "SCRO"))

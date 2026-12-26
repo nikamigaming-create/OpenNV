@@ -32,7 +32,10 @@ internal sealed partial class FalloutReferenceWorld
     internal void BindHandlers(FalloutScriptHandlers? handlers)
     {
         if (handlers is null || ReferenceEquals(Handlers, handlers) && handlers.Watch == WatchPlayer) return;
-        Handlers = handlers; handlers.ForgetRow(); handlers.Watch = WatchPlayer; _playerThings = null;
+        Handlers = handlers;
+        handlers.ForgetRow();
+        handlers.Watch = WatchPlayer;
+        _playerThings = null;
     }
 
     private bool Wanted(FalloutScriptOccasion occasion) => Handlers?.Wants(occasion) == true;
@@ -57,7 +60,8 @@ internal sealed partial class FalloutReferenceWorld
     /// <summary>What a weapon fires by itself, or nothing.</summary>
     internal FalloutFormKey? WeaponProjectile(FalloutFormKey weapon)
     {
-        var source = records.GetEffective(weapon); if (source.Signature != "WEAP") return null;
+        var source = records.GetEffective(weapon);
+        if (source.Signature != "WEAP") return null;
         var data = source.ReadSubrecords().FirstOrDefault(field => field.Signature == "DNAM").Data;
         return data.Length < 40 ? null : source.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(data.Span[36..]));
     }
@@ -72,7 +76,11 @@ internal sealed partial class FalloutReferenceWorld
     /// <summary>A blow has landed on somebody or something.</summary>
     internal void BlowLanded(FalloutFormKey victim, FalloutFormKey attacker, FalloutFormKey? weapon, bool byHand)
     {
-        IDisposable Now() { BlowInHand = byHand ? victim : null; return new Until(() => BlowInHand = null); }
+        IDisposable Now()
+        {
+            BlowInHand = byHand ? victim : null;
+            return new Until(() => BlowInHand = null);
+        }
         if (Wanted(FalloutScriptOccasion.Hit)) Raise(new(FalloutScriptOccasion.Hit, victim, victim, attacker, [Id(victim), Id(attacker)]) { While = Now });
         if (weapon is not null && Wanted(FalloutScriptOccasion.HitWith)) Raise(new(FalloutScriptOccasion.HitWith, victim, victim, weapon, [Id(victim), Id(weapon)]) { While = Now });
     }
@@ -81,7 +89,8 @@ internal sealed partial class FalloutReferenceWorld
     internal void PlayerStruck(FalloutWeaponDamage damage)
     {
         if (damage.By is not { } attacker) return;
-        var player = records.RuntimeFormKey(0x14); NoteBlow(player, attacker, damage.With, damage.Blast);
+        var player = records.RuntimeFormKey(0x14);
+        NoteBlow(player, attacker, damage.With, damage.Blast);
         BlowLanded(player, attacker, damage.With, byHand: false);
     }
 
@@ -95,7 +104,11 @@ internal sealed partial class FalloutReferenceWorld
         {
             // The shot itself is gone, so a marker stands in its place while the functions run, and goes with them.
             Stand = () => (ImpactInHand = shot with { Marker = records.RuntimeFormKey(Place(records.RuntimeFormKey(ImpactMarker), at)) }).Marker,
-            While = () => new Until(() => { if (ImpactInHand?.Marker is { } marker) Get(marker).DeletePending = true; ImpactInHand = null; }),
+            While = () => new Until(() =>
+            {
+                if (ImpactInHand?.Marker is { } marker) Get(marker).DeletePending = true;
+                ImpactInHand = null;
+            }),
         });
     }
 
@@ -127,15 +140,27 @@ internal sealed partial class FalloutReferenceWorld
     // The player's things and the menus are changed in many places, and show here by comparing one frame with the last.
     private void WatchPlayer()
     {
-        if (_disposed) { Handlers!.Watch = null; return; }
-        var player = records.RuntimeFormKey(0x14); var open = Menus.Open.Where(code => code > FirstMenu).ToHashSet();
+        if (_disposed)
+        {
+            Handlers!.Watch = null;
+            return;
+        }
+        var player = records.RuntimeFormKey(0x14);
+        var open = Menus.Open.Where(code => code > FirstMenu).ToHashSet();
         foreach (var menu in open.Except(_openMenus)) Raise(new(FalloutScriptOccasion.MenuOpen, player, null, null, [menu], menu));
         foreach (var menu in _openMenus.Except(open)) Raise(new(FalloutScriptOccasion.MenuClose, player, null, null, [menu], menu));
         _openMenus = open;
-        if (_playerInventory?.Contents is not { } things || !Wanted(FalloutScriptOccasion.Add) && !Wanted(FalloutScriptOccasion.ActorEquip)) { _playerThings = null; return; }
+        if (_playerInventory?.Contents is not { } things || !Wanted(FalloutScriptOccasion.Add) && !Wanted(FalloutScriptOccasion.ActorEquip))
+        {
+            _playerThings = null;
+            return;
+        }
         if (_playerThings?.Revision == things.Revision) return;
-        var before = _playerThings; var counts = things.Items.ToDictionary(item => item.FormKey, item => item.Count); var worn = things.Equipped.ToHashSet();
-        _playerThings = (things.Revision, counts, worn); if (before is null) return;
+        var before = _playerThings;
+        var counts = things.Items.ToDictionary(item => item.FormKey, item => item.Count);
+        var worn = things.Equipped.ToHashSet();
+        _playerThings = (things.Revision, counts, worn);
+        if (before is null) return;
         foreach (var (item, count) in counts)
             if (count > before.Value.Counts.GetValueOrDefault(item)) Raise(new(FalloutScriptOccasion.Add, player, item, player, [Id(item), Id(player)]));
         foreach (var item in worn.Except(before.Value.Worn)) Worn(player, records.RuntimeFormKey(item));
@@ -144,6 +169,11 @@ internal sealed partial class FalloutReferenceWorld
     private sealed class Until(Action end) : IDisposable
     {
         private Action? _end = end;
-        public void Dispose() { var end = _end; _end = null; end?.Invoke(); }
+        public void Dispose()
+        {
+            var end = _end;
+            _end = null;
+            end?.Invoke();
+        }
     }
 }

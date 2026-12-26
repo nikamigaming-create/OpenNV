@@ -43,7 +43,8 @@ internal sealed class FalloutNpcFaceGeometry
         if (geometries.Length > 1)
         {
             // Several shapes share one table, one after the other as the file lists them. A table that does not hold them all moves none.
-            var before = 0; var all = new List<Vector3>();
+            var before = 0;
+            var all = new List<Vector3>();
             foreach (var block in geometries)
             {
                 if (block.Index == geometry.Block.Index) before = all.Count;

@@ -28,7 +28,8 @@ internal sealed record FalloutDynamicMineSnapshot(uint RuntimeId, FalloutFormKey
 
     internal void Validate(FalloutPluginStack records, FalloutRuntimeReferences references)
     {
-        var identity = FalloutSpatialReferenceId.Runtime(RuntimeId); identity.Validate();
+        var identity = FalloutSpatialReferenceId.Runtime(RuntimeId);
+        identity.Validate();
         if (references.Require(RuntimeId) is not { Kind: FalloutRuntimeReferenceKind.Projectile } runtime ||
             runtime.Base != Projectile || runtime.Retired != Taken || Item is null || Item.Count != 1 ||
             Item.Hotkey is not null || Item.ScriptState is not null || Item.Magazine is not null ||

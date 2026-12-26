@@ -51,7 +51,11 @@ public partial class RuntimeCoordinator
             var session = FalloutLockpickSession.CreateManual(
                 () => FalloutLockpickSession.ForceChance(records, admission.Class, driver.PlayerSkillValue("Lockpick")),
                 FalloutSharedUnsignedRandom.Process.NextBounded,
-                () => world.CompletePickLock(reference.FormKey, state, () => { driver.RewardExperience(admission.Reward); driver.Picked(reference.FormKey); }),
+                () => world.CompletePickLock(reference.FormKey, state, () =>
+                {
+                    driver.RewardExperience(admission.Reward);
+                    driver.Picked(reference.FormKey);
+                }),
                 () => world.FailForceLock(reference.FormKey, state),
                 geometry.Width, geometry.Position, settings.Length, settings.Concentric, settings.Health, settings.BreakSeconds,
                 BreakPin, () => Sound("UILockpickingPickMovement"));
@@ -66,10 +70,17 @@ public partial class RuntimeCoordinator
                 if (released) return;
                 released = true;
                 _nativeLockpickLayer = null;
-                try { if (GodotObject.IsInstanceValid(layer)) layer.QueueFree(); }
+                try
+                {
+                    if (GodotObject.IsInstanceValid(layer)) layer.QueueFree();
+                }
                 finally
                 {
-                    try { if (GodotObject.IsInstanceValid(tree)) tree.Paused = wasPaused; Input.MouseMode = mouse; }
+                    try
+                    {
+                        if (GodotObject.IsInstanceValid(tree)) tree.Paused = wasPaused;
+                        Input.MouseMode = mouse;
+                    }
                     finally { release(); }
                 }
                 if (success)
@@ -81,11 +92,17 @@ public partial class RuntimeCoordinator
                     error => GD.PushError($"OPENNV_LOCKPICK_FORCE_FAIL {error.Message}"), models)
                 { MouseScale = geometry.MouseScale, Pointed = _nativeXr is not null };
                 _nativeLockpickLayer = layer;
-                layer.AddChild(menu); if (_nativeXr is null) AddChild(layer); else _nativeXr.AddModal(layer);
-                GetTree().Paused = _nativeXr is null; Input.MouseMode = Input.MouseModeEnum.Captured;
+                layer.AddChild(menu);
+                if (_nativeXr is null) AddChild(layer); else _nativeXr.AddModal(layer);
+                GetTree().Paused = _nativeXr is null;
+                Input.MouseMode = Input.MouseModeEnum.Captured;
                 GD.Print($"OPENNV_LOCKPICK_OPEN reference={reference.FormKey} chance={admission.Chance} manual={(_nativeXr is null ? "mouse-rebound-controls" : "pointer-trigger")} presentation=first-party");
             }
-            catch { Close(false); throw; }
+            catch
+            {
+                Close(false);
+                throw;
+            }
         }
         finally
         {

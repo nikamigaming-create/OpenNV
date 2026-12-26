@@ -73,7 +73,10 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
         var level = player.Level;
         // One visit's uneventful minutes share a single entry in the ledger.
         if (origin == ClassicMapUpdateOrigin.PassingTime && _events is [.., { Origin: ClassicMapUpdateOrigin.PassingTime, Failure: null } last] && last.Map == level.Path)
-        { _events.RemoveAt(_events.Count - 1); _nextSequence--; }
+        {
+            _events.RemoveAt(_events.Count - 1);
+            _nextSequence--;
+        }
         var receipt = new ClassicCampaignEventReceipt(_nextSequence++, origin, level.Path, level.Sha256,
             player.Elevation, false, [], null);
         _events.Add(receipt);
@@ -93,7 +96,8 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
                 player.Doors.Keep(state => _mapStates[level.Path] = state);
                 if (result.WorldObjects.LightLevel is { } percent) _mapLights[level.Path] = percent;
             }
-            receipt = receipt with { HeaderConsumed = true }; Publish(receipt);
+            receipt = receipt with { HeaderConsumed = true };
+            Publish(receipt);
             if (origin == ClassicMapUpdateOrigin.EnteredMap) return;
             // One script's fault stays its own; the rest of the map still hears the update.
             foreach (var slot in level.BoundScripts)
@@ -104,7 +108,8 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
                     if (slot.ScriptId >> 24 == 1)
                     {
                         player.Spatial.DispatchMapUpdate(slot.ScriptId);
-                        receipt = receipt with { ConsumedScripts = [.. receipt.ConsumedScripts, slot.ScriptId] }; Publish(receipt);
+                        receipt = receipt with { ConsumedScripts = [.. receipt.ConsumedScripts, slot.ScriptId] };
+                        Publish(receipt);
                         continue;
                     }
                     var source = level.Objects.TopLevelObjects.SingleOrDefault(row => row.ScriptId == slot.ScriptId && row.ObjectId == slot.ObjectId)
@@ -114,9 +119,14 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
                     else if (player.Actors.Contains(source.Serial)) player.Actors.Dispatch(source.Serial, 23);
                     else if (player.Animations.Contains(source.Serial)) player.Animations.DispatchMapUpdate(source.Serial);
                     else if (source.Prototype.ObjectType != 1) throw new NotSupportedException($"Map-update script {slot.ScriptId} requires its {source.Prototype.ObjectType} object lifecycle owner.");
-                    receipt = receipt with { ConsumedScripts = [.. receipt.ConsumedScripts, slot.ScriptId] }; Publish(receipt);
+                    receipt = receipt with { ConsumedScripts = [.. receipt.ConsumedScripts, slot.ScriptId] };
+                    Publish(receipt);
                 }
-                catch (Exception error) when (Fault(error)) { receipt = receipt with { Failure = receipt.Failure ?? $"{level.Path}: map-update {origin}: {error.Message}" }; Publish(receipt); }
+                catch (Exception error) when (Fault(error))
+                {
+                    receipt = receipt with { Failure = receipt.Failure ?? $"{level.Path}: map-update {origin}: {error.Message}" };
+                    Publish(receipt);
+                }
         }
         catch (Exception error) when (Fault(error))
         {
@@ -153,7 +163,11 @@ internal sealed class ClassicCampaignEvents(ClassicPlayerSession player)
         return program;
     }
 
-    internal void Forget(string map) { _mapStates.Remove(map); _mapLights.Remove(map); }
+    internal void Forget(string map)
+    {
+        _mapStates.Remove(map);
+        _mapLights.Remove(map);
+    }
 
     internal ClassicCampaignEventSave Save() => new(Schema, _nextSequence, _events.ToArray(),
         new Dictionary<string, ClassicIntProcedureState>(_mapStates, StringComparer.Ordinal),

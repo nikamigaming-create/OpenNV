@@ -1,0 +1,82 @@
+using System.Text.Json.Nodes;
+using OpenNV.Runtime.SharedContent;
+using OpenNV.SharedContent.Creatures;
+using OpenNV.SharedContent.Items;
+using OpenNV.SharedContent.People;
+using OpenNV.SharedContent.Talk;
+
+namespace OpenNV.SharedContent;
+
+/// <summary>
+/// The small export in shared/fixtures. It holds a little of each authored part, needs no owned game, and is what readers
+/// on both sides test themselves with.
+/// </summary>
+internal static class Fixture
+{
+    internal const string Game = "fallout-1";
+
+    private static readonly string[] People = ["killian", "gizmo", "tandi"], Moves = ["fall_back", "dead_back"], Commands = ["equal", "less", "add", "global_var"];
+
+    private static readonly IContentModule[] Modules =
+    [
+        new ExcerptModule(new PeopleModule(),
+            Excerpt.Of<DescribedPeople>("described", all => new([.. all.People.Where(person => People.Contains(person.Script))])),
+            Excerpt.Of<PeopleMoves>("moves", all => new([.. all.Poses.Where(pose => Moves.Contains(pose.Name))], [.. all.Actions.Where(IsChosen)]))),
+        new ExcerptModule(new ItemsModule(),
+            Excerpt.Of<WeaponModels>("weapons", all => new([.. all.Weapons.Where(weapon => weapon.Model == "models/props/hunting_rifle.glb")]))),
+        new ExcerptModule(new CreaturesModule(),
+            Excerpt.Of<CreatureModels>("models", all => new([.. all.Models.Where(body => body.Model == "models/creatures/jaw_robot.glb")]))),
+        new ExcerptModule(new TalkModule(),
+            Excerpt.Of<CommandBook>("commands", all => new([.. all.Commands.Where(command => Commands.Contains(command.Name))], []))),
+    ];
+
+    private static bool IsChosen(BodyAction action) =>
+        action.Becomes is null && action.Moments.All(moment => moment.Pose is null || Moves.Contains(moment.Pose));
+
+    /// <summary>Writes the fixture anew into a folder that belongs to it.</summary>
+    internal static void Write(string repository, string to)
+    {
+        using var job = new ExportJob(new(Game, Install: "", Stage: "", to), repository);
+        if (Directory.Exists(job.Folder)) Directory.Delete(job.Folder, recursive: true);
+        new Exporter(job, Modules).Run([.. Modules.Select(module => new ExportChoice(module.Name))], "fixture");
+    }
+}
+
+/// <summary>A few rows of one part of a module.</summary>
+internal sealed record Excerpt(string Part, Func<byte[], object> Choose)
+{
+    internal static Excerpt Of<T>(string part, Func<T, T> choose) where T : notnull => new(part, written => choose(SharedDocument.Read<T>(written)));
+}
+
+/// <summary>A module that holds excerpts, as if there were no more.</summary>
+internal sealed class ExcerptModule(IContentModule whole, params Excerpt[] excerpts) : IContentModule
+{
+    public string Name => whole.Name;
+
+    public int Version => whole.Version;
+
+    public IReadOnlyList<string> Parts(ExportJob job) => [.. excerpts.Select(excerpt => excerpt.Part)];
+
+    public void Write(ExportJob job, IReadOnlyList<string> parts)
+    {
+        whole.Write(job, parts);
+        foreach (var excerpt in excerpts.Where(excerpt => parts.Contains(excerpt.Part)))
+        {
+            var staging = job.StagingOf(this, excerpt.Part);
+            var chosen = excerpt.Choose(File.ReadAllBytes(Path.Combine(staging, Name, $"{excerpt.Part}.json")));
+            // Begun anew, the part knows nothing of the whole it was taken from.
+            var part = job.Begin(this, excerpt.Part);
+            var path = part.Document(excerpt.Part, chosen, SharedOrigin.Authored);
+            foreach (var model in ModelsIn(SharedDocument.Parse(File.ReadAllBytes(Path.Combine(staging, path))))) part.Model(model);
+            part.Finish();
+        }
+    }
+
+    private static IEnumerable<string> ModelsIn(JsonNode? node) => node switch
+    {
+        JsonObject row => row.SelectMany(property => ModelsIn(property.Value)),
+        JsonArray list => list.SelectMany(ModelsIn),
+        JsonValue text when text.TryGetValue<string>(out var words) && words.StartsWith("models/", StringComparison.Ordinal) => [Path.ChangeExtension(words["models/".Length..], null)],
+        _ => [],
+    };
+}

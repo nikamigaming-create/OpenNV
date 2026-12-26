@@ -71,11 +71,23 @@ internal static partial class CellGraphAudit
             if (!ReferenceEquals(records.OwnedSource, source))
                 throw new ArgumentException("ADDN catalog belongs to a different owned content selection.", nameof(records));
             _records = records;
-            _catalog = new(() => { _catalogAttempts++; return new(records); });
+            _catalog = new(() =>
+            {
+                _catalogAttempts++;
+                return new(records);
+            });
         }
 
-        internal bool CatalogPassed { get { ReadInventory(); return _catalogFailure is null; } }
-        internal IReadOnlyList<string> ModelRoots { get { ReadInventory(); return _modelRoots; } }
+        internal bool CatalogPassed { get
+        {
+            ReadInventory();
+            return _catalogFailure is null;
+        } }
+        internal IReadOnlyList<string> ModelRoots { get
+        {
+            ReadInventory();
+            return _modelRoots;
+        } }
         internal object Coverage
         {
             get
@@ -93,13 +105,15 @@ internal static partial class CellGraphAudit
 
         internal static void RefuseMissingOwner(ResourceRow row, FalloutNifNode node)
         {
-            var declaration = Declaration(row, node); row.AddonLinks.Add(declaration);
+            var declaration = Declaration(row, node);
+            row.AddonLinks.Add(declaration);
             Refuse(row, declaration, "nif-addon-source-owner", "BSValueNode has no exact owned ADDN stack.");
         }
 
         internal void Capture(ResourceRow row, FalloutNifNode node)
         {
-            row.AddonLinks.Add(Declaration(row, node)); _captured++;
+            row.AddonLinks.Add(Declaration(row, node));
+            _captured++;
         }
 
         private static AddonDependencyDeclaration Declaration(ResourceRow row, FalloutNifNode node)
@@ -115,8 +129,17 @@ internal static partial class CellGraphAudit
 
         private bool TryCatalog(out FalloutAddonNodes? catalog)
         {
-            try { catalog = _catalog.Value; return true; }
-            catch (Exception error) { _catalogFailure = error; catalog = null; return false; }
+            try
+            {
+                catalog = _catalog.Value;
+                return true;
+            }
+            catch (Exception error)
+            {
+                _catalogFailure = error;
+                catalog = null;
+                return false;
+            }
         }
 
         private Binding Resolve(uint index)
@@ -144,7 +167,8 @@ internal static partial class CellGraphAudit
                 result = new(declaration, null);
             }
             catch (Exception error) { result = new(null, error); }
-            _bindings.Add(index, result); return result;
+            _bindings.Add(index, result);
+            return result;
         }
 
         private void ReadInventory()
@@ -187,7 +211,8 @@ internal static partial class CellGraphAudit
                     if (frame.Next == frame.Resource.AddonLinks.Count)
                     {
                         if (frame.Index is { } completed) _visited[completed] = true;
-                        frames.RemoveAt(frames.Count - 1); continue;
+                        frames.RemoveAt(frames.Count - 1);
+                        continue;
                     }
                     var use = frame.Resource.AddonLinks[frame.Next++];
                     if (!use.Resolved)
@@ -199,7 +224,8 @@ internal static partial class CellGraphAudit
                         if (binding.Definition is not { } definition)
                         {
                             Refuse(frame.Resource, use, _catalogFailure is null ? "nif-addon-index" : "nif-addon-catalog",
-                                binding.Failure!.Message); continue;
+                                binding.Failure!.Message);
+                                continue;
                         }
                         use.Definition = definition;
                         use.NativeAudio = definition.Sound.AudioOwner;
@@ -220,11 +246,16 @@ internal static partial class CellGraphAudit
                     }
                     ResourceRow child;
                     try { child = read(target.Model, "model"); }
-                    catch (Exception error) { Refuse(frame.Resource, use, "nif-addon-model-read", error.Message); continue; }
+                    catch (Exception error)
+                    {
+                        Refuse(frame.Resource, use, "nif-addon-model-read", error.Message);
+                        continue;
+                    }
                     var model = new AddonModelDeclaration(child.Path, "model", child.Source, child.Sha256,
                         child.Stream is null ? "model layout/read refused; see target resource failures" : "model source layout inspected; see target resource failures",
                         "unverified; no instance, composed shape or draw created");
-                    use.Model = model; _targets[use.Index] = model;
+                    use.Model = model;
+                    _targets[use.Index] = model;
                     _visited.Add(use.Index, false);
                     frames.Add(new(child, use.Index));
                 }
@@ -244,7 +275,8 @@ internal static partial class CellGraphAudit
         {
             var failure = new { lane, resource = row.Path, block = use.Block, index = use.Index,
                 valueFlags = use.ValueFlags, addon = use.Definition?.Form, ancestors, error };
-            use.Failures.Add(failure); row.Failures.Add(failure);
+            use.Failures.Add(failure);
+            row.Failures.Add(failure);
             if (lane is "nif-addon-value-flags" or "nif-addon-configuration-flags") use.NativeConfiguration = "refused; source flags have no native owner";
             else use.Disposition = "addon dependency refused; original source declaration retained";
         }

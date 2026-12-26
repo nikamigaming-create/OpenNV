@@ -160,9 +160,12 @@ internal sealed class FalloutNifAnimationSampler
             var x = SampleScalar(keys.XyzRotations[0], sourceTime) * 0.5f;
             var y = SampleScalar(keys.XyzRotations[1], sourceTime) * 0.5f;
             var z = SampleScalar(keys.XyzRotations[2], sourceTime) * 0.5f;
-            var cx = MathF.Cos(x); var sx = MathF.Sin(x);
-            var cy = MathF.Cos(y); var sy = MathF.Sin(y);
-            var cz = MathF.Cos(z); var sz = MathF.Sin(z);
+            var cx = MathF.Cos(x);
+            var sx = MathF.Sin(x);
+            var cy = MathF.Cos(y);
+            var sy = MathF.Sin(y);
+            var cz = MathF.Cos(z);
+            var sz = MathF.Sin(z);
             result = result with
             {
                 Rotation = new(cx * cy * cz + sx * sy * sz,
@@ -301,7 +304,8 @@ internal sealed class FalloutNifAnimationSampler
     {
         if (time <= timeAt(keys[0])) return 0;
         if (time >= timeAt(keys[^1])) return keys.Length - 1;
-        var low = 0; var high = keys.Length - 1;
+        var low = 0;
+        var high = keys.Length - 1;
         while (high - low > 1)
         {
             var middle = (low + high) / 2;
@@ -402,7 +406,8 @@ internal sealed class FalloutNifAnimationSampler
         // Interval selects the next key exactly at its authored timestamp.
         if (type == 5) return a;
         if (type == 1) return a + (b - a) * amount;
-        var squared = amount * amount; var cubed = squared * amount;
+        var squared = amount * amount;
+        var cubed = squared * amount;
         var result = a * (2 * cubed - 3 * squared + 1) + b * (-2 * cubed + 3 * squared) +
             outgoing!.Value * (cubed - 2 * squared + amount) + incoming!.Value * (cubed - squared);
         if (type == 3 && !float.IsFinite(result))
@@ -468,10 +473,12 @@ internal sealed class FalloutNifAnimationSampler
 
         private double Speed(int segment, double fraction)
         {
-            var a = _positions[segment]; var b = _positions[segment + 1];
+            var a = _positions[segment];
+            var b = _positions[segment + 1];
             static Vector3 V(FalloutNifVector3 v) => new(v.X, v.Y, v.Z);
             if (a.Interpolation == 1) return (V(b.Value) - V(a.Value)).Length();
-            var u = (float)fraction; var squared = u * u;
+            var u = (float)fraction;
+            var squared = u * u;
             var derivative = V(a.Value) * (6 * squared - 6 * u) + V(b.Value) * (-6 * squared + 6 * u) +
                 V(a.Backward!.Value) * (3 * squared - 4 * u + 1) + V(b.Forward!.Value) * (3 * squared - 2 * u);
             return derivative.Length();

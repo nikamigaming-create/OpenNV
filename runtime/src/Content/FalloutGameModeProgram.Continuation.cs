@@ -37,11 +37,21 @@ internal sealed partial class FalloutGameModeProgram
         for (var index = 0; index < site; ++index)
             switch (_lines[index][0].ToLowerInvariant())
             {
-                case "if": branches.Add(false); break;
-                case "else": branches[^1] = true; break;
-                case "endif": if (!_baselineEndIf.Contains(index)) branches.RemoveAt(branches.Count - 1); break;
-                case "while": ++loopDepth; break;
-                case "loop": --loopDepth; break;
+                case "if":
+                    branches.Add(false);
+                    break;
+                case "else":
+                    branches[^1] = true;
+                    break;
+                case "endif":
+                    if (!_baselineEndIf.Contains(index)) branches.RemoveAt(branches.Count - 1);
+                    break;
+                case "while":
+                    ++loopDepth;
+                    break;
+                case "loop":
+                    --loopDepth;
+                    break;
             }
         if (loopDepth != 0) return null;
         return new(_lines, _baselineEndIf) { _startLine = site, _enteredBranches = branches.ToArray() };

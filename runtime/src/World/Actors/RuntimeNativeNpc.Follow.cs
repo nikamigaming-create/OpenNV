@@ -35,14 +35,22 @@ internal partial class RuntimeNativeNpc
         var world = _aiWorld!;
         var actor = Appearance.Reference!.Value;
         var source = FalloutFollowContinuation.ReadResident(package).ResolveTarget(() => world.GetLinkedRef(actor), kind => world.PackagePlace(actor, 4, kind));
-        if (source is null || source.Target == actor) { FollowNobody(package); return; }
+        if (source is null || source.Target == actor)
+        {
+            FollowNobody(package);
+            return;
+        }
         NativeActorFollowTarget.ValidateReference(_aiStack!, source.Target);
         var state = world.Get(actor);
         var retained = initializing && state.PackageAssignment is { Done: false } assignment && assignment.Package == source.Form &&
             state.PackageMotion?.Package == source.Form ? state.PackageMotion : null;
         if (retained is not null) FalloutFollowContinuation.ValidateMotion(package, retained);
-        _followPackage = source; _packagePortal = null; _followStatus = retained is null ? "pending-native-observation" : "restored";
-        _aiPackage = package; _packageIdles = null; BreakOffTravel();
+        _followPackage = source;
+        _packagePortal = null;
+        _followStatus = retained is null ? "pending-native-observation" : "restored";
+        _aiPackage = package;
+        _packageIdles = null;
+        BreakOffTravel();
         _followOwnedBlocker = retained is null ? FollowCaptureBlocker : null;
         state.ProcedureCaptureBlocker = _followOwnedBlocker;
         if (retained is null) _packageEvents!.Change(_packageIdleSource);
@@ -63,18 +71,41 @@ internal partial class RuntimeNativeNpc
         {
             var world = _aiWorld ?? throw new NotSupportedException("Follower has no authoritative world owner.");
             var records = _aiStack ?? throw new NotSupportedException("Follower has no winning source owner.");
-            if (world.ToldToWait(_aiReferenceState!.Reference, source.Form)) { Combat.StopPackageMotion(); _followStatus = "told-to-wait"; return; }
-            if (!world.IsEnabled(source.Target)) { RefuseFollowWait("waiting-for-enabled-target"); return; }
+            if (world.ToldToWait(_aiReferenceState!.Reference, source.Form))
+            {
+                Combat.StopPackageMotion();
+                _followStatus = "told-to-wait";
+                return;
+            }
+            if (!world.IsEnabled(source.Target))
+            {
+                RefuseFollowWait("waiting-for-enabled-target");
+                return;
+            }
             if (source.Target == records.RuntimeFormKey(0x14) && Combat.PackagePlayerCell is null)
-            { RefuseFollowWait("waiting-for-player-cell-owner"); return; }
+            {
+                RefuseFollowWait("waiting-for-player-cell-owner");
+                return;
+            }
             var targetCell = NativeActorFollowTarget.Cell(records, world, Combat, source.Target);
             if (PackagePortal.Advance(targetCell, source.Running, StealthyWithPlayer, delta))
-            { _followStatus = "source-door-leg"; return; }
+            {
+                _followStatus = "source-door-leg";
+                return;
+            }
             var target = NativeActorFollowTarget.Node(records, world, Combat, source.Target, ResolvePackageTarget);
             var plan = target is null ? NativeActorFollowTarget.RetainedPlan(world, source, this, Skeleton.UnitsToMetres) :
                 NativeActorFollowTarget.Plan(source, GlobalPosition, target, Skeleton.UnitsToMetres);
-            if (target is null && plan is null) { RefuseFollowWait("waiting-for-qualified-target-process"); return; }
-            if (plan is not { } wanted) { RefuseFollowWait("waiting-for-leader-destination"); return; }
+            if (target is null && plan is null)
+            {
+                RefuseFollowWait("waiting-for-qualified-target-process");
+                return;
+            }
+            if (plan is not { } wanted)
+            {
+                RefuseFollowWait("waiting-for-leader-destination");
+                return;
+            }
             var movement = NativeActorFollowTarget.Next(_followGap, GlobalPosition, wanted, source, Skeleton.UnitsToMetres, delta);
             Combat.AdvancePackageMotion(_aiPackage!, movement.Destination, movement.Distance,
                 movement.Running, delta, requireArrivalHeight: true, sneaking: StealthyWithPlayer);
@@ -85,7 +116,9 @@ internal partial class RuntimeNativeNpc
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or IOException)
         {
-            Combat.StopPackageMotion(); _aiError = error.Message; _failedPackage = source.Form;
+            Combat.StopPackageMotion();
+            _aiError = error.Message;
+            _failedPackage = source.Form;
             _followOwnedBlocker = _aiError;
             _aiReferenceState!.ProcedureCaptureBlocker = _followOwnedBlocker;
             GD.PushError($"OPENNV_NATIVE_FOLLOW_DIVERGENCE reference={Appearance.Reference}: {_aiError}");
@@ -105,6 +138,8 @@ internal partial class RuntimeNativeNpc
         ClearPackagePortal();
         if (_aiReferenceState is { } state && _followOwnedBlocker is { } owned && state.ProcedureCaptureBlocker == owned)
             state.ProcedureCaptureBlocker = null;
-        _followPackage = null; _followStatus = null; _followOwnedBlocker = null;
+        _followPackage = null;
+        _followStatus = null;
+        _followOwnedBlocker = null;
     }
 }

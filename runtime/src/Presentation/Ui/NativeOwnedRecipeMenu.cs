@@ -56,16 +56,28 @@ internal sealed partial class NativeOwnedRecipeMenu : Control
         Func<FalloutCondition, float> evaluateCondition, Func<int, float> skillValue,
         Action<FalloutRecipe, int, long> craft, Action close)
     {
-        Name = "OwnedRecipeMenu"; ProcessMode = ProcessModeEnum.Always; MouseFilter = MouseFilterEnum.Stop;
-        _records = records; _inventory = inventory; _category = category; _recipes = recipes;
-        _evaluateCondition = evaluateCondition; _skillValue = skillValue; _craft = craft; _close = close;
+        Name = "OwnedRecipeMenu";
+        ProcessMode = ProcessModeEnum.Always;
+        MouseFilter = MouseFilterEnum.Stop;
+        _records = records;
+        _inventory = inventory;
+        _category = category;
+        _recipes = recipes;
+        _evaluateCondition = evaluateCondition;
+        _skillValue = skillValue;
+        _craft = craft;
+        _close = close;
         var source = FalloutMenuXml.Expand(FalloutMenuXml.Read("menus/recipe_menu.xml")).Elements("menu").Single();
         _tiles = new(source, name => FalloutGameSettingStrings.Read(records, name));
         XElement Named(string name, string? kind = null) => source.DescendantsAndSelf().Single(tile =>
             (string?)tile.Attribute("name") == name && (kind is null || tile.Name == kind));
         _template = new(Named("RM_list_template").Elements().Single());
-        _recipeList = Named("RM_Items_InventoryList"); _componentList = Named("RM_Items_IngredientList", "hotrect");
-        _title = Named("RM_ItemsTitle"); _accept = Named("RM_ButtonX"); _icon = Named("RM_ItemIcon"); _data = Named("RM_ItemData");
+        _recipeList = Named("RM_Items_InventoryList");
+        _componentList = Named("RM_Items_IngredientList", "hotrect");
+        _title = Named("RM_ItemsTitle");
+        _accept = Named("RM_ButtonX");
+        _icon = Named("RM_ItemIcon");
+        _data = Named("RM_ItemData");
         _filters = recipes.Where(recipe => recipe.Subcategory is not null).Select(recipe => recipe.Subcategory!.Value)
             .Distinct().Select(form => FalloutRecipeCategory.Read(records, form)).OrderBy(value => value.Name, StringComparer.Ordinal).ToArray();
         _skillNames = FalloutNativeTagSkillResolver.ResolveSkills(records).ToDictionary(skill =>
@@ -85,9 +97,16 @@ internal sealed partial class NativeOwnedRecipeMenu : Control
                 () => throw new NotSupportedException("Recipe shortcut has no source target owner.");
         });
         source.Elements("template").Remove();
-        InitializeList(_recipeList); InitializeList(_componentList);
-        SetMeta("opennv_menu_id", 1077); SetMeta("opennv_ui_source", "menus/recipe_menu.xml;RM_list_template;RCPE/RCCT;source-PC-shortcuts");
-        try { Refresh(); } catch { Free(); throw; }
+        InitializeList(_recipeList);
+        InitializeList(_componentList);
+        SetMeta("opennv_menu_id", 1077);
+        SetMeta("opennv_ui_source", "menus/recipe_menu.xml;RM_list_template;RCPE/RCCT;source-PC-shortcuts");
+        try { Refresh(); }
+        catch
+        {
+            Free();
+            throw;
+        }
     }
 
     private (bool Visible, int Maximum, string? Failure) Available(FalloutRecipe recipe)
@@ -104,7 +123,8 @@ internal sealed partial class NativeOwnedRecipeMenu : Control
     private void Refresh()
     {
         if (_building || _closed) return;
-        _building = true; _pendingFocus = null;
+        _building = true;
+        _pendingFocus = null;
         try
         {
             var available = _recipes.Where(recipe => _filter < 0 || recipe.Subcategory == _filters[_filter].Form)
@@ -116,11 +136,18 @@ internal sealed partial class NativeOwnedRecipeMenu : Control
             SetRows(_recipeList, available.Select(value => new SourceRow(
                 value.Recipe.Outputs[0].Count > 1 ? value.Recipe.Name + " (" + value.Recipe.Outputs[0].Count.ToString(CultureInfo.InvariantCulture) + ")" : value.Recipe.Name,
                 value.Admission.Maximum > 0 ? 255 : 127,
-                () => Select(value.Recipe), () => { Select(value.Recipe); Accept(); }, value.Recipe.Record.FormKey,
+                () => Select(value.Recipe), () =>
+                {
+                    Select(value.Recipe);
+                    Accept();
+                }, value.Recipe.Record.FormKey,
                 value.Admission.Maximum > 0 && value.Admission.Failure is null, RecipeChoiceNames(value.Recipe))).ToArray());
             _tiles.Text[_title] = _filter < 0 ? FalloutGameSettingStrings.Read(_records, "sRecipes") : _filters[_filter].Name;
-            BindDetails(); _revision = _inventory.Revision;
-            LayoutLists(); LayoutActions(); QueueRedraw();
+            BindDetails();
+            _revision = _inventory.Revision;
+            LayoutLists();
+            LayoutActions();
+            QueueRedraw();
         }
         finally { _building = false; }
     }
@@ -134,10 +161,14 @@ internal sealed partial class NativeOwnedRecipeMenu : Control
         if (_selected is not { } recipe)
         {
             _displayedMaximum = 0;
-            SetRows(_componentList, []); _tiles.Text[Named("RM_SkillRequirement")] = "";
-            _tiles.Bind(_accept, "target", 0); _tiles.Bind(_icon, "visible", 0); return;
+            SetRows(_componentList, []);
+            _tiles.Text[Named("RM_SkillRequirement")] = "";
+            _tiles.Bind(_accept, "target", 0);
+            _tiles.Bind(_icon, "visible", 0);
+            return;
         }
-        var admission = Available(recipe); _displayedMaximum = admission.Maximum;
+        var admission = Available(recipe);
+        _displayedMaximum = admission.Maximum;
         if (admission.Failure is { } failure) ActionError = failure;
         _tiles.Bind(_accept, "target", admission.Maximum > 0 ? 1 : 0);
         var skill = Named("RM_SkillRequirement");
@@ -178,59 +209,90 @@ internal sealed partial class NativeOwnedRecipeMenu : Control
     {
         if (_closed || _quantity is not null) return;
         if (_selected?.Record.FormKey == recipe.Record.FormKey) return;
-        _selected = recipe; ActionError = null; BindDetails(); LayoutLists(); LayoutActions(); QueueRedraw();
+        _selected = recipe;
+        ActionError = null;
+        BindDetails();
+        LayoutLists();
+        LayoutActions();
+        QueueRedraw();
     }
     private void Filter(int direction)
     {
         if (_quantity is not null) return;
         _filter = (_filter + 1 + direction + _filters.Count + 1) % (_filters.Count + 1) - 1;
-        _selected = null; ActionError = null; ResetList(_recipeList); Refresh();
+        _selected = null;
+        ActionError = null;
+        ResetList(_recipeList);
+        Refresh();
     }
     private void Accept()
     {
         if (_closed || Error is not null || _quantity is not null || _selected is not { } recipe) return;
         var admission = Available(recipe);
-        if (admission.Maximum <= 0) { ActionError = admission.Failure; return; }
+        if (admission.Maximum <= 0)
+        {
+            ActionError = admission.Failure;
+            return;
+        }
         var revision = _inventory.Revision;
         _quantity = new(_records, admission.Maximum, amount =>
         {
-            var dialog = _quantity; _quantity = null;
+            var dialog = _quantity;
+            _quantity = null;
             dialog?.QueueFree();
             if (amount is null or 0 || _closed) return;
             try
             {
                 var current = Available(recipe);
                 if (!current.Visible || amount > current.Maximum) throw new InvalidOperationException("Crafting admission changed before quantity confirmation.");
-                _craft(recipe, amount.Value, revision); ActionError = null;
+                _craft(recipe, amount.Value, revision);
+                ActionError = null;
             }
-            catch (Exception error) { ActionError = error.Message; GD.PushError("OPENNV_RECIPE_CRAFT_UNBOUND " + error.Message); }
+            catch (Exception error)
+            {
+                ActionError = error.Message;
+                GD.PushError("OPENNV_RECIPE_CRAFT_UNBOUND " + error.Message);
+            }
             Refresh();
         }, minimum: 0, choiceMenu: ChoiceMenu, choiceIdentity: recipe.Record.FormKey.ToString());
         AddChild(_quantity);
     }
-    private void Close() { if (_closed) return; _closed = true; _close(); }
+    private void Close()
+    {
+        if (_closed) return;
+        _closed = true;
+        _close();
+    }
     public override void _EnterTree() => _viewportLayout = new(this, Layout);
     public override void _ExitTree() => _viewportLayout?.Dispose();
     public override void _Ready()
     {
         Try(Layout);
         if (_lists.FirstOrDefault()?.Rows.FirstOrDefault() is { } row)
-            Callable.From(() => { if (IsInstanceValid(row.Control) && row.Control.IsInsideTree()) row.Control.GrabFocus(); }).CallDeferred();
+            Callable.From(() =>
+            {
+                if (IsInstanceValid(row.Control) && row.Control.IsInsideTree()) row.Control.GrabFocus();
+            }).CallDeferred();
     }
     private void Layout()
     {
         if (!IsInsideTree()) return;
-        var pixels = GetViewportRect().Size; var scale = pixels.Y / 960;
-        Scale = Vector2.One * scale; Size = _tiles.Screen = pixels / scale; _tiles.ResolutionConverter = 1 / scale;
+        var pixels = GetViewportRect().Size;
+        var scale = pixels.Y / 960;
+        Scale = Vector2.One * scale;
+        Size = _tiles.Screen = pixels / scale;
+        _tiles.ResolutionConverter = 1 / scale;
         LayoutLists();
         LayoutActions();
-        _tiles.ValidateDrawing(); QueueRedraw();
+        _tiles.ValidateDrawing();
+        QueueRedraw();
     }
     private void LayoutActions()
     {
         foreach (var (tile, control) in _actions)
         {
-            control.Position = _tiles.Position(tile); control.Size = new(_tiles.Number(tile, "width"), _tiles.Number(tile, "height"));
+            control.Position = _tiles.Position(tile);
+            control.Size = new(_tiles.Number(tile, "width"), _tiles.Number(tile, "height"));
             control.Disabled = _tiles.Number(tile, "target") == 0;
             if (tile == _accept && _selected is { } recipe && !control.Disabled)
                 BindChoice(control, "recipe-accept", recipe.Record.FormKey.ToString(), sourceNames: RecipeChoiceNames(recipe));
@@ -267,14 +329,22 @@ internal sealed partial class NativeOwnedRecipeMenu : Control
     {
         if (_closed || Error is not null) return;
         try { action(); }
-        catch (Exception error) { Error = error.Message; GD.PushError("OPENNV_RECIPE_UI_FAIL " + error.Message); }
+        catch (Exception error)
+        {
+            Error = error.Message;
+            GD.PushError("OPENNV_RECIPE_UI_FAIL " + error.Message);
+        }
     }
     public override void _Draw() => Try(() => _tiles.Draw(this));
     public override void _Input(InputEvent input)
     {
         if (_closed || _quantity is not null) return;
         if (input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
-        { Close(); GetViewport().SetInputAsHandled(); return; }
+        {
+            Close();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (input is InputEventKey { Pressed: true, Echo: false } key)
         {
             var handled = true;
@@ -283,13 +353,27 @@ internal sealed partial class NativeOwnedRecipeMenu : Control
                 if (_shortcuts.TryDispatch(key.Keycode, key.Pressed, key.Echo)) return;
                 switch (key.Keycode)
                 {
-                    case Key.Escape: Close(); break;
-                    case Key.Up: MoveSelection(-1); break;
-                    case Key.Down: MoveSelection(1); break;
-                    case Key.Left: Filter(-1); break;
-                    case Key.Right: Filter(1); break;
-                    case Key.Enter or Key.KpEnter: Accept(); break;
-                    default: handled = false; break;
+                    case Key.Escape:
+                        Close();
+                        break;
+                    case Key.Up:
+                        MoveSelection(-1);
+                        break;
+                    case Key.Down:
+                        MoveSelection(1);
+                        break;
+                    case Key.Left:
+                        Filter(-1);
+                        break;
+                    case Key.Right:
+                        Filter(1);
+                        break;
+                    case Key.Enter or Key.KpEnter:
+                        Accept();
+                        break;
+                    default:
+                        handled = false;
+                        break;
                 }
             });
             if (handled) GetViewport().SetInputAsHandled();

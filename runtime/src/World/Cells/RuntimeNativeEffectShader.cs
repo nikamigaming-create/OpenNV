@@ -40,7 +40,8 @@ internal sealed partial class RuntimeNativeEffectShader : Node
             _parts = [.. target.FindChildren("*", "", true, false).OfType<GeometryInstance3D>().Where(part => part is MeshInstance3D or MultiMeshInstance3D && part.MaterialOverlay is null)],
         };
         glow._material.SetShaderParameter("falloff", source.Membrane.EdgeFalloff);
-        glow.Show(0); foreach (var part in glow._parts) part.MaterialOverlay = glow._material;
+        glow.Show(0);
+        foreach (var part in glow._parts) part.MaterialOverlay = glow._material;
         target.AddChild(glow);
     }
 

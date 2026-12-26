@@ -74,7 +74,8 @@ internal sealed partial class FalloutPlayerInventory
             {
                 var state = FalloutInventoryScriptState.Prepare(records, records.GetEffective(item.FormKey), variants[index]);
                 if (ReferenceEquals(state, variants[index].ScriptState)) continue;
-                variants[index] = variants[index] with { ScriptState = state }; changed = true;
+                variants[index] = variants[index] with { ScriptState = state };
+                changed = true;
             }
             if (changed) changes.Add(item with { Variants = variants });
         }
@@ -180,17 +181,22 @@ internal sealed partial class FalloutPlayerInventory
 
     internal FalloutInventoryChangeLease PrepareScriptReplacement(FalloutPlayerInventory staged, long expectedRevision)
     {
-        RequireNoChangeInProgress(); RequireRevision(expectedRevision);
-        var before = Copy(); var after = staged.Copy();
-        ValidateWeaponInstances(after.Items); after.ValidateMagazineAmmunition();
+        RequireNoChangeInProgress();
+        RequireRevision(expectedRevision);
+        var before = Copy();
+        var after = staged.Copy();
+        ValidateWeaponInstances(after.Items);
+        after.ValidateMagazineAmmunition();
         var changed = !SameSnapshot(before.Capture(), after.Capture());
         var revision = changed ? checked(expectedRevision + 1) : expectedRevision;
         FalloutInventoryChangeLease? binding = changed ? PrepareChange?.Invoke(before.Capture(), after.Capture()) : null;
         var started = false;
         return new(() =>
         {
-            RequireNoChangeInProgress(); RequireRevision(expectedRevision);
-            _changeInProgress = true; started = true;
+            RequireNoChangeInProgress();
+            RequireRevision(expectedRevision);
+            _changeInProgress = true;
+            started = true;
             if (changed) PublishPrepared(after, revision);
             _scriptMutationRevision = after._scriptMutationRevision;
             binding?.Commit();
@@ -202,11 +208,17 @@ internal sealed partial class FalloutPlayerInventory
                 if (started) _scriptMutationRevision = before._scriptMutationRevision;
                 binding?.Dispose();
             }
-            finally { if (started) _changeInProgress = false; }
+            finally
+            {
+                if (started) _changeInProgress = false;
+            }
         }, () =>
         {
             try { binding?.Complete(); }
-            finally { if (started) _changeInProgress = false; }
+            finally
+            {
+                if (started) _changeInProgress = false;
+            }
         });
     }
 }

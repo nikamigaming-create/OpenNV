@@ -36,7 +36,8 @@ internal static class WeaponTouchEffectContracts
 
         using var world = new FalloutReferenceWorld(records);
         world.LoadCell(cell);
-        var victim = Key(0x91); var attacker = Key(0x92);
+        var victim = Key(0x91);
+        var attacker = Key(0x92);
         var hit = world.DamageActor(victim, attacker, 1, FalloutWeaponTouchEffects.HealthDamage(selected),
             99, 1, healthOnly: true);
         Require(hit is { HealthBefore: 50, HealthAfter: 40, HealthDamage: 10, LimbDamage: 0, Dead: false } &&
@@ -58,7 +59,9 @@ internal static class WeaponTouchEffectContracts
     }
 
     private static void Require(bool value, string message)
-    { if (!value) throw new InvalidDataException(message); }
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
 
     private static void Reject(Action action)
     {

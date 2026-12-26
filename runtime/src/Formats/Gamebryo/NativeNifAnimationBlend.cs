@@ -10,7 +10,11 @@ internal sealed class NativeNifAnimationBlend(int boneCount)
         internal RuntimeNifScalarBinding Binding;
         internal FalloutNifBlendWeights Weights;
         internal float Value, Weight;
-        internal void Add(float value, float weight) { Value += value * weight; Weight += weight; }
+        internal void Add(float value, float weight)
+        {
+            Value += value * weight;
+            Weight += weight;
+        }
     }
 
     internal struct Bone
@@ -55,7 +59,11 @@ internal sealed class NativeNifAnimationBlend(int boneCount)
                 Rotation += new Vector4(quaternion.X, quaternion.Y, quaternion.Z, quaternion.W) * weight;
                 RotationWeight += weight;
             }
-            if (sample.Scale is { } scale) { Scale += scale * weight; ScaleWeight += weight; }
+            if (sample.Scale is { } scale)
+            {
+                Scale += scale * weight;
+                ScaleWeight += weight;
+            }
         }
     }
 
@@ -67,7 +75,11 @@ internal sealed class NativeNifAnimationBlend(int boneCount)
         if (_layers.Length < count) Array.Resize(ref _layers, Math.Max(count, _layers.Length * 2));
         return _layers.AsSpan(0, count);
     }
-    internal void Clear() { Array.Clear(Bones); Scalars.Clear(); }
+    internal void Clear()
+    {
+        Array.Clear(Bones);
+        Scalars.Clear();
+    }
     internal void Publish(RuntimeNativeNifSkeleton skeleton)
     {
         for (var index = 0; index < Bones.Length; index++)

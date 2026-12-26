@@ -52,7 +52,11 @@ internal partial class RuntimeNativePlayer
         {
             var current = actor.Skeleton.Node.GetBoneName(bone).ToString();
             var part = parts.Parts.SingleOrDefault(value => value.Node == current);
-            if (part is not null) { _combatHitParts.Add(boneName, part.Type); return part.Type; }
+            if (part is not null)
+            {
+                _combatHitParts.Add(boneName, part.Type);
+                return part.Type;
+            }
         }
         var torso = parts.Parts.Single(value => value.Type == 0).Type;
         _combatHitParts.Add(boneName, torso);

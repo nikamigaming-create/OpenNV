@@ -19,7 +19,10 @@ internal sealed class FalloutNifTextKeyTimeline
             !float.IsFinite(frequency) || frequency <= 0 || cycleType > 2 ||
             keys.Any(key => !float.IsFinite(key.Time)))
             throw new InvalidDataException("NIF text-key sequence clock is invalid.");
-        _duration = (double)stop - start; _start = start; _cycleType = cycleType; _frequency = frequency;
+        _duration = (double)stop - start;
+        _start = start;
+        _cycleType = cycleType;
+        _frequency = frequency;
         _keys = keys.Select((key, index) => (Key: key, Index: index))
             .Where(row => row.Key.Time >= start && row.Key.Time <= stop)
             .OrderBy(row => row.Key.Time).ThenBy(row => row.Index).ToArray();

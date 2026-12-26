@@ -14,10 +14,14 @@ internal static class ClassicSourceWall
         var columns = new List<(int X, int Top, int Bottom)>();
         for (var x = firstColumn; x < Math.Min(frame.Width, lastColumn); x++)
         {
-            var top = -1; var bottom = -1;
+            var top = -1;
+            var bottom = -1;
             for (var y = 0; y < frame.Height; y++)
                 if (frame.PaletteIndexes[y * frame.Width + x] != 0)
-                { if (top < 0) top = y; bottom = y; }
+                {
+                    if (top < 0) top = y;
+                    bottom = y;
+                }
             if (top >= 0) columns.Add((x, top, bottom));
         }
         if (columns.Count < 4) return null;
@@ -46,8 +50,14 @@ internal static class ClassicSourceWall
                 var firstPart = Build(frame, Vector3.Zero, policy, shellMaterial, faceMaterial, temporaryBounds, door, 0, split);
                 if (firstPart is null) continue;
                 var secondPart = Build(frame, Vector3.Zero, policy, shellMaterial, faceMaterial, temporaryBounds, door, split, frame.Width);
-                if (secondPart is null) { firstPart.Free(); continue; }
-                var corner = new Node3D { Position = anchor }; corner.AddChild(firstPart); corner.AddChild(secondPart);
+                if (secondPart is null)
+                {
+                    firstPart.Free();
+                    continue;
+                }
+                var corner = new Node3D { Position = anchor };
+                corner.AddChild(firstPart);
+                corner.AddChild(secondPart);
                 if (joinedShell is not null)
                     joinedShell.AddRange(temporaryBounds.Select(box => new Aabb(box.Position + anchor, box.Size)));
                 else corner.AddChild(ClassicWallJoiner.Build(temporaryBounds, shellMaterial, policy.WallJoinTolerance));
@@ -81,23 +91,28 @@ internal static class ClassicSourceWall
         else
         {
             var bounds = shell.Transform * shell.GetAabb();
-            joinedShell.Add(new Aabb(bounds.Position + anchor, bounds.Size)); shell.Free();
+            joinedShell.Add(new Aabb(bounds.Position + anchor, bounds.Size));
+            shell.Free();
         }
 
         // Project the original panel onto its real vertical plane. The same
         // UVs remain attached during orbit; this is not a camera-facing card.
-        var vertices = new List<Vector3>(); var normals = new List<Vector3>();
-        var uv = new List<Vector2>(); var indices = new List<int>();
+        var vertices = new List<Vector3>();
+        var normals = new List<Vector3>();
+        var uv = new List<Vector2>();
+        var indices = new List<int>();
         foreach (var sign in new[] { -1, 1 })
         {
             var normal = across * sign;
             var offset = normal * (policy.VaultWallThickness / 2 + 0.001f);
-            var a = first + offset; var b = last + offset;
+            var a = first + offset;
+            var b = last + offset;
             var start = vertices.Count;
             Vector3[] corners = [a, b, b + Vector3.Up * height, a + Vector3.Up * height];
             foreach (var point in corners)
             {
-                vertices.Add(point); normals.Add(normal);
+                vertices.Add(point);
+                normals.Add(normal);
                 var screenX = 16 * MathF.Sqrt(3) * point.X + 16 * point.Z;
                 var screenY = -4 * MathF.Sqrt(3) * point.X + 12 * point.Z - policy.PixelsPerMeter * point.Y;
                 uv.Add(new((screenX - left + 0.5f) / frame.Width, (screenY - topOffset + 0.5f) / frame.Height));
@@ -106,10 +121,14 @@ internal static class ClassicSourceWall
                 indices.AddRange([start, start + 1, start + 2, start, start + 2, start + 3]);
             else indices.AddRange([start, start + 2, start + 1, start, start + 3, start + 2]);
         }
-        using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray(); arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
-        arrays[(int)Mesh.ArrayType.TexUV] = uv.ToArray(); arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
-        var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddTriangles(arrays);
+        using var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
+        arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
+        arrays[(int)Mesh.ArrayType.TexUV] = uv.ToArray();
+        arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
+        var mesh = NativeHold.Keep(new ArrayMesh());
+        mesh.AddTriangles(arrays);
         root.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = faceMaterial });
         root.SetMeta("presentation", "source-ground-line-extrusion");
         return root;

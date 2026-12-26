@@ -43,7 +43,11 @@ internal static class ScriptArrayProbe
 
         var calls = 0;
         FalloutScriptFunction? Function(string name) => name == "Next"
-            ? new([], _ => { ++calls; return 0; }) : null;
+            ? new([], _ =>
+            {
+                ++calls;
+                return 0;
+            }) : null;
         Require(Evaluate("list[Next] += 1", Function).Number == 9 && calls == 1,
             "An indexed compound assignment evaluated its location more than once.");
         Require(Evaluate("0 && (list[Next] := 0)", Function).Number == 0 && calls == 1,

@@ -23,9 +23,11 @@ internal static class LoadingScreenContracts
             Reject(() => Initial($"<menu>{slide}{slide}</menu>"));
             Reject(() => Initial($"<menu>{model}<image name='loading_tile_slide_01'/></menu>"));
             Reject(() => Initial($"<menu>{slide.Replace("Interface/", "../")}</menu>"));
-            var header = new byte[20]; header[16] = 1;
+            var header = new byte[20];
+            header[16] = 1;
             BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), 1);
-            var local = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(local, 1);
+            var local = new byte[24];
+            BinaryPrimitives.WriteUInt32LittleEndian(local, 1);
             File.WriteAllBytes(Path.Combine(directory, "Screens.esm"), Join(Header(), Record("WRLD", 0x200),
                 Record("CELL", 0x300, Field("DATA", [0])), Record("LSCT", 0x500, Field("DATA", TipData())),
                 Screen(0x100, 0x400), Screen(0x101), Screen(0x102, location: Location(0x300)),
@@ -63,7 +65,11 @@ internal static class LoadingScreenContracts
                 Reject(() => FalloutLoadingScreenType.Tip(bad.GetEffective(Key(0x500))));
             Console.WriteLine("OPENNV_LOADING_SCREEN_CONTRACT_PASS winning=true deleted=true directCell=true directWorld=true grid=true policy=true sharedScripts=true bootstrap=true cold=true legacyDefault=true invalidAtomic=true unsupportedVisible=true parity=unverified");
         }
-        finally { foreach (var file in Directory.EnumerateFiles(directory)) File.Delete(file); Directory.Delete(directory); }
+        finally
+        {
+            foreach (var file in Directory.EnumerateFiles(directory)) File.Delete(file);
+            Directory.Delete(directory);
+        }
     }
 
     private static void ScriptPolicy(FalloutPluginStack records)
@@ -75,7 +81,8 @@ internal static class LoadingScreenContracts
         Require(scripts.Session.LocationSpecificLoadScreensOnly && quests.Variable(Key(0x601), 1) == 1 &&
             scripts.Capture().Instances.Single().Error is null, "Fallback quest did not execute the policy and query.");
         var snapshot = JsonSerializer.Deserialize<FalloutQuestScriptsSnapshot>(JsonSerializer.Serialize(scripts.Capture()))!;
-        var coldQuests = new FalloutQuestState(records); coldQuests.Restore(quests.Capture());
+        var coldQuests = new FalloutQuestState(records);
+        coldQuests.Restore(quests.Capture());
         var cold = new FalloutQuestScripts(records, coldQuests, new HashSet<FalloutFormKey>(), new FalloutPlayerInventory(), defaultProcessingDelay: 0);
         cold.Restore(snapshot);
         Require(cold.Session.LocationSpecificLoadScreensOnly, "Cold script session lost loading policy.");
@@ -113,9 +120,12 @@ internal static class LoadingScreenContracts
     }
     private static byte[] Location(uint direct, uint world = 0, short x = 0, short y = 0)
     {
-        var bytes = new byte[12]; BinaryPrimitives.WriteUInt32LittleEndian(bytes, direct);
+        var bytes = new byte[12];
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes, direct);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), world);
-        BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(8), y); BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(10), x); return bytes;
+        BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(8), y);
+        BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(10), x);
+        return bytes;
     }
     private static byte[] Screen(uint id, uint flags = 0, byte[]? location = null, string texture = "source.dds") =>
         Record("LSCR", id, flags, Field("ICON", Text(texture)), Field("DESC", Encoding.Latin1.GetBytes("Source tip café\0")), Field("WMI1", BitConverter.GetBytes(0x500u)),
@@ -125,19 +135,29 @@ internal static class LoadingScreenContracts
     private static byte[] Record(string name, uint id, params byte[][] fields) => Record(name, id, 0, fields);
     private static byte[] Record(string name, uint id, uint flags, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), flags); BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
-        data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), flags);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }

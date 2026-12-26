@@ -63,7 +63,11 @@ internal partial class RuntimeNativeNpc
             var heading = -(parent.GlobalBasis * local.Basis.Z).Normalized();
             var facing = -GlobalBasis.Z.Normalized();
             var yaw = Mathf.Wrap(Mathf.Atan2(facing.X, facing.Z) - Mathf.Atan2(heading.X, heading.Z), -Mathf.Pi, Mathf.Pi);
-            if (Math.Abs(yaw) > .1f) { Combat!.FacePackageDirection(heading, delta); return; }
+            if (Math.Abs(yaw) > .1f)
+            {
+                Combat!.FacePackageDirection(heading, delta);
+                return;
+            }
             Combat!.StopPackageMotion();
             Combat.AdvancePackageMotion(package, GlobalPosition, 0, false, 0, source.WeaponDrawn);
             PlayLocomotion(false);
@@ -127,10 +131,19 @@ internal partial class RuntimeNativeNpc
         if (_sandboxMarkerPhase == FalloutSandboxMarkerPhase.Retiring)
         {
             if (_idleRetirementPending) return false;
-            if (_sandboxMarkerPendingSelection is not null) { CompleteSandboxMarkerPackageExit(); return false; }
-            ClearSandboxMarker(); return true;
+            if (_sandboxMarkerPendingSelection is not null)
+            {
+                CompleteSandboxMarkerPackageExit();
+                return false;
+            }
+            ClearSandboxMarker();
+            return true;
         }
-        if (_currentIdleRequest is null) { ClearSandboxMarker(); return true; }
+        if (_currentIdleRequest is null)
+        {
+            ClearSandboxMarker();
+            return true;
+        }
         if (!_idleRetirementPending)
         {
             Combat!.ObserveSandboxPhase(1);
@@ -165,7 +178,9 @@ internal partial class RuntimeNativeNpc
     {
         if (release && _sandboxMarker is { } marker)
             _aiWorld?.ReleaseIdleMarker(marker, 0, Appearance.Reference!.Value);
-        _sandboxMarker = null; _sandboxMarkerSource = null; _sandboxMarkerFloor = null;
+        _sandboxMarker = null;
+        _sandboxMarkerSource = null;
+        _sandboxMarkerFloor = null;
         _sandboxMarkerNativePhase = null;
         _sandboxMarkerPendingSelection = null;
         if (clearRetained && _aiReferenceState is { } state)
@@ -228,17 +243,25 @@ internal partial class RuntimeNativeNpc
             throw new InvalidDataException("Saved Sandbox marker has no matching reservation.");
         var package = _aiStack!.GetEffective(saved.Package);
         _packageIdleSource = FalloutScriptPackage.Read(package);
-        _sandboxPackage = FalloutSandboxPackage.Read(package); _sandboxWander = null; _aiPackage = package; _packageIdles = null;
+        _sandboxPackage = FalloutSandboxPackage.Read(package);
+        _sandboxWander = null;
+        _aiPackage = package;
+        _packageIdles = null;
         if (_packageEvents!.Active is null) saved.Assignment.Bind(_aiStack, _packageEvents);
         else if (_packageEvents.Active.Form != saved.Package || _packageEvents.Done)
             throw new InvalidDataException("Restored marker disagrees with its retained package lifecycle.");
         _packageEvents.RestoreHistory(saved.EventRevision, saved.LastEvent, saved.LastPackage);
-        _selectedSourcePackage = saved.SelectedPackage; _sourceSelectionKnown = true;
-        _aiRandom.Restore(saved.RandomState); _aiPollRemaining = saved.PollRemaining; _aiScheduleTime = saved.ScheduleTime;
+        _selectedSourcePackage = saved.SelectedPackage;
+        _sourceSelectionKnown = true;
+        _aiRandom.Restore(saved.RandomState);
+        _aiPollRemaining = saved.PollRemaining;
+        _aiScheduleTime = saved.ScheduleTime;
         Activity.Restore(saved.Activity);
         if (saved.Blink is { } blink) (_blink ?? throw new InvalidDataException("Saved marker has no source blink owner.")).Restore(blink);
-        _aiQuestRevision = _questState!.ProgressRevision; _aiActivityRevision = Activity.Revision;
-        _sandboxMarker = saved.Marker; _sandboxMarkerSource = FalloutIdleCollection.Read(_aiStack!.GetEffective(saved.Source));
+        _aiQuestRevision = _questState!.ProgressRevision;
+        _aiActivityRevision = Activity.Revision;
+        _sandboxMarker = saved.Marker;
+        _sandboxMarkerSource = FalloutIdleCollection.Read(_aiStack!.GetEffective(saved.Source));
         _sandboxMarkerPhase = saved.Phase;
         _sandboxMarkerNativePhase = saved.NativePhase;
         _sandboxMarkerFloor = saved.Floor is { } floor ? new Vector3(floor[0], floor[1], floor[2]) : null;
@@ -253,7 +276,8 @@ internal partial class RuntimeNativeNpc
         if (_aiReferenceState is not { } state || _sandboxMarker is null ||
             !ReferenceEquals(state.CaptureSandboxMarker, _sandboxMarkerCapture)) return false;
         var saved = CaptureSandboxMarker() ?? throw new InvalidDataException("Marker lost its continuation during retirement.");
-        state.SandboxMarker = saved.Copy(); state.PackageAssignment = saved.Assignment;
+        state.SandboxMarker = saved.Copy();
+        state.PackageAssignment = saved.Assignment;
         return true;
     }
 }

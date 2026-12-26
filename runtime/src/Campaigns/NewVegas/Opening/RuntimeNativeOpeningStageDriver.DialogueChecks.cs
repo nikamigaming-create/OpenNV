@@ -30,6 +30,10 @@ internal partial class RuntimeNativeOpeningStageDriver
             if (_pluginStack.IsStandaloneFallout3) check = check with { Needed = null };
             return check.Tag(name, CheckedValue(check.About) is { } value ? _playerSkills.Value(value) : 0);
         }
-        catch (Exception error) when (error is NotSupportedException or InvalidDataException or KeyNotFoundException) { Unanswered("dialogue check", error); return null; }
+        catch (Exception error) when (error is NotSupportedException or InvalidDataException or KeyNotFoundException)
+        {
+            Unanswered("dialogue check", error);
+            return null;
+        }
     }
 }

@@ -28,8 +28,10 @@ internal sealed class FalloutIdleCollectionPlayback(FalloutIdleCollection source
             saved.WaitSeconds > 0 && saved.Complete ||
             Source.RunInSequence && (saved.Complete || saved.WaitSeconds > 0) && saved.Cursor != saved.SelectionCount)
             throw new InvalidDataException("Saved idle collection differs from its source selection and timer.");
-        _cursor = saved.Cursor; _selectionCount = saved.SelectionCount;
-        WaitSeconds = saved.WaitSeconds; Complete = saved.Complete;
+        _cursor = saved.Cursor;
+        _selectionCount = saved.SelectionCount;
+        WaitSeconds = saved.WaitSeconds;
+        Complete = saved.Complete;
     }
 
     // Older motion snapshots retained the live IDLE but omitted its PACK

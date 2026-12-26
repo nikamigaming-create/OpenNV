@@ -10,15 +10,22 @@ internal static class DialoguePackageContracts
         Directory.CreateDirectory(directory);
         try
         {
-            var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
-            var waitLocation = new byte[12]; BinaryPrimitives.WriteUInt32LittleEndian(waitLocation.AsSpan(4), 0x300);
-            var currentLocation = new byte[12]; BinaryPrimitives.WriteInt32LittleEndian(currentLocation, 2);
-            var editorTrigger = new byte[12]; BinaryPrimitives.WriteInt32LittleEndian(editorTrigger, 3);
+            var header = new byte[12];
+            BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+            var waitLocation = new byte[12];
+            BinaryPrimitives.WriteUInt32LittleEndian(waitLocation.AsSpan(4), 0x300);
+            var currentLocation = new byte[12];
+            BinaryPrimitives.WriteInt32LittleEndian(currentLocation, 2);
+            var editorTrigger = new byte[12];
+            BinaryPrimitives.WriteInt32LittleEndian(editorTrigger, 3);
             BinaryPrimitives.WriteInt32LittleEndian(editorTrigger.AsSpan(8), 140);
-            var targetArea = new byte[12]; BinaryPrimitives.WriteUInt32LittleEndian(targetArea.AsSpan(4), 0x301);
+            var targetArea = new byte[12];
+            BinaryPrimitives.WriteUInt32LittleEndian(targetArea.AsSpan(4), 0x301);
             BinaryPrimitives.WriteInt32LittleEndian(targetArea.AsSpan(8), 33);
-            var editorWait = new byte[12]; BinaryPrimitives.WriteInt32LittleEndian(editorWait, 3);
-            var radiusWait = (byte[])currentLocation.Clone(); BinaryPrimitives.WriteInt32LittleEndian(radiusWait.AsSpan(8), 100);
+            var editorWait = new byte[12];
+            BinaryPrimitives.WriteInt32LittleEndian(editorWait, 3);
+            var radiusWait = (byte[])currentLocation.Clone();
+            BinaryPrimitives.WriteInt32LittleEndian(radiusWait.AsSpan(8), 100);
             File.WriteAllBytes(Path.Combine(directory, "Dialogue.esm"), Join(Record("TES4", 0, Field("HEDR", header)),
                 Package(1), Package(2, type: 0, topic: 0, location: waitLocation), Package(3, distance: 0),
                 Package(4, type: 2), Package(5, topic: 0), Package(6, location: new byte[11]),
@@ -72,7 +79,8 @@ internal static class DialoguePackageContracts
                 !FalloutDialoguePackage.SupportsWait(ranged with { LocationType = 0 }) ||
                 FalloutDialoguePackage.SupportsWait(ranged with { LocationRadius = -1 }))
                 throw new InvalidDataException("Dialogue conflated an editor/current region with a fixed reference wait.");
-            Reject(() => FalloutDialoguePackage.Read(Source(11))); Reject(() => FalloutDialoguePackage.Read(Source(12)));
+            Reject(() => FalloutDialoguePackage.Read(Source(11)));
+            Reject(() => FalloutDialoguePackage.Read(Source(12)));
             if (!FalloutDialoguePackage.Read(Source(13)).ControlsTargetMovement ||
                 FalloutDialoguePackage.Read(Source(14)).ControlsTargetMovement ||
                 FalloutDialoguePackage.Read(Source(15)).ControlsTargetMovement)
@@ -101,11 +109,18 @@ internal static class DialoguePackageContracts
         byte[]? location = null, bool duplicateLocation = false, float fov = 100, int targetType = 0,
         byte[]? trigger = null, bool duplicateTrigger = false, bool conflictingTrigger = false, uint flags = 0)
     {
-        var data = new byte[12]; BinaryPrimitives.WriteUInt32LittleEndian(data, 0x802000); data[4] = 15; data[5] = 0xcd;
-        var target = new byte[16]; BinaryPrimitives.WriteInt32LittleEndian(target, targetType);
-        BinaryPrimitives.WriteUInt32LittleEndian(target.AsSpan(4), 0x14); BinaryPrimitives.WriteInt32LittleEndian(target.AsSpan(8), distance);
-        var dialogue = new byte[24]; BinaryPrimitives.WriteSingleLittleEndian(dialogue, fov);
-        BinaryPrimitives.WriteUInt32LittleEndian(dialogue.AsSpan(4), topic); BinaryPrimitives.WriteUInt32LittleEndian(dialogue.AsSpan(16), type);
+        var data = new byte[12];
+        BinaryPrimitives.WriteUInt32LittleEndian(data, 0x802000);
+        data[4] = 15;
+        data[5] = 0xcd;
+        var target = new byte[16];
+        BinaryPrimitives.WriteInt32LittleEndian(target, targetType);
+        BinaryPrimitives.WriteUInt32LittleEndian(target.AsSpan(4), 0x14);
+        BinaryPrimitives.WriteInt32LittleEndian(target.AsSpan(8), distance);
+        var dialogue = new byte[24];
+        BinaryPrimitives.WriteSingleLittleEndian(dialogue, fov);
+        BinaryPrimitives.WriteUInt32LittleEndian(dialogue.AsSpan(4), topic);
+        BinaryPrimitives.WriteUInt32LittleEndian(dialogue.AsSpan(16), type);
         BinaryPrimitives.WriteUInt32LittleEndian(dialogue.AsSpan(8), flags);
         // Nonzero compiler padding is retained; it is not a new behavior flag.
         dialogue[12] = 0xcc;
@@ -115,7 +130,8 @@ internal static class DialoguePackageContracts
         if (duplicateTrigger) triggerFields = Join(triggerFields, Field("PLD2", trigger!));
         if (conflictingTrigger)
         {
-            var conflicting = (byte[])trigger!.Clone(); conflicting[8]++;
+            var conflicting = (byte[])trigger!.Clone();
+            conflicting[8]++;
             triggerFields = Join(triggerFields, Field("PLD2", conflicting));
         }
         return Record("PACK", id, Field("EDID", Encoding.ASCII.GetBytes("SourceDialogue\0")), Field("PKDT", data), Field("PTDT", target), Field("PKDD", dialogue), wait, triggerFields);
@@ -166,14 +182,21 @@ internal static class DialoguePackageContracts
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static void Reject(Action action)
     {

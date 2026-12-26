@@ -45,13 +45,18 @@ internal sealed class NativeVatsGpuCounts : IDisposable
             for (var i = 0; i < 256; i++) BinaryPrimitives.WriteSingleLittleEndian(table.AsSpan(i * 4), i / 255f);
             _normalizedBytes = Own(device.StorageBufferCreate((uint)table.Length, table));
         }
-        catch { Dispose(); throw; }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
     private Rid Own(Rid rid)
     {
         if (!rid.IsValid) throw new InvalidOperationException("VATS GPU reduction resource creation failed.");
-        _owned.Add(rid); return rid;
+        _owned.Add(rid);
+        return rid;
     }
 
     internal void Capture(Rid source, int slot)
@@ -74,8 +79,11 @@ internal sealed class NativeVatsGpuCounts : IDisposable
     {
         if (source.Width == 0 || source.Height == 0 || (ulong)source.Width * source.Height > int.MaxValue)
             throw new NotSupportedException("VATS mask pixel count exceeds its integer count owner.");
-        _width = source.Width; _height = source.Height; _format = source.Format;
-        _groupsX = (_width + 15) / 16; _groupsY = (_height + 15) / 16;
+        _width = source.Width;
+        _height = source.Height;
+        _format = source.Format;
+        _groupsX = (_width + 15) / 16;
+        _groupsY = (_height + 15) / 16;
         using var format = new RDTextureFormat
         {
             Format = _format,
@@ -98,16 +106,24 @@ internal sealed class NativeVatsGpuCounts : IDisposable
             for (var i = 0; i < 4; i++)
             {
                 var uniform = new RDUniform { UniformType = RenderingDevice.UniformType.SamplerWithTexture, Binding = i };
-                uniform.AddId(_sampler); uniform.AddId(_snapshots[i]); uniforms.Add(uniform); wrappers.Add(uniform);
+                uniform.AddId(_sampler);
+                uniform.AddId(_snapshots[i]);
+                uniforms.Add(uniform);
+                wrappers.Add(uniform);
             }
             foreach (var (binding, buffer) in new[] { (4, _partials), (5, _result), (6, _normalizedBytes) })
             {
                 var uniform = new RDUniform { UniformType = RenderingDevice.UniformType.StorageBuffer, Binding = binding };
-                uniform.AddId(buffer); uniforms.Add(uniform); wrappers.Add(uniform);
+                uniform.AddId(buffer);
+                uniforms.Add(uniform);
+                wrappers.Add(uniform);
             }
             _uniforms = Own(_device.UniformSetCreate(NativeHold.Keep(uniforms), _shader, 0));
         }
-        finally { foreach (var uniform in wrappers) uniform.Dispose(); }
+        finally
+        {
+            foreach (var uniform in wrappers) uniform.Dispose();
+        }
     }
 
     internal void Dispatch()
@@ -139,14 +155,16 @@ internal sealed class NativeVatsGpuCounts : IDisposable
     internal static (uint Total, uint Visible) Decode(byte[] data)
     {
         if (data.Length != 8) throw new InvalidDataException("VATS GPU count receipt has an invalid extent.");
-        var total = BinaryPrimitives.ReadUInt32LittleEndian(data); var visible = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(4));
+        var total = BinaryPrimitives.ReadUInt32LittleEndian(data);
+        var visible = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(4));
         if (visible > int.MaxValue || total > int.MaxValue) throw new InvalidDataException("VATS GPU numerator/denominator is invalid.");
         return (total, visible);
     }
 
     public void Dispose()
     {
-        if (_disposed) return; _disposed = true;
+        if (_disposed) return;
+        _disposed = true;
         for (var i = _owned.Count - 1; i >= 0; i--) _device.FreeRid(_owned[i]);
         _owned.Clear();
     }

@@ -27,13 +27,19 @@ internal partial class RuntimeNativePlayer
         _dialogueTurnRadians = Mathf.DegToRad(turnDegreesPerSecond);
         _dialogueViewTarget = target;
         try { PublishDialogueView(); }
-        catch { _dialogueViewTarget = null; _dialogueViewPoint = null; throw; }
+        catch
+        {
+            _dialogueViewTarget = null;
+            _dialogueViewPoint = null;
+            throw;
+        }
         var released = false;
         return () =>
         {
             if (released) return;
             released = true;
-            _dialogueViewTarget = null; _dialogueViewPoint = null;
+            _dialogueViewTarget = null;
+            _dialogueViewPoint = null;
             if (!IsInstanceValid(this) || !IsInsideTree() || !IsInstanceValid(_camera)) return;
             if (_sourceCamera is { } source) ApplySourceCamera(source);
             else PublishThirdPersonCamera();

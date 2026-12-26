@@ -6,9 +6,9 @@ namespace OpenNV.Runtime.Tools.SharedContent;
 /// <summary>Which packs of animals may live in which square of the open land.</summary>
 internal static class WorldWildlifeRules
 {
-    internal static WorldWildlife Of(string game, ClassicMapCatalog catalog, ClassicCountryMap map)
+    internal static WorldWildlife Of(string game, ClassicMapCatalog catalog, ClassicCountryMap map, SharedPart part)
     {
-        var recipe = ClassicWildlifeRecipe.Read();
+        var recipe = ClassicWildlifeRecipe.Read(part.ReadRepository(SharedContentHost.Repository, $"runtime/{ClassicWildlifeRecipe.Path}"));
         var packs = new ClassicWildPacks(catalog, recipe);
         var known = new Numbered<WorldPack>();
         var choices = new Numbered<int[]>();

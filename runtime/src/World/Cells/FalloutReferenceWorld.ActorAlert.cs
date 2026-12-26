@@ -88,7 +88,10 @@ internal sealed partial class FalloutReferenceWorld
         // The admitted engine command casts an actual calling reference to an
         // actor; a non-actor REFR completes without changing an actor flag.
         if (records.RuntimeFormId(actor) != 0x14 && records.GetEffective(actor).Signature == "REFR")
-        { _ = Get(actor); return; }
+        {
+            _ = Get(actor);
+            return;
+        }
         SetActorAlerted(actor, value > 0);
     }
 

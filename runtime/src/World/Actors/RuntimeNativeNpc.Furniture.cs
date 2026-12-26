@@ -57,7 +57,8 @@ internal partial class RuntimeNativeNpc
         {
             _reservedFurniture = reference.FormKey;
             _furnitureSandboxActivity = sandboxActivity;
-            _furnitureModel = path; _furnitureModelHash = nif.Sha256;
+            _furnitureModel = path;
+            _furnitureModelHash = nif.Sha256;
             if (_aiReferenceState is { } state) state.ProcedureCaptureBlocker = FindFurnitureCaptureBlocker;
             _furnitureIdles ??= new(_aiStack!, Appearance.SkeletonPath);
             _seat = seat;
@@ -136,7 +137,9 @@ internal partial class RuntimeNativeNpc
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or IOException)
         {
-            Combat.StopPackageMotion(); _aiError = error.Message; _failedPackage = _aiPackage?.FormKey;
+            Combat.StopPackageMotion();
+            _aiError = error.Message;
+            _failedPackage = _aiPackage?.FormKey;
             ClearFurniture();
             BlockSelectionCapture($"Furniture approach continuation is unbound: {error.Message}");
             GD.PushError($"OPENNV_NATIVE_FURNITURE_APPROACH_DIVERGENCE reference={Appearance.Reference}: {error.Message}");
@@ -192,7 +195,8 @@ internal partial class RuntimeNativeNpc
         var sampler = new FalloutNifAnimationSampler(clip.Nif, root.Interpolator);
         var start = sampler.Sample(clip.Sequence.StartTime);
         var end = sampler.Sample(clip.Sequence.StopTime);
-        RequireTranslationOnlyRoot(start); RequireTranslationOnlyRoot(end);
+        RequireTranslationOnlyRoot(start);
+        RequireTranslationOnlyRoot(end);
         return (SourceTranslation(start), SourceTranslation(end));
     }
 
@@ -226,7 +230,11 @@ internal partial class RuntimeNativeNpc
     {
         _furnitureClip = clip;
         Action<FalloutNifAnimationSample>? rootOwner = null;
-        if (clip.Standing || _sitting is not (2 or 4)) { if (clip.Standing) Transform = _furnitureOccupied; rootOwner = _ => { }; } // they stay where they are
+        if (clip.Standing || _sitting is not (2 or 4))
+        {
+            if (clip.Standing) Transform = _furnitureOccupied;
+            rootOwner = _ => { };
+        } // they stay where they are
         else
         {
             var (start, end) = FurnitureRootEndpoints(clip);
@@ -313,7 +321,9 @@ internal partial class RuntimeNativeNpc
             _requestedSelection = _furniturePendingSelection ??
                 throw new InvalidOperationException("Sleep exit lost its accepted package selection.");
             _furniturePendingSelection = null;
-            _sleepPackage = null; _sleepProgress = null; _sleepBeds = null;
+            _sleepPackage = null;
+            _sleepProgress = null;
+            _sleepBeds = null;
         }
         if (eat)
         {
@@ -321,7 +331,8 @@ internal partial class RuntimeNativeNpc
                 throw new InvalidOperationException("Eat exit lost its accepted package selection.");
             _furniturePendingSelection = null;
             CancelProcedureIdle("eat");
-            _eatPackage = null; _eatProgress = null;
+            _eatPackage = null;
+            _eatProgress = null;
         }
         if (sandboxActivity && !packageExit)
         {
@@ -364,7 +375,11 @@ internal partial class RuntimeNativeNpc
     }
 
     private NativeActorIdleObjects? _furnitureObjects;
-    private void ReleaseFurnitureObjects() { _furnitureObjects?.Dispose(); _furnitureObjects = null; }
+    private void ReleaseFurnitureObjects()
+    {
+        _furnitureObjects?.Dispose();
+        _furnitureObjects = null;
+    }
 
     private void ClearFurniture(bool retire = true)
     {
@@ -383,7 +398,8 @@ internal partial class RuntimeNativeNpc
         _furnitureReference = null;
         _furnitureEntry = null;
         _furnitureClip = null;
-        _furnitureModel = null; _furnitureModelHash = null;
+        _furnitureModel = null;
+        _furnitureModelHash = null;
         _furnitureApproaching = false;
         _furnitureApproachFloor = null;
         _furnitureInitialPlacement = false;
@@ -416,7 +432,9 @@ internal partial class RuntimeNativeNpc
         {
             _packageEvents!.Change(null);
             Combat?.RetirePackageMotionNavigation(sleep.Form);
-            _sleepPackage = null; _sleepProgress = null; _sleepBeds = null;
+            _sleepPackage = null;
+            _sleepProgress = null;
+            _sleepBeds = null;
             // FurnitureContinuation retains the physical seat and clock.
             // The outgoing Sleep movement intent cannot own the new PACK.
             if (_aiReferenceState?.PackageMotion?.Package == sleep.Form)
@@ -427,11 +445,13 @@ internal partial class RuntimeNativeNpc
             CancelProcedureIdle("eat");
             _packageEvents!.Change(null);
             Combat?.RetirePackageMotionNavigation(eating.Form);
-            _eatPackage = null; _eatProgress = null;
+            _eatPackage = null;
+            _eatProgress = null;
             if (_aiReferenceState?.PackageMotion?.Package == eating.Form)
                 _aiReferenceState.PackageMotion = null;
         }
-        _aiPackage = selected; _packageIdleSource = source;
+        _aiPackage = selected;
+        _packageIdleSource = source;
         _findFurniture = find;
         _packageIdles = CreatePackageIdles(source);
         if (dialogue is not null) ConfigureSeatedDialogue(dialogue, false);

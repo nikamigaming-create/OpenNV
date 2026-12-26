@@ -22,13 +22,22 @@ public sealed partial class ClassicCarAudit : Node
             var args = OS.GetCmdlineUserArgs();
             if (args.Length != 4) throw new ArgumentException("Provide install, New Vegas Data or -, save and town.");
             Directory.CreateDirectory(temporary);
-            var save = Path.Combine(temporary, "campaign.json"); File.Copy(args[2], save);
-            var browser = new ClassicWorldBrowser { ShowsFilms = false }; AddChild(browser);
+            var save = Path.Combine(temporary, "campaign.json");
+            File.Copy(args[2], save);
+            var browser = new ClassicWorldBrowser { ShowsFilms = false };
+            AddChild(browser);
             browser.Configure(Fo2NativeOwnedSource.LoadInstall(args[0]), save, args[1] == "-" ? null : args[1], "fallout-2");
-            async Task Frames(int frames) { for (var frame = 0; frame < frames; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+            async Task Frames(int frames)
+            {
+                for (var frame = 0; frame < frames; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
             async Task Until(Func<bool> done, int frames, string what)
             {
-                for (var frame = 0; frame < frames; frame++) { if (done()) return; await Frames(1); }
+                for (var frame = 0; frame < frames; frame++)
+                {
+                    if (done()) return;
+                    await Frames(1);
+                }
                 throw new InvalidOperationException(what);
             }
             void Press(Key key)
@@ -80,7 +89,8 @@ public sealed partial class ClassicCarAudit : Node
                         .FirstOrDefault(row => new Rect2(80, 50, 1120, 480).HasPoint(row.Point) && ClassicWorldPicking.Item(world, player, row.Point) is null && ClassicWorldPicking.Actor(world, player, row.Point) is null &&
                             world.Relief.Pick(world.Camera.ProjectRayOrigin(row.Point), world.Camera.ProjectRayNormal(row.Point)) == row.Tile);
                     if (step.Point == Vector2.Zero) throw new InvalidOperationException($"No ground to click between {player.Tile} and {goal}.");
-                    Click(step.Point); await Frames(8);
+                    Click(step.Point);
+                    await Frames(8);
                     for (var frame = 0; frame < 1200 && player.Moving; frame++) await Frames(1);
                     await Frames(6);
                 }
@@ -94,16 +104,24 @@ public sealed partial class ClassicCarAudit : Node
                 foreach (var door in player.Level.Objects.TopLevelObjects.Where(row => row.Elevation == floor && ClassicDoorWorld.IsDoor(row))
                     .OrderBy(row => OpenNV.Runtime.Campaigns.Classic.ClassicHexGrid.Distance(player.Tile, row.Tile)).Take(6).ToArray())
                 {
-                    World().Camera.FocusHex(World().Relief.Foot(OpenNV.Runtime.Campaigns.Fallout1.Fo1HexMath.Center(door.Tile))); await Frames(30);
+                    World().Camera.FocusHex(World().Relief.Foot(OpenNV.Runtime.Campaigns.Fallout1.Fo1HexMath.Center(door.Tile)));
+                    await Frames(30);
                     var handle = Aim(door.Serial);
-                    if (handle is { } knob) { Click(knob); await Frames(30); for (var frame = 0; frame < 600 && player.Moving; frame++) await Frames(1); await Frames(45); }
+                    if (handle is { } knob)
+                    {
+                        Click(knob);
+                        await Frames(30);
+                        for (var frame = 0; frame < 600 && player.Moving; frame++) await Frames(1);
+                        await Frames(45);
+                    }
                     GD.Print($"OPENNV_CLASSIC_CAR_DOOR serial={door.Serial} tile={door.Tile} click={handle} player={player.Tile} blocks={player.Doors.Blocks(door)}");
                 }
                 var ways = player.Level.Objects.TopLevelObjects.Where(row => row.Elevation == floor && row.Prototype is { ObjectType: 2, Subtype: 1 or 3 or 4 })
                     .OrderBy(row => OpenNV.Runtime.Campaigns.Classic.ClassicHexGrid.Distance(player.Tile, row.Tile)).ToArray();
                 foreach (var way in ways)
                 {
-                    World().Camera.FocusHex(World().Relief.Foot(OpenNV.Runtime.Campaigns.Fallout1.Fo1HexMath.Center(way.Tile))); await Frames(40);
+                    World().Camera.FocusHex(World().Relief.Foot(OpenNV.Runtime.Campaigns.Fallout1.Fo1HexMath.Center(way.Tile)));
+                    await Frames(40);
                     var at = Aim(way.Serial);
                     GD.Print($"OPENNV_CLASSIC_CAR_WAY serial={way.Serial} pid={way.Pid:x} tile={way.Tile} player={player.Tile} models={World().ShowModels} click={at} view={GetViewport().GetVisibleRect().Size}");
                     if (at is not { } spot) continue;
@@ -114,35 +132,52 @@ public sealed partial class ClassicCarAudit : Node
                 }
                 if (player.Elevation == floor) throw new InvalidOperationException($"No way off floor {floor} among {ways.Length}: {player.Status}");
             }
-            var from = player.MapPath; var car = Car();
+            var from = player.MapPath;
+            var car = Car();
             GD.Print($"OPENNV_CLASSIC_CAR map={from} serial={car.Serial} tile={car.Tile} player={player.Tile} car={string.Join('/', player.Progress.Car ?? [])}");
-            Press(Key.Home); await Frames(60);
-            await WalkTo(car.Tile); await Frames(30);
+            Press(Key.Home);
+            await Frames(60);
+            await WalkTo(car.Tile);
+            await Frames(30);
             Click(Aim(car.Serial) ?? throw new InvalidOperationException("The car cannot be clicked."));
             ClassicWorldTravelScreen? Chart() => FindChildren("*", "", true, false).OfType<ClassicWorldTravelScreen>().SingleOrDefault(row => !row.IsQueuedForDeletion());
             await Until(() => Chart() is not null, 1800, $"Using the car did not open the world map: {player.Status}");
             if (!player.Progress.Driving) throw new InvalidOperationException("The world map opened without the car.");
-            var fuel = player.Progress.Car![1]; var clock = player.Doors.CurrentGameTime ?? 0;
+            var fuel = player.Progress.Car![1];
+            var clock = player.Doors.CurrentGameTime ?? 0;
             await Frames(45);
             var stops = player.WorldDestinations();
             var wanted = Array.FindIndex(stops, row => row.Area.Contains(args[3], StringComparison.OrdinalIgnoreCase));
             if (wanted < 0) throw new InvalidOperationException($"{args[3]} is not among {string.Join(", ", stops.Select(row => row.Area).Distinct())}.");
-            for (var step = 0; step < wanted; step++) { Press(Key.Down); await Frames(14); }
+            for (var step = 0; step < wanted; step++)
+            {
+                Press(Key.Down);
+                await Frames(14);
+            }
             await Frames(45);
             Press(Key.Enter);
             await Until(() => FindChildren("*", "", true, false).OfType<ClassicWorldDrive>().Any(), 6000, "The drive across the world map was not shown.");
             await Until(() => player.MapPath != from && browser.PlayerController is not null, 20000, "The car did not arrive.");
-            controller = browser.PlayerController!; player = controller.Player;
+            controller = browser.PlayerController!;
+            player = controller.Player;
             await Frames(60);
             if (player.Progress.Driving || player.Progress.Car is not [_, var left, _] || left >= fuel)
                 throw new InvalidOperationException($"The car did not park or burned no fuel: {player.Progress.Driving} {string.Join('/', player.Progress.Car ?? [])}.");
             var parked = Car();
-            await WalkTo(parked.Tile); await Frames(90);
+            await WalkTo(parked.Tile);
+            await Frames(90);
             GD.Print($"OPENNV_CLASSIC_CAR_PASS from={from} to={player.MapPath} fuel={fuel}->{left} hours={((player.Doors.CurrentGameTime ?? 0) - clock) / 36000} clickable={Aim(parked.Serial) is not null}");
             await Frames(60);
             GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
-        finally { if (Directory.Exists(temporary)) Directory.Delete(temporary, true); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
+        finally
+        {
+            if (Directory.Exists(temporary)) Directory.Delete(temporary, true);
+        }
     }
 }

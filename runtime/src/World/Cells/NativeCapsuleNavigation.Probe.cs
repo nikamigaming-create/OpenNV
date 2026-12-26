@@ -51,13 +51,19 @@ internal sealed class NativeNavigationProbe(NativeNavigationContact? corridorCon
         if (_rejections.ContainsKey(reason) || _rejections.Count < 16) _rejections[reason] = LastRejection;
         else OmittedRejectionObservations++;
     }
-    internal void BeginEdge() { SampledEdges++; _lastDownwardSweep = null; _hasDownward = false; }
+    internal void BeginEdge()
+    {
+        SampledEdges++;
+        _lastDownwardSweep = null;
+        _hasDownward = false;
+    }
     private NativeNavigationSweep CaptureDownward()
     {
         var contacts = _downwardCount == 0 ? Array.Empty<NativeNavigationContact>() : new NativeNavigationContact[_downwardCount];
         for (var index = 0; index < contacts.Length; index++)
         {
-            var value = _downwardContacts[index]; var raw = value.Raw;
+            var value = _downwardContacts[index];
+            var raw = value.Raw;
             contacts[index] = new(raw.Collider, raw.Shape, raw.Point, raw.Normal, _downwardFrom, _downwardDesired,
                 value.Reference, _downwardTravel);
         }
@@ -84,9 +90,13 @@ internal sealed class NativeNavigationProbe(NativeNavigationContact? corridorCon
             resolved[index] = new(raw[index], source?.Invoke(raw[index].Collider));
         if (_downwardContacts.Length < count) Array.Resize(ref _downwardContacts, Math.Max(4, count));
         resolved.CopyTo(_downwardContacts);
-        _downwardFrom = from; _downwardDesired = desired; _downwardTravel = travel;
-        _downwardCollided = collided; _downwardCount = count;
-        _lastDownwardSweep = null; _hasDownward = true;
+        _downwardFrom = from;
+        _downwardDesired = desired;
+        _downwardTravel = travel;
+        _downwardCollided = collided;
+        _downwardCount = count;
+        _lastDownwardSweep = null;
+        _hasDownward = true;
         FirstDownwardSweep ??= LastDownwardSweep;
     }
     internal void ObserveDownward(NativeNavigationSweep sweep)
@@ -95,7 +105,8 @@ internal sealed class NativeNavigationProbe(NativeNavigationContact? corridorCon
         {
             Contacts = sweep.Contacts.Select(contact => contact with { Reference = source?.Invoke(contact.Collider) }).ToArray()
         };
-        _lastDownwardSweep = captured; _hasDownward = false;
+        _lastDownwardSweep = captured;
+        _hasDownward = false;
         FirstDownwardSweep ??= captured;
     }
     internal void ObserveReconciledLanding(NativeNavigationContact support)
@@ -170,8 +181,10 @@ internal static partial class NativeCapsuleNavigation
         var from = start;
         foreach (var destination in corridor)
         {
-            var motion = destination - from; motion.Y = 0;
-            query.From = new(body.GlobalBasis, from); query.Motion = motion;
+            var motion = destination - from;
+            motion.Y = 0;
+            query.From = new(body.GlobalBasis, from);
+            query.Motion = motion;
             if (motion.LengthSquared() > .000001f && NativeCharacterStep.TestMotion(body.GetRid(), query, hit) &&
                 Contact(hit, from, from + motion, MathF.Cos(body.FloorMaxAngle)) is { } contact) return contact;
             from = destination;

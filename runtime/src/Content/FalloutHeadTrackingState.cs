@@ -49,8 +49,10 @@ internal sealed class FalloutHeadTrackingState
             _targets[index] = saved.Slots[index].Target;
             _enabled[index] = saved.Slots[index].Enabled;
         }
-        DefaultHoldSeconds = saved.DefaultHoldSeconds; CachedTarget = saved.CachedTarget;
-        Revision = saved.Revision; TargetRevision = saved.TargetRevision;
+        DefaultHoldSeconds = saved.DefaultHoldSeconds;
+        CachedTarget = saved.CachedTarget;
+        Revision = saved.Revision;
+        TargetRevision = saved.TargetRevision;
     }
 
     internal void SetTarget(int priority, FalloutFormKey? target)

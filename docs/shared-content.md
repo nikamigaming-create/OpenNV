@@ -2,7 +2,8 @@
 
 OpenNV owns the content of Fallout, Fallout 2 and Fallout Tactics: who is who, what things look like, how they move and
 what happens. T4WVR turns the same content into worlds for New Vegas in VR. This page is the contract between them. What
-is done and what comes next stands in `docs/plan.md`.
+is done and what comes next stands in `docs/plan.md`. Version 1 is a draft until T4WVR has held it against what its
+compiler reads.
 
 ```
 owned games + authored content -> OpenNV runtime -> Godot
@@ -35,7 +36,7 @@ A face fitted to an original portrait is `local`, also when only its numbers are
 | Module | Holds |
 | --- | --- |
 | `world` | Land, roads, water, settlements, sites, one file per map and floor: shapes, surfaces, collision, walkable ground, doors, ways out |
-| `people` | Everybody described by hand, everybody else by the rule that dresses them, and where each stands |
+| `people` | Everybody described by hand, everybody else by the rule that dresses them, where each stands, and the poses and falls we made |
 | `items` | Weapons, ammunition, armour and things: model, moving parts, grips, how a gun is loaded, sounds |
 | `creatures` | Bodies, bones, clips and what they are for, habits of the wild |
 | `talk` | Conversations as a graph, scripts as readable steps, quests, factions, encounters, shops, what a save remembers |
@@ -54,6 +55,11 @@ A face fitted to an original portrait is `local`, also when only its numbers are
 - `Id` gives a thing its identity. The same words under any other key speak of that thing.
 - A list in a `.bin` file is named by `File`, `Offset` (bytes), `Count` (elements) and `Type`: `float32`, `int32`, `uint32`,
   `int16`, `uint16` or `uint8`, with `x3` behind it where three numbers make one element.
+- A model of ours is named by its path in the export (`models/props/hunting_rifle.glb`), one of the owned New Vegas by its
+  path there (`meshes/...`).
+- A prop, a desk or whatever else surrounds a person is a list of pieces. Each has a place, a turn, a size and either a
+  model or a person frozen in a pose from `people/moves.json`. A single model is a list of one.
+- Documents may be nested deeply: a reader has to follow 512 levels, because questions in scripts stand in each other.
 - A thing that OpenNV itself cannot do yet, or that the format cannot say, is listed in `<module>/unsupported/<part>.json`
   with its identity and the reason. Nothing is left out in silence.
 
@@ -66,7 +72,8 @@ An identity never changes once it has been published, whatever happens to names,
 | A person | `<game>/person/<key>` | `fallout-1/person/killian` |
 | One placed individual | `<game>/placed/<map>/<floor>/<serial>` | `fallout-1/placed/junkent/0/212` |
 | A kind of thing | `<game>/item/<pid>` | `fallout-1/item/9` |
-| A creature | `<game>/creature/<art>` | `fallout-1/creature/madogs` |
+| A creature's body | `<game>/creature/<art>` | `fallout-1/creature/maddog` |
+| A kind of person or animal, with its stats | `<game>/critter/<number>` | `fallout-1/critter/164` |
 | A map | `<game>/map/<file>` | `fallout-1/map/junkent` |
 | A conversation, a film | `<game>/talk/<script>`, `<game>/film/<name>` | `fallout-1/film/walkm` |
 
@@ -86,7 +93,15 @@ dotnet run --project tools/OpenNV.SharedContent -c Release -- export fallout-1 -
 
 A second run only writes what changed. Each part remembers the hashes of everything it was made from: owned files,
 configuration, models and the exporter's own version. `world` and `films` start Godot without a window for the time of the
-export, because the rooms and scenes they describe are built there.
+export, because the rooms and scenes they describe are built there. A model that is missing is reported with the person or
+thing that needs it, and an export that fails leaves the older one as it was.
+
+Faces fitted to the original portraits come from a file on the player's computer, outside Git:
+
+```
+... local-faces <older cast of T4WVR> <new local file>    turns their numbers into such a file
+... export <game> ... --local-faces <local file>          uses them instead of our own words; the looks stay `local`
+```
 
 ## Who does what
 
@@ -97,4 +112,6 @@ export, because the rooms and scenes they describe are built there.
 | Never writes into the other project | Never edits content; sends wishes and corrections back as changes to OpenNV |
 
 `shared/schemas` holds the schemas and `shared/fixtures` a small export of authored content only. Both projects run the
-same check against both. T4WVR pins `export.json` by its hash. When a new export arrives, `compare` tells what to rebuild.
+same check against both. Both are written by the exporter itself (`... schemas` and `... fixture`), and
+`contract-tests/SharedContentProbe` fails when they no longer say what it writes. With an export, the game's folder and the
+New Vegas data as arguments the same probe asks the running game's own classes and compares. T4WVR pins `export.json` by its hash. When a new export arrives, `compare` tells what to rebuild.

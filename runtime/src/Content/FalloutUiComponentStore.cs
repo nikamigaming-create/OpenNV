@@ -171,7 +171,10 @@ internal sealed partial class FalloutUiComponentStore
         var key = Key(tile, trait);
         var text = Format(value, formatting);
         if (!_stringOverrides.TryGetValue(key, out var previous) || text != previous)
-        { _stringOverrides[key] = text; ++Revision; }
+        {
+            _stringOverrides[key] = text;
+            ++Revision;
+        }
         return true;
     }
 
@@ -304,7 +307,8 @@ internal sealed partial class FalloutUiComponentStore
             throw new NotSupportedException($"Owned UI source {token} needs a presentation trait owner.");
         if (FalloutMenuXml.RelativeName(token, "parent") is { } above)
         {
-            var over = tile.Parent; while (over is not null && !over.Name.Equals(above, StringComparison.OrdinalIgnoreCase)) over = over.Parent;
+            var over = tile.Parent;
+            while (over is not null && !over.Name.Equals(above, StringComparison.OrdinalIgnoreCase)) over = over.Parent;
             return over;
         }
         if (FalloutMenuXml.RelativeName(token, "sibling") is { } sibling)

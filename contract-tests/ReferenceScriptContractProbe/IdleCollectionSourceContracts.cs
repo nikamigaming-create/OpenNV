@@ -12,8 +12,10 @@ internal static class IdleCollectionSourceContracts
         var path = Path.Combine(directory, "Collections.esm");
         try
         {
-            var packageData = new byte[12]; packageData[4] = 6;
-            var idleData = new byte[8]; BinaryPrimitives.WriteUInt16LittleEndian(idleData.AsSpan(4), 4);
+            var packageData = new byte[12];
+            packageData[4] = 6;
+            var idleData = new byte[8];
+            BinaryPrimitives.WriteUInt16LittleEndian(idleData.AsSpan(4), 4);
             byte[] Package(uint id, byte[] count) => Record("PACK", id, Field("EDID", Text("Package" + id)),
                 Field("PKDT", packageData), Field("IDLF", [1]), Field("IDLC", count),
                 Field("IDLT", BitConverter.GetBytes(2f)), Field("IDLA", Join(U32(0x200), U32(0x201))));
@@ -112,7 +114,11 @@ internal static class IdleCollectionSourceContracts
             Console.WriteLine("OPENNV_IDLE_COLLECTION_SOURCE_CONTRACT_PASS packageAndMarker=true strictPackageWrapper=true " +
                 "sourceHashAndIdentity=true activeIdleAndAnio=true retainedCursorAndWait=true restoreDoesNotSelect=true gameplay=unverified");
         }
-        finally { File.Delete(path); Directory.Delete(directory, recursive: false); }
+        finally
+        {
+            File.Delete(path);
+            Directory.Delete(directory, recursive: false);
+        }
     }
 
     private static byte[] U32(uint value) => BitConverter.GetBytes(value);
@@ -120,15 +126,20 @@ internal static class IdleCollectionSourceContracts
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
     private static byte[] Field(string signature, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6);
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
         return bytes;
     }
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
         return bytes;
     }
     private static void Require(bool condition, string message)

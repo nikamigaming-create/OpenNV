@@ -31,7 +31,9 @@ internal sealed partial class FalloutRadioConversation(FalloutPluginStack record
         Broadcast = world.GetBroadcastState(reference);
         var info = world.IsEnabled(reference) ? Select(station, selectedTopic) : null;
         if (info is not null) _ = VoiceIdentity(station, info);
-        Station = station; Topic = selectedTopic; Info = info;
+        Station = station;
+        Topic = selectedTopic;
+        Info = info;
     }
 
     // Called exactly once after the line's audio and source end results. Links
@@ -43,7 +45,8 @@ internal sealed partial class FalloutRadioConversation(FalloutPluginStack record
         var station = Station ?? throw new InvalidOperationException("Radio lost its source station.");
         if ((completed.Flags & 1) != 0)
         {
-            Info = null; CompletedLines = checked(CompletedLines + 1);
+            Info = null;
+            CompletedLines = checked(CompletedLines + 1);
             return;
         }
         IReadOnlyList<FalloutFormKey> links = completed.Choices.Count != 0 ? completed.Choices :
@@ -54,13 +57,16 @@ internal sealed partial class FalloutRadioConversation(FalloutPluginStack record
             var info = Select(station, link);
             if (info is null) continue;
             _ = VoiceIdentity(station, info);
-            Topic = link; Info = info; CompletedLines = checked(CompletedLines + 1);
+            Topic = link;
+            Info = info;
+            CompletedLines = checked(CompletedLines + 1);
             return;
         }
         // A fully evaluated link set can have no currently eligible INFO.
         // That ends this request, just as an empty initial selection does.
         // Unknown conditions and malformed links still throw before retirement.
-        Info = null; CompletedLines = checked(CompletedLines + 1);
+        Info = null;
+        CompletedLines = checked(CompletedLines + 1);
     }
 
     internal FalloutDialogueSpeaker VoiceIdentity() => VoiceIdentity(

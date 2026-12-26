@@ -8,9 +8,10 @@ internal sealed class InputHashes(ExportJob job)
 {
     private readonly Dictionary<(SharedStore Store, string Path), string?> _known = [];
 
-    internal bool AreUnchanged(IEnumerable<SharedInput> inputs) => inputs.All(input => Hash(input.Store, input.Path) == input.Sha256);
+    internal bool AreUnchanged(IEnumerable<SharedInput> inputs) => inputs.All(input => Of(input.Store, input.Path) == input.Sha256);
 
-    private string? Hash(SharedStore store, string path)
+    /// <summary>Null where there is no such file.</summary>
+    internal string? Of(SharedStore store, string path)
     {
         if (_known.TryGetValue((store, path), out var known)) return known;
         return _known[(store, path)] = store switch

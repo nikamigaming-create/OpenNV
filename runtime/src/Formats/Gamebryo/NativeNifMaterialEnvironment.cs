@@ -106,7 +106,11 @@ internal static class NativeNifMaterialEnvironment
     /// <summary>Below the surface everything is seen through the water; null brings the air back.</summary>
     internal static void Submerge(FalloutWaterLook? water, float unitsToMeters)
     {
-        if (water is null) { RenderingServer.GlobalShaderParameterSet("opennv_submerged_color", Vector4.Zero); return; }
+        if (water is null)
+        {
+            RenderingServer.GlobalShaderParameterSet("opennv_submerged_color", Vector4.Zero);
+            return;
+        }
         Vector3 Three(float[] value) => new(value[0], value[1], value[2]);
         var color = Three(water.Shallow).Lerp(Three(water.Deep), .6f) * (_ambient + Vector3.One * .25f);
         RenderingServer.GlobalShaderParameterSet("opennv_submerged_range", new Vector4(water.UnderNear, water.UnderFar, 1, 1f / unitsToMeters));
@@ -117,7 +121,8 @@ internal static class NativeNifMaterialEnvironment
     {
         var geometry = mesh switch { MeshInstance3D model => model.Mesh, MultiMeshInstance3D particles => particles.Multimesh?.Mesh, _ => null };
         if (geometry is null) return (false, false);
-        var lit = false; var effect = false;
+        var lit = false;
+        var effect = false;
         for (var index = 0; index < geometry.GetSurfaceCount(); index++)
         {
             var material = mesh is MeshInstance3D model ? model.GetActiveMaterial(index) : mesh.MaterialOverride ?? geometry.SurfaceGetMaterial(index);

@@ -8,13 +8,18 @@ internal static class CombatAlarmContracts
     {
         using var world = new FalloutReferenceWorld(records);
         static FalloutFormKey Key(uint id) => new("Actors.esm", id);
-        var first = world.Get(Key(0x900)); var second = world.Get(Key(0x901));
-        var unrelated = world.Get(Key(0x902)); var target = world.Get(Key(0x906));
+        var first = world.Get(Key(0x900));
+        var second = world.Get(Key(0x901));
+        var unrelated = world.Get(Key(0x902));
+        var target = world.Get(Key(0x906));
         var player = records.RuntimeFormKey(0x14);
-        first.AttackRandom.Restore(17); _ = first.AttackRandom.NextUInt32();
+        first.AttackRandom.Restore(17);
+        _ = first.AttackRandom.NextUInt32();
         var consumedAttackRandom = first.AttackRandom.State;
-        first.Engagement = new(player, AttackRandomState: consumedAttackRandom); second.Engagement = new(player);
-        unrelated.Engagement = new(target.Reference); target.Engagement = new(first.Reference);
+        first.Engagement = new(player, AttackRandomState: consumedAttackRandom);
+        second.Engagement = new(player);
+        unrelated.Engagement = new(target.Reference);
+        target.Engagement = new(first.Reference);
         var stopped = new List<FalloutFormKey>();
         first.StopCombat = () => stopped.Add(first.Reference);
         second.StopCombat = () => stopped.Add(second.Reference);
@@ -45,7 +50,11 @@ internal static class CombatAlarmContracts
             first.AttackRandom.NextUInt32() != cold.Get(first.Reference).AttackRandom.NextUInt32())
             throw new InvalidDataException("Combat retirement or cold restoration reset the consumed actor attack stream.");
         var mismatched = first.Capture() with { Engagement = new(player, AttackRandomState: consumedAttackRandom) };
-        try { FalloutReferenceSnapshot.Validate([mismatched]); throw new InvalidOperationException("Mismatched attack randomness was accepted."); }
+        try
+        {
+            FalloutReferenceSnapshot.Validate([mismatched]);
+            throw new InvalidOperationException("Mismatched attack randomness was accepted.");
+        }
         catch (InvalidDataException) { }
         using var invalidRandom = new FalloutReferenceWorld(records);
         try
@@ -57,7 +66,11 @@ internal static class CombatAlarmContracts
         second.Engagement = new(player);
         foreach (var invalid in new[] { Key(0x903), Key(0x840), Key(0x9030) })
         {
-            try { world.StopCombatAlarmOnActor(invalid); throw new InvalidOperationException("Invalid combat-alarm subject was accepted."); }
+            try
+            {
+                world.StopCombatAlarmOnActor(invalid);
+                throw new InvalidOperationException("Invalid combat-alarm subject was accepted.");
+            }
             catch (Exception error) when (error is InvalidDataException or KeyNotFoundException) { }
         }
         if (second.Engagement is null) throw new InvalidDataException("An invalid combat alarm changed a fighting flag.");
@@ -65,7 +78,8 @@ internal static class CombatAlarmContracts
         first.StopCombat = () =>
         {
             if (first.Engagement is not null) throw new InvalidDataException("Combat-end observer saw an active retired fighting flag.");
-            first.Engagement = new(target.Reference); second.Engagement = new(target.Reference);
+            first.Engagement = new(target.Reference);
+            second.Engagement = new(target.Reference);
         };
         world.StopCombatAlarmOnActor(player);
         if (first.Engagement?.Target != target.Reference || second.Engagement?.Target != target.Reference)
@@ -89,7 +103,11 @@ internal static class CombatAlarmContracts
         initiated.Get(first.Reference).StopCombat = null;
         initiated.StartCombat(first.Reference, player);
         started = initiated.Get(first.Reference).Engagement;
-        try { initiated.StartCombat(second.Reference, second.Reference); throw new InvalidOperationException("Self combat was accepted."); }
+        try
+        {
+            initiated.StartCombat(second.Reference, second.Reference);
+            throw new InvalidOperationException("Self combat was accepted.");
+        }
         catch (InvalidDataException) { }
         if (!ReferenceEquals(started, initiated.Get(first.Reference).Engagement) || initiated.Get(second.Reference).Engagement is not null)
             throw new InvalidDataException("Refused combat initiation changed an engagement.");
@@ -99,7 +117,11 @@ internal static class CombatAlarmContracts
             throw new InvalidDataException("Scripted combat target did not survive cold restoration.");
         var selfEngagement = initiated.Get(first.Reference).Capture() with { Engagement = new(first.Reference) };
         using var invalidCold = new FalloutReferenceWorld(records);
-        try { invalidCold.Restore([selfEngagement]); throw new InvalidOperationException("Restored self combat was accepted."); }
+        try
+        {
+            invalidCold.Restore([selfEngagement]);
+            throw new InvalidOperationException("Restored self combat was accepted.");
+        }
         catch (InvalidDataException) { }
         invalidCold.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(initiated.Capture()))!);
         if (invalidCold.Get(first.Reference).Engagement?.Target != player)

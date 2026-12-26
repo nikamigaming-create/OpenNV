@@ -391,7 +391,9 @@ internal partial class RetailHdrCompositorEffect : CompositorEffect
             if (_pointSampler.IsValid) _renderingDevice.FreeRid(_pointSampler);
             if (_linearSampler.IsValid) _renderingDevice.FreeRid(_linearSampler);
             _pipeline = _shader = _pointSampler = _linearSampler = default;
-            _uniformSets.Clear(); _sceneCopies.Clear(); _postHdrScenes.Clear();
+            _uniformSets.Clear();
+            _sceneCopies.Clear();
+            _postHdrScenes.Clear();
             _lightingSubmissions.Clear();
         }));
     }

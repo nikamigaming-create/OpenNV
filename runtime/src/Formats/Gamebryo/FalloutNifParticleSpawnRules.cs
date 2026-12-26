@@ -18,7 +18,8 @@ internal static class FalloutNifParticleSpawnRules
             !double.IsFinite(countSample) || countSample is < 0 or >= 1)
             throw new InvalidDataException("Particle spawn random sample is outside its unit interval.");
         // Exporters left some ranges the wrong way round; the smaller end is still the least.
-        var least = Math.Min(source.Minimum, source.Maximum); var most = Math.Max(source.Minimum, source.Maximum);
+        var least = Math.Min(source.Minimum, source.Maximum);
+        var most = Math.Max(source.Minimum, source.Maximum);
         if (generation >= source.Generations || probabilitySample >= source.Probability || most == 0) return 0;
         return least + (int)(countSample * (most - least + 1));
     }
@@ -26,8 +27,10 @@ internal static class FalloutNifParticleSpawnRules
     /// <summary>A child leaves with its parent's pace and heading, each off by at most its declared share. The samples run from -1 to 1.</summary>
     internal static System.Numerics.Vector3 Heading(FalloutNifParticleSpawn source, System.Numerics.Vector3 parent, System.Numerics.Vector3 stray, float speedSample)
     {
-        var speed = parent.Length(); if (speed <= 0) return parent;
-        var share = Math.Clamp(MathF.Abs(source.DirectionVariation), 0, 1); var heading = parent / speed * (1 - share) + stray * share;
+        var speed = parent.Length();
+        if (speed <= 0) return parent;
+        var share = Math.Clamp(MathF.Abs(source.DirectionVariation), 0, 1);
+        var heading = parent / speed * (1 - share) + stray * share;
         return heading.LengthSquared() < 1e-12f ? parent : System.Numerics.Vector3.Normalize(heading) * (speed * (1 + source.SpeedVariation * speedSample));
     }
 

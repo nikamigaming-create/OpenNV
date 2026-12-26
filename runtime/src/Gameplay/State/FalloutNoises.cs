@@ -29,7 +29,8 @@ internal sealed class FalloutNoises
 
     internal void Advance(double seconds, double lasting)
     {
-        _now += seconds; if (_noises.Count == 0) return;
+        _now += seconds;
+        if (_noises.Count == 0) return;
         foreach (var (key, noise) in _noises.ToArray()) if (_now - noise.Made > lasting) _noises.Remove(key);
     }
 

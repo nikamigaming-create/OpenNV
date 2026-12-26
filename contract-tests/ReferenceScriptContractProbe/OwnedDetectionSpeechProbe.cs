@@ -51,7 +51,8 @@ internal static class OwnedDetectionSpeechProbe
             if (arguments.Count is < 2 or > 3) throw new InvalidDataException("Selected detection declaration has an invalid argument count.");
             var owner = bindings.Reference(arguments[0]);
             int Signed(string value) => int.Parse(value, NumberStyles.Integer, CultureInfo.InvariantCulture);
-            var level = Signed(arguments[1]); var type = arguments.Count == 3 ? Signed(arguments[2]) : 3;
+            var level = Signed(arguments[1]);
+            var type = arguments.Count == 3 ? Signed(arguments[2]) : 3;
             var parts = selected.Site.Command.Split('.');
             var location = parts.Length == 1 ? speaker : parts.Length == 2 ? bindings.Reference(parts[0]) :
                 throw new NotSupportedException("Selected detection declaration has an unbound caller path.");
@@ -67,7 +68,8 @@ internal static class OwnedDetectionSpeechProbe
         // This independent creation fixture uses the original source placement
         // and an explicitly selected process tier. It does not reconstruct any
         // historical invocation, execute its guarded prefix, or manufacture a save.
-        var first = sites[0]; var args = first.Site.Arguments;
+        var first = sites[0];
+        var args = first.Site.Arguments;
         var processOwner = bindings.Reference(args[0]);
         var callerParts = first.Site.Command.Split('.');
         var sourceLocation = callerParts.Length == 1 ? speaker : bindings.Reference(callerParts[0]);
@@ -77,7 +79,9 @@ internal static class OwnedDetectionSpeechProbe
         world.Detection.Create(request, first.Site.Command, args.Count);
         var eventSnapshot = JsonSerializer.Deserialize<FalloutDetectionEventsSnapshot>(JsonSerializer.Serialize(world.CaptureDetection()))!;
         var savedReferences = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
-        using var cold = new FalloutReferenceWorld(records); cold.Restore(savedReferences); cold.RestoreDetection(eventSnapshot);
+        using var cold = new FalloutReferenceWorld(records);
+        cold.Restore(savedReferences);
+        cold.RestoreDetection(eventSnapshot);
         FalloutFinishedSpeechSourceBinding.Require(records, cold.Retained(speaker), identity);
         if (JsonSerializer.Serialize(eventSnapshot) != JsonSerializer.Serialize(cold.CaptureDetection()))
             throw new InvalidDataException("Selected source event creation changed cold state.");

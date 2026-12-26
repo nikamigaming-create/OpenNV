@@ -60,9 +60,14 @@ internal partial class RuntimeNativeConversation : Node
     /// <summary>Says the first line that has these words in it, or cuts short what is being said, for tools.</summary>
     internal string Pick(string words)
     {
-        if (_conversation.Phase == "speaking") { _speech.SkipResponse(); return "hurried"; }
+        if (_conversation.Phase == "speaking")
+        {
+            _speech.SkipResponse();
+            return "hurried";
+        }
         if (_conversation.Choices.FirstOrDefault(choice => choice.Text.Contains(words, StringComparison.OrdinalIgnoreCase)) is not { Text: not null } found) return "no such line: " + Offered;
-        Guard(() => StartAnswer(found)); return "said " + found.Text;
+        Guard(() => StartAnswer(found));
+        return "said " + found.Text;
     }
 
     /// <summary>The talk as it stands and the choice of one line of it, for tools.</summary>
@@ -110,8 +115,13 @@ internal partial class RuntimeNativeConversation : Node
         HashSet<FalloutFormKey>? addedTopics = null, Func<FalloutFormKey, int>? sleeping = null,
         FalloutReferenceWorld? world = null)
     {
-        _records = records; _quests = quests; _player = player; _speech = speech; _runtimeConditions = evaluate;
-        _world = world; _conditionRandom = dialogueRandom;
+        _records = records;
+        _quests = quests;
+        _player = player;
+        _speech = speech;
+        _runtimeConditions = evaluate;
+        _world = world;
+        _conditionRandom = dialogueRandom;
         // Publish focus after the ordinary player camera and animated actors.
         ProcessPriority = 100;
         _resolveRunOnCell = resolveRunOnCell;
@@ -151,12 +161,20 @@ internal partial class RuntimeNativeConversation : Node
             if (_speech.Error is { } error && (_conversation.Phase != "closed" || _pending.Count != 0))
             {
                 // Without a voice to say it nobody can talk. Whoever waits for a word is told that it is over.
-                if (_conversation.Phase == "closed") { var refused = _pending.Dequeue(); _speaker = refused.Speaker; _completed = refused.Completed; }
+                if (_conversation.Phase == "closed")
+                {
+                    var refused = _pending.Dequeue();
+                    _speaker = refused.Speaker;
+                    _completed = refused.Completed;
+                }
                 throw new InvalidOperationException(error);
             }
             if (_releaseView is not null) _player.PublishDialogueView(delta);
             if (_pending.Count == 0 || _conversation.Phase != "closed" || _layer is not null || _speech.IsDialogueBusy(_pending.Peek().Speaker)) return;
-            var request = _pending.Dequeue(); _speaker = request.Speaker; _completed = request.Completed; _lastFailure = null;
+            var request = _pending.Dequeue();
+            _speaker = request.Speaker;
+            _completed = request.Completed;
+            _lastFailure = null;
             // Nothing of a talk happens with somebody who is not there.
             _facingSpeaker = _speech.ResolveSpeaker(_speaker);
             var actor = _records.GetEffective(_speaker);
@@ -174,7 +192,8 @@ internal partial class RuntimeNativeConversation : Node
                 world: _world, randomPercent: _conditionRandom is null ? null : () => _conditionRandom(100));
             _speakerName = _world is null ? FalloutRecordDisplayName.ReadActor(_records, npc) : _world.ActorDisplayName(_speaker);
             _speech.BeginPlayerDialogue(_speaker);
-            _layer = new CanvasLayer { Layer = 95 }; AddChild(_layer);
+            _layer = new CanvasLayer { Layer = 95 };
+            AddChild(_layer);
             _lastLine = "";
             if (_player.HexWorldView && RuntimeLiveContentSource.Current is { } source &&
                 NativeTacticalLettering.For(source) is { Font: { } font, Dialogue: { } panel })
@@ -188,7 +207,8 @@ internal partial class RuntimeNativeConversation : Node
                 _menu = new(SkipPlaying, Fail);
                 _layer.AddChild(_menu);
             }
-            _player.SetModalInput(true); Input.MouseMode = Input.MouseModeEnum.Visible;
+            _player.SetModalInput(true);
+            Input.MouseMode = Input.MouseModeEnum.Visible;
             _conversation.Start(identity.Actor, request.Topic ?? FalloutDialogueTopic.Find(_records, "DIAL", "GREETING").FormKey);
             _recordTalkedToPlayer?.Invoke(_dialogueSubject);
             var turnSpeed = FalloutGameSettingFloats.Read(_records, "fCharacterDefaultTurningSpeed");
@@ -207,17 +227,26 @@ internal partial class RuntimeNativeConversation : Node
         if (_conversation.Phase == "closed")
         {
             ReleaseFacing();
-            _layer?.QueueFree(); _layer = null; _menu = null; _hexDialog = null;
+            _layer?.QueueFree();
+            _layer = null;
+            _menu = null;
+            _hexDialog = null;
             _player.SetModalInput(false);
             Input.MouseMode = _player.ModalInput || _player.HexWorldView ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
-            var completed = _completed; _completed = null; completed?.Invoke();
+            var completed = _completed;
+            _completed = null;
+            completed?.Invoke();
             return;
         }
         if (_hexDialog is not null) PresentHex(_hexDialog);
         else _menu!.Show(_speakerName, _conversation, topic => Guard(() => StartAnswer(_conversation.Choices.Single(c => c.Topic == topic))));
         if (_conversation.Phase == "speaking")
             _speech.StartResponse(_speaker, _conversation.Info!, _conversation.ResponseIndex,
-                () => Guard(() => { _conversation.CompleteResponse(); Present(); }), _dialogueSubject, _identity);
+                () => Guard(() =>
+                {
+                    _conversation.CompleteResponse();
+                    Present();
+                }), _dialogueSubject, _identity);
     }
     private void PresentHex(ClassicConversationScreen panel)
     {
@@ -237,7 +266,11 @@ internal partial class RuntimeNativeConversation : Node
             submitted = true;
             Guard(() =>
             {
-                if (speaking) { _speech.SkipResponse(); return; }
+                if (speaking)
+                {
+                    _speech.SkipResponse();
+                    return;
+                }
                 StartAnswer(choices[index]);
             });
         }
@@ -250,7 +283,9 @@ internal partial class RuntimeNativeConversation : Node
     private void ReleaseFacing()
     {
         CancelAnswer();
-        var releaseView = _releaseView; _releaseView = null; releaseView?.Invoke();
+        var releaseView = _releaseView;
+        _releaseView = null;
+        releaseView?.Invoke();
         _speech.EndPlayerDialogue(_speaker);
         if (IsInstanceValid(_facingSpeaker))
         {
@@ -286,20 +321,25 @@ internal partial class RuntimeNativeConversation : Node
         if (error is FalloutNothingToSayException or RuntimeNativeSpeech.SpeakerAwayException) GD.Print($"OPENNV_NATIVE_CONVERSATION_SILENT speaker={_speaker}: {error.Message}");
         else
         {
-            ++_failures; _lastFailure = error.Message;
+            ++_failures;
+            _lastFailure = error.Message;
             GD.PushError($"OPENNV_NATIVE_CONVERSATION_DIVERGENCE speaker={_speaker}: {error}");
         }
         var open = _layer is not null;
         _conversation.Abandon();
         _speech.AbandonResponse();
         ReleaseFacing();
-        _layer?.QueueFree(); _layer = null; _menu = null; _hexDialog = null;
+        _layer?.QueueFree();
+        _layer = null;
+        _menu = null;
+        _hexDialog = null;
         if (open)
         {
             _player.SetModalInput(false);
             Input.MouseMode = _player.ModalInput || _player.HexWorldView ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
         }
-        var completed = _completed; _completed = null;
+        var completed = _completed;
+        _completed = null;
         try { completed?.Invoke(); }
         catch (Exception problem) { GD.PushError($"OPENNV_NATIVE_CONVERSATION_DIVERGENCE speaker={_speaker} at its end: {problem}"); }
     }

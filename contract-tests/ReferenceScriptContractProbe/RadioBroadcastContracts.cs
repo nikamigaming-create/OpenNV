@@ -80,15 +80,24 @@ internal static class RadioBroadcastContracts
             Console.WriteLine("OPENNV_RADIO_BROADCAST_CONTRACT_PASS sourceDefaults=true perReference=true independentReceiverVoiceEnable=true " +
                 "sharedAndFallback=true actorReceiver=true selfAndExplicit=true postfixQuery=true cold=true invalidAtomic=true broadcastTimelineUnowned=true");
         }
-        finally { foreach (var path in Directory.EnumerateFiles(directory)) File.Delete(path); Directory.Delete(directory); }
+        finally
+        {
+            foreach (var path in Directory.EnumerateFiles(directory)) File.Delete(path);
+            Directory.Delete(directory);
+        }
     }
 
     private static byte[] Fixture()
     {
-        var header = new byte[20]; BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), 2); header[16] = 1;
-        var first = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(first, 1);
-        var second = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(second, 2);
-        var radio = new byte[16]; BinaryPrimitives.WriteUInt32LittleEndian(radio.AsSpan(4), 1);
+        var header = new byte[20];
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), 2);
+        header[16] = 1;
+        var first = new byte[24];
+        BinaryPrimitives.WriteUInt32LittleEndian(first, 1);
+        var second = new byte[24];
+        BinaryPrimitives.WriteUInt32LittleEndian(second, 2);
+        var radio = new byte[16];
+        BinaryPrimitives.WriteUInt32LittleEndian(radio.AsSpan(4), 1);
         return Join(Record("TES4", 0, 0, Field("HEDR", new byte[12])), Record("TACT", 10, 0x40020000), Record("TACT", 11, 0x20000),
             Record("CREA", 21, 0, Field("ACBS", new byte[24])), Record("DOOR", 20, 0), Record("SOUN", 500, 0), Record("CELL", 800, 0, Field("DATA", [1])),
             Group(800, Reference(900, 10, "RadioA", radio), Reference(901, 10, "RadioB", radio),
@@ -103,7 +112,10 @@ internal static class RadioBroadcastContracts
                 Field("SCRO", BitConverter.GetBytes(900u)), Field("SCRO", BitConverter.GetBytes(901u))));
     }
     private static FalloutFormKey Key(uint id) => new("Broadcast.esm", id);
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }
@@ -116,19 +128,32 @@ internal static class RadioBroadcastContracts
     private static byte[] Join(params byte[][] fields) => fields.SelectMany(value => value).ToArray();
     private static byte[] Group(uint label, params byte[][] fields)
     {
-        var payload = Join(fields); var result = new byte[24 + payload.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)result.Length); BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(8), label);
-        BinaryPrimitives.WriteInt32LittleEndian(result.AsSpan(12), 6); payload.CopyTo(result, 24); return result;
+        var payload = Join(fields);
+        var result = new byte[24 + payload.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)result.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(8), label);
+        BinaryPrimitives.WriteInt32LittleEndian(result.AsSpan(12), 6);
+        payload.CopyTo(result, 24);
+        return result;
     }
     private static byte[] Field(string name, byte[] bytes)
     {
-        var result = new byte[6 + bytes.Length]; Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)bytes.Length)); bytes.CopyTo(result, 6); return result;
+        var result = new byte[6 + bytes.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)bytes.Length));
+        bytes.CopyTo(result, 6);
+        return result;
     }
     private static byte[] Record(string name, uint id, uint flags, params byte[][] fields)
     {
-        var payload = Join(fields); var result = new byte[24 + payload.Length]; Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)payload.Length); BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(8), flags);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id); payload.CopyTo(result, 24); return result;
+        var payload = Join(fields);
+        var result = new byte[24 + payload.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)payload.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(8), flags);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id);
+        payload.CopyTo(result, 24);
+        return result;
     }
 }

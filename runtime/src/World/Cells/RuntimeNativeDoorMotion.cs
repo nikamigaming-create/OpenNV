@@ -25,7 +25,11 @@ internal partial class RuntimeNativeDoorMotion : Node
     private RuntimeNativeDoorMotion(FalloutReferenceInstance state, RuntimeNifControllerPlayer controller,
         IReadOnlyList<RuntimeNifControllerPlayer> managed, string open, string close, Action changed)
     {
-        _state = state; _changed = changed; _controller = controller; _open = open; _close = close;
+        _state = state;
+        _changed = changed;
+        _controller = controller;
+        _open = open;
+        _close = close;
         _managed = managed;
         _capture = () => managed.Select(value => value.CaptureObjectState()).OfType<FalloutObjectAnimationSnapshot>().ToArray();
     }
@@ -112,7 +116,11 @@ internal partial class RuntimeNativeDoorMotion : Node
             _state.BindObjectAnimationCapture(_capture);
             _captureBound = true;
         }
-        catch (Exception error) { _readyFailure = error; throw; }
+        catch (Exception error)
+        {
+            _readyFailure = error;
+            throw;
+        }
     }
 
     public override void _ExitTree()
@@ -161,10 +169,15 @@ internal partial class RuntimeNativeDoorMotion : Node
         Synchronize();
         var previous = _state.DoorMotion ?? throw new InvalidOperationException("Door source state is absent.");
         // A door on its way finishes that first and then does what it was last told.
-        if (previous.Moving) { _next = open == previous.Open ? null : open; return; }
+        if (previous.Moving)
+        {
+            _next = open == previous.Open ? null : open;
+            return;
+        }
         var requested = previous.Request(open);
         if (requested == previous) return;
-        _next = null; _controller.RequestSourceSequence(open ? _open : _close, 1);
+        _next = null;
+        _controller.RequestSourceSequence(open ? _open : _close, 1);
         if (_state.DoorOpen != open) _state.Happen(open ? "OnOpen" : "OnClose");
         _state.DoorOpen = open;
         _state.DoorMotion = requested;
@@ -174,7 +187,12 @@ internal partial class RuntimeNativeDoorMotion : Node
     {
         if (controller != _controller) return;
         // Whatever a script plays instead takes over from here; the door already counts as open or shut.
-        if (_state.DoorMotion is { Moving: true } moving) { _state.DoorMotion = moving with { Moving = false }; _next = null; _changed(); }
+        if (_state.DoorMotion is { Moving: true } moving)
+        {
+            _state.DoorMotion = moving with { Moving = false };
+            _next = null;
+            _changed();
+        }
     }
 
     internal void ScriptSelected(RuntimeNifControllerPlayer controller)
@@ -206,6 +224,10 @@ internal partial class RuntimeNativeDoorMotion : Node
         _state.DoorMotion = state with { Moving = false };
         _changed();
         GD.Print($"OPENNV_NATIVE_DOOR_MOTION reference={_state.Reference} open={_state.DoorOpen} sourceClock=complete");
-        if (_next is { } next) { _next = null; SetOpen(next); }
+        if (_next is { } next)
+        {
+            _next = null;
+            SetOpen(next);
+        }
     }
 }

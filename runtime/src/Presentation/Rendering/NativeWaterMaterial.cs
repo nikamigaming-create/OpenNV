@@ -22,7 +22,12 @@ internal static class NativeWaterMaterial
     }
 
     /// <summary>A look, and the water that it shows now.</summary>
-    private sealed class Filled(ShaderMaterial look, float units) { internal readonly ShaderMaterial Look = look; internal readonly float Units = units; internal FalloutFormKey? Of; }
+    private sealed class Filled(ShaderMaterial look, float units)
+    {
+        internal readonly ShaderMaterial Look = look;
+        internal readonly float Units = units;
+        internal FalloutFormKey? Of;
+    }
 
     /// <summary>Gives every water that has become another its new look, wherever it is drawn.</summary>
     internal static void Refresh(FalloutPluginStack records, RuntimeLiveContentSource content)
@@ -72,14 +77,24 @@ internal static class NativeWaterMaterial
         Texture2D? noise = null;
         if (look.Noise is { } path)
         {
-            path = FalloutNifSurfaceInputs.TexturePath(path); if (!path.StartsWith("textures\\", StringComparison.OrdinalIgnoreCase)) path = "textures\\" + path;
+            path = FalloutNifSurfaceInputs.TexturePath(path);
+            if (!path.StartsWith("textures\\", StringComparison.OrdinalIgnoreCase)) path = "textures\\" + path;
             if (content.TryRead(path, null, out var bytes, out var identity)) noise = NativeDdsTexture.LoadCached(content, bytes, identity, logicalPath: path);
         }
-        Set("noise", noise ?? (_still ??= Still())); Set("tile", look.Tile * units);
-        Set("wind", new Vector3(Mathf.DegToRad(look.WindDegrees[0]), Mathf.DegToRad(look.WindDegrees[1]), Mathf.DegToRad(look.WindDegrees[2]))); Set("speed", Three(look.WindSpeed));
-        Set("amplitude", Three(look.LayerAmplitude)); Set("shallow", Three(look.Shallow)); Set("deep", Three(look.Deep)); Set("mirror", Three(look.Reflection));
-        Set("murk", new Vector3(look.FogNear * units, look.FogFar * units, look.FogAmount)); Set("under", new Vector3(look.UnderNear * units, look.UnderFar * units, look.UnderAmount));
-        Set("sun_power", look.SunPower); Set("reflectivity", look.Reflectivity); Set("fresnel", look.Fresnel); Set("distortion", Math.Min(look.Distortion, 1000) * .00004f);
+        Set("noise", noise ?? (_still ??= Still()));
+        Set("tile", look.Tile * units);
+        Set("wind", new Vector3(Mathf.DegToRad(look.WindDegrees[0]), Mathf.DegToRad(look.WindDegrees[1]), Mathf.DegToRad(look.WindDegrees[2])));
+        Set("speed", Three(look.WindSpeed));
+        Set("amplitude", Three(look.LayerAmplitude));
+        Set("shallow", Three(look.Shallow));
+        Set("deep", Three(look.Deep));
+        Set("mirror", Three(look.Reflection));
+        Set("murk", new Vector3(look.FogNear * units, look.FogFar * units, look.FogAmount));
+        Set("under", new Vector3(look.UnderNear * units, look.UnderFar * units, look.UnderAmount));
+        Set("sun_power", look.SunPower);
+        Set("reflectivity", look.Reflectivity);
+        Set("fresnel", look.Fresnel);
+        Set("distortion", Math.Min(look.Distortion, 1000) * .00004f);
         filled.Of = now;
     }
 

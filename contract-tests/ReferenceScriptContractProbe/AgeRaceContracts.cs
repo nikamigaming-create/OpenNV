@@ -12,7 +12,8 @@ internal static class AgeRaceContracts
         var directory = Directory.CreateTempSubdirectory("opennv-age-race-");
         try
         {
-            var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+            var header = new byte[12];
+            BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
             File.WriteAllBytes(Path.Combine(directory.FullName, "Age.esm"), Join(Record("TES4", 0, Field("HEDR", header)),
                 Race(0x400, .6f, .55f, older: 0x401), Race(0x401, 1, .95f, 0x400, 0x402), Race(0x402, 1.1f, 1.05f, 0x401, 0x403),
                 Race(0x403, .9f, .85f, 0x402), Race(0x410, 1, 1, younger: 0x499),
@@ -51,7 +52,9 @@ internal static class AgeRaceContracts
                 "Custom height or shared base scope was lost.");
             var saved = JsonSerializer.Deserialize<FalloutActorOverrides[]>(JsonSerializer.Serialize(world.CaptureActorOverrides()))!;
             using var cold = new FalloutReferenceWorld(records);
-            cold.BindPlayerAppearance(() => creation); cold.Restore(world.Capture()); cold.RestoreActorOverrides(saved);
+            cold.BindPlayerAppearance(() => creation);
+            cold.Restore(world.Capture());
+            cold.RestoreActorOverrides(saved);
             Require(cold.ActorRace(player) == Key(0x403) && cold.ActorHeight(player) == .9f &&
                 cold.AgeRace(Key(0x904), 1) && cold.ActorHeight(Key(0x900)) == .9f &&
                 cold.ActorAppearanceOverride(Key(0x900))?.Hair == Key(0x301),
@@ -79,7 +82,10 @@ internal static class AgeRaceContracts
     }
 
     private static FalloutFormKey Key(uint id) => new("Age.esm", id);
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }
@@ -88,33 +94,48 @@ internal static class AgeRaceContracts
     }
     private static byte[] Race(uint id, float male, float female, uint? younger = null, uint? older = null)
     {
-        var data = new byte[36]; BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(16), male); BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(20), female);
+        var data = new byte[36];
+        BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(16), male);
+        BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(20), female);
         return Record("RACE", id, Field("DATA", data), Field("HNAM", id is 0x400 or 0x402 ? BitConverter.GetBytes(0x301u) :
                 Join(BitConverter.GetBytes(0x300u), BitConverter.GetBytes(0x301u))), Field("DNAM", Join(BitConverter.GetBytes(0x301u), BitConverter.GetBytes(0x301u))),
             younger is { } y ? Field("YNAM", BitConverter.GetBytes(y)) : [], older is { } o ? Field("ONAM", BitConverter.GetBytes(o)) : []);
     }
     private static byte[] Npc(uint id, uint race, float height = 0, bool female = false)
     {
-        var acbs = new byte[24]; acbs[0] = female ? (byte)1 : (byte)0;
+        var acbs = new byte[24];
+        acbs[0] = female ? (byte)1 : (byte)0;
         return Record("NPC_", id, Field("ACBS", acbs), Field("RNAM", BitConverter.GetBytes(race)), Field("NAM6", BitConverter.GetBytes(height)),
             Field("HNAM", BitConverter.GetBytes(0x300u)));
     }
     private static byte[] Reference(uint id, uint npc) => Record("ACHR", id, Field("NAME", BitConverter.GetBytes(npc)), Field("DATA", new byte[24]));
     private static byte[] Group(uint cell, byte[] data)
     {
-        var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)bytes.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), cell); BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), 6); data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), cell);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), 6);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length); BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), (ushort)data.Length); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), (ushort)data.Length);
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Join(params byte[][] fields) => fields.SelectMany(field => field).ToArray();
 }

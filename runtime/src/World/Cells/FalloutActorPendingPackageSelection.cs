@@ -30,7 +30,9 @@ internal sealed record FalloutActorPendingPackageSelection(FalloutFormKey Priori
                 !float.IsFinite(time.Hour) || time.Hour is < 0 or >= 24))
             throw new InvalidDataException("Saved pending package selection is invalid.");
         FalloutActorFurnitureContinuation.ValidatePose(Pose);
-        Activity.Validate(); Retirement.Validate(); Blink?.Validate();
+        Activity.Validate();
+        Retirement.Validate();
+        Blink?.Validate();
     }
 
     internal void Validate(FalloutPluginStack records, FalloutReferenceInstance actor)

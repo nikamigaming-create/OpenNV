@@ -26,20 +26,28 @@ internal sealed partial class RuntimeNativeActorCombat
 
     private void RetireCombatWeaponPresentation()
     {
-        _enemyMuzzle?.Retire(); _enemyMuzzle = null;
-        RetireAttachment(_enemyObject); _enemyObject = null;
-        _embeddedMuzzle?.Free(); _embeddedMuzzle = null;
+        _enemyMuzzle?.Retire();
+        _enemyMuzzle = null;
+        RetireAttachment(_enemyObject);
+        _enemyObject = null;
+        _embeddedMuzzle?.Free();
+        _embeddedMuzzle = null;
         // A package must not later resurrect the exhausted combat choice.
-        RetireAttachment(_packageWeapon); _packageWeapon = null;
+        RetireAttachment(_packageWeapon);
+        _packageWeapon = null;
         _packageBipedWeapon = null;
-        _packageWeaponPrepared = false; _packageWeaponType = 0;
+        _packageWeaponPrepared = false;
+        _packageWeaponType = 0;
         _packageAim = _packageGrip = null;
-        _enemyWeapon = null; _enemyDamage = null; _enemySkillValues = null;
+        _enemyWeapon = null;
+        _enemyDamage = null;
+        _enemySkillValues = null;
         _enemyShot = null;
         _muzzlePresentationError = _casingPresentationError = _beamPresentationError = null;
         _combatIdle = _combatAim = _combatGrip = null;
         // These controllers bind directly to their weapon's source nodes.
-        _combatClips.Clear(); _pathTurnAnimations.Clear();
+        _combatClips.Clear();
+        _pathTurnAnimations.Clear();
         static void RetireAttachment(NativeActorWeaponAttachment? attachment)
         {
             if (attachment is null) return;
@@ -155,7 +163,9 @@ internal sealed partial class RuntimeNativeActorCombat
         }
         // A turret built for one kind of gun may be given another: any attack it knows with that grip serves.
         _attackPaths = SelectAttackPaths(directory, [.. _enemyWeapon.AttackGroups, "2haattack", "2hrattackloop"]);
-        _heavyPaths = []; _blockClip = null; if (!Ranged) PrepareHeavy(directory, group, _actor is RuntimeNativeNpc ? group == "h2h" ? "mt" : group : null);
+        _heavyPaths = [];
+        _blockClip = null;
+        if (!Ranged) PrepareHeavy(directory, group, _actor is RuntimeNativeNpc ? group == "h2h" ? "mt" : group : null);
     }
 
     private Transform3D MuzzlePose() => _enemyObject is not null ?

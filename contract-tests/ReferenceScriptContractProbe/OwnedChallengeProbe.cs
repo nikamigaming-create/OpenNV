@@ -14,12 +14,15 @@ internal static class OwnedChallengeProbe
         try
         {
             using var records = FalloutPluginStack.Load(RuntimeLiveContentSource.Current!.PluginSources);
-            var quest = FalloutDialogueTopic.Find(records, "QUST", questId); var hash = SHA256.HashData(quest.ReadData());
-            var queue = new FalloutHudNotifications(); var challenges = new FalloutChallenges(records, queue);
+            var quest = FalloutDialogueTopic.Find(records, "QUST", questId);
+            var hash = SHA256.HashData(quest.ReadData());
+            var queue = new FalloutHudNotifications();
+            var challenges = new FalloutChallenges(records, queue);
             using var world = new FalloutReferenceWorld(records);
             var executor = new FalloutReferenceScripts(records, world, new(records), new((_, _) => false,
                 _ => throw new InvalidDataException("Challenge emitted an unrelated effect."), Challenges: challenges));
-            var fields = quest.ReadSubrecords().ToArray(); var commands = 0;
+            var fields = quest.ReadSubrecords().ToArray();
+            var commands = 0;
             for (var index = 0; index < fields.Length; index++)
             {
                 if (fields[index].Signature != "QSDT") continue;
@@ -32,9 +35,11 @@ internal static class OwnedChallengeProbe
                     line.StartsWith("UnlockChallenge ", StringComparison.OrdinalIgnoreCase) ||
                     line.StartsWith("IncrementScriptedChallenge ", StringComparison.OrdinalIgnoreCase)).ToArray();
                 if (selected.Length == 0) continue;
-                executor.ExecuteStage(quest, entry, string.Join('\n', selected)); commands += selected.Length;
+                executor.ExecuteStage(quest, entry, string.Join('\n', selected));
+                commands += selected.Length;
             }
-            var saved = challenges.Capture(); var cold = new FalloutChallenges(records, new());
+            var saved = challenges.Capture();
+            var cold = new FalloutChallenges(records, new());
             cold.Restore(JsonSerializer.Deserialize<FalloutChallengesSnapshot>(JsonSerializer.Serialize(saved))!);
             if (commands == 0 || saved.ChallengesCompleted == 0 || saved.Entries.Any(entry => entry.Error is not null) ||
                 JsonSerializer.Serialize(cold.Capture()) != JsonSerializer.Serialize(saved) || !hash.AsSpan().SequenceEqual(SHA256.HashData(quest.ReadData())))

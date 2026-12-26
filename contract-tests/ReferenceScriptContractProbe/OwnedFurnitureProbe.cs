@@ -21,28 +21,36 @@ internal static class OwnedFurnitureProbe
         foreach (var (actorId, packageId) in sources)
         {
             var actor = new FalloutFormKey("Fallout3.esm", actorId);
-            var record = records.GetEffective(new("FalloutNV.esm", packageId)); Retain(record);
+            var record = records.GetEffective(new("FalloutNV.esm", packageId));
+            Retain(record);
             Retain(records.GetEffective(actor));
             var source = FalloutFindFurniturePackage.Read(record);
             var cell = FalloutCellSceneReader.Read(records, world.Get(actor).Cell);
             world.LoadCell(cell);
             var enable = actor;
             var enabled = true;
-            while (world.Get(enable).EnableParent is { } parent) { enabled ^= parent.Opposite; enable = parent.Reference; }
-            world.SetEnabled(enable, enabled); world.AdvanceEnableChanges(0, new(1, 1), _ => false);
+            while (world.Get(enable).EnableParent is { } parent)
+            {
+                enabled ^= parent.Opposite;
+                enable = parent.Reference;
+            }
+            world.SetEnabled(enable, enabled);
+            world.AdvanceEnableChanges(0, new(1, 1), _ => false);
             var candidates = source.Candidates(records, world, actor, cell);
             if (candidates.Count == 0) throw new InvalidDataException("Original classroom Find has no eligible source furniture.");
             var selected = false;
             foreach (var candidate in candidates)
             {
-                var furniture = records.GetEffective(candidate.Base); Retain(furniture);
+                var furniture = records.GetEffective(candidate.Base);
+                Retain(furniture);
                 var path = cell.BaseObjects[candidate.Base].ModelPath ?? throw new InvalidDataException("Original classroom furniture has no model.");
                 if (!content.TryRead(path, null, out var bytes, out _)) throw new FileNotFoundException(path);
                 foreach (var seat in FalloutFurnitureSource.ReadSeats(records, furniture, FalloutNifFile.Read(bytes)))
                 {
                     if (!world.ReserveFurnitureSeat(candidate.FormKey, seat.Index, actor)) continue;
                     if (!seats.TryAdd((candidate.FormKey, seat.Index), actor)) throw new InvalidDataException("Two students selected one source seat.");
-                    selected = true; break;
+                    selected = true;
+                    break;
                 }
                 if (selected) break;
             }
@@ -56,11 +64,13 @@ internal static class OwnedFurnitureProbe
         if (!world.GetTalkedToPlayer(historyActor)) throw new InvalidDataException("Original guard query did not use shared history.");
         foreach (var (id, target) in new (uint, uint)[] { (0x064e3b, 0x064e37), (0x0a2553, 0x0a254f) })
         {
-            var caller = new FalloutFormKey("Fallout3.esm", id); Retain(records.GetEffective(caller));
+            var caller = new FalloutFormKey("Fallout3.esm", id);
+            Retain(records.GetEffective(caller));
             if (world.GetLinkedRef(caller) != new FalloutFormKey("Fallout3.esm", target))
                 throw new InvalidDataException("Original escape linked reference lost its winning source-master adjustment.");
         }
-        using var cold = new FalloutReferenceWorld(records); cold.Restore(world.Capture());
+        using var cold = new FalloutReferenceWorld(records);
+        cold.Restore(world.Capture());
         if (!cold.GetTalkedToPlayer(historyActor) || cold.GetLinkedRef(new("Fallout3.esm", 0x064e3b)) != new FalloutFormKey("Fallout3.esm", 0x064e37))
             throw new InvalidDataException("Cold original reference history/link query changed its owner.");
         if (snapshots.Any(snapshot => !snapshot.Value.SequenceEqual(SHA256.HashData(records.GetEffective(snapshot.Key).ReadData()))))

@@ -49,8 +49,14 @@ internal static class GameTimeCommandContracts
             "Reference time commands did not read their clock or retain an unnormalized wrapped hour.");
         var savedGlobals = JsonSerializer.Deserialize<FalloutGlobalStateSnapshot>(JsonSerializer.Serialize(globals.Capture()))!;
         var savedClock = JsonSerializer.Deserialize<FalloutGameTimeSnapshot>(JsonSerializer.Serialize(clock.Capture()))!;
-        var (coldGlobals, cold) = Clock(fixture.Records); coldGlobals.Restore(savedGlobals); cold.Restore(savedClock);
-        for (var step = 0; step < 31; ++step) { clock.AdvanceSimulation(1f / 60); cold.AdvanceSimulation(1f / 60); }
+        var (coldGlobals, cold) = Clock(fixture.Records);
+        coldGlobals.Restore(savedGlobals);
+        cold.Restore(savedClock);
+        for (var step = 0; step < 31; ++step)
+        {
+            clock.AdvanceSimulation(1f / 60);
+            cold.AdvanceSimulation(1f / 60);
+        }
         Require(globals.Capture().Values.SequenceEqual(coldGlobals.Capture().Values) && clock.Capture() == cold.Capture() &&
             globals.Get(FalloutGameTimeBindings.Read(fixture.Records).Day) == 14,
             "Pending source hour lost its exact cold simulation continuation.");
@@ -105,7 +111,8 @@ internal static class GameTimeCommandContracts
     {
         using var fixture = new ScriptSaveFixture("set saved to saved + 1\n" + command + "\nset suffix to 99");
         var (globals, clock) = Clock(fixture.Records);
-        var before = globals.Capture(); var beforeClock = clock.Capture();
+        var before = globals.Capture();
+        var beforeClock = clock.Capture();
         var executor = Executor(fixture, globals, clockPresent ? clock : null, queryPresent ? () => session.Hardcore : null);
         var result = executor.Activate(fixture.Caller, fixture.Player);
         Require(result.Error is not null && fixture.Value(1) == 1 && fixture.Value(2) == 0 &&

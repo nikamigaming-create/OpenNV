@@ -45,10 +45,16 @@ internal sealed partial class NativeCaravanMenu
             return Meshes.FirstOrDefault(mesh => card.IsAncestorOf(mesh) && (back ? NameOf(mesh).Contains("_Back", StringComparison.Ordinal) && !NameOf(mesh).Contains("Shadow", StringComparison.Ordinal) :
                 NameOf(mesh).StartsWith(NameOf(card) + ":", StringComparison.Ordinal)));
         }
-        internal void Play(string sequence) { _animation.TextKeyHandler = _ => "structural-sequence-boundary"; _animation.PlaySourceSequence(sequence); }
+        internal void Play(string sequence)
+        {
+            _animation.TextKeyHandler = _ => "structural-sequence-boundary";
+            _animation.PlaySourceSequence(sequence);
+        }
         internal void Hold(string sequence, bool end)
         {
-            Play(sequence); var (start, stop) = _animation.SequenceRange(sequence); _animation.SampleClampedSourcePose(end ? stop : start);
+            Play(sequence);
+            var (start, stop) = _animation.SequenceRange(sequence);
+            _animation.SampleClampedSourcePose(end ? stop : start);
         }
         /// <summary>
         /// The four cards of one place in a caravan, in the order that they are laid, and where each comes to lie. The files number the parts either way
@@ -57,8 +63,11 @@ internal sealed partial class NativeCaravanMenu
         internal (Node3D Part, Transform3D At)[] Places => _places ??= [.. Enumerable.Range(1, Slots).Select(card =>
         {
             var parts = Enumerable.Range(1, Slots).Select(number => Part($"Card_{number:00}")).ToArray();
-            Hold($"Card{card}_In", false); var from = parts.Select(part => part.Position).ToArray(); Hold($"Card{card}_In", true);
-            var moved = parts[Enumerable.Range(0, Slots).MaxBy(index => parts[index].Position.DistanceSquaredTo(from[index]))]; return (moved, moved.Transform);
+            Hold($"Card{card}_In", false);
+            var from = parts.Select(part => part.Position).ToArray();
+            Hold($"Card{card}_In", true);
+            var moved = parts[Enumerable.Range(0, Slots).MaxBy(index => parts[index].Position.DistanceSquaredTo(from[index]))];
+            return (moved, moved.Transform);
         })];
     }
 
@@ -68,20 +77,35 @@ internal sealed partial class NativeCaravanMenu
     {
         var content = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("The Caravan table has no owned files.");
         var names = new List<string> { "nv_caravan-table", "nv_caravan-deck", "nv_caravan-available", "select_add", "currency-coin_grid", "currency-bill_grid", "player_deck", "player_deck-start", "opponent_deck", "opponent_deck-start" };
-        names.AddRange(Money.Select(money => money.Model)); names.AddRange(from lane in Enumerable.Range(0, 6) from row in Enumerable.Range(0, Rows) select LaneModel(lane, row));
+        names.AddRange(Money.Select(money => money.Model));
+        names.AddRange(from lane in Enumerable.Range(0, 6) from row in Enumerable.Range(0, Rows) select LaneModel(lane, row));
         NativeOwnedNifMenuModel Read(string name)
         {
             var path = Models + name + ".nif";
             return new(path, content.TryRead("meshes/" + path, null, out var bytes, out _) ? FalloutNifFile.Read(bytes) : throw new FileNotFoundException("meshes/" + path), Transform3D.Identity) { Named = false };
         }
         var table = new NativeOwnedNifMenuSurface([.. names.Select(Read)], new(Transform3D.Identity, aspect => HalfHeightSlope * aspect, 1, 5000, 8, Vector3.One, ModelRelativeFallbackLight: true)) { ShowBehindParent = true };
-        AddChild(table); MoveChild(table, 0);
+        AddChild(table);
+        MoveChild(table, 0);
         Piece Of(string name) => new(table.Model(Models + name + ".nif"));
-        _tableTop = Of("nv_caravan-table"); _strips[0] = Of("nv_caravan-deck"); _strips[1] = Of("nv_caravan-available"); _marker = Of("select_add"); _coins = Of("currency-coin_grid"); _bills = Of("currency-bill_grid");
-        _hands[0, 0] = Of("player_deck"); _hands[0, 1] = Of("player_deck-start"); _hands[1, 0] = Of("opponent_deck"); _hands[1, 1] = Of("opponent_deck-start");
-        for (var money = 0; money < Money.Length; money++) { _money[money] = Of(Money[money].Model); _money[money].Hold("Top_Place", true); }
+        _tableTop = Of("nv_caravan-table");
+        _strips[0] = Of("nv_caravan-deck");
+        _strips[1] = Of("nv_caravan-available");
+        _marker = Of("select_add");
+        _coins = Of("currency-coin_grid");
+        _bills = Of("currency-bill_grid");
+        _hands[0, 0] = Of("player_deck");
+        _hands[0, 1] = Of("player_deck-start");
+        _hands[1, 0] = Of("opponent_deck");
+        _hands[1, 1] = Of("opponent_deck-start");
+        for (var money = 0; money < Money.Length; money++)
+        {
+            _money[money] = Of(Money[money].Model);
+            _money[money].Hold("Top_Place", true);
+        }
         for (var lane = 0; lane < 6; lane++) for (var row = 0; row < Rows; row++) _lanes[lane, row] = Of(LaneModel(lane, row));
-        _eye = _tableTop.Part("object0"); _tableTop.Hold("Bet_to_Deck", false);
+        _eye = _tableTop.Part("object0");
+        _tableTop.Hold("Bet_to_Deck", false);
         return table;
     }
     private static string LaneModel(int lane, int row) => $"{(lane < 3 ? "player" : "opponent")}_{lane % 3 + 1}_{row + 1:00}";
@@ -89,8 +113,13 @@ internal sealed partial class NativeCaravanMenu
     private (string Face, string Back) Pictures(FalloutFormKey form)
     {
         if (_pictures.TryGetValue(form, out var known)) return known;
-        static string Path(string file) { var path = file.Replace('\\', '/'); return path.StartsWith("textures/", StringComparison.OrdinalIgnoreCase) ? path : "textures/" + path; }
-        var card = FalloutCaravanCard.Read(Records, Records.GetEffective(form)); return _pictures[form] = (Path(card.FaceTexture), Path(card.BackTexture));
+        static string Path(string file)
+        {
+            var path = file.Replace('\\', '/');
+            return path.StartsWith("textures/", StringComparison.OrdinalIgnoreCase) ? path : "textures/" + path;
+        }
+        var card = FalloutCaravanCard.Read(Records, Records.GetEffective(form));
+        return _pictures[form] = (Path(card.FaceTexture), Path(card.BackTexture));
     }
     private void Dress(Piece piece, Node3D card, FalloutFormKey form, bool hidden = false)
     {
@@ -102,54 +131,90 @@ internal sealed partial class NativeCaravanMenu
     private void FitTable()
     {
         // The table is drawn as finely as the window is, whatever the size of the panel's own units.
-        var pixels = GetViewportRect().Size; Table.Scale = Vector2.One / Scale; Table.Position = Vector2.Zero; Look(); if (Table.Size != pixels) Table.SetExtent(pixels);
+        var pixels = GetViewportRect().Size;
+        Table.Scale = Vector2.One / Scale;
+        Table.Position = Vector2.Zero;
+        Look();
+        if (Table.Size != pixels) Table.SetExtent(pixels);
     }
     private void Look()
     {
         if (!_eye.IsInsideTree()) return;
-        var basis = _eye.GlobalBasis; Table.Camera.GlobalTransform = new(new Basis(-basis.X.Cross(basis.Z).Normalized(), -basis.Z.Normalized(), -basis.X.Normalized()).Orthonormalized(), _eye.GlobalPosition);
+        var basis = _eye.GlobalBasis;
+        Table.Camera.GlobalTransform = new(new Basis(-basis.X.Cross(basis.Z).Normalized(), -basis.Z.Normalized(), -basis.X.Normalized()).Orthonormalized(), _eye.GlobalPosition);
     }
-    private void Travel(string way) { _tableTop.Play(way); _travel = 2.1f; _wait = Math.Max(_wait, 2.1f); }
+    private void Travel(string way)
+    {
+        _tableTop.Play(way);
+        _travel = 2.1f;
+        _wait = Math.Max(_wait, 2.1f);
+    }
 
     private void MovePieces(float seconds)
     {
         // The lights hang on the camera, so they go with it.
-        if (_travel > 0) { _travel -= seconds; Look(); Table.RefreshLighting(); }
+        if (_travel > 0)
+        {
+            _travel -= seconds;
+            Look();
+            Table.RefreshLighting();
+        }
         if (_leaving.Count == 0) return;
-        _left = Math.Min(1, _left + seconds / .6f); foreach (var (pose, by) in _leaving) pose.Position = by * (_left * _left);
+        _left = Math.Min(1, _left + seconds / .6f);
+        foreach (var (pose, by) in _leaving) pose.Position = by * (_left * _left);
     }
 
     private Vector2 OnPanel(int lane) => Table.Camera.UnprojectPosition(GamebryoCoordinate.ConvertVector(Names[lane])) / Scale;
 
     private void ShowPieces()
     {
-        _marker.Pose.Visible = _coins.Pose.Visible = _bills.Pose.Visible = false; foreach (var money in _money) money.Pose.Visible = false;
+        _marker.Pose.Visible = _coins.Pose.Visible = _bills.Pose.Visible = false;
+        foreach (var money in _money) money.Pose.Visible = false;
         for (var row = 0; row < 2; row++) _strips[row].Pose.Visible = _stage == Stage.Deck;
         for (var player = 0; player < 2; player++) for (var kind = 0; kind < 2; kind++) _hands[player, kind].Pose.Visible = false;
-        ShowMoney(); if (_stage == Stage.Deck) ShowRows(); if (_stage is Stage.Bet or Stage.Deck) Arrange(_shown);
-        if (_stage == Stage.Results) { ShowHand(0); ShowHand(1); }
+        ShowMoney();
+        if (_stage == Stage.Deck) ShowRows();
+        if (_stage is Stage.Bet or Stage.Deck) Arrange(_shown);
+        if (_stage == Stage.Results)
+        {
+            ShowHand(0);
+            ShowHand(1);
+        }
     }
 
     /// <summary>Lays both stakes on the cloth, in bills and caps, at the places that the files mark for them.</summary>
     private void ShowMoney()
     {
         foreach (var old in _paid) old.QueueFree();
-        _paid.Clear(); if (_stage is not (Stage.Bet or Stage.Deck)) return;
-        var amount = _session.Betting.Own + _session.Betting.Offered; var laid = new int[2];
+        _paid.Clear();
+        if (_stage is not (Stage.Bet or Stage.Deck)) return;
+        var amount = _session.Betting.Own + _session.Betting.Offered;
+        var laid = new int[2];
         for (var kind = 0; kind < Money.Length; kind++)
         {
-            var (_, worth, bill) = Money[kind]; var grid = bill ? _bills : _coins; var most = bill ? 9 : 42; ref var used = ref laid[bill ? 0 : 1];
-            for (var count = amount / worth; count > 0 && used < most; count--) { used++; Lay(_money[kind], grid.Part($"{(bill ? "Bill" : "Coin")}-Placement_{used:00}").Transform); }
+            var (_, worth, bill) = Money[kind];
+            var grid = bill ? _bills : _coins;
+            var most = bill ? 9 : 42;
+            ref var used = ref laid[bill ? 0 : 1];
+            for (var count = amount / worth; count > 0 && used < most; count--)
+            {
+                used++;
+                Lay(_money[kind], grid.Part($"{(bill ? "Bill" : "Coin")}-Placement_{used:00}").Transform);
+            }
             amount %= worth;
         }
         void Lay(Piece money, Transform3D at)
         {
-            var copy = new Node3D { Name = "OpenNVStake", Transform = new(at.Basis.Orthonormalized(), at.Origin) }; _paid.Add(copy); Table.ModelsRoot.AddChild(copy);
+            var copy = new Node3D { Name = "OpenNVStake", Transform = new(at.Basis.Orthonormalized(), at.Origin) };
+            _paid.Add(copy);
+            Table.ModelsRoot.AddChild(copy);
             foreach (var mesh in money.Meshes)
             {
-                var place = mesh.Transform; for (var parent = mesh.GetParent(); parent is Node3D node && node != money.Pose; parent = parent.GetParent()) place = node.Transform * place;
+                var place = mesh.Transform;
+                for (var parent = mesh.GetParent(); parent is Node3D node && node != money.Pose; parent = parent.GetParent()) place = node.Transform * place;
                 // What a file does not show in this pose it has shrunk or sunk below the table.
-                var part = new MeshInstance3D { Mesh = mesh.Mesh, Transform = place, Visible = mesh.Visible }; copy.AddChild(part);
+                var part = new MeshInstance3D { Mesh = mesh.Mesh, Transform = place, Visible = mesh.Visible };
+                copy.AddChild(part);
                 for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++) part.SetSurfaceOverrideMaterial(surface, mesh.GetActiveMaterial(surface));
             }
         }
@@ -162,11 +227,15 @@ internal sealed partial class NativeCaravanMenu
     {
         for (var row = 0; row < 2; row++)
         {
-            IReadOnlyList<FalloutCaravanMatch.Card> cards = row == 0 ? _deck : Others; _at[row] = Math.Clamp(_at[row], 0, Math.Max(0, cards.Count - 1)); var strip = _strips[row];
+            IReadOnlyList<FalloutCaravanMatch.Card> cards = row == 0 ? _deck : Others;
+            _at[row] = Math.Clamp(_at[row], 0, Math.Max(0, cards.Count - 1));
+            var strip = _strips[row];
             strip.Hold(StripMotion(row, 1), false);
             for (var slot = 1; slot <= StripSlots(row); slot++)
             {
-                var part = strip.Part(StripCard(row, slot)); var index = _at[row] + slot - Focus; part.Visible = index >= 0 && index < cards.Count;
+                var part = strip.Part(StripCard(row, slot));
+                var index = _at[row] + slot - Focus;
+                part.Visible = index >= 0 && index < cards.Count;
                 if (part.Visible) Dress(strip, part, cards[index].Identity.Form);
             }
         }
@@ -175,39 +244,66 @@ internal sealed partial class NativeCaravanMenu
     private void Step(int row, int way)
     {
         // Going back begins one step further on, so the cards are first put where that motion starts.
-        var strip = _strips[row]; strip.Play(StripMotion(row, way)); if (way > 0) return;
+        var strip = _strips[row];
+        strip.Play(StripMotion(row, way));
+        if (way > 0) return;
         IReadOnlyList<FalloutCaravanMatch.Card> cards = row == 0 ? _deck : Others;
         for (var slot = 1; slot <= StripSlots(row); slot++)
         {
-            var part = strip.Part(StripCard(row, slot)); var index = _at[row] - 1 + slot - Focus; part.Visible = index >= 0 && index < cards.Count;
+            var part = strip.Part(StripCard(row, slot));
+            var index = _at[row] - 1 + slot - Focus;
+            part.Visible = index >= 0 && index < cards.Count;
             if (part.Visible) Dress(strip, part, cards[index].Identity.Form);
         }
     }
     private void TurnOver(int row) => _strips[row].Play($"{(row == 0 ? "Deck" : "Available")}_Modify");
-    private void Sweep() { _strips[0].Play("Deck_Wipe"); _strips[1].Play("Available_Wipe"); }
+    private void Sweep()
+    {
+        _strips[0].Play("Deck_Wipe");
+        _strips[1].Play("Available_Wipe");
+    }
 
     // The hands. Eight cards are held at first, in a wider fan; from five on, the next card of the deck comes up as one goes out.
     private Node3D HandCard(int player, int kind, int slot) => _hands[player, kind].Part($"{(player == 0 ? "Player" : "Opponent")}-Deck_{slot + 1:00}");
     private Node3D Pile(int player, int kind) => _hands[player, kind].Part($"{(player == 0 ? "Player" : "Opponent")}-Deck_Back");
     private void Deal()
     {
-        for (var player = 0; player < 2; player++) { ShowHand(player); _hands[player, 1].Play("Deck-Cards_In"); }
+        for (var player = 0; player < 2; player++)
+        {
+            ShowHand(player);
+            _hands[player, 1].Play("Deck-Cards_In");
+        }
     }
     private void ShowHand(int player)
     {
-        var match = _session.Match!; var hand = match.Hand(player); _held[player] = hand; var kind = hand.Count > 5 ? 1 : 0; var piece = _hands[player, kind]; var more = match.Remaining(player) > 0;
-        piece.Pose.Visible = true; _hands[player, 1 - kind].Pose.Visible = false; piece.Hold("Deck-Card1_Out", false); if (player == 0) _card = Math.Clamp(_card, 0, Math.Max(0, hand.Count - 1));
+        var match = _session.Match!;
+        var hand = match.Hand(player);
+        _held[player] = hand;
+        var kind = hand.Count > 5 ? 1 : 0;
+        var piece = _hands[player, kind];
+        var more = match.Remaining(player) > 0;
+        piece.Pose.Visible = true;
+        _hands[player, 1 - kind].Pose.Visible = false;
+        piece.Hold("Deck-Card1_Out", false);
+        if (player == 0) _card = Math.Clamp(_card, 0, Math.Max(0, hand.Count - 1));
         for (var slot = 0; slot < HandSlots; slot++)
         {
-            var part = HandCard(player, kind, slot); part.Visible = slot < hand.Count || kind == 0 && slot == 5 && more && hand.Count != 0; if (player == 0) _rest[slot] = part.Position;
+            var part = HandCard(player, kind, slot);
+            part.Visible = slot < hand.Count || kind == 0 && slot == 5 && more && hand.Count != 0;
+            if (player == 0) _rest[slot] = part.Position;
             // Nobody may see the other one's cards, nor the one that is drawn next: only its back shows.
             if (part.Visible) Dress(piece, part, hand[Math.Min(slot, hand.Count - 1)].Identity.Form, player == 1 || slot >= hand.Count);
         }
-        var pile = Pile(player, kind); pile.Visible = more; if (more && hand.Count != 0) Dress(piece, pile, hand[^1].Identity.Form, true);
+        var pile = Pile(player, kind);
+        pile.Visible = more;
+        if (more && hand.Count != 0) Dress(piece, pile, hand[^1].Identity.Form, true);
     }
     private void PlayOut(int player, int index)
     {
-        var before = _held[player]; var now = _session.Match!.Hand(player); var kind = before.Count > 5 ? 1 : 0; var piece = _hands[player, kind];
+        var before = _held[player];
+        var now = _session.Match!.Hand(player);
+        var kind = before.Count > 5 ? 1 : 0;
+        var piece = _hands[player, kind];
         if (kind == 0 && now.Count == before.Count) Dress(piece, HandCard(player, 0, 5), now[^1].Identity.Form, player == 1);
         if (player == 0) for (var slot = 0; slot < HandSlots; slot++) HandCard(0, kind, slot).Position = _rest[slot];
         piece.Play($"Deck-Card{index + 1}_Out");
@@ -219,23 +315,34 @@ internal sealed partial class NativeCaravanMenu
     private static int Beyond(int count) => Math.Max(0, count - Rows);
     private void Arrange(IReadOnlyList<FalloutCaravanBoard.Lane> lanes)
     {
-        _shown = lanes; _leaving.Clear();
+        _shown = lanes;
+        _leaving.Clear();
         for (var lane = 0; lane < 6; lane++)
             for (var row = 0; row < Rows; row++)
             {
-                var piece = _lanes[lane, row]; var entries = lanes[lane].Entries; var index = Beyond(entries.Count) + row; piece.Pose.Position = Vector3.Zero; piece.Pose.Visible = index < entries.Count;
+                var piece = _lanes[lane, row];
+                var entries = lanes[lane].Entries;
+                var index = Beyond(entries.Count) + row;
+                piece.Pose.Position = Vector3.Zero;
+                piece.Pose.Visible = index < entries.Count;
                 if (index >= entries.Count) continue;
                 FalloutCaravanBoard.CardIdentity[] cards = [entries[index].Identity, .. entries[index].Modifiers.Select(card => card.Identity)];
                 if (cards.Length > Slots) cards = [.. cards.Take(Slots - 1), cards[^1]];
-                var places = piece.Places; piece.Hold($"Card{cards.Length}_In", true);
-                for (var slot = 0; slot < Slots; slot++) { places[slot].Part.Visible = slot < cards.Length; if (slot < cards.Length) Dress(piece, places[slot].Part, cards[slot].Form); }
+                var places = piece.Places;
+                piece.Hold($"Card{cards.Length}_In", true);
+                for (var slot = 0; slot < Slots; slot++)
+                {
+                    places[slot].Part.Visible = slot < cards.Length;
+                    if (slot < cards.Length) Dress(piece, places[slot].Part, cards[slot].Form);
+                }
             }
     }
 
     /// <summary>Where a card would come to lie if this were done with it.</summary>
     private Transform3D? PlaceOf(FalloutCaravanSession.Move move)
     {
-        var lane = move.Player * 3 + move.Caravan; var entries = _shown[lane].Entries;
+        var lane = move.Player * 3 + move.Caravan;
+        var entries = _shown[lane].Entries;
         if (move.Kind == FalloutCaravanSession.ActionKind.Number) return _lanes[lane, Math.Min(entries.Count, Rows - 1)].Places[0].At;
         var row = move.Target - Beyond(entries.Count);
         return row < 0 ? null : _lanes[lane, row].Places[Math.Min(Slots - 1, 1 + entries[move.Target].Modifiers.Count)].At;
@@ -244,7 +351,9 @@ internal sealed partial class NativeCaravanMenu
     /// <summary>Shows on the table what was just done: the card leaves the hand and comes to its place, and then goes what it takes away.</summary>
     private void Follow()
     {
-        var (player, move, card) = _session.LastMove!.Value; var landed = _shown; var after = Lanes();
+        var (player, move, card) = _session.LastMove!.Value;
+        var landed = _shown;
+        var after = Lanes();
         if (card is not null && _held[player].ToList().FindIndex(held => held.Identity == card.Identity) is >= 0 and var index)
         {
             Then(() => PlayOut(player, index), move.Kind == FalloutCaravanSession.ActionKind.Discard ? 1 : .4f);
@@ -252,21 +361,40 @@ internal sealed partial class NativeCaravanMenu
         }
         if (card is not null && move.Kind is FalloutCaravanSession.ActionKind.Number or FalloutCaravanSession.ActionKind.Modifier)
         {
-            var lane = move.Player * 3 + move.Caravan; landed = WithCard(_shown, lane, move, card!); var entries = landed[lane].Entries;
-            var entry = move.Kind == FalloutCaravanSession.ActionKind.Number ? entries.Count - 1 : move.Target; var row = entry - Beyond(entries.Count); var slot = Math.Min(Slots, 1 + entries[entry].Modifiers.Count);
-            Then(() => { Arrange(landed); if (row >= 0) _lanes[lane, row].Play($"Card{slot}_In"); }, .7f); Then(() => _seat.Sound("GAMECaravanAddToTrack"), .3f);
+            var lane = move.Player * 3 + move.Caravan;
+            landed = WithCard(_shown, lane, move, card!);
+            var entries = landed[lane].Entries;
+            var entry = move.Kind == FalloutCaravanSession.ActionKind.Number ? entries.Count - 1 : move.Target;
+            var row = entry - Beyond(entries.Count);
+            var slot = Math.Min(Slots, 1 + entries[entry].Modifiers.Count);
+            Then(() =>
+            {
+                Arrange(landed);
+                if (row >= 0) _lanes[lane, row].Play($"Card{slot}_In");
+            }, .7f);
+            Then(() => _seat.Sound("GAMECaravanAddToTrack"), .3f);
         }
         var stay = after.SelectMany(lane => lane.Entries).Select(entry => entry.Identity).ToHashSet();
         if (landed.Any(lane => lane.Entries.Any(entry => !stay.Contains(entry.Identity))))
             Then(() =>
             {
-                _left = 0; _seat.Sound("GAMECaravanRemoveCard");
+                _left = 0;
+                _seat.Sound("GAMECaravanRemoveCard");
                 for (var lane = 0; lane < 6; lane++)
                     for (var entry = Beyond(landed[lane].Entries.Count); entry < landed[lane].Entries.Count; entry++)
                         if (!stay.Contains(landed[lane].Entries[entry].Identity)) _leaving.Add((_lanes[lane, entry - Beyond(landed[lane].Entries.Count)].Pose, Point(0, lane < 3 ? -11.5f : 11.5f, 0)));
             }, .65f);
-        Then(() => { Arrange(after); ShowHand(0); ShowHand(1); }, .1f);
-        if (_session.Finished) { Then(() => { }, 1.2f); Then(ShowResult); }
+        Then(() =>
+        {
+            Arrange(after);
+            ShowHand(0);
+            ShowHand(1);
+        }, .1f);
+        if (_session.Finished)
+        {
+            Then(() => { }, 1.2f);
+            Then(ShowResult);
+        }
     }
 
     /// <summary>The caravans with one card more, before it has done what it does.</summary>
@@ -281,27 +409,37 @@ internal sealed partial class NativeCaravanMenu
     /// <summary>Lifts the card or the caravan that is chosen, and shows the card where it would be laid.</summary>
     private void PublishPieces()
     {
-        var turn = PlayersTurn; _marker.Pose.Visible = false; if (_stage != Stage.Play || Busy || _session.Match is null) return;
+        var turn = PlayersTurn;
+        _marker.Pose.Visible = false;
+        if (_stage != Stage.Play || Busy || _session.Match is null) return;
         var kind = _held[0].Count > 5 ? 1 : 0;
         for (var slot = 0; slot < _held[0].Count; slot++) HandCard(0, kind, slot).Position = _rest[slot] + (turn && slot == _card && _choice != Choice.Track ? Point(0, 1, .5f) : Vector3.Zero);
         for (var lane = 0; lane < 3; lane++) for (var row = 0; row < Rows; row++) _lanes[lane, row].Pose.Position = turn && _choice == Choice.Track && lane == _track ? Point(0, 0, 1.5f) : Vector3.Zero;
         if (!turn || _choice != Choice.Place || _spot is not { } spot || Chosen is not { } card || PlaceOf(spot.Move) is not { } at) return;
-        _marker.Pose.Visible = true; _marker.Pose.Transform = new(at.Basis, at.Origin + Point(0, 0, .4f)); Table.SetTexture(_marker.Meshes.First(), Pictures(card.Identity.Form).Face); Table.RefreshLighting();
+        _marker.Pose.Visible = true;
+        _marker.Pose.Transform = new(at.Basis, at.Origin + Point(0, 0, .4f));
+        Table.SetTexture(_marker.Meshes.First(), Pictures(card.Identity.Form).Face);
+        Table.RefreshLighting();
     }
 
     // What the mouse points at.
     private bool OverButton(Vector2 mouse) => GetChildren().OfType<NativeOwnedTileTarget>().Any(button => button.Visible && button.GetGlobalRect().HasPoint(mouse));
     private Vector3? OnTable(Vector2 mouse, float height)
     {
-        var from = Table.Camera.ProjectRayOrigin(mouse); var along = Table.Camera.ProjectRayNormal(mouse); return along.Y >= -.01f ? null : from + along * ((height - from.Y) / along.Y);
+        var from = Table.Camera.ProjectRayOrigin(mouse);
+        var along = Table.Camera.ProjectRayNormal(mouse);
+        return along.Y >= -.01f ? null : from + along * ((height - from.Y) / along.Y);
     }
     private T? Nearest<T>(Vector2 mouse, IEnumerable<T> all, Func<T, Vector3> where) where T : class
     {
-        T? nearest = null; var least = float.MaxValue;
+        T? nearest = null;
+        var least = float.MaxValue;
         foreach (var one in all)
         {
-            var place = where(one); if (OnTable(mouse, place.Y) is not { } at || MathF.Abs(at.X - place.X) > CardWide || MathF.Abs(at.Z - place.Z) > CardLong) continue;
-            var away = new Vector2(at.X - place.X, at.Z - place.Z).LengthSquared(); if (away < least) (nearest, least) = (one, away);
+            var place = where(one);
+            if (OnTable(mouse, place.Y) is not { } at || MathF.Abs(at.X - place.X) > CardWide || MathF.Abs(at.Z - place.Z) > CardLong) continue;
+            var away = new Vector2(at.X - place.X, at.Z - place.Z).LengthSquared();
+            if (away < least) (nearest, least) = (one, away);
         }
         return nearest;
     }

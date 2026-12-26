@@ -12,7 +12,9 @@ internal static class ClassicHexGrid
     internal static int Neighbor(int tile, int rotation)
     {
         if (tile is < 0 or >= Count || rotation is < 0 or >= 6) throw new ArgumentOutOfRangeException(nameof(tile));
-        var x = tile % Width; var y = tile / Width; var odd = (x & 1) != 0;
+        var x = tile % Width;
+        var y = tile / Width;
+        var odd = (x & 1) != 0;
         var (dx, dy) = rotation switch
         {
             0 => (-1, odd ? -1 : 0),
@@ -22,7 +24,8 @@ internal static class ClassicHexGrid
             4 => (1, odd ? -1 : 0),
             _ => (0, -1),
         };
-        x += dx; y += dy;
+        x += dx;
+        y += dy;
         return x is < 0 or >= Width || y is < 0 or >= Width ? -1 : y * Width + x;
     }
 
@@ -51,8 +54,15 @@ internal static class ClassicHexGrid
 
     internal static int Distance(int first, int second)
     {
-        static (int Q, int R) Axial(int tile) { var x = tile % Width; return (x, tile / Width - (x + (x & 1)) / 2); }
-        var a = Axial(first); var b = Axial(second); var q = a.Q - b.Q; var r = a.R - b.R;
+        static (int Q, int R) Axial(int tile)
+        {
+            var x = tile % Width;
+            return (x, tile / Width - (x + (x & 1)) / 2);
+        }
+        var a = Axial(first);
+        var b = Axial(second);
+        var q = a.Q - b.Q;
+        var r = a.R - b.R;
         return Math.Max(Math.Abs(q), Math.Max(Math.Abs(r), Math.Abs(q + r)));
     }
 
@@ -64,31 +74,44 @@ internal static class ClassicHexGrid
     internal static int[] Path(int start, int destination, Func<int, bool> canEnter)
     {
         if (!canEnter(start) || !canEnter(destination) || start == destination) return [];
-        var queue = new PriorityQueue<int, (int Score, int Order)>(); var order = 0;
+        var queue = new PriorityQueue<int, (int Score, int Order)>();
+        var order = 0;
         // One floor's worth of steps, reused from walk to walk. Zero is a hex nobody has reached.
-        var previous = ArrayPool<int>.Shared.Rent(Count); var costs = ArrayPool<int>.Shared.Rent(Count);
+        var previous = ArrayPool<int>.Shared.Rent(Count);
+        var costs = ArrayPool<int>.Shared.Rent(Count);
         try
         {
-            Array.Clear(costs, 0, Count); costs[start] = 1;
+            Array.Clear(costs, 0, Count);
+            costs[start] = 1;
             queue.Enqueue(start, (Distance(start, destination), order++));
             while (queue.TryDequeue(out var current, out _))
             {
                 if (current == destination)
                 {
                     var path = new List<int>();
-                    while (current != start) { path.Add(current); current = previous[current]; }
-                    path.Reverse(); return path.ToArray();
+                    while (current != start)
+                    {
+                        path.Add(current);
+                        current = previous[current];
+                    }
+                    path.Reverse();
+                    return path.ToArray();
                 }
                 foreach (var next in Neighbors(current))
                 {
                     var cost = costs[current] + 1;
                     if (costs[next] != 0 && costs[next] <= cost || !canEnter(next)) continue;
-                    costs[next] = cost; previous[next] = current;
+                    costs[next] = cost;
+                    previous[next] = current;
                     queue.Enqueue(next, (cost - 1 + Distance(next, destination), order++));
                 }
             }
             return [];
         }
-        finally { ArrayPool<int>.Shared.Return(previous); ArrayPool<int>.Shared.Return(costs); }
+        finally
+        {
+            ArrayPool<int>.Shared.Return(previous);
+            ArrayPool<int>.Shared.Return(costs);
+        }
     }
 }

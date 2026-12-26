@@ -60,7 +60,8 @@ public partial class RuntimeCoordinator
             () => _nativeLoadingScreens is not null || _nativeLoadingLayer is not null, _nativeQuestScripts!.Scripts.Sounds,
             controls: () => _nativeScriptStorage?.Controls);
         layer.AddChild(_nativeHudMessages);
-        layer.AddChild(_nativeSubtitles ?? throw new InvalidOperationException("Source subtitles were not prepared with the player.")); AddChild(layer);
+        layer.AddChild(_nativeSubtitles ?? throw new InvalidOperationException("Source subtitles were not prepared with the player."));
+        AddChild(layer);
         var stack = new Presentation.Ui.HexStackFan(RuntimeLiveContentSource.Current!.Game == RuntimeLiveContentSource.FalloutNewVegasGame);
         layer.AddChild(stack);
         _nativePlayer!.StackPicker = stack;
@@ -109,7 +110,11 @@ public partial class RuntimeCoordinator
 
     private void OpenNativePipBoy()
     {
-        if (_nativeXr is not null) { FocusNativeXrPipBoy(true); return; }
+        if (_nativeXr is not null)
+        {
+            FocusNativeXrPipBoy(true);
+            return;
+        }
         if (_nativePipBoyLayer is not null || _nativePlayer is not { ModalInput: false } player || _nativeDoorLoading) return;
         var driver = _nativeOpeningStageDriver!;
         var state = driver.PipBoy;
@@ -118,8 +123,13 @@ public partial class RuntimeCoordinator
         var menu = CreateNativePipBoyMenu(player);
         void Close()
         {
-            state.SetOpen(false); _nativePipBoyLayer?.QueueFree(); _nativePipBoyLayer = null; _nativePipBoy = null;
-            GetTree().Paused = wasPaused; player.SetModalInput(false); Input.MouseMode = Input.MouseModeEnum.Captured;
+            state.SetOpen(false);
+            _nativePipBoyLayer?.QueueFree();
+            _nativePipBoyLayer = null;
+            _nativePipBoy = null;
+            GetTree().Paused = wasPaused;
+            player.SetModalInput(false);
+            Input.MouseMode = Input.MouseModeEnum.Captured;
             SaveNativeInteraction();
         }
         try
@@ -131,11 +141,18 @@ public partial class RuntimeCoordinator
             _nativePipBoy = new(menu, FalloutInstallationSettings.Read(RuntimeLiveContentSource.Current!), arms, appearance.Female, NativeAmbient(_nativeActiveCell.Cell),
                 _configuration.Player.DesktopInput.PipBoy.Action, Close, worldCamera: player.Camera, worldUnits: player.UnitsToMeters);
             _nativePipBoyLayer = new CanvasLayer { Name = "NativePipBoyLayer", Layer = 100, ProcessMode = ProcessModeEnum.Always };
-            AddChild(_nativePipBoyLayer); _nativePipBoyLayer.AddChild(_nativePipBoy);
-            player.SetModalInput(true); Input.MouseMode = Input.MouseModeEnum.Visible; GetTree().Paused = true;
+            AddChild(_nativePipBoyLayer);
+            _nativePipBoyLayer.AddChild(_nativePipBoy);
+            player.SetModalInput(true);
+            Input.MouseMode = Input.MouseModeEnum.Visible;
+            GetTree().Paused = true;
             GD.Print("OPENNV_NATIVE_PIPBOY_OPEN source=live-device-menus-map-state");
         }
-        catch (Exception error) { Close(); GD.PushError($"OPENNV_NATIVE_PIPBOY_FAIL {error.Message}"); }
+        catch (Exception error)
+        {
+            Close();
+            GD.PushError($"OPENNV_NATIVE_PIPBOY_FAIL {error.Message}");
+        }
     }
     private NativeOwnedPipBoyMenu CreateNativePipBoyMenu(RuntimeNativePlayer player)
     {
@@ -256,7 +273,11 @@ public partial class RuntimeCoordinator
         var player = actor == _nativePluginStack!.RuntimeFormKey(0x14);
         if (player && type == "PROJ" && node is not null && RuntimeNativePlacedMine.Find(node) is { } mine)
         {
-            mine.Activate(_nativeInventory, amount => { _nativeOpeningStageDriver!.RewardExperience(amount); _nativeOpeningStageDriver.Tally("Mines Disarmed"); });
+            mine.Activate(_nativeInventory, amount =>
+            {
+                _nativeOpeningStageDriver!.RewardExperience(amount);
+                _nativeOpeningStageDriver.Tally("Mines Disarmed");
+            });
             SaveNativeInteraction();
             return;
         }
@@ -295,9 +316,25 @@ public partial class RuntimeCoordinator
             OpenNativeTerminal(reference);
             return;
         }
-        if (type == "ACTI" && world.ScriptFact(FalloutScriptFactKind.AshPile, reference.FormKey)?.Form is { } burnt) { OpenNativeInventory(burnt); return; }
-        if (type == "ACTI") { if (player) { _nativeOpeningStageDriver!.Drink(reference.Base); SaveNativeInteraction(); } return; }
-        if (type == "CONT" || type is "NPC_" or "CREA" && world.IsDead(reference.FormKey)) { OpenNativeInventory(reference.FormKey); return; }
+        if (type == "ACTI" && world.ScriptFact(FalloutScriptFactKind.AshPile, reference.FormKey)?.Form is { } burnt)
+        {
+            OpenNativeInventory(burnt);
+            return;
+        }
+        if (type == "ACTI")
+        {
+            if (player)
+            {
+                _nativeOpeningStageDriver!.Drink(reference.Base);
+                SaveNativeInteraction();
+            }
+            return;
+        }
+        if (type == "CONT" || type is "NPC_" or "CREA" && world.IsDead(reference.FormKey))
+        {
+            OpenNativeInventory(reference.FormKey);
+            return;
+        }
         var wronged = _nativeOpeningStageDriver!.StolenFrom(reference.FormKey);
         var taken = (reference.Base, world.PlacedStack(reference.FormKey).Count);
         world.Take(reference.FormKey, _nativeInventory, _nativeOpeningStageDriver!.PlayerLevel, _nativeGlobals);
@@ -311,8 +348,13 @@ public partial class RuntimeCoordinator
     {
         var driver = _nativeOpeningStageDriver;
         if (driver?.CanPickPocket(who) != true) return false;
-        if (driver.CaughtBefore(who) is { } refusal) { driver.Say(refusal); return true; }
-        OpenNativeInventory(who, pocket: true); return true;
+        if (driver.CaughtBefore(who) is { } refusal)
+        {
+            driver.Say(refusal);
+            return true;
+        }
+        OpenNativeInventory(who, pocket: true);
+        return true;
     }
 
     /// <summary>Opens what a chest, a body or a companion carries.</summary>
@@ -326,7 +368,8 @@ public partial class RuntimeCoordinator
             var title = record.Signature is "NPC_" or "CREA" && world.ActorDisplayName(holder) is { Length: > 0 } called ? called :
                 FalloutDialogueTopic.Text(record.ReadSubrecords().Single(field => field.Signature == "FULL").Data.Span);
             var wasPaused = GetTree().Paused;
-            var deeds = _nativeOpeningStageDriver; var wronged = record.Signature == "CONT" ? deeds.StolenFrom(holder) : null;
+            var deeds = _nativeOpeningStageDriver;
+            var wronged = record.Signature == "CONT" ? deeds.StolenFrom(holder) : null;
             void Move(int side, IReadOnlyList<FalloutInventoryTransfer> transfers)
             {
                 var playerReference = _nativePluginStack!.RuntimeFormKey(0x14);
@@ -339,21 +382,39 @@ public partial class RuntimeCoordinator
                 {
                     if (_nativeContainerLayer is null) return;
                     if (!pocket) world.Get(holder).Happen("OnClose", _nativePluginStack.RuntimeFormKey(0x14));
-                    _nativeContainerLayer.QueueFree(); _nativeContainerLayer = null;
+                    _nativeContainerLayer.QueueFree();
+                    _nativeContainerLayer = null;
                     _nativeContainerReference = null;
-                    GetTree().Paused = wasPaused; _nativePlayer!.SetModalInput(false);
-                    Input.MouseMode = Input.MouseModeEnum.Captured; SaveNativeInteraction();
+                    GetTree().Paused = wasPaused;
+                    _nativePlayer!.SetModalInput(false);
+                    Input.MouseMode = Input.MouseModeEnum.Captured;
+                    SaveNativeInteraction();
                 };
             var menu = new NativeOwnedContainerMenu(_nativePluginStack, _nativeInventory, inventory, title, () => shut(), () => { }, () => _nativePlayer!.InventoryBurden,
                 transferWithEvents: (side, transfers) =>
                 {
-                    if (!pocket) { Move(side, transfers); if (side == 1 && wronged is { } owner) deeds.Steal(owner, [.. transfers.Select(transfer => (transfer.Item, transfer.Count))]); return; }
+                    if (!pocket)
+                    {
+                        Move(side, transfers);
+                        if (side == 1 && wronged is { } owner) deeds.Steal(owner, [.. transfers.Select(transfer => (transfer.Item, transfer.Count))]);
+                        return;
+                    }
                     // One thing at a time, until somebody notices.
                     foreach (var transfer in transfers)
                     {
-                        if (!deeds.PicksPocket(holder, transfer.Item, transfer.Count)) { shut(); return; }
-                        if (side == 1) { Move(1, [transfer]); continue; }
-                        deeds.PlantOn(holder, transfer.Item); shut(); return;
+                        if (!deeds.PicksPocket(holder, transfer.Item, transfer.Count))
+                        {
+                            shut();
+                            return;
+                        }
+                        if (side == 1)
+                        {
+                            Move(1, [transfer]);
+                            continue;
+                        }
+                        deeds.PlantOn(holder, transfer.Item);
+                        shut();
+                        return;
                     }
                 })
             {
@@ -361,7 +422,8 @@ public partial class RuntimeCoordinator
                 // The game's files hold the line that this is written on, but not the words.
                 Warning = !pocket && record.Signature == "CONT" && world.LosesWhatIsKept(holder) ? "This container respawns and is unsafe to store your items." : null,
             };
-            _nativePlayer!.SetModalInput(true); Input.MouseMode = Input.MouseModeEnum.Visible;
+            _nativePlayer!.SetModalInput(true);
+            Input.MouseMode = Input.MouseModeEnum.Visible;
             _nativeContainerLayer = new CanvasLayer { Name = "NativeContainerLayer", Layer = 100, ProcessMode = ProcessModeEnum.Always };
             AddChild(_nativeContainerLayer);
             _nativeContainerLayer.AddChild(menu);
@@ -369,9 +431,11 @@ public partial class RuntimeCoordinator
             if (!pocket) world.Get(holder).Happen("OnOpen", _nativePluginStack.RuntimeFormKey(0x14));
             if (menu.Error is { } failure)
             {
-                _nativeContainerLayer.QueueFree(); _nativeContainerLayer = null;
+                _nativeContainerLayer.QueueFree();
+                _nativeContainerLayer = null;
                 _nativeContainerReference = null;
-                GetTree().Paused = wasPaused; _nativePlayer.SetModalInput(false);
+                GetTree().Paused = wasPaused;
+                _nativePlayer.SetModalInput(false);
                 Input.MouseMode = Input.MouseModeEnum.Captured;
                 throw new NotSupportedException(failure);
             }

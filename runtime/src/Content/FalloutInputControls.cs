@@ -61,18 +61,26 @@ internal sealed class FalloutInputControls(Func<string, string?> source, string?
         // xNVSE accepts both raw mouse bytes and the published 256-based codes.
         var scan = key >= 256 ? key - 256 : key;
         if (scan > byte.MaxValue) throw new InvalidDataException("Control binding is outside the byte-sized input domain.");
-        var previous = Load(); var next = previous.ToArray();
+        var previous = Load();
+        var next = previous.ToArray();
         var old = type == 0 ? previous[control].Keyboard : previous[control].Mouse;
         for (var index = 0; index < Count; index++)
             if ((type == 0 ? next[index].Keyboard : next[index].Mouse) == scan)
             {
-                next[index] = With(next[index], old, type); break;
+                next[index] = With(next[index], old, type);
+                break;
             }
         next[control] = With(next[control], (byte)scan, type);
         if (next.SequenceEqual(previous)) return;
-        _bindings = next; Revision++;
+        _bindings = next;
+        Revision++;
         try { Changed?.Invoke(); }
-        catch { _bindings = previous; Revision--; throw; }
+        catch
+        {
+            _bindings = previous;
+            Revision--;
+            throw;
+        }
         _dirty = true;
     }
 
@@ -89,7 +97,10 @@ internal sealed class FalloutInputControls(Func<string, string?> source, string?
             File.Move(temporary, path, true);
             _dirty = false;
         }
-        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+        }
     }
 
     private FalloutControlBinding[] Load()

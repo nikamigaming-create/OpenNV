@@ -55,7 +55,10 @@ internal sealed partial class ClassicPlayerController
         if (_talk is not null || Player.Moving || Player.Combat.Active != false) return;
         if (Player.Doors.Conversation is null && Player.TakeTalk() is { } caller)
         {
-            try { if (Player.Actors.Contains(caller)) Player.Actors.Talk(caller, called: true); else Player.Animations.UseOn(caller, 11); }
+            try
+            {
+                if (Player.Actors.Contains(caller)) Player.Actors.Talk(caller, called: true); else Player.Animations.UseOn(caller, 11);
+            }
             catch (Exception e) when (e is InvalidOperationException or InvalidDataException or NotSupportedException or IOException or OverflowException)
             { _world.ReportPresentationFailure($"Conversation {caller}: {e.Message}"); }
         }
@@ -99,7 +102,11 @@ internal sealed partial class ClassicPlayerController
 
     private (string, Action)[] Choices(ClassicConversation turn, ClassicSpokenReply reply, Action again)
     {
-        if (_reply + 1 < turn.Replies.Length) return [("Continue", () => { _reply++; ShowTurn(); })];
+        if (_reply + 1 < turn.Replies.Length) return [("Continue", () =>
+        {
+            _reply++;
+            ShowTurn();
+        })];
         List<(string, Action)> choices = [.. turn.Options.Select<ClassicResponse, (string, Action)>((option, index) => (option.Line.Text, () => Respond(turn, index)))];
         if (choices.Count == 0) choices.Add(("Continue", () => FinishResponse(turn, null)));
         else if (Player.Trades) choices.Add(("[Trade]", OpenTrade));

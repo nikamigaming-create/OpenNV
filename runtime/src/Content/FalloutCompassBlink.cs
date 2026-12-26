@@ -17,7 +17,8 @@ internal sealed record FalloutCompassBlinkSettings(int MinimumDistance, int Thre
         var value = new FalloutCompassBlinkSettings(Setting("MinDist"), Setting("ThresholdDist"), Setting("MaxDist"),
             Setting("FastestBlinkTime"), Setting("ThresholdBlinkTime"), Setting("SlowestBlinkTime"),
             Setting("ShortestPause"), Setting("ThresholdPause"), Setting("LongestPause"));
-        value.Validate(); return value;
+        value.Validate();
+        return value;
     }
     internal void Validate()
     {
@@ -64,10 +65,18 @@ internal sealed class FalloutCompassBlinkState(float alpha, int phase)
             3 => baseAlpha,
             _ => throw new InvalidDataException("Compass blink phase is unbound.")
         };
-        if (Alpha > maximumAlpha) { Alpha = maximumAlpha; Phase = 3; return; }
+        if (Alpha > maximumAlpha)
+        {
+            Alpha = maximumAlpha;
+            Phase = 3;
+            return;
+        }
         if (Alpha < 0)
         {
-            Alpha = 0; Phase = 0; PauseDeadlineMilliseconds = (float)((double)milliseconds + pause); return;
+            Alpha = 0;
+            Phase = 0;
+            PauseDeadlineMilliseconds = (float)((double)milliseconds + pause);
+            return;
         }
         if (milliseconds > (double)PauseDeadlineMilliseconds && Phase == 3) Phase = 1;
     }

@@ -14,14 +14,19 @@ internal static partial class RuntimeNativeNifMeshBuilder
     /// <summary>Every surface of a model that can be seen in its resting pose, without touching the scene.</summary>
     internal static List<FarSurface> FarSurfaces(FalloutNifFile source, float units)
     {
-        var state = new BuildState(source, units, null); var found = new List<FarSurface>();
+        var state = new BuildState(source, units, null);
+        var found = new List<FarSurface>();
         Transform3D Place(FalloutNifTransform value) => new(GamebryoCoordinate.ConvertBasis(value.RotationRowMajor, value.Scale, "NIF local transform"),
             GamebryoCoordinate.ConvertVector(new(value.Translation.X, value.Translation.Y, value.Translation.Z)) * units);
         void Visit(int index, Transform3D place, int depth, FarTurning? turning = null)
         {
             if (index < 0 || depth > 64) return;
             var block = source.Blocks[index];
-            if (block.TypeName is "NiTriShape" or "NiTriStrips" or "BSSegmentedTriShape") { Surface(source.ReadGeometry(index), place, depth, turning); return; }
+            if (block.TypeName is "NiTriShape" or "NiTriStrips" or "BSSegmentedTriShape")
+            {
+                Surface(source.ReadGeometry(index), place, depth, turning);
+                return;
+            }
             if (!block.TypeName.EndsWith("Node", StringComparison.Ordinal)) return;
             var node = source.ReadNode(index);
             if ((node.Flags & 1) != 0 || IsMarker(node.Name)) return;
@@ -36,8 +41,10 @@ internal static partial class RuntimeNativeNifMeshBuilder
         {
             if ((geometry.Flags & 1) != 0 || geometry.SkinInstance != -1 || geometry.Data < 0 || IsMarker(geometry.Name)) return;
             if (NativeNifFarLook.Of(source, [.. geometry.Properties.Where(index => index >= 0).Select(source.ReadObject)]) is not { } look || turning is not null && !look.Veils) return;
-            var data = source.ReadMeshData(geometry.Data); if (data.Vertices.Length == 0 || data.Triangles.Length == 0 || data.Normals.Length == 0 && !look.Bright) return;
-            var arrays = state.PreparedArrays(geometry, data, cache: false); var count = arrays.Vertices.Length;
+            var data = source.ReadMeshData(geometry.Data);
+            if (data.Vertices.Length == 0 || data.Triangles.Length == 0 || data.Normals.Length == 0 && !look.Bright) return;
+            var arrays = state.PreparedArrays(geometry, data, cache: false);
+            var count = arrays.Vertices.Length;
             if (arrays.Uv.Length != count && look.Picture.Length != 0) return;
             if (arrays.Tangents.Length == 0) look = look with { Relief = null };
             found.Add(new(Within(place, geometry.Transform, depth), arrays.Vertices, arrays.Normals.Length == count ? arrays.Normals : [.. Enumerable.Repeat(Vector3.Up, count)],

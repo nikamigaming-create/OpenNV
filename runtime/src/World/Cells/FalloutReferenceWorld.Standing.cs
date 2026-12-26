@@ -55,7 +55,8 @@ internal sealed partial class FalloutReferenceWorld
     /// <summary>Whose home or quarters a place is when strangers have no business there. Null where the player may go.</summary>
     internal FalloutReferenceOwnership? ClosedToPlayer(FalloutFormKey cell, Func<FalloutFormKey, double>? global = null)
     {
-        var record = records.GetEffective(cell); var data = record.ReadSubrecords().FirstOrDefault(field => field.Signature == "DATA").Data;
+        var record = records.GetEffective(cell);
+        var data = record.ReadSubrecords().FirstOrDefault(field => field.Signature == "DATA").Data;
         if (data.IsEmpty || (data.Span[0] & 1) == 0) return null;
         if (ScriptFact(FalloutScriptFactKind.CellPublic, cell) is { } told ? told.Number != 0 : (data.Span[0] & 0x20) != 0) return null;
         var held = LocalOwnership(AccessRecord(cell));
@@ -84,7 +85,8 @@ internal sealed partial class FalloutReferenceWorld
     internal bool Serves(FalloutFormKey who, FalloutFormKey? package)
     {
         if (package is not { } doing || !records.TryGetEffective(doing, out var plan) || plan.Signature != "PACK" || (FalloutPackageData.Read(plan).Flags & 1) == 0) return false;
-        var state = Get(who); var source = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(state.Base), (ushort)FalloutActorTemplateGroup.AiData, state.Templates);
+        var state = Get(who);
+        var source = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(state.Base), (ushort)FalloutActorTemplateGroup.AiData, state.Templates);
         return source.ReadSubrecords().FirstOrDefault(field => field.Signature == "AIDT").Data is { Length: >= 12 } data && BinaryPrimitives.ReadUInt32LittleEndian(data.Span[8..]) != 0;
     }
 }

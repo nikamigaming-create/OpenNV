@@ -53,8 +53,10 @@ internal partial class RuntimeNativeNpc
         Combat!.RetirePackageMotionNavigation(package.FormKey);
         if (world.Get(actor).PackageMotion is { } motion)
             world.Get(actor).PackageMotion = motion with { Travel = null };
-        _nativeMarkerTravel = null; _nativeMarkerTravelProgress = null;
-        _nativeMarkerTravelDestination = null; _nativeMarkerTravelRestored = false;
+        _nativeMarkerTravel = null;
+        _nativeMarkerTravelProgress = null;
+        _nativeMarkerTravelDestination = null;
+        _nativeMarkerTravelRestored = false;
         GD.Print($"OPENNV_NATIVE_FURNITURE_TRAVEL_HANDOFF reference={actor} package={package.FormKey} target={furniture} owner=physical-furniture-approach");
     }
 }

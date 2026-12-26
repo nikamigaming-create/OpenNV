@@ -60,9 +60,12 @@ internal sealed class OpenNvRigEngineControl : IParityRigEngineControl, IDisposa
                 switch (request.Operation)
                 {
                     case "checkpoint.save":
-                    case "checkpoint.load": await Checkpoint(request, evidence, cancellationToken); break;
-                    case "rig.prepare": await Prepare(request, evidence, cancellationToken); break;
-                    case "rig.action": await Action(request, evidence, cancellationToken); break;
+                    case "checkpoint.load": await Checkpoint(request, evidence, cancellationToken);
+                    break;
+                    case "rig.prepare": await Prepare(request, evidence, cancellationToken);
+                    break;
+                    case "rig.action": await Action(request, evidence, cancellationToken);
+                    break;
                     default: throw new NotSupportedException($"No OpenNV rig adapter operation {request.Operation}.");
                 }
                 result = Receipt(request, evidence);
@@ -111,7 +114,11 @@ internal sealed class OpenNvRigEngineControl : IParityRigEngineControl, IDisposa
 
     private async Task VerifySource(ParityRigRequest request, List<ParityRigEvidence> evidence, CancellationToken token, string lane = "source")
     {
-        if (_sourceVerified) { evidence.Add(Write(request, lane, _sourceObservation)); return; }
+        if (_sourceVerified)
+        {
+            evidence.Add(Write(request, lane, _sourceObservation));
+            return;
+        }
         var (_, source) = await Control(new { op = "rig.source" }, token);
         var actual = source.GetProperty("plugins").EnumerateArray().Select((plugin, index) =>
         {
@@ -121,7 +128,8 @@ internal sealed class OpenNvRigEngineControl : IParityRigEngineControl, IDisposa
         if (SourceStackHash(actual) != request.SourceStackHash)
             throw new InvalidDataException("Actual OpenNV ordered source stack differs from the rig catalog.");
         _sourceObservation = source;
-        evidence.Add(Write(request, lane, source)); _sourceVerified = true;
+        evidence.Add(Write(request, lane, source));
+        _sourceVerified = true;
     }
 
     private async Task Checkpoint(ParityRigRequest request, List<ParityRigEvidence> evidence, CancellationToken token)
@@ -143,20 +151,31 @@ internal sealed class OpenNvRigEngineControl : IParityRigEngineControl, IDisposa
                     throw new InvalidDataException("Checkpoint receipt belongs to another operation.");
                 if (checkpoint.TryGetProperty("disposition", out var disposition))
                 {
-                    if (disposition.GetString() == "pending") { await Task.Delay(25, token); continue; }
+                    if (disposition.GetString() == "pending")
+                    {
+                        await Task.Delay(25, token);
+                        continue;
+                    }
                     if (disposition.GetString() != "completed")
                     {
                         evidence.Add(Write(request, "checkpoint-failed", new { entered, receipt, checkpoint }));
                         throw new InvalidDataException("Shared checkpoint preparation failed: " + checkpoint.GetProperty("error").GetString());
                     }
                 }
-                if (state.GetProperty("checkpointTransitioning").GetBoolean()) { await Task.Delay(25, token); continue; }
+                if (state.GetProperty("checkpointTransitioning").GetBoolean())
+                {
+                    await Task.Delay(25, token);
+                    continue;
+                }
                 if (checkpoint.GetProperty("slot").GetProperty("id").GetString() != request.Checkpoint)
                     throw new InvalidDataException("Checkpoint committed another slot identity.");
                 if (request.Operation == "checkpoint.load" &&
                     (!state.TryGetProperty("checkpointRestored", out var restored) || restored.ValueKind != JsonValueKind.Object ||
                         restored.GetProperty("id").GetString() != request.Checkpoint))
-                { await Task.Delay(25, token); continue; }
+                {
+                    await Task.Delay(25, token);
+                    continue;
+                }
                 var path = checkpoint.GetProperty("slot").GetProperty("path").GetString()!;
                 if (!Path.IsPathFullyQualified(path) || !File.Exists(path)) throw new IOException("Confirmed rig checkpoint has no actual save file.");
                 if (request.Operation == "checkpoint.save") _saved.Add(request.Checkpoint!, path);
@@ -212,7 +231,8 @@ internal sealed class OpenNvRigEngineControl : IParityRigEngineControl, IDisposa
             if (state.GetProperty("disposition").GetString() == "prepared")
             {
                 ValidatePrepared(request, binding, state);
-                evidence.Add(Write(request, "camera", state)); return;
+                evidence.Add(Write(request, "camera", state));
+                return;
             }
             await Task.Delay(25, token);
         }
@@ -237,7 +257,8 @@ internal sealed class OpenNvRigEngineControl : IParityRigEngineControl, IDisposa
 
     private async Task Action(ParityRigRequest request, List<ParityRigEvidence> evidence, CancellationToken token)
     {
-        var binding = Binding(request); var action = request.Action ?? throw new ArgumentException("Rig has no action.");
+        var binding = Binding(request);
+        var action = request.Action ?? throw new ArgumentException("Rig has no action.");
         if (action.Operation is not ("observe" or "object.playgroup" or "actor.playidle"))
             throw new NotSupportedException("This adapter cannot yet prove the requested source activation/action completion.");
         if (action.Operation == "actor.playidle" && binding.IdleForm is null)
@@ -260,7 +281,12 @@ internal sealed class OpenNvRigEngineControl : IParityRigEngineControl, IDisposa
         if (admitted.GetProperty("disposition").GetString() != "admitted") throw new InvalidDataException("Rig action was not admitted by its actual owner.");
         var suffix = binding.PoseOperation == "actor.pose" ? ".pose.json" : ".object-pose.json";
         var path = Path.Combine(_channel.DirectoryPath, $"{capture:D10}{suffix}");
-        while (!File.Exists(path)) { token.ThrowIfCancellationRequested(); _ = _channel.ReadState(); await Task.Delay(25, token); }
+        while (!File.Exists(path))
+        {
+            token.ThrowIfCancellationRequested();
+            _ = _channel.ReadState();
+            await Task.Delay(25, token);
+        }
         var pose = RigFileCommandChannel.ReadJson(path, 64 * 1024 * 1024);
         evidence.Add(await Retain(request, "pose", path, pose.GetProperty("schema").GetString()!, token));
         var completedReason = binding.PoseOperation == "actor.pose" ? "completed" : "duration-complete";
@@ -282,7 +308,9 @@ internal sealed class OpenNvRigEngineControl : IParityRigEngineControl, IDisposa
         evidence.Add(Write(request, "camera", new { before, after, pairedCameraTransformJoin = "unverified; comparison reader owns the native join" }));
         var samples = pose.GetProperty("samples").EnumerateArray().Where(sample =>
             (sample.TryGetProperty("phase", out var phase) ? phase : sample.GetProperty("step")).GetString() == "post-draw").ToArray();
-        var first = samples[0]; var last = samples[^1]; var frequency = pose.GetProperty("monotonicFrequency").GetDouble();
+        var first = samples[0];
+        var last = samples[^1];
+        var frequency = pose.GetProperty("monotonicFrequency").GetDouble();
         var seconds = (last.GetProperty("ticks").GetInt64() - first.GetProperty("ticks").GetInt64()) / frequency;
         var fps = seconds > 0 ? (last.GetProperty("drawFrame").GetUInt64() - first.GetProperty("drawFrame").GetUInt64()) / seconds : 0;
         evidence.Add(Write(request, "performance", new
@@ -316,7 +344,12 @@ internal sealed class OpenNvRigEngineControl : IParityRigEngineControl, IDisposa
     {
         var (request, _) = await _channel.SendAsync(command, token);
         var path = Path.Combine(_channel.DirectoryPath, $"{request:D10}.rig.json");
-        while (!File.Exists(path)) { token.ThrowIfCancellationRequested(); _ = _channel.ReadState(); await Task.Delay(20, token); }
+        while (!File.Exists(path))
+        {
+            token.ThrowIfCancellationRequested();
+            _ = _channel.ReadState();
+            await Task.Delay(20, token);
+        }
         var artifact = RigFileCommandChannel.ReadJson(path, 4 * 1024 * 1024);
         if (artifact.GetProperty("request").GetInt64() != request) throw new InvalidDataException("Rig control artifact belongs to another request.");
         return (request, artifact.GetProperty("state").Clone());
@@ -329,7 +362,11 @@ internal sealed class OpenNvRigEngineControl : IParityRigEngineControl, IDisposa
     {
         var path = Path.Combine(_configuration.OutputDirectory, $"{request.Run:N}-{request.Request:N}-{lane}.json");
         var bytes = JsonSerializer.SerializeToUtf8Bytes(new { schema = "opennv-controlled-rig-observation/v1", request, lane, value }, Json);
-        using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read)) { stream.Write(bytes); stream.Flush(true); }
+        using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read))
+        {
+            stream.Write(bytes);
+            stream.Flush(true);
+        }
         return new(lane, path, "opennv-controlled-rig-observation/v1", Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant());
     }
 
@@ -341,14 +378,20 @@ internal sealed class OpenNvRigEngineControl : IParityRigEngineControl, IDisposa
         {
             using (var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read))
             using (var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read))
-            { await input.CopyToAsync(output, token); output.Flush(true); }
+            {
+                await input.CopyToAsync(output, token);
+                output.Flush(true);
+            }
             var hash = await HashFile(path, token);
             if (hash != await HashFile(source, token)) throw new IOException("Retained rig pose differs from its actual capture.");
             complete = true;
             File.Delete(source); // Keep one durable requested artifact, not duplicate captures.
             return new(lane, path, schema, hash);
         }
-        finally { if (!complete && File.Exists(path)) File.Delete(path); }
+        finally
+        {
+            if (!complete && File.Exists(path)) File.Delete(path);
+        }
     }
 
     private static async Task<string> HashFile(string path, CancellationToken token)
@@ -357,5 +400,9 @@ internal sealed class OpenNvRigEngineControl : IParityRigEngineControl, IDisposa
         return Convert.ToHexString(await SHA256.HashDataAsync(stream, token)).ToLowerInvariant();
     }
 
-    public void Dispose() { _channel.Dispose(); _serial.Dispose(); }
+    public void Dispose()
+    {
+        _channel.Dispose();
+        _serial.Dispose();
+    }
 }

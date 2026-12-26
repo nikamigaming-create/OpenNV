@@ -9,11 +9,24 @@ internal static class NvseNumericProbe
         var writes = new List<string>();
         var calls = 0;
         double Read(string name) => state.TryGetValue(name, out var value) ? value : throw new NotSupportedException(name);
-        void Write(string name, double value) { _ = Read(name); state[name] = value; writes.Add(name); }
+        void Write(string name, double value)
+        {
+            _ = Read(name);
+            state[name] = value;
+            writes.Add(name);
+        }
         FalloutScriptFunction? Function(string name) => name.ToLowerInvariant() switch
         {
-            "tick" => new([], _ => { ++calls; return 0.25; }),
-            "measure" => new([FalloutScriptArgumentKind.Number], args => { ++calls; return Math.Abs(args[0].Number); }),
+            "tick" => new([], _ =>
+            {
+                ++calls;
+                return 0.25;
+            }),
+            "measure" => new([FalloutScriptArgumentKind.Number], args =>
+            {
+                ++calls;
+                return Math.Abs(args[0].Number);
+            }),
             "invalid" => new([], _ => double.NaN),
             _ => null,
         };
@@ -38,7 +51,8 @@ internal static class NvseNumericProbe
         Require(FalloutGameModeProgram.Evaluate(FalloutGameModeProgram.Tokens("0 || -7"), Read) == 1,
             "NVSE rules changed vanilla boolean results.");
 
-        calls = 0; writes.Clear();
+        calls = 0;
+        writes.Clear();
         Require(Evaluate("1 || (timer := Tick)") == 1 && Evaluate("0 && (timer := Tick)") == 0 &&
             Evaluate("1 || missing") == 1 && Evaluate("0 && missing") == 0 && calls == 0 && writes.Count == 0,
             "Short-circuited expressions read, wrote or invoked inactive state.");
@@ -63,14 +77,19 @@ internal static class NvseNumericProbe
         Require(!FalloutGameModeProgram.WasRejectedByParser("Notify \"% & |\" ; other %= 1", 6) &&
             !FalloutGameModeProgram.WasRejectedByParser("other = 0b1 << 2", 6) &&
             !FalloutGameModeProgram.WasRejectedByParser("other %= 2", 7), "Integer migration admitted an unrelated missing owner.");
-        writes.Clear(); calls = 0;
+        writes.Clear();
+        calls = 0;
         foreach (var invalid in new[] { "result := 1 +", "2 := Tick", "result := (3 + 4",
             "result := 1e308 * 1e308 < 1", "result := Invalid", "result := \"text\"", "result := unknown",
             "result := 1 % 0.9", "result := 1 << 64", "result := 1 >> -1", "result := 1e100 & 1",
             "result := 0b102", "result := 0x100000000", "result := 0b", "result := \"3\" & 1" })
             Reject(() => Evaluate(invalid));
         Require(writes.Count == 0 && calls == 0, "An invalid expression committed state or ran a function before syntax validation.");
-        try { _ = Evaluate("result := 1 / 0"); throw new InvalidOperationException("Division by nothing gave a number."); }
+        try
+        {
+            _ = Evaluate("result := 1 / 0");
+            throw new InvalidOperationException("Division by nothing gave a number.");
+        }
         catch (FalloutScriptNoReferenceException) { }
         Require(writes.Count == 0, "Division by nothing wrote a value before its run ended.");
         foreach (var source in new[] { "charge = 1", "let charge := 1", "charge += 1", "charge /= 2" })
@@ -91,7 +110,11 @@ internal static class NvseNumericProbe
         FalloutScriptFunction UserFunction(string command, string name)
         {
             owners.Add(command + ":" + name);
-            return new([], _ => { invocations++; return 7; });
+            return new([], _ =>
+            {
+                invocations++;
+                return 7;
+            });
         }
         foreach (var command in new[] { "call", "Receiver.CALL", "Receiver..cAlL" })
             Require(FalloutNvseNumericExpression.EvaluateValue([command, "FunctionIdentity"], values,
@@ -119,7 +142,11 @@ internal static class NvseNumericProbe
             FalloutScriptFunction CurrentUser(string command, string name)
             {
                 Require(command == "Receiver.CALL" && name == "SourceFunction", "Program changed its current user-function identity.");
-                return new([], _ => { userFrames.Add(currentFrame); return currentFrame * 10; });
+                return new([], _ =>
+                {
+                    userFrames.Add(currentFrame);
+                    return currentFrame * 10;
+                });
             }
             reusable.Execute(name => locals[name].Number, (name, value) => locals[name] = value,
                 (command, arguments) =>
@@ -168,19 +195,33 @@ internal static class NvseNumericProbe
             $"commandBuffersIndependent=true warmedOperands=2048 copiedTailBytes={copiedBytes} offsetBytes={offsetBytes} numericInvokeBytes={invocationBytes}");
     }
 
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
 
     private static void OperandValueContracts()
     {
         var events = new List<string>();
         double current = 3;
-        var context = new FalloutScriptValueContext(name => { events.Add("read:" + name); return current; },
-            (name, value) => { events.Add("write:" + name); current = value.Number; });
+        var context = new FalloutScriptValueContext(name =>
+        {
+            events.Add("read:" + name);
+            return current;
+        },
+            (name, value) =>
+            {
+                events.Add("write:" + name);
+                current = value.Number;
+            });
         FalloutScriptFunction? Function(string name)
         {
             events.Add("resolve:" + name);
             return name == "Effect" ? new([FalloutScriptArgumentKind.Number], arguments =>
-            { events.Add("invoke:Effect"); return arguments[0].Number * 10; }) : null;
+            {
+                events.Add("invoke:Effect");
+                return arguments[0].Number * 10;
+            }) : null;
         }
         var deferred = FalloutNvseNumericExpression.ReadOperand(["(", "value", "+", "2", ")", "Effect"], context, Function);
         Require(deferred.Count == 5 && events.SequenceEqual(["resolve:value"]),

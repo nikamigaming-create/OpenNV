@@ -10,7 +10,8 @@ internal static class FalloutFollowContinuation
     internal static float[]? CompletedTravelTarget(FalloutActorPackageAssignment? assignment, FalloutActorPackageMotion? motion)
     {
         if (assignment is not { Done: true } || motion?.Travel is not { Complete: true }) return null;
-        assignment.Validate(); motion.Validate();
+        assignment.Validate();
+        motion.Validate();
         if (assignment.Package != motion.Package || !assignment.Sha256.Equals(motion.PackageSha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Retained Follow target has conflicting process and motion ownership.");
         if (motion.Travel.RoutePending || motion.Travel.RouteFailure is not null || motion.Travel.PortalArrival is not null ||

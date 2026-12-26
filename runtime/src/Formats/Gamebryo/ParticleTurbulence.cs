@@ -11,20 +11,29 @@ internal sealed class ParticleTurbulence(int seed)
 
     internal float At(float x, float y, float z)
     {
-        var sum = 0f; var weight = 1f; var total = 0f; var scale = Frequency;
+        var sum = 0f;
+        var weight = 1f;
+        var total = 0f;
+        var scale = Frequency;
         for (var octave = 0; octave < Octaves; octave++)
         {
             sum += weight * Smooth(x * scale, y * scale, z * scale, seed + octave);
-            total += weight; weight *= .5f; scale *= 2;
+            total += weight;
+            weight *= .5f;
+            scale *= 2;
         }
         return sum / total;
     }
 
     private static float Smooth(float x, float y, float z, int seed)
     {
-        var floorX = MathF.Floor(x); var floorY = MathF.Floor(y); var floorZ = MathF.Floor(z);
+        var floorX = MathF.Floor(x);
+        var floorY = MathF.Floor(y);
+        var floorZ = MathF.Floor(z);
         int cellX = (int)floorX, cellY = (int)floorY, cellZ = (int)floorZ;
-        x -= floorX; y -= floorY; z -= floorZ;
+        x -= floorX;
+        y -= floorY;
+        z -= floorZ;
         float u = Fade(x), v = Fade(y), w = Fade(z);
         return Mathf.Lerp(
             Mathf.Lerp(Mathf.Lerp(Corner(cellX, cellY, cellZ, x, y, z, seed), Corner(cellX + 1, cellY, cellZ, x - 1, y, z, seed), u),

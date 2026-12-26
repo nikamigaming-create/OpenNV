@@ -98,11 +98,15 @@ internal sealed partial class NativeOwnedHudMessages : Control
         XElement QuestTemplate(string name)
         {
             var tile = new XElement(_quest.Elements("template").Single(element => (string?)element.Attribute("name") == name).Elements().Single());
-            stages.Add(tile); return tile;
+            stages.Add(tile);
+            return tile;
         }
-        _checkbox = QuestTemplate("template_checkbox"); _filledCheckbox = QuestTemplate("template_filled_checkbox");
-        _objective = new XElement(_text); stages.Add(_objective);
-        _questTitle = new XElement(_text); _quest.Add(_questTitle);
+        _checkbox = QuestTemplate("template_checkbox");
+        _filledCheckbox = QuestTemplate("template_filled_checkbox");
+        _objective = new XElement(_text);
+        stages.Add(_objective);
+        _questTitle = new XElement(_text);
+        _quest.Add(_questTitle);
         foreach (var template in _quest.Elements("template").ToArray()) template.Remove();
         InitializeDiscoveryTiles();
         _tiles = new(menu);
@@ -122,8 +126,10 @@ internal sealed partial class NativeOwnedHudMessages : Control
         _tiles.Bind(_quest, "visible", 0);
         foreach (var tile in new[] { _objective, _questTitle })
         {
-            _tiles.Bind(tile, "visible", 1); _tiles.Bind(tile, "alpha", 255);
-            _tiles.Bind(tile, "x", 0); _tiles.Bind(tile, "y", 0);
+            _tiles.Bind(tile, "visible", 1);
+            _tiles.Bind(tile, "alpha", 255);
+            _tiles.Bind(tile, "x", 0);
+            _tiles.Bind(tile, "y", 0);
             _tiles.Bind(tile, "wrapwidth", _tiles.Number(_quest, "width"));
         }
         foreach (var tile in new[] { _checkbox, _filledCheckbox }) _tiles.Bind(tile, "alpha", 255);
@@ -174,10 +180,12 @@ internal sealed partial class NativeOwnedHudMessages : Control
             {
                 _displayedControlOwner = controls;
                 _controlRevision = controls?.Revision ?? -1;
-                _resolved.Clear(); _displayed = 0;
+                _resolved.Clear();
+                _displayed = 0;
             }
             _queue.Advance(delta, value => Resolve(value).Seconds);
-            AdvanceCount++; AdvancedSeconds += delta;
+            AdvanceCount++;
+            AdvancedSeconds += delta;
             var current = _queue.Current;
             var objective = IsObjective(current?.Event);
             var discovery = current?.Event.Kind == FalloutHudEventKind.LocationDiscovered;
@@ -187,7 +195,8 @@ internal sealed partial class NativeOwnedHudMessages : Control
                 var elapsed = _queue.Elapsed;
                 var alpha = elapsed < _questFadeIn ? elapsed / _questFadeIn :
                     elapsed < _questFadeIn + _questHold ? 1 : 1 - (elapsed - _questFadeIn - _questHold) / _questFadeOut;
-                _tiles.Bind(_quest, "alpha", (float)(255 * Math.Clamp(alpha, 0, 1))); QueueRedraw();
+                _tiles.Bind(_quest, "alpha", (float)(255 * Math.Clamp(alpha, 0, 1)));
+                QueueRedraw();
             }
             if ((current?.Ordinal ?? 0) == _displayed) return;
             _displayed = current?.Ordinal ?? 0;
@@ -364,12 +373,21 @@ internal sealed partial class NativeOwnedHudMessages : Control
     private static bool IsObjective(FalloutHudEvent? value) => value?.Kind is FalloutHudEventKind.ObjectiveDisplayed or FalloutHudEventKind.ObjectiveCompleted;
     private static string Format(string format, IReadOnlyList<string> arguments)
     {
-        var result = new StringBuilder(); var argument = 0;
+        var result = new StringBuilder();
+        var argument = 0;
         for (var index = 0; index < format.Length; index++)
         {
-            if (format[index] != '%') { result.Append(format[index]); continue; }
+            if (format[index] != '%')
+            {
+                result.Append(format[index]);
+                continue;
+            }
             if (++index == format.Length) throw new InvalidDataException("HUD format is incomplete.");
-            if (format[index] == '%') { result.Append('%'); continue; }
+            if (format[index] == '%')
+            {
+                result.Append('%');
+                continue;
+            }
             if (format[index] is not ('s' or 'i' or 'd') || argument == arguments.Count)
                 throw new NotSupportedException("HUD format has an unbound conversion.");
             result.Append(arguments[argument++]);

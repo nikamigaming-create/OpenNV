@@ -33,10 +33,18 @@ internal sealed partial class NativeOwnedPipBoyMenu
         if (InventoryHardcore?.Invoke() != true)
         {
             foreach (var (button, _, _, _, _) in Wants) Hide($"stats_{button}_button");
-            if (_statusMode > 2) { _statusMode = 0; Bind("stats_status_container", "user0", 0); }
+            if (_statusMode > 2)
+            {
+                _statusMode = 0;
+                Bind("stats_status_container", "user0", 0);
+            }
             return;
         }
-        foreach (var (index, want) in Wants.Index()) Target(Tile($"stats_{want.Button}_button"), want.Button, () => { _statusMode = 3 + index; Refresh(); });
+        foreach (var (index, want) in Wants.Index()) Target(Tile($"stats_{want.Button}_button"), want.Button, () =>
+        {
+            _statusMode = 3 + index;
+            Refresh();
+        });
     }
 
     private void BindWantPanel()
@@ -45,7 +53,8 @@ internal sealed partial class NativeOwnedPipBoyMenu
         var (_, kind, setting, label, page) = Wants[_statusMode - 3];
         var level = _statusMode switch { 3 => needs.Dehydration, 4 => needs.Hunger, _ => needs.SleepDeprivation };
         var maximum = FalloutBodilyStage.Last(_records, kind)?.Threshold is { } last and > 0 ? (float)last : throw new NotSupportedException("The scale of a bodily need has no end.");
-        Bind("StatsMenu", $"user{_statusMode + 8}", Math.Min(maximum, FalloutBodilyStage.DisplayRads(level))); Bind("StatsMenu", "user2", maximum);
+        Bind("StatsMenu", $"user{_statusMode + 8}", Math.Min(maximum, FalloutBodilyStage.DisplayRads(level)));
+        Bind("StatsMenu", "user2", maximum);
         _tiles.BindText(_tiles.Root, label, Setting(setting));
         BindStageEffects(page, FalloutBodilyStage.At(_records, kind, level)?.Spell);
     }
@@ -54,11 +63,17 @@ internal sealed partial class NativeOwnedPipBoyMenu
     private void BindStageEffects(string page, FalloutFormKey? spell)
     {
         if (spell is not { } source || (EffectsAtWork?.Invoke() ?? []).FirstOrDefault(effect => effect.Source == source) is not { } state) return;
-        var bracket = Tile($"stats_{page}_effects_bracket"); _tiles.Bind(bracket, "visible", 1);
+        var bracket = Tile($"stats_{page}_effects_bracket");
+        _tiles.Bind(bracket, "visible", 1);
         foreach (var (index, work) in state.Works.Where(work => work.Amount != 0).Select(work => (Name: FalloutEffectWords.Value(_records, work.Value), work.Amount)).Where(work => work.Name is not null).Take(6).Index())
         {
-            var tile = new System.Xml.Linq.XElement(_templates["stats_rad_effects_template"]); tile.SetAttributeValue("name", "StageEffect" + index); bracket.Add(tile);
-            _tiles.Bind(tile, "listindex", index); _tiles.Text[tile] = FalloutEffectWords.Amount(work.Amount); _tiles.BindText(tile, "string", FalloutEffectWords.Amount(work.Amount)); _tiles.BindText(tile, "user1", work.Name!);
+            var tile = new System.Xml.Linq.XElement(_templates["stats_rad_effects_template"]);
+            tile.SetAttributeValue("name", "StageEffect" + index);
+            bracket.Add(tile);
+            _tiles.Bind(tile, "listindex", index);
+            _tiles.Text[tile] = FalloutEffectWords.Amount(work.Amount);
+            _tiles.BindText(tile, "string", FalloutEffectWords.Amount(work.Amount));
+            _tiles.BindText(tile, "user1", work.Name!);
         }
     }
 
@@ -67,19 +82,35 @@ internal sealed partial class NativeOwnedPipBoyMenu
         var effects = (EffectsAtWork ?? throw new NotSupportedException("The page of effects has no owner."))()
             .Select(effect => (effect.Name, Line: FalloutEffectWords.Line(effect.Works, value => FalloutEffectWords.Value(_records, value)))).Where(effect => effect.Line.Length != 0).ToArray();
         Bind("stats_no_effects", "visible", effects.Length == 0 ? 1 : 0);
-        var list = Tile("stats_effects_container"); var available = _tiles.Number(list, "height"); if (available <= 0) _tiles.Bind(list, "height", available = 480);
-        _offset = Math.Clamp(_offset, 0, Math.Max(0, effects.Length - 1)); _tiles.Bind(list, "_highlight_y", -100);
-        var y = 0f; var shown = 0;
+        var list = Tile("stats_effects_container");
+        var available = _tiles.Number(list, "height");
+        if (available <= 0) _tiles.Bind(list, "height", available = 480);
+        _offset = Math.Clamp(_offset, 0, Math.Max(0, effects.Length - 1));
+        _tiles.Bind(list, "_highlight_y", -100);
+        var y = 0f;
+        var shown = 0;
         foreach (var (name, line) in effects.Skip(_offset))
         {
-            var tile = new System.Xml.Linq.XElement(_templates["stats_effects_template"]); tile.SetAttributeValue("name", "EffectRow" + shown); list.Add(tile);
-            _tiles.BindText(tile, "user0", name); _tiles.BindText(tile, "user1", line); _tiles.Bind(tile, "listindex", shown);
+            var tile = new System.Xml.Linq.XElement(_templates["stats_effects_template"]);
+            tile.SetAttributeValue("name", "EffectRow" + shown);
+            list.Add(tile);
+            _tiles.BindText(tile, "user0", name);
+            _tiles.BindText(tile, "user1", line);
+            _tiles.Bind(tile, "listindex", shown);
             var texts = tile.Descendants("text").ToArray();
             // The names stand in a column of three hundred, and what they do in the rest of the line.
             foreach (var (text, width) in texts.Zip([285f, _tiles.Number(list, "width") - 360])) text.SetElementValue("wrapwidth", width);
             var height = Math.Max(56, texts.Max(text => _tiles.Number(text, "height")) + 28);
-            if (y > 0 && y + height > available) { tile.Remove(); break; }
-            _tiles.Bind(tile, "height", height); _tiles.Bind(tile, "_y", y); _tiles.Bind(tile, "y", y); y += height; shown++;
+            if (y > 0 && y + height > available)
+            {
+                tile.Remove();
+                break;
+            }
+            _tiles.Bind(tile, "height", height);
+            _tiles.Bind(tile, "_y", y);
+            _tiles.Bind(tile, "y", y);
+            y += height;
+            shown++;
         }
         BindListNavigation(list, effects.Length, shown);
     }

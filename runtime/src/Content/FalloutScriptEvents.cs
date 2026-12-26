@@ -68,7 +68,11 @@ internal sealed class FalloutScriptEvents
     internal void SetMainLoop(FalloutFormKey script, FalloutFormKey caller, bool register, int delay = 1, int modes = 3)
     {
         var key = (script, caller);
-        if (!register) { _mainLoop.Remove(key); return; }
+        if (!register)
+        {
+            _mainLoop.Remove(key);
+            return;
+        }
         if (delay < 1 || (modes & ~11) != 0 || (modes & 3) == 0)
             throw new NotSupportedException("Main-loop callback delay or mode flags are invalid or unbound.");
         _mainLoop[key] = new(script, caller, delay, modes);
@@ -87,7 +91,11 @@ internal sealed class FalloutScriptEvents
         _keys[(script, key.Value, down)] = new(script, player, 1, 3);
     }
 
-    internal bool IsKeyPressed(int key) { ValidateKey(key); return Input.IsPressed((uint)key); }
+    internal bool IsKeyPressed(int key)
+    {
+        ValidateKey(key);
+        return Input.IsPressed((uint)key);
+    }
 
     internal void ObserveSavePausedKey(int key, bool down)
     {
@@ -146,7 +154,8 @@ internal sealed class FalloutScriptEvents
     internal void Advance(double seconds, bool gameMode, FalloutUserFunctionInvoker invoke)
     {
         if (!double.IsFinite(seconds) || seconds < 0) throw new ArgumentOutOfRangeException(nameof(seconds));
-        Handlers.Watch?.Invoke(); Handlers.Drain(invoke, seconds);
+        Handlers.Watch?.Invoke();
+        Handlers.Drain(invoke, seconds);
         foreach (var pair in _mainLoop.ToArray())
         {
             var callback = pair.Value;
@@ -161,7 +170,11 @@ internal sealed class FalloutScriptEvents
     private static void Invoke(Callback callback, IReadOnlyList<double> arguments, double seconds, FalloutUserFunctionInvoker invoke)
     {
         if (callback.Error is not null) return;
-        try { _ = invoke(callback.Script, callback.Caller, arguments, seconds); ++callback.Executions; }
+        try
+        {
+            _ = invoke(callback.Script, callback.Caller, arguments, seconds);
+            ++callback.Executions;
+        }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or KeyNotFoundException or OverflowException)
         { callback.Error = error.Message; }
     }

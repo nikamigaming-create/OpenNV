@@ -33,15 +33,17 @@ internal static class ClassicStagedFilms
 {
     /// <summary>The films of a campaign that have a scene.</summary>
     internal static IReadOnlyList<string> Names(string campaign) => campaign == "fallout-1"
-        ? ["walkm", "walkw", "ovrintro", "ovrrun", "boil1", "boil2", "boil3", "cathexp"]
-        : ["timeout", "elder", "artimer1", "artimer2", "artimer3", "artimer4", "afailed", "vsuit"];
+        ? ["walkm", "walkw", "ovrintro", "ovrrun", "dipedv", "vexpld", "boil1", "boil2", "boil3", "cathexp"]
+        : ["timeout", "elder", "artimer1", "artimer2", "artimer3", "artimer4", "afailed", "tanker", "derrick", "vsuit"];
 
     /// <summary>The scene for a film, or nothing where there is none yet or the open land it needs is switched off.</summary>
     internal static ClassicStagedFilm? Open(string campaign, string film, ClassicFilmSet set) => (campaign, film) switch
     {
-        ("fallout-1", "walkm" or "walkw") when set.Country() is { } country => new ClassicWalkFilm(set, country, female: film == "walkw"),
+        ("fallout-1", "walkm" or "walkw") => new ClassicWalkFilm(set, female: film == "walkw"),
         ("fallout-1", "ovrintro") => new ClassicOverseerFilm(set),
         ("fallout-1", "ovrrun") => new ClassicOverrunFilm(set),
+        ("fallout-1", "dipedv") => new ClassicVatFilm(set),
+        ("fallout-1", "vexpld") => new ClassicVatBlastFilm(set),
         ("fallout-1", "boil1") => new ClassicWaterFilm(set, left: 1),
         ("fallout-1", "boil2") => new ClassicWaterFilm(set, left: .56f),
         ("fallout-1", "boil3") => new ClassicWaterFilm(set, left: 0),
@@ -53,6 +55,8 @@ internal static class ClassicStagedFilms
         ("fallout-2", "artimer3") => new ClassicDreamFilm(set, 11.5f, need: .67f),
         ("fallout-2", "artimer4") => new ClassicDreamFilm(set, 24.1f, need: 1),
         ("fallout-2", "afailed") => new ClassicDreamFilm(set, 10.7f, need: 1),
+        ("fallout-2", "tanker") => new ClassicTankerFilm(set),
+        ("fallout-2", "derrick") => new ClassicRigFilm(set),
         ("fallout-2", "vsuit") => new ClassicSuitFilm(set),
         _ => null,
     };

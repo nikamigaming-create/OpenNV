@@ -56,18 +56,24 @@ internal static partial class RuntimeNativeNifMeshBuilder
                     rendered.SetMeta("opennv_nif_skin_vertex_map", partition.VertexMap.Select(value => (int)value).ToArray());
                     result.AddChild(rendered);
                     if (morph is not null) morphMeshes.Add(rendered);
-                    SurfaceCount++; VertexCount += partition.VertexMap.Length;
+                    SurfaceCount++;
+                    VertexCount += partition.VertexMap.Length;
                     TriangleCount += arrays[(int)Mesh.ArrayType.Index].AsInt32Array().Length / 3;
                 }
                 _nodes.Add(geometry.Block.Index, result);
                 if (morph is not null) RegisterGeometryMorph(geometry, morph, morphMeshes.ToArray());
                 _embeddedSkins.Add((skeleton, instance));
                 PreserveExtraDataMetadata(result, geometry.ExtraData);
-                PreserveCollisionMetadata(result, collision); AddCollision(result, collision);
+                PreserveCollisionMetadata(result, collision);
+                AddCollision(result, collision);
                 NodeCount++;
                 return result;
             }
-            catch { result.Free(); throw; }
+            catch
+            {
+                result.Free();
+                throw;
+            }
         }
 
         internal void BindEmbeddedSkins()

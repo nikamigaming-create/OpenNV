@@ -18,7 +18,13 @@ internal sealed class NativeDdsTextureCache(long budgetBytes, int maximumEntries
     private const long MillisecondsUnused = 5000;
     private bool _retired;
 
-    internal object State { get { lock (_gate) return new { bytes = _bytes, budgetBytes, entries = _entries.Count, hits = _hits, misses = _misses, leaving = _leaving.Count, retired = _retired }; } }
+    internal object State
+    {
+        get
+        {
+            lock (_gate) return new { bytes = _bytes, budgetBytes, entries = _entries.Count, hits = _hits, misses = _misses, leaving = _leaving.Count, retired = _retired };
+        }
+    }
 
     internal Texture2D Get(Key key, byte[] payload, Func<(Texture2D Texture, long Bytes)> create)
     {
@@ -31,24 +37,31 @@ internal sealed class NativeDdsTextureCache(long budgetBytes, int maximumEntries
                 if (found.Value.Payload.TryGetTarget(out var prior) && ReferenceEquals(prior, payload) &&
                     GodotObject.IsInstanceValid(found.Value.Texture))
                 {
-                    ++_hits; _lru.Remove(found); _lru.AddLast(found); return found.Value.Texture;
+                    ++_hits;
+                    _lru.Remove(found);
+                    _lru.AddLast(found);
+                    return found.Value.Texture;
                 }
                 Remove(found);
             }
-            ++_misses; LetGo();
+            ++_misses;
+            LetGo();
             var (texture, bytes) = create();
             if (bytes <= 0) throw new InvalidDataException("Texture cache requires its complete uploaded data extent.");
             if (bytes > budgetBytes) return texture;
             while ((_bytes + bytes > budgetBytes || _entries.Count >= maximumEntries) && _lru.First is { } oldest) Remove(oldest);
             var entry = new Entry(key, new(payload), NativeShare.Share(texture), bytes);
-            _entries.Add(key, _lru.AddLast(entry)); _bytes += bytes;
+            _entries.Add(key, _lru.AddLast(entry));
+            _bytes += bytes;
             return texture;
         }
     }
 
     private void Remove(LinkedListNode<Entry> entry)
     {
-        _entries.Remove(entry.Value.Key); _lru.Remove(entry); _bytes -= entry.Value.Bytes;
+        _entries.Remove(entry.Value.Key);
+        _lru.Remove(entry);
+        _bytes -= entry.Value.Bytes;
         _leaving.Enqueue((entry.Value.Texture, 0));
     }
 
@@ -58,10 +71,15 @@ internal sealed class NativeDdsTextureCache(long budgetBytes, int maximumEntries
     {
         for (var turn = Math.Min(LookedOver, _leaving.Count); turn > 0; turn--)
         {
-            var (texture, unused) = _leaving.Dequeue(); var now = System.Environment.TickCount64;
+            var (texture, unused) = _leaving.Dequeue();
+            var now = System.Environment.TickCount64;
             if (!NativeShare.IsUnused(texture)) unused = 0;
             else if (unused == 0) unused = now;
-            else if (now - unused > MillisecondsUnused) { NativeShare.TakeBack(texture); continue; }
+            else if (now - unused > MillisecondsUnused)
+            {
+                NativeShare.TakeBack(texture);
+                continue;
+            }
             _leaving.Enqueue((texture, unused));
         }
     }
@@ -73,7 +91,10 @@ internal sealed class NativeDdsTextureCache(long budgetBytes, int maximumEntries
             _retired = true;
             foreach (var texture in _lru.Select(entry => entry.Texture).Concat(_leaving.Select(left => left.Texture)))
                 NativeShare.TakeBack(texture);
-            _entries.Clear(); _lru.Clear(); _leaving.Clear(); _bytes = 0;
+            _entries.Clear();
+            _lru.Clear();
+            _leaving.Clear();
+            _bytes = 0;
         }
     }
 }

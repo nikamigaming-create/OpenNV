@@ -16,7 +16,8 @@ internal sealed class RingWatch
     internal void Look()
     {
         var now = NativeExteriorDetailBlend.NearestChange;
-        _frames++; if (Math.Abs(now - _last) > .05f) _moved++;
+        _frames++;
+        if (Math.Abs(now - _last) > .05f) _moved++;
         (_least, _most, _last) = (Math.Min(_least, now), Math.Max(_most, now), now);
     }
 

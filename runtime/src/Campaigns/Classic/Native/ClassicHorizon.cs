@@ -98,16 +98,24 @@ internal static class ClassicHorizon
 
     internal static Sky Sky()
     {
-        var air = NativeHold.Keep(new ShaderMaterial { Shader = SkyProgram }); air.SetShaderParameter("atmosphere", ClassicSurfaceField.Field);
+        var air = NativeHold.Keep(new ShaderMaterial { Shader = SkyProgram });
+        air.SetShaderParameter("atmosphere", ClassicSurfaceField.Field);
         return NativeHold.Keep(new Sky { SkyMaterial = air, ProcessMode = Godot.Sky.ProcessModeEnum.Quality });
     }
 
     // The land right behind the map is of the same soil as the map.
     internal static Vector3 Soil(ImageTexture ground)
     {
-        using var tint = ground.GetImage(); if (tint is null || tint.IsEmpty()) return new(.12f, .09f, .06f);
-        tint.ClearMipmaps(); tint.Resize(8, 8, Image.Interpolation.Lanczos);
-        var soil = Vector3.Zero; for (var x = 0; x < 8; x++) for (var y = 0; y < 8; y++) { var color = tint.GetPixel(x, y).SrgbToLinear(); soil += new Vector3(color.R, color.G, color.B) / 64; }
+        using var tint = ground.GetImage();
+        if (tint is null || tint.IsEmpty()) return new(.12f, .09f, .06f);
+        tint.ClearMipmaps();
+        tint.Resize(8, 8, Image.Interpolation.Lanczos);
+        var soil = Vector3.Zero;
+        for (var x = 0; x < 8; x++) for (var y = 0; y < 8; y++)
+        {
+            var color = tint.GetPixel(x, y).SrgbToLinear();
+            soil += new Vector3(color.R, color.G, color.B) / 64;
+        }
         return soil;
     }
 
@@ -120,11 +128,21 @@ internal static class ClassicHorizon
         environment.Sky = Sky();
         var material = NativeHold.Keep(new ShaderMaterial { Shader = RidgeProgram });
         material.SetShaderParameter("strata", rock.AlbedoTexture);
-        if (shafts is { Count: > 0 }) { material.SetShaderParameter("shaft", Enumerable.Range(0, 8).Select(index => index < shafts.Count ? shafts[index] : default).ToArray()); material.SetShaderParameter("shafts", Math.Min(8, shafts.Count)); }
-        if (world.Gorge is { } gorge) { material.SetShaderParameter("gorge", gorge.Mask); material.SetShaderParameter("gorge_origin", ClassicGorge.Origin); material.SetShaderParameter("gorge_width", ClassicGorge.MaskWidth); }
+        if (shafts is { Count: > 0 })
+        {
+            material.SetShaderParameter("shaft", Enumerable.Range(0, 8).Select(index => index < shafts.Count ? shafts[index] : default).ToArray());
+            material.SetShaderParameter("shafts", Math.Min(8, shafts.Count));
+        }
+        if (world.Gorge is { } gorge)
+        {
+            material.SetShaderParameter("gorge", gorge.Mask);
+            material.SetShaderParameter("gorge_origin", ClassicGorge.Origin);
+            material.SetShaderParameter("gorge_width", ClassicGorge.MaskWidth);
+        }
         material.SetShaderParameter("sun_dir", sun.Basis.Z.Normalized());
         material.SetShaderParameter("field", ClassicSurfaceField.Field);
-        material.SetShaderParameter("soil", soil); material.SetShaderParameter("middle", new Vector2(middle.X, middle.Z));
+        material.SetShaderParameter("soil", soil);
+        material.SetShaderParameter("middle", new Vector2(middle.X, middle.Z));
         world.AddChild(new MeshInstance3D
         {
             Name = "DistantRelief",
@@ -142,7 +160,9 @@ internal static class ClassicHorizon
     internal static void Surround(ClassicWorldPreview world, Mesh patch, int[] indices, float depth = 0)
     {
         const int side = Fo1HexMath.FloorWidth;
-        var here = Fo1HexMath.FloorPatchCenter(0); var column = Fo1HexMath.FloorPatchCenter(1) - here; var row = Fo1HexMath.FloorPatchCenter(side) - here;
+        var here = Fo1HexMath.FloorPatchCenter(0);
+        var column = Fo1HexMath.FloorPatchCenter(1) - here;
+        var row = Fo1HexMath.FloorPatchCenter(side) - here;
         var spots = new List<(Vector3 At, int From)>();
         foreach (var index in indices)
         {
@@ -211,8 +231,12 @@ internal static class ClassicHorizon
                 points[i] = p;
                 if (row == 0) continue;
                 var right = row * segments + (col + 1) % segments;
-                indices[slot++] = i; indices[slot++] = right; indices[slot++] = i - segments;
-                indices[slot++] = right; indices[slot++] = right - segments; indices[slot++] = i - segments;
+                indices[slot++] = i;
+                indices[slot++] = right;
+                indices[slot++] = i - segments;
+                indices[slot++] = right;
+                indices[slot++] = right - segments;
+                indices[slot++] = i - segments;
             }
         }
         for (int row = 0; row < rows; row++)

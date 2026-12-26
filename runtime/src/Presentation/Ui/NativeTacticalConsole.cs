@@ -64,8 +64,17 @@ internal sealed partial class NativeTacticalConsole : Control
         Func<GameplayVitals> vitals, Func<NativeHudTarget?> target, Func<FalloutFormKey?> cell, Func<FalloutQuestState> quests,
         Func<FalloutFormKey?, float> north, Func<TacticalBody> body)
     {
-        _player = player; _records = records; _show = show; _vitals = vitals; _target = target; _cell = cell; _quests = quests; _north = north; _body = body;
-        _journalPage = new(Journal); _weaponPage = new(Command);
+        _player = player;
+        _records = records;
+        _show = show;
+        _vitals = vitals;
+        _target = target;
+        _cell = cell;
+        _quests = quests;
+        _north = north;
+        _body = body;
+        _journalPage = new(Journal);
+        _weaponPage = new(Command);
         Name = "TacticalConsole";
         Visible = false;
         MouseFilter = MouseFilterEnum.Stop;
@@ -149,7 +158,8 @@ internal sealed partial class NativeTacticalConsole : Control
                 _letters = NativeTacticalLettering.For(RuntimeLiveContentSource.Current!);
                 _hardware = new(_amber, Metal());
                 AddChild(_hardware);
-                _hardware.MainScreen.AddChild(_journalPage); _hardware.WeaponScreen.AddChild(_weaponPage);
+                _hardware.MainScreen.AddChild(_journalPage);
+                _hardware.WeaponScreen.AddChild(_weaponPage);
                 ResizePanel();
             }
             if (_frame is not null) Turn(_frame);
@@ -157,11 +167,19 @@ internal sealed partial class NativeTacticalConsole : Control
             _readIn = .065;
             var next = Read();
             if (_frame == next) return;
-            var arm = next.Toddler ? null : next.Weapon; if (_hardware.IsNodeReady() && (arm?.Weapon, arm?.Mods) != _lying) { _lying = (arm?.Weapon, arm?.Mods); _hardware.Lay(arm is null ? null : Model(arm)); }
+            var arm = next.Toddler ? null : next.Weapon;
+            if (_hardware.IsNodeReady() && (arm?.Weapon, arm?.Mods) != _lying)
+            {
+                _lying = (arm?.Weapon, arm?.Mods);
+                _hardware.Lay(arm is null ? null : Model(arm));
+            }
             _frame = next;
             _ready = [.. Enum.GetValues<TacticalAction>().Where(Enabled)];
-            Turn(next); MoveKey();
-            _journalPage.QueueRedraw(); _weaponPage.QueueRedraw(); _hardware.Paint();
+            Turn(next);
+            MoveKey();
+            _journalPage.QueueRedraw();
+            _weaponPage.QueueRedraw();
+            _hardware.Paint();
         }
         catch (Exception error)
         {
@@ -203,7 +221,11 @@ internal sealed partial class NativeTacticalConsole : Control
     {
         if (input is not InputEventMouse mouse || !Visible) return;
         var id = _hardware?.Under(mouse.Position / Size);
-        if (id != _hover) { _hover = id; _readIn = 0; }
+        if (id != _hover)
+        {
+            _hover = id;
+            _readIn = 0;
+        }
         MouseDefaultCursorShape = id is { } hit && Enabled(hit) ? CursorShape.PointingHand : CursorShape.Arrow;
         if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left } button)
         {
@@ -275,13 +297,20 @@ internal sealed partial class NativeTacticalConsole : Control
             {
                 var joined = line.Length == 0 ? word : line + " " + word;
                 if (line.Length > 0 && LengthOf(joined, 22) > area.Size.X)
-                { lines.Add(line); line = word; }
+                {
+                    lines.Add(line);
+                    line = word;
+                }
                 else line = joined;
             }
             lines.Add(line);
         }
         if (centered) y += (area.Size.Y - 22 * Math.Min(lines.Count, rows)) * .5f;
-        foreach (var line in lines.Take(rows)) { Print(on, line, area.Position.X, y, area.Size.X, 22, tint, centered); y += 22; }
+        foreach (var line in lines.Take(rows))
+        {
+            Print(on, line, area.Position.X, y, area.Size.X, 22, tint, centered);
+            y += 22;
+        }
     }
 
     private void Journal(Page page)
@@ -305,8 +334,10 @@ internal sealed partial class NativeTacticalConsole : Control
         };
         var log = string.IsNullOrWhiteSpace(frame.Objective) ? "Click a hex to move." : frame.Objective;
         // The hood hangs over the top of the glass, so the lettering starts under its edge.
-        Readout(page, frame.Location, new(18, 22, 290, 20), 1, _cream); Readout(page, log, new(18, 44, 290, 42), 2, _ink);
-        var body = _body(); if (_hover is null && body.Thirst + body.Hunger + body.Tiredness > 0) tip = $"H2O {body.Thirst * 1000:0}   FOD {body.Hunger * 1000:0}   SLP {body.Tiredness * 1000:0}";
+        Readout(page, frame.Location, new(18, 22, 290, 20), 1, _cream);
+        Readout(page, log, new(18, 44, 290, 42), 2, _ink);
+        var body = _body();
+        if (_hover is null && body.Thirst + body.Hunger + body.Tiredness > 0) tip = $"H2O {body.Thirst * 1000:0}   FOD {body.Hunger * 1000:0}   SLP {body.Tiredness * 1000:0}";
         if (tip.Length > 0) Readout(page, tip, new(18, 88, 290, 20), 1, _cream);
     }
 
@@ -314,15 +345,19 @@ internal sealed partial class NativeTacticalConsole : Control
     {
         if (_frame is not { } frame) return;
         // The weapon itself lies on the plate, with its name stencilled above, its rounds below and what a click would do at the right.
-        var paint = new Color("d8c9a0"); var wide = HardwareWide - 24; var arm = frame.Toddler ? null : frame.Weapon;
+        var paint = new Color("d8c9a0");
+        var wide = HardwareWide - 24;
+        var arm = frame.Toddler ? null : frame.Weapon;
         Readout(page, frame.Toddler ? "Walk" : arm is null ? "Unarmed" : Title(arm.Weapon), new(8, 4, wide, 20), 1, paint);
         if (arm is not null && frame.Ammo is { } ammo) Readout(page, $"{ammo.Loaded}/{ammo.Reserve}", new(8, 78, 100, 20), 1, paint);
         var word = !string.IsNullOrWhiteSpace(frame.Notice) ? frame.Notice : frame.Target?.Action ?? "";
         if (word.Length > 0) Readout(page, word, new(110, 78, wide - 100, 20), 1, _hover == TacticalAction.Use ? Colors.White : paint, true);
         if (arm is null) return;
         // A worn-down weapon shows as a short bar at the edge of the plate.
-        var bar = new Rect2(HardwareWide - 13, 8, 5, HardwareTall - 16); page.DrawRect(bar.Grow(1.5f), new Color(0, 0, 0, .7f));
-        var full = Math.Clamp(arm.Fraction, 0, 1); page.DrawRect(new Rect2(bar.Position.X, bar.End.Y - bar.Size.Y * full, bar.Size.X, bar.Size.Y * full), full > .25f ? new Color("7f9a3c") : new Color("a8361c"));
+        var bar = new Rect2(HardwareWide - 13, 8, 5, HardwareTall - 16);
+        page.DrawRect(bar.Grow(1.5f), new Color(0, 0, 0, .7f));
+        var full = Math.Clamp(arm.Fraction, 0, 1);
+        page.DrawRect(new Rect2(bar.Position.X, bar.End.Y - bar.Size.Y * full, bar.Size.X, bar.Size.Y * full), full > .25f ? new Color("7f9a3c") : new Color("a8361c"));
     }
 
     private static float HardwareWide => NativeTacticalHardware.WeaponPage.X;
@@ -333,11 +368,19 @@ internal sealed partial class NativeTacticalConsole : Control
     private Node3D? Model(NativeHudCondition arm)
     {
         var fields = _records.GetEffective(arm.Weapon).ReadSubrecords().ToArray();
-        var model = arm.Mods == 0 ? default : fields.FirstOrDefault(row => row.Signature == "MWD" + arm.Mods).Data; if (model.IsEmpty) model = fields.FirstOrDefault(row => row.Signature == "MODL").Data;
+        var model = arm.Mods == 0 ? default : fields.FirstOrDefault(row => row.Signature == "MWD" + arm.Mods).Data;
+        if (model.IsEmpty) model = fields.FirstOrDefault(row => row.Signature == "MODL").Data;
         if (model.IsEmpty) return null;
-        var path = FalloutCellSceneReader.NormalizeModelPath(FalloutDialogueTopic.Text(model.Span), "WEAP"); var content = RuntimeLiveContentSource.Current!;
-        if (!content.TryRead(path, null, out var bytes, out _)) { GD.PushWarning($"OPENNV_TACTICAL_WEAPON_MISSING {path}"); return null; }
-        var root = RuntimeNativeNifMeshBuilder.Build(FalloutNifFile.Read(bytes), 1, contentSource: content).Root; root.ProcessMode = ProcessModeEnum.Disabled; return root;
+        var path = FalloutCellSceneReader.NormalizeModelPath(FalloutDialogueTopic.Text(model.Span), "WEAP");
+        var content = RuntimeLiveContentSource.Current!;
+        if (!content.TryRead(path, null, out var bytes, out _))
+        {
+            GD.PushWarning($"OPENNV_TACTICAL_WEAPON_MISSING {path}");
+            return null;
+        }
+        var root = RuntimeNativeNifMeshBuilder.Build(FalloutNifFile.Read(bytes), 1, contentSource: content).Root;
+        root.ProcessMode = ProcessModeEnum.Disabled;
+        return root;
     }
 
     // The casing is cut from sheet metal of the game being played: the rusting green of the capital's own machine cases, the grey steel of the desert's lockers.
@@ -347,7 +390,8 @@ internal sealed partial class NativeTacticalConsole : Control
     private static Texture2D? Owned(string path)
     {
         if (RuntimeLiveContentSource.Current!.TryRead(path, null, out _, out _)) return NativeOwnedMediaLoader.LoadTexture(path);
-        GD.PushWarning($"OPENNV_TACTICAL_PICTURE_MISSING {path}"); return null;
+        GD.PushWarning($"OPENNV_TACTICAL_PICTURE_MISSING {path}");
+        return null;
     }
 
     public override void _Draw()

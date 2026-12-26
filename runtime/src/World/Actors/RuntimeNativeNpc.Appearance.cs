@@ -103,6 +103,9 @@ internal partial class RuntimeNativeNpc
             GD.PushError($"OPENNV_ACTOR_APPEARANCE_DIVERGENCE reference={reference} keeps the look it had: {error.Message}");
             return false;
         }
-        finally { foreach (var part in created) part.Root.Free(); }
+        finally
+        {
+            foreach (var part in created) part.Root.Free();
+        }
     }
 }

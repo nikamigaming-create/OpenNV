@@ -47,7 +47,11 @@ internal sealed class RuntimeAudioTrace : IDisposable
                 catch (Exception error) { _pumpFailure = error; }
             });
         }
-        catch { Dispose(); throw; }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
     internal bool HasInterval => Stopwatch.GetElapsedTime(_begin).TotalSeconds >= .25;

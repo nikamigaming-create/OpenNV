@@ -28,8 +28,13 @@ internal static class ClassicDonorPresentation
         {
             for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)
             {
-                if (mesh.GetActiveMaterial(surface) is not ShaderMaterial material) continue; if (!converted.Add(material)) continue;
-                if (ClassicSurfaceLighting.Bind(material, plant)) { if (dye is { } colour) material.SetShaderParameter("leaf_dye", colour); continue; }
+                if (mesh.GetActiveMaterial(surface) is not ShaderMaterial material) continue;
+                if (!converted.Add(material)) continue;
+                if (ClassicSurfaceLighting.Bind(material, plant))
+                {
+                    if (dye is { } colour) material.SetShaderParameter("leaf_dye", colour);
+                    continue;
+                }
                 if (!material.Shader.Code.Contains("instance uniform vec3 source_ambient", StringComparison.Ordinal)) continue;
                 var code = Regex.Replace(material.Shader.Code,
                     @"instance uniform (\w+) ((?:source_\w+)|opennv_detail_kind|opennv_detail_arrive)\s*: instance_index\(\d+\)(\s*=\s*[^;]+)?;",
@@ -54,34 +59,53 @@ internal static class ClassicDonorPresentation
         if (worn.Mesh is not ArrayMesh mesh || mesh.GetBlendShapeCount() != 0 || !Enumerable.Range(0, mesh.GetSurfaceCount()).Any(surface => worn.GetActiveMaterial(surface) is { } skin && (skin.HasMeta("classic_open_shell") || skin is BaseMaterial3D { CullMode: BaseMaterial3D.CullModeEnum.Disabled }))) return;
         worn.Mesh = Unfolded.GetValue(mesh, _ =>
         {
-            var plain = NativeHold.Keep(new ArrayMesh()); var fewer = false;
+            var plain = NativeHold.Keep(new ArrayMesh());
+            var fewer = false;
             for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
             {
-                using var arrays = mesh.SurfaceGetArrays(surface); var kind = mesh.SurfaceGetPrimitiveType(surface);
+                using var arrays = mesh.SurfaceGetArrays(surface);
+                var kind = mesh.SurfaceGetPrimitiveType(surface);
                 if (kind == Mesh.PrimitiveType.Triangles && arrays[(int)Mesh.ArrayType.Index].AsInt32Array() is { Length: > 0 } order)
                 {
-                    var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(); var seen = new Dictionary<Vector3I, List<(Vector3 Middle, Vector3 Way)>>(); var kept = new List<int>(order.Length);
+                    var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                    var seen = new Dictionary<Vector3I, List<(Vector3 Middle, Vector3 Way)>>();
+                    var kept = new List<int>(order.Length);
                     for (var index = 0; index + 2 < order.Length; index += 3)
                     {
-                        Vector3 a = points[order[index]], b = points[order[index + 1]], c = points[order[index + 2]], way = (b - a).Cross(c - a); var middle = (a + b + c) / 3;
+                        Vector3 a = points[order[index]], b = points[order[index + 1]], c = points[order[index + 2]], way = (b - a).Cross(c - a);
+                        var middle = (a + b + c) / 3;
                         if (way.Length() is > 1e-8f and var size)
                         {
                             // The other side of a leaf may be modelled a hair away from it.
-                            var cell = (Vector3I)(middle / Leaf).Floor(); var twin = false;
+                            var cell = (Vector3I)(middle / Leaf).Floor();
+                            var twin = false;
                             for (var near = 0; near < 27 && !twin; near++)
                                 twin = seen.GetValueOrDefault(cell + new Vector3I(near % 3 - 1, near / 3 % 3 - 1, near / 9 - 1))?.Any(other => other.Middle.DistanceTo(middle) < Leaf && other.Way.Dot(way) < -.97f * size * other.Way.Length() && Math.Abs(other.Way.Length() / size - 1) < .1f) == true;
                             if (twin) continue;
                             if (!seen.TryGetValue(cell, out var list)) seen.Add(cell, list = []);
                             list.Add((middle, way));
                         }
-                        kept.Add(order[index]); kept.Add(order[index + 1]); kept.Add(order[index + 2]);
+                        kept.Add(order[index]);
+                        kept.Add(order[index + 1]);
+                        kept.Add(order[index + 2]);
                     }
-                    if (kept.Count < order.Length && kept.Count > 0) { arrays[(int)Mesh.ArrayType.Index] = kept.ToArray(); fewer = true; }
+                    if (kept.Count < order.Length && kept.Count > 0)
+                    {
+                        arrays[(int)Mesh.ArrayType.Index] = kept.ToArray();
+                        fewer = true;
+                    }
                 }
-                plain.Add(kind, arrays, mesh.SurfaceGetFormat(surface) & (Mesh.ArrayFormat)~((1L << (int)Mesh.ArrayType.Max) - 1)); plain.SurfaceSetMaterial(surface, mesh.SurfaceGetMaterial(surface)); plain.SurfaceSetName(surface, mesh.SurfaceGetName(surface));
+                plain.Add(kind, arrays, mesh.SurfaceGetFormat(surface) & (Mesh.ArrayFormat)~((1L << (int)Mesh.ArrayType.Max) - 1));
+                plain.SurfaceSetMaterial(surface, mesh.SurfaceGetMaterial(surface));
+                plain.SurfaceSetName(surface, mesh.SurfaceGetName(surface));
             }
-            if (!fewer) { plain.Dispose(); return mesh; }
-            plain.CustomAabb = mesh.CustomAabb; return plain;
+            if (!fewer)
+            {
+                plain.Dispose();
+                return mesh;
+            }
+            plain.CustomAabb = mesh.CustomAabb;
+            return plain;
         });
     }
 
@@ -90,10 +114,19 @@ internal static class ClassicDonorPresentation
     private static string? Sides(Mesh mesh, int surface)
     {
         if (mesh is ArrayMesh drawn && drawn.SurfaceGetPrimitiveType(surface) != Mesh.PrimitiveType.Triangles) return null;
-        using var arrays = mesh.SurfaceGetArrays(surface); var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(); var order = arrays[(int)Mesh.ArrayType.Index].AsInt32Array(); var edges = new Dictionary<(Vector3I, Vector3I), int>(); var faces = new HashSet<(Vector3I, Vector3I, Vector3I)>(); int twins = 0, count = 0;
+        using var arrays = mesh.SurfaceGetArrays(surface);
+        var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        var order = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+        var edges = new Dictionary<(Vector3I, Vector3I), int>();
+        var faces = new HashSet<(Vector3I, Vector3I, Vector3I)>();
+        int twins = 0, count = 0;
         for (var index = 0; index + 2 < order.Length; index += 3)
         {
-            Vector3I a = Key(points[order[index]]), b = Key(points[order[index + 1]]), c = Key(points[order[index + 2]]); if (a == b || b == c || a == c) continue; count++; faces.Add((a, b, c)); if (faces.Contains((a, c, b)) || faces.Contains((c, b, a)) || faces.Contains((b, a, c))) twins++;
+            Vector3I a = Key(points[order[index]]), b = Key(points[order[index + 1]]), c = Key(points[order[index + 2]]);
+            if (a == b || b == c || a == c) continue;
+            count++;
+            faces.Add((a, b, c));
+            if (faces.Contains((a, c, b)) || faces.Contains((c, b, a)) || faces.Contains((b, a, c))) twins++;
             foreach (var edge in new[] { (a, b), (b, c), (c, a) }) edges[edge] = edges.GetValueOrDefault(edge) + 1;
         }
         if (twins > count * .4f) return "classic_doubled";
@@ -104,13 +137,21 @@ internal static class ClassicDonorPresentation
     /// <summary>Our own models follow the same rule: what is open is drawn from both sides, and everything else from the front alone.</summary>
     internal static void OwnSides(Node3D root)
     {
-        var made = new Dictionary<(Material, BaseMaterial3D.CullModeEnum), StandardMaterial3D>(); var meshes = root.FindChildren("*", "", true, false).OfType<MeshInstance3D>(); if (root is MeshInstance3D own) meshes = meshes.Prepend(own);
+        var made = new Dictionary<(Material, BaseMaterial3D.CullModeEnum), StandardMaterial3D>();
+        var meshes = root.FindChildren("*", "", true, false).OfType<MeshInstance3D>();
+        if (root is MeshInstance3D own) meshes = meshes.Prepend(own);
         foreach (var mesh in meshes.Where(mesh => mesh.Mesh is not null))
             for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)
             {
                 if (mesh.GetActiveMaterial(surface) is not StandardMaterial3D plain) continue;
-                var cull = Sides(mesh.Mesh, surface) == "classic_open_shell" ? BaseMaterial3D.CullModeEnum.Disabled : BaseMaterial3D.CullModeEnum.Back; if (plain.CullMode == cull) continue;
-                if (!made.TryGetValue((plain, cull), out var turned)) { turned = (StandardMaterial3D)plain.Duplicate(); turned.CullMode = cull; made.Add((plain, cull), turned); }
+                var cull = Sides(mesh.Mesh, surface) == "classic_open_shell" ? BaseMaterial3D.CullModeEnum.Disabled : BaseMaterial3D.CullModeEnum.Back;
+                if (plain.CullMode == cull) continue;
+                if (!made.TryGetValue((plain, cull), out var turned))
+                {
+                    turned = (StandardMaterial3D)plain.Duplicate();
+                    turned.CullMode = cull;
+                    made.Add((plain, cull), turned);
+                }
                 mesh.SetSurfaceOverrideMaterial(surface, NativeHold.Keep(turned));
             }
     }
@@ -125,23 +166,41 @@ internal static class ClassicDonorPresentation
         foreach (var node in root.FindChildren("*", "", true, false).ToArray())
         {
             if (!GodotObject.IsInstanceValid(node)) continue;
-            if (node is RuntimeNifControllerPlayer or RuntimeNifParticleSystem or MultiMeshInstance3D || node.Name.ToString().Contains("shadow", StringComparison.OrdinalIgnoreCase) && node is MeshInstance3D) { node.Free(); continue; }
-            if (node is MeshInstance3D { Skin: not null } worn) { worn.Skin = null; worn.Skeleton = new NodePath(); }
+            if (node is RuntimeNifControllerPlayer or RuntimeNifParticleSystem or MultiMeshInstance3D || node.Name.ToString().Contains("shadow", StringComparison.OrdinalIgnoreCase) && node is MeshInstance3D)
+            {
+                node.Free();
+                continue;
+            }
+            if (node is MeshInstance3D { Skin: not null } worn)
+            {
+                worn.Skin = null;
+                worn.Skeleton = new NodePath();
+            }
         }
         // A flat card under a standing prop is its painted shadow. The real light throws one.
         var whole = ClassicSceneryPlacement.Bounds(root);
         if (whole.Size.Y > .3f)
             foreach (var mesh in root.FindChildren("*", "", true, false).OfType<MeshInstance3D>().Where(mesh => mesh.Mesh is not null).ToArray())
             {
-                var pose = Transform3D.Identity; for (Node? node = mesh; node is Node3D spatial && node != root.GetParent(); node = node.GetParent()) pose = spatial.Transform * pose;
-                var box = pose * mesh.GetAabb(); if (box.Size.Y < .03f && box.End.Y < whole.Position.Y + .06f && box.Size.X * box.Size.Z > whole.Size.X * whole.Size.Z * .4f) mesh.Free();
+                var pose = Transform3D.Identity;
+                for (Node? node = mesh; node is Node3D spatial && node != root.GetParent(); node = node.GetParent()) pose = spatial.Transform * pose;
+                var box = pose * mesh.GetAabb();
+                if (box.Size.Y < .03f && box.End.Y < whole.Position.Y + .06f && box.Size.X * box.Size.Z > whole.Size.X * whole.Size.Z * .4f) mesh.Free();
             }
         foreach (var node in root.FindChildren("*", "", true, false).OfType<Node3D>().Reverse().ToArray())
         {
             if (node.GetType() == typeof(Node3D) || node.GetType() == typeof(MeshInstance3D) || node.GetParent() is not { } parent) continue;
-            var plain = new Node3D { Transform = node.Transform, Visible = node.Visible }; parent.AddChild(plain);
-            foreach (var child in node.GetChildren().ToArray()) { node.RemoveChild(child); if (child is Node3D) plain.AddChild(child); else child.Free(); }
-            var name = node.Name; parent.RemoveChild(node); node.Free(); plain.Name = name;
+            var plain = new Node3D { Transform = node.Transform, Visible = node.Visible };
+            parent.AddChild(plain);
+            foreach (var child in node.GetChildren().ToArray())
+            {
+                node.RemoveChild(child);
+                if (child is Node3D) plain.AddChild(child); else child.Free();
+            }
+            var name = node.Name;
+            parent.RemoveChild(node);
+            node.Free();
+            plain.Name = name;
         }
     }
 
@@ -170,7 +229,8 @@ internal static class ClassicDonorPresentation
         }
         else result = new Node3D();
         if (source.Name.ToString().Length != 0) result.Name = source.Name;
-        result.Transform = source.Transform; result.Visible = source.Visible;
+        result.Transform = source.Transform;
+        result.Visible = source.Visible;
         foreach (var key in source.GetMetaList()) result.SetMeta(key, source.GetMeta(key));
         foreach (var child in source.GetChildren().OfType<Node3D>()) result.AddChild(CloneStatic(child));
         return result;

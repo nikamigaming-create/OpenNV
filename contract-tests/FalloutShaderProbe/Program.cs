@@ -61,7 +61,11 @@ if (args is [var root])
         if (!decoded.Constants.SequenceEqual(new[] { 0, 1, 2, 3, 4 }) || !decoded.Samplers.SequenceEqual(new[] { 0, 1, 2 }))
             throw new Exception("Owned TV program interface differs.");
         var coordinates = new List<Vector2>();
-        _ = decoded.Evaluate(new(0.25f, 0.5f), constants, (index, uv) => { if (index == 0) coordinates.Add(uv); return Vector4.One; });
+        _ = decoded.Evaluate(new(0.25f, 0.5f), constants, (index, uv) =>
+        {
+            if (index == 0) coordinates.Add(uv);
+            return Vector4.One;
+        });
         if (coordinates.Count == 0 || coordinates.Any(value => !float.IsFinite(value.X) || !float.IsFinite(value.Y)))
             throw new Exception("Owned screen input coordinates are missing or non-finite.");
         var visible = decoded.VisibleSampleCoordinate(0, new(0.8f, 0.5f), constants, (_, _) => Vector4.One);

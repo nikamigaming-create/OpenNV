@@ -77,7 +77,8 @@ internal sealed class FalloutGroundPaint
         for (var place = 0; place < kept.Length; place++)
         {
             Textures[names + 1 + place] = texture(painted[kept[place]].Texture);
-            var (page, part) = (Weights[place / WeightsPerPage], place % WeightsPerPage); var weight = weights[kept[place] + 1];
+            var (page, part) = (Weights[place / WeightsPerPage], place % WeightsPerPage);
+            var weight = weights[kept[place] + 1];
             for (var y = 0; y < QuadrantPoints; y++)
                 for (var x = 0; x < QuadrantPoints; x++)
                     page[((quadrantY * QuadrantPoints + y) * WeightSide + quadrantX * QuadrantPoints + x) * WeightsPerPage + part] =
@@ -102,7 +103,8 @@ internal sealed class FalloutGroundPainter(FalloutPluginStack records, FalloutFo
     /// <summary>The ground of a square of cells, or nothing when no cell in it has any.</summary>
     internal FalloutGroundPaint? Read(int west, int south, Action<FalloutFormKey, Exception> fault, CancellationToken cancellation)
     {
-        var paint = new FalloutGroundPaint(); var any = false;
+        var paint = new FalloutGroundPaint();
+        var any = false;
         for (var y = 0; y < FalloutGroundPaint.Cells; y++)
             for (var x = 0; x < FalloutGroundPaint.Cells; x++)
             {
@@ -130,7 +132,11 @@ internal sealed class FalloutGroundPainter(FalloutPluginStack records, FalloutFo
                 FalloutLandscapeTransportResolver.ReadColors(land, fields), bases, painted, Texture);
             return true;
         }
-        catch (InvalidDataException error) { fault(cell, error); return false; }
+        catch (InvalidDataException error)
+        {
+            fault(cell, error);
+            return false;
+        }
     }
 
     private FalloutLandscapeTexture Texture(FalloutFormKey key) => key.ObjectId == 0 ? usual :

@@ -14,7 +14,10 @@ public sealed class RuntimeSettingsState
     private RuntimeSettingsState(string path, float mouseSensitivityScale, bool connectedLand = true, RoadEncounterChoice encounters = RoadEncounterChoice.InHexView,
         FalloutDifficultyLevel difficulty = FalloutDifficultyLevel.Normal, bool stagedFilms = true)
     {
-        ConnectedLand = connectedLand; Encounters = encounters; Difficulty = difficulty; StagedFilms = stagedFilms;
+        ConnectedLand = connectedLand;
+        Encounters = encounters;
+        Difficulty = difficulty;
+        StagedFilms = stagedFilms;
         _path = path;
         MouseSensitivityScale = RequireScale(mouseSensitivityScale);
     }
@@ -59,10 +62,26 @@ public sealed class RuntimeSettingsState
         MouseSensitivityScale = validated;
     }
 
-    public void SetConnectedLand(bool value) { Save(MouseSensitivityScale, value, Encounters, Difficulty, StagedFilms); ConnectedLand = value; }
-    internal void SetEncounters(RoadEncounterChoice value) { Save(MouseSensitivityScale, ConnectedLand, value, Difficulty, StagedFilms); Encounters = value; }
-    internal void SetDifficulty(FalloutDifficultyLevel value) { Save(MouseSensitivityScale, ConnectedLand, Encounters, value, StagedFilms); Difficulty = value; }
-    public void SetStagedFilms(bool value) { Save(MouseSensitivityScale, ConnectedLand, Encounters, Difficulty, value); StagedFilms = value; }
+    public void SetConnectedLand(bool value)
+    {
+        Save(MouseSensitivityScale, value, Encounters, Difficulty, StagedFilms);
+        ConnectedLand = value;
+    }
+    internal void SetEncounters(RoadEncounterChoice value)
+    {
+        Save(MouseSensitivityScale, ConnectedLand, value, Difficulty, StagedFilms);
+        Encounters = value;
+    }
+    internal void SetDifficulty(FalloutDifficultyLevel value)
+    {
+        Save(MouseSensitivityScale, ConnectedLand, Encounters, value, StagedFilms);
+        Difficulty = value;
+    }
+    public void SetStagedFilms(bool value)
+    {
+        Save(MouseSensitivityScale, ConnectedLand, Encounters, Difficulty, value);
+        StagedFilms = value;
+    }
 
     public void RestoreMouseSensitivityDefault() =>
         SetMouseSensitivityScale(NeutralMouseSensitivityScale);

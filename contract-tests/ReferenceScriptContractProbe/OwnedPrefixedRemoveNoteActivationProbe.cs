@@ -82,7 +82,8 @@ internal static class OwnedPrefixedRemoveNoteActivationProbe
             using var cold = new FalloutReferenceWorld(records);
             cold.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(saved)!);
             cold.PlayerNotes.Restore(JsonSerializer.Deserialize<FalloutPlayerNotesSnapshot>(notes));
-            var coldQuests = new FalloutQuestState(records); coldQuests.Restore(JsonSerializer.Deserialize<FalloutQuestSnapshot[]>(questState)!);
+            var coldQuests = new FalloutQuestState(records);
+            coldQuests.Restore(JsonSerializer.Deserialize<FalloutQuestSnapshot[]>(questState)!);
             cold.LoadCell(cell);
             var coldScripts = new FalloutReferenceScripts(records, cold, coldQuests, new((_, _) => false,
                 _ => throw new InvalidDataException("Cold retained invocation replayed an effect.")));
@@ -93,5 +94,8 @@ internal static class OwnedPrefixedRemoveNoteActivationProbe
     }
 
     private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes));
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
 }

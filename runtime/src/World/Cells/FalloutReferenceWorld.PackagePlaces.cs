@@ -42,10 +42,12 @@ internal sealed partial class FalloutReferenceWorld
     /// <summary>What a routine that looks for something finds: the thing itself, or the nearest of its kind around where it is told to look.</summary>
     internal FalloutFormKey FindTarget(FalloutFormKey actor, FalloutFormKey package)
     {
-        var find = FalloutFindPackage.Read(records.GetEffective(package)); var target = find.Target;
+        var find = FalloutFindPackage.Read(records.GetEffective(package));
+        var target = find.Target;
         if (target.Type == 0) return target.Form ?? throw new InvalidDataException("Find names no reference.");
         if (target.Type == 3) return GetLinkedRef(actor) ?? throw new NotSupportedException("Find needs a linked reference its actor does not have.");
-        var around = find.Location(records, this, actor); var radius = (double)find.Source.LocationRadius;
+        var around = find.Location(records, this, actor);
+        var radius = (double)find.Source.LocationRadius;
         if (!_placementSourceCells.TryGetValue(around.Cell, out var scene)) _placementSourceCells.Add(around.Cell, scene = FalloutCellSceneReader.Read(records, around.Cell));
         double Away(FalloutFormKey reference) => Enumerable.Range(0, 3).Sum(index => Math.Pow((double)Placement(reference).Position[index] - around.Position[index], 2));
         return scene.References.Where(reference => reference.FormKey != actor && (target.Type == 1 ? reference.Base == target.Form : OfKind(scene.BaseObjects[reference.Base].Signature, target.RawTarget)) &&

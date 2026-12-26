@@ -19,7 +19,8 @@ internal static class ManualSaveSourceOrderingContracts
     {
         using var fixture = new ScriptSaveFixture("if saved == 0\nset saved to 1\nForceSave\nset suffix to 7\nendif",
             artifactDirectory: directory);
-        var sourceWrites = 0; var playerWrites = 0;
+        var sourceWrites = 0;
+        var playerWrites = 0;
         fixture.Owner.Bind(id =>
         {
             sourceWrites++;
@@ -35,7 +36,8 @@ internal static class ManualSaveSourceOrderingContracts
             "Original ForceSave invocation or its consumed suffix was changed before player/menu admission.");
         var original = fixture.Owner.Receipt!;
         var pending = JsonSerializer.Serialize(original);
-        var manual = new RuntimeManualSaveRequests(); var session = Guid.NewGuid();
+        var manual = new RuntimeManualSaveRequests();
+        var session = Guid.NewGuid();
         const string source = "synthetic-source-ordering";
         manual.Request(session, source, 10, origin);
         var refused = RuntimeManualSaveSourceBoundary.Observe(fixture.Owner);
@@ -93,9 +95,11 @@ internal static class ManualSaveSourceOrderingContracts
             Require(cursor.MoveNext() && fixture.Owner.EnteredInvocations == 1 && fixture.Owner.Pending,
                 "Source-order fixture never retained its actual entered invocation.");
             var before = JsonSerializer.Serialize(fixture.Owner.Receipt);
-            var manual = new RuntimeManualSaveRequests(); manual.Request(Guid.NewGuid(), "source-ordering", 1, origin);
+            var manual = new RuntimeManualSaveRequests();
+            manual.Request(Guid.NewGuid(), "source-ordering", 1, origin);
             var refusal = RuntimeManualSaveSourceBoundary.Observe(fixture.Owner);
-            Reject(() => manual.Prepare(1, 1, refusal, [])); manual.Fail(refusal.Blocker!);
+            Reject(() => manual.Prepare(1, 1, refusal, []));
+            manual.Fail(refusal.Blocker!);
             Require(fixture.Owner.EnteredInvocations == 1 && JsonSerializer.Serialize(fixture.Owner.Receipt) == before &&
                 !cursor.MoveNext() && fixture.Owner.EnteredInvocations == 0,
                 "Player/menu refusal closed, discarded or replayed the original suspended source cursor.");
@@ -103,9 +107,14 @@ internal static class ManualSaveSourceOrderingContracts
         using (var fixture = new ScriptSaveFixture("set saved to 1\nForceSave\nset suffix to 7", artifactDirectory: directory))
         {
             var writes = 0;
-            fixture.Owner.Bind(_ => { writes++; throw new IOException("Original source slot failed."); }, _ => { });
+            fixture.Owner.Bind(_ =>
+            {
+                writes++;
+                throw new IOException("Original source slot failed.");
+            }, _ => { });
             Require(fixture.Scripts.Activate(fixture.Caller, fixture.Player).Error is null, "Source failure fixture did not consume its original suffix.");
-            fixture.Owner.AdvancePhase(); Require(!fixture.Owner.Drain(() => null) && writes == 1, "Source failure fixture did not retain its real writer failure.");
+            fixture.Owner.AdvancePhase();
+            Require(!fixture.Owner.Drain(() => null) && writes == 1, "Source failure fixture did not retain its real writer failure.");
             var failed = fixture.Owner.Receipt;
             Require(RuntimeManualSaveSourceBoundary.Observe(fixture.Owner).Kind == RuntimeManualSaveAdmissionKind.Refused &&
                 ReferenceEquals(fixture.Owner.Receipt, failed) && fixture.Value(1) == 1 && fixture.Value(2) == 7 &&
@@ -121,7 +130,9 @@ internal static class ManualSaveSourceOrderingContracts
             using var fixture = new ScriptSaveFixture("if saved == 0\nset saved to 1\nForceSave\nset suffix to 7\nendif",
                 artifactDirectory: directory);
             ulong phase = 40;
-            var sourceWrites = 0; var manualWrites = 0; var order = new List<string>();
+            var sourceWrites = 0;
+            var manualWrites = 0;
+            var order = new List<string>();
             var manual = new RuntimeManualSaveRequests();
             RuntimeManualSaveSourceOrder? sourceOrder = null;
             fixture.Owner.Bind(id =>
@@ -129,7 +140,8 @@ internal static class ManualSaveSourceOrderingContracts
                 Require(sourceOrder is { Draining: true } &&
                     sourceOrder.PermitsOriginalSourceDrain(fixture.Owner, manual.Receipt!, phase),
                     "Original writer has no matching quiescent phase/generation/preparation lease.");
-                sourceWrites++; order.Add("original-source");
+                sourceWrites++;
+                order.Add("original-source");
                 fixture.Owner.RequireCapture();
                 if (failSource) throw new IOException("Actual ordered source writer failure.");
                 return fixture.Write(id);
@@ -161,7 +173,8 @@ internal static class ManualSaveSourceOrderingContracts
                             sourceOrder.Validate(fixture.Owner, manual.Receipt!, phase);
                         }
                         finally { manual.ObserveOrderedSourceSave(sourceOrder.Receipt); }
-                        manualWrites++; order.Add("ordinary-manual");
+                        manualWrites++;
+                        order.Add("ordinary-manual");
                         return fixture.Write(id);
                     });
                 var manualReceipt = manual.Receipt ?? throw new InvalidDataException("Ordered preparation lost its manual receipt.");
@@ -195,5 +208,8 @@ internal static class ManualSaveSourceOrderingContracts
         try { action(); } catch (NotSupportedException) { return; }
         throw new InvalidDataException("Unowned source save ordering was admitted.");
     }
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
 }

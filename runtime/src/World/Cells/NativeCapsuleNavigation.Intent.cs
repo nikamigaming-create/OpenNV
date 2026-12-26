@@ -64,7 +64,11 @@ internal static partial class NativeCapsuleNavigation
         var corridor = path.Take(resume).Append(target).ToArray();
         var previous = start;
         var remaining = 0f;
-        foreach (var point in corridor) { remaining += previous.DistanceTo(point); previous = point; }
+        foreach (var point in corridor)
+        {
+            remaining += previous.DistanceTo(point);
+            previous = point;
+        }
         if (referenceTarget is { } reference && resume == path.Count && remaining <= .2f)
             return new(reference, resume, referenceRadius, true, []);
         if (projection is null && referenceTarget is { } terminal && referenceRadius > 0 &&
@@ -74,7 +78,11 @@ internal static partial class NativeCapsuleNavigation
             var required = path.Take(path.Count - 1).ToArray();
             previous = start;
             var requiredDistance = 0f;
-            foreach (var point in required) { requiredDistance += previous.DistanceTo(point); previous = point; }
+            foreach (var point in required)
+            {
+                requiredDistance += previous.DistanceTo(point);
+                previous = point;
+            }
             // Keep the existing source-prefix handoff threshold. Endpoint
             // proximity alone cannot consume an untraversed folded corridor.
             if (requiredDistance <= .2f) return new(terminal, resume, referenceRadius, true, []);

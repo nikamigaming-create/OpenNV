@@ -26,8 +26,13 @@ internal partial class RuntimeNativeImageSpace : Node
         Name = "NativeImageSpace";
         ProcessMode = ProcessModeEnum.Always;
         ProcessPriority = 100;
-        _source = source; _state = state; _effect = effect; _gameTime = gameTime;
-        _weather = weather; _publishSunlight = sunlightDimmer; _publishSky = skyScale;
+        _source = source;
+        _state = state;
+        _effect = effect;
+        _gameTime = gameTime;
+        _weather = weather;
+        _publishSunlight = sunlightDimmer;
+        _publishSky = skyScale;
         SetMeta("opennv_image_space_program_source", effect.SourceProgramIdentity);
         SetMeta("opennv_image_space_kernel_sha256", effect.SourceKernelSha256);
         if (effect.DoubleVisionPhaseError is { } error)
@@ -71,7 +76,8 @@ internal partial class RuntimeNativeImageSpace : Node
         private RuntimeNativeImageSpace? _owner = owner;
         public void Dispose()
         {
-            var target = _owner; _owner = null;
+            var target = _owner;
+            _owner = null;
             if (target is null || !GodotObject.IsInstanceValid(target) || serial != target._menuSerial) return;
             target._effect.ClearMenuBackground(serial);
             target._menuBackground = null;

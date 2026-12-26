@@ -217,7 +217,9 @@ internal static class ReferencePackageEventContracts
             Require(queue.PendingCount == 0 && scripts.Dispatch(failed.Actor, "GameMode").Error == failure[0].Error &&
                 world.Get(failed.Actor).Read(1) == 1, "A consumed failed event replayed its prefix on the ordinary script clock.");
             var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
-            using var cold = new FalloutReferenceWorld(records); cold.Restore(saved); cold.LoadCell(cell);
+            using var cold = new FalloutReferenceWorld(records);
+            cold.Restore(saved);
+            cold.LoadCell(cell);
             var coldScripts = new FalloutReferenceScripts(records, cold, quests, new((_, _) => false,
                 _ => throw new InvalidOperationException("A cold retained fault unexpectedly emitted source effects.")));
             Require(cold.Get(failed.Actor).Read(1) == 1 && coldScripts.Dispatch(failed.Actor, "GameMode").Error == failure[0].Error &&
@@ -229,14 +231,19 @@ internal static class ReferencePackageEventContracts
             Require(invalidCold.InstanceCount == 0, "Changed source identity partially restored package-event state.");
             Console.WriteLine("OPENNV_REFERENCE_PACKAGE_EVENTS_PASS typedPack=true actorCaller=true queued=true coalesced=true declarationOrder=true endAlias=true prebinding=true residency=true receipt=true invalidAtomic=true faultPrefix=true coldLocals=true coldPending=true coldRequeue=true sourceContext=true");
         }
-        finally { foreach (var file in Directory.EnumerateFiles(directory)) File.Delete(file); Directory.Delete(directory); }
+        finally
+        {
+            foreach (var file in Directory.EnumerateFiles(directory)) File.Delete(file);
+            Directory.Delete(directory);
+        }
     }
 
     private static FalloutFormKey Key(uint id) => new("Events.esm", id);
     private static FalloutFormKey PackageB() => new("EventPatch.esp", 0x101);
     private static byte[] ActorBase(string kind, uint id, uint script)
     {
-        var acbs = new byte[24]; acbs[8] = 1;
+        var acbs = new byte[24];
+        acbs[8] = 1;
         return Record(kind, id, Field("ACBS", acbs), Field("DATA", new byte[17]), Field("SCRI", BitConverter.GetBytes(script)));
     }
     private static byte[] Script(uint id, string source, params uint[] forms) => Record("SCPT", id,
@@ -244,40 +251,66 @@ internal static class ReferencePackageEventContracts
         Join(forms.Select(form => Field("SCRO", BitConverter.GetBytes(form))).ToArray()));
     private static byte[] Package(uint id, string name)
     {
-        var data = new byte[12]; data[4] = 6;
+        var data = new byte[12];
+        data[4] = 6;
         return Record("PACK", id, Field("EDID", Text(name)), Field("PKDT", data));
     }
     private static byte[] Reference(string kind, uint id, uint baseId) => Record(kind, id,
         Field("NAME", BitConverter.GetBytes(baseId)), Field("DATA", new byte[24]));
     private static byte[] Group(uint cell, params byte[][] references)
     {
-        var data = Join(references); var group = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
-        UInt(group, 4, (uint)group.Length); UInt(group, 8, cell); UInt(group, 12, 6); data.CopyTo(group, 24); return group;
+        var data = Join(references);
+        var group = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+        UInt(group, 4, (uint)group.Length);
+        UInt(group, 8, cell);
+        UInt(group, 12, 6);
+        data.CopyTo(group, 24);
+        return group;
     }
     private static byte[] Local(uint id, string name, bool reference = false)
     {
-        var data = new byte[24]; UInt(data, 0, id); data[16] = reference ? (byte)1 : (byte)0;
+        var data = new byte[24];
+        UInt(data, 0, id);
+        data[16] = reference ? (byte)1 : (byte)0;
         return Join(Field("SLSD", data), Field("SCVR", Text(name)));
     }
     private static byte[] Header(string? master = null) => Record("TES4", 0, Field("HEDR", new byte[12]),
         master is null ? [] : Join(Field("MAST", Text(master)), Field("DATA", new byte[8])));
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        UInt(bytes, 4, (uint)data.Length); UInt(bytes, 12, id); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        UInt(bytes, 4, (uint)data.Length);
+        UInt(bytes, 12, id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
     private static void UInt(byte[] data, int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset), value);
-    private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
-        try { action(); } catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or KeyNotFoundException) { return; }
+        try
+        {
+            action();
+        } catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or KeyNotFoundException)
+        {
+            return;
+        }
         throw new InvalidOperationException("Invalid package event or receipt was admitted.");
     }
 }

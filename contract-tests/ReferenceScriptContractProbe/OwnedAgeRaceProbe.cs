@@ -20,7 +20,8 @@ internal static class OwnedAgeRaceProbe
             var hash = SHA256.HashData(quest.ReadData());
             var creation = FalloutNativeRaceSexResolver.Resolve(records);
             var fields = quest.ReadSubrecords().ToArray();
-            var samples = new List<object>(); short stage = -1;
+            var samples = new List<object>();
+            short stage = -1;
             for (var index = 0; index < fields.Length; index++)
             {
                 if (fields[index].Signature == "INDX") stage = BinaryPrimitives.ReadInt16LittleEndian(fields[index].Data.Span);
@@ -72,5 +73,8 @@ internal static class OwnedAgeRaceProbe
         }
         finally { RuntimeLiveContentSource.Clear(); }
     }
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
 }

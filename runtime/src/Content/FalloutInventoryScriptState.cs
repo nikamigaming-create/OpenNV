@@ -61,7 +61,11 @@ internal sealed record FalloutInventoryScriptState(Guid Identity, FalloutFormKey
             throw new NotSupportedException("Inventory script requires its complete compiled identity and source.");
         if (variant.Count != 1)
             throw new NotSupportedException("Stacked inventory script event-list allocation/splitting is not qualified.");
-        if (variant.ScriptState is { } retained) { _ = retained.Resolve(script); return retained; }
+        if (variant.ScriptState is { } retained)
+        {
+            _ = retained.Resolve(script);
+            return retained;
+        }
         return new(Guid.NewGuid(), script.FormKey, Hash(script), new FalloutScriptEffectLocals(script).Capture());
     }
 

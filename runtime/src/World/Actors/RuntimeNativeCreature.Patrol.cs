@@ -28,7 +28,8 @@ internal sealed partial class RuntimeNativeCreature
 
     private void BeginPatrol(FalloutPatrolRoute route, bool restored)
     {
-        _patrol = route; _patrolDestination = null;
+        _patrol = route;
+        _patrolDestination = null;
         _patrolProgress = restored ? _aiState!.PackageMotion!.Patrol : null;
         if (_patrolProgress is not null) route.Validate(_patrolProgress);
         LeavePatrolPoint();
@@ -67,7 +68,9 @@ internal sealed partial class RuntimeNativeCreature
         _patrolIdleSeconds = 0;
         // Commit arrival before its results. An event fault retains the consumed
         // movement prefix and cannot replay those results on the next frame.
-        _patrolProgress = next; Combat.SetPatrolProgress(next); _aiState!.ProcedureCaptureBlocker = null;
+        _patrolProgress = next;
+        Combat.SetPatrolProgress(next);
+        _aiState!.ProcedureCaptureBlocker = null;
         if (!progress.Arrived && next.Arrived && point.Arrival is { } program)
         {
             try
@@ -106,15 +109,23 @@ internal sealed partial class RuntimeNativeCreature
 
     private void LeavePatrolPoint()
     {
-        _patrolArrivalIdle = null; _patrolIdles = null; _patrolIdleShown = false; _patrolIdleSeconds = 0;
+        _patrolArrivalIdle = null;
+        _patrolIdles = null;
+        _patrolIdleShown = false;
+        _patrolIdleSeconds = 0;
     }
 
     private void AdvancePatrolIdles(double delta)
     {
         if (ScriptIdleActive || _eventIdleClock is not null || Combat!.PackageMoving || Combat.AnimationWeapon is not null) return;
-        if (_patrolIdleShown) { _patrolIdleShown = false; _patrolIdles?.Finish(); }
+        if (_patrolIdleShown)
+        {
+            _patrolIdleShown = false;
+            _patrolIdles?.Finish();
+        }
         _patrolIdles?.AdvanceWait(delta);
-        var arrival = _patrolArrivalIdle; _patrolArrivalIdle = null;
+        var arrival = _patrolArrivalIdle;
+        _patrolArrivalIdle = null;
         if ((arrival ?? _patrolIdles?.Select()) is not { } idle) return;
         try
         {
@@ -123,7 +134,8 @@ internal sealed partial class RuntimeNativeCreature
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException)
         {
-            _patrolIdles = null; FalloutPackageParts.Report(_patrol!.Package, $"gesture {idle} at a patrol point: {error.Message}");
+            _patrolIdles = null;
+            FalloutPackageParts.Report(_patrol!.Package, $"gesture {idle} at a patrol point: {error.Message}");
         }
     }
 }

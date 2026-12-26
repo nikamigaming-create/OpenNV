@@ -51,7 +51,8 @@ try
     using var openNvRing = ParitySharedMemoryRing.CreateOrOpen(openNvChannel);
     var nextRetailRingSequence = retailRing.EarliestAvailableSequence;
     var nextOpenNvRingSequence = openNvRing.EarliestAvailableSequence;
-    firstRetailSequence = nextRetailRingSequence; firstOpenNvSequence = nextOpenNvRingSequence;
+    firstRetailSequence = nextRetailRingSequence;
+    firstOpenNvSequence = nextOpenNvRingSequence;
     var stopwatch = Stopwatch.StartNew();
     while (rows.Count < pairCount && stopwatch.Elapsed < TimeSpan.FromSeconds(timeoutSeconds))
     {

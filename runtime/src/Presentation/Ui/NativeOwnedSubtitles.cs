@@ -35,8 +35,13 @@ internal sealed partial class NativeOwnedSubtitles : Control
     internal NativeOwnedSubtitles(FalloutPluginStack records, Func<FalloutSpeechSubtitle?> speech, Func<bool> shown,
         FalloutUiComponentStore? scriptUi = null)
     {
-        Name = "HUDMainMenuSubtitles"; MouseFilter = MouseFilterEnum.Ignore; ProcessMode = ProcessModeEnum.Always;
-        _speech = speech; _shown = shown; _scriptUi = scriptUi; Visible = false;
+        Name = "HUDMainMenuSubtitles";
+        MouseFilter = MouseFilterEnum.Ignore;
+        ProcessMode = ProcessModeEnum.Always;
+        _speech = speech;
+        _shown = shown;
+        _scriptUi = scriptUi;
+        Visible = false;
         _records = records;
         var source = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Owned subtitle source is absent.");
         _settings = FalloutInstallationSettings.Read(source);
@@ -57,11 +62,15 @@ internal sealed partial class NativeOwnedSubtitles : Control
         foreach (var child in _info.Elements().Where(element => element.Attribute("name") is not null).ToArray()) child.Remove();
         _text = new XElement(sourceMenu.Elements("template").Single(element =>
             (string?)element.Attribute("name") == _declaration.TextTemplate).Elements().Single());
-        _branch.Add(_text); menu.Add(_info, _branch);
+        _branch.Add(_text);
+        menu.Add(_info, _branch);
         _tiles = new(menu, setting => FalloutGameSettingStrings.Read(_records, setting), _scriptUi);
-        _tiles.Bind(menu, "visible", 1); _tiles.Bind(_info, "visible", 0);
-        _tiles.Bind(_branch, "locus", 1); _tiles.Bind(_branch, "visible", 1);
-        _tiles.Bind(_text, "visible", 1); _tiles.Bind(_text, "alpha", 255);
+        _tiles.Bind(menu, "visible", 1);
+        _tiles.Bind(_info, "visible", 0);
+        _tiles.Bind(_branch, "locus", 1);
+        _tiles.Bind(_branch, "visible", 1);
+        _tiles.Bind(_text, "visible", 1);
+        _tiles.Bind(_text, "alpha", 255);
         Layout();
     }
 
@@ -91,14 +100,18 @@ internal sealed partial class NativeOwnedSubtitles : Control
         if (_tiles is null) return;
         var size = GetViewportRect().Size;
         var scale = size.Y / 960;
-        Scale = Vector2.One * scale; Size = _tiles.Screen = size / scale; _tiles.ResolutionConverter = 1 / scale;
+        Scale = Vector2.One * scale;
+        Size = _tiles.Screen = size / scale;
+        _tiles.ResolutionConverter = 1 / scale;
         var wide = size.X / size.Y >= 16f / 9;
         var width = _tiles.Number(_branch, "width");
         var at = _declaration.Place(Size.X, Size.Y,
             _settings.Number("Interface", wide ? "iSafeZoneYWide" : "iSafeZoneY"), _tiles.Number(_info, "height"),
             width, _tiles.Number(_branch, "height"));
-        _tiles.Bind(_branch, "x", at.X); _tiles.Bind(_branch, "y", at.Y);
-        _tiles.Bind(_text, "x", at.TextX); _tiles.Bind(_text, "wrapwidth", width);
+        _tiles.Bind(_branch, "x", at.X);
+        _tiles.Bind(_branch, "y", at.Y);
+        _tiles.Bind(_text, "x", at.TextX);
+        _tiles.Bind(_text, "wrapwidth", width);
         QueueRedraw();
     }
     public override void _Process(double delta)
@@ -123,23 +136,30 @@ internal sealed partial class NativeOwnedSubtitles : Control
                     Position = Vector2.Zero;
                 }
             }
-            if (anchor != _anchor) { _anchor = anchor; QueueRedraw(); }
+            if (anchor != _anchor)
+            {
+                _anchor = anchor;
+                QueueRedraw();
+            }
             Visible = _shown() && (anchor is not null || Admitted(next));
             if (Admitted(next) || anchor is not null) BindSource();
             if (_tiles is null) return;
             if (_scriptUi is not null && _uiRevision != _scriptUi.Revision)
             {
-                _uiRevision = _scriptUi.Revision; Layout();
+                _uiRevision = _scriptUi.Revision;
+                Layout();
                 if (next is not null) Prepare(next);
             }
             if (next == _displayed) return;
             if (next is not null) Prepare(next);
-            _displayed = next; _tiles.Text[_text] = next?.Text ?? "";
+            _displayed = next;
+            _tiles.Text[_text] = next?.Text ?? "";
             QueueRedraw();
         }
         catch (Exception error)
         {
-            Error = error.Message; Visible = false;
+            Error = error.Message;
+            Visible = false;
             GD.PushError($"OPENNV_SUBTITLE_DIVERGENCE {Error}");
         }
     }

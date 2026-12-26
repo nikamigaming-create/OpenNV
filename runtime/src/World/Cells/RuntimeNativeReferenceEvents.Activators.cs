@@ -9,10 +9,18 @@ internal partial class RuntimeNativeReferenceEvents
     private void SwingByScript(FalloutFormKey reference, FalloutFormKey actor, Node3D? node)
     {
         if (_world.GetLocked(reference) != 0 && !(_records.GetEffective(_world.Get(actor).Base).Signature is "NPC_" or "CREA" && _world.CanNpcOpenDoor(reference, actor)))
-        { GD.Print($"OPENNV_SCRIPT_DOOR_LOCKED reference={reference} actor={actor}"); return; }
-        var instance = _world.Get(reference); var motion = node is not null && GodotObject.IsInstanceValid(node) ? node.GetChildren().OfType<RuntimeNativeDoorMotion>().SingleOrDefault() : null;
+        {
+            GD.Print($"OPENNV_SCRIPT_DOOR_LOCKED reference={reference} actor={actor}");
+            return;
+        }
+        var instance = _world.Get(reference);
+        var motion = node is not null && GodotObject.IsInstanceValid(node) ? node.GetChildren().OfType<RuntimeNativeDoorMotion>().SingleOrDefault() : null;
         if (motion is not null) motion.Activate();
-        else if (!_world.SwingUnseen(reference, !instance.DoorOpen)) { GD.Print($"OPENNV_SCRIPT_DOOR_STILL reference={reference}"); return; }
+        else if (!_world.SwingUnseen(reference, !instance.DoorOpen))
+        {
+            GD.Print($"OPENNV_SCRIPT_DOOR_STILL reference={reference}");
+            return;
+        }
         GD.Print($"OPENNV_SCRIPT_DOOR reference={reference} actor={actor} open={instance.DoorOpen} seen={motion is not null}");
     }
 
@@ -32,9 +40,14 @@ internal partial class RuntimeNativeReferenceEvents
 
     private void DefaultActivateElsewhere(FalloutFormKey reference, FalloutFormKey actor)
     {
-        var kind = _records.GetEffective(_world.Get(reference).Base).Signature; var leads = _records.GetEffective(reference).ReadSubrecords().Any(field => field.Signature == "XTEL");
+        var kind = _records.GetEffective(_world.Get(reference).Base).Signature;
+        var leads = _records.GetEffective(reference).ReadSubrecords().Any(field => field.Signature == "XTEL");
         if (kind == "DOOR" && !leads) SwingByScript(reference, actor, null);
-        else if (kind == "ACTI") { if (_world.Get(reference).DoorMotion is not null) _ = _world.SwingUnseen(reference, _world.Get(reference).DoorOpen); _world.DefaultActivateUnanimatedActivator(reference); }
+        else if (kind == "ACTI")
+        {
+            if (_world.Get(reference).DoorMotion is not null) _ = _world.SwingUnseen(reference, _world.Get(reference).DoorOpen);
+            _world.DefaultActivateUnanimatedActivator(reference);
+        }
         else GD.Print($"OPENNV_ACTIVATED_ELSEWHERE reference={reference} kind={kind} actor={actor} effect=none");
     }
 

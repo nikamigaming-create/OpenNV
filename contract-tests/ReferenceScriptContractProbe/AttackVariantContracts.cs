@@ -8,7 +8,11 @@ internal static class AttackVariantContracts
     internal static void Run()
     {
         var draws = 0;
-        uint Draw(uint value) { draws++; return value; }
+        uint Draw(uint value)
+        {
+            draws++;
+            return value;
+        }
         foreach (var count in new[] { 2, 3, 5 })
             for (uint value = 0; value < count * 3; value++)
                 Require(FalloutAttackAnimationSelection.Index(count, () => Draw(value)) == value % count,
@@ -89,7 +93,10 @@ internal static class AttackVariantContracts
         Console.WriteLine("OPENNV_ATTACK_VARIANT_CONTRACT_PASS completeModuloDomain=true replacement=true singleNoDraw=true retainedNoDraw=true sourceHash=true clockPrefix=true futureColdSelection=true repeatedEngagementNoDraw=true playerRandomCold=true ambiguityOwnerRequired=true");
     }
 
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
     private static bool Same(FalloutActorEngagement first, FalloutActorEngagement second) =>
         JsonSerializer.Serialize(first) == JsonSerializer.Serialize(second);
     private static void Reject(Action action)

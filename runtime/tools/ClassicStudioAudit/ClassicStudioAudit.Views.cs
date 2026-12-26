@@ -161,7 +161,11 @@ public sealed partial class ClassicStudioAudit
             throw new InvalidOperationException($"No visible reachable floor for a multi-step click. first={camera.FirstPerson}");
         }
 
-        if (camera.FirstPerson) { Switch(); await settle(); }
+        if (camera.FirstPerson)
+        {
+            Switch();
+            await settle();
+        }
         using var excerpt = PlayExcerpt.Begin(this);
         await Walk(6, false);
         await Hold(260);

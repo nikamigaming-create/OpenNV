@@ -73,7 +73,8 @@ internal static partial class CellGraphAudit
         {
             if (!adjacent.TryGetValue(edge.Cell, out var from)) adjacent.Add(edge.Cell, from = new(FalloutFormKeyComparer.Instance));
             if (!adjacent.TryGetValue(edge.TargetCell, out var to)) adjacent.Add(edge.TargetCell, to = new(FalloutFormKeyComparer.Instance));
-            from.Add(edge.TargetCell); to.Add(edge.Cell);
+            from.Add(edge.TargetCell);
+            to.Add(edge.Cell);
         }
         var connected = new HashSet<FalloutFormKey>(FalloutFormKeyComparer.Instance);
         if (seed is { } connectedSeed) queue.Enqueue(connectedSeed);
@@ -97,7 +98,8 @@ internal static partial class CellGraphAudit
             {
                 RunCell(source, records, cell, path, options with { Snapshot = cell == seed ? options.Snapshot : null,
                     SampleNative = cell == seed ? options.SampleNative : null }, units, configurationSha256, clock, auditResources, graph);
-                using var report = ReadReport(path); var data = report.RootElement;
+                using var report = ReadReport(path);
+                var data = report.RootElement;
                 accumulator.Observe(data);
                 reports.Add(new { cell = cell.ToString(), report = path, denominator = data.GetProperty("denominator").Clone(),
                     runtimeAuditBuild = data.GetProperty("runtimeAuditBuild").Clone(),

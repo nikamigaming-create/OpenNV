@@ -24,7 +24,11 @@ internal static class ClassicWildlifeProbe
 
     private static void Live(ClassicWildlife life, float seconds, Action? look = null)
     {
-        for (var time = 0f; time < seconds; time += Step) { life.Advance(Step, Vector2.Zero); look?.Invoke(); }
+        for (var time = 0f; time < seconds; time += Step)
+        {
+            life.Advance(Step, Vector2.Zero);
+            look?.Invoke();
+        }
     }
 
     private static void HuntsAndRests()
@@ -38,7 +42,11 @@ internal static class ClassicWildlifeProbe
             {
                 all++;
                 if (animal.Speed > 0) moving++;
-                if (animal.Alive) { Expect(!fallen.ContainsKey(animal), "The dead rose again."); continue; }
+                if (animal.Alive)
+                {
+                    Expect(!fallen.ContainsKey(animal), "The dead rose again.");
+                    continue;
+                }
                 Expect(animal.Record == Prey || animal.Record == Hunter && fallen.Count > 0, "A hunter died before it met anybody.");
                 Expect(fallen.TryAdd(animal, animal.At) || fallen[animal] == animal.At, "The dead went for a walk.");
             }
@@ -62,7 +70,11 @@ internal static class ClassicWildlifeProbe
         Live(life, 1);
         var shy = life.Awake.First(animal => animal.Record == Prey);
         var walker = shy.At + new Vector2(8, 0);
-        for (var time = 0f; time < 4; time += Step) { life.Pass(walker, driving: false); life.Advance(Step, Vector2.Zero); }
+        for (var time = 0f; time < 4; time += Step)
+        {
+            life.Pass(walker, driving: false);
+            life.Advance(Step, Vector2.Zero);
+        }
         Expect(shy.At.DistanceTo(walker) > 16, "The timid stood and waited.");
         var bold = life.Awake.First(animal => animal.Record == Hunter);
         Expect(life.Pass(bold.At, driving: true) is null, "They went for a car.");

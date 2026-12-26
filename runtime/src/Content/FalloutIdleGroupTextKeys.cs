@@ -46,7 +46,11 @@ internal sealed class FalloutIdleGroupTextKeys
         if (from.Length != to.Length) throw new NotSupportedException("Movement cycles have different marker sets.");
         var at = elapsed % sourceDuration;
         var a = Array.FindLastIndex(from, key => key.Seconds <= at);
-        if (a < 0) { a = from.Length - 1; at += sourceDuration; }
+        if (a < 0)
+        {
+            a = from.Length - 1;
+            at += sourceDuration;
+        }
         var b = (a + 1) % from.Length;
         int paired = -1;
         for (int i = 0; i < to.Length; i++)
@@ -65,7 +69,12 @@ internal sealed class FalloutIdleGroupTextKeys
 
     private FalloutIdleGroupTextKeys(string group, IReadOnlyList<IReadOnlyList<FalloutIdleGroupKeyKind>> kinds,
         FalloutIdleTransition.Metadata blend, IReadOnlyList<Marker> synchronization)
-    { Group = group; _kinds = kinds; Blend = blend; _markers = synchronization; }
+    {
+        Group = group;
+        _kinds = kinds;
+        Blend = blend;
+        _markers = synchronization;
+    }
 
     internal FalloutIdleGroupKeyKind Kind(int key, int segment) => _kinds[key][segment];
 

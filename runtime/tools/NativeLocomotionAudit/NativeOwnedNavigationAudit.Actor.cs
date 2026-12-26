@@ -28,14 +28,18 @@ internal static partial class NativeOwnedNavigationAudit
         var caller = new FalloutFormKey(parts[0], Convert.ToUInt32(parts[1], 16));
         var record = records.GetEffective(caller);
         if (record.Signature != "ACHR" || record.IsDeleted) throw new InvalidDataException("Actor route needs its actual winning ACHR.");
-        world.RestoreEncounterZones(saved.EncounterZones); world.Restore(saved.References!);
-        world.RestoreActorOverrides(saved.ActorOverrides); world.RestoreFactionRelations(saved.FactionRelations);
+        world.RestoreEncounterZones(saved.EncounterZones);
+        world.Restore(saved.References!);
+        world.RestoreActorOverrides(saved.ActorOverrides);
+        world.RestoreFactionRelations(saved.FactionRelations);
         var state = world.Get(caller);
         if (!state.Enabled || state.Injury?.Dead == true || records.GetEffective(state.Base).Signature != "NPC_")
             throw new InvalidDataException("Actor route requires its actual enabled living source NPC.");
-        var globals = FalloutGlobalState.Read(records); globals.Restore(saved.Globals!);
+        var globals = FalloutGlobalState.Read(records);
+        globals.Restore(saved.Globals!);
         var vitals = saved.Vitals ?? throw new InvalidDataException("Actor route checkpoint has no player vitals.");
-        var cell = FalloutCellSceneReader.Read(records, world.Placement(caller).Cell); world.LoadCell(cell);
+        var cell = FalloutCellSceneReader.Read(records, world.Placement(caller).Cell);
+        world.LoadCell(cell);
         var placed = cell.References.Single(value => value.FormKey == caller);
         var npc = RuntimeNativeNpc.Create(records, content, placed, config.World.GameUnitsToMeters,
             (_, _, _, _) => new StandardMaterial3D(), world.EquippedArmor(caller, vitals.Level, globals),
@@ -52,15 +56,20 @@ internal static partial class NativeOwnedNavigationAudit
                 MaximumWalkableSlopeDegrees: config.Player.MaximumWalkableSlopeDegrees);
             npc.Combat = RuntimeNativeActorCombat.Attach(npc, npc.Skeleton, npc.Appearance.SkeletonPath,
                 world, state, records, content, 2, config.Player.CollisionMask, context);
-            fixture.AddChild(npc); npc.SetProcess(false); npc.SetPhysicsProcess(false);
-            npc.Combat.SetProcess(false); npc.Combat.SetPhysicsProcess(false);
+            fixture.AddChild(npc);
+            npc.SetProcess(false);
+            npc.SetPhysicsProcess(false);
+            npc.Combat.SetProcess(false);
+            npc.Combat.SetPhysicsProcess(false);
             // Diagnostic controller start is the caller's explicit source-floor
             // endpoint. It never rewrites the reference world or input save.
             npc.GlobalPosition = start;
             var radius = npc.Combat.PreparePortalArrival();
             var envelope = npc.GetNode<CollisionShape3D>("SourceActorMovementEnvelope");
-            var recordHash = SHA256.HashData(record.ReadData()); var baseRecord = records.GetEffective(state.Base);
-            var baseHash = SHA256.HashData(baseRecord.ReadData()); var skeleton = npc.Appearance.SkeletonPath;
+            var recordHash = SHA256.HashData(record.ReadData());
+            var baseRecord = records.GetEffective(state.Base);
+            var baseHash = SHA256.HashData(baseRecord.ReadData());
+            var skeleton = npc.Appearance.SkeletonPath;
             if (!content.TryRead(skeleton, null, out var source, out var resource)) throw new FileNotFoundException(skeleton);
             var skeletonHash = SHA256.HashData(source);
             var navigation = CellNavigationGraph.LoadOwned(records, navigationCell);
@@ -105,6 +114,10 @@ internal static partial class NativeOwnedNavigationAudit
                     throw new InvalidDataException("Owned actor route changed its source or checkpoint input.");
             });
         }
-        catch { npc.Free(); throw; }
+        catch
+        {
+            npc.Free();
+            throw;
+        }
     }
 }

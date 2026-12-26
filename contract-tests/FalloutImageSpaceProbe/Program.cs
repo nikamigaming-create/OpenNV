@@ -59,7 +59,11 @@ if (args is ["--programs", var ownedRoot])
         var samples = new List<Vector2>();
         var input = new Vector4(0.3f, 0.4f, 0.7f, 1);
         var output = programs.Blur[extent - 1].Evaluate(new(0.5f, 0.5f), constants,
-            (_, coordinate) => { samples.Add(coordinate); return input; });
+            (_, coordinate) =>
+            {
+                samples.Add(coordinate);
+                return input;
+            });
         Require(Vector4.Distance(output, input) < 0.000001f && samples.Count == 2 * extent + 1,
             "Source blur program lost normalization or its selected tap count.");
         Require(samples.All(sample => sample.X == 0.5f) &&
@@ -197,7 +201,8 @@ try
         Effects = new Dictionary<string, FalloutImageFloatKey[]>(), Tint = [], Fade = []
     };
     var sunlightState = new FalloutImageSpaceState();
-    sunlightState.Apply(sunlightModifier); sunlightState.Advance(1);
+    sunlightState.Apply(sunlightModifier);
+    sunlightState.Advance(1);
     var sunlightFrame = sunlightState.Compose(classic, sunlightOwned: true);
     Require(MathF.Abs(sunlightFrame.SunlightDimmer - classic.RawTraits[11] * 3) < .000001f &&
         !sunlightFrame.UnboundChannels.Any(value => value.EndsWith("/11IAD", StringComparison.Ordinal)) &&
@@ -224,7 +229,8 @@ try
         !skyFrame.UnboundChannels.Any(value => value.EndsWith("/8IAD", StringComparison.Ordinal)) &&
         skyState.Compose(classic, weather: skyWeather).UnboundChannels.Any(value => value.EndsWith("/8IAD", StringComparison.Ordinal)),
         "Weather sky scale was duplicated across slots or hid a missing sky consumer.");
-    skyState.Apply(skyModifier with { Animated = true }); skyState.Advance(1);
+    skyState.Apply(skyModifier with { Animated = true });
+    skyState.Advance(1);
     Require(MathF.Abs(skyState.Compose(classic, skyOwned: true).SkyScale - classic.RawTraits[8] * .865f) < .000001f,
         "Sky scale lost the independent animated modifier clock.");
     var bright = classic with { RawTraits = [.5f, 3, .. classic.RawTraits[2..5], .9f, 1.5f, .25f, .. classic.RawTraits[8..]] };
@@ -282,12 +288,14 @@ try
         "Active blur modifiers summed instead of selecting the strongest source request.");
     state.Advance(1);
     Require(state.Compose(classic).BlurRadius == 3, "Animated blur did not yield to the stronger current modifier.");
-    state.Remove(new("Synthetic.esm", 0x882)); state.Remove(new("Synthetic.esm", 0x883));
+    state.Remove(new("Synthetic.esm", 0x882));
+    state.Remove(new("Synthetic.esm", 0x883));
     state.Apply(blurModifier with { Effects = new Dictionary<string, FalloutImageFloatKey[]> { ["VNAM"] = [new(0, 0.2f)] } });
     Require(state.Compose(classic).UnboundChannels.Any(value => value.EndsWith("/VNAM", StringComparison.Ordinal)),
         "Missing authoritative game time silently invented a double-vision phase.");
     var phase = new FalloutDoubleVisionPhase(3600, Math.Tau, "synthetic");
-    var east = state.Compose(classic, 0, phase); var north = state.Compose(classic, 0.25f, phase);
+    var east = state.Compose(classic, 0, phase);
+    var north = state.Compose(classic, 0.25f, phase);
     Require(east.DoubleVisionOffset == new Vector2(0.2f, 0) &&
         Vector2.Distance(north.DoubleVisionOffset, new(0, 0.2f)) < 0.000001f &&
         !north.UnboundChannels.Any(value => value.EndsWith("/VNAM", StringComparison.Ordinal)),
@@ -349,14 +357,24 @@ if (args is [var dataRoot, var cellHex, .. var modifierIds])
     var unknown = 0;
     foreach (var record in stack.EffectiveRecords("IMAD"))
     {
-        try { _ = FalloutImageSpaceModifierReader.Read(record); admitted++; }
+        try
+        {
+            _ = FalloutImageSpaceModifierReader.Read(record);
+            admitted++;
+        }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException)
-        { unknown++; Console.WriteLine($"OPENNV_OWNED_IMAD_DIVERGENCE source={record.FormKey} error={error.Message}"); }
+        {
+            unknown++;
+            Console.WriteLine($"OPENNV_OWNED_IMAD_DIVERGENCE source={record.FormKey} error={error.Message}");
+        }
     }
     Console.WriteLine($"OPENNV_OWNED_IMAD_AUDIT decoded={admitted} unsupported={unknown} visualParity=unverified");
 }
 
-static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+static void Require(bool value, string message)
+{
+    if (!value) throw new InvalidOperationException(message);
+}
 static void Expect<T>(Action action) where T : Exception
 {
     try { action(); } catch (T) { return; }

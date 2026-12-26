@@ -22,12 +22,19 @@ internal static class CaravanSourceAudit
             catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException)
             { failures.Add(new { source = record.FormKey.ToString(), record.Signature, error = error.Message }); }
         }
-        var acquisitionRefused = 0; var acquisitionAdmitted = 0;
-        var interpreted = new List<FalloutCaravanMatch.Card>(); var interpretationFailures = new List<object>();
+        var acquisitionRefused = 0;
+        var acquisitionAdmitted = 0;
+        var interpreted = new List<FalloutCaravanMatch.Card>();
+        var interpretationFailures = new List<object>();
         var interpretedDecks = 0;
         foreach (var deck in decks)
         {
-            try { long next = 0; _ = FalloutCaravanCardAdapter.InterpretDeck(records, deck, _ => next++); ++interpretedDecks; }
+            try
+            {
+                long next = 0;
+                _ = FalloutCaravanCardAdapter.InterpretDeck(records, deck, _ => next++);
+                ++interpretedDecks;
+            }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException)
             { interpretationFailures.Add(new { source = deck.Form.ToString(), error = error.Message }); }
         }
@@ -36,7 +43,11 @@ internal static class CaravanSourceAudit
             try { interpreted.Add(FalloutCaravanCardAdapter.Interpret(card, 0)); }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException)
             { interpretationFailures.Add(new { source = card.Form.ToString(), error = error.Message }); }
-            try { FalloutReferenceWorld.RequirePlayerItemAcquisition(records, records.GetEffective(card.Form), records.RuntimeFormKey(0x14)); ++acquisitionAdmitted; }
+            try
+            {
+                FalloutReferenceWorld.RequirePlayerItemAcquisition(records, records.GetEffective(card.Form), records.RuntimeFormKey(0x14));
+                ++acquisitionAdmitted;
+            }
             catch (NotSupportedException) { ++acquisitionRefused; }
         }
         // A resolved SCPT identity is not evidence that the card's script can

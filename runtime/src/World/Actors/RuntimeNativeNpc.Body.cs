@@ -31,7 +31,11 @@ internal partial class RuntimeNativeNpc
             NativeNifMaterialEnvironment.RetainActor(actor);
             return actor;
         }
-        catch { actor.Free(); throw; }
+        catch
+        {
+            actor.Free();
+            throw;
+        }
     }
 
     internal void BindSourceBehavior(FalloutPluginStack stack, FalloutActorTemplateSelection? selection)

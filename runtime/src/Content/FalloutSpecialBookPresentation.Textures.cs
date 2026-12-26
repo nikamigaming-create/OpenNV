@@ -51,7 +51,8 @@ internal static partial class FalloutExecutableStringTable
             return (Name: name, At: found[0].At);
         }).OrderBy(item => item.At).ToArray();
         var rows = new Dictionary<string, (string Path, int Field, int Count)>(StringComparer.Ordinal);
-        int? formatter = null, loader = null, platformFrame = null, pathTransport = null; uint? manager = null;
+        int? formatter = null, loader = null, platformFrame = null, pathTransport = null;
+        uint? manager = null;
         for (var index = 0; index < declarations.Length; index++)
         {
             var (name, at) = declarations[index];
@@ -59,18 +60,30 @@ internal static partial class FalloutExecutableStringTable
             var cursor = at + 5;
             var platform = StackAddress(ref cursor, out var platformSlot, out var platformRegister);
             if (platform) PushRegister(ref cursor, platformRegister);
-            var directory = PushLiteral(ref cursor); var format = PushLiteral(ref cursor);
+            var directory = PushLiteral(ref cursor);
+            var format = PushLiteral(ref cursor);
             var numeric = name is "BBNumber" or "BBMessage0";
             if (numeric ? platform || format != "%s%s%i.dds" : platform ? format is not ("%s\\%s\\%s.dds" or "%s%s\\%s.dds") : format != "%s%s.dds")
                 throw new NotSupportedException("Owned SPECIAL book texture format is unbound: " + name);
             int buffer, register;
-            if (StackAddress(ref cursor, out buffer, out register)) { BufferSize(ref cursor); PushRegister(ref cursor, register); }
-            else { BufferSize(ref cursor); if (!StackAddress(ref cursor, out buffer, out register)) throw new NotSupportedException("Owned texture format buffer is unbound."); PushRegister(ref cursor, register); }
+            if (StackAddress(ref cursor, out buffer, out register))
+            {
+                BufferSize(ref cursor);
+                PushRegister(ref cursor, register);
+            }
+            else
+            {
+                BufferSize(ref cursor);
+                if (!StackAddress(ref cursor, out buffer, out register)) throw new NotSupportedException("Owned texture format buffer is unbound.");
+                PushRegister(ref cursor, register);
+            }
             Same(ref formatter, Call(ref cursor));
 
             var loads = SpecialBookMatches(code, cursor, limit, [0x6a, 0, 0x6a, 0]);
             if (loads.Count != 1) throw new NotSupportedException("Owned SPECIAL book native texture loader is unbound.");
-            var load = loads[0]; int field, count = 0; uint nativeManager;
+            var load = loads[0];
+            int field, count = 0;
+            uint nativeManager;
             if (optimized)
             {
                 var fields = SpecialBookMatches(code, cursor, load, [0x8b, 0x0d, -1, -1, -1, -1, 0x8d, 0x87, -1, -1, -1, -1]);
@@ -89,7 +102,9 @@ internal static partial class FalloutExecutableStringTable
                     flow += 3;
                 }
                 if (flow != load) throw new NotSupportedException("Owned SPECIAL book texture field/index flow is unbound: " + name);
-                nativeManager = U32(code, fields[0] + 2); field = checked((int)U32(code, fields[0] + 8)); cursor = load + 4;
+                nativeManager = U32(code, fields[0] + 2);
+                field = checked((int)U32(code, fields[0] + 8));
+                cursor = load + 4;
                 PushRegister(ref cursor, 0);
                 if (numeric)
                 {
@@ -114,8 +129,11 @@ internal static partial class FalloutExecutableStringTable
                     if (code[cursor] != 0x8d || (code[cursor + 1] & 0xc7) != 0x84 ||
                         code[cursor + 2] != (byte)(0x80 | indexRegister << 3 | sourceRegister))
                         throw new NotSupportedException("Owned SPECIAL book indexed field is unbound.");
-                    register = code[cursor + 1] >> 3 & 7; field = checked((int)U32(code, cursor + 3)); cursor += 7;
-                    var minimum = name == "BBNumber" ? 0 : 1; var maximum = name == "BBNumber" ? 11 : 5;
+                    register = code[cursor + 1] >> 3 & 7;
+                    field = checked((int)U32(code, cursor + 3));
+                    cursor += 7;
+                    var minimum = name == "BBNumber" ? 0 : 1;
+                    var maximum = name == "BBNumber" ? 11 : 5;
                     var initializers = SpecialBookMatches(code, owner, at, [0xc7, 0x85, -1, -1, -1, -1, -1, -1, -1, -1])
                         .Where(start => unchecked((int)U32(code, start + 2)) == indexSlot && U32(code, start + 6) == minimum).ToArray();
                     var tests = SpecialBookMatches(code, Math.Max(owner, at - 40), at, [0x83, 0xbd, -1, -1, -1, -1, maximum])
@@ -126,9 +144,21 @@ internal static partial class FalloutExecutableStringTable
                 else
                 {
                     register = sourceRegister;
-                    if (code[cursor] == 0x81 && code[cursor + 1] == 0xc0 + register) { field = checked((int)U32(code, cursor + 2)); cursor += 6; }
-                    else if (code[cursor] == 0x83 && code[cursor + 1] == 0xc0 + register) { field = code[cursor + 2]; cursor += 3; }
-                    else if (register == 0 && code[cursor] == 0x05) { field = checked((int)U32(code, cursor + 1)); cursor += 5; }
+                    if (code[cursor] == 0x81 && code[cursor + 1] == 0xc0 + register)
+                    {
+                        field = checked((int)U32(code, cursor + 2));
+                        cursor += 6;
+                    }
+                    else if (code[cursor] == 0x83 && code[cursor + 1] == 0xc0 + register)
+                    {
+                        field = code[cursor + 2];
+                        cursor += 3;
+                    }
+                    else if (register == 0 && code[cursor] == 0x05)
+                    {
+                        field = checked((int)U32(code, cursor + 1));
+                        cursor += 5;
+                    }
                     else throw new NotSupportedException("Owned SPECIAL book texture field is unbound: " + name);
                 }
                 PushRegister(ref cursor, register);
@@ -139,7 +169,8 @@ internal static partial class FalloutExecutableStringTable
             if (!optimized)
             {
                 if (!code.AsSpan(cursor, 2).SequenceEqual(new byte[] { 0x8b, 0x0d })) throw new NotSupportedException("Owned native texture manager is unbound.");
-                nativeManager = U32(code, cursor + 2); cursor += 6;
+                nativeManager = U32(code, cursor + 2);
+                cursor += 6;
             }
             Same(ref loader, Call(ref cursor));
             if (manager is not null && manager != nativeManager) throw new NotSupportedException("Owned SPECIAL texture managers disagree.");
@@ -155,7 +186,8 @@ internal static partial class FalloutExecutableStringTable
                     if (code[position++] != 0x50 + copyRegister || !StackAddress(ref position, out var input, out copyRegister) ||
                         code[position++] != 0x50 + copyRegister || code[position] != 0xe8) continue;
                     if (input != buffer || destination != loadedBuffer) continue;
-                    Same(ref pathTransport, Call(ref position)); bound++;
+                    Same(ref pathTransport, Call(ref position));
+                    bound++;
                 }
                 if (bound != 1) throw new NotSupportedException("Owned SPECIAL texture buffer copy is unbound.");
             }
@@ -190,7 +222,8 @@ internal static partial class FalloutExecutableStringTable
                         var position = selections[0] + 7;
                         if (!StackAddress(ref position, out var destination, out var selectionRegister) || destination != platformSlot)
                             throw new NotSupportedException("Owned SPECIAL book platform selection buffer is unbound.");
-                        PushRegister(ref position, selectionRegister); Same(ref transport, Call(ref position));
+                        PushRegister(ref position, selectionRegister);
+                        Same(ref transport, Call(ref position));
                     }
                 }
             }
@@ -208,10 +241,12 @@ internal static partial class FalloutExecutableStringTable
             {
                 if (position > limit - 5 || code[position] != 0x68 || literal(U32(code, position + 1)) is not { Length: > 0 } value)
                     throw new NotSupportedException("Owned SPECIAL texture literal flow is unbound.");
-                position += 5; return value;
+                position += 5;
+                return value;
             }
         }
-        var digits = rows["BBNumber"]; var messages = rows["BBMessage0"];
+        var digits = rows["BBNumber"];
+        var messages = rows["BBMessage0"];
         var fieldsByName = new Dictionary<string, int>(StringComparer.Ordinal)
         {
             ["BBRTOn"] = 15,
@@ -239,13 +274,17 @@ internal static partial class FalloutExecutableStringTable
             if (position > end - 7 || code[position] != 0x8d || (code[position + 1] & 0xc7) is not (0x45 or 0x85)) return false;
             register = code[position + 1] >> 3 & 7;
             var wide = (code[position + 1] & 0xc7) == 0x85;
-            slot = wide ? unchecked((int)U32(code, position + 2)) : (sbyte)code[position + 2]; position += wide ? 6 : 3; return true;
+            slot = wide ? unchecked((int)U32(code, position + 2)) : (sbyte)code[position + 2];
+            position += wide ? 6 : 3;
+            return true;
         }
         void StackValue(ref int position, out int slot, out int register)
         {
             if (position > end - 6 || code[position] != 0x8b || (code[position + 1] & 0xc7) != 0x85)
                 throw new NotSupportedException("Owned SPECIAL book texture local flow is unbound.");
-            register = code[position + 1] >> 3 & 7; slot = unchecked((int)U32(code, position + 2)); position += 6;
+            register = code[position + 1] >> 3 & 7;
+            slot = unchecked((int)U32(code, position + 2));
+            position += 6;
         }
         void PushRegister(ref int position, int register)
         {
@@ -260,7 +299,9 @@ internal static partial class FalloutExecutableStringTable
         int Call(ref int position)
         {
             if (position > end - 5 || code[position] != 0xe8) throw new NotSupportedException("Owned SPECIAL book texture helper call is unbound.");
-            var target = checked(position + 5 + unchecked((int)U32(code, position + 1))); position += 5; return target;
+            var target = checked(position + 5 + unchecked((int)U32(code, position + 1)));
+            position += 5;
+            return target;
         }
         static void Same(ref int? retained, int value)
         {
@@ -300,7 +341,8 @@ internal static partial class FalloutExecutableStringTable
                 [0x57, 0xff, 0x75, 16, 0xff, 0x75, 12, 0xe8, -1, -1, -1, -1,
                     0x8a, 0x45, -1, 0x83, 0xc4, 12, 0x5e, 0x5b, 0x5f, 0x8b, 0xe5, 0x5d, 0xc3]);
             if (tails.Count != 1 || tails[0] + 25 != failure) Refuse();
-            tail = tails[0]; call = tail + 7;
+            tail = tails[0];
+            call = tail + 7;
             if (SpecialBookMatches(code, cursor + 36, tail, [0xc6, 0x45, code[tail + 14], 0]).Count != 1) Refuse();
         }
         else
@@ -309,7 +351,8 @@ internal static partial class FalloutExecutableStringTable
             if (!At(cursor, [0x83, 0x7d, 8, 0, 0x74, -1, 0x83, 0x7d, 12, 0, 0x74, -1,
                 0x83, 0x7d, 16, 0, 0x75, -1, 0x32, 0xc0, 0xe9, -1, -1, -1, -1,
                 0xc6, 0x45, -1, 0, 0x8b, 0x45, 12, 0xc6, 0, 0])) Refuse();
-            var invalid = cursor + 18; var body = cursor + 25;
+            var invalid = cursor + 18;
+            var body = cursor + 25;
             if (Short(cursor + 4) != invalid || Short(cursor + 10) != invalid || Short(cursor + 16) != body) Refuse();
             var sources = SpecialBookMatches(code, body + 10, Math.Min(limit, body + 100), [0x8b, -1, 8, 0x89, -1, -1])
                 .Where(at => (code[at + 1] & 0xc7) == 0x45 && code[at + 4] == code[at + 1] && (sbyte)code[at + 5] < 0).ToArray();
@@ -321,7 +364,8 @@ internal static partial class FalloutExecutableStringTable
                 .Where(at => Enumerable.Range(0, 3).All(index =>
                     (code[at + index * 4 + 1] & 0xc7) == 0x45 && code[at + index * 4 + 3] == 0x50 + (code[at + index * 4 + 1] >> 3 & 7))).ToArray();
             if (tails.Length != 1 || Jump(cursor + 20) != tails[0] + 23) Refuse();
-            tail = tails[0]; call = tail + 12;
+            tail = tails[0];
+            call = tail + 12;
         }
         RequireSpecialBookBoundedAppend(code, BookTextureCallTarget(code, call));
 
@@ -377,7 +421,8 @@ internal static partial class FalloutExecutableStringTable
         // and return the nonzero bounded-string status through the same owner.
         if (retained)
         {
-            var invalid = owner + 31; var success = tail + 15;
+            var invalid = owner + 31;
+            var success = tail + 15;
             if (Branch(owner + 12) != invalid || !At(owner + 28, [0xc6, 6, 0]) ||
                 !At(invalid, [0xe8, -1, -1, -1, -1, 0x6a, 22, 0x5e, 0x89, 0x30,
                     0xe8, -1, -1, -1, -1, 0x5f, 0x8b, 0xc6, 0x5e, 0x5d, 0xc3]) ||
@@ -385,14 +430,16 @@ internal static partial class FalloutExecutableStringTable
                 !At(success, [0x33, 0xf6, 0xeb, -1]) || Branch(scan[0] + 15) != owner + 28 ||
                 Branch(start + 8) != tail || Branch(tail + 2) != success || Branch(tail + 13) != invalid + 7 ||
                 Branch(success + 2) != invalid + 15) Refuse();
-            _ = BookTextureCallTarget(code, invalid); _ = BookTextureCallTarget(code, invalid + 10);
+            _ = BookTextureCallTarget(code, invalid);
+            _ = BookTextureCallTarget(code, invalid + 10);
             _ = BookTextureCallTarget(code, tail + 6);
         }
         else
         {
             // Exhaustion retains its range status and still invokes the
             // common argument-error callback before returning that status.
-            var invalid = owner + 24; var success = tail + 20;
+            var invalid = owner + 24;
+            var success = tail + 20;
             if (Branch(owner + 15) != invalid || !At(invalid,
                 [0xe8, -1, -1, -1, -1, 0x6a, 22, 0x5e, 0x89, 0x30, 0x53, 0x53, 0x53, 0x53, 0x53,
                     0xe8, -1, -1, -1, -1, 0x83, 0xc4, 20, 0x8b, 0xc6, 0xeb, -1]) ||
@@ -400,7 +447,8 @@ internal static partial class FalloutExecutableStringTable
                     0x59, 0x89, 8, 0x8b, 0xf1, 0xeb, -1]) || !At(success, [0x33, 0xc0, 0x5f, 0x5e, 0x5b, 0x5d, 0xc3]) ||
                 Branch(scan[0] + 23) != scan[0] + 7 || Branch(start + 8) != tail || Branch(tail + 2) != success ||
                 Branch(tail + 18) != invalid + 10 || Branch(invalid + 25) != success + 2) Refuse();
-            _ = BookTextureCallTarget(code, invalid); _ = BookTextureCallTarget(code, invalid + 15);
+            _ = BookTextureCallTarget(code, invalid);
+            _ = BookTextureCallTarget(code, invalid + 15);
             _ = BookTextureCallTarget(code, tail + 6);
         }
 

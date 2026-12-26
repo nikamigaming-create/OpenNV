@@ -19,6 +19,10 @@ internal sealed partial class ClassicCreatureBody : Node3D
     private bool _staticSourceIdle;
     private float _size = 1, _foot, _girth, _fallen, _thrown;
     internal float PresentationHeight { get; private set; }
+
+    /// <summary>How each joint is turned at this moment besides, for something that acts a part.</summary>
+    internal Func<string, Vector3>? Bearing { get; set; }
+    private Transform3D[] _straight = [];
     private int _missing;
     private Vector3 _root;
 
@@ -34,7 +38,8 @@ internal sealed partial class ClassicCreatureBody : Node3D
         var body = dress(_skeleton);
         body.SetMeta("opennv_source_model", binding.Model);
         // A robot is put together from its arms, treads and brain, a mutant from a body and what it wears.
-        List<Node3D> whole = [body]; foreach (var other in others ?? []) whole.Add(NativeNifMeshBuilder.AddActorPart(other, _skeleton, contentSource: library).Root);
+        List<Node3D> whole = [body];
+        foreach (var other in others ?? []) whole.Add(NativeNifMeshBuilder.AddActorPart(other, _skeleton, contentSource: library).Root);
         RuntimeNativeNifAnimation Bind((FalloutNifFile File, FalloutNifControllerSequence Sequence) clip)
         {
             var animation = new RuntimeNativeNifAnimation(clip.File, clip.Sequence, _skeleton,
@@ -59,15 +64,18 @@ internal sealed partial class ClassicCreatureBody : Node3D
         var facing = Fo1HexMath.Center(neighbor) - Fo1HexMath.Center(placed.Tile);
         Face(facing);
         var bounds = PosedBounds(whole);
-        var picture = ClassicDrawnProps.Unshadowed(reference.Texture, reference.Frame); var wide = reference.Frame.Width;
+        var picture = ClassicDrawnProps.Unshadowed(reference.Texture, reference.Frame);
+        var wide = reference.Frame.Width;
         var shown = Enumerable.Range(0, picture.Length).Where(index => picture[index]).ToArray();
         if (shown.Length == 0) throw new InvalidDataException("Creature has no source picture.");
         var side = Basis.LookingAt(new Vector3(.8660254f, 0, .5f), Vector3.Up);
         Vector2 least = new(1e9f, 1e9f), most = -least;
         foreach (var point in whole.SelectMany(Posed))
         {
-            var placedPoint = side * point; var seen = new Vector2(ClassicSceneryPlacement.ScreenX.Dot(placedPoint), ClassicSceneryPlacement.ScreenY(policy.PixelsPerMeter).Dot(placedPoint));
-            least = least.Min(seen); most = most.Max(seen);
+            var placedPoint = side * point;
+            var seen = new Vector2(ClassicSceneryPlacement.ScreenX.Dot(placedPoint), ClassicSceneryPlacement.ScreenY(policy.PixelsPerMeter).Dot(placedPoint));
+            least = least.Min(seen);
+            most = most.Max(seen);
         }
         var outline = most - least;
         var high = (shown[^1] / wide - shown[0] / wide + 1) / outline.Y;
@@ -76,7 +84,10 @@ internal sealed partial class ClassicCreatureBody : Node3D
         if (!float.IsFinite(scale) || scale <= 0) throw new InvalidDataException("Creature source-art scale is invalid.");
         _skeleton.Node.Scale = Vector3.One * scale;
         _skeleton.Node.Position = Vector3.Up * -bounds.Position.Y * scale;
-        PresentationHeight = bounds.Size.Y * scale; _size = scale; _foot = -bounds.Position.Y * scale; _girth = bounds.Size.X * scale * .42f;
+        PresentationHeight = bounds.Size.Y * scale;
+        _size = scale;
+        _foot = -bounds.Position.Y * scale;
+        _girth = bounds.Size.X * scale * .42f;
         foreach (var piece in whole)
         {
             // What we made has the colours it is meant to have.
@@ -85,7 +96,11 @@ internal sealed partial class ClassicCreatureBody : Node3D
         }
         LayAside(whole, binding.Without ?? []);
         if (binding.Ours is { } ours) new ClassicOwnClothes([ours]).PutOn(_skeleton);
-        if (weapon is not null) { ClassicHeldWeapon.Attach(_skeleton, library, weapon, "Weapon", ownWeapon).Scale *= binding.WeaponScale; SetMeta("held_model", weapon); }
+        if (weapon is not null)
+        {
+            ClassicHeldWeapon.Attach(_skeleton, library, weapon, "Weapon", ownWeapon).Scale *= binding.WeaponScale;
+            SetMeta("held_model", weapon);
+        }
         _binding = binding;
         if (binding.Speech is { } speech) _face = new(_skeleton.Node, Vector3.Forward, speech, GamebryoCoordinate.ConvertVector, body);
         _restState = (int)((placed.Fid >> 16) & 0xff);
@@ -95,12 +110,24 @@ internal sealed partial class ClassicCreatureBody : Node3D
         _staticSourceIdle = role == "idle" && !_idle;
         _cycleSeconds = frame.StoredFps == 0 ? 0 : (double)frame.FramesPerDirection / frame.StoredFps;
         _phase = frame.FramesPerDirection <= 1 ? 0 : (double)placed.Frame / (frame.FramesPerDirection - 1);
-        Publish(); if (_restState >= 20) { PublishPhase(null, 1); Face(facing); }
-        SetMeta("owned_model", binding.Model); SetMeta("owned_game", library.Game); SetMeta("owned_stack", library.StackId);
-        SetMeta("source_serial", placed.Serial); SetMeta("source_tile", placed.Tile); SetMeta("source_rotation", placed.Rotation);
-        SetMeta("source_fid", placed.Fid.ToString("x8")); SetMeta("source_script", placed.ScriptId.ToString("x8"));
-        SetMeta("source_art", binding.ArtBase); SetMeta("source_animation", (int)((placed.Fid >> 16) & 0xff));
-        SetMeta("owned_animation", binding.Animations[role]); SetMeta("bound_animation_roles", animations.Keys.ToArray());
+        Publish();
+        if (_restState >= 20)
+        {
+            PublishPhase(null, 1);
+            Face(facing);
+        }
+        SetMeta("owned_model", binding.Model);
+        SetMeta("owned_game", library.Game);
+        SetMeta("owned_stack", library.StackId);
+        SetMeta("source_serial", placed.Serial);
+        SetMeta("source_tile", placed.Tile);
+        SetMeta("source_rotation", placed.Rotation);
+        SetMeta("source_fid", placed.Fid.ToString("x8"));
+        SetMeta("source_script", placed.ScriptId.ToString("x8"));
+        SetMeta("source_art", binding.ArtBase);
+        SetMeta("source_animation", (int)((placed.Fid >> 16) & 0xff));
+        SetMeta("owned_animation", binding.Animations[role]);
+        SetMeta("bound_animation_roles", animations.Keys.ToArray());
         SetMeta("clip_parts_without_bone", _missing);
         SetMeta("presentation", "owned-skinned-creature; source-pose-and-idle; AI-and-combat-unbound");
     }
@@ -118,7 +145,11 @@ internal sealed partial class ClassicCreatureBody : Node3D
     public override void _Process(double delta)
     {
         if (!_idle) return;
-        if (_own is not null) { PublishOwn(null, 0); return; }
+        if (_own is not null)
+        {
+            PublishOwn(null, 0);
+            return;
+        }
         _phase = (_phase + delta / _cycleSeconds) % 1;
         Publish();
     }
@@ -138,36 +169,62 @@ internal sealed partial class ClassicCreatureBody : Node3D
         var sequence = _animation.Sequence;
         var seconds = sequence.StartTime + (float)_phase * (sequence.StopTime - sequence.StartTime);
         _face?.Restore();
+        Straighten();
         _animation.ApplySourceTime(seconds);
+        if (Bearing is not null) _straight = ClassicBodyPose.Hold(_skeleton.Node, Bearing, Vector3.Zero);
         _face?.Apply();
         SetMeta("owned_animation_seconds", seconds);
+    }
+
+    // The next moment of a clip goes on from where the clip left the bones, not from where somebody's bearing did.
+    private void Straighten()
+    {
+        for (var bone = 0; bone < _straight.Length; bone++) _skeleton.Node.SetBonePose(bone, _straight[bone]);
+        _straight = [];
     }
 
     private void Stand(Vector3 facing)
     {
         // Something killed goes over onto its side. A blow it has no clip for throws it forward or back.
-        if (_own is not null) { _own.Basis = Basis.LookingAt(-facing, Vector3.Up).Scaled(Vector3.One * _size); _own.Position = Vector3.Up * _foot; return; }
-        var way = Basis.LookingAt(facing, Vector3.Up); var over = _fallen * 1.45f;
+        if (_own is not null)
+        {
+            _own.Basis = Basis.LookingAt(-facing, Vector3.Up).Scaled(Vector3.One * _size);
+            _own.Position = Vector3.Up * _foot;
+            return;
+        }
+        var way = Basis.LookingAt(facing, Vector3.Up);
+        var over = _fallen * 1.45f;
         _skeleton.Node.Basis = (way * new Basis(Vector3.Back, over) * new Basis(Vector3.Right, _thrown * .25f)).Scaled(Vector3.One * _size);
         _skeleton.Node.Position = way * new Vector3(MathF.Sin(over) * PresentationHeight * .4f, _foot * MathF.Cos(over) + MathF.Sin(over) * _girth, _thrown * -.28f);
     }
 
     internal bool PublishPhase(int? action, double phase)
     {
-        if (_own is not null) { PublishOwn(action, phase); return true; }
+        if (_own is not null)
+        {
+            PublishOwn(action, phase);
+            return true;
+        }
         var state = action ?? _restState;
         // Shooting and swinging what it carries is the same blow; drawing and lowering it is standing.
         if (state is >= 41 and <= 47 && !_actions.ContainsKey(state)) state = 16; else if (state is >= 38 and <= 40) state = 0;
-        var kind = state is >= 48 and < 64 ? state - 28 : state; var clip = _actions.ContainsKey(kind);
-        _fallen = kind is >= 20 and < 36 ? state >= 48 ? 1 : (float)Math.Clamp(phase * 1.6, 0, 1) : 0; _fallen *= _fallen;
+        var kind = state is >= 48 and < 64 ? state - 28 : state;
+        var clip = _actions.ContainsKey(kind);
+        _fallen = kind is >= 20 and < 36 ? state >= 48 ? 1 : (float)Math.Clamp(phase * 1.6, 0, 1) : 0;
+        _fallen *= _fallen;
         _thrown = !clip && kind is >= 13 and < 20 or >= 36 and < 48 ? MathF.Sin((float)Math.Clamp(phase, 0, 1) * MathF.PI) * (kind is 14 or 15 ? -1 : 1) : 0;
-        if (!clip) { state = 0; action = null; }
+        if (!clip)
+        {
+            state = 0;
+            action = null;
+        }
         if (!_actions.TryGetValue(state, out var next)) return false;
         if (!ReferenceEquals(next, _animation))
         {
             // An action can omit bones animated by its predecessor. Restore
             // the source bind pose before applying the next clip's channels.
             _face?.Restore();
+            Straighten();
             _skeleton.ResetSourceBonePoses();
             ClearRoot(next.Sequence);
             _animation = next;

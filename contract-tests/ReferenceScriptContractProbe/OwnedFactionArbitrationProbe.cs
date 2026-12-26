@@ -20,7 +20,8 @@ internal static class OwnedFactionArbitrationProbe
         Require(saved.Schema == FalloutNativeCampaignSave.ExpectedSchema && saved.SaveCompatibilityId == content.SaveCompatibilityId &&
             saved.References is not null && saved.ActorOverrides is not null && saved.FactionRelations is not null,
             "Owned faction audit requires the current checkpoint and complete override lanes from the selected source stack.");
-        var candidate = Key(candidateSelector); var victim = Key(victimSelector);
+        var candidate = Key(candidateSelector);
+        var victim = Key(victimSelector);
         Require(candidate != victim, "Select distinct actual candidate and victim references.");
         var selected = new[] { candidate, victim }.Select(key =>
         {
@@ -170,6 +171,13 @@ internal static class OwnedFactionArbitrationProbe
     private static FalloutFormKey Key(string selector) => selector.Split(':') is [var plugin, var id] && plugin.Length != 0
         ? new(plugin, Convert.ToUInt32(id, 16)) : throw new ArgumentException("Use exact OwnerPlugin:hex actor selectors.");
     private static string Hash(ReadOnlyMemory<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes.Span));
-    private static string FileHash(string path) { using var stream = File.OpenRead(path); return Convert.ToHexString(SHA256.HashData(stream)); }
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static string FileHash(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(stream));
+    }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
 }

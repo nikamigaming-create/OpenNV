@@ -17,7 +17,8 @@ internal static partial class SpeechCompletionContracts
     {
         using var world = new FalloutReferenceWorld(records);
         world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x800)));
-        var actor = world.Get(Key(0x930)); actor.Write(1, 1);
+        var actor = world.Get(Key(0x930));
+        actor.Write(1, 1);
         var effects = new List<FalloutReferenceScriptEffect>();
         var scripts = Scripts(records, world, effects);
         var placement = new FalloutReferencePlacement(Key(0x800), [123, -456, 789], [0, 0, 0]);
@@ -33,22 +34,29 @@ internal static partial class SpeechCompletionContracts
         var selectedRandom = actor.Read(5);
         var completion = Receipt(actor.Reference);
         var identity = FalloutFinishedSpeechSourceBinding.Capture(records, actor, completion);
-        var audioEnds = 0; var results = 0; var settled = 0;
+        var audioEnds = 0;
+        var results = 0;
+        var settled = 0;
         var owner = new FalloutSpeechCompletionEvents();
         Reject(() => owner.CompleteFinished(completion, identity.Source, () =>
         {
-            ++audioEnds; ++results;
+            ++audioEnds;
+            ++results;
             scripts.ExecuteResult(FalloutDialogueTopic.Decode(records.GetEffective(Key(0x600))), actor.Reference, false);
         }, pending => Deliver(scripts, pending), () => ++settled));
         Require(owner.HasCapturableFinishedFailure && audioEnds == 1 && results == 1 && settled == 0 &&
             actor.Read(1) == 2 && actor.Read(2) == 1 && world.Get(Key(0x900)).Read(5) == 1,
             "Finished speech lost its committed audio/result boundary or entered SayToDone before GameMode recovery.");
         var failureSnapshot = JsonCopy(owner.CaptureFinishedFailure());
-        var references = RoundTrip(world.Capture()); var detection = JsonCopy(world.CaptureDetection()!);
+        var references = RoundTrip(world.Capture());
+        var detection = JsonCopy(world.CaptureDetection()!);
         var scriptValues = JsonCopy(world.ScriptValues.Capture());
-        world.UnloadCell(Key(0x800)); scripts.UnloadCell(Key(0x800));
-        using var cold = new FalloutReferenceWorld(records); cold.ScriptValues.Restore(scriptValues);
-        cold.Restore(references); cold.RestoreDetection(detection);
+        world.UnloadCell(Key(0x800));
+        scripts.UnloadCell(Key(0x800));
+        using var cold = new FalloutReferenceWorld(records);
+        cold.ScriptValues.Restore(scriptValues);
+        cold.Restore(references);
+        cold.RestoreDetection(detection);
         var coldScripts = Scripts(records, cold, effects);
         // Current pose and calendar may differ. The retained command uses the
         // original request and simulation timestamp, never a fresh observation.
@@ -62,7 +70,8 @@ internal static partial class SpeechCompletionContracts
             var result = coldScripts.ResumeSpeechCompletion(pending);
             if (result.Error is not null) throw new NotSupportedException(result.Error);
         }, _ => ++settled);
-        var resumed = cold.Retained(actor.Reference); var created = cold.Detection.Capture().Events.Single();
+        var resumed = cold.Retained(actor.Reference);
+        var created = cold.Detection.Capture().Events.Single();
         Require(!coldOwner.Active && coldOwner.Error is null && resumed.ScriptError is null && resumed.ScriptStoppedFrame is null &&
             resumed.CompletedScriptContinuation?.Error == frame!.Error && resumed.Read(1) == 0 && resumed.Read(2) == 111 &&
             resumed.Read(5) == selectedRandom && cold.Retained(Key(0x900)).Read(5) == 1 &&
@@ -101,7 +110,8 @@ internal static partial class SpeechCompletionContracts
                 PreparedDetection = frame.PreparedDetection! with { Position = [float.NaN, 0, 0] } } } : value).ToArray()
         })
         {
-            using var rejected = new FalloutReferenceWorld(records); Reject(() => rejected.Restore(invalid));
+            using var rejected = new FalloutReferenceWorld(records);
+            Reject(() => rejected.Restore(invalid));
             Require(rejected.InstanceCount == 0, "Invalid invocation partially restored a world.");
         }
         using var legacy = new FalloutReferenceWorld(records);
@@ -123,7 +133,8 @@ internal static partial class SpeechCompletionContracts
         Require(!notifyFailure.HasCapturableFinishedFailure && !notifyFailure.Active,
             "Settled notification recreated a replayable source receipt.");
         Reject(() => notifyFailure.Complete(completion, _ => ++results));
-        var queued = new FalloutSpeechCompletionEvents(); queued.Mark(Key(0x900), Key(0x200));
+        var queued = new FalloutSpeechCompletionEvents();
+        queued.Mark(Key(0x900), Key(0x200));
         Reject(() => queued.CompleteFinished(completion, identity.Source, () => ++audioEnds,
             _ => throw new NotSupportedException("Ended failure with pending opaque sibling.")));
         Require(!queued.HasCapturableFinishedFailure, "Pending sibling completion was silently dropped for saving.");
@@ -133,31 +144,44 @@ internal static partial class SpeechCompletionContracts
 
     private static void DetectionEventStateContracts()
     {
-        var actor = Key(0x900); var location = Key(0x930); var cell = Key(0x800);
+        var actor = Key(0x900);
+        var location = Key(0x930);
+        var cell = Key(0x800);
         FalloutDetectionEvents Owner() => new(10, 1, key => key == actor, key => key == location, key => key == cell);
-        var owner = Owner(); owner.Bind(_ => new(cell, [1, 2, 3], [0, 0, 0]), null); owner.Advance(1);
+        var owner = Owner();
+        owner.Bind(_ => new(cell, [1, 2, 3], [0, 0, 0]), null);
+        owner.Advance(1);
         var request = owner.Prepare(actor, location, int.MinValue, int.MaxValue);
         Reject(() => owner.Create(request, "CreateDetectionEvent", 3));
         foreach (var level in Enum.GetValues<FalloutDetectionProcessLevel>().Where(value => value != FalloutDetectionProcessLevel.High))
             Require(owner.Create(request, level) is null && owner.Capture().Events.Count == 0, "Proven lower process allocated an event.");
-        owner.Create(request, FalloutDetectionProcessLevel.High); var initial = owner.Capture();
+        owner.Create(request, FalloutDetectionProcessLevel.High);
+        var initial = owner.Capture();
         owner.Create(request with { SoundLevel = int.MaxValue, RequestedType = -100 }, FalloutDetectionProcessLevel.High);
         Require(owner.Capture().Events.Count == 1 && owner.Capture().Events[0].Request.SoundLevel == int.MaxValue &&
             owner.Capture().Events[0].InitialAuxiliaryValue == -1, "High process did not replace its source event.");
-        var saved = JsonCopy(owner.Capture()); var cold = Owner(); cold.Restore(saved);
+        var saved = JsonCopy(owner.Capture());
+        var cold = Owner();
+        cold.Restore(saved);
         Require(JsonSerializer.Serialize(saved) == JsonSerializer.Serialize(cold.Capture()), "Cold source event changed clock or requested type.");
-        cold.Advance(10); Require(cold.Capture().Events.Count == 1, "Source event expired at equality instead of strict age.");
-        cold.Advance(.001f); Require(cold.Capture().Events.Count == 0 && cold.Capture().Revision == saved.Revision,
+        cold.Advance(10);
+        Require(cold.Capture().Events.Count == 1, "Source event expired at equality instead of strict age.");
+        cold.Advance(.001f);
+        Require(cold.Capture().Events.Count == 0 && cold.Capture().Revision == saved.Revision,
             "Source event did not expire without falsely recording consumer success.");
         var lifetime = 10f;
         var live = new FalloutDetectionEvents(() => lifetime, 1, key => key == actor, key => key == location, key => key == cell);
         live.Bind(_ => new(cell, [1, 2, 3], [0, 0, 0]), _ => FalloutDetectionProcessLevel.High);
         live.Create(live.Prepare(actor, location, 50, 3), "CreateDetectionEvent", 2);
-        live.Advance(9); lifetime = 9;
-        live.Advance(0); Require(live.Capture().Events.Count == 1, "Changed live lifetime lost strict equality admission.");
-        lifetime = 8; live.Advance(0);
+        live.Advance(9);
+        lifetime = 9;
+        live.Advance(0);
+        Require(live.Capture().Events.Count == 1, "Changed live lifetime lost strict equality admission.");
+        lifetime = 8;
+        live.Advance(0);
         Require(live.Capture().Events.Count == 0, "Existing detection event retained a stale copied lifetime.");
-        var beforeInvalid = JsonSerializer.Serialize(live.Capture()); lifetime = float.NaN;
+        var beforeInvalid = JsonSerializer.Serialize(live.Capture());
+        lifetime = float.NaN;
         Reject(() => live.Advance(1));
         Require(JsonSerializer.Serialize(live.Capture()) == beforeInvalid, "Invalid live lifetime partially advanced source state.");
         foreach (var invalid in new[]
@@ -168,7 +192,11 @@ internal static partial class SpeechCompletionContracts
             initial with { Events = [initial.Events[0] with { InitialAuxiliaryValue = 0 }] },
             initial with { Events = [initial.Events[0] with { Request = request with { Owner = Key(0x999) } }] }
         })
-        { var rejected = Owner(); Reject(() => rejected.Restore(invalid)); Require(rejected.Capture().Revision == 0, "Malformed event partially committed."); }
+        {
+            var rejected = Owner();
+            Reject(() => rejected.Restore(invalid));
+            Require(rejected.Capture().Revision == 0, "Malformed event partially committed.");
+        }
         Console.WriteLine("OPENNV_DETECTION_EVENT_STATE_CONTRACT_PASS highReplacement=true signedArguments=true requestedTypeProvenance=true " +
             "lowerProcessNoAllocation=true unknownRefused=true strictExpiry=true liveLifetime=true floatClockCold=true receiverBoundary=true");
     }
@@ -178,7 +206,8 @@ internal static partial class SpeechCompletionContracts
         const string setting = "fDetectionEventExpireTime";
         var original = records.NumericSettings.Float(setting);
         using var world = new FalloutReferenceWorld(records);
-        var actor = Key(0x930); var placement = world.Placement(actor);
+        var actor = Key(0x930);
+        var placement = world.Placement(actor);
         world.Detection.Bind(_ => placement.Copy(), _ => FalloutDetectionProcessLevel.High);
         world.Detection.Create(world.Detection.Prepare(actor, actor, 50, 3), "CreateDetectionEvent", 2);
         try

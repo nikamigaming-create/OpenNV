@@ -15,7 +15,8 @@ public partial class NativeReferenceEventsAudit
         using var records = FalloutPluginStack.Load(content.PluginSources);
         using var world = new FalloutReferenceWorld(records);
         var save = JsonSerializer.Deserialize<FalloutNativeCampaignState>(File.ReadAllText(savePath))!;
-        world.RestoreEncounterZones(save.EncounterZones); world.Restore(save.References!);
+        world.RestoreEncounterZones(save.EncounterZones);
+        world.Restore(save.References!);
         world.RestoreActorOverrides(save.ActorOverrides);
         var selected = save.References!.Where(state => state.ScriptError?.Contains("command playGroup (2 arguments) has no owner.",
             StringComparison.OrdinalIgnoreCase) == true).ToArray();
@@ -39,7 +40,13 @@ public partial class NativeReferenceEventsAudit
             inventory.Add(records, effect.Argument!.Value, effect.Value, 1, true);
             grantCalls++;
         }
-        Node3D NewRoot() { var root = new Node3D(); AddChild(root); roots.Add(root); return root; }
+        Node3D NewRoot()
+        {
+            var root = new Node3D();
+            AddChild(root);
+            roots.Add(root);
+            return root;
+        }
         RuntimeNativeReferencePresentation Presentation(FalloutReferenceWorld owner, Node3D root)
         {
             var result = new RuntimeNativeReferencePresentation(owner, references, reference =>
@@ -101,7 +108,9 @@ public partial class NativeReferenceEventsAudit
             foreach (var controller in NodeTraversal.SelfAndDescendants<RuntimeNifControllerPlayer>(root)) controller._Process(.01);
             var states = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
             using var cold = new FalloutReferenceWorld(records);
-            cold.RestoreEncounterZones(world.CaptureEncounterZones()); cold.Restore(states); cold.RestoreActorOverrides(world.CaptureActorOverrides());
+            cold.RestoreEncounterZones(world.CaptureEncounterZones());
+            cold.Restore(states);
+            cold.RestoreActorOverrides(world.CaptureActorOverrides());
             foreach (var scene in scenes) cold.LoadCell(scene);
             var coldRoot = NewRoot();
             var coldPresentation = Presentation(cold, coldRoot);
@@ -128,13 +137,15 @@ public partial class NativeReferenceEventsAudit
             root.AddChild(window.Root);
             var windowController = NodeTraversal.SelfAndDescendants<RuntimeNifControllerPlayer>(window.Root).Single();
             Require(windowController.ActiveSequence is null && windowController.SequenceNames.Count == 3, "Authored window invented a loop selection.");
-            windowController.RequestSourceSequence("Left", 1); windowController._Process(.1);
+            windowController.RequestSourceSequence("Left", 1);
+            windowController._Process(.1);
             Require(windowController.Playing, "Selected source window loop did not advance.");
             foreach (var controller in NodeTraversal.SelfAndDescendants<RuntimeNifControllerPlayer>(root)) controller.SetProcess(false);
             var replacementRoot = NewRoot();
             _ = Presentation(world, replacementRoot);
             var beforeRetirement = JsonSerializer.Serialize(world.Capture());
-            root.Free(); roots.Remove(root);
+            root.Free();
+            roots.Remove(root);
             Require(JsonSerializer.Serialize(world.Capture()) == beforeRetirement,
                 "Retiring the prior cell presentation removed its replacement's object animation owner.");
             GD.Print($"OPENNV_OWNED_OBJECT_ANIMATION_PASS recovered={selected.Length} scriptFamilies={representatives.Length} sourceModels={prototypes.Count + 1} grants={grantCalls} duplicateGrants=0 nativeActivation=true coldState=true warmState=true sequenceTypeQuery=true sourceWindow=true fixture=true parity=unverified");

@@ -48,7 +48,7 @@ internal static class WorldLandMaker
             (ClassicCountryMap.South * ClassicCountryMap.Metres).Row(), Cells(map, book.Numbers), look, [.. map.Places.Select(place => Town(making.Game, catalog, place))],
             [.. map.Roads.Select(road => new WorldRoad([.. road.Select(at => at.Row())]))],
             [.. map.Sites.Select(site => new WorldSite(site.Recipe.Name, site.Recipe.Story, site.At.Row(), site.Yaw))], seen, growth, Grass(),
-            WorldWildlifeRules.Of(making.Game, catalog, map), SharedLight.Read(sun, sun.Transform), SharedAir.Read(air), book.Close(), [.. models.Distinct().Order(StringComparer.Ordinal)]);
+            WorldWildlifeRules.Of(making.Game, catalog, map, part), SharedLight.Read(sun, sun.Transform), SharedAir.Read(air), book.Close(), [.. models.Distinct().Order(StringComparer.Ordinal)]);
     }
 
     private static WorldCells Cells(ClassicCountryMap map, SharedArrays numbers) => new(numbers.Add<float>(map.Heights), numbers.Add<float>(map.Road),

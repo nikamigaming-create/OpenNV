@@ -75,8 +75,16 @@ internal partial class RuntimeNativePlayer
             .OrderBy(value => value.Pose.Origin.DistanceSquaredTo(GlobalPosition))
             .ThenBy(value => value.Seat.Index)
             .FirstOrDefault();
-        if (chosen.Seat is not { } seat) { RejectActivation(); return; }
-        if (seat.Sleeping) { (OpenBed ?? throw new NotSupportedException("Player bed activation requires its rest-menu owner."))(reference.FormKey); return; }
+        if (chosen.Seat is not { } seat)
+        {
+            RejectActivation();
+            return;
+        }
+        if (seat.Sleeping)
+        {
+            (OpenBed ?? throw new NotSupportedException("Player bed activation requires its rest-menu owner."))(reference.FormKey);
+            return;
+        }
         var body = CreateFurnitureBody?.Invoke() ?? throw new NotSupportedException("Player furniture requires the current owned player body.");
         try
         {
@@ -111,7 +119,8 @@ internal partial class RuntimeNativePlayer
                 if (state != 1 && root is not null)
                 {
                     var sampler = new FalloutNifAnimationSampler(nif, root.Interpolator);
-                    start = Translation(sampler.Sample(sequence.StartTime)); end = Translation(sampler.Sample(sequence.StopTime));
+                    start = Translation(sampler.Sample(sequence.StartTime));
+                    end = Translation(sampler.Sample(sequence.StopTime));
                     accumulation = sample => GlobalTransform = _furnitureMotion!.Sample(Translation(sample));
                 }
                 var animation = new RuntimeNativeNifAnimation(nif, sequence, body.Skeleton, accumulationRoot: accumulation);
@@ -125,13 +134,16 @@ internal partial class RuntimeNativePlayer
             _approach = _furnitureMotion.Sample(entry.Start);
             if (!_furnitureNavigation.TryGetValue(cell, out _furnitureGraph))
                 _furnitureNavigation.Add(cell, _furnitureGraph = FalloutNavigationSources.Cell(records, cell));
-            _furniturePath = null; _furnitureWaypoint = 0;
+            _furniturePath = null;
+            _furnitureWaypoint = 0;
             if (world is not null && !world.ReserveFurnitureSeat(reference.FormKey, seat.Index, records.RuntimeFormKey(0x14)))
                 throw new InvalidOperationException("Player furniture source seat is reserved by another actor.");
             _furnitureWorld = world;
             _furnitureReservationActor = records.RuntimeFormKey(0x14);
             // Resource/clock preparation precedes publication of the interaction.
-            _furnitureSeat = seat; _furnitureReference = reference.FormKey; _furniturePhase = 1;
+            _furnitureSeat = seat;
+            _furnitureReference = reference.FormKey;
+            _furniturePhase = 1;
             _furnitureLookYaw = 0;
             _furnitureVelocity = Vector3.Zero;
             body.Visible = false;
@@ -143,8 +155,13 @@ internal partial class RuntimeNativePlayer
         catch
         {
             ReleaseFurnitureReservation();
-            _furnitureBody = null; _furnitureClips.Clear(); _furnitureSeat = null; _furnitureReference = null;
-            _furniturePhase = 0; _furnitureMotion = null; body.Free();
+            _furnitureBody = null;
+            _furnitureClips.Clear();
+            _furnitureSeat = null;
+            _furnitureReference = null;
+            _furniturePhase = 0;
+            _furnitureMotion = null;
+            body.Free();
             throw;
         }
 
@@ -162,7 +179,9 @@ internal partial class RuntimeNativePlayer
 
     private void StartFurniturePhase(int phase)
     {
-        _furniturePhase = phase; _furnitureSeconds = 0; _furniturePhaseSeconds = 0;
+        _furniturePhase = phase;
+        _furnitureSeconds = 0;
+        _furniturePhaseSeconds = 0;
         // Furniture publishes a new authored camera basis. The downward look
         // used to activate its surface is not an offset in that new basis.
         if (phase == 2) _pitchRadians = 0;
@@ -225,12 +244,17 @@ internal partial class RuntimeNativePlayer
                 var clip = _furnitureClip!;
                 var duration = (double)(clip.Sequence.StopTime - clip.Sequence.StartTime) / clip.Sequence.Frequency;
                 var consumed = Math.Min(delta, Math.Max(0, duration - _furnitureSeconds));
-                _furnitureSeconds += consumed; delta -= consumed;
+                _furnitureSeconds += consumed;
+                delta -= consumed;
                 _furniturePhaseSeconds += consumed;
                 clip.Animation.ApplySourceTime(MathF.Min(clip.Sequence.StopTime, clip.Sequence.StartTime + (float)(_furnitureSeconds * clip.Sequence.Frequency)));
                 PublishFurnitureCamera();
                 if (_furnitureSeconds < duration) return;
-                if (_furniturePhase == 4) { ReleaseFurniture(); return; }
+                if (_furniturePhase == 4)
+                {
+                    ReleaseFurniture();
+                    return;
+                }
                 if (_furniturePhase == 2) StartFurniturePhase(3);
                 else _furnitureSeconds = 0;
             }
@@ -241,8 +265,16 @@ internal partial class RuntimeNativePlayer
             // Something in the way of the last few steps does not keep anybody from sitting down. Whatever else goes wrong, they are back on their feet.
             if (_furniturePhase == 1 && GlobalPosition.DistanceTo(_approach.Origin) < StepAroundMetres)
             {
-                try { GlobalTransform = _approach; StartFurniturePhase(2); return; }
-                catch (Exception again) when (again is InvalidDataException or NotSupportedException or InvalidOperationException) { GD.PushError($"OPENNV_NATIVE_PLAYER_SEAT_REFUSED reference={_furnitureReference}: {again.Message}"); }
+                try
+                {
+                    GlobalTransform = _approach;
+                    StartFurniturePhase(2);
+                    return;
+                }
+                catch (Exception again) when (again is InvalidDataException or NotSupportedException or InvalidOperationException)
+                {
+                    GD.PushError($"OPENNV_NATIVE_PLAYER_SEAT_REFUSED reference={_furnitureReference}: {again.Message}");
+                }
             }
             LeaveFurnitureAtOnce(standBeside: true);
         }
@@ -255,7 +287,10 @@ internal partial class RuntimeNativePlayer
     {
         if (_furniturePhase == 0) return;
         if (standBeside && _furniturePhase >= 2) GlobalTransform = _approach;
-        _occupied = GlobalTransform; _furnitureError = null; Velocity = Vector3.Zero; ReleaseFurniture();
+        _occupied = GlobalTransform;
+        _furnitureError = null;
+        Velocity = Vector3.Zero;
+        ReleaseFurniture();
     }
 
     private void PublishFurnitureCamera()
@@ -276,8 +311,13 @@ internal partial class RuntimeNativePlayer
     {
         GlobalBasis = _occupied.Basis;
         ReleaseFurnitureReservation();
-        _furnitureBody?.QueueFree(); _furnitureBody = null; _furnitureClip = null;
-        _furnitureClips.Clear(); _furnitureSeat = null; _furnitureReference = null; _furniturePhase = 0;
+        _furnitureBody?.QueueFree();
+        _furnitureBody = null;
+        _furnitureClip = null;
+        _furnitureClips.Clear();
+        _furnitureSeat = null;
+        _furnitureReference = null;
+        _furniturePhase = 0;
         ReleaseSourceCamera();
     }
 

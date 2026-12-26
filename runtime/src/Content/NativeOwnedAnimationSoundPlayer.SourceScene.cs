@@ -157,7 +157,11 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer
                 }
                 _pendingSourceSounds.Dequeue();
             }
-            finally { _dispatchScene = null; _cameraKey = false; }
+            finally
+            {
+                _dispatchScene = null;
+                _cameraKey = false;
+            }
         }
     }
 

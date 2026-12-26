@@ -284,7 +284,8 @@ internal partial class RuntimeNativeNpc
         _factions = FalloutAiPackages.ReadFactions(stack, Appearance.Npc, _templates);
         _liveFactions = factions;
         _questState = quests;
-        _aiClock = clock; _aiGlobals = globals;
+        _aiClock = clock;
+        _aiGlobals = globals;
         _aiCell = cell;
         _aiWorld = world;
         _aiItemCount = itemCount;
@@ -558,7 +559,8 @@ internal partial class RuntimeNativeNpc
             _furniturePendingSelection = null;
             if (_aiReferenceState is { } requestedState) requestedState.PendingPackageSelection = null;
             selected = selection.Record;
-            _selectedSourcePackage = selected?.FormKey; _sourceSelectionKnown = true;
+            _selectedSourcePackage = selected?.FormKey;
+            _sourceSelectionKnown = true;
             if (!forced && _aiError is not null && selected is not null && _failedPackage == selected.FormKey) return;
             // Same-cell continuation holds the actual healthy procedure and
             // consumed lifecycle. Explicit EVP and failed owners may retire it.
@@ -571,8 +573,13 @@ internal partial class RuntimeNativeNpc
             ClearSandboxAdmissionFailure();
             // A failed procedure cannot freeze a later eligible package. Event
             // errors retain their separate exactly-once failure latch.
-            _aiError = null; _failedPackage = null;
-            if (_aiPackage?.FormKey == selected?.FormKey) { if (FollowsNobody) BeginFollow(selected!, false); return; }
+            _aiError = null;
+            _failedPackage = null;
+            if (_aiPackage?.FormKey == selected?.FormKey)
+            {
+                if (FollowsNobody) BeginFollow(selected!, false);
+                return;
+            }
             if (BeginSandboxMarkerPackageExit(selection with { Forced = forced })) return;
             if (_nativeMarkerTravel is { } markerTravel && _nativeMarkerTravelProgress is { } markerProgress &&
                 markerTravel.RetainsSelection(markerProgress.Complete, near: false, forced) &&
@@ -626,20 +633,39 @@ internal partial class RuntimeNativeNpc
                 if (_aiReferenceState?.ProcedureCaptureBlocker == FindFurnitureCaptureBlocker)
                     _aiReferenceState.ProcedureCaptureBlocker = null;
                 ClearDialoguePackage();
-                ClearFollow(); ClearPackagePortal();
-                _patrol = null; _patrolProgress = null;
-                _guardPackage = null; _guardProgress = null;
-                _sandboxPackage = null; _sandboxWander = null; _pendingCurrentLocationSandbox = null;
-                _sleepPackage = null; _sleepProgress = null; _sleepBeds = null; _pendingCurrentLocationSleep = null;
+                ClearFollow();
+                ClearPackagePortal();
+                _patrol = null;
+                _patrolProgress = null;
+                _guardPackage = null;
+                _guardProgress = null;
+                _sandboxPackage = null;
+                _sandboxWander = null;
+                _pendingCurrentLocationSandbox = null;
+                _sleepPackage = null;
+                _sleepProgress = null;
+                _sleepBeds = null;
+                _pendingCurrentLocationSleep = null;
                 CancelProcedureIdle("eat");
-                _eatPackage = null; _eatProgress = null; _pendingCurrentLocationEat = null;
+                _eatPackage = null;
+                _eatProgress = null;
+                _pendingCurrentLocationEat = null;
                 if (_aiReferenceState?.ProcedureCaptureBlocker?.StartsWith(FalloutSandboxPackage.CaptureBlockerPrefix, StringComparison.Ordinal) == true)
                     _aiReferenceState.ProcedureCaptureBlocker = null;
                 if ((_escortPackage is not null || _editorTravel is not null) && _aiWorld is { } escortWorld)
                     escortWorld.Get(Appearance.Reference!.Value).ProcedureCaptureBlocker = null;
-                _escortPackage = null; _escortProgress = null; _escortDestination = null; _escortStatus = null;
-                _editorTravel = null; _editorTravelProgress = null; _editorTravelDestination = null; _editorTravelStatus = null;
-                _nativeMarkerTravel = null; _nativeMarkerTravelProgress = null; _nativeMarkerTravelDestination = null; _nativeMarkerTravelRestored = false;
+                _escortPackage = null;
+                _escortProgress = null;
+                _escortDestination = null;
+                _escortStatus = null;
+                _editorTravel = null;
+                _editorTravelProgress = null;
+                _editorTravelDestination = null;
+                _editorTravelStatus = null;
+                _nativeMarkerTravel = null;
+                _nativeMarkerTravelProgress = null;
+                _nativeMarkerTravelDestination = null;
+                _nativeMarkerTravelRestored = false;
                 _pendingCurrentLocationTravel = null;
                 if (_aiReferenceState?.ProcedureCaptureBlocker == MarkerTravelCaptureBlocker)
                     _aiReferenceState.ProcedureCaptureBlocker = null;
@@ -647,16 +673,56 @@ internal partial class RuntimeNativeNpc
             if (selected is null) return;
             _packageIdleSource = selection.Declaration!;
             _packageIdles = CreatePackageIdles(_packageIdleSource);
-            if (EndedUnseen(selected)) { _aiPackage = selected; return; }
-            if (_packageIdleSource.Procedure == 0 && FalloutFindPackage.SeeksFurniture(_aiStack!, selected)) { BeginFindFurniture(selected); return; }
-            if (_packageIdleSource.Sandboxes) { BeginSandbox(selected, initializing); return; }
-            if (_packageIdleSource.Procedure is 1 or 7) { BeginFollow(selected, initializing); return; }
-            if (_packageIdleSource.Procedure == 2) { BeginEscort(selected, initializing); return; }
-            if (_packageIdleSource.Procedure == 4) { BeginSleep(selected, initializing); return; }
-            if (_packageIdleSource.Procedure == 3) { BeginEat(selected, initializing); return; }
-            if (_packageIdleSource.Procedure == 13) { BeginPatrol(selected); return; }
-            if (_packageIdleSource.Procedure == 14) { BeginGuard(selected, initializing); return; }
-            if (_packageIdleSource is { Procedure: 6, LocationType: 3 or null }) { BeginEditorTravel(selected, initializing); return; }
+            if (EndedUnseen(selected))
+            {
+                _aiPackage = selected;
+                return;
+            }
+            if (_packageIdleSource.Procedure == 0 && FalloutFindPackage.SeeksFurniture(_aiStack!, selected))
+            {
+                BeginFindFurniture(selected);
+                return;
+            }
+            if (_packageIdleSource.Sandboxes)
+            {
+                BeginSandbox(selected, initializing);
+                return;
+            }
+            if (_packageIdleSource.Procedure is 1 or 7)
+            {
+                BeginFollow(selected, initializing);
+                return;
+            }
+            if (_packageIdleSource.Procedure == 2)
+            {
+                BeginEscort(selected, initializing);
+                return;
+            }
+            if (_packageIdleSource.Procedure == 4)
+            {
+                BeginSleep(selected, initializing);
+                return;
+            }
+            if (_packageIdleSource.Procedure == 3)
+            {
+                BeginEat(selected, initializing);
+                return;
+            }
+            if (_packageIdleSource.Procedure == 13)
+            {
+                BeginPatrol(selected);
+                return;
+            }
+            if (_packageIdleSource.Procedure == 14)
+            {
+                BeginGuard(selected, initializing);
+                return;
+            }
+            if (_packageIdleSource is { Procedure: 6, LocationType: 3 or null })
+            {
+                BeginEditorTravel(selected, initializing);
+                return;
+            }
             if (FalloutTravelPackage.Carries(_packageIdleSource.Procedure, creature: false))
             {
                 var goal = FalloutPackageTravelGoal.Read(_aiStack!, _aiWorld!, Appearance.Reference!.Value, selected);

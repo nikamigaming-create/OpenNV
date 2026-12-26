@@ -63,7 +63,11 @@ internal sealed class RuntimeNativeGrassModel(ArrayMesh mesh, Texture2D texture,
             var radius = data.Vertices.Max(p => new Vector3(p.X, p.Y, p.Z).Length());
             return new(mesh, texture, alpha.Threshold / 255f, radius, data.Colors.Max(c => c.A * c.A), data.Normals.Length != 0);
         }
-        catch { mesh.Dispose(); throw; }
+        catch
+        {
+            mesh.Dispose();
+            throw;
+        }
     }
 
     public void Dispose() => Mesh.Dispose(); // Shared DDS cache/materials retain their own texture ownership.

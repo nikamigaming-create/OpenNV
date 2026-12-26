@@ -50,7 +50,11 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer
     private void RestoreOwnedPcm()
     {
         try { RestorePcmVoices(); }
-        catch (Exception error) { _pcmRestoreFailure = error; GD.PushError($"OPENNV_PCM_RESTORE_FAILED {error}"); }
+        catch (Exception error)
+        {
+            _pcmRestoreFailure = error;
+            GD.PushError($"OPENNV_PCM_RESTORE_FAILED {error}");
+        }
     }
 
     private void RestorePcmVoices()
@@ -107,7 +111,8 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer
             }
             if (!_streams.TryGetValue(entry.Path!, out var media))
             {
-                media = NativeOwnedMediaLoader.LoadAudio(entry.Path!); _streams.Add(entry.Path!, media);
+                media = NativeOwnedMediaLoader.LoadAudio(entry.Path!);
+                _streams.Add(entry.Path!, media);
             }
             var pcm = new NativeOwnedPcmStream(media, saved.Samples.Loop, saved.Samples);
             var node = CreateOutput(pcm.Stream, selected);

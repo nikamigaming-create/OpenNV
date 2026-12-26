@@ -24,14 +24,16 @@ internal sealed class FalloutPipBoyState(FalloutPluginStack records, FalloutPlay
     internal void AttachNoteSelection(object owner)
     {
         _noteSelectionOwner = owner;
-        SelectedNote = null; NoteSelectionInitialized = false;
+        SelectedNote = null;
+        NoteSelectionInitialized = false;
     }
 
     internal void RetireNoteSelection(object owner)
     {
         if (!ReferenceEquals(_noteSelectionOwner, owner)) return;
         _noteSelectionOwner = null;
-        SelectedNote = null; NoteSelectionInitialized = false;
+        SelectedNote = null;
+        NoteSelectionInitialized = false;
     }
 
     internal void SelectNote(FalloutFormKey? note)
@@ -69,21 +71,29 @@ internal sealed class FalloutPipBoyState(FalloutPluginStack records, FalloutPlay
     }
     internal void Reset()
     {
-        Open = false; Page = FalloutPipBoyPage.Stats; Selection = 0;
-        _selections[0] = _selections[1] = 0; _selections[2] = 1;
-        _items = null; _inventoryRevision = -1; ++Revision;
+        Open = false;
+        Page = FalloutPipBoyPage.Stats;
+        Selection = 0;
+        _selections[0] = _selections[1] = 0;
+        _selections[2] = 1;
+        _items = null;
+        _inventoryRevision = -1;
+        ++Revision;
     }
     internal void SetOpen(bool open)
     {
         if (open && !Available) throw new InvalidOperationException("Pip-Boy equipment is absent.");
         if (Open == open) return;
-        Open = open; ++Revision;
+        Open = open;
+        ++Revision;
     }
     internal void Select(FalloutPipBoyPage page, int index)
     {
         if (!Enum.IsDefined(page) || index is < 0 or > 4) throw new ArgumentOutOfRangeException(nameof(index));
         _selections[(int)page] = index;
-        Page = page; Selection = index; ++Revision;
+        Page = page;
+        Selection = index;
+        ++Revision;
     }
     internal int SelectionFor(FalloutPipBoyPage page) => Enum.IsDefined(page) ? _selections[(int)page] :
         throw new ArgumentOutOfRangeException(nameof(page));

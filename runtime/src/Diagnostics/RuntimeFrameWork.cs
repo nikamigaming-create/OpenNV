@@ -32,7 +32,9 @@ internal static class RuntimeFrameWork
         {
             var elapsed = Stopwatch.GetTimestamp() - _started;
             var index = (int)owner;
-            ++Calls[index]; Ticks[index] += elapsed; Maximum[index] = Math.Max(Maximum[index], elapsed);
+            ++Calls[index];
+            Ticks[index] += elapsed;
+            Maximum[index] = Math.Max(Maximum[index], elapsed);
         }
     }
 }

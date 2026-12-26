@@ -51,7 +51,11 @@ internal sealed partial class ClassicWorldPreview
             node.Visible = !player.Inventory.Taken(player.MapPath, serial) && !hidden.Contains(serial);
             var item = ground.FirstOrDefault(row => row.Origin.Map == player.MapPath && row.Object.Pid == row.Origin.Pid && row.Object.Serial == serial &&
                 row.Location.Tile == row.Object.Tile && row.Location.Elevation == row.Object.Elevation);
-            if (item is not null) { node.SetMeta("source_item_id", item.Id); represented.Add(item.Id); }
+            if (item is not null)
+            {
+                node.SetMeta("source_item_id", item.Id);
+                represented.Add(item.Id);
+            }
             else if (node.HasMeta("source_item_id")) node.RemoveMeta("source_item_id");
         }
         var desired = ground.Where(row => !represented.Contains(row.Id)).ToDictionary(row => row.Id);
@@ -60,7 +64,11 @@ internal sealed partial class ClassicWorldPreview
             if (desired.TryGetValue(id, out var item) && visual.Location == item.Location) continue;
             _analogs.RemoveAll(pair => pair.Sprite == visual.Sprite);
             foreach (var node in new Node3D?[] { visual.Model, visual.Sprite })
-                if (node is not null) { RemoveChild(node); node.QueueFree(); }
+                if (node is not null)
+                {
+                    RemoveChild(node);
+                    node.QueueFree();
+                }
             _groundVisuals.Remove(id);
         }
         foreach (var (id, item) in desired)
@@ -113,15 +121,20 @@ internal sealed partial class ClassicWorldPreview
                     TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
                 };
-                AddChild(original); original.Configure(art, path, placed); sprite = original;
+                AddChild(original);
+                original.Configure(art, path, placed);
+                sprite = original;
                 ReportPresentationFailure($"item={id} art={path}: 3D item model unavailable; original art retained.");
             }
             foreach (var node in new Node3D?[] { model, sprite })
             {
                 if (node is null) continue;
-                node.SetMeta("dynamic_item", true); node.SetMeta("source_item_id", id);
-                node.SetMeta("source_serial", item.Object.Serial); node.SetMeta("source_map", item.Origin.Map);
-                node.SetMeta("source_tile", placed.Tile); node.SetMeta("source_pid", item.Object.Pid);
+                node.SetMeta("dynamic_item", true);
+                node.SetMeta("source_item_id", id);
+                node.SetMeta("source_serial", item.Object.Serial);
+                node.SetMeta("source_map", item.Origin.Map);
+                node.SetMeta("source_tile", placed.Tile);
+                node.SetMeta("source_pid", item.Object.Pid);
             }
             _groundVisuals.Add(id, new(model, sprite, item.Location));
         }

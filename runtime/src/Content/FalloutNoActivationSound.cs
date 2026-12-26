@@ -39,8 +39,12 @@ internal sealed class FalloutNoActivationSound(FalloutPluginStack records, Fallo
     {
         ArgumentNullException.ThrowIfNull(ownedEditorId);
         if (_default is not null) throw new InvalidOperationException("No-activation sound default already has an owner.");
-        var binding = new Lazy<string>(ownedEditorId); _default = binding;
-        return new Scope(() => { if (_default == binding) _default = null; });
+        var binding = new Lazy<string>(ownedEditorId);
+        _default = binding;
+        return new Scope(() =>
+        {
+            if (_default == binding) _default = null;
+        });
     }
 
     internal void Set(FalloutFormKey sound)
@@ -63,14 +67,21 @@ internal sealed class FalloutNoActivationSound(FalloutPluginStack records, Fallo
                 (_default ?? throw new NotSupportedException("No-activation sound has no owned default association.")).Value).FormKey);
             if (_playingSound == selected.Sound && _voice is { } active && sounds.IsActive(active))
             {
-                _suppressed = checked(_suppressed + 1); LastDisposition = "voice-still-active"; return;
+                _suppressed = checked(_suppressed + 1);
+                LastDisposition = "voice-still-active";
+                return;
             }
             sounds.Play(player, selected.Sound);
             _selection = selected;
-            _playingSound = selected.Sound; _voice = sounds.LastRequest!.Id;
+            _playingSound = selected.Sound;
+            _voice = sounds.LastRequest!.Id;
             LastDisposition = "source-feedback-requested";
         }
-        catch (Exception error) { LastError = error.Message; throw; }
+        catch (Exception error)
+        {
+            LastError = error.Message;
+            throw;
+        }
     }
 
     internal FalloutNoActivationSoundSnapshot? Capture() => _selection;
@@ -83,7 +94,9 @@ internal sealed class FalloutNoActivationSound(FalloutPluginStack records, Fallo
             if (!StringComparer.OrdinalIgnoreCase.Equals(state.Sha256, winning.Sha256))
                 throw new InvalidDataException("Saved no-activation sound differs from the winning source declaration.");
         }
-        _selection = state; _playingSound = null; _voice = null;
+        _selection = state;
+        _playingSound = null;
+        _voice = null;
     }
     private FalloutNoActivationSoundSnapshot Read(FalloutFormKey sound)
     {
@@ -100,6 +113,11 @@ internal sealed class FalloutNoActivationSound(FalloutPluginStack records, Fallo
     private sealed class Scope(Action release) : IDisposable
     {
         private Action? _release = release;
-        public void Dispose() { var release = _release; _release = null; release?.Invoke(); }
+        public void Dispose()
+        {
+            var release = _release;
+            _release = null;
+            release?.Invoke();
+        }
     }
 }

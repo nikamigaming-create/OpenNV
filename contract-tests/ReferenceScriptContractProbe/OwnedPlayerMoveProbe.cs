@@ -44,7 +44,8 @@ internal static class OwnedPlayerMoveProbe
         using var cold = new FalloutReferenceWorld(records);
         cold.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!);
         if (cold.PlayerMoves.Pending) throw new InvalidDataException("Cold owner retained startup movement.");
-        var coldQuests = new FalloutQuestState(records); coldQuests.Restore(quests.Capture());
+        var coldQuests = new FalloutQuestState(records);
+        coldQuests.Restore(quests.Capture());
         var coldScripts = new FalloutQuestScripts(records, coldQuests, claimed, new FalloutPlayerInventory(), globals,
             defaultProcessingDelay: defaultDelay, references: cold);
         coldScripts.Restore(JsonSerializer.Deserialize<FalloutQuestScriptsSnapshot>(JsonSerializer.Serialize(scripts.Capture(choice)))!);

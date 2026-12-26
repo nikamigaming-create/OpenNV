@@ -5,11 +5,13 @@ public partial class NativeLocomotionAudit
 {
     private async Task CheckNarrowPassageRefinement()
     {
-        var scene = new Node3D(); AddChild(scene);
+        var scene = new Node3D();
+        AddChild(scene);
         void Box(Vector3 position, Vector3 size)
         {
             var box = new StaticBody3D { Position = position };
-            box.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } }); scene.AddChild(box);
+            box.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
+            scene.AddChild(box);
         }
         Box(new(0, -.5f, 0), new(6, 1, 10));
         Box(new(-1.52f, 1, 0), new(2.96f, 2, 1));
@@ -25,7 +27,8 @@ public partial class NativeLocomotionAudit
             for (var frame = 0; frame < 5; frame++)
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-                body.Velocity = Vector3.Down; body.MoveAndSlide();
+                body.Velocity = Vector3.Down;
+                body.MoveAndSlide();
             }
             var start = body.GlobalTransform;
             var goal = new Vector3(.15f, 0, -1.5f);
@@ -36,12 +39,14 @@ public partial class NativeLocomotionAudit
             {
                 foreach (var waypoint in path)
                 {
-                    var segment = waypoint - body.GlobalPosition; segment.Y = 0;
+                    var segment = waypoint - body.GlobalPosition;
+                    segment.Y = 0;
                     var maximumFrames = checked((int)Math.Ceiling(segment.Length() / (.6f * GetPhysicsProcessDeltaTime())) + 60);
                     for (var frame = 0; frame < maximumFrames; frame++)
                     {
                         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-                        var offset = waypoint - body.GlobalPosition; offset.Y = 0;
+                        var offset = waypoint - body.GlobalPosition;
+                        offset.Y = 0;
                         if (offset.Length() < .025f) break;
                         if (frame == maximumFrames - 1) throw new InvalidOperationException("Controller could not execute the capsule-supported narrow passage.");
                         var delta = (float)GetPhysicsProcessDeltaTime();

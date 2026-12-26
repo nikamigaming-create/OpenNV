@@ -34,7 +34,9 @@ internal sealed class FalloutDynamicMineReference : IFalloutMineReference
 
     internal FalloutDynamicMineReference(FalloutReferenceWorld world, FalloutPluginStack records, FalloutDynamicMineSnapshot saved)
     {
-        _world = world; _records = records; Saved = saved.Copy();
+        _world = world;
+        _records = records;
+        Saved = saved.Copy();
         SoundRandom = new(saved.SoundRandomState);
         AnimationSoundEvents = new(Identity, () => Live);
         AnimationSoundEvents.Restore(saved.Sounds, records);

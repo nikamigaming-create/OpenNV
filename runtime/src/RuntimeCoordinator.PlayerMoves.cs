@@ -14,7 +14,11 @@ public partial class RuntimeCoordinator
             _nativePlayer is not { } player || _nativeOpeningStageDriver is not { } driver || _nativeActiveCell is not { } active)
             return;
         if (_nativePluginStack!.RuntimeFormId(move.Destination) != 0x14 && references.Get(move.Destination) is { Deleted: true } or { DeletePending: true })
-        { GD.PushError($"OPENNV_NATIVE_PLAYER_MOVETO_NOWHERE source={move.Source} target={move.Destination}"); references.PlayerMoves.Drop(move); return; }
+        {
+            GD.PushError($"OPENNV_NATIVE_PLAYER_MOVETO_NOWHERE source={move.Source} target={move.Destination}");
+            references.PlayerMoves.Drop(move);
+            return;
+        }
         _nativePlayerMoveRead = ConsumeNativePlayerMove(references, player, driver, active, move);
     }
 
@@ -118,7 +122,8 @@ public partial class RuntimeCoordinator
         {
             regionEntry?.Dispose();
             if (root is not null) DetachDistantLand(root);
-            var retirementError = DiscardNativeStagedSubtree(root); ReturnDistantLand(current, active);
+            var retirementError = DiscardNativeStagedSubtree(root);
+            ReturnDistantLand(current, active);
             sky.Restore(previousSky);
             // Staged environment construction also changes shared material
             // uniforms. Republish their surviving source owner on rollback.
@@ -134,7 +139,11 @@ public partial class RuntimeCoordinator
                 throw new AggregateException("Player transfer and staged actor retirement failed after rollback.", error, retirementError);
             throw;
         }
-        finally { regionEntry?.Dispose(); scripts.ProcessMode = previousScriptMode; }
+        finally
+        {
+            regionEntry?.Dispose();
+            scripts.ProcessMode = previousScriptMode;
+        }
         foreach (var (body, mode) in arrivalCollision) body.DisableMode = mode;
     }
 
@@ -182,7 +191,8 @@ public partial class RuntimeCoordinator
         finally
         {
             current.ProcessMode = ProcessModeEnum.Disabled;
-            DetachDistantLand(current); current.QueueFree();
+            DetachDistantLand(current);
+            current.QueueFree();
         }
         if (retirementFailure is not null)
             throw new InvalidOperationException("Committed world transfer could not retire its outgoing owners.", retirementFailure);

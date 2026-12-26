@@ -24,6 +24,7 @@ internal sealed partial class ExportCheck(string folder, string shared)
         ["placed"] = "people",
         ["item"] = "items",
         ["creature"] = "creatures",
+        ["critter"] = "creatures",
         ["map"] = "world",
         ["talk"] = "talk",
         ["film"] = "films",
@@ -57,10 +58,11 @@ internal sealed partial class ExportCheck(string folder, string shared)
             else if (!file.IsIntact(folder)) _complaints.Add($"{file.Path} is not the file that was exported.");
         }
         Complain(ExportFolder.Files(folder).Where(file => file != ExportManifest.FileName && !_files.Contains(file)).Select(file => $"{file} belongs to nothing."));
-        var models = manifest.Models.ToDictionary(file => file.Path);
-        Complain(models.Values.Where(file => file.Origin != SharedOrigin.Authored).Select(file => $"{file.Path} says it is local, but models are ours."));
+        Complain(manifest.Modules.GroupBy(module => module.Name).Where(same => same.Count() > 1).Select(same => $"The module {same.Key} is listed twice."));
+        var models = manifest.Models.Select(file => file.Path).ToHashSet();
+        Complain(manifest.Models.Where(file => file.Origin != SharedOrigin.Authored).Select(file => $"{file.Path} says it is local, but models are ours."));
         Complain(manifest.Modules.SelectMany(module => module.Parts).SelectMany(part => part.Models).Distinct()
-            .Where(name => !models.ContainsKey(SharedModels.InExport(name))).Select(name => $"The model {name} is missing."));
+            .Where(name => !models.Contains(SharedModels.InExport(name))).Select(name => $"The model {name} is missing."));
         Complain(manifest.Modules.SelectMany(module => module.Parts).Where(IsMadeFromOwned).SelectMany(part => part.Files)
             .Where(file => file.Origin == SharedOrigin.Authored).Select(file => $"{file.Path} says it is authored, but it was made from the player's own games."));
     }
@@ -81,7 +83,7 @@ internal sealed partial class ExportCheck(string folder, string shared)
     {
         try
         {
-            var document = JsonNode.Parse(File.ReadAllBytes(Path.Combine(folder, path)));
+            var document = SharedDocument.Parse(File.ReadAllBytes(Path.Combine(folder, path)));
             var name = (string?)document?["Schema"] ?? "";
             if (Rules(name) is not { } rules) _complaints.Add($"{path} has the unknown schema '{name}'.");
             else Complain(rules.Complaints(document).Select(complaint => $"{path}: {complaint}"));
@@ -156,10 +158,10 @@ internal sealed partial class ExportCheck(string folder, string shared)
     [GeneratedRegex(@"^opennv-shared/[a-z.-]+/v\d+\.\d+$")]
     private static partial Regex SchemaName();
 
-    [GeneratedRegex(@"^fallout-(1|2|tactics)/(person|placed|item|creature|map|talk|film|mission)/\S+$")]
+    [GeneratedRegex(@"^fallout-(1|2|tactics)/(person|placed|item|creature|critter|map|talk|film|mission)/\S+$")]
     private static partial Regex Identity();
 
-    [GeneratedRegex(@"^(models|world|people|items|creatures|talk|films|missions)/\S+\.(glb|bin|json)$")]
+    [GeneratedRegex(@"^(models|world|people|items|creatures|talk|films|missions)/\S+\.(glb|png|bin|json)$")]
     private static partial Regex ExportedPath();
 }
 

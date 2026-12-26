@@ -13,7 +13,8 @@ public partial class NativeActorPerformanceAudit
     private async Task EditorTravel(string baseRoot, string mod, string root, string actorId, string questId,
         short stage, string[] dependencies)
     {
-        var fixture = new Node3D(); AddChild(fixture);
+        var fixture = new Node3D();
+        AddChild(fixture);
         RuntimeNativeNpc? actor = null;
         try
         {
@@ -24,12 +25,16 @@ public partial class NativeActorPerformanceAudit
             using var records = FalloutPluginStack.Load(content.PluginSources);
             using var world = new FalloutReferenceWorld(records);
             var caller = FalloutDialogueTopic.Find(records, "ACHR", actorId).FormKey;
-            var quests = new FalloutQuestState(records); quests.EnterStage(FalloutDialogueTopic.Find(records, "QUST", questId).FormKey, stage);
+            var quests = new FalloutQuestState(records);
+            quests.EnterStage(FalloutDialogueTopic.Find(records, "QUST", questId).FormKey, stage);
             var globals = FalloutGlobalState.Read(records);
-            var cell = FalloutCellSceneReader.Read(records, world.Get(caller).Cell); world.LoadCell(cell);
-            world.SetEnabled(caller, true); world.AdvanceEnableChanges(0, new(1, 1), _ => false);
+            var cell = FalloutCellSceneReader.Read(records, world.Get(caller).Cell);
+            world.LoadCell(cell);
+            world.SetEnabled(caller, true);
+            world.AdvanceEnableChanges(0, new(1, 1), _ => false);
             var placed = cell.References.Single(value => value.FormKey == caller);
-            var configuration = RuntimeConfiguration.Load(); var units = configuration.World.GameUnitsToMeters;
+            var configuration = RuntimeConfiguration.Load();
+            var units = configuration.World.GameUnitsToMeters;
             var templates = world.InitializeActorTemplates(caller, 1, globals);
             var navigation = CellNavigationGraph.LoadOwned(records, cell.Cell.FormKey);
             Vector3 Source(Vector3 value) => new Vector3(value.X, -value.Z, value.Y) / units;
@@ -47,14 +52,16 @@ public partial class NativeActorPerformanceAudit
             var moved = Source(start);
             world.SetPlacement(caller, new(cell.Cell.FormKey, [moved.X, moved.Y, moved.Z], placed.RotationRadians.ToArray()));
             var floor = new StaticBody3D { Position = origin - Vector3.Up * .05f };
-            floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(100, .1f, 100) } }); fixture.AddChild(floor);
+            floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(100, .1f, 100) } });
+            fixture.AddChild(floor);
             var directionToGoal = (origin - start).Normalized();
             var wall = new StaticBody3D
             {
                 Position = start + directionToGoal * .8f + Vector3.Up * 2.5f,
                 Basis = Basis.LookingAt(directionToGoal, Vector3.Up)
             };
-            wall.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(100, 5, .15f) } }); fixture.AddChild(wall);
+            wall.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(100, 5, .15f) } });
+            fixture.AddChild(wall);
             var context = new NativeActorCombatContext(() => null, () => new(1, 200, 200, 70, 70, 0, 100),
                 (_, _) => throw new InvalidOperationException("Editor travel fixture attacked the player."),
                 (from, to) => navigation.FindPath(Source(from), Source(to)).Select(World).ToArray(),
@@ -65,7 +72,9 @@ public partial class NativeActorPerformanceAudit
                     (appearance, part, nif, geometry) => NativeNpcMaterial.Resolve(appearance, part, nif, geometry, records, new Color(.4f, .4f, .4f), content),
                     world.EquippedArmor(caller, 1, globals), templates);
                 created.Transform = new(Placement(placed).Basis, start + Vector3.Up * .05f);
-                fixture.AddChild(created); created.SetProcess(false); created.SetPhysicsProcess(false);
+                fixture.AddChild(created);
+                created.SetProcess(false);
+                created.SetPhysicsProcess(false);
                 created.ConfigureAi(records, quests, cell, Placement, world: world);
                 created.Combat = RuntimeNativeActorCombat.Attach(created, created.Skeleton, created.Appearance.SkeletonPath,
                     world, world.Get(caller), records, content, 2, 3, context);
@@ -76,19 +85,27 @@ public partial class NativeActorPerformanceAudit
             actor = Create();
             var package = records.GetEffective(actor.CurrentPackage ?? throw new InvalidDataException("No editor travel selected."));
             _ = FalloutEditorTravelPackage.Read(package);
-            try { world.Get(caller).Capture(); throw new InvalidDataException("Uninitialized editor travel was saveable."); }
+            try
+            {
+                world.Get(caller).Capture();
+                throw new InvalidDataException("Uninitialized editor travel was saveable.");
+            }
             catch (NotSupportedException) { }
             async Task Frame()
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-                actor!._PhysicsProcess(1d / 60); actor._Process(1d / 60);
+                actor!._PhysicsProcess(1d / 60);
+                actor._Process(1d / 60);
                 if (actor.AiError is not null || actor.AnimationError is not null) throw new InvalidDataException(actor.AiError ?? actor.AnimationError);
             }
             for (var frame = 0; frame < 90; frame++) await Frame();
             if ((actor.GlobalPosition - start).Dot(directionToGoal) > .75f || world.Get(caller).PackageMotion?.EditorTravel?.Complete != false)
                 throw new InvalidDataException("Editor travel crossed its wall or invented arrival.");
             var saved = JsonSerializer.Deserialize<FalloutActorPackageMotion>(JsonSerializer.Serialize(world.Get(caller).PackageMotion))!;
-            saved.Validate(); actor.Free(); actor = null; world.Get(caller).PackageMotion = saved;
+            saved.Validate();
+            actor.Free();
+            actor = null;
+            world.Get(caller).PackageMotion = saved;
             actor = Create();
             for (var frame = 0; frame < 12; frame++) await Frame();
             if (JsonSerializer.SerializeToElement(actor.AiState).GetProperty("packageEvents").GetProperty("Revision").GetInt64() != 0)
@@ -107,6 +124,10 @@ public partial class NativeActorPerformanceAudit
             GD.Print($"OPENNV_NATIVE_EDITOR_TRAVEL_PASS actor={caller} package={package.FormKey} ownedNavm=true ownedKf=true sourceMaterials=true " +
                 "nativeCapsule=true blockedWall=true coldBlocked=true arrival=true eventOnce=true recording=false fixture=synthetic-floor-wall-current-pose campaign=unverified parity=unverified");
         }
-        finally { fixture.Free(); RuntimeLiveContentSource.Clear(); }
+        finally
+        {
+            fixture.Free();
+            RuntimeLiveContentSource.Clear();
+        }
     }
 }

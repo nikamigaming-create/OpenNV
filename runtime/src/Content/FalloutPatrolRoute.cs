@@ -39,8 +39,10 @@ internal sealed record FalloutPatrolRoute(FalloutFormKey Package, string SourceS
         var first = location is { Type: 0, Form: { } named } ? named : Linked(records.GetEffective(actor)) ??
             throw new NotSupportedException("Patrol actor has no linked start reference.");
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        hash.AppendData(package.ReadData()); hash.AppendData(Encoding.UTF8.GetBytes(first.ToString()));
-        var points = new List<FalloutPatrolPoint>(); var visited = new HashSet<FalloutFormKey>();
+        hash.AppendData(package.ReadData());
+        hash.AppendData(Encoding.UTF8.GetBytes(first.ToString()));
+        var points = new List<FalloutPatrolPoint>();
+        var visited = new HashSet<FalloutFormKey>();
         FalloutFormKey? next = first;
         while (next is { } key && visited.Add(key))
         {
@@ -58,7 +60,9 @@ internal sealed record FalloutPatrolRoute(FalloutFormKey Package, string SourceS
             var arrival = FalloutPackageEvent.PatrolArrival(point);
             FalloutFormKey? idle = arrival?.Fields.Any(row => row.Signature == "INAM") == true ?
                 point.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(Required([.. arrival.Fields], "INAM", 4).Span)) : null;
-            hash.AppendData(Encoding.UTF8.GetBytes(key.ToString())); hash.AppendData(point.ReadData()); hash.AppendData(baseRecord.ReadData());
+            hash.AppendData(Encoding.UTF8.GetBytes(key.ToString()));
+            hash.AppendData(point.ReadData());
+            hash.AppendData(baseRecord.ReadData());
             points.Add(new(key, xyz, wait, baseRecord.Signature == "IDLM" || records.RuntimeFormId(baseRecord.FormKey) is 0x32 or 0x34,
                 baseRecord.Signature == "IDLM" && (flags & 0x01000000) == 0 ? FalloutIdleCollection.Read(baseRecord) : null, arrival, idle)
             { Solid = solid });
@@ -112,9 +116,14 @@ internal sealed record FalloutPatrolRoute(FalloutFormKey Package, string SourceS
         if (!Repeatable && (Points.Count == 1 || state.ReturningToStart || !Circular && state.Index == Points.Count - 1))
             return state with { RemainingSeconds = 0, Complete = true };
         if (Points.Count == 1) return state with { RemainingSeconds = Points[0].WaitSeconds };
-        var direction = state.Direction; var index = state.Index + direction;
+        var direction = state.Direction;
+        var index = state.Index + direction;
         if (Circular) index %= Points.Count;
-        else if (index < 0 || index >= Points.Count) { direction = -direction; index = state.Index + direction; }
+        else if (index < 0 || index >= Points.Count)
+        {
+            direction = -direction;
+            index = state.Index + direction;
+        }
         return state with
         {
             Index = index,

@@ -18,7 +18,11 @@ public partial class NativeXrContactAudit : Node3D
             GD.Print("OPENNV_XR_CONTACT_AUDIT_PASS wall=blocked slide=allowed trackingLoss=retained unloaded=blocked weaponRotation=blocked support=source-bound headset=unverified");
             GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError("OPENNV_XR_CONTACT_AUDIT_FAIL " + error); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError("OPENNV_XR_CONTACT_AUDIT_FAIL " + error);
+            GetTree().Quit(1);
+        }
     }
 
     private async Task CheckSweeps()
@@ -113,18 +117,25 @@ public partial class NativeXrContactAudit : Node3D
         {
             var first = new RuntimeNativePlayerActor(records, content, appearance, weapon, true, .0142875f, Colors.White);
             var body = new RuntimeNativePlayerActor(records, content, appearance, weapon, false, .0142875f, Colors.White);
-            AddChild(first); AddChild(body);
+            AddChild(first);
+            AddChild(body);
             try
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 if (weapon == records.RuntimeFormKey(0x432d)) CheckFlamerAssembly(first, body);
-                body.ConfigureBodyContacts(2); first.EnableTrackedArms();
+                body.ConfigureBodyContacts(2);
+                first.EnableTrackedArms();
 
                 using var left = new NativeXrHandContact(GetWorld3D().Space, [], 1);
                 using var right = new NativeXrHandContact(GetWorld3D().Space, [], 1);
-                first.BindHandContact(left, body, true); first.BindHandContact(right, body, false);
+                first.BindHandContact(left, body, true);
+                first.BindHandContact(right, body, false);
                 if (weapon is null) NativeXrJointCheck.Run(first);
-                if (first.XrSupportGrip is { } socket) { CheckSourceReach(first, socket); CheckPronation(first, socket); }
+                if (first.XrSupportGrip is { } socket)
+                {
+                    CheckSourceReach(first, socket);
+                    CheckPronation(first, socket);
+                }
                 if (first.Weapon is { AmmoUse: > 0, ClipSize: > 0, Ammunition.Count: > 0, ReloadAnimation: not 255 }) CheckActionGrip(first);
                 for (var frame = 0; frame < 12; frame++) first.Advance(1.0 / 90, Vector3.Zero, true, false);
                 var allocated = GC.GetAllocatedBytesForCurrentThread();
@@ -135,7 +146,11 @@ public partial class NativeXrContactAudit : Node3D
                 if (first.Error is not null) throw new InvalidOperationException(first.Error);
                 GD.Print($"OPENNV_XR_OWNED_CONTACT weapon={weapon} leftShapes={left.ShapeCount} rightShapes={right.ShapeCount} support={first.XrSupportGrip is not null} supportOffset={first.XrSupportGrip?.Origin} animationBytesPerFrame={allocated / 180} animationMillisecondsPerFrame={clock.Elapsed.TotalMilliseconds / 180:F3}");
             }
-            finally { first.Free(); body.Free(); }
+            finally
+            {
+                first.Free();
+                body.Free();
+            }
         }
     }
 
@@ -215,7 +230,8 @@ public partial class NativeXrContactAudit : Node3D
 
     private static void CheckActionGrip(RuntimeNativePlayerActor actor)
     {
-        actor.SetAction(null, 0); actor.Advance(0, Vector3.Zero, true, false);
+        actor.SetAction(null, 0);
+        actor.Advance(0, Vector3.Zero, true, false);
         var bone = actor.Skeleton.BoneIndex("Weapon");
         var original = actor.Skeleton.Node.GetBonePose(bone);
         var head = new Transform3D(Basis.Identity, new(0, 1.68f, 0));
@@ -229,7 +245,8 @@ public partial class NativeXrContactAudit : Node3D
         foreach (var group in new[] { actor.Weapon!.AttackGroup, actor.Weapon.ReloadGroup })
         {
             var clip = actor.PrepareAction(group);
-            var maximumPosition = 0f; var maximumBasis = 0f;
+            var maximumPosition = 0f;
+            var maximumBasis = 0f;
             for (var step = 0; step <= 12; step++)
             {
                 actor.SetAction(group, (clip.Sequence.StopTime - clip.Sequence.StartTime) * step / 12);
@@ -251,6 +268,7 @@ public partial class NativeXrContactAudit : Node3D
             if (maximumPosition > .001f || maximumBasis > .001f)
                 throw new InvalidOperationException($"Tracked {actor.Weapon.Form} {group} changed its physical grip: distance={maximumPosition:R} basis={maximumBasis:R}");
         }
-        actor.SetAction(null, 0); actor.Advance(0, Vector3.Zero, true, false);
+        actor.SetAction(null, 0);
+        actor.Advance(0, Vector3.Zero, true, false);
     }
 }

@@ -19,7 +19,9 @@ public partial class NativeActorPerformanceAudit
         var quest = FalloutDialogueTopic.Find(records, "QUST", questId).FormKey;
         var stages = stageValues.Split(',').Select(value => short.Parse(value, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
         var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-        var changes = 0; var initialArrivals = 0; var traces = new List<object>();
+        var changes = 0;
+        var initialArrivals = 0;
+        var traces = new List<object>();
         foreach (var hex in actorHexes.Split(','))
         {
             var reference = cell.References.Single(value => value.FormKey == records.RuntimeFormKey(Convert.ToUInt32(hex, 16)));
@@ -27,7 +29,8 @@ public partial class NativeActorPerformanceAudit
             try
             {
                 AddChild(actor);
-                actor.SetProcess(false); actor.SetPhysicsProcess(false);
+                actor.SetProcess(false);
+                actor.SetPhysicsProcess(false);
                 actor.Transform = Placement(reference);
                 var quests = new FalloutQuestState(records);
                 actor.ConfigureAi(records, quests, cell, Placement);
@@ -44,7 +47,9 @@ public partial class NativeActorPerformanceAudit
                     if (actor.AiError is not null || actor.AnimationError is not null || actor.PackageIdleError is not null || actor.Traveling)
                         throw new InvalidOperationException("Source arrival did not settle: " + (actor.AiError ?? actor.AnimationError ?? actor.PackageIdleError));
                     var state = JsonSerializer.SerializeToElement(actor.AnimationState, json);
-                    var ai = state.GetProperty("ai"); var events = ai.GetProperty("packageEvents"); var route = ai.GetProperty("navigation");
+                    var ai = state.GetProperty("ai");
+                    var events = ai.GetProperty("packageEvents");
+                    var route = ai.GetProperty("navigation");
                     if (!events.GetProperty("done").GetBoolean() || events.GetProperty("error").ValueKind != JsonValueKind.Null ||
                         route.GetProperty("arrivalPending").GetBoolean() || state.GetProperty("baseSequence").GetString() == "Forward")
                         throw new InvalidOperationException("Arrived actor retained movement or lost its completion event.");
@@ -63,7 +68,8 @@ public partial class NativeActorPerformanceAudit
                     if (package.Events.GetValueOrDefault("POBA") is { } declared)
                     {
                         if (actor.ActiveIdle != declared) throw new InvalidOperationException("Begin event did not bind its owned IDLE.");
-                        var before = BonePoses(actor); var position = actor.Position;
+                        var before = BonePoses(actor);
+                        var position = actor.Position;
                         actor._Process(.7);
                         if (actor.AnimationError is not null || actor.Position != position || BonePoses(actor).SequenceEqual(before))
                             throw new InvalidOperationException("Stationary event idle failed to publish source bone motion.");

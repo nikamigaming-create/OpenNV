@@ -42,8 +42,10 @@ internal sealed class PictureWatch(Node host)
     {
         // Whoever finds nothing has to show first that they would.
         if (!_trusted) await Prove();
-        var marks = await Marked(); var picture = Dots(host.GetViewport());
-        var empty = Share(marks, 0); if (empty > MostEmpty) Holed++;
+        var marks = await Marked();
+        var picture = Dots(host.GetViewport());
+        var empty = Share(marks, 0);
+        if (empty > MostEmpty) Holed++;
         var (inside, outside) = (Look(picture, marks, 1), Look(picture, marks, 2));
         GD.Print($"OPENNV_PICTURE {(empty > MostEmpty ? "HOLES" : "whole")} {name} empty={empty:p2} edge={(inside.Dots < 500 || outside.Dots < 500 ? "unseen" :
             $"color {inside.Color.DistanceTo(outside.Color):f1} of 255, detail {outside.Detail / Math.Max(.01f, inside.Detail):p0}")}");
@@ -52,7 +54,9 @@ internal sealed class PictureWatch(Node host)
     private async Task Prove()
     {
         if (host.GetTree().Root.FindChild("OwnedExteriorLod", true, false) is not Node3D land) throw new InvalidOperationException("There is no distant land to look at.");
-        land.Visible = false; var empty = Share(await Marked(), 0); land.Visible = true;
+        land.Visible = false;
+        var empty = Share(await Marked(), 0);
+        land.Visible = true;
         GD.Print($"OPENNV_PICTURE proof emptyWithoutLand={empty:p2}");
         if (empty <= MostEmpty) throw new InvalidOperationException("The check for holes does not see that the whole distant land is missing.");
         _trusted = true;
@@ -61,7 +65,9 @@ internal sealed class PictureWatch(Node host)
     // The same view once more, off the screen and with the marks over it.
     private async Task<(byte[] Dots, int Wide)> Marked()
     {
-        var shown = host.GetViewport(); var eye = shown.GetCamera3D(); eye.SetCullMaskValue(MarksLayer, false);
+        var shown = host.GetViewport();
+        var eye = shown.GetCamera3D();
+        eye.SetCullMaskValue(MarksLayer, false);
         var hidden = new SubViewport { Size = (Vector2I)shown.GetVisibleRect().Size, World3D = shown.FindWorld3D(), RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
         // The marks are to arrive as they were made, not graded and glowing.
         var camera = new Camera3D { Fov = eye.Fov, Near = eye.Near, Far = eye.Far, KeepAspect = eye.KeepAspect, Environment = new(), Compositor = new() };
@@ -74,15 +80,19 @@ internal sealed class PictureWatch(Node host)
             Layers = 1u << MarksLayer - 1,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
-        hidden.AddChild(camera); host.AddChild(hidden); camera.GlobalTransform = eye.GlobalTransform;
+        hidden.AddChild(camera);
+        host.AddChild(hidden);
+        camera.GlobalTransform = eye.GlobalTransform;
         for (var frame = 0; frame < 2; frame++) await host.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-        var marks = Dots(hidden); hidden.Free();
+        var marks = Dots(hidden);
+        hidden.Free();
         return marks;
     }
 
     private static (byte[] Dots, int Wide) Dots(Viewport view)
     {
-        using var picture = view.GetTexture().GetImage(); picture.Convert(Image.Format.Rgba8);
+        using var picture = view.GetTexture().GetImage();
+        picture.Convert(Image.Format.Rgba8);
         return (picture.GetData(), picture.GetWidth());
     }
 
@@ -99,11 +109,15 @@ internal sealed class PictureWatch(Node host)
     /// <summary>The colour of a strip, and how much neighbouring dots in it differ.</summary>
     private static (int Dots, Vector3 Color, float Detail) Look((byte[] Dots, int Wide) picture, (byte[] Dots, int Wide) marks, int channel)
     {
-        var (dots, wide) = picture; var count = 0; var color = Vector3.Zero; double detail = 0;
+        var (dots, wide) = picture;
+        var count = 0;
+        var color = Vector3.Zero;
+        double detail = 0;
         for (var at = 0; at + 4 < dots.Length; at += 4)
         {
             if (at / 4 % wide == wide - 1 || !Marked(marks.Dots, at, channel) || !Marked(marks.Dots, at + 4, channel)) continue;
-            count++; color += new Vector3(dots[at], dots[at + 1], dots[at + 2]);
+            count++;
+            color += new Vector3(dots[at], dots[at + 1], dots[at + 2]);
             detail += Math.Abs(dots[at + 1] - dots[at + 5]);
         }
         return count == 0 ? default : (count, color / count, (float)(detail / count));

@@ -55,7 +55,8 @@ public partial class NativeNifInstanceAudit
     private async Task RequireWideNativeConvexList()
     {
         var before = Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount);
-        var bytes = FalloutConvexListFixture.Wide(); var original = SHA256.HashData(bytes);
+        var bytes = FalloutConvexListFixture.Wide();
+        var original = SHA256.HashData(bytes);
         var source = FalloutNifFile.Read(bytes);
         RuntimeNativeNifScene? scene = null;
         try
@@ -78,7 +79,8 @@ public partial class NativeNifInstanceAudit
                     body.ShapeOwnerGetOwner(body.ShapeFindOwner(hit["shape"].AsInt32())) != shapes[index])
                     throw new InvalidDataException($"Wide source convex leaf {index} has no original native contact owner.");
             }
-            scene.Root.Free(); scene = null;
+            scene.Root.Free();
+            scene = null;
         }
         finally { scene?.Root.Free(); }
         if (Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount) != before || !SHA256.HashData(bytes).AsSpan().SequenceEqual(original))
@@ -119,8 +121,10 @@ public partial class NativeNifInstanceAudit
             ((ConvexPolygonShape3D)firstShapes[0].Shape).Points = ((ConvexPolygonShape3D)firstShapes[0].Shape).Points.Select(point => point * .9f).ToArray();
             if (!((ConvexPolygonShape3D)secondShapes[0].Shape).Points.SequenceEqual(unchanged))
                 throw new InvalidDataException("Editing one native convex instance changed its independent sibling.");
-            first.Root.Position = new(-10, 0, 0); second.Root.Position = new(10, 0, 0);
-            AddChild(first.Root); AddChild(second.Root);
+            first.Root.Position = new(-10, 0, 0);
+            second.Root.Position = new(10, 0, 0);
+            AddChild(first.Root);
+            AddChild(second.Root);
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             var world = secondBody.GetWorld3D().DirectSpaceState;
@@ -147,14 +151,20 @@ public partial class NativeNifInstanceAudit
             }
             if (Ray((centers[0] + centers[1]) / 2).Count != 0)
                 throw new InvalidDataException("Compound collision filled the authored empty gap between convex leaves.");
-            first.Root.Free(); first = null;
+            first.Root.Free();
+            first = null;
             if (Ray(centers[0]).Count == 0 || Ray(centers[1]).Count == 0)
                 throw new InvalidDataException("Retiring one compound instance removed its independent sibling contacts.");
-            second.Root.Free(); second = null;
+            second.Root.Free();
+            second = null;
             if (Ray(centers[0]).Count != 0 || Ray(centers[1]).Count != 0)
                 throw new InvalidDataException("Retired convex leaves still collide in the native world.");
         }
-        finally { first?.Root.Free(); second?.Root.Free(); }
+        finally
+        {
+            first?.Root.Free();
+            second?.Root.Free();
+        }
         if (Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount) != before || !SHA256.HashData(bytes).AsSpan().SequenceEqual(hash))
             throw new InvalidDataException("Compound native lifetime orphaned nodes or changed its source fixture.");
     }
@@ -202,7 +212,8 @@ public partial class NativeNifInstanceAudit
             {
                 first = RuntimeNativeNifMeshBuilder.Build(source, .0142875f, contentSource: content);
                 second = RuntimeNativeNifMeshBuilder.Build(source, .0142875f, contentSource: content);
-                first.Root.Position = new(-50, 0, 0); second.Root.Position = new(50, 0, 0);
+                first.Root.Position = new(-50, 0, 0);
+                second.Root.Position = new(50, 0, 0);
                 var firstBodies = first.Root.FindChildren("*", "", true, false).OfType<PhysicsBody3D>().ToArray();
                 var secondBodies = second.Root.FindChildren("*", "", true, false).OfType<PhysicsBody3D>().ToArray();
                 foreach (var body in firstBodies.Concat(secondBodies).OfType<RigidBody3D>()) body.Freeze = true;
@@ -232,7 +243,8 @@ public partial class NativeNifInstanceAudit
                     if (bound.Length != CountLeaves(source, list.Block.Index, []))
                         throw new InvalidDataException("Owned compound omitted a source convex descendant.");
                 }
-                AddChild(first.Root); AddChild(second.Root);
+                AddChild(first.Root);
+                AddChild(second.Root);
                 await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
                 await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
                 var leaves = secondShapes.Where(shape => shape.HasMeta("opennv_nif_convex_list_path")).ToArray();
@@ -257,8 +269,12 @@ public partial class NativeNifInstanceAudit
                             throw new InvalidDataException("Owned convex leaf has no actual native contact at its source interior.");
                     }
                 }
-                Contacts(); first.Root.Free(); first = null; Contacts();
-                second.Root.Free(); second = null;
+                Contacts();
+                first.Root.Free();
+                first = null;
+                Contacts();
+                second.Root.Free();
+                second = null;
                 foreach (var center in centers)
                 {
                     query.Transform = new(Basis.Identity, center);
@@ -266,7 +282,11 @@ public partial class NativeNifInstanceAudit
                         throw new InvalidDataException("Retired owned model retains native collision at its original source leaves.");
                 }
             }
-            finally { first?.Root.Free(); second?.Root.Free(); }
+            finally
+            {
+                first?.Root.Free();
+                second?.Root.Free();
+            }
             if (Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount) != before)
                 throw new InvalidDataException("Owned compound lifetime orphaned model nodes.");
         }

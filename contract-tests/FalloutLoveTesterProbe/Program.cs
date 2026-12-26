@@ -6,11 +6,35 @@ using OpenNV.Runtime.Formats.Gamebryo;
 
 var strings = new Dictionary<uint, string>(); var memory = new Dictionary<uint, byte[]>(); var code = new List<byte>();
 uint cursor = 100;
-uint Literal(string value) { var id = cursor++; strings.Add(id, value); return id; }
-uint F32(float value) { var id = cursor++; memory.Add(id, BitConverter.GetBytes(value)); return id; }
-uint F64(double value) { var id = cursor++; memory.Add(id, BitConverter.GetBytes(value)); return id; }
-void Operand(byte first, byte second, uint address) { code.Add(first); code.Add(second); code.AddRange(BitConverter.GetBytes(address)); }
-void Push(string value) { code.Add(0x68); code.AddRange(BitConverter.GetBytes(Literal(value))); }
+uint Literal(string value)
+{
+    var id = cursor++;
+    strings.Add(id, value);
+    return id;
+}
+uint F32(float value)
+{
+    var id = cursor++;
+    memory.Add(id, BitConverter.GetBytes(value));
+    return id;
+}
+uint F64(double value)
+{
+    var id = cursor++;
+    memory.Add(id, BitConverter.GetBytes(value));
+    return id;
+}
+void Operand(byte first, byte second, uint address)
+{
+    code.Add(first);
+    code.Add(second);
+    code.AddRange(BitConverter.GetBytes(address));
+}
+void Push(string value)
+{
+    code.Add(0x68);
+    code.AddRange(BitConverter.GetBytes(Literal(value)));
+}
 const string animatedPath = "meshes/test/NV_VitoMaticVigorTester_Activate.NIF";
 code.AddRange(new byte[] { 0x6a, 0, 0x6a, 0, 0x6a, 0, 0x6a, 1, 0x6a, 0 }); Push(animatedPath);
 Push("meshes/test/NV_VitoMaticVigorTester_Cabinet.NIF");
@@ -26,7 +50,11 @@ Push("Surgery3DCamera");
 string[] names = ["First", "Second", "ReturnFirst", "ReturnSecond"];
 for (var index = 0; index < names.Length; index++) memory.Add(10004 + (uint)index * 4, BitConverter.GetBytes(Literal(names[index])));
 memory.Add(10000, new byte[4]);
-foreach (var address in new uint[] { 10000, 10012 }) { code.AddRange(new byte[] { 0x8b, 0x0c, 0x85 }); code.AddRange(BitConverter.GetBytes(address)); }
+foreach (var address in new uint[] { 10000, 10012 })
+{
+    code.AddRange(new byte[] { 0x8b, 0x0c, 0x85 });
+    code.AddRange(BitConverter.GetBytes(address));
+}
 code.AddRange(new byte[8]);
 string? ReadLiteral(uint address) => strings.GetValueOrDefault(address);
 byte[] ReadMemory(uint address, int count) => memory.TryGetValue(address, out var bytes) && bytes.Length == count ? bytes : throw new InvalidDataException("Synthetic extent is absent.");
@@ -83,8 +111,14 @@ try
         Sequences = sourceSequences.Select(sequence => new { sequence.Name, sequence.StartTime, sequence.StopTime, sequence.CycleType }) }));
     Console.WriteLine($"PASS owned LoveTester models, {sampledChannels} sampled channels, all page sequences, XML and dynamic digit/control textures.");
 }
-finally { foreach (var archive in archives) archive.Dispose(); }
-static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+finally
+{
+    foreach (var archive in archives) archive.Dispose();
+}
+static void Require(bool condition, string message)
+{
+    if (!condition) throw new InvalidDataException(message);
+}
 static void Reject(Action action, string message)
 {
     try { action(); } catch (NotSupportedException) { return; }

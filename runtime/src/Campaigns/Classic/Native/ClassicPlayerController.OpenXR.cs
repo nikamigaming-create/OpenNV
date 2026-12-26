@@ -13,7 +13,8 @@ internal sealed partial class ClassicPlayerController
 
     private void BindTrackedArms()
     {
-        ForgetGun(); _trackedItem = false;
+        ForgetGun();
+        _trackedItem = false;
         if (_trackedArms is { } old)
         {
             old.Visible = false;

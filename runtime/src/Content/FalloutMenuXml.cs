@@ -246,7 +246,11 @@ internal static class FalloutMenuXml
                         existing.ReplaceWith(Build(combined));
                     }
                 }
-                else { result.Elements(value.Name).Remove(); result.Add(new XElement(value)); }
+                else
+                {
+                    result.Elements(value.Name).Remove();
+                    result.Add(new XElement(value));
+                }
             }
             foreach (var include in tile.Elements("include"))
             {

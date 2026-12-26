@@ -20,8 +20,11 @@ public partial class NativeNifInstanceAudit
         AddChild(skeleton);
         try
         {
-            skeleton.AddBone("Parent"); skeleton.AddBone("Head"); skeleton.SetBoneParent(1, 0);
-            skeleton.SetBoneRest(0, Transform3D.Identity); skeleton.SetBoneRest(1, new(Basis.Identity, Vector3.Up));
+            skeleton.AddBone("Parent");
+            skeleton.AddBone("Head");
+            skeleton.SetBoneParent(1, 0);
+            skeleton.SetBoneRest(0, Transform3D.Identity);
+            skeleton.SetBoneRest(1, new(Basis.Identity, Vector3.Up));
             skeleton.ResetBonePoses();
             var settings = new FalloutLookSettings(1, 1000, 4, 2, 0.2f);
             var part = new FalloutBodyPartLook(new("Synthetic.esm", 15), 2, "Head", 30);
@@ -43,37 +46,53 @@ public partial class NativeNifInstanceAudit
             var saved = JsonSerializer.Deserialize<FalloutHeadTrackingPose>(JsonSerializer.Serialize(pose.Capture()))!;
             Require(saved.Active && saved.Authored is not null && saved.Previous is not null,
                 "Head cold fixture did not capture an actual active procedural pose.");
-            var coldSkeleton = new Skeleton3D(); AddChild(coldSkeleton);
+            var coldSkeleton = new Skeleton3D();
+            AddChild(coldSkeleton);
             try
             {
-                coldSkeleton.AddBone("Parent"); coldSkeleton.AddBone("Head"); coldSkeleton.SetBoneParent(1, 0);
-                coldSkeleton.SetBoneRest(0, Transform3D.Identity); coldSkeleton.SetBoneRest(1, new(Basis.Identity, Vector3.Up));
+                coldSkeleton.AddBone("Parent");
+                coldSkeleton.AddBone("Head");
+                coldSkeleton.SetBoneParent(1, 0);
+                coldSkeleton.SetBoneRest(0, Transform3D.Identity);
+                coldSkeleton.SetBoneRest(1, new(Basis.Identity, Vector3.Up));
                 coldSkeleton.ResetBonePoses();
-                var cold = new NativeHeadTrackingPose(coldSkeleton, 1, part, settings, .01f); cold.Restore(saved);
+                var cold = new NativeHeadTrackingPose(coldSkeleton, 1, part, settings, .01f);
+                cold.Restore(saved);
                 Require(JsonSerializer.Serialize(cold.Capture()) == JsonSerializer.Serialize(saved),
                     "Cold head pose changed raw current/previous/authored quaternions or publication flags.");
                 foreach (var malformed in new[] { saved with { Current = [float.NaN, 0, 0, 1] }, saved with { Previous = null } })
                 {
-                    try { cold.Restore(malformed); throw new InvalidOperationException("Malformed head pose was restored."); }
+                    try
+                    {
+                        cold.Restore(malformed);
+                        throw new InvalidOperationException("Malformed head pose was restored.");
+                    }
                     catch (InvalidDataException) { }
                     Require(JsonSerializer.Serialize(cold.Capture()) == JsonSerializer.Serialize(saved),
                         "Rejected native head restoration mutated the published pose.");
                 }
                 foreach (var nextOverride in new[] { 0f, 90f, 0f })
                 {
-                    pose.RestoreAuthoredPose(); cold.RestoreAuthoredPose();
+                    pose.RestoreAuthoredPose();
+                    cold.RestoreAuthoredPose();
                     Require(skeleton.GetBonePoseRotation(1) == coldSkeleton.GetBonePoseRotation(1),
                         "Cold head did not return to its exact raw authored rotation before KF publication.");
-                    pose.Publish(target, nextOverride); cold.Publish(target, nextOverride);
+                    pose.Publish(target, nextOverride);
+                    cold.Publish(target, nextOverride);
                     Require(JsonSerializer.Serialize(pose.Capture()) == JsonSerializer.Serialize(cold.Capture()),
                         "Warm and cold head publication diverged at the next override/easing step.");
                 }
             }
             finally { coldSkeleton.Free(); }
-            for (var frame = 0; frame < 30; frame++) { pose.RestoreAuthoredPose(); pose.Publish(target, 90); }
+            for (var frame = 0; frame < 30; frame++)
+            {
+                pose.RestoreAuthoredPose();
+                pose.Publish(target, 90);
+            }
             Require(skeleton.GetBonePoseRotation(1).AngleTo(Quaternion.Identity) < 0.001f, "Authored float override did not release the procedural pose.");
             var authored = new Quaternion(Vector3.Up, -0.13f);
-            pose.RestoreAuthoredPose(); skeleton.SetBonePoseRotation(1, authored);
+            pose.RestoreAuthoredPose();
+            skeleton.SetBonePoseRotation(1, authored);
             pose.Publish(new Vector3(0, 1, -100), 0);
             Require(skeleton.GetBonePoseRotation(1).AngleTo(authored) < 0.001f, "Out-of-range target overwrote the source pose.");
             GD.Print("OPENNV_HEAD_POSE_CONTRACT_PASS cone=true publicationLimit=true authoredRestore=true override=true distanceGate=true activeColdRaw=true exactNextPublication=true atomicRefusal=true");
@@ -105,7 +124,11 @@ public partial class NativeNifInstanceAudit
             var original = actor.Skeleton.Node.GetBonePoseRotation(bone);
             var pose = new NativeHeadTrackingPose(actor.Skeleton.Node, bone, part,
                 FalloutLookSettings.Read(FalloutInstallationSettings.Read(source)), actor.Skeleton.UnitsToMetres);
-            for (var frame = 0; frame < 40; frame++) { pose.RestoreAuthoredPose(); pose.Publish(target, 0); }
+            for (var frame = 0; frame < 40; frame++)
+            {
+                pose.RestoreAuthoredPose();
+                pose.Publish(target, 0);
+            }
             Require(actor.Skeleton.Node.GetBonePoseRotation(bone).AngleTo(original) > 0.1f,
                 "Owned head bone did not physically turn.");
             var quests = FalloutOpeningPlayerControlResolver.Resolve(records, questEditorId.Split(',')).Quests;
@@ -190,6 +213,9 @@ public partial class NativeNifInstanceAudit
             referenceState.CaptureHeadTracking = null;
             GD.Print($"OPENNV_OWNED_HEAD_TRACKING_PASS stages={stageCommands.Length} packageCommands={packageCommands.Count} replacementCaptureOwnerPreserved=true");
         }
-        finally { if (GodotObject.IsInstanceValid(actor)) actor.Free(); }
+        finally
+        {
+            if (GodotObject.IsInstanceValid(actor)) actor.Free();
+        }
     }
 }

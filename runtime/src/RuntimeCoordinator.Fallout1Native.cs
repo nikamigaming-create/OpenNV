@@ -11,7 +11,8 @@ public partial class RuntimeCoordinator
     {
         SetLoadingStatus("READING OWNED MAP / PRO / FRM WORLD");
         var source = Fallout1OwnedContentSource.LoadInstall(installRoot);
-        var browser = new ClassicWorldBrowser(); AddChild(browser);
+        var browser = new ClassicWorldBrowser();
+        AddChild(browser);
         browser.Configure(source, isolatedSavePath, _options.GetValueOrDefault("appearance-data-root"),
             fallout3WorldRoot: _options.GetValueOrDefault("world-fallout3-data-root"), xr: _nativeXr,
             firstPerson: _options.GetValueOrDefault("presentation", _options.GetValueOrDefault("fo1-start-presentation", "hex-tactical")) == "first-person");

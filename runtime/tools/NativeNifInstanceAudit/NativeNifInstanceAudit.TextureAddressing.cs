@@ -162,7 +162,11 @@ public partial class NativeNifInstanceAudit
                             if (!skeleton.GetBonePose(boneIndex).IsEqualApprox(RuntimeNifEmbeddedSkin.Relative(sourceRoot, sourceBone)))
                                 throw new InvalidDataException("Embedded skin did not publish the current source bone transform.");
                         }
-                        finally { sourceBone.Transform = before; skeleton.Publish(); }
+                        finally
+                        {
+                            sourceBone.Transform = before;
+                            skeleton.Publish();
+                        }
                     }
                 }
                 var meshes = scene.Root.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().ToArray();

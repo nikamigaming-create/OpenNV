@@ -41,19 +41,25 @@ internal sealed class ClassicOverland
     internal string Ground(int x, int y) => _ground[Index(x, y)];
     internal int Cost(int x, int y) => _cost.GetValueOrDefault(Ground(x, y), 1);
     /// <summary>The chance at a time of day: morning, afternoon or night. The first game has one for the whole day.</summary>
-    internal int Chance(int x, int y, int part) => _chances[Index(x, y)][Math.Min(part, _chances[Index(x, y)].Length - 1)];
+    internal int Chance(int x, int y, int part) => Chances(x, y)[Math.Min(part, Chances(x, y).Length - 1)];
+    internal int[] Chances(int x, int y) => _chances[Index(x, y)];
     internal string Zone(int x, int y) => _zones[Index(x, y)];
     internal int Difficulty(int x, int y) => _difficulty.Length == 0 ? 0 : _difficulty[Index(x, y)];
     internal ClassicRoadTable Table(int x, int y) => _tables.GetValueOrDefault(Zone(x, y)) ?? throw new InvalidDataException($"Nobody is listed for the country '{Zone(x, y)}'.");
     internal ClassicRoadParty Party(string name) => _parties.GetValueOrDefault(name) ?? throw new InvalidDataException($"The party '{name}' is not listed.");
+    internal IReadOnlyDictionary<string, ClassicRoadTable> Tables => _tables;
+    internal IReadOnlyDictionary<string, ClassicRoadParty> Parties => _parties;
+    /// <summary>The maps that look like a kind of ground.</summary>
     internal string[] Maps(string ground) => _maps.GetValueOrDefault(ground) ?? [];
 
     private static readonly string[] Grounds = ["Desert", "Mountain", "City", "Coast"];
+    // The first game has three maps for each kind of ground and calls them by these words and a number.
+    private static readonly string[] GroundMaps = ["desert", "mountn", "city", "coast"];
     /// <summary>The first game's rare places and how likely each is among them, out of a hundred.</summary>
     internal static readonly (string Map, int Share)[] Rare = [("foot", 30), ("talkcow", 20), ("usedcar", 20), ("tardis", 10), ("fsauser", 10), ("colatruk", 10)];
 
     /// <summary>The first game keeps these tables inside its program. They are found by their shape.</summary>
-    internal static ClassicOverland First(byte[] program)
+    internal static ClassicOverland First(byte[] program, Func<string, string?> resolve)
     {
         const int columns = 28, rows = 30, squares = columns * rows, towns = 12, ways = 7, row = 22, all = 15;
         short Word(int at) => BinaryPrimitives.ReadInt16LittleEndian(program.AsSpan(at));
@@ -68,14 +74,16 @@ internal sealed class ClassicOverland
                 int x = Word(at + 4 * town), y = Word(at + 4 * town + 2), known = Word(at + 4 * towns + 2 * town);
                 if (x is < 0 or >= columns || y is < 0 or >= rows || !seen.Add((x, y)) || known is <= 0 or > 700) return false;
             }
-            var zones = program.AsSpan(at - squares, squares); var chances = program.AsSpan(at - 2 * squares, squares); var ground = program.AsSpan(at - 3 * squares, squares);
+            var zones = program.AsSpan(at - squares, squares);
+            var chances = program.AsSpan(at - 2 * squares, squares);
+            var ground = program.AsSpan(at - 3 * squares, squares);
             return ground.IndexOfAnyExceptInRange((byte)0, (byte)3) < 0 && chances.IndexOfAnyExceptInRange((byte)0, (byte)3) < 0 && zones.IndexOfAnyExceptInRange((byte)0, (byte)15) < 0 &&
                 ground.IndexOfAnyExcept((byte)0) >= 0;
         }
         var found = Enumerable.Range(0, program.Length / 4).Select(index => index * 4).Where(Fits).Take(2).ToArray();
         if (found is not [var places]) throw new InvalidDataException("The game's program has no single map of the wasteland.");
         string Name(int at) => Encoding.ASCII.GetString(program.AsSpan(at, 16)).Split('\0')[0];
-        return new()
+        var result = new ClassicOverland
         {
             Columns = columns,
             Rows = rows,
@@ -88,13 +96,17 @@ internal sealed class ClassicOverland
                 [.. Enumerable.Range(0, ways).Select(way => (Map: Name(gate + (town * ways + way) * row + 6), Entrance: (int)Word(gate + (town * ways + way) * row + 4),
                     OpenBy: town < towns ? Word(places + 6 * towns + 2 * (town * ways + way)) : 0)).Where(way => way.Map.Length != 0)]))],
         };
+        for (var ground = 0; ground < Grounds.Length; ground++)
+            result._maps[Grounds[ground]] = [.. Enumerable.Range(1, 3).Select(number => resolve(GroundMaps[ground] + number)).OfType<string>()];
+        return result;
     }
 
     private static readonly Regex Condition = new(@"(Global|Player|Rand)\s*\(\s*(\w+)\s*%?\s*\)|(time_of_day|days_played)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static ClassicRoadCondition[] Conditions(string text) => [.. Regex.Matches(text, @"\bIf\s*\(((?:[^()]|\([^()]*\))*)\)", RegexOptions.IgnoreCase).Select(match =>
     {
-        var inside = match.Groups[1].Value; var fact = Condition.Match(inside);
+        var inside = match.Groups[1].Value;
+        var fact = Condition.Match(inside);
         var test = Regex.Match(inside, @"(>=|<=|==|!=|>|<)\s*(-?\d+)\s*$");
         if (!fact.Success || !test.Success && !fact.Groups[1].Value.Equals("Rand", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException($"Unknown condition '{inside}' for a meeting on the road.");
         var name = (fact.Groups[1].Success ? fact.Groups[1].Value : fact.Groups[3].Value).ToLowerInvariant();
@@ -111,7 +123,11 @@ internal sealed class ClassicOverland
         foreach (var raw in Encoding.Latin1.GetString(bytes).Split('\n'))
         {
             var line = raw.Split(';', 2)[0].Trim();
-            if (line.StartsWith('[') && line.IndexOf(']') is > 0 and var end) { sections.Add((line[1..end].Trim(), [])); continue; }
+            if (line.StartsWith('[') && line.IndexOf(']') is > 0 and var end)
+            {
+                sections.Add((line[1..end].Trim(), []));
+                continue;
+            }
             var field = line.Split('=', 2, StringSplitOptions.TrimEntries);
             if (field.Length == 2 && sections.Count != 0) sections[^1].Rows.Add((field[0], field[1]));
         }
@@ -122,7 +138,10 @@ internal sealed class ClassicOverland
         var columns = Number(Section("Tile Data").First(row => row.Key.Equals("num_horizontal_tiles", StringComparison.OrdinalIgnoreCase)).Value) * across;
         var tiles = sections.Where(row => Regex.IsMatch(row.Name, @"^Tile\s+\d+$", RegexOptions.IgnoreCase)).OrderBy(row => Number(row.Name[4..])).ToArray();
         var rows = tiles.Length / (columns / across) * down;
-        var ground = new string[columns * rows]; var chances = new int[ground.Length][]; var zones = new string[ground.Length]; var difficulty = new int[ground.Length];
+        var ground = new string[columns * rows];
+        var chances = new int[ground.Length][];
+        var zones = new string[ground.Length];
+        var difficulty = new int[ground.Length];
         for (var tile = 0; tile < tiles.Length; tile++)
         {
             var harder = tiles[tile].Rows.Where(row => row.Key.Equals("encounter_difficulty", StringComparison.OrdinalIgnoreCase)).Select(row => Number(row.Value)).FirstOrDefault();
@@ -130,7 +149,10 @@ internal sealed class ClassicOverland
             {
                 if (Regex.Match(key, @"^(\d+)_(\d+)$") is not { Success: true } at || value.Split(',', StringSplitOptions.TrimEntries) is not [var land, _, var morning, var noon, var night, var zone, ..]) continue;
                 var index = (tile / (columns / across) * down + Number(at.Groups[2].Value)) * columns + tile % (columns / across) * across + Number(at.Groups[1].Value);
-                ground[index] = land; chances[index] = [Often(morning), Often(noon), Often(night)]; zones[index] = zone; difficulty[index] = harder;
+                ground[index] = land;
+                chances[index] = [Often(morning), Often(noon), Often(night)];
+                zones[index] = zone;
+                difficulty[index] = harder;
             }
         }
         if (Array.IndexOf(ground, null) >= 0) throw new InvalidDataException("The world table leaves squares of the map out.");
@@ -174,8 +196,10 @@ internal sealed class ClassicOverland
     private static ClassicRoadEvent Event(string key, string text, int message, Func<string, string?> resolve)
     {
         string? Field(string name) => Regex.Match(text, @"(?:^|,)\s*" + name + @"\s*:\s*([^,]*)", RegexOptions.IgnoreCase) is { Success: true } match ? match.Groups[1].Value.Trim() : null;
-        var who = Regex.Replace(Field("Enc") ?? "", @"\bIf\s*\(.*$", "", RegexOptions.IgnoreCase); var parts = Regex.Split(who, @"\b(AND|FIGHTING|AMBUSH)\b", RegexOptions.IgnoreCase);
-        var groups = new List<ClassicRoadGroup>(); int? fights = null;
+        var who = Regex.Replace(Field("Enc") ?? "", @"\bIf\s*\(.*$", "", RegexOptions.IgnoreCase);
+        var parts = Regex.Split(who, @"\b(AND|FIGHTING|AMBUSH)\b", RegexOptions.IgnoreCase);
+        var groups = new List<ClassicRoadGroup>();
+        int? fights = null;
         for (var part = 0; part < parts.Length; part += 2)
         {
             if (part > 0 && !parts[part - 1].Equals("AND", StringComparison.OrdinalIgnoreCase)) fights = groups.Count;

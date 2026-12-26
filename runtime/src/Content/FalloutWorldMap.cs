@@ -79,13 +79,17 @@ internal sealed record FalloutWorldMap(FalloutFormKey World, string Texture, int
     private static FalloutWorldMapMarkerIndex ReadMarkers(FalloutPluginStack records, CancellationToken cancellation)
     {
         var markers = new List<FalloutWorldMapMarker>();
-        var references = records.EffectiveRecords("REFR"); var marked = references.Across(record => record.Find("XMRK") is not null, cancellation);
+        var references = records.EffectiveRecords("REFR");
+        var marked = references.Across(record => record.Find("XMRK") is not null, cancellation);
         for (var index = 0; index < marked.Length; index++)
         {
-            if (!marked[index]) continue; var record = references[index]; var fields = record.ReadSubrecords().ToArray();
+            if (!marked[index]) continue;
+            var record = references[index];
+            var fields = record.ReadSubrecords().ToArray();
             var data = fields.Single(field => field.Signature == "DATA").Data.Span;
             if (data.Length != 24) throw new InvalidDataException("Map marker requires a placed transform.");
-            var x = BinaryPrimitives.ReadSingleLittleEndian(data); var y = BinaryPrimitives.ReadSingleLittleEndian(data[4..]);
+            var x = BinaryPrimitives.ReadSingleLittleEndian(data);
+            var y = BinaryPrimitives.ReadSingleLittleEndian(data[4..]);
             if (!float.IsFinite(x) || !float.IsFinite(y)) throw new InvalidDataException("Non-finite map marker position.");
             markers.Add(new(FalloutMapMarker.Read(record), FalloutCellSceneReader.ParentWorldspace(record), x, y));
         }

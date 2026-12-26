@@ -54,7 +54,10 @@ internal static partial class FalloutExecutableStringTable
             for (var next = at + 7; next + 10 <= Math.Min(delayAt, at + 512); next++)
                 if (code[next] == 0x8b && (code[next + 1] & 0xc7) == 0x45 && code[next + 2] == local &&
                     code[next + 3] == 0x50 + ((code[next + 1] >> 3) & 7) && code[next + 4] == 0x68 && U32(code, next + 5) == 4025)
-                { fonts.Add((at, checked((int)U32(code, at + 3)))); break; }
+                {
+                    fonts.Add((at, checked((int)U32(code, at + 3))));
+                    break;
+                }
         }
         if (fonts.Count != 2 || fonts.Any(row => row.Value <= 0))
             throw new NotSupportedException("Cinematic reminder row fonts are unbound.");
@@ -81,7 +84,8 @@ internal static partial class FalloutExecutableStringTable
                 if (!double.IsFinite(value) || value is < 0 or > 255) throw new InvalidDataException("Cinematic fade-out alpha is invalid.");
                 fadeOutMinimum.Add((float)value);
             }
-        var x = new List<int>(); var capacity = new List<int>();
+        var x = new List<int>();
+        var capacity = new List<int>();
         for (var at = rootAt + 5; at + 7 < Math.Min(code.Length, rootAt + 256); at++)
         {
             if (code[at] == 0x8d && code[at + 1] == 0x44 && code[at + 2] == 0x12) x.Add(unchecked((sbyte)code[at + 3]));

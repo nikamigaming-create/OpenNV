@@ -85,7 +85,8 @@ internal static class WeaponHandlingContracts
         Reject(() => inserting.InsertReloadRound(weapon, Guid.NewGuid(), ammoKey));
         Require(inserting.Loaded(weaponKey) == 1, "Rejected reload identity changed the actual magazine.");
         var partial = inserting.Capture();
-        var resumed = new FalloutWeaponHandling(inserts); resumed.Restore(partial, _ => weapon);
+        var resumed = new FalloutWeaponHandling(inserts);
+        resumed.Restore(partial, _ => weapon);
         Require(resumed.Loaded(weaponKey) == 1 && resumed.InsertReloadRound(weapon, instance, ammoKey) &&
             resumed.InsertReloadRound(weapon, instance, ammoKey) && !resumed.InsertReloadRound(weapon, instance, ammoKey) &&
             resumed.Loaded(weaponKey) == 3 && inserts.Item(ammoKey)!.Count == 3,
@@ -140,7 +141,8 @@ internal static class WeaponHandlingContracts
         Require(FalloutWeaponRecharge.Advance(empty, faster, 3 * (double)faster.AmmoRegenerationSeconds).Loaded == 3,
             "Fractional source Regen Rate was treated as rounds per second or rounded to an integer.");
         cold.SetWeaponMagazine(weapon.Form, instance, new(weapon.Ammunition[0], 2, true, .5));
-        var stowed = new FalloutPlayerInventory(); stowed.Restore(cold.Capture().Inventory, []);
+        var stowed = new FalloutPlayerInventory();
+        stowed.Restore(cold.Capture().Inventory, []);
         var inactive = new FalloutWeaponHandling(stowed);
         inactive.AdvanceRecharge(weapon, 10);
         Require(stowed.SelectedWeapon(weapon.Form).Extra.Magazine == cold.SelectedWeapon(weapon.Form).Extra.Magazine,
@@ -185,13 +187,17 @@ internal static class WeaponHandlingContracts
         var saved = inventory.Capture();
         var restored = new FalloutPlayerInventory();
         restored.Restore(saved.Inventory, saved.EquippedRuntimeFormIds.ToArray());
-        var cold = new FalloutWeaponHandling(restored); cold.Restore(handling.Capture(), _ => weapon);
+        var cold = new FalloutWeaponHandling(restored);
+        cold.Restore(handling.Capture(), _ => weapon);
         cold.AdvanceRecharge(weapon, halfInterval);
         Require(cold.Loaded(weapon.Form) == weapon.ClipSize - weapon.AmmoUse + 1 && restored.Items.Count == 1 &&
             restored.SelectedWeapon(weapon.Form).Extra.Instance == instance,
             "Generated shot recharge lost its per-item fractional clock across restoration.");
     }
-    private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (InvalidDataException) { return; }

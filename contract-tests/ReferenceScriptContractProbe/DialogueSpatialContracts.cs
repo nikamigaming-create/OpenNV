@@ -21,9 +21,11 @@ internal static class DialogueSpatialContracts
                 Record("FLST", 0x123, Field("LNAM", U32(7))),
                 Record("FLST", 0x124, Field("LNAM", [1, 2]))));
             File.WriteAllBytes(Path.Combine(directory.FullName, "Other.esm"), Header());
-            var bytes = new byte[28]; BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(8), 1);
+            var bytes = new byte[28];
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(8), 1);
             BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), 0x01000901);
-            var target = new byte[16]; BinaryPrimitives.WriteUInt32LittleEndian(target.AsSpan(4), 0x01000902);
+            var target = new byte[16];
+            BinaryPrimitives.WriteUInt32LittleEndian(target.AsSpan(4), 0x01000902);
             File.WriteAllBytes(Path.Combine(directory.FullName, "Queries.esp"), Join(Header("Other.esm", "Places.esm"),
                 Record("INFO", 0x02000810, Field("CTDA", bytes)), Record("PACK", 0x02000811, Field("PTDT", target)),
                 Record("FLST", 0x01000120, Field("LNAM", U32(0x01000100)), Field("LNAM", U32(0x01000101)))));
@@ -39,7 +41,8 @@ internal static class DialogueSpatialContracts
             (FalloutFormKey Subject, FalloutFormKey Target)? queried = null;
             float Query(FalloutFormKey subject, FalloutFormKey goal)
             {
-                queried = (subject, goal); return Vector3.Distance(positions[subject], positions[goal]);
+                queried = (subject, goal);
+                return Vector3.Distance(positions[subject], positions[goal]);
             }
             FalloutDialogueConditions Context(FalloutFormKey? listener = null,
                 Func<FalloutFormKey, FalloutFormKey, float>? query = null) =>
@@ -80,7 +83,8 @@ internal static class DialogueSpatialContracts
             var zone = condition with { Function = 446, Argument1 = 0x01000130 };
             bool QueryZone(FalloutFormKey subject, FalloutFormKey target)
             {
-                queried = (subject, target); return subject == Key(0x900);
+                queried = (subject, target);
+                return subject == Key(0x900);
             }
             FalloutDialogueConditions Zone(FalloutFormKey? listener = null) =>
                 new(records, new(records), Key(0x900), identity, listener: listener, referenceInZone: QueryZone);
@@ -98,7 +102,11 @@ internal static class DialogueSpatialContracts
                 [Key(0x900)] = false, [Key(0x902)] = true, [records.RuntimeFormKey(0x14)] = false,
             };
             FalloutFormKey? deathSubject = null;
-            bool IsDead(FalloutFormKey subject) { deathSubject = subject; return deaths[subject]; }
+            bool IsDead(FalloutFormKey subject)
+            {
+                deathSubject = subject;
+                return deaths[subject];
+            }
             FalloutDialogueConditions Death(FalloutFormKey? listener = null) =>
                 new(records, new(records), Key(0x900), identity, listener: listener, isDead: IsDead);
             var dead = condition with { Function = 46, Argument1 = 0 };
@@ -118,10 +126,16 @@ internal static class DialogueSpatialContracts
             Reject(() => own.Evaluate(dead));
 
             var scriptVariable = condition with { Function = 53, Argument2 = 5 };
-            FalloutFormKey? variableOwner = null; uint variableIndex = 0;
+            FalloutFormKey? variableOwner = null;
+            uint variableIndex = 0;
             var scriptValue = 3f;
             var variableContext = new FalloutDialogueConditions(records, new(records), Key(0x900), identity,
-                runtime: value => { variableOwner = value.FormArgument1; variableIndex = value.Argument2; return scriptValue; },
+                runtime: value =>
+                {
+                    variableOwner = value.FormArgument1;
+                    variableIndex = value.Argument2;
+                    return scriptValue;
+                },
                 listener: Key(0x902));
             foreach (var scope in new uint[] { 0, 1, 2 })
                 Check(variableContext.Evaluate(scriptVariable with { RunOn = scope }) == 3 &&
@@ -153,11 +167,17 @@ internal static class DialogueSpatialContracts
         finally { directory.Delete(true); }
     }
 
-    private static void Check(bool valid, string error) { if (!valid) throw new InvalidDataException(error); }
+    private static void Check(bool valid, string error)
+    {
+        if (!valid) throw new InvalidDataException(error);
+    }
     private static void Reject(Action action)
     {
         try { action(); }
-        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or KeyNotFoundException) { return; }
+        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or KeyNotFoundException)
+        {
+            return;
+        }
         throw new InvalidDataException("Unbound spatial/reference query was admitted.");
     }
     private static byte[] U32(uint value) => BitConverter.GetBytes(value);
@@ -166,13 +186,20 @@ internal static class DialogueSpatialContracts
         Join(masters.Select(master => Join(Field("MAST", Encoding.ASCII.GetBytes(master + '\0')), Field("DATA", new byte[8]))).ToArray()));
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), checked((uint)data.Length));
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
 }

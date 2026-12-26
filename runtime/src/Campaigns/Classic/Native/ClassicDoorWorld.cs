@@ -100,7 +100,9 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
 
     internal string[] TakeMessages()
     {
-        var result = _pendingMessages.ToArray(); _pendingMessages.Clear(); return result;
+        var result = _pendingMessages.ToArray();
+        _pendingMessages.Clear();
+        return result;
     }
     internal bool? Blocks(Fallout1NativeMapObject row) => BlocksAt(player.MapPath, row);
     internal bool? BlocksAt(string map, Fallout1NativeMapObject row) => _entries.TryGetValue(Key(map, row.Serial), out var entry)
@@ -129,7 +131,11 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
         return true;
     }
 
-    internal void AbandonConversation() { Conversation = null; _speaker = null; }
+    internal void AbandonConversation()
+    {
+        Conversation = null;
+        _speaker = null;
+    }
 
     /// <summary>A shut door nobody locked and whose program still runs.</summary>
     internal bool Openable(Fallout1NativeMapObject row) => _entries.TryGetValue(Key(player.MapPath, row.Serial), out var entry) &&
@@ -146,7 +152,10 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
         if (entry.Pose.Direction > 0) return true;
         if (entry.Definition.Program is not null)
         {
-            try { if (Run(entry, 6, source: actor + 1).WorldObjects.ScriptOverrides) return Get(serial).Pose.Open; }
+            try
+            {
+                if (Run(entry, 6, source: actor + 1).WorldObjects.ScriptOverrides) return Get(serial).Pose.Open;
+            }
             catch (Exception error) when (error is InvalidOperationException or InvalidDataException or NotSupportedException or FileNotFoundException)
             {
                 _entries[Key(player.MapPath, serial)] = entry with { Failure = $"{player.MapPath}:{serial} {entry.Definition.Script}: {error.Message}" };
@@ -157,7 +166,8 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
             if (entry.Pose.Locked) return false;
         }
         _entries[Key(player.MapPath, serial)] = entry with { Pose = entry.Pose with { Open = true, Direction = 1, Elapsed = 0 } };
-        FrameChanged?.Invoke(serial); PassageChanged?.Invoke();
+        FrameChanged?.Invoke(serial);
+        PassageChanged?.Invoke();
         return true;
     }
 
@@ -174,7 +184,8 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
             var definition = ReadDefinition(player.Catalog, level, door);
             var pose = new ClassicDoorPose(door.Frame != 0, (door.InstanceValues[0] & 0x02000000) != 0, door.Frame);
             var entry = new Entry(definition, pose, null, null);
-            _entries.Add(key, entry); pending.Add(key);
+            _entries.Add(key, entry);
+            pending.Add(key);
         }
         // All source handles and door states exist before the first script can
         // refer to another door later in the MAP object section.
@@ -186,7 +197,9 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
         foreach (var action in new[] { 1, 15 })
             foreach (var key in pending)
             {
-                var entry = _entries[key]; var definition = entry.Definition; var door = definition.Object;
+                var entry = _entries[key];
+                var definition = entry.Definition;
+                var door = definition.Object;
                 if (definition.Program is null || entry.Failure is not null ||
                     action == 15 && !ClassicIntEvents.HasHandler(definition.Program, player.Choice.Campaign, action)) continue;
                 try
@@ -211,7 +224,9 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
         if (frame.FramesPerDirection < 2 || action >= frame.FramesPerDirection) throw new InvalidDataException("Door FRM action/frame extent is invalid.");
         // Validate the complete source animation before the object can open.
         for (var index = 0; index < frame.FramesPerDirection; index++) _ = Fallout1NativeFrmReader.ReadFrame(bytes, row.Rotation, index);
-        string? path = null; string? scriptHash = null; ClassicIntProgram? program = null;
+        string? path = null;
+        string? scriptHash = null;
+        ClassicIntProgram? program = null;
         if (row.ScriptId != uint.MaxValue)
         {
             var slots = level.BoundScripts.Where(slot => slot.ScriptId == row.ScriptId).ToArray();
@@ -291,7 +306,8 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
     /// <summary>What was opened, used or counted on a map nobody comes back to.</summary>
     internal void Forget(string map)
     {
-        _mapVariables.Remove(map); _inactiveExports.Remove(map);
+        _mapVariables.Remove(map);
+        _inactiveExports.Remove(map);
         foreach (var key in _entries.Keys.Where(key => key.StartsWith(map + ":", StringComparison.Ordinal)).ToArray()) _entries.Remove(key);
     }
     internal ClassicConversation? Conversation { get; private set; }
@@ -304,7 +320,10 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
     private Speaker? _speaker;
 
     /// <summary>The owner of an event keeps its program's state after every later answer too.</summary>
-    internal void Keep(Action<ClassicIntProcedureState> store) { if (_speaker is { Store: null } speaker) speaker.Store = store; }
+    internal void Keep(Action<ClassicIntProcedureState> store)
+    {
+        if (_speaker is { Store: null } speaker) speaker.Store = store;
+    }
 
     internal void Respond(ClassicConversation turn, int? choice)
     {
@@ -448,7 +467,11 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
             .Select(move => move.ObjectHandle).Distinct().ToArray())
         {
             // Something created by this event is simply born where it was put.
-            if (changed.CreatedObjects.ContainsKey(handle)) { movements = movements.Where(move => move.ObjectHandle != handle).ToArray(); continue; }
+            if (changed.CreatedObjects.ContainsKey(handle))
+            {
+                movements = movements.Where(move => move.ObjectHandle != handle).ToArray();
+                continue;
+            }
             if (player.Actors is not { } actors || !objects.ContainsKey(handle) || !changed.Objects.TryGetValue(handle, out var moved))
                 throw new NotSupportedException("A script relocates an object without its runtime owner.");
             placement += handle == dude ? player.PrepareRelocation(moved)
@@ -528,7 +551,8 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
         foreach (var used in use.Later) player.UseLater(used);
         _timers = Owned(level.Path, changed.Timers);
         player.CommitRandom(result.State.RandomState);
-        _globals = new(result.State.GlobalVariables); _mapVariables[level.Path] = new(result.State.MapVariables);
+        _globals = new(result.State.GlobalVariables);
+        _mapVariables[level.Path] = new(result.State.MapVariables);
         _externals = new(result.ExternalVariables, StringComparer.Ordinal);
         _externalOwners = new(result.ExternalOwners, StringComparer.Ordinal);
         if (talking)
@@ -622,7 +646,11 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
         // These events run on a live session. Cold restoration validates the
         // retained prefix without reissuing map-enter, so nothing is loading.
         var rules = new Dictionary<(int, int), int> { [(14, 0)] = player.FirstVisit ? 1 : 0, [(22, 0)] = 0, [(18, int.MaxValue)] = player.Progress.DrugWaves.Length > 0 ? 1 : 0 };
-        if (player.WorldPosition is { } at) { rules[(44, 0)] = at.X; rules[(45, 0)] = at.Y; }
+        if (player.WorldPosition is { } at)
+        {
+            rules[(44, 0)] = at.X;
+            rules[(45, 0)] = at.Y;
+        }
         return rules;
     }
 
@@ -810,7 +838,8 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
 
     internal void Use(int serial)
     {
-        var entry = Get(serial); var source = entry.Definition.Object;
+        var entry = Get(serial);
+        var source = entry.Definition.Object;
         if (player.Moving || source.Elevation != player.Elevation || ClassicHexGrid.Distance(player.Tile, source.Tile) > 1 || !player.Actors.Visible(player.MapPath, source))
             throw new InvalidOperationException("Move next to the door first.");
         if (entry.Failure is not null) throw new NotSupportedException(entry.Failure);
@@ -824,12 +853,14 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
         if (entry.Pose.Locked) throw new InvalidOperationException("The door is locked.");
         if (entry.Pose.Open) CheckClear(source);
         _entries[Key(player.MapPath, serial)] = entry with { Pose = entry.Pose with { Open = !entry.Pose.Open, Direction = entry.Pose.Open ? -1 : 1, Elapsed = 0 } };
-        FrameChanged?.Invoke(serial); PassageChanged?.Invoke();
+        FrameChanged?.Invoke(serial);
+        PassageChanged?.Invoke();
     }
 
     internal void Examine(int serial)
     {
-        var entry = Get(serial); var source = entry.Definition.Object;
+        var entry = Get(serial);
+        var source = entry.Definition.Object;
         if (source.Elevation != player.Elevation || !player.Actors.Visible(player.MapPath, source))
             throw new InvalidOperationException("That door is not visible on this level.");
         if (entry.Failure is not null) throw new NotSupportedException(entry.Failure);
@@ -855,9 +886,14 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
         if (delta < 0 || !double.IsFinite(delta)) throw new ArgumentOutOfRangeException(nameof(delta));
         foreach (var entry in Current.Where(row => row.Pose.Direction != 0).ToArray())
         {
-            var pose = entry.Pose; var elapsed = pose.Elapsed + delta; var frame = pose.Frame;
+            var pose = entry.Pose;
+            var elapsed = pose.Elapsed + delta;
+            var frame = pose.Frame;
             while (elapsed >= 1.0 / entry.Definition.Fps && frame != (pose.Open ? entry.Definition.Frames - 1 : 0))
-            { elapsed -= 1.0 / entry.Definition.Fps; frame += pose.Direction; }
+            {
+                elapsed -= 1.0 / entry.Definition.Fps;
+                frame += pose.Direction;
+            }
             var done = frame == (pose.Open ? entry.Definition.Frames - 1 : 0);
             var next = pose with { Frame = frame, Direction = done ? 0 : pose.Direction, Elapsed = done ? 0 : elapsed };
             _entries[Key(player.MapPath, entry.Definition.Object.Serial)] = entry with { Pose = next };
@@ -893,7 +929,8 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
             var level = player.Catalog.Load(row.Map);
             var source = level.Objects.TopLevelObjects.SingleOrDefault(item => item.Serial == row.Serial && item.Pid == row.Pid && IsDoor(item));
             if (level.Path != row.Map || level.Sha256 != row.MapSha256 || source is null) throw new InvalidDataException("Saved door source map changed.");
-            var definition = ReadDefinition(player.Catalog, level, source); var pose = row.Pose;
+            var definition = ReadDefinition(player.Catalog, level, source);
+            var pose = row.Pose;
             if (definition.Identity != row.Identity || pose.Frame < 0 || pose.Frame >= definition.Frames || pose.Direction is < -1 or > 1 ||
                 !double.IsFinite(pose.Elapsed) || pose.Elapsed < 0 || pose.Elapsed >= 1.0 / definition.Fps ||
                 pose.Direction == 0 && (pose.Frame != (pose.Open ? definition.Frames - 1 : 0) && pose.Frame != source.Frame || pose.Elapsed != 0) ||
@@ -903,11 +940,14 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
                 !restored.TryAdd(Key(row.Map, row.Serial), new(definition, pose, row.ScriptState, row.Failure)))
                 throw new InvalidDataException("Saved door/script state no longer matches its source.");
         }
-        _entries.Clear(); foreach (var (key, entry) in restored) _entries.Add(key, entry);
-        _externals = new(save.Externals, StringComparer.Ordinal); _globals = new(save.Globals);
+        _entries.Clear();
+        foreach (var (key, entry) in restored) _entries.Add(key, entry);
+        _externals = new(save.Externals, StringComparer.Ordinal);
+        _globals = new(save.Globals);
         _externalOwners = new(owners, StringComparer.Ordinal);
         _mapVariables = save.MapVariables.ToDictionary(row => row.Key, row => new Dictionary<int, int>(row.Value), StringComparer.Ordinal);
         RestoreClock(save.Clock);
-        Enter(); PassageChanged?.Invoke();
+        Enter();
+        PassageChanged?.Invoke();
     }
 }

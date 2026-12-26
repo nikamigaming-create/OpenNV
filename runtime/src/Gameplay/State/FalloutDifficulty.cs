@@ -15,7 +15,14 @@ internal sealed class FalloutDifficulty(FalloutPluginStack records)
     internal static string Label(FalloutDifficultyLevel level) => level switch { FalloutDifficultyLevel.VeryEasy => "Very Easy", FalloutDifficultyLevel.VeryHard => "Very Hard", _ => level.ToString() };
     internal static FalloutDifficultyLevel After(FalloutDifficultyLevel level) => (FalloutDifficultyLevel)(((int)level + 1) % Names.Length);
 
-    internal FalloutDifficultyLevel Level { get; set { if (!Enum.IsDefined(value)) throw new ArgumentOutOfRangeException(nameof(value)); field = value; } } = FalloutDifficultyLevel.Normal;
+    internal FalloutDifficultyLevel Level
+    {
+        get; set
+        {
+            if (!Enum.IsDefined(value)) throw new ArgumentOutOfRangeException(nameof(value));
+            field = value;
+        }
+    } = FalloutDifficultyLevel.Normal;
 
     internal float ByPlayer => Setting("fDiffMultHPByPC");
     internal float ToPlayer => Setting("fDiffMultHPToPC");

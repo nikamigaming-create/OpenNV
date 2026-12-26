@@ -27,8 +27,10 @@ public partial class NativeActorPerformanceAudit
         var sourceHashes = content.PluginSources.ToDictionary(source => source.AbsolutePath, source => SourceHash(source.AbsolutePath));
         var configuration = RuntimeConfiguration.Load();
         var units = configuration.World.GameUnitsToMeters;
-        var globals = FalloutGlobalState.Read(records); globals.Restore(saved.Globals);
-        var quests = new FalloutQuestState(records); quests.Restore(saved.Quests);
+        var globals = FalloutGlobalState.Read(records);
+        globals.Restore(saved.Globals);
+        var quests = new FalloutQuestState(records);
+        quests.Restore(saved.Quests);
         var clock = new FalloutGameTime(globals, FalloutGameTimeBindings.Read(records), FalloutCalendar.Read(Path.Combine(game, "FalloutNV.exe")));
         clock.Restore(saved.GameTime);
         var sky = new FalloutSkyLightingState(records, FalloutGameSettingFloats.ReadRetained(records, "fDaytimeColorExtension", nameof(FalloutSkyLightingState)));
@@ -113,8 +115,14 @@ public partial class NativeActorPerformanceAudit
                         if (events.Active is not null || events.Revision != 0) throw new InvalidDataException("Blink failure occurred after restoring events.");
                         refused = true;
                     }
-                    catch (IOException error) when (failure == "after-configure" && error.Message == "Injected post-Configure detached failure.") { refused = true; }
-                    catch (InvalidDataException error) when (failure == "stale-publication" && error.Message.Contains("authority changed during detached staging", StringComparison.Ordinal)) { refused = true; }
+                    catch (IOException error) when (failure == "after-configure" && error.Message == "Injected post-Configure detached failure.")
+                    {
+                        refused = true;
+                    }
+                    catch (InvalidDataException error) when (failure == "stale-publication" && error.Message.Contains("authority changed during detached staging", StringComparison.Ordinal))
+                    {
+                        refused = true;
+                    }
                     finally
                     {
                         if (candidate is not null)
@@ -183,15 +191,30 @@ public partial class NativeActorPerformanceAudit
             var owner = new FalloutReferenceWorld(records);
             try
             {
-                owner.RestoreEncounterZones(saved.EncounterZones); owner.Restore(references); owner.RestoreActorOverrides(overrides);
-                owner.RestoreFactionRelations(saved.FactionRelations); owner.RestoreDetection(saved.DetectionEvents);
+                owner.RestoreEncounterZones(saved.EncounterZones);
+                owner.Restore(references);
+                owner.RestoreActorOverrides(overrides);
+                owner.RestoreFactionRelations(saved.FactionRelations);
+                owner.RestoreDetection(saved.DetectionEvents);
                 owner.UnloadedPackages = new(records, owner, quests, clock, globals, (_, _) => UnexpectedResult(), () => saved.Vitals?.Level ?? 1);
                 return owner;
             }
-            catch { owner.Dispose(); throw; }
+            catch
+            {
+                owner.Dispose();
+                throw;
+            }
         }
-        void UnexpectedResult() { unexpectedResults++; throw new InvalidDataException("Cold native binding dispatched an unexpected package result."); }
-        static string SourceHash(string path) { using var stream = File.OpenRead(path); return Convert.ToHexString(SHA256.HashData(stream)); }
+        void UnexpectedResult()
+        {
+            unexpectedResults++;
+            throw new InvalidDataException("Cold native binding dispatched an unexpected package result.");
+        }
+        static string SourceHash(string path)
+        {
+            using var stream = File.OpenRead(path);
+            return Convert.ToHexString(SHA256.HashData(stream));
+        }
         string Snapshot(FalloutReferenceWorld owner) => JsonSerializer.Serialize(new { References = owner.Capture(), ActorOverrides = owner.CaptureActorOverrides() });
         string PackageHistory(FalloutReferenceWorld owner, FalloutFormKey actor) =>
             JsonSerializer.Serialize(new { Starts = owner.Get(actor).PackageStarts.ToArray(), Marks = owner.PackageEvents.Capture(actor) });
@@ -214,7 +237,8 @@ public partial class NativeActorPerformanceAudit
             {
                 var weather = sky.ActiveWeather;
                 var weights = FalloutWeatherTimeWeights.Sample(sky.Climate, clock.Hour, sky.DaytimeExtension, weather.TimeSamples);
-                var rgb = weather.Sample(weights, 3); ambient = new(rgb[0], rgb[1], rgb[2]);
+                var rgb = weather.Sample(weights, 3);
+                ambient = new(rgb[0], rgb[1], rgb[2]);
             }
             var npc = RuntimeNativeNpc.Create(records, content, placed, units,
                 (appearance, part, nif, geometry) => NativeNpcMaterial.Resolve(appearance, part, nif, geometry, records, ambient),
@@ -227,10 +251,16 @@ public partial class NativeActorPerformanceAudit
                 npc.ExecutePackageEvent = (_, _) => UnexpectedResult();
                 npc.Combat = RuntimeNativeActorCombat.Attach(npc, npc.Skeleton, npc.Appearance.SkeletonPath, owner, owner.Get(placed.FormKey),
                     records, content, configuration.Player.CollisionLayer, configuration.Player.CollisionMask | configuration.Player.CollisionLayer);
-                npc.SetProcess(false); npc.SetPhysicsProcess(false); npc.Combat.SetPhysicsProcess(false);
+                npc.SetProcess(false);
+                npc.SetPhysicsProcess(false);
+                npc.Combat.SetPhysicsProcess(false);
                 return npc;
             }
-            catch { RuntimeCoordinator.DiscardNativeActor(npc, null); throw; }
+            catch
+            {
+                RuntimeCoordinator.DiscardNativeActor(npc, null);
+                throw;
+            }
         }
         static FalloutPackageEvents Events(RuntimeNativeNpc npc) =>
             (typeof(RuntimeNativeNpc).GetField("_packageEvents", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(npc) as FalloutPackageEvents) ??
@@ -271,7 +301,8 @@ public partial class NativeActorPerformanceAudit
             var before = npc.GlobalBasis;
             var player = FalloutNativeCampaignSave.RestorePlayerPosition(saved, configuration.Player.SpawnCenterHeightMeters);
             var target = new Vector3(player[0], player[1], player[2]);
-            var direction = target - npc.GlobalPosition; direction.Y = 0;
+            var direction = target - npc.GlobalPosition;
+            direction.Y = 0;
             if (direction.LengthSquared() < .0001f || before.Orthonormalized().GetRotationQuaternion().AngleTo(
                 Basis.LookingAt(direction.Normalized(), Vector3.Up).GetRotationQuaternion()) < .05f)
                 throw new InvalidDataException("Genuine player position does not qualify a measurable conversation turn for this actor.");
@@ -279,7 +310,8 @@ public partial class NativeActorPerformanceAudit
             void Tick() => ticks++;
             npc.PosePublished += Tick;
             npc.BeginConversationFacing(() => target, FalloutGameSettingFloats.Read(records, "fCharacterDefaultTurningSpeed"));
-            npc.ProcessMode = ProcessModeEnum.Always; npc.SetProcess(true);
+            npc.ProcessMode = ProcessModeEnum.Always;
+            npc.SetProcess(true);
             try
             {
                 for (var frame = 0; frame < 300; frame++)
@@ -288,7 +320,12 @@ public partial class NativeActorPerformanceAudit
                     if (ticks > 0 && before.Orthonormalized().GetRotationQuaternion().AngleTo(npc.GlobalBasis.Orthonormalized().GetRotationQuaternion()) > .02f) break;
                 }
             }
-            finally { npc.SetProcess(false); npc.EndConversationFacing(); npc.PosePublished -= Tick; }
+            finally
+            {
+                npc.SetProcess(false);
+                npc.EndConversationFacing();
+                npc.PosePublished -= Tick;
+            }
             var turned = npc.GlobalTransform;
             RequireSandboxLifecycle(npc, state.SandboxAdmissionFailure!);
             RequirePackageHistory(owner, key, packageHistory);
@@ -303,7 +340,8 @@ public partial class NativeActorPerformanceAudit
             if (retained.SourcePlacement is not null || !retained.ResolveTransform(fixture.GlobalTransform, units, placed.Scale).IsEqualApprox(turned))
                 throw new InvalidDataException("Shared capture replaced the later dialogue basis with the earlier source placement.");
             var afterTurn = Snapshot(owner);
-            RuntimeCoordinator.RetireNativeActorBindings(npc); RuntimeCoordinator.DiscardNativeActor(npc, null);
+            RuntimeCoordinator.RetireNativeActorBindings(npc);
+            RuntimeCoordinator.DiscardNativeActor(npc, null);
             RequirePackageHistory(owner, key, packageHistory);
             if (Snapshot(owner) != afterTurn ||
                 Math.Abs(owner.HeadingAngle(key, records.RuntimeFormKey(0x14), playerPlacement, units) - turnedHeading) > .001f)
@@ -316,7 +354,8 @@ public partial class NativeActorPerformanceAudit
             try
             {
                 coldNpc.ConfigureAi(records, quests, cell, reference => Placement(cold, reference), () => cold.ActorFactions(key), clock, globals, cold);
-                fixture.AddChild(coldNpc); RuntimeCoordinator.RequireNativeActorPublication(coldNpc);
+                fixture.AddChild(coldNpc);
+                RuntimeCoordinator.RequireNativeActorPublication(coldNpc);
                 RequireSandboxLifecycle(coldNpc, retained);
                 RequirePackageHistory(cold, key, packageHistory);
                 var coldReceipt = cold.Get(key).Capture().SandboxAdmissionFailure!;
@@ -332,7 +371,10 @@ public partial class NativeActorPerformanceAudit
             finally
             {
                 if (GodotObject.IsInstanceValid(coldNpc))
-                { RuntimeCoordinator.RetireNativeActorBindings(coldNpc); RuntimeCoordinator.DiscardNativeActor(coldNpc, null); }
+                {
+                    RuntimeCoordinator.RetireNativeActorBindings(coldNpc);
+                    RuntimeCoordinator.DiscardNativeActor(coldNpc, null);
+                }
             }
             RequirePackageHistory(cold, key, packageHistory);
             GD.Print($"OPENNV_NATIVE_SANDBOX_DIALOGUE_FACING_PASS actor={key} processTicks={ticks} sharedPlacementAcknowledged=true actualConversationFacing=true actualRetirement=true coldBasis=true coldHeading=true eventRevision=1 pendingMarksUnchanged=true packageStartsUnchanged=true additionalResults=0 compiledResultProof=false elapsedRandomPreservedAtCold=true scopedNativeFixture=true fullCampaignSaveAdmission=unverified ordinaryInput=false campaignAndPixels=unverified");

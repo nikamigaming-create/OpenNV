@@ -47,12 +47,20 @@ internal sealed class NativeNavigationWorkSchedule
         if (_running is not null) throw new InvalidOperationException("Native navigation work cannot overlap or reenter.");
         if (_physicsFrame > physicsFrame || _processFrame > processFrame)
             throw new InvalidOperationException("Native navigation engine phases moved backwards.");
-        if (_processFrame != processFrame) { _processFrame = processFrame; UsedMilliseconds = 0; }
+        if (_processFrame != processFrame)
+        {
+            _processFrame = processFrame;
+            UsedMilliseconds = 0;
+        }
         _physicsFrame = physicsFrame;
         registration.Attempts++;
         registration.LastPhysicsFrame = physicsFrame;
         registration.LastProcessFrame = processFrame;
-        if (UsedMilliseconds >= BudgetMilliseconds) { registration.DeniedBudget++; return false; }
+        if (UsedMilliseconds >= BudgetMilliseconds)
+        {
+            registration.DeniedBudget++;
+            return false;
+        }
         // A bot is polled in Process after actor PhysicsProcess callbacks.
         // Preserve its reserved turn across physics ticks of that same process
         // phase. An owner absent for a whole process phase yields its turn,
@@ -61,11 +69,15 @@ internal sealed class NativeNavigationWorkSchedule
         {
             var head = _queue.First.Value;
             if (head.LastProcessFrame is { } requested && processFrame - requested <= 1)
-            { registration.DeniedTurn++; return false; }
+            {
+                registration.DeniedTurn++;
+                return false;
+            }
             // Registration owns this node until retirement. Rotation changes
             // order only; do not allocate another node for the same cursor.
             var skipped = _queue.First!;
-            _queue.Remove(skipped); _queue.AddLast(skipped);
+            _queue.Remove(skipped);
+            _queue.AddLast(skipped);
             head.SkippedInactiveTurns++;
         }
         registration.Grants++;
@@ -85,7 +97,10 @@ internal sealed class NativeNavigationWorkSchedule
         // A single collision call can exceed the budget. Charge its actual
         // duration and rotate even then; never grant another call in that frame.
         if (registration.Node is { } node)
-        { _queue.Remove(node); _queue.AddLast(node); }
+        {
+            _queue.Remove(node);
+            _queue.AddLast(node);
+        }
     }
 
     internal void RequireQuery(Registration registration)
@@ -116,7 +131,9 @@ internal sealed class NativeNavigationWorkSchedule
         {
             Owner.RequireThread();
             if (Node is null) return;
-            Owner._queue.Remove(Node); Node = null; State = state;
+            Owner._queue.Remove(Node);
+            Node = null;
+            State = state;
         }
         internal void ObserveNode(double distance)
         {
@@ -166,7 +183,9 @@ internal sealed class NativeNavigationScheduledSearch<T> : IEnumerator<T>
         Func<NativeNavigationWorkSchedule.Registration, IEnumerator<T>> create, Func<bool> ownerValid,
         Func<T, bool> terminal, Func<Action, Action>? bindRetirement = null)
     {
-        _schedule = schedule; _ownerValid = ownerValid; _terminal = terminal;
+        _schedule = schedule;
+        _ownerValid = ownerValid;
+        _terminal = terminal;
         _registration = schedule.Register();
         IEnumerator<T>? created = null;
         try
@@ -201,12 +220,20 @@ internal sealed class NativeNavigationScheduledSearch<T> : IEnumerator<T>
         try
         {
             _registration.IteratorSteps++;
-            if (!_inner.MoveNext()) { Retire("exhausted"); return false; }
+            if (!_inner.MoveNext())
+            {
+                Retire("exhausted");
+                return false;
+            }
             _current = _inner.Current;
             if (_terminal(_current)) Retire("completed");
             return true;
         }
-        catch { Retire("faulted"); throw; }
+        catch
+        {
+            Retire("faulted");
+            throw;
+        }
         finally { _moving = false; }
     }
 
@@ -217,7 +244,11 @@ internal sealed class NativeNavigationScheduledSearch<T> : IEnumerator<T>
         {
             bool valid;
             try { valid = _ownerValid(); }
-            catch { Retire("owner-failed"); throw; }
+            catch
+            {
+                Retire("owner-failed");
+                throw;
+            }
             if (!valid) InvalidateOwner();
         }
         if (_disposed) throw new InvalidOperationException($"Native navigation cursor has retired: {_registration.State}.");

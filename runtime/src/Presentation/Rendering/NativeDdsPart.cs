@@ -17,11 +17,13 @@ internal static class NativeDdsPart
     internal static Image? Take(ReadOnlySpan<byte> dds, int side)
     {
         if (dds.Length < Header || Number(dds, 0) != Dds) return null;
-        var kind = Number(dds, KindAt); var wide = (int)Number(dds, WidthAt);
+        var kind = Number(dds, KindAt);
+        var wide = (int)Number(dds, WidthAt);
         if (kind is not (Dxt1 or Dxt5)) return null;
         if (wide != Number(dds, HeightAt) || wide < side || !System.Numerics.BitOperations.IsPow2(wide) ||
             Number(dds, VersionsAt) <= System.Numerics.BitOperations.Log2((uint)wide)) return null;
-        var size = kind == Dxt1 ? PlainBlock : Block; var begins = Header;
+        var size = kind == Dxt1 ? PlainBlock : Block;
+        var begins = Header;
         for (var larger = wide; larger > side; larger /= 2) begins += Blocks(larger) * size;
         var blocks = 0;
         for (var version = side; version > 0; version /= 2) blocks += Blocks(version);
@@ -43,16 +45,20 @@ internal static class NativeDdsPart
         {
             var block = plain.Slice(from, PlainBlock);
             if (ThreeColored(block)) return null;
-            Solid.CopyTo(wide, from * 2); block.CopyTo(wide.AsSpan(from * 2 + PlainBlock));
+            Solid.CopyTo(wide, from * 2);
+            block.CopyTo(wide.AsSpan(from * 2 + PlainBlock));
         }
         return wide;
     }
 
     private static bool ThreeColored(ReadOnlySpan<byte> block)
     {
-        var first = BinaryPrimitives.ReadUInt16LittleEndian(block); var second = BinaryPrimitives.ReadUInt16LittleEndian(block[2..]);
+        var first = BinaryPrimitives.ReadUInt16LittleEndian(block);
+        var second = BinaryPrimitives.ReadUInt16LittleEndian(block[2..]);
         if (first > second) return false;
-        var dots = Number(block, 4); var upper = dots >> 1 & 0x55555555; var holes = upper & dots;
+        var dots = Number(block, 4);
+        var upper = dots >> 1 & 0x55555555;
+        var holes = upper & dots;
         return holes != 0 || upper != 0 && first != second;
     }
 }

@@ -75,7 +75,9 @@ internal sealed class FalloutTransientExplosions(FalloutPluginStack records, Fal
     {
         if (arguments.Count is < 1 or > 4) throw new InvalidDataException("PlaceAtMe requires a base and up to three placement arguments.");
         // How many, how far off, and on which side: before, behind, left or right.
-        var count = arguments.Count > 1 ? arguments[1].Number : 1; var distance = arguments.Count > 2 ? arguments[2].Number : 0; var side = arguments.Count > 3 ? arguments[3].Number : 0;
+        var count = arguments.Count > 1 ? arguments[1].Number : 1;
+        var distance = arguments.Count > 2 ? arguments[2].Number : 0;
+        var side = arguments.Count > 3 ? arguments[3].Number : 0;
         if (!double.IsFinite(count) || !double.IsFinite(distance) || !double.IsFinite(side)) throw new InvalidDataException("PlaceAtMe has no finite count or distance.");
         var last = FalloutScriptValue.Form(0);
         for (var left = Math.Clamp((int)count, 1, 16); left > 0; left--) last = PlaceOne(caller, arguments[0].Value.FormKey(records), (float)distance, (int)side);
@@ -140,7 +142,8 @@ internal sealed class FalloutTransientExplosions(FalloutPluginStack records, Fal
     }
     internal void RetirePresentation()
     {
-        Prepare = null; Adjust = null;
+        Prepare = null;
+        Adjust = null;
         foreach (var instance in _instances.Values.Where(value => !value.Retired))
             Fail(instance.Reference.Id, "Transient explosion presentation retired before natural completion.");
     }

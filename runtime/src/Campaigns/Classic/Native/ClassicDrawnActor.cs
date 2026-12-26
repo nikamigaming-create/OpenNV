@@ -15,7 +15,11 @@ internal sealed partial class ClassicDrawnActor : MeshInstance3D
 
     internal void Show(string path, int frame, bool resting, Vector3 facing)
     {
-        if (_shown != (path, frame, resting) && _shapes.Shape(path, frame, resting, Mesh is null) is { } mesh) { Mesh = mesh; _shown = (path, frame, resting); }
+        if (_shown != (path, frame, resting) && _shapes.Shape(path, frame, resting, Mesh is null) is { } mesh)
+        {
+            Mesh = mesh;
+            _shown = (path, frame, resting);
+        }
         Rotation = new(0, ClassicDrawnActors.Ahead.SignedAngleTo(facing, Vector3.Up), 0);
     }
 }
@@ -50,22 +54,26 @@ internal sealed class ClassicDrawnActors(ClassicArtCache art, ClassicBlockoutPol
         const int gap = 2;
         int wide = pictures.Max(row => row.Frame.Width) + gap, tall = pictures.Max(row => row.Frame.Height) + gap;
         using var sheet = Image.CreateEmpty(wide * 3, tall * 2, false, Image.Format.Rgba8);
-        var views = new ClassicSolidView[6]; float reach = 0, crown = 0;
+        var views = new ClassicSolidView[6];
+        float reach = 0, crown = 0;
         for (var side = 0; side < 6; side++)
         {
-            var (texture, picture) = pictures[side]; var corner = new Vector2I(side % 3 * wide, side / 3 * tall);
+            var (texture, picture) = pictures[side];
+            var corner = new Vector2I(side % 3 * wide, side / 3 * tall);
             using (var image = ClassicDrawnProps.Spread(texture, picture)) sheet.BlitRect(image, new(Vector2I.Zero, image.GetSize()), corner);
             var origin = new Vector2(-picture.Width / 2f + picture.DirectionX + (resting ? 0 : picture.FrameX), -picture.Height + picture.DirectionY + (resting ? 0 : picture.FrameY));
             var mask = picture.PaletteIndexes.Select(index => index != 0).ToArray();
             views[side] = new(new(new(Vector3.Up, -side * Mathf.Pi / 3), Vector3.Zero), mask, picture.Width, picture.Height, origin,
                 new(new Vector2(corner.X / (wide * 3f), corner.Y / (tall * 2f)), new Vector2(picture.Width / (wide * 3f), picture.Height / (tall * 2f))));
-            reach = Math.Max(reach, Math.Max(Math.Abs(origin.X), Math.Abs(origin.X + picture.Width)) / ClassicSceneryPlacement.ScreenX.Length()); crown = Math.Max(crown, -origin.Y);
+            reach = Math.Max(reach, Math.Max(Math.Abs(origin.X), Math.Abs(origin.X + picture.Width)) / ClassicSceneryPlacement.ScreenX.Length());
+            crown = Math.Max(crown, -origin.Y);
         }
         sheet.GenerateMipmaps();
         reach = Math.Max(.15f, reach);
         var span = new Vector3(reach * 2, (crown + ClassicSceneryPlacement.ScreenY(0).Length() * reach) / policy.PixelsPerMeter, reach * 2);
         var count = new Vector3I(Math.Clamp((int)(span.X / Fineness), 4, Most), Math.Clamp((int)(span.Y / Fineness), 4, Most + 16), Math.Clamp((int)(span.Z / Fineness), 4, Most));
-        var solid = new ClassicSolid(new(-reach, 0, -reach), span, count, policy.PixelsPerMeter); var mesh = NativeHold.Keep(new ArrayMesh());
+        var solid = new ClassicSolid(new(-reach, 0, -reach), span, count, policy.PixelsPerMeter);
+        var mesh = NativeHold.Keep(new ArrayMesh());
         solid.Close(mesh, solid.Carve(views, 1), views, NativeHold.Keep(new StandardMaterial3D
         {
             Roughness = .9f,

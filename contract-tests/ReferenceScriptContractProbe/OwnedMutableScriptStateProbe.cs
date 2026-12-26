@@ -102,7 +102,8 @@ internal static class OwnedMutableScriptStateProbe
         var isolated = new FalloutFormListState(records);
         isolated.Add(saved.Lists[0].Form, playerReference);
         var playerSaved = JsonSerializer.Deserialize<FalloutFormListsSnapshot>(JsonSerializer.Serialize(isolated.Capture()))!;
-        var playerRestored = new FalloutFormListState(records); playerRestored.Restore(playerSaved);
+        var playerRestored = new FalloutFormListState(records);
+        playerRestored.Restore(playerSaved);
         if (!playerRestored.Entries(saved.Lists[0].Form).Contains(playerReference))
             throw new InvalidDataException("Owned engine player identity did not survive list persistence.");
         Console.WriteLine($"OPENNV_OWNED_MUTABLE_SCRIPT_STATE_PASS startupInvocations={selected.Count} completedInvocations={selected.Count} changedLists={saved.Lists.Count} " +

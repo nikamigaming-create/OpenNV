@@ -20,16 +20,22 @@ internal partial class RuntimeNativeTagSkillEntry : CanvasLayer
         bool showInitialTaggedSkills = true)
     {
         if (_menu is not null) throw new InvalidOperationException("Tag entry already has a menu owner.");
-        Name = "NativeTagSkillEntry"; Layer = 120; ProcessMode = ProcessModeEnum.Always;
+        Name = "NativeTagSkillEntry";
+        Layer = 120;
+        ProcessMode = ProcessModeEnum.Always;
         _menu = new(records, contract, current, liveValue, selection => Accepted?.Invoke(selection), error => Failed?.Invoke(error), showInitialTaggedSkills);
         _previousMouseMode = Input.MouseMode;
-        _pausedTree = GetTree(); _previousPause = _pausedTree.Paused; _pausedTree.Paused = true;
-        Input.MouseMode = Input.MouseModeEnum.Visible; AddChild(_menu);
+        _pausedTree = GetTree();
+        _previousPause = _pausedTree.Paused;
+        _pausedTree.Paused = true;
+        Input.MouseMode = Input.MouseModeEnum.Visible;
+        AddChild(_menu);
     }
     internal void ReleasePause()
     {
         if (_pausedTree is null) return;
-        _pausedTree.Paused = _previousPause; _pausedTree = null;
+        _pausedTree.Paused = _previousPause;
+        _pausedTree = null;
         Input.MouseMode = _previousMouseMode;
         Released?.Invoke();
     }

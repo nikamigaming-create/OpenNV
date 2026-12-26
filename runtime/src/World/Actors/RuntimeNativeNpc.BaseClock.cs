@@ -13,7 +13,9 @@ internal partial class RuntimeNativeNpc
     private void BindBaseClock(FalloutNifFile source, string resource, bool ambient,
         FalloutActorAnimationSnapshot? continuation = null, bool publishPose = true)
     {
-        _baseResource = resource; _baseHash = source.Sha256; _baseAmbient = ambient;
+        _baseResource = resource;
+        _baseHash = source.Sha256;
+        _baseAmbient = ambient;
         if (_bindingInitialBase)
         {
             // A newly selected physical procedure owns its actual base source.

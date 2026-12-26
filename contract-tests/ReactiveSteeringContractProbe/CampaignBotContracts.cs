@@ -36,7 +36,8 @@ internal static class CampaignBotContracts
             Choices = ReactiveCampaignBot.SourceMenuChoices(controls).ToArray() };
         ReactiveCampaignBot Begin(string? objective)
         {
-            var bot = new ReactiveCampaignBot(); bot.Start();
+            var bot = new ReactiveCampaignBot();
+            bot.Start();
             var start = State();
             Require(bot.Tick(start with { Goals = [start.Goals[0] with { ObjectiveText = objective }] }, Idle, .2f).Reference == "door-a",
                 "Recipe objective fixture did not begin an ordinary source action.");
@@ -90,7 +91,8 @@ internal static class CampaignBotContracts
                     amount == 1 ? "recipe-quantity-confirm" : "recipe-quantity-decrease", "source:selected:" + amount, owner),
                 new("cancel", "Localized cancel", "cancel", "recipe-quantity-cancel", "cancel:" + amount, owner, true)]).ToArray()
         };
-        var bot = new ReactiveCampaignBot(); bot.Start();
+        var bot = new ReactiveCampaignBot();
+        bot.Start();
         Require(bot.Tick(recipe, Idle, .2f).Path == "accept", "Recipe policy ignored the actual selected craftable recipe.");
         Require(bot.Tick(recipe with { Sample = 2 }, Idle, .2f).Kind == BotCampaignCommandKind.None,
             "Recipe activation repeated without an observed quantity dialog.");
@@ -111,29 +113,40 @@ internal static class CampaignBotContracts
         Require(bot.Tick(refreshed, Idle, .2f).Path == "close", "Inventory/quest changes caused another craft in the same menu.");
         Require(bot.Tick(State(8, 2), Idle, .2f).Reference == "door-a", "Closing recipe input did not resume ordinary source goals.");
 
-        var single = new ReactiveCampaignBot(); single.Start(); single.Tick(recipe, Idle, .2f);
+        var single = new ReactiveCampaignBot();
+        single.Start();
+        single.Tick(recipe, Idle, .2f);
         Require(single.Tick(Quantity(2, 1), Idle, .2f).Path == "quantity", "Default one-item quantity was decreased or cancelled.");
         var message = recipe with { Sample = 3, Choices = ReactiveCampaignBot.SourceMenuChoices([.. controls,
             new("message", "Source result", "message", "message", "0", "source-message")]).ToArray() };
         Require(single.Tick(message, Idle, .2f).Path == "message" &&
             single.Tick(recipe with { Sample = 4, Progress = 2 }, Idle, .2f).Path == "close",
             "A source result message displaced recipe ownership or caused a repeated craft.");
-        var fallback = new ReactiveCampaignBot(); fallback.Start();
+        var fallback = new ReactiveCampaignBot();
+        fallback.Start();
         Require(fallback.Tick(recipe with { Choices = recipe.Choices.Where(choice => choice.Kind != "recipe-accept").ToArray() }, Idle, .2f).Path == "row",
             "A displayed craftable recipe row was not selectable when the selected recipe was unavailable.");
-        var empty = new ReactiveCampaignBot(); empty.Start();
+        var empty = new ReactiveCampaignBot();
+        empty.Start();
         Require(empty.Tick(recipe with { Choices = recipe.Choices.Where(choice => choice.Kind == "recipe-back").ToArray() }, Idle, .2f).Path == "close",
             "A recipe menu without an offered craftable recipe invented a crafting action.");
-        var foreign = new ReactiveCampaignBot(); foreign.Start();
+        var foreign = new ReactiveCampaignBot();
+        foreign.Start();
         Require(foreign.Tick(Quantity(1, 1), Idle, .2f).Kind == BotCampaignCommandKind.None && foreign.FailureKind == "input-owner",
             "An unowned quantity dialog was confirmed.");
-        var mismatched = new ReactiveCampaignBot(); mismatched.Start(); mismatched.Tick(recipe, Idle, .2f);
+        var mismatched = new ReactiveCampaignBot();
+        mismatched.Start();
+        mismatched.Tick(recipe, Idle, .2f);
         Require(mismatched.Tick(Quantity(2, 1) with { Choices = [new("other", "other", "Other", "recipe-quantity-confirm", "different-owner")] }, Idle, .2f).Kind ==
             BotCampaignCommandKind.None && mismatched.FailureKind == "input-owner", "A different recipe's quantity dialog was confirmed.");
-        var failed = new ReactiveCampaignBot(); failed.Start(); failed.Tick(recipe, Idle, .2f);
+        var failed = new ReactiveCampaignBot();
+        failed.Start();
+        failed.Tick(recipe, Idle, .2f);
         Require(failed.Tick(Quantity(2, 1) with { Error = "Actual craft/quantity owner failure." }, Idle, .2f).Kind ==
             BotCampaignCommandKind.None && failed.Error == "Actual craft/quantity owner failure.", "A recipe owner fault was hidden by offered controls.");
-        var bounded = new ReactiveCampaignBot(); bounded.Start(); bounded.Tick(recipe, Idle, .2f);
+        var bounded = new ReactiveCampaignBot();
+        bounded.Start();
+        bounded.Tick(recipe, Idle, .2f);
         for (var amount = 1000; amount > 900 && bounded.Active; amount--) bounded.Tick(Quantity(1002 - amount, amount), Idle, 1);
         Require(!bounded.Active && bounded.FailureKind == "bot-policy" && bounded.Error!.Contains("quantity input exceeded", StringComparison.Ordinal),
             "Changing quantity observations reset the total quantity-input bound indefinitely.");
@@ -154,7 +167,8 @@ internal static class CampaignBotContracts
     private static void AttemptOwnedSkills()
     {
         var priorFailure = new BotCampaignSkill(false, "stopped", "Earlier manual activation had no result.", "bot-policy");
-        var bot = new ReactiveCampaignBot(); bot.Start();
+        var bot = new ReactiveCampaignBot();
+        bot.Start();
         Require(bot.Tick(State(), priorFailure, .2f).Reference == "door-a" && bot.Active && bot.Error is null,
             "A stale failed manual skill blocked a campaign before it issued any reference action.");
         Require(bot.Tick(State(2), priorFailure, .2f).Kind == BotCampaignCommandKind.Pause && !bot.Active &&
@@ -164,11 +178,13 @@ internal static class CampaignBotContracts
         Require(bot.Tick(State(3), priorFailure, .2f).Reference == "door-a" && bot.Active,
             "Restarting a stopped campaign retained ownership of its earlier skill.");
 
-        var foreign = new ReactiveCampaignBot(); foreign.Start();
+        var foreign = new ReactiveCampaignBot();
+        foreign.Start();
         Require(foreign.Tick(State(), new(true, "approaching", null, null), .2f).Kind == BotCampaignCommandKind.Pause &&
             foreign.FailureKind == "input-owner",
             "An already active unowned reference skill was adopted or replaced by a new campaign.");
-        var engine = new ReactiveCampaignBot(); engine.Start();
+        var engine = new ReactiveCampaignBot();
+        engine.Start();
         Require(engine.Tick(State() with { Error = "Actual source execution fault." }, priorFailure, .2f).Kind ==
             BotCampaignCommandKind.Pause && engine.Error == "Actual source execution fault.",
             "Ignoring stale skill feedback waived a current authoritative engine fault.");
@@ -193,7 +209,8 @@ internal static class CampaignBotContracts
             ReactiveCampaignBot.SourceTargetMode(false, true, true, true) == "shoot" &&
             ReactiveCampaignBot.SourceTargetMode(true, false, false, false) == "travel",
             "A quest marker attacked an actor without both defeat intent and observed hostility.");
-        var bot = new ReactiveCampaignBot(); bot.Start();
+        var bot = new ReactiveCampaignBot();
+        bot.Start();
         var first = bot.Tick(State(), Idle, .2f);
         Require(first.Kind == BotCampaignCommandKind.Reference && first.Reference == "door-a",
             "Campaign did not choose its own source objective action.");
@@ -244,7 +261,8 @@ internal static class CampaignBotContracts
         Require(followCommand.Mode == "follow" && followCommand.Distance == 1.5f,
             "Campaign follow left the player outside ordinary actor interaction distance.");
 
-        var alternatives = new ReactiveCampaignBot(); alternatives.Start();
+        var alternatives = new ReactiveCampaignBot();
+        alternatives.Start();
         var sites = State() with { Goals = [new("first", "quest", 10, "site-a", "site-a", "interact", 100),
             new("second", "quest", 10, "site-b", "site-b", "travel", 100)] };
         Require(alternatives.Tick(sites, Idle, .2f).Reference == "site-a", "Multi-target fixture did not choose its first source site.");
@@ -261,7 +279,8 @@ internal static class CampaignBotContracts
 
     private static void SourceMenus()
     {
-        var conversation = new ReactiveCampaignBot(); conversation.Start();
+        var conversation = new ReactiveCampaignBot();
+        conversation.Start();
         var firstTopics = State() with { ModalInput = true, Goals = [], Choices =
             [new("a", "a-path", "First topic", "dialogue", "greeting"),
              new("b", "b-path", "Second topic", "dialogue", "greeting"),
@@ -277,7 +296,8 @@ internal static class CampaignBotContracts
              new("b", "b-path", "Second topic", "dialogue", "response-b"),
              new("bye", "bye-path", "Goodbye", "dialogue", "response-b", true)] };
         Require(conversation.Tick(afterSecond, Idle, .2f).Path == "bye-path", "Exhausted conversation topics did not reach the offered goodbye.");
-        var newResponse = new ReactiveCampaignBot(); newResponse.Start();
+        var newResponse = new ReactiveCampaignBot();
+        newResponse.Start();
         Require(newResponse.Tick(firstTopics, Idle, .2f).Path == "a-path", "Dialogue response fixture did not start.");
         var revisedTopic = firstTopics with { Sample = 2, Choices =
             [new("a:new-info", "new-path", "Changed source response", "dialogue", "response-a")] };
@@ -288,18 +308,21 @@ internal static class CampaignBotContracts
         Require(ReactiveCampaignBot.ActiveMenuControls(layered).Select(control => control.Path).SequenceEqual(["top"]) &&
             ReactiveCampaignBot.ActiveMenuControls([layered[0]]).Single().Path == "under",
             "Barter overlay allowed a click through to its underlying dialogue or failed to restore dialogue.");
-        var barter = new ReactiveCampaignBot(); barter.Start();
+        var barter = new ReactiveCampaignBot();
+        barter.Start();
         Require(barter.Tick(firstTopics, Idle, .2f).Path == "a-path", "Barter fixture did not enter dialogue.");
         var barterMenu = firstTopics with { Sample = 2, Choices = [new("cancel", "cancel-path", "Cancel", "barter-back", "barter", true)] };
         Require(barter.Tick(barterMenu, Idle, .2f).Path == "cancel-path", "Campaign did not leave the observed barter menu.");
         Require(barter.Tick(afterResponse with { Sample = 3 }, Idle, .2f).Path == "b-path", "Returning from barter lost dialogue choice history.");
-        var tutorial = new ReactiveCampaignBot(); tutorial.Start();
+        var tutorial = new ReactiveCampaignBot();
+        tutorial.Start();
         var tutorialMenu = State() with { Paused = true, ModalInput = true, Goals = [],
             Choices = [new("end", "end-path", "[END TUTORIAL] I have learned enough.", "dialogue", "lesson"),
                 new("continue", "continue-path", "Okay, I'm in.", "dialogue", "lesson")] };
         Require(tutorial.Tick(tutorialMenu, Idle, .2f).Path == "continue-path",
             "The input driver abandoned an offered tutorial while a continuation choice was available.");
-        var bot = new ReactiveCampaignBot(); bot.Start();
+        var bot = new ReactiveCampaignBot();
+        bot.Start();
         var offered = State() with
         {
             Paused = true, ModalInput = true, Goals = [],
@@ -320,7 +343,8 @@ internal static class CampaignBotContracts
 
     private static void WrittenCheckpoint()
     {
-        var bot = new ReactiveCampaignBot(); bot.Start();
+        var bot = new ReactiveCampaignBot();
+        bot.Start();
         bot.Tick(State(), Idle, .2f);
         var blockedProgress = State(2, 2) with { CanSave = false, Goals = [] };
         Require(bot.Tick(blockedProgress, Idle, .2f).Kind == BotCampaignCommandKind.None,
@@ -343,7 +367,9 @@ internal static class CampaignBotContracts
             bot.Error!.Contains("unowned actor pose", StringComparison.Ordinal),
             "A complete-save refusal became success or lost its exact engine owner.");
 
-        var racing = new ReactiveCampaignBot(); racing.Start(); racing.Tick(State(), Idle, .2f);
+        var racing = new ReactiveCampaignBot();
+        racing.Start();
+        racing.Tick(State(), Idle, .2f);
         var ready = State(2, 2) with { CanSave = true, Goals = [] };
         Require(racing.Tick(ready, Idle, .2f).Kind == BotCampaignCommandKind.Save, "Race fixture did not request a save.");
         var speaking = ready with { Sample = 3, CanSave = false, SpeechActive = true, Save = new(1, "failed", null, "speech") };
@@ -353,7 +379,9 @@ internal static class CampaignBotContracts
             racing.Tick(ready with { Sample = 5, Save = speaking.Save }, Idle, .2f).Kind == BotCampaignCommandKind.Save,
             "A refused save was not retried after speech cleared and save admission returned.");
 
-        var procedureRace = new ReactiveCampaignBot(); procedureRace.Start(); procedureRace.Tick(State(), Idle, .2f);
+        var procedureRace = new ReactiveCampaignBot();
+        procedureRace.Start();
+        procedureRace.Tick(State(), Idle, .2f);
         procedureRace.Tick(ready, Idle, .2f);
         var procedure = ready with { Sample = 3, CanSave = false,
             Save = new(1, "failed", null, "actor-procedure-initialization") };
@@ -362,7 +390,9 @@ internal static class CampaignBotContracts
             procedureRace.Tick(ready with { Sample = 5, Save = procedure.Save }, Idle, .2f).Kind == BotCampaignCommandKind.Save,
             "A transient actor procedure save refusal did not wait for fresh admission before retrying.");
 
-        var interrupted = new ReactiveCampaignBot(); interrupted.Start(); interrupted.Tick(State(), Idle, .2f);
+        var interrupted = new ReactiveCampaignBot();
+        interrupted.Start();
+        interrupted.Tick(State(), Idle, .2f);
         Require(interrupted.Tick(ready, Idle, .2f).Kind == BotCampaignCommandKind.Save, "Menu race did not request a save.");
         var message = ready with { Sample = 3, CanSave = false, Paused = true, ModalInput = true,
             Choices = [new("ok", "message-path", "OK", "message", "message-form")] };
@@ -371,7 +401,9 @@ internal static class CampaignBotContracts
         Require(interrupted.Tick(ready with { Sample = 4 }, Idle, .2f).Kind == BotCampaignCommandKind.Save,
             "An unreceipted save was credited or not retried after its source message closed.");
 
-        var pendingMenu = new ReactiveCampaignBot(); pendingMenu.Start(); pendingMenu.Tick(State(), Idle, .2f);
+        var pendingMenu = new ReactiveCampaignBot();
+        pendingMenu.Start();
+        pendingMenu.Tick(State(), Idle, .2f);
         pendingMenu.Tick(ready, Idle, .2f);
         Require(pendingMenu.Tick(message with { Save = new(1, "pending", null, null) }, Idle, .2f).Kind ==
             BotCampaignCommandKind.None && pendingMenu.Phase == "awaiting-complete-checkpoint",
@@ -382,7 +414,8 @@ internal static class CampaignBotContracts
     {
         foreach (var kind in new[] { "message", "terminal", "dialogue" })
         {
-            var bot = new ReactiveCampaignBot(); bot.Start();
+            var bot = new ReactiveCampaignBot();
+            bot.Start();
             Require(bot.Tick(State(), Idle, .2f).Reference == "door-a", "Menu fixture did not start its own reference skill.");
             var active = new BotCampaignSkill(true, "awaiting-interaction", null, null);
             var offered = State(2) with
@@ -407,15 +440,20 @@ internal static class CampaignBotContracts
             Require(bot.Tick(closed with { Sample = 6 }, Idle, .2f).Kind == BotCampaignCommandKind.Save,
                 "A genuinely completed skill did not return to normal checkpoint policy.");
 
-            var foreign = new ReactiveCampaignBot(); foreign.Start();
+            var foreign = new ReactiveCampaignBot();
+            foreign.Start();
             Require(foreign.Tick(offered, active, .2f).Kind == BotCampaignCommandKind.None &&
                 foreign.FailureKind == "input-owner" && !foreign.Active,
                 "An offered menu adopted a foreign active reference skill.");
-            var failed = new ReactiveCampaignBot(); failed.Start(); failed.Tick(State(), Idle, .2f);
+            var failed = new ReactiveCampaignBot();
+            failed.Start();
+            failed.Tick(State(), Idle, .2f);
             Require(failed.Tick(offered, active with { Error = "Original skill fault.", FailureKind = "engine-owner" },
                 .2f).Kind == BotCampaignCommandKind.None && failed.Error == "Original skill fault." && !failed.Active,
                 "An offered source choice hid an owned skill failure.");
-            var faulted = new ReactiveCampaignBot(); faulted.Start(); faulted.Tick(State(), Idle, .2f);
+            var faulted = new ReactiveCampaignBot();
+            faulted.Start();
+            faulted.Tick(State(), Idle, .2f);
             Require(faulted.Tick(offered with { Error = "Current source fault." }, active, .2f).Kind ==
                 BotCampaignCommandKind.None && faulted.Error == "Current source fault." && !faulted.Active,
                 "A paused source menu waived a current authoritative execution fault.");
@@ -426,7 +464,9 @@ internal static class CampaignBotContracts
             [new("0", "stalled-path", "Unchanged source caption", "message", "source-form")], []
         })
         {
-            var bot = new ReactiveCampaignBot(); bot.Start(); bot.Tick(State(), Idle, .2f);
+            var bot = new ReactiveCampaignBot();
+            bot.Start();
+            bot.Tick(State(), Idle, .2f);
             var active = new BotCampaignSkill(true, "waiting-for-player-control", null, null);
             for (var sample = 2; sample <= 94 && bot.Active; ++sample)
                 bot.Tick(State(sample) with { Paused = true, ModalInput = true, Choices = choices }, active, 1);
@@ -438,7 +478,8 @@ internal static class CampaignBotContracts
 
     private static void StartupAndSafety()
     {
-        var bot = new ReactiveCampaignBot(); bot.Start();
+        var bot = new ReactiveCampaignBot();
+        bot.Start();
         var title = State() with
         {
             Binding = null, Goals = [],
@@ -465,21 +506,26 @@ internal static class CampaignBotContracts
             State() with { Binding = Binding with { InputMode = "physical-xr" } }
         })
         {
-            var refused = new ReactiveCampaignBot(); refused.Start();
+            var refused = new ReactiveCampaignBot();
+            refused.Start();
             refused.Tick(state, Idle, .2f);
             Require(!refused.Active && refused.Error is not null, "A missing engine/input owner fabricated campaign progress.");
         }
-        var waiting = new ReactiveCampaignBot(); waiting.Start();
+        var waiting = new ReactiveCampaignBot();
+        waiting.Start();
         for (var index = 1; index <= 100; index++)
             waiting.Tick(State(index) with { Goals = [] }, Idle, 1);
         Require(!waiting.Active && waiting.Phase == "blocked" && waiting.Error!.Contains("progress", StringComparison.Ordinal),
             "No source objective became game completion or an unbounded polling loop.");
-        var speaking = new ReactiveCampaignBot(); speaking.Start();
+        var speaking = new ReactiveCampaignBot();
+        speaking.Start();
         for (var index = 1; index <= 100; index++)
             speaking.Tick(State(index) with { Goals = [], SpeechActive = true }, Idle, 1);
         Require(speaking.Active && speaking.Phase == "awaiting-source-objective",
             "Active dialogue speech was treated as an unprogressed stall.");
-        var stale = new ReactiveCampaignBot(); stale.Start(); stale.Tick(State(), Idle, .2f);
+        var stale = new ReactiveCampaignBot();
+        stale.Start();
+        stale.Tick(State(), Idle, .2f);
         stale.Tick(State(), Idle, 3);
         Require(!stale.Active && stale.FailureKind == "observation-loss", "Stale game state advanced a campaign.");
     }

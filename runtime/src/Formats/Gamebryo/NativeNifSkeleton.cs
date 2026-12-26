@@ -129,7 +129,11 @@ internal sealed class RuntimeNativeNifSkeleton
                 .Select(value => (FalloutNifVisibilityController)Source.ReadObject(value.Index)).Where(value => value.Time.Target == block).ToArray();
             if (controllers.Length != 1) throw new InvalidDataException("Visibility channel has no unique declared source controller.");
             return RuntimeNifScalarBinding.Visibility(source, link, () => _visibility[link.NodeName],
-                value => { _visibility[link.NodeName] = value; RefreshVisibility(); });
+                value =>
+                {
+                    _visibility[link.NodeName] = value;
+                    RefreshVisibility();
+                });
         }
         if (link.ControllerType == "NiGeomMorpherController" && link.PropertyType.Length == 0 && link.Variable1.Length == 0 &&
             _attachments.TryGetValue(link.NodeName, out var attachment) && attachment.Morph is { } morph)
@@ -223,7 +227,8 @@ internal sealed class RuntimeNativeNifSkeleton
             FalloutNifNodeControllerChain.RequireDormantBlend(source, blend);
         if (string.IsNullOrWhiteSpace(source.Name)) throw new InvalidDataException("NIF skeleton has an unnamed bone.");
         // Two bones of one name: whoever asks by name gets the first, and the second goes where its parent goes.
-        var called = source.Name; for (var twin = 2; !_boneIndices.TryAdd(called, _boneIndices.Count); twin++) called = $"{source.Name}#{twin}";
+        var called = source.Name;
+        for (var twin = 2; !_boneIndices.TryAdd(called, _boneIndices.Count); twin++) called = $"{source.Name}#{twin}";
         var index = Node.AddBone(called);
         _sourceBoneScales.Add(source.Transform.Scale);
         _visibility.Add(called, (source.Flags & 1) == 0);

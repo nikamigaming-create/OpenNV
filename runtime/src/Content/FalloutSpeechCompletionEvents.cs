@@ -15,7 +15,10 @@ internal sealed record FalloutSpeechCompletionReceipt
         if (topics is null || topics.Count == 0 ||
             (info is null ? generation != 0 : generation <= 0 || topics.Count != 1))
             throw new InvalidDataException("Speech completion has absent topics or an invalid voice generation.");
-        Speaker = speaker; Topics = topics.ToFrozenSet(); Info = info; Generation = generation;
+        Speaker = speaker;
+        Topics = topics.ToFrozenSet();
+        Info = info;
+        Generation = generation;
     }
 }
 
@@ -101,7 +104,11 @@ internal sealed partial class FalloutSpeechCompletionEvents
                     dispatch(_dispatching.Receipt);
                 }
                 _completedTopics += _dispatching.Topics.Count;
-                foreach (var package in _dispatching.Packages) { package.Completed(); ++_completedPackages; }
+                foreach (var package in _dispatching.Packages)
+                {
+                    package.Completed();
+                    ++_completedPackages;
+                }
                 _dispatching = null;
             }
         }

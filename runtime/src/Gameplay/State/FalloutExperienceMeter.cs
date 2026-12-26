@@ -21,20 +21,47 @@ internal sealed class FalloutExperienceMeter(Func<int, int> threshold, Func<int>
     {
         if (after <= before) return;
         // More that is earned meanwhile is added to what already stands there, and the pointer goes on from where it is.
-        if (Busy && _after == before) { _from = Pointer; _after = after; }
-        else { _before = before; _after = after; _from = Along(before); if (!Busy) _in = 0; }
-        _stayed = 0; _going = false; Busy = true;
+        if (Busy && _after == before)
+        {
+            _from = Pointer;
+            _after = after;
+        }
+        else
+        {
+            _before = before;
+            _after = after;
+            _from = Along(before);
+            if (!Busy) _in = 0;
+        }
+        _stayed = 0;
+        _going = false;
+        Busy = true;
     }
 
     internal void Advance(float seconds)
     {
         if (!Busy || !(seconds > 0)) return;
-        if (_going) { _in -= seconds / Going; if (_in <= 0) Clear(); return; }
-        if (_in < 1) { _in = MathF.Min(1, _in + seconds / Coming); return; }
-        _stayed += seconds; if (_stayed >= Staying) _going = true;
+        if (_going)
+        {
+            _in -= seconds / Going;
+            if (_in <= 0) Clear();
+            return;
+        }
+        if (_in < 1)
+        {
+            _in = MathF.Min(1, _in + seconds / Coming);
+            return;
+        }
+        _stayed += seconds;
+        if (_stayed >= Staying) _going = true;
     }
 
-    internal void Clear() { Busy = false; _going = false; _in = _stayed = 0; }
+    internal void Clear()
+    {
+        Busy = false;
+        _going = false;
+        _in = _stayed = 0;
+    }
 
     internal FalloutExperienceShown? Shown => !Busy ? null : new(_in, Pointer, _after - _before, Level, Level + 1, Due && _stayed >= Gliding);
 
@@ -44,13 +71,15 @@ internal sealed class FalloutExperienceMeter(Func<int, int> threshold, Func<int>
     private int Level => LevelAt(_before);
     private float Along(int points)
     {
-        var from = threshold(Level); var to = threshold(Level + 1);
+        var from = threshold(Level);
+        var to = threshold(Level + 1);
         return to <= from ? 1 : Math.Clamp((points - from) / (float)(to - from), 0, 1);
     }
 
     private int LevelAt(int points)
     {
-        var level = 1; var most = Math.Max(1, maximumLevel());
+        var level = 1;
+        var most = Math.Max(1, maximumLevel());
         while (level < most && points >= threshold(level + 1)) level++;
         return level;
     }

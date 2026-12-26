@@ -55,7 +55,11 @@ internal sealed partial class NativeGodotLauncher
             var source = _profiles.TryGet(campaign.Id, out var profile) ? profile.InstallRoot : "No source folder selected.";
             feedback = "SOURCE: " + source + "\nCONFIG cycles presentation. Hold CONFIG to choose source. RETURN closes configuration.";
         }
-        if (_instrumentFeedback != feedback) { _instrumentFeedback = feedback; _instrumentFeedbackPage = 0; }
+        if (_instrumentFeedback != feedback)
+        {
+            _instrumentFeedback = feedback;
+            _instrumentFeedbackPage = 0;
+        }
         var bus = AudioServer.GetBusIndex("Master");
         var audio = bus < 0 ? "UNAVAILABLE" : AudioServer.IsBusMute(bus) ? "OFF" : "ON";
         var classification = campaign.Presentations.TryGetValue(_selectedPresentation, out var route) && route.PreviewOnly
@@ -85,7 +89,11 @@ internal sealed partial class NativeGodotLauncher
         {
             case "CONTROL_MainTuning_pivotY":
                 var games = InstrumentGames();
-                if (games.Length == 0) { ShowToast("No game definitions are available."); break; }
+                if (games.Length == 0)
+                {
+                    ShowToast("No game definitions are available.");
+                    break;
+                }
                 var current = Array.FindIndex(games, campaign => campaign.Id == _selectedGameId);
                 SelectLauncherCampaign(games[(current + Math.Sign(direction) + games.Length) % games.Length]);
                 break;
@@ -98,7 +106,11 @@ internal sealed partial class NativeGodotLauncher
                 LaunchSelected();
                 break;
             case "CONTROL_FunctionKey_1":
-                if (direction == 0) { ChooseInstrumentSource(); break; }
+                if (direction == 0)
+                {
+                    ChooseInstrumentSource();
+                    break;
+                }
                 if (!_instrumentConfiguration)
                 {
                     _instrumentConfiguration = true;
@@ -115,7 +127,12 @@ internal sealed partial class NativeGodotLauncher
             case "CONTROL_FunctionKey_2":
                 if (_fileDialog is not null) CloseFileDialog();
                 else if (_stackWindow is not null) CloseStackWindow();
-                else { _instrumentConfiguration = false; _instrumentFeedbackPage = 0; _toast.Text = string.Empty; }
+                else
+                {
+                    _instrumentConfiguration = false;
+                    _instrumentFeedbackPage = 0;
+                    _toast.Text = string.Empty;
+                }
                 break;
             case "CONTROL_FunctionKey_3":
                 GetTree().Quit();
@@ -165,23 +182,52 @@ internal sealed partial class NativeGodotLauncher
         {
             switch (key.PhysicalKeycode)
             {
-                case Key.Left: ActivateInstrumentControl("CONTROL_MainTuning_pivotY", -1); break;
-                case Key.Right: ActivateInstrumentControl("CONTROL_MainTuning_pivotY", 1); break;
-                case Key.Up: ActivateInstrumentControl("CONTROL_Range_pivotY", 1); break;
-                case Key.Down: ActivateInstrumentControl("CONTROL_Range_pivotY", -1); break;
-                case Key.Enter: case Key.KpEnter: case Key.F1: ActivateInstrumentControl("CONTROL_FunctionKey_0", 1); break;
-                case Key.C: ActivateInstrumentControl("CONTROL_FunctionKey_1", 1); break;
-                case Key.Escape: ActivateInstrumentControl("CONTROL_FunctionKey_2", 1); break;
-                case Key.F3: ActivateInstrumentControl("CONTROL_Toggle_1_pivotX", 1); break;
-                case Key.M: ActivateInstrumentControl("CONTROL_Toggle_0_pivotX", 1); break;
-                case Key.F4: ChooseInstrumentSource(); RefreshInstrument(); break;
-                case Key.Pageup: PageInstrumentFeedback(-1); break;
-                case Key.Pagedown: PageInstrumentFeedback(1); break;
+                case Key.Left:
+                    ActivateInstrumentControl("CONTROL_MainTuning_pivotY", -1);
+                    break;
+                case Key.Right:
+                    ActivateInstrumentControl("CONTROL_MainTuning_pivotY", 1);
+                    break;
+                case Key.Up:
+                    ActivateInstrumentControl("CONTROL_Range_pivotY", 1);
+                    break;
+                case Key.Down:
+                    ActivateInstrumentControl("CONTROL_Range_pivotY", -1);
+                    break;
+                case Key.Enter:
+                case Key.KpEnter:
+                case Key.F1:
+                    ActivateInstrumentControl("CONTROL_FunctionKey_0", 1);
+                    break;
+                case Key.C:
+                    ActivateInstrumentControl("CONTROL_FunctionKey_1", 1);
+                    break;
+                case Key.Escape:
+                    ActivateInstrumentControl("CONTROL_FunctionKey_2", 1);
+                    break;
+                case Key.F3:
+                    ActivateInstrumentControl("CONTROL_Toggle_1_pivotX", 1);
+                    break;
+                case Key.M:
+                    ActivateInstrumentControl("CONTROL_Toggle_0_pivotX", 1);
+                    break;
+                case Key.F4:
+                    ChooseInstrumentSource();
+                    RefreshInstrument();
+                    break;
+                case Key.Pageup:
+                    PageInstrumentFeedback(-1);
+                    break;
+                case Key.Pagedown:
+                    PageInstrumentFeedback(1);
+                    break;
                 case Key.Tab:
                     var index = Array.IndexOf(InstrumentControls, _instrumentFocus);
                     SetInstrumentFocus(InstrumentControls[(index + (key.ShiftPressed ? -1 : 1) + InstrumentControls.Length) % InstrumentControls.Length]);
                     break;
-                case Key.Space: ActivateInstrumentControl(_instrumentFocus, key.ShiftPressed ? -1 : 1); break;
+                case Key.Space:
+                    ActivateInstrumentControl(_instrumentFocus, key.ShiftPressed ? -1 : 1);
+                    break;
                 default: return false;
             }
             return true;
@@ -190,19 +236,46 @@ internal sealed partial class NativeGodotLauncher
         {
             switch (button.ButtonIndex)
             {
-                case JoyButton.DpadLeft: ActivateInstrumentControl("CONTROL_MainTuning_pivotY", -1); break;
-                case JoyButton.DpadRight: ActivateInstrumentControl("CONTROL_MainTuning_pivotY", 1); break;
-                case JoyButton.DpadUp: ActivateInstrumentControl("CONTROL_Range_pivotY", 1); break;
-                case JoyButton.DpadDown: ActivateInstrumentControl("CONTROL_Range_pivotY", -1); break;
-                case JoyButton.A: ActivateInstrumentControl("CONTROL_FunctionKey_0", 1); break;
-                case JoyButton.B: ActivateInstrumentControl("CONTROL_FunctionKey_2", 1); break;
-                case JoyButton.X: ActivateInstrumentControl("CONTROL_FunctionKey_1", 1); break;
-                case JoyButton.Y: ChooseInstrumentSource(); RefreshInstrument(); break;
-                case JoyButton.LeftShoulder: PageInstrumentFeedback(-1); break;
-                case JoyButton.RightShoulder: PageInstrumentFeedback(1); break;
-                case JoyButton.LeftStick: ActivateInstrumentControl("CONTROL_Toggle_0_pivotX", 1); break;
-                case JoyButton.RightStick: ActivateInstrumentControl("CONTROL_Toggle_1_pivotX", 1); break;
-                case JoyButton.Back: ToggleDeviceStandardView(); break;
+                case JoyButton.DpadLeft:
+                    ActivateInstrumentControl("CONTROL_MainTuning_pivotY", -1);
+                    break;
+                case JoyButton.DpadRight:
+                    ActivateInstrumentControl("CONTROL_MainTuning_pivotY", 1);
+                    break;
+                case JoyButton.DpadUp:
+                    ActivateInstrumentControl("CONTROL_Range_pivotY", 1);
+                    break;
+                case JoyButton.DpadDown:
+                    ActivateInstrumentControl("CONTROL_Range_pivotY", -1);
+                    break;
+                case JoyButton.A:
+                    ActivateInstrumentControl("CONTROL_FunctionKey_0", 1);
+                    break;
+                case JoyButton.B:
+                    ActivateInstrumentControl("CONTROL_FunctionKey_2", 1);
+                    break;
+                case JoyButton.X:
+                    ActivateInstrumentControl("CONTROL_FunctionKey_1", 1);
+                    break;
+                case JoyButton.Y:
+                    ChooseInstrumentSource();
+                    RefreshInstrument();
+                    break;
+                case JoyButton.LeftShoulder:
+                    PageInstrumentFeedback(-1);
+                    break;
+                case JoyButton.RightShoulder:
+                    PageInstrumentFeedback(1);
+                    break;
+                case JoyButton.LeftStick:
+                    ActivateInstrumentControl("CONTROL_Toggle_0_pivotX", 1);
+                    break;
+                case JoyButton.RightStick:
+                    ActivateInstrumentControl("CONTROL_Toggle_1_pivotX", 1);
+                    break;
+                case JoyButton.Back:
+                    ToggleDeviceStandardView();
+                    break;
                 default: return false;
             }
             return true;
@@ -308,7 +381,8 @@ internal sealed partial class NativeGodotLauncher
                 {
                     if (_font.GetStringSize(line + character, HorizontalAlignment.Left, -1, size).X > width && line.Length > 0)
                     {
-                        lines.Add(line); line = string.Empty;
+                        lines.Add(line);
+                        line = string.Empty;
                     }
                     line += character;
                 }

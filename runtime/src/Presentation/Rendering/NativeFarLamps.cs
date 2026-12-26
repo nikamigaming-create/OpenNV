@@ -27,7 +27,8 @@ internal sealed partial class NativeFarLamps : Node3D
     /// <param name="light">Makes the light of a lamp at a place.</param>
     internal NativeFarLamps(Func<FalloutFormKey, bool, bool> stands, Func<FalloutPlacedReference, FalloutBaseObjectDefinition, Transform3D, RuntimeNativePlacedLight> light)
     {
-        Name = "FarLamps"; (_stands, _light) = (stands, light);
+        Name = "FarLamps";
+        (_stands, _light) = (stands, light);
     }
 
     internal int Count => _lamps.Count;
@@ -39,8 +40,14 @@ internal sealed partial class NativeFarLamps : Node3D
     {
         var reference = placed.Reference;
         var lamp = new Lamp(reference.FormKey, FalloutCellSceneReader.StandsByItself(reference), _light(reference, placed.Base, placed.Place));
-        if (!_lamps.TryAdd(lamp.Reference, lamp)) { lamp.Light.Free(); return; }
-        _inTurn.Add(lamp); Recheck(lamp); AddChild(lamp.Light);
+        if (!_lamps.TryAdd(lamp.Reference, lamp))
+        {
+            lamp.Light.Free();
+            return;
+        }
+        _inTurn.Add(lamp);
+        Recheck(lamp);
+        AddChild(lamp.Light);
     }
 
     /// <summary>A quest may put out or light a lamp while nobody is near it. A few of them are looked over in each frame.</summary>

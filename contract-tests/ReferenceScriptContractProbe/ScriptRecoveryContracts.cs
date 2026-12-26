@@ -9,7 +9,9 @@ internal static class ScriptRecoveryContracts
         ScriptInspectionContracts.Run();
         static FalloutFormKey Key(uint id) => new("Base.esm", id);
         static void Require(bool condition, string message)
-        { if (!condition) throw new InvalidDataException(message); }
+        {
+            if (!condition) throw new InvalidDataException(message);
+        }
         FalloutScriptFunction? Function(string name) => name.ToLowerInvariant() switch
         {
             "getcurrenttime" or "getdisabled" => new([], _ => throw new InvalidOperationException("Recovery invoked a read.")) { ReadOnly = true },
@@ -72,7 +74,8 @@ internal static class ScriptRecoveryContracts
             cold.Get(Key(0x922)).Read(1) == expectedRandom.NextBounded(100) && cold.Get(Key(0x922)).Read(2) == 42,
             "Recovery consumed randomness or skipped the random source instruction.");
         var savedValues = JsonSerializer.Deserialize<FalloutScriptValueStoreSnapshot>(JsonSerializer.Serialize(cold.ScriptValues.Capture()))!;
-        var next = new FalloutScriptValueStore(); next.Restore(savedValues);
+        var next = new FalloutScriptValueStore();
+        next.Restore(savedValues);
         for (var index = 0; index < 1000; ++index)
         {
             var value = cold.ScriptValues.RandomPercent();

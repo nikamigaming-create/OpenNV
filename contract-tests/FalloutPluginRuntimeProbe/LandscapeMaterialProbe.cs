@@ -10,9 +10,15 @@ internal static class LandscapeMaterialProbe
         var first = Layer(0, new(0, 0, .2f), new(1, 0, .75f), new(2, 0, 1));
         var second = Layer(1, new(0, 0, .3f), new(1, 0, .5f));
         var weights = FalloutLandscapeMaterialInputs.Weights([first, second]);
-        Near(weights[0][0], .5f); Near(weights[1][0], .2f); Near(weights[2][0], .3f);
-        Near(weights[0][1], 0); Near(weights[1][1], .6f); Near(weights[2][1], .4f);
-        Near(weights[0][2], 0); Near(weights[1][2], 1); Near(weights[0][288], 1);
+        Near(weights[0][0], .5f);
+        Near(weights[1][0], .2f);
+        Near(weights[2][0], .3f);
+        Near(weights[0][1], 0);
+        Near(weights[1][1], .6f);
+        Near(weights[2][1], .4f);
+        Near(weights[0][2], 0);
+        Near(weights[1][2], 1);
+        Near(weights[0][288], 1);
         var impactMaterials = FalloutLandscapeImpactMaterial.VertexMaterials(weights, [2, 5, 9]);
         if (impactMaterials[0] != 2 || impactMaterials[1] != 5 || impactMaterials[2] != 5 || impactMaterials[288] != 2)
             throw new Exception("LAND impact did not select the strongest source vertex layer.");

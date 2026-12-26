@@ -32,7 +32,7 @@ internal sealed class NotedGameSource(IFalloutClassicOwnedSource source, SharedP
         }
         catch (FileNotFoundException)
         {
-            part.LookedInVain(SharedStore.Game, Spell(logicalPath));
+            part.MadeFrom(SharedStore.Game, Spell(logicalPath), sha256: null);
             throw;
         }
     }

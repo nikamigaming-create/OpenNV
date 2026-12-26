@@ -99,7 +99,11 @@ internal sealed partial class FalloutPluginStack
             var first = LoadCore(sources, audit, out metrics);
             var data = new SharedSourceData(first);
             try { owner.RegisterRetirement(data.Retire); }
-            catch { first.Dispose(); throw; }
+            catch
+            {
+                first.Dispose();
+                throw;
+            }
             first._sharedSource = data;
             slot.Data = data;
             return first;
