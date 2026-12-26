@@ -23,6 +23,7 @@ internal sealed class Tactician(TacticsPlay play)
 
     private readonly HashSet<int> _done = [];
     private readonly Dictionary<int, double> _given = [];
+    private int? _leader;
 
     internal List<TacticsHappening> Seen { get; } = [];
     internal List<string> Deaths { get; } = [];
@@ -67,6 +68,17 @@ internal sealed class Tactician(TacticsPlay play)
             foreach (var soldier in play.Squad.Where(soldier => soldier.IsHere && soldier.Task is null && !play.Board.IsExit(soldier.Foothold)))
                 foreach (var exit in play.Board.Exits.OrderBy(exit => exit.MetresTo(start)).Take(20))
                     if (play.Legs.Send(soldier, exit, 0, runs: false)) break;
+    }
+
+    /// <summary>Says who is left and why nobody got to them, for whoever wants to know why a fight did not end.</summary>
+    internal void Tell()
+    {
+        foreach (var soldier in play.Squad.Where(soldier => soldier.IsHere)) Console.WriteLine($"     {Who(soldier.Slot)}: {soldier.Task?.ToString() ?? "nothing to do"}, {soldier.Stance}");
+        foreach (var enemy in play.Soldiers.Where(other => other.IsHere && play.Squad.Any(soldier => soldier.IsHere && play.AreEnemies(soldier, other))))
+        {
+            var ways = play.Squad.Where(soldier => soldier.IsHere).Select(soldier => { play.Command.Choose([soldier]); return Approach(soldier, enemy) ? $"{soldier.Slot} can go" : $"{soldier.Slot} cannot go"; });
+            Console.WriteLine($"     {Who(enemy.Slot)}: {string.Join(", ", ways)}, given up until {_given.GetValueOrDefault(enemy.Slot):0} s");
+        }
     }
 
     private string Who(int slot)
@@ -125,8 +137,8 @@ internal sealed class Tactician(TacticsPlay play)
         var squad = play.Squad.Where(soldier => soldier.IsHere).OrderBy(soldier => soldier.Spot.MetresTo(target.Spot)).ToArray();
         var fights = false;
         foreach (var soldier in squad) fights |= soldier.Task is TacticsAttack || Shoot(soldier);
-        var first = squad[0];
-        foreach (var other in squad[1..].Where(soldier => soldier.Task is null && soldier.Spot.MetresTo(first.Spot) > TogetherMetres))
+        var first = squad.FirstOrDefault(soldier => soldier.Slot == _leader) ?? squad[0];
+        foreach (var other in squad.Where(soldier => soldier != first && soldier.Task is null && soldier.Spot.MetresTo(first.Spot) > TogetherMetres))
         {
             play.Command.Choose([other]);
             Kneel(false);
@@ -134,10 +146,14 @@ internal sealed class Tactician(TacticsPlay play)
         }
         var isTogether = squad.All(soldier => soldier.Spot.MetresTo(first.Spot) <= 2 * TogetherMetres);
         if (fights || !isTogether || first.Task is not null) return;
-        play.Command.Choose([first]);
-        Kneel(false);
-        Approach(first, target);
-        if (first.Task is null) _given[target.Slot] = play.Seconds + GiveUpSeconds;
+        // Not everybody has the key to every door. Whoever gets through goes first from then on.
+        if (!Approach(first, target)) first = squad.FirstOrDefault(soldier => soldier != first && Approach(soldier, target));
+        _leader = first?.Slot;
+        if (first is null)
+        {
+            _given[target.Slot] = play.Seconds + GiveUpSeconds;
+            return;
+        }
         // One goes ahead a little and looks before the others come after.
         for (var steps = 0; steps < StepsAhead && first.Task is TacticsWalk && Best(first).Chance < GoodChance; steps++) Wait(Moment);
         if (first is { IsHere: true, Task: TacticsWalk }) first.TakeUp(null);
@@ -159,14 +175,16 @@ internal sealed class Tactician(TacticsPlay play)
 
     private bool SeesEnemy(TacticsSoldier soldier) => play.Soldiers.Any(other => other.IsHere && play.AreEnemies(soldier, other) && play.Sight.Sees(soldier, other));
 
-    /// <summary>Goes nearer. Where no way leads to the enemy, somebody with a long reach climbs up and looks for a view from there.</summary>
-    private void Approach(TacticsSoldier soldier, TacticsSoldier target)
+    /// <summary>Goes nearer. Where no way leads to the enemy, somebody with a long reach climbs up and looks for a view from there. Says no when neither helps.</summary>
+    private bool Approach(TacticsSoldier soldier, TacticsSoldier target)
     {
+        play.Command.Choose([soldier]);
+        Kneel(false);
         play.Command.MoveTo(target.Spot, runs: false);
-        if (soldier.Task is not null || soldier.Mode is not { Metres: >= LongReach }) return;
+        if (soldier.Task is not null) return true;
+        if (soldier.Mode is not { Metres: >= LongReach }) return false;
         var views = Heights().Where(place => place.Spot.MetresTo(target.Spot) < soldier.Mode.Metres && play.Board.IsClear(place.Spot.Above(soldier.Bearing.EyeHeight), target.Eyes));
-        foreach (var place in views.OrderBy(place => place.Spot.MetresTo(target.Spot)))
-            if (play.Legs.Send(soldier, place.Spot, 2, runs: false)) return;
+        return views.OrderBy(place => place.Spot.MetresTo(target.Spot)).Any(place => play.Legs.Send(soldier, place.Spot, 2, runs: false));
     }
 
     /// <summary>Places that can be stood on around the heads of ladders.</summary>

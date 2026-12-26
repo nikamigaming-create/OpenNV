@@ -24,6 +24,7 @@ internal static class Fights
             var leader = play.Tagged("Leader").Single();
             var isDead = tactician.Fight(tactician.Nearest, () => leader.IsDead, patience: 3000);
             Console.WriteLine($"  mission01 {chance}: the leader is {(isDead ? "dead" : "alive")} after {play.Seconds:0} s, {play.Soldiers.Count(soldier => soldier.IsDead && soldier.Killer == TacticsPlay.Human)} killed, exits {(play.Story.ExitsOpen ? "open" : "shut")}");
+            if (!isDead) tactician.Tell();
             if (isDead) tactician.Fight(tactician.Nearest, () => play.Story.End is not null, patience: 60);
             if (play.Story.End is null) tactician.Leave(start);
             if (play.Story.End == "World Map")
