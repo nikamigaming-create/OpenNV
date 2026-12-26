@@ -20,7 +20,9 @@ internal sealed partial class ClassicPlayerBody : IClassicSpeaker
     private bool _turning;
 
     public string SpeaksWith => _actor.HasFaceShapes(default(ClassicMouth).Shapes.Select(row => row.Shape)) ? "face" : "head";
-    public Vector3 FacePosition => _actor.HeadTargetPoint ?? GlobalPosition + Vector3.Up * 1.56f;
+    public Vector3 FacePosition => Rooted && Framing.FaceHeight is { } height
+        ? ToGlobal(Vector3.Up * height)
+        : _actor.HeadTargetPoint ?? GlobalPosition + Vector3.Up * 1.56f;
 
     public ClassicLamp[] Lamps { get; internal set; } = ClassicLamp.Ordinary;
     public ClassicFraming Framing { get; internal set; } = new();

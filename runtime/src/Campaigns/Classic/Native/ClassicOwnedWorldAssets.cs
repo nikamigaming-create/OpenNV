@@ -166,7 +166,8 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
     internal ClassicCreatureBody? Animal(string kind, ClassicArtCache art)
     {
         var pictures = Fallout1NativeLists.Read(art.Read("art/critters/critters.lst"));
-        var number = Enumerable.Range(0, pictures.Count).First(index => pictures[index].Split(',')[0].Equals(kind, StringComparison.OrdinalIgnoreCase));
+        var number = Enumerable.Range(0, pictures.Count).FirstOrDefault(index => pictures[index].Split(',')[0].Equals(kind, StringComparison.OrdinalIgnoreCase), -1);
+        if (number < 0) throw new InvalidDataException($"No {kind} in this campaign's art/critters/critters.lst.");
         var fid = 0x01000000u | (uint)number;
         var placed = new Fallout1NativeMapObject(0, 0, "", 0, 20100, 0, 0, 0, 1, fid, 0, 0, 0, uint.MaxValue, 0, 0, [], 0, new(0, 1, null, fid, null, null), []);
         var made = Creature($"art/critters/{kind}aa.frm", art, placed, ClassicWorldPreview.ReadPolicy());
@@ -194,7 +195,8 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
     internal Node3D? OwnWeapon(string name)
     {
         var (path, turn) = ClassicHeldItem.Lay(name);
-        if (OwnStation(path) is not { } model) return null;
+        var model = path.StartsWith("res://assets/", StringComparison.Ordinal) ? OwnModel(path) : OwnStation(path);
+        if (model is null) return null;
         var held = new Node3D { Name = "OwnWeapon" };
         model.Basis = turn;
         held.AddChild(model);

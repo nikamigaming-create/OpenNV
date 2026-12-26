@@ -18,7 +18,6 @@ namespace OpenNV.Runtime.Tools;
 /// </summary>
 public sealed partial class TacticsLooksAudit : Node3D
 {
-    private const float Apart = 1.9f, Behind = 3.2f;
     private const double Moment = 1 / 30.0;
 
     private readonly Vector3 _facing = new Vector3(.55f, 0, 1).Normalized();
@@ -69,21 +68,21 @@ public sealed partial class TacticsLooksAudit : Node3D
         var stage = new Node3D();
         AddChild(stage);
         var bodies = new List<ITacticsBody>();
+        var models = new List<(Node3D Stand, int Pair, bool Back)>();
         for (var number = 0; number < everybody.Length; number++)
         {
-            var place = Vector3.Right * (number - (everybody.Length - 1) / 2f) * Apart;
             foreach (var (body, back) in Pair(everybody[number]))
             {
-                var stand = new Node3D { Position = place + Vector3.Forward * (back ? Behind : 0) };
+                var stand = new Node3D();
+                models.Add((stand, number, back));
                 stage.AddChild(stand);
                 stand.AddChild(body);
                 if (body is ITacticsBody somebody) bodies.Add(somebody);
                 else if (!back) body.Basis = Basis.LookingAt(_facing);
             }
         }
-        var across = Math.Max(3.4f, everybody.Length * Apart);
-        _camera.Position = new(0, across * .75f + 1, across * 1.25f + 1);
-        _camera.LookAt(new(0, .9f, -Behind / 2));
+        _camera.Position = new(0, 5, 9);
+        _camera.LookAt(Vector3.Zero);
         var last = ("stand", 0d);
         foreach (var step in steps) last = Do(bodies, step);
         // The painted ones are unpacked meanwhile.
@@ -92,10 +91,61 @@ public sealed partial class TacticsLooksAudit : Node3D
             Show(bodies, last, 0);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
-        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        Frame(models, everybody);
+        for (var picture = 0; picture < 3; picture++)
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         using var image = GetViewport().GetTexture().GetImage();
         if (image.SaveJpg(Path.Combine(folder, name + ".jpg"), .9f) != Error.Ok) throw new IOException("The picture could not be written.");
         stage.Free();
+    }
+
+    // Fit both the posed skins and the source pictures. A six-legged machine needs more room than a rifleman.
+    private void Frame(List<(Node3D Stand, int Pair, bool Back)> models, string[] names)
+    {
+        var extent = models.Select(item => ClassicSceneryPlacement.Extent(item.Stand)).ToArray();
+        var width = new float[names.Length];
+        for (var index = 0; index < models.Count; index++)
+        {
+            var (_, pair, back) = models[index];
+            if (extent[index] is not { } bounds)
+            {
+                if (!back) throw new InvalidDataException($"No model for {names[pair]}.");
+                GD.Print($"TACTICS_LOOKS_UNPAINTED {names[pair]}");
+                continue;
+            }
+            width[pair] = Math.Max(width[pair], bounds.Size.X);
+        }
+        var gap = Math.Max(.22f, width.Max() * .08f);
+        var view = _camera.Basis.Transposed();
+        var highest = 0f;
+        var corners = new List<Vector3>();
+        for (var row = 0; row < 2; row++)
+        {
+            var back = row == 1;
+            var behind = back ? (highest + gap) / -view.Z.Y : 0;
+            for (var index = 0; index < models.Count; index++)
+            {
+                var (stand, pair, painted) = models[index];
+                if (painted != back || extent[index] is not { } bounds) continue;
+                var x = width.Take(pair).Sum() + gap * pair + width[pair] * .5f;
+                stand.Position = new(x - bounds.GetCenter().X, 0, -behind - bounds.End.Z);
+                for (var corner = 0; corner < 8; corner++)
+                {
+                    var projected = view * (bounds.GetEndpoint(corner) + stand.Position);
+                    if (!back) highest = Math.Max(highest, projected.Y);
+                    corners.Add(projected);
+                }
+            }
+        }
+        var middle = corners.Aggregate(new Aabb(corners[0], Vector3.Zero), (box, point) => box.Expand(point)).GetCenter();
+        var angle = MathF.Tan(Mathf.DegToRad(_camera.Fov * .5f));
+        var aspect = GetViewport().GetVisibleRect().Size.Aspect();
+        var distance = corners.Select(point => point - middle)
+            .Max(d => d.Z + 1.08f * Math.Max(Math.Abs(d.X) / aspect, Math.Abs(d.Y)) / angle);
+        var eye = _camera.Basis * (middle + Vector3.Back * distance);
+        var centre = _camera.Basis * middle;
+        foreach (var (stand, _, _) in models) stand.Position -= new Vector3(centre.X, 0, centre.Z);
+        _camera.Position = eye - new Vector3(centre.X, 0, centre.Z);
     }
 
     /// <summary>The body somebody has now, and the painted one.</summary>
@@ -127,7 +177,7 @@ public sealed partial class TacticsLooksAudit : Node3D
     {
         const int Beginning = 1 << 17;
         var motions = TacticsMotions.Of(TacticsSprite.ReadBeginning(new(_install.ReadBeginning(sprite, Beginning), sprite)));
-        return new(motions, _painter, new(sprite, colours), "", 0, _ => sprite);
+        return new(motions, _painter, new(sprite, colours), null, 0, _ => sprite);
     }
 
     private (string What, double Share) Do(List<ITacticsBody> bodies, string step)

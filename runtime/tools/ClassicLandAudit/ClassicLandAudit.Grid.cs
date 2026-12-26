@@ -78,7 +78,10 @@ public sealed partial class ClassicLandAudit
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         var toSquare = square.Stands(country.Position).AffineInverse();
         var shapes = new LandShapes();
-        LandThing[] things = [.. LandThings.Grown(country, square), .. LandThings.Built(country, towns)];
+        // Keep a multipart structure together whenever any part can touch the scan.
+        var built = LandThings.Built(country, towns).Where(thing =>
+            thing.Pieces.Any(piece => LandGround.Reaches(square.Metres, toSquare * piece.At, piece.Mesh)));
+        LandThing[] things = [.. LandThings.Grown(country, square), .. built];
         var ground = new LandGround(square.Metres, toSquare, LandThings.Ground(country, towns), shapes);
         return (ground, [.. ground.Faults(), .. LandStance.Faults(things, ground, square.Metres, toSquare, shapes), .. LandWalls.Faults(things, ground, square.Metres, toSquare, shapes)]);
     }

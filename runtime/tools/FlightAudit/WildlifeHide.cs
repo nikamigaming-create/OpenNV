@@ -29,6 +29,7 @@ internal sealed class WildlifeHide(Func<Vector3, float> floor, Func<Vector3, Vec
     private const int Ways = 24;
     private const float RoundTheLens = 1.3f;
     private static readonly float[] Heights = [1.1f, 1.8f, 2.9f];
+    private static readonly float[] Raised = [1.8f, 2.9f, 4.4f, 6.5f, 9f];
     private static readonly float[] Distances = [10, 15, 22, 32];
 
     /// <param name="Clear">The share of the time in which nothing hides what is watched.</param>
@@ -40,7 +41,9 @@ internal sealed class WildlifeHide(Func<Vector3, float> floor, Func<Vector3, Vec
     /// <param name="screens">What grows round there.</param>
     /// <param name="room">How far off to keep: one for something as tall as a dog, more for bigger ones.</param>
     /// <param name="last">Where the camera stood before, if it was at the same animal. It should look quite different now.</param>
-    internal Place? Find(Vector3[] first, Vector3[] second, float seconds, WildlifeScreen[] screens, float room, Vector3? last = null)
+    /// <param name="portrait">The second path follows the head. Prefer a three-quarter view and keep both flanks in sight.</param>
+    /// <param name="elevation">Preferred angle above the animal in degrees. Small animals are often below grass height.</param>
+    internal Place? Find(Vector3[] first, Vector3[] second, float seconds, WildlifeScreen[] screens, float room, Vector3? last = null, bool portrait = false, float elevation = 0)
     {
         var middle = first.Aggregate(Vector3.Zero, (sum, at) => sum + at) / first.Length;
         var spread = first.Max(at => at.DistanceTo(middle));
@@ -52,14 +55,30 @@ internal sealed class WildlifeHide(Func<Vector3, float> floor, Func<Vector3, Vec
                 var angle = way * MathF.Tau / Ways;
                 var foot = middle + new Vector3(MathF.Sin(angle), 0, MathF.Cos(angle)) * (distance * room + spread * .7f);
                 foot.Y = floor(foot);
-                foreach (var height in Heights)
+                foreach (var height in elevation > 0 ? Raised : Heights)
                 {
                     var eye = foot + Vector3.Up * height;
                     if (first.Min(at => at.DistanceTo(eye)) < distance * room * .45f) continue;
-                    var most = 10 + Light(eye, middle) - Hurry(eye, first, seconds) - height * .25f - distance * .02f - Alike(eye, middle, last);
+                    var angleAbove = Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp((eye - middle).Normalized().Y, -1, 1)));
+                    var angleCost = elevation > 0 ? .105f * Math.Abs(angleAbove - elevation) : height * .25f;
+                    var most = 10 + Light(eye, middle) - Hurry(eye, first, seconds) - angleCost - distance * .02f - Alike(eye, middle, last);
+                    if (portrait)
+                    {
+                        var direction = ((eye - middle) with { Y = 0 }).Normalized();
+                        var alignment = first.Zip(second, (body, head) => direction.Dot((head - body).Normalized())).Average();
+                        if (alignment < .42f) continue;
+                        most -= 6 * Math.Abs(alignment - .876f);
+                    }
                     if (best is not null && most <= best.Good) continue;
                     if (near.Any(screen => screen.Holds(eye, RoundTheLens))) continue;
                     var clear = Seen(eye, first, near) * .75f + Seen(eye, second, near) * .25f;
+                    if (portrait)
+                    {
+                        var flank = (eye - middle).Cross(Vector3.Up).Normalized() * (room * .28f);
+                        var lower = Vector3.Down * (room * .16f);
+                        clear = Math.Min(clear, second.Average(at =>
+                            Sees(eye, at + lower - flank, near) && Sees(eye, at + lower + flank, near) ? 1f : 0f));
+                    }
                     var good = most - 10 + clear * 10;
                     if (best is not null && good <= best.Good || !free(eye)) continue;
                     best = new(eye, clear, good);

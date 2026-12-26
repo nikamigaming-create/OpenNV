@@ -15,9 +15,50 @@ internal sealed partial class ClassicCreatureBody
     /// <summary>The habits it has clips for.</summary>
     internal IEnumerable<int> Habits => _actions.Keys.Where(state => state >= FirstHabit).Order();
 
+    private Transform3D[] PoseNow() => [.. Enumerable.Range(0, _skeleton.Node.GetBoneCount()).Select(bone => _skeleton.Node.GetBonePose(bone))];
+
+    private void Restore(Transform3D[] pose)
+    {
+        for (var bone = 0; bone < pose.Length; bone++) _skeleton.Node.SetBonePose(bone, pose[bone]);
+    }
+
+    // A knockdown has a recovery. For a fatal blow keep the descent and stop when the body is lowest.
+    // Use the animated skeleton, since different species and sequences recover at different times.
+    private (float Standing, float Fallen) Knockdown()
+    {
+        const int samples = 32;
+        var sequence = _animation.Sequence;
+        var heights = new float[samples + 1];
+        try
+        {
+            for (var step = 0; step <= samples; step++)
+            {
+                var fraction = step / (float)samples;
+                _animation.ApplySourceTime(Mathf.Lerp(sequence.StartTime, sequence.StopTime, fraction));
+                var height = 0f;
+                for (var bone = 0; bone < _skeleton.Node.GetBoneCount(); bone++)
+                    height += _skeleton.Node.GetBoneGlobalPose(bone).Origin.Y;
+                heights[step] = height;
+            }
+        }
+        finally
+        {
+            Restore(_restPose);
+            ClearRoot(sequence);
+        }
+        var lowest = heights.Min();
+        var highest = heights.Max();
+        if (!float.IsFinite(highest - lowest) || highest <= lowest)
+            throw new InvalidDataException($"No fall in knockdown clip {sequence.Name}.");
+        // Some files begin on the ground and contain only the recovery. Follow those keys backwards.
+        var standing = heights[0] >= lowest + .8f * (highest - lowest) ? 0 :
+            heights[^1] >= lowest + .8f * (highest - lowest) ? samples : Array.IndexOf(heights, highest);
+        return (standing / (float)samples, Array.IndexOf(heights, lowest) / (float)samples);
+    }
+
     private void RememberPose(int next)
     {
-        _before = [.. Enumerable.Range(0, _skeleton.Node.GetBoneCount()).Select(bone => _skeleton.Node.GetBonePose(bone))];
+        _before = PoseNow();
         _merges = next is LiesLeft or LiesRight ? SecondsToFall : SecondsToMerge;
         _merging = _merges;
     }
@@ -26,7 +67,7 @@ internal sealed partial class ClassicCreatureBody
     private void ForgetMerged()
     {
         if (_before.Length == 0) return;
-        _skeleton.ResetSourceBonePoses();
+        Restore(_restPose);
         ClearRoot(_animation.Sequence);
         if (_merging <= 0) _before = [];
     }

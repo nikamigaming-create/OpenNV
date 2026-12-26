@@ -262,7 +262,8 @@ internal sealed partial class ClassicCountryLand : Node3D
         // The same cracks as a share of darkness, gone once they are finer than the dots of the screen.
         float cracks(vec2 metres, float wide, float gap, mat2 steps) {
             float dot_wide = length(steps[0]) + length(steps[1]);
-            return (1. - smoothstep(gap * .4, gap + dot_wide * .7, cracked(metres / wide) * wide)) * smoothstep(wide * .5, wide * .16, dot_wide);
+            if (dot_wide >= wide * .5) return 0.;
+            return (1. - smoothstep(gap * .4, gap + dot_wide * .7, cracked(metres / wide) * wide)) * (1. - smoothstep(wide * .16, wide * .5, dot_wide));
         }
 
         void land_look(vec2 at, float high, vec3 up, float away, out vec3 ground, out vec3 relief) {
@@ -308,7 +309,12 @@ internal sealed partial class ClassicCountryLand : Node3D
             vec2 cover = texture(covers, where).rg * (1. - smoothstep(0., 24., past)); cover *= mix(vec2(1.), smoothstep(vec2(.2), vec2(.75), cover + (fine - .5) * .6), step(cover, vec2(.98)));
             if (cover.r > .003) {
                 vec3 crust = mix(bare, vec3(dot(bare, vec3(.3, .59, .11))), .55) * vec3(1.62, 1.52, 1.33) * mix(.84, 1.12, patches) * mix(vec3(1.), tint, .2);
-                float split = max(cracks(metres + (fine - .5) * .8, 5.5, .07, steps) * .7, cracks(metres * 1.02 + 40., .46, .022, steps)); crust *= 1. - .62 * split;
+                // Ridges in the silt deflect the faults. The thinnest plates crumble into the surrounding soil.
+                vec2 fault = metres + (vec2(fine, field(metres * .25 + 19.)) - .5) * .81;
+                fault += (vec2(silt, grain(metres * 2.3 + 13.)) - .5) * .054;
+                float split = cracks(fault, 1.85, .032, steps) * .72;
+                split = max(split, cracks(fault * 1.02 + 40., .39, .013, steps) * smoothstep(.18, .62, fine));
+                crust *= 1. - .48 * split;
                 ground = mix(ground, crust, cover.r); relief = mix(relief, vec3(.5, .5, 1.), cover.r * .7);
             }
             if (cover.g > .003) {

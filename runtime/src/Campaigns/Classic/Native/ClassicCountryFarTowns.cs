@@ -63,7 +63,7 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
     private sealed record Wreck(string Picture, Fallout1NativeFrmFrame Frame, int Turn, int Pid, Vector3 At);
 
     /// <summary>One town laid out: its corners, where on the sheet each takes its paint, how much open ground lies beside each and whether it is paved, the sheet itself, and its roofs.</summary>
-    private sealed record Form(Vector3[] At, Vector3[] Out, Vector2[] Paint, Color[] Sand, int[] Order, Image Sheet, Roof[] Roofs, Wreck[] Wrecks, ClassicLandmark? Landmark);
+    private sealed record Form(Vector3[] At, Vector3[] Out, Vector2[] Paint, Color[] Sand, int[] Order, Image Sheet, Roof[] Roofs, Wreck[] Wrecks, ClassicLandmark[] Landmarks);
 
     /// <summary>What the pictures of the floors are, by their numbers: laid by somebody, meant for a room, or the depth of a gorge.</summary>
     private sealed record Floors(bool[] Paved, bool[] Indoors, bool[] Painted, bool[] Deep)
@@ -141,7 +141,7 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
             AddChild(drawn);
             Furnish(drawn, shape.Roofs, ClassicRooftops.For(assets));
             foreach (var wreck in shape.Wrecks) Raise(drawn, wreck, assets, policy, catalog.Campaign);
-            if (shape.Landmark is { } landmark) drawn.AddChild(landmark.Raise(assets, ClassicWorldPreview.PresentationLayer));
+            foreach (var landmark in shape.Landmarks) drawn.AddChild(landmark.Raise(assets, ClassicWorldPreview.PresentationLayer));
             _towns.Add(place, new() { Drawn = drawn, Surface = surface });
         }
     }
@@ -224,7 +224,7 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
         var level = catalog.Load(place.Ways[0].MapPath);
         var elevation = place.Ways[0].Elevation is >= 0 and var chosen ? chosen : level.Map.EnteringElevation;
         var tiles = level.Map.Elevations[elevation];
-        var landmark = ClassicLandmark.Of(level.Map.Name, elevation);
+        var landmarks = ClassicLandmark.Of(tiles, names, catalog.Campaign);
         List<Vector3> at = [], away = [];
         List<Vector2> paint = [];
         List<Color> sand = [];
@@ -281,7 +281,7 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
         Ground();
         Roofs();
         var drawn = sheet.Close(out var size);
-        return new([.. at], [.. away], [.. paint.Select(spot => spot / size)], [.. sand], [.. order], drawn, [.. covers], [.. wrecks], landmark);
+        return new([.. at], [.. away], [.. paint.Select(spot => spot / size)], [.. sand], [.. order], drawn, [.. covers], [.. wrecks], [.. landmarks.Values.Distinct()]);
 
         // What an object is painted as, if its picture is there at all.
         string? Picture(uint fid)
@@ -328,7 +328,7 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
             for (var index = 0; index < tiles.Length; index++)
             {
                 var id = (int)((tiles[index] >> 16) & 0xfff);
-                if (id == 1 || id >= names.Count || landmark?.Covers(names[id]) == true) continue;
+                if (id == 1 || id >= names.Count || landmarks.ContainsKey(index)) continue;
                 if (!tops.TryGetValue(id, out var top)) tops.Add(id, top = Straight("art/tiles/" + names[id]) is { } image ? sheet.Take(image) : -1);
                 if (top >= 0) roofs.Add(index, top);
             }

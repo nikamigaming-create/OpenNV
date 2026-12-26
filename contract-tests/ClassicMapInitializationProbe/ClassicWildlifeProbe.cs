@@ -12,11 +12,39 @@ internal static class ClassicWildlifeProbe
 
     internal static void Run()
     {
+        Obstacles();
         HuntsAndRests();
         StaysOffClosedGround();
         KeepsOutOfTheWay();
         LivesTheSameEveryTime();
         Console.WriteLine("OPENNV_CLASSIC_WILDLIFE_PASS hunts=true dead=true escapes=true closedGround=true passerBy=true sameSettlers=true fixture=true bodies=false");
+    }
+
+    private static void Obstacles()
+    {
+        var obstacles = new ClassicPlantObstacles();
+        var random = new Random(2161);
+        Vector2 Spot() => new(random.NextSingle() * 120 - 60, random.NextSingle() * 120 - 60);
+        ClassicCountryPlant[] plants = [.. Enumerable.Range(0, 450).Select(_ => new ClassicCountryPlant(default, Spot(), random.NextSingle() * 9))];
+        obstacles.Add(plants);
+        Check(plants);
+        obstacles.Remove(plants.AsSpan(0, 200));
+        Check(plants[200..]);
+        obstacles.Remove(plants.AsSpan(200));
+        obstacles.Add([new(default, new(6, 0), 2), new(default, new(6, 0), 2)]);
+        obstacles.Remove([new(default, new(6, 0), 2)]);
+        Expect(obstacles.Blocks(new(5.01f, 0), 1) && !obstacles.Blocks(new(5, 0), 1), "A closed bucket edge or a duplicate changed contact.");
+
+        void Check(ClassicCountryPlant[] visible)
+        {
+            for (var trial = 0; trial < 4000; trial++)
+            {
+                var at = Spot();
+                var girth = random.NextSingle() * 3;
+                var expected = visible.Any(plant => plant.At.DistanceTo(at) * ClassicCountryMap.Metres < plant.Solid + girth);
+                Expect(obstacles.Blocks(at, girth) == expected, "The country and its collision index disagree.");
+            }
+        }
     }
 
     // Every other square belongs to hunters, the rest to their prey.
@@ -38,8 +66,20 @@ internal static class ClassicWildlifeProbe
         var life = Plain();
         var fallen = new Dictionary<ClassicAnimal, Vector2>();
         var (moving, all) = (0, 0);
+        var frame = 0;
         Live(life, 1200, () =>
         {
+            if (frame++ % 6 == 0)
+            {
+                var bodies = life.Awake.ToArray();
+                for (var i = 0; i < bodies.Length; i++)
+                    for (var j = 0; j < i; j++)
+                    {
+                        var gap = bodies[i].At.DistanceTo(bodies[j].At) - bodies[i].Record.Kind.Girth - bodies[j].Record.Kind.Girth;
+                        if (gap < -.002f)
+                            throw new InvalidOperationException($"Animals crossed by {-gap:f3} m in frame {frame}: {bodies[i].Deed} and {bodies[j].Deed}.");
+                    }
+            }
             foreach (var animal in life.Awake)
             {
                 all++;
@@ -57,6 +97,7 @@ internal static class ClassicWildlifeProbe
         });
         Expect(life.Kills > 0, "Nobody ever caught anything.");
         Expect(life.Kills == fallen.Count, "The kills were not counted.");
+        Expect(fallen.Keys.All(animal => animal.KilledBy is { } hunter && hunter.Record == Hunter && hunter.Pack != animal.Pack), "A kill was not attributed to the hunter that struck the blow.");
         Expect(life.Awake.Any(animal => animal is { Alive: true, Record.Kind.Timid: true }), "Not one of the prey got away.");
         Expect(moving < all * .6, "They never rest.");
     }

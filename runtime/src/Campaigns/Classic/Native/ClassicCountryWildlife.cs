@@ -112,6 +112,24 @@ internal sealed partial class ClassicCountryWildlife : Node3D
         }
     }
 
+    /// <summary>Wait for all animals in view before a survey, without advancing the clock or the simulation.</summary>
+    internal void Finish()
+    {
+        ShowAll(0);
+        while (_making is { } work)
+        {
+            // Building a body can issue render requests that only the main thread can service.
+            while (!work.IsCompleted)
+            {
+                RenderingServer.ForceSync();
+                Thread.Yield();
+            }
+            TakeNew();
+        }
+        var absent = Life.Awake.Where(animal => !_bodies.ContainsKey(animal)).Select(animal => animal.Record.Kind.Art).Distinct().ToArray();
+        if (absent.Length > 0) throw new InvalidDataException($"No body for {string.Join(", ", absent)}.");
+    }
+
     private void PutBack(ClassicAnimal animal)
     {
         _bodies.Remove(animal, out var body);
@@ -197,7 +215,7 @@ internal sealed partial class ClassicCountryWildlife : Node3D
             ClassicDeed.Run => (Walking, Pace(Walking)),
             ClassicDeed.Browse when body.Clips.ContainsKey(Browsing) => (Browsing, Again(Browsing)),
             ClassicDeed.Habit when Habit() is { } habit && animal.Since < body.Clips[habit].Seconds => (habit, Once(habit)),
-            ClassicDeed.Bite => (Biting, Once(Biting)),
+            ClassicDeed.Bite or ClassicDeed.Feed => (Biting, Once(Biting)),
             ClassicDeed.Hurt => (Hurt, Once(Hurt)),
             ClassicDeed.Fall when body.Clips.ContainsKey(GoingDown) => (GoingDown, Down()),
             ClassicDeed.Lie when body.Clips.ContainsKey(GoingDown) => (GoingDown, 1),

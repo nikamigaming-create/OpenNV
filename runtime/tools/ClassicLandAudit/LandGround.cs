@@ -34,10 +34,22 @@ internal sealed class LandGround
         Array.Fill(_heights, float.NaN);
         foreach (var piece in ground)
         {
-            var corners = shapes.Corners(piece.Mesh);
             var at = toSquare * piece.At;
+            if (!Reaches(metres, at, piece.Mesh)) continue;
+            var corners = shapes.Corners(piece.Mesh);
             for (var corner = 0; corner + 2 < corners.Length; corner += 3) Meet(at * corners[corner], at * corners[corner + 1], at * corners[corner + 2]);
         }
+    }
+
+    // A square used to read back and rasterise every terrain tile and piece of every site, even
+    // kilometres beyond its last ray. Test the transformed box before requesting the triangles.
+    // Include the entire scan margin and an extra metre for rounded sample points and edge hits.
+    internal static bool Reaches(Vector2 metres, Transform3D at, Mesh mesh)
+    {
+        const float extra = Margin + 1;
+        var box = at * mesh.GetAabb();
+        return box.End.X >= -extra && box.Position.X <= metres.X + extra &&
+            box.End.Z >= -extra && box.Position.Z <= metres.Y + extra;
     }
 
     /// <summary>The highest ground of the square, and its height on the whole.</summary>

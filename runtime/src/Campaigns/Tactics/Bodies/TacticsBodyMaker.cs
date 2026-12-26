@@ -72,20 +72,30 @@ internal sealed class TacticsBodyMaker : IDisposable
 
     private TacticsBody Make(TacticsActor actor, string sprite, TacticsWho who)
     {
-        if (!_install.Has(sprite)) return new TacticsStillBody(TacticsMotions.None, new Node3D(), TacticsThings.Absent(sprite));
+        if (!_install.Has(sprite))
+        {
+            var absent = TacticsThings.Absent(sprite);
+            if (_looks.SealedSuit(actor.Hands.Armour?.Placed.Sprite, who.Female) is not { } suit || !_install.Has(SpriteFile(suit)))
+                return new TacticsStillBody(TacticsMotions.None, new Node3D(), absent);
+            StillMissing.Add(absent);
+            sprite = SpriteFile(suit);
+        }
         var motions = MotionsOf(sprite);
         switch (_looks.Of(sprite))
         {
             case TacticsPeopleLook when _assets is not null:
+            case TacticsRigLook { Rig: TacticsRig.Suit } when _assets is not null:
                 return Person(actor, sprite, who, motions);
             case TacticsBeastLook look when _assets is not null:
                 return new TacticsBeastBody(motions, _looks, look, _assets, who.Number);
             case TacticsThingLook look when _things.Model(look.Model) is { } model:
                 return new TacticsStillBody(motions, model);
-            case TacticsMissingLook { Model: { } path, Worn: false } when TacticsThings.IsThere(path):
-                return new TacticsMachineBody(motions, _things.Model(path)!, who.Number);
-            case TacticsMissingLook { Model: { } path, Worn: true } when _assets is not null && TacticsThings.IsThere(path):
-                return new TacticsHumanBody(motions, _hands!, _ => Machine(path, who), armour: null, FallsForward(who));
+            case TacticsRigLook look when !TacticsThings.IsThere(look.Model):
+                throw new FileNotFoundException($"Missing Tactics rig for {sprite}.", look.Model);
+            case TacticsRigLook { Rig: TacticsRig.Humanoid } look when _assets is not null:
+                return new TacticsHumanBody(motions, _hands!, _ => Sculpted(look, who), armour: null, FallsForward(who));
+            case TacticsRigLook look when look.Rig is not (TacticsRig.Humanoid or TacticsRig.Suit):
+                return new TacticsMachineBody(motions, _things.Model(look.Model)!, who.Number, look);
             case TacticsMissingLook look:
                 return Painted(actor, sprite, who, motions, look.What);
             case null:
@@ -119,7 +129,9 @@ internal sealed class TacticsBodyMaker : IDisposable
         ClassicPlayerBody? Dress(string? worn)
         {
             var (dressed, row) = _looks.Dressed(sprite, armour, worn, who.Female);
-            if (_looks.Of(dressed) is not TacticsPeopleLook look) return null;
+            var clothing = _looks.Of(dressed);
+            if (clothing is TacticsRigLook { Rig: TacticsRig.Suit } suit) return Sculpted(suit, who);
+            if (clothing is not TacticsPeopleLook look) return null;
             var binding = BindingOf(look, row, who);
             if (who.Known is { } known) return _assets!.Described(binding, who.Number, _hands!.Poses, crowd => Describe(known, crowd, binding, who.Female));
             var taken = others.ToHashSet();
@@ -146,10 +158,11 @@ internal sealed class TacticsBodyMaker : IDisposable
             Shoulders: Math.Clamp(known.Shoulders * binding.ShoulderWidth, ClassicHumanoidShape.Narrowest, ClassicHumanoidShape.BroadestShoulders), Waist: Math.Clamp(known.Waist * binding.WaistWidth, ClassicHumanoidShape.Narrowest, ClassicHumanoidShape.BroadestWaist));
     }
 
-    private ClassicPlayerBody Machine(string path, TacticsWho who)
+    private ClassicPlayerBody Sculpted(TacticsRigLook look, TacticsWho who)
     {
-        var binding = new ClassicHumanBinding([path], Female: false, Hidden, FaceDonor: 0, Remaining: "", VaryResidents: true);
-        return _assets!.Stranger(binding, who.Number, taken: [], _hands!.Poses, sculpture: _assets.OwnModel(path));
+        if (!TacticsThings.IsThere(look.Model)) throw new FileNotFoundException("Missing Tactics sculpture.", look.Model);
+        var binding = new ClassicHumanBinding([look.Model], Female: look.Rig == TacticsRig.Suit && who.Female, Hidden, FaceDonor: 0, Remaining: "", VaryResidents: true, Scale: look.Scale);
+        return _assets!.Stranger(binding, who.Number, taken: [], _hands!.Poses, sculpture: _assets.OwnModel(look.Model));
     }
 
     private static bool FallsForward(TacticsWho who) => who.Number % 3 == 0;

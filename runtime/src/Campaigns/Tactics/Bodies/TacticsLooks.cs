@@ -27,6 +27,13 @@ internal sealed class TacticsLooks
         Rows = rows;
         foreach (var row in rows.People) Know(row.Sprites, row);
         foreach (var row in rows.Beasts) Know(row.Sprites, row);
+        foreach (var row in rows.Rigs ?? throw new InvalidDataException("Tactics is missing its rig list."))
+        {
+            if (!row.Model.StartsWith("res://assets/tactics/", StringComparison.Ordinal) || !row.Model.EndsWith(".glb", StringComparison.Ordinal) ||
+                row.Model.Contains("..", StringComparison.Ordinal) || row.Sprites.Length == 0 || !Enum.IsDefined(row.Rig) || row.Scale <= 0 || !float.IsFinite(row.Scale))
+                throw new InvalidDataException($"Tactics rig {row.Model} is invalid.");
+            Know(row.Sprites, row);
+        }
         foreach (var row in rows.Things) Know(row.Sprites, row);
         foreach (var row in rows.Arms) Know(row.Sprites, row);
         foreach (var row in rows.Missing) Know(row.Sprites, row);
@@ -58,6 +65,7 @@ internal sealed class TacticsLooks
         null => null,
         TacticsOrigin origin => origin,
         TacticsMissingLook => TacticsOrigin.Missing,
+        TacticsRigLook => TacticsOrigin.Own,
         TacticsThingLook thing => OriginOfModel(thing.Model),
         TacticsArmsLook arms => OriginOfModel(arms.Model),
         // The bodies are those of the owned game, whatever they wear.
@@ -68,6 +76,7 @@ internal sealed class TacticsLooks
     {
         TacticsPeopleLook look => look.Remaining,
         TacticsBeastLook look => look.Remaining,
+        TacticsRigLook look => look.Remaining,
         TacticsThingLook look => look.Remaining,
         TacticsArmsLook look => look.Remaining,
         _ => null,
@@ -81,6 +90,14 @@ internal sealed class TacticsLooks
         if (has is null) return (had is not null && _armoured.Contains(sprite) ? female ? Rows.Unarmoured.Female : Rows.Unarmoured.Male : sprite, null);
         if (!_armours.TryGetValue(has, out var look)) return (sprite, null);
         return (has == had ? sprite : female ? look.Female ?? look.Male : look.Male, look);
+    }
+
+    /// <summary>A sealed suit has a whole body and its own motion table. An ordinary outfit still needs the wearer's body.</summary>
+    internal string? SealedSuit(string? item, bool female)
+    {
+        if (item is null || !_armours.TryGetValue(Plain(item), out var worn)) return null;
+        var sprite = female ? worn.Female ?? worn.Male : worn.Male;
+        return Of(sprite) is TacticsRigLook { Rig: TacticsRig.Suit } ? sprite : null;
     }
 
     private static TacticsOrigin OriginOfModel(string model) => model.StartsWith(OwnedFolder, StringComparison.Ordinal) ? TacticsOrigin.OwnedGame : TacticsOrigin.Own;

@@ -30,7 +30,7 @@ internal static class OwnedLooks
         var uses = named.Where(use => Has(install, use.Sprite)).ToArray();
         var absent = named.Except(uses).ToArray();
         Console.WriteLine($"sprites the install does not have={absent.Select(use => use.Sprite).Distinct().Count()}, in missions: {string.Join(", ", absent.Where(use => use.Place is not null).Select(use => use.Sprite).Distinct())}");
-        TellAbsentPeople(content, install);
+        TellAbsentPeople(content, install, looks, likeness);
 
         var unknown = uses.Select(use => use.Sprite).Where(sprite => looks.OriginOf(sprite) is null).Distinct().Order(StringComparer.Ordinal).ToArray();
         if (unknown.Length > 0) throw new InvalidDataException($"Nobody has said what these look like: {string.Join(' ', unknown)}");
@@ -46,13 +46,19 @@ internal static class OwnedLooks
     private static bool Has(TacticsInstall install, string plain) => install.Has("sprites/" + plain);
 
     /// <summary>Whom the campaign can bring into play, though the game has no pictures of them.</summary>
-    private static void TellAbsentPeople(TacticsContent content, TacticsInstall install)
+    private static void TellAbsentPeople(TacticsContent content, TacticsInstall install, TacticsLooks looks, TacticsLikeness likeness)
     {
         var file = content.Campaign.File;
         var names = file.Forces.SelectMany(force => force.Members).Select(member => member.Entity).Concat(file.Characters).Where(install.Has).Distinct(StringComparer.OrdinalIgnoreCase)
             .Where(name => TacticsEntity.ReadFile(install.Read(name), name).Kind == "Actor").ToArray();
         var unseen = names.Where(name => !Has(install, PlainOf(content.Actor(name).Placed))).ToArray();
         Console.WriteLine($"people the campaign names={names.Length}, without a sprite in the install={unseen.Length} {string.Join(", ", unseen)}");
+        foreach (var name in unseen)
+        {
+            var actor = content.Actor(name);
+            var suit = looks.SealedSuit(actor.Hands.Armour?.Placed.Sprite, likeness.Of(actor).Female);
+            Console.WriteLine($"  {name}: missing {PlainOf(actor.Placed)}, equipped body={(suit is not null && Has(install, suit) ? suit : "unavailable")}");
+        }
     }
 
     private static void Tell(string where, TacticsLooks looks, IEnumerable<Use> uses)
@@ -98,10 +104,46 @@ internal static class OwnedLooks
         var models = Models(looks).Where(model => !model.StartsWith("meshes/", StringComparison.Ordinal)).Distinct().ToArray();
         var absent = models.Where(model => !File.Exists(OnDisk(root, model))).ToArray();
         if (absent.Length > 0) throw new FileNotFoundException($"We have no {string.Join(' ', absent)}.");
+        foreach (var rig in looks.Rows.Rigs) CheckRig(rig, OnDisk(root, rig.Model));
+        Console.WriteLine($"skinned rigs={looks.Rows.Rigs.Length} required clips={looks.Rows.Rigs.Sum(row => row.Movements.Length)}");
         Console.WriteLine($"models of ours={models.Length}");
     }
 
-    private static IEnumerable<string> Models(TacticsLooks looks) => looks.Rows.Things.Select(row => row.Model).Concat(looks.Rows.Arms.Select(row => row.Model));
+    // Inspect the exported scene before import. An empty transform with a convincing filename cannot pass as a rig.
+    private static void CheckRig(TacticsRigLook rig, string path)
+    {
+        using var file = File.OpenRead(path);
+        using var reader = new BinaryReader(file);
+        if (reader.ReadUInt32() != 0x46546C67 || reader.ReadUInt32() != 2 || reader.ReadUInt32() != file.Length)
+            throw new InvalidDataException($"{rig.Model} is not a complete binary glTF scene.");
+        var size = reader.ReadInt32();
+        if (reader.ReadUInt32() != 0x4E4F534A || size <= 0 || size > file.Length - file.Position)
+            throw new InvalidDataException($"{rig.Model} has no scene description.");
+        using var scene = JsonDocument.Parse(reader.ReadBytes(size));
+        var root = scene.RootElement;
+        var nodes = root.GetProperty("nodes");
+        var joints = root.GetProperty("skins").EnumerateArray().SelectMany(skin => skin.GetProperty("joints").EnumerateArray()).Select(joint => joint.GetInt32()).ToHashSet();
+        var bones = joints.Select(index => nodes[index].GetProperty("name").GetString()).ToHashSet(StringComparer.Ordinal);
+        if (joints.Count < 2 || !nodes.EnumerateArray().Any(node => node.TryGetProperty("mesh", out _) && node.TryGetProperty("skin", out _)))
+            throw new InvalidDataException($"{rig.Model} has no articulated body.");
+        if (rig.Muzzle && !nodes.EnumerateArray().Any(node => node.TryGetProperty("name", out var name) && name.ValueEquals("muzzle")))
+            throw new InvalidDataException($"{rig.Model} has no muzzle.");
+        if (rig.Rig is TacticsRig.Humanoid or TacticsRig.Suit)
+        {
+            foreach (var joint in new[] { "Bip01 Pelvis", "Bip01 Head", "Bip01 R Hand", "Bip01 L Hand", "Bip01 R Foot", "Bip01 L Foot" })
+                if (!bones.Contains(joint)) throw new InvalidDataException($"{rig.Model} has no {joint} for the owned animation skeleton.");
+            return;
+        }
+        var clips = root.GetProperty("animations").EnumerateArray().ToDictionary(clip => clip.GetProperty("name").GetString()!, StringComparer.Ordinal);
+        foreach (var name in rig.Movements)
+        {
+            if (!clips.TryGetValue(name, out var clip) || !clip.GetProperty("channels").EnumerateArray().Any(channel =>
+                    channel.GetProperty("target").TryGetProperty("node", out var target) && joints.Contains(target.GetInt32())))
+                throw new InvalidDataException($"{rig.Model} has no joint tracks for {name}.");
+        }
+    }
+
+    private static IEnumerable<string> Models(TacticsLooks looks) => looks.Rows.Things.Select(row => row.Model).Concat(looks.Rows.Arms.Select(row => row.Model)).Concat(looks.Rows.Rigs.Select(row => row.Model));
 
     private static string OnDisk(string root, string model)
     {

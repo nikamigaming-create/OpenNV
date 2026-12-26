@@ -15,7 +15,7 @@ internal sealed partial class ClassicRoofPresentation : Node3D
     private bool _enabled = true;
 
     internal void Build(uint[] tiles, IReadOnlyList<string> names, ClassicArtCache art,
-        ClassicBlockoutPolicy policy, ClassicOwnedWorldAssets? assets, bool[] covered, ClassicFinishedHall? hall = null, ClassicLandmark? landmark = null)
+        ClassicBlockoutPolicy policy, ClassicOwnedWorldAssets? assets, bool[] covered, ClassicFinishedHall? hall = null, string? campaign = null)
     {
         Name = "ClassicSourceRoofs";
         int Art(int index) => (int)((tiles[index] >> 16) & 0xfff);
@@ -28,6 +28,7 @@ internal sealed partial class ClassicRoofPresentation : Node3D
         var valid = Enumerable.Range(0, tiles.Length).Select(Art).Where(id => id != 1).Distinct()
             .Where(id => art.Frame(PathFor(id)).Frame.PaletteIndexes.Any(color => color != 0)).ToHashSet();
         var remaining = Enumerable.Range(0, tiles.Length).Where(index => valid.Contains(Art(index))).ToHashSet();
+        var landmarks = ClassicLandmark.Of(tiles, names, campaign);
         var finishes = assets is null ? null : new ClassicFinishes(assets, assets.Recipe.RoofFinishes);
         var originals = new Dictionary<int, ArrayMesh>();
         var dwellers = 0;
@@ -37,19 +38,24 @@ internal sealed partial class ClassicRoofPresentation : Node3D
             var group = new List<int>();
             var queue = new Queue<int>();
             var seed = remaining.First();
+            var landmark = landmarks.GetValueOrDefault(seed);
             remaining.Remove(seed);
             queue.Enqueue(seed);
+            if (landmark is not null)
+                foreach (var (tile, owner) in landmarks)
+                    if (owner == landmark && remaining.Remove(tile)) queue.Enqueue(tile);
             while (queue.TryDequeue(out var index))
             {
                 group.Add(index);
+                if (landmark is not null) continue;
                 foreach (var next in new[] { index - 100, index + 100, index % 100 == 0 ? -1 : index - 1, index % 100 == 99 ? -1 : index + 1 })
-                    if (remaining.Remove(next)) queue.Enqueue(next);
+                    if (!landmarks.ContainsKey(next) && remaining.Remove(next)) queue.Enqueue(next);
             }
             var building = new Node3D { Name = $"Roof_{seed}" };
             AddChild(building);
             _buildings.Add(building);
             foreach (var index in group) _byTile.Add(index, building);
-            if (assets is not null && landmark is not null && group.Any(index => landmark.Covers(PathFor(Art(index)))))
+            if (assets is not null && landmark is not null)
                 building.AddChild(landmark.Raise(assets, ClassicWorldPreview.ModelLayer));
             else if (assets is not null)
             {

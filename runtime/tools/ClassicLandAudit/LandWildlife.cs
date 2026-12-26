@@ -8,24 +8,83 @@ public sealed partial class ClassicLandAudit
 {
     // Metres. As far as this from the middle of a spot its animals are filmed.
     private const float FilmedLand = 190, FluentLand = 400;
-    private const int PicturesToSettle = 24, LongestWait = 1200;
+    private const int PicturesToSettle = 24;
+
+    // Find stretches of observable behaviour without recording frames or disturbing a pack.
+    private static void Prospect(ClassicCountry country, string asked)
+    {
+        var parts = asked.Split(':');
+        var seconds = float.Parse(parts[1], CultureInfo.InvariantCulture) * 60;
+        country.Wildlife.SetProcess(false);
+        country.Tumbleweeds.SetProcess(false);
+        var spots = parts[2].StartsWith("near=", StringComparison.Ordinal)
+            ? Neighbours(country, parts[2][5..])
+            : parts[2].Split(';');
+        foreach (var pair in spots)
+        {
+            var xy = pair.Split(',');
+            var spot = new Vector2(float.Parse(xy[0], CultureInfo.InvariantCulture), float.Parse(xy[1], CultureInfo.InvariantCulture));
+            country.Anchor(spot, Vector3.Zero);
+            country.Look(Vector3.Zero);
+            country.Finish();
+            var middle = ClassicCountryMap.Ground(spot);
+            var diary = new LandDiary(country.Wildlife.Another(), country.Tumbleweeds.Another(), middle, seconds, animal => animal.Record.Kind.Girth * 1.6f);
+            var seen = LandMoments.Of(diary).Where(moment => moment.Who[0].Way(moment.From).At.DistanceTo(middle) < FilmedLand);
+            GD.Print($"OPENNV_WILDLIFE_SCOUT {pair} animals={string.Join(',', diary.Animals.GroupBy(animal => animal.Record.Kind.Art).Select(group => $"{group.Key}*{group.Count()}"))} " +
+                string.Join(' ', seen.Select(moment => $"{moment.Kind}@{string.Join('+', moment.Who.Select(actor => actor.Kind).Distinct())}").Distinct()));
+        }
+    }
+
+    // Survey another instance of the same country. Look for nearby hunting grounds, then let each
+    // candidate play out from the beginning, exactly as it does in the camera run. No pack is moved.
+    private static string[] Neighbours(ClassicCountry country, string asked)
+    {
+        var kinds = asked.Split('+', StringSplitOptions.RemoveEmptyEntries);
+        if (kinds.Length < 2) throw new ArgumentException("Give a hunter and its prey, for example near=magcko+mascrp+mascp2.");
+        country.Finish();
+        var scouting = country.Wildlife.Another();
+        var homes = new HashSet<ClassicPack>();
+        var step = ClassicWildlife.Reach / (2 * ClassicCountryMap.Metres);
+        for (float y = 0; y < country.Map.Height + step; y += step)
+            for (float x = 0; x < country.Map.Width + step; x += step)
+            {
+                scouting.Advance(0, ClassicCountryMap.Ground(new(x, y)));
+                foreach (var animal in scouting.Awake) homes.Add(animal.Pack);
+            }
+        var hunters = homes.Where(pack => pack.Kind.Art == kinds[0]).ToArray();
+        var prey = homes.Where(pack => kinds.Skip(1).Contains(pack.Kind.Art)).ToArray();
+        var choices = (from hunter in hunters
+                       from pack in prey
+                       let distance = hunter.Home.DistanceTo(pack.Home)
+                       where distance < FilmedLand * 1.6f
+                       let at = ClassicCountryMap.Map((hunter.Home + pack.Home) * .5f).Round()
+                       orderby distance, at.Y, at.X
+                       select FormattableString.Invariant($"{at.X:0},{at.Y:0}")).Distinct().Take(20).ToArray();
+        GD.Print($"OPENNV_WILDLIFE_NEAR kinds={asked} packs={homes.Count} hunters={hunters.Length} prey={prey.Length} choices={string.Join(';', choices)}");
+        if (choices.Length == 0) throw new InvalidOperationException($"No neighbouring packs of {asked}.");
+        return choices;
+    }
 
     /// <summary>
     /// "wildlife:minutes:wishes:x,y;x,y" films the animals round spots of the map. At each it first lets a second country live the
     /// same minutes ahead of time, and then waits with a long lens where something will happen. Wishes, one shot each, with
     /// commas between: swoop, herd, drift, portrait, walk, flight, and chase, which is a hunt, its end and the meal.
-    /// Godot's own movie writer makes the film. The picture is black between two shots, so that they can be told apart.
+    /// A meal requires a visible kill and feeding on that same prey. An optional @art or @prey+predator
+    /// restricts a wish. Append :first to stop at the first spot with all wishes. Godot writes black between shots.
     /// </summary>
     private async Task Wildlife(ClassicCountry country, string asked, DirectionalLight3D sun)
     {
         var parts = asked.Split(':');
         var seconds = Number(parts[1]) * 60;
         var wishes = parts[2].Split(',');
+        var first = parts.Length == 5 && parts[4] == "first";
+        if (parts.Length != 4 && !first) throw new ArgumentException("Expected wildlife:minutes:wishes:spots[:first].");
         var camera = new Camera3D { Far = 9000 };
         AddChild(camera);
         camera.MakeCurrent();
         var curtain = Curtain();
         var lens = new WildlifeLens();
+        var recorded = 0;
         WildlifeLens.Prepare();
         country.Wildlife.SetProcess(false);
         country.Tumbleweeds.SetProcess(false);
@@ -33,8 +92,10 @@ public sealed partial class ClassicLandAudit
         {
             var at = spot.Split(',');
             await Film(new(Number(at[0]), Number(at[1])));
+            if (first && recorded != 0) break;
         }
-        GD.Print("OPENNV_CLASSIC_WILDLIFE_PASS");
+        if (recorded == 0) throw new InvalidOperationException("No requested wildlife shot was visible.");
+        GD.Print($"OPENNV_CLASSIC_WILDLIFE_PASS shots={recorded}");
 
         static float Number(string text) => float.Parse(text, CultureInfo.InvariantCulture);
 
@@ -49,7 +110,10 @@ public sealed partial class ClassicLandAudit
             var bushes = country.Tumbleweeds.Begin();
             life.Advance(0, middle);
             bushes.Advance(0, middle);
-            await Bodies(life);
+            country.Wildlife.Finish();
+            GD.Print($"OPENNV_WILDLIFE_BODIES {country.Wildlife.Shown.Count()} of {life.Awake.Count()}");
+            if (country.Wildlife.Shown.Count() != life.Awake.Count())
+                throw new InvalidOperationException("Not every animal has a body in the shot.");
             var heights = country.Wildlife.Shown.GroupBy(row => row.Animal.Record.Kind.Art).ToDictionary(kind => kind.Key, kind => ((ClassicCreatureBody)kind.First().Body).PresentationHeight);
             float Tall(ClassicAnimal animal) => heights.GetValueOrDefault(animal.Record.Kind.Art, animal.Record.Kind.Girth * 1.6f);
             clock.Restart();
@@ -78,6 +142,7 @@ public sealed partial class ClassicLandAudit
                 }
                 curtain.Visible = true;
                 await Frames(4);
+                recorded++;
             }
 
             void Pass()
@@ -115,17 +180,6 @@ public sealed partial class ClassicLandAudit
             }
         }
 
-        async Task Bodies(ClassicWildlife life)
-        {
-            var wanted = life.Awake.Count();
-            for (var wait = 0; wait < LongestWait && country.Wildlife.Shown.Count() < wanted; wait++)
-            {
-                country.Wildlife.ShowAll(0);
-                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            }
-            GD.Print($"OPENNV_WILDLIFE_BODIES {country.Wildlife.Shown.Count()} of {wanted}");
-        }
-
         async Task Frames(int count)
         {
             for (var frame = 0; frame < count; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -139,7 +193,15 @@ public sealed partial class ClassicLandAudit
             var used = new HashSet<object>();
             foreach (var wish in wishes)
             {
-                if (wish == "chase") Chase(); else if (Best(wish == "swoop" ? "herd" : wish, wish == "swoop", _ => true) is { } shot) Take(shot);
+                var before = taken.Count;
+                var parts = wish.Split('@', 2);
+                var kinds = parts.Length == 1 ? [] : parts[1].Split('+');
+                bool Match(LandMoment moment) => moment.Who.Length >= kinds.Length &&
+                    kinds.Select((kind, i) => moment.Who[i].Kind.Equals(kind, StringComparison.OrdinalIgnoreCase)).All(match => match);
+                if (parts[0] == "chase") Chase(Match);
+                else if (parts[0] == "meal") Meal(Match);
+                else if (Best(parts[0] == "swoop" ? "herd" : parts[0], parts[0] == "swoop", Match) is { } shot) Take(shot);
+                if (first && before == taken.Count) return [];
             }
             return [.. taken.OrderBy(shot => shot.Moment.From)];
 
@@ -150,12 +212,27 @@ public sealed partial class ClassicLandAudit
             }
 
             // The hunt, its end and the meal belong together.
-            void Chase()
+            void Chase(Func<LandMoment, bool> match)
             {
-                if (Best("kill", false, _ => true) is not { } kill) return;
+                if (Best("kill", false, match) is not { } kill) return;
                 Take(kill);
                 foreach (var part in new[] { "hunt", "feast" })
                     if (Best(part, false, moment => moment.Who[0].Key == kill.Moment.Who[0].Key) is { } shot) Take(shot);
+            }
+
+            // Try other observed kills if the first one was hidden or the pack never fed.
+            void Meal(Func<LandMoment, bool> match)
+            {
+                foreach (var victim in moments.Where(moment => moment.Kind == "feast" && match(moment))
+                    .OrderByDescending(moment => moment.Worth).Select(moment => moment.Who[0].Key).Distinct())
+                {
+                    if (Best("kill", false, moment => moment.Who[0].Key == victim && match(moment)) is not { } kill) continue;
+                    if (Best("feast", false, moment => moment.Who[0].Key == victim && moment.From >= kill.Moment.To - .01f) is not { } meal) continue;
+                    Take(kill);
+                    Take(meal);
+                    return;
+                }
+                GD.Print("OPENNV_WILDLIFE_NONE meal");
             }
 
             LandShot? Best(string kind, bool swoop, Func<LandMoment, bool> fits)
@@ -169,7 +246,14 @@ public sealed partial class ClassicLandAudit
                     if (moment.From < 1 || taken.Any(other => moment.From < other.Moment.To - .01f && other.Moment.From < moment.To - .01f)) continue;
                     var last = taken.FirstOrDefault(other => other.Moment.Who[0].Key == moment.Who[0].Key)?.Place.Eye;
                     var room = Math.Clamp(moment.Who[0].Tall, .7f, 2);
-                    if (hide.Find(moment, room, last) is not { Clear: > .8f } place || moment.Worth + place.Good <= most) continue;
+                    var view = hide.Find(moment, room, last);
+                    if (view is not { Clear: > .8f } place)
+                    {
+                        if (kind is "kill" or "feast")
+                            GD.Print($"OPENNV_WILDLIFE_BLOCKED {kind} at={moment.From:f1}s clear={view?.Clear ?? 0:f2}");
+                        continue;
+                    }
+                    if (moment.Worth + place.Good <= most) continue;
                     most = moment.Worth + place.Good;
                     best = new(moment, place, hide, country, swoop);
                 }

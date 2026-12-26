@@ -14,6 +14,8 @@ internal sealed class ClassicGesturing(ClassicGestureLibrary library, RuntimeNat
     private readonly Random _random = new();
     private readonly Dictionary<string, RuntimeNativeNifAnimation> _bound = new(StringComparer.Ordinal);
     private readonly bool[] _moves = Enumerable.Range(0, skeleton.Node.GetBoneCount()).Select(moves).ToArray();
+    private readonly bool[] _gaze = [.. Enumerable.Range(0, skeleton.Node.GetBoneCount()).Select(bone =>
+        skeleton.Node.GetBoneName(bone).ToString() is "Bip01 Neck" or "Bip01 Neck1" or "Bip01 Head")];
     private readonly Transform3D[] _under = new Transform3D[skeleton.Node.GetBoneCount()];
     private readonly Transform3D[] _shown = new Transform3D[skeleton.Node.GetBoneCount()];
     private Transform3D[]? _from;
@@ -103,6 +105,9 @@ internal sealed class ClassicGesturing(ClassicGestureLibrary library, RuntimeNat
         for (var bone = 0; bone < _under.Length; bone++)
         {
             var pose = _moves[bone] ? skeleton.Node.GetBonePose(bone) : _under[bone];
+            // The listener target already supplies the head turn, nods and shakes. Let the
+            // gesture contribute a little tilt without swinging the gaze off the listener.
+            if (_gaze[bone]) pose = _under[bone].InterpolateWith(pose, _lineLeft is null ? .26f : .48f);
             if (_from is not null) pose = _from[bone].InterpolateWith(pose, share);
             skeleton.Node.SetBonePose(bone, pose);
             _shown[bone] = pose;

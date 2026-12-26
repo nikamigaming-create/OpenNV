@@ -533,12 +533,6 @@
  "Missing": [
   {
    "Tiles": [
-    "wood_cactus"
-   ],
-   "What": "saguaro cacti"
-  },
-  {
-   "Tiles": [
     "barrelguts|object_wood_body_"
    ],
    "What": "bodies"
@@ -548,9 +542,85 @@
     "graffiti"
    ],
    "What": "graffiti"
+  },
+  {
+   "Tiles": [
+    "wood_cactus(?!_o[1-7]_)"
+   ],
+   "What": "unknown cactus variety"
   }
  ],
  "Things": [
+  {
+   "Tiles": [
+    "wood_cactus_o1_"
+   ],
+   "Models": [
+    "own:organ_pipe"
+   ],
+   "Fit": "Height",
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "wood_cactus_o2_"
+   ],
+   "Models": [
+    "own:barrel_cactus"
+   ],
+   "Fit": "Height",
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "wood_cactus_o3_"
+   ],
+   "Models": [
+    "own:saguaro"
+   ],
+   "Fit": "Height",
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "wood_cactus_o4_"
+   ],
+   "Models": [
+    "own:barrel_twins"
+   ],
+   "Fit": "Height",
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "wood_cactus_o5_"
+   ],
+   "Models": [
+    "own:barrel_flower"
+   ],
+   "Fit": "Height",
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "wood_cactus_o6_"
+   ],
+   "Models": [
+    "own:young_saguaro"
+   ],
+   "Fit": "Height",
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "wood_cactus_o7_"
+   ],
+   "Models": [
+    "own:small_saguaro"
+   ],
+   "Fit": "Height",
+   "Plant": true
+  },
   {
    "Tiles": [
     "gravel_farow"

@@ -68,7 +68,7 @@ has moved.
 | The large talking face in the view from above | Whoever speaks is seen alive behind the glass of the player's own Fallout interface, with lips, under one hard lamp from the side as in the originals. Photographed with ten people, not yet seen in play |
 | Fallout Tactics, read from its own install | All 116 missions, 29,957 tiles, 2.26 million placed pieces and 29,060 people and things read without a gap, and with them 1,331 triggers, 1,248 speeches, 1,537 entity files, the rules, texts, world map, sounds and films. What nobody understands yet is named by `FalloutTacticsProbe`. The world map was laid out in the wrong order until 26 December 2026; its squares now fit their neighbours. The shared export has all of it as `missions` |
 | Fallout Tactics, played by the rules without a screen | The first mission is won from the opening orders to the debriefing by ordinary orders, three times out of three: walking, keys, doors, medicine, speech, fights and the triggers of the mission. After it the squad is in the bunker, takes on recruits, trades, saves, loads the same game back and arrives in the second mission. The second is not played yet. Turns, levels, patrols and meetings on the way are missing, and none of this has been seen on a screen |
-| Everybody in Fallout Tactics as a 3D body | Every person and creature of the missions has a row in `runtime/config/tactics-looks-v1.json`: a body of ours, of the owned later games, or a place on the list of 117 looks that need a new model. `FalloutTacticsProbe` goes through all of them, with the vehicles, things and entity files, and finds no unknown one. The robots are being modelled first. Not yet seen in the game |
+| Everybody in Fallout Tactics as a 3D body | The local asset set passes the skin and clip checks for 17 rigs and 77 required clips. Sixteen mission bodies have been inspected in Godot beside their original sprites. The tribal turret has no matching placed actor in that check. The owned mission survey still reports 42 missing sprites used 78 times. The entity files separately report 55 missing sprites used 73 times. Test actors in ordinary play as well as on the comparison stage |
 | Hex view panels of both later games | One plain worn bar each, laid out like the panels of Fallout and Fallout 2 and faced with sheet metal read from the installed game. Every key was clicked in both running games and does its work, except Use and V.A.T.S., which were clicked with nobody to use them on |
 | Every dialogue line of both later games, asked whether the engine would let it be said | 23,247 and 28,515, none refused; about 2,000 were. This does not show that somebody is there to say it |
 | Crime, karma and rewards, tried in both running games | Pass: stealing, picking pockets, being caught, experience for a kill, tallies. Karma for murder seen in New Vegas. Not yet tried: losing reputation when seen, a planted grenade, a challenge's reward in play. Warnings before an alarm and some amounts are our own |
@@ -96,7 +96,7 @@ Checked on 19 to 21 December, on source that has since moved, and due again:
 | Walking to people and things from each entrance | Fallout 1,399 reached and 88 not; Fallout 2 3,573 reached and 137 not |
 | Walk from one town to the next across the connected land, both games | Pass. Up to three towns within a kilometre stand on the horizon, built on another thread in 4 to 47 seconds each; putting one in place stops the game for at most a tenth of a second |
 | Fly over the connected land with the free camera (F8), both games | Pass from the first map to six other towns, once round each, and the player is still where they were left. |
-| Hand-made sites in the connected land | 189 (89 and 100), so that every square with dry land has one, but for one that is mostly water; every model named exists. About 30 were looked at in pictures, from one side each; not yet walked round in play or seen in a headset |
+| Hand-made sites in the connected land | The local recipes include 105 sites in Fallout and 142 in Fallout 2. Sixteen added Los Angeles city blocks still need a street and skyline review. Check object support, road edges and the approach to each settlement in ordinary play and in a headset |
 | Animals of the connected land | Packs live between the towns by the games' own tables. They graze, roam, hunt, flee, bite, die and feed, and a hunting pack attacks whoever comes too near. The rules pass a contract probe; bodies and the fight that follows are not yet seen in play |
 | Every kind of body in both later games | All 44 skeletons of New Vegas and 39 of Fallout 3 are built and fall apart or fall over when killed, in a sweep without a screen. Turrets can be destroyed, and the Anchorage tank and the Zeta battle drone, which could never appear before, were seen standing in the game. Their smoke is not shown |
 | The sound of the later games' world | Sounds of the country, the hum of rooms and the music of places, fights and deaths play from the games' own lists. Heard by day and night in Goodsprings, in Doc Mitchell's house, at the Gomorrah, in Springvale and in Megaton, by reading what was playing and not by ear. How often a passing sound comes is our own rule. Echo of rooms and the few bars now and then in the open country have not been heard yet |
@@ -144,12 +144,15 @@ lands only. People and creatures still come from records and encounters.
 
 ## The cast and the films of Fallout and Fallout 2
 
-**Partial.** The 32 supplied portrait sets have skinned Blender studies and
-five-angle views. These private studies stay on the owner's PC. Verified mesh
-weights do not establish likeness. The next check is each placed speaker in
-motion with the equipped outfit, the original line and its lighting. Keep the
-missing lip tracks visible in the speech audit. A speaker can use a recorded
-track on one line and the sound envelope on another.
+**Partial.** The 32 supplied portrait sets have skinned Blender studies,
+five-angle views and an initial in-engine portrait and wardrobe review.
+These private models stay on the owner's PC. The Master attaches at the fixed
+root. A rooted plant exercises idle and attack in the rig check. Compare each
+revised speaker in motion with the equipped outfit, original line and lighting.
+Facial proportions, hair, some collars and expression timing remain open.
+The owned speech audit distinguishes recorded lip tracks, missing tracks,
+narration and orphan tracks. Playback selects a recording or the sound
+envelope per line.
 
 Everybody with recorded lines, every companion and everybody who trades is a
 person of their own: one look and one voice on every map, under their real name.
@@ -184,11 +187,15 @@ Vegas. For Fallout, Fallout 2 and Tactics alike:
 
 Each land has a grid of 110 squares and each Tactics mission one of about 25 m
 squares. A square passes only when somebody who did not build it says so from its
-pictures. **Open** in all three. Fourteen selected views of Fallout's connected
-land rendered with altitude-dependent haze. The audit stalled at shutdown. The
-dry lake cracks are too regular from the air. Town paving, wall openings and
-the ground under furniture still require close inspection. The wildlife
-narration is recorded. Matching animal behaviour and the finished film remain open.
+pictures. **Open** in all three. Fourteen selected Fallout views and 42
+Fallout 2 views were inspected. The first Fallout audit stalled at shutdown.
+The survey renders five directions per square. Spatial filtering returned
+byte-identical findings for the first three Fallout squares. The first six
+include two Military Base wall openings and steep and stepped ground. Check
+the Hub roofs, overhead wire and bridge supports at street level. In Tactics
+the mission scenery survey reports 295 missing models and 9,595 placements
+without a rule. The wildlife narration and opening are recorded. The remaining
+film requires a visible hunt and feeding at the same carcass.
 
 ## Work order
 

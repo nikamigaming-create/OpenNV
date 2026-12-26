@@ -1,7 +1,8 @@
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 /// <summary>Height of the portrait relative to an ordinary face, offsets in metres and the camera angle from the listener, in degrees.</summary>
-internal sealed record ClassicFraming(float Scale = 1, float Right = 0, float Up = 0, float Yaw = 0);
+/// <param name="FaceHeight">For a fixed head, height of the neck joint above the base, independent of the hands' pose.</param>
+internal sealed record ClassicFraming(float Scale = 1, float Right = 0, float Up = 0, float Yaw = 0, float? FaceHeight = null);
 
 /// <summary>
 /// One of the lamps that light a portrait, as whoever looks at it sees them: At is so many metres to the right, up and

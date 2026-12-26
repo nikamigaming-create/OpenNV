@@ -25,6 +25,23 @@ internal sealed record TacticsBeastLook(string[] Sprites, string Folder, string[
 /// <summary>The clips by which a creature with hands holds a weapon and uses it.</summary>
 internal sealed record TacticsBeastHold(string Aim, string Attack, string? Reload = null);
 
+/// <summary>The rig determines which clips must be present. A humanoid follows the common NIF skeleton instead.</summary>
+internal enum TacticsRig { Humanoid, Mobile, Fixed, Retractable, Animal, Suit }
+
+/// <summary>A skinned model of ours made for the game. A muzzle is an actual bone or attachment on a ranged machine.</summary>
+internal sealed record TacticsRigLook(string[] Sprites, string Model, TacticsRig Rig, bool Muzzle = false, float Scale = 1, string? Remaining = null)
+{
+    internal string[] Movements => Rig switch
+    {
+        TacticsRig.Humanoid or TacticsRig.Suit => [],
+        TacticsRig.Mobile => ["idle", "walk", "turn", "attack", "hit", "death"],
+        TacticsRig.Fixed => ["idle", "turn", "attack", "hit", "death"],
+        TacticsRig.Retractable => ["idle", "turn", "attack", "hit", "death", "sink", "rise", "sunk"],
+        TacticsRig.Animal => ["idle", "walk", "run", "attack", "hit", "death"],
+        _ => throw new InvalidDataException($"Unsupported rig {Rig} on {Model}."),
+    };
+}
+
 /// <summary>How a model of another size is brought to the size of the painted thing.</summary>
 internal enum TacticsFit { None, Height, Box }
 
@@ -62,5 +79,5 @@ internal sealed record TacticsMissingLook(string[] Sprites, string What, float[]
 /// <param name="Moves">What everybody does the same way, whatever they hold.</param>
 /// <param name="Acts">What is done by a movement of the old games, with its number there.</param>
 /// <param name="Invisible">Marks that nobody but the makers of the missions saw.</param>
-internal sealed record TacticsLookRows(string Schema, TacticsPeopleLook[] People, TacticsArmourLook[] Armours, TacticsUnarmoured Unarmoured, TacticsBeastLook[] Beasts, TacticsThingLook[] Things, TacticsArmsLook[] Arms,
+internal sealed record TacticsLookRows(string Schema, TacticsPeopleLook[] People, TacticsArmourLook[] Armours, TacticsUnarmoured Unarmoured, TacticsBeastLook[] Beasts, TacticsRigLook[] Rigs, TacticsThingLook[] Things, TacticsArmsLook[] Arms,
     Dictionary<string, TacticsHoldLook> Holds, Dictionary<TacticsDeed, TacticsMove> Moves, Dictionary<TacticsDeed, int> Acts, Dictionary<string, TacticsPosture> Poses, TacticsMissingLook[] Missing, string[] Invisible);

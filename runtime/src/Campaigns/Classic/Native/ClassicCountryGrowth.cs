@@ -31,8 +31,7 @@ internal sealed partial class ClassicCountryGrowth : Node3D
 
     // Grass is gone at this many metres; each tuft goes at a distance of its own before that.
     internal const float GrassReach = 150;
-    // The farthest anything solid reaches from the spot it stands on, in metres.
-    private const float WidestSolid = 7;
+    private readonly ClassicPlantObstacles _obstacles = new();
     private const double MillisecondsAFrame = .5;
 
     private ClassicCountryMap _map = null!;
@@ -94,6 +93,7 @@ internal sealed partial class ClassicCountryGrowth : Node3D
             var near = Beds(stand, at - Vector2.One * reach, at + Vector2.One * reach).Where(bed => at.DistanceTo(at.Clamp((Vector2)bed * stand.Wide, (Vector2)(bed + Vector2I.One) * stand.Wide)) < reach).ToHashSet();
             foreach (var bed in stand.Beds.Keys.Where(bed => !near.Contains(bed)).ToArray())
             {
+                if (stand.Kind.Solid > 0) _obstacles.Remove(stand.Beds[bed].Plants);
                 stand.Beds[bed].Node?.QueueFree();
                 stand.Beds.Remove(bed);
             }
@@ -146,7 +146,12 @@ internal sealed partial class ClassicCountryGrowth : Node3D
         {
             var (stand, bed, plants) = planted;
             if (!_asked.Remove((stand, bed))) continue;
-            if (stand.Beds.TryGetValue(bed, out var before)) before.Node?.QueueFree();
+            if (stand.Beds.TryGetValue(bed, out var before))
+            {
+                if (stand.Kind.Solid > 0) _obstacles.Remove(before.Plants);
+                before.Node?.QueueFree();
+            }
+            if (stand.Kind.Solid > 0) _obstacles.Add(plants);
             var node = plants.Length == 0 ? null : Drawn(stand, plants);
             if (node is not null) AddChild(node);
             stand.Beds[bed] = new(node, plants);
@@ -176,14 +181,7 @@ internal sealed partial class ClassicCountryGrowth : Node3D
     }
 
     /// <summary>Whether something solid stands at a spot of the map, for somebody as wide as <c>girth</c> metres.</summary>
-    internal bool Blocks(Vector2 at, float girth)
-    {
-        var round = Vector2.One * (WidestSolid + girth) / ClassicCountryMap.Metres;
-        foreach (var stand in _stands.Where(stand => stand.Kind.Solid > 0))
-            foreach (var bed in Beds(stand, at - round, at + round))
-                if (stand.Beds.TryGetValue(bed, out var known) && known.Plants.Any(plant => plant.At.DistanceTo(at) * ClassicCountryMap.Metres < plant.Solid + girth)) return true;
-        return false;
-    }
+    internal bool Blocks(Vector2 at, float girth) => _obstacles.Blocks(at, girth);
 
     /// <summary>Everything bigger than grass: its model, the shape of that, and where it stands in the land.</summary>
     internal IEnumerable<(string Model, Mesh Shape, Transform3D Place)> Standing() =>

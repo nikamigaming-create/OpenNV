@@ -54,31 +54,27 @@ internal static class LandMoments
         {
             var (fell, _) = diary.Stretches(victim, note => !note.Alive).FirstOrDefault();
             if (fell < Notes(ChaseBefore)) continue;
-            var killer = Nearest(diary, victim, fell);
-            if (killer is null) continue;
+            if (victim.KilledBy is not { } killer || diary[killer, fell] is not { Alive: true }) continue;
             var begins = fell;
             while (begins > fell - Notes(ChaseBefore) && Apart(diary, killer, victim, begins) < ChaseBegins) begins--;
             var cut = fell - Notes(CutBefore);
             var last = Seconds(diary.Count - 1);
             if (cut - begins > Notes(4)) yield return new("hunt", Seconds(begins), Seconds(cut), Cast(diary, victim, killer), 8);
             if (Seconds(fell) + KillAfter < last) yield return new("kill", Seconds(cut), Seconds(fell) + KillAfter, Cast(diary, victim, killer), 10);
-            if (Meal(diary, victim, fell) is { } meal) yield return meal;
+            if (Meal(diary, victim, killer, fell) is { } meal) yield return meal;
         }
     }
 
     private static float Apart(LandDiary diary, ClassicAnimal one, ClassicAnimal other, int note) =>
         diary[one, note] is { } here && diary[other, note] is { } there ? here.At.DistanceTo(there.At) : float.PositiveInfinity;
 
-    private static ClassicAnimal? Nearest(LandDiary diary, ClassicAnimal victim, int note) =>
-        diary.Animals.Where(other => other.Pack != victim.Pack && diary[other, note] is { Alive: true }).MinBy(other => Apart(diary, other, victim, note));
-
     // Those who brought it down, standing round it.
-    private static LandMoment? Meal(LandDiary diary, ClassicAnimal victim, int fell)
+    private static LandMoment? Meal(LandDiary diary, ClassicAnimal victim, ClassicAnimal killer, int fell)
     {
         for (var note = fell + Notes(KillAfter); note + Notes(Feast) < Math.Min(diary.Count, fell + Notes(70)); note += Notes(1))
         {
-            var guests = diary.Animals.Where(other => other.Pack != victim.Pack && diary[other, note] is { Alive: true, Speed: 0 } && Apart(diary, other, victim, note) < RoundTheTable).ToArray();
-            if (guests.Length < 2) continue;
+            var guests = diary.Animals.Where(other => other.Pack == killer.Pack && diary[other, note] is { Alive: true, Deed: ClassicDeed.Feed } && Apart(diary, other, victim, note) < RoundTheTable).OrderByDescending(other => other == killer).ToArray();
+            if (guests.Length == 0) continue;
             return new("feast", Seconds(note), Seconds(note) + Feast, Cast(diary, [victim, .. guests.Take(4)]), 5 + guests.Length * .5f);
         }
         return null;

@@ -25,6 +25,8 @@ internal sealed class TacticsThings(TacticsInstall install, TacticsLooks looks, 
         var made = !install.Has(sprite) ? Named(new Node3D(), Absent(sprite)) : looks.Of(sprite) switch
         {
             TacticsOrigin.Invisible => new Node3D(),
+            TacticsThingLook look when look.Model.StartsWith("res://assets/tactics/props/", StringComparison.Ordinal) && Model(look.Model) is { } own =>
+                Begun(own, sprite, sequence, look.Fit, look.Turn),
             TacticsThingLook look when Model(look.Model) is { } model => TacticsShapes.Fitted(model, look.Fit, look.Turn + Ahead(sprite), BoxOf(sprite), LooksLeft(sprite)),
             TacticsArmsLook look when Weapon(look.Model) is { } model => TacticsShapes.Laid(model),
             TacticsMissingLook { Model: { } path } when IsThere(path) => Begun(Model(path)!, sprite, sequence),
@@ -44,10 +46,10 @@ internal sealed class TacticsThings(TacticsInstall install, TacticsLooks looks, 
         _ => null,
     };
 
-    private Node3D Begun(Node3D model, string sprite, int sequence)
+    private Node3D Begun(Node3D model, string sprite, int sequence, TacticsFit fit = TacticsFit.None, float turn = 0)
     {
         TacticsParts.Begin(model, isOff: Beginning(sprite).Sequences[sequence].Name.Equals("off", StringComparison.OrdinalIgnoreCase));
-        return TacticsShapes.Fitted(model, TacticsFit.None, Ahead(sprite), BoxOf(sprite), LooksLeft(sprite));
+        return TacticsShapes.Fitted(model, fit, turn + Ahead(sprite), BoxOf(sprite), LooksLeft(sprite));
     }
 
     /// <summary>What was painted from several sides can be turned. It then looks along its way, and our models look against it.</summary>
@@ -80,7 +82,8 @@ internal sealed class TacticsThings(TacticsInstall install, TacticsLooks looks, 
         return _beginnings.TryGetValue(name, out var known) ? known : _beginnings[name] = TacticsSprite.ReadBeginning(new(install.ReadBeginning(sprite, BytesBeforePictures), sprite));
     }
 
-    private Node3D? Weapon(string path) => path.StartsWith(Ours, StringComparison.Ordinal) ? assets?.OwnWeapon(path) : assets?.Placed(path);
+    private Node3D? Weapon(string path) => path.StartsWith(Ours, StringComparison.Ordinal) || path.StartsWith(Anywhere, StringComparison.Ordinal)
+        ? assets?.OwnWeapon(path) : assets?.Placed(path);
 
     private Node3D Painted(string sprite, int sequence, TacticsColours colours, string what)
     {

@@ -13,6 +13,7 @@ internal sealed partial class ClassicCreatureBody : IClassicSpeaker
     private bool _turned;
     /// <summary>The share of its idle that went by in conversations, while the original's clock stood still.</summary>
     private double _talked;
+    internal bool Rooted => _binding.Speech?.Rooted == true;
 
     public string SpeaksWith => _face switch { null => "nothing", { HasLips: true } => "face", { HasJaw: true } => "jaw", _ => "head" };
     public Vector3 FacePosition => _face?.Position ?? GlobalPosition + Vector3.Up * PresentationHeight * .9f;
@@ -25,7 +26,7 @@ internal sealed partial class ClassicCreatureBody : IClassicSpeaker
     public void AttendTo(Vector3 target, double delta)
     {
         _demeanour.Advance(delta);
-        if (_binding.Speech?.Rooted != true)
+        if (!Rooted)
         {
             var direction = GlobalBasis.Inverse() * (target - GlobalPosition);
             direction.Y = 0;

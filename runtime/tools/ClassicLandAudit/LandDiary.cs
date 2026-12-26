@@ -4,7 +4,7 @@ using OpenNV.Runtime.Campaigns.Classic.Native;
 namespace OpenNV.Runtime.Tools;
 
 /// <summary>What one animal does at one moment.</summary>
-internal readonly record struct LandNote(Vector2 At, float Speed, ClassicDeed Deed, bool Hunts, bool Flees)
+internal readonly record struct LandNote(Vector2 At, float Speed, ClassicDeed Deed, bool Hunts, bool Flees, Vector2 Facing)
 {
     internal bool Alive => Deed is not (ClassicDeed.Fall or ClassicDeed.Lie);
 }
@@ -54,7 +54,8 @@ internal sealed class LandDiary
     private Bush Row(ClassicTumbleweed bush, int note) => _bushes.TryGetValue(bush, out var row) ? row : _bushes[bush] = new(bush, note, []);
 
     internal LandActor Actor(ClassicAnimal animal) =>
-        new(animal, animal.Record.Kind.Art, _tall(animal), animal.Record.Kind.Girth * 2.4f, seconds => (At(animal, seconds), _tall(animal) * .5f));
+        new(animal, animal.Record.Kind.Art, _tall(animal), animal.Record.Kind.Girth * 2.4f, seconds => (At(animal, seconds), _tall(animal) * .5f),
+            seconds => this[animal, Mathf.RoundToInt(seconds / Pause)]?.Facing ?? animal.Heading);
 
     internal LandActor Actor(Bush bush)
     {
@@ -70,7 +71,7 @@ internal sealed class LandDiary
     }
 
     private static LandNote Note(ClassicAnimal animal) =>
-        new(animal.At, animal.Speed, animal.Deed, animal.Pack.Quarry is not null, animal.Fear.Left > 0);
+        new(animal.At, animal.Speed, animal.Deed, animal.Pack.Quarry is not null, animal.Fear.Left > 0, animal.Heading);
 
     internal LandNote? this[ClassicAnimal animal, int note] => _notes[animal][Math.Clamp(note, 0, Count - 1)];
 

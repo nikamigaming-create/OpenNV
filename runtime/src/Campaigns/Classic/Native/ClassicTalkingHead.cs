@@ -47,7 +47,8 @@ internal sealed partial class ClassicTalkingHead : SubViewport
             _size = Math.Max(1, (speaker.FacePosition.Y - body.GlobalPosition.Y) / OrdinaryFace),
         };
         var frame = speaker.Framing;
-        if (!float.IsFinite(frame.Scale) || frame.Scale <= 0 || !float.IsFinite(frame.Right) || !float.IsFinite(frame.Up) || !float.IsFinite(frame.Yaw))
+        if (!float.IsFinite(frame.Scale) || frame.Scale <= 0 || !float.IsFinite(frame.Right) || !float.IsFinite(frame.Up) || !float.IsFinite(frame.Yaw) ||
+            frame.FaceHeight is { } height && (!float.IsFinite(height) || height <= 0))
             throw new InvalidDataException("Invalid conversation framing.");
         head._camera.Fov = Mathf.RadToDeg(2 * Mathf.Atan(frame.Scale * Mathf.Tan(Mathf.DegToRad(Fov / 2))));
         head._camera.HOffset = frame.Right * head._size;
@@ -90,6 +91,7 @@ internal sealed partial class ClassicTalkingHead : SubViewport
         Transform = new Transform3D(Basis.Identity, new Vector3(lamp.At[0], lamp.At[1], lamp.At[2] - Distance) * _size).LookingAt(Vector3.Forward * Distance * _size, Vector3.Up),
         LightColor = new(lamp.Color),
         LightEnergy = lamp.Energy,
+        LightSpecular = .38f,
         LightCullMask = PortraitLayer,
         // Seen by the portrait's camera alone.
         Layers = PortraitLayer,

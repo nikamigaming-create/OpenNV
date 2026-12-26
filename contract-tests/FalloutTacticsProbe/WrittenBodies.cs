@@ -52,14 +52,23 @@ internal static class WrittenBodies
     {
         const string People = """{"Sprites": ["a.spr"], "Outfits": ["Shirt"]}""", Armoured = """{"Sprites": ["b.spr"], "Outfits": ["Mail"]}""";
         static string List(string people) => $$"""
-            {"Schema": "opennv-tactics-looks/v1", "People": [{{people}}], "Armours": [{"Items": ["mail.spr"], "Male": "b.spr"}], "Unarmoured": {"Male": "a.spr", "Female": "c.spr"},
-             "Beasts": [], "Things": [{"Sprites": ["box.spr"], "Model": "own:box", "Fit": "Box"}], "Arms": [], "Holds": {}, "Moves": {}, "Acts": {}, "Poses": {},
+            {"Schema": "opennv-tactics-looks/v1", "People": [{{people}}], "Armours": [{"Items": ["mail.spr"], "Male": "b.spr"}, {"Items": ["suit.spr"], "Male": "sealed.spr", "Female": "sealed_f.spr"}], "Unarmoured": {"Male": "a.spr", "Female": "c.spr"},
+             "Beasts": [], "Rigs": [{"Sprites": ["claw.spr"], "Model": "res://assets/tactics/creatures/claw.glb", "Rig": "Animal"},
+              {"Sprites": ["sealed.spr", "sealed_f.spr"], "Model": "res://assets/tactics/armour/sealed.glb", "Rig": "Suit"}],
+             "Things": [{"Sprites": ["box.spr"], "Model": "own:box", "Fit": "Box"}], "Arms": [], "Holds": {}, "Moves": {}, "Acts": {}, "Poses": {},
              "Missing": [{"Sprites": ["tank.spr"], "What": "Tank", "Metres": [1, 2, 3], "Special": ""}], "Invisible": ["mark.spr"]}
             """;
         var looks = TacticsLooks.Read(System.Text.Encoding.UTF8.GetBytes(List(People + ", " + Armoured)));
+        Expect(looks.OriginOf("Sprites\\Claw.SPR") == TacticsOrigin.Own && looks.Of("claw.spr") is TacticsRigLook { Movements: ["idle", "walk", "run", "attack", "hit", "death"] }, "an animal brings its own rig and running clip");
+        Refused(() => TacticsLooks.Read(System.Text.Encoding.UTF8.GetBytes(List(People).Replace("creatures/", "../", StringComparison.Ordinal))));
         Expect(looks.OriginOf("Sprites\\Box.SPR") == TacticsOrigin.Own && looks.OriginOf("tank.spr") == TacticsOrigin.Missing && looks.OriginOf("mark.spr") == TacticsOrigin.Invisible && looks.OriginOf("d.spr") is null, "where bodies come from");
         Expect(looks.Dressed("a.spr", null, "sprites/mail.spr", female: false).Sprite == "b.spr", "somebody puts armour on");
         Expect(looks.Dressed("b.spr", "mail.spr", null, female: true).Sprite == "c.spr", "and takes it off");
+        var worn = looks.Dressed("b.spr", "mail.spr", "suit.spr", female: true);
+        Expect(worn.Sprite == "sealed_f.spr" && looks.Of(worn.Sprite) is TacticsRigLook { Rig: TacticsRig.Suit, Movements.Length: 0 }, "a sealed suit uses the person's animation tracks");
+        Expect(looks.Dressed(worn.Sprite, "suit.spr", "mail.spr", female: false).Sprite == "b.spr", "a person who started in a sealed suit can change clothes");
+        Expect(looks.SealedSuit(@"Sprites\SUIT.spr", female: true) == "sealed_f.spr" && looks.SealedSuit("suit.spr", female: false) == "sealed.spr", "the equipped sealed suit supplies a complete body");
+        Expect(looks.SealedSuit("mail.spr", female: true) is null && looks.SealedSuit(null, female: false) is null, "ordinary clothes cannot supply a missing body");
         Refused(() => TacticsLooks.Read(System.Text.Encoding.UTF8.GetBytes(List(People + ", " + People))));
     }
 }

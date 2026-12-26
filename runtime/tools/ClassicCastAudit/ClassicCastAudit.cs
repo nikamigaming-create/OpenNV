@@ -169,6 +169,16 @@ public sealed partial class ClassicCastAudit : Node3D
                     .Where(row => row.Index >= 0).ToArray();
                 if (!targets.Any(row => row.Mesh.GetBlendShapeValue(row.Index) > .01f))
                     throw new InvalidDataException($"Speech did not drive {name} on a visible skin.");
+                if (i == 1 && speaker.Framing.FaceHeight.HasValue)
+                {
+                    // A weighted face can animate normally even when an incorrect root bind puts it underground.
+                    var bounds = targets.Select(row => ClassicSceneryPlacement.MeshBounds(row.Mesh, row.Mesh.GlobalTransform))
+                        .Aggregate((one, two) => one.Merge(two));
+                    var face = ClassicTalkingHead.Face(speaker);
+                    GD.Print($"OPENNV_CAST_PLACEMENT person={person.Key} face={face} speakingSkin={bounds}");
+                    if (!bounds.Grow(.12f).HasPoint(face))
+                        throw new InvalidDataException($"Conversation focus {face} is outside the posed speaking skin {bounds}.");
+                }
                 speaker.Shape(default);
                 if (targets.Any(row => row.Mesh.GetBlendShapeValue(row.Index) > .01f))
                     throw new InvalidDataException($"Speech left {name} active at rest.");
@@ -182,22 +192,28 @@ public sealed partial class ClassicCastAudit : Node3D
 
     private static string Motion(Node3D body, Skeleton3D[] rigs)
     {
-        var walk = body is ClassicPlayerBody { Station.Length: 0, Rooted: false } || body is ClassicCreatureBody;
-        Transform3D[] Sample(double phase)
+        var walk = body is ClassicPlayerBody { Station.Length: 0, Rooted: false } or ClassicCreatureBody { Rooted: false };
+        var rootedCreature = body is ClassicCreatureBody { Rooted: true };
+        Transform3D[] Sample(double phase, int state)
         {
             if (body is ClassicPlayerBody actor) actor.Publish(walk, phase, Vector3.Back, .27);
-            else if (body is ClassicCreatureBody creature && !creature.PublishPhase(1, phase))
+            else if (body is ClassicCreatureBody creature && !creature.PublishPhase(state, phase))
                 throw new InvalidDataException("No movement sequence.");
             var pose = rigs.SelectMany(rig => Enumerable.Range(0, rig.GetBoneCount()).Select(rig.GetBonePose)).ToArray();
             if (pose.Length == 0 || pose.Any(bone => !bone.IsFinite())) throw new InvalidDataException("Empty or non-finite bone pose.");
             return pose;
         }
-        var before = Sample(.17);
-        var after = Sample(.61);
-        var changed = before.Zip(after).Count(pair => !pair.First.IsEqualApprox(pair.Second));
+        int Changes(int state) => Sample(.17, state).Zip(Sample(.61, state)).Count(pair => !pair.First.IsEqualApprox(pair.Second));
+        var changed = Changes(walk ? 1 : 0);
+        var attack = rootedCreature ? Changes(16) : 0;
         if (body is ClassicPlayerBody human) human.Publish(false, 0, Vector3.Back, .33);
         else if (body is ClassicCreatureBody creature) creature.PublishPhase(null, 0);
         if (walk && changed == 0) throw new InvalidDataException("No skeleton movement between walk phases.");
+        if (rootedCreature)
+        {
+            if (changed == 0 || attack == 0) throw new InvalidDataException($"Rooted creature has no movement on idle ({changed}) or attack ({attack}).");
+            return $"idle/{changed},attack/{attack}";
+        }
         return $"{(walk ? "walk" : "idle")}/{changed}";
     }
 

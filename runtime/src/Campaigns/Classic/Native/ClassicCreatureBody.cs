@@ -23,6 +23,8 @@ internal sealed partial class ClassicCreatureBody : Node3D
     /// <summary>How each joint is turned at this moment besides, for something that acts a part.</summary>
     internal Func<string, Vector3>? Bearing { get; set; }
     private Transform3D[] _straight = [];
+    private Transform3D[] _restPose = [];
+    private (float Standing, float Fallen)? _down;
     private int _missing;
     private Vector3 _root;
 
@@ -59,6 +61,7 @@ internal sealed partial class ClassicCreatureBody : Node3D
         var animations = clips.ToDictionary(row => row.Key, row => Bind(row.Value));
         ClearRoot(animations["idle"].Sequence);
         animations["idle"].ApplySourceTime(animations["idle"].Sequence.StartTime);
+        _restPose = PoseNow();
         var neighbor = ClassicHexGrid.Neighbor(placed.Tile, placed.Rotation);
         if (neighbor < 0) throw new InvalidDataException("Creature facing leaves the source grid.");
         var facing = Fo1HexMath.Center(neighbor) - Fo1HexMath.Center(placed.Tile);
@@ -136,10 +139,20 @@ internal sealed partial class ClassicCreatureBody : Node3D
     internal (float Seconds, float Metres)? Clip(int state)
     {
         if (!_actions.TryGetValue(state, out var clip)) return null;
-        clip.ApplySourceTime(clip.Sequence.StartTime);
-        var from = _root;
-        clip.ApplySourceTime(clip.Sequence.StopTime);
-        return (clip.Sequence.StopTime - clip.Sequence.StartTime, _root.DistanceTo(from) * RuntimeConfiguration.Load().World.GameUnitsToMeters * _size);
+        var before = PoseNow();
+        var root = _root;
+        try
+        {
+            clip.ApplySourceTime(clip.Sequence.StartTime);
+            var from = _root;
+            clip.ApplySourceTime(clip.Sequence.StopTime);
+            return (clip.Sequence.StopTime - clip.Sequence.StartTime, _root.DistanceTo(from) * RuntimeConfiguration.Load().World.GameUnitsToMeters * _size);
+        }
+        finally
+        {
+            Restore(before);
+            _root = root;
+        }
     }
 
     public override void _Process(double delta)
@@ -225,12 +238,12 @@ internal sealed partial class ClassicCreatureBody : Node3D
         if (!_actions.TryGetValue(state, out var next)) return false;
         if (!ReferenceEquals(next, _animation))
         {
-            // An action can omit bones animated by its predecessor. Restore
-            // the source bind pose before applying the next clip's channels.
+            // A partial gesture (for example a tail swish) inherits the ordinary standing pose.
+            // Unkeyed joints must not inherit a previous action or drop into the NIF bind pose.
             _face?.Restore();
             Straighten();
             if (passed > 0) RememberPose(state);
-            _skeleton.ResetSourceBonePoses();
+            Restore(_restPose);
             ClearRoot(next.Sequence);
             _animation = next;
             _phase = 0;
@@ -242,6 +255,11 @@ internal sealed partial class ClassicCreatureBody : Node3D
         _phase = _fallen > 0 ? 0 : !clip ? _phase : action is null && _staticSourceIdle && IsInsideTree()
             ? (_phase + GetProcessDeltaTime() / (_animation.Sequence.StopTime - _animation.Sequence.StartTime)) % 1
             : action is null && _idle ? (phase + _talked) % 1 : Math.Clamp(phase, 0, 1);
+        if (state == GoesDown)
+        {
+            var span = _down ??= Knockdown();
+            _phase = Mathf.Lerp(span.Standing, span.Fallen, (float)_phase);
+        }
         Publish();
         return true;
     }

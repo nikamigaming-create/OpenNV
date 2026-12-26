@@ -30,7 +30,25 @@ internal sealed class LandHide
     internal WildlifeHide.Place? Find(LandMoment moment, float room, Vector3? last)
     {
         var first = Path(moment.Who[0]);
-        return _hide.Find(first, moment.Who.Length > 1 ? Path(moment.Who[1]) : first, moment.Length, _screens, room, last);
+        // A raised tail can be as high as a hoofed animal even though the rest of the body is below the scrub.
+        var elevation = moment.Kind switch
+        {
+            "kill" or "feast" => 24f,
+            "walk" or "hunt" => 17f,
+            "portrait" => moment.Who[0].Tall < 1.5f ? 17f : 10f,
+            _ => 0f,
+        };
+        if (moment.Kind == "portrait" && moment.Who[0].Facing is { } facing)
+        {
+            // A clear line to the middle of an animal may still leave the head behind a bush.
+            var heads = first.Select((at, i) =>
+            {
+                var way = facing(moment.From + moment.Length * i / (Looks - 1));
+                return at + new Vector3(way.X, 0, way.Y) * (moment.Who[0].Long * .41f);
+            }).ToArray();
+            return _hide.Find(first, heads, moment.Length, _screens, room, last, portrait: true, elevation: elevation);
+        }
+        return _hide.Find(first, moment.Who.Length > 1 ? Path(moment.Who[1]) : first, moment.Length, _screens, room, last, elevation: elevation);
 
         Vector3[] Path(LandActor actor) => [.. Enumerable.Range(0, Looks).Select(look => Body(actor, moment.From + moment.Length * look / (Looks - 1)))];
     }

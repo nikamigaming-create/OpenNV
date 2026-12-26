@@ -57,7 +57,8 @@ internal sealed class LandShot
             (least, most) = (Math.Min(least, side - length / 2), Math.Max(most, side + length / 2));
         }
         const float shape = 16f / 9;
-        var high = Math.Max(moment.Who[0].Tall * Room(moment.Kind), (most - least) * 1.35f / shape);
+        var tallest = moment.Kind is "hunt" or "kill" or "feast" ? moment.Who.Max(actor => actor.Tall) : moment.Who[0].Tall;
+        var high = Math.Max(tallest * Room(moment.Kind), (most - least) * 1.35f / shape);
         return (lead + across * (least + most) / 2, high);
     }
 
