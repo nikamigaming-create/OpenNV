@@ -4,7 +4,9 @@ using OpenNV.Runtime.SceneGraph;
 namespace OpenNV.Runtime.Campaigns.Classic.Films;
 
 /// <summary>Makes everything that is seen look like an old strip of film: black and white, scratched, dusty, never quite steady.</summary>
-internal sealed partial class ClassicOldFilm : CanvasLayer
+/// <param name="grey">0 is a hard print of black and white, 1 a tired one that knows only greys.</param>
+/// <param name="soft">How far out of focus it was taken, in thousandths of its height.</param>
+internal sealed partial class ClassicOldFilm(float grey = 0, float soft = 0) : CanvasLayer
 {
     /// <summary>It lies over the picture and over what melts into it, and under what is written.</summary>
     private const int Above = 2;
@@ -15,6 +17,8 @@ internal sealed partial class ClassicOldFilm : CanvasLayer
         uniform float clock;
         uniform float age;
         uniform float light;
+        uniform float grey;
+        uniform float soft;
         const int LINES = 6;
         const int SPECKS = 9;
         float spot(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
@@ -22,10 +26,17 @@ internal sealed partial class ClassicOldFilm : CanvasLayer
             float tick = floor(clock * 12.);
             vec2 weave = (vec2(spot(vec2(tick, 1.)), spot(vec2(tick, 2.))) - .5) * vec2(.0010, .0022) * age;
             vec3 seen = texture(picture, SCREEN_UV + weave).rgb;
-            float print = dot(seen, vec3(.34, .54, .12));
+            // What was never quite in focus spreads into a small disc.
+            vec3 spread = seen;
+            for (int number = 0; number < 12; number++) {
+                float turn = float(number) * 2.4, away = sqrt((float(number) + .5) / 12.) * soft * .001;
+                spread += texture(picture, SCREEN_UV + weave + vec2(cos(turn) * SCREEN_PIXEL_SIZE.x / SCREEN_PIXEL_SIZE.y, sin(turn)) * away).rgb;
+            }
+            float print = dot(spread / 13., vec3(.34, .54, .12));
+            float tired = .045 + .88 * pow(max(print, 0.), 1.);
             // An old print has deep black, few greys and a white that glares.
             print = pow(max(print, 0.), 1.25);
-            print = mix(print, smoothstep(.02, .92, print), .75);
+            print = mix(mix(print, smoothstep(.02, .92, print), .75), tired, grey);
             print += (spot(floor(FRAGCOORD.xy * .5) + tick * 31.7) - .5) * (.035 + .085 * print);
             vec2 wide = vec2(SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x, 1.);
             float dark = 0., bright = 0.;
@@ -58,6 +69,8 @@ internal sealed partial class ClassicOldFilm : CanvasLayer
 
     public override void _Ready()
     {
+        _print.SetShaderParameter("grey", grey);
+        _print.SetShaderParameter("soft", soft);
         Layer = Above;
         var sheet = new ColorRect { Material = _print, MouseFilter = Control.MouseFilterEnum.Ignore };
         sheet.SetAnchorsPreset(Control.LayoutPreset.FullRect);

@@ -176,7 +176,7 @@ internal static class ClassicFilmLight
     }, reach: 12 * MathF.Sqrt(size));
 
     /// <param name="size">1 for a bowl of fire, more for something large that burns.</param>
-    internal static GpuParticles3D Smoke(Vector3 at, float size = 1) => Drift(at, 26, 5 * MathF.Sqrt(size), new Vector2(.7f, .7f) * size, Glimmer(new Color(.17f, .15f, .14f, .16f), BaseMaterial3D.BlendModeEnum.Mix), new()
+    internal static GpuParticles3D Smoke(Vector3 at, float size = 1, Color? colour = null) => Drift(at, 26, 5 * MathF.Sqrt(size), new Vector2(.7f, .7f) * size, Glimmer(colour ?? new Color(.17f, .15f, .14f, .16f), BaseMaterial3D.BlendModeEnum.Mix), new()
     {
         EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Sphere,
         EmissionSphereRadius = .1f * size,

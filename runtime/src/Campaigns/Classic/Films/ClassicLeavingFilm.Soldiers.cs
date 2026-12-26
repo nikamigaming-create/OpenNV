@@ -12,7 +12,7 @@ internal sealed partial class ClassicLeavingFilm
     private static readonly Vector3 AircraftAt = new(3.6f, 0, -13);
     // He stands in the mouth of the cave, and its black edge frames the night behind him.
     private static readonly Vector3 Watches = new(-1.0f, 0, 5.4f);
-    private static readonly Color Amber = new("ffab38"), Lamp = new("ffb870");
+    private static readonly Color Amber = new("ff8a26"), Lamp = new("ffb870");
 
     // He looks at them as one looks at insects: without haste, the head a little to one side.
     private static readonly ClassicBearing[] Regarding =
@@ -40,7 +40,8 @@ internal sealed partial class ClassicLeavingFilm
             return mix(mix(spot(c), spot(c + vec2(1, 0)), f.x), mix(spot(c + vec2(0, 1)), spot(c + vec2(1, 1)), f.x), f.y);
         }
         void fragment() {
-            float tick = floor(clock * 30.);
+            // A small number: with a large one the noise tears along its squares.
+            float tick = mod(floor(clock * 30.), 61.);
             float along = 1. - UV.x, across = abs(UV.y * 2. - 1.);
             float reach = .72 + .28 * spot(vec2(tick, 4.));
             float wide = mix(.16, .80, smoothstep(0., .35, along)) * (1. - smoothstep(.45, 1., along / reach));
@@ -126,10 +127,10 @@ internal sealed partial class ClassicLeavingFilm
     {
         foreach (var mesh in body.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>())
             for (var surface = 0; surface < mesh.GetSurfaceOverrideMaterialCount(); surface++)
-                if (mesh.GetActiveMaterial(surface) is ShaderMaterial look && look.GetShaderParameter("emissive_multiple").VariantType != Variant.Type.Nil)
+                if (mesh.GetActiveMaterial(surface) is ShaderMaterial look && look.GetShaderParameter("source_color_multiplier").VariantType != Variant.Type.Nil)
                 {
                     var dim = NativeHold.Keep((ShaderMaterial)look.Duplicate());
-                    dim.SetShaderParameter("emissive_multiple", look.GetShaderParameter("emissive_multiple").AsSingle() * .28f);
+                    dim.SetShaderParameter("source_color_multiplier", look.GetShaderParameter("source_color_multiplier").AsVector4() * new Vector4(.62f, .26f, .06f, 1));
                     mesh.SetSurfaceOverrideMaterial(surface, dim);
                 }
     }
@@ -138,7 +139,7 @@ internal sealed partial class ClassicLeavingFilm
     {
         var tilts = Mathf.SmoothStep(SoldierLit + .5f, SoldierLit + 1.5f, seconds);
         _regards.Play(seconds, seconds > EyesSeen ? 0 : tilts);
-        _soldier.Publish(false, 0, new Vector3(.5f, 0, 1).Normalized());
+        _soldier.Publish(false, 0, new Vector3(.85f, 0, 1).Normalized());
         for (var number = 0; number < _guards.Count; number++)
         {
             var (body, acts) = _guards[number];
@@ -163,7 +164,7 @@ internal sealed partial class ClassicLeavingFilm
         if (close)
         {
             Camera.Fov = 24;
-            Camera.Position = visor + shakes + ahead * .34f;
+            Camera.Position = visor + shakes + ahead * .28f;
             Camera.LookAt(visor + shakes);
         }
         else

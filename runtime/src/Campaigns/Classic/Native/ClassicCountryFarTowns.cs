@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Godot;
 using OpenNV.Runtime.Campaigns.Fallout1;
 using OpenNV.Runtime.Content;
@@ -20,6 +21,8 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
         internal float Shown = 1;
     }
     private const float Seconds = 1.2f;
+    // A slice of a picture farther than this from the first one belongs to something else, near and far alike.
+    private const float LongestPicture = 19.5f;
     private readonly Dictionary<ClassicCountryPlace, Town> _towns = [];
     internal int Count => _towns.Count;
     internal int Corners { get; private set; }
@@ -56,8 +59,44 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
     /// <summary>One roof: the squares it covers with the picture on each, and how high it lies.</summary>
     private sealed record Roof(Dictionary<int, string> Squares, float Height);
 
+    /// <summary>A picture among the walls that stands for a model, such as the wrecked lorries of a junkyard.</summary>
+    private sealed record Wreck(string Picture, Fallout1NativeFrmFrame Frame, int Turn, int Pid, Vector3 At);
+
     /// <summary>One town laid out: its corners, where on the sheet each takes its paint, how much open ground lies beside each and whether it is paved, the sheet itself, and its roofs.</summary>
-    private sealed record Form(Vector3[] At, Vector3[] Out, Vector2[] Paint, Color[] Sand, int[] Order, Image Sheet, Roof[] Roofs, ClassicLandmark? Landmark);
+    private sealed record Form(Vector3[] At, Vector3[] Out, Vector2[] Paint, Color[] Sand, int[] Order, Image Sheet, Roof[] Roofs, Wreck[] Wrecks, ClassicLandmark? Landmark);
+
+    /// <summary>What the pictures of the floors are, by their numbers: laid by somebody, meant for a room, or the depth of a gorge.</summary>
+    private sealed record Floors(bool[] Paved, bool[] Indoors, bool[] Painted, bool[] Deep)
+    {
+        internal static Floors Of(IReadOnlyList<string> names, ClassicOwnedWorldAssets assets)
+        {
+            var grounds = names.Select((name, id) => id == 1 ? null : assets.GroundBinding(name)).ToArray();
+            bool[] Named(string? pattern) => [.. names.Select((name, id) => pattern is not null && id != 1 && Regex.IsMatch(name, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))];
+            return new(
+                [.. grounds.Select(ground => ground is { Wild: false })],
+                [.. grounds.Select(ground => ground is { Enclosed: true })],
+                Named(assets.Recipe.Gorge?.PaintedFloor),
+                Named(assets.Recipe.Gorge?.DeepFloor));
+        }
+
+        /// <summary>
+        /// The squares of a map with a floor on them. The original draws a line of carpet round what it shows of a map, and
+        /// paints the depth of a gorge in purple; the whole town has neither, so they are not floors here either.
+        /// </summary>
+        internal bool[] Laid(uint[] tiles)
+        {
+            var floors = tiles.Select(tile => (int)(tile & 0xfff)).ToArray();
+            var gorge = floors.Any(id => Is(Painted, id));
+            bool Roofed(int square) => square >= 0 && square < tiles.Length && ((tiles[square] >> 16) & 0xfff) != 1;
+            bool Sheltered(int square) => new[] { 0, 1, -1, Fo1HexMath.FloorWidth, -Fo1HexMath.FloorWidth }.Any(step => Roofed(square + step));
+            return [.. floors.Select((id, square) =>
+                Is(Paved, id) &&
+                !(gorge && (Is(Painted, id) || Is(Deep, id))) &&
+                (!Is(Indoors, id) || Sheltered(square)))];
+        }
+
+        private static bool Is(bool[] kind, int id) => id < kind.Length && kind[id];
+    }
 
     internal void Configure(ClassicCountryMap map, ClassicMapCatalog catalog, ClassicArtCache art, ClassicOwnedWorldAssets assets)
     {
@@ -66,11 +105,11 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
         var made = new Form?[towns.Length];
         var names = Fallout1NativeLists.Read(art.Read("art/tiles/tiles.lst"));
         var policy = ClassicWorldPreview.ReadPolicy();
-        var paved = names.Select((name, id) => id != 1 && assets.GroundBinding(name) is { Wild: false }).ToArray();
+        var floors = Floors.Of(names, assets);
         // The pictures of the walls go through the renderer, which has to keep answering meanwhile.
         var work = Task.Run(() => Parallel.For(0, towns.Length, new ParallelOptions { MaxDegreeOfParallelism = 8 }, () => new ClassicArtCache(path => catalog.Read(path, out _)), (index, _, own) =>
         {
-            try { made[index] = Shape(catalog, own, names, paved, towns[index], policy); }
+            try { made[index] = Shape(catalog, own, names, floors, towns[index], policy); }
             catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException)
             {
                 Console.WriteLine($"OPENNV_CLASSIC_FAR_FORM_MISSING {towns[index].Name}: {error.Message}");
@@ -101,9 +140,30 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
             var drawn = new MeshInstance3D { Name = "Far" + place.Area, Mesh = mesh, Position = new Vector3(ground.X, place.Level + .03f, ground.Y) - ClassicCountry.Middle, Layers = ClassicWorldPreview.PresentationLayer };
             AddChild(drawn);
             Furnish(drawn, shape.Roofs, ClassicRooftops.For(assets));
+            foreach (var wreck in shape.Wrecks) Raise(drawn, wreck, assets, policy, catalog.Campaign);
             if (shape.Landmark is { } landmark) drawn.AddChild(landmark.Raise(assets, ClassicWorldPreview.PresentationLayer));
             _towns.Add(place, new() { Drawn = drawn, Surface = surface });
         }
+    }
+
+    // The very model the whole town has in the same place.
+    private static void Raise(Node3D town, Wreck wreck, ClassicOwnedWorldAssets assets, ClassicBlockoutPolicy policy, string? campaign)
+    {
+        Node3D? model;
+        try
+        {
+            model = assets.Prop(wreck.Picture, wreck.Frame, policy.PixelsPerMeter, wreck.Turn, wreck.Pid, campaign);
+        }
+        catch (Exception error) when (error is FileNotFoundException or InvalidDataException or NotSupportedException)
+        {
+            GD.Print($"OPENNV_CLASSIC_FAR_FORM_MISSING {town.Name}: {wreck.Picture}: {error.Message}");
+            return;
+        }
+        if (model is null) return;
+        model.Rotation = new(0, -wreck.Turn * Mathf.Pi / 3, 0);
+        model.Position = wreck.At + ClassicSceneryPlacement.ArtOffset(model, wreck.Frame, policy.PixelsPerMeter);
+        foreach (var part in model.FindChildren("*", "VisualInstance3D", true, false).OfType<VisualInstance3D>().Where(part => part.Layers != 0)) part.Layers = ClassicWorldPreview.PresentationLayer;
+        town.AddChild(model);
     }
 
     // The same things as on the roofs of the whole town, so they need no dissolving: one simply takes the place of the other.
@@ -159,7 +219,7 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
         }
     }
 
-    private static Form Shape(ClassicMapCatalog catalog, ClassicArtCache art, IReadOnlyList<string> names, bool[] paved, ClassicCountryPlace place, ClassicBlockoutPolicy policy)
+    private static Form Shape(ClassicMapCatalog catalog, ClassicArtCache art, IReadOnlyList<string> names, Floors floors, ClassicCountryPlace place, ClassicBlockoutPolicy policy)
     {
         var level = catalog.Load(place.Ways[0].MapPath);
         var elevation = place.Ways[0].Elevation is >= 0 and var chosen ? chosen : level.Map.EnteringElevation;
@@ -170,6 +230,7 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
         List<Color> sand = [];
         List<int> order = [];
         List<Roof> covers = [];
+        List<Wreck> wrecks = [];
         var sheet = new Sheet();
         void Face(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, Vector2 pa, Vector2 pb, Vector2 pc, Vector2 pd)
         {
@@ -183,23 +244,25 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
         // The walls, set up as the whole town sets them up.
         var pictures = new Dictionary<string, int>();
         var walls = new ClassicDrawnWall(policy, (source, _) => source);
-        foreach (var row in level.Objects.TopLevelObjects.Where(row => row.Elevation == elevation && row.Tile >= 0 && (row.Flags & 1) == 0 && row.Prototype.ObjectType == 3))
+        var standing = level.Objects.TopLevelObjects.Where(row => row.Elevation == elevation && row.Tile >= 0 && row.Prototype.ObjectType is 2 or 3)
+            .Select(row => (Row: row, Path: Picture(row.Fid), At: Fo1HexMath.Center(row.Tile))).Where(piece => piece.Path is not null).ToArray();
+        var wholes = standing.ToLookup(piece => System.IO.Path.GetFileNameWithoutExtension(piece.Path!.Replace('\\', '/')), piece => piece.At, StringComparer.OrdinalIgnoreCase);
+        foreach (var (row, found, spot) in standing.Where(piece => (piece.Row.Flags & 1) == 0 && piece.Row.Prototype.ObjectType == 3))
         {
-            string path;
-            try
-            {
-                path = Fallout1NativePrototypeReader.ResolveArt(catalog, row.Fid);
-            }
-            catch (Exception error) when (error is IOException or InvalidDataException)
-            {
-                continue;
-            }
+            var path = found!;
             // What only blackens the inside of a wall is never seen, and a wire fence is nothing but air from here.
             var name = path[(path.LastIndexOfAny(['/', '\\']) + 1)..];
             if (name.StartsWith("black", StringComparison.OrdinalIgnoreCase) || ClassicWireFence.Is(path)) continue;
             var (texture, frame) = art.Frame(path, row.Rotation);
             if (frame.PaletteIndexes.All(index => index == 0)) continue;
-            _ = walls.Add($"{path}:{row.Rotation}:0", frame, texture, Fo1HexMath.Center(row.Tile), static _ => { });
+            // The first slice of a long picture brings the model of the whole of it.
+            if (ClassicOwnedWorldAssets.PartOf(path) is { } whole && wholes[whole].Any(at => at.DistanceTo(spot) < LongestPicture)) continue;
+            if (ClassicOwnedWorldAssets.Fixture(path))
+            {
+                wrecks.Add(new(path, frame, art.Turn(path, row.Rotation), row.Pid, spot));
+                continue;
+            }
+            _ = walls.Add($"{path}:{row.Rotation}:0", frame, texture, spot, static _ => { });
         }
         foreach (var panel in walls.Sketch())
         {
@@ -215,21 +278,35 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
             Face(panel.A - panel.Half, panel.A + panel.Half, panel.D + panel.Half, panel.D - panel.Half, -ahead, rim, rim, rim, rim);
             Face(panel.B - panel.Half, panel.B + panel.Half, panel.C + panel.Half, panel.C - panel.Half, ahead, rim, rim, rim, rim);
         }
-        Floors();
+        Ground();
         Roofs();
         var drawn = sheet.Close(out var size);
-        return new([.. at], [.. away], [.. paint.Select(spot => spot / size)], [.. sand], [.. order], drawn, [.. covers], landmark);
+        return new([.. at], [.. away], [.. paint.Select(spot => spot / size)], [.. sand], [.. order], drawn, [.. covers], [.. wrecks], landmark);
+
+        // What an object is painted as, if its picture is there at all.
+        string? Picture(uint fid)
+        {
+            try
+            {
+                return Fallout1NativePrototypeReader.ResolveArt(catalog, fid);
+            }
+            catch (Exception error) when (error is IOException or InvalidDataException)
+            {
+                return null;
+            }
+        }
 
         // The streets, yards and floors somebody laid. Everything else is the land itself.
-        void Floors()
+        void Ground()
         {
             const float x = .867f, z = 1.001f, above = .09f;
-            var laid = new Dictionary<int, int>();
+            var laid = floors.Laid(tiles);
+            var painted = new Dictionary<int, int>();
             for (var index = 0; index < tiles.Length; index++)
             {
+                if (!laid[index]) continue;
                 var id = (int)(tiles[index] & 0xfff);
-                if (id >= paved.Length || !paved[id]) continue;
-                if (!laid.TryGetValue(id, out var picture)) laid.Add(id, picture = Straight("art/tiles/" + names[id]) is { } image ? sheet.Take(image) : -1);
+                if (!painted.TryGetValue(id, out var picture)) painted.Add(id, picture = Straight("art/tiles/" + names[id]) is { } image ? sheet.Take(image) : -1);
                 if (picture < 0) continue;
                 var middle = Fo1HexMath.FloorPatchCenter(index) + Vector3.Up * above;
                 Face(middle + new Vector3(-x, 0, -z), middle + new Vector3(x, 0, -z), middle + new Vector3(x, 0, z), middle + new Vector3(-x, 0, z), Vector3.Up,
@@ -240,8 +317,7 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
 
             // How many of the four squares round a corner nobody paved.
             float Open(int index, int side, int back) => new[] { (side, 0), (0, back), (side, back) }.Count(step => !Paved(index % Fo1HexMath.FloorWidth + step.Item1, index / Fo1HexMath.FloorWidth + step.Item2)) / 4f;
-            bool Paved(int column, int row) => column is >= 0 and < Fo1HexMath.FloorWidth && row >= 0 && row * Fo1HexMath.FloorWidth + column is var index && index < tiles.Length &&
-                (int)(tiles[index] & 0xfff) is var id && id < paved.Length && paved[id];
+            bool Paved(int column, int row) => column is >= 0 and < Fo1HexMath.FloorWidth && row >= 0 && row * Fo1HexMath.FloorWidth + column is var index && index < laid.Length && laid[index];
         }
 
         // Every roof lies on the walls below it, with a rim as thick as a roof.
@@ -332,7 +408,8 @@ internal sealed partial class ClassicCountryFarTowns : Node3D
         for (var y = 0; y < h; y++)
             for (var x = 0; x < w; x++)
             {
-                var sum = Colors.Transparent;
+                // Colors.Transparent is see-through white, and would bleach every sum begun with it.
+                var sum = new Color(0, 0, 0, 0);
                 var solid = 0;
                 for (var part = 0; part < 4; part++)
                 {

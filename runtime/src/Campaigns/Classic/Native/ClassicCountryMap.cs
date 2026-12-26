@@ -47,7 +47,7 @@ internal sealed class ClassicCountryMap
     internal static Vector2 Map(Vector2 ground) => new Vector2(ground.Dot(East), ground.Dot(South)) / Metres;
 
     /// <param name="colours">The painted map: red, green, blue and a fourth for each cell, which says from now on how little of its ground is burnt.</param>
-    internal ClassicCountryMap(byte[] colours, int width, int height, ClassicOverland land, ClassicCountryPlace[] places, ClassicSiteRecipe[]? sites = null, ClassicCrater[]? craters = null)
+    internal ClassicCountryMap(byte[] colours, int width, int height, ClassicOverland land, ClassicCountryPlace[] places, ClassicSiteRecipe[]? sites = null, ClassicCrater[]? craters = null, ClassicCountryPlan? plan = null)
     {
         Width = width;
         Height = height;
@@ -65,23 +65,40 @@ internal sealed class ClassicCountryMap
         Water = [.. _shore.Select(wet => wet > .5f)];
         _painted = Painted();
         _ranges = new(Width, Height, Outskirts, Rise, Sunk);
+        _landforms = new(plan?.Forms ?? [], (x, y) => Coast(_ranges.At(x, y), Shore(x, y), x, y));
         Heights = Raise();
         Road = new float[Width * Height];
         Array.Fill(Road, 16);
         Level();
         Lay();
+        foreach (var street in plan?.Streets ?? []) Pave(street);
         Level();
         foreach (var crater in craters ?? []) Blast(crater);
-        foreach (var site in sites ?? []) Settle(site);
+        Settle(sites ?? []);
         foreach (var place in places.Where(place => place.Under)) Open(place);
         Washes = ClassicCountryWashes.Of(Heights, Water, Width, Height);
         Parallel.For(0, Washes.Length, cell =>
         {
             if (Washes[cell] > 0) foreach (var place in Places) if (!place.Under) Washes[cell] *= Mathf.SmoothStep(5, 70, Outside(place, new(cell % Width, cell / Width)) * (.45f + 1.1f * Fractal(cell % Width * .05f, cell / Width * .05f, 3, 91)));
         });
+        Dig();
         var around = Soft(Soft(Heights, 9), 9);
         Hollow = [.. around.Zip(Heights, (whole, here) => whole - here)];
     }
+
+    // Running water has cut each wash into the ground: a bank at both sides, a flat bed, and a deeper line where the last of it ran.
+    private void Dig() => Parallel.For(0, Washes.Length, cell =>
+    {
+        const float bank = 1.5f, line = .7f;
+        if (Washes[cell] < .2f) return;
+        int x = cell % Width, y = cell / Width;
+        var wash = Washes[cell] + (Fractal(x * .12f, y * .12f, 3, 97) - .5f) * .12f;
+        var depth = bank * Mathf.SmoothStep(.3f, .48f, wash) + line * Mathf.SmoothStep(.55f, 1, wash);
+        // A road goes down into it and up again, but not so far.
+        depth *= Mathf.Lerp(.25f, 1, Mathf.SmoothStep(2, 8, Road[cell]));
+        foreach (var site in Sites) depth *= Mathf.SmoothStep(site.Recipe.Clear, site.Recipe.Clear * 2, site.Far(new(x, y)));
+        Heights[cell] = Math.Max(Math.Min(Heights[cell], Sea + .5f), Heights[cell] - depth);
+    });
 
     // The ground was thrown out of the middle and lies around it as a broken rim, which the road was cut through. What is left is burnt, less and less outwards.
     private void Blast(ClassicCrater crater)
@@ -114,85 +131,15 @@ internal sealed class ClassicCountryMap
     /// <summary>The spots made by hand, and those that found no place.</summary>
     internal List<ClassicCountrySite> Sites { get; } = [];
     internal List<string> Lost { get; } = [];
-    private void Settle(ClassicSiteRecipe recipe)
+    private void Settle(ClassicSiteRecipe[] recipes)
     {
-        bool Within(Vector2 spot) => spot.X >= 8 && spot.Y >= 8 && spot.X <= Width - 9 && spot.Y <= Height - 9;
-        bool Taken(Vector2 spot, bool moved) => !Within(spot) || Places.Any(place => Outside(place, spot) < recipe.Clear + 2) ||
-            moved && Sites.Any(site => site.Far(spot) < site.Recipe.Clear + recipe.Clear);
-        Vector2 at;
-        var yaw = Mathf.DegToRad(recipe.Turn);
-        float level;
-        if (recipe.Between is { Length: 2 } ends)
+        var siting = new ClassicCountrySiting(this);
+        foreach (var recipe in recipes)
         {
-            ClassicCountryPlace? Named(string name) => Places.FirstOrDefault(place => place.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase));
-            if (Named(ends[0]) is not { } from || Named(ends[1]) is not { } to)
-            {
-                Lost.Add($"{recipe.Name}: no place {ends[0]} or {ends[1]}");
-                return;
-            }
-            var road = Roads.Select(way => way[0].DistanceTo(from.At) < 6 && way[^1].DistanceTo(to.At) < 6 ? way : way[^1].DistanceTo(from.At) < 6 && way[0].DistanceTo(to.At) < 6 ? [.. way.Reverse()] : null).FirstOrDefault(way => way is not null);
-            if (road is null)
-            {
-                Lost.Add($"{recipe.Name}: no road from {ends[0]} to {ends[1]}");
-                return;
-            }
-            var length = road.Zip(road.Skip(1)).Sum(pair => pair.First.DistanceTo(pair.Second));
-            var turn = yaw;
-            (at, yaw, level) = Beside(recipe.Share, 0);
-            // Where a town has taken the spot, the nearest free one along the same road does, or one farther from its edge.
-            if (Taken(at, false))
-                foreach (var (share, aside) in new[] { 0f, 30, 60, 90 }.SelectMany(aside => Enumerable.Range(1, 49).Select(step => step / 50f).OrderBy(share => Math.Abs(share - recipe.Share)).Select(share => (share, aside))))
-                {
-                    var free = Beside(share, aside);
-                    if (Taken(free.At, true)) continue;
-                    (at, yaw, level) = free;
-                    break;
-                }
-            (Vector2 At, float Yaw, float Level) Beside(float share, float farther)
-            {
-                var far = share * length;
-                var step = 0;
-                var aside = recipe.Aside + (recipe.Aside < 0 ? -farther : farther);
-                while (step + 2 < road.Length && far > road[step].DistanceTo(road[step + 1]))
-                {
-                    far -= road[step].DistanceTo(road[step + 1]);
-                    step++;
-                }
-                var on = road[step].MoveToward(road[step + 1], far);
-                var way = (Ground(road[Math.Min(road.Length - 1, step + 3)]) - Ground(road[Math.Max(0, step - 2)])).Normalized();
-                var right = new Vector2(-way.Y, way.X);
-                var beside = Map(Ground(on) + right * aside);
-                var facing = aside > 0 ? -right : right;
-                return (beside, turn + Mathf.Atan2(facing.X, facing.Y), Math.Abs(aside) < 50 || !Within(beside) ? HeightAt(on) : HeightAt(beside));
-            }
+            var (site, lost) = siting.Settle(recipe);
+            if (site is not null) Sites.Add(site);
+            if (lost is not null) Lost.Add(lost);
         }
-        else if (recipe.At is { Length: 2 } spot)
-        {
-            at = new(spot[0], spot[1]);
-            level = HeightAt(at);
-        }
-        else
-        {
-            Lost.Add(recipe.Name + ": no spot is given");
-            return;
-        }
-        if (Taken(at, false))
-        {
-            Lost.Add($"{recipe.Name}: {at} lies in a town or over the edge");
-            return;
-        }
-        level = Math.Max(level, Sea + 1);
-        var reach = (int)MathF.Ceiling(recipe.Clear * 2.4f / Metres);
-        for (var y = Math.Max(0, (int)at.Y - reach); y <= Math.Min(Height - 1, at.Y + reach); y++)
-            for (var x = Math.Max(0, (int)at.X - reach); x <= Math.Min(Width - 1, at.X + reach); x++)
-            {
-                var share = 1 - Mathf.SmoothStep(recipe.Clear, recipe.Clear * 2.3f, at.DistanceTo(new(x, y)) * Metres);
-                var index = y * Width + x;
-                if (share <= 0) continue;
-                Heights[index] = Mathf.Lerp(Heights[index], level, share);
-                if (share > .5f) Water[index] = false;
-            }
-        Sites.Add(new(recipe, at, yaw, level));
     }
 
     // The ground climbs behind a way in, and the road comes up to its front.
@@ -252,7 +199,7 @@ internal sealed class ClassicCountryMap
     {
         var wild = Mathf.SmoothStep(.36f, .9f, Along(Rugged, x, y));
         wild = Math.Max(wild, Mathf.SmoothStep(60, 420, Past(x, y, Width, Height)));
-        return Coast(Bedded(_ranges.At(x, y), x, y, wild) + Fine(x, y, wild), Shore(x, y), x, y);
+        return _landforms.Shape(Coast(Bedded(_ranges.At(x, y), x, y, wild) + Fine(x, y, wild), Shore(x, y), x, y), x, y);
     }
 
     internal float Slope(Vector2 at) => new Vector2(HeightAt(at + Vector2.Right * .5f) - HeightAt(at - Vector2.Right * .5f), HeightAt(at + Vector2.Down * .5f) - HeightAt(at - Vector2.Down * .5f)).Length() / Metres;
@@ -536,6 +483,9 @@ internal sealed class ClassicCountryMap
     /// <summary>How far the land goes on beyond the map, in cells of the map.</summary>
     internal const int Outskirts = 1920;
     private readonly ClassicCountryRanges _ranges;
+    private readonly ClassicCountryLandforms _landforms;
+    /// <summary>How much of the ground of a cell is the crust of a dry lake, and how much blown sand.</summary>
+    internal (float Crust, float Sand) Cover(int x, int y) => _landforms.Cover(x, y);
     // How deep in the sea each cell lies: a half on the shore, one far out, nought well inland.
     private readonly float[] _shore;
     // Where the painted map shows hills. They are lit from one side, so whatever stands out from the land around it is taken as high.
@@ -626,7 +576,7 @@ internal sealed class ClassicCountryMap
         {
             int x = index % Width, y = index / Width;
             var wild = Mathf.SmoothStep(.36f, .9f, Rugged[index]);
-            land[index] = Coast(Bedded(land[index], x, y, wild) + Fine(x, y, wild), _shore[index], x, y);
+            land[index] = _landforms.Shape(Coast(Bedded(land[index], x, y, wild) + Fine(x, y, wild), _shore[index], x, y), x, y);
         });
         return land;
     }
@@ -762,6 +712,26 @@ internal sealed class ClassicCountryMap
                 Heights[index] = Math.Max(Heights[index], Sea + 1.2f);
                 Water[index] = false;
             }
+        }
+    }
+
+    // A street lies on the ground as it is; the city was built on a plain.
+    private void Pave(ClassicCountryStreet street)
+    {
+        const int wide = 16;
+        var way = street.Way.Select(spot => new Vector2(spot[0], spot[1])).ToArray();
+        foreach (var (from, to) in way.Zip(way.Skip(1)))
+        {
+            var along = to - from;
+            var low = from.Min(to) - Vector2.One * wide;
+            var high = from.Max(to) + Vector2.One * wide;
+            for (var y = Math.Max(0, (int)low.Y); y <= Math.Min(Height - 1, high.Y); y++)
+                for (var x = Math.Max(0, (int)low.X); x <= Math.Min(Width - 1, high.X); x++)
+                {
+                    var spot = new Vector2(x, y);
+                    var share = Math.Clamp((spot - from).Dot(along) / along.LengthSquared(), 0, 1);
+                    Road[y * Width + x] = Math.Min(Road[y * Width + x], spot.DistanceTo(from + along * share));
+                }
         }
     }
 

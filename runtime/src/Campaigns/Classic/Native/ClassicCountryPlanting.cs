@@ -38,6 +38,7 @@ internal sealed class ClassicCountryPlanting(ClassicCountryMap map, IReadOnlyLis
             ClassicCountryGround.Slope => Rough(at, seed),
             _ => Beside(kind, ref at, ref turn, Dice)
         };
+        chance *= Rooted(at);
         if (Dice(3) >= chance || !Room(at, kind, model)) return null;
 
         var size = Mathf.Lerp(kind.Least, kind.Most, Dice(4));
@@ -59,8 +60,20 @@ internal sealed class ClassicCountryPlanting(ClassicCountryMap map, IReadOnlyLis
         return Mathf.SmoothStep(.38f, .66f, Thick(at, seed) - .07f + .3f * damp) * (1 - .55f * map.Rugged[Cell(at)]) * (map.Slope(at) > .5f ? .15f : 1);
     }
 
-    // Even the driest flat has a lone bush here and there; only the bed of a wash has none.
-    private float Lone(Vector2 at) => Road(at) < 6 || map.Washes[Cell(at)] > .5f || map.Slope(at) > .5f ? 0 : .09f;
+    // Even the driest flat has a lone bush here and there, and on others they stand as far as one can see, each with room for its roots;
+    // only the bed of a wash has none.
+    private float Lone(Vector2 at)
+    {
+        if (Road(at) < 6 || map.Washes[Cell(at)] > .5f || map.Slope(at) > .5f) return 0;
+        return Mathf.Lerp(.07f, .42f, Mathf.SmoothStep(.44f, .62f, ClassicCountryMap.Fractal(at.X * .011f, at.Y * .011f, 3, 57)));
+    }
+
+    // Nothing takes root in the crust of a dry lake, and little in blown sand.
+    private float Rooted(Vector2 at)
+    {
+        var (crust, sand) = map.Cover((int)at.X, (int)at.Y);
+        return (1 - Mathf.SmoothStep(.2f, .8f, crust)) * (1 - .9f * sand);
+    }
 
     // Bushes stand together, with bare ground between.
     private static float Clumped(Vector2 at, int seed) => Mathf.SmoothStep(.42f, .6f, ClassicCountryMap.Fractal(at.X * .13f, at.Y * .13f, 2, seed % 3 + 70));
@@ -94,7 +107,7 @@ internal sealed class ClassicCountryPlanting(ClassicCountryMap map, IReadOnlyLis
         // Earth that steep does not hold a root.
         if (kind.Ground is ClassicCountryGround.Grass or ClassicCountryGround.Open && map.Slope(at) > (grass ? .62f : .8f)) return false;
         // Grass grows between the things people left; nothing bigger does.
-        if (!grass && map.Sites.Any(site => site.Far(at) < site.Recipe.Clear + 1 + kind.Solid)) return false;
+        if (!grass && map.Sites.Any(site => site.Holds(at, kind.Solid))) return false;
         // Boards have to be read, so whatever is higher than grass keeps away from them.
         var ground = ClassicCountryMap.Ground(at);
         var clear = kind.Solid > 0 || model.Box.End.Y > .7f ? 15 : 2.2f;

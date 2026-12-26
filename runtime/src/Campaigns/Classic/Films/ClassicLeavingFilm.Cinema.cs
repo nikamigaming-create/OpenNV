@@ -65,7 +65,7 @@ internal sealed partial class ClassicLeavingFilm
         var slats = Slats();
         foreach (var (from, to, energy, angle) in new[]
         {
-            (new Vector3(2.2f, 1.6f, 6.4f), new Vector3(-4.6f, 3.5f, 4.1f), 9f, 22f),
+            (new Vector3(2.2f, 1.6f, 6.4f), new Vector3(-4.6f, 3.5f, 4.1f), 6f, 24f),
             (new(0, 4.9f, 2.6f), new(0, 2.9f, 0), .7f, 42),
         })
         {
@@ -86,8 +86,8 @@ internal sealed partial class ClassicLeavingFilm
             for (var x = 0; x < Side; x++)
             {
                 var bar = Mathf.PosMod((x + y * .16f) * Bars / Side, 1);
-                var light = Mathf.SmoothStep(.30f, .55f, bar) * (1 - Mathf.SmoothStep(.80f, 1, bar));
-                picture.SetPixel(x, y, ClassicGreyDay.Grey(.05f + .95f * light));
+                var light = Mathf.SmoothStep(.10f, .55f, bar) * (1 - Mathf.SmoothStep(.62f, 1, bar));
+                picture.SetPixel(x, y, ClassicGreyDay.Grey(.28f + .72f * light));
             }
         return NativeHold.Keep(ImageTexture.CreateFromImage(picture));
     }

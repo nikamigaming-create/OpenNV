@@ -22,7 +22,15 @@ internal sealed record ClassicWildlifeRecipe(string Schema, ClassicBeast[] Beast
 /// <summary>What the game's own record says about one creature.</summary>
 internal sealed record ClassicBeastRecord(int Critter, ClassicBeast Kind, int Health, int Strength, int Dodge, int Script = -1);
 
-internal enum ClassicDeed { Stand, Browse, Walk, Run, Bite, Hurt, Fall, Lie }
+internal enum ClassicDeed
+{
+    Stand,
+    /// <summary>With its nose at the ground.</summary>
+    Browse,
+    /// <summary>Something its kind does now and then: yawning, scratching, looking about.</summary>
+    Habit,
+    Walk, Run, Bite, Hurt, Fall, Lie
+}
 
 internal sealed class ClassicAnimal(ClassicBeastRecord record, ClassicPack pack, Vector2 at)
 {
@@ -34,6 +42,10 @@ internal sealed class ClassicAnimal(ClassicBeastRecord record, ClassicPack pack,
     /// <summary>For how long it has done what it does, and how far it has come doing it.</summary>
     internal float Since, Gone, Speed;
     internal float Pause;
+    /// <summary>Which of the habits of its kind it shows, counted from nought; its body knows how many there are.</summary>
+    internal int Habit;
+    /// <summary>Whether it went down on its left side.</summary>
+    internal bool OnItsLeft;
     internal ClassicAnimal? Victim;
     internal (Vector2 From, float Left) Fear;
     internal bool Alive => Health > 0;
@@ -135,6 +147,13 @@ internal sealed class ClassicWildlife(Func<Vector2, Random, (string? Party, Clas
     private const float Wide = 130, Stroll = 38;
     /// <summary>After so many seconds others have moved in where a pack died out, if nobody was there to see it.</summary>
     private const float Vacant = 600;
+    /// <summary>How long it takes to go down and lie still.</summary>
+    internal const float SecondsToFall = 1;
+    private const int MostHabits = 60;
+    // How fast something that falls while it runs comes to rest, in metres a second each second.
+    private const float Skids = 9;
+    // Radians a second.
+    private const float TurnsInAFight = 7;
     private readonly Random _dice = new(seed);
     private readonly Dictionary<(int, int), ClassicPack?> _land = [];
     private readonly List<ClassicPack> _awake = [];
@@ -254,7 +273,7 @@ internal sealed class ClassicWildlife(Func<Vector2, Random, (string? Party, Clas
     private void Live(ClassicAnimal animal, float seconds)
     {
         animal.Since += seconds;
-        if (Busy(animal)) return;
+        if (Busy(animal, seconds)) return;
         var kind = animal.Record.Kind;
         if ((animal.Fear.Left -= seconds) > 0)
         {
@@ -275,23 +294,39 @@ internal sealed class ClassicWildlife(Func<Vector2, Random, (string? Party, Clas
         animal.Pause = Between(4, 14);
         // Now and then it takes a few steps, or it goes on with what lies before its nose.
         if (_dice.Next(8) == 0) animal.Slot = Room(animal, 6 + 2 * animal.Pack.Members.Count) ?? animal.Slot;
-        animal.Begin(_dice.Next(5) < 3 ? ClassicDeed.Browse : ClassicDeed.Stand);
+        Idle(animal);
+    }
+
+    private void Idle(ClassicAnimal animal)
+    {
+        animal.Habit = _dice.Next(MostHabits);
+        var next = _dice.Next(10) switch
+        {
+            < 5 => ClassicDeed.Browse,
+            < 8 => ClassicDeed.Habit,
+            _ => ClassicDeed.Stand
+        };
+        // The same habit twice in a row starts again.
+        if (next == ClassicDeed.Habit) animal.Begin(ClassicDeed.Stand);
+        animal.Begin(next);
     }
 
     // A bite, a blow and a fall have to run their course.
-    private bool Busy(ClassicAnimal animal)
+    private bool Busy(ClassicAnimal animal, float seconds)
     {
         switch (animal.Deed)
         {
             case ClassicDeed.Lie: return true;
             case ClassicDeed.Fall:
-                if (animal.Since > 1) animal.Begin(ClassicDeed.Lie);
+                Skid(animal, seconds);
+                if (animal.Since > SecondsToFall) animal.Begin(ClassicDeed.Lie);
                 return true;
             case ClassicDeed.Hurt:
                 if (animal.Since < .5f) return true;
                 animal.Begin(ClassicDeed.Stand);
                 return false;
             case ClassicDeed.Bite:
+                if (animal.Victim is { } before) Faces(animal, before.At, seconds);
                 if (animal.Since >= .45f && animal.Victim is { } victim)
                 {
                     animal.Victim = null;
@@ -304,6 +339,14 @@ internal sealed class ClassicWildlife(Func<Vector2, Random, (string? Party, Clas
         }
     }
 
+    // Whoever is brought down on the run slides on for a moment.
+    private void Skid(ClassicAnimal animal, float seconds)
+    {
+        animal.Speed = Mathf.MoveToward(animal.Speed, 0, Skids * seconds);
+        var to = animal.At + animal.Heading * animal.Speed * seconds;
+        if (open(animal.At, to, animal.Record.Kind.Girth * .6f)) animal.At = to;
+    }
+
     private static ClassicAnimal? Prey(ClassicAnimal animal) => animal.Pack.Quarry?.Living.MinBy(other => other.At.DistanceSquaredTo(animal.At));
 
     private void Hunt(ClassicAnimal animal, ClassicAnimal prey, float seconds)
@@ -313,8 +356,9 @@ internal sealed class ClassicWildlife(Func<Vector2, Random, (string? Party, Clas
         var reach = kind.Girth + prey.Record.Kind.Girth + .35f;
         if (far < reach)
         {
+            animal.Speed = Mathf.MoveToward(animal.Speed, 0, 3 * Skids * seconds);
+            if (!Faces(animal, prey.At, seconds)) return;
             animal.Speed = 0;
-            animal.Heading = (prey.At - animal.At).Normalized();
             animal.Victim = prey;
             animal.Begin(ClassicDeed.Bite);
             return;
@@ -324,6 +368,15 @@ internal sealed class ClassicWildlife(Func<Vector2, Random, (string? Party, Clas
         if (runs) animal.Pack.Breath -= seconds / animal.Pack.Living.Count();
         if (far < Startle && runs) Alarm(prey.Pack, animal);
         Go(animal, prey.At, runs ? kind.Run : kind.Walk, seconds);
+    }
+
+    /// <summary>Turns towards somebody close by, and says whether it looks at them now.</summary>
+    private static bool Faces(ClassicAnimal animal, Vector2 at, float seconds)
+    {
+        var off = animal.Heading.AngleTo(at - animal.At);
+        var most = TurnsInAFight * seconds;
+        animal.Heading = animal.Heading.Rotated(Math.Clamp(off, -most, most));
+        return Math.Abs(off) < .5f;
     }
 
     // The timid run for it. The others turn on whoever is after them.
@@ -354,7 +407,7 @@ internal sealed class ClassicWildlife(Func<Vector2, Random, (string? Party, Clas
             }
             return;
         }
-        victim.Speed = 0;
+        victim.OnItsLeft = victim.Heading.Cross(victim.At - animal.At) < 0;
         victim.Begin(ClassicDeed.Fall);
         Kills++;
         // One is enough. The others lose heart, and whoever brought it down eats.

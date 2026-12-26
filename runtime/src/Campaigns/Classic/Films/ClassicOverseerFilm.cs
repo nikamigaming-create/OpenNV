@@ -15,34 +15,33 @@ internal sealed partial class ClassicOverseerFilm(ClassicFilmSet set) : ClassicC
     private const float Speaks = 1.6f, FallsSilent = 60.7f;
     private const float Unlocks = 63.7f, Parts = 64.6f, Apart = 68.6f, LightsFail = 66.8f;
     private const float LampsBegin = 69.5f, LampEvery = 1.05f, Types = 78.6f, AlarmBegins = 82;
-    private const float DoorPulls = 84.6f, DoorRolls = 88.2f, DoorRests = 93.5f;
+    private const float DoorPulls = 84.8f, DoorRolls = 85.8f, DoorSticks = 87.4f, DoorFrees = 92.4f, DoorRests = 95.6f;
     private const float LeafSlides = 1.06f;
     // The shaft ends at the wall with the wheel, which is smaller than the great one of the hall.
     private const float Wall = -14.5f, WheelSize = .62f;
     private const string Corridor = "Corridor", Chip = "Chip", Plant = "Plant", Note = "Note", Map = "Map", Inner = "Inner", Entrance = "Entrance";
-    private static readonly Vector3 Face = new(0, 1.585f, 0), Leaves = new(0, 1.75f, 0);
-    private static readonly Color Tube = new("dfe9ff"), Warm = new("ffd9a0"), Ember = new("ff9a45"), Alarm = new("ff2f1c"), Rust = new("ff5c3a"), Day = new("b9c6d8");
+    private static readonly Vector3 Face = new(0, 1.86f, 0), Leaves = new(0, 1.75f, 0);
+    private static readonly Color Tube = new("dfe9ff"), Warm = new("ffdcaa"), Ember = new("ff9a45"), Alarm = new("ff2f1c"), Rust = new("ff8a70"), Day = new("8fa8d2");
 
     protected override ClassicShot[] Shots => Cuts;
     private static readonly ClassicShot[] Cuts =
     [
-        new(0, Corridor, Before(.07f, -.08f, .78f), Before(.02f, -.04f, 0), Before(.03f, -.07f, .69f), Before(.01f, -.03f, 0), 30),
+        new(0, Corridor, Before(.07f, -.08f, .70f), Before(.02f, .0f, 0), Before(.03f, -.07f, .62f), Before(.01f, .01f, 0), 30),
         new(8.9f, Chip, new(.05f, .07f, .58f), new(0, -.005f, 0), new(-.03f, .05f, .50f), new(0, .0f, 0), 34),
-        new(19.5f, Plant, new(.30f, 1.5f, -.2f), new(0, 1.5f, -9), new(.1f, 1.5f, 1.9f), new(.1f, 1.45f, -9), 50),
-        new(26.6f, Corridor, Before(-.14f, -.06f, .84f), Before(-.03f, -.05f, 0), Before(-.06f, -.05f, .66f), Before(0, -.02f, 0), 30),
+        new(19.5f, Plant, new(.30f, 1.5f, .6f), new(0, 1.5f, -9), new(.1f, 1.5f, 2.2f), new(.1f, 1.45f, -9), 66),
+        new(26.6f, Corridor, Before(-.14f, -.06f, .74f), Before(-.03f, -.02f, 0), Before(-.06f, -.05f, .61f), Before(0, .01f, 0), 30),
         new(41, Note, new(-.06f, .02f, .86f), new(-.07f, .01f, 0), new(-.10f, .03f, .68f), new(-.11f, .03f, 0), 40),
         new(49, Map, new(.02f, .01f, .88f), new(.01f, .01f, 0), new(-.04f, .02f, .70f), new(-.04f, .02f, 0), 38),
-        new(54.5f, Corridor, Before(.05f, -.07f, .66f), Before(.0f, -.03f, 0), Before(.08f, -.08f, .86f), Before(.02f, -.06f, 0), 30),
+        new(54.5f, Corridor, Before(.05f, -.07f, .61f), Before(.0f, .015f, 0), Before(.08f, -.08f, .74f), Before(.02f, -.01f, 0), 30),
         new(63, Inner, new(-.10f, 1.50f, 2.8f), Leaves + new Vector3(.0f, .02f, 0), new(-.06f, 1.52f, 2.4f), Leaves, 46),
         new(69, Entrance, new(0, 1.45f, 7.6f), new(0, 1.45f, -14), new(0, 1.45f, 5.4f), new(0, 1.45f, -14), 48),
-        new(79, Entrance, new(-.05f, 1.42f, 3.5f), new(-1.65f, 1.30f, 1.35f), new(-.10f, 1.40f, 3.4f), new(-1.65f, 1.30f, 1.35f), 40),
+        new(79, Entrance, new(.90f, 1.45f, 6.30f), new(-1.65f, 1.38f, 6.0f), new(.82f, 1.44f, 6.27f), new(-1.65f, 1.38f, 5.97f), 40),
         new(82, Entrance, new(.55f, 1.05f, 6.2f), new(-.2f, 1.6f, -14), new(.45f, 1.1f, 5.4f), new(-.2f, 1.6f, -14), 48),
-        new(84, Entrance, new(-.95f, .95f, -11.9f), new(.35f, 1.62f, Wall), new(-.9f, 1.0f, -12.1f), new(.4f, 1.6f, Wall), 62),
+        new(84, Entrance, new(-.75f, 1.0f, -12.7f), new(.12f, 1.52f, Wall), new(-.7f, 1.05f, -12.8f), new(.16f, 1.5f, Wall), 66),
         new(94, Entrance, new(0, 1.35f, 4.5f), new(0, 1.42f, Wall), new(0, 1.35f, -17.2f), new(0, 1.2f, -30), 52),
     ];
 
-    // His face lies a little higher than the spot he is stood on by.
-    private static Vector3 Before(float x, float y, float z) => Face + new Vector3(x, y + .05f, z);
+    private static Vector3 Before(float x, float y, float z) => Face + new Vector3(x, y, z);
 
     // Heavy and tired: he hangs from his shoulders and looks up from under his brows. The words that matter push his head forward.
     private static readonly ClassicBearing[] Weary =
@@ -134,7 +133,7 @@ internal sealed partial class ClassicOverseerFilm(ClassicFilmSet set) : ClassicC
     private ClassicWaterRoom _plant = null!;
     private Node3D _chip = null!, _left = null!, _right = null!;
     private OmniLight3D _screen = null!, _tired = null!;
-    private SpotLight3D _behind = null!, _dim = null!;
+    private SpotLight3D _behind = null!, _dim = null!, _onWheel = null!;
     private SpotLight3D[] _turning = [];
     private ShaderMaterial _map = null!, _text = null!, _heat = null!, _glasses = null!, _tiredTube = null!;
     private StandardMaterial3D _bright = null!;
@@ -146,13 +145,18 @@ internal sealed partial class ClassicOverseerFilm(ClassicFilmSet set) : ClassicC
 
     protected override void Build()
     {
-        Office(Place(Corridor, Indoors(new Color("3c4650"), .035f)));
+        // Whoever has lived for eighty years without a sun is pale.
+        var office = Indoors(new Color("3c4650"), .05f);
+        (office.AdjustmentEnabled, office.AdjustmentSaturation) = (true, .70f);
+        Office(Place(Corridor, office));
         Board(Place(Chip, Indoors(new Color("6a665c"), .22f)));
         WaterPlant(Place(Plant, Gloom()));
         Reminder(Place(Note, Indoors(new Color("35404c"), .08f)));
         MapTable(Place(Map, Indoors(new Color("35404c"), .10f)));
         InnerDoor(Place(Inner, Indoors(new Color("4a524e"), .16f)));
-        WayOut(Place(Entrance, Indoors(new Color("7a6a56"), .42f)));
+        var shaft = Indoors(new Color("8c9080"), 2.1f);
+        (shaft.AdjustmentEnabled, shaft.AdjustmentSaturation) = (true, .68f);
+        WayOut(Place(Entrance, shaft));
     }
 
     internal override void Show(TimeSpan at)
@@ -184,7 +188,7 @@ internal sealed partial class ClassicOverseerFilm(ClassicFilmSet set) : ClassicC
         var speaks = seconds is > Speaks and < FallsSilent;
         _speech.Play(seconds, speaks ? _voice.Loudness(at) : 0);
         var down = LooksDown.Max(row => Mathf.SmoothStep(row.From - .35f, row.From + .35f, seconds) * (1 - Mathf.SmoothStep(row.To - .25f, row.To + .25f, seconds)));
-        _overseer.AttendTo((Camera.Position + new Vector3(.02f, .02f, 0)).Lerp(Face + new Vector3(-.12f, -.75f, .75f), down), passed);
+        _overseer.AttendTo((Camera.Position + new Vector3(.02f, .02f, 0)).Lerp(Face + new Vector3(-.12f, -.38f, .75f), down), passed);
         _overseer.Say(speaks ? seconds : null, FallsSilent);
         _overseer.Shape(_voice.At(at));
         // Bent forward, he stands so much farther back that the camera finds his face where it looks.
@@ -240,17 +244,22 @@ internal sealed partial class ClassicOverseerFilm(ClassicFilmSet set) : ClassicC
         {
             var (light, beam, glass) = _warnings[warning];
             var beats = .55f + .45f * Mathf.Sin(seconds * 5 + warning * 2.4f);
-            light.LightEnergy = 3 * alarm * beats;
+            light.LightEnergy = 1.8f * alarm * beats;
             glass.SetShaderParameter("power", .1f + 4 * alarm * beats);
-            beam.LightEnergy = 6 * alarm;
+            beam.LightEnergy = 5 * alarm;
             beam.Rotation = new(-.35f, seconds * 3.1f + warning * 2, 0);
         }
+        _onWheel.LightEnergy = 2.6f * alarm * (.75f + .25f * Mathf.Sin(seconds * 5));
         _screen.LightEnergy = .05f * (.9f + .1f * Mathf.Sin(seconds * 31));
     }
 
-    // The wheel is pushed out of the wall into the cave and then rolls aside behind it.
-    private void MoveDoor(float seconds) =>
-        _door.Move(-8 * Mathf.SmoothStep(DoorPulls, DoorPulls + 2.4f, seconds), Mathf.SmoothStep(DoorRolls, DoorRests, seconds));
+    // The wheel is pushed out of the wall into the cave and rolls aside behind it. Before it is out of the way it sticks for a while.
+    private void MoveDoor(float seconds)
+    {
+        const float Part = .20f;
+        var rolled = Part * Mathf.SmoothStep(DoorRolls, DoorSticks, seconds) + (1 - Part) * Mathf.SmoothStep(DoorFrees, DoorRests, seconds);
+        _door.Move(-8 * Mathf.SmoothStep(DoorPulls, DoorRolls + .4f, seconds), rolled);
+    }
 
     private void Office(Node3D scene)
     {
@@ -275,7 +284,7 @@ internal sealed partial class ClassicOverseerFilm(ClassicFilmSet set) : ClassicC
         _speech = new(_overseer, Weary);
         Camera.Attributes = _lens;
         // One weak warm lamp, high and to the side: his brows keep his eyes in the dark, and half of his face lies in shadow.
-        scene.AddChild(Beam(Before(-.98f, 1.02f, .50f), Before(0, -.05f, 0), Warm, energy: 1.5f, angle: 24, haze: .1f));
+        scene.AddChild(Beam(Before(-.98f, .98f, .62f), Before(0, -.10f, 0), Warm, energy: 1.5f, angle: 24, haze: .1f));
         // The tubes behind him only just part his head and shoulders from the dark.
         scene.AddChild(Beam(Before(1.25f, .75f, -1.3f), Face, Tube, energy: 1.1f, angle: 28, haze: .1f));
         scene.AddChild(Beam(Before(-1.25f, .75f, -1.5f), Face, Tube, energy: .5f, angle: 28, haze: .1f));
@@ -307,7 +316,7 @@ internal sealed partial class ClassicOverseerFilm(ClassicFilmSet set) : ClassicC
 
     private void WaterPlant(Node3D scene)
     {
-        scene.AddChild(_plant = new(Stage, left: 1, lamps: .30f));
+        scene.AddChild(_plant = new(Stage, left: 1, lamps: .16f));
         _engineer = Stage.Assets.Humanoid(
             "art/critters/nmvaltaa.frm",
             who: new("film-engineer", 3, false, ClassicKind.Man, false, null)) ?? throw new InvalidOperationException("The vault has no engineer.");
@@ -316,7 +325,9 @@ internal sealed partial class ClassicOverseerFilm(ClassicFilmSet set) : ClassicC
         _work = new(_engineer, Busy);
         // What they read by, and the gauges shine in it.
         scene.AddChild(Beam(new(1.55f, 2.15f, -2.75f), new(1.05f, 1.2f, -3.2f), Ember, energy: 1.6f, angle: 34, haze: .4f));
-        scene.AddChild(new OmniLight3D { Position = new(1.35f, 1.5f, .1f), LightColor = Ember, LightEnergy = .9f, OmniRange = 2.6f, ShadowEnabled = true });
+        scene.AddChild(new OmniLight3D { Position = new(1.35f, 1.5f, .1f), LightColor = Ember, LightEnergy = .30f, OmniRange = 2.6f, ShadowEnabled = true });
+        // Another warm one lies low on the left, and the great pipes there show their rounds.
+        scene.AddChild(new OmniLight3D { Position = new(-.95f, 1.0f, -2.2f), LightColor = Ember, LightEnergy = .20f, OmniRange = 3, ShadowEnabled = true });
     }
 
     private static Godot.Environment Gloom()
@@ -341,7 +352,7 @@ internal sealed partial class ClassicOverseerFilm(ClassicFilmSet set) : ClassicC
             BacklightEnabled = true,
             Backlight = new Color("6a4a22"),
         }));
-        scene.AddChild(Beam(new(-.62f, .66f, .78f), new(-.12f, .02f, 0), Warm, energy: 1.0f, angle: 27, haze: .1f));
+        scene.AddChild(Beam(new(-.62f, .66f, .78f), new(-.12f, .02f, 0), new("f2e2c4"), energy: .85f, angle: 27, haze: .1f));
         scene.AddChild(Beam(new(.9f, .25f, .6f), new(.3f, 0, 0), new("8fb0d8"), energy: .35f, angle: 30, haze: .2f));
         foreach (var x in new[] { -.28f, -.09f, .10f })
         {
@@ -375,10 +386,10 @@ internal sealed partial class ClassicOverseerFilm(ClassicFilmSet set) : ClassicC
         // Two warning lamps that turn over the door, and a poor cold light on this side of it.
         _turning = [.. new[] { -.235f, .235f }.Select(x => new SpotLight3D
         {
-            Position = new(x, 3.0f, .75f), LightColor = Alarm, SpotRange = 9, SpotAngle = 38, SpotAngleAttenuation = .8f, ShadowEnabled = true, LightVolumetricFogEnergy = .35f,
+            Position = new(x, 3.0f, .75f), LightColor = Alarm, SpotRange = 9, SpotAngle = 38, SpotAngleAttenuation = .8f, ShadowEnabled = true, LightVolumetricFogEnergy = 1.2f,
         })];
         foreach (var lamp in _turning) scene.AddChild(lamp);
-        scene.AddChild(_dim = Beam(new(2.3f, 2.5f, 2.1f), new(-.1f, 1.5f, 0), new("9fb4b0"), energy: 3, angle: 44, haze: .05f));
+        scene.AddChild(_dim = Beam(new(2.3f, 2.5f, 2.1f), new(-.1f, 1.5f, 0), new("b2aea2"), energy: 3, angle: 44, haze: .3f));
         _bright = NativeHold.Keep(new StandardMaterial3D { AlbedoColor = Colors.Black, EmissionEnabled = true, Emission = new("dcefe8") });
         scene.AddChild(new MeshInstance3D
         {
@@ -411,8 +422,12 @@ internal sealed partial class ClassicOverseerFilm(ClassicFilmSet set) : ClassicC
         scene.AddChild(_door = new(Stage) { Position = new(0, 0, Wall), Scale = Vector3.One * WheelSize });
         // In the shaft nothing burns but its own lamps.
         _door.Burn(above: 0, floor: 0, box: 0);
-        foreach (var z in new[] { .4f, -9.4f }) _warnings.Add(HangWarning(scene, new(0, 3.02f, z)));
-        Terminal(scene, new(-1.34f, 1.32f, 2.3f));
+        foreach (var z in new[] { .4f, -11.3f }) _warnings.Add(HangWarning(scene, new(0, 3.02f, z)));
+        // The wall round the wheel stands in the red of the last lamp.
+        scene.AddChild(_onWheel = Beam(new(1.1f, 2.7f, Wall + 3), new(0, 1.5f, Wall), new("ff5a40"), energy: 2.6f, angle: 48, haze: .4f));
+        Terminal(scene, new(-1.34f, 1.32f, 7.45f));
+        // What little day the shaft has falls on the wall beside the box.
+        scene.AddChild(Beam(new(1.2f, 2.5f, 6.6f), new(-1.5f, 1.3f, 5.7f), new("a8b09c"), energy: 3.4f, angle: 46, haze: .1f));
         Cave(scene);
     }
 
@@ -448,7 +463,13 @@ internal sealed partial class ClassicOverseerFilm(ClassicFilmSet set) : ClassicC
         _text = NativeHold.Keep(new ShaderMaterial { Shader = NativeHold.Keep(new Shader { Code = Typed }) });
         _text.SetShaderParameter("text", Picture("door_terminal"));
         box.AddChild(new MeshInstance3D { Mesh = NativeHold.Keep(new QuadMesh { Size = new(.28f, .21f), Material = _text }), Position = glass });
-        scene.AddChild(_screen = new OmniLight3D { Position = box.Transform * (glass + Vector3.Back * .3f), LightColor = new("6dff9a"), LightSpecular = 0, OmniRange = 1.6f });
+        scene.AddChild(_screen = new OmniLight3D
+        {
+            Position = box.Transform * (glass + Vector3.Back * .3f),
+            LightColor = new("6dff9a"),
+            LightSpecular = 0,
+            OmniRange = 1.6f,
+        });
     }
 
     // Outside it is cold and nearly black. A little of the day finds its way down between the rocks.
@@ -468,8 +489,8 @@ internal sealed partial class ClassicOverseerFilm(ClassicFilmSet set) : ClassicC
             ("boulders_5", .9f, -10f, 1.2f, 1.1f),
         })
             Stand(scene, model, new(x, -.55f, Wall + z), turn).Scale = Vector3.One * size;
-        scene.AddChild(Beam(new(1.6f, 5.2f, Wall - 13), new(-.3f, -.4f, Wall - 5.5f), Day, energy: 9, angle: 34, haze: .9f));
-        scene.AddChild(Beam(new(-1.8f, 2.6f, Wall - 1.6f), new(.6f, .8f, Wall - 9), Day, energy: 2.6f, angle: 44, haze: .1f));
+        scene.AddChild(Beam(new(1.6f, 5.2f, Wall - 13), new(-.3f, -.4f, Wall - 5.5f), Day, energy: 12, angle: 38, haze: .9f));
+        scene.AddChild(Beam(new(-1.8f, 2.6f, Wall - 1.6f), new(.6f, .8f, Wall - 9), Day, energy: 5, angle: 48, haze: .1f));
         scene.AddChild(Specks(new(0, 1.6f, Wall - 5), around: new(2, 1.6f, 4)));
     }
 

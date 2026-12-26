@@ -53,15 +53,18 @@ public sealed partial class ClassicLandAudit
 
     private ClassicWorldPreview Raised(ClassicCountry country, ClassicMapCatalog catalog, ClassicOwnedWorldAssets assets, ClassicCountryPlace place)
     {
+        static ulong Used(RenderingServer.RenderingInfo what) => RenderingServer.GetRenderingInfo(what) >> 20;
+        var (clock, before) = (System.Diagnostics.Stopwatch.StartNew(), Used(RenderingServer.RenderingInfo.VideoMemUsed));
         var exit = place.Ways[0].Resolve(catalog);
         var world = ClassicWorldPreview.Build(this, catalog, exit.MapPath, exit.Elevation, sharedAssets: assets);
-        world.ShowPresentationChrome(false);
         if (!world.ShowModels) world.ToggleRepresentation();
+        world.ShowPresentationChrome(false);
         world.Distant();
         if (world.Yard is { } yard) country.Growth.Yard(place, yard);
         var ground = ClassicCountryMap.Ground(place.At);
         world.Position = country.Position + new Vector3(ground.X, place.Level + .03f, ground.Y) - ClassicCountry.Middle;
         world.Wear(country, country.Position);
+        GD.Print($"OPENNV_CLASSIC_FLIGHT_TOWN {place.Name} map={exit.MapPath} ms={clock.ElapsedMilliseconds} video={Used(RenderingServer.RenderingInfo.VideoMemUsed) - before}MB nodes={world.FindChildren("*", "", true, false).Count}");
         return world;
     }
 

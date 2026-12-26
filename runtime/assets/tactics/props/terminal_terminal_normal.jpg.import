@@ -1,0 +1,47 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://8it3n0p5w8gi"
+path.bptc="res://.godot/imported/terminal_terminal_normal.jpg-8b029968685a6e1ea00576557d11ca6a.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+generator_parameters={
+"md5": "0434781d122640753a34a1c71e3d264d"
+}
+
+[deps]
+
+source_file="res://assets/tactics/props/terminal_terminal_normal.jpg"
+dest_files=["res://.godot/imported/terminal_terminal_normal.jpg-8b029968685a6e1ea00576557d11ca6a.bptc.ctex"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=true
+compress/high_quality_mode=0
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
+roughness/mode=0
+roughness/src_normal=""
+process/channel_remap/red=0
+process/channel_remap/green=1
+process/channel_remap/blue=2
+process/channel_remap/alpha=3
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

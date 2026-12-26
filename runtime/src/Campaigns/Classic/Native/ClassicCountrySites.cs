@@ -1,35 +1,8 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.Globalization;
-using System.Text.Json;
 using Godot;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
-
-/// <summary>
-/// A spot in the open land made by hand. It lies at a point of the map, or so far along the road between two places and so many
-/// metres to the right of it. Things stand around its middle: "model x,z,turn,lift,scale,pitch,roll,shade", in metres and
-/// degrees, with +Z toward the road.
-/// </summary>
-internal sealed record ClassicSiteRecipe(string Name, string Story, string[] Things, float[]? At = null, string[]? Between = null, float Share = .5f, float Aside = 0,
-    float Turn = 0, float Clear = 12);
-/// <summary>Where a bomb came down: the spot of the map, how far away in metres its rim stands, and how high.</summary>
-internal sealed record ClassicCrater(float[] At, float Rim, float High);
-internal sealed record ClassicSiteRecipes(string Schema, Dictionary<string, ClassicSiteRecipe[]> Campaigns, Dictionary<string, ClassicCrater[]> Craters)
-{
-    internal static (ClassicSiteRecipe[] Sites, ClassicCrater[] Craters) Of(string campaign)
-    {
-        var all = JsonSerializer.Deserialize<ClassicSiteRecipes>(Godot.FileAccess.GetFileAsString("res://config/classic-country-sites-v1.json")) ?? throw new InvalidDataException("The hand-made sites are absent.");
-        if (all.Schema != "opennv-classic-country-sites/v1") throw new InvalidDataException("The hand-made sites are unsupported.");
-        return (all.Campaigns.GetValueOrDefault(campaign) ?? [], all.Craters.GetValueOrDefault(campaign) ?? []);
-    }
-}
-
-/// <summary>A site with its place in the land. <c>Yaw</c> turns its own +Z toward the road.</summary>
-internal sealed record ClassicCountrySite(ClassicSiteRecipe Recipe, Vector2 At, float Yaw, float Level)
-{
-    internal float Far(Vector2 at) => At.DistanceTo(at) * ClassicCountryMap.Metres;
-}
 
 /// <summary>Puts all the hand-made sites up, a few things at a time, and knows what is solid in them.</summary>
 internal sealed partial class ClassicCountrySites : Node3D
@@ -37,12 +10,15 @@ internal sealed partial class ClassicCountrySites : Node3D
     private const float Cell = .25f;
     // From so many times its own size away a thing is no more than a dot of the screen.
     private const float OneDot = 935;
+    // Things stand at least so many metres from the ground of a meeting on the road.
+    private const float BesideMeeting = 10;
+    // The farthest anything reaches from the spot it stands on, in metres.
+    private const float WidestThing = 60;
     private sealed class Stand
     {
         internal required ClassicCountrySite Site;
-        internal required (string Model, float[] Set)[] Things;
         internal Node3D? Root;
-        internal int Next;
+        internal int Awaited;
         internal bool Known;
         internal readonly HashSet<(int, int)> Solid = [];
     }
@@ -52,30 +28,16 @@ internal sealed partial class ClassicCountrySites : Node3D
     private ShaderMaterial _earth = null!;
     internal List<string> Missing { get; } = [];
     internal IEnumerable<ClassicCountrySite> All => _stands.Select(stand => stand.Site);
-    internal bool Settled => _stands.All(stand => stand.Root is null || stand.Next >= stand.Things.Length);
+    internal bool Settled => _stands.All(stand => stand.Awaited == 0);
 
     internal void Configure(ClassicCountryMap map, ClassicOwnedWorldAssets assets, ShaderMaterial earth)
     {
         Name = "ClassicCountrySites";
         (_map, _assets, _earth) = (map, assets, earth);
         Missing.AddRange(map.Lost);
-        foreach (var site in map.Sites) _stands.Add(new() { Site = site, Things = [.. site.Recipe.Things.Select(Read)] });
+        foreach (var site in map.Sites) _stands.Add(new() { Site = site });
         foreach (var stand in _stands) Raise(stand);
         _work = Task.Factory.StartNew(Work, TaskCreationOptions.LongRunning);
-    }
-
-    internal static (string, float[]) Read(string thing)
-    {
-        var cut = thing.LastIndexOf(' ');
-        if (cut < 0) return (Whole(thing), []);
-        return (Whole(thing[..cut]), [.. thing[(cut + 1)..].Split(',').Select(value => float.Parse(value, CultureInfo.InvariantCulture))]);
-        static string Whole(string model) => string.Join('+', model.Split('+', StringSplitOptions.TrimEntries).Select(part =>
-        {
-            if (part.Contains(':')) return part;
-            var at = part.IndexOf('@');
-            var path = at < 0 ? part : part[..at];
-            return $"meshes/{path}.nif{(at < 0 ? "" : part[at..])}";
-        }));
     }
 
     // One more thread builds the things, from its own copy of the assets, so that nobody has to wait for them on the road.
@@ -88,16 +50,24 @@ internal sealed partial class ClassicCountrySites : Node3D
     private void Raise(Stand stand)
     {
         Drop(stand);
-        if (_map.Clearing is { } here && ClassicCountryMap.Outside(here, stand.Site.At) < stand.Site.Recipe.Clear + 4) return;
         stand.Root = new Node3D { Name = "Site" };
         AddChild(stand.Root);
-        stand.Next = 0;
-        for (var index = 0; index < stand.Things.Length; index++) _asked.Add((stand, stand.Root, index));
+        for (var index = 0; index < stand.Site.Things.Length; index++)
+        {
+            if (Cleared(stand.Site.Spot(stand.Site.Things[index]).Ground)) continue;
+            stand.Awaited++;
+            _asked.Add((stand, stand.Root, index));
+        }
     }
+
+    /// <summary>Whether a spot of the ground is in the way of those who meet on the road.</summary>
+    private bool Cleared(Vector2 ground) => _map.Clearing is { } here && ClassicCountryMap.Outside(here, ClassicCountryMap.Map(ground)) < BesideMeeting;
+
     private static void Drop(Stand stand)
     {
         stand.Root?.QueueFree();
         stand.Root = null;
+        stand.Awaited = 0;
         stand.Solid.Clear();
     }
 
@@ -105,7 +75,7 @@ internal sealed partial class ClassicCountrySites : Node3D
     internal void Renew(Vector2 at)
     {
         var reach = new Vector2(ClassicCountryMap.HalfAcross, ClassicCountryMap.HalfAlong).Length() + 70;
-        foreach (var stand in _stands.Where(stand => stand.Site.Far(at) < reach + stand.Site.Recipe.Clear)) Raise(stand);
+        foreach (var stand in _stands.Where(stand => stand.Site.Far(at) < reach + stand.Site.Reach)) Raise(stand);
     }
     internal void Finish()
     {
@@ -138,14 +108,15 @@ internal sealed partial class ClassicCountrySites : Node3D
             foreach (var (stand, root, index) in _asked.GetConsumingEnumerable(_over.Token))
             {
                 if (stand.Root != root) continue;
-                var (model, set) = stand.Things[index];
+                var thing = stand.Site.Things[index];
+                var model = thing.Model;
                 Node3D? made = null;
                 var clock = Stopwatch.StartNew();
                 try
                 {
                     made = assets.Placed(model);
                     if (model.Contains("rocks/", StringComparison.OrdinalIgnoreCase) && !model.Contains("entrance", StringComparison.OrdinalIgnoreCase)) ClassicRockShell.Close(made);
-                    if (set.Length > 7 && set[7] is not 1 and var shade) ClassicOwnedWorldAssets.Dye(made, [shade, shade * .92f, shade * .86f]);
+                    if (thing.Value(7, 1) is not 1 and var shade) ClassicOwnedWorldAssets.Dye(made, [shade, shade * .92f, shade * .86f]);
                     var open = model.Contains("/plants/", StringComparison.Ordinal) || model.Contains("/flags/", StringComparison.Ordinal);
                     if (!shapes.TryGetValue(model, out var shape)) shapes.Add(model, shape = open ? [] : Shape(made));
                     _built.Enqueue(new(stand, root, index, made, shape, null));
@@ -175,7 +146,7 @@ internal sealed partial class ClassicCountrySites : Node3D
             made?.Free();
             return;
         }
-        stand.Next++;
+        stand.Awaited--;
         if (made is null)
         {
             if (!Missing.Contains(fault!))
@@ -186,15 +157,13 @@ internal sealed partial class ClassicCountrySites : Node3D
             return;
         }
         made.SetMeta("source_site", stand.Site.Recipe.Name);
-        made.SetMeta("source_model", stand.Things[index].Model);
-        var set = stand.Things[index].Set;
-        float Value(int at, float other = 0) => at < set.Length ? set[at] : other;
-        var site = stand.Site;
-        var middle = ClassicCountryMap.Ground(site.At);
-        var ground = middle + new Vector2(Value(0), Value(1)).Rotated(-site.Yaw);
-        made.Position = new(ground.X, _map.HeightAt(ClassicCountryMap.Map(ground)) + Value(3), ground.Y);
-        made.Basis = new Basis(Vector3.Up, site.Yaw + Mathf.DegToRad(Value(2))) * Basis.FromEuler(new(Mathf.DegToRad(Value(5)), 0, Mathf.DegToRad(Value(6)))) * Basis.FromScale(Vector3.One * Value(4, 1));
-        var size = ClassicSceneryPlacement.Bounds(made).Size.Length();
+        var thing = stand.Site.Things[index];
+        made.SetMeta("source_model", thing.Model);
+        var (ground, yaw) = stand.Site.Spot(thing);
+        var box = ClassicSceneryPlacement.Bounds(made);
+        made.Basis = new Basis(Vector3.Up, yaw) * Basis.FromEuler(new(Mathf.DegToRad(thing.Value(5)), 0, Mathf.DegToRad(thing.Value(6)))) * Basis.FromScale(Vector3.One * thing.Value(4, 1));
+        made.Position = new(ground.X, Foot(thing, ground, box, made.Basis) + thing.Value(3), ground.Y);
+        var size = box.Size.Length() * thing.Value(4, 1);
         foreach (var shown in made.FindChildren("*", "VisualInstance3D", true, false).OfType<VisualInstance3D>().Where(shown => shown.Layers != 0))
         {
             shown.Layers = ClassicWorldPreview.PresentationLayer;
@@ -213,6 +182,23 @@ internal sealed partial class ClassicCountrySites : Node3D
             var high = at.Y - _map.HeightAt(ClassicCountryMap.Map(new(at.X, at.Z)));
             if (high is > .45f and < 1.75f) stand.Solid.Add((Mathf.FloorToInt(at.X / Cell), Mathf.FloorToInt(at.Z / Cell)));
         }
+    }
+
+    // The lowest ground under whatever of a thing comes down to it, so that no corner hangs in the air. What is laid out from several
+    // models brings a foot of its own and stands on the ground at its middle.
+    private float Foot(ClassicSiteThing thing, Vector2 ground, Aabb box, Basis stands)
+    {
+        float At(Vector2 spot) => _map.HeightAt(ClassicCountryMap.Map(spot));
+        if (ClassicPropPiece.IsLaidOut(thing.Model)) return At(ground);
+        const float near = .5f;
+        const int steps = 4;
+        var corners = from across in Enumerable.Range(0, steps + 1)
+                      from along in Enumerable.Range(0, steps + 1)
+                      from top in new[] { 0, 1 }
+                      select stands * (box.Position + box.Size * new Vector3(across / (float)steps, top, along / (float)steps));
+        var points = corners.ToArray();
+        var lowest = points.Min(point => point.Y);
+        return points.Where(point => point.Y < lowest + near).Min(point => At(ground + new Vector2(point.X, point.Z)));
     }
 
     // Points all over the surface of a model, a hand apart.
@@ -240,7 +226,7 @@ internal sealed partial class ClassicCountrySites : Node3D
     {
         foreach (var stand in _stands)
         {
-            if (stand.Solid.Count == 0 || stand.Site.Far(at) > stand.Site.Recipe.Clear * 2 + 30) continue;
+            if (stand.Solid.Count == 0 || stand.Site.Far(at) > stand.Site.Reach + WidestThing) continue;
             var ground = ClassicCountryMap.Ground(at);
             var reach = girth + Cell * .5f;
             for (var x = Mathf.FloorToInt((ground.X - reach) / Cell); x <= Mathf.FloorToInt((ground.X + reach) / Cell); x++)

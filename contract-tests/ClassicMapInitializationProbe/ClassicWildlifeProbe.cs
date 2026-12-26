@@ -5,6 +5,8 @@ using OpenNV.Runtime.Campaigns.Classic.Native;
 internal static class ClassicWildlifeProbe
 {
     private const float Step = 1 / 30f;
+    // Whoever falls on the run slides on for a moment, in metres.
+    private const float MostSkid = 4;
     private static readonly ClassicBeastRecord Hunter = new(1, new("hunter", 1.2f, 7, .5f, Hunts: ["prey"]), 20, 6, 10);
     private static readonly ClassicBeastRecord Prey = new(2, new("prey", 1, 5, .4f, Timid: true), 8, 1, 5);
 
@@ -48,7 +50,9 @@ internal static class ClassicWildlifeProbe
                     continue;
                 }
                 Expect(animal.Record == Prey || animal.Record == Hunter && fallen.Count > 0, "A hunter died before it met anybody.");
-                Expect(fallen.TryAdd(animal, animal.At) || fallen[animal] == animal.At, "The dead went for a walk.");
+                if (fallen.TryAdd(animal, animal.At)) continue;
+                Expect(fallen[animal].DistanceTo(animal.At) < MostSkid, "The dead went for a walk.");
+                if (animal.Deed == ClassicDeed.Lie) Expect(animal.Speed == 0, "The dead never came to rest.");
             }
         });
         Expect(life.Kills > 0, "Nobody ever caught anything.");

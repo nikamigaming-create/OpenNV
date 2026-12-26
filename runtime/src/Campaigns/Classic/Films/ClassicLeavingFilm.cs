@@ -27,7 +27,7 @@ internal sealed partial class ClassicLeavingFilm(ClassicFilmSet set) : ClassicCu
     protected override ClassicShot[] Shots => Cuts;
     private static readonly ClassicShot[] Cuts =
     [
-        new(0, Cinema, new(-1.5f, 2.2f, 5.2f), new(-4.6f, 3.36f, 4.10f), new(-1.7f, 2.25f, 5.1f), new(-4.6f, 3.40f, 4.10f), 31),
+        new(0, Cinema, new(-1.9f, 2.7f, 4.9f), new(-4.6f, 3.62f, 4.10f), new(-2.1f, 2.75f, 4.8f), new(-4.6f, 3.64f, 4.10f), 31),
         new(17, Cinema, new(.55f, 1.9f, 8.6f), new(.25f, 3.0f, 2), new(.35f, 2.0f, 7.4f), new(.15f, 2.85f, 1), 52),
         new(LampsGoOut, Cinema, new(.35f, 2.0f, 7.4f), new(.15f, 2.85f, 1), new(0, 2.6f, 4.6f), new(0, 2.72f, 0), 52),
         // A lesson begins with its whole card. Then the drawing alone fills the picture.

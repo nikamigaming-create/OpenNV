@@ -10,7 +10,7 @@ namespace OpenNV.Runtime.Tools;
 /// Builds the connected land of a campaign and looks at it from given spots of its world map ("x:y:up:yaw:pitch;...").
 /// Arguments: install, campaign, New Vegas data, output folder, spots.
 /// "grid" instead of spots surveys the whole land square by square, "grid:12-30,45" only those squares.
-/// "wildlife:seconds:x,y;x,y" films the animals.
+/// "wildlife:minutes:wishes:x,y;x,y" films the animals, "beasts" photographs what each of them can do.
 /// </summary>
 public sealed partial class ClassicLandAudit : Node3D
 {
@@ -88,9 +88,15 @@ public sealed partial class ClassicLandAudit : Node3D
                 GetTree().Quit();
                 return;
             }
+            if (args[4].StartsWith("beasts", StringComparison.Ordinal))
+            {
+                await Beasts(assets, art, args[3], args[4]);
+                GetTree().Quit();
+                return;
+            }
             if (args[4].StartsWith("wildlife:", StringComparison.Ordinal))
             {
-                await Wildlife(country, args[3], args[4]);
+                await Wildlife(country, args[4], sun);
                 GetTree().Quit();
                 return;
             }

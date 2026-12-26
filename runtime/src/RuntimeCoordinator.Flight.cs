@@ -46,18 +46,28 @@ public partial class RuntimeCoordinator
         [.. shown.Nodes.Values.Where(node => IsInstanceValid(node) && node is World.Actors.RuntimeNativeNpc or World.Actors.RuntimeNativeCreature).Where(node => node.IsVisibleInTree())
             .Select(node => (node.Name.ToString() + " " + (node is World.Actors.RuntimeNativeNpc one ? one.Appearance.Reference?.ToString() : ""), node.GlobalPosition, node is World.Actors.RuntimeNativeNpc))];
 
-    /// <summary>A living or dead animal of the land around.</summary>
-    internal readonly record struct Animal(FalloutFormKey Key, Node3D Body, bool Fighting, bool Dead);
-    internal IEnumerable<Animal> Animals()
+    /// <summary>Somebody or something alive in the land around, or dead: a person or a creature, and whom it fights.</summary>
+    internal readonly record struct Being(FalloutFormKey Key, Node3D Body, bool Person, FalloutFormKey? Foe, bool Dead);
+    internal IEnumerable<Being> Living()
     {
         if (_nativeReferencePresentation is not { } shown || _nativeReferences is not { } world) yield break;
         foreach (var (key, node) in shown.Nodes)
         {
-            if (node is not World.Actors.RuntimeNativeCreature animal || !IsInstanceValid(animal) || !animal.IsVisibleInTree()) continue;
+            if (!IsInstanceValid(node) || node is not (World.Actors.RuntimeNativeCreature or World.Actors.RuntimeNativeNpc) || !node.IsVisibleInTree()) continue;
             var state = world.Get(key);
-            yield return new(key, animal, state.Engagement is not null, state.Injury?.Dead == true);
+            yield return new(key, node, node is World.Actors.RuntimeNativeNpc, state.Engagement?.Target, state.Injury?.Dead == true);
         }
     }
+
+    internal FalloutFormKey PlayerKey => NativePlayerReference;
+
+    /// <summary>What the records call the kind of somebody or something.</summary>
+    internal string KindOf(FalloutFormKey key) =>
+        _nativePluginStack!.GetEffective(_nativeReferences!.Get(key).Base).ReadSubrecords().FirstOrDefault(field => field.Signature == "EDID") is { } name ? FalloutDialogueTopic.Text(name.Data.Span) : key.ToString();
+
+    /// <summary>Every loaded thing that can be seen and nobody is: plants, stones, fences, walls.</summary>
+    internal IEnumerable<(FalloutFormKey Key, Node3D Body)> Things() => _nativeReferencePresentation is not { } shown ? [] :
+        shown.Nodes.Where(pair => IsInstanceValid(pair.Value) && pair.Value is not (World.Actors.RuntimeNativeCreature or World.Actors.RuntimeNativeNpc) && pair.Value.IsVisibleInTree()).Select(pair => (pair.Key, pair.Value));
 
     /// <summary>What a person is made of and where each piece stands above the feet, for tools.</summary>
     internal string Pieces(string name) => _nativeReferencePresentation?.Nodes.Values.OfType<World.Actors.RuntimeNativeNpc>().FirstOrDefault(node => IsInstanceValid(node) && name.StartsWith(node.Name.ToString(), StringComparison.Ordinal)) is not { } person ? "gone" :

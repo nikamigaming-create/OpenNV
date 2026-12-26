@@ -54,7 +54,7 @@ internal sealed partial class ClassicIntroFilm
     private readonly List<(ClassicPlayerBody Body, ClassicActing Acts, Vector3 Looks)> _bystanders = [];
     private readonly List<(ClassicPlayerBody Body, ClassicActing Acts, Vector3 From)> _walkers = [];
     private readonly ClassicFilmSea _sea = new(swell: .6f, ClassicGreyDay.Grey(.10f));
-    private readonly ClassicBlastCloud _cloud = new(cap: 235, stem: .34f, bright: 1.7f, seed: 3) { Position = new(0, 0, -2200) };
+    private readonly ClassicBlastCloud _cloud = new(cap: 300, stem: .34f, bright: 1.7f, seed: 3) { Position = new(0, 64, -2200) };
     private Node3D _wreck = null!;
     private OmniLight3D _burns = null!, _streets = null!;
     private ClassicGearDoor _door = null!;
@@ -69,7 +69,7 @@ internal sealed partial class ClassicIntroFilm
         FirstBomb();
         ItsCloud();
         RoadHome();
-        var hall = Place(Vault, Indoors(new Color("76787a"), .34f));
+        var hall = Place(Vault, Indoors(new Color("76787a"), .55f));
         hall.AddChild(_door = new(Stage));
         // A low light from the side draws the edges of the number and leaves its face dark.
         hall.AddChild(Beam(new(2.6f, .5f, 1.1f), new(-.4f, 2.4f, .3f), Colors.White, energy: 4, angle: 40, haze: .2f));
@@ -147,7 +147,7 @@ internal sealed partial class ClassicIntroFilm
         Dress(town.GetNode<Node3D>("roofs"), "lamp_glow", ClassicGreyDay.Stone(.5f));
         (Vector3 At, Vector2 Size, float Dark, float Lit, float Thick)[] banks =
         [
-            (new(-66, 60, -60), new(190, 130), .22f, .75f, .92f), (new(54, 60, -60), new(150, 110), .35f, .92f, .80f), (new(-62, 22, 24), new(110, 60), .03f, .30f, .95f),
+            (new(-66, 60, -60), new(190, 130), .22f, .75f, .92f), (new(54, 60, -60), new(150, 110), .35f, .92f, .80f), (new(-52, 26, 24), new(190, 90), .05f, .30f, .80f),
             (new(4, 9, 36), new(100, 30), .10f, .58f, .85f), (new(-26, 13, 62), new(56, 22), .03f, .22f, .75f),
         ];
         for (var number = 0; number < banks.Length; number++)
@@ -170,7 +170,7 @@ internal sealed partial class ClassicIntroFilm
         _wreck = Stand(scene, "film_tanker", Vector3.Zero, 0);
         (Vector3 At, Vector2 Size, float Dark, float Lit, float Thick)[] banks =
         [
-            (new(-40, 50, -20), new(230, 150), .16f, .62f, .97f), (new(20, 70, 0), new(170, 120), .22f, .80f, .85f), (new(-52, 14, 50), new(66, 44), .015f, .22f, .93f), (new(-14, 4, 84), new(50, 13), .12f, .55f, .8f),
+            (new(-40, 50, -20), new(230, 150), .16f, .62f, .97f), (new(20, 70, 0), new(170, 120), .22f, .80f, .85f), (new(-46, 20, 50), new(120, 70), .03f, .24f, .80f), (new(-14, 4, 84), new(50, 13), .12f, .55f, .8f),
         ];
         for (var number = 0; number < banks.Length; number++)
             scene.AddChild(ClassicSmokeBank.Over(
@@ -263,8 +263,7 @@ internal sealed partial class ClassicIntroFilm
         (Vector3 At, Vector2 Size, float Thick)[] banks = [
             (new(13, 5, -22), new(30, 17), .55f),
             (new(-14, 6, -36), new(40, 22), .6f),
-            (new(8, 7, -58), new(60, 22), .85f),
-            (new(-11, 3, -8), new(14, 8), .45f)];
+            (new(8, 7, -58), new(60, 22), .85f)];
         for (var number = 0; number < banks.Length; number++)
             scene.AddChild(ClassicSmokeBank.Over(banks[number].At, banks[number].Size, dark: .22f, lit: .58f, banks[number].Thick, own: number + 25));
     }

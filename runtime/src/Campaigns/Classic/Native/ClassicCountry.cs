@@ -13,8 +13,10 @@ internal sealed partial class ClassicCountry : Node3D
     internal ClassicCountryGrowth Growth { get; private set; } = null!;
     internal ClassicCountrySites Sites { get; private set; } = null!;
     internal ClassicCountrySigns Signs { get; private set; } = null!;
+    internal ClassicCountryLines Lines { get; private set; } = null!;
     internal ClassicCountryFarTowns FarTowns { get; private set; } = null!;
     internal ClassicCountryWildlife Wildlife { get; private set; } = null!;
+    internal ClassicCountryTumbleweeds Tumbleweeds { get; private set; } = null!;
     /// <summary>A map lies a little above the level ground made for it.</summary>
     internal const float MapAbove = .03f;
     /// <summary>The middle of the square of ground every classic map covers.</summary>
@@ -43,7 +45,8 @@ internal sealed partial class ClassicCountry : Node3D
             return at;
         }
         var (scenes, craters) = ClassicSiteRecipes.Of(catalog.Campaign);
-        Map = new(picture.GetData(), picture.GetWidth(), picture.GetHeight(), catalog.Overland, Places(catalog, art, assets), scenes, craters);
+        var plan = ClassicLandformRecipes.Of(catalog.Campaign);
+        Map = new(picture.GetData(), picture.GetWidth(), picture.GetHeight(), catalog.Overland, Places(catalog, art, assets), scenes, craters, plan);
         var raised = Lap();
         Land = new();
         AddChild(Land);
@@ -52,6 +55,9 @@ internal sealed partial class ClassicCountry : Node3D
         Sites = new();
         AddChild(Sites);
         Sites.Configure(Map, assets, Land.Drift());
+        Lines = new();
+        AddChild(Lines);
+        Lines.Configure(Map, assets, plan.Lines);
         Signs = new();
         AddChild(Signs);
         Signs.Configure(Map, assets);
@@ -68,6 +74,9 @@ internal sealed partial class ClassicCountry : Node3D
         Wildlife = new();
         AddChild(Wildlife);
         Wildlife.Configure(this, catalog, assets);
+        Tumbleweeds = new();
+        AddChild(Tumbleweeds);
+        Tumbleweeds.Configure(this, assets);
         foreach (var place in Map.Places.Where(place => place.Under))
         {
             var mouth = new Node3D { Name = "WayIn" + place.Area };
@@ -149,11 +158,12 @@ internal sealed partial class ClassicCountry : Node3D
         return Position + new Vector3(ground.X, Map.HeightAt(at), ground.Y);
     }
 
-    internal bool Blocks(Vector2 at, float girth) => Growth.Blocks(at, girth) || Sites.Blocks(at, girth);
+    internal bool Blocks(Vector2 at, float girth) => Growth.Blocks(at, girth) || Sites.Blocks(at, girth) || Lines.Blocks(at);
     internal void Look(Vector3 from)
     {
         Growth.Look(MapPoint(from));
         Wildlife.Look(from);
+        Tumbleweeds.Look(from);
     }
     internal void Finish()
     {

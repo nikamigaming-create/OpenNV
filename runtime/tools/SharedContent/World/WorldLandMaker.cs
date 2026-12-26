@@ -45,7 +45,7 @@ internal static class WorldLandMaker
         var growth = Growth(country, book);
         using var air = ClassicCountrySky.Air();
         foreach (var reason in SharedAir.LeftOut(air)) part.Unsupported("air", reason);
-        var models = growth.Select(kind => kind.Model).Concat(map.Sites.SelectMany(site => site.Recipe.Things).Select(thing => ClassicCountrySites.Read(thing).Item1));
+        var models = growth.Select(kind => kind.Model).Concat(map.Sites.SelectMany(site => site.Things).Select(thing => thing.Model));
         return new(map.Width, map.Height, ClassicCountryMap.Metres, ClassicCountryMap.Sea, (ClassicCountryMap.East * ClassicCountryMap.Metres).Row(),
             (ClassicCountryMap.South * ClassicCountryMap.Metres).Row(), Cells(country, book.Numbers), look, [.. map.Places.Select(place => Town(making.Game, catalog, place))], Plot(),
             [.. map.Roads.Select(road => new WorldRoad([.. road.Select(at => at.Row())]))],

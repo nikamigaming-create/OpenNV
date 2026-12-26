@@ -2,6 +2,7 @@
 
 This is the only plan. It replaces every earlier plan, status page, audit note
 and checklist; those remain in Git history before this file appeared.
+Work was paused on 26 December 2026: `handoff.md` says where to pick it up.
 
 ## What done means
 
@@ -159,6 +160,25 @@ What is placed by hand in the connected land has to tell a story that can be
 read by looking: who was there and what went wrong. No scene comes twice. Each
 square of both lands is photographed from above and four sides, scanned, and
 judged by somebody who did not build it.
+
+## The worlds of the three older games
+
+First work of all since 26 December 2026, by the owner's order. The original
+decides layout, places, colours and mood. The finish is that of Fallout 3 and New
+Vegas. For Fallout, Fallout 2 and Tactics alike:
+
+1. Real ground. No square of the original floor can be told from its neighbours,
+   kinds of ground run into each other, and paving alone keeps its edges.
+2. Layout. Each building, road and wreck stands where the original has it.
+3. Known buildings are modelled one by one, beside the original drawn with its roof.
+4. A second round by hand in every square: ruins, stories told by things, light, dust.
+5. The land seen from 3 km up and the street seen from eye height are one place,
+   with nothing that changes on the way down.
+
+Each land has a grid of 110 squares and each Tactics mission one of about 25 m
+squares. A square passes only when somebody who did not build it says so from its
+pictures. **Open** in all three. The soil of Fallout and Fallout 2 towns is done;
+one Junktown view has been looked at.
 
 ## Work order
 

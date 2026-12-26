@@ -25,8 +25,14 @@ public sealed partial class ClassicWorldAudit
             _country.Configure(_catalog, new(name => source.Read(name, out _)), assets);
         }
         var place = _country.Map.Places.FirstOrDefault(place => place.Ways.Any(way => way.Resolve(_catalog!).MapPath.Equals(path, StringComparison.OrdinalIgnoreCase)));
-        if (place is null) GD.Print($"LOOK {path} has no place of its own on the land");
-        else world.JoinCountry(_country, place, place.At);
+        if (place is null)
+        {
+            GD.Print($"LOOK {path} has no place of its own on the land");
+            return;
+        }
+        world.JoinCountry(_country, place, place.At);
+        // The far copy of the town goes, as it does when somebody walks in.
+        for (var step = 0; step < 90; step++) _country.FarTowns.Advance(1 / 30f, other => other == place);
     }
 
     /// <summary>

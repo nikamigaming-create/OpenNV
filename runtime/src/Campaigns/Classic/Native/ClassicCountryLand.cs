@@ -51,6 +51,8 @@ internal sealed partial class ClassicCountryLand : Node3D
         using var ways = Image.CreateFromData(map.Width, map.Height, false, Image.Format.Rgba8, marks);
         Set("paint", NativeHold.Keep(ImageTexture.CreateFromImage(paint)));
         Set("marks", NativeHold.Keep(ImageTexture.CreateFromImage(ways)));
+        using var covers = Image.CreateFromData(map.Width, map.Height, false, Image.Format.Rg8, Covers(map));
+        Set("covers", NativeHold.Keep(ImageTexture.CreateFromImage(covers)));
         Set("extent", new Vector2(map.Width, map.Height));
         Set("sea", ClassicCountryMap.Sea);
         var water = NativeHold.Keep(new ShaderMaterial { Shader = NativeHold.Keep(new Shader { Code = SeaProgram }) });
@@ -59,6 +61,23 @@ internal sealed partial class ClassicCountryLand : Node3D
         AddChild(new MeshInstance3D { Name = "Sea", Mesh = NativeHold.Keep(new PlaneMesh { Size = Vector2.One * 14000, SubdivideDepth = 20, SubdivideWidth = 20 }), Position = new(middle.X, ClassicCountryMap.Sea, middle.Y), MaterialOverride = water, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Layers = ClassicWorldPreview.PresentationLayer });
         Lay(Vector2I.Zero, new Vector2I(map.Width, map.Height) / Cells);
         LayBeyond();
+    }
+
+    // In red the crust of dry lakes, in green blown sand.
+    private static byte[] Covers(ClassicCountryMap map)
+    {
+        var covers = new byte[map.Width * map.Height * 2];
+        Parallel.For(0, map.Height, y =>
+        {
+            for (var x = 0; x < map.Width; x++)
+            {
+                var (crust, sand) = map.Cover(x, y);
+                var at = (y * map.Width + x) * 2;
+                covers[at] = (byte)(crust * 255);
+                covers[at + 1] = (byte)(sand * 255);
+            }
+        });
+        return covers;
     }
 
     private readonly List<(string Name, Variant Value)> _look = [];
@@ -192,6 +211,7 @@ internal sealed partial class ClassicCountryLand : Node3D
     internal const string LandLook = """
         uniform sampler2D paint : source_color, filter_linear_mipmap, repeat_disable;
         uniform sampler2D marks : filter_linear, repeat_disable;
+        uniform sampler2D covers : filter_linear, repeat_disable;
         uniform sampler2D dirt : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
         uniform sampler2D dirt_n : filter_linear_mipmap_anisotropic, repeat_enable;
         uniform sampler2D scrub : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -242,6 +262,26 @@ internal sealed partial class ClassicCountryLand : Node3D
             return one * from.shares.x + two * from.shares.y + three * from.shares.z;
         }
 
+        // How far a spot is from the nearest crack in dried mud whose plates are one across. (Quilez, "Voronoi edges", 2012)
+        float cracked(vec2 p) {
+            vec2 cell = floor(p), inside = fract(p), nearest = vec2(0.), to = vec2(0.); float best = 9.;
+            for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+                vec2 next = vec2(float(x), float(y)), off = next + elsewhere(cell + next) - inside; float far = dot(off, off);
+                if (far < best) { best = far; nearest = next; to = off; }
+            }
+            best = 9.;
+            for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+                vec2 next = nearest + vec2(float(x), float(y)), off = next + elsewhere(cell + next) - inside;
+                if (dot(off - to, off - to) > .0001) best = min(best, dot(.5 * (off + to), normalize(off - to)));
+            }
+            return best;
+        }
+        // The same cracks as a share of darkness, gone once they are finer than the dots of the screen.
+        float cracks(vec2 metres, float wide, float gap, mat2 steps) {
+            float dot_wide = length(steps[0]) + length(steps[1]);
+            return (1. - smoothstep(gap * .4, gap + dot_wide * .7, cracked(metres / wide) * wide)) * smoothstep(wide * .5, wide * .16, dot_wide);
+        }
+
         void land_look(vec2 at, float high, vec3 up, float away, out vec3 ground, out vec3 relief) {
             // Beyond the edge the land takes on the look of open hills, in the colours that edge has on the whole.
             vec2 metres = at * 3., inside = clamp(at, vec2(1.), extent - 2.), where = (inside + .5) / extent; float past = length(at - inside); float slope = 1. - up.y; mat2 steps = mat2(dFdx(metres), dFdy(metres));
@@ -254,7 +294,15 @@ internal sealed partial class ClassicCountryLand : Node3D
             if (w > .003) { ground = mix(ground, lay(stony, metres, steps, 4.8, from), w); relief = mix(relief, lay_bumps(stony_n, metres, steps, 4.8, from), w); }
             w = smoothstep(.1, .95, damp + (patches - .5) * .8 + (fine - .5) * .5) * .8;
             if (w > .003) { ground = mix(ground, lay(scrub, metres, steps, 3.9, from) * vec3(1.16, 1.07, .92), w); relief = mix(relief, lay_bumps(scrub_n, metres, steps, 3.9, from), w); }
-            if (bed > .003) { ground = mix(ground, mix(lay(sand, metres, steps, 4.3, from), bare, .5) * vec3(1.13, 1.08, .97), bed * .85); relief = mix(relief, lay_bumps(sand_n, metres, steps, 4.3, from), bed * .85); }
+            if (bed > .003) { ground = mix(ground, mix(lay(sand, metres, steps, 4.3, from), bare, .5) * vec3(1.34, 1.27, 1.12), bed * .9); relief = mix(relief, lay_bumps(sand_n, metres, steps, 4.3, from), bed * .85); }
+            // Where the wind has taken all that was loose a pavement of small dark stones is left.
+            float worn = smoothstep(.5, .62, field(metres * .013 + 90.) + (fine - .5) * .16) * (1. - smoothstep(.02, .3, wash)) * (1. - wild * .6);
+            if (worn > .003) { ground = mix(ground, lay(stony, metres, steps, 3.4, from) * vec3(.74, .69, .67), worn * .85); relief = mix(relief, lay_bumps(stony_n, metres, steps, 3.4, from), worn); }
+            // Every shower leaves threads of pale silt that run together and lose themselves again.
+            float thread = abs(field(metres * .024 + vec2(3., 60.)) - .5) + (fine - .5) * .02; float silted = smoothstep(.022, .006, thread) * smoothstep(.42, .56, field(metres * .007 + 20.)) * (1. - bed) * smoothstep(.12, .04, slope);
+            if (silted > .003) ground = mix(ground, bare * vec3(1.32, 1.24, 1.08), silted * .8);
+            // The straw of last spring's grass gives whole flats its colour.
+            float straw = smoothstep(.46, .66, field(metres * .009 + 130.) + (fine - .5) * .3) * (1. - worn) * (1. - bed) * smoothstep(.2, .08, slope); ground *= mix(vec3(1.), vec3(1.3, 1.17, .82), straw * .7);
             // Whole districts have an earth of their own: ochre, grey or red.
             float district = field(metres * .0019 + 7.), other = field(metres * .0031 + 70.);
             ground *= mix(mix(vec3(1.), vec3(1.24, .95, .74), smoothstep(.45, .68, district)), vec3(1.03, .94, .93), smoothstep(.55, .32, district)) * mix(.82, 1.2, other);
@@ -273,8 +321,20 @@ internal sealed partial class ClassicCountryLand : Node3D
             tint.g = min(tint.g, tint.r * 1.03); tint.b = min(tint.b, tint.r * .84);
             // The floor of every open map of both games is one warm earth; the land leans that way too.
             tint = mix(tint, vec3(1.32, .9, .62), .35); ground *= mix(vec3(1), tint, .5) * mix(1., clamp(light * 5.2, .62, 1.35), .5);
+            // The bed of a dry lake is one pale crust, split into plates and those into smaller ones. Blown sand is ribbed by the wind.
+            vec2 cover = texture(covers, where).rg * (1. - smoothstep(0., 24., past)); cover *= mix(vec2(1.), smoothstep(vec2(.2), vec2(.75), cover + (fine - .5) * .6), step(cover, vec2(.98)));
+            if (cover.r > .003) {
+                vec3 crust = mix(bare, vec3(dot(bare, vec3(.3, .59, .11))), .55) * vec3(1.62, 1.52, 1.33) * mix(.84, 1.12, patches) * mix(vec3(1.), tint, .2);
+                float split = max(cracks(metres + (fine - .5) * .8, 5.5, .07, steps) * .7, cracks(metres * 1.02 + 40., .46, .022, steps)); crust *= 1. - .62 * split;
+                ground = mix(ground, crust, cover.r); relief = mix(relief, vec3(.5, .5, 1.), cover.r * .7);
+            }
+            if (cover.g > .003) {
+                float ribs = sin(dot(metres, vec2(.94, .34)) * 13. + field(metres * .4) * 9.), seen = smoothstep(.22, .05, length(steps[0]) + length(steps[1]));
+                vec3 blown = lay(sand, metres, steps, 4.3, from); ground = mix(ground, vec3(dot(blown, vec3(.3, .59, .11))) * vec3(1.5, 1.14, .74) * (1. + .09 * ribs * seen), cover.g);
+                relief = mix(relief, vec3(.5 + .12 * ribs * seen, .5, 1.), cover.g * .85);
+            }
             // Bare rock in its beds where it is steep, laid on from the side it faces.
-            float steep = smoothstep(.17, .25, slope + (fine - .5) * .16 + (patches - .5) * .08);
+            float steep = smoothstep(.17, .25, slope + (fine - .5) * .16 + (patches - .5) * .08) * (1. - cover.g);
             if (steep > .003) {
                 vec2 faces = abs(vec2(dot(up.xz, vec2(.8660254, .5)), dot(up.xz, vec2(-.5, .8660254)))); float beside = smoothstep(.42, .58, faces.x / max(.001, faces.x + faces.y));
                 vec3 stone = vec3(0.), bumps = vec3(0.); float shape = 0.;

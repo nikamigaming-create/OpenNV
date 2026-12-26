@@ -25,12 +25,12 @@ internal sealed partial class ClassicCreditsFilm(ClassicFilmSet set) : ClassicCu
         new(30, Girl, new(.26f, 1.30f, 1.06f), new(.14f, 1.23f, 0), new(.25f, 1.30f, 1.02f), new(.14f, 1.23f, 0), 34),
         new(37, Ruins, new(90, 60, 40), new(-60, 5, -170), new(78, 57, 26), new(-72, 5, -178), 40),
         new(50.2f, Nothing, Vector3.Zero, Vector3.Forward, Vector3.Zero, Vector3.Forward, 40),
-        new(54, Vault, new(-2.6f, 1.9f, 6.3f), new(-1.2f, 2.35f, 0), new(-2.4f, 1.9f, 5.9f), new(-1.2f, 2.4f, 0), 50),
+        new(54, Vault, new(-2.3f, 1.9f, 5.6f), new(-.5f, 2.3f, 0), new(-2.2f, 1.9f, 5.2f), new(-.5f, 2.35f, 0), 50),
         new(81, Vats, new(1.5f, 5.2f, 7.2f), new(2.5f, 5.0f, 12), new(1.6f, 5.2f, 7.5f), new(2.5f, 5.0f, 12), 40),
         new(86.4f, Mutant, Vector3.Back, Vector3.Zero, Vector3.Back, Vector3.Zero, 30),
         new(94.2f, Nothing, Vector3.Zero, Vector3.Forward, Vector3.Zero, Vector3.Forward, 40),
         // These two are photographs. Nothing in them moves, and nobody goes nearer.
-        new(119, Canyon, new(20, 95, 285), new(2, 52, 0), new(20, 95, 285), new(2, 52, 0), 32),
+        new(119, Canyon, new(20, 95, 285), new(6, 36, 0), new(20, 95, 285), new(6, 36, 0), 34),
         new(134, Bridge, new(1.5f, 5.5f, 17), new(.8f, -1.2f, 0), new(1.5f, 5.5f, 17), new(.8f, -1.2f, 0), 46),
     ];
 
@@ -91,8 +91,8 @@ internal sealed partial class ClassicCreditsFilm(ClassicFilmSet set) : ClassicCu
         new("Bip01 Spine1", new(-8, 0, -6), Wanders: new(2, 1, 1)),
         new("Bip01 Neck", new(4, 8, -8), Wanders: new(2, 3, 1.5f)),
         new("Bip01 Head", new(14, 14, -10), Wanders: new(3, 5, 2)),
-        new("Bip01 R UpperArm", new(52, 0, 0), Wanders: new(1, 0, 0)),
-        new("Bip01 R Forearm", new(118, 0, 0), Wanders: new(2, 0, 0)),
+        new("Bip01 R UpperArm", new(58, 0, -26), Wanders: new(1, 0, 0)),
+        new("Bip01 R Forearm", new(120, 0, -22), Wanders: new(2, 0, 0)),
     ];
 
     private static readonly ClassicBearing[] Glowering =
@@ -108,9 +108,9 @@ internal sealed partial class ClassicCreditsFilm(ClassicFilmSet set) : ClassicCu
         new("hips", Vector3.Zero, Wanders: new(0, 3, 1)),
     ];
 
-    private readonly ClassicOldFilm _print = new();
+    private readonly ClassicOldFilm _print = new(grey: 1, soft: 1.7f);
     private readonly ClassicFilmNames _names = new(Makers);
-    private readonly ClassicBlastCloud _cloud = new(cap: 320, stem: 1.0f, bright: .95f, seed: 5) { Position = new(0, 0, -2200) };
+    private readonly ClassicBlastCloud _cloud = new(cap: 350, stem: 1.0f, bright: 1.1f, seed: 5, trunk: .33f, folds: 7) { Position = new(0, 0, -2200) };
     private readonly List<(ClassicPlayerBody Body, ClassicActing Acts, Vector3 Looks)> _people = [];
     private ClassicFilmWithin[] _tales = [];
     private ClassicGearDoor _door = null!;
@@ -155,7 +155,7 @@ internal sealed partial class ClassicCreditsFilm(ClassicFilmSet set) : ClassicCu
             body.Publish(false, 0, looks);
         }
         _cloud.Show((seconds - CloudSeen) * .05f);
-        _door.Burn(above: .7f * (.96f + .04f * Mathf.Sin(seconds * 19)), floor: 1, box: 1);
+        _door.Burn(above: .85f * (.96f + .04f * Mathf.Sin(seconds * 19)), floor: .6f, box: 1.4f);
         _glowers.Play(seconds, 0);
         _hangs.Play(seconds, 0);
         if (Array.FindLast(Cuts, shot => shot.From <= seconds).Place == Mutant) FaceTheMutant(seconds);
@@ -170,13 +170,13 @@ internal sealed partial class ClassicCreditsFilm(ClassicFilmSet set) : ClassicCu
         base.Strike();
     }
 
-    // The camera stays a hand's breadth from the glass eye and draws slowly closer. He looks toward -Z.
+    // From the glass eye to the teeth his face fills the picture, a little from below. He looks toward -Z.
     private void FaceTheMutant(float seconds)
     {
         var head = _mutant.GlobalTransform * _mutant.GetBoneGlobalPose(_mutant.FindBone("Bip01 Head")).Origin;
         var closer = Mathf.Clamp((seconds - 86.4f) / 7.8f, 0, 1);
-        Camera.Position = head + new Vector3(-.01f, .05f, Mathf.Lerp(-.98f, -.90f, closer));
-        Camera.LookAt(head + new Vector3(0, .05f, 0));
+        Camera.Position = head + new Vector3(-.01f, -.06f, Mathf.Lerp(-.72f, -.64f, closer));
+        Camera.LookAt(head + new Vector3(0, .02f, 0));
     }
 
     private void Employ(Node3D scene, ClassicPlayerBody body, Vector3 at, Vector3 looks, ClassicBearing[] part)

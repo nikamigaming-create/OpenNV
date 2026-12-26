@@ -8,11 +8,11 @@ namespace OpenNV.Runtime.Campaigns.Classic.Films;
 /// <summary>Thirteen years are over and nobody came: the last light goes down behind the ruins, and two golden words say so.</summary>
 internal sealed partial class ClassicTimeFilm(ClassicFilmSet set, ClassicCountry country) : ClassicCutFilm(set, Length, darkens: .9f)
 {
-    private const float Length = 10, WordsCome = 3.8f, WordsStand = 5.8f;
+    private const float Length = 10, WordsCome = 1.4f, WordsStand = 3.6f;
     private const string Evening = "Evening";
     // A wide plain in the middle of the land.
     private static readonly Vector2 Spot = new(1089, 765);
-    private static readonly ClassicEvening Dusk = new(High: new("070b46"), Low: new("3a2f62"), Glow: new("b8642a"), Shaded: new("2f3470"), Lit: new("8f86a8"), Cover: .72f, Blaze: 3.2f);
+    private static readonly ClassicEvening Dusk = new(High: new("050c3a"), Low: new("3b4160"), Glow: new("c08a34"), Shaded: new("2c3760"), Lit: new("6c7592"), Cover: .62f, Blaze: 5.5f);
 
     protected override ClassicShot[] Shots { get; } =
         [new(0, Evening, new(-2, 9, 16), new(0, 28, -60), new(2, 10, 12), new(0, 29, -60), 52)];
@@ -22,7 +22,7 @@ internal sealed partial class ClassicTimeFilm(ClassicFilmSet set, ClassicCountry
     protected override void Build()
     {
         var sun = ClassicCountrySky.Sun();
-        (sun.RotationDegrees, sun.LightColor, sun.LightEnergy) = (new(-4, 177, 0), new("ff9a4c"), 1.3f);
+        (sun.RotationDegrees, sun.LightColor, sun.LightEnergy) = (new(-4, 177, 0), new("ffb866"), 1.0f);
         var scene = Place(Evening, Air(sun), country, Spot);
         scene.AddChild(sun);
         foreach (var (model, at, turn) in new[]
@@ -81,9 +81,9 @@ internal sealed partial class ClassicTimeFilm(ClassicFilmSet set, ClassicCountry
     {
         var air = ClassicCountrySky.Air();
         air.Sky = ClassicFilmSky.Evening(Dusk, sun.Basis.Z);
-        (air.AmbientLightColor, air.AmbientLightEnergy) = (new("3d3a5c"), .42f);
-        (air.FogLightColor, air.FogDepthBegin, air.FogDepthEnd, air.FogDensity) = (new("5e4a62"), 40, 900, .85f);
-        (air.GlowIntensity, air.GlowBloom, air.GlowHdrThreshold, air.AdjustmentSaturation) = (.6f, .10f, .9f, 1);
+        (air.AmbientLightColor, air.AmbientLightEnergy) = (new("343c52"), .30f);
+        (air.FogLightColor, air.FogDepthBegin, air.FogDepthEnd, air.FogDensity) = (new("4c4a50"), 60, 1100, .75f);
+        (air.GlowIntensity, air.GlowBloom, air.GlowHdrThreshold, air.AdjustmentSaturation) = (.9f, .14f, .8f, .85f);
         return air;
     }
 }

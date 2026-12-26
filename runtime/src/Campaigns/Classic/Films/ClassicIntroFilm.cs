@@ -72,7 +72,7 @@ internal sealed partial class ClassicIntroFilm(ClassicFilmSet set) : ClassicCutF
         new(80, ClassicPictureStrip.Robot),
     ];
 
-    private readonly ClassicOldFilm _print = new();
+    private readonly ClassicOldFilm _print = new(grey: .3f, soft: 1);
     private readonly ClassicFilmNames _names = new(Makers);
     private readonly OmniLight3D _shines = new()
     {

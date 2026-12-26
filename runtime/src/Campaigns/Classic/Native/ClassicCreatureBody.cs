@@ -170,7 +170,9 @@ internal sealed partial class ClassicCreatureBody : Node3D
         var seconds = sequence.StartTime + (float)_phase * (sequence.StopTime - sequence.StartTime);
         _face?.Restore();
         Straighten();
+        ForgetMerged();
         _animation.ApplySourceTime(seconds);
+        Merge();
         if (Bearing is not null) _straight = ClassicBodyPose.Hold(_skeleton.Node, Bearing, Vector3.Zero);
         _face?.Apply();
         SetMeta("owned_animation_seconds", seconds);
@@ -198,8 +200,10 @@ internal sealed partial class ClassicCreatureBody : Node3D
         _skeleton.Node.Position = way * new Vector3(MathF.Sin(over) * PresentationHeight * .4f, _foot * MathF.Cos(over) + MathF.Sin(over) * _girth, _thrown * -.28f);
     }
 
-    internal bool PublishPhase(int? action, double phase)
+    /// <summary>Shows a moment of what it does. Given how much time went by, it goes over softly from what it did before.</summary>
+    internal bool PublishPhase(int? action, double phase, float passed = 0)
     {
+        _merging = passed > 0 ? Math.Max(0, _merging - passed) : 0;
         if (_own is not null)
         {
             PublishOwn(action, phase);
@@ -225,6 +229,7 @@ internal sealed partial class ClassicCreatureBody : Node3D
             // the source bind pose before applying the next clip's channels.
             _face?.Restore();
             Straighten();
+            if (passed > 0) RememberPose(state);
             _skeleton.ResetSourceBonePoses();
             ClearRoot(next.Sequence);
             _animation = next;
