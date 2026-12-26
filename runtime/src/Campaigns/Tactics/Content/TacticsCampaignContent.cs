@@ -3,7 +3,7 @@ using OpenNV.Runtime.Formats.Tactics;
 namespace OpenNV.Runtime.Campaigns.Tactics.Content;
 
 /// <summary>A place on the world map that leads into a mission.</summary>
-/// <param name="Name">The key of its name in the text of the interface.</param>
+/// <param name="Name">The key of its name in generic_mission.txt.</param>
 /// <param name="Place">Nothing for special missions, which have no place of their own until the squad comes upon them.</param>
 /// <param name="Radius">In dots of the map.</param>
 /// <param name="State">Visited, uncovered or covered. Nothing means covered.</param>

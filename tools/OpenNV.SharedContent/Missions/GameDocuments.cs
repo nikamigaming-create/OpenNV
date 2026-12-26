@@ -42,7 +42,7 @@ internal sealed record CampaignDocument(string First, float[] View, float[] Squa
 /// <param name="Side">In dots of the map.</param>
 internal sealed record CampaignSquares(int Columns, int Rows, int Side, SharedArray Forces, SharedArray Specials, SharedArray Landscapes);
 
-/// <param name="Name">The key of its name in the texts of the interface.</param>
+/// <param name="Name">The key of its name in the texts of generic_mission.</param>
 /// <param name="StaysOnMap">Once found it keeps its place on the map.</param>
 internal sealed record CampaignNode(string Mission, int Radius, bool IsBunker, bool StaysOnMap, string? Name = null, float[]? Place = null, string? State = null);
 

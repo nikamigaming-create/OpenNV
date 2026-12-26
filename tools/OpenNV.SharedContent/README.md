@@ -16,6 +16,8 @@ foreach (var name in parts)
 
 - A document is a record with `[SharedDocument("<module>.<kind>")]`. Optional values come last and default to null.
   `dotnet run ... -- schemas` writes `shared/schemas` from these records.
+- A value that may be nothing is left out when it is, and the schema never asks for it. Records of the running game may
+  therefore stand in a document as they are.
 - A document marked `Dense` is written without line breaks. Scripts are: with them they would be three times as long.
 - Long lists go through `part.Arrays(name, origin)`. Our own models are named with `part.Model("props/wall_pod")`.
 - Whatever else a part was made from is noted with `part.MadeFrom` or read with `part.ReadRepository`. A part made from
@@ -31,9 +33,14 @@ foreach (var name in parts)
 | `items` | `weapons` | `catalog`, `sounds` |
 | `creatures` | `models` | `catalog`, `critters` |
 | `talk` | `commands` | `state`, `quests`, `travel`, `scripts` |
+| `missions` | `steps` | `entities`, `rules`, `texts`, `campaign`, `sounds`, `films`, one for each mission |
 
 `Talk/commands.json` is the vocabulary of the scripts: what each command of the old games is given and does, in our words.
 A script is read back into steps by following the compiler's stack, never by running it.
+
+`missions` is the only module of Fallout Tactics and `Missions/steps.json` its vocabulary: what each condition and action of a
+trigger is given and does. The names are those of the running game's own records, and the module refuses a book that says less or
+more than there is. Open the game with `job.Tactics.OpenFor(part)`; what is read then is noted by itself.
 
 A module that needs the running game calls `GodotParts.Write(job, this, parts)`. That starts Godot once with
 `runtime/tools/SharedContent/SharedContent.tscn`. `SharedContentHost.Make` there gets the same `SharedPart` for each part and

@@ -28,7 +28,13 @@ internal sealed partial record TacticsSkill(TacticsNamed Named, string Text, int
 {
     private static readonly Dictionary<string, string> Short = new(StringComparer.Ordinal)
     {
-        ["ST"] = "strength", ["PE"] = "perception", ["EN"] = "endurance", ["CH"] = "charisma", ["IN"] = "intelligence", ["AG"] = "agility", ["LK"] = "luck",
+        ["ST"] = "strength",
+        ["PE"] = "perception",
+        ["EN"] = "endurance",
+        ["CH"] = "charisma",
+        ["IN"] = "intelligence",
+        ["AG"] = "agility",
+        ["LK"] = "luck",
     };
 
     internal static TacticsSkill Read(TacticsNamed named, string text)

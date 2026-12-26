@@ -25,6 +25,8 @@ internal sealed class MissionWriter(TacticsContent content, SharedPart part, str
         things.NameLooseEnds();
         var strange = document.Scenery.Tiles.Count(tile => tile.Kind is null || tile.Matter is null);
         if (strange > 0) part.Unsupported(id, $"The files of {strange} tiles hold numbers for their kind or matter that stand for nothing.");
+        var silent = document.Speeches.SelectMany(speech => speech.Lines).Count(line => line is { Key: not null, Text: null });
+        if (silent > 0) part.Unsupported(id, $"{silent} lines have keys for which the game has no text.");
         foreach (var (what, times) in mission.NotUnderstood) part.Unsupported(id, $"Not understood: {what}, {times} times.");
         return document;
     }

@@ -7,6 +7,9 @@ internal sealed class TacticsGameTexts
 {
     private const string Folder = "locale/game/", Suffix = ".txt";
 
+    /// <summary>What is written on the buttons and windows. The other files beside these have no keys: they are pages to read.</summary>
+    private static readonly string[] Interface = ["locale/gui/gui_text.txt", "locale/gui/help_text.txt"];
+
     /// <summary>The ranks of the Brotherhood stand among other texts, from the civilian to those the story gives at its end.</summary>
     private const string FirstRank = "Civilian", LastRank = "DemonSpawn";
 
@@ -16,8 +19,8 @@ internal sealed class TacticsGameTexts
     internal TacticsGameTexts(TacticsInstall install)
     {
         _install = install;
-        foreach (var name in install.Files(Suffix).Where(name => name.StartsWith(Folder, StringComparison.OrdinalIgnoreCase)))
-            _files[name[Folder.Length..^Suffix.Length]] = TacticsTexts.Read(install.Read(name), name);
+        foreach (var name in install.Files(Suffix).Where(name => name.StartsWith(Folder, StringComparison.OrdinalIgnoreCase)).Concat(Interface))
+            _files[Path.GetFileNameWithoutExtension(name)] = TacticsTexts.Read(install.Read(name), name);
         Perks = Named("perk", TacticsAttributes.Perks);
         Traits = Named("trait", TacticsAttributes.Traits);
         Skills = [.. Named("skill", TacticsAttributes.Skills).Select(skill => TacticsSkill.Read(skill, this["skill"]["mod_" + skill.Key] ?? ""))];

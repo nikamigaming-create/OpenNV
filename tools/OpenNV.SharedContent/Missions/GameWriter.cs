@@ -57,6 +57,8 @@ internal sealed class GameWriter(TacticsContent content, SharedPart part)
     internal GameRules Rules()
     {
         var (tables, texts) = (content.Tables, content.Texts);
+        part.Unsupported(Whole, "What a running game packs away for itself in people, their minds, their orders and vehicles. It is not read.");
+        part.Unsupported(Whole, "What the kinds and numbers of marks on the small map mean, which colour of a mission's light is the shadow, and the two lists of numbers that tie tiles together, which are not in the export.");
         part.Unsupported(Whole, "What only the program knows: prices in action points, the reputation for each rank and the usual values of whatever its files leave out.");
         return new([.. tables.Races], tables.Stats, tables.HitPlaces, [.. tables.Punches], [.. tables.Kicks], [.. texts.Skills], [.. texts.Perks], [.. texts.Traits], [.. texts.Ranks],
             tables.Demeanours, [.. tables.Natures], [.. tables.Reactions]);
@@ -66,6 +68,7 @@ internal sealed class GameWriter(TacticsContent content, SharedPart part)
     {
         foreach (var (name, file) in content.Texts.Files.Where(file => file.Value.NotUnderstood.Count > 0))
             part.Unsupported(Whole, $"{file.NotUnderstood.Count} pieces of {name}.txt that belong to no key.");
+        part.Unsupported(Whole, "The pages without keys: credits, the list of keys on the keyboard, and what the game says of perks and other things beside their pictures.");
         return new([.. content.Texts.Files.OrderBy(file => file.Key, StringComparer.Ordinal).Select(file => new TextFile(file.Key, file.Value.Keys.ToDictionary(key => key, key => file.Value.All(key).ToArray())))]);
     }
 

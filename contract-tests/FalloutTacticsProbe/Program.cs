@@ -1,9 +1,10 @@
 using System.IO.Compression;
-using System.Text;
 using OpenNV.Runtime.Formats.Tactics;
+using static SmallFiles;
 
 // Without arguments: reads small files made here. With the folder of an installed game: reads every tile, picture and mission in it.
 Written();
+WrittenContent.Check();
 if (args.Length > 0) Owned(args[0]);
 Console.WriteLine("ok FalloutTacticsProbe");
 
@@ -119,22 +120,6 @@ static byte[] MissionFile(int far, byte afterwards = 0)
     using (var zlib = new ZLibStream(packed, CompressionLevel.Fastest, leaveOpen: true)) zlib.Write(whole);
     return Bytes(file => { file.Write("<world>\069\0"u8); file.Write(whole.Length); file.Write(whole.Length); file.Write(packed.ToArray()); });
 }
-
-static void WriteText(BinaryWriter file, string text)
-{
-    file.Write(text.Length);
-    file.Write(Encoding.Latin1.GetBytes(text));
-}
-
-static void WriteField(BinaryWriter file, string name, int kind, byte[] value)
-{
-    WriteText(file, name);
-    file.Write(kind);
-    file.Write(value.Length);
-    file.Write(value);
-}
-
-static byte[] TextValue(string text) => Bytes(file => WriteText(file, text));
 
 static void WriteHead(BinaryWriter file)
 {
@@ -288,13 +273,6 @@ static void WriteRules(BinaryWriter file)
     file.Write(new byte[8 + 24]);
 }
 
-static byte[] Bytes(Action<BinaryWriter> write)
-{
-    var stream = new MemoryStream();
-    using (var writer = new BinaryWriter(stream, Encoding.Latin1)) write(writer);
-    return stream.ToArray();
-}
-
 static void Owned(string folder)
 {
     using var install = new TacticsInstall(folder);
@@ -324,15 +302,4 @@ static void Owned(string folder)
     });
     OwnedContent.Check(install);
     Console.WriteLine($"tiles={tiles.Length} pictures={pictures.Length} sprites={sprites.Length} painted={painted} missions={missions} placed={placed} entities={entities}");
-}
-
-static void Refused(Action read)
-{
-    try { read(); } catch (InvalidDataException) { return; }
-    throw new InvalidOperationException("A broken file was read.");
-}
-
-static void Expect(bool holds, string what)
-{
-    if (!holds) throw new InvalidOperationException("Wrong: " + what);
 }
