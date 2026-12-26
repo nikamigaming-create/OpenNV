@@ -18,6 +18,7 @@ internal sealed partial class ClassicBlastCloud : MeshInstance3D
         uniform vec4 balls[96];
         uniform float age;
         uniform float bright;
+        uniform float folds;
         float spot(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
         float grain(vec2 p) {
             vec2 c = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -37,8 +38,8 @@ internal sealed partial class ClassicBlastCloud : MeshInstance3D
             vec2 slow = flat_ * 2.6 + vec2(age * .25, -age), fine = flat_ * 11. - vec2(0., age);
             float skin = soft(fine);
             vec2 at = flat_ + vec2(soft(slow), soft(slow + vec2(7., 3.))) * .24 + vec2(skin, soft(fine + vec2(9., 4.))) * .10;
-            float nearest = -9., inside = -9.;
-            vec3 faces = vec3(0., 0., 1.);
+            float inside = -9., weight = .0001;
+            vec3 faces = vec3(0., 0., .0001);
             for (int number = 0; number < 96; number++) {
                 vec4 ball = balls[number];
                 vec2 off = (at - ball.xy) / ball.w;
@@ -46,14 +47,18 @@ internal sealed partial class ClassicBlastCloud : MeshInstance3D
                 inside = max(inside, 1. - out_);
                 if (out_ < 1.) {
                     float bulge = sqrt(1. - out_);
-                    if (ball.z + ball.w * bulge > nearest) { nearest = ball.z + ball.w * bulge; faces = vec3(off, bulge); }
+                    // Steam has no seams: near balls count for more than far ones, but none ends at a line.
+                    float counts = (1. - out_) * exp((ball.z + ball.w * bulge) * folds);
+                    faces += vec3(off, bulge) * counts;
+                    weight += counts;
                 }
             }
+            faces = normalize(faces / weight + vec3(soft(fine * .6 + 3.), soft(fine * .6 + 11.), 0.) * .9);
             float lit = clamp(dot(faces, vec3(-.45, .72, .53)) * .5 + .5, 0., 1.);
             float whole = clamp(.62 + .5 * (-.4 * flat_.x + .7 * (flat_.y - 1.1)), 0., 1.);
             float crease = .80 + .20 * smoothstep(0., .6, faces.z);
             ALBEDO = vec3(bright * max((.12 + .88 * pow(lit, 1.3)) * (.35 + .8 * whole) * crease + skin * .55, 0.));
-            ALPHA = smoothstep(0., .28, inside + skin * .5);
+            ALPHA = smoothstep(0., .42, inside + skin * .8);
         }
         """;
 
@@ -62,7 +67,9 @@ internal sealed partial class ClassicBlastCloud : MeshInstance3D
     /// <param name="cap">The radius of the cap.</param>
     /// <param name="stem">How high above the ground the cap begins, in radii of the cap.</param>
     /// <param name="bright">How bright the side is that the light meets.</param>
-    internal ClassicBlastCloud(float cap, float stem, float bright, ulong seed)
+    /// <param name="trunk">How thick the stem is in its middle.</param>
+    /// <param name="folds">How sharply one ball stands out from the next.</param>
+    internal ClassicBlastCloud(float cap, float stem, float bright, ulong seed, float trunk = .15f, float folds = 14)
     {
         Mesh = NativeHold.Keep(new QuadMesh
         {
@@ -72,14 +79,15 @@ internal sealed partial class ClassicBlastCloud : MeshInstance3D
         });
         CastShadow = ShadowCastingSetting.Off;
         ExtraCullMargin = cap;
-        _look.SetShaderParameter("balls", Heaped(stem, seed));
+        _look.SetShaderParameter("balls", Heaped(stem, trunk, seed));
+        _look.SetShaderParameter("folds", folds);
         _look.SetShaderParameter("bright", bright);
     }
 
     internal void Show(float age) => _look.SetShaderParameter("age", age);
 
     // Each ball is its middle and its radius. The large ones make the cap, the small ones sit in its skin.
-    private static Vector4[] Heaped(float stem, ulong seed)
+    private static Vector4[] Heaped(float stem, float trunk, ulong seed)
     {
         using var chance = new RandomNumberGenerator { Seed = seed };
         var balls = new Vector4[Balls];
@@ -97,7 +105,7 @@ internal sealed partial class ClassicBlastCloud : MeshInstance3D
         for (var number = 0; number < Trunk; number++)
         {
             var up = number / (Trunk - 1f);
-            balls[Large + Small + number] = new(chance.RandfRange(-.08f, .08f), up * (stem + .05f), chance.Randf() * .12f, .15f + .24f * Math.Abs(up - .5f));
+            balls[Large + Small + number] = new(chance.RandfRange(-.5f, .5f) * trunk, up * (stem + .05f), chance.Randf() * .12f, trunk + .24f * Math.Abs(up - .5f));
         }
         return balls;
     }

@@ -50,10 +50,13 @@ internal static class ClassicSmokeBank
             at += (vec2(soft(at * .9 + TIME * .02), soft(at * .9 + vec2(9., 4.))) - .5) * 1.1;
             float mass = heads(at), toLight = heads(at + vec2(-.07, .10)), veil = soft(at * .7 + vec2(3., 0.));
             vec2 rim = UV * 2. - 1.;
-            float body = 1. - smoothstep(.2, 1., length(rim * vec2(1., .95)));
+            // Its outline is torn by the smoke itself, or every bank would be an oval.
+            rim += (vec2(soft(at * .55 + 5.), soft(at * .55 + vec2(1., 8.))) - .5) * 1.5;
+            float body = 1. - smoothstep(.1, 1., length(rim));
+            vec2 sheet = smoothstep(vec2(0.), vec2(.16), UV) * smoothstep(vec2(1.), vec2(.84), UV);
             float there = smoothstep(.42, .86, mass * .30 + veil * .45 + body * .62 - .12);
             ALBEDO = mix(dark, lit, clamp(.42 + (mass - toLight) * 1.5 + (veil - .5) * 1.1, 0., 1.));
-            ALPHA = there * thick * smoothstep(0., .25, body);
+            ALPHA = there * thick * smoothstep(0., .45, body) * sheet.x * sheet.y;
         }
         """;
 

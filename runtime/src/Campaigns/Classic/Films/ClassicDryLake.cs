@@ -4,8 +4,8 @@ using OpenNV.Runtime.SceneGraph;
 namespace OpenNV.Runtime.Campaigns.Classic.Films;
 
 /// <summary>
-/// A lake that dried out long ago: broken crust and stones as far as one sees, dead shrubs on it, and a row of mesas and rock
-/// needles in the haze behind.
+/// A lake that dried out long ago: broken crust and stones as far as one sees, dead shrubs on it, and a row of low mesas
+/// with one rock needle in the haze behind.
 /// The eye stands over its middle and looks along -Z.
 /// </summary>
 internal sealed partial class ClassicDryLake(ClassicFilmSet set) : Node3D
@@ -28,12 +28,10 @@ internal sealed partial class ClassicDryLake(ClassicFilmSet set) : Node3D
 
     private static readonly (string Model, Vector2 At, float Turn, Vector3 Size)[] Towers =
     [
-        ("tower_spire", new(-205, -800), .4f, new(1.15f, .95f, 1)), ("tower_table", new(-430, -900), 2.2f, new(1.5f, 1.2f, 1.2f)), ("tower_pair", new(255, -860), 0, new(1, .85f, 1)), ("tower_table", new(405, -940), .5f, new(1.1f, 1.45f, 1)),
-        ("tower_spire", new(640, -1040), 2.6f, new(1.3f, .7f, 1.2f)),
+        ("tower_spire", new(-205, -800), .4f, new(1.15f, .95f, 1)), ("tower_table", new(-520, -940), 2.2f, new(1.7f, .6f, 1.2f)), ("tower_table", new(300, -900), .5f, new(1.3f, .75f, 1)), ("tower_table", new(560, -980), 3.5f, new(1.9f, .6f, 1)),
         ("hill_long", new(-330, -760), .1f, Vector3.One), ("hill_round", new(-95, -780), 1.1f, new(1, .8f, 1)), ("hill_long", new(60, -840), 3.3f, new(1, .9f, 1)), ("hill_round", new(150, -800), 2.4f, new(.8f, .6f, 1)),
         ("hill_long", new(350, -820), .2f, Vector3.One), ("hill_long", new(-560, -860), 3, new(1.2f, 1.2f, 1)), ("hill_long", new(590, -900), 2.9f, new(1.2f, 1.1f, 1)),
-        ("tower_table", new(-560, -1420), 2, new(2.6f, .8f, 1)), ("tower_table", new(-60, -1500), .9f, new(2.8f, .75f, 1)), ("tower_table", new(150, -1460), 3.4f, new(2.2f, .6f, 1)), ("tower_pair", new(880, -1380), 1, new(1.6f, .7f, 1)),
-        ("tower_table", new(-1020, -1450), 1.2f, new(2.8f, .7f, 1)), ("tower_spire", new(1240, -1500), 2, new(1.5f, .6f, 1)),
+        ("tower_table", new(-560, -1420), 2, new(2.6f, .8f, 1)), ("tower_table", new(-60, -1500), .9f, new(2.8f, .75f, 1)), ("tower_table", new(150, -1460), 3.4f, new(2.2f, .6f, 1)), ("tower_table", new(-1020, -1450), 1.2f, new(2.8f, .7f, 1)),
     ];
 
     // Where stones and dead grass lie falls out by chance, but always the same. None lie in the way of whoever walks.

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://chab8ewyo5rpj"
-path="res://.godot/imported/film_walk_strap.glb-41c65fce3f17c25c00fb3c3d96399d9a.scn"
+uid="uid://baipx06vr33gs"
+path="res://.godot/imported/film_watched_room.glb-124b1d7ef99a4fa2c76766ca1886f9f8.scn"
 
 [deps]
 
-source_file="res://assets/classic/props/film_walk_strap.glb"
-dest_files=["res://.godot/imported/film_walk_strap.glb-41c65fce3f17c25c00fb3c3d96399d9a.scn"]
+source_file="res://assets/classic/props/film_watched_room.glb"
+dest_files=["res://.godot/imported/film_watched_room.glb-124b1d7ef99a4fa2c76766ca1886f9f8.scn"]
 
 [params]
 

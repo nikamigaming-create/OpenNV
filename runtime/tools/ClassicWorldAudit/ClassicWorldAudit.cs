@@ -79,7 +79,11 @@ public sealed partial class ClassicWorldAudit : Node
                         try
                         {
                             if (world.Unresolved.Count != 0) failures.Add($"{path}/{elevation}: {world.Unresolved.Count} unresolved objects");
-                            if (look is not null) await Look(world, path, elevation, look, args[2]);
+                            if (look is not null)
+                            {
+                                if (shared is not null) Lay(world, path, source, args.Length > 3 ? args[3] : "fallout-1", shared);
+                                await Look(world, path, elevation, look, args[2]);
+                            }
                             else if (args.Length > 2 && DisplayServer.GetName() != "headless")
                             {
                                 if (args.Length > 4)

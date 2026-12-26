@@ -6,6 +6,29 @@ namespace OpenNV.Runtime.Tools;
 
 public sealed partial class ClassicWorldAudit
 {
+    private ClassicCountry? _country;
+    private ClassicMapCatalog? _catalog;
+
+    /// <summary>Lays a map onto the land it stands on, as it is while somebody plays.</summary>
+    private void Lay(ClassicWorldPreview world, string path, IFalloutClassicOwnedSource source, string campaign, ClassicOwnedWorldAssets assets)
+    {
+        if (!world.Outdoors)
+        {
+            if (_country is not null) _country.Visible = false;
+            return;
+        }
+        if (_country is null)
+        {
+            _catalog = new(source, campaign);
+            _country = new();
+            AddChild(_country);
+            _country.Configure(_catalog, new(name => source.Read(name, out _)), assets);
+        }
+        var place = _country.Map.Places.FirstOrDefault(place => place.Ways.Any(way => way.Resolve(_catalog!).MapPath.Equals(path, StringComparison.OrdinalIgnoreCase)));
+        if (place is null) GD.Print($"LOOK {path} has no place of its own on the land");
+        else world.JoinCountry(_country, place, place.At);
+    }
+
     /// <summary>
     /// Close-ups of chosen hexes ("floor:tile,floor:tile"): the original picture, the same view of the models, and the
     /// models from standing height. What is nearer to the camera than the hex's surroundings is cut away.

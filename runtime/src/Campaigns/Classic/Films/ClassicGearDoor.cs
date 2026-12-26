@@ -10,21 +10,21 @@ namespace OpenNV.Runtime.Campaigns.Classic.Films;
 /// </summary>
 internal sealed partial class ClassicGearDoor : Node3D
 {
-    private const float RollsBy = 4.7f, PullsBy = .16f, WheelRadius = 2.1f, BurnsAbove = 7, BurnsBelow = .7f, BurnsOverBox = 3.4f, BoxGrows = 1.35f;
+    private const float RollsBy = 4.7f, PullsBy = .16f, WheelRadius = 2.1f, BurnsAbove = 7, BurnsBelow = .7f, BurnsOverBox = 10, BoxGrows = 1.35f;
     /// <summary>The middle of the round opening, and how wide that is.</summary>
     internal static readonly Vector3 Middle = new(0, 2.35f, 0);
     internal const float Opening = 1.72f;
     private static readonly Vector3 Box = new(-3.45f, 1.65f, 1.6f);
     /// <summary>How the box that moves the door hangs. One looks at its face from its own +Z.</summary>
     internal static readonly Transform3D Panel = new(new Basis(Vector3.Up, .34f).Scaled(Vector3.One * BoxGrows), Box);
-    private static readonly Color Bulb = new("ffdfae"), Cold = new("e6dcc0");
+    private static readonly Color Bulb = new("ffdfae"), Cold = new("e6dcc0"), Sour = new("f2f3a6");
 
     private readonly Node3D _door;
     private readonly Node3D _glass;
     private readonly Transform3D _shut;
     private readonly List<Light3D> _above = [], _floor = [];
     private readonly List<ShaderMaterial> _hoods = [], _glasses = [];
-    private readonly ShaderMaterial _pilot, _boxBulb;
+    private readonly ShaderMaterial _boxBulb;
     private readonly SpotLight3D _overBox;
 
     internal ClassicGearDoor(ClassicFilmSet set)
@@ -36,10 +36,12 @@ internal sealed partial class ClassicGearDoor : Node3D
         var box = set.Own("film_door_panel");
         box.Transform = Panel;
         AddChild(box);
-        (_pilot, _boxBulb) = (Shine(box.GetNode<Node3D>("pilot"), "lamp_glow"), Shine(box.GetNode<Node3D>("bulb"), "lamp_glow"));
+        // Its red pilot lamp would be the first thing one looks at in the whole hall.
+        box.GetNode<Node3D>("pilot").Hide();
+        _boxBulb = Shine(box.GetNode<Node3D>("bulb"), "lamp_glow");
         _glass = box.GetNode<Node3D>("eye");
         Shine(_glass, "screen").SetShaderParameter("power", .25f);
-        AddChild(_overBox = Beam(Box + new Vector3(.06f, 1.0f, .42f), Box + new Vector3(0, -.4f, .15f), Bulb, energy: BurnsOverBox, angle: 46, haze: 1));
+        AddChild(_overBox = Beam(Box + new Vector3(.06f, 1.0f, .42f), Box + new Vector3(0, -.4f, .15f), Sour, energy: BurnsOverBox, angle: 46, haze: 1));
         foreach (var side in new[] { 1, 2 })
         {
             var hood = hall.GetNode<Node3D>($"hood_{side}");
@@ -71,7 +73,6 @@ internal sealed partial class ClassicGearDoor : Node3D
         foreach (var glass in _glasses) glass.SetShaderParameter("power", 2.4f * floor);
         _overBox.LightEnergy = BurnsOverBox * box;
         _boxBulb.SetShaderParameter("power", 3 * box);
-        _pilot.SetShaderParameter("power", 1.5f * box);
     }
 
     /// <summary>The wheel is first pulled out of the wall and then rolls aside, as far as it turns. Both go from 0 to 1.</summary>

@@ -14,11 +14,12 @@ namespace OpenNV.Runtime.Campaigns.Classic.Films;
 internal sealed partial class ClassicOverrunFilm(ClassicFilmSet set) : ClassicCutFilm(set, length: 66, darkens: .3f)
 {
     private const float SeesBox = 10, FillsPicture = 18.2f, SignalFails = 61;
-    private const float Runs = 16.9f, Shoots = 19.6f, Falls = 20.3f, WalksIn = 23.4f, Stops = 26.2f;
-    private const float RunPace = 2.3f, RunStride = 1.5f, MarchPace = 1.05f, MarchStride = 1.9f;
+    private const float Struggles = 10.6f, Parted = 12.6f, Runs = 16.2f, Shoots = 19.6f, Falls = 20.3f, WalksIn = 23.4f, Stops = 26.2f;
+    private const float Patrols = 35.4f, PatrolEnds = 39.2f, Tinkers = 49, TinkerEnds = 57, Peers = 18.8f, PeersNoMore = 20.9f, ReachesDoor = 18.9f;
+    private const float RunPace = 2.1f, RunStride = 1.5f, MarchPace = 1.05f, MarchStride = 1.9f;
     private const int Minigun = 9, Marches = 1, Fires = 46, Shot = 26;
-    private const string Outside = "Outside";
-    private static readonly Vector3 Corner = new(-4.2f, 3.1f, 4.2f), Desk = Vector3.Zero;
+    private const string Outside = "Outside", Passage = "Passage", Room = "Room";
+    private static readonly Vector3 OverWreck = new(-3.2f, 3.4f, 1.6f), OverBody = new(1.9f, 3.3f, 3.5f), Machine = new(.9f, 0, 1.2f);
     private static readonly Color Tube = new("dfe9ff"), Muzzle = new("ffc46a");
 
     // What a worn-out camera and an old tube make of a scene: no colour, lines, grain, and a picture that slips now and then.
@@ -40,14 +41,14 @@ internal sealed partial class ClassicOverrunFilm(ClassicFilmSet set) : ClassicCu
             float noise = grain(vec2(floor(UV.x * 320.), row) + tick * 13.7);
             // Bands of snow run through whenever the box changes from one eye to the next.
             float band = step(.55, grain(vec2(floor(UV.y * 22.), tick * .5))) * jumped;
-            light = mix(light + (noise - .5) * .10, step(.62, noise) * .75, clamp(lost + band, 0., 1.));
+            light = mix(light + (noise - .5) * .06, step(.62, noise) * .75, clamp(lost + band, 0., 1.));
             light *= .80 + .20 * sin(UV.y * 1500.);
             light *= 1. + .12 * smoothstep(.05, 0., abs(fract(UV.y + TIME * .11) - .5));
             vec2 rim = UV - .5;
             ALBEDO = vec3(.012, .016, .014);
             ROUGHNESS = .14;
             SPECULAR = .7;
-            EMISSION = vec3(.95, 1., .96) * max(light, 0.) * (1. - 1.3 * dot(rim, rim)) * .62;
+            EMISSION = vec3(.95, 1., .96) * max(light, 0.) * (1. - 1.3 * dot(rim, rim)) * .82;
         }
         """;
 
@@ -62,11 +63,13 @@ internal sealed partial class ClassicOverrunFilm(ClassicFilmSet set) : ClassicCu
     // What the box's screen shows, in turn. Every eye hangs high in a corner and looks down.
     private static readonly ClassicShot[] Eyes =
     [
-        new(0, "Hall", Corner, new(4.5f, .6f, 3), Corner, new(2.5f, .4f, -1.5f), 56),
-        new(16.2f, "Passage", new(1.15f, 2.55f, 1.9f), new(-.25f, .75f, -4.5f), new(1.15f, 2.55f, 1.9f), new(-.25f, .75f, -4.5f), 62),
-        new(28, "Hall", Corner, new(4.5f, .6f, 3), Corner, new(2.5f, .4f, -1.5f), 56),
-        new(34.6f, "Hall", Corner, new(2.5f, .4f, -1.5f), Corner, new(-1.2f, .7f, -4.8f), 52),
-        new(49, "Hall", Corner, new(-1.2f, .7f, -4.8f), Corner, Desk + Vector3.Up * 1.1f, 46),
+        new(0, Passage, new(.95f, 2.3f, 1.9f), new(-.2f, .75f, -1.5f), new(.95f, 2.3f, 1.9f), new(-.2f, .75f, -1.5f), 48),
+        new(Parted, Room, OverWreck, new(1.0f, .6f, -3.2f), OverWreck, new(.4f, .6f, -3.2f), 50),
+        new(Runs, Passage, new(.85f, 2.4f, 1.9f), new(-.30f, .75f, -4.5f), new(.85f, 2.4f, 1.9f), new(-.30f, .75f, -4.5f), 58),
+        new(28, Room, OverWreck, new(1.0f, .5f, -3.2f), OverWreck, new(-1.9f, .7f, -3.3f), 50),
+        new(Patrols, Room, OverBody, new(4.6f, .9f, -3.4f), OverBody, new(4.1f, .8f, .3f), 46),
+        new(Tinkers, Room, new(-2.9f, 3.2f, -2.4f), new(1.5f, 1.2f, .7f), new(-2.9f, 3.2f, -2.4f), new(1.1f, 1.25f, 1.0f), 34),
+        new(TinkerEnds, Room, OverBody, new(4.1f, .8f, .7f), OverBody, new(4.1f, .7f, .1f), 46),
     ];
 
     // Their heads sit low between their shoulders, and what they carry pulls them down.
@@ -78,13 +81,23 @@ internal sealed partial class ClassicOverrunFilm(ClassicFilmSet set) : ClassicCu
         new("Bip01 Head", new(4, 0, 0), Wanders: new(5, 16, 4)),
     ];
 
-    // Two of them lean over the desk and wonder at its lights.
+    // He bends over the machine and wonders at its light.
     private static readonly ClassicBearing[] Curious =
     [
         new("Bip01 Spine", new(-16, 0, 0), Wanders: new(3, 2, 2)),
         new("Bip01 Spine1", new(-14, 0, 0), Wanders: new(3, 5, 2)),
         new("Bip01 Neck", new(-10, 0, 0), Wanders: new(4, 8, 2)),
         new("Bip01 Head", new(-4, 0, 0), Wanders: new(7, 14, 6)),
+    ];
+
+    // Shot down, and still trying to get away on the elbows.
+    private static readonly ClassicBearing[] Creeping =
+    [
+        new("Bip01 Spine1", new(14, 0, 0), Wanders: new(5, 3, 4)),
+        new("Bip01 Neck", new(16, 0, 0), Wanders: new(6, 5, 3)),
+        new("Bip01 Head", new(14, 0, 0), Wanders: new(9, 9, 5)),
+        new("Bip01 L UpperArm", Vector3.Zero, Wanders: new(12, 0, 14)),
+        new("Bip01 R UpperArm", Vector3.Zero, Wanders: new(14, 0, 10)),
     ];
 
     // Whoever runs for their life runs bent, and looks back.
@@ -97,7 +110,6 @@ internal sealed partial class ClassicOverrunFilm(ClassicFilmSet set) : ClassicCu
 
     private readonly ClassicFilmVoice _sound = new();
     private readonly List<(OmniLight3D Light, float Burns)> _tubes = [];
-    private readonly List<(ClassicCreatureBody Body, ClassicActing Acts)> _guards = [];
     private readonly Dictionary<string, (Node3D Scene, Godot.Environment Air)> _watched = [];
     private readonly WorldEnvironment _air = new();
     private readonly Camera3D _eye = new() { Near = .04f, Far = 60 };
@@ -105,10 +117,9 @@ internal sealed partial class ClassicOverrunFilm(ClassicFilmSet set) : ClassicCu
     private ShaderMaterial _monitor = null!, _shine = null!;
     private OmniLight3D _glow = null!, _flash = null!;
     private ClassicGearDoor _door = null!;
-    private Node3D _broken = null!;
-    private ClassicPlayerBody _runner = null!, _farRunner = null!;
-    private ClassicActing _flees = null!, _farFlees = null!, _marches = null!;
-    private ClassicCreatureBody _gunner = null!;
+    private ClassicPlayerBody _runner = null!, _farRunner = null!, _victim = null!, _dying = null!;
+    private ClassicActing _flees = null!, _farFlees = null!, _marches = null!, _creeps = null!, _patrols = null!, _wonders = null!;
+    private ClassicCreatureBody _gunner = null!, _patrol = null!, _tinkerer = null!;
 
     /// <summary>A place before the box that moves the door: so far to its right, above its middle and before its face.</summary>
     private static Vector3 Before(float right, float up, float away) => ClassicGearDoor.Panel * new Vector3(right, up, away);
@@ -121,10 +132,10 @@ internal sealed partial class ClassicOverrunFilm(ClassicFilmSet set) : ClassicCu
         AddChild(_inside);
         _inside.AddChild(_air);
         _inside.AddChild(_eye);
-        InThePassage(Watch("Passage", Indoors(new Color("8a96a4"), .40f)));
-        InTheHall(Watch("Hall", Indoors(new Color("6a7682"), .30f)));
+        InThePassage(Watch(Passage, Indoors(new Color("8a96a4"), 1.2f)));
+        InTheRoom(Watch(Room, Indoors(new Color("6a7682"), .8f)));
         _eye.MakeCurrent();
-        AtTheDoor(Place(Outside, Indoors(new Color("66705f"), .30f)));
+        AtTheDoor(Place(Outside, Indoors(new Color("66705f"), .8f)));
     }
 
     private Node3D Watch(string name, Godot.Environment air)
@@ -146,10 +157,10 @@ internal sealed partial class ClassicOverrunFilm(ClassicFilmSet set) : ClassicCu
         // Every blow in there goes through the lamps on this side.
         foreach (var (tube, burns) in _tubes) tube.LightEnergy = burns * Flicker(seconds * 1.3f + tube.Position.Z) * (1 - .85f * loud);
         _shine.SetShaderParameter("power", 1.6f * (1 - .8f * loud));
-        _door.Burn(above: .16f * (1 - .4f * loud), floor: .8f, box: .22f * (.95f + .05f * Mathf.Sin(seconds * 23)) * (1 - .35f * loud));
+        _door.Burn(above: .34f * (1 - .4f * loud), floor: .8f, box: .22f * (.95f + .05f * Mathf.Sin(seconds * 23)) * (1 - .35f * loud));
         _glow.LightEnergy = .03f + .06f * loud;
         Hunt(seconds, loud);
-        Settle(seconds);
+        InTheRoomMove(seconds);
     }
 
     /// <summary>Turns the watching eye, and tells how long ago the box changed to it.</summary>
@@ -170,19 +181,26 @@ internal sealed partial class ClassicOverrunFilm(ClassicFilmSet set) : ClassicCu
     // Two run for the far door. One of them gets there. What comes down the passage after them has no need to run.
     private void Hunt(float seconds, float loud)
     {
-        Flee(_farRunner, _farFlees, start: -6.5f, until: 99);
+        Flee(_farRunner, _farFlees, start: -4, until: ReachesDoor);
+        _victim.Visible = seconds < Parted;
+        _victim.Act(Shot, Math.Clamp((seconds - Struggles) / 2.2f, 0, 1));
+        _victim.Publish(false, 0, Vector3.Forward);
         var falling = (seconds - Falls) / .9f;
         if (falling > 0) _runner.Act(Shot, falling);
-        Flee(_runner, _flees, start: 1.6f, until: Falls);
+        Flee(_runner, _flees, start: 2.6f, until: Falls);
         var walked = Math.Clamp(seconds, WalksIn, Stops) - WalksIn;
-        _gunner.Position = new(.42f, 0, 2.6f - walked * MarchPace);
+        var struggles = seconds < Parted;
+        // Before he comes one sees the crown of his head for a moment, right under the eye.
+        var peers = seconds is > Peers and < PeersNoMore;
+        _gunner.Position = struggles ? new(.25f, 0, -2.1f) : peers ? new(.92f, 0, 1.22f) : new(.70f, 0, 2.6f - walked * MarchPace);
+        _gunner.Face(struggles ? new Vector3(-.45f, 0, .6f).Normalized() : Vector3.Forward);
         _marches.Play(seconds, 0);
-        var stands = seconds > Stops;
+        var stands = struggles || seconds > Stops;
         _gunner.PublishPhase(stands ? loud > .25f ? Fires : 0 : Marches, stands ? seconds * 1.4f % 1 : walked * MarchPace / MarchStride % 1);
         // First the shots come from behind the eye, then from his own gun.
-        var early = seconds < WalksIn;
-        _flash.Position = early ? new(.5f, 1.5f, 2.2f) : _gunner.Position + new Vector3(-.35f, 1.2f, -1.4f);
-        var fires = early ? seconds is > Shoots and < Falls + 1 : seconds > Stops - .4f && seconds < 28;
+        var early = !struggles && seconds < WalksIn;
+        _flash.Position = early ? new(.5f, 1.5f, 2.2f) : _gunner.Position + new Vector3(-.35f, 1.2f, struggles ? .7f : -1.4f);
+        var fires = early ? seconds is > Shoots and < Falls + 1 : struggles ? seconds > Struggles : seconds > Stops - .4f && seconds < 28;
         _flash.LightEnergy = fires ? 12 * loud * (Mathf.Sin(seconds * 130) > 0 ? 1 : .15f) : 0;
 
         void Flee(ClassicPlayerBody body, ClassicActing acts, float start, float until)
@@ -195,15 +213,19 @@ internal sealed partial class ClassicOverrunFilm(ClassicFilmSet set) : ClassicCu
         }
     }
 
-    private void Settle(float seconds)
+    // One walks past in the dark and does not look down. Another has found the machine.
+    private void InTheRoomMove(float seconds)
     {
-        _broken.Rotation = new(.05f * Mathf.Sin(seconds * 1.1f), 0, .09f * Mathf.Sin(seconds * .9f + 1));
-        // They look about them, each in their own time.
-        for (var guard = 0; guard < _guards.Count; guard++)
-        {
-            _guards[guard].Acts.Play(seconds + guard * 17, 0);
-            _guards[guard].Body.PublishPhase(0, (seconds / 7 + guard * .31f) % 1);
-        }
+        _creeps.Play(seconds, 0);
+        _dying.Publish(false, 0, Vector3.Right);
+        var walked = Math.Clamp(seconds, Patrols, PatrolEnds) - Patrols;
+        _patrol.Position = new(4.2f - walked * MarchPace, 0, -1.2f);
+        _patrol.Visible = seconds < PatrolEnds;
+        _patrols.Play(seconds, 0);
+        _patrol.PublishPhase(Marches, walked * MarchPace / MarchStride % 1);
+        _tinkerer.Visible = seconds is > Tinkers and < TinkerEnds;
+        _wonders.Play(seconds, 0);
+        _tinkerer.PublishPhase(0, seconds / 7 % 1);
     }
 
     // The hall before the open door. A little light comes out of the vault, and the box has a lamp of its own.
@@ -234,12 +256,14 @@ internal sealed partial class ClassicOverrunFilm(ClassicFilmSet set) : ClassicCu
 
     private void InThePassage(Node3D scene)
     {
-        var passage = Stand(scene, "film_overseer_corridor", Vector3.Zero, 0);
-        Shine(passage, "lamp_glow").SetShaderParameter("power", 1.2f);
-        foreach (var lamp in Named(passage, "lamp_*"))
-            scene.AddChild(new OmniLight3D { Position = lamp.Position * new Vector3(.84f, .97f, 1), LightColor = Tube, LightEnergy = .4f, OmniRange = 5 });
-        // Those who run throw long shadows toward the eye.
-        scene.AddChild(Beam(new(0, 2.7f, -12), new(0, .4f, -2), Tube, energy: 3, angle: 24, haze: .5f));
+        var passage = Stand(scene, "film_watched_passage", Vector3.Zero, 0);
+        Shine(passage, "lamp_glow").SetShaderParameter("power", 5);
+        // One lamp burns, and whoever is in the passage stands dark before what it lights.
+        var lamp = passage.GetNode<Node3D>("lamp").Position;
+        scene.AddChild(new OmniLight3D { Position = lamp + new Vector3(-.15f, -.05f, 0), LightColor = Tube, LightEnergy = 2.6f, OmniRange = 11, ShadowEnabled = true });
+        scene.AddChild(new OmniLight3D { Position = new(0, 2.3f, -9), LightColor = Tube, LightEnergy = 1.4f, OmniRange = 8 });
+        scene.AddChild(_victim = Dweller(seed: 7));
+        _victim.Position = new(-.35f, 0, -1.3f);
         scene.AddChild(_runner = Dweller(seed: 5));
         scene.AddChild(_farRunner = Dweller(seed: 8));
         (_runner.Position, _farRunner.Position) = (new(.25f, 0, 0), new(-.35f, 0, 0));
@@ -250,40 +274,37 @@ internal sealed partial class ClassicOverrunFilm(ClassicFilmSet set) : ClassicCu
         scene.AddChild(_flash = new OmniLight3D { LightColor = Muzzle, OmniRange = 11, ShadowEnabled = true });
     }
 
-    private void InTheHall(Node3D scene)
+    private void InTheRoom(Node3D scene)
     {
-        var hall = Stand(scene, "film_command_hall", Vector3.Zero, 0);
-        Shine(hall, "lamp_glow").SetShaderParameter("power", 1.3f);
-        Shine(hall, "screen").SetShaderParameter("power", .25f);
-        _broken = hall.GetNode<Node3D>("hanging_lamp");
-        foreach (var lamp in Named(hall, "lamp_*").Where(lamp => !lamp.Name.ToString().Contains("dead")))
-            scene.AddChild(new OmniLight3D { Position = lamp.Position + Vector3.Down * .2f, LightColor = Tube, LightEnergy = .7f, OmniRange = 7, ShadowEnabled = true });
-        // One lamp over the desk, and all who stand round it throw their shadows outward.
-        scene.AddChild(Beam(new(.2f, 3.4f, -.2f), Desk, Tube, energy: 7, angle: 44, haze: .8f));
-        Stand(scene, "ring_console", Desk, .4f);
-        // Those who did not get away, and one shot down below the panel.
-        foreach (var (seed, x, z, turn) in new[] { (11, 3.4f, 1.9f, .4f), (12, 2.2f, -2.6f, 2.3f), (13, -1.3f, -4.1f, -.5f) })
+        var room = Stand(scene, "film_watched_room", Vector3.Zero, 0);
+        Shine(room, "lamp_glow").SetShaderParameter("power", 1.6f);
+        // Three lamps are left: a wide one over the wreck, a narrow one over the wall, and the ring of the machine.
+        scene.AddChild(Beam(new(-1.2f, 3.7f, .4f), new(-.2f, .3f, -2.8f), Tube, energy: 2.2f, angle: 50, haze: .3f));
+        scene.AddChild(Beam(new(3.7f, 3.75f, .1f), new(4.0f, 0, .1f), Tube, energy: 4, angle: 33, haze: .6f));
+        scene.AddChild(new OmniLight3D { Position = Machine + Vector3.Up * 2.75f, LightColor = Tube, LightEnergy = 1.4f, OmniRange = 5, ShadowEnabled = true });
+        // From the side falls just enough on the machine to tell its pipes from the one who bends over them.
+        scene.AddChild(new OmniLight3D { Position = new(-.9f, 2.4f, -.5f), LightColor = Tube, LightEnergy = .9f, OmniRange = 4 });
+        foreach (var (seed, x, z, turn) in new[] { (11, .2f, -1.7f, .4f), (12, -1.9f, -2.0f, 2.3f) })
+            Fallen(seed, new(x, 0, z)).Publish(false, 0, Vector3.Back.Rotated(Vector3.Up, turn));
+        _dying = Fallen(13, new(3.6f, 0, .5f));
+        _creeps = new(_dying, Creeping);
+        scene.AddChild(_patrol = Mutant(1));
+        _patrol.Face(Vector3.Left);
+        _patrols = new(_patrol, Brutal);
+        scene.AddChild(_tinkerer = Mutant(2));
+        _tinkerer.Position = Machine + new Vector3(.82f, 0, -.86f);
+        _tinkerer.Face(new Vector3(-.82f, 0, .86f).Normalized());
+        _wonders = new(_tinkerer, Curious);
+
+        ClassicPlayerBody Fallen(int seed, Vector3 at)
         {
-            var dead = Dweller(seed);
-            dead.Position = new(x, 0, z);
-            scene.AddChild(dead);
-            dead.Act(Shot, 1);
-            dead.Publish(false, 0, Vector3.Back.Rotated(Vector3.Up, turn));
-        }
-        for (var guard = 0; guard < 4; guard++)
-        {
-            var leans = guard % 2 == 0;
-            var place = new Vector3(0, 0, leans ? 1.75f : 2.35f).Rotated(Vector3.Up, 1.1f + guard * 1.45f);
-            var mutant = Mutant(guard);
-            mutant.Position = place;
-            scene.AddChild(mutant);
-            // Those who do not care for the desk keep an eye on the room.
-            mutant.Face((-place.Normalized()).Rotated(Vector3.Up, leans ? .1f : .9f));
-            _guards.Add((mutant, new(mutant, leans ? Curious : Brutal)));
+            var body = Dweller(seed);
+            body.Position = at;
+            scene.AddChild(body);
+            body.Act(Shot, 1);
+            return body;
         }
     }
-
-    private static IEnumerable<Node3D> Named(Node3D model, string pattern) => model.FindChildren(pattern, nameof(Node3D), true, false).OfType<Node3D>();
 
     private ClassicPlayerBody Dweller(int seed) =>
         Stage.Assets.Humanoid(

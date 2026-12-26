@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ckxsfcgbu11jn"
-path="res://.godot/imported/film_walk_pouches.glb-a6b8b7e1f16b1ec445854666f41625e8.scn"
+uid="uid://c3evs2yd55yfp"
+path="res://.godot/imported/film_watched_passage.glb-dfe1cc3c3aa3fe82d0c392b09b0d5e32.scn"
 
 [deps]
 
-source_file="res://assets/classic/props/film_walk_pouches.glb"
-dest_files=["res://.godot/imported/film_walk_pouches.glb-a6b8b7e1f16b1ec445854666f41625e8.scn"]
+source_file="res://assets/classic/props/film_watched_passage.glb"
+dest_files=["res://.godot/imported/film_watched_passage.glb-dfe1cc3c3aa3fe82d0c392b09b0d5e32.scn"]
 
 [params]
 
