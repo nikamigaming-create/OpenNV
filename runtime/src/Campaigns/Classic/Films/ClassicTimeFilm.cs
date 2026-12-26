@@ -12,12 +12,12 @@ internal sealed partial class ClassicTimeFilm(ClassicFilmSet set, ClassicCountry
     private const string Evening = "Evening";
     // A wide plain in the middle of the land.
     private static readonly Vector2 Spot = new(1089, 765);
-    private static readonly ClassicEvening Dusk = new(High: new("080c48"), Low: new("5c4468"), Glow: new("ffa63e"), Shaded: new("3c3f7c"), Lit: new("c9a49a"), Cover: .78f, Blaze: .8f);
+    private static readonly ClassicEvening Dusk = new(High: new("070b46"), Low: new("3a2f62"), Glow: new("b8642a"), Shaded: new("2f3470"), Lit: new("8f86a8"), Cover: .72f, Blaze: 3.2f);
 
     protected override ClassicShot[] Shots { get; } =
         [new(0, Evening, new(-2, 9, 16), new(0, 28, -60), new(2, 10, 12), new(0, 29, -60), 52)];
 
-    private MeshInstance3D _words = null!;
+    private MeshInstance3D _words = null!, _shadow = null!;
 
     protected override void Build()
     {
@@ -40,32 +40,30 @@ internal sealed partial class ClassicTimeFilm(ClassicFilmSet set, ClassicCountry
     private void Letter()
     {
         var font = NativeHold.Keep(new SystemFont { FontNames = ["Georgia", "Times New Roman"], FontWeight = 700 });
+        var spaced = NativeHold.Keep(new FontVariation { BaseFont = font, SpacingGlyph = 7 });
+        // Old gold: bright along the middle of the letters and brown where they end. The front takes the upper two fifths of the picture.
+        var shine = NativeHold.Keep(new Gradient { Offsets = [0, .08f, .20f, .34f, .40f], Colors = [new("7a4c14"), new("d9a23c"), new("ffe08a"), new("a8701e"), new("5c360c")] });
         var gold = NativeHold.Keep(new StandardMaterial3D
         {
-            AlbedoColor = new("e2a63c"),
-            Metallic = .85f,
-            Roughness = .34f,
-            EmissionEnabled = true,
-            Emission = new("8a5412"),
-            EmissionEnergyMultiplier = .55f,
+            AlbedoTexture = NativeHold.Keep(new GradientTexture2D { Gradient = shine, FillFrom = Vector2.Zero, FillTo = Vector2.Down, Width = 4, Height = 256 }),
+            Metallic = .35f,
+            Roughness = .38f,
         });
-        _words = new MeshInstance3D
-        {
-            Position = new(-1.05f, .92f, -3.4f),
-            Mesh = NativeHold.Keep(new TextMesh
-            {
-                Text = "THE END",
-                Font = NativeHold.Keep(new FontVariation { BaseFont = font, SpacingGlyph = 7 }),
-                FontSize = 96,
-                PixelSize = .0042f,
-                Depth = .07f,
-                CurveStep = 1,
-                Material = gold,
-            }),
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        };
+        var shade = NativeHold.Keep(new StandardMaterial3D { AlbedoColor = new("0c0806"), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded });
+        _words = Words(spaced, gold, thick: .07f);
+        _words.Position = new(-.62f, .92f, -3.4f);
         Camera.AddChild(_words);
-        Camera.AddChild(new OmniLight3D { Position = new(.2f, .1f, -2.6f), LightColor = new("ffcf8a"), LightEnergy = 1.1f, OmniRange = 2.2f, ShadowEnabled = false });
+        // Their own shadow lies behind them, so they stand out from a bright sky as well.
+        _shadow = Words(spaced, shade, thick: 0);
+        _shadow.Position = new(.022f, -.026f, -.06f);
+        _words.AddChild(_shadow);
+        Camera.AddChild(new OmniLight3D { Position = new(.2f, .1f, -2.6f), LightColor = new("ffe2b4"), LightEnergy = 2.4f, OmniRange = 3.4f, ShadowEnabled = false });
+    }
+
+    private static MeshInstance3D Words(Font font, Material look, float thick)
+    {
+        var letters = new TextMesh { Text = "THE END", Font = font, FontSize = 96, PixelSize = .0056f, Depth = thick, CurveStep = 1, Material = look };
+        return new MeshInstance3D { Mesh = NativeHold.Keep(letters), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     }
 
     internal override void Show(TimeSpan at)
@@ -74,7 +72,7 @@ internal sealed partial class ClassicTimeFilm(ClassicFilmSet set, ClassicCountry
         Cut(seconds);
         var shown = Mathf.SmoothStep(WordsCome, WordsStand, seconds);
         _words.Visible = shown > 0;
-        _words.Transparency = 1 - shown;
+        _words.Transparency = _shadow.Transparency = 1 - shown;
         // They turn a little, and the light runs over them.
         _words.Rotation = new(0, .10f - .012f * seconds, 0);
     }
@@ -84,7 +82,7 @@ internal sealed partial class ClassicTimeFilm(ClassicFilmSet set, ClassicCountry
         var air = ClassicCountrySky.Air();
         air.Sky = ClassicFilmSky.Evening(Dusk, sun.Basis.Z);
         (air.AmbientLightColor, air.AmbientLightEnergy) = (new("3d3a5c"), .42f);
-        (air.FogLightColor, air.FogDepthBegin, air.FogDepthEnd, air.FogDensity) = (new("4a4468"), 60, 1600, .8f);
+        (air.FogLightColor, air.FogDepthBegin, air.FogDepthEnd, air.FogDensity) = (new("5e4a62"), 40, 900, .85f);
         (air.GlowIntensity, air.GlowBloom, air.GlowHdrThreshold, air.AdjustmentSaturation) = (.6f, .10f, .9f, 1);
         return air;
     }

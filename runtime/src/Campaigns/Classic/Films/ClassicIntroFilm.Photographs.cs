@@ -54,7 +54,7 @@ internal sealed partial class ClassicIntroFilm
     private readonly List<(ClassicPlayerBody Body, ClassicActing Acts, Vector3 Looks)> _bystanders = [];
     private readonly List<(ClassicPlayerBody Body, ClassicActing Acts, Vector3 From)> _walkers = [];
     private readonly ClassicFilmSea _sea = new(swell: .6f, ClassicGreyDay.Grey(.10f));
-    private readonly ClassicBombCloud _cloud = new(tall: 1500) { Position = new(0, 0, -2200) };
+    private readonly ClassicBombCloud _cloud = new(tall: 2300) { Position = new(0, 0, -2200) };
     private Node3D _wreck = null!;
     private OmniLight3D _burns = null!, _streets = null!;
     private ClassicGearDoor _door = null!;
@@ -69,16 +69,16 @@ internal sealed partial class ClassicIntroFilm
         FirstBomb();
         ItsCloud();
         RoadHome();
-        var hall = Place(Vault, Indoors(new Color("56606a"), .05f));
+        var hall = Place(Vault, Indoors(new Color("76787a"), .13f));
         hall.AddChild(_door = new(Stage));
         // A low light from the side draws the edges of the number and leaves its face dark.
-        hall.AddChild(Beam(new(2.6f, .5f, 1.1f), new(-.4f, 2.4f, .3f), Colors.White, energy: 7, angle: 40, haze: .2f));
+        hall.AddChild(Beam(new(2.6f, .5f, 1.1f), new(-.4f, 2.4f, .3f), Colors.White, energy: 4, angle: 40, haze: .2f));
     }
 
     private void BurntParliament()
     {
         var sun = ClassicGreyDay.Sun(new(.75f, .5f, .45f), energy: 2.5f, reach: 160);
-        var air = ClassicGreyDay.Air(sun, cover: .85f, bright: .80f, haze: .0014f);
+        var air = ClassicGreyDay.Air(sun, cover: .35f, bright: .80f, haze: .0014f);
         air.AmbientLightEnergy = .24f;
         var scene = Place(Parliament, air);
         scene.AddChild(sun);
@@ -108,7 +108,12 @@ internal sealed partial class ClassicIntroFilm
         scene.AddChild(sun);
         ClassicGreyDay.Burn(Stand(scene, "film_photo_arch", Vector3.Zero, 0));
         scene.AddChild(ClassicGreyDay.Ground(500, .16f));
-        foreach (var (model, at, turn) in new[] { ("ruin_tower_frame", new Vector3(-32, 0, -96), .3f), ("ruin_tower_glass", new Vector3(40, 0, -128), -.2f), ("ruin_low_block", new Vector3(8, 0, -74), .1f) })
+        foreach (var (model, at, turn) in new[]
+        {
+            ("ruin_tower_frame", new Vector3(-32, 0, -96), .3f),
+            ("ruin_tower_glass", new Vector3(40, 0, -128), -.2f),
+            ("ruin_low_block", new Vector3(8, 0, -74), .1f),
+        })
             ClassicGreyDay.Burn(Stand(scene, model, at, turn));
         scene.AddChild(ClassicGreyDay.Rubble(new(0, 0, -5), around: new(8, 9), count: 700, largest: .9f, seed: 9));
         (string Art, int Number, float X, float Z, float Turn)[] crowd =
@@ -130,19 +135,21 @@ internal sealed partial class ClassicIntroFilm
     private void DomeInSmoke()
     {
         var sun = ClassicGreyDay.Sun(new(.7f, .6f, .35f), energy: 1.3f, reach: 260);
-        var air = ClassicGreyDay.Air(sun, cover: .74f, bright: .85f, haze: .0040f);
+        var air = ClassicGreyDay.Air(sun, cover: .12f, bright: .80f, haze: .0040f);
         air.AmbientLightEnergy = .06f;
         var scene = Place(Dome, air);
         scene.AddChild(sun);
         var town = Stand(scene, "film_photo_dome", Vector3.Zero, 0);
         ClassicGreyDay.Burn(town.GetNode<Node3D>("church"));
-        foreach (var surface in new[] { "brick", "stone", "stone_dark", "stone_pale", "char" }) Dress(town.GetNode<Node3D>("roofs"), surface, ClassicGreyDay.Stone(.045f));
+        foreach (var surface in new[] { "brick", "stone", "stone_dark", "stone_pale", "char" })
+            Dress(town.GetNode<Node3D>("roofs"), surface, ClassicGreyDay.Stone(.045f));
         (Vector3 At, Vector2 Size, float Dark, float Lit, float Thick)[] banks =
         [
             (new(-66, 60, -60), new(190, 130), .22f, .75f, .92f), (new(54, 60, -60), new(150, 110), .35f, .92f, .80f), (new(-62, 22, 24), new(110, 60), .03f, .30f, .95f),
             (new(4, 9, 36), new(100, 30), .10f, .58f, .85f), (new(-26, 13, 62), new(56, 22), .03f, .22f, .75f),
         ];
-        for (var number = 0; number < banks.Length; number++) scene.AddChild(ClassicSmokeBank.Over(banks[number].At, banks[number].Size, banks[number].Dark, banks[number].Lit, banks[number].Thick, own: number + 4));
+        for (var number = 0; number < banks.Length; number++)
+            scene.AddChild(ClassicSmokeBank.Over(banks[number].At, banks[number].Size, banks[number].Dark, banks[number].Lit, banks[number].Thick, own: number + 4));
         var streets = ClassicGreyDay.Ground(700, .02f);
         streets.Position = Vector3.Down * .1f;
         scene.AddChild(streets);
@@ -153,7 +160,7 @@ internal sealed partial class ClassicIntroFilm
     private void BurningShip()
     {
         var sun = ClassicGreyDay.Sun(new(.6f, .5f, -.5f), energy: 1.0f, reach: 400);
-        var air = ClassicGreyDay.Air(sun, cover: .9f, bright: .70f, haze: .0022f);
+        var air = ClassicGreyDay.Air(sun, cover: .25f, bright: .62f, haze: .0022f);
         air.AmbientLightEnergy = .05f;
         var scene = Place(Ship, air);
         scene.AddChild(sun);
@@ -163,15 +170,30 @@ internal sealed partial class ClassicIntroFilm
         [
             (new(-40, 50, -20), new(230, 150), .16f, .62f, .97f), (new(20, 70, 0), new(170, 120), .22f, .80f, .85f), (new(-52, 14, 50), new(66, 44), .015f, .22f, .93f), (new(-14, 4, 84), new(50, 13), .12f, .55f, .8f),
         ];
-        for (var number = 0; number < banks.Length; number++) scene.AddChild(ClassicSmokeBank.Over(banks[number].At, banks[number].Size, banks[number].Dark, banks[number].Lit, banks[number].Thick, own: number + 11, rises: .09f));
-        foreach (var (x, z, high) in new[] { (-30f, 66f, 7f), (-24f, 58f, 10f), (-36f, 60f, 5f) }) scene.AddChild(ClassicFilmFire.Flames(new(x, 0, z), high, power: 1.6f));
+        for (var number = 0; number < banks.Length; number++)
+            scene.AddChild(ClassicSmokeBank.Over(
+                banks[number].At,
+                banks[number].Size,
+                banks[number].Dark,
+                banks[number].Lit,
+                banks[number].Thick,
+                own: number + 11,
+                rises: .09f));
+        foreach (var (x, z, high) in new[] { (-30f, 66f, 7f), (-24f, 58f, 10f), (-36f, 60f, 5f) })
+            scene.AddChild(ClassicFilmFire.Flames(new(x, 0, z), high, power: 1.6f));
         scene.AddChild(_burns = new OmniLight3D { Position = new(-28, 6, 66), LightColor = Colors.White, OmniRange = 46 });
     }
 
     private void TorchPoster()
     {
         var picture = GD.Load<Texture2D>("res://assets/classic/films/poster_torch.jpg") ?? throw new FileNotFoundException("The film has no poster.");
-        var paper = NativeHold.Keep(new StandardMaterial3D { AlbedoTexture = picture, AlbedoColor = ClassicGreyDay.Grey(.62f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic });
+        var paper = NativeHold.Keep(new StandardMaterial3D
+        {
+            AlbedoTexture = picture,
+            AlbedoColor = ClassicGreyDay.Grey(.62f),
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
+        });
         var size = new Vector2((float)picture.GetWidth() / picture.GetHeight(), 1);
         Place(Poster, Indoors(Colors.White, 0)).AddChild(new MeshInstance3D { Mesh = NativeHold.Keep(new QuadMesh { Size = size, Material = paper }) });
     }
@@ -204,14 +226,22 @@ internal sealed partial class ClassicIntroFilm
         });
         scene.AddChild(_cloud);
         // The plain under it is a line of light, and black where the camera stands.
-        scene.AddChild(new MeshInstance3D { Mesh = NativeHold.Keep(new QuadMesh { Size = new(1900, 15), Material = NativeHold.Keep(new ShaderMaterial { Shader = NativeHold.Keep(new Shader { Code = Plain }) }) }), Position = new(0, 6, -2150) });
+        scene.AddChild(new MeshInstance3D
+        {
+            Mesh = NativeHold.Keep(new QuadMesh
+            {
+                Size = new(1900, 15),
+                Material = NativeHold.Keep(new ShaderMaterial { Shader = NativeHold.Keep(new Shader { Code = Plain }) }),
+            }),
+            Position = new(0, 6, -2150),
+        });
         scene.AddChild(ClassicSmokeBank.Over(new(0, 46, -2140), new(620, 70), dark: .10f, lit: .80f, thick: .8f, own: 21, rises: .02f));
     }
 
     private void RoadHome()
     {
         var sun = ClassicGreyDay.Sun(new(-3.2f, 1.9f, -1.2f), energy: 2.6f, reach: 160);
-        var air = ClassicGreyDay.Air(sun, cover: .9f, bright: .85f, haze: .013f);
+        var air = ClassicGreyDay.Air(sun, cover: .3f, bright: .60f, haze: .014f);
         air.AmbientLightEnergy = .34f;
         var scene = Place(Road, air);
         scene.AddChild(sun);
@@ -221,7 +251,8 @@ internal sealed partial class ClassicIntroFilm
         {
             scene.AddChild(ClassicGreyDay.Rubble(new(side * 7.2f, 0, -18), around: new(4.6f, 34), count: 6000, largest: .8f, seed: (ulong)(31 + side)));
             scene.AddChild(ClassicGreyDay.Rubble(new(side * 3.2f, 0, -18), around: new(2.2f, 34), count: 3600, largest: .28f, seed: (ulong)(41 + side)));
-            foreach (var z in new[] { 6f, -9, -24, -41 }) ClassicGreyDay.Burn(Stand(scene, z > -10 ? "wall_blown_hole" : "ruin_low_block", new(side * (z > -10 ? 9 : 34), 0, z), side * 1.4f));
+            foreach (var z in new[] { 6f, -9, -24, -41 })
+                ClassicGreyDay.Burn(Stand(scene, z > -10 ? "wall_blown_hole" : "ruin_low_block", new(side * (z > -10 ? 9 : 34), 0, z), side * 1.4f));
         }
         foreach (var (art, number, from) in new[] { ("nmbsnp", 11, new Vector3(-1.1f, 0, 6)), ("nftrmp", 12, new Vector3(.9f, 0, -3)) })
         {
@@ -229,8 +260,13 @@ internal sealed partial class ClassicIntroFilm
             scene.AddChild(body);
             _walkers.Add((body, new(body, Bereft), from));
         }
-        (Vector3 At, Vector2 Size, float Thick)[] banks = [(new(13, 5, -22), new(26, 15), .75f), (new(-14, 6, -36), new(34, 18), .70f), (new(8, 7, -58), new(60, 22), .85f), (new(-11, 3, -8), new(14, 8), .45f)];
-        for (var number = 0; number < banks.Length; number++) scene.AddChild(ClassicSmokeBank.Over(banks[number].At, banks[number].Size, dark: .30f, lit: .85f, banks[number].Thick, own: number + 25));
+        (Vector3 At, Vector2 Size, float Thick)[] banks = [
+            (new(13, 5, -22), new(30, 17), .55f),
+            (new(-14, 6, -36), new(40, 22), .6f),
+            (new(8, 7, -58), new(60, 22), .85f),
+            (new(-11, 3, -8), new(14, 8), .45f)];
+        for (var number = 0; number < banks.Length; number++)
+            scene.AddChild(ClassicSmokeBank.Over(banks[number].At, banks[number].Size, dark: .30f, lit: .85f, banks[number].Thick, own: number + 25));
     }
 
     private void Remember(float seconds)
@@ -247,7 +283,7 @@ internal sealed partial class ClassicIntroFilm
         // She has broken her back: the bow lies deep and she leans over to where the water comes in.
         _wreck.Transform = new(Basis.FromEuler(new(-.13f + .006f * Mathf.Sin(seconds * .5f), 0, .24f + .012f * Mathf.Sin(seconds * .37f))), new(-4, -9, 0));
         _burns.LightEnergy = 3.5f * Flicker(seconds);
-        _cloud.Show(5 + (seconds - CloudSeen) * .28f);
+        _cloud.Show(2.6f + (seconds - CloudSeen) * .16f);
         foreach (var (body, acts, from) in _walkers)
         {
             var walked = Math.Max(0, seconds - RoadSeen) * WalkPace;
@@ -255,6 +291,8 @@ internal sealed partial class ClassicIntroFilm
             acts.Play(seconds + from.X * 9, 0);
             body.Publish(true, (walked / WalkStride + from.X) % 1 + 1, Vector3.Forward);
         }
-        _door.Burn(above: 1.5f * (.96f + .04f * Mathf.Sin(seconds * 19)), floor: 1, box: .9f + .1f * Flicker(seconds));
+        // At first only the edges of the number are there. The hall comes out of the dark as one steps back.
+        var lit = Mathf.Lerp(.22f, 1.6f, Mathf.SmoothStep(173, 184, seconds));
+        _door.Burn(above: lit * (.96f + .04f * Mathf.Sin(seconds * 19)), floor: 1, box: .9f + .1f * Flicker(seconds));
     }
 }

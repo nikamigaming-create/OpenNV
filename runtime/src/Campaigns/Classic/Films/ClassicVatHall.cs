@@ -150,7 +150,16 @@ internal sealed partial class ClassicVatHall(ClassicFilmSet set) : Node3D
             var middle = was.Position;
             var side = Math.Sign(middle.X);
             AddChild(_fluids[vat] = new(fineness: vat == 1 ? 230 : 70) { Position = middle });
-            AddChild(_glows[vat] = new OmniLight3D { Position = middle + Vector3.Up * .75f, LightColor = Glow, OmniRange = 8.5f, OmniAttenuation = 1.3f, LightVolumetricFogEnergy = .45f, LightSpecular = 0, ShadowEnabled = vat is 1 or 2 or 3 });
+            AddChild(_glows[vat] = new OmniLight3D
+            {
+                Position = middle + Vector3.Up * .75f,
+                LightColor = Glow,
+                OmniRange = 8.5f,
+                OmniAttenuation = 1.3f,
+                LightVolumetricFogEnergy = .45f,
+                LightSpecular = 0,
+                ShadowEnabled = vat is 1 or 2 or 3,
+            });
             foreach (var (turns, energy) in new[] { (1f, 5f), (-1.7f, 4f) })
             {
                 var light = Beam(middle + Vector3.Up * .1f, middle + new Vector3(-side * 1.2f, 7, .4f * turns), Glow, energy, angle: 58, haze: .14f);
@@ -178,14 +187,41 @@ internal sealed partial class ClassicVatHall(ClassicFilmSet set) : Node3D
             AddChild(light);
             _lamps.Add((light, 7, number));
         }
-        AddChild(_red = new OmniLight3D { Position = Part("red_1").Position + Vector3.Down * .35f, LightColor = Red, OmniRange = 2.3f, ShadowEnabled = true, LightVolumetricFogEnergy = .5f, LightSpecular = .2f });
+        AddChild(_red = new OmniLight3D
+        {
+            Position = Part("red_1").Position + Vector3.Down * .35f,
+            LightColor = Red,
+            OmniRange = 2.3f,
+            ShadowEnabled = true,
+            LightVolumetricFogEnergy = .5f,
+            LightSpecular = .2f,
+        });
     }
 
     // What little light there is everywhere, so that walls and girders can be made out to the very end, and red lamps under the stairs.
     private void Fill()
     {
-        foreach (var z in new[] { -15f, -5f, 5f, 15f }) AddChild(new OmniLight3D { Position = new(0, 9, z), LightColor = new("b3b0a4"), LightEnergy = 1.5f, OmniRange = 14, OmniAttenuation = .8f, LightSpecular = .15f, LightVolumetricFogEnergy = .7f });
-        foreach (var at in new[] { new Vector3(-1.6f, 2.4f, 6), new Vector3(1.6f, 2.4f, -6), new Vector3(0, 2.6f, 17) }) AddChild(new OmniLight3D { Position = at, LightColor = Red, LightEnergy = 1.2f, OmniRange = 3.6f, LightSpecular = .2f, LightVolumetricFogEnergy = .4f });
+        foreach (var z in new[] { -15f, -5f, 5f, 15f })
+            AddChild(new OmniLight3D
+            {
+                Position = new(0, 9, z),
+                LightColor = new("b3b0a4"),
+                LightEnergy = 1.5f,
+                OmniRange = 14,
+                OmniAttenuation = .8f,
+                LightSpecular = .15f,
+                LightVolumetricFogEnergy = .7f,
+            });
+        foreach (var at in new[] { new Vector3(-1.6f, 2.4f, 6), new Vector3(1.6f, 2.4f, -6), new Vector3(0, 2.6f, 17) })
+            AddChild(new OmniLight3D
+            {
+                Position = at,
+                LightColor = Red,
+                LightEnergy = 1.2f,
+                OmniRange = 3.6f,
+                LightSpecular = .2f,
+                LightVolumetricFogEnergy = .4f,
+            });
     }
 
     // The control galleries at both ends, with their lit windows, and the girders that carry the roof.
@@ -202,7 +238,15 @@ internal sealed partial class ClassicVatHall(ClassicFilmSet set) : Node3D
                 Dress(gallery, "window_glow", _windows);
                 Dress(gallery, "screen_glow", screens);
                 Dress(gallery, "vat_fluid", column);
-                AddChild(new OmniLight3D { Position = new(side * 5.3f, Deck + 2.4f, end * (WallAt - 1.5f)), LightColor = new("e8d2b0"), LightEnergy = 1.1f, OmniRange = 6, LightSpecular = .3f, LightVolumetricFogEnergy = .6f });
+                AddChild(new OmniLight3D
+                {
+                    Position = new(side * 5.3f, Deck + 2.4f, end * (WallAt - 1.5f)),
+                    LightColor = new("e8d2b0"),
+                    LightEnergy = 1.1f,
+                    OmniRange = 6,
+                    LightSpecular = .3f,
+                    LightVolumetricFogEnergy = .6f,
+                });
             }
         foreach (var z in new[] { -16f, -10.5f, -5f, .5f, 6f, 16f })
         {

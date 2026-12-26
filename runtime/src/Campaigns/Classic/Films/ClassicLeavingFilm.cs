@@ -27,7 +27,7 @@ internal sealed partial class ClassicLeavingFilm(ClassicFilmSet set) : ClassicCu
     protected override ClassicShot[] Shots => Cuts;
     private static readonly ClassicShot[] Cuts =
     [
-        new(0, Cinema, new(-1.7f, 2.2f, 4.7f), new(-4.6f, 3.40f, 3.95f), new(-1.9f, 2.25f, 4.6f), new(-4.6f, 3.45f, 3.98f), 42),
+        new(0, Cinema, new(-1.5f, 2.2f, 5.2f), new(-4.6f, 3.36f, 4.10f), new(-1.7f, 2.25f, 5.1f), new(-4.6f, 3.40f, 4.10f), 25),
         new(17, Cinema, new(.55f, 1.9f, 8.6f), new(.25f, 3.0f, 2), new(.35f, 2.0f, 7.4f), new(.15f, 2.85f, 1), 52),
         new(LampsGoOut, Cinema, new(.35f, 2.0f, 7.4f), new(.15f, 2.85f, 1), new(0, 2.6f, 4.6f), new(0, 2.72f, 0), 52),
         // A lesson begins with its whole card. Then the drawing alone fills the picture.
@@ -45,7 +45,7 @@ internal sealed partial class ClassicLeavingFilm(ClassicFilmSet set) : ClassicCu
         new(HallSeen, Hall, HallEye, HallAim, HallEye + new Vector3(0, 0, -.35f), HallAim, 44),
         new(SoldierSeen, Night, new(.35f, 1.8f, 2), new(-.3f, 1.9f, 0), new(.35f, 1.8f, 2), new(-.3f, 1.9f, 0), 40),
         new(FamilySeen, Hall, HallEye, HallAim, HallEye + new Vector3(0, 0, -.25f), HallAim, 44),
-        new(Fires, Gun, new(-1.06f, .05f, .52f), new(-1.04f, .01f, 0), new(-1.02f, .03f, .46f), new(-1.00f, 0, 0), 40),
+        new(Fires, Gun, new(-.98f, -.02f, .56f), new(-.96f, -.07f, 0), new(-.95f, -.03f, .50f), new(-.93f, -.07f, 0), 36),
         new(EyesSeen, Night, new(0, 1.9f, 1), new(0, 1.9f, 0), new(0, 1.9f, 1), new(0, 1.9f, 0), 24),
     ];
 
@@ -111,7 +111,8 @@ internal sealed partial class ClassicLeavingFilm(ClassicFilmSet set) : ClassicCu
         if (seconds < 4) return 0;
         var opens = Mathf.SmoothStep(8.6f, 11.4f, seconds);
         foreach (var (from, until) in new[] { (28.7f, FullPicture + .6f), (RoomFades, PassageSeen + .7f), (PassageFades, HallSeen + 1.2f) })
-            if (seconds > from && seconds < until) return seconds < (from + until) / 2 ? 1 - Mathf.SmoothStep(from, (from + until) / 2, seconds) : Mathf.SmoothStep((from + until) / 2, until, seconds);
+            if (seconds > from && seconds < until)
+                return seconds < (from + until) / 2 ? 1 - Mathf.SmoothStep(from, (from + until) / 2, seconds) : Mathf.SmoothStep((from + until) / 2, until, seconds);
         // One white moment, and nothing more.
         if (seconds > White) return seconds < Dark ? 1 + 14 * Mathf.SmoothStep(White, White + .25f, seconds) : 0;
         return opens;

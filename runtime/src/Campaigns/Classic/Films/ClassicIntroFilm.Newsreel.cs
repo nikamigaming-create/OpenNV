@@ -59,15 +59,23 @@ internal sealed partial class ClassicIntroFilm
             vec2 at = UV + vec2(0., .03 * sin(UV.x * 9. - TIME * 2.6));
             float field = step(at.x, .42) * step(at.y, .54);
             vec2 cell = fract(at * vec2(11.9, 9.25)) - .5;
-            float turn = atan(cell.x, cell.y), ray = .22 + .12 * cos(turn * 5.);
-            float star = step(length(cell), ray);
+            // A fifth of the star is enough: the straight edge from its point to the notch beside it.
+            float fifth = 6.2832 / 5., turn = abs(mod(atan(cell.x, -cell.y) + fifth * .5, fifth) - fifth * .5);
+            vec2 on = length(cell) * vec2(cos(turn), sin(turn));
+            float star = step(.264 * (on.y - .094) + .094 * (on.x - .129), 0.);
             float stripe = step(.5, fract(at.y * 6.5));
-            ALBEDO = mix(mix(vec3(.78), vec3(.22, .05, .05), stripe), mix(vec3(.05, .07, .16), vec3(.85), star), field) * (.30 + .16 * cos(UV.x * 9. - TIME * 2.6));
+            ALBEDO = mix(mix(vec3(.78), vec3(.22, .05, .05), stripe), mix(vec3(.05, .07, .16), vec3(.85), star), field) * (.17 + .09 * cos(UV.x * 9. - TIME * 2.6));
             ROUGHNESS = .9;
         }
         """;
 
-    private readonly SubViewport _news = new() { Size = new(1024, 768), OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled, Msaa3D = Viewport.Msaa.Msaa2X };
+    private readonly SubViewport _news = new()
+    {
+        Size = new(1024, 768),
+        OwnWorld3D = true,
+        RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled,
+        Msaa3D = Viewport.Msaa.Msaa2X,
+    };
     private readonly Camera3D _reporter = new() { Near = .05f, Far = 400 };
     private readonly OmniLight3D _shot = new() { LightColor = Colors.White, OmniRange = 9 };
     private readonly List<(ClassicPlayerBody Body, ClassicActing Acts, Vector3 Looks)> _soldiers = [];
@@ -78,12 +86,12 @@ internal sealed partial class ClassicIntroFilm
     {
         AddChild(_news);
         // A dull day in a side street: the house front is grey, the road before it nearly black.
-        var sun = ClassicGreyDay.Sun(new(-.7f, .75f, .75f), energy: 2.2f, reach: 40);
-        var air = ClassicGreyDay.Air(sun, cover: .9f, bright: .95f, haze: .010f);
+        var sun = ClassicGreyDay.Sun(new(-.7f, .75f, .75f), energy: 1.15f, reach: 40);
+        var air = ClassicGreyDay.Air(sun, cover: .9f, bright: .72f, haze: .012f);
         foreach (var part in new Node[] { sun, new WorldEnvironment { Environment = NativeHold.Keep(air) }, _reporter, _shot }) _news.AddChild(part);
         var town = new Node3D();
         _news.AddChild(town);
-        Stand(town, "film_news_street", Vector3.Zero, 0);
+        Dress(Stand(town, "film_news_street", Vector3.Zero, 0).GetNode<Node3D>("torn"), "stone_pale", ClassicGreyDay.Stone(.30f));
         Stand(town, "ruin_bank", new(-34, 0, -30), .4f);
         town.AddChild(Vapour(new(-6, 2.4f, -1), new(2, 1, .5f), size: 3, new Color(.10f, .10f, .10f, .22f)));
         Soldier(town, 1, new(-2.75f, 0, .95f), new Vector3(1, 0, .05f), Guarding);
@@ -94,7 +102,18 @@ internal sealed partial class ClassicIntroFilm
         town.AddChild(_prisoner);
         _kneels = new(_prisoner, Kneeling);
         var cloth = NativeHold.Keep(new ShaderMaterial { Shader = NativeHold.Keep(new Shader { Code = Banner }) });
-        town.AddChild(new MeshInstance3D { Mesh = NativeHold.Keep(new PlaneMesh { Size = new(3.4f, 2.1f), SubdivideWidth = 40, SubdivideDepth = 24, Orientation = PlaneMesh.OrientationEnum.Z, Material = cloth }), Position = Studio + new Vector3(.1f, 1.95f, -1.3f) });
+        town.AddChild(new MeshInstance3D
+        {
+            Mesh = NativeHold.Keep(new PlaneMesh
+            {
+                Size = new(3.4f, 2.1f),
+                SubdivideWidth = 40,
+                SubdivideDepth = 24,
+                Orientation = PlaneMesh.OrientationEnum.Z,
+                Material = cloth,
+            }),
+            Position = Studio + new Vector3(.1f, 1.95f, -1.3f),
+        });
         town.AddChild(Beam(Studio + new Vector3(-1.1f, 2.9f, 1.4f), Studio + new Vector3(0, 1.8f, 0), Colors.White, energy: 4.5f, angle: 34, haze: 0));
         _shot.Position = new(-1.7f, 1.4f, 1.0f);
     }
@@ -122,8 +141,8 @@ internal sealed partial class ClassicIntroFilm
         var portrait = seconds > Portrait;
         var shakes = new Vector3(.012f * Mathf.Sin(seconds * 2.7f), .010f * Mathf.Sin(seconds * 3.9f), 0);
         _reporter.Fov = portrait ? 34 : 38;
-        _reporter.Position = shakes + (portrait ? Studio + new Vector3(-.12f, 1.80f, .86f) : new Vector3(-.35f, 2.7f, 9.6f));
-        _reporter.LookAt((portrait ? Studio + new Vector3(0, 1.83f, 0) : new Vector3(-.35f, 1.55f, 0)) + shakes * 2);
+        _reporter.Position = shakes + (portrait ? Studio + new Vector3(-.12f, 1.74f, .92f) : new Vector3(-.35f, 2.7f, 9.6f));
+        _reporter.LookAt((portrait ? Studio + new Vector3(0, 1.77f, 0) : new Vector3(-.35f, 1.55f, 0)) + shakes * 2);
         var fires = seconds is > Fires and < Fires + .5f && Mathf.PosMod(seconds * 11, 1) < .5f;
         _shot.LightEnergy = fires ? 9 : 0;
         for (var number = 0; number < _soldiers.Count; number++)

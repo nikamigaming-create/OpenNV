@@ -12,7 +12,7 @@ internal readonly record struct ClassicFilmName(float From, float Until, float L
 internal sealed partial class ClassicFilmNames(ClassicFilmName[] rows) : CanvasLayer
 {
     private const int Above = 3;
-    private const float Fades = .8f, Edge = .05f, PostHigh = .030f, NameHigh = .056f;
+    private const float Fades = .8f, Edge = .05f, PostHigh = .036f, NameHigh = .066f;
 
     private readonly Control _sheet = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Font _letters = NativeHold.Keep(new SystemFont { FontNames = ["Impact", "Haettenschweiler", "Arial Narrow"], FontWeight = 700 });

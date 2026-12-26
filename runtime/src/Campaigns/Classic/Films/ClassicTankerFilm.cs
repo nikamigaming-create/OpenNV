@@ -46,14 +46,14 @@ internal sealed partial class ClassicTankerFilm(ClassicFilmSet set) : ClassicCut
         new(Desk, Bridge, new(3.72f, 1.62f, .02f), new(4.86f, 1.18f, .92f), new(3.86f, 1.52f, .12f), new(4.86f, 1.16f, .98f), 40),
         new(Helm, Bridge, new(1.52f, 1.36f, -.55f), new(.52f, 1.26f, 1.4f), new(1.44f, 1.36f, -.42f), new(.44f, 1.28f, 1.4f), 42),
         new(Doll, Bridge, Sits + new Vector3(-.42f, .06f, -.62f), Sits + new Vector3(0, .03f, 0), Sits + new Vector3(-.34f, -.02f, -.56f), Sits + new Vector3(0, .0f, 0), 34),
-        new(Leaves, Quay, new(8.4f, 5.7f, -29), new(-1, 8.2f, -30.4f), new(8.1f, 5.7f, -29.5f), new(-1, 8.2f, -31.2f), 46),
+        new(Leaves, Quay, new(13, 5.25f, -26), new(-1, 7.7f, -27), new(12.7f, 5.25f, -26.4f), new(-1, 7.7f, -27.8f), 46),
         new(Along, Quay, new(3.1f, 5.6f, -27), new(3.7f, 10.2f, -58), new(3.0f, 5.6f, -28), new(3.7f, 10.6f, -59), 46),
         new(Above, Quay, new(-5, 47, -20), new(-5, 0, -20.6f), new(-5, 45, -26), new(-5, 0, -26.6f), 44),
         new(Sunset, Evening, new(0, 5.2f, 0), new(0, 5.9f, -100), new(.25f, 5.25f, -.3f), new(.6f, 5.9f, -100), 34, Dissolves: 1.6f),
-        new(Bow, Night, new(0, 1.8f, 0), new(0, 17.3f, 60), new(0, 1.8f, 0), new(0, 19.5f, 60), 44),
+        new(Bow, Night, new(0, 1.8f, 0), new(0, 17.3f, 60), new(0, 1.8f, 0), new(0, 19.5f, 60), 34),
         new(Screw, Deep, new(0, -9.4f, 0), new(0, -7.4f, 30), new(0, -9.4f, 0), new(0, -6.2f, 30), 50),
         new(Masts, Night, new(0, 21, 1000 + 3.6f), new(0, 47, 1000 + 12.5f), new(0, 21, 1000 + 3.6f), new(0, 48.5f, 1000 + 12.5f), 64),
-        new(Dock, Rig, new(72, 6.5f, 9), new(-20, 13, 10), new(64, 6, 10), new(-20, 14, 9), 52),
+        new(Dock, Rig, new(30, 6.5f, 78), new(-3, 14, 4), new(25, 6.5f, 74), new(-5, 15, 4), 46),
         new(Port, Side, new(2.3f, .28f, 3.9f), new(.05f, -.02f, .3f), new(2.1f, .2f, 3.6f), new(-.1f, 0, .3f), 40),
         new(Welcome, Bridge, Glass + new Vector3(.62f, .04f, -.10f), Glass + new Vector3(0, .01f, .02f), Glass + new Vector3(.50f, .02f, -.03f), Glass, 40),
     ];
@@ -133,22 +133,24 @@ internal sealed partial class ClassicTankerFilm(ClassicFilmSet set) : ClassicCut
         var ship = Ship(scene, Vector3.Zero, Mathf.Pi);
         _screw = ship.GetNode<Node3D>("screw");
         // What is left of the moon down here falls on her stern from both sides.
-        ship.AddChild(new OmniLight3D { Position = new(-7, -2.5f, -80), OmniRange = 26, LightColor = new("8fb0ff"), LightEnergy = 2.6f, ShadowEnabled = true });
-        ship.AddChild(new OmniLight3D { Position = new(8, -10, -76), OmniRange = 18, LightColor = new("4a5cff"), LightEnergy = 1.2f });
+        ship.AddChild(new OmniLight3D { Position = new(-7, -2.5f, -80), OmniRange = 26, LightColor = new("9fa8ff"), LightEnergy = 9, ShadowEnabled = true });
+        ship.AddChild(new OmniLight3D { Position = new(8, -10, -76), OmniRange = 18, LightColor = new("5a66ff"), LightEnergy = 4 });
         ship.AddChild(Vapour(new(0, -6, -82), new(2.4f, 2.4f, 6), size: 2.2f, new Color(.5f, .62f, 1, .10f)));
         scene.AddChild(Motes(new(0, -7, 6), new(7, 4, 9)));
+        scene.AddChild(Motes(new(0, -8, 3), new(3, 2, 2)));
     }
 
     /// <summary>The wall of steel where the rig takes ships in. The wall lies at the origin and she comes along it.</summary>
     private void Alongside()
     {
         var air = Starlit();
-        (air.VolumetricFogEnabled, air.VolumetricFogDensity, air.VolumetricFogLength, air.AmbientLightEnergy) = (true, .006f, 130, .25f);
+        (air.VolumetricFogEnabled, air.VolumetricFogDensity, air.VolumetricFogLength, air.AmbientLightEnergy) = (true, .011f, 130, .16f);
+        // Sea fog lies round the rig and leaves little of the stars.
+        (air.FogDensity, air.FogLightColor, air.FogSkyAffect, air.BackgroundEnergyMultiplier) = (.006f, new Color("17161c"), .85f, .3f);
         var scene = Place(Rig, air);
         scene.AddChild(MoonLight());
-        // The rig's own lamps light her side, warm against the night.
-        scene.AddChild(WorkLamp(new(92, 24, 46), new(40, 8, 6), 14));
-        scene.AddChild(WorkLamp(new(38, 30, 34), new(4, 12, 4), 9));
+        // One dull lamp far off, so that the wall is not lost altogether.
+        scene.AddChild(WorkLamp(new(60, 34, 70), new(6, 12, 0), 1.2f));
         scene.AddChild(_still);
         var dock = Stand(scene, "film_rig_dock", Vector3.Zero, turn: 0);
         _moored = Ship(scene, Vector3.Zero, Mathf.Pi / 2);
@@ -256,7 +258,7 @@ internal sealed partial class ClassicTankerFilm(ClassicFilmSet set) : ClassicCut
         var coming = seconds - Bow;
         _coming.Position = new(0, .35f * Mathf.Sin(coming * .7f), stem + nearest + pace * (Screw - Bow - coming));
         var passing = seconds - Screw;
-        _screw.GetParent<Node3D>().Position = new(0, 0, -71 + 44 - 4.4f * passing);
+        _screw.GetParent<Node3D>().Position = new(0, 0, -71 + 27 - 2.6f * passing);
         _screw.Rotation = new(0, 0, passing * 3.4f);
     }
 
@@ -282,7 +284,7 @@ internal sealed partial class ClassicTankerFilm(ClassicFilmSet set) : ClassicCut
             ((ShaderMaterial)flare.MaterialOverride).SetShaderParameter("power", 2.2f * burns);
         }
         var comes = 1 - Mathf.SmoothStep(0, 1, (seconds - Dock) / (Port + 2 - Dock));
-        _moored.Position = new(-24 - 44 * comes, 0, HalfBreadth + Gap + 3 * comes);
+        _moored.Position = new(-106 - 30 * comes, 0, HalfBreadth + Gap + 3 * comes);
     }
 
     /// <summary>What the rig writes on her screen, letter by letter.</summary>

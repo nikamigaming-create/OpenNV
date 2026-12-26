@@ -53,7 +53,14 @@ internal sealed partial class ClassicLeavingFilm
         scene.AddChild(wheel);
         for (var number = 0; number < 4; number++)
         {
-            var tube = new OmniLight3D { Position = new(0, 2.5f, -2.4f - number * 2.4f), LightColor = Tube, OmniRange = 4.2f, ShadowEnabled = number < 2, LightVolumetricFogEnergy = 1.2f };
+            var tube = new OmniLight3D
+            {
+                Position = new(0, 2.5f, -2.4f - number * 2.4f),
+                LightColor = Tube,
+                OmniRange = 4.2f,
+                ShadowEnabled = number < 2,
+                LightVolumetricFogEnergy = 1.2f,
+            };
             scene.AddChild(tube);
             _tubes.Add((tube, TubesWake + number * .42f));
         }
@@ -79,12 +86,31 @@ internal sealed partial class ClassicLeavingFilm
         var scene = Place(Hall, Indoors(new("56606a"), .035f));
         scene.AddChild(_door = new(Stage));
         _day = NativeHold.Keep(new ShaderMaterial { Shader = NativeHold.Keep(new Shader { Code = "shader_type spatial; render_mode unshaded, cull_disabled, fog_disabled; uniform float power; void fragment() { ALBEDO = vec3(1., .985, .95) * power; }" }) });
-        scene.AddChild(_dayDisc = new MeshInstance3D { Mesh = NativeHold.Keep(new QuadMesh { Size = new(16, 12), Material = _day }), Position = ClassicGearDoor.Middle + new Vector3(0, 0, -5), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-        scene.AddChild(_dayBeam = Beam(ClassicGearDoor.Middle + new Vector3(0, 1.4f, -4.6f), ClassicGearDoor.Middle + new Vector3(0, -1.9f, 5), Colors.White, energy: 1, angle: 40, haze: 1.6f));
+        scene.AddChild(_dayDisc = new MeshInstance3D
+        {
+            Mesh = NativeHold.Keep(new QuadMesh { Size = new(16, 12), Material = _day }),
+            Position = ClassicGearDoor.Middle + new Vector3(0, 0, -5),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
+        scene.AddChild(_dayBeam = Beam(
+            ClassicGearDoor.Middle + new Vector3(0, 1.4f, -4.6f),
+            ClassicGearDoor.Middle + new Vector3(0, -1.9f, 5),
+            Colors.White,
+            energy: 1,
+            angle: 40,
+            haze: 1.6f));
         Camera.AddChild(_rays);
-        foreach (var (art, number, x, z, tall) in new[] { ("nmvalt", 21, -.72f, -.1f, 1f), ("nfvalt", 22, -.20f, .1f, 1f), ("nmvalt", 23, .52f, -.1f, 1.04f), ("nfvalt", 24, 1.0f, -.3f, .97f) })
+        foreach (var (art, number, x, z, tall) in new[]
+        {
+            ("nmvalt", 21, -.72f, -.1f, 1f),
+            ("nfvalt", 22, -.20f, .1f, 1f),
+            ("nmvalt", 23, .52f, -.1f, 1.04f),
+            ("nfvalt", 24, 1.0f, -.3f, .97f),
+        })
             Relative(scene, Extra(art, number, female: art[1] == 'f'), new(x, 0, z), tall);
-        var child = Stage.Assets.Humanoid("art/critters/nachldaa.frm", who: new("film-extra", 25, false, ClassicKind.Child, false, null)) ?? throw new InvalidOperationException("The vault has no children.");
+        var child = Stage.Assets.Humanoid(
+            "art/critters/nachldaa.frm",
+            who: new("film-extra", 25, false, ClassicKind.Child, false, null)) ?? throw new InvalidOperationException("The vault has no children.");
         Relative(scene, child, new(.10f, 0, .32f), 1);
     }
 
@@ -104,13 +130,17 @@ internal sealed partial class ClassicLeavingFilm
         var rolled = family ? 1 : Mathf.SmoothStep(Rolls, Rolled, seconds);
         _door.Move(pulled, rolled);
         var wakes = family ? 1 : Mathf.SmoothStep(131.6f, 132.4f, seconds);
-        _door.Burn(above: .55f * wakes * (.96f + .04f * Mathf.Sin(seconds * 19)), floor: Mathf.SmoothStep(130, 130.4f, seconds), box: Mathf.SmoothStep(129.2f, 129.6f, seconds));
+        // Whoever stands in the light has no face. The lamps in the hall must not give them one.
+        _door.Burn(
+            above: (family ? .05f : .5f) * wakes * (.96f + .04f * Mathf.Sin(seconds * 19)),
+            floor: (family ? .25f : 1) * Mathf.SmoothStep(130, 130.4f, seconds),
+            box: Mathf.SmoothStep(129.2f, 129.6f, seconds));
         // Outside it is still night when the wheel begins to roll. Then somebody turns a lamp on them that is as bright as day.
         var day = family ? 1 : Mathf.SmoothStep(DayBreaksIn, SoldierSeen, seconds) * .5f;
         _day.SetShaderParameter("power", 1.25f * day);
         _dayDisc.Visible = day > 0;
         _dayBeam.LightEnergy = 5 * day;
-        _rays.Stream(Camera, ClassicGearDoor.Middle + Vector3.Up * .2f, Shown(seconds) == Hall ? .42f * day : 0);
+        _rays.Stream(Camera, ClassicGearDoor.Middle + Vector3.Up * .2f, Shown(seconds) == Hall ? .95f * day : 0);
         for (var number = 0; number < _family.Count; number++)
         {
             var (body, acts) = _family[number];

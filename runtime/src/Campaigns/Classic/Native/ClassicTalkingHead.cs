@@ -10,7 +10,7 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 internal sealed partial class ClassicTalkingHead : SubViewport
 {
     private const uint PortraitLayer = 1u << 13;
-    private const float Fov = 20, Distance = 1.12f, OrdinaryFace = 1.56f;
+    private const float Fov = 17.5f, Distance = 1.12f, OrdinaryFace = 1.56f;
     /// <summary>How far to the side of somebody's own direction the camera may stand to be on the listener's side.</summary>
     private const float Aside = .5f;
     private readonly Camera3D _camera = new() { Fov = Fov, Near = .05f, Far = 200 };
@@ -26,7 +26,7 @@ internal sealed partial class ClassicTalkingHead : SubViewport
     internal static ClassicTalkingHead? Of(IClassicSpeaker? speaker, Vector3 listener, Camera3D world)
     {
         if (speaker is not Node3D body || !body.IsVisibleInTree()) return null;
-        var ahead = -body.GlobalBasis.Z.Slide(Vector3.Up).Normalized();
+        var ahead = speaker.Facing;
         var towards = (listener - speaker.FacePosition).Slide(Vector3.Up);
         var turn = towards.LengthSquared() < .01f ? 0 : Mathf.Clamp(ahead.SignedAngleTo(towards, Vector3.Up), -Aside, Aside);
         var head = new ClassicTalkingHead

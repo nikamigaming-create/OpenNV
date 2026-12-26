@@ -67,12 +67,24 @@ internal sealed partial class ClassicLeavingFilm
         var moon = new DirectionalLight3D { LightColor = new("7f8cff"), LightEnergy = .22f, ShadowEnabled = true, DirectionalShadowMaxDistance = 60 };
         moon.LookAtFromPosition(new(-.6f, .7f, -1), Vector3.Zero);
         var air = Indoors(new("3a3f78"), .07f);
-        (air.BackgroundMode, air.Sky) = (Godot.Environment.BGMode.Sky, ClassicFilmSky.Evening(new(High: new("0d0e2c"), Low: new("343a78"), Glow: new("4a4880"), Shaded: new("14142e"), Lit: new("3e3e78"), Cover: .55f), moon.Basis.Z));
+        (air.BackgroundMode, air.Sky) = (
+            Godot.Environment.BGMode.Sky,
+            ClassicFilmSky.Evening(
+                new(High: new("0d0e2c"), Low: new("343a78"), Glow: new("4a4880"), Shaded: new("14142e"), Lit: new("3e3e78"), Cover: .55f),
+                moon.Basis.Z));
         (air.VolumetricFogDensity, air.VolumetricFogLength) = (.012f, 40);
         var scene = Place(Night, air);
         scene.AddChild(moon);
         Stand(scene, "film_photo_arch", Vector3.Zero, 0);
-        scene.AddChild(new MeshInstance3D { Mesh = NativeHold.Keep(new PlaneMesh { Size = new(300, 300), Material = NativeHold.Keep(new StandardMaterial3D { AlbedoColor = new("1c1a22"), Roughness = 1 }) }), Position = Vector3.Down * .02f });
+        scene.AddChild(new MeshInstance3D
+        {
+            Mesh = NativeHold.Keep(new PlaneMesh
+            {
+                Size = new(300, 300),
+                Material = NativeHold.Keep(new StandardMaterial3D { AlbedoColor = new("1c1a22"), Roughness = 1 }),
+            }),
+            Position = Vector3.Down * .02f,
+        });
         var aircraft = Stage.Assets.Placed(Aircraft);
         (aircraft.Position, aircraft.Rotation) = (AircraftAt, new(0, .8f, 0));
         scene.AddChild(aircraft);
@@ -107,7 +119,7 @@ internal sealed partial class ClassicLeavingFilm
     private void Wait(float seconds)
     {
         var tilts = Mathf.SmoothStep(SoldierLit + .5f, SoldierLit + 1.5f, seconds);
-        _regards.Play(seconds, tilts);
+        _regards.Play(seconds, seconds > EyesSeen ? 0 : tilts);
         _soldier.Publish(false, 0, new Vector3(.5f, 0, 1).Normalized());
         for (var number = 0; number < _guards.Count; number++)
         {
@@ -118,14 +130,17 @@ internal sealed partial class ClassicLeavingFilm
         if (Shown(seconds) != Night) return;
         var face = _soldier.FacePosition;
         var close = seconds > EyesSeen;
-        var ahead = new Vector3(.5f, 0, 1).Normalized();
-        var visor = face + Vector3.Up * .10f + ahead * .16f;
+        var ahead = new Vector3(.40f, 0, .92f).Normalized();
+        var visor = face + Vector3.Up * .07f + ahead * .16f;
         for (var side = 0; side < _eyes.Length; side++)
         {
             _eyes[side].Position = visor + ahead.Cross(Vector3.Up) * (side == 0 ? -.05f : .05f);
             _eyes[side].LightEnergy = close ? .06f : .05f;
         }
-        var shakes = close ? new Vector3(Mathf.Sin(seconds * 61), Mathf.Sin(seconds * 47), 0) * .0008f : new Vector3(.004f * Mathf.Sin(seconds), .004f * Mathf.Sin(seconds * 1.3f), 0);
+        var shakes = close ? new Vector3(Mathf.Sin(seconds * 61), Mathf.Sin(seconds * 47), 0) * .0008f : new Vector3(
+            .004f * Mathf.Sin(seconds),
+            .004f * Mathf.Sin(seconds * 1.3f),
+            0);
         if (close)
         {
             Camera.Fov = 17;
@@ -148,13 +163,24 @@ internal sealed partial class ClassicLeavingFilm
         var scene = Place(Gun, Indoors(new("4a4a70"), .12f));
         var gun = Stand(scene, "minigun", Vector3.Zero, Mathf.Pi);
         _barrels = (Node3D)gun.FindChild("barrels", recursive: true, owned: false);
+        scene.AddChild(new MeshInstance3D
+        {
+            Mesh = NativeHold.Keep(new QuadMesh { Size = new(9, 5), Material = ClassicGreyDay.Plaster(new("8a7a6a")) }),
+            Position = new(0, 0, -1.6f),
+        });
         _muzzle = NativeHold.Keep(new ShaderMaterial { Shader = NativeHold.Keep(new Shader { Code = Muzzle }) });
         foreach (var turn in new[] { 0f, .9f, -.9f })
-            scene.AddChild(new MeshInstance3D { Mesh = NativeHold.Keep(new QuadMesh { Size = new(.80f, .20f), Material = _muzzle }), Position = new(-1.31f, .02f, 0), Rotation = new(turn, 0, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            scene.AddChild(new MeshInstance3D
+            {
+                Mesh = NativeHold.Keep(new QuadMesh { Size = new(.80f, .20f), Material = _muzzle }),
+                Position = new(-1.31f, -.07f, 0),
+                Rotation = new(turn, 0, 0),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
         scene.AddChild(_gunFlash = new OmniLight3D { Position = new(-1.15f, .06f, .25f), LightColor = new("ff9a3c"), OmniRange = 5, LightVolumetricFogEnergy = 2 });
         scene.AddChild(Beam(new(-.2f, 1.4f, 1.0f), new(-.6f, 0, 0), new("c4ccff"), energy: 9, angle: 30, haze: 0));
-        scene.AddChild(_shells = Sparks(new(-.85f, .04f, .06f), throws: 7));
-        (_shells.OneShot, _shells.Explosiveness, _shells.Emitting, _shells.LocalCoords, _shells.Scale) = (false, 0, true, true, Vector3.One * .14f);
+        scene.AddChild(_shells = Sparks(new(-.70f, 0, .08f), throws: 9));
+        (_shells.OneShot, _shells.Explosiveness, _shells.Emitting, _shells.LocalCoords, _shells.Scale) = (false, 0, true, true, Vector3.One * .075f);
         scene.AddChild(Vapour(new(-1.1f, .12f, 0), new(.25f, .1f, .1f), size: .5f, new Color(.4f, .36f, .34f, .12f)));
     }
 
@@ -162,7 +188,7 @@ internal sealed partial class ClassicLeavingFilm
     {
         var since = seconds - Fires;
         _barrels.Rotation = new(since * 31, 0, 0);
-        var fires = since > .25f;
+        var fires = since > .06f;
         _muzzle.SetShaderParameter("clock", seconds);
         _muzzle.SetShaderParameter("power", fires ? 1.5f : 0);
         _gunFlash.LightEnergy = fires ? .5f + .6f * Mathf.PosMod(Mathf.Sin(MathF.Floor(seconds * 30) * 12.9898f) * 43758.5f, 1) : 0;

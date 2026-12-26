@@ -91,7 +91,7 @@ internal sealed class ClassicPictureShow
                 // The bare lamp: brightest a little below the middle, and one sees the weave of the cloth.
                 float weave = .94 + .06 * sin(UV.x * 1900.) * sin(UV.y * 1400.);
                 vec2 lamp = (UV - vec2(.5, .56)) * vec2(1., .85);
-                seen = mix(seen, vec3(1.25, 1.06, .78) * weave * exp(-3.4 * dot(lamp, lamp)), clamp(torn, 0., 1.));
+                seen = mix(seen, vec3(.80, .64, .42) * weave * exp(-5.2 * dot(lamp, lamp)), clamp(torn, 0., 1.));
             }
             float beats = 1. - (tube ? .05 : .10) * spot(vec2(tick, 21.));
             vec2 rim = UV - .5;

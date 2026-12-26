@@ -12,7 +12,15 @@ internal static class ClassicCanyon
     /// <param name="height">Shapes the land: the place from -1 to 1 on both ways, and the ridges there from 0 to 1, become a height in metres.</param>
     internal static MeshInstance3D Rock(float wide, int seed, float ridges, Func<Vector2, float, float> height)
     {
-        using var noise = new FastNoiseLite { Seed = seed, NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth, FractalType = FastNoiseLite.FractalTypeEnum.Ridged, FractalOctaves = 6, FractalGain = .52f, Frequency = ridges / wide };
+        using var noise = new FastNoiseLite
+        {
+            Seed = seed,
+            NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth,
+            FractalType = FastNoiseLite.FractalTypeEnum.Ridged,
+            FractalOctaves = 6,
+            FractalGain = .52f,
+            Frequency = ridges / wide,
+        };
         var points = new Vector3[(Steps + 1) * (Steps + 1)];
         for (var row = 0; row <= Steps; row++)
             for (var column = 0; column <= Steps; column++)
@@ -61,7 +69,24 @@ internal static class ClassicCanyon
 
     private static StandardMaterial3D Stone(float wide)
     {
-        var grain = NativeHold.Keep(new NoiseTexture2D { Width = 512, Height = 512, Seamless = true, AsNormalMap = true, BumpStrength = 9, Noise = NativeHold.Keep(new FastNoiseLite { Frequency = .02f, FractalOctaves = 5 }) });
-        return NativeHold.Keep(new StandardMaterial3D { AlbedoColor = new("8c8781"), Roughness = 1, MetallicSpecular = .1f, NormalEnabled = true, NormalTexture = grain, Uv1Triplanar = true, Uv1Scale = Vector3.One * 24 / wide });
+        var grain = NativeHold.Keep(new NoiseTexture2D
+        {
+            Width = 512,
+            Height = 512,
+            Seamless = true,
+            AsNormalMap = true,
+            BumpStrength = 9,
+            Noise = NativeHold.Keep(new FastNoiseLite { Frequency = .02f, FractalOctaves = 5 }),
+        });
+        return NativeHold.Keep(new StandardMaterial3D
+        {
+            AlbedoColor = new("8c8781"),
+            Roughness = 1,
+            MetallicSpecular = .1f,
+            NormalEnabled = true,
+            NormalTexture = grain,
+            Uv1Triplanar = true,
+            Uv1Scale = Vector3.One * 24 / wide,
+        });
     }
 }

@@ -23,7 +23,16 @@ internal sealed partial class ClassicLeavingFilm
         (air.AdjustmentEnabled, air.AdjustmentSaturation) = (true, .42f);
         var scene = Place(Cinema, air);
         var room = Stand(scene, "film_cinema", Vector3.Zero, 0);
-        foreach (var (surface, colour) in new[] { ("wall_left", "4c4f47"), ("wall_right", "4c4f47"), ("wall_back", "44473f"), ("ceiling", "35362f"), ("porcelain", "3a3b34"), ("wood_red", "2f2c26"), ("carpet", "2c2b27") })
+        foreach (var (surface, colour) in new[]
+        {
+            ("wall_left", "a3a596"),
+            ("wall_right", "a3a596"),
+            ("wall_back", "8d8f82"),
+            ("ceiling", "6c6d60"),
+            ("porcelain", "6a6b5f"),
+            ("wood_red", "2f2c26"),
+            ("carpet", "2c2b27"),
+        })
             Dress(room.GetNode<Node3D>("hall"), surface, ClassicGreyDay.Plaster(new(colour)));
         Dress(room.GetNode<Node3D>("screen"), "screen", _show.Look);
         (_fan, _curtainLeft, _curtainRight) = (room.GetNode<Node3D>("fan"), room.GetNode<Node3D>("curtain_left"), room.GetNode<Node3D>("curtain_right"));
@@ -32,16 +41,55 @@ internal sealed partial class ClassicLeavingFilm
         foreach (var side in new[] { -1, 1 })
             foreach (var z in new[] { 2.55f, 5.35f, 8.15f, 10.95f })
             {
-                var lamp = new OmniLight3D { Position = new(side * 4.26f, 3.2f, z), LightColor = Warm, OmniRange = 4.5f, OmniAttenuation = 1.4f, LightVolumetricFogEnergy = .5f };
+                var lamp = new OmniLight3D
+                {
+                    Position = new(side * 4.26f, 3.2f, z),
+                    LightColor = Warm,
+                    OmniRange = 4.5f,
+                    OmniAttenuation = 1.4f,
+                    LightVolumetricFogEnergy = .5f,
+                };
                 scene.AddChild(lamp);
                 _lamps.Add(lamp);
             }
-        scene.AddChild(_fromScreen = new OmniLight3D { Position = new(0, 2.7f, 1.6f), OmniRange = 11, OmniAttenuation = 1.2f, ShadowEnabled = true, LightVolumetricFogEnergy = .3f });
+        scene.AddChild(_fromScreen = new OmniLight3D
+        {
+            Position = new(0, 2.7f, 1.6f),
+            OmniRange = 11,
+            OmniAttenuation = 1.2f,
+            ShadowEnabled = true,
+            LightVolumetricFogEnergy = .3f,
+        });
         scene.AddChild(_fill = new OmniLight3D { Position = new(1.6f, 3.6f, 10.2f), LightColor = new("9a8a70"), OmniRange = 9 });
-        // A lamp behind the slats draws its bars over the wall with the loudspeaker.
-        scene.AddChild(Beam(new(7.4f, 4.3f, 4.3f), new(-4.6f, 3.35f, 3.9f), Warm, energy: 24, angle: 17, haze: .8f));
+        // Lamps shine in through slats: on the wall with the loudspeaker, and from above on the cloth of the screen.
+        var slats = Slats();
+        foreach (var (from, to, energy, angle) in new[]
+        {
+            (new Vector3(2.2f, 1.6f, 6.4f), new Vector3(-4.6f, 3.5f, 4.1f), 15f, 19f),
+            (new(0, 4.9f, 2.6f), new(0, 2.9f, 0), 5, 42),
+        })
+        {
+            var lamp = Beam(from, to, Warm, energy, angle, haze: .15f);
+            lamp.LightProjector = slats;
+            scene.AddChild(lamp);
+        }
         scene.AddChild(_projects = Beam(new(0, 2.62f, 11.1f), new(0, 2.72f, 0), new("fff2dc"), energy: 1, angle: 11.5f, haze: 9));
         scene.AddChild(Motes(new(0, 2.7f, 6), around: new(1.6f, .9f, 3.5f)));
+    }
+
+    /// <summary>What a lamp throws on a wall through a blind that hangs a little askew.</summary>
+    private static ImageTexture Slats()
+    {
+        const int Side = 512, Bars = 11;
+        using var picture = Image.CreateEmpty(Side, Side, false, Image.Format.Rgb8);
+        for (var y = 0; y < Side; y++)
+            for (var x = 0; x < Side; x++)
+            {
+                var bar = Mathf.PosMod((x + y * .16f) * Bars / Side, 1);
+                var light = Mathf.SmoothStep(.36f, .46f, bar) * (1 - Mathf.SmoothStep(.90f, 1, bar));
+                picture.SetPixel(x, y, ClassicGreyDay.Grey(.05f + .95f * light));
+            }
+        return NativeHold.Keep(ImageTexture.CreateFromImage(picture));
     }
 
     private void TheStrip() => Place(Strip, Indoors(Colors.White, 0)).AddChild(new MeshInstance3D

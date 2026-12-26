@@ -74,7 +74,14 @@ internal sealed partial class ClassicIntroFilm(ClassicFilmSet set) : ClassicCutF
 
     private readonly ClassicOldFilm _print = new();
     private readonly ClassicFilmNames _names = new(Makers);
-    private readonly OmniLight3D _shines = new() { Position = Glass + new Vector3(0, .02f, .42f), OmniRange = 4.2f, OmniAttenuation = 1.3f, ShadowEnabled = true, LightSpecular = 0 };
+    private readonly OmniLight3D _shines = new()
+    {
+        Position = Glass + new Vector3(0, .02f, .42f),
+        OmniRange = 4.2f,
+        OmniAttenuation = 1.3f,
+        ShadowEnabled = true,
+        LightSpecular = 0,
+    };
     private ClassicPictureShow _programme = null!;
 
     protected override void Build()
@@ -91,7 +98,9 @@ internal sealed partial class ClassicIntroFilm(ClassicFilmSet set) : ClassicCutF
     {
         var sun = new DirectionalLight3D { LightColor = new("e8c88a"), LightEnergy = .55f, ShadowEnabled = true, DirectionalShadowMaxDistance = 90 };
         sun.LookAtFromPosition(Evening, Vector3.Zero);
-        var sky = ClassicFilmSky.Evening(new(High: new("504e66"), Low: new("94834c"), Glow: new("9c874c"), Shaded: new("423f54"), Lit: new("6c6460"), Cover: .40f), Evening);
+        var sky = ClassicFilmSky.Evening(
+            new(High: new("504e66"), Low: new("94834c"), Glow: new("9c874c"), Shaded: new("423f54"), Lit: new("6c6460"), Cover: .40f),
+            Evening);
         var scene = Place(Room, new()
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,

@@ -11,7 +11,13 @@ internal static class ClassicGreyDay
     /// <param name="haze">How fast things pale with distance.</param>
     internal static Godot.Environment Air(DirectionalLight3D sun, float cover, float bright, float haze)
     {
-        var shades = new ClassicEvening(High: Grey(.30f * bright), Low: Grey(.78f * bright), Glow: Grey(.35f * bright), Shaded: Grey(.20f * bright), Lit: Grey(.85f * bright), cover);
+        var shades = new ClassicEvening(
+            High: Grey(.30f * bright),
+            Low: Grey(.78f * bright),
+            Glow: Grey(.35f * bright),
+            Shaded: Grey(.20f * bright),
+            Lit: Grey(.85f * bright),
+            cover);
         return new()
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
@@ -98,7 +104,8 @@ internal static class ClassicGreyDay
     /// <summary>Gives the walls of a model the look of burnt stone.</summary>
     internal static void Burn(Node3D model)
     {
-        foreach (var (surface, pale) in new[] { ("stone_pale", .55f), ("stone", .36f), ("stone_dark", .22f), ("brick", .20f) }) ClassicFilmLight.Dress(model, surface, Stone(pale));
+        foreach (var (surface, pale) in new[] { ("stone_pale", .55f), ("stone", .36f), ("stone_dark", .22f), ("brick", .20f) })
+            ClassicFilmLight.Dress(model, surface, Stone(pale));
     }
 
     /// <summary>Broken stone strewn over a stretch of ground, more small pieces than large.</summary>
@@ -106,7 +113,12 @@ internal static class ClassicGreyDay
     internal static MultiMeshInstance3D Rubble(Vector3 at, Vector2 around, int count, float largest, ulong seed)
     {
         using var chance = new RandomNumberGenerator { Seed = seed };
-        var stones = NativeHold.Keep(new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = NativeHold.Keep(new BoxMesh { Size = Vector3.One, Material = Stone(.5f) }), InstanceCount = count });
+        var stones = NativeHold.Keep(new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            Mesh = NativeHold.Keep(new BoxMesh { Size = Vector3.One, Material = Stone(.5f) }),
+            InstanceCount = count,
+        });
         for (var number = 0; number < count; number++)
         {
             var size = largest * Mathf.Lerp(.06f, 1, MathF.Pow(chance.Randf(), 3.4f));

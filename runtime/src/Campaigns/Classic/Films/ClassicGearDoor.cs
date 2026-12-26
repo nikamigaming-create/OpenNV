@@ -10,11 +10,11 @@ namespace OpenNV.Runtime.Campaigns.Classic.Films;
 /// </summary>
 internal sealed partial class ClassicGearDoor : Node3D
 {
-    private const float RollsBy = 4.7f, PullsBy = .16f, WheelRadius = 2.1f, BurnsAbove = 7, BurnsBelow = .7f, BurnsOverBox = 3.4f, BoxGrows = 1.5f;
+    private const float RollsBy = 4.7f, PullsBy = .16f, WheelRadius = 2.1f, BurnsAbove = 7, BurnsBelow = .7f, BurnsOverBox = 3.4f, BoxGrows = 1.35f;
     /// <summary>The middle of the round opening, and how wide that is.</summary>
     internal static readonly Vector3 Middle = new(0, 2.35f, 0);
     internal const float Opening = 1.72f;
-    private static readonly Vector3 Box = new(-3.7f, 1.85f, 1.6f);
+    private static readonly Vector3 Box = new(-3.45f, 1.65f, 1.6f);
     private static readonly Color Bulb = new("ffdfae"), Cold = new("e6dcc0");
 
     private readonly Node3D _door;
@@ -34,6 +34,7 @@ internal sealed partial class ClassicGearDoor : Node3D
         (box.Position, box.Rotation, box.Scale) = (Box, new(0, .34f, 0), Vector3.One * BoxGrows);
         AddChild(box);
         (_pilot, _boxBulb) = (Shine(box.GetNode<Node3D>("pilot"), "lamp_glow"), Shine(box.GetNode<Node3D>("bulb"), "lamp_glow"));
+        Shine(box.GetNode<Node3D>("eye"), "screen").SetShaderParameter("power", .25f);
         AddChild(_overBox = Beam(Box + new Vector3(.06f, 1.0f, .42f), Box + new Vector3(0, -.4f, .15f), Bulb, energy: BurnsOverBox, angle: 46, haze: 1));
         foreach (var side in new[] { 1, 2 })
         {
