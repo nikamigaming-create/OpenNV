@@ -231,6 +231,9 @@ internal sealed partial class TacticsScene : Node3D
             case "inventory":
                 if (Play!.Command.Chosen is [var first, ..]) Windows.Toggle(function, () => Windows.OpenBag(first, null));
                 return true;
+            case "character":
+                if (Play!.Command.Chosen is [var shown, ..]) Windows.Toggle(function, () => Windows.OpenCharacter(shown));
+                return true;
             case "save" or "quickSave": Asked?.Invoke("save"); return true;
             case "load" or "quickLoad": Asked?.Invoke("load"); return true;
             case "again" or "finish" or "leave": Asked?.Invoke(function); return true;

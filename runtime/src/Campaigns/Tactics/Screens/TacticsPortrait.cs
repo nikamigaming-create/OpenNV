@@ -13,8 +13,8 @@ internal sealed partial class TacticsPortrait : TextureRect
             uniform float rows;
             const vec3 BRIGHT = vec3(.57, .88, .37), DARK = vec3(.19, .5, .02);
             void fragment() {
-                vec4 dot_ = texture(TEXTURE, UV);
-                COLOR = vec4(dot_.g * mix(DARK, BRIGHT, mod(floor(UV.y * rows), 2.)), dot_.a);
+                vec4 seen = texture(TEXTURE, UV);
+                COLOR = vec4(seen.g * mix(DARK, BRIGHT, mod(floor(UV.y * rows), 2.)), seen.a);
             }
             """,
     };

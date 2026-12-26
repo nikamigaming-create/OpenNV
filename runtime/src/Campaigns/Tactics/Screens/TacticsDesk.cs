@@ -10,6 +10,7 @@ internal sealed partial class TacticsDesk : CanvasLayer
     private const int WindowLayer = 10, MouseLayer = 30;
 
     private readonly TacticsStage _stage = new(), _front = new();
+    private readonly TacticsPages _pages = new();
     private readonly TacticsHint _hint;
     private readonly TacticsCursor _cursor;
 
@@ -17,6 +18,9 @@ internal sealed partial class TacticsDesk : CanvasLayer
 
     /// <summary>Where windows belong.</summary>
     internal Control Frame => _stage.Frame;
+
+    /// <summary>What hides the world, or stands for it where there is none.</summary>
+    internal TacticsPages Pages => _pages;
 
     /// <summary>What the mouse means where no window is.</summary>
     internal TacticsPointing Pointing { get; set; } = TacticsPointing.Plain;
@@ -31,7 +35,7 @@ internal sealed partial class TacticsDesk : CanvasLayer
         var front = new CanvasLayer { Layer = MouseLayer };
         front.AddChild(_front);
         foreach (var part in new Control[] { _hint, _cursor }) _front.AddChild(part);
-        foreach (var part in new Node[] { clicks, _stage, front }) AddChild(part);
+        foreach (var part in new Node[] { clicks, _stage, _pages, front }) AddChild(part);
     }
 
     public override void _Ready() => Input.MouseMode = Input.MouseModeEnum.Hidden;

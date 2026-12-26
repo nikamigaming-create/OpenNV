@@ -49,9 +49,19 @@ internal sealed class TacticsGrowth(TacticsPlay play)
         var percent = sheet.Skill(skill);
         var cost = TacticsLevels.CostOfBetter(percent);
         if (sheet.SkillPoints < cost || percent >= TacticsLevels.BestSkill) return false;
-        Change(soldier, ("skillPoints", -cost), (name, sheet.Numbers.IsTagged(name) ? EachTagged : 1));
+        Change(soldier, ("skillPoints", -cost), (name, StepOf(sheet, name)));
         return true;
     }
+
+    /// <summary>Gives back what the last step in a skill has cost, as long as the player is still making up their mind.</summary>
+    internal void TakeBack(TacticsSoldier soldier, TacticsSkill skill)
+    {
+        var (sheet, name) = (soldier.Sheet, TacticsAttributes.Skills[(int)skill]);
+        var step = StepOf(sheet, name);
+        Change(soldier, ("skillPoints", TacticsLevels.CostOfBetter(sheet.Skill(skill) - step)), (name, -step));
+    }
+
+    private static int StepOf(TacticsSheet sheet, string skill) => sheet.Numbers.IsTagged(skill) ? EachTagged : 1;
 
     /// <summary>Learns something special. Says no when it is not to be had.</summary>
     internal bool Take(TacticsSoldier soldier, TacticsPerk perk)

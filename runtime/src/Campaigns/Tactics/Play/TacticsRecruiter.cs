@@ -17,6 +17,7 @@ internal sealed class TacticsRecruiter(TacticsItem fist)
             File = placed.File ?? file,
             Duty = actor.Role.Recruiter ? TacticsDuty.Recruiter : actor.Role.Quartermaster ? TacticsDuty.Quartermaster : TacticsDuty.None,
             Trades = actor.Role.Trades,
+            Standing = actor.Rank ?? "Civilian",
             PaysInScrip = actor.Role.PaysInScrip || actor.Role.Quartermaster,
         };
         var soldier = new TacticsSoldier(slot, sheet)
