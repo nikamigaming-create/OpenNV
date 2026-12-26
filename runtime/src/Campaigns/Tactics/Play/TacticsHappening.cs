@@ -21,6 +21,7 @@ internal sealed record TacticsSearched(int Soldier, int Slot) : TacticsHappening
 
 /// <summary>Somebody has laid something on the ground.</summary>
 internal sealed record TacticsDropped(int Soldier, int Slot) : TacticsHappening;
+
 internal sealed record TacticsTalked(int Soldier, int Slot) : TacticsHappening;
 
 internal sealed record TacticsSkillUsed(int Soldier, TacticsSkill Skill, int Slot, bool Worked) : TacticsHappening;
@@ -31,7 +32,14 @@ internal sealed record TacticsSwitched(int Thing, bool On) : TacticsHappening;
 /// <summary>Somebody could not do what they were told, and why.</summary>
 internal sealed record TacticsRefused(int Soldier, TacticsRefusal Why) : TacticsHappening;
 
-internal enum TacticsRefusal { NoWay, Locked, NoWeapon, NoAmmunition, TooFar, NotSeen, TooHeavy, WrongStance, NoKit, Hopeless }
+internal enum TacticsRefusal { NoWay, Locked, NoWeapon, NoAmmunition, TooFar, NotSeen, TooHeavy, WrongStance, NoKit, Hopeless, NoPoints, NotNow }
+
+/// <summary>In a fight by turns it is somebody else's turn now.</summary>
+/// <param name="Soldier">Whose turn it is. Null when a whole side acts at once.</param>
+internal sealed record TacticsTurnBegan(int? Soldier, bool IsPlayers) : TacticsHappening;
+
+/// <summary>A fight by turns is over, and everybody acts at once again.</summary>
+internal sealed record TacticsTurnsEnded : TacticsHappening;
 
 /// <summary>A trigger went off.</summary>
 internal sealed record TacticsTriggered(string Name) : TacticsHappening;

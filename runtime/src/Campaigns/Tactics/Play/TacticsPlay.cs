@@ -51,6 +51,7 @@ internal sealed class TacticsPlay
         (Legs, Fight) = (new(this), new(this));
         Handwork = new(this, Legs);
         Command = new(this);
+        Turns = new(this);
         _minds = new(this, new(this, Legs, stage.Routes));
         _script = new(this, stage.Rules);
         foreach (var soldier in stage.Soldiers) Ways.Know(soldier.Foothold);
@@ -67,6 +68,7 @@ internal sealed class TacticsPlay
     internal TacticsLegs Legs { get; }
     internal TacticsHandwork Handwork { get; }
     internal TacticsSquad Command { get; }
+    internal TacticsTurns Turns { get; }
     internal double Seconds { get; private set; }
 
     /// <summary>How much has gone by of the way from the last step to the next one, from nothing to one. Whoever shows people shows them that far between the two.</summary>
@@ -106,14 +108,16 @@ internal sealed class TacticsPlay
         return Feelings.Hates(one.Sheet.Player, other.Sheet.Player) || Feelings.Hates(other.Sheet.Player, one.Sheet.Player) || CommandOf(one.Sheet.Player).Victim?.Is(other) == true;
     }
 
-    /// <summary>Lets time go by. It stands still while a window waits to be closed, and once the mission is over.</summary>
+    /// <summary>Lets time go by. It stands still while a window waits to be closed, while it is up to the player to act in a fight by turns, and once the mission is over.</summary>
     internal void Advance(double seconds)
     {
         for (_owed += seconds; _owed >= Tick; _owed -= Tick)
         {
-            if (Story.Windows.Count > 0 || Story.End is not null)
+            if (Story.Windows.Count > 0 || Story.End is not null || Turns.Waits)
             {
                 _owed = Tick;
+                // Nobody walks on the spot while time stands still.
+                foreach (var soldier in _soldiers.Values) soldier.Before = soldier.Spot;
                 return;
             }
             Step();
@@ -129,20 +133,29 @@ internal sealed class TacticsPlay
         {
             soldier.Before = soldier.Spot;
             if (!soldier.IsHere) continue;
-            TacticsFight.Rest(soldier, Tick);
-            switch (soldier.Task)
-            {
-                case TacticsWalk walk: Legs.Walk(soldier, walk, Tick); break;
-                case TacticsSteer steer: Legs.Steer(soldier, steer, Tick); break;
-                case TacticsFollow follow: Legs.Follow(soldier, follow); break;
-                case TacticsAttack attack: Fight.Pursue(soldier, attack); break;
-                case { } work: Handwork.Do(soldier, work); break;
-            }
+            if (Turns.MayAct(soldier)) Act(soldier);
+            else if (soldier is { IsMoving: true, Task: TacticsWalk last }) Legs.Walk(soldier, last, Tick);
             _minds.Think(soldier);
         }
+        Turns.Step();
         _script.Step();
         // Without anybody left to command there is nothing more to play.
         if (Story.End is null && !Squad.Any(soldier => !soldier.IsDead)) Story.End = "Death Screen";
+    }
+
+    private void Act(TacticsSoldier soldier)
+    {
+        var points = soldier.ActionPoints;
+        if (!Turns.IsOn) TacticsFight.Rest(soldier, Tick);
+        switch (soldier.Task)
+        {
+            case TacticsWalk walk: Legs.Walk(soldier, walk, Tick); break;
+            case TacticsSteer steer: Legs.Steer(soldier, steer, Tick); break;
+            case TacticsFollow follow: Legs.Follow(soldier, follow); break;
+            case TacticsAttack attack: Fight.Pursue(soldier, attack); break;
+            case { } work: Handwork.Do(soldier, work); break;
+        }
+        if (soldier.ActionPoints != points || soldier.Spot != soldier.Before) Turns.Progress(soldier);
     }
 
     /// <summary>Writes down how everything stands.</summary>
@@ -165,6 +178,7 @@ internal sealed class TacticsPlay
         Triggers = _script.Save(),
         Spotted = [.. _minds.Spotted],
         Choice = Command.Save(),
+        Turns = Turns.Save(),
     };
 
     /// <summary>Goes on where a save was made. The mission has to have just been set up, with the same people.</summary>
@@ -189,6 +203,7 @@ internal sealed class TacticsPlay
         _script.Restore(save.Triggers);
         _minds.Spotted.UnionWith(save.Spotted);
         Command.Restore(save.Choice);
+        Turns.Restore(save.Turns);
     }
 
     /// <summary>The player has seen the window.</summary>

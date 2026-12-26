@@ -37,6 +37,11 @@ internal sealed class Tactician(TacticsPlay play)
         for (var end = play.Seconds + patience; play.Seconds < end && play.Story.End is null;)
         {
             if (isOver()) return true;
+            if (play.Turns is { IsOn: true, IsPlayers: false })
+            {
+                Wait(Moment);
+                continue;
+            }
             Arm();
             Heal();
             if (!Nurse() && !Gather() && next() is { } target) Attack(target);
@@ -47,8 +52,11 @@ internal sealed class Tactician(TacticsPlay play)
 
     internal void Wait(double seconds)
     {
+        var before = play.Seconds;
         play.Advance(seconds);
         var happened = play.TakeHappenings();
+        // Nothing went on, or somebody has too few points for what they were told: there is no more to do in this turn.
+        if (play.Turns.Waits && (play.Seconds == before || happened.OfType<TacticsRefused>().Any(refused => refused.Why == TacticsRefusal.NoPoints))) play.Turns.EndTurn();
         Seen.AddRange(happened);
         foreach (var died in happened.OfType<TacticsDied>()) Deaths.Add($"{play.Seconds:0} s: {Who(died.Soldier)} by {(died.Killer is { } by ? Who(by) : "nobody")}");
         while (play.Story.Windows.TryPeek(out var window))
@@ -81,6 +89,9 @@ internal sealed class Tactician(TacticsPlay play)
         }
     }
 
+    /// <summary>Those of the squad who may act now.</summary>
+    private IEnumerable<TacticsSoldier> Ready => play.Squad.Where(soldier => soldier.IsHere && play.Turns.MayAct(soldier));
+
     private string Who(int slot)
     {
         var soldier = play.Soldier(slot)!;
@@ -97,7 +108,7 @@ internal sealed class Tactician(TacticsPlay play)
     /// <summary>While no enemy is in sight, takes what the dead and the chests around have. Says no when there is nothing.</summary>
     private bool Gather()
     {
-        var squad = play.Squad.Where(soldier => soldier.IsHere).ToArray();
+        var squad = Ready.ToArray();
         if (squad.Length == 0 || squad.Any(soldier => soldier.Task is TacticsAttack || SeesEnemy(soldier))) return false;
         if (squad.Any(soldier => soldier.Task is TacticsSearch or TacticsWalk { After: TacticsSearch })) return true;
         var bodies = play.Soldiers.Where(body => body.IsDead && Useful(body.Pack.Concat(body.Hands.OfType<TacticsGear>()))).Select(body => (body.Slot, body.Spot));
@@ -134,7 +145,8 @@ internal sealed class Tactician(TacticsPlay play)
     /// <summary>Whoever can hit an enemy does so. Otherwise the squad goes nearer to the one it is after, and stays together on the way.</summary>
     private void Attack(TacticsSoldier target)
     {
-        var squad = play.Squad.Where(soldier => soldier.IsHere).OrderBy(soldier => soldier.Spot.MetresTo(target.Spot)).ToArray();
+        var squad = Ready.OrderBy(soldier => soldier.Spot.MetresTo(target.Spot)).ToArray();
+        if (squad.Length == 0) return;
         var fights = false;
         foreach (var soldier in squad) fights |= soldier.Task is TacticsAttack || Shoot(soldier);
         var first = squad.FirstOrDefault(soldier => soldier.Slot == _leader) ?? squad[0];
@@ -201,7 +213,7 @@ internal sealed class Tactician(TacticsPlay play)
     /// <summary>Everybody holds the best gun they have rounds for.</summary>
     private void Arm()
     {
-        foreach (var soldier in play.Squad.Where(soldier => soldier.IsHere))
+        foreach (var soldier in Ready)
         {
             if (soldier.Pack.Where(item => IsReady(soldier, item)).MaxBy(Worth) is { } better && (soldier.Weapon is not { } held || !IsReady(soldier, held) || Worth(better) > Worth(held))) TacticsHandwork.Equip(soldier, better);
             if (soldier.Weapon is { Left: 0 }) play.Fight.Reload(soldier);
@@ -219,7 +231,7 @@ internal sealed class Tactician(TacticsPlay play)
     /// <summary>While nobody is in sight, whoever has a kit looks after the wounded. Says no when there is nothing to do.</summary>
     private bool Nurse()
     {
-        var squad = play.Squad.Where(soldier => soldier.IsHere).ToArray();
+        var squad = Ready.ToArray();
         if (squad.Any(soldier => soldier.Task is TacticsAttack || SeesEnemy(soldier))) return false;
         if (squad.Any(soldier => soldier.Task is TacticsUseSkill or TacticsWalk { After: TacticsUseSkill })) return true;
         foreach (var hurt in squad.Where(soldier => 100 * soldier.HitPoints < Hurt * soldier.Sheet.MostHitPoints))
@@ -235,7 +247,7 @@ internal sealed class Tactician(TacticsPlay play)
 
     private void Heal()
     {
-        foreach (var soldier in play.Squad.Where(soldier => soldier.IsHere && 100 * soldier.HitPoints < Hurt * soldier.Sheet.MostHitPoints))
+        foreach (var soldier in Ready.Where(soldier => 100 * soldier.HitPoints < Hurt * soldier.Sheet.MostHitPoints))
             if (soldier.Pack.Find(item => item.Kind.Remedy is not null) is { } remedy) play.Handwork.Swallow(soldier, remedy);
     }
 }

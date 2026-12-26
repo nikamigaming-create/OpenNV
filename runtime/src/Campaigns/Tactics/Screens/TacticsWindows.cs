@@ -115,7 +115,14 @@ internal sealed partial class TacticsWindows : CanvasLayer
     }
 
     internal void OpenMenu() => Open(new TacticsPage(_setup.Mission.File.Head.Name, "", null,
-        ("Go on", Close), Answer("Save", "save"), Answer("Load", "load"), Answer("Again", "again"), Answer("Leave", "leave")));
+        ("Go on", Close), Answer($"Fights: {Named(_play.Turns.Mode)}", "fightMode"), Answer("Save", "save"), Answer("Load", "load"), Answer("Again", "again"), Answer("Leave", "leave")));
+
+    internal static string Named(TacticsFightMode mode) => mode switch
+    {
+        TacticsFightMode.Individual => "one after another",
+        TacticsFightMode.Squad => "squad after squad",
+        _ => "without turns",
+    };
 
     private (string Text, Action Pressed) Answer(string text, string function) => (text, () =>
     {
