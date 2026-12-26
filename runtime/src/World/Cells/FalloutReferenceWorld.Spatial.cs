@@ -15,7 +15,8 @@ internal sealed partial class FalloutReferenceWorld
             return 0;
         var from = livePlacement?.Invoke(caller) ?? SpatialPlacement(caller, player, unitsToMetres, requireFacing: true);
         var to = livePlacement?.Invoke(target) ?? SpatialPlacement(target, player, unitsToMetres);
-        from.Validate(); to.Validate();
+        from.Validate();
+        to.Validate();
         var first = FalloutCellSceneReader.ReadDefinition(records, from.Cell);
         var second = FalloutCellSceneReader.ReadDefinition(records, to.Cell);
         if (from.Cell != to.Cell && (first.Worldspace is null || first.Worldspace != second.Worldspace))
@@ -86,6 +87,10 @@ internal sealed partial class FalloutReferenceWorld
     internal FalloutReferencePlacement SpawnPlacement(FalloutFormKey reference,
         FalloutReferencePlacement player, float unitsToMetres) => SpatialPlacement(reference, player, unitsToMetres, requireFacing: true);
 
+    /// <summary>Where the player stands now, for whoever asks without having been told.</summary>
+    internal Func<FalloutReferencePlacement?>? LivePlayer { get; set; }
+    internal Func<float>? LiveUnitsToMetres { get; set; }
+
     internal FalloutReferencePlacement SpatialPlacement(FalloutFormKey reference,
         FalloutReferencePlacement? player, float unitsToMetres, bool requireFacing = false)
     {
@@ -93,6 +98,7 @@ internal sealed partial class FalloutReferenceWorld
             throw new ArgumentOutOfRangeException(nameof(unitsToMetres));
         if (reference == records.RuntimeFormKey(0x14))
         {
+            player ??= LivePlayer?.Invoke();
             if (player is null) throw new NotSupportedException("Player spatial query has no live placement.");
             player.Validate();
             return player;
@@ -128,9 +134,10 @@ internal sealed partial class FalloutReferenceWorld
             return retained;
         }
         var engagement = state.CaptureEngagement?.Invoke() ?? state.Engagement;
-        var motion = engagement?.Position ?? state.PackageMotion?.Position;
+        var investigation = engagement?.Position is null ? state.Investigation : null;
+        var motion = engagement?.Position ?? investigation?.Position ?? state.PackageMotion?.Position;
         if (motion is null) return placement;
-        var rotation = engagement?.Position is not null ? engagement.Rotation : state.PackageMotion?.Rotation;
+        var rotation = engagement?.Position is not null ? engagement.Rotation : investigation?.Position is not null ? investigation.Rotation : state.PackageMotion?.Rotation;
         if (rotation is null && requireFacing)
             throw new NotSupportedException("Actor motion has no current heading owner.");
         var angles = rotation is null ? null : (Vector3?)GamebryoCoordinate.ReferenceEuler(
@@ -155,7 +162,8 @@ internal sealed partial class FalloutReferenceWorld
             var placement = SpatialPlacement(key, player, unitsToMetres);
             var cell = FalloutCellSceneReader.ReadDefinition(records, placement.Cell);
             if (cell.Worldspace is null) return (null, cell.FormKey, 0, 0);
-            var x = placement.Position[0]; var y = placement.Position[1];
+            var x = placement.Position[0];
+            var y = placement.Position[1];
             return (cell.Worldspace, null, (int)MathF.Floor(x / 4096), (int)MathF.Floor(y / 4096));
         }
         return Location(first) == Location(second);

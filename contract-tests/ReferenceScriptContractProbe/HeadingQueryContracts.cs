@@ -20,9 +20,12 @@ internal static class HeadingQueryContracts
         try
         {
             const string source = "float angle\nbegin OnTrigger player\nset angle to player.GetHeadingAngle Goal\nend";
-            var local = new byte[24]; U32(1).CopyTo(local, 0);
-            var header = new byte[20]; U32(1).CopyTo(header, 12);
-            var questHeader = header.ToArray(); questHeader[16] = 1;
+            var local = new byte[24];
+            U32(1).CopyTo(local, 0);
+            var header = new byte[20];
+            U32(1).CopyTo(header, 12);
+            var questHeader = header.ToArray();
+            questHeader[16] = 1;
             File.WriteAllBytes(Path.Combine(directory.FullName, "Headings.esm"), Join(Record("TES4", 0, Field("HEDR", new byte[12])),
                 Record("NPC_", 7), Record("ACTI", 1, Field("SCRI", U32(0x50))), Record("NPC_", 2),
                 Record("SCPT", 0x50, Field("SCHR", header), Field("SLSD", local), Field("SCVR", Text("angle")), Field("SCTX", Text(source)),
@@ -79,7 +82,7 @@ internal static class HeadingQueryContracts
                 var firstQuery = callers.Count;
                 questScripts.Advance(0);
                 Check(quests.Variable(new("Headings.esm", 0x60), 1) == 0 &&
-                    callers.Skip(firstQuery).SequenceEqual(new[] { player, new FalloutFormKey("Headings.esm", 0x60) }),
+                    callers.Skip(firstQuery).SequenceEqual(shared ? new[] { player } : new[] { player, new FalloutFormKey("Headings.esm", 0x60) }),
                     $"Typed reference heading differs in the {(shared ? "shared" : "fallback")} quest owner.");
             }
             pose = pose with { RotationRadians = [0, 0, MathF.PI / 2] };
@@ -118,7 +121,10 @@ internal static class HeadingQueryContracts
         finally { directory.Delete(true); }
     }
 
-    private static void Check(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Check(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }
@@ -156,7 +162,8 @@ internal static class HeadingQueryContracts
         Check(transparent.Alpha == 0, "Zero source HUD opacity produced nonfinite blink alpha.");
         var code = new byte[2400];
         new byte[] { 0xdb, 0x81, 0x14, 2, 0, 0, 0xdc, 0x0d, 1, 0, 0, 0, 0xdc, 0xc0 }.CopyTo(code, 1000);
-        code[1800] = 0x68; BinaryPrimitives.WriteUInt32LittleEndian(code.AsSpan(1801), 100);
+        code[1800] = 0x68;
+        BinaryPrimitives.WriteUInt32LittleEndian(code.AsSpan(1801), 100);
         new byte[] { 0xdc, 0x1d, 2, 0, 0, 0 }.CopyTo(code, 2000);
         var declaration = FalloutExecutableStringTable.ReadCompassHudDeclaration(code,
             address => address == 100 ? "Interface/HUD/glow_hud_compass_landmark.dds" : null,
@@ -172,19 +179,33 @@ internal static class HeadingQueryContracts
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        U32((uint)data.Length).CopyTo(bytes, 4); U32(id).CopyTo(bytes, 12); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        U32((uint)data.Length).CopyTo(bytes, 4);
+        U32(id).CopyTo(bytes, 12);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Group(uint cell, params byte[][] rows) => GeneralGroup(cell, 6, rows);
     private static byte[] WorldGroup(uint world, params byte[][] rows) => GeneralGroup(world, 1, rows);
     private static byte[] GeneralGroup(uint label, int kind, params byte[][] rows)
     {
-        var data = Join(rows); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
-        U32((uint)bytes.Length).CopyTo(bytes, 4); U32(label).CopyTo(bytes, 8); U32((uint)kind).CopyTo(bytes, 12); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(rows);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
+        U32((uint)bytes.Length).CopyTo(bytes, 4);
+        U32(label).CopyTo(bytes, 8);
+        U32((uint)kind).CopyTo(bytes, 12);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
 }

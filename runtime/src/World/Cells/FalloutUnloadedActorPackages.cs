@@ -19,15 +19,15 @@ internal sealed record FalloutActorPackageAssignment(FalloutFormKey Package, str
     {
         Validate();
         var source = records.GetEffective(Package);
-        if (source.Signature != "PACK" || !Convert.ToHexString(SHA256.HashData(source.ReadData())).Equals(Sha256, StringComparison.OrdinalIgnoreCase))
+        if (source.Signature != "PACK" || !source.ReadDataHash().Equals(Sha256, StringComparison.OrdinalIgnoreCase))
             throw new NotSupportedException("Saved actor package assignment differs from its winning source.");
         events.Restore(FalloutScriptPackage.Read(source), Done);
     }
 }
 
 // Assignment exists independently of a resident body. This owner never
-// invents native movement, arrival, actor presentation or package completion.
-internal sealed class FalloutUnloadedActorPackages(FalloutPluginStack records, FalloutReferenceWorld world,
+// invents native movement or actor presentation.
+internal sealed partial class FalloutUnloadedActorPackages(FalloutPluginStack records, FalloutReferenceWorld world,
     FalloutQuestState quests, FalloutGameTime? clock, FalloutGlobalState? globals,
     Action<FalloutPackageEvent, FalloutFormKey> execute, Func<int> playerLevel,
     Func<FalloutFormKey, int>? sitting = null, float unitsToMetres = 1,
@@ -49,6 +49,23 @@ internal sealed class FalloutUnloadedActorPackages(FalloutPluginStack records, F
         deferred = world.Get(value.Key).DeferredPackageContinuation,
         procedure = "deferred-to-resident-native-owner"
     }).ToArray();
+
+    /// <summary>The routine somebody out of sight has at this hour. Only asks: nothing starts, changes or runs.</summary>
+    /// <param name="counts">Leaves out routines that the asker takes no notice of.</param>
+    internal FalloutPluginRecord? Due(FalloutFormKey actor, Func<FalloutPluginRecord, bool>? counts = null, bool settle = false)
+    {
+        var state = world.Get(actor);
+        var events = _actors.GetValueOrDefault(actor);
+        if (!_evaluating.Add(actor)) return null;
+        try
+        {
+            return world.HandedPackage(actor, events?.Active?.Form ?? state.PackageAssignment?.Package, events?.Done ?? state.PackageAssignment?.Done == true, settle) ??
+                FalloutAiPackages.Select(records, state.Base, condition => Evaluate(actor, condition),
+                state.Templates ?? world.InitializeActorTemplates(actor, playerLevel(), globals), clock, evaluateRunOn: true,
+                eligible: package => counts?.Invoke(package) != false && world.PackageEligible(actor, package, clock, events?.Active?.Form ?? state.PackageAssignment?.Package, events?.Done ?? state.PackageAssignment?.Done == true));
+        }
+        finally { _evaluating.Remove(actor); }
+    }
 
     internal FalloutFormKey? CurrentPackage(FalloutFormKey actor)
     {
@@ -79,7 +96,10 @@ internal sealed class FalloutUnloadedActorPackages(FalloutPluginStack records, F
         if (!_evaluating.Add(actor)) return events.Active?.Form;
         try
         {
-            var selected = FalloutAiPackages.Select(records, state.Base, condition => Evaluate(actor, condition),
+            // Whoever is on a road they must see to its end is not called off by being asked about it.
+            var selected = state.Journey is { } on && on.Package == events.Active?.Form && !events.Done && world.KeepsTo(actor, on.Package) ? records.GetEffective(on.Package) :
+                world.HandedPackage(actor, events.Active?.Form, events.Done) ??
+                FalloutAiPackages.Select(records, state.Base, condition => Evaluate(actor, condition),
                 templates, clock, evaluateRunOn: true,
                 eligible: package => world.PackageEligible(actor, package, clock, events.Active?.Form, events.Done));
             var predecessor = state.DeferredPackageContinuation?.RetainedAssignment ??
@@ -95,7 +115,9 @@ internal sealed class FalloutUnloadedActorPackages(FalloutPluginStack records, F
             }
             if (events.Revision != revision) _deferred.Add(actor);
             Remember(actor, events, predecessor);
-            if (events.Active is { } active && state.PackageMotion?.Package != active.Form && state.FurnitureContinuation?.Assignment.Package != active.Form && state.DialogueContinuation?.Assignment.Package != active.Form ||
+            // Whoever has begun something out of sight and left nothing else behind just sets out on it when seen again.
+            var plain = !_deferred.Contains(actor) && state is { PackageMotion: null, FurnitureContinuation: null, DialogueContinuation: null };
+            if (!plain && events.Active is { } active && state.PackageMotion?.Package != active.Form && state.FurnitureContinuation?.Assignment.Package != active.Form && state.DialogueContinuation?.Assignment.Package != active.Form ||
                 _deferred.Contains(actor) && state.PackageMotion is not null)
                 state.ProcedureCaptureBlocker = ContinuationBlocker;
             else if (state.ProcedureCaptureBlocker == ContinuationBlocker) state.ProcedureCaptureBlocker = null;
@@ -106,7 +128,6 @@ internal sealed class FalloutUnloadedActorPackages(FalloutPluginStack records, F
 
     internal void Retain(FalloutFormKey actor, FalloutPackageEvents events)
     {
-        if (_actors.ContainsKey(actor)) throw new InvalidOperationException("Actor already has an unloaded package lifecycle.");
         var retained = new FalloutPackageEvents((package, kind) => Dispatch(actor, package, kind));
         if (events.Error is { } failure) world.Get(actor).ScriptError ??= failure;
         else if (events.Active is { } active)
@@ -145,7 +166,7 @@ internal sealed class FalloutUnloadedActorPackages(FalloutPluginStack records, F
             state.ProcedureCaptureBlocker = ContinuationBlocker;
             throw new NotSupportedException("Native retirement differs from its deferred package boundary.");
         }
-        _actors.Add(actor, retained);
+        _actors[actor] = retained; // the body knew best, whatever was thought up for them meanwhile
         if (deferred is not null)
         {
             // Retirement precedes callback removal. Keep the actual boundary;
@@ -158,6 +179,7 @@ internal sealed class FalloutUnloadedActorPackages(FalloutPluginStack records, F
             _deferred.Remove(actor);
             Remember(actor, retained);
         }
+        world.LeaveSight(actor);
     }
 
     internal void BindNative(FalloutFormKey actor, FalloutPackageEvents events)
@@ -170,7 +192,8 @@ internal sealed class FalloutUnloadedActorPackages(FalloutPluginStack records, F
                 prior.Active?.Form != pendingStart.Package || prior.Revision != pendingStart.EventRevision ||
                 prior.LastEvent != pendingStart.LastEvent || prior.LastPackage != pendingStart.LastPackage))
                 throw new InvalidDataException("Unloaded pending Sandbox start differs from its consumed lifecycle.");
-            _actors.Remove(actor); _deferred.Remove(actor);
+            _actors.Remove(actor);
+            _deferred.Remove(actor);
             pendingStart.RestoreEvents(records, state, events);
             return;
         }
@@ -181,7 +204,8 @@ internal sealed class FalloutUnloadedActorPackages(FalloutPluginStack records, F
                 prior.Active?.Form != motionFailure.Package || prior.Revision != motionFailure.EventRevision ||
                 prior.LastEvent != motionFailure.LastEvent || prior.LastPackage != motionFailure.LastPackage))
                 throw new InvalidDataException("Unloaded Sandbox motion differs from its stopped lifecycle.");
-            _actors.Remove(actor); _deferred.Remove(actor);
+            _actors.Remove(actor);
+            _deferred.Remove(actor);
             motionFailure.RestoreEvents(records, state, events);
             return;
         }
@@ -193,17 +217,27 @@ internal sealed class FalloutUnloadedActorPackages(FalloutPluginStack records, F
                 prior.LastEvent != sandbox.LastEvent || prior.LastPackage != sandbox.LastPackage))
                 throw new InvalidDataException("Unloaded Sandbox differs from its stopped lifecycle.");
             // The resident owner restores the exact history into fresh events.
-            _actors.Remove(actor); _deferred.Remove(actor);
+            _actors.Remove(actor);
+            _deferred.Remove(actor);
             return;
         }
         if (state.DeferredPackageContinuation is { } deferred)
         {
             deferred.BindNative(records, state, events);
-            _actors.Remove(actor); _deferred.Remove(actor);
+            _actors.Remove(actor);
+            _deferred.Remove(actor);
             return;
         }
+        // What was begun out of sight and could not be written down in full is begun again from where they stand. Their old way led
+        // somewhere they are no longer going.
         if (_deferred.Contains(actor) && state.ProcedureCaptureBlocker == ContinuationBlocker)
-            throw new NotSupportedException("Unloaded package transition has no retained native continuation.");
+        {
+            var going = _actors.TryGetValue(actor, out var chosen) ? chosen.Active?.Form : state.PackageAssignment?.Package;
+            if (state.PackageMotion is { } old && old.Package != going) state.PackageMotion = null;
+            if (state.FurnitureContinuation is { } seat && seat.Assignment.Package != going) state.FurnitureContinuation = null;
+            if (state.DialogueContinuation is { } talk && talk.Assignment.Package != going) state.DialogueContinuation = null;
+            FalloutPackageParts.Report(going ?? actor, "what was under way when it was chosen out of sight");
+        }
         FalloutScriptPackage? active;
         bool done;
         if (events.Active is not null || events.Revision != 0 || events.LastEvent is not null || events.LastPackage is not null || events.Error is not null)
@@ -211,7 +245,8 @@ internal sealed class FalloutUnloadedActorPackages(FalloutPluginStack records, F
         if (_actors.TryGetValue(actor, out var previous))
         {
             if (previous.Error is { } failure) throw new NotSupportedException(failure);
-            active = previous.Active; done = previous.Done;
+            active = previous.Active;
+            done = previous.Done;
         }
         else
         {
@@ -264,13 +299,20 @@ internal sealed class FalloutUnloadedActorPackages(FalloutPluginStack records, F
             {
                 "POBA" => FalloutReferencePackageEventKind.Start,
                 "POCA" => FalloutReferencePackageEventKind.Change,
+                "POEA" when _unseen => FalloutReferencePackageEventKind.Done,
                 _ => throw new InvalidDataException("Unloaded actor cannot publish native arrival.")
             });
+            if ((package.Flags & FalloutScriptPackage.DoorFlags) != 0) world.RequirePackageDoorActions(actor, package, kind);
             if (package.EventPrograms.GetValueOrDefault(kind) is { } program) execute(program, actor);
             if (package.Events.GetValueOrDefault(kind) is not null)
-                throw new NotSupportedException("Unloaded package event idle requires its native animation continuation.");
+                FalloutPackageParts.Report(package.Form, $"the gesture of its {kind}, with nobody there to see it");
         }
+        catch (Exception error) when (_unseen && FalloutReferenceWorld.RoutineFault(error))
+        { FalloutPackageParts.Report(package.Form, $"what is left of its {kind} script for {actor}: {error.Message}"); }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or FileNotFoundException)
-        { state.ScriptError ??= $"Package {kind} {package.Form}: {error.Message}"; throw; }
+        {
+            state.ScriptError ??= $"Package {kind} {package.Form}: {error.Message}";
+            throw;
+        }
     }
 }

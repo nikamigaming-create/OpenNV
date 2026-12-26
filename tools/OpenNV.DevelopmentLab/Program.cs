@@ -17,9 +17,26 @@ if (args is ["quest-graph", var selectedInstall, var selectedOutput, "--plugins"
 if (args is ["classic-combat-contract", var combatInstall]) return ClassicCombatProbe.Contract(combatInstall);
 if (args is ["classic-combat-source", var combatSource]) return ClassicCombatProbe.Run(combatSource);
 if (args is ["classic-map-space", var spaceInstall, var spaceCampaign, var spaceOutput]) return ClassicCombatProbe.MapSpace(spaceInstall, spaceCampaign, spaceOutput);
+if (args is ["classic-quests", var questInstall, var questCampaign, var questContract, var questSeconds, .. var questOptions])
+    return ClassicQuestRun.Run(questInstall, questCampaign, questContract, double.Parse(questSeconds, System.Globalization.CultureInfo.InvariantCulture), questOptions);
+if (args is ["classic-return", var backInstall, var backCampaign, var backContract, var backSave, var backOutput]) return ClassicReturn.Run(backInstall, backCampaign, backContract, backSave, backOutput);
+if (args is ["classic-road", var roadInstall, var roadCampaign, var roadContract, var roadTrips]) return ClassicRoad.Run(roadInstall, roadCampaign, roadContract, int.Parse(roadTrips));
+if (args is ["classic-reach", var reachInstall, var reachCampaign, var reachContract, .. var reachTold]) return ClassicReach.Run(reachInstall, reachCampaign, reachContract, reachTold);
+if (args is ["classic-films", var filmInstall, var filmCampaign]) return ClassicFilmSurvey.Run(filmInstall, filmCampaign);
+if (args is ["classic-films", var printInstall, var printCampaign, var printedFilm, var printOutput]) return ClassicFilmSurvey.Fingerprint(printInstall, printCampaign, printedFilm, printOutput);
+if (args is ["classic-film-days", var daysInstall, var daysCampaign, var daysContract]) return ClassicFilmDays.Run(daysInstall, daysCampaign, daysContract);
+if (args is ["classic-stairs", var stairInstall, var stairCampaign]) return ClassicStairways.Run(stairInstall, stairCampaign);
+if (args is ["classic-elevators", var liftInstall, var liftCampaign]) return ClassicElevatorSites.Run(liftInstall, liftCampaign);
+if (args is ["classic-item-scripts", var itemInstall, var itemCampaign]) return ClassicItemScripts.Run(itemInstall, itemCampaign);
+if (args is ["classic-play", var playInstall, var playCampaign, var playContract, var playSeconds, .. var playMaps])
+    return ClassicPlaySurvey.Run(playInstall, playCampaign, playContract, double.Parse(playSeconds, System.Globalization.CultureInfo.InvariantCulture), playMaps);
 if (args is ["classic-fo1-start", var fo1StartInstall]) return ClassicFo1StartProbe.Run(fo1StartInstall);
+if (args.Length >= 5 && args[0] == "classic-script-survey") return ClassicScriptSurvey.Run(args[1], args[2], args[3], int.Parse(args[4]), args[5..]);
+if (args is ["classic-opcodes", var listInstall, var listCampaign]) return ClassicOpcodeUse.List(listInstall, listCampaign);
+if (args is ["classic-opcode", var opcodeInstall, var opcodeCampaign, var opcodeText, var opcodeShown]) return ClassicOpcodeUse.Run(opcodeInstall, opcodeCampaign, Convert.ToUInt16(opcodeText, 16), int.Parse(opcodeShown));
 if (args.Length >= 3 && args[0] == "classic-interactions") return ClassicInteractionProbe.Run(args[1], args[2], args[3..]);
 if (args.Length >= 3 && args[0] == "classic-audio") return ClassicAudioProbe.Run(args[1], args[2], args[3..]);
+if (args is ["classic-speech", var speechInstall, var speechCampaign]) return ClassicSpeechProbe.Run(speechInstall, speechCampaign);
 if (args.Length >= 3 && args[0] == "classic-modules") return ClassicModuleProbe.Run(args[1], args[2], args[3..]);
 if (args is ["script-capability-map", var scriptAudit]) return ScriptCapabilityMap.Run(scriptAudit, Directory.GetCurrentDirectory());
 if (args is ["script-capability-map", var scriptAuditPath, var scriptRepository]) return ScriptCapabilityMap.Run(scriptAuditPath, scriptRepository);
@@ -34,13 +51,18 @@ if (args.Length >= 2 && args[0] == "actor-package-graph")
 if (args is ["cell-review", var reviewSource, var reviewSnapshot]) return CellReview.Run(reviewSource, reviewSnapshot);
 if (args.Length >= 5 && args[0] == "weapon-loadout") return WeaponLoadout.Run(args[1], args[2], args[3], args[4..]);
 if (args.Length >= 1 && args[0] == "cell-graph") return CellGraphAudit.RunCommand(args[1..]);
+if (args.Length >= 1 && args[0] == "play-watch") return PlayWatch.Run(args[1..]);
+if (args is ["save-check", var checkedSave]) return SaveCheck.Run(checkedSave);
+if (args is ["save-restore", var savedGame, var savedFile]) return SaveCheck.Restore(savedGame, savedFile);
 if (args.Length >= 1 && args[0] == "corpus") return CorpusInventory.RunCommand(args[1..]);
 
-if (args.Length < 2 || args.Length < 3 && args[0] is not ("classic-movement" or "caravan-source" or "creature-sound-graph" or "find-target-graph" or "sandbox-capability-graph" or "light-graph" or "item-events" or "menu-audit" or "menu-graph") || args[0] is not ("route" or "classic-items" or "classic-campaign-start" or "classic-script" or "classic-item-systems" or "classic-inventory" or "classic-resource" or "classic-frm" or "classic-assets" or "classic-scenery" or "classic-movement" or "classic-player" or "cells" or "exterior" or "actors" or "script" or "record" or "record-find" or "record-layout" or "caravan-source" or "creature-sound-graph" or "find-target-graph" or "sandbox-capability-graph" or "light-graph" or "item-events" or "menu-audit" or "menu-graph" or "menu-source-events" or "settings" or "dialogue" or "dialogue-voice-topic" or "replay" or "lifecycle" or "corpus" or "quest-graph" or "resources" or "resource" or "nif" or "menu"))
+if (args.Length < 2 || args.Length < 3 && args[0] is not ("classic-movement" or "caravan-source" or "creature-sound-graph" or "find-target-graph" or "sandbox-capability-graph" or "light-graph" or "effect-run" or "item-run" or "place-run" or "weapon-moves" or "hand-run" or "fight-run" or "quest-proof" or "item-events" or "menu-audit" or "menu-graph") || args[0] is not ("route" or "country-grid" or "classic-items" or "classic-campaign-start" or "classic-script" or "classic-item-systems" or "classic-inventory" or "classic-resource" or "classic-text" or "classic-frm" or "classic-assets" or "classic-scenery" or "classic-movement" or "classic-player" or "cells" or "exterior" or "actors" or "script" or "script-coverage" or "script-run" or "record" or "record-find" or "record-layout" or "caravan-source" or "creature-sound-graph" or "find-target-graph" or "sandbox-capability-graph" or "light-graph" or "effect-run" or "item-run" or "place-run" or "weapon-moves" or "hand-run" or "fight-run" or "quest-proof" or "item-events" or "menu-audit" or "menu-graph" or "menu-source-events" or "settings" or "dialogue" or "dialogue-voice-topic" or "replay" or "lifecycle" or "corpus" or "quest-graph" or "resources" or "resource" or "nif" or "menu"))
 {
     Console.Error.WriteLine("Development only; reads owned files in place.\n" +
         "runtime-knowledge-graph <private-reference-checkout> <fresh-local-output> [quest-audit-directory ...]\n" +
         "runtime-knowledge-query <graph-directory> <name-or-path-fragment>\n" +
+        "script-coverage <installation-or-source-stack> <repository root>\n" +
+        "script-run <installation> <repository root> [part/parts]\n" +
         "cells <installation-or-source-stack> <CELL editor ID or name fragment> [...]\n" +
         "route <installation-or-source-stack> <request.json: world runtime hex, start/end game units>\n" +
         "cell-review <installation-or-source-stack> <native detailed state.json>\n" +
@@ -50,14 +72,18 @@ if (args.Length < 2 || args.Length < 3 && args[0] is not ("classic-movement" or 
         "actors <installation-or-source-stack> <NPC name fragment> [...]\n" +
         "classic-player <Fallout 1 installation> <owned appearance Data root>\n" +
         "classic-frm <Fallout 1 installation> <logical FRM path> [...]\n" +
+        "classic-films <Fallout 1/2 installation> <fallout-1|fallout-2> [<film> <fresh fingerprint file>]\n" +
+        "classic-film-days <Fallout 1/2 installation> <fallout-1|fallout-2> <random contract.json>\n" +
         "classic-resource <Fallout 1/2 installation> <logical resource path> [...]\n" +
+        "classic-text <Fallout 1/2 installation> <logical text path> [...]\n" +
         "classic-script <Fallout 1/2 installation> <logical INT path> [procedure]\n" +
         "classic-campaign-start <Fallout 2 installation> <random contract.json>\n" +
         "classic-fo1-start <Fallout 1 installation>\n" +
         "classic-inventory <Fallout 1/2 installation> <fallout-1|fallout-2>\n" +
         "classic-item-systems <Fallout 1/2 installation> <fallout-1|fallout-2>\n" +
-        "classic-interactions <Fallout 1/2 installation> <fallout-1|fallout-2> [MAP paths | --all]\n" +
+        "classic-interactions <Fallout 1/2 installation> <fallout-1|fallout-2> [MAP paths | --all | --controls]\n" +
         "classic-audio <Fallout 1/2 installation> <fallout-1|fallout-2> [ACM paths; defaults to all owned audio]\n" +
+        "classic-speech <Fallout 1/2 installation> <fallout-1|fallout-2>\n" +
         "classic-modules <Fallout 1/2 installation> <fallout-1|fallout-2> [INT paths; defaults to scripts.lst]\n" +
         "classic-items <Fallout 1/2 installation> <fallout-1|fallout-2>\n" +
         "classic-scenery <Fallout 1 installation> <authored-scenery recipe.json>\n" +
@@ -113,7 +139,7 @@ if (args[0] == "classic-script")
         ? OpenNV.Runtime.Campaigns.Fallout2.Native.Fo2NativeOwnedSource.LoadInstall(args[1]) : Fallout1OwnedContentSource.LoadInstall(args[1]);
     var sourceBytes = classic.Read(args[2], out _);
     var program = ClassicNativeIntReader.Read(sourceBytes, args[2]);
-    foreach (var procedure in program.ProcedureOrder.Where(row => args.Length < 4 || row.Name == args[3]))
+    foreach (var procedure in program.ProcedureOrder.Where(row => args.Length < 4 || args[3] == "*" || row.Name == args[3]))
         Console.WriteLine(JsonSerializer.Serialize(new
         {
             procedure.Name,
@@ -124,13 +150,18 @@ if (args[0] == "classic-script")
         }));
     return 0;
 }
-if (args[0] == "classic-resource")
+if (args[0] is "classic-resource" or "classic-text")
 {
     IFalloutClassicOwnedSource classic = System.IO.Path.GetFileName(args[1]).Contains("2", StringComparison.Ordinal)
         ? OpenNV.Runtime.Campaigns.Fallout2.Native.Fo2NativeOwnedSource.LoadInstall(args[1]) : Fallout1OwnedContentSource.LoadInstall(args[1]);
     foreach (var path in args[2..])
     {
         var bytes = classic.Read(path, out _);
+        if (args[0] == "classic-text")
+        {
+            Console.WriteLine(System.Text.Encoding.Latin1.GetString(bytes));
+            continue;
+        }
         Console.WriteLine(JsonSerializer.Serialize(new
         {
             path,
@@ -182,7 +213,10 @@ if (args[0] == "classic-frm")
                 Console.WriteLine(JsonSerializer.Serialize(new { path, direction, first.Width, first.Height, first.FramesPerDirection, allFrames = true }));
             }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException or OverflowException)
-            { classicFrameFailures++; Console.WriteLine(JsonSerializer.Serialize(new { path, direction, error = error.Message })); }
+            {
+                classicFrameFailures++;
+                Console.WriteLine(JsonSerializer.Serialize(new { path, direction, error = error.Message }));
+            }
         }
     }
     return classicFrameFailures == 0 ? 0 : 1;
@@ -215,7 +249,8 @@ if (args[0] == "menu-source-events")
         ? bytes : throw new FileNotFoundException("Included menu resource is missing.", path));
     Console.WriteLine(JsonSerializer.Serialize(new
     {
-        schema = "opennv-menu-source-events/v1", root = args[2],
+        schema = "opennv-menu-source-events/v1",
+        root = args[2],
         sourceEntries = events.Count(value => value.Kind == FalloutMenuSourceEventKind.EnterSource),
         tokens = events.Count(value => value.Kind == FalloutMenuSourceEventKind.Token),
         sources = events.Where(value => value.Kind == FalloutMenuSourceEventKind.EnterSource)
@@ -296,9 +331,10 @@ if (args[0] == "dialogue")
 }
 if (args[0] == "settings")
 {
-    var strings = FalloutExecutableStringTable.Read(Path.Combine(Path.GetDirectoryName(content.ContentRoot)!, "FalloutNV.exe"));
-    var defaults = FalloutExecutableStringTable.ReadFloatDefaults(Path.Combine(Path.GetDirectoryName(content.ContentRoot)!, "FalloutNV.exe"));
-    var integers = FalloutExecutableStringTable.ReadIntegerDefaults(Path.Combine(Path.GetDirectoryName(content.ContentRoot)!, "FalloutNV.exe"));
+    var program = Path.Combine(Path.GetDirectoryName(content.ContentRoot)!, content.Game == RuntimeLiveContentSource.FalloutNewVegasGame ? "FalloutNV.exe" : "Fallout3.exe");
+    var strings = FalloutExecutableStringTable.Read(program);
+    var defaults = FalloutExecutableStringTable.ReadFloatDefaults(program);
+    var integers = FalloutExecutableStringTable.ReadIntegerDefaults(program);
     var names = defaults.Keys.Concat(integers.Keys).Concat(strings.Keys).Concat(records.EffectiveRecords("GMST").SelectMany(record => record.ReadSubrecords()
         .Where(field => field.Signature == "EDID").Select(field => FalloutDialogueTopic.Text(field.Data.Span))))
         .Where(name => (name.StartsWith('f') || name.StartsWith('i') || name.StartsWith('s')) && args[2..].Any(part => name.Contains(part, StringComparison.OrdinalIgnoreCase)))
@@ -321,10 +357,22 @@ if (args[0] == "settings")
     return settingFailures == 0 ? 0 : 1;
 }
 if (args[0] == "caravan-source") return CaravanSourceAudit.Run(records);
+if (args[0] == "script-coverage") return ScriptCoverage.Run(records, args[2]);
+if (args[0] == "script-run")
+    return ScriptRun.Run(records, args[2], Directory.GetFiles(args[1], "Fallout*.exe").First(file => Path.GetFileName(file) is "FalloutNV.exe" or "Fallout3.exe"),
+        args.Length > 3 ? int.Parse(args[3].Split('/')[0]) : 0, args.Length > 3 ? int.Parse(args[3].Split('/')[1]) : 1);
 if (args[0] == "creature-sound-graph") return CreatureSoundGraph.Run(records);
 if (args[0] == "find-target-graph") return FindTargetGraph.Run(records);
 if (args[0] == "sandbox-capability-graph") return SandboxCapabilityGraph.Run(records);
 if (args[0] == "light-graph") return LightSourceGraph.Run(records);
+if (args[0] == "effect-run") return EffectRun.Run(records);
+if (args[0] == "item-run") return ItemRun.Run(records, Directory.GetFiles(args[1], "Fallout*.exe").First(file => Path.GetFileName(file).ToLowerInvariant() is "falloutnv.exe" or "fallout3.exe"));
+if (args[0] == "place-run") return PlaceRun.Run(records, path => content.TryRead(path, null, out var bytes, out _) ? bytes : null);
+if (args[0] == "country-grid")
+    return CountryGrid.Run(records, path => content.TryRead(path, null, out var bytes, out _) ? bytes : null, path => content.TryResolve(path, null, out _), args[2]);
+if (args[0] == "hand-run") return HandRun.Run(records, content);
+if (args[0] == "fight-run") return FightRun.Run(records, content);
+if (args[0] == "quest-proof") return QuestProof.Run(records, args[2..]);
 if (args[0] == "item-events") return ItemEventAudit.Run(records);
 if (args[0] == "record-layout")
 {
@@ -335,11 +383,16 @@ if (args[0] == "record-layout")
         var key = string.Join(" ", record.ReadSubrecords().Select(field => field.Signature + ":" + field.Data.Length));
         layouts[key] = layouts.TryGetValue(key, out var prior) ? (prior.Count + 1, prior.First) : (1, record.FormKey);
     }
-    Console.WriteLine(JsonSerializer.Serialize(new { signature = args[2], records = selected.Count,
+    Console.WriteLine(JsonSerializer.Serialize(new
+    {
+        signature = args[2],
+        records = selected.Count,
         layouts = layouts.OrderByDescending(pair => pair.Value.Count).Select(pair => new { fields = pair.Key, pair.Value.Count, pair.Value.First }),
-        boundary = "source-layout-only; no semantic or runtime acceptance" }));
+        boundary = "source-layout-only; no semantic or runtime acceptance"
+    }));
     return 0;
 }
+if (args[0] == "weapon-moves") return WeaponMoves.Run(records, args.ElementAtOrDefault(2) ?? "");
 if (args[0] == "record-find")
 {
     foreach (var record in records.EffectiveRecords())

@@ -22,14 +22,18 @@ internal static class PlacedLightProbe
                 {
                     reference = records.RuntimeFormId(reference.FormKey),
                     model = cell.BaseObjects[reference.Base].ModelPath,
-                    emittance = source.Source.ToString(), rgb,
+                    emittance = source.Source.ToString(),
+                    rgb,
                     rgbBits = rgb.Select(BitConverter.SingleToUInt32Bits).ToArray(),
                 };
             }).ToArray();
         if (references.Length == 0) throw new InvalidDataException("Selected CELL has no placed material emittance to audit.");
         Console.WriteLine(JsonSerializer.Serialize(new
         {
-            schema = "opennv-owned-material-emittance/v1", cell = cell.Cell.FormKey.ToString(), hour, references,
+            schema = "opennv-owned-material-emittance/v1",
+            cell = cell.Cell.FormKey.ToString(),
+            hour,
+            references,
             parity = "Source placement and shared sky inputs; native material and draw bindings require independent verification.",
         }));
     }

@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Ui;
 
@@ -64,7 +65,7 @@ internal sealed class NativePipBoyScreenEffect
         _scanlinePath = settings.String("InterfaceFX", "SScanlineTexture").Replace('\\', '/');
         if (_scanlinePath.StartsWith("Data/", StringComparison.OrdinalIgnoreCase)) _scanlinePath = _scanlinePath[5..];
         _shader ??= new Shader { Code = ShaderSource };
-        Material = new ShaderMaterial { Shader = _shader, ResourceName = "Owned Pip-Boy interface screen" };
+        Material = NativeHold.Keep(new ShaderMaterial { Shader = _shader, ResourceName = "Owned Pip-Boy interface screen" });
         Material.SetShaderParameter("source_menu", canvas.GetTexture());
         Material.SetShaderParameter("source_scanlines", NativeOwnedMediaLoader.LoadTexture(_scanlinePath));
         Material.SetShaderParameter("source_disturbance", NativeOwnedMediaLoader.LoadTexture("textures/pipboy3000/pipboydistorteffectmap.dds"));
@@ -93,7 +94,11 @@ internal sealed class NativePipBoyScreenEffect
                 _nextDistort = now + _random.Next(32768) % _distortInterval;
             }
         }
-        else if (now > _nextDistort) { _distorting = true; _distortElapsed = 0; }
+        else if (now > _nextDistort)
+        {
+            _distorting = true;
+            _distortElapsed = 0;
+        }
         Material.SetShaderParameter("source_blur_offset", new Vector2(_currentRadius / _canvas.Size.X, _currentRadius / _canvas.Size.Y));
         Material.SetShaderParameter("source_blur_intensity", _currentIntensity);
         Material.SetShaderParameter("source_disturbance_parameters", _distorting

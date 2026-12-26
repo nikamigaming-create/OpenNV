@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Diagnostics;
 using System.Text.Json;
 using Godot;
@@ -56,7 +57,9 @@ internal sealed partial class RuntimeLiveHarness : Node
         Func<System.Numerics.Vector3, System.Numerics.Vector3, System.Numerics.Vector3, float, float, BotNavigationRoute?>? approachRoute = null,
         Action? cancelRoute = null, Func<BotPlanningProgress?>? planningProgress = null)
     {
-        _botLookScale = lookScale; _botForward = forward; _botActivate = activate;
+        _botLookScale = lookScale;
+        _botForward = forward;
+        _botActivate = activate;
         _pumpBotInput = pumpInput;
         ReactiveReferenceBot.Log = GD.Print;
         _bot = new(identity =>
@@ -89,8 +92,9 @@ internal sealed partial class RuntimeLiveHarness : Node
         foreach (var button in GetTree().Root.FindChildren("*", nameof(BaseButton), true, false).OfType<BaseButton>()) _controls.Add(button);
         TrackNode(GetTree().Root);
         foreach (var viewport in GetTree().Root.FindChildren("*", nameof(Viewport), true, false)) TrackNode(viewport);
-        GetTree().NodeAdded += TrackNode;
-        GetTree().NodeRemoved += UntrackNode;
+        SceneGraph.SceneTreeWatch.Observe(GetTree());
+        SceneGraph.SceneTreeWatch.Entered += TrackNode;
+        SceneGraph.SceneTreeWatch.Left += UntrackNode;
         Callable.From(SetupPipelinePhases).CallDeferred();
     }
     private void TrackNode(Node node)
@@ -126,7 +130,11 @@ internal sealed partial class RuntimeLiveHarness : Node
         _capturePlayer = capturePlayer;
         _captureSummary = captureSummary ?? captureGameplay;
         _capturePerformanceContext = capturePerformanceContext;
-        _captureIdentity = captureIdentity ?? (() => { var frame = captureState(0); return (frame.StateKey, frame.EventOrdinal); });
+        _captureIdentity = captureIdentity ?? (() =>
+        {
+            var frame = captureState(0);
+            return (frame.StateKey, frame.EventOrdinal);
+        });
         _trace = new RuntimeRenderTrace(this, directory, stack ?? (() => null), captureGameplay);
         var channel = System.Environment.GetEnvironmentVariable("OPENNV_LIVE_HARNESS_CHANNEL");
         if (!string.IsNullOrEmpty(channel))
@@ -258,7 +266,11 @@ internal sealed partial class RuntimeLiveHarness : Node
                 ReactiveReferenceBot.ValidateCombatLimits(mode, minimumCombatHitPoints, maximumCombatSimulationSeconds);
                 if (mode != "observe") _campaignBot.Stop();
                 var pauseAfter = !command.TryGetProperty("pauseAfter", out var pause) || pause.GetBoolean();
-                if (mode == "observe") { _bot.ObserveCombat(); PublishState(); }
+                if (mode == "observe")
+                {
+                    _bot.ObserveCombat();
+                    PublishState();
+                }
                 else if (mode == "stop") _bot.Stop(pauseAfter);
                 else
                 {
@@ -317,7 +329,7 @@ internal sealed partial class RuntimeLiveHarness : Node
                 }
                 else
                 {
-                    PushHarnessInput(GetViewport(), new InputEventMouseMotion { Position = position, GlobalPosition = position });
+                    PushHarnessInput(GetViewport(), NativeHold.Keep(new InputEventMouseMotion { Position = position, GlobalPosition = position }));
                     RecordInput(JsonSerializer.SerializeToElement(new
                     {
                         op = "pointer",
@@ -338,13 +350,14 @@ internal sealed partial class RuntimeLiveHarness : Node
                 }
                 foreach (var rune in text.EnumerateRunes())
                 {
-                    PushHarnessInput(GetViewport(), new InputEventKey { Unicode = (uint)rune.Value, Pressed = true });
-                    PushHarnessInput(GetViewport(), new InputEventKey { Unicode = (uint)rune.Value, Pressed = false });
+                    PushHarnessInput(GetViewport(), NativeHold.Keep(new InputEventKey { Unicode = (uint)rune.Value, Pressed = true }));
+                    PushHarnessInput(GetViewport(), NativeHold.Keep(new InputEventKey { Unicode = (uint)rune.Value, Pressed = false }));
                 }
                 RecordInput(JsonSerializer.SerializeToElement(new { op = "text", text }, Json), textStateKey);
                 break;
             case "frames":
-                _liveFrames?.Dispose(); _liveFrames = null;
+                _liveFrames?.Dispose();
+                _liveFrames = null;
                 if (command.GetProperty("enabled").GetBoolean())
                     _liveFrames = new LiveHarnessFrameBuffer(command.GetProperty("channel").GetString()!, true);
                 break;
@@ -395,7 +408,7 @@ internal sealed partial class RuntimeLiveHarness : Node
             }
         }
         else if (!_held.Remove(key)) return;
-        ParseHarnessInput(new InputEventKey { PhysicalKeycode = key, Keycode = key, Location = HarnessKeyLocation(key), Pressed = pressed, Echo = false });
+        ParseHarnessInput(NativeHold.Keep(new InputEventKey { PhysicalKeycode = key, Keycode = key, Location = HarnessKeyLocation(key), Pressed = pressed, Echo = false }));
         RecordInput(JsonSerializer.SerializeToElement(new
         {
             op = "key",
@@ -416,7 +429,7 @@ internal sealed partial class RuntimeLiveHarness : Node
         foreach (var key in _recordedHumanKeys.Keys.ToArray())
         {
             _recordedHumanKeys.Remove(key);
-            ParseHarnessInput(new InputEventKey { PhysicalKeycode = key, Keycode = key, Location = HarnessKeyLocation(key), Pressed = false });
+            ParseHarnessInput(NativeHold.Keep(new InputEventKey { PhysicalKeycode = key, Keycode = key, Location = HarnessKeyLocation(key), Pressed = false }));
             RecordInput(JsonSerializer.SerializeToElement(new
             {
                 op = "key",
@@ -720,10 +733,13 @@ internal sealed partial class RuntimeLiveHarness : Node
         FinishInputRecording("Recording ended with its runtime owner.");
         try { CompleteStateWrite(wait: true); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        { ReportPublicationFailure(error); PublishFailureMarker(error); }
+        {
+            ReportPublicationFailure(error);
+            PublishFailureMarker(error);
+        }
         GD.Print("OPENNV_LIVE_HARNESS_RETIRE phase=state-write-settled");
-        GetTree().NodeAdded -= TrackNode;
-        GetTree().NodeRemoved -= UntrackNode;
+        SceneGraph.SceneTreeWatch.Entered -= TrackNode;
+        SceneGraph.SceneTreeWatch.Left -= UntrackNode;
         _controls.Clear();
         foreach (var viewport in _viewports.Where(IsInstanceValid))
             RenderingServer.ViewportSetMeasureRenderTime(viewport.GetViewportRid(), false);

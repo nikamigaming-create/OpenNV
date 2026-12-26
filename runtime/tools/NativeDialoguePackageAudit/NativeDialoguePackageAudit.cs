@@ -19,7 +19,8 @@ public partial class NativeDialoguePackageAudit : Node3D
             RuntimeLiveContentSource.Configure(args[0], RuntimeLiveContentSource.FalloutNewVegasGame);
             using var content = RuntimeLiveContentSource.Current!;
             using var records = FalloutPluginStack.Load(content.PluginSources);
-            var configuration = RuntimeConfiguration.Load(); var units = configuration.World.GameUnitsToMeters;
+            var configuration = RuntimeConfiguration.Load();
+            var units = configuration.World.GameUnitsToMeters;
             var cell = FalloutCellSceneReader.Read(records, FalloutDialogueTopic.Find(records, "CELL", "GSDocMitchellHouse").FormKey);
             var source = cell.References.Single(reference => reference.EditorId == "DocMitchellREF");
             Transform3D Placement(FalloutPlacedReference reference) => new(new Basis(Vector3.Up, -reference.RotationRadians[2]),
@@ -29,23 +30,29 @@ public partial class NativeDialoguePackageAudit : Node3D
             var quest = FalloutDialogueTopic.Find(records, "QUST", "VCG01").FormKey;
             quests.EnterStage(quest, 80);
             actor = RuntimeNativeNpc.Create(records, content, source, units, (_, _, _, _) => new StandardMaterial3D());
-            AddChild(actor); actor.ConfigureAi(records, quests, cell, Placement, world: world);
-            player = new(); AddChild(player);
+            AddChild(actor);
+            actor.ConfigureAi(records, quests, cell, Placement, world: world);
+            player = new();
+            AddChild(player);
             var package = FalloutDialogueTopic.Find(records, "PACK", "VCG01DocMitchellFarewellDialogueStart");
             var dialogue = FalloutDialoguePackage.Read(package);
             var wait = package.ReadSubrecords().Single(field => field.Signature == "PLDT").Data;
             var waitRef = package.Plugin.AdjustFormId(System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(wait.Span[4..]));
             var destination = Placement(cell.References.Single(reference => reference.FormKey == waitRef));
-            player.Configure(configuration, destination); player.SetPhysicsProcess(false);
-            Action? complete = null; var requests = 0;
+            player.Configure(configuration, destination);
+            player.SetPhysicsProcess(false);
+            Action? complete = null;
+            var requests = 0;
             actor.BeginPackageDialogue = (request, completed) =>
             {
                 if (request != dialogue || actor.Traveling || actor.SittingState != 0 ||
                     actor.GlobalPosition.DistanceTo(player.GlobalPosition) > request.ActivationDistance * units)
                     throw new InvalidOperationException("Dialogue package did not reach its source location and target range.");
-                requests++; complete = completed;
+                requests++;
+                complete = completed;
             };
-            quests.EnterStage(quest, 115); actor.EvaluatePackages(false);
+            quests.EnterStage(quest, 115);
+            actor.EvaluatePackages(false);
             if (actor.SittingState != 4) throw new InvalidOperationException("Dialogue package skipped the chair exit.");
             for (var frame = 0; frame < 7200 && requests == 0; frame++)
             {
@@ -59,13 +66,26 @@ public partial class NativeDialoguePackageAudit : Node3D
             complete();
             for (var frame = 0; frame < 120; frame++) actor._Process(1d / 60);
             if (!Done() || requests != 1) throw new InvalidOperationException("Dialogue package lost or repeated completion.");
-            actor.Free(); actor = null;
-            try { world.CurrentPackage(source.FormKey); throw new InvalidOperationException("Retired actor retained its native package owner."); }
+            actor.Free();
+            actor = null;
+            try
+            {
+                world.CurrentPackage(source.FormKey);
+                throw new InvalidOperationException("Retired actor retained its native package owner.");
+            }
             catch (NotSupportedException) { }
             GD.Print("OPENNV_DIALOGUE_PACKAGE_AUDIT_PASS furnitureExit=true ownedNavm=true targetRange=true requestOnce=true completionAfterConversation=true currentPackage=true retirement=true pixels=unverified");
             GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
-        finally { actor?.Free(); player?.Free(); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
+        finally
+        {
+            actor?.Free();
+            player?.Free();
+        }
     }
 }

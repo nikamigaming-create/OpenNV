@@ -14,22 +14,10 @@ internal sealed record FalloutSleepPackage(FalloutFormKey Form, uint Flags, Fall
     {
         var source = FalloutScriptPackage.Read(record);
         var data = FalloutPackageData.Read(record);
-        if (source.Procedure != 4 || source.LocationDeclaration is not { Type: 0 or 1 or 2 or 3 } location)
-            throw new NotSupportedException("Sleep requires its standard source location.");
-        const uint supported = 0x1000 | 0x2000 | 0x20000 | FalloutScriptPackage.HeadTrackingOffFlag |
-            FalloutScriptPackage.WeaponsUnequippedFlag | FalloutScriptPackage.DoorStartEndFlags;
-        if ((data.Flags & ~supported) != 0 || (data.Flags & 0x1000) == 0 && data.BehaviorFlags != 0 ||
-            data.SpecificFlags is not (null or 0) || record.ReadSubrecords().Any(field => field.Signature is "PLD2" or "PTDT" or "PTD2"))
-            throw new NotSupportedException("Sleep has additional unowned behavior or target inputs.");
-        if ((data.Flags & FalloutScriptPackage.DoorStartEndFlags) != 0)
-        {
-            // Only the source-proven empty door-work case is owned. Keep
-            // event/door ordering explicit when authored results could change
-            // doors or actor placement during this lifecycle transition.
-            if (source.Events.Values.Any(idle => idle is not null))
-                throw new NotSupportedException("Sleep door actions with event idles require their ordered execution owner.");
-            foreach (var program in source.EventPrograms.Values) program.RequireEmptyScript();
-        }
+        if (source.Procedure != 4) throw new InvalidDataException("Package is not Sleep.");
+        var location = source.LocationDeclaration ?? new(3, 0, null, 0);
+        const uint owned = 2 | 4 | 0x400 | 0x1000 | 0x2000;
+        FalloutPackageParts.Manners(record, data, owned, 0, "PLD2", "PTDT", "PTD2");
         if (location.Type == 1 && location.Form is null)
             throw new InvalidDataException("In-cell Sleep has no source CELL.");
         return new(record.FormKey, data.Flags, location);
@@ -40,7 +28,7 @@ internal sealed record FalloutSleepPackage(FalloutFormKey Form, uint Flags, Fall
         if (Location.Type == 1) return (Location.Form!.Value, null);
         FalloutReferencePlacement placement = Location.Type switch
         {
-            0 => world.Placement(Location.Form ?? throw new InvalidDataException("Sleep reference location is absent.")),
+            0 or 4 or 6 => world.Placement(world.PackagePlace(actor, Location.Type, Location.Form)!.Value),
             2 => world.ActorPackageStartLocation(actor) is { } start ? new(start.Cell, start.Position, [0, 0, 0]) :
                 throw new NotSupportedException("Current-location Sleep has no observed package-start anchor."),
             3 => world.EditorPlacement(actor),

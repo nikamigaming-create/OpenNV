@@ -20,7 +20,10 @@ internal static class OwnedRepairMessageProbe
             if (effect.Kind != FalloutReferenceEffectKind.Message) throw new NotSupportedException($"Unexpected repair effect {effect.Kind}.");
             messages.ShowMessage(effect.Target!.Value, world.Get(effect.Source).Script!.Record.FormKey, effect.Source);
         }, messages.MessageResults.Take, IsInCombat: _ => false));
-        void Require(bool accepted, string error) { if (!accepted) throw new InvalidDataException(error); }
+        void Require(bool accepted, string error)
+        {
+            if (!accepted) throw new InvalidDataException(error);
+        }
         FalloutSourceMessage Take(uint expected)
         {
             Require(messages.TryTakeMessage(out var message) && message!.Form == records.RuntimeFormKey(expected) &&

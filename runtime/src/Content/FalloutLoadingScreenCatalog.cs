@@ -22,7 +22,8 @@ internal static class FalloutLoadingScreenType
         if (Integer(0) != 3) throw new NotSupportedException("Loading type requires an unbound XP, objective or statistics owner.");
         if (Float(20) != 0 || bytes[44..64].IndexOfAnyExcept((byte)0) >= 0)
             throw new NotSupportedException("Loading tip orientation or unknown DATA-1 fields are unbound.");
-        var font = Integer(24); var alignment = Integer(40);
+        var font = Integer(24);
+        var alignment = Integer(40);
         var colors = new[] { Float(28), Float(32), Float(36) };
         if (font is < 1 or > 7 || alignment is not (1 or 2 or 4) || Integer(12) == 0 || Integer(16) == 0 ||
             colors.Any(value => !float.IsFinite(value) || value < 0 || value > 255))
@@ -38,6 +39,26 @@ internal static class FalloutLoadingScreenCatalog
         IReadOnlySet<FalloutFormKey> Cells, IReadOnlySet<FalloutFormKey> Worlds,
         IReadOnlySet<(FalloutFormKey World, int X, int Y)> Grids);
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FalloutPluginStack, Entry[]> Catalogs = new();
+
+    // A NIF-only background has no image to seed the slide deck. The
+    // first eligible LSCR is bound directly when SetCatalog runs.
+    internal static string? InitialSlide(System.Xml.Linq.XElement menu)
+    {
+        var slides = menu.Descendants().Where(tile => (string?)tile.Attribute("name") == "loading_tile_slide_01").ToArray();
+        if (slides.Length == 0)
+        {
+            var models = menu.Descendants("nif").Where(tile => (string?)tile.Attribute("name") == "loading_nif").ToArray();
+            if (models.Length == 1 && models[0].Element("filename")?.Value.Trim().EndsWith(".nif", StringComparison.OrdinalIgnoreCase) == true)
+                return null;
+            throw new InvalidDataException("LoadingMenu has no recognized background declaration.");
+        }
+        if (slides.Length != 1 || slides[0].Element("filename")?.Value.Trim() is not { Length: > 0 } path)
+            throw new InvalidDataException("LoadingMenu requires a single initial image filename.");
+        path = path.Replace('/', '\\');
+        if (Path.IsPathRooted(path) || path.Split('\\').Any(part => part is ".." or "."))
+            throw new InvalidDataException("LoadingMenu image must be a content-relative path.");
+        return path.StartsWith("textures\\", StringComparison.OrdinalIgnoreCase) ? path : "textures\\" + path;
+    }
 
     // LSCR record flag 10 selects the main-menu cycle. Resolve winners before
     // filtering, so a mod can replace, remove or add a menu loading screen.

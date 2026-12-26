@@ -43,9 +43,18 @@ internal static class OwnedPatrolProbe
             var cold = JsonSerializer.Deserialize<FalloutPatrolProgress>(JsonSerializer.Serialize(state))!;
             route.Validate(cold);
             if (cold != state) throw new InvalidDataException("Owned patrol progress changed on cold restoration.");
-            results.Add(new { actor = actor.ToString(), package = route.Package.ToString(), route.SourceSha256,
-                route.Circular, route.Repeatable, route.WeaponDrawn, points = route.Points.Select(point => new
-                { reference = point.Reference.ToString(), point.Position, point.WaitSeconds, idles = point.Idles?.Idles.Count }), cold });
+            results.Add(new
+            {
+                actor = actor.ToString(),
+                package = route.Package.ToString(),
+                route.SourceSha256,
+                route.Circular,
+                route.Repeatable,
+                route.WeaponDrawn,
+                points = route.Points.Select(point => new
+                { reference = point.Reference.ToString(), point.Position, point.WaitSeconds, idles = point.Idles?.Idles.Count }),
+                cold
+            });
         }
         File.WriteAllText(output, JsonSerializer.Serialize(new { schema = "opennv-owned-patrol-audit/v1", results },
             new JsonSerializerOptions { WriteIndented = true }));

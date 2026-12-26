@@ -1,0 +1,1307 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/talk.script/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/talk.script/v1.0"
+  },
+  "Id": {
+   "type": "string"
+  },
+  "Shared": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Number": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "default": null
+     },
+     "Fraction": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "default": null
+     },
+     "Text": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Procedure": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Reads": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Do": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Run": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "With": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "$ref": "#/properties/Shared/items"
+      },
+      "default": null
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "Procedures": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Name": {
+      "type": "string"
+     },
+     "Event": {
+      "type": "boolean"
+     },
+     "Parameters": {
+      "type": "integer"
+     },
+     "Steps": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "Do": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "default": null
+        },
+        "Run": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "default": null
+        },
+        "With": {
+         "type": [
+          "array",
+          "null"
+         ],
+         "items": {
+          "$ref": "#/properties/Shared/items"
+         },
+         "default": null
+        },
+        "Set": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "default": null
+        },
+        "To": {
+         "type": [
+          "object",
+          "null"
+         ],
+         "properties": {
+          "Number": {
+           "type": [
+            "integer",
+            "null"
+           ],
+           "default": null
+          },
+          "Fraction": {
+           "type": [
+            "number",
+            "null"
+           ],
+           "default": null
+          },
+          "Text": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          },
+          "Procedure": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          },
+          "Reads": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          },
+          "Do": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          },
+          "Run": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          },
+          "With": {
+           "$ref": "#/properties/Shared/items/properties/With",
+           "default": null
+          }
+         },
+         "additionalProperties": false,
+         "default": null
+        },
+        "If": {
+         "type": [
+          "object",
+          "null"
+         ],
+         "properties": {
+          "Number": {
+           "type": [
+            "integer",
+            "null"
+           ],
+           "default": null
+          },
+          "Fraction": {
+           "type": [
+            "number",
+            "null"
+           ],
+           "default": null
+          },
+          "Text": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          },
+          "Procedure": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          },
+          "Reads": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          },
+          "Do": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          },
+          "Run": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          },
+          "With": {
+           "$ref": "#/properties/Shared/items/properties/With",
+           "default": null
+          }
+         },
+         "additionalProperties": false,
+         "default": null
+        },
+        "Then": {
+         "type": [
+          "array",
+          "null"
+         ],
+         "items": {
+          "$ref": "#/properties/Procedures/items/properties/Steps/items"
+         },
+         "default": null
+        },
+        "ElseIf": {
+         "type": [
+          "array",
+          "null"
+         ],
+         "items": {
+          "type": "object",
+          "properties": {
+           "If": {
+            "type": "object",
+            "properties": {
+             "Number": {
+              "type": [
+               "integer",
+               "null"
+              ],
+              "default": null
+             },
+             "Fraction": {
+              "type": [
+               "number",
+               "null"
+              ],
+              "default": null
+             },
+             "Text": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "default": null
+             },
+             "Procedure": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "default": null
+             },
+             "Reads": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "default": null
+             },
+             "Do": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "default": null
+             },
+             "Run": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "default": null
+             },
+             "With": {
+              "$ref": "#/properties/Shared/items/properties/With",
+              "default": null
+             }
+            },
+            "additionalProperties": false
+           },
+           "Then": {
+            "type": "array",
+            "items": {
+             "$ref": "#/properties/Procedures/items/properties/Steps/items"
+            }
+           }
+          },
+          "required": [
+           "If",
+           "Then"
+          ],
+          "additionalProperties": false
+         },
+         "default": null
+        },
+        "Else": {
+         "type": [
+          "array",
+          "null"
+         ],
+         "items": {
+          "$ref": "#/properties/Procedures/items/properties/Steps/items"
+         },
+         "default": null
+        },
+        "While": {
+         "type": [
+          "object",
+          "null"
+         ],
+         "properties": {
+          "Number": {
+           "type": [
+            "integer",
+            "null"
+           ],
+           "default": null
+          },
+          "Fraction": {
+           "type": [
+            "number",
+            "null"
+           ],
+           "default": null
+          },
+          "Text": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          },
+          "Procedure": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          },
+          "Reads": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          },
+          "Do": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          },
+          "Run": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          },
+          "With": {
+           "$ref": "#/properties/Shared/items/properties/With",
+           "default": null
+          }
+         },
+         "additionalProperties": false,
+         "default": null
+        },
+        "Repeat": {
+         "type": [
+          "array",
+          "null"
+         ],
+         "items": {
+          "$ref": "#/properties/Procedures/items/properties/Steps/items"
+         },
+         "default": null
+        },
+        "Answer": {
+         "type": [
+          "object",
+          "null"
+         ],
+         "properties": {
+          "Number": {
+           "type": [
+            "integer",
+            "null"
+           ],
+           "default": null
+          },
+          "Fraction": {
+           "type": [
+            "number",
+            "null"
+           ],
+           "default": null
+          },
+          "Text": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          },
+          "Procedure": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          },
+          "Reads": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          },
+          "Do": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          },
+          "Run": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          },
+          "With": {
+           "$ref": "#/properties/Shared/items/properties/With",
+           "default": null
+          }
+         },
+         "additionalProperties": false,
+         "default": null
+        }
+       },
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "Name",
+     "Event",
+     "Parameters",
+     "Steps"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Lines": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Line": {
+      "type": "integer"
+     },
+     "Text": {
+      "type": "string"
+     },
+     "Voice": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     }
+    },
+    "required": [
+     "Line",
+     "Text"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Number": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "default": null
+  },
+  "Locals": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "default": null
+  },
+  "Conversation": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "Starts": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "Procedure": {
+        "type": "string"
+       },
+       "Mood": {
+        "type": "object",
+        "properties": {
+         "Number": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "default": null
+         },
+         "Fraction": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "default": null
+         },
+         "Text": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "Procedure": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "Reads": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "Do": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "Run": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "With": {
+          "$ref": "#/properties/Shared/items/properties/With",
+          "default": null
+         }
+        },
+        "additionalProperties": false
+       },
+       "Head": {
+        "type": "object",
+        "properties": {
+         "Number": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "default": null
+         },
+         "Fraction": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "default": null
+         },
+         "Text": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "Procedure": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "Reads": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "Do": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "Run": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "With": {
+          "$ref": "#/properties/Shared/items/properties/With",
+          "default": null
+         }
+        },
+        "additionalProperties": false
+       },
+       "Background": {
+        "type": "object",
+        "properties": {
+         "Number": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "default": null
+         },
+         "Fraction": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "default": null
+         },
+         "Text": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "Procedure": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "Reads": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "Do": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "Run": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "default": null
+         },
+         "With": {
+          "$ref": "#/properties/Shared/items/properties/With",
+          "default": null
+         }
+        },
+        "additionalProperties": false
+       }
+      },
+      "required": [
+       "Procedure",
+       "Mood",
+       "Head",
+       "Background"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "Nodes": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "Procedure": {
+        "type": "string"
+       },
+       "Says": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "When": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "Test": {
+              "type": "object",
+              "properties": {
+               "Number": {
+                "type": [
+                 "integer",
+                 "null"
+                ],
+                "default": null
+               },
+               "Fraction": {
+                "type": [
+                 "number",
+                 "null"
+                ],
+                "default": null
+               },
+               "Text": {
+                "type": [
+                 "string",
+                 "null"
+                ],
+                "default": null
+               },
+               "Procedure": {
+                "type": [
+                 "string",
+                 "null"
+                ],
+                "default": null
+               },
+               "Reads": {
+                "type": [
+                 "string",
+                 "null"
+                ],
+                "default": null
+               },
+               "Do": {
+                "type": [
+                 "string",
+                 "null"
+                ],
+                "default": null
+               },
+               "Run": {
+                "type": [
+                 "string",
+                 "null"
+                ],
+                "default": null
+               },
+               "With": {
+                "$ref": "#/properties/Shared/items/properties/With",
+                "default": null
+               }
+              },
+              "additionalProperties": false
+             },
+             "Is": {
+              "type": "boolean"
+             }
+            },
+            "required": [
+             "Test",
+             "Is"
+            ],
+            "additionalProperties": false
+           }
+          },
+          "From": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          },
+          "Line": {
+           "type": [
+            "integer",
+            "null"
+           ],
+           "default": null
+          },
+          "Words": {
+           "type": [
+            "object",
+            "null"
+           ],
+           "properties": {
+            "Number": {
+             "type": [
+              "integer",
+              "null"
+             ],
+             "default": null
+            },
+            "Fraction": {
+             "type": [
+              "number",
+              "null"
+             ],
+             "default": null
+            },
+            "Text": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            },
+            "Procedure": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            },
+            "Reads": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            },
+            "Do": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            },
+            "Run": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            },
+            "With": {
+             "$ref": "#/properties/Shared/items/properties/With",
+             "default": null
+            }
+           },
+           "additionalProperties": false,
+           "default": null
+          }
+         },
+         "required": [
+          "When"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "Options": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "When": {
+           "type": "array",
+           "items": {
+            "$ref": "#/properties/Conversation/properties/Nodes/items/properties/Says/items/properties/When/items"
+           }
+          },
+          "Leads": {
+           "type": "object",
+           "properties": {
+            "Number": {
+             "type": [
+              "integer",
+              "null"
+             ],
+             "default": null
+            },
+            "Fraction": {
+             "type": [
+              "number",
+              "null"
+             ],
+             "default": null
+            },
+            "Text": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            },
+            "Procedure": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            },
+            "Reads": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            },
+            "Do": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            },
+            "Run": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            },
+            "With": {
+             "$ref": "#/properties/Shared/items/properties/With",
+             "default": null
+            }
+           },
+           "additionalProperties": false
+          },
+          "Intelligence": {
+           "type": [
+            "object",
+            "null"
+           ],
+           "properties": {
+            "Number": {
+             "type": [
+              "integer",
+              "null"
+             ],
+             "default": null
+            },
+            "Fraction": {
+             "type": [
+              "number",
+              "null"
+             ],
+             "default": null
+            },
+            "Text": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            },
+            "Procedure": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            },
+            "Reads": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            },
+            "Do": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            },
+            "Run": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            },
+            "With": {
+             "$ref": "#/properties/Shared/items/properties/With",
+             "default": null
+            }
+           },
+           "additionalProperties": false,
+           "default": null
+          },
+          "Reaction": {
+           "type": [
+            "object",
+            "null"
+           ],
+           "properties": {
+            "Number": {
+             "type": [
+              "integer",
+              "null"
+             ],
+             "default": null
+            },
+            "Fraction": {
+             "type": [
+              "number",
+              "null"
+             ],
+             "default": null
+            },
+            "Text": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            },
+            "Procedure": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            },
+            "Reads": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            },
+            "Do": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            },
+            "Run": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            },
+            "With": {
+             "$ref": "#/properties/Shared/items/properties/With",
+             "default": null
+            }
+           },
+           "additionalProperties": false,
+           "default": null
+          },
+          "From": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          },
+          "Line": {
+           "type": [
+            "integer",
+            "null"
+           ],
+           "default": null
+          },
+          "Words": {
+           "type": [
+            "object",
+            "null"
+           ],
+           "properties": {
+            "Number": {
+             "type": [
+              "integer",
+              "null"
+             ],
+             "default": null
+            },
+            "Fraction": {
+             "type": [
+              "number",
+              "null"
+             ],
+             "default": null
+            },
+            "Text": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            },
+            "Procedure": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            },
+            "Reads": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            },
+            "Do": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            },
+            "Run": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "default": null
+            },
+            "With": {
+             "$ref": "#/properties/Shared/items/properties/With",
+             "default": null
+            }
+           },
+           "additionalProperties": false,
+           "default": null
+          }
+         },
+         "required": [
+          "When",
+          "Leads"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "Effects": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "When": {
+           "type": "array",
+           "items": {
+            "$ref": "#/properties/Conversation/properties/Nodes/items/properties/Says/items/properties/When/items"
+           }
+          },
+          "Do": {
+           "type": "string"
+          },
+          "With": {
+           "type": "array",
+           "items": {
+            "$ref": "#/properties/Shared/items"
+           }
+          }
+         },
+         "required": [
+          "When",
+          "Do",
+          "With"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "Passes": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "When": {
+           "type": "array",
+           "items": {
+            "$ref": "#/properties/Conversation/properties/Nodes/items/properties/Says/items/properties/When/items"
+           }
+          },
+          "To": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "When",
+          "To"
+         ],
+         "additionalProperties": false
+        }
+       }
+      },
+      "required": [
+       "Procedure",
+       "Says",
+       "Options",
+       "Effects",
+       "Passes"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "required": [
+    "Starts",
+    "Nodes"
+   ],
+   "additionalProperties": false,
+   "default": null
+  },
+  "Topics": {
+   "type": [
+    "array",
+    "null"
+   ],
+   "items": {
+    "type": "object",
+    "properties": {
+     "Names": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "Line": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "Names",
+     "Line"
+    ],
+    "additionalProperties": false
+   },
+   "default": null
+  }
+ },
+ "required": [
+  "Schema",
+  "Id",
+  "Shared",
+  "Procedures",
+  "Lines"
+ ],
+ "additionalProperties": false
+}

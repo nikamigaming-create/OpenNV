@@ -8,14 +8,19 @@ internal static partial class CellGraphAuditContracts
     private static void ModeledLightProjection()
     {
         var directory = Path.Combine(Path.GetTempPath(), "opennv-cell-light-projection-" + Guid.NewGuid().ToString("N"));
-        var game = Path.Combine(directory, "Game"); var data = Path.Combine(game, "Data");
+        var game = Path.Combine(directory, "Game");
+        var data = Path.Combine(game, "Data");
         Directory.CreateDirectory(Path.Combine(data, "meshes"));
         try
         {
-            var plugin = Path.Combine(data, Plugin); var model = Path.Combine(data, "meshes", "light-box.nif");
-            File.WriteAllBytes(plugin, ModeledLightFixture()); File.WriteAllBytes(model, NifFixture());
-            var archive = Path.Combine(data, "FalloutNV.bsa"); ModContentContracts.WriteArchive(archive, "unused authored fixture member");
-            var ini = Path.Combine(directory, "archives.ini"); File.WriteAllText(ini, "[Archive]\nsArchiveList=FalloutNV.bsa\n");
+            var plugin = Path.Combine(data, Plugin);
+            var model = Path.Combine(data, "meshes", "light-box.nif");
+            File.WriteAllBytes(plugin, ModeledLightFixture());
+            File.WriteAllBytes(model, NifFixture());
+            var archive = Path.Combine(data, "FalloutNV.bsa");
+            ModContentContracts.WriteArchive(archive, "unused authored fixture member");
+            var ini = Path.Combine(directory, "archives.ini");
+            File.WriteAllText(ini, "[Archive]\nsArchiveList=FalloutNV.bsa\n");
             var configuration = Path.Combine(directory, "runtime.json");
             var before = new[] { plugin, model, archive }.ToDictionary(path => path,
                 path => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))));
@@ -39,7 +44,8 @@ internal static partial class CellGraphAuditContracts
                 using var rotatedOrdinary = CellReport(0x804);
                 Compare(light.RootElement, ordinary.RootElement, 0x810, 0x812, 388 * units);
                 Compare(rotatedLight.RootElement, rotatedOrdinary.RootElement, 0x813, 0x814, 122 * units);
-                var off = disabled.RootElement; var offReference = off.GetProperty("references").EnumerateArray().Single();
+                var off = disabled.RootElement;
+                var offReference = off.GetProperty("references").EnumerateArray().Single();
                 Require(!offReference.GetProperty("sourceEnabled").GetBoolean() &&
                     off.GetProperty("denominator").GetProperty("collisionTrianglesEvaluated").GetInt32() == 0 &&
                     off.GetProperty("projectionCandidates").GetProperty("triangleCount").GetInt32() == 0 &&
@@ -58,7 +64,7 @@ internal static partial class CellGraphAuditContracts
             }
             Require(before.All(pair => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(pair.Key))) == pair.Value),
                 "The light projection audit modified an authored source input.");
-            Console.WriteLine("OPENNV_CELL_GRAPH_MODELED_LIGHT_PROJECTION_PASS actualEsmNifReaders=true enabledSourceCollision=true disabledSourceExcluded=true translatedScaled=true clockwiseRotation=true units=true ordinaryModelComparison=true sourceNativeLightRefusalRetained=true sourceReadOnly=true readinessUnverified=true");
+            Console.WriteLine("OPENNV_CELL_GRAPH_MODELED_LIGHT_PROJECTION_PASS actualEsmNifReaders=true enabledSourceCollision=true disabledSourceExcluded=true translatedScaled=true clockwiseRotation=true units=true ordinaryModelComparison=true fixtureScaleAdmitted=true sourceReadOnly=true readinessUnverified=true");
         }
         finally { Directory.Delete(directory, recursive: true); }
 
@@ -78,8 +84,9 @@ internal static partial class CellGraphAuditContracts
             }
             var lightRow = light.GetProperty("references").EnumerateArray().Single();
             Require(lightRow.GetProperty("signature").GetString() == "LIGH" && lightRow.GetProperty("sourceEnabled").GetBoolean() &&
-                lightRow.GetProperty("failures").EnumerateArray().Any(issue => issue.GetProperty("lane").GetString() == "light-admission"),
-                "Source mathematics cleared the real native modeled-light/controller refusal.");
+                lightRow.GetProperty("disposition").GetString() == "source-light" &&
+                !lightRow.GetProperty("failures").EnumerateArray().Any(issue => issue.GetProperty("lane").GetString() == "light-admission"),
+                "A valid scaled fixture was rejected by source light admission.");
             var left = light.GetProperty("navCentroidSupport").EnumerateArray().Single();
             var right = ordinary.GetProperty("navCentroidSupport").EnumerateArray().Single();
             Require(left.GetProperty("reference").GetString() == Key(lightReference).ToString() &&
@@ -93,10 +100,16 @@ internal static partial class CellGraphAuditContracts
 
     private static byte[] ModeledLightFixture()
     {
-        var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
-        var light = new byte[32]; BinaryPrimitives.WriteInt32LittleEndian(light, -1);
-        BinaryPrimitives.WriteUInt32LittleEndian(light.AsSpan(4), 200); light[8] = 80; light[9] = 120; light[10] = 160;
-        BinaryPrimitives.WriteSingleLittleEndian(light.AsSpan(16), 1); BinaryPrimitives.WriteSingleLittleEndian(light.AsSpan(20), 90);
+        var header = new byte[12];
+        BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+        var light = new byte[32];
+        BinaryPrimitives.WriteInt32LittleEndian(light, -1);
+        BinaryPrimitives.WriteUInt32LittleEndian(light.AsSpan(4), 200);
+        light[8] = 80;
+        light[9] = 120;
+        light[10] = 160;
+        BinaryPrimitives.WriteSingleLittleEndian(light.AsSpan(16), 1);
+        BinaryPrimitives.WriteSingleLittleEndian(light.AsSpan(20), 90);
         byte[] Placed(uint id, uint basis, float[] position, float scale, bool rotated, bool disabled = false)
         {
             var transform = new byte[24];
@@ -107,13 +120,16 @@ internal static partial class CellGraphAuditContracts
         }
         byte[] Navigation(uint id, uint cell, bool rotated)
         {
-            var data = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(data, cell);
-            BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), 3); BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(8), 1);
+            var data = new byte[24];
+            BinaryPrimitives.WriteUInt32LittleEndian(data, cell);
+            BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), 3);
+            BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(8), 1);
             float[] points = rotated ? [309, -206, 122, 311, -206, 122, 310, -203, 122] :
                 [118, 238, 388, 122, 238, 388, 120, 244, 388];
             var vertices = new byte[36];
             for (var index = 0; index < points.Length; index++) BinaryPrimitives.WriteSingleLittleEndian(vertices.AsSpan(index * 4), points[index]);
-            var triangle = new byte[16]; BinaryPrimitives.WriteUInt16LittleEndian(triangle.AsSpan(2), 1);
+            var triangle = new byte[16];
+            BinaryPrimitives.WriteUInt16LittleEndian(triangle.AsSpan(2), 1);
             BinaryPrimitives.WriteUInt16LittleEndian(triangle.AsSpan(4), 2);
             for (var offset = 6; offset <= 10; offset += 2) BinaryPrimitives.WriteInt16LittleEndian(triangle.AsSpan(offset), -1);
             return Record("NAVM", id, 0, Field("NVER", BitConverter.GetBytes(11U)), Field("DATA", data), Field("NVVX", vertices), Field("NVTR", triangle));

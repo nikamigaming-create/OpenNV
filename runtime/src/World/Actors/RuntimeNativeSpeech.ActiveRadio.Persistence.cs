@@ -37,8 +37,8 @@ internal partial class RuntimeNativeSpeech
 
     internal bool CanCaptureState => CanCaptureFinishedState || Error is null && !_emptyCompletions.Active &&
         _deferredRequests.Count == 0 && _npcDialogueParticipants.Count == 0 &&
-        _channels.Values.All(voice => InactiveVoiceSettled(voice) || CanCaptureRadioVoice(voice)) &&
-        _radioConversations.Where(pair => pair.Value.Active).All(pair =>
+        _channels.Values.All(voice => voice.Radio is { Transient: true } || InactiveVoiceSettled(voice) || CanCaptureRadioVoice(voice)) &&
+        _radioConversations.Where(pair => pair.Value.Active && !pair.Value.Transient).All(pair =>
             _channels.TryGetValue(pair.Key, out var voice) && CanCaptureRadioVoice(voice));
 
     internal FalloutNativeFinishedSpeechSnapshot CaptureState()
@@ -49,7 +49,7 @@ internal partial class RuntimeNativeSpeech
         {
             var snapshot = CaptureHistory() with
             {
-                ActiveRadio = _channels.Values.Where(voice => voice.Info is not null)
+                ActiveRadio = _channels.Values.Where(voice => voice.Info is not null && voice.Radio is not { Transient: true })
                     .OrderBy(voice => voice.Reference.ToString(), StringComparer.Ordinal).Select(voice =>
                         new FalloutActiveRadioVoiceSnapshot(voice.Radio!.CaptureActiveState(), voice.Generation,
                             voice.ResponseIndex, voice.Binding!, voice.Pcm!.Data.MediaSha256,
@@ -121,8 +121,10 @@ internal partial class RuntimeNativeSpeech
                 prepared.Add((voice, radio));
                 BindRadioSpeaker(voice, _stack.GetEffective(station), _presentation?.Invoke(station), radio);
                 voice.Command = new(station.ToString(), "", radio.Topic!.Value.ToString(), saved.ForceSubtitles);
-                voice.CommandKind = "radio-conversation"; voice.Topic = radio.Topic;
-                voice.Info = radio.Info; voice.ResponseIndex = saved.ResponseIndex;
+                voice.CommandKind = "radio-conversation";
+                voice.Topic = radio.Topic;
+                voice.Info = radio.Info;
+                voice.ResponseIndex = saved.ResponseIndex;
                 voice.Generation = saved.Generation;
                 voice.CompletedCommands = snapshot.Voices.Single(history => history.Speaker == station).CompletedCommands;
                 voice.Player.Finished += () => voice.Advance = true;

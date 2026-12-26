@@ -99,8 +99,13 @@ internal sealed partial class RuntimeNativeShotEffects : Node3D
     internal RuntimeNativeShotEffects(FalloutPluginStack records, RuntimeLiveContentSource content, float units,
         PhysicsBody3D? shooter, uint worldMask, NativeOwnedAnimationSoundPlayer? sounds = null)
     {
-        Name = "SourceShotEffects"; TopLevel = true;
-        _records = records; _content = content; _units = units; _shooter = shooter; _worldMask = worldMask;
+        Name = "SourceShotEffects";
+        TopLevel = true;
+        _records = records;
+        _content = content;
+        _units = units;
+        _shooter = shooter;
+        _worldMask = worldMask;
         _sounds = sounds ?? new(records, content, this, units, new FalloutSoundRandomState(
             BitConverter.ToUInt64(System.Security.Cryptography.RandomNumberGenerator.GetBytes(sizeof(ulong)))));
         if (sounds is null) AddChild(_sounds);
@@ -113,7 +118,8 @@ internal sealed partial class RuntimeNativeShotEffects : Node3D
         _shell ??= FalloutShellCasing.Read(_records);
         var prototype = weapon.ShellModel is { } path ? new RuntimeNativeNifPrototype(ReadBytes(path), _units) : null;
         _shellPrototype?.Scene.Root.Free();
-        _shellPrototype = prototype; _shellPath = weapon.ShellModel;
+        _shellPrototype = prototype;
+        _shellPath = weapon.ShellModel;
     }
 
     internal void EjectCasing(Transform3D socket, Vector3 camera)
@@ -130,11 +136,14 @@ internal sealed partial class RuntimeNativeShotEffects : Node3D
             // jitter is additive, and must not be normalized after addition.
             var velocity = (socket.Basis.Y.Normalized() + new Vector3(Signed(), Signed(), Signed()) * _shell.DirectionVariation) * (_shell.Speed * _units);
             var spin = socket.Basis.X.Normalized() * Mathf.DegToRad(_shell.RotationDegrees * (1 + Signed() * _shell.RotationVariation));
-            body.CollisionLayer = 0; body.CollisionMask = _worldMask;
+            body.CollisionLayer = 0;
+            body.CollisionMask = _worldMask;
             body.ContinuousCd = true;
             if (_shooter is not null) body.AddCollisionExceptionWith(_shooter);
-            root.Transform = socket; AddChild(root);
-            body.LinearVelocity = velocity; body.AngularVelocity = spin;
+            root.Transform = socket;
+            AddChild(root);
+            body.LinearVelocity = velocity;
+            body.AngularVelocity = spin;
             foreach (var mesh in root.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
                 for (var i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
                     if (mesh.GetActiveMaterial(i) is ShaderMaterial { ResourceName: NativeNifLightingMaterial.ResourceIdentity } shader)
@@ -153,7 +162,11 @@ internal sealed partial class RuntimeNativeShotEffects : Node3D
                 owner = "source-havok-body"
             };
         }
-        catch { root.Free(); throw; }
+        catch
+        {
+            root.Free();
+            throw;
+        }
     }
 
     internal void PrepareProjectileModel(FalloutProjectile? source)
@@ -186,7 +199,6 @@ internal sealed partial class RuntimeNativeShotEffects : Node3D
     internal RuntimeNativeProjectileFlight PrepareProjectile(FalloutProjectile source, float gravity,
         Vector3 origin, Vector3 direction, uint collisionMask, IEnumerable<Rid> exclusions)
     {
-        source.RequireFlightBounceOwner();
         var friction = source.Type == 2 ? FalloutGameSettingFloats.Read(_records, "fGrenadeFriction") : 0;
         var restitution = source.Type == 2 ? FalloutGameSettingFloats.Read(_records, "fGrenadeRestitution") : 0;
         if (friction < 0 || restitution < 0)
@@ -211,6 +223,18 @@ internal sealed partial class RuntimeNativeShotEffects : Node3D
             model.Free();
             throw;
         }
+    }
+
+    /// <summary>A sound from a spot nothing stands on.</summary>
+    internal void Sound(FalloutFormKey sound, Vector3 from)
+    {
+        var spot = new Node3D();
+        AddChild(spot);
+        spot.GlobalPosition = from;
+        _sounds.DispatchSound(sound, spot, () =>
+        {
+            if (IsInstanceValid(spot)) spot.QueueFree();
+        });
     }
 
     internal void LaunchProjectile(RuntimeNativeProjectileFlight projectile)
@@ -240,7 +264,8 @@ internal sealed partial class RuntimeNativeShotEffects : Node3D
         try
         {
             // Source impact effects emit along their local +Z (Godot +Y).
-            var y = direction.Normalized(); var helper = Mathf.Abs(y.Dot(Vector3.Up)) < .99f ? Vector3.Up : Vector3.Right;
+            var y = direction.Normalized();
+            var helper = Mathf.Abs(y.Dot(Vector3.Up)) < .99f ? Vector3.Up : Vector3.Right;
             var x = helper.Cross(y).Normalized();
             root.Transform = follow?.Invoke() ?? new(new Basis(x, y, x.Cross(y)), point);
             if (root.GetParent() is null) AddChild(root);
@@ -271,7 +296,11 @@ internal sealed partial class RuntimeNativeShotEffects : Node3D
                 decal = !decal ? "separate-projection" : source.Decal is not null ? "source-projected" : "source-disabled"
             };
         }
-        catch { root.Free(); throw; }
+        catch
+        {
+            root.Free();
+            throw;
+        }
     }
 
     internal void PrepareImpact(FalloutImpact source)
@@ -329,15 +358,24 @@ internal sealed partial class RuntimeNativeShotEffects : Node3D
             var recyclable = !root.FindChildren("*", "", true, false).Any(node => node is CollisionObject3D);
             return new(root, source.Duration, playback, recyclable ? key : null);
         }
-        catch { root.Free(); throw; }
+        catch
+        {
+            root.Free();
+            throw;
+        }
     }
 
     internal void PlaceDecal(FalloutImpact source, Vector3 point, Vector3 normal, Node3D? target = null)
     {
         try
         {
-            if (_decals is null) { _decals = new(_records, _units); AddChild(_decals); }
-            _decals.Place(source, point, normal, target); _decalError = null;
+            if (_decals is null)
+            {
+                _decals = new(_records, _units);
+                AddChild(_decals);
+            }
+            _decals.Place(source, point, normal, target);
+            _decalError = null;
         }
         catch (Exception error)
         {
@@ -353,7 +391,11 @@ internal sealed partial class RuntimeNativeShotEffects : Node3D
             var effect = _effects[i];
             if (effect.Faulted) continue;
             if (effect.Follow is not null) effect.Root.Transform = effect.Follow();
-            try { effect.Remaining -= delta; effect.Playback?.Advance(delta); }
+            try
+            {
+                effect.Remaining -= delta;
+                effect.Playback?.Advance(delta);
+            }
             catch (Exception error) when (effect.Failed is not null)
             {
                 effect.Faulted = true;
@@ -405,9 +447,13 @@ internal sealed partial class RuntimeNativeShotEffects : Node3D
         }
         _completedEffects.Clear();
         foreach (var effect in _effects) effect.Failed?.Invoke("Explosion effect retired before natural completion.");
-        _shellPrototype?.Scene.Root.Free(); _shellPrototype = null;
+        _shellPrototype?.Scene.Root.Free();
+        _shellPrototype = null;
+        ForgetPieces();
         ClearProjectileModel();
-        _beamPrototype?.Scene.Root.Free(); _beamPrototype = null; _beamPath = null;
+        _beamPrototype?.Scene.Root.Free();
+        _beamPrototype = null;
+        _beamPath = null;
     }
 
     private void ProjectileFinished(RuntimeNativeProjectileFlight projectile)

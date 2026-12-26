@@ -12,10 +12,15 @@ internal partial class RuntimeNativeOpeningStageDriver
     private RuntimeNativeConversation? _conversation;
     private FalloutBodyPartData? _dialoguePlayerBodyParts;
     private FalloutReferenceScripts? _resultScripts;
+    /// <summary>Everything that a script can ask of the running game or have it do.</summary>
+    internal FalloutReferenceScriptHost? GameplayHost { get; private set; }
     private FalloutQuestStages? _stageResults;
     private OpenNV.Runtime.Gameplay.State.FalloutPipBoyState? _pipBoy;
     internal Func<RuntimeNativeReferencePresentation> ReferencePresentation { get; set; } =
         () => throw new InvalidOperationException("Reference presentation has no current cell owner.");
+    /// <summary>What happens to the things of the place the player is in.</summary>
+    internal Func<RuntimeNativeReferenceEvents> PlaceEvents { get; set; } =
+        () => throw new NotSupportedException("There is no place here whose things could do anything.");
     internal object? ConversationState => _conversation?.State;
     internal object? StageResultState => _stageResults?.State;
     internal FalloutFormKey? PresentedConversationSpeaker => _conversation?.PresentedSpeaker;
@@ -23,6 +28,13 @@ internal partial class RuntimeNativeOpeningStageDriver
     internal void ExecutePackageEvent(FalloutPackageEvent program, FalloutFormKey actor) =>
         (_resultScripts ?? throw new InvalidOperationException("Package results have no shared script owner."))
             .ExecutePackageEvent(program, actor);
+    private void ExecuteUnloadedPackageEvent(FalloutPackageEvent program, FalloutFormKey actor)
+    {
+        var local = (_resultScripts ?? throw new InvalidOperationException("Package results have no shared script owner."))
+            .ExecuteUnloadedPackageEvent(program, actor);
+        if (local is { } topic)
+            Godot.GD.Print($"OPENNV_NATIVE_PACKAGE_TOPIC_UNLOADED reference={actor} package={program.Package.FormKey} event={program.Kind} topic={topic} resident=false");
+    }
     internal void DispatchSpeechCompletion(FalloutSpeechCompletionReceipt receipt)
     {
         var result = (_resultScripts ?? throw new InvalidOperationException("Speech completion has no shared script owner."))
@@ -48,6 +60,7 @@ internal partial class RuntimeNativeOpeningStageDriver
     private void RefreshRadioStations(bool force = false)
     {
         var position = _player.GlobalPosition / _player.UnitsToMeters;
+        Radio.ReadLinksAhead();
         Radio.Refresh(new(_activeCell, [position.X, -position.Z, position.Y], [0, 0, 0]), force);
     }
 
@@ -106,14 +119,11 @@ internal partial class RuntimeNativeOpeningStageDriver
             _scripts.Sounds.Play(_pluginStack.RuntimeFormKey(0x14),
                 FalloutDialogueTopic.Find(_pluginStack, "SOUN", _radioHudDeclaration.SoundEditorId).FormKey);
         };
-        var results = new FalloutReferenceScripts(_pluginStack, _scripts.References!, _quests,
-            new((actor, furniture) => _pluginStack.RuntimeFormId(actor) == 0x14 ? _player.CurrentFurniture == furniture :
-                GetTree().Root.FindChildren("*", "", true, false).OfType<RuntimeNativeNpc>()
-                    .Single(npc => npc.Appearance.Reference == actor).CurrentFurniture == furniture, ApplyReferenceEffect,
+        var host = new FalloutReferenceScriptHost(SitsOn, ApplyReferenceEffect,
                 _scripts.MessageResults.Take, actor => _speech!.IsTalking(actor), ActorValue, IsPlayerTagSkill, _globals,
                 ApplyNativeSourceCommand, IsInCombat, IsInSameCell, _scripts.Events, ReferenceDistance, IsInInterior,
                 (reference, group, initialization) => ReferencePresentation().PlayGroup(reference, group, initialization),
-                (reference, group) => ReferencePresentation().IsAnimPlaying(reference, group), () => Vitals.Level,
+                (reference, group) => ReferencePresentation().IsAnimPlaying(reference, group), () => SourcePlayerLevel,
                 () => _scripts.Session.LocationSpecificLoadScreensOnly, () => _scripts.Session.InCharGen,
                 reference => ReferencePresentation().GetOpenState(reference),
                 ReadActorValue: ReadActorValue, ChangeActorValue: ChangeActorValue, Inventory: InventoryCommands, Challenges: _scripts.Challenges,
@@ -124,8 +134,13 @@ internal partial class RuntimeNativeOpeningStageDriver
                 MiscStatistic: name => _scripts.MiscStatistics.Read(FalloutMiscStatisticNames.Index(
                     RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Statistic declarations have no owned source."), name)),
                 IsSneaking: actor => _pluginStack.RuntimeFormId(actor) == 0x14 ? _player.Activity.Sneaking :
-                    throw new NotSupportedException("NPC sneaking query has no retained actor activity owner.")));
+                    _scripts.References!.ForcedSneak(actor), Engine: ScriptEngine, CountStatistic: name => _scripts.MiscStatistics.Increment(FalloutMiscStatisticNames.Index(
+                    RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Statistic declarations have no owned source."), name)),
+                PlayerPlacement: () => PlayerStands, UnitsToMetres: () => _player.UnitsToMeters);
+        GameplayHost = host;
+        var results = new FalloutReferenceScripts(_pluginStack, _scripts.References!, _quests, host);
         _resultScripts = results;
+        _scripts.References!.Selecting = (() => SourcePlayerLevel, _globals);
         _stageResults = new(_pluginStack, _quests, results.StageSteps,
             EvaluateMessageCondition, () => !_moviePlaying, evaluateRunOn: true);
         RestoreStageResults();
@@ -140,7 +155,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         };
         _scripts.Host = _scriptHost;
         _speech!.ExecuteResults = results.ExecuteResult;
-        _conversation = new();
+        _conversation = new() { Prepared = BindPersuasion };
         _conversation.Configure(_pluginStack, _quests, _player, _speech!, ConversationConditionContext(), results.ExecuteResult, _scripts.SaidInfos, (speaker, condition) => condition.RunOn switch
         {
             0 => _scripts.References!.Placement(speaker).Cell,
@@ -192,18 +207,29 @@ internal partial class RuntimeNativeOpeningStageDriver
             if (FalloutActorValueNames.IsLimb(id))
             {
                 _dialoguePlayerBodyParts ??= FalloutBodyPartData.Read(_pluginStack.GetEffective(_pluginStack.RuntimeFormKey(0x1d)));
-                return _dialoguePlayerBodyParts.LimbCondition(value, Vitals.MaximumHitPoints, Vitals.LimbDamage);
+                return Vitals.LimbCondition(_dialoguePlayerBodyParts, value);
             }
             return FalloutPlayerActorValues.HasPool(value) ? _playerActorValues.ReadCurrent(value) : _playerSkills.Value(value);
         }
         var world = _scripts.References!;
         if (id == FalloutActorValueId.Health) return world.Health(actor).Current;
         if (FalloutActorValueNames.IsLimb(id))
-            return world.BodyParts(actor).LimbCondition(value, world.HealthSource(actor).Health, world.Get(actor).Injury?.LimbDamage);
+            return world.LimbCondition(actor, value);
         return world.ActorValue(actor, FalloutActorValueNames.Name(id));
     }
-    private FalloutActorAppearanceState PlayerCreationState =>
-        FalloutNativeCharacterCreation.ActorState(_pluginStack, _raceSexContract.Player, _character) with { PlayerYoung = _scripts.Session.PlayerYoung };
+    private (FalloutNativeRaceSexSelection Of, bool Young, FalloutActorAppearanceState State)? _playerCreation;
+    /// <summary>The player as they were made. Every ability asks for their race, so it is only put together again once they are made anew.</summary>
+    private FalloutActorAppearanceState PlayerCreationState
+    {
+        get
+        {
+            var young = _scripts.Session.PlayerYoung;
+            if (_playerCreation is { } known && ReferenceEquals(known.Of, _character) && known.Young == young) return known.State;
+            var state = FalloutNativeCharacterCreation.ActorState(_pluginStack, _raceSexContract.Player, _character) with { PlayerYoung = young };
+            _playerCreation = (_character, young, state);
+            return state;
+        }
+    }
 
     private FalloutActorAppearanceState PlayerActorState
     {
@@ -224,7 +250,8 @@ internal partial class RuntimeNativeOpeningStageDriver
 
     internal FalloutNpcAppearance PlayerAppearance => FalloutNpcAppearanceResolver.Resolve(_pluginStack, _raceSexContract.Player,
         equippedArmor: _inventory.Equipped.Select(_pluginStack.RuntimeFormKey).Where(key => _pluginStack.GetEffective(key).Signature == "ARMO").ToArray(),
-        appearanceState: PlayerActorState, formLists: _scripts.References!.FormLists);
+        appearanceState: _scripts.Session.PlayerToddler ? FalloutPlayerAge.Toddler(_pluginStack, PlayerActorState) : PlayerActorState,
+        formLists: _scripts.References!.FormLists);
 
     internal int TakeMessageButton(FalloutFormKey caller) => _scripts.MessageResults.Take(caller);
     internal bool IsTalking(FalloutFormKey actor) => _speech?.IsTalking(actor) ??
@@ -276,7 +303,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         {
             // ACBS is only the bootstrap level. Progression and restored vitals
             // own the current value used by scripts, recipes and leveled lists.
-            if (_vitals is not null) return _vitals.State.Level;
+            if (_vitals is not null) return _vitals.Level;
             var data = _pluginStack.GetEffective(_raceSexContract.Player).ReadSubrecords().Single(subrecord => subrecord.Signature == "ACBS").Data;
             if (data.Length != 24) throw new InvalidDataException("Player ACBS extent is invalid.");
             var level = System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(data.Span[8..]);
@@ -292,8 +319,7 @@ internal partial class RuntimeNativeOpeningStageDriver
                 (_pipBoy ?? throw new InvalidOperationException("Pip-Boy state owner is absent.")).Reset();
                 break;
             case FalloutReferenceEffectKind.ScriptActivate:
-                GetTree().Root.FindChildren("*", "", true, false).OfType<RuntimeNativeReferenceEvents>()
-                    .Single(owner => owner.IsProcessing()).ScriptActivate(effect.Target!.Value, effect.Argument!.Value, effect.Enable);
+                PlaceEvents().ScriptActivate(effect.Target!.Value, effect.Argument!.Value, effect.Enable);
                 break;
             case FalloutReferenceEffectKind.Hardcore:
                 _scripts.Session.Hardcore = effect.Enable;
@@ -355,7 +381,7 @@ internal partial class RuntimeNativeOpeningStageDriver
                     effect.PackageEvent!, effect.Topic!.Value);
                 break;
             case FalloutReferenceEffectKind.HeadTracking:
-                ApplyLookCommand(new(0, effect.Target!.Value, effect.Argument));
+                ApplyLookCommand(new(0, effect.Target!.Value, effect.Argument, effect.Enable));
                 break;
             case FalloutReferenceEffectKind.EvaluatePackages:
                 EvaluateActorPackages(effect.Target!.Value, effect.Enable);
@@ -363,10 +389,11 @@ internal partial class RuntimeNativeOpeningStageDriver
             case FalloutReferenceEffectKind.ScriptPackage:
                 if (_pluginStack.RuntimeFormId(effect.Target!.Value) != 0x14)
                 {
-                    if (effect.Argument is not null) throw new NotSupportedException("NPC script package simulation is unbound.");
-                    // NPC AddScriptPackage is rejected, so no script override can
-                    // be resident. Reevaluate without deleting any base package.
-                    EvaluateActorPackages(effect.Target.Value, false);
+                    if (_scripts.References!.HandScriptPackage(effect.Target.Value, effect.Argument))
+                    {
+                        Godot.GD.Print($"OPENNV_SCRIPT_PACKAGE reference={effect.Target} package={effect.Argument}");
+                        EvaluateActorPackages(effect.Target.Value, false);
+                    }
                 }
                 else _playerPackage!.Apply(effect.Argument);
                 break;
@@ -382,9 +409,12 @@ internal partial class RuntimeNativeOpeningStageDriver
                 ReferencePresentation().Apply(effect);
                 break;
             case FalloutReferenceEffectKind.Conversation:
-                (_conversation ?? throw new InvalidOperationException("Conversation owner is absent.")).Request(
-                    effect.Target ?? throw new InvalidDataException("Conversation speaker is absent."),
-                    effect.Argument ?? throw new InvalidDataException("Conversation target is absent."), effect.Topic);
+                var talks = effect.Target ?? throw new InvalidDataException("Conversation speaker is absent.");
+                var hears = effect.Argument ?? throw new InvalidDataException("Conversation target is absent.");
+                if (_pluginStack.RuntimeFormId(talks) == 0x14) (talks, hears) = (hears, talks); // the player speaks to somebody: that one answers
+                if (_pluginStack.RuntimeFormId(hears) != 0x14)
+                    (_speech ?? throw new InvalidOperationException("Speech owner is absent.")).TellToTalk(talks, hears, effect.Topic);
+                else (_conversation ?? throw new InvalidOperationException("Conversation owner is absent.")).Request(talks, hears, effect.Topic);
                 break;
             case FalloutReferenceEffectKind.SetStage:
                 Godot.GD.Print($"OPENNV_NATIVE_REFERENCE_SET_STAGE source={effect.Source} quest={effect.Target} stage={effect.Stage}");
@@ -401,7 +431,11 @@ internal partial class RuntimeNativeOpeningStageDriver
                 var script = messageOwner.Signature == "QUST" ? FalloutScriptLocals.AttachedScript(_pluginStack, messageOwner)?.FormKey :
                     _scripts.References?.Get(effect.Source).Script?.Record.FormKey;
                 _scripts.ShowMessage(effect.Target ?? throw new InvalidDataException("ShowMessage target is absent."), script,
-                    messageOwner.Signature == "QUST" ? null : effect.Source);
+                    messageOwner.Signature == "QUST" ? null : effect.Source, effect.Words);
+                break;
+            case FalloutReferenceEffectKind.DefaultActivate:
+                // Somebody out of sight, a quest or a conversation switches something: it does what it does when it is switched.
+                PlaceEvents().DefaultActivate(effect.Target ?? effect.Source, effect.Argument);
                 break;
             case FalloutReferenceEffectKind.SpecialMenu:
                 OpenVigorMenu(effect.Value);

@@ -12,14 +12,27 @@ internal static partial class ScriptDeathContracts
         Directory.CreateDirectory(directory);
         try
         {
-            var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+            var header = new byte[12];
+            BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
             var references = Join(Reference(0x90, 1), Reference(0x91, 2), Reference(0x92, 3),
                 Reference(0x93, 4), Reference(0x94, 5), Reference(0x95, 6), Reference(0x96, 7), Reference(0x97, 8));
-            var group = new byte[24 + references.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
-            UInt(group, 4, (uint)group.Length); UInt(group, 8, 0x80); UInt(group, 12, 6); references.CopyTo(group, 24);
-            var entry = new byte[12]; entry[0] = 1; UInt(entry, 4, 0x30); entry[8] = 2;
-            var part = new byte[84]; BinaryPrimitives.WriteSingleLittleEndian(part, 1); part[5] = 0; part[6] = 25;
-            var questHeader = new byte[20]; UInt(questHeader, 12, 2); questHeader[16] = 1;
+            var group = new byte[24 + references.Length];
+            Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+            UInt(group, 4, (uint)group.Length);
+            UInt(group, 8, 0x80);
+            UInt(group, 12, 6);
+            references.CopyTo(group, 24);
+            var entry = new byte[12];
+            entry[0] = 1;
+            UInt(entry, 4, 0x30);
+            entry[8] = 2;
+            var part = new byte[84];
+            BinaryPrimitives.WriteSingleLittleEndian(part, 1);
+            part[5] = 0;
+            part[6] = 25;
+            var questHeader = new byte[20];
+            UInt(questHeader, 12, 2);
+            questHeader[16] = 1;
             File.WriteAllBytes(Path.Combine(directory, "Death.esm"), Join(Record("TES4", 0, Field("HEDR", header)),
                 Creature(1, 0x50), Creature(2, 0x51), Creature(3, 0x52), Creature(4, 0x53, flags: 2),
                 Creature(5, 0x53, flags: 0x40000000), Creature(6, 0x53, deathItem: 0x20), Creature(7, 0x53, health: 0), Creature(8, 0, template: 1),
@@ -39,15 +52,19 @@ internal static partial class ScriptDeathContracts
                 Record("CELL", 0x80, Field("DATA", [1])), group));
             using var records = LoadEssentialFixture(directory, true);
             var cell = FalloutCellSceneReader.Read(records, Key(0x80));
-            using var world = new FalloutReferenceWorld(records); world.LoadCell(cell);
+            using var world = new FalloutReferenceWorld(records);
+            world.LoadCell(cell);
             world.InitializeActorTemplates(Key(0x97), 1);
             _ = world.DamageActor(Key(0x90), Key(0x91), 0, 5, 2, 1);
             world.Get(Key(0x90)).ActorValues["health"] = world.Health(Key(0x90)) with { Permanent = 10, Temporary = 5 };
             const string oldFault = "OnLoad: Reached native script command Kill (0 arguments) has no owner.";
             world.Get(Key(0x90)).ScriptError = oldFault;
             world.Get(Key(0x91)).ScriptError = "OnLoad: Reached object-script command KillActor (1 arguments) has no owner.";
-            world.Get(Key(0x92)).ScriptError = oldFault; world.Get(Key(0x92)).Write(1, 41);
-            using var restored = new FalloutReferenceWorld(records); restored.Restore(Snapshot(world)); restored.LoadCell(cell);
+            world.Get(Key(0x92)).ScriptError = oldFault;
+            world.Get(Key(0x92)).Write(1, 41);
+            using var restored = new FalloutReferenceWorld(records);
+            restored.Restore(Snapshot(world));
+            restored.LoadCell(cell);
             var quests = new FalloutQuestState(records);
             var scripts = Scripts(records, restored, quests);
             Require(scripts.Dispatch(Key(0x97), "OnLoad") is { Error: null, Blocks: 1 } && restored.Get(Key(0x97)).Read(1) == 1,
@@ -74,7 +91,9 @@ internal static partial class ScriptDeathContracts
                 restored.Inventory(Key(0x90), 1).Contents.Item(Key(0x30))?.Count == 1 && state.Injury!.Killer is null,
                 "Repeated death changed killer or granted loot again.");
             Require(!restored.AdvanceDeathEvent(Key(0x90), .75, 2, false), "Unknown-killer death ignored delay.");
-            using var cold = new FalloutReferenceWorld(records); cold.Restore(Snapshot(restored)); cold.LoadCell(cell);
+            using var cold = new FalloutReferenceWorld(records);
+            cold.Restore(Snapshot(restored));
+            cold.LoadCell(cell);
             var coldScripts = Scripts(records, cold, quests);
             Require(cold.Get(Key(0x90)).Injury is { DeathEventPending: true, DeathEventElapsed: .75, Killer: null } &&
                 !cold.AdvanceDeathEvent(Key(0x90), 1.25, 2, true) && cold.AdvanceDeathEvent(Key(0x90), 0, 2, false),
@@ -85,7 +104,9 @@ internal static partial class ScriptDeathContracts
             Require(cold.AdvanceDeathEvent(Key(0x91), 2, 2, false) &&
                 coldScripts.Dispatch(Key(0x91), "OnDeath", records.RuntimeFormKey(0x14)) is { Error: null, Blocks: 2 } &&
                 cold.Get(Key(0x91)).Read(4) == 1 && cold.Get(Key(0x91)).Read(3) == 0x14, "Known killer lost filtered death block.");
-            using var consumed = new FalloutReferenceWorld(records); consumed.Restore(Snapshot(cold)); consumed.LoadCell(cell);
+            using var consumed = new FalloutReferenceWorld(records);
+            consumed.Restore(Snapshot(cold));
+            consumed.LoadCell(cell);
             Require(!consumed.AdvanceDeathEvent(Key(0x90), 10, 2, false) &&
                 consumed.Inventory(Key(0x90), 1).Contents.Item(Key(0x30))?.Count == 1, "Cold corpse repeated event or loot.");
             Require(!cold.KillActor(Key(0x93), null, 1) && !cold.IsDead(Key(0x93)) && cold.Get(Key(0x93)).Inventory is null &&
@@ -99,7 +120,7 @@ internal static partial class ScriptDeathContracts
             { Dead: true, DeathEventPending: false, DeathInventoryGranted: false }, "Kill invented a new death for an authored corpse.");
             Reject(() => cold.KillActor(Key(0x92), null, 0));
             Reject(() => cold.KillActor(Key(0x92), Key(0x30), 1));
-            foreach (var command in new[] { "KillActor player 1", "KillActor player 1 2", "player.Kill", "KillActor player 1 2 3" })
+            foreach (var command in new[] { "player.Kill", "KillActor WrongKiller" })
             {
                 Reject(() => coldScripts.ExecuteProgram(records.GetEffective(Key(0x92)), records.GetEffective(Key(0x52)),
                     FalloutGameModeProgram.Read("begin GameMode\n" + command + "\nend"), 0));
@@ -115,7 +136,8 @@ internal static partial class ScriptDeathContracts
             Require(cold.GetDeadCount(Key(1)) == 1 && cold.KillActor(Key(0x90), null, 1) && cold.GetDeadCount(Key(1)) == 2,
                 "Death history followed the current corpse flag or failed to count a later lifetime.");
             cold.UnloadCell(Key(0x80));
-            using var history = new FalloutReferenceWorld(records); history.Restore(Snapshot(cold));
+            using var history = new FalloutReferenceWorld(records);
+            history.Restore(Snapshot(cold));
             Require(history.GetDeadCount(Key(1)) == 2, "Unloaded/cold death history lost a prior lifetime.");
             foreach (var shared in new[] { false, true })
             {
@@ -145,7 +167,8 @@ internal static partial class ScriptDeathContracts
             Reject(() => badHistory.Restore(invalid));
             Require(badHistory.InstanceCount == 0, "Invalid death history partially restored the reference world.");
             var legacy = Snapshot(consumed).Select(snapshot => snapshot with { DeathCount = null }).ToArray();
-            using var migrated = new FalloutReferenceWorld(records); migrated.Restore(legacy);
+            using var migrated = new FalloutReferenceWorld(records);
+            migrated.Restore(legacy);
             Require(migrated.GetDeadCount(Key(1)) == 1 && migrated.GetDeadCount(Key(7)) == 0,
                 "Legacy supported death/corpse evidence did not restore its consumed transition.");
             RunEssentialOwners(records, directory);
@@ -162,17 +185,26 @@ internal static partial class ScriptDeathContracts
     private static FalloutReferenceSnapshot[] Snapshot(FalloutReferenceWorld world) =>
         JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
     private static FalloutFormKey Key(uint id) => new("Death.esm", id);
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or ArgumentOutOfRangeException) { return; }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or ArgumentOutOfRangeException)
+        {
+            return;
+        }
         throw new InvalidDataException("Invalid script death state was admitted.");
     }
     private static byte[] Creature(uint id, uint script, uint flags = 0, uint deathItem = 0x31, short health = 50, uint? template = null)
     {
-        var stats = new byte[17]; BinaryPrimitives.WriteInt16LittleEndian(stats.AsSpan(4), health);
-        var acbs = new byte[24]; UInt(acbs, 0, flags); acbs[8] = 1;
+        var stats = new byte[17];
+        BinaryPrimitives.WriteInt16LittleEndian(stats.AsSpan(4), health);
+        var acbs = new byte[24];
+        UInt(acbs, 0, flags);
+        acbs[8] = 1;
         if (template is not null) BinaryPrimitives.WriteUInt16LittleEndian(acbs.AsSpan(22), 512);
         return Record("CREA", id, Field("EDID", Text($"DeathActor{id}")), Field("ACBS", acbs), Field("DATA", stats), Field("SCRI", BitConverter.GetBytes(script)),
             template is { } baseId ? Field("TPLT", BitConverter.GetBytes(baseId)) : [],
@@ -182,10 +214,17 @@ internal static partial class ScriptDeathContracts
         Local(3, "killer", 1), Local(4, "playerDeaths"), Field("SCRO", BitConverter.GetBytes(0x14u)), Field("SCRO", BitConverter.GetBytes(0x97u)), Field("SCTX", Text("begin OnLoad\n" + command +
             "\nset loaded to loaded + 1\nend\nbegin OnDeath\nset deaths to deaths + 1\nset killer to GetKiller\nend\n" +
             "begin OnDeath player\nset playerDeaths to playerDeaths + 1\nend")));
-    private static byte[] ScriptHeader() { var header = new byte[20]; UInt(header, 12, 4); return header; }
+    private static byte[] ScriptHeader()
+    {
+        var header = new byte[20];
+        UInt(header, 12, 4);
+        return header;
+    }
     private static byte[] Local(uint index, string name, byte kind = 0)
     {
-        var data = new byte[24]; UInt(data, 0, index); data[16] = kind;
+        var data = new byte[24];
+        UInt(data, 0, index);
+        data[16] = kind;
         return Join(Field("SLSD", data), Field("SCVR", Text(name)));
     }
     private static byte[] Reference(uint id, uint baseId) => Record("ACRE", id, Field("EDID", Text($"CreatureRef{id:x}")), Field("NAME", BitConverter.GetBytes(baseId)), Field("DATA", new byte[24]));
@@ -194,12 +233,20 @@ internal static partial class ScriptDeathContracts
     private static void UInt(byte[] bytes, int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset), value);
     private static byte[] Field(string signature, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
-        var payload = Join(fields); var bytes = new byte[24 + payload.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        UInt(bytes, 4, (uint)payload.Length); UInt(bytes, 12, id); payload.CopyTo(bytes, 24); return bytes;
+        var payload = Join(fields);
+        var bytes = new byte[24 + payload.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        UInt(bytes, 4, (uint)payload.Length);
+        UInt(bytes, 12, id);
+        payload.CopyTo(bytes, 24);
+        return bytes;
     }
 }

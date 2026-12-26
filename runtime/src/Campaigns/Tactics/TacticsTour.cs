@@ -1,0 +1,158 @@
+using Godot;
+using OpenNV.Runtime.Campaigns.Tactics.Content;
+using OpenNV.Runtime.Campaigns.Tactics.Bodies;
+using OpenNV.Runtime.Campaigns.Tactics.Play;
+using OpenNV.Runtime.Campaigns.Tactics.Screens;
+
+namespace OpenNV.Runtime.Campaigns.Tactics;
+
+/// <summary>A whole game of Tactics: one mission after another with the world map between them.</summary>
+internal sealed partial class TacticsTour : Node
+{
+    private const string WonAll = "Win Screen";
+
+    private readonly TacticsContent _content;
+    private readonly TacticsBodyMaker _maker;
+    private readonly string? _saveFile;
+    private readonly bool _atEyeLevel;
+    private readonly TacticsJourney _journey;
+    private readonly TacticsDesk _desk;
+    private readonly TacticsCurtain _curtain = new();
+    private TacticsSavedJourney _before;
+    private Image? _map;
+    private bool _changes;
+
+    /// <summary>The mission that is played. Null on the world map.</summary>
+    internal TacticsScene? Scene { get; private set; }
+    internal TacticsAtlas? Atlas { get; private set; }
+    internal TacticsJourney Journey => _journey;
+
+    /// <summary>The player has had enough, or the story is over.</summary>
+    internal event Action? Left;
+
+    /// <param name="saveFile">Where the game is kept. Null when it cannot be.</param>
+    internal TacticsTour(TacticsContent content, TacticsBodyMaker maker, string? saveFile, bool atEyeLevel)
+    {
+        (_content, _maker, _saveFile, _atEyeLevel) = (content, maker, saveFile, atEyeLevel);
+        _journey = new(content.Campaign, new(content));
+        _before = _journey.Save();
+        AddChild(_desk = new(content));
+        AddChild(_curtain);
+    }
+
+    /// <summary>Goes on where the game was saved, or begins with a mission.</summary>
+    /// <param name="companions">The files of those who come along. Null when the mission says who does.</param>
+    internal Task Begin(string mission, IReadOnlyList<string>? companions = null)
+    {
+        if (_saveFile is not null && File.Exists(_saveFile)) return Load();
+        _journey.Begin(companions ?? TacticsSetup.CompanionsOf(mission));
+        return Enter(mission, null);
+    }
+
+    private async Task Enter(string mission, TacticsSave? saved)
+    {
+        ClearStage();
+        _curtain.Tell("Reading the mission");
+        if (saved is null) _before = _journey.Save();
+        var squad = saved?.Squad ?? _journey.Squad.ToArray();
+        var setup = await Task.Run(() => TacticsSetup.Read(_content, mission, squad));
+        var scene = new TacticsScene(setup, _journey, _desk, _atEyeLevel) { Name = "TacticsScene" };
+        AddChild(scene);
+        scene.Asked += function => Answer(function);
+        await scene.Begin(_maker, (made, all) => _curtain.Tell($"Gathering the people   {made * 10 / all * 10} %"), saved);
+        Scene = scene;
+        _curtain.Hide();
+    }
+
+    private void ClearStage()
+    {
+        Scene?.QueueFree();
+        Atlas?.QueueFree();
+        (Scene, Atlas) = (null, null);
+    }
+
+    private async Task ShowMap()
+    {
+        ClearStage();
+        _curtain.Tell("Unfolding the map");
+        _map ??= await Task.Run(() => TacticsAtlas.Paint(_content.Install, _content.Campaign.File));
+        Atlas = new(_journey, _map, _desk.Pieces.Art, key => _content.Texts["generic_mission"][key] ?? key, function => Answer(function));
+        Atlas.Arrived += place => Do(() => Enter(place.File, null));
+        _desk.Frame.AddChild(Atlas);
+        _curtain.Hide();
+    }
+
+    private void Answer(string function)
+    {
+        switch (function)
+        {
+            case "save": Save(); break;
+            case "load": Do(Load); break;
+            case "finish": Do(Finish); break;
+            case "leave": Left?.Invoke(); break;
+            case "again":
+                _journey.Restore(_before);
+                Scene!.Restart();
+                break;
+            default: throw new ArgumentException($"Nobody knows how to {function}.");
+        }
+    }
+
+    /// <summary>Does something that takes more than one picture. While it does, nothing else can begin.</summary>
+    private async void Do(Func<Task> change)
+    {
+        if (_changes) return;
+        _changes = true;
+        try
+        {
+            await change();
+        }
+        catch (Exception error)
+        {
+            GD.PushError($"OPENNV_TACTICS_FAILED {error}");
+            Left?.Invoke();
+        }
+        _changes = false;
+    }
+
+    /// <summary>The mission is over and the squad comes back from it.</summary>
+    private Task Finish()
+    {
+        var scene = Scene!;
+        _journey.Return(scene.Play!, scene.Setup.Name);
+        if (scene.Play!.Story.End == WonAll || !_journey.IsPartOf(scene.Setup.Name))
+        {
+            Left?.Invoke();
+            return Task.CompletedTask;
+        }
+        return _journey.Next is { } next ? Enter(next.File, null) : ShowMap();
+    }
+
+    private void Save()
+    {
+        if (_saveFile is null || Scene?.Play?.Story.End is not null)
+        {
+            Scene?.Windows.Say(_content.Texts["reason"]["log_cannotDoThat"] ?? "");
+            return;
+        }
+        var mission = Scene is { Play: { } play } scene ? play.Save(scene.Setup.Name, scene.Setup.Squad) : null;
+        new TacticsGameSave(TacticsGameSave.CurrentVersion, _before, _journey.Save(), mission).Write(_saveFile);
+        Scene?.Windows.Say(_desk.Pieces.Text("log_gameSaved"));
+    }
+
+    private async Task Load()
+    {
+        if (_saveFile is null || !File.Exists(_saveFile))
+        {
+            Scene?.Windows.Say(_desk.Pieces.Text("quickSave_noFile"));
+            return;
+        }
+        var save = TacticsGameSave.Read(_saveFile);
+        _before = save.Before;
+        _journey.Restore(save.Journey);
+        if (save.Mission is not { } mission) await ShowMap();
+        else if (Scene is { } scene && scene.Setup.Name == mission.Mission && TacticsGameSave.AreSame(scene.Setup.Squad, mission.Squad)) scene.GoOn(mission);
+        else await Enter(mission.Mission, mission);
+        Scene?.Windows.Say(_desk.Pieces.Text("log_gameLoaded"));
+    }
+}

@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Text.Json;
 using Godot;
 using OpenNV.Runtime.Gameplay.Bots;
@@ -18,7 +19,9 @@ internal sealed partial class RuntimeLiveHarness
     {
         if (string.IsNullOrWhiteSpace(saveAction) || string.IsNullOrWhiteSpace(pauseAction))
             throw new ArgumentException("Campaign input requires the actual save and pause bindings.");
-        _observeCampaign = observe; _campaignSaveAction = saveAction; _campaignPauseAction = pauseAction;
+        _observeCampaign = observe;
+        _campaignSaveAction = saveAction;
+        _campaignPauseAction = pauseAction;
     }
 
     private void DispatchCampaign(JsonElement command)
@@ -26,7 +29,9 @@ internal sealed partial class RuntimeLiveHarness
         var action = command.GetProperty("action").GetString();
         if (action == "stop")
         {
-            _campaignBot.Stop(); _bot?.Stop(); ReleaseAll();
+            _campaignBot.Stop();
+            _bot?.Stop();
+            ReleaseAll();
             return;
         }
         if (action != "start") throw new ArgumentException("Campaign action must be start or stop.");
@@ -35,8 +40,11 @@ internal sealed partial class RuntimeLiveHarness
         _campaignEntry = command.TryGetProperty("entry", out var entry) ? entry.GetString()! : "continue";
         if (_campaignEntry is not ("new" or "continue"))
             throw new ArgumentException("Campaign entry must be new or continue.");
-        EnsureBotSkillLibrary(); _bot.Stop(); _campaignBot.Start();
-        _campaignElapsed = 0; _lastCampaignPhase = null;
+        EnsureBotSkillLibrary();
+        _bot.Stop();
+        _campaignBot.Start();
+        _campaignElapsed = 0;
+        _lastCampaignPhase = null;
         var resume = _controls.SingleOrDefault(button => button.Name.ToString() == "Resume" &&
             button.IsVisibleInTree() && !button.Disabled);
         if (resume is not null)
@@ -65,7 +73,8 @@ internal sealed partial class RuntimeLiveHarness
         if (!_campaignBot.Active) return;
         _campaignElapsed += seconds;
         if (_campaignElapsed < .2f) return;
-        var elapsed = _campaignElapsed; _campaignElapsed = 0;
+        var elapsed = _campaignElapsed;
+        _campaignElapsed = 0;
         try
         {
             var observation = (_observeCampaign ??
@@ -80,7 +89,8 @@ internal sealed partial class RuntimeLiveHarness
                 PulseBotAction(_campaignSaveAction);
             else if (command.Kind == BotCampaignCommandKind.Pause)
             {
-                _bot?.Stop(); ReleaseAll();
+                _bot?.Stop();
+                ReleaseAll();
                 if (!observation.Paused && !observation.ModalInput && !observation.Loading && !observation.Defeated)
                     PulseBotAction(_campaignPauseAction);
             }
@@ -95,7 +105,8 @@ internal sealed partial class RuntimeLiveHarness
             KeyNotFoundException or JsonException)
         {
             _campaignBot.Fail("engine-owner", error.Message, protect: false);
-            _bot?.Stop(); ReleaseAll();
+            _bot?.Stop();
+            ReleaseAll();
             GD.PushError("OPENNV_CAMPAIGN_BOT_BLOCKED " + error.Message);
         }
     }
@@ -112,10 +123,10 @@ internal sealed partial class RuntimeLiveHarness
         var center = button.GetGlobalTransformWithCanvas() * (button.Size / 2);
         if (!button.GetViewport().GetVisibleRect().HasPoint(center))
             throw new InvalidOperationException("Observed button has no clickable center inside its viewport.");
-        PushHarnessInput(button.GetViewport(), new InputEventMouseButton
-        { Position = center, GlobalPosition = center, ButtonIndex = MouseButton.Left, Pressed = true });
-        PushHarnessInput(button.GetViewport(), new InputEventMouseButton
-        { Position = center, GlobalPosition = center, ButtonIndex = MouseButton.Left, Pressed = false });
+        PushHarnessInput(button.GetViewport(), NativeHold.Keep(new InputEventMouseButton
+        { Position = center, GlobalPosition = center, ButtonIndex = MouseButton.Left, Pressed = true }));
+        PushHarnessInput(button.GetViewport(), NativeHold.Keep(new InputEventMouseButton
+        { Position = center, GlobalPosition = center, ButtonIndex = MouseButton.Left, Pressed = false }));
         RecordInput(JsonSerializer.SerializeToElement(new { op = "button", path, text = caption }, Json), stateKey);
     }
 }

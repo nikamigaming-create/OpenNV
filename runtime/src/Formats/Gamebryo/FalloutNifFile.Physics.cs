@@ -25,6 +25,8 @@ internal sealed record FalloutNifRagdollConstraint(FalloutNifConstraintHeader He
     float Friction, float Strength) : FalloutNifObject(Header.Block)
 {
     internal FalloutNifConstraintMotor? Motor { get; init; }
+    /// <summary>How far one part slides along the other, for a piston that does not turn.</summary>
+    internal (float From, float To) Slide { get; init; }
     internal uint[] VectorPadding { get; init; } = [];
 }
 
@@ -44,6 +46,7 @@ internal sealed partial class FalloutNifFile
     private FalloutNifRagdollConstraint ReadRagdollDeclaration(FalloutNifBlock block, ref NifCursor cursor)
     {
         var header = ReadConstraintHeader(block, ref cursor);
+        if (header.WrappedType == 6) return ReadSlidingDeclaration(block, header, ref cursor);
         if (header.WrappedType is not (2 or 7))
             throw new NotSupportedException($"NIF constraint {block.Index} wrapped type {header.WrappedType} has no joint descriptor owner.");
         var padding = new uint[8];
@@ -63,12 +66,47 @@ internal sealed partial class FalloutNifFile
         var friction = cursor.ReadFiniteSingle("joint friction");
         var motor = ReadConstraintMotor(ref cursor);
         var strength = block.TypeName == "bhkMalleableConstraint" ? cursor.ReadFiniteSingle("malleable strength") : 1;
+        ReadBreaking(block, ref cursor);
         if (cone is < 0 or > MathF.PI || planeMin < -MathF.PI || planeMax > MathF.PI || planeMin > planeMax ||
             twistMin < -MathF.PI || twistMax > MathF.PI || twistMin > twistMax || friction < 0 || strength is < 0 or > 1)
             throw new InvalidDataException("Ragdoll joint limits are invalid.");
         return new(header, twistA, planeA, motorA, pivotA, twistB, planeB, motorB, pivotB,
             cone, planeMin, planeMax, twistMin, twistMax, friction, strength)
         { Motor = motor, VectorPadding = padding };
+    }
+
+    // A piston: the first axis is the way it slides, the other two hold it straight.
+    private FalloutNifRagdollConstraint ReadSlidingDeclaration(FalloutNifBlock block, ref NifCursor cursor) =>
+        ReadSlidingDeclaration(block, ReadConstraintHeader(block, ref cursor), ref cursor);
+
+    // The strain a joint gives way at, and whether it is gone then. Nothing here strains one that far yet, so it holds.
+    private static void ReadBreaking(FalloutNifBlock block, ref NifCursor cursor)
+    {
+        if (block.TypeName != "bhkBreakableConstraint") return;
+        if (cursor.ReadFiniteSingle("breaking strain") < 0) throw new InvalidDataException("Breakable joint has a negative strain.");
+        _ = cursor.ReadBoolean("removed when broken");
+    }
+
+    private FalloutNifRagdollConstraint ReadSlidingDeclaration(FalloutNifBlock block, FalloutNifConstraintHeader header, ref NifCursor cursor)
+    {
+        var padding = new uint[8];
+        var slideA = ReadJointVector(ref cursor, "slide A", padding, 0);
+        var turnA = ReadJointVector(ref cursor, "turn A", padding, 1);
+        var planeA = ReadJointVector(ref cursor, "plane A", padding, 2);
+        var pivotA = ReadJointVector(ref cursor, "pivot A", padding, 3);
+        var slideB = ReadJointVector(ref cursor, "slide B", padding, 4);
+        var turnB = ReadJointVector(ref cursor, "turn B", padding, 5);
+        var planeB = ReadJointVector(ref cursor, "plane B", padding, 6);
+        var pivotB = ReadJointVector(ref cursor, "pivot B", padding, 7);
+        var from = cursor.ReadFiniteSingle("slide minimum");
+        var to = cursor.ReadFiniteSingle("slide maximum");
+        var friction = cursor.ReadFiniteSingle("slide friction");
+        var motor = ReadConstraintMotor(ref cursor);
+        if (block.TypeName == "bhkMalleableConstraint") _ = cursor.ReadFiniteSingle("malleable strength");
+        ReadBreaking(block, ref cursor);
+        if (from > to || friction < 0) throw new InvalidDataException("Sliding joint limits are invalid.");
+        return new(header, slideA, turnA, planeA, pivotA, slideB, turnB, planeB, pivotB, 0, 0, 0, 0, 0, friction, 1)
+        { Motor = motor, VectorPadding = padding, Slide = (from, to) };
     }
 
     private FalloutNifHingeConstraint ReadHingeDeclaration(FalloutNifBlock block, ref NifCursor cursor)
@@ -92,7 +130,7 @@ internal sealed partial class FalloutNifFile
         { VectorPadding = padding };
     }
 
-    private static FalloutNifVector3 ReadJointVector(ref NifCursor cursor, string name, uint[] padding, int ordinal)
+    private static FalloutNifVector3 ReadJointVector(ref NifCursor cursor, in NifLabel name, uint[] padding, int ordinal)
     {
         var result = new FalloutNifVector3(cursor.ReadFiniteSingle(name + " X"),
             cursor.ReadFiniteSingle(name + " Y"), cursor.ReadFiniteSingle(name + " Z"));
@@ -134,7 +172,9 @@ internal sealed partial class FalloutNifFile
     private static void ValidateHingeAxes(FalloutNifVector3 axis, FalloutNifVector3 perpendicular1, FalloutNifVector3 perpendicular2)
     {
         static System.Numerics.Vector3 Convert(FalloutNifVector3 value) => new(value.X, value.Y, value.Z);
-        var a = Convert(axis); var p = Convert(perpendicular1); var q = Convert(perpendicular2);
+        var a = Convert(axis);
+        var p = Convert(perpendicular1);
+        var q = Convert(perpendicular2);
         const float tolerance = .001f;
         if (MathF.Abs(a.LengthSquared() - 1) > tolerance || MathF.Abs(p.LengthSquared() - 1) > tolerance ||
             MathF.Abs(q.LengthSquared() - 1) > tolerance || MathF.Abs(System.Numerics.Vector3.Dot(a, p)) > tolerance ||

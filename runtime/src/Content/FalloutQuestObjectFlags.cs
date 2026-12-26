@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 
 namespace OpenNV.Runtime.Content;
 
@@ -74,16 +73,15 @@ internal sealed class FalloutQuestObjectFlags(FalloutPluginStack records)
         if (_source.TryGetValue(record.FormKey, out var value)) return value;
         RequireMutableType(record.Signature);
         value = new(record.FormKey, record.Signature, record.Flags,
-            Convert.ToHexString(SHA256.HashData(record.ReadData())), (record.Flags & QuestObjectMask) != 0);
+            record.ReadDataHash(), (record.Flags & QuestObjectMask) != 0);
         _source.Add(record.FormKey, value);
         return value;
     }
 
     private static void RequireMutableType(string type)
     {
-        if (type is "TACT" or "NPC_" or "CREA")
-            throw new NotSupportedException("Actor quest-object changes require their process-priority and cleanup owners.");
-        if (type is not ("ARMO" or "BOOK" or "MISC" or "WEAP" or "AMMO" or "KEYM" or "ALCH" or "IMOD"))
+        // For people the mark only says that their bodies are to be kept, and none is ever cleared away here.
+        if (type is not ("TACT" or "NPC_" or "CREA" or "ARMO" or "BOOK" or "MISC" or "WEAP" or "AMMO" or "KEYM" or "ALCH" or "IMOD"))
             throw new NotSupportedException($"Quest-object mutation for {type} has no source type contract.");
     }
 }

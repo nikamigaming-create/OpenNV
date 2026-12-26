@@ -1,15 +1,16 @@
 namespace OpenNV.Runtime.Content;
 
-internal sealed record FalloutQuestScriptClockSnapshot(float Remaining, float Elapsed, long Invocations)
+internal sealed record FalloutQuestScriptClockSnapshot(float Remaining, float Elapsed, long Invocations, float? Delay = null)
 {
     internal bool HasSameBits(FalloutQuestScriptClockSnapshot other) =>
         BitConverter.SingleToInt32Bits(Remaining) == BitConverter.SingleToInt32Bits(other.Remaining) &&
         BitConverter.SingleToInt32Bits(Elapsed) == BitConverter.SingleToInt32Bits(other.Elapsed) &&
-        Invocations == other.Invocations;
+        Invocations == other.Invocations && Delay == other.Delay;
 
     internal void Validate()
     {
-        if (!float.IsFinite(Remaining) || !float.IsFinite(Elapsed) || Elapsed < 0 || Invocations < 0)
+        if (!float.IsFinite(Remaining) || !float.IsFinite(Elapsed) || Elapsed < 0 || Invocations < 0 ||
+            Delay is { } delay && (!float.IsFinite(delay) || delay < 0))
             throw new InvalidDataException("Saved quest script clock is invalid.");
     }
 }
@@ -20,7 +21,9 @@ internal sealed record FalloutQuestScriptClockSnapshot(float Remaining, float El
 internal sealed class FalloutQuestScriptClock
 {
     private readonly float _defaultDelay;
-    internal float Interval { get; }
+    private readonly float _authored;
+    private float? _delay;
+    internal float Interval => _defaultDelay <= 0 ? 0 : _delay switch { null => _authored, > 0 => _delay.Value, _ => _defaultDelay };
     internal float Remaining { get; private set; }
     internal float Elapsed { get; private set; }
     internal long Invocations { get; private set; }
@@ -31,8 +34,16 @@ internal sealed class FalloutQuestScriptClock
             !float.IsFinite(initialPhase) || initialPhase < 0)
             throw new InvalidDataException("Quest script clock input is invalid.");
         _defaultDelay = defaultDelay;
-        Interval = defaultDelay <= 0 ? 0 : authoredDelay is > 0 ? authoredDelay.Value : defaultDelay;
+        _authored = authoredDelay is > 0 ? authoredDelay.Value : defaultDelay;
         Remaining = initialPhase;
+    }
+
+    /// <summary>A script's own word on how often its quest thinks. Zero gives it back to the game's usual pace.</summary>
+    internal void SetDelay(float seconds)
+    {
+        if (!float.IsFinite(seconds) || seconds < 0) throw new InvalidDataException("Quest delay is not a time.");
+        _delay = seconds;
+        if (Remaining > Interval) Remaining = Interval;
     }
 
     internal bool Advance(float seconds)
@@ -65,18 +76,19 @@ internal sealed class FalloutQuestScriptClock
         Invocations = invocations;
     }
 
-    internal FalloutQuestScriptClockSnapshot Capture() => new(Remaining, Elapsed, Invocations);
+    internal FalloutQuestScriptClockSnapshot Capture() => new(Remaining, Elapsed, Invocations, _delay);
 
     internal void Validate(FalloutQuestScriptClockSnapshot snapshot)
     {
         snapshot.Validate();
-        if (snapshot.Invocations > 0 && snapshot.Remaining > Interval)
+        if (snapshot.Invocations > 0 && snapshot.Delay is null && snapshot.Remaining > (_defaultDelay <= 0 ? 0 : _authored))
             throw new InvalidDataException("Saved recurrence exceeds its source interval.");
     }
 
     internal void Restore(FalloutQuestScriptClockSnapshot snapshot)
     {
         Validate(snapshot);
+        _delay = snapshot.Delay;
         Remaining = snapshot.Remaining;
         Elapsed = snapshot.Elapsed;
         Invocations = snapshot.Invocations;

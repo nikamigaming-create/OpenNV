@@ -17,8 +17,12 @@ internal sealed partial class NativeLockpickMenu : Control
     private readonly Action<Exception> _failed;
     private bool _retired;
     internal float MouseScale { get; set; } = 1;
+    /// <summary>With a headset the pick follows where the hand points, and the trigger turns the lock.</summary>
+    internal bool Pointed { get; init; }
+    private bool _held;
     private float _mouseDelta;
     private readonly Label _status;
+    private readonly Label _help;
     private Viewport? _viewport;
     private readonly NativeOwnedLockpickModels? _models;
 
@@ -31,7 +35,8 @@ internal sealed partial class NativeLockpickMenu : Control
         var uiWidth = display.X > display.Y ? display.X / display.Y * 960 : 1280;
         var scale = uiWidth / display.X;
         var tiles = new NativeOwnedMenuTree(root) { Screen = new(uiWidth, display.Y * scale) };
-        var meter = Tile("LPM_DetectMeter"); var arrow = Tile("LPM_DetectArrow");
+        var meter = Tile("LPM_DetectMeter");
+        var arrow = Tile("LPM_DetectArrow");
         if ((int?)meter.Element("id") != 14 || (int?)arrow.Element("id") != 15 ||
             (int?)Tile("LPM_DetectArea").Element("id") != 13)
             throw new NotSupportedException("The winning lockpick input tile identities differ from the admitted owner.");
@@ -43,39 +48,52 @@ internal sealed partial class NativeLockpickMenu : Control
     {
         try
         {
-            _session = session; _closed = closed; _failed = failed;
+            _session = session;
+            _closed = closed;
+            _failed = failed;
             ProcessMode = ProcessModeEnum.Always;
             SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
             var background = new ColorRect { Color = new(0, 0, 0, .95f), MouseFilter = MouseFilterEnum.Stop };
-            background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); AddChild(background);
+            background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            AddChild(background);
+            background.GuiInput += input =>
+            {
+                if (Pointed && input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) _held = true;
+            };
             _models = models;
             if (models is not null)
             {
-                AddChild(models); models.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+                AddChild(models);
+                models.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
                 models.Publish(session.Position, session.Width, session.CylinderAngle);
             }
             var panel = new VBoxContainer { Position = new(80, 80), Size = new(640, 240) };
             AddChild(panel);
             panel.AddChild(new Label { Text = $"Pick lock — Force chance {session.Chance}%" });
-            panel.AddChild(new Label
-            {
-                Text = session.ManualReady ?
-                "Move the mouse to position the pick. Hold a movement control to turn.\nF forces the lock; E / Escape exits." :
-                "Manual picking is not available in this session.\nA failed force attempt breaks the lock."
-            });
-            _status = new Label(); panel.AddChild(_status);
+            panel.AddChild(_help = new Label());
+            _status = new Label();
+            panel.AddChild(_status);
             var force = new Button { Text = "Force [F]" };
             var cancel = new Button { Text = "Exit [E / Esc]" };
-            panel.AddChild(force); panel.AddChild(cancel);
-            force.Pressed += Force; cancel.Pressed += Cancel;
+            panel.AddChild(force);
+            panel.AddChild(cancel);
+            force.Pressed += Force;
+            cancel.Pressed += Cancel;
         }
-        catch { Free(); throw; }
+        catch
+        {
+            Free();
+            throw;
+        }
     }
 
     private void Force()
     {
         if (_retired || _session.Turning || _session.ManualPhase is 3 or 4) return;
-        try { if (!_session.Force()) Retire(false); }
+        try
+        {
+            if (!_session.Force()) Retire(false);
+        }
         catch (Exception error)
         {
             try { Retire(false); }
@@ -83,17 +101,27 @@ internal sealed partial class NativeLockpickMenu : Control
         }
     }
 
-    private void Cancel() { _session.Cancel(); Retire(false); }
+    private void Cancel()
+    {
+        _session.Cancel();
+        Retire(false);
+    }
 
     public override void _Ready()
     {
+        _help.Text = !_session.ManualReady ? "Manual picking is not available in this session.\nA failed force attempt breaks the lock." :
+            Pointed ? "Point left or right to position the pick. Hold the trigger to turn." :
+            "Move the mouse to position the pick. Hold a movement control to turn.\nF forces the lock; E / Escape exits.";
         _viewport = GetViewport();
         _viewport.SizeChanged += Cancel;
     }
 
     public override void _ExitTree()
     {
-        try { if (_viewport is not null && GodotObject.IsInstanceValid(_viewport)) _viewport.SizeChanged -= Cancel; }
+        try
+        {
+            if (_viewport is not null && GodotObject.IsInstanceValid(_viewport)) _viewport.SizeChanged -= Cancel;
+        }
         finally { Cancel(); }
     }
 
@@ -104,7 +132,7 @@ internal sealed partial class NativeLockpickMenu : Control
         {
             if (_session.ManualReady)
             {
-                var pressure = TurnActions.Any(action => Input.IsActionPressed(action));
+                var pressure = _held || TurnActions.Any(action => Input.IsActionPressed(action));
                 _session.AdvanceManual(FalloutSourceMilliseconds.Read(), _mouseDelta * MouseScale, pressure);
                 _mouseDelta = 0;
                 _models?.Publish(_session.Position, _session.Width, _session.CylinderAngle);
@@ -127,8 +155,11 @@ internal sealed partial class NativeLockpickMenu : Control
 
     public override void _Input(InputEvent @event)
     {
-        if (!_retired && @event is InputEventMouseMotion motion && _session.ManualReady)
-            _mouseDelta += motion.ScreenRelative.X;
+        if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false }) _held = false;
+        if (_retired || !_session.ManualReady || @event is not InputEventMouseMotion motion) return;
+        // A hand that points past the edge of the picture and comes back has not moved the pick by that much.
+        if (!Pointed) _mouseDelta += motion.ScreenRelative.X;
+        else if (motion.Position.X >= 0 && motion.Position.X - motion.Relative.X >= 0) _mouseDelta += motion.Relative.X;
     }
 
     private void Retire(bool success)
@@ -150,6 +181,6 @@ internal sealed partial class NativeLockpickMenu : Control
     public override void _Notification(int what)
     {
         if (what == NotificationPredelete) Cancel();
-        else if (what == NotificationApplicationFocusOut) Cancel();
+        else if (what == NotificationApplicationFocusOut && !Pointed) Cancel();
     }
 }

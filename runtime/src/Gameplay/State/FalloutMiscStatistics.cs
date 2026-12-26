@@ -35,6 +35,11 @@ internal sealed class FalloutMiscStatistics
             $"Saved miscellaneous statistic {index} has no authoritative count.");
     }
 
+    internal int? TryRead(int index)
+    {
+        RequireIndex(index);
+        return Error is null ? _values[index] : null;
+    }
     internal void RequireIncrement(int index)
     {
         RequireIndex(index);
@@ -44,14 +49,24 @@ internal sealed class FalloutMiscStatistics
             throw new NotSupportedException($"Saved miscellaneous statistic {index} has no authoritative count.");
     }
 
-    internal void Increment(int index)
+    /// <summary>Counts something where a count is kept, and says whether it was.</summary>
+    internal bool TryIncrement(int index, int amount = 1)
+    {
+        RequireIndex(index);
+        if (Error is not null || _values[index] is null) return false;
+        Increment(index, amount);
+        return true;
+    }
+
+    internal void Increment(int index, int amount = 1)
     {
         RequireIncrement(index);
-        var next = unchecked(Read(index) + 1);
+        if (amount < 1) throw new ArgumentOutOfRangeException(nameof(amount));
+        var next = unchecked(Read(index) + amount);
         var wasPublishing = _publishing;
         _publishing = true;
         _values[index] = next;
-        try { _changed(index, 1); }
+        try { _changed(index, amount); }
         catch (Exception error)
         {
             // Neither undo the published count nor repeat an uncertain callback.

@@ -69,8 +69,10 @@ public partial class NativeRenderedMenuAudit
             actor = RuntimeNativeNpc.Create(appearance, content, units, Material);
             actor.BindSourceBehavior(records, selection);
             view.AddChild(actor);
-            actor.SetProcess(false); actor.SetPhysicsProcess(false);
-            actor.PlayIdle(records, idleId); actor._Process(.125);
+            actor.SetProcess(false);
+            actor.SetPhysicsProcess(false);
+            actor.PlayIdle(records, idleId);
+            actor._Process(.125);
             if (actor.AnimationError is not null) throw new InvalidDataException(actor.AnimationError);
             var skeleton = actor.Skeleton;
             var phase = JsonSerializer.SerializeToElement(actor.AnimationState).GetProperty("sourceSeconds").GetSingle();
@@ -80,7 +82,8 @@ public partial class NativeRenderedMenuAudit
             var head = skeleton.Node.GlobalTransform * skeleton.Node.GetBoneGlobalPose(skeleton.BoneIndex("Bip01 Head"));
             var center = head.Origin + Vector3.Down * height * .18f;
             var camera = new Camera3D { Position = center + Vector3.Back * height, Fov = 35, Current = true };
-            view.AddChild(camera); camera.LookAt(center);
+            view.AddChild(camera);
+            camera.LookAt(center);
             var original = await Pixels();
             if (matchFace) world.MatchFaceGeometry(reference.FormKey, records.RuntimeFormKey(0x14), 50);
             else if (!world.MatchRace(reference.FormKey, records.RuntimeFormKey(0x14)))
@@ -113,7 +116,8 @@ public partial class NativeRenderedMenuAudit
                 var ageTierPixels = await Pixels();
                 if (!changed.SequenceEqual(ageTierPixels))
                     throw new InvalidDataException("A changed race-family request changed pixels when the age tier resolved to the current race.");
-                var parts = actor.Parts.ToArray(); var state = actor.AnimationState;
+                var parts = actor.Parts.ToArray();
+                var state = actor.AnimationState;
                 player = player with { Race = expected };
                 if (world.MatchRace(reference.FormKey, records.RuntimeFormKey(0x14)) ||
                     actor.SynchronizeAppearance(world, records, content, Material) || !parts.SequenceEqual(actor.Parts) ||
@@ -122,14 +126,19 @@ public partial class NativeRenderedMenuAudit
             }
             var saved = JsonSerializer.Deserialize<FalloutActorOverrides[]>(JsonSerializer.Serialize(world.CaptureActorOverrides()))!;
             using var cold = new FalloutReferenceWorld(records);
-            cold.Restore(world.Capture()); cold.RestoreActorOverrides(saved);
-            actor.Free(); actor = null;
+            cold.Restore(world.Capture());
+            cold.RestoreActorOverrides(saved);
+            actor.Free();
+            actor = null;
             var coldAppearance = FalloutNpcAppearanceResolver.Resolve(records, placed.Base, placed.FormKey, armor,
                 cold.ActorAppearanceOverride(reference.FormKey), cold.Get(reference.FormKey).Templates);
             actor = RuntimeNativeNpc.Create(coldAppearance, content, units, Material);
             actor.BindSourceBehavior(records, cold.Get(reference.FormKey).Templates);
-            view.AddChild(actor); actor.SetProcess(false); actor.SetPhysicsProcess(false);
-            actor.PlayIdle(records, idleId); actor._Process(.125);
+            view.AddChild(actor);
+            actor.SetProcess(false);
+            actor.SetPhysicsProcess(false);
+            actor.PlayIdle(records, idleId);
+            actor._Process(.125);
             var coldPixels = await Pixels();
             if (!changed.SequenceEqual(coldPixels)) throw new InvalidDataException("Cold race body did not restore identical owned pixels.");
             // Restore the original base snapshot. Existing resident and warm
@@ -156,6 +165,11 @@ public partial class NativeRenderedMenuAudit
                 return data;
             }
         }
-        finally { if (view is null) actor?.Free(); view?.Free(); RuntimeLiveContentSource.Clear(); }
+        finally
+        {
+            if (view is null) actor?.Free();
+            view?.Free();
+            RuntimeLiveContentSource.Clear();
+        }
     }
 }

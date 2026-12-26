@@ -34,7 +34,8 @@ internal static class ActorInventoryConditionContracts
             "An actual absent item acquired an invented count.");
         foreach (var invalid in new[] { double.NaN, -1, 1.5, (double)int.MaxValue + 1 })
         {
-            value = invalid; Reject(() => FalloutActorInventoryConditions.ItemCount(condition, caller, Count));
+            value = invalid;
+            Reject(() => FalloutActorInventoryConditions.ItemCount(condition, caller, Count));
         }
         Reject(() => FalloutActorInventoryConditions.ItemCount(condition, caller, null));
         Reject(() => FalloutActorInventoryConditions.ItemCount(condition with { RunOn = 3 }, caller, Count));
@@ -43,7 +44,9 @@ internal static class ActorInventoryConditionContracts
     }
 
     private static void Require(bool value, string message)
-    { if (!value) throw new InvalidDataException(message); }
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
 
     private static void Reject(Action action)
     {

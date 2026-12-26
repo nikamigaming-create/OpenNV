@@ -8,9 +8,13 @@ internal static class ClassicMapLocalsProbe
     {
         var map = new byte[0xec + 20];
         void Word(int offset, int value) => BinaryPrimitives.WriteInt32BigEndian(map.AsSpan(offset), value);
-        Word(48, 2); Word(32, 3);
-        Word(0xec, 91); Word(0xf0, 92);
-        Word(0xf4, 17); Word(0xf8, -8); Word(0xfc, 36);
+        Word(48, 2);
+        Word(32, 3);
+        Word(0xec, 91);
+        Word(0xf0, 92);
+        Word(0xf4, 17);
+        Word(0xf8, -8);
+        Word(0xfc, 36);
         var sourceBytes = map.ToArray();
         var allocated = ClassicMapScriptLocals.Read(map, 1, 2);
         if (allocated.Count != 2 || allocated[0] != -8 || allocated[1] != 36)
@@ -21,8 +25,12 @@ internal static class ClassicMapLocalsProbe
             Reject(() => ClassicMapScriptLocals.Read(map, offset, count));
         Reject(() => ClassicMapScriptLocals.Read(map[..0xfc], 0, 1));
         Reject(() => ClassicMapScriptLocals.Read(map[..32], -1, 3));
-        Word(32, -1); Reject(() => ClassicMapScriptLocals.Read(map, -1, 3)); Word(32, 3);
-        Word(48, int.MaxValue); Reject(() => ClassicMapScriptLocals.Read(map, -1, 3)); Word(48, 2);
+        Word(32, -1);
+        Reject(() => ClassicMapScriptLocals.Read(map, -1, 3));
+        Word(32, 3);
+        Word(48, int.MaxValue);
+        Reject(() => ClassicMapScriptLocals.Read(map, -1, 3));
+        Word(48, 2);
         var state = new ClassicIntProcedureState(new Dictionary<int, int> { [0] = -1 }, new Dictionary<int, int>(),
             lazy, new Dictionary<int, int>(), new Dictionary<int, int>(), [], null);
         var program = Program();
@@ -34,7 +42,11 @@ internal static class ClassicMapLocalsProbe
         var cold = JsonSerializer.Deserialize<ClassicIntProcedureState>(JsonSerializer.Serialize(first.State))!;
         if (Execute(cold).State.ProgramVariables[0] != 73 || Execute(state).State.ProgramVariables[0] != 0)
             throw new Exception("Local writes failed cold continuation or leaked into another script instance.");
-        try { _ = Execute(state, 7); throw new Exception("Local transaction exceeded its instruction budget."); }
+        try
+        {
+            _ = Execute(state, 7);
+            throw new Exception("Local transaction exceeded its instruction budget.");
+        }
         catch (InvalidOperationException) { }
         if (lazy.Count != 0 || !map.SequenceEqual(sourceBytes)) throw new Exception("Local projection or failed execution mutated source data.");
         Console.WriteLine("OPENNV_CLASSIC_MAP_LOCALS_PASS lazyZero=true allocatedOffset=true invalidRangesRejected=true isolated=true cold=true rollback=true");
@@ -42,7 +54,11 @@ internal static class ClassicMapLocalsProbe
 
     private static void Reject(Action action)
     {
-        try { action(); throw new Exception("Invalid MAP local extent was accepted."); }
+        try
+        {
+            action();
+            throw new Exception("Invalid MAP local extent was accepted.");
+        }
         catch (InvalidDataException) { }
     }
 
@@ -54,7 +70,8 @@ internal static class ClassicMapLocalsProbe
         var code = source.Select(row =>
         {
             var instruction = new ClassicIntInstruction(offset, row.Opcode, row.Operand);
-            offset += row.Operand is null ? 2 : 6; return instruction;
+            offset += row.Operand is null ? 2 : 6;
+            return instruction;
         }).ToArray();
         var procedure = new ClassicIntProcedure("start", 0, null, code);
         return new("synthetic-map-locals", [procedure], new Dictionary<string, ClassicIntProcedure> { ["start"] = procedure },

@@ -16,7 +16,8 @@ internal sealed record Fallout1NativeMap(
     int TotalObjects,
     Fallout1NativePlacedObject? FirstObject)
 {
-    internal int MapIndex { get; init; }
+    /// <summary>The number scripts know the map by. The campaign's own map table overrules what the file says, which is often stale.</summary>
+    internal int MapIndex { get; set; }
     internal int MapScriptIndex { get; init; }
     internal int FirstObjectOffset => RequireFirstObject().SourceOffset;
     internal int FirstObjectPid => RequireFirstObject().Pid;
@@ -148,7 +149,8 @@ internal static class Fallout1NativeMapReader
         Fallout1NativePlacedObject? firstObject = null;
         for (var elevation = 0; elevation <= MaximumElevation; elevation++)
         {
-            var count = ReadInt32(data, offset); offset += sizeof(int);
+            var count = ReadInt32(data, offset);
+            offset += sizeof(int);
             if (count < 0 || count > totalObjects)
                 throw new InvalidDataException("Classic MAP elevation object count is invalid.");
             if (count == 0) continue;
@@ -340,7 +342,11 @@ internal static class Fallout1NativePrototypeReader
 
 internal static class Fallout1NativeLists
 {
-    internal static IReadOnlyList<string> Read(byte[] bytes)
+    // Sources hand out one array per list, and every placed object looks something up in it.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<byte[], IReadOnlyList<string>> Known = [];
+    internal static IReadOnlyList<string> Read(byte[] bytes) => Known.GetValue(bytes, Parse);
+
+    private static IReadOnlyList<string> Parse(byte[] bytes)
     {
         if (bytes.Any(value => value > 0x7f))
             throw new NotSupportedException("Fallout 1 list filenames outside ASCII are not admitted.");

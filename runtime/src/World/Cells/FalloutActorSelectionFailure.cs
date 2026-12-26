@@ -17,22 +17,22 @@ internal sealed record FalloutActorSelectionFailure(FalloutFormKey Candidate, st
                 !float.IsFinite(time.Hour) || time.Hour is < 0 or >= 24))
             throw new InvalidDataException("Saved failed AI selection is invalid.");
         FalloutActorFurnitureContinuation.ValidatePose(Pose);
-        Retirement.Validate(); Blink?.Validate();
+        Retirement.Validate();
+        Blink?.Validate();
     }
 
     internal void Validate(FalloutPluginStack records, FalloutReferenceInstance actor)
     {
         Validate();
-        if (records.GetEffective(actor.Base).Signature != "NPC_" || actor.PackageAssignment is not null ||
+        if (records.GetEffective(actor.Base).Signature != "NPC_" || actor.CurrentAssignment is not null ||
             actor.PackageBindingFailure is not null || actor.FurnitureContinuation is not null)
-            throw new InvalidDataException("Failed selection has an active or conflicting procedure owner.");
+            throw new InvalidDataException($"Failed selection {Candidate} on {actor.Reference} has an active or conflicting procedure owner.");
         var package = records.GetEffective(Candidate);
         if (package.Signature != "PACK" || FalloutActorFurnitureContinuation.RecordHash(package) != Sha256 ||
             Condition >= FalloutCondition.Read(package).Count)
             throw new InvalidDataException("Saved failed predicate differs from its winning source.");
         var owner = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(actor.Base), 32, actor.Templates);
-        if (!owner.ReadSubrecords().Where(field => field.Signature == "PKID").Any(field => field.Data.Length == 4 &&
-            owner.Plugin.AdjustFormId(System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span)) == Candidate))
+        if (!actor.HasPackage(owner, Candidate))
             throw new InvalidDataException("Failed predicate is absent from the actor's source package priority list.");
         Retirement.Validate(records);
         if (Blink is not null && Blink.Settings != FalloutFaceBlinkSettings.Read(records))

@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
@@ -17,29 +18,43 @@ internal sealed partial class ClassicInventoryModels : Control
 
     internal void Configure(ClassicOwnedFont font)
     {
-        Name = "ClassicInventory3DModels"; _font = font;
-        MouseFilter = MouseFilterEnum.Ignore; TextureFilter = TextureFilterEnum.Linear;
+        Name = "ClassicInventory3DModels";
+        _font = font;
+        MouseFilter = MouseFilterEnum.Ignore;
+        TextureFilter = TextureFilterEnum.Linear;
         ProcessMode = ProcessModeEnum.Always;
     }
 
     internal void Display(IReadOnlyList<ClassicInventoryModelSlot> slots, bool enabled, float uiScale)
     {
-        _slots = slots; Visible = enabled;
+        _slots = slots;
+        Visible = enabled;
         var desired = slots.Select(slot => slot.Key).ToHashSet(StringComparer.Ordinal);
         foreach (var (key, render) in _renders.ToArray())
-            if (!desired.Contains(key)) { render.View?.QueueFree(); _renders.Remove(key); }
+            if (!desired.Contains(key))
+            {
+                render.View?.QueueFree();
+                _renders.Remove(key);
+            }
         if (enabled)
         {
             foreach (var group in slots.GroupBy(slot => slot.Key))
             {
                 var slot = group.First();
                 if (!_renders.TryGetValue(slot.Key, out var render))
-                { render = Create(slot); _renders.Add(slot.Key, render); }
+                {
+                    render = Create(slot);
+                    _renders.Add(slot.Key, render);
+                }
                 if (render.View is not { } view) continue;
                 var bounds = group.MaxBy(row => row.Bounds.Size.X * row.Bounds.Size.Y)!.Bounds.Size;
                 var size = new Vector2I(Math.Clamp((int)Math.Ceiling(bounds.X * uiScale * 2), 64, 1024),
                     Math.Clamp((int)Math.Ceiling(bounds.Y * uiScale * 2), 64, 1024));
-                if (view.Size != size) { view.Size = size; Frame(render); }
+                if (view.Size != size)
+                {
+                    view.Size = size;
+                    Frame(render);
+                }
                 var live = render.Model is ClassicPlayerBody || render.Model!.HasMeta("live_item_model") && render.Model.GetMeta("live_item_model").AsBool();
                 view.RenderTargetUpdateMode = live ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Once;
             }
@@ -70,10 +85,11 @@ internal sealed partial class ClassicInventoryModels : Control
                 Msaa3D = Viewport.Msaa.Msaa4X,
                 RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled,
             };
-            AddChild(view); view.AddChild(model);
+            AddChild(view);
+            view.AddChild(model);
             view.AddChild(new WorldEnvironment
             {
-                Environment = new Godot.Environment
+                Environment = NativeHold.Keep(new Godot.Environment
                 {
                     BackgroundMode = Godot.Environment.BGMode.Color,
                     BackgroundColor = Colors.Transparent,
@@ -81,7 +97,7 @@ internal sealed partial class ClassicInventoryModels : Control
                     AmbientLightColor = new Color(0.82f, 0.86f, 0.91f),
                     AmbientLightEnergy = 0.3f,
                     TonemapMode = Godot.Environment.ToneMapper.Filmic,
-                }
+                })
             });
             view.AddChild(new DirectionalLight3D
             {
@@ -105,7 +121,8 @@ internal sealed partial class ClassicInventoryModels : Control
             };
             view.AddChild(camera);
             if (model is ClassicPlayerBody body) body.Publish(false, 0, Vector3.Forward);
-            var result = new Render(view, model, camera, null); Frame(result);
+            var result = new Render(view, model, camera, null);
+            Frame(result);
             GD.Print($"OPENNV_CLASSIC_INVENTORY_MODEL key={slot.Key} name={slot.Name}");
             return result;
         }

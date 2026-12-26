@@ -1,0 +1,67 @@
+{
+ "Schema": "opennv-shared/creatures.models/v1.0",
+ "Models": [
+  {
+   "Model": "models/creatures/jaw_robot.glb",
+   "Nodes": [
+    {
+     "Name": "head",
+     "HasMesh": false,
+     "Parent": "body",
+     "IsBone": true
+    },
+    {
+     "Name": "gun",
+     "HasMesh": false,
+     "Parent": "neck",
+     "IsBone": true
+    },
+    {
+     "Name": "neck",
+     "HasMesh": false,
+     "Parent": "body",
+     "IsBone": true
+    },
+    {
+     "Name": "body",
+     "HasMesh": false,
+     "Parent": "jaw_robot_bones",
+     "IsBone": true
+    },
+    {
+     "Name": "jaw_robot",
+     "HasMesh": true,
+     "Parent": "jaw_robot_bones",
+     "IsBone": false
+    },
+    {
+     "Name": "jaw_robot_bones",
+     "HasMesh": false,
+     "IsBone": false
+    }
+   ],
+   "Clips": [
+    {
+     "Name": "idle",
+     "Seconds": 3.0416667
+    },
+    {
+     "Name": "walk",
+     "Seconds": 1.0416666
+    },
+    {
+     "Name": "attack",
+     "Seconds": 0.7916667
+    },
+    {
+     "Name": "hit",
+     "Seconds": 0.625
+    },
+    {
+     "Name": "death",
+     "Seconds": 1.0416666
+    }
+   ]
+  }
+ ]
+}

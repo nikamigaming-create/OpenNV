@@ -16,7 +16,7 @@ internal static class FalloutContentWorkers
         // Environment.ProcessorCount respects process affinity/CPU quotas.
         // Leave most scheduler capacity to latency-sensitive engine work. A
         // memory-constrained process also admits fewer simultaneous decodes.
-        var memoryLimit = availableMemoryBytes is > 0 and < 8L * 1024 * 1024 * 1024 ? 2 : 4;
+        var memoryLimit = availableMemoryBytes switch { > 0 and < 8L * 1024 * 1024 * 1024 => 2, > 0 and < 20L * 1024 * 1024 * 1024 => 4, _ => 8 };
         return Math.Clamp(availableProcessors / 4, 1, memoryLimit);
     }
 

@@ -1,0 +1,158 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/export/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/export/v1.0"
+  },
+  "Game": {
+   "type": "string"
+  },
+  "Exporter": {
+   "type": "integer"
+  },
+  "SourceRevision": {
+   "type": "string"
+  },
+  "Modules": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Name": {
+      "type": "string"
+     },
+     "Version": {
+      "type": "integer"
+     },
+     "Parts": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "Name": {
+         "type": "string"
+        },
+        "Files": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "Path": {
+            "type": "string"
+           },
+           "Bytes": {
+            "type": "integer"
+           },
+           "Sha256": {
+            "type": "string"
+           },
+           "Origin": {
+            "enum": [
+             "authored",
+             "local"
+            ]
+           },
+           "Schema": {
+            "type": [
+             "string",
+             "null"
+            ],
+            "default": null
+           }
+          },
+          "required": [
+           "Path",
+           "Bytes",
+           "Sha256",
+           "Origin"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "Models": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "MadeFrom": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "Store": {
+            "enum": [
+             "game",
+             "installation",
+             "stage",
+             "repository",
+             "overlay"
+            ]
+           },
+           "Path": {
+            "type": "string"
+           },
+           "Sha256": {
+            "type": [
+             "string",
+             "null"
+            ],
+            "default": null
+           }
+          },
+          "required": [
+           "Store",
+           "Path"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "Unsupported": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "Name",
+        "Files",
+        "Models",
+        "MadeFrom",
+        "Unsupported"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "Missing": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "Name",
+     "Version",
+     "Parts",
+     "Missing"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Models": {
+   "type": "array",
+   "items": {
+    "$ref": "#/properties/Modules/items/properties/Parts/items/properties/Files/items"
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "Game",
+  "Exporter",
+  "SourceRevision",
+  "Modules",
+  "Models"
+ ],
+ "additionalProperties": false
+}

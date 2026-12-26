@@ -19,7 +19,9 @@ internal static class FalloutActorStoppedPose
         if (snapshot.Injury?.Dead != true && snapshot.Engagement is { } engagement &&
             (engagement.Action != "idle" || engagement.StartPending || engagement.Animation is null ||
                 engagement.Position is null || engagement.Rotation is null))
-            throw new InvalidDataException("Stopped living AI requires a captured stationary combat idle.");
+            throw new InvalidDataException($"Stopped living AI requires a captured stationary combat idle. Actor={snapshot.Reference} " +
+                $"action={engagement.Action} pending={engagement.StartPending} animation={engagement.Animation is not null} " +
+                $"position={engagement.Position is not null} rotation={engagement.Rotation is not null}.");
     }
 
     internal static void ValidateTarget(FalloutPluginStack records, FalloutReferenceSnapshot snapshot)

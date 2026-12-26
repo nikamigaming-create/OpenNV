@@ -32,52 +32,133 @@ internal static class WeaponFiringContracts
         Directory.CreateDirectory(directory);
         try
         {
-            var header = new byte[12]; Float(header, 0, 1.34f);
-            var weaponData = new byte[204]; UInt(weaponData, 0, 3); Float(weaponData, 4, 1); weaponData[14] = 2;
-            Float(weaponData, 28, 55); weaponData[12] = 0x40;
-            UInt(weaponData, 104, 41); Float(weaponData, 116, 1.5f); Float(weaponData, 124, .4f);
-            weaponData[41] = 32; weaponData[42] = 1; UInt(weaponData, 36, 3); Float(weaponData, 60, 1.25f);
-            var economics = new byte[15]; BinaryPrimitives.WriteInt32LittleEndian(economics.AsSpan(4), 100); economics[12] = 16; economics[14] = 5;
-            var projectile = new byte[84]; projectile[0] = 1; projectile[2] = 1; Float(projectile, 8, 200); Float(projectile, 12, 1000);
-            var overrideProjectile = (byte[])projectile.Clone(); Float(overrideProjectile, 12, 2400);
-            var ammo = new byte[20]; UInt(ammo, 4, 4); UInt(ammo, 12, 5); Float(ammo, 16, 100);
-            var explosionData = new byte[52]; Float(explosionData, 4, 14); Float(explosionData, 8, 160);
-            var explosiveProjectile = new byte[84]; explosiveProjectile[0] = 2; explosiveProjectile[2] = 1;
-            Float(explosiveProjectile, 8, 200); Float(explosiveProjectile, 12, 1000); UInt(explosiveProjectile, 36, 12);
-            var mineProjectile = new byte[84]; mineProjectile[0] = 0x66; mineProjectile[2] = 2;
-            Float(mineProjectile, 8, 400); Float(mineProjectile, 12, 10000); Float(mineProjectile, 28, 100);
-            Float(mineProjectile, 32, 3); UInt(mineProjectile, 36, 12);
-            var invalidMineProjectile = (byte[])mineProjectile.Clone(); Float(invalidMineProjectile, 28, -1);
-            var detonatesProjectile = (byte[])mineProjectile.Clone(); detonatesProjectile[0] = 0x62; detonatesProjectile[1] = 4;
-            var timedMineProjectile = (byte[])mineProjectile.Clone(); timedMineProjectile[0] = 0x06; timedMineProjectile[1] = 0x08;
-            Float(timedMineProjectile, 28, 0); Float(timedMineProjectile, 32, 15);
-            var beamProjectile = new byte[84]; beamProjectile[2] = 4; Float(beamProjectile, 8, 1500); Float(beamProjectile, 12, 1200);
+            var header = new byte[12];
+            Float(header, 0, 1.34f);
+            var weaponData = new byte[204];
+            UInt(weaponData, 0, 3);
+            Float(weaponData, 4, 1);
+            weaponData[14] = 2;
+            Float(weaponData, 28, 55);
+            weaponData[12] = 0x40;
+            UInt(weaponData, 104, 41);
+            Float(weaponData, 116, 1.5f);
+            Float(weaponData, 124, .4f);
+            weaponData[41] = 32;
+            weaponData[42] = 1;
+            UInt(weaponData, 36, 3);
+            Float(weaponData, 60, 1.25f);
+            var economics = new byte[15];
+            BinaryPrimitives.WriteInt32LittleEndian(economics.AsSpan(4), 100);
+            economics[12] = 16;
+            economics[14] = 5;
+            var projectile = new byte[84];
+            projectile[0] = 1;
+            projectile[2] = 1;
+            Float(projectile, 8, 200);
+            Float(projectile, 12, 1000);
+            var overrideProjectile = (byte[])projectile.Clone();
+            Float(overrideProjectile, 12, 2400);
+            var ammo = new byte[20];
+            UInt(ammo, 4, 4);
+            UInt(ammo, 12, 5);
+            Float(ammo, 16, 100);
+            var explosionData = new byte[52];
+            Float(explosionData, 4, 14);
+            Float(explosionData, 8, 160);
+            var explosiveProjectile = new byte[84];
+            explosiveProjectile[0] = 2;
+            explosiveProjectile[2] = 1;
+            Float(explosiveProjectile, 8, 200);
+            Float(explosiveProjectile, 12, 1000);
+            UInt(explosiveProjectile, 36, 12);
+            var mineProjectile = new byte[84];
+            mineProjectile[0] = 0x66;
+            mineProjectile[2] = 2;
+            Float(mineProjectile, 8, 400);
+            Float(mineProjectile, 12, 10000);
+            Float(mineProjectile, 28, 100);
+            Float(mineProjectile, 32, 3);
+            UInt(mineProjectile, 36, 12);
+            var invalidMineProjectile = (byte[])mineProjectile.Clone();
+            Float(invalidMineProjectile, 28, -1);
+            var detonatesProjectile = (byte[])mineProjectile.Clone();
+            detonatesProjectile[0] = 0x62;
+            detonatesProjectile[1] = 4;
+            var timedMineProjectile = (byte[])mineProjectile.Clone();
+            timedMineProjectile[0] = 0x06;
+            timedMineProjectile[1] = 0x08;
+            Float(timedMineProjectile, 28, 0);
+            Float(timedMineProjectile, 32, 15);
+            var beamProjectile = new byte[84];
+            beamProjectile[2] = 4;
+            Float(beamProjectile, 8, 1500);
+            Float(beamProjectile, 12, 1200);
             Float(beamProjectile, 48, .14f);
-            var alternateBeamProjectile = (byte[])beamProjectile.Clone(); alternateBeamProjectile[0] = 4;
-            var timedBeamProjectile = (byte[])alternateBeamProjectile.Clone(); Float(timedBeamProjectile, 28, 1);
-            var alternateFlightProjectile = new byte[84]; alternateFlightProjectile[0] = 0x8c; alternateFlightProjectile[1] = 0x02; alternateFlightProjectile[2] = 1;
-            Float(alternateFlightProjectile, 8, 200); Float(alternateFlightProjectile, 12, 1000);
-            var signedBounceProjectile = (byte[])alternateFlightProjectile.Clone(); Float(signedBounceProjectile, 80, -1.98179996f);
-            var nonfiniteBounceProjectile = (byte[])signedBounceProjectile.Clone(); Float(nonfiniteBounceProjectile, 80, float.NaN);
-            var explosiveBeamProjectile = (byte[])beamProjectile.Clone(); explosiveBeamProjectile[0] = 2; UInt(explosiveBeamProjectile, 36, 12);
-            var flameProjectile = new byte[84]; flameProjectile[0] = 0x8d; flameProjectile[2] = 8;
-            Float(flameProjectile, 8, 12000); Float(flameProjectile, 12, 640);
-            var missileFlameProjectile = (byte[])flameProjectile.Clone(); missileFlameProjectile[0] = 0x8c;
-            var flameWeapon = (byte[])weaponData.Clone(); UInt(flameWeapon, 0, 8); flameWeapon[41] = 86; UInt(flameWeapon, 36, 25);
-            var thrownWeapon = (byte[])weaponData.Clone(); UInt(thrownWeapon, 0, 13); thrownWeapon[41] = 114; UInt(thrownWeapon, 36, 13);
-            var mineWeapon = (byte[])weaponData.Clone(); UInt(mineWeapon, 0, 11); mineWeapon[41] = 102;
-            var lunchboxMine = (byte[])weaponData.Clone(); UInt(lunchboxMine, 0, 12); lunchboxMine[41] = 108;
-            var melee1hmWeapon = (byte[])weaponData.Clone(); UInt(melee1hmWeapon, 0, 1); Float(melee1hmWeapon, 8, 0.6f);
-            melee1hmWeapon[41] = 26; UInt(melee1hmWeapon, 36, 0); melee1hmWeapon[42] = 0;
-            var melee2hmWeapon = (byte[])weaponData.Clone(); UInt(melee2hmWeapon, 0, 2); Float(melee2hmWeapon, 8, 1.2f);
-            melee2hmWeapon[41] = 32; UInt(melee2hmWeapon, 36, 0); melee2hmWeapon[42] = 0;
-            var meleeEconomics = (byte[])economics.Clone(); BinaryPrimitives.WriteInt16LittleEndian(meleeEconomics.AsSpan(12), 25);
-            var impacts = new byte[48]; UInt(impacts, 4 * 4, 7); UInt(impacts, 4, 1);
-            var impactData = new byte[24]; Float(impactData, 0, .25f); UInt(impactData, 4, 2); Float(impactData, 8, 90); Float(impactData, 12, 16);
+            var alternateBeamProjectile = (byte[])beamProjectile.Clone();
+            alternateBeamProjectile[0] = 4;
+            var timedBeamProjectile = (byte[])alternateBeamProjectile.Clone();
+            Float(timedBeamProjectile, 28, 1);
+            var alternateFlightProjectile = new byte[84];
+            alternateFlightProjectile[0] = 0x8c;
+            alternateFlightProjectile[1] = 0x02;
+            alternateFlightProjectile[2] = 1;
+            Float(alternateFlightProjectile, 8, 200);
+            Float(alternateFlightProjectile, 12, 1000);
+            var signedBounceProjectile = (byte[])alternateFlightProjectile.Clone();
+            Float(signedBounceProjectile, 80, -1.98179996f);
+            var nonfiniteBounceProjectile = (byte[])signedBounceProjectile.Clone();
+            Float(nonfiniteBounceProjectile, 80, float.NaN);
+            var explosiveBeamProjectile = (byte[])beamProjectile.Clone();
+            explosiveBeamProjectile[0] = 2;
+            UInt(explosiveBeamProjectile, 36, 12);
+            var flameProjectile = new byte[84];
+            flameProjectile[0] = 0x8d;
+            flameProjectile[2] = 8;
+            Float(flameProjectile, 8, 12000);
+            Float(flameProjectile, 12, 640);
+            var missileFlameProjectile = (byte[])flameProjectile.Clone();
+            missileFlameProjectile[0] = 0x8c;
+            var flameWeapon = (byte[])weaponData.Clone();
+            UInt(flameWeapon, 0, 8);
+            flameWeapon[41] = 86;
+            UInt(flameWeapon, 36, 25);
+            var thrownWeapon = (byte[])weaponData.Clone();
+            UInt(thrownWeapon, 0, 13);
+            thrownWeapon[41] = 114;
+            UInt(thrownWeapon, 36, 13);
+            var mineWeapon = (byte[])weaponData.Clone();
+            UInt(mineWeapon, 0, 11);
+            mineWeapon[41] = 102;
+            var lunchboxMine = (byte[])weaponData.Clone();
+            UInt(lunchboxMine, 0, 12);
+            lunchboxMine[41] = 108;
+            var melee1hmWeapon = (byte[])weaponData.Clone();
+            UInt(melee1hmWeapon, 0, 1);
+            Float(melee1hmWeapon, 8, 0.6f);
+            melee1hmWeapon[41] = 26;
+            UInt(melee1hmWeapon, 36, 0);
+            melee1hmWeapon[42] = 0;
+            var melee2hmWeapon = (byte[])weaponData.Clone();
+            UInt(melee2hmWeapon, 0, 2);
+            Float(melee2hmWeapon, 8, 1.2f);
+            melee2hmWeapon[41] = 32;
+            UInt(melee2hmWeapon, 36, 0);
+            melee2hmWeapon[42] = 0;
+            var meleeEconomics = (byte[])economics.Clone();
+            BinaryPrimitives.WriteInt16LittleEndian(meleeEconomics.AsSpan(12), 25);
+            var impacts = new byte[48];
+            UInt(impacts, 4 * 4, 7);
+            UInt(impacts, 4, 1);
+            var impactData = new byte[24];
+            Float(impactData, 0, .25f);
+            UInt(impactData, 4, 2);
+            Float(impactData, 8, 90);
+            Float(impactData, 12, 16);
             var projectileCountAmmunition = new[] { 3u, 0x100u, 0x101u, 129u, uint.MaxValue, 128u }
                 .Select((count, index) =>
                 {
-                    var countAmmo = (byte[])ammo.Clone(); UInt(countAmmo, 0, count);
+                    var countAmmo = (byte[])ammo.Clone();
+                    UInt(countAmmo, 0, count);
                     return Record("AMMO", checked((uint)(0x901 + index)), Field("DATA", new byte[13]), Field("DAT2", countAmmo));
                 }).SelectMany(record => record).ToArray();
             var projectileModWeapons = new[]
@@ -94,34 +175,58 @@ internal static class WeaponFiringContracts
                 (Id: 0x93au, Count: (byte)1, Value: MathF.Pow(2, -60), Duplicate: false),
             }.Select(value =>
             {
-                var dnam = (byte[])weaponData.Clone(); dnam[42] = value.Count;
-                UInt(dnam, 140, 12); Float(dnam, 152, value.Value);
-                if (value.Duplicate) { UInt(dnam, 144, 12); Float(dnam, 156, 9); }
+                var dnam = (byte[])weaponData.Clone();
+                dnam[42] = value.Count;
+                UInt(dnam, 140, 12);
+                Float(dnam, 152, value.Value);
+                if (value.Duplicate)
+                {
+                    UInt(dnam, 144, 12);
+                    Float(dnam, 156, 9);
+                }
                 var fields = new List<byte[]> { Field("DATA", economics), Field("DNAM", dnam), Field("WMI1", BitConverter.GetBytes(0x940u)) };
                 if (value.Duplicate) fields.Add(Field("WMI2", BitConverter.GetBytes(0x941u)));
                 return Record("WEAP", value.Id, fields.ToArray());
             }).SelectMany(record => record).Concat(Record("IMOD", 0x940)).Concat(Record("IMOD", 0x941)).ToArray();
-            var loopRateDnam = (byte[])weaponData.Clone(); loopRateDnam[12] |= 2; loopRateDnam[41] = 74;
-            Float(loopRateDnam, 60, 1.5f); Float(loopRateDnam, 64, 3); Float(loopRateDnam, 88, 71);
-            UInt(loopRateDnam, 140, 8); Float(loopRateDnam, 152, .25f);
-            UInt(loopRateDnam, 144, 8); Float(loopRateDnam, 156, .75f);
+            var loopRateDnam = (byte[])weaponData.Clone();
+            loopRateDnam[12] |= 2;
+            loopRateDnam[41] = 74;
+            Float(loopRateDnam, 60, 1.5f);
+            Float(loopRateDnam, 64, 3);
+            Float(loopRateDnam, 88, 71);
+            UInt(loopRateDnam, 140, 8);
+            Float(loopRateDnam, 152, .25f);
+            UInt(loopRateDnam, 144, 8);
+            Float(loopRateDnam, 156, .75f);
             var loopRateWeapon = Record("WEAP", 0x950, Field("DATA", economics), Field("DNAM", loopRateDnam),
                 Field("ETYP", BitConverter.GetBytes(2)),
                 Field("WMI1", BitConverter.GetBytes(0x940u)), Field("WMI2", BitConverter.GetBytes(0x941u)));
             var shortDnamWeaponRecords = new[] { 164, 172, 180, 196 }.Select((extent, index) =>
             {
                 var dnam = weaponData[..extent];
-                if (index == 1) { dnam[12] = 0; UInt(dnam, 56, 0x100); Float(dnam, 28, 37); }
+                if (index == 1)
+                {
+                    dnam[12] = 0;
+                    UInt(dnam, 56, 0x100);
+                    Float(dnam, 28, 37);
+                }
                 if (extent >= 172) UInt(dnam, 168, 7);
                 if (extent >= 180) Float(dnam, 176, .3f);
                 return Record("WEAP", checked((uint)(30 + index)), Field("EDID", Text("TestWeaponDnam" + extent)),
                     Field("MODL", Text("test-layout-weapon.nif")), Field("DATA", economics),
                     Field("ETYP", BitConverter.GetBytes(1)), Field("DNAM", dnam), Field("NAM0", BitConverter.GetBytes(2u)));
             }).ToArray();
-            var rechargeableDnam = (byte[])weaponData.Clone(); Float(rechargeableDnam, 176, .3f);
-            var unarmedDnam = (byte[])melee1hmWeapon.Clone(); UInt(unarmedDnam, 0, 0); Float(unarmedDnam, 8, 0); UInt(unarmedDnam, 104, 45);
-            var unarmedData = (byte[])meleeEconomics.Clone(); BinaryPrimitives.WriteInt16LittleEndian(unarmedData.AsSpan(12), 0);
-            var rechargeableAmmo = (byte[])ammo.Clone(); UInt(rechargeableAmmo, 12, 0); Float(rechargeableAmmo, 16, 0);
+            var rechargeableDnam = (byte[])weaponData.Clone();
+            Float(rechargeableDnam, 176, .3f);
+            var unarmedDnam = (byte[])melee1hmWeapon.Clone();
+            UInt(unarmedDnam, 0, 0);
+            Float(unarmedDnam, 8, 0);
+            UInt(unarmedDnam, 104, 45);
+            var unarmedData = (byte[])meleeEconomics.Clone();
+            BinaryPrimitives.WriteInt16LittleEndian(unarmedData.AsSpan(12), 0);
+            var rechargeableAmmo = (byte[])ammo.Clone();
+            UInt(rechargeableAmmo, 12, 0);
+            Float(rechargeableAmmo, 16, 0);
             File.WriteAllBytes(Path.Combine(directory, "Test.esm"), Record("TES4", 0, Field("HEDR", header))
                 .Concat(Record("WEAP", 1, Field("EDID", Text("TestGun")), Field("MODL", Text("test.nif")),
                     Field("NNAM", Text("SourceEmitter")),
@@ -169,6 +274,8 @@ internal static class WeaponFiringContracts
                 .Concat(Record("GMST", 9, Field("EDID", Text("fDamageWeaponMult")), Field("DATA", BitConverter.GetBytes(2f))))
                 .Concat(Record("GMST", 10, Field("EDID", Text("fDamageSkillBase")), Field("DATA", BitConverter.GetBytes(.25f))))
                 .Concat(Record("GMST", 11, Field("EDID", Text("fDamageSkillMult")), Field("DATA", BitConverter.GetBytes(.75f))))
+                .Concat(Record("GMST", 0x964, Field("EDID", Text("fDamageArmConditionBase")), Field("DATA", BitConverter.GetBytes(.2f))))
+                .Concat(Record("GMST", 0x965, Field("EDID", Text("fDamageArmConditionMult")), Field("DATA", BitConverter.GetBytes(.8f))))
                 .Concat(Record("GMST", 52, Field("EDID", Text("fCombatDistance")), Field("DATA", BitConverter.GetBytes(128.0f))))
                 .Concat(Record("GMST", 53, Field("EDID", Text("fCombatHitConeAngle")), Field("DATA", BitConverter.GetBytes(35.0f))))
                 .Concat(Record("GMST", 54, Field("EDID", Text("fIronSightsFOVTimeChange")), Field("DATA", BitConverter.GetBytes(.25f))))
@@ -183,12 +290,13 @@ internal static class WeaponFiringContracts
             Require(weapon.EmbeddedNodeName == "SourceEmitter" &&
                 weapon.ResolveEmbeddedProjectileNode(["ProjectileNode_Left", "SourceEmitter", "ProjectileNode_Right"]) == "SourceEmitter",
                 "Embedded WEAP declaration lost its exact source node among multiple emitters.");
-            Reject(() => weapon.ResolveEmbeddedProjectileNode(["ProjectileNode_Left", "ProjectileNode_Right"]));
-            Reject(() => weapon.ResolveEmbeddedProjectileNode(["SourceEmitter", "SourceEmitter"]));
+            Require(weapon.ResolveEmbeddedProjectileNode(["ProjectileNode_Left", "ProjectileNode_Right"]) == "ProjectileNode_Left" &&
+                weapon.ResolveEmbeddedProjectileNode(["Bip01", "Bip01 R Hand"]) == "Bip01 R Hand", "A weapon whose named node is absent has no other place to fire from.");
+            Reject(() => weapon.ResolveEmbeddedProjectileNode(["Bip01"]));
             var unnamed = weapon with { EmbeddedNodeName = null };
             Require(unnamed.ResolveEmbeddedProjectileNode(["OtherBone", "ProjectileNode_Only"]) == "ProjectileNode_Only",
                 "Undeclared unique embedded emitter lost existing admission.");
-            Reject(() => unnamed.ResolveEmbeddedProjectileNode(["ProjectileNode_Left", "ProjectileNode_Right"]));
+            Require(unnamed.ResolveEmbeddedProjectileNode(["ProjectileNode_Left", "ProjectileNode_Right"]) == "ProjectileNode_Left", "Of two emitters none was taken.");
 
             Require(weapon.SightFieldOfViewDegrees == 55 && weapon.AimGroup(true, true) == "1hpaim" &&
                 weapon.AimGroup(false, true) == "1hpaimis", "First-person sight exclusion also changed third-person or lost the source angle.");
@@ -213,7 +321,8 @@ internal static class WeaponFiringContracts
             Require(ModifiedShot(0x935).Projectiles == 0, "Zero source result was replaced with invented projectiles.");
             Reject(() => ModifiedShot(0x935).RequireRuntimeAttackOwner());
             Reject(() => (ModifiedShot(0x935) with { Projectile = FalloutProjectile.Read(records, Key(26)) }).RequireRuntimeAttackOwner());
-            Reject(() => ModifiedShot(0x936)); Reject(() => ModifiedShot(0x937));
+            Reject(() => ModifiedShot(0x936));
+            Reject(() => ModifiedShot(0x937));
             var shot = FalloutWeaponShot.Read(records, Key(1), Key(2));
             WeaponHandlingContracts.RechargeShot(records, FalloutWeaponPresentation.Read(records, Key(0x960)),
                 FalloutWeaponShot.Read(records, Key(0x960), Key(0x961)));
@@ -267,11 +376,8 @@ internal static class WeaponFiringContracts
             var signedBounce = FalloutProjectile.Read(records, Key(0x962));
             Require(BitConverter.SingleToInt32Bits(signedBounce.BouncyMultiplier) == BitConverter.SingleToInt32Bits(-1.98179996f),
                 "Source signed Bouncy Mult lost its exact serialized value.");
-            var signedFlightRefused = false;
-            try { (alternateFlight with { Projectile = signedBounce }).RequireRuntimeAttackOwner(); }
-            catch (NotSupportedException error) when (error.Message.Contains("signed Bouncy Mult", StringComparison.Ordinal))
-            { signedFlightRefused = true; }
-            Require(signedFlightRefused, "Unqualified signed Bouncy Mult reached flight admission.");
+            // A shot that never bounces is still a shot.
+            (alternateFlight with { Projectile = signedBounce }).RequireRuntimeAttackOwner();
             var nonfiniteBounceRefused = false;
             try { _ = FalloutProjectile.Read(records, Key(0x963)); }
             catch (InvalidDataException) { nonfiniteBounceRefused = true; }
@@ -323,12 +429,23 @@ internal static class WeaponFiringContracts
                 commandedRemote.TriggerActor == Key(0x14) && armedRemote.Phase == FalloutMinePhase.Armed,
                 "Remote explosive command lost its source distinction, actor attribution or deferred blast commit.");
             var disabledRemote = armedRemote.Disable(remoteSource);
-            try { disabledRemote.CommandDetonation(remoteSource, Key(0x14)); throw new InvalidDataException("Disabled remote explosive was commanded."); }
+            try
+            {
+                disabledRemote.CommandDetonation(remoteSource, Key(0x14));
+                throw new InvalidDataException("Disabled remote explosive was commanded.");
+            }
             catch (InvalidOperationException) { }
             var timedMineProjectileSource = FalloutProjectile.Read(records, Key(23));
             Require(timedMineProjectileSource.HasAlternateTrigger && timedMineProjectileSource.HasExplicitRotation &&
                 timedMineProjectileSource.ExplosionAltTriggerProximity == 0 && timedMineProjectileSource.ExplosionAltTriggerTimer == 15,
                 "Timed, rotated mine fields were not decoded from the winning projectile declaration.");
+            Require(FalloutMineSource.Read(records, Key(23)) is null, "A grenade lying in the world was taken for a mine.");
+            var clock = FalloutMineSource.Read(records, Key(23), laid: true) ?? throw new InvalidOperationException("A charge with a clock cannot be laid.");
+            var ticking = FalloutMineState.Laid(clock, Key(0x14));
+            ticking.Validate(clock);
+            Require(ticking.Phase == FalloutMinePhase.Countdown && ticking.RemainingSeconds == 15 && ticking.Advance(14).RemainingSeconds == 1 &&
+                ticking.Advance(20).RemainingSeconds == 0 && FalloutMineState.Laid(remoteSource, Key(0x14)).Phase == FalloutMinePhase.Armed,
+                "A laid charge does not count down by its own clock.");
             Reject(() => FalloutProjectile.Read(records, Key(21)));
             var thrownWeaponPresentation = FalloutWeaponPresentation.Read(records, Key(14));
             var thrownShot = FalloutWeaponShot.Read(records, Key(14), null, thrownWeaponPresentation.HasAmmunitionSource);
@@ -337,7 +454,8 @@ internal static class WeaponFiringContracts
                 "Thrown explosive lost its authored animation or EXPL source.");
             thrownShot.RequireRuntimeAttackOwner();
             var thrownInventory = new FalloutPlayerInventory();
-            thrownInventory.Add(records, Key(14), 2, 1, true); thrownInventory.Equip(records, Key(14));
+            thrownInventory.Add(records, Key(14), 2, 1, true);
+            thrownInventory.Equip(records, Key(14));
             var thrownHandling = new FalloutWeaponHandling(thrownInventory);
             Require(thrownHandling.CanFire(thrownWeaponPresentation) && thrownInventory.Item(Key(14))!.Count == 2,
                 "Preparing a throw consumed its source weapon.");
@@ -363,12 +481,14 @@ internal static class WeaponFiringContracts
             var unarmed = FalloutWeaponPresentation.Read(records, FalloutDefaultUnarmedWeapon.Require(records));
             var bareInventory = new FalloutPlayerInventory();
             var bareDamage = new FalloutWeaponDamageResolver(records, bareInventory,
-                value => value == 56 ? 20 : value == 45 ? 40 : throw new InvalidDataException("Unexpected unarmed damage AV."), () => []);
+                value => value == 56 ? 20 : value == 45 ? 40 : value == 28 ? 100 : throw new InvalidDataException("Unexpected unarmed damage AV."), () => []);
             Require(unarmed.DefaultUnarmed && unarmed.Model is null && unarmed.IsMeleeWeapon && unarmed.Reach == 0 &&
                 bareDamage.Resolve(unarmed.Form, 0).Amount == 20 && bareDamage.Resolve(unarmed.Form, 3).Amount == 26 &&
                 bareInventory.Items.Count == 0 && bareInventory.Equipped.Count == 0,
                 "Default unarmed source required a model/item or scaled derived AV damage twice.");
-            inventory.Add(records, Key(1), 1, 1, true); inventory.Add(records, Key(2), 9, 1, true); inventory.Equip(records, Key(1));
+            inventory.Add(records, Key(1), 1, 1, true);
+            inventory.Add(records, Key(2), 9, 1, true);
+            inventory.Equip(records, Key(1));
             var damage = new FalloutWeaponDamageResolver(records, inventory,
                 value => value == 41 ? 40 : throw new InvalidDataException("Weapon requested the wrong source skill."), () => []);
             Require(MathF.Abs(damage.Resolve(shot).Amount - 17.6f) < .00001f && damage.Resolve(shot).LimbMultiplier == 1.5f,
@@ -426,16 +546,19 @@ internal static class WeaponFiringContracts
             handling.CompleteReload(weapon);
             Require(handling.ConsumeShot(weapon, shot, records) && handling.Loaded(Key(1)) == 3 && inventory.Item(Key(2))!.Count == 7 && inventory.Item(Key(5))!.Count == 2,
                 "Shot did not conserve source AmmoUse and recovered casings.");
-            var autoInventory = new FalloutPlayerInventory(); var autoItems = inventory.Capture();
+            var autoInventory = new FalloutPlayerInventory();
+            var autoItems = inventory.Capture();
             autoInventory.Restore(autoItems.Inventory, autoItems.EquippedRuntimeFormIds.ToArray(), autoItems.InventoryRandomState);
             var autoHandling = new FalloutWeaponHandling(autoInventory);
             var autoInstance = autoInventory.SelectedWeapon(weapon.Form).Extra.Instance!.Value;
             autoInventory.SetWeaponMagazine(weapon.Form, autoInstance, new(shot.Ammunition!.Value, weapon.AmmoUse));
-            var beforeAuto = autoHandling.Loaded(weapon.Form); var carriedBeforeAuto = autoInventory.Item(shot.Ammunition.Value)!.Count;
+            var beforeAuto = autoHandling.Loaded(weapon.Form);
+            var carriedBeforeAuto = autoInventory.Item(shot.Ammunition.Value)!.Count;
             Require(!autoHandling.NeedsAutomaticReload(weapon, 0) &&
                 autoHandling.ConsumeShot(weapon, shot, records) && autoHandling.NeedsAutomaticReload(weapon, beforeAuto),
                 "Actual last-round consumption did not admit source auto reload, or an empty query invented it.");
-            var exhaustedInventory = new FalloutPlayerInventory(); var exhaustedItems = autoInventory.Capture();
+            var exhaustedInventory = new FalloutPlayerInventory();
+            var exhaustedItems = autoInventory.Capture();
             exhaustedInventory.Restore(exhaustedItems.Inventory, exhaustedItems.EquippedRuntimeFormIds.ToArray(), exhaustedItems.InventoryRandomState);
             var actualProcessAmmo = shot.Ammunition.Value;
             exhaustedInventory.Remove(actualProcessAmmo, exhaustedInventory.Item(actualProcessAmmo)!.Count, silent: true);
@@ -450,9 +573,12 @@ internal static class WeaponFiringContracts
                 autoInventory.Item(shot.Ammunition.Value)!.Count == carriedBeforeAuto - weapon.AmmoUse &&
                 !autoHandling.NeedsAutomaticReload(weapon, beforeAuto),
                 "Auto reload repeated consumption, granted ammunition, or retained the empty transition.");
-            var snapshot = handling.Capture(); var items = inventory.Capture();
-            var coldInventory = new FalloutPlayerInventory(); coldInventory.Restore(items.Inventory, items.EquippedRuntimeFormIds.ToArray(), items.InventoryRandomState);
-            var cold = new FalloutWeaponHandling(coldInventory); cold.Restore(snapshot, _ => weapon);
+            var snapshot = handling.Capture();
+            var items = inventory.Capture();
+            var coldInventory = new FalloutPlayerInventory();
+            coldInventory.Restore(items.Inventory, items.EquippedRuntimeFormIds.ToArray(), items.InventoryRandomState);
+            var cold = new FalloutWeaponHandling(coldInventory);
+            cold.Restore(snapshot, _ => weapon);
             var probabilistic = shot with { RecoveryPercent = 37 };
             Require(handling.ConsumeShot(weapon, probabilistic, records) && cold.ConsumeShot(weapon, probabilistic, records) &&
                 JsonSerializer.Serialize(cold.Capture()) == JsonSerializer.Serialize(handling.Capture()) &&
@@ -460,9 +586,11 @@ internal static class WeaponFiringContracts
             var unchanged = JsonSerializer.Serialize(handling.Capture());
             Require(!handling.ConsumeShot(weapon, shot, records) && JsonSerializer.Serialize(handling.Capture()) == unchanged,
                 "Insufficient magazine rounds advanced the shot state.");
-            handling.CompleteReload(weapon); handling.SetDrawn(false);
+            handling.CompleteReload(weapon);
+            handling.SetDrawn(false);
             Require(!handling.ConsumeShot(weapon, shot, records), "Holstered weapon fired.");
-            handling.SetDrawn(true); inventory.Unequip(records, Key(1));
+            handling.SetDrawn(true);
+            inventory.Unequip(records, Key(1));
             Require(!handling.ConsumeShot(weapon, shot, records), "Unequipped weapon fired.");
             var beforeFailure = JsonSerializer.Serialize(inventory.Capture());
             Reject(() => inventory.ConsumeAmmunition(Key(2), 1, new(Key(5), 5, "invalid", "WEAP", 1, 0, 0)));
@@ -470,7 +598,9 @@ internal static class WeaponFiringContracts
             Reject(() => (shot with { Projectile = shot.Projectile with { Flags = 0 } }).RequireInstantRay());
             Reject(() => (shot with { Projectile = shot.Projectile with { Speed = 0 } }).RequireInstantRay());
             Reject(() => shot.Projectile.HitscanImpactDelaySeconds(-.01f, .01f));
-            Reject(() => (shot with { Projectile = shot.Projectile with { Flags = 0x0101 } }).RequireRuntimeAttackOwner());
+            Reject(() => (shot with { Projectile = shot.Projectile with { Flags = 0x0041 } }).RequireRuntimeAttackOwner());
+            // A nail that strikes at once and holds what it shot off to the wall.
+            (shot with { Projectile = shot.Projectile with { Flags = 0x0101 } }).RequireRuntimeAttackOwner();
             Reject(() => (shot with { Projectile = FalloutProjectile.Read(records, Key(28)) }).RequireRuntimeAttackOwner());
             Reject(() => (flameShot with { Projectile = flameShot.Projectile with { Flags = (ushort)(flameShot.Projectile.Flags | 0x0100) } }).RequireRuntimeAttackOwner());
             Reject(() => (shot with { Projectiles = 0 }).RequireInstantRay());
@@ -491,6 +621,9 @@ internal static class WeaponFiringContracts
             var meleeDamageResolver = new FalloutWeaponDamageResolver(records, meleeInventory, _ => 40, () => []);
             var meleeDamage = meleeDamageResolver.Resolve(knife.Form, 25);
             Require(meleeDamage.Amount > 0 && meleeDamage.LimbMultiplier == 1.5f, "Melee damage resolution failed.");
+            float Swing(float arm, float strength) => new FalloutWeaponDamageResolver(records, meleeInventory, value => value switch { 28 => arm, 17 => strength, _ => 40 }, () => []).Resolve(knife.Form, 25).Amount;
+            Require(MathF.Abs(Swing(100, 5) - Swing(100, 0) - 5) < .001f && MathF.Abs(Swing(0, 5) - Swing(100, 5) * .2f) < .001f && MathF.Abs(Swing(50, 5) - Swing(100, 5) * .6f) < .001f,
+                "A swing does not gain by strength or lose by a hurt arm.");
             var meleeHandling = new FalloutWeaponHandling(meleeInventory);
             Require(meleeHandling.CanUse(knife), "Melee weapon was not usable when equipped.");
             meleeHandling.ApplyMeleeConditionWear(knife, records);
@@ -501,7 +634,10 @@ internal static class WeaponFiringContracts
         finally { Directory.Delete(directory, true); }
     }
 
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
     private static float BeamProjectileSpeedDelay(FalloutPluginStack records, FalloutFormKey key)
     {
         var beam = FalloutProjectile.Read(records, key);
@@ -547,13 +683,21 @@ internal static class WeaponFiringContracts
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
     private static byte[] Field(string signature, byte[] payload)
     {
-        var result = new byte[6 + payload.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)payload.Length)); payload.CopyTo(result, 6); return result;
+        var result = new byte[6 + payload.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)payload.Length));
+        payload.CopyTo(result, 6);
+        return result;
     }
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
-        var payload = fields.SelectMany(field => field).ToArray(); var result = new byte[24 + payload.Length];
-        Encoding.ASCII.GetBytes(signature).CopyTo(result, 0); UInt(result, 4, (uint)payload.Length); UInt(result, 12, id); payload.CopyTo(result, 24); return result;
+        var payload = fields.SelectMany(field => field).ToArray();
+        var result = new byte[24 + payload.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
+        UInt(result, 4, (uint)payload.Length);
+        UInt(result, 12, id);
+        payload.CopyTo(result, 24);
+        return result;
     }
     private static void VatsSelectionCameraContracts()
     {
@@ -577,7 +721,11 @@ internal static class WeaponFiringContracts
         if (forward != (0f, 0f) || MathF.Abs(right.Yaw - MathF.PI / 2) > .000001f ||
             MathF.Abs(vertical.Pitch + MathF.PI / 2) > .000001f || MathF.Abs(vertical.Yaw + MathF.PI / 2) > .000001f)
             throw new InvalidOperationException("VATS camera changed native source axes, pitch sign or vertical-direction yaw.");
-        try { _ = FalloutVatsSelectionCamera.Angles(System.Numerics.Vector3.Zero, 1); throw new InvalidOperationException("Degenerate VATS camera angle was admitted."); }
+        try
+        {
+            _ = FalloutVatsSelectionCamera.Angles(System.Numerics.Vector3.Zero, 1);
+            throw new InvalidOperationException("Degenerate VATS camera angle was admitted.");
+        }
         catch (InvalidDataException) { }
         foreach (var duration in new[] { 0f, -1f })
         {
@@ -589,7 +737,11 @@ internal static class WeaponFiringContracts
         if (curve.Current != 10 || MathF.Abs(curve.Advance(.25f) - 11.188384f) > .0001f ||
             MathF.Abs(curve.Advance(.25f) - 15) > .00001f || curve.Complete || curve.Advance(.5f) != 20 || !curve.Complete)
             throw new InvalidOperationException("VATS camera transition changed native sample/global-progress interpolation or completion.");
-        try { _ = source.Fov(1, 0, 1); throw new InvalidOperationException("Degenerate VATS camera distance was admitted."); }
+        try
+        {
+            _ = source.Fov(1, 0, 1);
+            throw new InvalidOperationException("Degenerate VATS camera distance was admitted.");
+        }
         catch (InvalidDataException) { }
     }
 

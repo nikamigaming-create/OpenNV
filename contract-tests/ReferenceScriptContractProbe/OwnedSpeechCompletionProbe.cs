@@ -32,10 +32,16 @@ internal static class OwnedSpeechCompletionProbe
         // A disposable owner fixture, not a campaign save or a forced source
         // GameMode branch. The real source SayToDone must consume this local.
         instance.Write(index, initial);
-        world.LoadCell(FalloutCellSceneReader.Read(records, destination)); world.UnloadCell(origin);
-        var effects = 0; var deliveries = 0;
+        world.LoadCell(FalloutCellSceneReader.Read(records, destination));
+        world.UnloadCell(origin);
+        var effects = 0;
+        var deliveries = 0;
         var scripts = new FalloutReferenceScripts(records, world, new(records), new((_, _) => false,
-            _ => { ++effects; throw new NotSupportedException("Selected completion reached an unbound source effect."); }));
+            _ =>
+            {
+                ++effects;
+                throw new NotSupportedException("Selected completion reached an unbound source effect.");
+            }));
         var owner = new FalloutSpeechCompletionEvents();
         var receipt = new FalloutSpeechCompletionReceipt(speaker, new HashSet<FalloutFormKey> { topic.FormKey }, info, 1);
         FalloutReferenceScriptEventResult? delivered = null;
@@ -58,7 +64,8 @@ internal static class OwnedSpeechCompletionProbe
             !ReferenceEquals(instance, world.Retained(speaker)))
             throw new InvalidDataException("Selected source completion did not settle the retained owner exactly once across unload.");
         var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
-        using var cold = new FalloutReferenceWorld(records); cold.Restore(saved);
+        using var cold = new FalloutReferenceWorld(records);
+        cold.Restore(saved);
         if (cold.Retained(speaker).Read(index) != expected || cold.IsResident(speaker) ||
             sources.Where((record, sourceIndex) => Hash(record) != hashes[sourceIndex]).Any())
             throw new InvalidDataException("Selected completion lost cold source-bound locals or changed owned bytes.");
@@ -69,14 +76,32 @@ internal static class OwnedSpeechCompletionProbe
             runtimeMvid = typeof(FalloutReferenceScripts).Module.ModuleVersionId,
             sources = sources.Select((record, sourceIndex) => new
             {
-                identity = record.FormKey.ToString(), signature = record.Signature,
-                winner = record.Plugin.Name, masters = record.Plugin.Masters, sourceSha256 = hashes[sourceIndex]
+                identity = record.FormKey.ToString(),
+                signature = record.Signature,
+                winner = record.Plugin.Name,
+                masters = record.Plugin.Masters,
+                sourceSha256 = hashes[sourceIndex]
             }),
-            speaker = speaker.ToString(), script = program.FormKey.ToString(), topic = topic.FormKey.ToString(), info = info.ToString(),
-            generation = receipt.Generation, origin = origin.ToString(), destination = destination.ToString(),
-            local, localIndex = index, beforeFixture = before, fixtureInitial = initial, after,
-            matchingSourceBlocks = delivered.Blocks, deliveries, retainedInstance = true, sourceEffects = effects,
-            duplicateRefused, ordinaryOffCellGameModeRefused = ordinaryRefused, coldLocals = true, sourceUnchanged = true,
+            speaker = speaker.ToString(),
+            script = program.FormKey.ToString(),
+            topic = topic.FormKey.ToString(),
+            info = info.ToString(),
+            generation = receipt.Generation,
+            origin = origin.ToString(),
+            destination = destination.ToString(),
+            local,
+            localIndex = index,
+            beforeFixture = before,
+            fixtureInitial = initial,
+            after,
+            matchingSourceBlocks = delivered.Blocks,
+            deliveries,
+            retainedInstance = true,
+            sourceEffects = effects,
+            duplicateRefused,
+            ordinaryOffCellGameModeRefused = ordinaryRefused,
+            coldLocals = true,
+            sourceUnchanged = true,
             boundary = "disposable-original-source-event-owner; no-campaign-slot/input/audio/native-process/retail-oracle; full-cold-Continue-and-parity-unverified",
             recording = false
         };

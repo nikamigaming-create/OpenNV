@@ -5,7 +5,11 @@
     "language": "C#",
     "status": "experimental",
     "sourcePolicy": "read-only-direct-owned-install",
-    "canLaunch": true
+    "canLaunch": true,
+    "presentationModes": {
+      "openxr": { "launchable": true },
+      "openxr-hex": { "launchable": true }
+    }
   },
   "campaigns": [
     {
@@ -19,9 +23,14 @@
           "status": "Owned map/elevation world, hex movement, original HUD and save/continue; campaign gameplay and visual acceptance remain incomplete"
         },
         "first-person": {
-          "launchable": false,
-          "previewOnly": false,
-          "status": "FPS gameplay from the earlier build awaits restoration"
+          "launchable": true,
+          "previewOnly": true,
+          "status": "Experimental eye-level view. WASD walks on source hexes. Right-drag to look. Combat and campaign scripts remain incomplete."
+        },
+        "openxr-hex": {
+          "launchable": true,
+          "previewOnly": true,
+          "status": "Experimental tracked third-person hex view. Gameplay and headset acceptance are pending."
         },
         "openxr": {
           "launchable": true,
@@ -41,9 +50,14 @@
           "status": "Temple entry, owned map/elevation browser, hex movement and save/continue; campaign gameplay and visual acceptance remain incomplete"
         },
         "first-person": {
-          "launchable": false,
-          "previewOnly": false,
-          "status": "FPS gameplay is incomplete"
+          "launchable": true,
+          "previewOnly": true,
+          "status": "Experimental eye-level view. WASD walks on source hexes. Right-drag to look. Combat and campaign scripts remain incomplete."
+        },
+        "openxr-hex": {
+          "launchable": true,
+          "previewOnly": true,
+          "status": "Experimental tracked third-person hex view. Gameplay and headset acceptance are pending."
         },
         "openxr": {
           "launchable": true,
@@ -57,10 +71,20 @@
       "launchable": true,
       "status": "New Vegas opening and campaign gameplay remain incomplete",
       "presentations": {
+        "hex-tactical": {
+          "launchable": true,
+          "previewOnly": true,
+          "status": "Experimental overhead view with hex steps during free movement. Scripted cameras and combat use the normal session."
+        },
         "first-person": {
           "launchable": true,
           "previewOnly": false,
           "status": "Original opening and direct owned-data runtime; gameplay is incomplete"
+        },
+        "openxr-hex": {
+          "launchable": true,
+          "previewOnly": true,
+          "status": "Experimental tracked third-person hex view. Gameplay and headset acceptance are pending."
         },
         "openxr": {
           "launchable": true,
@@ -74,10 +98,25 @@
       "launchable": true,
       "status": "Vault 101 opening and campaign gameplay remain incomplete",
       "presentations": {
+        "hex-tactical": {
+          "launchable": true,
+          "previewOnly": true,
+          "status": "Experimental overhead view with hex steps during free movement. Scripted cameras and combat use the normal session."
+        },
         "first-person": {
           "launchable": true,
           "previewOnly": false,
           "status": "Direct owned-data opening; campaign gameplay is incomplete"
+        },
+        "openxr-hex": {
+          "launchable": true,
+          "previewOnly": true,
+          "status": "Experimental tracked third-person hex view. Gameplay and headset acceptance are pending."
+        },
+        "openxr": {
+          "launchable": true,
+          "previewOnly": true,
+          "status": "Experimental shared OpenXR session. Physical headset acceptance is pending."
         }
       }
     },

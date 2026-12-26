@@ -135,7 +135,7 @@ internal static partial class CampaignGoalContracts
         Invalid<InvalidDataException>(Reference(0x210, 0x100, extra: Field("XTEL", Teleport(0))));
         Invalid<InvalidDataException>(Reference(0x210, 0x100, teleport: 0x777));
         Invalid<InvalidDataException>(Reference(0x210, 0x100, teleport: 0x220, extra: Field("XTEL", valid)));
-        Invalid<NotSupportedException>(Reference(0x210, 0x100, extra: Field("XTEL", Teleport(0x220, 1))));
+        Invalid<NotSupportedException>(Reference(0x210, 0x100, extra: Field("XTEL", Teleport(0x220, 2))));
         var nonFinite = Teleport(0x220);
         BinaryPrimitives.WriteSingleLittleEndian(nonFinite.AsSpan(16), float.PositiveInfinity);
         Invalid<InvalidDataException>(Reference(0x210, 0x100, extra: Field("XTEL", nonFinite)));
@@ -175,7 +175,7 @@ internal static partial class CampaignGoalContracts
         FalloutFormKey DetachedKey(uint id) => new(detached, id);
         var disconnected = Join(Header(BasePlugin),
             Cell(0x0100_0400), Group(0x0100_0400, Reference(0x0100_0410, 0x100,
-                extra: Field("XTEL", Teleport(0x0100_0420, 1)))),
+                extra: Field("XTEL", Teleport(0x0100_0420, 2)))),
             Cell(0x0100_0401), Group(0x0100_0401, Reference(0x0100_0420, 0x100)),
             Cell(0x0100_0402), Group(0x0100_0402, Reference(0x0100_0430, 0x100,
                 extra: Field("XTEL", new byte[28]))));
@@ -194,7 +194,7 @@ internal static partial class CampaignGoalContracts
                     graph.Issues[0].Destination == DetachedKey(0x420) &&
                     graph.Issues[0].Winner == detached &&
                     graph.Issues[0].ErrorType == nameof(NotSupportedException) &&
-                    graph.Issues[0].Error.Contains("0x00000001", StringComparison.Ordinal) &&
+                    graph.Issues[0].Error.Contains("0x00000002", StringComparison.Ordinal) &&
                     graph.Issues[1].Reference == DetachedKey(0x430) &&
                     graph.Issues[1].ErrorType == nameof(InvalidDataException),
                     "Disconnected unsupported/malformed portals lost winner, master remap or error identity.");
@@ -211,7 +211,7 @@ internal static partial class CampaignGoalContracts
         WithPlugins([(BasePlugin, Join(Header(), Record("DOOR", 0x100),
             Cell(0x300), Group(0x300, Reference(0x210, 0x100, teleport: 0x220)),
             Cell(0x301), Group(0x301, Reference(0x220, 0x100),
-                Reference(0x221, 0x100, extra: Field("XTEL", Teleport(0x230, 1)))),
+                Reference(0x221, 0x100, extra: Field("XTEL", Teleport(0x230, 2)))),
             Cell(0x302), Group(0x302, Reference(0x230, 0x100))))], records =>
         {
             var graph = new FalloutCampaignPortalGraph(records);
@@ -224,7 +224,7 @@ internal static partial class CampaignGoalContracts
             Expect<NotSupportedException>(() => graph.Find(Key(0x301), Key(0x302), _ => false));
         });
         WithPlugins([(BasePlugin, PortalFixture(Join(Reference(0x210, 0x100, teleport: 0x220),
-            Reference(0x211, 0x100, extra: Field("XTEL", Teleport(0x220, 1))))))], records =>
+            Reference(0x211, 0x100, extra: Field("XTEL", Teleport(0x220, 2))))))], records =>
         {
             var graph = new FalloutCampaignPortalGraph(records);
             RequireRoute(graph.Find(Key(0x300), Key(0x301), _ => true), 0x210);

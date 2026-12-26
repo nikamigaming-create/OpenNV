@@ -59,17 +59,22 @@ internal static partial class TerminalContracts
         terminal.Entries[1].Program.RequireSourceExecution();
         Require(terminal.Entries.Select(entry => entry.Program.Identity).Distinct().Count() == 8,
             "Different source ordinals shared a fragment identity.");
-        foreach (var id in Enumerable.Range(0x70, 10)) Reject(() => FalloutTerminal.Read(records, A((uint)id)));
+        foreach (var id in Enumerable.Range(0x70, 10).Where(id => id != 0x78)) Reject(() => FalloutTerminal.Read(records, A((uint)id)));
+        Require(FalloutTerminal.Read(records, A(0x78)).Entries.Single().ResultText.Length == 0, "An entry without an answer was not read as silent.");
         Reject(() => FalloutTerminal.Read(records, A(0x10)));
         var compiledOnly = FalloutTerminal.Read(records, A(0x7a)).Entries.Single().Program;
         Reject(compiledOnly.RequireSourceExecution);
         var locals = FalloutTerminal.Read(records, A(0x7b)).Entries.Single().Program;
         Require(locals.Locals.Single() == new FalloutTerminalLocal(1, 0, "transient") &&
             locals.References.Single().LocalIndex == 1, "Embedded local metadata was discarded.");
-        Reject(locals.RequireSourceExecution);
+        locals.RequireSourceExecution();
         Require(FalloutNote.Read(records, B(0x30)).RequireText() == "A first-party synthetic report.",
             "Source text NOTE was not decoded through its declared DATA/TNAM variant.");
-        foreach (var id in new uint[] { 0x32, 0x33, 0x34 }) Reject(() => FalloutNote.Read(records, B(id)).RequireText());
+        foreach (var id in new uint[] { 0x32, 0x33, 0x34 })
+        {
+            Reject(() => FalloutNote.Read(records, B(id)).RequireText());
+            Require(FalloutNote.Read(records, B(id)).RequireContent().Length != 0, "A recording or a picture had no name for a computer to show.");
+        }
         Reject(() => FalloutNote.Read(records, B(0x35)));
         Reject(() => FalloutNote.Read(records, B(0x36)));
     }
@@ -87,8 +92,8 @@ internal static partial class TerminalContracts
         Require(world.GetLinkedRef(A(0x90)) == A(0x91) && conditions.Evaluate(A(0x90), linked) == 3,
             "Terminal linked predicate borrowed the terminal pivot or a raw declaring-plugin FormID.");
         Reject(() => conditions.Evaluate(A(0x90), linked with { Reference = 0x01000092 }));
-        Reject(() => conditions.Evaluate(A(0x90), linked with { RunOn = 3 }));
-        Reject(() => conditions.Evaluate(A(0x93), linked));
+        ConditionOfNobody.NotTrue(() => conditions.Evaluate(A(0x90), linked with { RunOn = 3 }));
+        ConditionOfNobody.NotTrue(() => conditions.Evaluate(A(0x93), linked));
         Require(conditions.Evaluate(A(0x90), linked with { Function = 5 }) == world.GetLocked(A(0x91)) &&
             conditions.Evaluate(A(0x90), linked with { Function = 65 }) == world.GetLockLevel(A(0x91)),
             "Linked terminal lock predicates did not use the current shared access owner.");
@@ -114,14 +119,22 @@ internal static partial class TerminalContracts
             FalloutNote.Read(records, menu.DisplayNote!.Value).RequireText().Length != 0,
             "AddNote/display-note metadata did not join the controlled membership fixture.");
         Require(menu.Back() && menu.Back() && menu.CurrentPage.Record.FormKey == A(0x20), "Submenu back stack was lost.");
-        menu.Select(5, menu.Generation); Require(menu.Back(), "Repeatable result did not return to its page.");
-        menu.Select(5, menu.Generation); Require(menu.Back(), "Second explicit selection did not return to its page.");
+        menu.Select(5, menu.Generation);
+        Require(menu.Back(), "Repeatable result did not return to its page.");
+        menu.Select(5, menu.Generation);
+        Require(menu.Back(), "Second explicit selection did not return to its page.");
         Require(quests.Variable(A(0x60), 1) == 2, "Successful distinct selections were incorrectly made once-per-entry.");
-        menu.Close(); menu.RequireSaveable();
-        var snapshot = world.Capture(); var questSnapshot = quests.Capture(); var inventorySnapshot = inventory.Capture();
+        menu.Close();
+        menu.RequireSaveable();
+        var snapshot = world.Capture();
+        var questSnapshot = quests.Capture();
+        var inventorySnapshot = inventory.Capture();
         using var cold = new FalloutReferenceWorld(records);
-        cold.Restore(snapshot); cold.PlayerNotes.Restore(world.PlayerNotes.Capture()); cold.LoadCell(FalloutCellSceneReader.Read(records, A(0x80)));
-        var restoredQuests = new FalloutQuestState(records); restoredQuests.Restore(questSnapshot);
+        cold.Restore(snapshot);
+        cold.PlayerNotes.Restore(world.PlayerNotes.Capture());
+        cold.LoadCell(FalloutCellSceneReader.Read(records, A(0x80)));
+        var restoredQuests = new FalloutQuestState(records);
+        restoredQuests.Restore(questSnapshot);
         var restoredInventory = new FalloutPlayerInventory();
         restoredInventory.Restore(inventorySnapshot.Inventory, inventorySnapshot.EquippedRuntimeFormIds.ToArray(), inventorySnapshot.InventoryRandomState);
         var coldEffects = new List<FalloutReferenceScriptEffect>();
@@ -135,7 +148,8 @@ internal static partial class TerminalContracts
             cold.PlayerNotes.Contains(B(0x30)) && restoredInventory.Item(B(0x30)) is null && coldEffects.Count == 0 &&
             restoredMenu.VisibleEntries.All(value => value.Entry.Index != 0),
             "Cold settled state lost existing persisted effects or replayed source initialization/results.");
-        restoredMenu.Close(); restoredMenu.RequireSaveable();
+        restoredMenu.Close();
+        restoredMenu.RequireSaveable();
     }
 
     private static void VerifyFailure(FalloutPluginStack records)
@@ -153,8 +167,13 @@ internal static partial class TerminalContracts
         Require(receipt is { State: FalloutTerminalSelectionState.Failed } && receipt.Selection.Entry.Index == 3 &&
             quests.Variable(A(0x60), 1) == 1 && world.GetLocked(A(0x91)) == 1 && world.GetLockLevel(A(0x91)) == 100,
             "Failed terminal suffix discarded its source receipt or already consumed prefix.");
-        Reject(() => menu.Select(3, generation)); Reject(menu.Refresh); Reject(() => menu.Back()); Reject(menu.RequireSaveable);
-        menu.Close(); Reject(menu.RequireSaveable); Reject(menu.Refresh);
+        Reject(() => menu.Select(3, generation));
+        Reject(menu.Refresh);
+        Reject(() => menu.Back());
+        Reject(menu.RequireSaveable);
+        menu.Close();
+        Reject(menu.RequireSaveable);
+        Reject(menu.Refresh);
         Require(menu.Error is not null && menu.LastReceipt == receipt && quests.Variable(A(0x60), 1) == 1,
             "Closing or repainting acknowledged a source failure or replayed its prefix.");
     }
@@ -163,7 +182,8 @@ internal static partial class TerminalContracts
     {
         using (var world = World(records))
         {
-            var quests = new FalloutQuestState(records); var effects = new List<FalloutReferenceScriptEffect>();
+            var quests = new FalloutQuestState(records);
+            var effects = new List<FalloutReferenceScriptEffect>();
             var states = new Dictionary<FalloutFormKey, int> { [A(0x91)] = 3, [A(0x92)] = 3 };
             var scripts = Scripts(records, world, quests, effects, states);
             var menu = Menu(records, world, new(records, quests, world, reference => states[reference]), scripts, new());
@@ -174,7 +194,8 @@ internal static partial class TerminalContracts
         }
         using (var world = World(records))
         {
-            var quests = new FalloutQuestState(records); var effects = new List<FalloutReferenceScriptEffect>();
+            var quests = new FalloutQuestState(records);
+            var effects = new List<FalloutReferenceScriptEffect>();
             var states = new Dictionary<FalloutFormKey, int> { [A(0x91)] = 3, [A(0x92)] = 3 };
             var scripts = Scripts(records, world, quests, effects, states);
             var menu = Menu(records, world, new(records, quests, world, reference => states[reference]), scripts, new());
@@ -182,7 +203,8 @@ internal static partial class TerminalContracts
             Require(quests.Stage(A(0x60)) == 11 && quests.Variable(A(0x60), 1) == 1 && effects.Count == 2 &&
                 menu.LastReceipt is { State: FalloutTerminalSelectionState.Failed },
                 "A nested quest-result failure lost earlier terminal effects or its own consumed prefix.");
-            Reject(() => menu.Select(6, menu.Generation)); Require(quests.Variable(A(0x60), 1) == 1, "Nested source effects replayed.");
+            Reject(() => menu.Select(6, menu.Generation));
+            Require(quests.Variable(A(0x60), 1) == 1, "Nested source effects replayed.");
         }
     }
 
@@ -205,39 +227,49 @@ internal static partial class TerminalContracts
 
     private static void VerifyAdmissionAndConditions(FalloutPluginStack records)
     {
-        using var world = World(records); var quests = new FalloutQuestState(records);
+        using var world = World(records);
+        var quests = new FalloutQuestState(records);
         var effects = new List<FalloutReferenceScriptEffect>();
         var observed = new List<FalloutFormKey>();
-        int State(FalloutFormKey reference) { observed.Add(reference); return reference == A(0x91) ? 3 : 1; }
+        int State(FalloutFormKey reference)
+        {
+            observed.Add(reference);
+            return reference == A(0x91) ? 3 : 1;
+        }
         var conditions = new FalloutTerminalConditions(records, quests, world, State);
         var scripts = Scripts(records, world, quests, effects, new() { [A(0x91)] = 3, [A(0x92)] = 3 });
         var menu = Menu(records, world, conditions, scripts, new());
         Require(observed.Contains(A(0x91)) && !observed.Contains(A(0x14)) &&
             menu.VisibleEntries.Single(value => value.Entry.Index == 2) is { Selectable: false, Error: not null },
             "Terminal predicates assumed the player or silently hid an unsupported owner.");
-        Reject(() => menu.Select(2, menu.Generation)); Require(menu.LastReceipt is null, "Blocked predicate applied a source result.");
-        Require(menu.VisibleEntries.Single(value => value.Entry.Index == 7) is { Selectable: false, Error: not null },
-            "Unknown AddNote/result ordering was advertised as owned execution.");
-        Reject(() => menu.Select(7, menu.Generation));
-        Require(quests.Variable(A(0x60), 1) == 0 && menu.LastReceipt is null,
-            "Blocked mixed note/result entry consumed an invented prefix.");
+        Reject(() => menu.Select(2, menu.Generation));
+        Require(menu.LastReceipt is null, "Blocked predicate applied a source result.");
         var term = FalloutTerminal.Read(records, A(0x20));
         var root = new FalloutCondition(term.Record, 0, 1, 157, 0, 0, 0, 0);
         Require(conditions.Evaluate(A(0x90), root) == 1 && observed[^1] == A(0x90), "Default terminal subject was rebound.");
         Reject(() => conditions.Evaluate(A(0x90), root with { RunOn = 1 }));
-        Reject(() => conditions.Evaluate(A(0x90), root with { RunOn = 2, Reference = 0 }));
-        Reject(() => conditions.Evaluate(A(0x90), root with { RunOn = 2, Reference = 0x01000001 }));
+        ConditionOfNobody.NotTrue(() => conditions.Evaluate(A(0x90), root with { RunOn = 2, Reference = 0 }));
+        ConditionOfNobody.NotTrue(() => conditions.Evaluate(A(0x90), root with { RunOn = 2, Reference = 0x01000001 }));
         world.LockReference(A(0x90), 255);
         Reject(() => menu.Select(1, menu.Generation));
         var password = new FalloutPlayerInventory();
         Require(!world.UnlockWithKey(A(0x90), password), "Terminal unlocked without its typed PNAM note.");
         password.Add(records, B(0x30), 1, 1, true);
         Require(world.UnlockWithKey(A(0x90), password), "Terminal password did not use existing shared access.");
-        world.UnloadCell(A(0x80)); Reject(menu.Refresh); Require(effects.Count == 0, "Unloaded terminal executed a result.");
+        menu.Select(7, menu.Generation);
+        Require(quests.Variable(A(0x60), 1) == 1 && world.PlayerNotes.Contains(B(0x30)) && menu.DisplayNote == B(0x30) && menu.Back(),
+            "Something that runs a script and hands over a note did not do both.");
+        world.UnloadCell(A(0x80));
+        Reject(menu.Refresh);
+        Require(effects.Count == 0, "Unloaded terminal executed a result.");
     }
 
     private static FalloutReferenceWorld World(FalloutPluginStack records)
-    { var world = new FalloutReferenceWorld(records); world.LoadCell(FalloutCellSceneReader.Read(records, A(0x80))); return world; }
+    {
+        var world = new FalloutReferenceWorld(records);
+        world.LoadCell(FalloutCellSceneReader.Read(records, A(0x80)));
+        return world;
+    }
 
     private static FalloutReferenceScripts Scripts(FalloutPluginStack records, FalloutReferenceWorld world,
         FalloutQuestState quests, List<FalloutReferenceScriptEffect> effects, Dictionary<FalloutFormKey, int> states)
@@ -263,7 +295,7 @@ internal static partial class TerminalContracts
         }, conditions.Evaluate, selection =>
         {
             selection.Entry.RequireSelectionEffects();
-            if (selection.Entry.Note is { } note) _ = FalloutNote.Read(records, note).RequireText();
+            if (selection.Entry.Note is { } note) _ = FalloutNote.Read(records, note).RequireContent();
             scripts.ExecuteTerminalResult(selection);
             // Controlled result metadata host, not native acquisition/feedback admission.
             if (selection.Entry.AddNote && selection.Entry.Note is { } added)
@@ -276,11 +308,13 @@ internal static partial class TerminalContracts
         var body = Terminal(0x02000020, Entry("Context", "", 0,
             Program("SetStage SyntheticQuest 10", 0x01000060)));
         File.WriteAllBytes(path, Join(Header("TerminalNotes.esm", "TerminalBase.esm"), body));
-        string firstHash; byte[] firstBytes;
+        string firstHash;
+        byte[] firstBytes;
         using (var first = FalloutPluginStack.Load(directory, ["TerminalBase.esm", "TerminalNotes.esm", "TerminalContext.esp"]))
         {
             var terminal = FalloutTerminal.Read(first, new("TerminalContext.esp", 0x20));
-            firstHash = terminal.SourceHash; firstBytes = terminal.Record.ReadData().ToArray();
+            firstHash = terminal.SourceHash;
+            firstBytes = terminal.Record.ReadData().ToArray();
             Require(terminal.Entries[0].Program.References.Single().Form == A(0x60), "Initial declaring context was not mapped.");
         }
         File.WriteAllBytes(path, Join(Header("TerminalBase.esm", "TerminalNotes.esm"), body));
@@ -293,7 +327,8 @@ internal static partial class TerminalContracts
 
     private static void VerifyOutputGuard(string directory)
     {
-        var existing = Path.Combine(directory, "existing.json"); File.WriteAllText(existing, "synthetic-marker");
+        var existing = Path.Combine(directory, "existing.json");
+        File.WriteAllText(existing, "synthetic-marker");
         Reject(() => OwnedTerminalProbe.OutputPath(existing, directory, directory, []));
         Reject(() => OwnedTerminalProbe.OutputPath(Path.Combine(directory, "new.json"), directory, directory, []));
         var sibling = Path.Combine(Path.GetDirectoryName(directory)!, "opennv-terminal-result-" + Guid.NewGuid().ToString("N") + ".json");
@@ -394,13 +429,30 @@ internal static partial class TerminalContracts
             .. (source.Length == 0 ? Array.Empty<byte[]>() : new[] { Field("SCDA", [1]), Field("SCTX", Text(source)) }),
             .. references.Select(reference => Field("SCRO", UInt(reference)))];
     private static byte[] ScriptHeader(uint references, uint size, uint locals)
-    { var data = new byte[20]; Put(data, 4, references); Put(data, 8, size); Put(data, 12, locals); data[18] = 1; return data; }
+    {
+        var data = new byte[20];
+        Put(data, 4, references);
+        Put(data, 8, size);
+        Put(data, 12, locals);
+        data[18] = 1;
+        return data;
+    }
     private static byte[][] Local(uint index, string name, byte type = 1)
-    { var data = new byte[24]; Put(data, 0, index); data[16] = type; return [Field("SLSD", data), Field("SCVR", Text(name))]; }
+    {
+        var data = new byte[24];
+        Put(data, 0, index);
+        data[16] = type;
+        return [Field("SLSD", data), Field("SCVR", Text(name))];
+    }
     private static byte[] Condition(ushort function, byte flags, float comparison, uint argument = 0, uint runOn = 0, uint reference = 0)
     {
-        var data = new byte[28]; data[0] = flags; BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(4), comparison);
-        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(8), function); Put(data, 12, argument); Put(data, 20, runOn); Put(data, 24, reference);
+        var data = new byte[28];
+        data[0] = flags;
+        BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(4), comparison);
+        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(8), function);
+        Put(data, 12, argument);
+        Put(data, 20, runOn);
+        Put(data, 24, reference);
         return Field("CTDA", data);
     }
     private static byte[] Reference(string type, uint id, uint basis, string name) => Record(type, id,
@@ -409,18 +461,32 @@ internal static partial class TerminalContracts
         [Field("HEDR", new byte[12]), .. masters.SelectMany(master => new[] { Field("MAST", Text(master)), Field("DATA", new byte[8]) })]);
     private static byte[] Group(uint cell, params byte[][] records)
     {
-        var data = Join(records); var group = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
-        Put(group, 4, (uint)group.Length); Put(group, 8, cell); Put(group, 12, 6); data.CopyTo(group, 24); return group;
+        var data = Join(records);
+        var group = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+        Put(group, 4, (uint)group.Length);
+        Put(group, 8, cell);
+        Put(group, 12, 6);
+        data.CopyTo(group, 24);
+        return group;
     }
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        Put(bytes, 4, (uint)data.Length); Put(bytes, 12, id); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        Put(bytes, 4, (uint)data.Length);
+        Put(bytes, 12, id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Field(string signature, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
     private static byte[] UInt(uint value) => BitConverter.GetBytes(value);
@@ -428,11 +494,17 @@ internal static partial class TerminalContracts
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
     private static FalloutFormKey A(uint id) => new("TerminalBase.esm", id);
     private static FalloutFormKey B(uint id) => new("TerminalNotes.esm", id);
-    private static void Require(bool valid, string message) { if (!valid) throw new InvalidOperationException(message); }
+    private static void Require(bool valid, string message)
+    {
+        if (!valid) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }
-        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or KeyNotFoundException or OverflowException) { return; }
+        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or KeyNotFoundException or OverflowException)
+        {
+            return;
+        }
         throw new InvalidOperationException("Invalid or unowned terminal behavior was accepted.");
     }
 }

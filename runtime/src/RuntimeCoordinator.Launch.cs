@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Campaigns.Fallout2.CharacterStart;
@@ -16,7 +17,8 @@ public partial class RuntimeCoordinator
         {
             if (_options.TryGetValue("post-screenshots", out var screenshots))
             {
-                RunNativePostScreenshots(screenshots); return true;
+                RunNativePostScreenshots(screenshots);
+                return true;
             }
             if (_options.TryGetValue("development-gallery", out var gallery))
             {
@@ -29,6 +31,8 @@ public partial class RuntimeCoordinator
                 LoadFallout2NativeInstall(
                     _nativeInstallation.InstallRoot,
                     RequireOption(_options, "save-path"));
+            else if (_nativeInstallation?.Game == NativeGame.FalloutTactics)
+                LoadTacticsInstall(_nativeInstallation.InstallRoot);
             else
                 LoadNativeLiveStack();
             return true;
@@ -40,9 +44,10 @@ public partial class RuntimeCoordinator
     private void LoadFallout2NativeInstall(string installRoot, string savePath)
     {
         var scene = GD.Load<PackedScene>("res://src/Campaigns/Fallout2/CharacterStart/Fo2CharacterStart.tscn");
-        var host = scene.Instantiate<Fo2CharacterStartHost>();
+        var host = NativeHold.Keep(scene).Instantiate<Fo2CharacterStartHost>();
         host.Configure(installRoot, savePath, _options.GetValueOrDefault("appearance-data-root"),
-            _options.GetValueOrDefault("world-fallout3-data-root"), _nativeXr);
+            _options.GetValueOrDefault("world-fallout3-data-root"), _nativeXr,
+            _options.GetValueOrDefault("presentation", _options.GetValueOrDefault("fo1-start-presentation", "hex-tactical")) == "first-person");
         AddChild(host);
         DismissLoadingScreen();
     }

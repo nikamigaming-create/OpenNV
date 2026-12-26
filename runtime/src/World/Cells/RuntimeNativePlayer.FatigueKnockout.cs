@@ -1,9 +1,9 @@
-using System.Security.Cryptography;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Content.Definitions;
 using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.World.Actors;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Cells;
 
@@ -52,7 +52,10 @@ internal partial class RuntimeNativePlayer
         restore?.Validate();
         if (restore is not null && !FalloutActorKnockdownSource.Allows(records, actor.FormKey))
             throw new InvalidDataException("Player fatigue knockout conflicts with its source NoKnockdowns policy.");
-        _fatigueActor = actor.FormKey; _currentFatigue = currentFatigue; _requireFatigueEffects = requireEffects; _fatigueKnockout = restore;
+        _fatigueActor = actor.FormKey;
+        _currentFatigue = currentFatigue;
+        _requireFatigueEffects = requireEffects;
+        _fatigueKnockout = restore;
     }
 
     internal FalloutPlayerFatigueKnockout? CaptureFatigueKnockout()
@@ -147,8 +150,12 @@ internal partial class RuntimeNativePlayer
         {
             // Death owns the subsequent lifecycle. No inventory/drop/death event
             // is synthesized by retiring this nonlethal presentation.
-            _fatigueBody?.Free(); _fatigueBody = null; _fatigueRecovery = null;
-            _fatigueKnockout = null; _fatigueBodyState = null; _fatigueKnockoutError = null;
+            _fatigueBody?.Free();
+            _fatigueBody = null;
+            _fatigueRecovery = null;
+            _fatigueKnockout = null;
+            _fatigueBodyState = null;
+            _fatigueKnockoutError = null;
             RestoreFatigueCollision();
             return false;
         }
@@ -172,8 +179,14 @@ internal partial class RuntimeNativePlayer
                 if (VatsMenuActive || VatsExecuting) RetireVats("fatigue-knockout");
                 _fatigueKnockout = new(new(FalloutFatigueKnockoutPhase.Falling));
                 _fatigueRecoveryNotice = null;
-                ReleaseGrab(); CancelWeaponAction(); _weaponTriggerHeld = false; _pendingShotCount = 0;
-                _reloadPressed = false; _aiming = false; _hitKnockback = null; _previousKnockbackVertical = 0;
+                ReleaseGrab();
+                CancelWeaponAction();
+                _weaponTriggerHeld = false;
+                _pendingShotCount = 0;
+                _reloadPressed = false;
+                _aiming = false;
+                _hitKnockback = null;
+                _previousKnockbackVertical = 0;
             }
             if (_thirdPerson is null) return true; // Cold binding waits for the actual source body, never a proxy.
             if (_fatigueKnockout.State.Phase != FalloutFatigueKnockoutPhase.GettingUp)
@@ -202,13 +215,16 @@ internal partial class RuntimeNativePlayer
         var torso = _fatigueBody!.TorsoTransform;
         var idle = PlayerRecoveryIdle(_fatigueBody.RecoveryOrientation);
         var clip = idle is null ? null : PlayerRecoveryClip(idle);
-        var excluded = new Godot.Collections.Array<Rid>(SelfQueryBodies);
+        var excluded = NativeHold.Keep(new Godot.Collections.Array<Rid>(SelfQueryBodies));
         foreach (var body in _fatigueBody.FindChildren("*", "CollisionObject3D", true, false).OfType<CollisionObject3D>()) excluded.Add(body.GetRid());
-        using var ray = PhysicsRayQueryParameters3D.Create(torso.Origin + Vector3.Up * .05f,
+        using var ray = NativeRays.Between(torso.Origin + Vector3.Up * .05f,
             torso.Origin + Vector3.Down * (256 * UnitsToMeters), _fatigueFilters[this].Mask, excluded);
         using var floor = GetWorld3D().DirectSpaceState.IntersectRay(ray);
         if (!floor.TryGetValue("position", out var point)) return;
-        _fatigueBody.EndLivingSimulation(); _fatigueBody.Free(); _fatigueBody = null; _fatigueBodyState = null;
+        _fatigueBody.EndLivingSimulation();
+        _fatigueBody.Free();
+        _fatigueBody = null;
+        _fatigueBodyState = null;
         GlobalPosition = point.AsVector3();
         RestoreFatigueCollision();
         if (idle is null || clip is null)
@@ -222,9 +238,10 @@ internal partial class RuntimeNativePlayer
         }
         _fatigueRecoveryNotice = null;
         _fatigueRecovery = clip;
-        var p = GlobalPosition; var q = GlobalBasis.Orthonormalized().GetRotationQuaternion();
+        var p = GlobalPosition;
+        var q = GlobalBasis.Orthonormalized().GetRotationQuaternion();
         _fatigueKnockout = new(new(FalloutFatigueKnockoutPhase.GettingUp), Recovery:
-            new(idle.FormKey, Convert.ToHexString(SHA256.HashData(idle.ReadData())), 0,
+            new(idle.FormKey, idle.ReadDataHash(), 0,
                 new(clip.Path, clip.Hash, 0, true), [p.X, p.Y, p.Z], [q.X, q.Y, q.Z, q.W]));
     }
 
@@ -234,7 +251,7 @@ internal partial class RuntimeNativePlayer
         if (_fatigueRecovery is null)
         {
             var idle = _presentationRecords!.GetEffective(saved.Idle);
-            if (!saved.IdleSha256.Equals(Convert.ToHexString(SHA256.HashData(idle.ReadData())), StringComparison.OrdinalIgnoreCase))
+            if (!saved.IdleSha256.Equals(idle.ReadDataHash(), StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Saved player get-up IDLE changed.");
             _fatigueRecovery = PlayerRecoveryClip(idle);
             if (!_fatigueRecovery.Path.Equals(saved.Animation.Resource, StringComparison.OrdinalIgnoreCase) ||
@@ -243,16 +260,19 @@ internal partial class RuntimeNativePlayer
                 throw new InvalidDataException("Saved player get-up animation or clock changed.");
         }
         var clip = _fatigueRecovery;
-        var from = saved.Animation.ElapsedSeconds; var next = Math.Min(from + delta, clip.Duration);
+        var from = saved.Animation.ElapsedSeconds;
+        var next = Math.Min(from + delta, clip.Duration);
         Velocity = GlobalBasis * clip.RootDisplacement(from, next) * UnitsToMeters / (float)Math.Max(delta, .000001);
-        MoveAndSlide(); Velocity = Vector3.Zero;
+        MoveAndSlide();
+        Velocity = Vector3.Zero;
         EnsureWeaponSounds();
         foreach (var key in clip.Events.Crossed(from, next, saved.Animation.StartPending)) _weaponSounds!.Dispatch(key);
         var skeleton = _thirdPerson!.Skeleton;
         skeleton.ResetSourceBonePoses();
         skeleton.Node.SetBonePose(skeleton.BoneIndex(clip.Animation.Sequence.TargetName), Transform3D.Identity);
         clip.Animation.ApplySourceTime(clip.Time(next));
-        var p = GlobalPosition; var q = GlobalBasis.Orthonormalized().GetRotationQuaternion();
+        var p = GlobalPosition;
+        var q = GlobalBasis.Orthonormalized().GetRotationQuaternion();
         _fatigueKnockout = _fatigueKnockout with
         {
             Recovery = saved with
@@ -280,8 +300,12 @@ internal partial class RuntimeNativePlayer
 
     private void ClearPlayerFatigueKnockout()
     {
-        _fatigueBody?.EndLivingSimulation(); _fatigueBody?.Free();
-        _fatigueBody = null; _fatigueBodyState = null; _fatigueRecovery = null; _fatigueKnockout = null;
+        _fatigueBody?.EndLivingSimulation();
+        _fatigueBody?.Free();
+        _fatigueBody = null;
+        _fatigueBodyState = null;
+        _fatigueRecovery = null;
+        _fatigueKnockout = null;
         _fatigueRecoveryNotice = null;
         RestoreFatigueCollision();
         if (_firstPerson is not null) _firstPerson.Visible = true;
@@ -291,7 +315,8 @@ internal partial class RuntimeNativePlayer
     {
         if (_firstPersonPixels is not null) _firstPersonPixels.Visible = false;
         if (_firstPerson is not null) _firstPerson.Visible = false;
-        _thirdPerson!.Visible = true; _thirdPerson.SetViewPolicy(true, true);
+        _thirdPerson!.Visible = true;
+        _thirdPerson.SetViewPolicy(true, true);
         _fatigueBody?.PublishCurrentPose();
         if (_xr is not null) return; // Tracking remains the sole headset pose owner.
         var head = BodyParts().Parts.Single(part => part.Type == 1);

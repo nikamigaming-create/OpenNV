@@ -26,21 +26,43 @@ internal sealed class FalloutSkyLightingState
     internal FalloutFormKey DefaultWeather { get; }
     internal FalloutClimateLighting Climate => _climate;
     internal float DaytimeExtension => _daytimeExtension;
-    internal IReadOnlyList<FalloutWeatherImageModifier> ImageSpaceModifiers(float hour)
+    /// <summary>What is seen of the weather. Which weather there is changes at once; the look of it follows.</summary>
+    internal FalloutWeatherChange Change { get; }
+
+    internal IReadOnlyList<FalloutWeatherImageModifier> ImageSpaceModifiers(float hour) =>
+        [.. Change.Parts.SelectMany(part => ImageSpaceOf(part.Weather.Form).Sample(_climate, hour, _daytimeExtension, part.Weather.TimeSamples)
+            .Select(modifier => modifier with { Strength = modifier.Strength * part.Share }))];
+
+    private FalloutWeatherImageSpace ImageSpaceOf(FalloutFormKey weather)
     {
-        var weather = ActiveWeather.Form;
         if (!_weatherImageSpaces.TryGetValue(weather, out var source))
             _weatherImageSpaces.Add(weather, source = FalloutWeatherImageSpace.Read(_records, _records.GetEffective(weather)));
-        // This owner currently commits weather immediately. Transition clocks
-        // and outgoing weather remain an explicit separate capability gap.
-        return source.Sample(_climate, hour, _daytimeExtension);
+        return source;
     }
+
+    /// <summary>One colour of the weather as it is seen now.</summary>
+    internal float[] SampleColor(int kind, float hour)
+    {
+        var color = new float[3];
+        foreach (var (weather, share) in Change.Parts)
+        {
+            var part = weather.Sample(TimeOf(weather, hour), kind);
+            for (var channel = 0; channel < color.Length; channel++) color[channel] += part[channel] * share;
+        }
+        return color;
+    }
+
+    internal FalloutWeatherTimeWeights TimeOf(FalloutWeatherLighting weather, float hour) =>
+        FalloutWeatherTimeWeights.Sample(_climate, hour, _daytimeExtension, weather.TimeSamples);
+
     internal FalloutFormKey? ForcedWeather { get; private set; }
-    internal void ForceWeather(FalloutFormKey weather, bool overrideWeather = false)
+    /// <param name="atOnce">Whether it is there in the next picture, rather than drawing in.</param>
+    internal void ForceWeather(FalloutFormKey weather, bool overrideWeather = false, bool atOnce = true)
     {
         _ = Weather(weather);
         ExteriorWeather = weather;
         ForcedWeather = overrideWeather ? weather : null;
+        if (atOnce) Change.Settle(ActiveWeather);
     }
     internal void ReleaseWeatherOverride() => ForcedWeather = null;
 
@@ -66,7 +88,7 @@ internal sealed class FalloutSkyLightingState
         // rather than choosing a weighted REGN entry merely because a light loads.
         DefaultWeather = records.RuntimeFormKey(0x15e);
         _climate = FalloutClimateLighting.Read(records.GetEffective(records.RuntimeFormKey(0x15f)));
-        _ = Weather(DefaultWeather);
+        Change = new(Weather(DefaultWeather));
     }
 
     internal FalloutSkyLightingSnapshot Capture()

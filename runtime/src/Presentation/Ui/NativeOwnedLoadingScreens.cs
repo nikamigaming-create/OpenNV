@@ -30,9 +30,8 @@ internal sealed partial class NativeOwnedLoadingScreens : Control
                 _ = FalloutLoadingScreenType.Tip(records.GetEffective(type));
             var settings = FalloutInstallationSettings.Read(RuntimeLiveContentSource.Current!);
             var menu = FalloutMenuXml.Read("menus/loading_menu.xml");
-            var initialPath = menu.Descendants().Single(tile => (string?)tile.Attribute("name") == "loading_tile_slide_01")
-                .Element("filename")?.Value.Trim() ?? throw new InvalidDataException("LoadingMenu has no initial owned slide.");
-            _background = new(settings, NativeOwnedMediaLoader.LoadTexture("textures/" + initialPath), mainMenu: false);
+            var initialPath = FalloutLoadingScreenCatalog.InitialSlide(menu);
+            _background = new(settings, initialPath is null ? null : NativeOwnedMediaLoader.LoadTexture(initialPath), mainMenu: false);
             _background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
             AddChild(_background);
             _tips = [new Tip(), new Tip()];
@@ -43,7 +42,11 @@ internal sealed partial class NativeOwnedLoadingScreens : Control
             SetMeta("opennv_loading_location_specific_only", locationSpecificOnly);
             SetMeta("opennv_loading_ui_coverage", "partial: LSCR image/LSCT tip; ancillary LoadingMenu widgets unbound");
         }
-        catch { Free(); throw; }
+        catch
+        {
+            Free();
+            throw;
+        }
     }
 
     public override void _Process(double delta)
@@ -78,7 +81,11 @@ internal sealed partial class NativeOwnedLoadingScreens : Control
                     foreach (var word in paragraph.Split(' ', StringSplitOptions.RemoveEmptyEntries))
                     {
                         var next = line.Length == 0 ? word : line + " " + word;
-                        if (line.Length != 0 && _font.Font.Measure(next) > layout.Width) { lines.Add(line); line = word; }
+                        if (line.Length != 0 && _font.Font.Measure(next) > layout.Width)
+                        {
+                            lines.Add(line);
+                            line = word;
+                        }
                         else line = next;
                     }
                     lines.Add(line);

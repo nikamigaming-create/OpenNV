@@ -11,6 +11,18 @@ internal sealed record FalloutPackageLocation(int Type, uint RawLocation, Fallou
         if (signature is not ("PLDT" or "PLD2")) throw new ArgumentException("Invalid package location signature.", nameof(signature));
         var locations = record.ReadSubrecords().Where(field => field.Signature == signature).ToArray();
         if (locations.Length == 0) return null;
+        return Read(record, signature, locations);
+    }
+
+    /// <summary>The editor writes the same second location more than once; the first of them speaks for all.</summary>
+    internal static FalloutPackageLocation? ReadAny(FalloutPluginRecord record, string signature)
+    {
+        var locations = record.ReadSubrecords().Where(field => field.Signature == signature).Take(1).ToArray();
+        return locations.Length == 0 ? null : Read(record, signature, locations);
+    }
+
+    private static FalloutPackageLocation Read(FalloutPluginRecord record, string signature, FalloutPluginSubrecord[] locations)
+    {
         if (locations.Length != 1 || locations[0].Data.Length != 12)
             throw new InvalidDataException($"Package requires at most one complete {signature} location declaration.");
         var data = locations[0].Data.Span;

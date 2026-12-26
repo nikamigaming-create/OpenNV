@@ -22,33 +22,56 @@ public partial class NativeVertexFogAudit
         using var geometry = new QuadMesh();
         MeshInstance3D Mesh(Material? material = null) => new() { Mesh = geometry, MaterialOverride = material ?? shared };
         float[] firstColor = [0.25f, 0.5f, 0.75f];
-        var first = new Node3D(); var second = new Node3D();
+        var first = new Node3D();
+        var second = new Node3D();
         var firstBinding = new RuntimeNativeReferenceEmittance();
         var secondBinding = new RuntimeNativeReferenceEmittance();
         firstBinding.Configure(() => firstColor);
         secondBinding.Configure(() => [0.75f, 0.5f, 0.25f]);
-        first.AddChild(firstBinding); second.AddChild(secondBinding);
+        first.AddChild(firstBinding);
+        second.AddChild(secondBinding);
         try
         {
-            var initial = Mesh(); first.AddChild(initial);
-            AddChild(first); AddChild(second);
+            var initial = Mesh();
+            first.AddChild(initial);
+            AddChild(first);
+            AddChild(second);
             Check(initial, new(0.25f, 0.5f, 0.75f));
-            var late = Mesh(); first.AddChild(late); Check(late, new(0.25f, 0.5f, 0.75f));
-            var noFlag = Mesh(excluded); first.AddChild(noFlag); Check(noFlag, null);
+            var late = Mesh();
+            first.AddChild(late);
+            Check(late, new(0.25f, 0.5f, 0.75f));
+            var noFlag = Mesh(excluded);
+            first.AddChild(noFlag);
+            Check(noFlag, null);
             var preview = new SubViewport { OwnWorld3D = true };
-            var portrait = Mesh(); preview.AddChild(portrait); first.AddChild(preview); Check(portrait, null);
+            var portrait = Mesh();
+            preview.AddChild(portrait);
+            first.AddChild(preview);
+            Check(portrait, null);
 
-            initial.Reparent(second); Check(initial, new(0.75f, 0.5f, 0.25f));
-            firstColor = [0.125f, 0.25f, 0.5f]; firstBinding._Process(0);
-            Check(late, new(0.125f, 0.25f, 0.5f)); Check(initial, new(0.75f, 0.5f, 0.25f));
+            initial.Reparent(second);
+            Check(initial, new(0.75f, 0.5f, 0.25f));
+            firstColor = [0.125f, 0.25f, 0.5f];
+            firstBinding._Process(0);
+            Check(late, new(0.125f, 0.25f, 0.5f));
+            Check(initial, new(0.75f, 0.5f, 0.25f));
             if (initial.MaterialOverride != shared || late.MaterialOverride != shared)
                 throw new InvalidOperationException("Per-reference colour duplicated shared materials.");
-            second.RemoveChild(initial); AddChild(initial); Check(initial, null); initial.Free();
-            first.RemoveChild(firstBinding); Check(late, null);
-            first.AddChild(firstBinding); Check(late, new(0.125f, 0.25f, 0.5f));
+            second.RemoveChild(initial);
+            AddChild(initial);
+            Check(initial, null);
+            initial.Free();
+            first.RemoveChild(firstBinding);
+            Check(late, null);
+            first.AddChild(firstBinding);
+            Check(late, new(0.125f, 0.25f, 0.5f));
             GD.Print("OPENNV_MATERIAL_EMITTANCE_LIFECYCLE_PASS sourceFlag=true sharedMaterial=true lateAttachment=true transfer=true clockSample=true previewIsolation=true removal=true");
         }
-        finally { first.Free(); second.Free(); }
+        finally
+        {
+            first.Free();
+            second.Free();
+        }
 
         static void Check(MeshInstance3D mesh, Vector3? color)
         {

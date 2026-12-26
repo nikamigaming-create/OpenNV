@@ -1,5 +1,5 @@
 import launcherState from "./launcher-state.json" with { type: "json" };
-import { resolveRuntimeCampaign, validateRuntimeManifest } from "./runtime-manifest-contract.mjs";
+import { isXrPresentation, resolveRuntimeCampaign, validateRuntimeManifest } from "./runtime-manifest-contract.mjs";
 export {
   FO3_STAGE10_ROUTE_CONTRACT,
   preflightFo3Stage10Launch,
@@ -162,9 +162,26 @@ export function validateLaunchRequest(request) {
     routeId,
     ttwOpening,
     enableJam: Boolean(request?.enableJam),
-    enableVr: presentation === "openxr",
+    enableVr: isXrPresentation(presentation),
     presentation
   };
+}
+
+export function directLaunchArguments(request, state) {
+  const { campaign, presentation, enableJam } = validateLaunchRequest(request);
+  const selected = state.campaigns.find((entry) => entry.id === campaign.id);
+  if (!selected?.ready || !selected.presentations.includes(presentation) || !state.runtime.canLaunch)
+    throw new Error(selected?.presentationStatus?.[presentation]?.status || CONTRACT.copy.invalidPresentation);
+  if (campaign.id === "ttw") throw new Error(CONTRACT.copy.ttwInteractiveAdapterUnavailable);
+  if (enableJam) throw new Error(CONTRACT.copy.jamUnavailable);
+  const profile = state.profiles[campaign.id === "newvegas" ? "newVegas" : campaign.id];
+  if (!profile?.ready || !profile.dataRoot || !profile.savePath)
+    throw new Error(CONTRACT.copy.readinessUnavailable);
+  return [
+    "-Direct", "-Game", campaign.id, "-Presentation", presentation,
+    "-DataRoot", profile.dataRoot, "-SavePath", profile.savePath,
+    ...(request.fullscreen ? ["-Fullscreen"] : [])
+  ];
 }
 
 export function createRuntimeArguments(
@@ -186,7 +203,7 @@ export function createRuntimeArguments(
       throw new Error("Fallout 1 has no valid desktop rendering method.");
     }
     return [
-      "--xr-mode", "off",
+      "--xr-mode", enableVr ? "on" : "off",
       "--rendering-method", campaign.desktopRenderingMethod,
       "--",
       "--data-root", fallout1Profile.dataRoot,
@@ -202,12 +219,11 @@ export function createRuntimeArguments(
   if (campaign.id === "fallout2") {
     if (!fallout2Profile?.ready || !fallout2Profile?.dataRoot || !fallout2Profile?.savePath)
       throw new Error(CONTRACT.copy.fallout2ProfileUnavailable);
-    if (presentation !== "hex-tactical") throw new Error(CONTRACT.copy.invalidPresentation);
     if (!["forward_plus", "mobile", "gl_compatibility"].includes(campaign.desktopRenderingMethod)) {
       throw new Error("Fallout 2 has no valid desktop rendering method.");
     }
     return [
-      "--xr-mode", "off",
+      "--xr-mode", enableVr ? "on" : "off",
       "--rendering-method", campaign.desktopRenderingMethod,
       "--windowed",
       "--resolution", "1280x720",
@@ -227,8 +243,9 @@ export function createRuntimeArguments(
       throw new Error(CONTRACT.copy.fallout3ProfileUnavailable);
     }
     return [
-      "--xr-mode", "off", "--",
+      "--xr-mode", enableVr ? "on" : "off", "--",
       ...liveRetailArguments(fallout3Profile.dataRoot, "fallout-3"),
+      "--presentation", presentation,
       "--opening-menu",
       "--save-path", fallout3Profile.savePath
     ];
@@ -240,6 +257,7 @@ export function createRuntimeArguments(
     const args = [
       "--xr-mode", enableVr ? "on" : "off", "--",
       ...liveRetailArguments(newVegasProfile.dataRoot, "fallout-new-vegas"),
+      "--presentation", presentation,
       "--opening-menu",
       "--save-path", newVegasProfile.savePath
     ];

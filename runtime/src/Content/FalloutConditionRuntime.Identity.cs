@@ -37,7 +37,6 @@ internal sealed partial class FalloutConditionRuntime
         if (subject == records.RuntimeFormKey(0x14)) return Required(PlayerFemale, "player sex")();
         if (Identity?.Invoke(subject) is { RecordType: "NPC_" } identity) return identity.Female;
         var traits = Traits(subject);
-        if (traits.Signature != "NPC_") throw new NotSupportedException("Condition has no qualified NPC sex owner.");
         var fields = traits.ReadSubrecords().Where(field => field.Signature == "ACBS").ToArray();
         if (fields.Length != 1 || fields[0].Data.Length != 24) throw new InvalidDataException("Actor sex ACBS extent is invalid.");
         return (BinaryPrimitives.ReadUInt32LittleEndian(fields[0].Data.Span) & 1) != 0;

@@ -9,8 +9,10 @@ internal static partial class BotInteractionContracts
         var before = new BotInteractionSnapshot("unchanged", null, []);
         var pending = before with
         {
-            RequestedOutcome = "furniture", RequestOrdinal = 1,
-            RequestedOutcomeKind = BotInteractionOutcomeKind.Furniture, RequestedOutcomePending = true
+            RequestedOutcome = "furniture",
+            RequestOrdinal = 1,
+            RequestedOutcomeKind = BotInteractionOutcomeKind.Furniture,
+            RequestedOutcomePending = true
         };
         var evidence = new BotInteractionEvidence();
         evidence.Begin("seat", before);
@@ -34,11 +36,13 @@ internal static partial class BotInteractionContracts
             "Another reference borrowed the furniture wait lease.");
         var entering = pending with
         {
-            RequestedOutcomePending = false, TargetOutcome = "furniture",
-            TargetOutcomeKind = BotInteractionOutcomeKind.Furniture, TargetOutcomeOrdinal = 1
+            RequestedOutcomePending = false,
+            TargetOutcome = "furniture",
+            TargetOutcomeKind = BotInteractionOutcomeKind.Furniture,
+            TargetOutcomeOrdinal = 1
         };
         Require(evidence.ObserveInteraction("seat", entering with { TargetOutcomeOrdinal = 2 }) is
-            { Revision: 0, PendingFurniture: false } &&
+        { Revision: 0, PendingFurniture: false } &&
             evidence.ObserveInteraction("seat", entering with { TargetOutcomeKind = BotInteractionOutcomeKind.Other }) is
             { Revision: 0, PendingFurniture: false },
             "A different activation's entry or untyped outcome completed the requested reservation.");
@@ -61,7 +65,7 @@ internal static partial class BotInteractionContracts
         anonymous.End("seat", pending with { RequestOrdinal = 0 }, true);
         anonymous.Finish("seat", true);
         Require(anonymous.ObserveInteraction("seat", pending with { RequestOrdinal = 0 }) is
-            { Revision: 0, PendingFurniture: false } &&
+        { Revision: 0, PendingFurniture: false } &&
             anonymous.ObserveInteraction("seat", entering with { TargetOutcomeOrdinal = 0 }) is
             { Revision: 0, PendingFurniture: false },
             "A furniture owner without the actual native publication ordinal granted authority.");
@@ -74,7 +78,8 @@ internal static partial class BotInteractionContracts
             "A source furniture approach exceeding three seconds failed or became a completed interaction.");
         delayed.Paused = true;
         delayed.Bot.Tick(1000);
-        delayed.Paused = false; delayed.Loading = true;
+        delayed.Paused = false;
+        delayed.Loading = true;
         delayed.Bot.Tick(1000);
         delayed.Loading = false;
         delayed.Bot.Tick(10);
@@ -83,13 +88,15 @@ internal static partial class BotInteractionContracts
                 state.RootElement.GetProperty("interactionPending").GetBoolean() &&
                 state.RootElement.GetProperty("elapsedSeconds").GetSingle() < 15,
                 "Pending wait consumed pause/loading time, lost its factual telemetry or repeated activation.");
-        delayed.Enter(); delayed.Paused = true;
+        delayed.Enter();
+        delayed.Paused = true;
         delayed.Bot.Tick(.016f);
         Require(Phase(delayed.Bot) == "interaction-observed" && delayed.Activations == 1 && delayed.Input == default,
             "Actual delayed furniture entry did not complete before user-pause suspension.");
 
         var lost = new DeferredFurnitureBotFixture();
-        lost.Start(); lost.Bot.Tick(4);
+        lost.Start();
+        lost.Bot.Tick(4);
         lost.Snapshot = lost.Snapshot with { RequestedOutcomePending = false };
         lost.Bot.Tick(2.9f);
         Require(Phase(lost.Bot) == "awaiting-interaction", "Retiring a furniture reservation erased its bounded response grace.");
@@ -106,7 +113,8 @@ internal static partial class BotInteractionContracts
             "Another activation's reservation prolonged the original requested interaction.");
 
         var stalled = new DeferredFurnitureBotFixture();
-        stalled.Start(); stalled.Bot.Tick(181);
+        stalled.Start();
+        stalled.Bot.Tick(181);
         Require(Phase(stalled.Bot) == "blocked" && stalled.Activations == 1 && stalled.Input == default &&
             DeferredFurnitureError(stalled.Bot).Contains("execution bound", StringComparison.Ordinal) &&
             stalled.Evidence.ObserveInteraction("seat", stalled.Snapshot).Revision == 0,
@@ -114,7 +122,9 @@ internal static partial class BotInteractionContracts
 
         var faulted = new DeferredFurnitureBotFixture();
         const string furnitureFailure = "source furniture approach collided";
-        faulted.Start(); faulted.Paused = true; faulted.Fault = furnitureFailure;
+        faulted.Start();
+        faulted.Paused = true;
+        faulted.Fault = furnitureFailure;
         faulted.Bot.Tick(.016f);
         Require(Phase(faulted.Bot) == "blocked" && faulted.Activations == 1 && faulted.Input == default &&
             DeferredFurnitureError(faulted.Bot).Contains(furnitureFailure, StringComparison.Ordinal),
@@ -151,8 +161,10 @@ internal static partial class BotInteractionContracts
                 Evidence.Begin("seat", Snapshot);
                 Snapshot = Snapshot with
                 {
-                    RequestedOutcome = "furniture", RequestOrdinal = Activations,
-                    RequestedOutcomeKind = BotInteractionOutcomeKind.Furniture, RequestedOutcomePending = true
+                    RequestedOutcome = "furniture",
+                    RequestOrdinal = Activations,
+                    RequestedOutcomeKind = BotInteractionOutcomeKind.Furniture,
+                    RequestedOutcomePending = true
                 };
                 Evidence.End("seat", Snapshot, true);
                 Evidence.Finish("seat", true);
@@ -169,8 +181,10 @@ internal static partial class BotInteractionContracts
 
         internal void Enter() => Snapshot = Snapshot with
         {
-            RequestedOutcomePending = false, TargetOutcome = "furniture",
-            TargetOutcomeKind = BotInteractionOutcomeKind.Furniture, TargetOutcomeOrdinal = Snapshot.RequestOrdinal
+            RequestedOutcomePending = false,
+            TargetOutcome = "furniture",
+            TargetOutcomeKind = BotInteractionOutcomeKind.Furniture,
+            TargetOutcomeOrdinal = Snapshot.RequestOrdinal
         };
     }
 

@@ -34,6 +34,7 @@ internal sealed class FalloutFurnitureIdleTree
             data.Span[0], FalloutCondition.Read(record));
     }
 
+    /// <summary>What they do on this furniture; the branch itself when nothing of it fits, and then they simply stand there.</summary>
     internal FalloutPluginRecord Select(Func<FalloutCondition, float> evaluate)
         => SelectRoots(branch => branch.Conditions.Any(condition => condition.Function is 159 or 49), evaluate, "Furniture");
 
@@ -46,7 +47,8 @@ internal sealed class FalloutFurnitureIdleTree
         var roots = new HashSet<FalloutFormKey>();
         foreach (var key in requested)
         {
-            var branch = byForm[key]; var seen = new HashSet<FalloutFormKey>();
+            var branch = byForm[key];
+            var seen = new HashSet<FalloutFormKey>();
             while (branch.Parent is { } parent)
             {
                 if (!seen.Add(branch.Record.FormKey)) throw new InvalidDataException("Procedure IDLE ancestry is cyclic.");
@@ -89,8 +91,7 @@ internal sealed class FalloutFurnitureIdleTree
             requested(branch) &&
             FalloutCondition.AllPass(branch.Conditions, evaluate, evaluateRunOn: true)).ToArray();
         if (roots.Length != 1) throw new NotSupportedException($"{owner} has {roots.Length} eligible source roots: {string.Join(',', roots.Select(value => value.Record.FormKey))}.");
-        return Visit(roots[0], new HashSet<FalloutFormKey>()) ??
-            throw new NotSupportedException($"{owner} has no eligible source KF leaf.");
+        return Visit(roots[0], new HashSet<FalloutFormKey>()) ?? roots[0].Record;
 
         FalloutPluginRecord? Visit(FalloutIdleBranch branch, HashSet<FalloutFormKey> ancestors)
         {

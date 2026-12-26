@@ -14,7 +14,7 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer : Node3D
     private readonly FalloutAnimationSoundEvents? _events;
     private readonly Dictionary<string, (FalloutSoundRecord Source, IReadOnlyList<string> Variants, long Revision)> _descriptors = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, AudioStream> _streams = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<AudioStreamPlayer3D, FalloutAnimationSoundSelection> _spatial = [];
+    private readonly Dictionary<Node, FalloutAnimationSoundSelection> _spatial = [];
     private long _eventCount;
     private readonly SortedSet<string> _unbound = new(StringComparer.Ordinal);
     private bool _lostCaptureAtRetirement;
@@ -75,11 +75,17 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer : Node3D
         Func<string?, NativeOwnedSoundSourceScene>? sourceScenes = null, bool sourcePoseBoundary = false)
     {
         if (!float.IsFinite(unitsToMetres) || unitsToMetres <= 0) throw new ArgumentOutOfRangeException(nameof(unitsToMetres));
-        _records = records; _content = content; _actor = actor; _unitsToMetres = unitsToMetres; _random = random; _events = events;
+        _records = records;
+        _content = content;
+        _actor = actor;
+        _unitsToMetres = unitsToMetres;
+        _random = random;
+        _events = events;
         _creatureSoundSource = creatureSoundSource;
         if (sourcePoseBoundary && sourceScenes is null)
             throw new ArgumentException("Deferred source sound requires its actual source-scene owner.", nameof(sourceScenes));
-        _sourceScenes = sourceScenes; _sourcePoseBoundary = sourcePoseBoundary;
+        _sourceScenes = sourceScenes;
+        _sourcePoseBoundary = sourcePoseBoundary;
         _referenceLoopOwner = referenceLoopOwner;
         _nativeOwner = actor.GetInstanceId();
         if (_events is not null)
@@ -136,7 +142,7 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer : Node3D
             var entry = Descriptor(editorId, form);
             var stereoOutput = AudioServer.GetSpeakerMode() == AudioServer.SpeakerMode.ModeStereo;
             var selected = FalloutAnimationSound.WithTextKeyContext(
-                FalloutAnimationSound.Select(entry.Source, entry.Variants, _random, ownsLoopStop, stereoOutput), textKey);
+                FalloutAnimationSound.Select(entry.Source, entry.Variants, _random, ownsLoopStop, stereoOutput, supportsRadiusLoop: true), textKey);
             generation = _events?.Begin(_records, selected, textKey, stereoOutput, entry.Variants);
             foreach (var lane in selected.Unbound) _unbound.Add(selected.Source.FormKey + ":" + lane);
             var disposition = selected.Play ? selected.Unbound.Count == 0 ? "source-sound-playing" : "source-sound-dry-playing-partial" : "source-sound-chance-skipped";
@@ -150,28 +156,13 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer : Node3D
                 var loop = FalloutSoundLoop.Read(selected.Source);
                 if (loop.Mode != FalloutSoundLoopMode.None)
                 {
-                    pcm = new(stream, loop); stream = pcm.Stream;
+                    pcm = new(stream, loop);
+                    stream = pcm.Stream;
                 }
-                if (selected.Source.IsTwoDimensional)
-                {
-                    var voice = new AudioStreamPlayer { Stream = stream, PitchScale = selected.PitchScale, VolumeDb = selected.GainDb };
-                    TrackVoice(voice, emitter, loop, selected.Source.FormKey, completed, generation, followEmitter, pcm);
-                    PlayVoice(voice);
-                }
-                else
-                {
-                    var voice = new AudioStreamPlayer3D
-                    {
-                        Stream = stream,
-                        PitchScale = selected.PitchScale,
-                        AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.Disabled,
-                        MaxDistance = selected.Source.MaximumDistanceGameUnits * _unitsToMetres,
-                        AreaMask = 0
-                    };
-                    _spatial.Add(voice, selected);
-                    TrackVoice(voice, emitter, loop, selected.Source.FormKey, completed, generation, followEmitter, pcm);
-                    ApplyListener(voice, selected); PlayVoice(voice);
-                }
+                var voice = CreateOutput(stream, selected);
+                TrackVoice(voice, emitter, loop, selected.Source.FormKey, completed, generation, followEmitter, pcm);
+                if (!selected.Source.IsTwoDimensional) ApplyListener(voice, selected);
+                PlayVoice(voice);
             }
             LastEvent = new
             {
@@ -221,19 +212,52 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer : Node3D
     public override void _Process(double delta)
     {
         using var frameWork = OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Measure(OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Owner.AnimationAudio);
-        foreach (var (voice, selected) in _spatial.Where(pair => _voices[pair.Key].Attachment is null))
+        foreach (var (voice, selected) in _spatial)
         {
-            PublishMappedVoicePosition(voice, _voices[voice]);
+            var state = _voices[voice];
+            if (state.Attachment is not null) continue;
+            PublishMappedVoicePosition(voice, state);
             ApplyListener(voice, selected);
         }
     }
 
-    private void ApplyListener(AudioStreamPlayer3D voice, FalloutAnimationSoundSelection selected)
+    private void ApplyListener(Node voice, FalloutAnimationSoundSelection selected)
     {
-        var listener = voice.GetViewport().GetCamera3D();
-        // No listener is not zero distance: keep the unresolved lane silent.
-        voice.VolumeDb = listener is null ? float.NegativeInfinity : selected.GainDb +
-            selected.Source.AttenuationDbAtDistanceGameUnits(voice.GlobalPosition.DistanceTo(listener.GlobalPosition) / _unitsToMetres);
-        voice.SetMeta("opennv_sound_listener", listener?.GetPath().ToString() ?? "unbound");
+        var viewport = voice.GetViewport();
+        var listener = (Node3D?)viewport.GetAudioListener3D() ?? viewport.GetCamera3D();
+        // A radius sound retains its stereo image. Only its gain follows the
+        // actual emitter and the world listener, including a moving source scene.
+        var position = voice is AudioStreamPlayer3D positioned ? positioned.GlobalPosition :
+            !IsInstanceValid(_voices[voice].Emitter) ? _voices[voice].Attachment?.LastRealPosition ?? listener?.GlobalPosition ?? default :
+            _voices[voice].SourceScene?.Position(_voices[voice].Emitter) ?? _voices[voice].Emitter.GlobalPosition;
+        // A sound that outlasts its place stays where that was.
+        if (listener is not null && _actor is NativeOwnedPlacedSound placed && IsInstanceValid(placed) && placed.IsInsideTree())
+        {
+            position = placed.EmitterPosition(listener.GlobalPosition);
+            if (voice is AudioStreamPlayer3D emitter && !emitter.GlobalPosition.IsEqualApprox(position))
+                emitter.GlobalPosition = position;
+        }
+        var gain = listener is null ? float.NegativeInfinity : selected.GainDb +
+            selected.Source.AttenuationDbAtDistanceGameUnits(position.DistanceTo(listener.GlobalPosition) / _unitsToMetres);
+        if (voice is AudioStreamPlayer3D spatial) spatial.VolumeDb = gain;
+        else ((AudioStreamPlayer)voice).VolumeDb = gain;
+    }
+
+    private Node CreateOutput(AudioStream stream, FalloutAnimationSoundSelection selected)
+    {
+        var source = selected.Source;
+        Node voice = source.IsTwoDimensional || source.HasStereoRadius
+            ? new AudioStreamPlayer { Stream = stream, PitchScale = selected.PitchScale, VolumeDb = selected.GainDb }
+            : new AudioStreamPlayer3D
+            {
+                Stream = stream,
+                PitchScale = selected.PitchScale,
+                AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.Disabled,
+                MaxDistance = source.MaximumDistanceGameUnits * _unitsToMetres,
+                AreaMask = 0
+            };
+        if (!source.IsTwoDimensional) _spatial.Add(voice, selected);
+        if (source.HasStereoRadius) voice.SetMeta("opennv_sound_stereo_radius", true);
+        return voice;
     }
 }

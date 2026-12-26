@@ -4,14 +4,13 @@ namespace OpenNV.Runtime.Content;
 
 internal sealed record FalloutGrassBatch(FalloutGrassArea Area, FalloutGrassDefinition Grass, Vector4[] Instances);
 
-// Creates actual source-model instance payloads; serial
-// execution preserves the process random owner's draw order. No per-cell seed.
+// Creates actual source-model instance payloads, in the source's order of draws. Whoever asks brings the draws along.
 internal sealed class FalloutGrassPopulation(FalloutGrassSettings settings, FalloutGrassLandscape terrain)
 {
     private static readonly float[] SlopeCosines = BuildSlopeCosines();
 
     internal FalloutGrassBatch Prepare(FalloutLandscapeTransport land, FalloutGrassArea area,
-        FalloutGrassAreaSlot slot, float sourceCellWater)
+        FalloutGrassAreaSlot slot, float sourceCellWater, FalloutSharedUnsignedRandom random)
     {
         if (land.ActiveCell != area.Cell) throw new InvalidDataException("Grass area lost its source CELL.");
         var grass = slot.Grass;
@@ -25,7 +24,6 @@ internal sealed class FalloutGrassPopulation(FalloutGrassSettings settings, Fall
         var minimumZ = SlopeCosine(grass.MaximumSlope);
         var step = area.Side / count;
         var instances = new List<Vector4>();
-        var random = FalloutSharedUnsignedRandom.Process;
         for (var x = 0; x < count; x++)
             for (var y = 0; y < count; y++)
             {
@@ -39,6 +37,7 @@ internal sealed class FalloutGrassPopulation(FalloutGrassSettings settings, Fall
                 py += FalloutGrassInstanceMath.SignedPlacementDraw(random) * grass.PositionRange;
                 px = MathF.Floor(px);
                 py = MathF.Floor(py);
+                if (!terrain.HasGround(px, py)) continue;
                 var height = terrain.Height(px, py);
                 if (!FalloutGrassSource.WaterAdmits(grass.WaterMode, height, sourceCellWater, grass.WaterDistance)) continue;
                 var normal = terrain.Normal(land, px, py, grass.Flags);

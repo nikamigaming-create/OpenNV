@@ -59,10 +59,15 @@ internal sealed class HarnessRecording
 
     internal object Status => new
     {
-        directory = DirectoryPath, active = Active, finished = _framesFinalized,
-        temporary = true, cleanupComplete = Finished && !Directory.Exists(DirectoryPath),
-        beginNanoseconds = _begin, seconds = ((Interlocked.Read(ref _end) is var end && end != 0 ? end : Now()) - _begin) / 1e9,
-        audio = "not-recorded", alignment = "unestablished",
+        directory = DirectoryPath,
+        active = Active,
+        finished = _framesFinalized,
+        temporary = true,
+        cleanupComplete = Finished && !Directory.Exists(DirectoryPath),
+        beginNanoseconds = _begin,
+        seconds = ((Interlocked.Read(ref _end) is var end && end != 0 ? end : Now()) - _begin) / 1e9,
+        audio = "not-recorded",
+        alignment = "unestablished",
         failures = Failures(),
         coverage = "received-native-frames-with-explicit-transport-gaps",
         streams = _streams.ToDictionary(pair => pair.Key, pair => pair.Value.Status),
@@ -98,7 +103,10 @@ internal sealed class HarnessRecording
             if (_completion is not null) return;
             var line = JsonSerializer.Serialize(new
             {
-                seconds = (Now() - _begin) / 1e9, nanoseconds = Now(), kind, value,
+                seconds = (Now() - _begin) / 1e9,
+                nanoseconds = Now(),
+                kind,
+                value,
             }, Program.Json);
             try { _journal.WriteLine(line); }
             catch (IOException exception)
@@ -177,7 +185,9 @@ internal sealed class HarnessRecording
 
         internal FrameArchive(string directory, string encoder, long begin, Action<string> failed)
         {
-            _directory = directory; _encoder = encoder; _begin = begin;
+            _directory = directory;
+            _encoder = encoder;
+            _begin = begin;
             _failed = failed;
             Directory.CreateDirectory(directory);
             _writer = Task.Run(Write);
@@ -185,9 +195,11 @@ internal sealed class HarnessRecording
 
         internal object Status => new
         {
-            received = Interlocked.Read(ref _received), written = Interlocked.Read(ref _written),
+            received = Interlocked.Read(ref _received),
+            written = Interlocked.Read(ref _written),
             transportFramesMissing = Interlocked.Read(ref _transportGaps),
-            queueOverflow = Interlocked.Read(ref _overflow), error = _error,
+            queueOverflow = Interlocked.Read(ref _overflow),
+            error = _error,
         };
 
         internal void Accept(LiveHarnessSurface frame)
@@ -227,8 +239,10 @@ internal sealed class HarnessRecording
                         first = frame;
                         var start = new ProcessStartInfo(_encoder)
                         {
-                            UseShellExecute = false, CreateNoWindow = true,
-                            RedirectStandardInput = true, RedirectStandardError = true,
+                            UseShellExecute = false,
+                            CreateNoWindow = true,
+                            RedirectStandardInput = true,
+                            RedirectStandardError = true,
                         };
                         var format = frame.Format switch { 1 => "rgb24", 2 => "rgba", 3 => "bgr0", 4 => "bgra", _ => throw new InvalidDataException("Unknown frame format.") };
                         foreach (var argument in new[] { "-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pixel_format", format,
@@ -244,12 +258,18 @@ internal sealed class HarnessRecording
                     var rowBytes = frame.Width * (frame.Format == 1 ? 3 : 4);
                     if (rowBytes == frame.Pitch) await encoder!.StandardInput.BaseStream.WriteAsync(frame.Bytes);
                     else for (var row = 0; row < frame.Height; row++)
-                            await encoder!.StandardInput.BaseStream.WriteAsync(frame.Bytes.AsMemory(row * frame.Pitch, rowBytes));
+                        await encoder!.StandardInput.BaseStream.WriteAsync(frame.Bytes.AsMemory(row * frame.Pitch, rowBytes));
                     index.WriteLine(JsonSerializer.Serialize(new
                     {
-                        index = number, frame.Sequence, frame.Draw, frame.Nanoseconds,
+                        index = number,
+                        frame.Sequence,
+                        frame.Draw,
+                        frame.Nanoseconds,
                         seconds = (frame.Nanoseconds - _begin) / 1e9,
-                        frame.Width, frame.Height, frame.Pitch, frame.Format,
+                        frame.Width,
+                        frame.Height,
+                        frame.Pitch,
+                        frame.Format,
                         sourceSha256 = Convert.ToHexString(SHA256.HashData(frame.Bytes)),
                         image = $"{number:D9}.png",
                     }, Program.Json));

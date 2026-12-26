@@ -69,7 +69,8 @@ internal static class CellReview
             if (!references.ContainsKey(identity))
             {
                 if (!allowNonresident) throw new InvalidDataException("Missing reference is outside the captured resident scope.");
-                excluded++; return;
+                excluded++;
+                return;
             }
             if (!failures.TryGetValue((lane, reason), out var identities)) failures.Add((lane, reason), identities = []);
             identities.Add(identity);

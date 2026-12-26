@@ -30,7 +30,8 @@ internal static class WorldRoute
                 .Select(record => record.FormKey).ToHashSet();
         var unavailable = new Dictionary<string, string>();
         var graph = CellNavigationGraph.LoadOwned(records, cells, (key, error) => unavailable.Add(key.ToString(), error.Message));
-        var start = Point("start"); var end = Point("end");
+        var start = Point("start");
+        var end = Point("end");
         var path = graph.FindPath(start, end);
         Console.WriteLine(JsonSerializer.Serialize(new
         {

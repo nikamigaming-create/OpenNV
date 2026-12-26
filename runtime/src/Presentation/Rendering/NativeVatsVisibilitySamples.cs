@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Rendering;
 
@@ -17,7 +18,9 @@ internal sealed class NativeVatsVisibilitySamples : IDisposable
     private readonly Node3D _owner;
     private readonly SubViewport _view;
     private readonly Camera3D _camera;
-    private readonly uint _queryLayer, _hiddenLayer, _worldMask;
+    // Nothing else draws on these two: the world is on the first layer, the player's own head on the last.
+    private const uint QueryLayer = 1u << 17, HiddenLayer = 1u << 18;
+    private readonly uint _worldMask;
     private readonly List<(Camera3D Camera, uint Mask)> _cameraMasks = [];
     private readonly List<(ReflectionProbe Probe, uint Mask)> _probeMasks = [];
     private readonly CancellationTokenSource _cancel = new();
@@ -55,12 +58,7 @@ internal sealed class NativeVatsVisibilitySamples : IDisposable
         _owner = owner;
         if (RenderingServer.GetRenderingDevice() is null)
             throw new NotSupportedException("VATS visibility requires asynchronous rendering-device samples.");
-        uint used = 0;
-        var nodes = owner.GetTree().Root.FindChildren("*", "", true, false);
-        foreach (var visual in nodes.OfType<VisualInstance3D>()) used |= visual.Layers;
-        var free = Enumerable.Range(0, 20).Select(bit => 1u << bit).Where(bit => (used & bit) == 0).Take(2).ToArray();
-        if (free.Length != 2) throw new NotSupportedException("VATS visibility has no free temporary rendering layers.");
-        _queryLayer = free[0]; _hiddenLayer = free[1]; _worldMask = camera.CullMask & ~_queryLayer & ~_hiddenLayer;
+        _worldMask = camera.CullMask & ~QueryLayer & ~HiddenLayer;
         _view = new SubViewport
         {
             Name = "VatsBodyPartSamples",
@@ -79,64 +77,86 @@ internal sealed class NativeVatsVisibilitySamples : IDisposable
             Far = camera.Far,
             KeepAspect = camera.KeepAspect,
             FrustumOffset = camera.FrustumOffset,
-            CullMask = _queryLayer,
+            CullMask = QueryLayer,
             Current = true,
             // Functional fragment masks must not inherit the world image-space
             // compositor or advance its shared HDR adaptation history.
-            Compositor = new Compositor(),
-            Environment = new Godot.Environment
+            Compositor = NativeHold.Keep(new Compositor()),
+            Environment = NativeHold.Keep(new Godot.Environment
             {
                 BackgroundMode = Godot.Environment.BGMode.Color,
                 BackgroundColor = Colors.Black,
                 TonemapMode = Godot.Environment.ToneMapper.Linear,
                 TonemapExposure = 1,
-            }
+            })
         };
         try
         {
-            owner.AddChild(_view); _view.AddChild(_camera); _camera.GlobalTransform = camera.GlobalTransform;
-            foreach (var active in nodes.OfType<Camera3D>().Where(value => value.GetWorld3D() == owner.GetWorld3D()))
+            owner.AddChild(_view);
+            _view.AddChild(_camera);
+            _camera.GlobalTransform = camera.GlobalTransform;
+            foreach (var active in owner.GetTree().Root.FindChildren("*", nameof(Camera3D), true, false).OfType<Camera3D>().Where(value => value.GetWorld3D() == owner.GetWorld3D()))
             {
                 _cameraMasks.Add((active, active.CullMask));
-                active.CullMask = active.CullMask & ~_queryLayer;
+                active.CullMask = active.CullMask & ~QueryLayer;
             }
-            foreach (var probe in nodes.OfType<ReflectionProbe>())
-            { _probeMasks.Add((probe, probe.CullMask)); probe.CullMask &= ~_queryLayer; }
+            foreach (var probe in owner.GetTree().Root.FindChildren("*", nameof(ReflectionProbe), true, false).OfType<ReflectionProbe>())
+            {
+                _probeMasks.Add((probe, probe.CullMask));
+                probe.CullMask &= ~QueryLayer;
+            }
         }
-        catch { Dispose(); throw; }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
     internal async Task<float> MeasureAsync(Node3D actor, byte part)
     {
         RequireActive();
         if (_measuring) throw new InvalidOperationException("VATS visibility requests must be sequential.");
-        _measuring = true; _part = part; _capturedTextures = 0; _readbackBytes = 0; _phase = "resolving-source-meshes";
+        _measuring = true;
+        _part = part;
+        _capturedTextures = 0;
+        _readbackBytes = 0;
+        _phase = "resolving-source-meshes";
         var meshes = actor.FindChildren("*", "", true, false).OfType<MeshInstance3D>()
             .Where(mesh => mesh.Visible && mesh.Mesh is not null && mesh.HasMeta("opennv_nif_body_part") &&
                 mesh.GetMeta("opennv_nif_body_part").AsInt32() == part).ToArray();
-        _sourceMeshes = meshes.Length; _totalPixels = null; _visiblePixels = null;
-        if (meshes.Length == 0) { _phase = "no-presented-source-meshes"; _measuring = false; return 0; }
+        _sourceMeshes = meshes.Length;
+        _totalPixels = null;
+        _visiblePixels = null;
+        if (meshes.Length == 0)
+        {
+            _phase = "no-presented-source-meshes";
+            _measuring = false;
+            return 0;
+        }
         try
         {
             foreach (var mesh in meshes)
             {
                 _hidden.Add((mesh, mesh.Layers));
                 foreach (var (active, mask) in _cameraMasks)
-                    if (GodotObject.IsInstanceValid(active) && (mask & mesh.Layers) != 0) active.CullMask |= _hiddenLayer;
+                    if (GodotObject.IsInstanceValid(active) && (mask & mesh.Layers) != 0) active.CullMask |= HiddenLayer;
                 foreach (var (probe, mask) in _probeMasks)
-                    if (GodotObject.IsInstanceValid(probe) && (mask & mesh.Layers) != 0) probe.CullMask |= _hiddenLayer;
-                mesh.Layers = _hiddenLayer;
+                    if (GodotObject.IsInstanceValid(probe) && (mask & mesh.Layers) != 0) probe.CullMask |= HiddenLayer;
+                mesh.Layers = HiddenLayer;
                 var copy = new MeshInstance3D
                 {
                     Name = "SourcePartQuery",
                     Mesh = mesh.Mesh,
                     Skin = mesh.Skin,
-                    Layers = _queryLayer,
+                    Layers = QueryLayer,
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                     ExtraCullMargin = mesh.ExtraCullMargin,
                     LodBias = mesh.LodBias
                 };
-                _copies.Add(copy); _view.AddChild(copy); copy.GlobalTransform = mesh.GlobalTransform;
+                _copies.Add(copy);
+                _view.AddChild(copy);
+                copy.GlobalTransform = mesh.GlobalTransform;
                 foreach (var property in mesh.GetPropertyList())
                 {
                     var propertyName = property["name"].AsString();
@@ -160,46 +180,67 @@ internal sealed class NativeVatsVisibilitySamples : IDisposable
                         var name = uniform.AsGodotDictionary()["name"].AsString();
                         material.SetShaderParameter(name, original.GetShaderParameter(name));
                     }
-                    _materials.Add(material); copy.SetSurfaceOverrideMaterial(surface, material);
+                    _materials.Add(material);
+                    copy.SetSurfaceOverrideMaterial(surface, NativeHold.Keep(material));
                 }
             }
-            _camera.CullMask = _queryLayer;
-            _phase = "isolated-red-gpu-copy"; SetMaskColor(new(1, 0, 0, 1));
+            _camera.CullMask = QueryLayer;
+            _phase = "isolated-red-gpu-copy";
+            SetMaskColor(new(1, 0, 0, 1));
             if (await CaptureGpuAsync(0))
             {
                 _method = "gpu-full-resolution-paired-mask-reduction";
-                _phase = "isolated-blue-gpu-copy"; SetMaskColor(new(0, 0, 1, 1));
+                _phase = "isolated-blue-gpu-copy";
+                SetMaskColor(new(0, 0, 1, 1));
                 if (!await CaptureGpuAsync(1)) throw new InvalidDataException("VATS GPU format changed between paired masks.");
-                _camera.CullMask = _worldMask | _queryLayer;
-                _phase = "world-red-gpu-copy"; SetMaskColor(new(1, 0, 0, 1));
+                _camera.CullMask = _worldMask | QueryLayer;
+                _phase = "world-red-gpu-copy";
+                SetMaskColor(new(1, 0, 0, 1));
                 if (!await CaptureGpuAsync(2)) throw new InvalidDataException("VATS GPU format changed between paired masks.");
-                _phase = "world-blue-gpu-copy"; SetMaskColor(new(0, 0, 1, 1));
+                _phase = "world-blue-gpu-copy";
+                SetMaskColor(new(0, 0, 1, 1));
                 if (!await CaptureGpuAsync(3)) throw new InvalidDataException("VATS GPU format changed between paired masks.");
                 _phase = "gpu-reduction-and-eight-byte-readback";
                 var counts = await ReadGpuCountsAsync();
-                _totalPixels = counts.Total; _visiblePixels = counts.Visible;
+                _totalPixels = counts.Total;
+                _visiblePixels = counts.Visible;
                 _phase = "complete";
                 return counts.Total == 0 ? 0 : Math.Clamp(counts.Visible / (float)counts.Total, 0, 1);
             }
             // sRGB texel sampling applies a transfer function. Preserve the
             // existing byte oracle rather than approximate its inverse.
-            _method = "cpu-exact-format-fallback"; _phase = "isolated-cpu-readbacks";
+            _method = "cpu-exact-format-fallback";
+            _phase = "isolated-cpu-readbacks";
             var totalPair = await ColorsAsync();
             _phase = "isolated-cpu-count";
             var total = Count(totalPair, totalPair);
-            _totalPixels = (uint)total; _visiblePixels = 0;
-            if (total == 0) { _phase = "complete"; return 0; }
-            _camera.CullMask = _worldMask | _queryLayer;
+            _totalPixels = (uint)total;
+            _visiblePixels = 0;
+            if (total == 0)
+            {
+                _phase = "complete";
+                return 0;
+            }
+            _camera.CullMask = _worldMask | QueryLayer;
             _phase = "world-cpu-readbacks";
             var measured = await ColorsAsync();
             _phase = "world-cpu-count";
             var visible = Count(measured, totalPair);
             _visiblePixels = (uint)visible;
-            RequireActive(); _phase = "complete";
+            RequireActive();
+            _phase = "complete";
             return Math.Clamp(visible / (float)total, 0, 1);
         }
-        catch { _phase = _cancel.IsCancellationRequested ? "cancelled" : "failed"; throw; }
-        finally { RestorePart(); _measuring = false; }
+        catch
+        {
+            _phase = _cancel.IsCancellationRequested ? "cancelled" : "failed";
+            throw;
+        }
+        finally
+        {
+            RestorePart();
+            _measuring = false;
+        }
     }
 
     private static Shader MaskShader(Shader source)
@@ -207,9 +248,13 @@ internal sealed class NativeVatsVisibilitySamples : IDisposable
         var code = source.Code;
         var fragment = code.IndexOf("void fragment()", StringComparison.Ordinal);
         if (fragment < 0) throw new NotSupportedException("VATS query cannot find the owned material fragment stage.");
-        var open = code.IndexOf('{', fragment); var depth = 1; var end = open + 1;
+        var open = code.IndexOf('{', fragment);
+        var depth = 1;
+        var end = open + 1;
         for (; end < code.Length && depth != 0; ++end)
-        { if (code[end] == '{') ++depth; else if (code[end] == '}') --depth; }
+        {
+            if (code[end] == '{') ++depth; else if (code[end] == '}') --depth;
+        }
         if (depth != 0) throw new InvalidDataException("VATS material fragment stage is unbalanced.");
         if (code[open..end].Contains("return;", StringComparison.Ordinal))
             throw new NotSupportedException("VATS material has an early fragment return requiring its query adapter.");
@@ -225,7 +270,7 @@ internal sealed class NativeVatsVisibilitySamples : IDisposable
             foreach (var mode in new[] { "unshaded", "fog_disabled" }) if (!values.Contains(mode)) values.Add(mode);
             code = code.Remove(modes.Index, modes.Length).Insert(modes.Index, "render_mode " + string.Join(", ", values) + ";");
         }
-        return new Shader { Code = code };
+        return NativeHold.Keep(new Shader { Code = code });
     }
 
     private async Task<Pair> ColorsAsync()
@@ -241,7 +286,8 @@ internal sealed class NativeVatsVisibilitySamples : IDisposable
 
     private static int Count(Pair measured, Pair reference)
     {
-        var first = measured.Red; var second = measured.Blue;
+        var first = measured.Red;
+        var second = measured.Blue;
         if (first.Format != second.Format || first.Data.Length != second.Data.Length) throw new InvalidDataException("VATS sample images changed extent.");
         if (first.Format != reference.Red.Format || first.Data.Length != reference.Red.Data.Length)
             throw new InvalidDataException("VATS sample reference changed extent.");
@@ -249,13 +295,15 @@ internal sealed class NativeVatsVisibilitySamples : IDisposable
         var bgra = first.Format is RenderingDevice.DataFormat.B8G8R8A8Unorm or RenderingDevice.DataFormat.B8G8R8A8Srgb;
         if (!half && first.Format is not (RenderingDevice.DataFormat.R8G8B8A8Unorm or RenderingDevice.DataFormat.R8G8B8A8Srgb) && !bgra)
             throw new NotSupportedException("VATS sample pixel format is unbound: " + first.Format);
-        var stride = half ? 8 : 4; var count = 0;
+        var stride = half ? 8 : 4;
+        var count = 0;
         float Component(byte[] data, int offset, int channel) => half
             ? (float)BitConverter.UInt16BitsToHalf(BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset + channel * 2)))
             : data[offset + channel] / 255f;
         for (var offset = 0; offset < first.Data.Length; offset += stride)
         {
-            var red = bgra ? 2 : 0; var blue = bgra ? 0 : 2;
+            var red = bgra ? 2 : 0;
+            var blue = bgra ? 0 : 2;
             var expectedRed = Component(reference.Red.Data, offset, red) - Component(reference.Blue.Data, offset, red);
             var expectedBlue = Component(reference.Blue.Data, offset, blue) - Component(reference.Red.Data, offset, blue);
             const float quantum = 1f / 255;
@@ -283,7 +331,11 @@ internal sealed class NativeVatsVisibilitySamples : IDisposable
         {
             try
             {
-                if (Volatile.Read(ref _disposed) != 0) { complete.TrySetCanceled(); return; }
+                if (Volatile.Read(ref _disposed) != 0)
+                {
+                    complete.TrySetCanceled();
+                    return;
+                }
                 var device = RenderingServer.GetRenderingDevice();
                 var rid = RenderingServer.TextureGetRdTexture(texture);
                 var format = device.TextureGetFormat(rid).Format;
@@ -292,7 +344,9 @@ internal sealed class NativeVatsVisibilitySamples : IDisposable
             }
             catch (Exception error) { complete.TrySetException(error); }
         }));
-        var pixels = await complete.Task; _readbackBytes += pixels.Data.Length; return pixels;
+        var pixels = await complete.Task;
+        _readbackBytes += pixels.Data.Length;
+        return pixels;
     }
 
     private void SetMaskColor(Color color)
@@ -313,12 +367,20 @@ internal sealed class NativeVatsVisibilitySamples : IDisposable
         {
             try
             {
-                if (Volatile.Read(ref _disposed) != 0) { complete.TrySetCanceled(); return; }
+                if (Volatile.Read(ref _disposed) != 0)
+                {
+                    complete.TrySetCanceled();
+                    return;
+                }
                 var device = RenderingServer.GetRenderingDevice() ?? throw new InvalidOperationException("VATS rendering device retired.");
                 var rid = RenderingServer.TextureGetRdTexture(texture);
                 using var format = device.TextureGetFormat(rid);
                 Volatile.Write(ref _sampleFormat, (int)format.Format);
-                if (!NativeVatsGpuCounts.Supports(format.Format)) { complete.TrySetResult(false); return; }
+                if (!NativeVatsGpuCounts.Supports(format.Format))
+                {
+                    complete.TrySetResult(false);
+                    return;
+                }
                 _gpu ??= new(device);
                 _gpu.Capture(rid, slot);
                 complete.TrySetResult(true);
@@ -339,7 +401,11 @@ internal sealed class NativeVatsVisibilitySamples : IDisposable
         {
             try
             {
-                if (Volatile.Read(ref _disposed) != 0) { complete.TrySetCanceled(); return; }
+                if (Volatile.Read(ref _disposed) != 0)
+                {
+                    complete.TrySetCanceled();
+                    return;
+                }
                 var gpu = _gpu ?? throw new InvalidOperationException("VATS GPU counter owner is absent.");
                 gpu.Dispatch();
                 var device = RenderingServer.GetRenderingDevice() ?? throw new InvalidOperationException("VATS rendering device retired.");
@@ -353,7 +419,8 @@ internal sealed class NativeVatsVisibilitySamples : IDisposable
             catch (Exception error) { complete.TrySetException(error); }
         }));
         var counts = await complete.Task;
-        RequireActive(); _readbackBytes += 8;
+        RequireActive();
+        _readbackBytes += 8;
         var pixels = (ulong)_extent.X * (uint)_extent.Y;
         if (counts.Total > pixels || counts.Visible > pixels) throw new InvalidDataException("VATS GPU count exceeds the captured pixel extent.");
         return counts;
@@ -373,13 +440,19 @@ internal sealed class NativeVatsVisibilitySamples : IDisposable
         foreach (var (mesh, layers) in _hidden) if (GodotObject.IsInstanceValid(mesh)) mesh.Layers = layers;
         _hidden.Clear();
         foreach (var copy in _copies) if (GodotObject.IsInstanceValid(copy)) copy.Free();
-        _copies.Clear(); _materials.Clear();
+        _copies.Clear();
+        _materials.Clear();
     }
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-        _cancel.Cancel(); RestorePart();
-        RenderingServer.CallOnRenderThread(Callable.From(() => { _gpu?.Dispose(); _gpu = null; }));
+        _cancel.Cancel();
+        RestorePart();
+        RenderingServer.CallOnRenderThread(Callable.From(() =>
+        {
+            _gpu?.Dispose();
+            _gpu = null;
+        }));
         foreach (var (camera, mask) in _cameraMasks) if (GodotObject.IsInstanceValid(camera)) camera.CullMask = mask;
         _cameraMasks.Clear();
         foreach (var (probe, mask) in _probeMasks) if (GodotObject.IsInstanceValid(probe)) probe.CullMask = mask;

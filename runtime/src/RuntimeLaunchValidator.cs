@@ -9,15 +9,17 @@ namespace OpenNV.Runtime;
 /// </summary>
 internal static class RuntimeLaunchValidator
 {
+    internal static bool UsesOpenXr(string? presentation) => presentation is "openxr" or "openxr-hex";
+
     internal static void NormalizePresentation(IDictionary<string, string> options)
     {
         options.TryGetValue("presentation", out var presentation);
-        if (options.ContainsKey("vr") && presentation is not null and not "openxr")
-            throw new ArgumentException("--vr conflicts with the selected presentation. Select openxr for VR.");
-        if (options.ContainsKey("vr") || presentation == "openxr")
+        if (options.ContainsKey("vr") && presentation is not null && !UsesOpenXr(presentation))
+            throw new ArgumentException("--vr conflicts with the selected presentation. Select openxr or openxr-hex for VR.");
+        if (options.ContainsKey("vr") || UsesOpenXr(presentation))
         {
             options["vr"] = "true";
-            options["presentation"] = "openxr";
+            options["presentation"] = presentation ?? "openxr";
         }
     }
 
@@ -62,6 +64,7 @@ internal static class RuntimeLaunchValidator
             NativeGame.Fallout2 => "fallout-2",
             NativeGame.Fallout3 => "fallout-3",
             NativeGame.FalloutNewVegas => "fallout-new-vegas",
+            NativeGame.FalloutTactics => "fallout-tactics",
             _ => throw new NotSupportedException("The detected game has no campaign launch contract."),
         };
         if (!options.TryGetValue("campaign", out var campaign) ||
@@ -69,16 +72,18 @@ internal static class RuntimeLaunchValidator
             throw new ArgumentException(
                 $"The selected installation is {expectedCampaign}; --campaign must match before loading its state.");
 
-        if (installation.Game is not (NativeGame.Fallout1 or NativeGame.Fallout2))
-            return;
+        var classic = installation.Game is NativeGame.Fallout1 or NativeGame.Fallout2;
         var presentation = options.GetValueOrDefault("presentation",
-            options.GetValueOrDefault("fo1-start-presentation", "hex-tactical"));
+            classic ? options.GetValueOrDefault("fo1-start-presentation", "hex-tactical") :
+            installation.Game == NativeGame.FalloutTactics ? "hex-tactical" : "first-person");
         if (options.TryGetValue("fo1-start-presentation", out var previousPresentation) &&
-            previousPresentation != presentation)
+            (!classic || previousPresentation != presentation))
             throw new ArgumentException("Conflicting classic presentation selections.");
-        if (presentation is not ("hex-tactical" or "openxr") || options.ContainsKey("vr") && presentation != "openxr")
+        if (installation.Game == NativeGame.FalloutTactics && UsesOpenXr(presentation))
+            throw new NotSupportedException("Fallout Tactics cannot be played in OpenXR yet.");
+        if (!UsesOpenXr(presentation) && (presentation is not ("hex-tactical" or "first-person") || options.ContainsKey("vr")))
             throw new NotSupportedException(
                 $"{expectedCampaign} {presentation} is unavailable in the current native runtime; " +
-                "select hex-tactical or the experimental OpenXR world preview.");
+                "select hex-tactical, first-person, openxr or openxr-hex.");
     }
 }

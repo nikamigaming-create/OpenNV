@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Security.Cryptography;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
 
@@ -9,8 +8,8 @@ internal sealed partial class FalloutReferenceWorld
 {
     private readonly Dictionary<FalloutFormKey, FalloutActorOverrides> _actorOverrides = [];
     private readonly FalloutAbilityModifiers _perkAbilities = new(records);
-    private readonly Dictionary<FalloutPluginRecord, (Dictionary<FalloutFormKey, int> Ranks, IReadOnlyList<FalloutFormKey> Acquired)> _basePerks = [];
-    private static string RecordHash(FalloutPluginRecord record) => Convert.ToHexString(SHA256.HashData(record.ReadData())).ToLowerInvariant();
+    private readonly Dictionary<FalloutPluginRecord, Dictionary<FalloutFormKey, int>> _basePerks = [];
+    private static string RecordHash(FalloutPluginRecord record) => record.ReadDataHash().ToLowerInvariant();
 
     private FalloutPluginRecord ActorOverrideSource(FalloutFormKey target)
     {
@@ -54,7 +53,7 @@ internal sealed partial class FalloutReferenceWorld
             {
                 var seen = new HashSet<FalloutFormKey>();
                 foreach (var item in items)
-                    if (item is null || !seen.Add(item.Form) || item.Value < (signature == "FACT" ? -1 : 0) || item.Value > (signature == "FACT" ? 127 : 1) ||
+                    if (item is null || !seen.Add(item.Form) || item.Value < (signature == "FACT" ? -1 : 0) || item.Value > (signature == "FACT" ? 127 : FalloutLevelUpPerkSource.Read(records, item.Form).MaximumRank) ||
                         !FormOverride(item.Form, signature, item.Value).Sha256.Equals(item.Sha256, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException("Saved actor perk/faction override is invalid or differs from source.");
             }
@@ -85,74 +84,68 @@ internal sealed partial class FalloutReferenceWorld
         foreach (var key in changedAppearance) _appearanceRevisions[key] = ++_appearanceRevision;
     }
 
-    internal void ChangePerk(FalloutFormKey reference, FalloutFormKey perk, bool add, bool forTeammates = false)
+    /// <summary>Gives one more rank of a perk, as far as it goes, or takes the perk away. Returns the rank held then.</summary>
+    internal int ChangePerk(FalloutFormKey reference, FalloutFormKey perk, bool add, bool forTeammates = false)
     {
         var current = Overrides(reference);
-        var entry = FormOverride(perk, "PERK", add ? 1 : 0);
-        if (add) _ = _perkAbilities.Perk(perk);
-        if (forTeammates && reference == records.RuntimeFormKey(0x14))
+        var shared = forTeammates && reference == records.RuntimeFormKey(0x14);
+        var held = shared ? AcquiredPerkRanks(reference, true).GetValueOrDefault(perk) : AcquiredPerkRank(reference, perk);
+        var rank = !add ? 0 : Math.Min(held + 1, Math.Max(1, (int)FalloutLevelUpPerkSource.Read(records, perk).MaximumRank));
+        var entry = FormOverride(perk, "PERK", rank);
+        if (add) _ = _perkAbilities.Perk(perk, rank);
+        if (shared)
             _actorOverrides[reference] = current with
             { TeammatePerks = (current.TeammatePerks ?? []).Where(item => item.Form != perk).Append(entry).ToArray() };
         else
             _actorOverrides[reference] = current with { Perks = current.Perks.Where(item => item.Form != perk).Append(entry).ToArray() };
+        return rank;
     }
 
-    internal IReadOnlyList<FalloutFormKey> AcquiredPerks(FalloutFormKey reference, bool forTeammates = false)
+    internal IReadOnlyList<FalloutFormKey> AcquiredPerks(FalloutFormKey reference, bool forTeammates = false) => [.. AcquiredPerkRanks(reference, forTeammates).Keys];
+
+    /// <summary>The perks that somebody has, each with the rank of it.</summary>
+    internal IReadOnlyDictionary<FalloutFormKey, int> AcquiredPerkRanks(FalloutFormKey reference, bool forTeammates = false)
     {
         var player = records.RuntimeFormKey(0x14);
         var shared = _actorOverrides.GetValueOrDefault(player)?.TeammatePerks ?? [];
         if (forTeammates && reference == player)
-            return shared.Where(item => item.Value > 0).Select(item => item.Form).ToArray();
+            return shared.Where(item => item.Value > 0).ToDictionary(item => item.Form, item => item.Value);
         var source = records.GetEffective(ActorBase(reference));
         source.Plugin.ValidateReadSource();
         if (!_basePerks.TryGetValue(source, out var sourcePerks))
         {
-            var ranks = new Dictionary<FalloutFormKey, int>();
+            sourcePerks = [];
             foreach (var field in source.ReadSubrecords())
             {
                 if (field.Signature != "PRKR") continue;
                 var data = field.Data.Span;
-                if (data.Length != 8 || data[4] > 1) throw new NotSupportedException("Actor perk rank extent/rank is unbound.");
-                ranks[source.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(data))] = data[4];
+                if (data.Length != 8) throw new NotSupportedException("Actor perk rank extent is unbound.");
+                var form = source.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(data));
+                if (data[4] > 0) sourcePerks[form] = data[4]; else sourcePerks.Remove(form);
             }
-            sourcePerks = (ranks, Array.AsReadOnly(ranks.Where(item => item.Value > 0).Select(item => item.Key).ToArray()));
             _basePerks.Add(source, sourcePerks);
         }
         var overrides = _actorOverrides.GetValueOrDefault(reference)?.Perks ?? [];
         var teammate = reference != player && Actor(reference).PlayerTeammate;
-        if (overrides.Count == 0 && (!teammate || shared.Count == 0)) return sourcePerks.Acquired;
+        if (overrides.Count == 0 && (!teammate || shared.Count == 0)) return sourcePerks;
         // Only the winning declaration is cached. Mutable grants and removals
         // are merged in their existing order on each live reference query.
-        var result = new Dictionary<FalloutFormKey, int>(sourcePerks.Ranks);
+        var result = new Dictionary<FalloutFormKey, int>(sourcePerks);
         foreach (var item in overrides) result[item.Form] = item.Value;
         if (teammate)
             foreach (var item in shared.Where(item => item.Value > 0)) result[item.Form] = item.Value;
-        return result.Where(item => item.Value > 0).Select(item => item.Key).ToArray();
+        return result.Where(item => item.Value > 0).ToDictionary(item => item.Key, item => item.Value);
     }
 
-    // Current actor storage admits only the first acquired rank. Allocation
-    // queries this same owner instead of keeping a second perk list in the UI.
-    internal int AcquiredPerkRank(FalloutFormKey reference, FalloutFormKey perk) =>
-        AcquiredPerks(reference).Contains(perk) ? 1 : 0;
-
-    internal void AcquireFirstPerkRank(FalloutFormKey reference, FalloutFormKey perk, int rank, Action requireEffects)
-    {
-        ArgumentNullException.ThrowIfNull(requireEffects);
-        if (rank != 1 || AcquiredPerkRank(reference, perk) != 0)
-            throw new NotSupportedException("Perk acquisition requires an unowned first rank.");
-        // Validate every effect before publishing the acquisition. Quest-stage
-        // effects and higher ranks retain their explicit unsupported boundary.
-        var effects = _perkAbilities.Perk(perk);
-        foreach (var spell in effects.Spells) _ = _perkAbilities.ConstantModifiers(spell);
-        requireEffects();
-        ChangePerk(reference, perk, true);
-    }
+    internal int AcquiredPerkRank(FalloutFormKey reference, FalloutFormKey perk) => AcquiredPerkRanks(reference).GetValueOrDefault(perk);
 
     internal IEnumerable<FalloutPerkEntry> PerkEntries(FalloutFormKey reference) =>
-        AcquiredPerks(reference).SelectMany(perk => _perkAbilities.Perk(perk).Entries);
+        AcquiredPerkRanks(reference).SelectMany(perk => _perkAbilities.Perk(perk.Key, perk.Value).Entries);
+
+    private IEnumerable<FalloutFormKey> PerkSpells(FalloutFormKey reference) => AcquiredPerkRanks(reference).SelectMany(perk => _perkAbilities.Perk(perk.Key, perk.Value).Spells);
 
     internal IEnumerable<FalloutAbilityModifier> PerkModifiers(FalloutFormKey reference) =>
-        AcquiredPerks(reference).SelectMany(perk => _perkAbilities.Perk(perk).Spells).Distinct().SelectMany(_perkAbilities.Spell);
+        WithGrantedSpells(reference, PerkSpells(reference).Distinct()).SelectMany(_perkAbilities.Spell);
 
     internal void ChangeFaction(FalloutFormKey reference, FalloutFormKey faction, int rank, bool changeBase)
     {
@@ -176,8 +169,8 @@ internal sealed partial class FalloutReferenceWorld
         return result;
     }
 
-    internal uint ActorRelation(FalloutFormKey actor, FalloutFormKey target) =>
-        FalloutActorThreat.Relation(records, ActorFactions(actor), ActorFactions(target), FactionCombatReaction);
+    internal uint ActorRelation(FalloutFormKey actor, FalloutFormKey target) => actor != target && records.RuntimeFormKey(0x14) is var player && (actor == player || target == player)
+        ? StandingWithPlayer(actor == player ? target : actor, asPlayerSees: actor == player) : FalloutActorThreat.Relation(records, ActorFactions(actor), ActorFactions(target), FactionCombatReaction);
 
     internal void SetActorFlag(FalloutFormKey reference, bool value, bool friendlyHits)
     {
@@ -200,7 +193,7 @@ internal sealed partial class FalloutReferenceWorld
         if (_actorOverrides.GetValueOrDefault(reference)?.CombatStyle is { } changed)
             return FalloutCombatStyle.Read(records.GetEffective(changed.Form));
         var instance = Actor(reference);
-        var source = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(instance.Base), 16, instance.Templates);
+        var source = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(instance.Base), 16, Settled(instance));
         var links = source.ReadSubrecords().Where(field => field.Signature == "ZNAM").ToArray();
         if (links.Length == 0) return null;
         if (links.Length != 1 || links[0].Data.Length != 4) throw new InvalidDataException("Actor combat-style link is invalid.");

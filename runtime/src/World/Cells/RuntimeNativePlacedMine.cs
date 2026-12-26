@@ -34,6 +34,19 @@ internal sealed partial class RuntimeNativePlacedMine : Node, IGamebryoReference
     internal string ActionSetting => _source.Projectile.CanBeDisabled && State.Phase != FalloutMinePhase.Disabled
         ? "sDisarmMine" : "sTargetTypeTake";
 
+    /// <summary>What lies there to be seen and hit.</summary>
+    internal Node3D Body => _anchor;
+    internal bool CanBeSetOff => _source.Projectile.ExplosionSource is not null && State.Error is null && _state.Live && State.Phase is FalloutMinePhase.Armed or FalloutMinePhase.Countdown;
+    /// <summary>A hit makes it go off at once.</summary>
+    internal void SetOff()
+    {
+        try
+        {
+            if (CanBeSetOff) Detonate();
+        }
+        catch (Exception error) { Fail(error.Message); }
+    }
+
     internal static RuntimeNativePlacedMine? Find(Node node)
     {
         for (Node? parent = node; parent is not null; parent = parent.GetParent())
@@ -58,10 +71,10 @@ internal sealed partial class RuntimeNativePlacedMine : Node, IGamebryoReference
 
     internal static void RequireSource(FalloutProjectile projectile)
     {
-        if (!(projectile.IsProximityMine || projectile.IsRemoteMine) || projectile.Type != 2 || projectile.Hitscan || projectile.HasExplicitRotation ||
+        if (!(projectile.IsProximityMine || projectile.IsRemoteMine || FalloutMineSource.Laid(projectile)) || projectile.Type != 2 || projectile.Hitscan ||
             projectile.ProjectileLight is not null || projectile.FlightSound is not null)
             throw new NotSupportedException("Proximity projectile needs its declared motion, light or flight-audio owner.");
-        projectile.ExplosionSource!.RequireRuntimeDamageOwner();
+        projectile.ExplosionSource?.RequireRuntimeDamageOwner();
     }
 
     private RuntimeNativePlacedMine(Node3D root, FalloutReferenceWorld world, FalloutFormKey reference,
@@ -78,13 +91,23 @@ internal sealed partial class RuntimeNativePlacedMine : Node, IGamebryoReference
         Func<float> playerTriggerChance, Action<string> failure)
     {
         Name = "SourceProximityMine";
-        _root = root; _world = world; _state = state; _source = source; _records = records;
-        _units = units; _mask = mask; _context = context; _exterior = exterior;
-        _playerExplosives = playerExplosives; _playerTriggerChance = playerTriggerChance; _failure = failure;
+        _root = root;
+        _world = world;
+        _state = state;
+        _source = source;
+        _records = records;
+        _units = units;
+        _mask = mask;
+        _context = context;
+        _exterior = exterior;
+        _playerExplosives = playerExplosives;
+        _playerTriggerChance = playerTriggerChance;
+        _failure = failure;
         var bodies = root.FindChildren("*", "", true, false).OfType<RuntimeNifRigidBody>().ToArray();
         if (bodies.Length > 1) throw new NotSupportedException("Mine has multiple source dynamic bodies without a unique projectile spatial owner.");
         _anchor = bodies.Length == 1 ? bodies[0] : root;
-        _lightOn = Light("##LightOn"); _lightOff = Light("##LightOff");
+        _lightOn = Light("##LightOn");
+        _lightOff = Light("##LightOff");
         _sounds = new(records, content, root, units, _state.SoundRandom, _state.AnimationSoundEvents);
         AddChild(_sounds);
         if (source.Projectile.CountdownSound is { } countdown) _sounds.PrepareSound(countdown);
@@ -95,7 +118,11 @@ internal sealed partial class RuntimeNativePlacedMine : Node, IGamebryoReference
             .SingleOrDefault(node => node.GetMeta("opennv_nif_source_name", "").AsString() == name);
     }
 
-    public override void _EnterTree() => _root.SetMeta(OwnerMeta, this);
+    public override void _EnterTree()
+    {
+        _root.SetMeta(OwnerMeta, this);
+        AddToGroup(RuntimeNativePlayer.AimableGroup);
+    }
     public override void _ExitTree() => _root.RemoveMeta(OwnerMeta);
     public override void _Ready() => PublishLight(State.LightOn);
 
@@ -111,10 +138,14 @@ internal sealed partial class RuntimeNativePlacedMine : Node, IGamebryoReference
         try
         {
             _sounds.RequirePcmRestored();
-            if (State.Phase == FalloutMinePhase.Armed && !_source.Projectile.IsRemoteMine) DetectActor();
+            if (State.Phase == FalloutMinePhase.Armed && _source.Projectile is { IsRemoteMine: false, IsProximityMine: true }) DetectActor();
             if (State.Phase != FalloutMinePhase.Countdown) return;
             _state.Mine = State.Advance(delta);
-            if (State.RemainingSeconds == 0) { Detonate(); return; }
+            if (State.RemainingSeconds == 0)
+            {
+                Detonate();
+                return;
+            }
             var blink = State.BlinkSeconds - delta;
             if (blink <= 0)
             {
@@ -139,10 +170,9 @@ internal sealed partial class RuntimeNativePlacedMine : Node, IGamebryoReference
     private void DetectActor()
     {
         var radius = _source.Radius(_records, _exterior) * _units;
-        foreach (var node in GetTree().GetNodesInGroup("OpenNVNativeCombatActors"))
+        foreach (var actor in RuntimeNativeActorCombat.Present)
         {
-            if (node is not RuntimeNativeActorCombat { CanReceiveExplosionDamage: true } actor ||
-                actor.GetParent() is not Node3D body || body.GlobalPosition.DistanceSquaredTo(_anchor.GlobalPosition) > radius * radius ||
+            if (!actor.CanReceiveExplosionDamage || actor.GetParent() is not Node3D body || body.GlobalPosition.DistanceSquaredTo(_anchor.GlobalPosition) > radius * radius ||
                 !_state.ActorEligible(actor.TouchEffectTarget)) continue;
             var target = _world.Get(actor.TouchEffectTarget);
             var creature = _records.GetEffective(target.Base).Signature == "CREA";
@@ -196,7 +226,7 @@ internal sealed partial class RuntimeNativePlacedMine : Node, IGamebryoReference
         foreach (var geometry in _root.FindChildren("*", "", true, false).OfType<GeometryInstance3D>()) geometry.Hide();
         foreach (var body in _root.FindChildren("*", "", true, false).OfType<CollisionObject3D>()) body.CollisionLayer = body.CollisionMask = 0;
         prepared.Start(() => _state.Taken = true, Fail);
-        _ = RuntimeNativeExplosionCombat.Detonate(_root, _root, _records, explosion,
+        _ = RuntimeNativeExplosionCombat.Detonate(_root, _root, _records, _context.Player() is { } owner && _state.DamageAttacker == _records.RuntimeFormKey(0x14) ? owner.Widened(explosion) : explosion,
             _state.Damage ?? new(explosion.Damage, 1, 0, 1), point, _mask, _units, _state.DamageAttacker,
             _context.Level(), _context.Globals, _context.Player(), _context.DamagePlayer);
     }

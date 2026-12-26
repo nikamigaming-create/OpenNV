@@ -1,5 +1,50 @@
 using System.Text.Json;
 using OpenNV.Runtime.Campaigns.Classic;
+using OpenNV.Runtime.Campaigns.Classic.Native;
+
+ClassicSpatialProbe.Run();
+const string cities = """
+    [Area 0]
+    area_name = West
+    start_state = on
+    world_pos = 8,12
+    entrance_0 = off,1,1,Closed,0,4,1
+    entrance_1 = On,4,7,Market,-1,-1,0 ; source default
+    [Area 1]
+    area_name = East
+    start_state = On
+    world_pos = 35,42
+    entrance_0 = on,2,3,Square,2,108,5
+    [Area 2]
+    start_state = Off
+    """;
+static ClassicTravelStop[] ReadStops(string text) =>
+    ClassicMapCatalog.ReadCities(System.Text.Encoding.Latin1.GetBytes(text), name => "maps/" + name.ToLowerInvariant() + ".map");
+var cityStops = ReadStops(cities);
+if (cityStops is not [{ Area: "West", MapPath: "maps/market.map", Elevation: -1, Tile: -1, X: 8, Y: 12 },
+    { Area: "East", MapPath: "maps/square.map", Tile: 108, Rotation: 5, Elevation: 2 }])
+    throw new InvalidDataException("Wrong overland order, entrance gate, or fallback values.");
+foreach (var invalid in new[] { cities.Replace("2,108,5", "2,108,6"), cities + "\n[Area 0]", cities.Replace("start_state = on", "start_state = hidden"),
+    cities.Replace("2,108,5", "2,40000,5"), cities.Replace("8,12", "-1,12"), cities.Replace("2,108,5", "2,108") })
+{
+    try { _ = ReadStops(invalid); }
+    catch (InvalidDataException) { continue; }
+    throw new InvalidOperationException("Invalid overland table was accepted.");
+}
+Console.WriteLine("OPENNV_CLASSIC_TRAVEL_TABLE_PASS sourceOrder=true closedExcluded=true malformed=refused");
+
+if (ClassicCombatLight.Ambient(0) != 16384 || ClassicCombatLight.Ambient(50) != 40960 ||
+    ClassicCombatLight.Ambient(100) != 65536 ||
+    !new[] { 26214, 26215, 39321, 39322, 52428, 52429 }.Select(ClassicCombatLight.Penalty)
+        .SequenceEqual([40, 25, 25, 10, 10, 0]) ||
+    ClassicCombatLight.Resolve(50, [new(65536, 3, 1)]) != 10 ||
+    ClassicCombatLight.Resolve(50, [new(65536, 3, 0)]) != 0 ||
+    ClassicCombatLight.Resolve(50, [new(65536, 3, 4)]) != 10 ||
+    ClassicCombatLight.Resolve(50, [new(65536, 3, 1), new(65536, 3, 1)]) != 0 ||
+    // Two rings into a four ring lamp half its light is gone, whatever the map's own darkness.
+    ClassicCombatLight.Resolve(0, [new(65536, 3, 2)]) != 25)
+    throw new InvalidOperationException("Classic light threshold or first-ring attenuation changed.");
+Console.WriteLine("OPENNV_CLASSIC_COMBAT_LIGHT_PASS boundary=true adjacent=true attenuation=true");
 
 using var document = JsonDocument.Parse("""
     {
@@ -208,6 +253,66 @@ if (intInitialization.EngineInterleavingTransported ||
 using var randomDocument = JsonDocument.Parse(File.ReadAllBytes(
     Path.Combine("runtime", "config", "classic-retail-random-fo2-1.02-v1.json")));
 var randomContract = ClassicRetailRandomContract.Parse(randomDocument.RootElement);
+using var firstGamePolicy = JsonDocument.Parse(File.ReadAllBytes(
+    Path.Combine("runtime", "config", "classic-retail-random-fo1-v1.json")));
+var firstGameRandom = ClassicRetailRandomContract.Parse(firstGamePolicy.RootElement);
+foreach (var (policy, campaign, other) in new[]
+{
+    (firstGameRandom, "fallout-1", "fallout-2"),
+    (randomContract, "fallout-2", "fallout-1")
+})
+{
+    policy.RequireCampaign(campaign);
+    try
+    {
+        policy.RequireCampaign(other);
+        throw new InvalidOperationException("Classic campaign accepted another game's random contract.");
+    }
+    catch (NotSupportedException) { }
+    var processSeed = ClassicRetailSeedOwner.Initialize(1234567, policy);
+    var newGame = ClassicRetailSeedOwner.ResetForNewGame(processSeed.SeedState, policy);
+    var loaded = ClassicRetailSeedOwner.ResetForLoad(newGame.SeedState, policy);
+    if (processSeed.Seed != 13385745 || processSeed.SeedState.MixerState != 1074874845U ||
+        loaded.Seed != 30095676 || loaded.SeedState.MixerState != 3107738659U ||
+        newGame.Seed != 1 || newGame.SeedState.MixerState != processSeed.SeedState.MixerState)
+        throw new InvalidOperationException("Classic per-process seed, new-game reset or load sequence changed.");
+    var stream = newGame.RandomState;
+    foreach (var expected in new[] { 11, 50, 100, 17, 27, 70 })
+    {
+        var roll = ClassicRetailRandom.Next(stream, 1, 100, policy);
+        if (roll.Value != expected) throw new InvalidOperationException("Classic shuffle/range changed.");
+        stream = roll.State;
+    }
+    try
+    {
+        (policy.ExternalSeed with { CombinedMask = 17 }).Validate();
+        throw new InvalidOperationException("Classic seed accepted a sparse mask.");
+    }
+    catch (InvalidOperationException error) when (error.Message.StartsWith("Classic retail external-seed", StringComparison.Ordinal)) { }
+}
+{
+    var walk = new ClassicIntMovement(83, 101, 104, 0) { PriorAnimationCommands = 2 };
+    ClassicIntAnimationCommand[] sequence = [new(2, 83), new(1, 1), new(3, 0)];
+    if (ClassicActorMotion.ValidateRegistration([], sequence) != 83 ||
+        ClassicActorMotion.ValidateRegistration([], sequence[1..]) is not null ||
+        ClassicActorMotion.ValidateRegistration([walk], sequence) != 83 ||
+        ClassicActorMotion.ValidateRegistration([walk with { PriorAnimationCommands = 1 }], sequence[1..]) is not null ||
+        ClassicActorMotion.ValidateRegistration([], [new(2, 83, SuppressedByCombat: true)]) is not null)
+        throw new InvalidOperationException("Actor walk clear or registration order changed.");
+    void RefuseAnimation(ClassicIntMovement move, ClassicIntAnimationCommand[] commands)
+    {
+        try { ClassicActorMotion.ValidateRegistration([move], commands); }
+        catch (NotSupportedException) { return; }
+        throw new InvalidOperationException("Actor walk accepted an invalid animation transaction.");
+    }
+    RefuseAnimation(walk with { PriorAnimationCommands = 0 }, sequence);
+    RefuseAnimation(walk with { PriorAnimationCommands = 3 }, sequence);
+    RefuseAnimation(walk with { ObjectHandle = 42 }, sequence);
+    RefuseAnimation(walk with { Speed = 1 }, sequence);
+    RefuseAnimation(walk, [sequence[0], new(1, 1, SuppressedByCombat: true), sequence[2]]);
+    RefuseAnimation(walk, [sequence[0], sequence[1]]);
+    Console.WriteLine("OPENNV_ACTOR_WALK_REGISTRATION_PASS ordering=true clear=true mixedSuppressionRejected=true");
+}
 var randomState = ClassicRetailRandomLifecycle.Initialize(1, randomContract);
 using var timerDocument = JsonDocument.Parse(File.ReadAllBytes(
     Path.Combine("runtime", "config", "classic-int-time-v1.json")));
@@ -329,23 +434,30 @@ var coldCancellation = ClassicIntWorldObjectState.Restore(JsonSerializer.Seriali
 var repeated = ClassicIntProcedureVm.Execute(CancelProgram(0x801c), "cancel", cancelState, gameContext, coldCancellation, null, 3);
 if (JsonSerializer.Serialize(repeated.WorldObjects.Timers) != JsonSerializer.Serialize(remaining))
     throw new InvalidOperationException("Empty/cold timer removal was not idempotent.");
-foreach (var (target, terminal) in new[] { (0, (ushort)0x801c), (999, (ushort)0x801c), (200, (ushort)0xffff) })
+// Whoever is gone has no events left to cancel; everybody else keeps theirs.
+foreach (var target in new[] { 0, 999 })
 {
-    try
-    {
-        _ = ClassicIntProcedureVm.Execute(CancelProgram(terminal), "cancel", cancelState,
-            gameContext with { SelfObject = target }, cancelWorld, null, 3);
-        throw new Exception("Invalid timer cancellation script was accepted.");
-    }
-    catch (InvalidOperationException) { }
-    if (cancelWorld.Timers.Pending.Count != 3) throw new InvalidOperationException("Failed script cancelled live timers.");
+    var absent = ClassicIntProcedureVm.Execute(CancelProgram(0x801c), "cancel", cancelState,
+        gameContext with { SelfObject = target }, cancelWorld, null, 3);
+    if (!absent.WorldObjects.Timers.Pending.SequenceEqual(cancelTimers.Pending))
+        throw new InvalidOperationException("Cancelling a missing object's timers touched another object's.");
 }
+try
+{
+    _ = ClassicIntProcedureVm.Execute(CancelProgram(0xffff), "cancel", cancelState, gameContext, cancelWorld, null, 3);
+    throw new Exception("An unknown command was accepted.");
+}
+catch (InvalidOperationException) { }
+if (cancelWorld.Timers.Pending.Count != 3) throw new InvalidOperationException("Failed script cancelled live timers.");
 Console.WriteLine("OPENNV_CLASSIC_TIMER_REMOVAL_PASS allTargetEvents=true unrelatedPreserved=true clockUnchanged=true cold=true atomic=true");
 ClassicNestedUseProbe.Run(gameContext);
 ClassicModuleInitializerProbe.Run(gameContext);
+ClassicScriptLanguageProbe.Run(gameContext);
 ClassicEventDispatchProbe.Run(gameContext);
 ClassicMapLocalsProbe.Run(gameContext);
 ClassicAcmProbe.Run();
+ClassicFilmProbe.Run();
+ClassicWildlifeProbe.Run();
 ClassicScriptSoundsProbe.Run();
 ClassicComparisonProbe.Run(gameContext);
 ClassicFo1StartingSkillsProbe.Run(gameContext);
@@ -562,7 +674,7 @@ foreach (var path in args)
                         {
                             CritterStats = dialogueStats,
                             Traits = new Dictionary<(int, int, int), int>(),
-                            GameTime = ClassicIntTimerState.Initial.CurrentTick,
+                            GameTime = ClassicIntTimerOwner.ScriptTime(ClassicIntTimerState.Initial.CurrentTick),
                             MessageHandles = dialogueMessages.GetProperty("messages")
                                 .EnumerateObject().ToDictionary(
                                     row => (messageList, int.Parse(row.Name)),
@@ -574,8 +686,11 @@ foreach (var path in args)
                             program, "look_at_p_proc", entered.State, talkContext,
                             entered.WorldObjects, randomContract, talkBudget);
                         if (!looked.WorldObjects.ScriptOverrides ||
-                            looked.MessageEffects is not [{ MessageList: var lookList,
-                                MessageId: var lookMessage }] ||
+                            looked.MessageEffects is not [
+                                {
+                                    MessageList: var lookList,
+                                    MessageId: var lookMessage
+                                }] ||
                             lookList != messageList ||
                             !dialogueMessages.GetProperty("messages")
                                 .TryGetProperty(lookMessage.ToString(), out _))

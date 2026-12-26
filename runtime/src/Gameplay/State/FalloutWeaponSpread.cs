@@ -23,7 +23,8 @@ internal sealed class FalloutWeaponSpread
     internal FalloutWeaponSpread(FalloutPluginStack records)
     {
         _records = records;
-        _ = new[] { RunningPenalty, StandingPenalty, UnaimedPenalty, WalkingPenalty, CrippledArmOneHanded,
+        if (!records.IsStandaloneFallout3)
+            _ = new[] { RunningPenalty, StandingPenalty, UnaimedPenalty, WalkingPenalty, CrippledArmOneHanded,
             CrippledArmTwoHanded, CrippledArmsOneHanded, CrippledArmsTwoHanded, WobbleToSkill, MinimumGunSpread, StrengthRequirementPenalty };
         _ = NpcMaximumGunWobbleAngle();
     }
@@ -36,11 +37,14 @@ internal sealed class FalloutWeaponSpread
 
     internal float PlayerMedianDeviationDegrees(FalloutWeaponShot shot, float skill, float strength,
         bool aiming, bool moving, bool running, bool sneaking, bool leftArmCrippled, bool rightArmCrippled,
-        IReadOnlyList<FalloutPerkEntry> perks, Func<FalloutCondition, float> evaluateCondition)
+        IReadOnlyList<FalloutPerkEntry> perks, Func<FalloutCondition, float> evaluateCondition, float weaponCondition = 1)
     {
         var playerSpread = ActorPenalty(shot, skill, strength, aiming, moving, running, sneaking,
-            leftArmCrippled, rightArmCrippled, perks, evaluateCondition);
+            leftArmCrippled, rightArmCrippled, perks, evaluateCondition, weaponCondition);
         var weaponSpread = shot.ResolvedMinimumSpread;
+        // FO3 uses an angular minimum and an independent capped wobble.
+        // Approximate the two sources by the existing median cone sampler.
+        if (_records.IsStandaloneFallout3) return Fallout3Wobble(playerSpread) + weaponSpread;
         var weaponAngle = .0125f * weaponSpread * weaponSpread + .125f * weaponSpread;
         var median = Math.Max(0, playerSpread + weaponAngle) * SourceSpreadDegreeScale;
         if (!float.IsFinite(median)) throw new InvalidDataException("Resolved weapon spread is non-finite.");
@@ -49,7 +53,7 @@ internal sealed class FalloutWeaponSpread
 
     private float ActorPenalty(FalloutWeaponShot shot, float skill, float strength,
         bool aiming, bool moving, bool running, bool sneaking, bool leftArmCrippled, bool rightArmCrippled,
-        IReadOnlyList<FalloutPerkEntry> perks, Func<FalloutCondition, float> evaluateCondition)
+        IReadOnlyList<FalloutPerkEntry> perks, Func<FalloutCondition, float> evaluateCondition, float weaponCondition = 1)
     {
         ArgumentNullException.ThrowIfNull(shot);
         ArgumentNullException.ThrowIfNull(perks);
@@ -62,55 +66,75 @@ internal sealed class FalloutWeaponSpread
         if (!oneHanded && !twoHanded)
             throw new NotSupportedException($"Weapon animation type {shot.WeaponAnimationType} has no source spread hand rule.");
 
-        // One-arm and both-arm settings are alternative states, not additive
-        // penalties. This owner serves both player modes and NPC weapons.
-        var bothArms = leftArmCrippled && rightArmCrippled;
-        var armPenalty = oneHanded
-            ? bothArms ? CrippledArmsOneHanded : rightArmCrippled ? CrippledArmOneHanded : 0
-            : bothArms ? CrippledArmsTwoHanded : leftArmCrippled || rightArmCrippled ? CrippledArmTwoHanded : 0;
-        var movementPenalty = moving ? running ? RunningPenalty : WalkingPenalty : 0;
-        var skillMultiplier = 1 - WobbleToSkill * Math.Min(skill, 100) / 100;
-        var strengthPenalty = Math.Max(0, shot.StrengthRequirement - Math.Min(strength, 10)) * StrengthRequirementPenalty;
-        // New Vegas uses the strength-requirement setting here as well; the
-        // separate skill-requirement setting is present but unused by the game.
-        var skillRequirementPenalty = Math.Max(0, shot.SkillRequirement - Math.Min(skill, 100)) *
-            .1f * StrengthRequirementPenalty;
-        var playerSpread = Math.Max(MinimumGunSpread, skillMultiplier *
-            (UnaimedPenalty * (aiming ? 0 : 1) + movementPenalty + StandingPenalty * (sneaking ? 0 : 1) +
-                armPenalty + strengthPenalty + skillRequirementPenalty));
-
-        foreach (var perk in perks.Where(perk => perk.Entry == 34))
+        var worn = new FalloutPerkEffects(_records, _ => perks, (_, condition) => evaluateCondition(condition));
+        float playerSpread;
+        if (_records.IsStandaloneFallout3)
+            playerSpread = Fallout3Penalty(Setting, skill, weaponCondition, oneHanded, aiming, moving, running, sneaking,
+                leftArmCrippled, rightArmCrippled);
+        else
         {
-            perk.RequireActorConditionScope();
-            if (perk.Conditions.Count != 0 && !FalloutCondition.AllPass(perk.Conditions, evaluateCondition)) continue;
-            playerSpread = perk.Function switch
-            {
-                1 => perk.Value,
-                2 => playerSpread + perk.Value,
-                3 => playerSpread * perk.Value,
-                _ => throw new NotSupportedException("Calculate Gun Spread perk operation is unbound.")
-            };
+            // One-arm and both-arm settings are alternative states, not additive
+            // penalties. This owner serves both player modes and NPC weapons.
+            var bothArms = leftArmCrippled && rightArmCrippled;
+            var armPenalty = oneHanded
+                ? bothArms ? CrippledArmsOneHanded : rightArmCrippled ? CrippledArmOneHanded : 0
+                : bothArms ? CrippledArmsTwoHanded : leftArmCrippled || rightArmCrippled ? CrippledArmTwoHanded : 0;
+            var movementPenalty = moving ? running ? RunningPenalty : WalkingPenalty : 0;
+            var skillMultiplier = 1 - WobbleToSkill * Math.Min(skill, 100) / 100;
+            var strengthPenalty = Math.Max(0, shot.StrengthRequirement - worn.Apply(FalloutPerkPoint.StrengthNeeded, 0, default, shot.Weapon) - Math.Min(strength, 10)) * StrengthRequirementPenalty;
+            // New Vegas uses the strength-requirement setting here as well; the
+            // separate skill-requirement setting is present but unused by the game.
+            var skillRequirementPenalty = Math.Max(0, shot.SkillRequirement - Math.Min(skill, 100)) *
+                .1f * StrengthRequirementPenalty;
+            playerSpread = Math.Max(MinimumGunSpread, skillMultiplier *
+                (UnaimedPenalty * (aiming ? 0 : 1) + movementPenalty + StandingPenalty * (sneaking ? 0 : 1) +
+                    armPenalty + strengthPenalty + skillRequirementPenalty));
         }
+
+        playerSpread = worn.Apply(FalloutPerkPoint.Spread, playerSpread, default, shot.Weapon);
 
         if (!float.IsFinite(playerSpread)) throw new InvalidDataException("Actor spread penalty is non-finite.");
         return playerSpread;
     }
 
+    // Public model: https://geckwiki.com/index.php/Gun_Spread_Formula
+    // Use the current stack for each term, including live GMST overrides.
+    internal static float Fallout3Penalty(Func<string, float> setting, float skill, float condition,
+        bool oneHanded, bool aiming, bool moving, bool running, bool sneaking, bool left, bool right)
+    {
+        if (!float.IsFinite(condition) || condition is < 0 or > 1)
+            throw new InvalidDataException("Weapon condition is outside its normalized range.");
+        var arm = oneHanded ? (right ? 0 : 1) : 1 - (left ? .5f : 0) - (right ? .5f : 0);
+        var irons = setting("fGunSpreadIronSightsBase") + (aiming ? setting("fGunSpreadIronSightsMult") : 0);
+        var posture = setting("fGunSpreadCrouchBase") + (sneaking ? setting("fGunSpreadCrouchMult") : 0);
+        var wear = setting("fGunSpreadCondBase") + setting("fGunSpreadCondMult") * condition;
+        var ability = setting("fGunSpreadSkillBase") + setting("fGunSpreadSkillMult") * skill;
+        var motion = moving && running ? setting("fGunSpreadRunBase") + setting("fGunSpreadRunMult") :
+            setting("fGunSpreadWalkBase") + (moving ? setting("fGunSpreadWalkMult") : 0);
+        var injury = setting("fGunSpreadArmBase") + setting("fGunSpreadArmMult") * arm;
+        return irons * posture * (wear + ability) * motion + injury;
+    }
+
+    private static float Fallout3Wobble(float penalty) => 3 * Math.Clamp(penalty, 0, 1);
+
     internal float PlayerVatsWobbleDegrees(FalloutWeaponShot shot, float skill, float strength,
         bool leftArmCrippled, bool rightArmCrippled, IReadOnlyList<FalloutPerkEntry> perks,
-        Func<FalloutCondition, float> evaluateCondition) => ActorPenalty(shot, skill, strength,
-        aiming: true, moving: false, running: false, sneaking: false, leftArmCrippled, rightArmCrippled,
-        perks, evaluateCondition) * NpcMaximumGunWobbleAngle();
+        Func<FalloutCondition, float> evaluateCondition, float weaponCondition = 1)
+    {
+        var penalty = ActorPenalty(shot, skill, strength, aiming: true, moving: false, running: false, sneaking: false,
+            leftArmCrippled, rightArmCrippled, perks, evaluateCondition, weaponCondition);
+        return _records.IsStandaloneFallout3 ? Fallout3Wobble(penalty) : penalty * NpcMaximumGunWobbleAngle();
+    }
 
     internal float NpcLaunchExtentRadians(FalloutWeaponShot shot, float skill, float strength,
         bool moving, bool running, bool sneaking, bool leftArmCrippled, bool rightArmCrippled,
-        FalloutActorProjectileLaunch process, IReadOnlyList<FalloutPerkEntry> perks)
+        FalloutActorProjectileLaunch process, IReadOnlyList<FalloutPerkEntry> perks, float weaponCondition = 1)
     {
         ArgumentNullException.ThrowIfNull(process);
         process.Validate();
         var penalty = ActorPenalty(shot, skill, strength, true, moving, running, sneaking,
             leftArmCrippled, rightArmCrippled, perks,
-            static _ => throw new NotSupportedException("NPC launch perk condition evaluation is unbound."));
+            static _ => throw new NotSupportedException("NPC launch perk condition evaluation is unbound."), weaponCondition);
         var extent = Mathf.DegToRad(shot.MinimumSpread + shot.Spread * process.LegacySpreadFactor);
         foreach (var effect in shot.AmmoEffects.Where(effect => effect.Type == FalloutAmmoEffect.Spread))
             extent = effect.Apply(extent);

@@ -32,20 +32,43 @@ internal static partial class ScriptSourceStringProbe
         var context = new FalloutScriptValueContext(
             name =>
             {
-                calls.Add("read:" + name); return locals.TryGetValue(name, out var value) ? value :
+                calls.Add("read:" + name);
+                return locals.TryGetValue(name, out var value) ? value :
                 throw new NotSupportedException("No typed operand owner: " + name);
             },
             (name, value) => locals[name] = value, Arrays: arrays,
-            HasValueOwner: name => { ++metadata; return locals.ContainsKey(name); });
+            HasValueOwner: name =>
+            {
+                ++metadata;
+                return locals.ContainsKey(name);
+            });
         FalloutScriptFunction? Function(string name) => name.ToLowerInvariant() switch
         {
             "query" => new([FalloutScriptArgumentKind.SourceString], arguments =>
-                { calls.Add("query:" + arguments[0].Text); return arguments[0].Text == "fValue" ? 11 : -1; }),
+                {
+                    calls.Add("query:" + arguments[0].Text);
+                    return arguments[0].Text == "fValue" ? 11 : -1;
+                }),
             "store" => new([FalloutScriptArgumentKind.SourceString, FalloutScriptArgumentKind.Number], arguments =>
-                { calls.Add("store:" + arguments[0].Text); return arguments[1].Number; }),
-            "text" => FalloutScriptFunction.Typed([], _ => { calls.Add("text"); return "fValue"; }),
-            "index" => new([], _ => { calls.Add("index"); return 0; }),
-            "argument" => new([], _ => { calls.Add("argument"); return 3; }),
+                {
+                    calls.Add("store:" + arguments[0].Text);
+                    return arguments[1].Number;
+                }),
+            "text" => FalloutScriptFunction.Typed([], _ =>
+            {
+                calls.Add("text");
+                return "fValue";
+            }),
+            "index" => new([], _ =>
+            {
+                calls.Add("index");
+                return 0;
+            }),
+            "argument" => new([], _ =>
+            {
+                calls.Add("argument");
+                return 3;
+            }),
             "ordinarystring" => new([FalloutScriptArgumentKind.String], arguments => arguments[0].Text.Length),
             _ => null,
         };
@@ -65,7 +88,8 @@ internal static partial class ScriptSourceStringProbe
         calls.Clear();
         Require(Evaluate("Query names[Index]").Number == 11 &&
             calls.SequenceEqual(["read:names", "index", "query:fValue"]), "An indexed string argument became a bare array name.");
-        calls.Clear(); metadata = 0;
+        calls.Clear();
+        metadata = 0;
         Require(Evaluate("1 || Query MissingName").Number == 1 &&
             Evaluate("0 && Query MissingOwner.name").Number == 0 &&
             Evaluate("1 || Query names[Index]").Number == 1 && calls.Count == 0 && metadata == 0,
@@ -80,8 +104,12 @@ internal static partial class ScriptSourceStringProbe
         Reject(() => Evaluate("Query MissingOwner.name"));
         Require(!calls.Any(value => value.StartsWith("query:", StringComparison.Ordinal)),
             "The source-string contract leaked into ordinary strings, arithmetic or unknown qualified names.");
-        calls.Clear(); metadata = 0;
-        foreach (var expression in new[] { "Query fValue extra", "Store fValue", "Query fValue +", "Query (Text))" })
+        calls.Clear();
+        Require(Evaluate("Query fValue extra 5").Number == 11 && calls.SequenceEqual(["query:fValue"]),
+            "A spare operand behind a question's last argument was read or refused.");
+        calls.Clear();
+        metadata = 0;
+        foreach (var expression in new[] { "Store fValue", "Query fValue +", "Query (Text))" })
             Reject(() => Evaluate(expression));
         Require(calls.Count == 0 && metadata == 0, "Malformed syntax invoked a source-string read before parsing completed.");
         var noOwner = new FalloutScriptValueContext(_ => throw new InvalidDataException("Unexpected read."), (_, _) => { });
@@ -144,27 +172,35 @@ internal static partial class ScriptSourceStringProbe
             using var cold = new FalloutReferenceWorld(records);
             cold.Restore(RoundTrip(world.Capture().ToArray()));
             cold.ScriptValues.Restore(RoundTrip(world.ScriptValues.Capture()));
-            cold.ValidateValueHandles(); cold.LoadCell(cell);
+            cold.ValidateValueHandles();
+            cold.LoadCell(cell);
             var restored = Executor(cold);
-            executor.Dispatch(Key(0x500), "GameMode"); restored.Dispatch(Key(0x500), "GameMode");
-            executor.Dispatch(Key(0x501), "GameMode"); restored.Dispatch(Key(0x501), "GameMode");
+            executor.Dispatch(Key(0x500), "GameMode");
+            restored.Dispatch(Key(0x500), "GameMode");
+            executor.Dispatch(Key(0x501), "GameMode");
+            restored.Dispatch(Key(0x501), "GameMode");
             Require(JsonSerializer.Serialize(world.Capture()) == JsonSerializer.Serialize(cold.Capture()) &&
                 JsonSerializer.Serialize(world.ScriptValues.Capture()) == JsonSerializer.Serialize(cold.ScriptValues.Capture()) &&
                 cold.Get(Key(0x500)).Read(11) == handle && cold.Get(Key(0x501)).Read(2) == 1,
                 "Cold source-string continuation changed handles or replayed a failed prefix.");
 
             records.NumericSettings.Set("fSourceNumber", 3.5);
-            var questState = new FalloutQuestState(records); questState.SetRunning(Key(0x700), true);
+            var questState = new FalloutQuestState(records);
+            questState.SetRunning(Key(0x700), true);
             FalloutQuestScripts Scripts(FalloutQuestState owner) => new(records, owner, new HashSet<FalloutFormKey>(),
                 new FalloutPlayerInventory(), defaultProcessingDelay: 1);
-            var scripts = Scripts(questState); scripts.Advance(1);
+            var scripts = Scripts(questState);
+            scripts.Advance(1);
             var questHandle = questState.Variable(Key(0x700), 31);
             Require(scripts.Capture().Instances.Single().Error is null && questState.Variable(Key(0x700), 33) == 3.5 &&
                 questState.Variable(Key(0x700), 34) == 5.5 && questState.Variable(Key(0x700), 37) == 1 && questHandle != 0,
                 "Fallback quest source-string getter/setter or compiled declarations failed.");
-            var coldState = new FalloutQuestState(records); coldState.Restore(RoundTrip(questState.Capture()));
-            var coldScripts = Scripts(coldState); coldScripts.Restore(RoundTrip(scripts.Capture()));
-            scripts.Advance(1); coldScripts.Advance(1);
+            var coldState = new FalloutQuestState(records);
+            coldState.Restore(RoundTrip(questState.Capture()));
+            var coldScripts = Scripts(coldState);
+            coldScripts.Restore(RoundTrip(scripts.Capture()));
+            scripts.Advance(1);
+            coldScripts.Advance(1);
             Require(JsonSerializer.Serialize(questState.Capture()) == JsonSerializer.Serialize(coldState.Capture()) &&
                 JsonSerializer.Serialize(scripts.Capture()) == JsonSerializer.Serialize(coldScripts.Capture()) &&
                 coldState.Variable(Key(0x700), 31) == questHandle,
@@ -175,7 +211,8 @@ internal static partial class ScriptSourceStringProbe
         }
         finally
         {
-            File.Delete(Path.Combine(directory, "SourceString.esm")); File.Delete(Path.Combine(directory, "SourceStringPatch.esp"));
+            File.Delete(Path.Combine(directory, "SourceString.esm"));
+            File.Delete(Path.Combine(directory, "SourceStringPatch.esp"));
             Directory.Delete(directory);
         }
     }
@@ -185,7 +222,6 @@ internal static partial class ScriptSourceStringProbe
         foreach (var statement in new[]
         {
             "SetNumericGameSetting prefix (GetGameLoaded)",
-            "SetNumericGameSetting fSourceNumber (GetGameLoaded) trailing",
             "SetNumericGameSetting fSourceNumber (GetGameLoaded) (1 +)",
         })
         {
@@ -208,7 +244,8 @@ internal static partial class ScriptSourceStringProbe
                 var state = new FalloutQuestState(records);
                 using var world = new FalloutReferenceWorld(records);
                 world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x600)));
-                var referenceEvents = new FalloutScriptEvents(); referenceEvents.LoadGame();
+                var referenceEvents = new FalloutScriptEvents();
+                referenceEvents.LoadGame();
                 var executor = new FalloutReferenceScripts(records, world, state,
                     new((_, _) => false, _ => throw new InvalidDataException("A refused setter invented a presentation effect."),
                         Events: referenceEvents));
@@ -219,8 +256,10 @@ internal static partial class ScriptSourceStringProbe
                 Require(referenceEvents.GetGameLoaded(Key(0x100)) && !referenceEvents.GetGameLoaded(Key(0x100)),
                     "A refused root statement consumed its later GetGameLoaded argument: " + statement);
 
-                var questState = new FalloutQuestState(records); questState.SetRunning(Key(0x700), true);
-                var questEvents = new FalloutScriptEvents(); questEvents.LoadGame();
+                var questState = new FalloutQuestState(records);
+                questState.SetRunning(Key(0x700), true);
+                var questEvents = new FalloutScriptEvents();
+                questEvents.LoadGame();
                 var scripts = new FalloutQuestScripts(records, questState, new HashSet<FalloutFormKey>(),
                     new FalloutPlayerInventory(), defaultProcessingDelay: 1, events: questEvents);
                 scripts.Advance(1);
@@ -234,7 +273,8 @@ internal static partial class ScriptSourceStringProbe
             }
             finally
             {
-                File.Delete(Path.Combine(directory, "SourceString.esm")); Directory.Delete(directory);
+                File.Delete(Path.Combine(directory, "SourceString.esm"));
+                Directory.Delete(directory);
             }
         }
     }
@@ -244,7 +284,8 @@ internal static partial class ScriptSourceStringProbe
     private static byte[] Script(uint id, string body, uint first, bool quest)
     {
         const string declarations = "string_var name\nshort prefix\nfloat literal\nfloat observed\nfloat frame\nfloat qualified\nshort status\n";
-        var header = new byte[20]; header[16] = quest ? (byte)1 : (byte)0;
+        var header = new byte[20];
+        header[16] = quest ? (byte)1 : (byte)0;
         var fields = new List<byte[]> { Field("EDID", Text("SourceStringScript" + id)), Field("SCHR", header),
             Field("SCTX", Text(declarations + "begin GameMode\n" + body + "end")),
             Field("SCRO", BitConverter.GetBytes(0x300u)), Field("SCRO", BitConverter.GetBytes(0x700u)) };
@@ -262,8 +303,10 @@ internal static partial class ScriptSourceStringProbe
     {
         for (var index = 0; index < names.Count; ++index)
         {
-            var local = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(local, first + (uint)index);
-            fields.Add(Field("SLSD", local)); fields.Add(Field("SCVR", Text(names[index])));
+            var local = new byte[24];
+            BinaryPrimitives.WriteUInt32LittleEndian(local, first + (uint)index);
+            fields.Add(Field("SLSD", local));
+            fields.Add(Field("SCVR", Text(names[index])));
         }
     }
     private static byte[] Setting(uint id, float value) => Record("GMST", id,
@@ -274,32 +317,46 @@ internal static partial class ScriptSourceStringProbe
             .Concat(Record("REFR", 0x501, Field("NAME", BitConverter.GetBytes(0x401u)), Field("DATA", new byte[24]))).ToArray();
         byte[] Group(int kind, byte[] data)
         {
-            var group = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+            var group = new byte[24 + data.Length];
+            Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
             BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length);
-            BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x600); BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), kind);
-            data.CopyTo(group, 24); return group;
+            BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x600);
+            BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), kind);
+            data.CopyTo(group, 24);
+            return group;
         }
         return Record("CELL", 0x600, Field("DATA", [1])).Concat(Group(6, Group(9, children))).ToArray();
     }
     private static byte[] Header(string? master = null)
     {
-        var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+        var header = new byte[12];
+        BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
         return master is null ? Record("TES4", 0, Field("HEDR", header)) :
             Record("TES4", 0, Field("HEDR", header), Field("MAST", Text(master)), Field("DATA", new byte[8]));
     }
     private static byte[] Text(string text) => Encoding.ASCII.GetBytes(text + '\0');
     private static byte[] Field(string signature, byte[] data)
     {
-        var result = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(result, 6); return result;
+        var result = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(result, 6);
+        return result;
     }
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
-        var data = fields.SelectMany(value => value).ToArray(); var result = new byte[24 + data.Length];
-        Encoding.ASCII.GetBytes(signature).CopyTo(result, 0); BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id); data.CopyTo(result, 24); return result;
+        var data = fields.SelectMany(value => value).ToArray();
+        var result = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)data.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id);
+        data.CopyTo(result, 24);
+        return result;
     }
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }

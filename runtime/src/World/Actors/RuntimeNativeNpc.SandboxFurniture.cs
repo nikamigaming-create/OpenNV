@@ -37,7 +37,10 @@ internal partial class RuntimeNativeNpc : INativeSandboxActivityOwner
         FalloutSandboxActivityProgress activity, double delta)
     {
         if (activity.Activity == FalloutSandboxActivity.IdleMarker)
-        { AdvanceSandboxMarker(package, source, activity, delta); return; }
+        {
+            AdvanceSandboxMarker(package, source, activity, delta);
+            return;
+        }
         if (_idlePlayback is not null || _responseIdleActive) return;
         var nativePhase = Combat!.CurrentSandboxActivity?.NativePhase;
         if (nativePhase == 1 && _furnitureSandboxActivity && _sitting == 4) return;

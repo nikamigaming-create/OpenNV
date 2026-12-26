@@ -11,11 +11,16 @@ internal static partial class CellGraphAudit
         var clock = Stopwatch.StartNew();
         WriteReport(Path.Combine(options.Output, "audit-start.private.json"), new
         {
-            schema = "opennv-cell-graph-audit-start/v1", source.StackId, source.SaveCompatibilityId,
+            schema = "opennv-cell-graph-audit-start/v1",
+            source.StackId,
+            source.SaveCompatibilityId,
             auditBuild = typeof(CellGraphAudit).Module.ModuleVersionId,
             runtimeBuild = typeof(FalloutNifFile).Module.ModuleVersionId,
-            configurationSha256, options.CompleteSource,
-            winningCellDenominator = "not-yet-discovered", remainingSourceGraph = "uninspected", readinessPassed = false
+            configurationSha256,
+            options.CompleteSource,
+            winningCellDenominator = "not-yet-discovered",
+            remainingSourceGraph = "uninspected",
+            readinessPassed = false
         });
         var graph = DiscoverSourceGraph(records);
         var seed = options.Seed;
@@ -35,8 +40,13 @@ internal static partial class CellGraphAudit
             catch (Exception error)
             {
                 metadataUnbound.Add(record.FormKey);
-                graphErrors.Add(new { cell = record.FormKey.ToString(), lane = "metadata-cell-reader", error = error.Message,
-                    effectiveSourceReferences = SourceReferenceIdentities(records, record.FormKey) });
+                graphErrors.Add(new
+                {
+                    cell = record.FormKey.ToString(),
+                    lane = "metadata-cell-reader",
+                    error = error.Message,
+                    effectiveSourceReferences = SourceReferenceIdentities(records, record.FormKey)
+                });
             }
         var metadataInterior = metadata.Where(cell => (cell.Flags & FalloutCellSceneReader.InteriorCellFlag) != 0).Select(cell => cell.FormKey).ToHashSet();
         var selected = new HashSet<FalloutFormKey>(FalloutFormKeyComparer.Instance);
@@ -59,8 +69,13 @@ internal static partial class CellGraphAudit
                 if (!graph.Definitions.TryGetValue(cell, out var definition) ||
                     (definition.Flags & FalloutCellSceneReader.InteriorCellFlag) == 0)
                 {
-                    graphErrors.Add(new { cell = cell.ToString(), lane = "cell-reader", error = "Interior component seed/selection is exterior or has no bound effective CELL definition.",
-                        effectiveSourceReferences = SourceReferenceIdentities(records, cell) });
+                    graphErrors.Add(new
+                    {
+                        cell = cell.ToString(),
+                        lane = "cell-reader",
+                        error = "Interior component seed/selection is exterior or has no bound effective CELL definition.",
+                        effectiveSourceReferences = SourceReferenceIdentities(records, cell)
+                    });
                     continue;
                 }
                 foreach (var edge in outgoing.GetValueOrDefault(cell) ?? [])
@@ -73,7 +88,8 @@ internal static partial class CellGraphAudit
         {
             if (!adjacent.TryGetValue(edge.Cell, out var from)) adjacent.Add(edge.Cell, from = new(FalloutFormKeyComparer.Instance));
             if (!adjacent.TryGetValue(edge.TargetCell, out var to)) adjacent.Add(edge.TargetCell, to = new(FalloutFormKeyComparer.Instance));
-            from.Add(edge.TargetCell); to.Add(edge.Cell);
+            from.Add(edge.TargetCell);
+            to.Add(edge.Cell);
         }
         var connected = new HashSet<FalloutFormKey>(FalloutFormKeyComparer.Instance);
         if (seed is { } connectedSeed) queue.Enqueue(connectedSeed);
@@ -91,26 +107,47 @@ internal static partial class CellGraphAudit
         {
             var path = Path.Combine(directory, "cell-" + cell.OwnerPlugin.Replace('.', '-') + "-" + cell.ObjectId.ToString("x6") +
                 ".private.json" + (options.CompressReports ? ".gz" : ""));
-            Console.WriteLine(JsonSerializer.Serialize(new { audit = "cell-component-progress", cell = cell.ToString(), selected = selected.Count,
-                completed = reports.Count, elapsedSeconds = clock.Elapsed.TotalSeconds }));
+            Console.WriteLine(JsonSerializer.Serialize(new
+            {
+                audit = "cell-component-progress",
+                cell = cell.ToString(),
+                selected = selected.Count,
+                completed = reports.Count,
+                elapsedSeconds = clock.Elapsed.TotalSeconds
+            }));
             try
             {
-                RunCell(source, records, cell, path, options with { Snapshot = cell == seed ? options.Snapshot : null,
-                    SampleNative = cell == seed ? options.SampleNative : null }, units, configurationSha256, clock, auditResources, graph);
-                using var report = ReadReport(path); var data = report.RootElement;
+                RunCell(source, records, cell, path, options with
+                {
+                    Snapshot = cell == seed ? options.Snapshot : null,
+                    SampleNative = cell == seed ? options.SampleNative : null
+                }, units, configurationSha256, clock, auditResources, graph);
+                using var report = ReadReport(path);
+                var data = report.RootElement;
                 accumulator.Observe(data);
-                reports.Add(new { cell = cell.ToString(), report = path, denominator = data.GetProperty("denominator").Clone(),
+                reports.Add(new
+                {
+                    cell = cell.ToString(),
+                    report = path,
+                    denominator = data.GetProperty("denominator").Clone(),
                     runtimeAuditBuild = data.GetProperty("runtimeAuditBuild").Clone(),
-                    failures = data.GetProperty("failures").GetArrayLength(), navFailures = data.GetProperty("navFailures").GetArrayLength(),
+                    failures = data.GetProperty("failures").GetArrayLength(),
+                    navFailures = data.GetProperty("navFailures").GetArrayLength(),
                     referenceFailureIdentities = data.GetProperty("references").EnumerateArray().Where(reference => reference.GetProperty("failures").GetArrayLength() != 0)
                         .Select(reference => reference.GetProperty("identity").GetString()).ToArray(),
                     resourceFailurePaths = data.GetProperty("resources").EnumerateArray().Where(resource => resource.GetProperty("failures").GetArrayLength() != 0)
-                        .Select(resource => resource.GetProperty("path").GetString()).ToArray() });
+                        .Select(resource => resource.GetProperty("path").GetString()).ToArray()
+                });
             }
             catch (Exception error)
             {
-                graphErrors.Add(new { cell = cell.ToString(), lane = "cell-audit", error = error.Message,
-                    effectiveSourceReferences = SourceReferenceIdentities(records, cell) });
+                graphErrors.Add(new
+                {
+                    cell = cell.ToString(),
+                    lane = "cell-audit",
+                    error = error.Message,
+                    effectiveSourceReferences = SourceReferenceIdentities(records, cell)
+                });
             }
         }
         var summary = accumulator.Build();
@@ -125,57 +162,126 @@ internal static partial class CellGraphAudit
         // A source report, even with a historical snapshot, cannot finish an
         // actual native/state-combination/final-pixel owner.
         var ready = options.CompleteSource && sourceAccountingPassed && runtimeOwnersUnverified == 0;
-        var component = new { schema = "opennv-development-cell-component-audit/v2", source.StackId, source.SaveCompatibilityId,
-            runtimeAuditBuild = typeof(FalloutNifFile).Module.ModuleVersionId, configurationSha256, units,
-            seed = seed?.ToString(), selection = new { options.CompleteSource, metadataName, metadataInteriorCount = metadataInterior.Count,
-                metadataUnboundCells = metadataUnbound.Select(cell => cell.ToString()), totalSelectedCells = selected.Count,
+        var component = new
+        {
+            schema = "opennv-development-cell-component-audit/v2",
+            source.StackId,
+            source.SaveCompatibilityId,
+            runtimeAuditBuild = typeof(FalloutNifFile).Module.ModuleVersionId,
+            configurationSha256,
+            units,
+            seed = seed?.ToString(),
+            selection = new
+            {
+                options.CompleteSource,
+                metadataName,
+                metadataInteriorCount = metadataInterior.Count,
+                metadataUnboundCells = metadataUnbound.Select(cell => cell.ToString()),
+                totalSelectedCells = selected.Count,
                 totalSelectedInteriors = selected.Count(cell => graph.Definitions.TryGetValue(cell, out var definition) &&
                     (definition.Flags & FalloutCellSceneReader.InteriorCellFlag) != 0) + selected.Count(cell => !graph.Definitions.ContainsKey(cell)),
                 xtelWeakComponentFromSeed = connected.Count,
                 disconnectedMetadataInteriors = metadataInterior.Where(cell => !connected.Contains(cell)).Select(cell => cell.ToString()).Order().ToArray(),
                 metadataExteriorCells = metadata.Where(cell => (cell.Flags & FalloutCellSceneReader.InteriorCellFlag) == 0),
                 policy = options.CompleteSource ? "Every effective winning CELL, including exterior/disconnected/empty/disabled source graphs. Seed/metadata only classify observations; they do not filter the denominator." :
-                    "Explicit diagnostic interior component. Exterior boundary rows remain source-accounted; this restricted scope cannot establish complete readiness." },
-            metadataCells = metadata, edges = edges.Select(edge => new { cell = edge.Cell.ToString(), door = edge.Door.ToString(),
-                destinationCell = edge.TargetCell.ToString(), destinationDoor = edge.TargetDoor.ToString(), exteriorBoundary = !options.CompleteSource && edge.Exterior,
-                exteriorDestination = edge.Exterior }),
-            sourceGraph, addonCatalog = auditResources.AddonCoverage, alternatives, summary, graphErrors, reports, elapsedSeconds = clock.Elapsed.TotalSeconds,
-            reuse = new { recentDecodedModelsMaximum = 64, recentModelBudgetProxyBytes = 128L * 1024 * 1024,
-                recentNavigationCellsMaximum = 64, recentNavigationBudgetProxyBytes = 64L * 1024 * 1024,
+                    "Explicit diagnostic interior component. Exterior boundary rows remain source-accounted; this restricted scope cannot establish complete readiness."
+            },
+            metadataCells = metadata,
+            edges = edges.Select(edge => new
+            {
+                cell = edge.Cell.ToString(),
+                door = edge.Door.ToString(),
+                destinationCell = edge.TargetCell.ToString(),
+                destinationDoor = edge.TargetDoor.ToString(),
+                exteriorBoundary = !options.CompleteSource && edge.Exterior,
+                exteriorDestination = edge.Exterior
+            }),
+            sourceGraph,
+            addonCatalog = auditResources.AddonCoverage,
+            alternatives,
+            summary,
+            graphErrors,
+            reports,
+            elapsedSeconds = clock.Elapsed.TotalSeconds,
+            reuse = new
+            {
+                recentDecodedModelsMaximum = 64,
+                recentModelBudgetProxyBytes = 128L * 1024 * 1024,
+                recentNavigationCellsMaximum = 64,
+                recentNavigationBudgetProxyBytes = 64L * 1024 * 1024,
                 policy = "Bounded recent decoded NIF/collision assets; full neutral winner/resource/failure metadata and per-cell reports remain uncapped.",
-                measuredPeakMemoryAndFullSweepDuration = "unverified" },
-            coverage = new { sourceAccountingPassed, resourceHashConsistency, completeSourceGraphSelected = options.CompleteSource, runtimeOwnersUnverified,
+                measuredPeakMemoryAndFullSweepDuration = "unverified"
+            },
+            coverage = new
+            {
+                sourceAccountingPassed,
+                resourceHashConsistency,
+                completeSourceGraphSelected = options.CompleteSource,
+                runtimeOwnersUnverified,
                 alternativeSemanticFieldsUninspected = alternatives.Records.Sum(row => row.UninspectedSemanticFieldSlots.Length),
                 selectionCombinations = "This exact stack/order/settings only; other valid launcher selections remain uninspected dimensions.",
-                nativeStateCombinations = "unverified", nativePhysics = "unverified", gameplay = "not-executed", finalPixels = "unverified", readinessPassed = ready } };
+                nativeStateCombinations = "unverified",
+                nativePhysics = "unverified",
+                gameplay = "not-executed",
+                finalPixels = "unverified",
+                readinessPassed = ready
+            }
+        };
         var componentPath = Path.Combine(directory, "component.private.json" + (options.CompressReports ? ".gz" : ""));
         WriteReport(componentPath, component);
         // A compact receipt keeps the complete multi-million-field report
         // reviewable without loading that report into another object graph.
         WriteReport(Path.Combine(directory, "summary.json"), new
         {
-            schema = "opennv-cell-graph-audit-summary/v1", source.StackId, source.SaveCompatibilityId,
+            schema = "opennv-cell-graph-audit-summary/v1",
+            source.StackId,
+            source.SaveCompatibilityId,
             auditBuild = typeof(CellGraphAudit).Module.ModuleVersionId,
-            runtimeBuild = typeof(FalloutNifFile).Module.ModuleVersionId, configurationSha256,
-            completeSourceSelected = options.CompleteSource, inventoryFinished = true,
-            selectedCells = selected.Count, completedCellReports = reports.Count,
+            runtimeBuild = typeof(FalloutNifFile).Module.ModuleVersionId,
+            configurationSha256,
+            completeSourceSelected = options.CompleteSource,
+            inventoryFinished = true,
+            selectedCells = selected.Count,
+            completedCellReports = reports.Count,
             winningGraphRows = graph.Rows.Count,
             winningCells = graph.Rows.Values.Count(row => row.Signature == "CELL"),
             deletedCells = graph.Rows.Values.Count(row => row.Signature == "CELL" && row.Deleted),
             winningReferences = graph.Rows.Values.Count(row => PlacedSignatures.Contains(row.Signature)),
             deletedReferences = graph.Rows.Values.Count(row => PlacedSignatures.Contains(row.Signature) && row.Deleted),
             initiallyDisabledReferences = graph.Rows.Values.Count(row => PlacedSignatures.Contains(row.Signature) && !row.Deleted && row.InitiallyDisabled),
-            graphErrors = graphErrors.Count, sourceGraphFailureEvents = graphSummary.FailureEvents,
-            graphInvariantsPassed = graphSummary.InvariantsPassed, resourceHashConsistency,
-            sourceAccountingPassed, runtimeOwnersUnverified, readinessPassed = ready,
-            componentPath, elapsedSeconds = clock.Elapsed.TotalSeconds,
+            graphErrors = graphErrors.Count,
+            sourceGraphFailureEvents = graphSummary.FailureEvents,
+            graphInvariantsPassed = graphSummary.InvariantsPassed,
+            resourceHashConsistency,
+            sourceAccountingPassed,
+            runtimeOwnersUnverified,
+            readinessPassed = ready,
+            componentPath,
+            elapsedSeconds = clock.Elapsed.TotalSeconds,
             boundary = "The compact counts refer to the complete private component and CELL reports. Source accounting does not certify native/state behavior, physics, gameplay or pixels."
         });
-        Console.WriteLine(JsonSerializer.Serialize(new { audit = "cell-component", componentPath, selected = selected.Count,
-            completeSourceReports = reports.Count, graphErrors = graphErrors.Count, sourceAccountingPassed, runtimeOwnersUnverified, elapsedSeconds = clock.Elapsed.TotalSeconds }));
-        Console.WriteLine(JsonSerializer.Serialize(new { audit = "cell-graph-result", exitCode = ready ? 0 : 1,
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            audit = "cell-component",
+            componentPath,
+            selected = selected.Count,
+            completeSourceReports = reports.Count,
+            graphErrors = graphErrors.Count,
+            sourceAccountingPassed,
+            runtimeOwnersUnverified,
+            elapsedSeconds = clock.Elapsed.TotalSeconds
+        }));
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            audit = "cell-graph-result",
+            exitCode = ready ? 0 : 1,
             outcome = ready ? "Every required graph/source/runtime coverage owner is accounted for." : "Issue and coverage inventory produced; retained failures or required owners remain unverified.",
-            sourceAccountingPassed, componentPath, parity = "unverified", nativePhysics = "unverified", gameplay = "not-executed" }));
+            sourceAccountingPassed,
+            componentPath,
+            parity = "unverified",
+            nativePhysics = "unverified",
+            gameplay = "not-executed"
+        }));
         return ready;
     }
 

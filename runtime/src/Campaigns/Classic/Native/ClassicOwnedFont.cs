@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -17,17 +18,26 @@ internal sealed class ClassicOwnedFont
         if (data.Length < payload || BinaryPrimitives.ReadUInt32BigEndian(data) != 0x41414646 || palette.Length < 768 + 32768 || colorTableIndex is < 0 or >= 32768)
             throw new InvalidDataException("Classic font or color table is truncated.");
         short Read(int at) => BinaryPrimitives.ReadInt16BigEndian(data.AsSpan(at));
-        Height = Read(4); _letterSpacing = Read(6); _wordSpacing = Read(8); LineHeight = Height + Read(10);
+        Height = Read(4);
+        _letterSpacing = Read(6);
+        _wordSpacing = Read(8);
+        LineHeight = Height + Read(10);
         if (Height is < 1 or > 128 || _letterSpacing < 0 || _wordSpacing < 0 || LineHeight < Height)
             throw new InvalidDataException("Classic font spacing is invalid.");
         var color = palette[768 + colorTableIndex] * 3;
         for (var code = 0; code < 256; code++)
         {
-            var at = 12 + code * 8; var width = Read(at); var height = Read(at + 2);
+            var at = 12 + code * 8;
+            var width = Read(at);
+            var height = Read(at + 2);
             var offset = checked(payload + (int)BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(at + 4)));
             if (width is < 0 or > 128 || height < 0 || height > Height || offset > data.Length - width * height)
                 throw new InvalidDataException("Classic font glyph escapes its payload.");
-            if (width == 0 || height == 0) { _glyphs[code] = (null, width, height); continue; }
+            if (width == 0 || height == 0)
+            {
+                _glyphs[code] = (null, width, height);
+                continue;
+            }
             var rgba = new byte[width * height * 4];
             for (var pixel = 0; pixel < width * height; pixel++)
             {
@@ -37,7 +47,7 @@ internal sealed class ClassicOwnedFont
                 rgba[pixel * 4 + 3] = (byte)Math.Round(intensity * 255.0 / 7);
             }
             using var image = Image.CreateFromData(width, height, false, Image.Format.Rgba8, rgba);
-            _glyphs[code] = (ImageTexture.CreateFromImage(image), width, height);
+            _glyphs[code] = (NativeHold.Keep(ImageTexture.CreateFromImage(image)), width, height);
         }
     }
 
@@ -52,7 +62,7 @@ internal sealed class ClassicOwnedFont
             VerticalAlignment.Top, lines);
 
     internal int Draw(Control canvas, string text, Rect2 bounds, HorizontalAlignment horizontal = HorizontalAlignment.Left,
-        VerticalAlignment vertical = VerticalAlignment.Top, int maximumLines = int.MaxValue)
+        VerticalAlignment vertical = VerticalAlignment.Top, int maximumLines = int.MaxValue, Color? tint = null)
     {
         var capacity = Math.Min(maximumLines, (int)(bounds.Size.Y - Height) / LineHeight + 1);
         if (bounds.Size.X <= 0 || bounds.Size.Y < Height || capacity <= 0) return 0;
@@ -71,7 +81,7 @@ internal sealed class ClassicOwnedFont
                 {
                     var rect = new Rect2(new(x, top + index * LineHeight + Height - glyph.Height), new(glyph.Width, glyph.Height));
                     var clipped = rect.Intersection(bounds);
-                    if (clipped.HasArea()) canvas.DrawTextureRectRegion(glyph.Texture, clipped, new Rect2(clipped.Position - rect.Position, clipped.Size));
+                    if (clipped.HasArea()) canvas.DrawTextureRectRegion(glyph.Texture, clipped, new Rect2(clipped.Position - rect.Position, clipped.Size), tint ?? Colors.White);
                 }
                 x += Advance(character);
             }

@@ -8,7 +8,7 @@ internal static class NativeActorFollowTarget
 {
     internal static void ValidateReference(FalloutPluginStack records, FalloutFormKey target)
     {
-        if (target != records.RuntimeFormKey(0x14) && records.GetEffective(target).Signature is not ("ACHR" or "ACRE"))
+        if (target != records.RuntimeFormKey(0x14) && records.GetEffective(target).Signature is not ("ACHR" or "ACRE" or "REFR"))
             throw new NotSupportedException("Follower target has no actor reference owner.");
     }
 
@@ -32,12 +32,19 @@ internal static class NativeActorFollowTarget
         if (node is null || !GodotObject.IsInstanceValid(node) || !node.IsInsideTree() || node.IsQueuedForDeletion()) return null;
         if (node is RuntimeNativeNpc npc && npc.Appearance.Reference == target ||
             node is RuntimeNativeCreature creature && creature.Appearance.Reference == target) return node;
+        if (records.GetEffective(target).Signature == "REFR") return node; // a thing led along by a script
         throw new InvalidDataException("Follower target resolver returned a different actor identity.");
     }
 
     internal static (Vector3 Destination, float Distance, bool Running)? RetainedPlan(
-        FalloutReferenceWorld world, FalloutFollowPackage package, float unitsToMetres)
+        FalloutReferenceWorld world, FalloutFollowPackage package, Node3D follower, float unitsToMetres)
     {
+        if (!world.IsPerson(package.Target))
+        {
+            // A thing that has no shape to be seen by is still somewhere.
+            var placed = world.Placement(package.Target).Position;
+            return (follower.GetParent<Node3D>().ToGlobal(new Vector3(placed[0], placed[2], -placed[1]) * unitsToMetres), package.Distance * unitsToMetres, package.Running);
+        }
         var position = world.CompletedFollowTargetPosition(package.Target);
         if (position is null) return null;
         // Retained motion positions are already actual global Godot coordinates.
@@ -55,9 +62,9 @@ internal static class NativeActorFollowTarget
             RuntimeNativePlayer player => player.Activity.Running,
             RuntimeNativeNpc npc => npc.Activity.Running,
             RuntimeNativeCreature creature => creature.Activity.Running,
-            _ => throw new NotSupportedException("Follower target has no native actor activity owner.")
+            _ => false
         };
-        if (!package.Accompany || target is RuntimeNativePlayer)
+        if (!package.Accompany || target is not (RuntimeNativeNpc or RuntimeNativeCreature))
             return (target.GlobalPosition, distance, package.Running || running);
         var process = RuntimeNativeActorCombat.Find(target) ??
             throw new NotSupportedException("Accompany target has no native movement owner.");
@@ -69,6 +76,12 @@ internal static class NativeActorFollowTarget
         if (target is RuntimeNativeNpc { Traveling: true } || process.PackageMoving) return null;
         return (target.GlobalPosition, distance, package.Running || running);
     }
+
+    /// <summary>How near a follower goes now. Somebody who walks ahead to a goal of their own is met there, by the distance that this leaves.</summary>
+    internal static (Vector3 Destination, float Distance, bool Running) Next(NativeFollowGap gap, Vector3 follower,
+        (Vector3 Destination, float Distance, bool Running) plan, FalloutFollowPackage package, float unitsToMetres, double delta) =>
+        gap.Aside(follower, delta) is { } aside ? (aside, NativeFollowGap.Beside, false) :
+        plan.Distance == package.Distance * unitsToMetres ? plan with { Distance = gap.Reach(follower.DistanceTo(plan.Destination), plan.Distance) } : plan;
 
     internal static (Vector3 Destination, float Distance) AccompanyApproach(Vector3 actor, Vector3 leader,
         Vector3 goal, float distance)

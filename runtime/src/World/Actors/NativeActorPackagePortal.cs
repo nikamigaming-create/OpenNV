@@ -20,17 +20,53 @@ internal sealed class NativeActorPackagePortal(CharacterBody3D body, RuntimeNati
     internal bool Requested { get; private set; }
     internal bool Transferred { get; private set; }
     internal string? Wait { get; private set; }
+    private double _refusedFor;
 
     internal bool Wants(FalloutFormKey door) => !Transferred && active() && Door == door && !process.OwnsPose;
 
-    internal bool Advance(FalloutFormKey cell, bool running, bool sneaking, double delta, FalloutTravelProgress? travel = null)
+    internal bool Advance(FalloutFormKey cell, bool running, bool sneaking, double delta, Action? moved = null)
     {
         if (Transferred || Requested) return true;
         if (!active()) throw new NotSupportedException("Actor portal approach has no accepted active package.");
         Wait = null;
+        if (Approach(cell) is not { } destination) return false;
+        var door = Door!.Value;
+        var distance = process.PackageActivationRange * .75f;
+        process.AdvancePackageMotion(package(), destination, distance, running, delta, requireArrivalHeight: true, sneaking: sneaking);
+        if (!active()) throw new NotSupportedException("Actor portal package changed while publishing its motion.");
+        moved?.Invoke();
+        state.ProcedureCaptureBlocker = null;
+        if (!body.IsOnFloor() || body.GlobalPosition.DistanceTo(destination) > distance + .1f &&
+            !process.PackagePortalContactInReach(door)) return true;
+        if (!playbackReady())
+        {
+            Wait = "source-playback-awaiting-ordinary-retirement";
+            return true;
+        }
+        if (_refusedFor > 0)
+        {
+            _refusedFor -= delta;
+            Wait = "door-refused";
+            return true;
+        }
+        Wait = null;
+        Requested = process.RequestPackagePortal(door);
+        if (Requested) state.ProcedureCaptureBlocker = Pending;
+        return true;
+    }
+
+    /// <summary>The spot in front of the door that leads on to a place, or nothing when the place is on this side.</summary>
+    internal Vector3? Approach(FalloutFormKey cell)
+    {
         var region = world.TravelRegion(cell);
         if (world.TravelRegion(world.Placement(state.Reference).Cell) == region)
-        { Door = null; _destination = null; _targetRegion = null; Wait = null; return false; }
+        {
+            Door = null;
+            _destination = null;
+            _targetRegion = null;
+            Wait = null;
+            return null;
+        }
         if (Door is null || _targetRegion != region || !world.CanUseTravelPortal(state.Reference, Door.Value))
         {
             var selected = world.TravelPortal(state.Reference, cell) ??
@@ -43,20 +79,8 @@ internal sealed class NativeActorPackagePortal(CharacterBody3D body, RuntimeNati
         var location = world.Placement(door).Position;
         var authored = body.GetParent<Node3D>().ToGlobal(new Vector3(location[0], location[2], -location[1]) * unitsToMetres);
         if (_destination is not { } previous || !previous.Authored.IsEqualApprox(authored))
-            _destination = (authored, process.ProjectPackagePortalDestination(authored, door, world.TravelNavigation(world.Placement(door).Cell)));
-        var destination = _destination.Value.Floor;
-        var distance = process.PackageActivationRange * .75f;
-        process.AdvancePackageMotion(package(), destination, distance, running, delta, requireArrivalHeight: true, sneaking: sneaking);
-        if (!active()) throw new NotSupportedException("Actor portal package changed while publishing its motion.");
-        if (travel is not null) process.SetTravelProgress(travel);
-        state.ProcedureCaptureBlocker = null;
-        if (!body.IsOnFloor() || body.GlobalPosition.DistanceTo(destination) > distance + .1f &&
-            !process.PackagePortalContactInReach(door)) return true;
-        if (!playbackReady()) { Wait = "source-playback-awaiting-ordinary-retirement"; return true; }
-        Wait = null;
-        Requested = process.RequestPackagePortal(door);
-        if (Requested) state.ProcedureCaptureBlocker = Pending;
-        return true;
+            _destination = (authored, process.ProjectPackageDestination(authored));
+        return _destination.Value.Floor;
     }
 
     internal void Commit(FalloutFormKey door)
@@ -65,7 +89,8 @@ internal sealed class NativeActorPackagePortal(CharacterBody3D body, RuntimeNati
             throw new NotSupportedException("Actor package portal has no ready native approach and retirement owner.");
         var source = package();
         var type = FalloutPackageData.Read(source).Procedure;
-        if (type is not (1 or 6 or 7)) throw new InvalidDataException("Portal source has no admitted actor procedure.");
+        var travels = FalloutTravelPackage.Carries(type, creature: true);
+        if (!travels && type is not (1 or 7 or 13 or 15)) throw new InvalidDataException("Portal source has no admitted actor procedure.");
         if (!world.CanUseTravelPortal(state.Reference, door) || world.TravelPortal(state.Reference, targetCell()) != door)
             throw new NotSupportedException("Actor package door no longer matches its current winning target route.");
         var placement = world.TravelPortalArrival(door, out var destinationDoor);
@@ -80,7 +105,7 @@ internal sealed class NativeActorPackagePortal(CharacterBody3D body, RuntimeNati
             throw new NotSupportedException("Actor package portal cannot retire an independent actor continuation.");
         FalloutTravelProgress? travel = null;
         FalloutAccompanyPortalArrival? receipt = null;
-        if (type == 6)
+        if (travels)
         {
             if (motion.Travel is not { Complete: false } progress || motion.AccompanyPortal is not null)
                 throw new InvalidDataException("Travel portal lacks its unfinished procedure continuation.");
@@ -88,11 +113,18 @@ internal sealed class NativeActorPackagePortal(CharacterBody3D body, RuntimeNati
             travel = progress with { PortalArrival = new(door, destinationDoor) };
             travel.Validate();
         }
-        else
+        else if (type == 13)
+        {
+            // Their round goes on behind the door at the point they were walking to.
+            FalloutPatrolRoute.Read(records, source, state.Reference).Validate(motion.Patrol is { Complete: false } round ? round :
+                throw new InvalidDataException("Patrol portal lacks its unfinished round."));
+        }
+        else if (type != 15) // who goes somewhere to talk sets out for it afresh from behind the door
         {
             _ = type == 7 ? FalloutFollowPackage.ReadAccompany(source) : FalloutFollowPackage.Read(source);
             if (motion.Travel is not null) throw new InvalidDataException("Follower portal retained another Travel procedure.");
-            receipt = new(door, destinationDoor); receipt.Validate();
+            receipt = new(door, destinationDoor);
+            receipt.Validate();
         }
         var position = GamebryoCoordinate.ConvertVector(new(placement.Position[0], placement.Position[1], placement.Position[2])) * unitsToMetres;
         var rotation = GamebryoCoordinate.ConvertReferenceEuler(new(placement.RotationRadians[0], placement.RotationRadians[1],
@@ -114,8 +146,20 @@ internal sealed class NativeActorPackagePortal(CharacterBody3D body, RuntimeNati
     internal void Finish(FalloutFormKey door, string? error)
     {
         if (Transferred || !Requested || Door != door) return;
-        failed(error ?? "Source door did not commit its pending actor package transition.");
+        if (error is not null)
+        {
+            failed(error);
+            return;
+        }
+        // The door's own script did not let them through. They stay by it and try again later.
+        Retire();
+        Requested = false;
+        _refusedFor = RefusedDoorSeconds;
+        GD.Print($"OPENNV_NATIVE_DOOR_REFUSED actor={state.Reference} door={door}");
     }
+
+    /// <summary>How long somebody waits before trying a door again that did not open for them.</summary>
+    internal const double RefusedDoorSeconds = 5;
 
     internal void Retire()
     {

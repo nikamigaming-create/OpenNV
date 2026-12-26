@@ -14,18 +14,26 @@ internal sealed partial class FalloutRadioConversation(FalloutPluginStack record
     internal FalloutDialogueInfo? Info { get; private set; }
     internal long CompletedLines { get; private set; }
     internal bool Active => Info is not null;
+    // A station that broadcasts by itself, or plays a record, starts over after
+    // a load. Everything a script asked one to say goes on where it was.
+    internal bool Broadcast { get; private set; }
+    internal bool Transient => Broadcast || Info?.Responses.Any(response => response.Sound is not null) == true;
+
+    /// <summary>Stops in the middle of a line, which then counts as not said to its end.</summary>
+    internal void Abandon() => Info = null;
 
     internal void Start(FalloutFormKey reference, FalloutFormKey? topic = null)
     {
         var station = FalloutRadioStation.Read(records, records.GetEffective(reference));
         var selectedTopic = topic ?? FalloutDialogueTopic.Find(records, "DIAL", "RadioHello").FormKey;
         RequireRadioTopic(selectedTopic);
-        if (Active) throw new NotSupportedException("Interrupting an active radio conversation requires its result/cursor owner.");
-        if (world.GetBroadcastState(reference))
-            throw new NotSupportedException("Continuous radio generation requires its broadcast scheduler.");
+        if (Active) throw new InvalidOperationException("A station that is on the air has to be stopped before it says something else.");
+        Broadcast = world.GetBroadcastState(reference);
         var info = world.IsEnabled(reference) ? Select(station, selectedTopic) : null;
         if (info is not null) _ = VoiceIdentity(station, info);
-        Station = station; Topic = selectedTopic; Info = info;
+        Station = station;
+        Topic = selectedTopic;
+        Info = info;
     }
 
     // Called exactly once after the line's audio and source end results. Links
@@ -37,7 +45,8 @@ internal sealed partial class FalloutRadioConversation(FalloutPluginStack record
         var station = Station ?? throw new InvalidOperationException("Radio lost its source station.");
         if ((completed.Flags & 1) != 0)
         {
-            Info = null; CompletedLines = checked(CompletedLines + 1);
+            Info = null;
+            CompletedLines = checked(CompletedLines + 1);
             return;
         }
         IReadOnlyList<FalloutFormKey> links = completed.Choices.Count != 0 ? completed.Choices :
@@ -48,13 +57,16 @@ internal sealed partial class FalloutRadioConversation(FalloutPluginStack record
             var info = Select(station, link);
             if (info is null) continue;
             _ = VoiceIdentity(station, info);
-            Topic = link; Info = info; CompletedLines = checked(CompletedLines + 1);
+            Topic = link;
+            Info = info;
+            CompletedLines = checked(CompletedLines + 1);
             return;
         }
         // A fully evaluated link set can have no currently eligible INFO.
         // That ends this request, just as an empty initial selection does.
         // Unknown conditions and malformed links still throw before retirement.
-        Info = null; CompletedLines = checked(CompletedLines + 1);
+        Info = null;
+        CompletedLines = checked(CompletedLines + 1);
     }
 
     internal FalloutDialogueSpeaker VoiceIdentity() => VoiceIdentity(
@@ -65,7 +77,7 @@ internal sealed partial class FalloutRadioConversation(FalloutPluginStack record
         info.Speaker is { } actor ? FalloutDialogueSpeaker.Read(records, actor) : world.DialogueIdentity(station.Reference);
 
     private FalloutDialogueInfo? Select(FalloutRadioStation station, FalloutFormKey topic) => _selection.Select(
-        FalloutDialogueTopic.Read(records, topic), station.Base, said, stage, condition => evaluate(station.Reference, condition),
+        FalloutDialogueTopic.ForSelection(records, topic), station.Base, said, stage, condition => evaluate(station.Reference, condition),
         random, immediateResults: true, radio: true);
 
     private void RequireRadioTopic(FalloutFormKey topic)

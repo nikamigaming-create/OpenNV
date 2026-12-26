@@ -8,13 +8,17 @@ public partial class NativeReferenceEventsAudit
     private void DoorActivation(FalloutPluginStack records)
     {
         using var world = new FalloutReferenceWorld(records);
-        var cell = FalloutCellSceneReader.Read(records, Key(0x800)); world.LoadCell(cell);
-        var root = new Node3D(); AddChild(root);
+        var cell = FalloutCellSceneReader.Read(records, Key(0x800));
+        world.LoadCell(cell);
+        var root = new Node3D();
+        AddChild(root);
         try
         {
-            foreach (var id in Enumerable.Range(0x920, 8))
+            foreach (var id in Enumerable.Range(0x920, 9))
             {
-                var node = new Node3D(); node.SetMeta("opennv_reference_form_key", Key((uint)id).ToString()); root.AddChild(node);
+                var node = new Node3D();
+                node.SetMeta("opennv_reference_form_key", Key((uint)id).ToString());
+                root.AddChild(node);
             }
             var interactions = new List<(FalloutFormKey Door, FalloutFormKey Actor)>();
             var events = new RuntimeNativeReferenceEvents { ReportDivergence = _ => { } };
@@ -34,23 +38,33 @@ public partial class NativeReferenceEventsAudit
             // Execute the native queue without admitting the fixture's other
             // automatic event clocks. Source dispatch itself remains shared.
             events.ScriptActivate(Key(0x921), npc, false);
-            Require(interactions.SequenceEqual([(Key(0x921), npc)]), "Default Activate replaced its NPC action reference with the player.");
+            Require(world.Get(Key(0x921)).DoorOpen && interactions.Count == 0, "A plain door told to open in somebody's name stayed shut, or asked the player.");
+            // A way to another place takes only somebody whose own journey leads through it.
+            var stopped = false;
+            try { events.ScriptActivate(Key(0x928), npc, false); }
+            catch (NotSupportedException) { stopped = true; }
+            Require(stopped && interactions.Count == 0, "A way to another place took an NPC with no journey through it.");
             events.ScriptActivate(Key(0x922), npc, true);
-            events.SetProcess(true); events._Process(0); events.SetProcess(false);
-            Require(world.Get(Key(0x922)).Read(1) == 0x920 && world.Get(Key(0x922)).Read(2) == 1 && interactions.Count == 1,
+            events.SetProcess(true);
+            events._Process(0);
+            events.SetProcess(false);
+            Require(world.Get(Key(0x922)).Read(1) == 0x920 && world.Get(Key(0x922)).Read(2) == 1 && !world.Get(Key(0x922)).DoorOpen,
                 "NPC OnActivate lost GetActionRef or failed to suppress the default.");
             events.ScriptActivate(Key(0x922), npc, true);
-            events.SetProcess(true); events._Process(0); events.SetProcess(false);
-            Require(interactions.Count == 2 && interactions[^1] == (Key(0x922), npc), "Script Activate did not preserve the original NPC through default activation.");
+            events.SetProcess(true);
+            events._Process(0);
+            events.SetProcess(false);
+            Require(world.Get(Key(0x922)).Read(1) == 0x920 && world.Get(Key(0x922)).DoorOpen, "Script Activate did not preserve the original NPC through default activation.");
             events.ScriptActivate(Key(0x923), npc, true);
-            events.SetProcess(true); events._Process(0); events.SetProcess(false);
-            Require(world.Get(Key(0x923)).ScriptError is not null && interactions.Count == 2, "Failed source activation opened its door.");
+            events.SetProcess(true);
+            events._Process(0);
+            events.SetProcess(false);
+            Require(world.Get(Key(0x923)).ScriptError is not null && !world.Get(Key(0x923)).DoorOpen, "Failed source activation opened its door.");
             foreach (var id in new uint[] { 0x924, 0x926 })
             {
-                var denied = false;
-                try { events.DefaultActivate(Key(id), npc); }
-                catch (NotSupportedException) { denied = true; }
-                Require(denied && interactions.Count == 2, "NPC default activation bypassed inaccessible or locked source access.");
+                // A door out of the player's reach still answers a script; a lock holds against everybody.
+                events.DefaultActivate(Key(id), npc);
+                Require(world.Get(Key(id)).DoorOpen == (id == 0x924), "A script could not open a door out of reach, or opened a locked one.");
                 var playerStatus = events.PlayerRouteDoor(Key(id));
                 Require(playerStatus.Reference == Key(id) && playerStatus.Error is not null && !playerStatus.Admitted && !playerStatus.Pending,
                     "Player route observation bypassed source door access or queued activation.");
@@ -61,14 +75,16 @@ public partial class NativeReferenceEventsAudit
             Require(!world.AllowsActivation(parentOnly, npc), "Source parent-only declaration admitted an unrelated NPC.");
             events.DefaultActivate(parentOnly, npc);
             events.ScriptActivate(parentOnly, npc, true);
-            events.SetProcess(true); events._Process(0); events.SetProcess(false);
+            events.SetProcess(true);
+            events._Process(0);
+            events.SetProcess(false);
             var parentStatus = events.PlayerRouteDoor(parentOnly);
-            Require(interactions.Count == 2 && parentStatus.Reference == parentOnly && parentStatus.Error is not null &&
+            Require(interactions.Count == 0 && parentStatus.Reference == parentOnly && parentStatus.Error is not null &&
                 !parentStatus.Admitted && !parentStatus.Pending, "Suppressed parent-only activation dispatched a script, interaction or player route.");
-            Require(events.PlayerRouteDoor(npc).Reference is null && interactions.Count == 2,
+            Require(events.PlayerRouteDoor(npc).Reference is null && interactions.Count == 0,
                 "Player route observation admitted an actor as a door or performed activation.");
-            Require(!interactions.Any(value => value.Door == Key(0x927)), "An unrelated door received activation.");
-            GD.Print("OPENNV_NATIVE_NPC_DOOR_ACTIVATION_PASS actorIdentity=true sourceSuppression=true scriptDefault=true sourceFailure=true lockedRefused=true inaccessibleRefused=true parentOnlyRefused=true unrelatedDoorUntouched=true fixture=synthetic parity=unverified");
+            Require(!world.Get(Key(0x927)).DoorOpen && !world.Get(parentOnly).DoorOpen, "An unrelated door received activation.");
+            GD.Print("OPENNV_NATIVE_NPC_DOOR_ACTIVATION_PASS actorIdentity=true sourceSuppression=true scriptDefault=true sourceFailure=true lockedRefused=true inaccessibleToPlayer=true portalWithoutJourneyRefused=true parentOnlyRefused=true unrelatedDoorUntouched=true fixture=synthetic parity=unverified");
         }
         finally { root.Free(); }
     }
@@ -77,14 +93,17 @@ public partial class NativeReferenceEventsAudit
     {
         byte[] Placed(uint id, uint basis, params byte[][] extra) => Record(id == 0x920 ? "ACHR" : "REFR", id,
             Field("NAME", BitConverter.GetBytes(basis)), Field("DATA", new byte[24]), extra.SelectMany(value => value).ToArray());
-        var inaccessible = Placed(0x924, 0x721); inaccessible[9] = 1; // REFR header flag 8, inaccessible.
+        var inaccessible = Placed(0x924, 0x721);
+        inaccessible[9] = 1; // REFR header flag 8, inaccessible.
         return Placed(0x920, 0x720).Concat(Placed(0x921, 0x721)).Concat(Placed(0x922, 0x722))
             .Concat(Placed(0x923, 0x723)).Concat(inaccessible).Concat(Placed(0x925, 0x721, Field("XAPD", [1])))
-            .Concat(Placed(0x926, 0x721, Field("XLOC", new byte[12]))).Concat(Placed(0x927, 0x721)).ToArray();
+            .Concat(Placed(0x926, 0x721, Field("XLOC", new byte[12]))).Concat(Placed(0x927, 0x721))
+            .Concat(Placed(0x928, 0x721, Field("XTEL", [.. BitConverter.GetBytes(0x927u), .. new byte[28]]))).ToArray();
     }
     private static byte[] DoorActivationFixture()
     {
-        var acbs = new byte[24]; acbs[8] = 1;
+        var acbs = new byte[24];
+        acbs[8] = 1;
         return Record("NPC_", 0x720, Field("ACBS", acbs)).Concat(Record("DOOR", 0x721))
             .Concat(Record("DOOR", 0x722, Field("SCRI", BitConverter.GetBytes(0x540u))))
             .Concat(Record("DOOR", 0x723, Field("SCRI", BitConverter.GetBytes(0x541u))))

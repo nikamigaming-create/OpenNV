@@ -14,9 +14,14 @@ internal static class ScriptExpressionProbe
             }),
             "measure" => new([FalloutScriptArgumentKind.Number], args =>
             {
-                calls.Add("measure"); return Math.Abs(args[0].Number);
+                calls.Add("measure");
+                return Math.Abs(args[0].Number);
             }),
-            "elapsed" => new([], _ => { calls.Add("elapsed"); return 0.25; }),
+            "elapsed" => new([], _ =>
+            {
+                calls.Add("elapsed");
+                return 0.25;
+            }),
             "invalid" => new([], _ => double.NaN),
             _ => null,
         };
@@ -109,7 +114,10 @@ internal static class ScriptExpressionProbe
             "Inactive digit-leading operand read gameplay state.");
         Console.WriteLine("OPENNV_DIGIT_LEADING_SCRIPT_FORMS_PASS typed=true legacy=true inspection=true literalsUnchanged=true inactiveReads=false");
     }
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }

@@ -69,9 +69,12 @@ internal sealed record FalloutNativeCampaignState(
     FalloutPipBoyLightSnapshot? PipBoyLight = null, FalloutPlayerRegionMembership? PlayerRegions = null,
     IReadOnlyList<FalloutInventoryScriptOrderEntry>? PlayerInventoryChangeEntries = null,
     IReadOnlyList<FalloutInventoryScriptInitialization>? PlayerInventoryScriptInitializations = null,
+    IReadOnlyList<FalloutPartedScript>? PlayerInventoryPartedScripts = null,
     FalloutPlayerFatigueKnockout? PlayerFatigueKnockout = null,
     FalloutRuntimeReferencesSnapshot? RuntimeReferences = null, IReadOnlyList<FalloutDynamicMineSnapshot>? DynamicMines = null,
-    FalloutDeliveredEffectsSnapshot? DeliveredEffects = null);
+    FalloutDeliveredEffectsSnapshot? DeliveredEffects = null, IReadOnlyList<FalloutPlacedAtRuntime>? PlacedAtRuntime = null,
+    IReadOnlyList<FalloutScriptFact>? ScriptFacts = null, IReadOnlyList<FalloutPlaceLeft>? PlacesLeft = null,
+    FalloutOwnMarker? OwnMarker = null);
 
 internal sealed record FalloutNativeCampaignRestore(
     FalloutNativeCampaignState State,
@@ -207,7 +210,7 @@ internal static class FalloutNativeCampaignSave
             throw new InvalidDataException("Captured player tag slot differs from its winning AVIF identity.");
         ValidateTraits(traitFarewellContract, traits);
         var hasInventoryScripts = grant.Inventory.Items.Any(item => item.Variants?.Any(value => value.ScriptState is not null) == true) ||
-            grant.Inventory.ScriptOrder is { Count: > 0 } || grant.Inventory.ScriptInitializations is { Count: > 0 };
+            grant.Inventory.ScriptOrder is { Count: > 0 } || grant.Inventory.ScriptInitializations is { Count: > 0 } || grant.Inventory.PartedScripts is { Count: > 0 };
         if (hasInventoryScripts && (references is null || playerPackageAudio is null))
             throw new NotSupportedException("Retained player inventory scripts require the complete current campaign capture owner.");
         var state = new FalloutNativeCampaignState(
@@ -249,7 +252,8 @@ internal static class FalloutNativeCampaignSave
             FastTravel: references is not null && playerPackageAudio is not null ? fastTravel ?? FalloutFastTravelSnapshot.Initial : null,
             PlayerSneaking: playerSneaking,
             PlayerInventoryChangeEntries: references is not null && playerPackageAudio is not null ? grant.Inventory.ScriptOrder : null,
-            PlayerInventoryScriptInitializations: references is not null && playerPackageAudio is not null ? grant.Inventory.ScriptInitializations : null);
+            PlayerInventoryScriptInitializations: references is not null && playerPackageAudio is not null ? grant.Inventory.ScriptInitializations : null,
+            PlayerInventoryPartedScripts: grant.Inventory.PartedScripts);
         if (validate) Validate(state, saveCompatibilityId);
         return state;
     }
@@ -265,7 +269,25 @@ internal static class FalloutNativeCampaignSave
         RuntimeAtomicSaveFile.Write(path, bytes.GetBuffer().AsSpan(0, checked((int)bytes.Length)));
     }
 
-    private static readonly JsonSerializerOptions SaveJson = new() { WriteIndented = true };
+    // What a field holds when it is not in the file at all is left out: with everything in the world written down, that is most of a save.
+    internal static readonly JsonSerializerOptions SaveJson = new()
+    {
+        TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver { Modifiers = { LeaveOutUnset } },
+    };
+
+    private static void LeaveOutUnset(System.Text.Json.Serialization.Metadata.JsonTypeInfo type)
+    {
+        foreach (var property in type.Properties)
+        {
+            if (property.AssociatedParameter is not { } parameter || property.IsRequired) continue;
+            var plain = Nullable.GetUnderlyingType(property.PropertyType) is null && property.PropertyType.IsValueType;
+            if (plain && !property.PropertyType.IsPrimitive && !property.PropertyType.IsEnum) continue;
+            var unset = parameter.HasDefaultValue ? parameter.DefaultValue : plain ? Activator.CreateInstance(property.PropertyType) : null;
+            // Nought and minus nought are equal but not the same, so fractions are always written.
+            if (unset is null) property.ShouldSerialize = static (_, value) => value is not null;
+            else if (unset is not (float or double)) property.ShouldSerialize = (_, value) => !unset.Equals(value);
+        }
+    }
 
     internal static FalloutNativeCampaignRestore Read(
         string path,
@@ -281,8 +303,9 @@ internal static class FalloutNativeCampaignSave
         ArgumentNullException.ThrowIfNull(stack);
         cancellation.ThrowIfCancellationRequested();
         var fullPath = Path.GetFullPath(path);
-        var state = JsonSerializer.Deserialize<FalloutNativeCampaignState>(
-                File.ReadAllText(fullPath)) ??
+        FalloutNativeCampaignState? read;
+        using (var file = File.OpenRead(fullPath)) read = JsonSerializer.Deserialize<FalloutNativeCampaignState>(file);
+        var state = read ??
             throw new InvalidDataException($"Native campaign save is empty: {fullPath}");
         state = AdmitPreviousOwnerSchema(state);
         var originalAbilityAdmission = FalloutPlayerAbilitySaveAdmission.FromOriginalHeader(state);
@@ -347,7 +370,8 @@ internal static class FalloutNativeCampaignSave
             Items = inventory.Items.Select(item => item with
             { Variants = savedItems[item.RuntimeFormId].Variants, UnequipLocked = savedItems[item.RuntimeFormId].UnequipLocked }).ToArray(),
             ScriptOrder = state.PlayerInventoryChangeEntries,
-            ScriptInitializations = state.PlayerInventoryScriptInitializations
+            ScriptInitializations = state.PlayerInventoryScriptInitializations,
+            PartedScripts = state.PlayerInventoryPartedScripts
         };
         var validatedInventory = new FalloutPlayerInventory();
         validatedInventory.Restore(inventory, state.EquippedRuntimeFormIds.ToArray(), state.InventoryRandomState);
@@ -401,6 +425,7 @@ internal static class FalloutNativeCampaignSave
             new FalloutQuestObjectFlags(stack).Restore(savedScripts.Session?.QuestObjects);
             new FalloutChallenges(stack, new()).Restore(savedScripts.Challenges);
             savedScripts.MiscStatistics?.Validate();
+            foreach (var placed in state.PlacedAtRuntime ?? []) stack.AddPlaced(placed);
             using var radioWorld = new FalloutReferenceWorld(stack);
             new FalloutRadioStations(stack, radioWorld, new()).Restore(savedScripts.Radio);
             validatedValues = new FalloutScriptValueStore();
@@ -424,6 +449,7 @@ internal static class FalloutNativeCampaignSave
             FalloutNavigationSources.PrepareSavedTravel(stack, state.References, cancellation);
             progress?.Invoke(FalloutNativeCampaignReadPhase.NavigationReady);
             using var references = new FalloutReferenceWorld(stack, validatedValues);
+            references.RestorePlacedAtRuntime(state.PlacedAtRuntime);
             if (state.FormLists is { } formLists) references.FormLists.Restore(formLists);
             if (state.LeveledItems is { } leveledItems) references.LeveledItems.Restore(leveledItems);
             if (state.ActorBaseFlags is { } baseFlags) references.ActorBaseFlags.Restore(baseFlags);
@@ -438,6 +464,9 @@ internal static class FalloutNativeCampaignSave
             references.RestoreActorOverrides(state.ActorOverrides);
             references.RestoreFactionRelations(state.FactionRelations);
             references.RestoreReputations(state.Reputations);
+            references.RestoreScriptFacts(state.ScriptFacts);
+            references.RestorePlacesLeft(state.PlacesLeft);
+            references.SetOwnMarker(state.OwnMarker);
             references.PlayerNotes.Restore(state.PlayerNotes);
             references.PlayerCaravanCards.Restore(state.PlayerCaravanCards);
             references.RestoreDroppedItems(state.DroppedItems);
@@ -628,6 +657,7 @@ internal static class FalloutNativeCampaignSave
             cards.First.Concat(cards.Second).Any(card => string.IsNullOrWhiteSpace(card.OwnerPlugin) ||
                 card.ObjectId is 0 or > FalloutFormKey.ObjectIdMask))
             throw new InvalidDataException("Saved Caravan membership has no valid reference world or identity.");
+        cards.Purse?.Validate();
     }
 
     private static bool HasGeneratedWeaponCharge(FalloutNativeCampaignState state)

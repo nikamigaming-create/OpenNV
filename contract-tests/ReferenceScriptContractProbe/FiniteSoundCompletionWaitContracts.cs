@@ -18,7 +18,8 @@ internal static class FiniteSoundCompletionWaitContracts
         ledger.BindMedia(generation, new string('a', 64));
         var entry = ledger.Events.Single();
         var proof = new FalloutFiniteSoundVoice(81, reference, generation, sound, entry.SoundSha256, entry.Path!, entry.MediaSha256!);
-        var history = JsonSerializer.Serialize(ledger.Events); var random = state.SoundRandom.State;
+        var history = JsonSerializer.Serialize(ledger.Events);
+        var random = state.SoundRandom.State;
         FalloutFiniteSoundCompletionWait Started()
         {
             var value = new FalloutFiniteSoundCompletionWait(proof, 82, 83, 84);
@@ -28,14 +29,20 @@ internal static class FiniteSoundCompletionWaitContracts
         var unknown = new FalloutFiniteSoundCompletionWait(proof, 82, 83, 84);
         Require(unknown.Observe(proof, 82, 83, 84, false, 10, 100) is null,
             "A never-observed native playback became completion wait.");
-        var wait = Started(); var playing = true; ulong phase = 10, milliseconds = 100;
+        var wait = Started();
+        var playing = true;
+        ulong phase = 10, milliseconds = 100;
         using var registration = records.SoundVoices.Register(sound, reference, "synthetic-native-completion-edge", () => playing,
             () => throw new InvalidDataException("Finite waiting fabricated source Stop."),
             sourceReference: reference, finiteWait: () => wait.Observe(proof, 82, 83, 84, playing, phase, milliseconds),
             finiteWaitState: () => wait.State);
-        var manual = new RuntimeManualSaveRequests(); var session = Guid.NewGuid(); const string compatibility = "fixture";
+        var manual = new RuntimeManualSaveRequests();
+        var session = Guid.NewGuid();
+        const string compatibility = "fixture";
         manual.Request(session, compatibility, 20);
-        playing = false; phase = 11; milliseconds = 200;
+        playing = false;
+        phase = 11;
+        milliseconds = 200;
         Require(world.PendingAnimationSoundFiniteVoiceWait()?.Single() == proof && wait.Phase == "awaiting-native-finished",
             "Native inactivity dropped its still-registered exact finite generation.");
         manual.Drain(session, compatibility, 21,
@@ -83,7 +90,8 @@ internal static class FiniteSoundCompletionWaitContracts
 
         // The contract's genuine completion is independent of the expired
         // request; it cannot retry that request or alter its failure history.
-        ledger.Complete(generation, FalloutAnimationSoundEnd.NativeFinished); registration.Dispose();
+        ledger.Complete(generation, FalloutAnimationSoundEnd.NativeFinished);
+        registration.Dispose();
         Require(!manual.Drain(session, compatibility, 23,
             () => throw new InvalidDataException("Failed manual request replayed admission."),
             _ => throw new InvalidDataException("Failed manual request replayed writer.")) &&
@@ -105,5 +113,8 @@ internal static class FiniteSoundCompletionWaitContracts
         catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }
         throw new InvalidDataException("Still-active native audio entered a complete checkpoint.");
     }
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
 }

@@ -44,17 +44,19 @@ internal static class FalloutActivationParents
         }
         return parents;
     }
+    // The other bits of the byte are leftovers of the editor and say nothing.
     internal static bool ParentOnly(FalloutPluginRecord reference)
     {
         var fields = reference.ReadSubrecords().Where(field => field.Signature == "XAPD").ToArray();
-        if (fields.Length > 1 || fields.Length == 1 && (fields[0].Data.Length != 1 || fields[0].Data.Span[0] > 1))
+        if (fields.Length > 1 || fields.Length == 1 && fields[0].Data.Length != 1)
             throw new InvalidDataException($"Reference {reference.FormKey} XAPD is invalid.");
-        return fields.Length == 1 && fields[0].Data.Span[0] == 1;
+        return fields.Length == 1 && (fields[0].Data.Span[0] & 1) != 0;
     }
     internal static string Hash(FalloutPluginRecord record)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        hash.AppendData(record.ReadData()); hash.AppendData(Encoding.UTF8.GetBytes(record.FormKey + "\0"));
+        hash.AppendData(record.ReadData());
+        hash.AppendData(Encoding.UTF8.GetBytes(record.FormKey + "\0"));
         foreach (var name in record.Plugin.Masters.Append(record.Plugin.Name))
             hash.AppendData(Encoding.UTF8.GetBytes(name.ToUpperInvariant() + "\0"));
         return Convert.ToHexString(hash.GetHashAndReset());
@@ -80,7 +82,11 @@ internal sealed partial class FalloutReferenceWorld
     private static bool Placed(FalloutPluginRecord record) => record.Signature is "REFR" or "ACHR" or "ACRE" or "PGRE" or "PMIS";
     internal IReadOnlyList<FalloutActivationParentIssue> ActivationParentIssues
     {
-        get { _ = ActivationChildren; return _activationParentIssues; }
+        get
+        {
+            _ = ActivationChildren;
+            return _activationParentIssues;
+        }
     }
     internal bool IsActivationParent(FalloutFormKey child, FalloutFormKey parent) =>
         FalloutActivationParents.Read(records.GetEffective(child)).Any(value => value.Parent == parent);
@@ -106,7 +112,8 @@ internal sealed partial class FalloutReferenceWorld
     private void RequireActivationComponent(FalloutFormKey parent)
     {
         var children = ActivationChildren;
-        var seen = new HashSet<FalloutFormKey>(); var path = new HashSet<FalloutFormKey>();
+        var seen = new HashSet<FalloutFormKey>();
+        var path = new HashSet<FalloutFormKey>();
         void RequireAcyclic(FalloutFormKey key)
         {
             if (path.Contains(key)) throw new NotSupportedException("Recursive activation-parent graph has no bounded source dispatch owner.");
@@ -140,7 +147,9 @@ internal sealed partial class FalloutReferenceWorld
             {
                 if (mark.Due || previous.ElapsedSeconds < mark.DelaySeconds && mark.DelaySeconds <= elapsed)
                 {
-                    var due = mark with { Due = true }; marks.Add(due); deliveries.Add(new(parent.Reference, due));
+                    var due = mark with { Due = true };
+                    marks.Add(due);
+                    deliveries.Add(new(parent.Reference, due));
                 }
                 else if (mark.DelaySeconds > elapsed) marks.Add(mark);
             }

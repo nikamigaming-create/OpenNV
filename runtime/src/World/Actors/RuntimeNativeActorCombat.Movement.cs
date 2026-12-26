@@ -3,6 +3,7 @@ using Godot;
 using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.World.Cells;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Actors;
 
@@ -26,7 +27,7 @@ internal sealed partial class RuntimeNativeActorCombat
     private int? _crippledLegCount;
     private float _crippledLegSpeedMultiplier = 1;
     private string? _crippledLegMovementError;
-    private object MotionObservation => new
+    internal object MotionObservation => new
     {
         radius = _radius,
         sourceEnvelope = _humanoidMovementEnvelope?.Observation ?? _sourceMovementEnvelope?.Observation,
@@ -162,8 +163,8 @@ internal sealed partial class RuntimeNativeActorCombat
             _movementEnvelope.Position = Vector3.Up * height / 2;
             _movementEnvelope.Quaternion = Quaternion.Identity;
             _movementEnvelope.Shape = height >= radius * 2
-                ? new CapsuleShape3D { Radius = radius, Height = height }
-                : new CylinderShape3D { Radius = radius, Height = height };
+                ? NativeHold.Keep(new CapsuleShape3D { Radius = radius, Height = height })
+                : NativeHold.Keep(new CylinderShape3D { Radius = radius, Height = height });
         }
         NativeCharacterStep.SetRootContactOffset(mover, _sourceMovementEnvelope?.RootContactOffset ?? 0);
         NativeCapsuleNavigation.SetDirectionalEnvelope(mover, _sourceMovementEnvelope is not null || _humanoidMovementEnvelope is not null);
@@ -173,27 +174,41 @@ internal sealed partial class RuntimeNativeActorCombat
         _mover = mover;
         if (refreshing)
         {
-            _stepQueries?.Dispose(); _stepQueries = null;
-            _movementEdge?.Dispose(); _movementEdge = null;
+            _stepQueries?.Dispose();
+            _stepQueries = null;
+            _movementEdge?.Dispose();
+            _movementEdge = null;
             _movementCorridorFloor = null;
             _routeTurning = _routeFacingPending = false;
             ResetDoorNavigation();
-            _routeSearch?.Dispose(); _routeSearch = null;
-            _pursuitPath = []; _pursuitCursor = 0;
-            _routeClock = 0; _routeStall = 0; _waypointDistance = float.PositiveInfinity;
+            _routeSearch?.Dispose();
+            _routeSearch = null;
+            _pursuitPath = [];
+            _pursuitCursor = 0;
+            _routeClock = 0;
+            _routeStall = 0;
+            _waypointDistance = float.PositiveInfinity;
         }
     }
 
-    internal void RefreshAppearanceMovement() { if (_mover is not null) PrepareMovement(); }
+    internal void RefreshAppearanceMovement()
+    {
+        if (_mover is not null) PrepareMovement();
+    }
 
-    internal float PreparePortalArrival() { PrepareMovement(); return _radius; }
+    internal float PreparePortalArrival()
+    {
+        PrepareMovement();
+        return _radius;
+    }
 
     private float SourceTurnRadians() => _creatureTurnDegrees is 0
         ? Mathf.DegToRad(FalloutCreatureTurnSpeed.ResolveDegrees(_records, 0)) : _turnSpeed;
 
     private void TurnToward(Vector3 point, double delta, bool stationary = true)
     {
-        var direction = point - _actor.GlobalPosition; direction.Y = 0;
+        var direction = point - _actor.GlobalPosition;
+        direction.Y = 0;
         if (direction.LengthSquared() < .000001f) return;
         // Standing/restored procedures can face before their first movement.
         // Initialize the source turn rate and world scale before applying either.
@@ -211,19 +226,84 @@ internal sealed partial class RuntimeNativeActorCombat
         var turnSpeed = sourceRate * (stationary ? SourceStationaryTurnScale() : movingFactor);
         var budget = turnSpeed * (float)delta;
         _pathHeadingMotionScale = !stationary && angle > budget
-            ? angle > 2.7f ? .05f : angle > 2 ? .1f : angle > 1.6f ? .2f : 1
-            : 1;
+            ? HeadingScale(angle) : 1;
         var reached = angle <= .00001f || !stationary && angle < PathTurnAdmissionRadians;
         _actor.GlobalBasis = new Basis(current.Slerp(destination, reached ? 1 :
             Math.Min(1, budget / angle)).Normalized()).Scaled(_movementWorldScale);
     }
 
-    private void MoveActor(Vector3 localMotion, double delta, Vector3? waypoint = null)
+    private float _pathSpeed;
+
+    // Walking on while turning goes round in a circle. A point inside that circle is never reached that way, only by turning on the spot.
+    private bool CirclesAround(Vector3 point)
+    {
+        var way = point - _actor.GlobalPosition;
+        way.Y = 0;
+        var away = way.Length();
+        if (away < .001f || _pathSpeed <= 0) return false;
+        var forward = -_actor.GlobalBasis.Orthonormalized().Z;
+        forward.Y = 0;
+        var angle = forward.AngleTo(way);
+        if (angle < .35f) return false;
+        var rate = SourceTurnRadians() * (SourceTurnRadians() <= Mathf.DegToRad(45) ? 3 : 1);
+        if (rate <= 0) return false;
+        var circle = _pathSpeed * HeadingScale(angle) / rate;
+        return away < 2 * circle * (angle >= Mathf.Pi / 2 ? 1 : MathF.Sin(angle));
+    }
+
+    private static float HeadingScale(float angle) => angle > 2.7f ? .05f : angle > 2 ? .1f : angle > 1.6f ? .2f : 1;
+
+    private Vector3? TacticalLanding(RuntimeNativePlayer? player, Func<Vector3, bool> allowed)
+    {
+        if (player is not { HexViewActive: true, HexBoard: { } board } || _mover is not { } mover ||
+            !mover.IsOnFloor() || _routeDoor is not null || HeldStill || _state.KnockedDown ||
+            _state.Unconscious || _context!.DialogueBusy?.Invoke(_state.Reference) == true) return null;
+        _movementEdge ??= new(mover, _context.StepHeight, Math.Max(.3f, _radius * 2), _context.Resident);
+        return board.ClaimActorPad(mover, _sourceMovementEnvelope?.RootContactOffset ?? 0, _movementEdge, allowed);
+    }
+
+    private (Vector3 From, Vector3 To, ulong Until)? _clearAhead;
+
+    /// <summary>
+    /// Whether the next step is free. A few steps are looked at in one go and then walked without looking again: that is a fraction of the
+    /// work, and what comes in between in a twentieth of a second is still bumped into.
+    /// </summary>
+    private bool WalksOn(CharacterBody3D body, Vector3 motion, Vector3 destination, out string? blocked)
+    {
+        blocked = null;
+        var here = body.GlobalPosition;
+        var next = here + motion;
+        var tick = Engine.GetPhysicsFrames();
+        if (_clearAhead is { } clear && tick < clear.Until)
+        {
+            Vector2 a = new(clear.From.X, clear.From.Z), b = new(clear.To.X, clear.To.Z), at = new(next.X, next.Z);
+            var way = b - a;
+            var along = way.LengthSquared() < 1e-6f ? 0 : (at - a).Dot(way) / way.LengthSquared();
+            if (along is >= 0 and <= 1 && (a + way * along).DistanceSquaredTo(at) < .0025f) return true;
+        }
+        _clearAhead = null;
+        var left = new Vector2(destination.X - here.X, destination.Z - here.Z).Length();
+        var step = new Vector2(motion.X, motion.Z).Length();
+        var steps = Math.Min(5, left / Math.Max(1e-4f, step));
+        if (steps >= 2 && _movementEdge!.ValidateSegment(here, here + motion * steps, _movementCorridorFloor!, out _, out _))
+        {
+            _clearAhead = (here, here + motion * steps, tick + 24);
+            return true;
+        }
+        return _movementEdge!.ValidateSegment(here, next, _movementCorridorFloor!, out _, out blocked);
+    }
+
+    private uint _stoodStill;
+    /// <summary>At peace, unhurt and on their own: nothing about them needs every single tick.</summary>
+    internal bool Unhurried => !Dead && !OwnsPose && _state.Engagement is null && !_state.PlayerTeammate && !_state.KnockedDown;
+
+    private void MoveActor(Vector3 localMotion, double delta, Vector3? waypoint = null, GuardRange? guard = null,
+        bool tacticalLanding = false)
     {
         using var frameWork = OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Measure(OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Owner.ActorMove);
         var body = _mover!;
         var motion = body.GlobalBasis.Orthonormalized() * localMotion * _motionScale *
-            CrippledLegMovementSpeedMultiplier();
+            CrippledLegMovementSpeedMultiplier() * ScriptedSpeed();
         motion.Y = 0;
         // Preserve the signed KF direction after actual body yaw. Waypoints
         // cap distance; the actual trajectory must independently pass the same
@@ -231,18 +311,19 @@ internal sealed partial class RuntimeNativeActorCombat
         string? pathBlock = null;
         if (waypoint is { } destination)
         {
+            if (delta > 0 && !motion.IsZeroApprox()) _pathSpeed = motion.Length() / (float)delta;
             motion *= _pathHeadingMotionScale;
             motion = NativeCapsuleNavigation.RouteMotion(body.GlobalPosition, motion, destination);
+            if (guard is { } range) motion *= range.Fraction(body.GlobalPosition, motion);
             if (!motion.IsZeroApprox())
             {
-                if (_movementCorridorFloor is null && !_routeDirectOnly) pathBlock = "source-corridor-floor-unbound";
+                if (_movementCorridorFloor is null && !_routeDirectOnly && !tacticalLanding) pathBlock = "source-corridor-floor-unbound";
                 else
                 {
                     _movementEdge ??= new(body, _context!.StepHeight, Math.Max(.3f, _radius * 2), _context.Resident);
-                    var accepted = _routeDirectOnly
+                    var accepted = tacticalLanding || _routeDirectOnly
                         ? _movementEdge.ValidateDirectSegment(body.GlobalPosition, body.GlobalPosition + motion, out _, out pathBlock)
-                        : _movementEdge.ValidateSegment(body.GlobalPosition, body.GlobalPosition + motion,
-                            _movementCorridorFloor!, out _, out pathBlock);
+                        : WalksOn(body, motion, destination, out pathBlock);
                     if (!accepted) motion = Vector3.Zero;
                 }
                 if (pathBlock is not null) motion = Vector3.Zero;
@@ -250,16 +331,34 @@ internal sealed partial class RuntimeNativeActorCombat
         }
         var knockback = AdvanceHitKnockbackMotion(delta);
         motion += new Vector3(knockback.X, 0, knockback.Z) * (float)delta;
-        if (!_context!.Resident(body.GlobalPosition + motion)) { _movementBlock = "unloaded-collision"; return; }
+        if (!_context!.Resident(body.GlobalPosition + motion))
+        {
+            _movementBlock = "unloaded-collision";
+            return;
+        }
         var velocity = delta > 0 ? motion / (float)delta : Vector3.Zero;
         velocity.Y = (body.IsOnFloor() ? Math.Min(body.Velocity.Y, 0) :
             body.Velocity.Y - _previousKnockbackVertical - _context.Gravity * (float)delta) + knockback.Y;
+        // Who stands still on firm ground needs no pushing about; now and then is enough to notice that the ground has gone.
+        if (motion.IsZeroApprox() && knockback.IsZeroApprox() && body.IsOnFloor() && body.Velocity.LengthSquared() < .01f && ++_stoodStill % 8 != 0)
+        {
+            _movementBlock = pathBlock;
+            return;
+        }
         _previousKnockbackVertical = knockback.Y;
-        body.Velocity = velocity;
+        // The engine moves a body for one tick of its own; whoever took several ticks at once covers them all.
+        var ticks = delta > 0 ? (float)(delta / body.GetPhysicsProcessDeltaTime()) : 1;
+        if (ticks < 1.5f) ticks = 1;
+        body.Velocity = velocity * ticks;
         if (NativeCharacterStep.TryStep(body, motion, _context.StepHeight, out _stepBlock,
                 _stepQueries ??= new(body)))
-        { body.Velocity = Vector3.Down * .01f; _previousKnockbackVertical = 0; body.MoveAndSlide(); }
+        {
+            body.Velocity = Vector3.Down * .01f;
+            _previousKnockbackVertical = 0;
+            body.MoveAndSlide();
+        }
         else body.MoveAndSlide();
+        if (ticks > 1) body.Velocity /= ticks;
         if (body.IsOnFloor() || body.IsOnCeiling()) _previousKnockbackVertical = 0;
         _movementBlock = pathBlock;
         if (body.IsOnWall() && body.GetSlideCollisionCount() > 0 && body.GetSlideCollision(0).GetCollider() is Node collider)
@@ -269,9 +368,13 @@ internal sealed partial class RuntimeNativeActorCombat
         }
     }
 
+    // A script may hurry somebody along or slow them down after they were made.
+    private float ScriptedSpeed() => _state.ActorValues.TryGetValue(FalloutActorValue.SourceSlot("SpeedMult"), out var speed) && speed.Base > 0
+        ? Math.Max(0, speed.Current / speed.Base) : 1;
+
     private float CrippledLegMovementSpeedMultiplier()
     {
-        if (_state.Injury?.LimbDamage is not { Count: > 0 } limbDamage)
+        if (_state.Injury?.LimbDamage is not { Count: > 0 } && _world.LimbValue(_state.Reference, 29) is null && _world.LimbValue(_state.Reference, 30) is null)
         {
             _crippledLegCount = 0;
             _crippledLegSpeedMultiplier = 1;
@@ -281,8 +384,7 @@ internal sealed partial class RuntimeNativeActorCombat
 
         try
         {
-            var maximumHealth = _world.Health(_state.Reference).Base;
-            var count = _world.BodyParts(_state.Reference).CrippledMobilityCount(maximumHealth, limbDamage);
+            var count = _world.CrippledLegs(_state.Reference);
             _crippledLegCount = count;
             if (count == 0)
             {

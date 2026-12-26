@@ -110,12 +110,20 @@ public partial class RuntimeCoordinator
             {
                 do
                 {
-                    if (!sequence.MoveNext()) { sequence.Dispose(); return true; }
+                    if (!sequence.MoveNext())
+                    {
+                        sequence.Dispose();
+                        return true;
+                    }
                     references.Add(sequence.Current);
                 } while (System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds < 2);
                 return false;
             }
-            catch { sequence.Dispose(); throw; }
+            catch
+            {
+                sequence.Dispose();
+                throw;
+            }
             finally
             {
                 slices++;
@@ -178,14 +186,38 @@ public partial class RuntimeCoordinator
 
     private void ToggleNativeSessionMenu()
     {
-        if (_nativeManualSaves.Pending) { CancelNativeManualSaveFromInput(); return; }
+        if (_nativeManualSaves.Pending)
+        {
+            CancelNativeManualSaveFromInput();
+            return;
+        }
         if (_nativeSessionTransitioning) return;
-        if (_nativeSessionMenu is not null) { _nativeSessionMenu.Back(); return; }
-        if (_titleSettings is not null) { _titleSettings.Dismiss(); return; }
-        if (_titleDownloads is not null) { _titleDownloads.Back(); return; }
+        if (_nativeSessionMenu is not null)
+        {
+            _nativeSessionMenu.Back();
+            return;
+        }
+        if (_titleSettings is not null)
+        {
+            _titleSettings.Dismiss();
+            return;
+        }
+        if (_titleDownloads is not null)
+        {
+            _titleDownloads.Back();
+            return;
+        }
         if (_nativePlayer is null || _nativeDoorLoading || _nativeOpeningStageDriver is null) return;
-        if (_nativeXr?.PointAtPipBoy is not null) { FocusNativeXrPipBoy(false); return; }
-        if (_nativePlayer.ModalInput) { _nativeXr?.CancelModal(); return; }
+        if (_nativeXr?.PointAtPipBoy is not null)
+        {
+            FocusNativeXrPipBoy(false);
+            return;
+        }
+        if (_nativePlayer.ModalInput)
+        {
+            _nativeXr?.CancelModal();
+            return;
+        }
         OpenNativeSessionMenu(showSaves: false);
     }
 
@@ -193,14 +225,26 @@ public partial class RuntimeCoordinator
     {
         if (_nativeSessionLayer is not null) return;
         CloseNativeManualSaveStatus();
-        _sessionWasPaused = GetTree().Paused; _sessionMouseMode = Input.MouseMode;
-        _sessionPreviousMenu = previousMenu; previousMenu?.Hide();
+        _sessionWasPaused = GetTree().Paused;
+        _sessionMouseMode = Input.MouseMode;
+        _sessionPreviousMenu = previousMenu;
+        if (previousMenu is not NativeGamebryoStartMenu) previousMenu?.Hide();
         _nativeSessionLayer = new CanvasLayer { Name = "NativeSessionLayer", Layer = 150, ProcessMode = ProcessModeEnum.Always };
         _nativeSessionMenu = new(NativeSaveSlots(), _nativePlayer is not null, showSaves, _nativeOpeningStageDriver?.Vitals.HitPoints == 0,
             CloseNativeSessionMenu, SaveNativeMenuSlot, CancelNativeManualSaveFromInput, LoadNativeSelectedSlot,
-            () => RestartNativeSession(false), () => QuitNativeSession(), DescribeNativeSave);
-        AddChild(_nativeSessionLayer); _nativeSessionLayer.AddChild(_nativeSessionMenu);
-        _nativePlayer?.SetModalInput(true); Input.MouseMode = Input.MouseModeEnum.Visible;
+            () => RestartNativeSession(false), () => QuitNativeSession(), DescribeNativeSave,
+            (previousMenu as NativeGamebryoStartMenu)?.Style)
+        {
+            Switches = [("Difficulty", () => "DIFFICULTY: " + FalloutDifficulty.Label(_settings.Difficulty).ToUpperInvariant(), () =>
+            {
+                _settings.SetDifficulty(FalloutDifficulty.After(_settings.Difficulty));
+                _nativePluginStack!.Difficulty.Level = _settings.Difficulty;
+            })]
+        };
+        AddChild(_nativeSessionLayer);
+        _nativeSessionLayer.AddChild(_nativeSessionMenu);
+        _nativePlayer?.SetModalInput(true);
+        Input.MouseMode = Input.MouseModeEnum.Visible;
         GetTree().Paused = true;
         _nativeSessionMenu.ShowManualSaveReceipt(_nativeManualSaves.Receipt);
         GD.Print($"OPENNV_NATIVE_SESSION_MENU_OPEN browser={showSaves} xr={_nativeXr is not null}");
@@ -210,8 +254,12 @@ public partial class RuntimeCoordinator
     {
         if (_nativeSessionTransitioning || _retiringNativeSession || _nativeDeathPresented) return;
         CancelNativeManualSave("Session menu closed before the pending manual save committed.");
-        _nativeSessionLayer?.QueueFree(); _nativeSessionLayer = null; _nativeSessionMenu = null;
-        _nativePlayer?.SetModalInput(false); GetTree().Paused = _sessionWasPaused; Input.MouseMode = _sessionMouseMode;
+        _nativeSessionLayer?.QueueFree();
+        _nativeSessionLayer = null;
+        _nativeSessionMenu = null;
+        _nativePlayer?.SetModalInput(false);
+        GetTree().Paused = _sessionWasPaused;
+        Input.MouseMode = _sessionMouseMode;
         if (_sessionPreviousMenu is NativeGamebryoStartMenu title) title.ReturnFrom("sLoad");
         else _sessionPreviousMenu?.Show();
         _sessionPreviousMenu = null;
@@ -272,7 +320,8 @@ public partial class RuntimeCoordinator
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             await DrainNativeSourceReaders();
             _nextSessionOptions = new(_options, StringComparer.OrdinalIgnoreCase);
-            _nextSessionOptions.Remove("launcher"); _nextSessionOptions.Remove("new-game");
+            _nextSessionOptions.Remove("launcher");
+            _nextSessionOptions.Remove("new-game");
             _nextSessionContinue = continueSave;
             _nextSessionPauseAfterCheckpointLoad = continueSave && pauseAfterLoad;
             _nextSessionCheckpoint = continueSave ? checkpoint : null;
@@ -290,7 +339,9 @@ public partial class RuntimeCoordinator
         }
         catch (Exception error)
         {
-            _nextSessionOptions = null; _nextSessionContinue = false; _nextSessionPauseAfterCheckpointLoad = false;
+            _nextSessionOptions = null;
+            _nextSessionContinue = false;
+            _nextSessionPauseAfterCheckpointLoad = false;
             _nextSessionCheckpoint = null;
             _nextSessionActivation = null;
             var failure = RejectNativePendingLoad(error);
@@ -319,13 +370,12 @@ public partial class RuntimeCoordinator
     {
         GetTree().Paused = true;
         _nativeIndexCancellation.Cancel();
-        var pending = _nativeGridNpcPreparations.Select(item => item.ReadTask).ToList();
+        var pending = new List<Task>();
         if (_nativeMenuRead is { } menuRead) pending.Add(menuRead);
         if (_nativePlayerMoveRead is { } moveRead) pending.Add(moveRead);
         if (_nativeDoorRead is { } doorRead) pending.Add(doorRead);
         if (_nativeGridRead is { } gridRead) pending.Add(gridRead);
-        foreach (var lod in FindChildren("*", "", true, false).OfType<RuntimeNativeExteriorLod>())
-            pending.Add(lod.StopSourceReads());
+        pending.AddRange(StopDistantLands());
         CancelNativeGridRead();
         pending.AddRange(_retiredGridReads);
         try { await Task.WhenAll(pending); }
@@ -334,6 +384,8 @@ public partial class RuntimeCoordinator
         // callbacks and native resources. Scene teardown cannot retire them.
         // Release them while the world and engine still exist, after readers
         // stop, rather than leaving finalizers to run during engine shutdown.
+        DiscardNativeArrivals();
+        FreeWaitingDistantLands();
         RetireNativeGridPreparation();
         _retiredGridReads.Clear();
     }
@@ -355,7 +407,7 @@ public partial class RuntimeCoordinator
         }
     }
 
-    private async void QuitNativeSession()
+    internal async void QuitNativeSession(int exitCode = 0)
     {
         if (_nativeSessionTransitioning) return;
         CancelNativeManualSave("Native session transition started before the pending manual save could commit.");
@@ -372,14 +424,15 @@ public partial class RuntimeCoordinator
             RetireNativeSessionBindings();
             PrepareNativeOpenXrExit();
             GD.Print($"OPENNV_NATIVE_SESSION_QUIT prototypes={_nativeNifPrototypes.Count} sourceReaders=drained");
-            GetTree().Quit();
+            GetTree().Quit(exitCode);
             GD.Print("OPENNV_NATIVE_SESSION_QUIT_FLAG_SET");
         }
         catch (Exception error)
         {
             _nativeSessionTransitioning = false;
             GD.PushError($"OPENNV_NATIVE_SESSION_QUIT_FAILURE {error}");
-            ShowNativeSessionTransitionFailure(error.Message);
+            if (exitCode != 0 || DisplayServer.GetName() == "headless") GetTree().Quit(1);
+            else ShowNativeSessionTransitionFailure(error.Message);
         }
     }
 }

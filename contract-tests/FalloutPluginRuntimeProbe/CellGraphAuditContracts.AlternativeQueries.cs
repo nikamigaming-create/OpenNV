@@ -9,7 +9,8 @@ internal static partial class CellGraphAuditContracts
     private static void AlternativeQueryMemoization()
     {
         var directory = Path.Combine(Path.GetTempPath(), "opennv-cell-query-memo-" + Guid.NewGuid().ToString("N"));
-        var game = Path.Combine(directory, "Game"); var data = Path.Combine(game, "Data");
+        var game = Path.Combine(directory, "Game");
+        var data = Path.Combine(game, "Data");
         Directory.CreateDirectory(data);
         try
         {
@@ -20,13 +21,14 @@ internal static partial class CellGraphAuditContracts
             var archiveIni = Path.Combine(directory, "archives.ini");
             File.WriteAllText(archiveIni, "[Archive]\nsArchiveList=FalloutNV.bsa\n");
             var defaultsPath = Path.Combine(game, "Fallout_default.ini");
-            File.WriteAllText(defaultsPath, "[TerrainManager]\nfBlockLoadDistance=8192\nfSplitDistanceMult=2\nfBlockMorphDistanceMult=0.5\n[Landscape]\nSDefaultLandDiffuseTexture=fixture.dds\nSDefaultLandNormalTexture=fixture.dds\n");
+            File.WriteAllText(defaultsPath, "[Landscape]\nSDefaultLandDiffuseTexture=fixture.dds\nSDefaultLandNormalTexture=fixture.dds\n");
             var inputFiles = new List<string> { pluginPath, archivePath, archiveIni, defaultsPath };
             foreach (var world in new[] { "Shared", "Other" })
             {
                 var path = Path.Combine(data, "meshes", "landscape", "lod", world, world + ".level1.x0.y0.nif");
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                File.WriteAllBytes(path, NifFixture()); inputFiles.Add(path);
+                File.WriteAllBytes(path, NifFixture());
+                inputFiles.Add(path);
             }
             var before = inputFiles.ToDictionary(path => path, QueryInputHash);
             using (var source = Open())
@@ -46,9 +48,9 @@ internal static partial class CellGraphAuditContracts
                     queries.PersistentCell(Key(0x100)) == Key(0x800) && queries.Reuse.PersistentCellQueries == 4 &&
                     queries.Reuse.PersistentCellEntries == 4,
                     "A valid unrelated persistent owner was lost, inherited from a parent or rescanned after caching.");
-                Require(FalloutExteriorLod.WorldName(records, Key(0x100)) == "Shared" &&
-                    FalloutExteriorLod.WorldName(records, Key(0x101)) == "Shared" &&
-                    FalloutExteriorLod.WorldName(records, Key(0x102)) == "Shared",
+                Require(FalloutExteriorLod.Shown(records, Key(0x100)).Name == "Shared" &&
+                    FalloutExteriorLod.Shown(records, Key(0x101)).Name == "Shared" &&
+                    FalloutExteriorLod.Shown(records, Key(0x102)).Name == "Shared",
                     "The fixture's actual WRLD flags did not author the shared inherited LOD prefix.");
                 var shared = queries.ResourcePathsUnder("meshes/landscape/lod/Shared");
                 var repeated = queries.ResourcePathsUnder("MESHES\\LANDSCAPE\\LOD\\SHARED\\");
@@ -58,7 +60,11 @@ internal static partial class CellGraphAuditContracts
                     queries.Reuse.ResourceDirectoryQueries == 2 && queries.Reuse.ResourceDirectoryEntries == 2 &&
                     queries.Reuse.StackId == source.StackId && queries.Reuse.SaveCompatibilityId == source.SaveCompatibilityId,
                     "Prefix reuse changed the original winning logical paths, selection identity or unrelated directory result.");
-                try { ((IList<string>)shared)[0] = "invented.nif"; throw new InvalidDataException("A cached directory result remained mutable."); }
+                try
+                {
+                    ((IList<string>)shared)[0] = "invented.nif";
+                    throw new InvalidDataException("A cached directory result remained mutable.");
+                }
                 catch (NotSupportedException) { }
                 var absent = queries.ResourcePathsUnder("meshes/landscape/lod/Absent");
                 Require(absent.Count == 0 && ReferenceEquals(absent, queries.ResourcePathsUnder("MESHES/landscape/lod/ABSENT")) &&
@@ -127,11 +133,13 @@ internal static partial class CellGraphAuditContracts
             Require(inputFiles.All(path => QueryInputHash(path) == before[path]), "Query reuse modified its authored source inputs.");
 
             // Actual selected BSA warmup failure, not a fabricated query delegate.
-            var badGame = Path.Combine(directory, "BadGame"); var badData = Path.Combine(badGame, "Data");
+            var badGame = Path.Combine(directory, "BadGame");
+            var badData = Path.Combine(badGame, "Data");
             Directory.CreateDirectory(badData);
             File.WriteAllBytes(Path.Combine(badData, Plugin), AlternativeQueriesFixture());
             File.WriteAllBytes(Path.Combine(badGame, "Fallout_default.ini"), File.ReadAllBytes(defaultsPath));
-            var badArchive = Path.Combine(badData, "FalloutNV.bsa"); File.WriteAllBytes(badArchive, [0, 1, 2, 3]);
+            var badArchive = Path.Combine(badData, "FalloutNV.bsa");
+            File.WriteAllBytes(badArchive, [0, 1, 2, 3]);
             var badBefore = QueryInputHash(badArchive);
             using (var source = RuntimeLiveContentSource.Open(badGame, RuntimeLiveContentSource.FalloutNewVegasGame,
                 activePlugins: [Plugin], archiveIniPath: archiveIni,
@@ -168,8 +176,7 @@ internal static partial class CellGraphAuditContracts
 
             RuntimeLiveContentSource Open() => RuntimeLiveContentSource.Open(game, RuntimeLiveContentSource.FalloutNewVegasGame,
                 activePlugins: [Plugin], archiveIniPath: archiveIni,
-                settings: [new("TerrainManager", "fBlockLoadDistance", "8192"), new("TerrainManager", "fSplitDistanceMult", "2"),
-                    new("TerrainManager", "fBlockMorphDistanceMult", "0.5"), new("Landscape", "SDefaultLandDiffuseTexture", "fixture.dds"),
+                settings: [new("Landscape", "SDefaultLandDiffuseTexture", "fixture.dds"),
                     new("Landscape", "SDefaultLandNormalTexture", "fixture.dds")]);
         }
         finally { Directory.Delete(directory, recursive: true); }
@@ -186,14 +193,16 @@ internal static partial class CellGraphAuditContracts
 
     private static byte[] AlternativeQueriesFixture()
     {
-        var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+        var header = new byte[12];
+        BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
         byte[] World(uint id, string editor, uint? parent = null) => parent is { } owner
             ? Record("WRLD", id, 0, Field("EDID", Text(editor)), Field("WNAM", BitConverter.GetBytes(owner)), Field("PNAM", [2, 0]))
             : Record("WRLD", id, 0, Field("EDID", Text(editor)));
         byte[] Persistent(uint id) => Record("CELL", id, 0x400, Field("DATA", [0]));
         byte[] LandCell(uint cell, uint land, int coordinate)
         {
-            var coordinates = new byte[8]; BinaryPrimitives.WriteInt32LittleEndian(coordinates, coordinate);
+            var coordinates = new byte[8];
+            BinaryPrimitives.WriteInt32LittleEndian(coordinates, coordinate);
             return Join(Record("CELL", cell, 0, Field("DATA", [0]), Field("XCLC", coordinates)),
                 Group(cell, Record("LAND", land, 0, Field("DATA", [1]))));
         }

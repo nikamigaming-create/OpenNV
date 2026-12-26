@@ -19,11 +19,39 @@ internal partial class RuntimeNativeNpc
     internal Func<bool>? PackageSpeechBusy { get; set; }
     internal Func<bool>? NpcDialogueActive { get; set; }
 
+    private void ConfigureSeatedDialogue(FalloutDialoguePackage dialogue, bool completed)
+    {
+        _dialoguePackage = dialogue;
+        _dialoguePackageRequested = completed;
+        _dialogueWaitReached = _sitting == 1;
+        _dialogueNativeMovement = false;
+        _dialogueWaitPositionPending = !IsInsideTree();
+        if (!_dialogueWaitPositionPending) _dialogueWaitPosition = GlobalPosition;
+        _dialogueWaitFloor = null;
+        _dialogueTargetDestination = null;
+    }
+
     private void BeginDialoguePackage(FalloutPluginRecord package, FalloutPlacedReference? wait, bool initializing)
     {
+        if (wait is not null && _aiStack!.GetEffective(wait.Base).Signature == "FURN")
+        {
+            var seated = FalloutDialoguePackage.ReadSeated(package, _packageIdleSource!, wait.FormKey);
+            ConfigureSeatedDialogue(seated, false);
+            try
+            {
+                if (!TryBeginFurniturePackage(package, wait, _aiStack.GetEffective(wait.Base), initializing: false))
+                    throw new NotSupportedException("Dialogue waiting furniture has no available source seat.");
+            }
+            catch
+            {
+                ClearDialoguePackage();
+                throw;
+            }
+            return;
+        }
         var dialogue = FalloutDialoguePackage.Read(package);
         if (dialogue.TriggerLocation is not null && _aiStack!.RuntimeFormId(dialogue.Target) != 0x14 && dialogue.ControlsTargetMovement)
-            throw new NotSupportedException("Dialogue trigger location needs target movement ownership.");
+            FalloutPackageParts.Report(package.FormKey, "leading the listener to where they meet");
         var motion = _aiWorld?.Get(Appearance.Reference!.Value).PackageMotion;
         var restored = initializing && motion?.Package == package.FormKey && motion.DialogueCompleted;
         if (restored && wait is not null)
@@ -32,11 +60,11 @@ internal partial class RuntimeNativeNpc
         // dialogue procedure before its movement owner is admitted. The failed
         // source selection still retains its explicit pre-begin continuation.
         if (wait is not null) RequireTravelMarker(package, wait);
-        _dialoguePackage = dialogue; _dialoguePackageRequested = restored;
+        _dialoguePackage = dialogue;
+        _dialoguePackageRequested = restored;
         _dialogueNativeMovement = wait is null;
         _dialogueWaitReached = restored || wait is null && _packageIdleSource!.LocationType != 3;
-        _dialogueWaitPositionPending = !IsInsideTree();
-        if (!_dialogueWaitPositionPending) _dialogueWaitPosition = ResolveDialogueWaitPosition();
+        _dialogueWaitPositionPending = !IsInsideTree() || !ResolveDialogueWaitPosition();
         _dialogueWaitFloor = null;
         _dialogueTargetDestination = null;
         _aiPackage = package;
@@ -60,20 +88,27 @@ internal partial class RuntimeNativeNpc
             state.DialogueContinuation = null;
             if (state.ProcedureCaptureBlocker == FalloutActorDialogueContinuation.CaptureBlocker) state.ProcedureCaptureBlocker = null;
         }
-        _dialoguePackage = null; _dialoguePackageRequested = false; _dialogueNativeMovement = false;
+        _dialoguePackage = null;
+        _dialoguePackageRequested = false;
+        _dialogueNativeMovement = false;
         _dialogueTargetDestination = null;
         _dialogueWaitFloor = null;
     }
 
-    private Vector3 ResolveDialogueWaitPosition()
+    /// <summary>Finds where they are to wait; false while that place lies beyond a door.</summary>
+    private bool ResolveDialogueWaitPosition()
     {
-        if (_packageIdleSource!.LocationType != 3) return GlobalPosition;
+        if (_packageIdleSource!.LocationType != 3)
+        {
+            _dialogueWaitPosition = GlobalPosition;
+            return true;
+        }
         var world = _aiWorld ?? throw new NotSupportedException("Dialogue editor wait has no reference placement owner.");
         var placement = world.EditorPlacement(Appearance.Reference!.Value);
-        if (!world.SameTravelRegion(placement.Cell, _aiCell!.Cell.FormKey))
-            throw new NotSupportedException("Dialogue editor wait requires its other-region route owner.");
-        return GetParent<Node3D>().ToGlobal(new Vector3(placement.Position[0], placement.Position[2],
+        if (!world.SameTravelRegion(placement.Cell, _aiCell!.Cell.FormKey)) return false;
+        _dialogueWaitPosition = GetParent<Node3D>().ToGlobal(new Vector3(placement.Position[0], placement.Position[2],
             -placement.Position[1]) * Skeleton.UnitsToMetres);
+        return true;
     }
 
     private void AdvanceDialogueTarget(double delta)
@@ -81,7 +116,9 @@ internal partial class RuntimeNativeNpc
         try { AdvanceDialoguePackage(delta); }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or IOException)
         {
-            Combat?.StopPackageMotion(); _aiError = error.Message; _failedPackage = _aiPackage?.FormKey;
+            Combat?.StopPackageMotion();
+            _aiError = error.Message;
+            _failedPackage = _aiPackage?.FormKey;
             GD.PushError($"OPENNV_NATIVE_DIALOGUE_PACKAGE_DIVERGENCE reference={Appearance.Reference}: {_aiError}");
         }
     }
@@ -89,19 +126,29 @@ internal partial class RuntimeNativeNpc
     private void AdvanceDialoguePackage(double delta = 0)
     {
         if (_dialoguePackage is not { } dialogue || _dialoguePackageRequested || _aiError is not null) return;
+        if (_seat is not null && (_furnitureApproaching || _sitting != 1)) return;
         if (_dialogueWaitPositionPending)
         {
-            _dialogueWaitPosition = ResolveDialogueWaitPosition();
+            if (!ResolveDialogueWaitPosition())
+            {
+                if (Combat is null || Combat.OwnsPose || !Combat.PackageMovementReady || _conversationTarget is not null) return;
+                _ = AdvancePackagePortal(_aiWorld!.EditorPlacement(Appearance.Reference!.Value).Cell, dialogue.Running, delta);
+                return;
+            }
             _dialogueWaitPositionPending = false;
         }
-        if (PackageSpeechBusy?.Invoke() == true) { Combat?.StopPackageMotion(); return; }
+        if (PackageSpeechBusy?.Invoke() == true)
+        {
+            Combat?.StopPackageMotion();
+            return;
+        }
         if (!_dialogueWaitReached)
         {
             if (_dialogueNativeMovement)
             {
                 if (Combat is null || Combat.OwnsPose || !Combat.PackageMovementReady || _conversationTarget is not null) return;
                 var floor = _dialogueWaitFloor ??= Combat.ProjectPackageDestination(_dialogueWaitPosition);
-                var radius = SafeMargin * 8;
+                var radius = Math.Max(SafeMargin * 8, _packageIdleSource!.LocationRadius * Skeleton.UnitsToMetres);
                 Combat.AdvancePackageMotion(_aiPackage!, floor, radius, dialogue.Running, delta,
                     dialogue.WeaponDrawn, requireArrivalHeight: true);
                 if (!IsOnFloor() || GlobalPosition.DistanceTo(floor) > radius) return;
@@ -128,9 +175,13 @@ internal partial class RuntimeNativeNpc
             return;
         }
         if (!targetNode.IsVisibleInTree()) return;
+        // A zero-radius furniture trigger refers to occupancy. The authored
+        // marker offsets put seated bodies away from the furniture pivot.
+        if (_seat is not null && dialogue.TriggerLocation is { Type: 0, Reference: { } seatTarget, Radius: 0 } &&
+            _aiStack!.GetEffective(_aiWorld!.Get(seatTarget).Base).Signature == "FURN" &&
+            (targetNode is not RuntimeNativeNpc other || other.CurrentFurniture != seatTarget || other.SittingState != 3)) return;
         var target = targetNode.GlobalPosition;
-        var talkingActivator = !playerTarget && _aiStack.GetEffective(dialogue.Target).Signature == "REFR" &&
-            _aiStack.GetEffective(FalloutDialogueTopic.RequiredForm(_aiStack.GetEffective(dialogue.Target), "NAME")).Signature == "TACT";
+        var talkingActivator = !playerTarget && _aiWorld!.IsTalkingActivator(dialogue.Target);
         var approach = target;
         if (talkingActivator && _dialogueNativeMovement)
         {
@@ -139,10 +190,11 @@ internal partial class RuntimeNativeNpc
             approach = _dialogueTargetDestination.Value.Floor;
         }
         var distance = dialogue.ActivationDistance * Skeleton.UnitsToMetres;
-        var waitForTarget = dialogue.WaitsForTarget(_packageIdleSource!);
-        // A zero-radius wait keeps the speaker in place until activation range.
-        // Trigger-region entry starts pursuit only when the wait has a radius.
-        if (!waitForTarget && dialogue.TriggerLocation is { } trigger && !DialogueTriggerContains(trigger, target)) return;
+        // The chair fixes the speaker pose even when the package has no
+        // listener marker (PLD2). Use its ordinary activation distance then.
+        var waitForTarget = _seat is not null || dialogue.WaitsForTarget(_packageIdleSource!);
+        if (dialogue.RequiresTriggerRegion(_packageIdleSource!) &&
+            !DialogueTriggerContains(dialogue.TriggerLocation!, target)) return;
         if (waitForTarget && GlobalPosition.DistanceTo(target) > distance) return;
         if (_dialogueNativeMovement)
         {
@@ -166,7 +218,7 @@ internal partial class RuntimeNativeNpc
         }
         if (Combat?.PackagePlayer?.ModalInput == true || PackageSpeechBusy?.Invoke() == true) return;
         _travelProgress?.Cancel();
-        PlayLocomotion(false);
+        if (_seat is null) PlayLocomotion(false);
         _dialoguePackageRequested = true;
         (BeginPackageDialogue ?? throw new NotSupportedException("Dialogue package has no conversation owner."))(dialogue, () =>
         {
@@ -183,11 +235,14 @@ internal partial class RuntimeNativeNpc
 
     private bool DialogueTriggerContains(FalloutDialogueTriggerLocation trigger, Vector3 target)
     {
-        if (trigger.Type == 2) return target.DistanceTo(_dialogueWaitPosition) <= trigger.Radius * Skeleton.UnitsToMetres;
+        // A place without a size is where two people stand talking.
+        var reach = (trigger.Radius > 0 ? trigger.Radius : FalloutPackageParts.SpeakingDistance) * Skeleton.UnitsToMetres;
+        if (trigger.Type == 2) return target.DistanceTo(_dialogueWaitPosition) <= reach;
         var world = _aiWorld ?? throw new NotSupportedException("Dialogue trigger has no shared placement owner.");
-        var placement = trigger.Type == 3 ? world.EditorPlacement(Appearance.Reference!.Value) : world.Placement(trigger.Reference!.Value);
+        var placement = trigger.Type == 3 ? world.EditorPlacement(Appearance.Reference!.Value) :
+            world.Placement(world.PackagePlace(Appearance.Reference!.Value, trigger.Type, trigger.Reference)!.Value);
         if (!world.SameTravelRegion(placement.Cell, _aiCell!.Cell.FormKey)) return false;
         var point = GetParent<Node3D>().ToGlobal(new Vector3(placement.Position[0], placement.Position[2], -placement.Position[1]) * Skeleton.UnitsToMetres);
-        return target.DistanceTo(point) <= trigger.Radius * Skeleton.UnitsToMetres;
+        return target.DistanceTo(point) <= reach;
     }
 }

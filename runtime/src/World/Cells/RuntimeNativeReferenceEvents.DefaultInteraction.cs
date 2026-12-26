@@ -7,6 +7,11 @@ internal partial class RuntimeNativeReferenceEvents
 {
     // Observation does not admit input, acknowledge a failed script or consume
     // an existing queue entry. The ordinary TryActivate queue remains its owner.
+    /// <summary>Whether the player can reach this now. A thing with a script of its own has already been asked by the time this matters.</summary>
+    internal bool WithinReach(FalloutFormKey reference) => _bindings.TryGetValue(reference, out var binding) && _world.IsResident(reference) &&
+        binding.Node is { } node && GodotObject.IsInstanceValid(node) && node.IsInsideTree() && node.IsVisibleInTree() && !node.IsQueuedForDeletion() &&
+        Interact is not null && _world.AllowsActivation(reference, _records.RuntimeFormKey(0x14));
+
     internal bool CanAdmitIndependentDefaultInteraction(FalloutFormKey reference)
     {
         if (!_bindings.TryGetValue(reference, out var binding) || !_world.IsResident(reference) ||

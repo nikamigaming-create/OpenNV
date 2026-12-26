@@ -12,8 +12,10 @@ internal static class IdleCollectionSourceContracts
         var path = Path.Combine(directory, "Collections.esm");
         try
         {
-            var packageData = new byte[12]; packageData[4] = 6;
-            var idleData = new byte[8]; BinaryPrimitives.WriteUInt16LittleEndian(idleData.AsSpan(4), 4);
+            var packageData = new byte[12];
+            packageData[4] = 6;
+            var idleData = new byte[8];
+            BinaryPrimitives.WriteUInt16LittleEndian(idleData.AsSpan(4), 4);
             byte[] Package(uint id, byte[] count) => Record("PACK", id, Field("EDID", Text("Package" + id)),
                 Field("PKDT", packageData), Field("IDLF", [1]), Field("IDLC", count),
                 Field("IDLT", BitConverter.GetBytes(2f)), Field("IDLA", Join(U32(0x200), U32(0x201))));
@@ -38,7 +40,7 @@ internal static class IdleCollectionSourceContracts
             }
             Require(FalloutIdleCollection.ReadSource(records.GetEffective(Key(0x105))).Idles.Count == 0,
                 "An empty PACK acquired marker-only field requirements.");
-            Reject(() => FalloutIdleCollection.ReadSource(records.GetEffective(Key(0x103))));
+            Require(FalloutIdleCollection.ReadSource(records.GetEffective(Key(0x103))).Idles.Count == 2, "A marker with a long count lost its idles.");
             Reject(() => FalloutIdleCollection.ReadSource(records.GetEffective(Key(0x200))));
             var cooldown = new FalloutIdleReplayCooldown(Key(0x200), Hash(0x200), 1);
             var objects = new[] { new FalloutActorIdleObjectBinding(Key(0x300), Hash(0x300),
@@ -68,9 +70,33 @@ internal static class IdleCollectionSourceContracts
                     .Validate(records, Key(id), signature));
                 Reject(() => (state with { ActiveAnimation = animation with { Objects = [objects[0] with { RecordSha256 = new string('0', 64) }] } })
                     .Validate(records, Key(id), signature));
-                Reject(() => (state with { ActiveAnimation = animation with
-                { Idle = Key(0x202), IdleSha256 = Hash(0x202), Resource = "meshes/fixture/third.kf", Objects = null } })
+                Reject(() => (state with
+                {
+                    ActiveAnimation = animation with
+                    { Idle = Key(0x202), IdleSha256 = Hash(0x202), Resource = "meshes/fixture/third.kf", Objects = null }
+                })
                     .Validate(records, Key(id), signature));
+                var selecting = state with { ActiveAnimation = null, Cooldowns = [] };
+                var request = new FalloutActorIdleRequestSnapshot(Key(0x200), Hash(0x200), "package-idle", 1, 0,
+                    Selection: selecting, SelectionSignature: signature);
+                var requestJson = JsonSerializer.Serialize(request);
+                var restored = JsonSerializer.Deserialize<FalloutActorIdleRequestSnapshot>(requestJson)!;
+                restored.Validate(records);
+                Require(restored.Selection?.Source == Key(id) && restored.SelectionSignature == signature,
+                    "Idle request lost its selecting record.");
+                Reject(() => (restored with { SelectionSignature = signature == "PACK" ? "IDLM" : "PACK" }).Validate(records));
+                Reject(() => (restored with { Selection = null }).Validate(records));
+                Reject(() => (restored with { SelectionSignature = "IDLE" }).Validate(records));
+                Reject(() => (restored with { Idle = Key(0x201), IdleSha256 = Hash(0x201) }).Validate(records));
+                Reject(() => (restored with { Idle = Key(0x202), IdleSha256 = Hash(0x202) }).Validate(records));
+                if (signature == "PACK")
+                {
+                    var legacy = System.Text.Json.Nodes.JsonNode.Parse(requestJson)!.AsObject();
+                    legacy.Remove("SelectionSignature");
+                    Require(legacy["Selection"]!["Package"] is not null, "The legacy package key changed.");
+                    legacy.Deserialize<FalloutActorIdleRequestSnapshot>()!.Validate(records);
+                }
+                else Reject(() => (restored with { SelectionSignature = null }).Validate(records));
                 var waiting = state with { ActiveAnimation = null, Collection = new(2, 2, 1.25, false) };
                 waiting.Validate(records, Key(id), signature);
                 Require(waiting.Copy().Collection.WaitSeconds == 1.25,
@@ -91,7 +117,11 @@ internal static class IdleCollectionSourceContracts
             Console.WriteLine("OPENNV_IDLE_COLLECTION_SOURCE_CONTRACT_PASS packageAndMarker=true strictPackageWrapper=true " +
                 "sourceHashAndIdentity=true activeIdleAndAnio=true retainedCursorAndWait=true restoreDoesNotSelect=true gameplay=unverified");
         }
-        finally { File.Delete(path); Directory.Delete(directory, recursive: false); }
+        finally
+        {
+            File.Delete(path);
+            Directory.Delete(directory, recursive: false);
+        }
     }
 
     private static byte[] U32(uint value) => BitConverter.GetBytes(value);
@@ -99,15 +129,20 @@ internal static class IdleCollectionSourceContracts
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
     private static byte[] Field(string signature, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6);
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
         return bytes;
     }
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
         return bytes;
     }
     private static void Require(bool condition, string message)

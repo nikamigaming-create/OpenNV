@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 
@@ -45,10 +46,13 @@ internal partial class RuntimeNativePlayer
         if (_autoAimShapes.Count == 2)
         {
             var oldest = _autoAimShapeOrder.Dequeue();
-            _autoAimShapes.Remove(oldest, out var retired); retired!.Dispose();
+            _autoAimShapes.Remove(oldest, out var retired);
+            retired!.Dispose();
         }
-        _autoAimShapes.Add(key, shape); _autoAimShapeOrder.Enqueue(key); _autoAimShapeCreations++;
-        return shape;
+        _autoAimShapes.Add(key, shape);
+        _autoAimShapeOrder.Enqueue(key);
+        _autoAimShapeCreations++;
+        return NativeHold.Keep(shape);
     }
 
     private void PrepareAutoAimShapes(FalloutWeaponShot shot)

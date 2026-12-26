@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.World.Actors;
@@ -6,7 +7,14 @@ namespace OpenNV.Runtime.World.Cells;
 
 internal partial class RuntimeNativePlayer
 {
-    private (Node Collider, Vector3 Point, Vector3 Normal)? SelectPlayerMeleeActor(FalloutWeaponPresentation weapon, Transform3D aim)
+    /// <summary>How far somebody is from a blow, and how far a blow reaches.</summary>
+    private (float Distance, float Reach) MeleeDistance(FalloutWeaponPresentation weapon, RuntimeNativeActorCombat actor)
+    {
+        var (attacker, reach) = MeleeReach(weapon);
+        return (FalloutActorMeleeSelection.Distance(attacker, actor.PlayerMeleeGeometry), reach);
+    }
+
+    private (FalloutMeleeActorGeometry Attacker, float Reach) MeleeReach(FalloutWeaponPresentation weapon)
     {
         var extent = CombatMeleeExtent;
         var bound = _meleeSourceBound!;
@@ -20,6 +28,12 @@ internal partial class RuntimeNativePlayer
         var reach = FalloutActorMeleeSelection.Reach(intrinsic, weapon.Reach,
             intrinsic ? FalloutGameSettingFloats.Read(_presentationRecords!, "fHandReachMult") : 0,
             FalloutGameSettingFloats.Read(_presentationRecords!, "fCombatDistance"), scale, UnitsToMeters);
+        return (attacker, reach);
+    }
+
+    private (Node Collider, Vector3 Point, Vector3 Normal)? SelectPlayerMeleeActor(FalloutWeaponPresentation weapon, Transform3D aim)
+    {
+        var (attacker, reach) = MeleeReach(weapon);
         var cone = FalloutGameSettingFloats.Read(_presentationRecords!, "fCombatHitConeAngle");
         var deadMultiplier = FalloutGameSettingFloats.Read(_presentationRecords!, "fCombatDeadActorHitConeMult");
         var forward = _xr is null ? -GlobalBasis.Z : -aim.Basis.Z;
@@ -33,7 +47,8 @@ internal partial class RuntimeNativePlayer
             var offset = target.Position - attacker.Position;
             var angle = FalloutActorMeleeSelection.Angle(offset, facing);
             if (angle > bestAngle || !FalloutActorMeleeSelection.InCone(angle, offset.Length(), cone, UnitsToMeters, actor.Dead, deadMultiplier)) continue;
-            selected = actor; bestAngle = angle;
+            selected = actor;
+            bestAngle = angle;
         }
         // Native chooses the bearing candidate before checking player sight;
         // it does not try progressively farther targets through an occluder.
@@ -52,7 +67,7 @@ internal partial class RuntimeNativePlayer
             new(-GlobalBasis.Z.X, -GlobalBasis.Z.Y, -GlobalBasis.Z.Z), viewCone)) return false;
         return FalloutActorSight.AnyClear(actor.DetectionSightPoints, point =>
         {
-            using var query = PhysicsRayQueryParameters3D.Create(DetectionOrigin, new(point.X, point.Y, point.Z),
+            using var query = NativeRays.Between(DetectionOrigin, new(point.X, point.Y, point.Z),
                 CollisionMask | CollisionLayer, SelfQueryBodies);
             using var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
             return hit.Count == 0 || hit["collider"].AsGodotObject() is Node collider && RuntimeNativeActorCombat.Find(collider) == actor;

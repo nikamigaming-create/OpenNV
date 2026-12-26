@@ -29,27 +29,26 @@ internal partial class RuntimeNativeNpc
 
     private void BeginEscort(FalloutPluginRecord package, bool initializing)
     {
-        var source = FalloutEscortPackage.Read(package);
+        var source = FalloutEscortPackage.Read(package).Settle(_aiWorld!, Appearance.Reference!.Value);
         if (source.Target != _aiStack!.RuntimeFormKey(0x14))
         {
-            var target = _aiStack.GetEffective(source.Target);
-            throw new NotSupportedException(target.Signature is "ACHR" or "ACRE"
-                ? "Escort of a non-player actor requires its temporary target Follow assignment owner."
-                : "Escort of an inventory object requires its search, pickup and drop owner.");
+            // Whoever is taken along has a routine of their own; this one leads the way and waits up for them.
+            if (_aiStack.GetEffective(source.Target).Signature is not ("ACHR" or "ACRE"))
+                throw new NotSupportedException("Escort of an inventory object requires its search, pickup and drop owner.");
+            FalloutPackageParts.Report(package.FormKey, "making the one escorted follow");
         }
         var destination = _aiCell!.References.SingleOrDefault(value => value.FormKey == source.Destination) ??
             throw new NotSupportedException("Escort destination requires its other-cell route owner.");
-        if (!FalloutNewVegasBuiltinForms.IsInternalStatic(_aiCell.BaseObjects[destination.Base].Signature,
-            _aiStack.RuntimeFormId(destination.Base)))
-            throw new NotSupportedException("Escort destination requires its non-marker interaction owner.");
         var retained = initializing ? _aiWorld?.Get(Appearance.Reference!.Value).PackageMotion : null;
         var restored = retained?.Package == package.FormKey ? retained.Escort : null;
         restored?.Validate();
-        _escortPackage = source; _escortProgress = restored ?? new(false, false); _escortDestination = null;
+        _escortPackage = source;
+        _escortProgress = restored ?? new(false, false);
+        _escortDestination = null;
         _escortStatus = restored is null ? "pending-target-observation" : "restored";
         _escortTargetDistance = _escortRemainingDistance = null;
         _aiPackage = package;
-        _travelProgress?.Cancel();
+        BreakOffTravel();
         if (_aiWorld is { } world)
             world.Get(Appearance.Reference!.Value).ProcedureCaptureBlocker = restored is null
                 ? "Escort lifecycle has started but its native motion snapshot is not initialized." : null;
@@ -63,12 +62,19 @@ internal partial class RuntimeNativeNpc
             !Combat.PackageMovementReady || _conversationTarget is not null) return;
         try
         {
-            var player = Combat.PackagePlayer;
-            if (player is null || !player.IsInsideTree() || !player.CollisionResident ||
+            var player = NativeActorFollowTarget.Node(_aiStack!, _aiWorld!, Combat, source.Target, ResolvePackageTarget);
+            if (player is null || !player.IsInsideTree() || source.Target == _aiStack!.RuntimeFormKey(0x14) &&
                 Combat.PackagePlayerCell is { } playerCell && playerCell != _aiCell!.Cell.FormKey)
-            { _escortStatus = "waiting-for-target-residency"; return; }
+            {
+                _escortStatus = "waiting-for-target-residency";
+                return;
+            }
             var reference = _aiCell!.References.SingleOrDefault(value => value.FormKey == source.Destination);
-            if (reference is null) { _escortStatus = "waiting-for-destination-residency"; return; }
+            if (reference is null)
+            {
+                _escortStatus = "waiting-for-destination-residency";
+                return;
+            }
             var local = _referenceTransform!(reference);
             var authored = GetParent<Node3D>().ToGlobal(local.Origin);
             if (_escortDestination is not { } previous || !previous.Authored.IsEqualApprox(authored))
@@ -100,7 +106,8 @@ internal partial class RuntimeNativeNpc
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or IOException)
         {
-            Combat.StopPackageMotion(); _aiError = error.Message;
+            Combat.StopPackageMotion();
+            _aiError = error.Message;
             _failedPackage = _aiPackage?.FormKey;
             GD.PushError($"OPENNV_NATIVE_ESCORT_DIVERGENCE reference={Appearance.Reference}: {_aiError}");
         }

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Rendering;
 
@@ -13,11 +14,23 @@ internal static class NativeDdsTexture
     internal static Action<string, bool, int, bool, double>? LoadObserver { get; set; }
     internal static Action<string, double>? ResolveObserver { get; set; }
 
-    internal static Texture2D Load(byte[] payload, string source, bool normal = false)
-        => LoadCore(payload, source, normal, out _);
+    // A check that plays without a screen keeps no picture in memory, only its size: without a screen Godot still holds every texel it is given.
+    private static readonly bool Blind = DisplayServer.GetName() == "headless" && OS.GetEnvironment("OPENNV_BLIND") == "1";
+    private static Texture2D? Outline(byte[] payload)
+    {
+        if (!Blind || payload.Length < 8192 || !payload.AsSpan(0, 4).SequenceEqual("DDS "u8)) return null;
+        using var speck = new PassingPicture(Image.CreateEmpty(4, 4, false, Image.Format.Rgba8));
+        var texture = NativeHold.Keep(ImageTexture.CreateFromImage(speck.Image));
+        texture.SetSizeOverride(new(BitConverter.ToInt32(payload, 16), BitConverter.ToInt32(payload, 12)));
+        return texture;
+    }
 
+    internal static Texture2D Load(byte[] payload, string source, bool normal = false)
+        => LoadCore(payload, source, normal, holes: false, out _);
+
+    /// <param name="holes">Whatever is less solid in it is cut out, as with leaves. In other pictures solidity may stand for something else altogether.</param>
     internal static Texture2D LoadCached(RuntimeLiveContentSource owner, byte[] payload, string source,
-        bool normal = false, string? logicalPath = null)
+        bool normal = false, string? logicalPath = null, bool holes = false)
     {
         var cache = Caches.GetValue(owner, content =>
         {
@@ -25,19 +38,24 @@ internal static class NativeDdsTexture
             content.RegisterRetirement(created.Retire);
             return created;
         });
-        return cache.Get(new(source, normal, logicalPath), payload, () =>
+        return cache.Get(new(source, normal, holes, logicalPath), payload, () =>
         {
-            var texture = LoadCore(payload, source, normal, out var bytes);
+            var texture = LoadCore(payload, source, normal, holes, out var bytes);
             return (texture, bytes);
         });
     }
 
     internal static object? CacheState(RuntimeLiveContentSource owner) => Caches.TryGetValue(owner, out var cache) ? cache.State : null;
 
-    private static Texture2D LoadCore(byte[] payload, string source, bool normal, out long uploadedBytes)
+    private static Texture2D LoadCore(byte[] payload, string source, bool normal, bool holes, out long uploadedBytes)
     {
         var observer = LoadObserver;
         var started = observer is null ? 0 : Stopwatch.GetTimestamp();
+        if (Outline(payload) is { } outline)
+        {
+            uploadedBytes = 64;
+            return outline;
+        }
         if (FalloutDdsMipChain.ReadPartial(payload) is { } partial)
         {
             var partialTexture = NativePartialMipTexture.Create(payload, partial);
@@ -45,8 +63,9 @@ internal static class NativeDdsTexture
             observer?.Invoke(source, normal, payload.Length, true, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
             return partialTexture;
         }
-        using var image = new Image();
-        var error = image.LoadDdsFromBuffer(payload);
+        var image = new Image();
+        using var passing = new PassingPicture(image);
+        var error = image.LoadDdsFromBuffer(holes ? FalloutLeafPicture.Keep(payload) : payload);
         if (error != Error.Ok || image.IsEmpty()) throw new InvalidDataException($"Owned DDS decoding failed: {source}, {error}.");
         if (normal && image.GetFormat() == Image.Format.L8)
             throw new NotSupportedException($"Normal texture has an unsupported single-channel format: {source}");
@@ -63,7 +82,7 @@ internal static class NativeDdsTexture
         var sourceFormat = image.GetFormat();
         var expanded = PreserveAlpha(image);
         var prepared = observer is null ? 0 : Stopwatch.GetTimestamp();
-        var texture = ImageTexture.CreateFromImage(image);
+        var texture = NativeHold.Keep(ImageTexture.CreateFromImage(image));
         observer?.Invoke(sourceFormat, image.GetWidth(), image.GetHeight(),
             Stopwatch.GetElapsedTime(started, prepared).TotalMilliseconds,
             Stopwatch.GetElapsedTime(prepared).TotalMilliseconds);

@@ -87,7 +87,7 @@ internal partial class RuntimeNativeNpc
         packageHeadTrackingEnabled = PackageHeadTrackingEnabled,
         pose = _headPose?.State,
         error = _headError,
-        unbound = new[] { "automatic-default-acquisition", "combat-targets", "eye-aiming", "full-body-look", "matched-native-pose-and-frame" },
+        unbound = new[] { "automatic-default-acquisition", "combat-targets", "eye-aiming", "matched-native-pose-and-frame" },
     };
 
     internal void ConfigureHeadTracking(FalloutPluginStack records, RuntimeLiveContentSource source,
@@ -100,7 +100,11 @@ internal partial class RuntimeNativeNpc
         _headSettings = FalloutLookSettings.Read(FalloutInstallationSettings.Read(source));
         _headTargets = new(FalloutGameSettingFloats.ReadRetained(records, "fAIHoldDefaultHeadTrackTimer", nameof(FalloutHeadTrackingState)));
         _headTargetPoint = targetPoint;
-        if (_headPart is null) { BindHeadTrackingPersistence(referenceState); return; }
+        if (_headPart is null)
+        {
+            BindHeadTrackingPersistence(referenceState);
+            return;
+        }
         var bone = Skeleton.BoneIndex(_headPart.TargetNode);
         _headPose = new(Skeleton.Node, bone, _headPart, _headSettings, Skeleton.UnitsToMetres);
         var block = Skeleton.Node.GetBoneMeta(bone, "opennv_nif_block").AsInt32();
@@ -108,7 +112,11 @@ internal partial class RuntimeNativeNpc
             .Select(value => (FalloutNifFloatExtraDataController)Skeleton.Source.ReadObject(value.Index))
             .Where(value => value.Time.Target == block).ToArray();
         if (controllers.Length > 1) throw new NotSupportedException("Head float-controller selection is ambiguous.");
-        if (controllers.SingleOrDefault() is not { } controller) { BindHeadTrackingPersistence(referenceState); return; }
+        if (controllers.SingleOrDefault() is not { } controller)
+        {
+            BindHeadTrackingPersistence(referenceState);
+            return;
+        }
         _ = Skeleton.FloatExtraData.Get(_headPart.TargetNode, controller.ExtraDataName);
         _headOverrideName = controller.ExtraDataName;
         BindHeadTrackingPersistence(referenceState);
@@ -117,11 +125,17 @@ internal partial class RuntimeNativeNpc
     internal Vector3? HeadTargetPoint => _headPose?.WorldPosition;
     internal Vector3? HeadFacingDirection => _headPose?.WorldForward;
 
+    // During package initialization the actor and its cell are not yet in
+    // the scene tree. Use the same cell being assembled, never a retiring
+    // scene or a duplicate actor from another viewport.
+    internal Func<FalloutFormKey, RuntimeNativeNpc?>? ResolveBindingLookActor { get; set; }
+
     internal void ApplyBoundHeadTrackingCommand(FalloutBoundLookCommand command)
     {
         var actor = command.Actor == Appearance.Reference ? this :
-            GetTree().Root.FindChildren("*", "", true, false).OfType<RuntimeNativeNpc>()
-                .SingleOrDefault(value => value.Appearance.Reference == command.Actor);
+            ResolveBindingLookActor is { } binding ? binding(command.Actor) :
+            ResolvePackageTarget?.Invoke(command.Actor) as RuntimeNativeNpc;
+        if (!IsInstanceValid(actor) || actor!.IsQueuedForDeletion()) actor = null;
         if (actor is null && _aiStack is not null && _aiCell is not null &&
             !FalloutHeadTrackingPrograms.RequiresProcess(_aiStack.GetEffective(command.Actor), _aiCell.Cell.FormKey, false))
         {
@@ -129,18 +143,33 @@ internal partial class RuntimeNativeNpc
             return;
         }
         if (actor is null) throw new NotSupportedException($"Look actor {command.Actor} has no loaded runtime owner.");
-        actor.ApplyHeadTrackingCommand(command.Target);
+        // A package may make a second actor turn to its own caller. During
+        // binding the caller has a skeleton but no global transform yet. Check
+        // that real head owner and defer only the world-space sample to tick.
+        RuntimeNativeNpc? bindingTarget = null;
+        if (ResolveBindingLookActor is { } resolve && command.Target is { } target)
+            bindingTarget = target == Appearance.Reference ? this : resolve(target);
+        actor.ApplyHeadTrackingCommand(command.Target, bindingTarget);
+        actor.Combat?.LookWithBody(command.Body ? command.Target : null);
         GD.Print($"OPENNV_NATIVE_LOOK actor={command.Actor} target={command.Target?.ToString() ?? "none"} sourceLine={command.Line} owner=script-head-tracking");
     }
 
-    internal void ApplyHeadTrackingCommand(FalloutFormKey? target)
+    internal void ApplyHeadTrackingCommand(FalloutFormKey? target) => ApplyHeadTrackingCommand(target, null);
+
+    private void ApplyHeadTrackingCommand(FalloutFormKey? target, RuntimeNativeNpc? bindingTarget)
     {
         if (_headTargets is null || _headTargetPoint is null || _headError is not null)
             throw new NotSupportedException(_headError ?? "Look command has no physical head-tracking owner.");
         if (target is { } reference)
         {
+            // There is nothing to look at while the other one is not in the world. The rest of the script goes on.
+            if (bindingTarget is null && _headTargetPoint(reference) is null)
+            {
+                GD.Print($"OPENNV_NATIVE_LOOK_RESULT actor={Appearance.Reference} target={reference} absent=true");
+                return;
+            }
             // Resolve through real loaded owners before admitting the command.
-            if (_headTargetPoint(reference) is null)
+            if (bindingTarget is not null && (bindingTarget.Appearance.Reference != reference || bindingTarget._headPose is null || bindingTarget._headError is not null))
                 throw new NotSupportedException($"Look target {reference} has no loaded target-point owner.");
             _headTargets.Look(reference);
         }
@@ -150,12 +179,8 @@ internal partial class RuntimeNativeNpc
         if ((_headReferenceState ?? _aiReferenceState) is { } state) state.HeadTrackingRequired = true;
     }
 
-    private object? _speechActionLookOwner;
-
-    internal void RequireSpeechActionLook(object owner, FalloutFormKey target)
+    internal void RequireSpeechActionLook(FalloutFormKey target)
     {
-        if (_speechActionLookOwner is not null && !ReferenceEquals(_speechActionLookOwner, owner))
-            throw new NotSupportedException("Competing speech action head targets require their shared-slot arbitration owner.");
         if (_headTargets is null || _headTargetPoint is null || _headError is not null)
             throw new NotSupportedException(_headError ?? "Speech action look has no head-tracking process owner.");
         if (_headTargetPoint(target) is null)
@@ -164,21 +189,22 @@ internal partial class RuntimeNativeNpc
 
     internal void BeginSpeechActionLook(object owner, FalloutFormKey target)
     {
-        RequireSpeechActionLook(owner, target);
-        _speechActionLookOwner = owner;
-        _headTargets!.BeginActionLook(target);
+        RequireSpeechActionLook(target);
+        _headTargets!.BeginSpeechLook(owner, target);
         if ((_headReferenceState ?? _aiReferenceState) is { } state) state.HeadTrackingRequired = true;
     }
 
     internal void EndSpeechActionLook(object owner, bool reciprocalSelf = false)
-    {
-        if (!ReferenceEquals(_speechActionLookOwner, owner)) return;
-        _headTargets!.StopActionLook();
-        if (reciprocalSelf) _headTargets.StopActionLook();
-        _speechActionLookOwner = null;
-    }
+        => _headTargets?.EndSpeechLook(owner, reciprocalSelf);
 
-    private void RestoreAuthoredHeadPose() => _headPose?.RestoreAuthoredPose();
+    internal void RestoreAuthoredHeadPose() => _headPose?.RestoreAuthoredPose();
+
+    internal void PublishHeadTarget(Vector3? point)
+    {
+        var animationOverride = _headOverrideName is null ? 0 :
+            Skeleton.FloatExtraData.Get(_headPart!.TargetNode, _headOverrideName);
+        _headPose?.Publish(point, animationOverride);
+    }
 
     private void AdvanceHeadTracking(float delta)
     {
@@ -190,9 +216,7 @@ internal partial class RuntimeNativeNpc
                 ? _conversationTarget is not null ? _conversationTarget() :
                     _headTargets.SelectedTarget is { } target ? _headTargetPoint!(target) : null
                 : null;
-            var animationOverride = _headOverrideName is null ? 0 :
-                Skeleton.FloatExtraData.Get(_headPart!.TargetNode, _headOverrideName);
-            _headPose?.Publish(point, animationOverride);
+            PublishHeadTarget(point);
         }
         catch (Exception error) when (error is NotSupportedException or InvalidDataException or InvalidOperationException)
         {

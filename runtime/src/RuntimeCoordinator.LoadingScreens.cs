@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Presentation.Ui;
@@ -16,7 +17,8 @@ public partial class RuntimeCoordinator
     private async Task ShowNativeLoadingScreens(FalloutFormKey destination)
     {
         if (_nativeLoadingLayer is not null) throw new InvalidOperationException("A loading presentation is already active.");
-        _nativeLoadingWasPaused = GetTree().Paused;
+        _nativeLoadingWasPaused = _nativeQuestScripts?.PausedAfterMessage ?? GetTree().Paused;
+        if (_nativeQuestScripts is { } asking) asking.PausedAfterMessage = true;
         _nativeLoadingLayer = new CanvasLayer { Name = "NativeLoadingLayer", Layer = 101, ProcessMode = ProcessModeEnum.Always };
         AddChild(_nativeLoadingLayer);
         var feedback = new PanelContainer
@@ -31,14 +33,14 @@ public partial class RuntimeCoordinator
             OffsetTop = -112,
             OffsetBottom = -28,
         };
-        feedback.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        feedback.AddThemeStyleboxOverride("panel", NativeHold.Keep(new StyleBoxFlat
         {
             BgColor = new Color(0.008f, 0.012f, 0.011f, 0.9f),
             ContentMarginLeft = 18,
             ContentMarginRight = 18,
             ContentMarginTop = 12,
             ContentMarginBottom = 12,
-        });
+        }));
         _nativeLoadingProgress = new LoadingProgressIndicator("Loading area");
         _nativeLoadingLayer.AddChild(feedback);
         feedback.AddChild(_nativeLoadingProgress);
@@ -75,6 +77,9 @@ public partial class RuntimeCoordinator
             GD.Print($"OPENNV_LOAD_COMPLETE elapsedMs={Time.GetTicksMsec() - _loadingStartedMilliseconds}");
             _loadingPhase = null;
         }
-        GetTree().Paused = _nativeLoadingWasPaused || _nativeSessionTransitioning || _retiringNativeSession;
+        var held = _nativeLoadingWasPaused || _nativeSessionTransitioning || _retiringNativeSession;
+        var asked = _nativeQuestScripts is { } scripts && GodotObject.IsInstanceValid(scripts) && scripts.PausedAfterMessage is not null;
+        if (asked) _nativeQuestScripts!.PausedAfterMessage = held;
+        GetTree().Paused = held || asked;
     }
 }

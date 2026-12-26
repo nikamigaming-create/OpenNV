@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Security.Cryptography;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
 
@@ -47,7 +46,7 @@ internal sealed record FalloutActorPackageBindingFailure(FalloutFormKey Package,
         if (records.GetEffective(actor.Base).Signature != "NPC_")
             throw new InvalidDataException("Saved NPC package binding failure belongs to a non-NPC reference.");
         var package = records.GetEffective(Package);
-        if (package.Signature != "PACK" || !Convert.ToHexString(SHA256.HashData(package.ReadData()))
+        if (package.Signature != "PACK" || !package.ReadDataHash()
             .Equals(PackageSha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Saved failed package differs from its winning source.");
         var source = FalloutScriptPackage.Read(package);

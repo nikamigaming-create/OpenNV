@@ -6,15 +6,26 @@ internal sealed record FalloutActorIdleRequestSnapshot(FalloutFormKey Idle, stri
     int State, int SequenceState, string? Resource = null, string? Sha256 = null,
     FalloutActorPackageIdleAnimation? Animation = null, FalloutIdleDeactivationSnapshot? Ease = null,
     FalloutActorIdleSnapshotTransition? SnapshotBlend = null, FalloutFurnitureClipSnapshot? TransitionOther = null,
-    string? Procedure = null)
+    string? Procedure = null, FalloutActorIdleCollectionState? Selection = null, string? SelectionSignature = null)
 {
     internal void Validate(FalloutPluginStack? records = null, bool outgoing = false)
     {
         if (!FalloutActorFurnitureContinuation.ValidKey(Idle) || !FalloutActorFurnitureContinuation.ValidHash(IdleSha256) ||
             string.IsNullOrWhiteSpace(Owner) || State is < 1 or > 3 || SequenceState is not (0 or 1 or 2 or 3 or 5))
             throw new InvalidDataException("Saved idle request identity or lifecycle is invalid.");
-        Ease?.Validate(); SnapshotBlend?.Validate();
+        Ease?.Validate();
+        SnapshotBlend?.Validate();
         TransitionOther?.Validate();
+        if (SelectionSignature is not null && (Selection is null || SelectionSignature is not ("PACK" or "IDLM")))
+            throw new InvalidDataException("Saved idle request has no matching collection kind.");
+        if (Selection is { } selection)
+        {
+            if (Owner != "package-idle" || State == 3 || Procedure is not null || outgoing ||
+                selection.Collection is not { Cursor: > 0, Complete: false, WaitSeconds: 0 } ||
+                selection.Cooldowns is not { Count: 0 } || selection.Error is not null || selection.ActiveAnimation is not null)
+                throw new InvalidDataException("Idle selection has conflicting ownership.");
+            if (records is not null) selection.Validate(records, selection.Source, SelectionSignature ?? "PACK", Idle);
+        }
         if (Procedure is not (null or "furniture" or "eat") || Procedure is not null &&
             (outgoing || Animation is not null || Ease is not null || SnapshotBlend is not null || TransitionOther is not null))
             throw new InvalidDataException("Procedure idle request has conflicting physical owners.");
@@ -46,7 +57,7 @@ internal sealed record FalloutActorIdleRequestSnapshot(FalloutFormKey Idle, stri
     }
 
     internal FalloutActorIdleRequestSnapshot Copy() => this with
-    { Animation = Animation?.Copy(), SnapshotBlend = SnapshotBlend?.Copy() };
+    { Animation = Animation?.Copy(), SnapshotBlend = SnapshotBlend?.Copy(), Selection = Selection?.Copy() };
 }
 
 internal sealed record FalloutActorIdleRequestsSnapshot(FalloutActorIdleRequestSnapshot? Current,
@@ -61,7 +72,8 @@ internal sealed record FalloutActorIdleRequestsSnapshot(FalloutActorIdleRequestS
             throw new InvalidDataException("Saved idle request slots or pose are invalid.");
         if (!float.IsFinite(Settings.DefaultBlendSeconds) || !float.IsFinite(Settings.AnimationMultiplier) || Settings.AnimationMultiplier <= 0)
             throw new InvalidDataException("Saved idle request animation settings are invalid.");
-        Current?.Validate(records); Queued?.Validate(records);
+        Current?.Validate(records);
+        Queued?.Validate(records);
         foreach (var request in Outgoing) request.Validate(records, outgoing: true);
         Pose.Validate();
         var seen = new HashSet<FalloutFormKey>();

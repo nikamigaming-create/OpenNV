@@ -15,6 +15,7 @@ internal sealed partial class ClassicInventoryScreen : Control
     private ClassicOwnedFont _font = null!;
     private int? _host;
     private string? _containerId;
+    private ClassicScenerySprite? _lid;
     private bool Looting => _host.HasValue || _containerId is not null;
     private IReadOnlyList<ClassicInventoryEntry> LootItems => _containerId is { } id ? _player.Inventory.ContainerContents(id) : _player.Inventory.Contents(_host!.Value);
     private string LootName => _containerId is { } id ? _player.Inventory.CheckContainerAccess(id).Definition.Name : _player.Inventory.HostName(_host!.Value);
@@ -38,12 +39,18 @@ internal sealed partial class ClassicInventoryScreen : Control
 
     internal void Configure(ClassicArtCache art, ClassicPlayerSession player, ClassicWorldPreview world, int? host = null, string? containerId = null)
     {
-        _art = art; _player = player; _world = world; _host = host; _containerId = containerId; ProcessMode = ProcessModeEnum.Always;
+        _art = art;
+        _player = player;
+        _world = world;
+        _host = host;
+        _containerId = containerId;
+        ProcessMode = ProcessModeEnum.Always;
         Name = Looting ? "ClassicLootScreen" : "ClassicInventoryScreen";
         _background = art.Frame("art/intrface/" + (Looting ? "loot.frm" : "invbox.frm")).Texture;
         _font = new(art.Read("font1.aaf"), art.Read("color.pal"), 992);
         var animation = new ClassicPlayerAnimation(path => art.Read(path), player.Choice.Character.Female, player.Choice.Campaign, player.Inventory);
-        _idlePath = animation.IdlePath; _portrait = art.Frame(_idlePath, 2).Texture;
+        _idlePath = animation.IdlePath;
+        _portrait = art.Frame(_idlePath, 2).Texture;
         if (Looting)
         {
             var placed = _containerId is { } id ? player.Inventory.CheckContainerAccess(id).Object : player.Inventory.Host(_host!.Value);
@@ -51,7 +58,9 @@ internal sealed partial class ClassicInventoryScreen : Control
                 (Content.Fallout1NativePrototypeReader.ResolveArt(player.Catalog, placed.Fid), placed.Frame);
             _hostPortrait = art.Frame(path.Item1, placed.Rotation, path.Item2).Texture;
         }
-        Size = _background.GetSize(); TextureFilter = TextureFilterEnum.Nearest; MouseFilter = MouseFilterEnum.Stop;
+        Size = _background.GetSize();
+        TextureFilter = TextureFilterEnum.Nearest;
+        MouseFilter = MouseFilterEnum.Stop;
         var done = new Button
         {
             Name = "CloseClassicInventory",
@@ -61,7 +70,8 @@ internal sealed partial class ClassicInventoryScreen : Control
             TooltipText = "Done · Escape",
             MouseDefaultCursorShape = CursorShape.PointingHand
         };
-        done.Pressed += QueueFree; AddChild(done);
+        done.Pressed += QueueFree;
+        AddChild(done);
         if (!Looting)
         {
             Slot("EquipArmor", new(154, 185, 90, 60), "armor");
@@ -69,22 +79,43 @@ internal sealed partial class ClassicInventoryScreen : Control
             Slot("EquipRightHand", new(249, 285, 90, 60), "right");
             Action("ReloadInventoryWeapon", "RELOAD", new(299, 200, 67, 18), () =>
             {
-                var item = RequireSelection(); var loaded = _player.Inventory.Reload(item.Id);
+                var item = RequireSelection();
+                var loaded = _player.Inventory.Reload(item.Id);
                 _message = loaded == 0 ? "Magazine already full." : $"Loaded {loaded} rounds.";
             });
             Action("DropInventoryItem", "DROP", new(369, 200, 65, 18), () =>
-            { var item = RequireSelection(); Quantity(item, count => _player.Inventory.Drop(item.Id, count), "Drop"); });
+            {
+                var item = RequireSelection();
+                Quantity(item, count => _player.Inventory.Drop(item.Id, count), "Drop");
+            });
             Action("UnloadInventoryWeapon", "UNLOAD", new(299, 220, 67, 17), () =>
-            { var rounds = _player.Inventory.Unload(RequireSelection().Id); _message = $"Unloaded {rounds} rounds."; });
+            {
+                var rounds = _player.Inventory.Unload(RequireSelection().Id);
+                _message = $"Unloaded {rounds} rounds.";
+            });
             Action("OpenInventoryContainer", "OPEN", new(369, 220, 65, 17), () => OpenContainer(RequireSelection().Id));
+            Action("UseInventoryItem", "USE", new(299, 239, 135, 17), () =>
+            {
+                var item = RequireSelection();
+                _player.Inventory.Use(item.Id);
+                _message = "Used " + item.Definition.Name + ".";
+                // Whatever the item says or shows takes over from here.
+                if (_player.Doors.Conversation is not null || _player.PendingTravel is not null) QueueFree();
+            });
         }
         else Action("TakeAllInventoryItems", "TAKE ALL", new(261, 282, 117, 23), () =>
         {
             var count = 0;
-            foreach (var item in LootItems.ToArray()) { Transfer(item, item.Amount, true); count++; }
+            foreach (var item in LootItems.ToArray())
+            {
+                Transfer(item, item.Amount, true);
+                count++;
+            }
             _message = $"Taken {count} stacks.";
         });
-        _models = new ClassicInventoryModels(); AddChild(_models); _models.Configure(_font);
+        _models = new ClassicInventoryModels();
+        AddChild(_models);
+        _models.Configure(_font);
         _mode = new Button
         {
             Name = "InventoryRepresentationMode",
@@ -92,29 +123,50 @@ internal sealed partial class ClassicInventoryScreen : Control
             Size = new(Size.X, 22),
             TooltipText = "Switch the world, inventory items and equipped character together · F4"
         };
-        _mode.AddThemeFontSizeOverride("font_size", 10); _mode.Pressed += world.ToggleRepresentation; AddChild(_mode);
-        _previousPause = GetTree().Paused; GetTree().Paused = true;
+        _mode.AddThemeFontSizeOverride("font_size", 10);
+        _mode.Pressed += world.ToggleRepresentation;
+        AddChild(_mode);
+        _previousPause = GetTree().Paused;
+        GetTree().Paused = true;
+        if (_containerId is { } container)
+        {
+            var visible = world.GetChildren().OfType<ClassicScenerySprite>().SingleOrDefault(sprite =>
+                sprite.HasMeta("source_item_id") && sprite.GetMeta("source_item_id").AsString() == container);
+            if (visible?.ShowContainer(true) == true) _lid = visible;
+        }
         _message = Looting ? "Click loot to take it.\nClick carried items to deposit." : "Choose an item.\nClick a slot to equip.";
         player.Inventory.Changed += Refresh;
         world.RepresentationChanged += RefreshModels;
-        GetViewport().SizeChanged += Resize; Resize();
+        GetViewport().SizeChanged += Resize;
+        Resize();
         GD.Print($"OPENNV_CLASSIC_INVENTORY_OPEN campaign={player.Choice.Campaign} host={host} carried={player.Inventory.Carried.Count}");
     }
 
     private void OpenContainer(string id)
     {
         _player.Inventory.CheckContainerAccess(id);
-        var layer = new CanvasLayer { Layer = 9, ProcessMode = ProcessModeEnum.Always }; AddChild(layer);
-        var screen = new ClassicInventoryScreen(); layer.AddChild(screen);
-        try { screen.Configure(_art, _player, _world, containerId: id); screen.TreeExiting += layer.QueueFree; }
-        catch { layer.QueueFree(); throw; }
+        var layer = new CanvasLayer { Layer = 9, ProcessMode = ProcessModeEnum.Always };
+        AddChild(layer);
+        var screen = new ClassicInventoryScreen();
+        layer.AddChild(screen);
+        try
+        {
+            screen.Configure(_art, _player, _world, containerId: id);
+            screen.TreeExiting += layer.QueueFree;
+        }
+        catch
+        {
+            layer.QueueFree();
+            throw;
+        }
     }
 
     private void Resize()
     {
-        var size = GetViewport().GetVisibleRect().Size;
+        var size = ClassicCanvas.Bounds(this).Size;
         var scale = Math.Max(1, Math.Min(size.X / 640, size.Y / 480));
-        Scale = new(scale, scale); Position = (size - Size * scale) / 2;
+        Scale = new(scale, scale);
+        Position = (size - Size * scale) / 2;
         RefreshModels();
     }
     private void Refresh()
@@ -122,7 +174,8 @@ internal sealed partial class ClassicInventoryScreen : Control
         try
         {
             var animation = new ClassicPlayerAnimation(path => _art.Read(path), _player.Choice.Character.Female, _player.Choice.Campaign, _player.Inventory);
-            _idlePath = animation.IdlePath; _portrait = _art.Frame(_idlePath, 2).Texture;
+            _idlePath = animation.IdlePath;
+            _portrait = _art.Frame(_idlePath, 2).Texture;
         }
         catch (Exception error) when (error is FileNotFoundException or InvalidDataException or NotSupportedException) { _message = error.Message; }
         _leftOffset = Math.Clamp(_leftOffset, 0, Math.Max(0, _player.Inventory.Carried.Count - 6));
@@ -171,7 +224,10 @@ internal sealed partial class ClassicInventoryScreen : Control
     private void Attempt(System.Action action)
     {
         try { action(); }
-        catch (Exception error) when (error is InvalidOperationException or InvalidDataException or NotSupportedException) { _message = error.Message; }
+        catch (Exception error) when (error is InvalidOperationException or InvalidDataException or NotSupportedException)
+        {
+            _message = error.Message;
+        }
         QueueRedraw();
     }
     private void Slot(string name, Rect2 bounds, string slot)
@@ -190,8 +246,10 @@ internal sealed partial class ClassicInventoryScreen : Control
             var inventory = _player.Inventory;
             var current = slot == "left" ? inventory.LeftHand : slot == "right" ? inventory.RightHand : inventory.Armor;
             var id = _selected?.Id == current ? null : RequireSelection().Id;
-            inventory.Equip(id, slot); _message = id is null ? "Unequipped." : "Equipped: " + RequireSelection().Definition.Name;
-        }); AddChild(button);
+            inventory.Equip(id, slot);
+            _message = id is null ? "Unequipped." : "Equipped: " + RequireSelection().Definition.Name;
+        });
+        AddChild(button);
     }
     private void Action(string name, string label, Rect2 bounds, System.Action action)
     {
@@ -204,14 +262,27 @@ internal sealed partial class ClassicInventoryScreen : Control
             TooltipText = label,
             MouseDefaultCursorShape = CursorShape.PointingHand
         };
-        button.Pressed += () => Attempt(action); AddChild(button); _actions.Add((bounds, label));
+        button.Pressed += () => Attempt(action);
+        AddChild(button);
+        _actions.Add((bounds, label));
     }
     private void Quantity(ClassicInventoryEntry item, System.Action<int> action, string verb)
     {
-        if (item.Amount == 1) { action(1); _message = verb + ": " + item.Definition.Name; return; }
-        var layer = new CanvasLayer { Layer = 20, ProcessMode = ProcessModeEnum.Always }; AddChild(layer);
-        var quantity = new ClassicQuantityScreen(); layer.AddChild(quantity);
-        quantity.Configure(_art, _font, item, _world, _player, count => Attempt(() => { action(count); _message = verb + ": " + item.Definition.Name; }));
+        if (item.Amount == 1)
+        {
+            action(1);
+            _message = verb + ": " + item.Definition.Name;
+            return;
+        }
+        var layer = new CanvasLayer { Layer = 20, ProcessMode = ProcessModeEnum.Always };
+        AddChild(layer);
+        var quantity = new ClassicQuantityScreen();
+        layer.AddChild(quantity);
+        quantity.Configure(_art, _font, item, _world, _player, count => Attempt(() =>
+        {
+            action(count);
+            _message = verb + ": " + item.Definition.Name;
+        }));
         quantity.TreeExiting += layer.QueueFree;
     }
     public override void _Draw()
@@ -257,7 +328,8 @@ internal sealed partial class ClassicInventoryScreen : Control
     {
         for (var index = offset; index < Math.Min(items.Count, offset + 6); index++)
         {
-            var item = items[index]; var row = at + new Vector2(0, (index - offset) * 50);
+            var item = items[index];
+            var row = at + new Vector2(0, (index - offset) * 50);
             if (_selected?.Id == item.Id) DrawRect(new Rect2(row, new(70, 48)), new Color(0.1f, 0.3f, 0.08f, 0.5f));
             if (!_world.ShowModels)
             {
@@ -284,7 +356,11 @@ internal sealed partial class ClassicInventoryScreen : Control
         var rows = right ? LootItems : _player.Inventory.Carried;
         ref var offset = ref (right ? ref _rightOffset : ref _leftOffset);
         if (mouse.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
-        { offset = Math.Clamp(offset + (mouse.ButtonIndex == MouseButton.WheelUp ? -1 : 1), 0, Math.Max(0, rows.Count - 6)); RefreshModels(); return; }
+        {
+            offset = Math.Clamp(offset + (mouse.ButtonIndex == MouseButton.WheelUp ? -1 : 1), 0, Math.Max(0, rows.Count - 6));
+            RefreshModels();
+            return;
+        }
         var index = offset + (int)((mouse.Position.Y - 39) / 50);
         if (mouse.ButtonIndex != MouseButton.Left || index < 0 || index >= rows.Count) return;
         _selected = rows[index];
@@ -300,18 +376,28 @@ internal sealed partial class ClassicInventoryScreen : Control
                 }, right ? "Taken" : "Deposited");
             }
         }
-        catch (Exception error) when (error is InvalidOperationException or InvalidDataException or NotSupportedException) { _message = error.Message; }
-        QueueRedraw(); AcceptEvent();
+        catch (Exception error) when (error is InvalidOperationException or InvalidDataException or NotSupportedException)
+        {
+            _message = error.Message;
+        }
+        QueueRedraw();
+        AcceptEvent();
     }
     public override void _UnhandledInput(InputEvent input)
     {
         if (input is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape or Key.I })
-        { QueueFree(); GetViewport().SetInputAsHandled(); }
+        {
+            QueueFree();
+            GetViewport().SetInputAsHandled();
+        }
     }
     public override void _ExitTree()
     {
         if (_player is null) return;
-        _player.Inventory.Changed -= Refresh; GetViewport().SizeChanged -= Resize; GetTree().Paused = _previousPause;
+        _player.Inventory.Changed -= Refresh;
+        GetViewport().SizeChanged -= Resize;
+        GetTree().Paused = _previousPause;
+        if (_lid is not null && IsInstanceValid(_lid) && _lid.IsInsideTree()) _lid.ShowContainer(false);
         _world.RepresentationChanged -= RefreshModels;
     }
 }

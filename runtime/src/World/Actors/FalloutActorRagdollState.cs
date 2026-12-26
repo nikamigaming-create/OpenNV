@@ -7,7 +7,7 @@ internal sealed record FalloutActorRagdollState(string SkeletonSha256, IReadOnly
 {
     internal void Validate()
     {
-        if (SkeletonSha256 is not { Length: 64 } || !SkeletonSha256.All(Uri.IsHexDigit) || Bodies is null || Bodies.Count == 0 ||
+        if (SkeletonSha256 is not { Length: 64 } || !SkeletonSha256.All(Uri.IsHexDigit) || Bodies is null ||
             Bodies.Any(body => body is null || body.SourceBody < 0 || !Finite(body.Transform, 12) ||
                 !Finite(body.LinearVelocity, 3) || !Finite(body.AngularVelocity, 3) || !Invertible(body.Transform)) ||
             Bodies.Select(body => body.SourceBody).Distinct().Count() != Bodies.Count)

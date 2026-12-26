@@ -26,7 +26,8 @@ internal static class NativeNavigationSchedulingContracts
             for (var index = 0; index < searches.Length; index++)
             {
                 if (!schedule.TryBegin(searches[index], phase, phase)) continue;
-                granted++; winners.Add(index);
+                granted++;
+                winners.Add(index);
                 schedule.Finish(searches[index], 2.4);
             }
             Require(granted == 1 && schedule.UsedMilliseconds == 2.4,
@@ -42,8 +43,10 @@ internal static class NativeNavigationSchedulingContracts
     private static void ProcessAndPhysicsPhases()
     {
         var schedule = new NativeNavigationWorkSchedule();
-        var actor = schedule.Register(); var bot = schedule.Register();
-        Require(schedule.TryBegin(actor, 10, 100), "First actor did not get a slice."); schedule.Finish(actor, 2.1);
+        var actor = schedule.Register();
+        var bot = schedule.Register();
+        Require(schedule.TryBegin(actor, 10, 100), "First actor did not get a slice.");
+        schedule.Finish(actor, 2.1);
         Require(!schedule.TryBegin(bot, 10, 100), "Bot exceeded the already consumed budget.");
         Require(!schedule.TryBegin(actor, 11, 100) && !schedule.TryBegin(actor, 12, 100),
             "Extra physics ticks stole a late Process caller's reserved turn.");
@@ -57,7 +60,8 @@ internal static class NativeNavigationSchedulingContracts
         Require(json.RootElement.GetProperty("DeniedBudget").GetInt64() == 2 &&
             json.RootElement.GetProperty("Grants").GetInt64() == 1,
             "Read-only telemetry hid actual budget denial or progress.");
-        actor.Retire("cancelled"); bot.Retire("cancelled");
+        actor.Retire("cancelled");
+        bot.Retire("cancelled");
     }
 
     private static void CatchUpSharesProcessBudget()
@@ -94,28 +98,38 @@ internal static class NativeNavigationSchedulingContracts
     private static void AbsentAndCancelledOwners()
     {
         var schedule = new NativeNavigationWorkSchedule();
-        var active = schedule.Register(); var absent = schedule.Register();
-        Require(schedule.TryBegin(active, 1, 1), "Initial active query was refused."); schedule.Finish(active, 2.1);
+        var active = schedule.Register();
+        var absent = schedule.Register();
+        Require(schedule.TryBegin(active, 1, 1), "Initial active query was refused.");
+        schedule.Finish(active, 2.1);
         Require(!schedule.TryBegin(absent, 1, 1), "Absent query bypassed the budget.");
         Require(!schedule.TryBegin(active, 2, 2), "A reserved query was skipped before a whole process phase elapsed.");
-        Require(schedule.TryBegin(active, 3, 3), "An absent head permanently stalled active queries."); schedule.Finish(active, .5);
+        Require(schedule.TryBegin(active, 3, 3), "An absent head permanently stalled active queries.");
+        schedule.Finish(active, .5);
         Require(absent.Snapshot.SkippedInactiveTurns == 1 && absent.Snapshot.Grants == 0,
             "Skipping an inactive owner ran or cancelled its query.");
-        Require(schedule.TryBegin(absent, 3, 3), "An absent owner could not resume its original cursor."); schedule.Finish(absent, .5);
-        Require(schedule.TryBegin(active, 3, 3), "A valid next owner lost the remaining budget."); schedule.Finish(active, 2.1);
+        Require(schedule.TryBegin(absent, 3, 3), "An absent owner could not resume its original cursor.");
+        schedule.Finish(absent, .5);
+        Require(schedule.TryBegin(active, 3, 3), "A valid next owner lost the remaining budget.");
+        schedule.Finish(active, 2.1);
         absent.Retire("cancelled");
-        Require(schedule.TryBegin(active, 4, 4), "Cancellation left a stale head blocking the queue."); schedule.Finish(active, .5);
+        Require(schedule.TryBegin(active, 4, 4), "Cancellation left a stale head blocking the queue.");
+        schedule.Finish(active, .5);
         active.Retire("cancelled");
-        var unused = schedule.Register(); var used = schedule.Register();
+        var unused = schedule.Register();
+        var used = schedule.Register();
         Require(schedule.TryBegin(used, 5, 5) && unused.Snapshot.SkippedInactiveTurns == 1,
-            "An unrequested synchronous cursor blocked asynchronous work."); schedule.Finish(used, .5);
-        unused.Retire("cancelled"); used.Retire("cancelled");
+            "An unrequested synchronous cursor blocked asynchronous work.");
+        schedule.Finish(used, .5);
+        unused.Retire("cancelled");
+        used.Retire("cancelled");
     }
 
     private static void TurnRotationAllocations()
     {
         var schedule = new NativeNavigationWorkSchedule();
-        var absent = schedule.Register(); var active = schedule.Register();
+        var absent = schedule.Register();
+        var active = schedule.Register();
         for (ulong phase = 1; phase <= 128; ++phase)
         {
             Require(schedule.TryBegin(active, phase, phase), "Warm active cursor lost its turn.");
@@ -131,21 +145,29 @@ internal static class NativeNavigationSchedulingContracts
         Require(allocated == 0 && schedule.Count == 2 && active.Snapshot.Grants == 640 &&
             absent.Snapshot.SkippedInactiveTurns == 640,
             "Live/absent turn rotation allocated replacement nodes or changed cursor admission.");
-        absent.Retire("cancelled"); active.Retire("cancelled");
+        absent.Retire("cancelled");
+        active.Retire("cancelled");
         Require(schedule.Count == 0, "Allocation fixture retained cursor registrations.");
     }
 
     private static void CursorLifetime()
     {
         var schedule = new NativeNavigationWorkSchedule();
-        var steps = 0; var disposals = 0;
+        var steps = 0;
+        var disposals = 0;
         IEnumerable<string?> Route(NativeNavigationWorkSchedule.Registration work)
         {
             try
             {
-                steps++; work.GuidedSamples++; yield return null;
-                steps++; work.ObserveNode(4); yield return null;
-                steps++; work.SmoothingSteps++; yield return "checked-route";
+                steps++;
+                work.GuidedSamples++;
+                yield return null;
+                steps++;
+                work.ObserveNode(4);
+                yield return null;
+                steps++;
+                work.SmoothingSteps++;
+                yield return "checked-route";
             }
             finally { disposals++; }
         }
@@ -161,14 +183,25 @@ internal static class NativeNavigationSchedulingContracts
                 "Completion lost cleanup or confused iterator yields with expanded collision nodes.");
         }
         Require(steps == 3 && disposals == 1, "Completed cursor was replayed or disposed twice.");
-        Action? retire = null; var unbound = 0; var reads = 0;
+        Action? retire = null;
+        var unbound = 0;
+        var reads = 0;
         using (var search = new NativeNavigationScheduledSearch<string?>(schedule, work => Route(work).GetEnumerator(),
-            () => { reads++; return true; }, value => value is not null,
-            callback => { retire = callback; return () => unbound++; }))
+            () =>
+            {
+                reads++;
+                return true;
+            }, value => value is not null,
+            callback =>
+            {
+                retire = callback;
+                return () => unbound++;
+            }))
         {
             Require(search.MoveNext(), "Synchronous query could not use its owned cursor.");
             retire!();
-            var previousReads = reads; var previousSteps = steps;
+            var previousReads = reads;
+            var previousSteps = steps;
             Refused(() => search.MoveNext());
             Require(schedule.Count == 0 && search.State.State == "owner-retired" && reads == previousReads &&
                 steps == previousSteps && unbound == 1, "Owner retirement reread disposed state or retained work.");
@@ -181,7 +214,8 @@ internal static class NativeNavigationSchedulingContracts
         using (var search = new NativeNavigationScheduledSearch<string?>(schedule, _ => Broken().GetEnumerator(), () => true, value => value is not null))
         {
             Require(search.TryBegin(2, 2) && search.MoveNext(), "Fault fixture could not start.");
-            Refused(() => search.MoveNext()); search.Finish(.5);
+            Refused(() => search.MoveNext());
+            search.Finish(.5);
             Require(search.State.State == "faulted" && schedule.Count == 0 && search.State.IteratorSteps == 2,
                 "A native query failure retained a scheduler lease or replayed its prefix.");
         }
@@ -196,16 +230,23 @@ internal static class NativeNavigationSchedulingContracts
     private static void ThreadAndReentry()
     {
         var schedule = new NativeNavigationWorkSchedule();
-        var first = schedule.Register(); var second = schedule.Register();
+        var first = schedule.Register();
+        var second = schedule.Register();
         Require(schedule.TryBegin(first, 1, 1), "Reentry fixture did not start.");
         Refused(() => schedule.TryBegin(second, 1, 1));
         Refused(() => schedule.RequireQuery(second));
         Require(Task.Run(() =>
         {
-            try { schedule.Register(); return false; }
+            try
+            {
+                schedule.Register();
+                return false;
+            }
             catch (InvalidOperationException) { return true; }
         }).GetAwaiter().GetResult(), "Native work was admitted on another thread.");
-        schedule.Finish(first, .5); first.Retire("cancelled"); second.Retire("cancelled");
+        schedule.Finish(first, .5);
+        first.Retire("cancelled");
+        second.Retire("cancelled");
     }
 
     private static void Refused(Action action)
@@ -215,5 +256,7 @@ internal static class NativeNavigationSchedulingContracts
         throw new Exception("Invalid navigation scheduling operation was accepted.");
     }
     private static void Require(bool condition, string message)
-    { if (!condition) throw new Exception(message); }
+    {
+        if (!condition) throw new Exception(message);
+    }
 }

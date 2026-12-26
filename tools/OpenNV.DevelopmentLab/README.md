@@ -23,7 +23,7 @@ fresh private output includes `winning-records.jsonl`, `winning-resources.jsonl`
 `archive-stored-extents.jsonl`, `summary.json`, `record-layouts.json`, grouped
 `failures.json` and every failed identity in `failure-instances.jsonl`.
 Unknown discovery remains unknown. Byte/layout accounting does not certify
-decoding, command effects or runtime readiness. See [corpus accounting](../../docs/corpus-audit.md).
+decoding, command effects or runtime readiness.
 
 Add `--selection-variants` to enumerate every on/off subset of the supplied
 configured catalog selections through the ordinary dependency/order/settings
@@ -45,7 +45,7 @@ or absent runtime caller context remains explicit; signature admission does not
 certify command effects or feasible game states. Compiled-only programs and SCDA
 execution ownership are reported independently. Numeric values and loop counts
 are unbounded, so this is authored alternative coverage, not an exhaustive
-simulation of every possible game state. See [the audit contract](../../docs/quest-graph-audit.md).
+simulation of every possible game state.
 
 `script-capability-map` reads a completed private quest-graph audit and joins
 its statement operations to literal dispatch guards in the current repository
@@ -186,7 +186,6 @@ directed exterior portals and finite authored actor/resource alternatives.
 full source scope. Use explicit `--scope component --seed plugin:hex-object`
 for the previous interior diagnostic selection. Required runtime/native/state
 coverage remains explicit, so source-only success cannot return readiness.
-See [cell graph coverage](../../docs/cell-graph-audit.md).
 
 Use `--compress-reports` to stream the complete CELL and component JSON into
 `.json.gz` files. Every field/failure remains in the report; the compact
@@ -209,6 +208,31 @@ furniture, ordinary input, a cold game process, or retail equivalence.
 
 `script` prints the selected SCPT's owned source for local inspection. Keep
 owned script text and generated reports private; they are not release assets.
+
+Seven commands go through a whole game and list everything the engine refuses.
+Each takes the install folder; the lines they print are grouped by reason, with a
+total at the end. None of them draws anything or shows that a campaign plays.
+
+- `script-run <install> <repo> [part/parts]` runs every script line one by one
+  against the real records. Values that depend on play are stand-ins.
+- `effect-run <install>` takes, wears, learns or finishes every chem, food,
+  poison, spell, illness, worn effect, perk and challenge, and asks whether every
+  dialogue line may be said.
+- `item-run <install>` has a player pick up, drop, wear, use, sell, store and
+  take back every item.
+- `place-run <install>` opens, locks, reads, activates, sits on or goes through
+  every placed door, box, terminal, note, seat, person and creature.
+- `country-grid <install> <folder>` goes over every square of every land and every
+  room, looks for the ground, each placed model and each of its pictures, and
+  draws one map for each land.
+- `hand-run <install>` puts every weapon in the player's hands and looks for each
+  movement, sound and shot, from both views, heavy blows and blocking included.
+- `fight-run <install>` settles every placed person and creature at level 20 and
+  asks whether it can stand, approach, strike, load and shoot with what it has.
+- `quest-proof <install> [strange] [quest names]` works out which quest stages can
+  ever be reached and prints a chain of causes for the quests named. Anything
+  possible once stays possible, and any fight, lock or check counts as won, so
+  it proves what cannot be reached and only suggests what can.
 
 Reference locals belong to the world, not to their shared SCPT definition or
 rendered node. Cell unload suspends residency while retaining world/save state.

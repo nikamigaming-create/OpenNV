@@ -16,12 +16,23 @@ internal sealed partial class FalloutReferenceScripts
         (FalloutScriptBindings Bindings, IReadOnlyList<FalloutScriptEventProgram> Blocks)> _inventoryPrograms = [];
     private bool _advancingInventory;
 
+    /// <summary>Whether nothing carried here has a script, and nothing has been put in or taken out since that was looked up.</summary>
+    internal bool CarriesNoScripts(FalloutFormKey container, FalloutPlayerInventory contents) =>
+        contents.PartedScripts.Count == 0 && _inventoryCatalogs.TryGetValue(container, out var catalog) && catalog.Instances.Count == 0 &&
+        ReferenceEquals(catalog.Inventory, contents) && catalog.Revision == contents.Revision;
+
     internal IReadOnlyList<FalloutInventoryScriptResult> AdvanceInventory(FalloutFormKey container, double seconds, bool gameMode = true, Func<bool>? canContinue = null)
     {
         if (!double.IsFinite(seconds) || seconds < 0) throw new ArgumentOutOfRangeException(nameof(seconds));
         if (_advancingInventory) throw new InvalidOperationException("Inventory scripts cannot recursively advance their frame owner.");
         var inventory = world.Inventory(container, (host.PlayerLevel ??
             throw new NotSupportedException("Inventory script frame has no actual level owner."))(), host.Globals).Contents;
+        var parted = new List<FalloutInventoryScriptResult>();
+        while (inventory.PartedScripts.Count != 0)
+        {
+            if (canContinue?.Invoke() == false) return parted;
+            parted.Add(TellParted(container, inventory.TakePartedScript()));
+        }
         var traversalOwned = inventory.HasNativeScriptOrder;
         const string missingTraversal = "Full inventory GameMode/traversal has no retained source order; only one pending event-list can execute without structural mutation.";
         IReadOnlyList<(FalloutFormKey Item, Guid Identity)>? isolatedEvents = null;
@@ -43,9 +54,9 @@ internal sealed partial class FalloutReferenceScripts
         if (catalog.Instances.Count == 0)
         {
             _inventoryCatalogs[container] = catalog;
-            return [];
+            return parted;
         }
-        var results = new List<FalloutInventoryScriptResult>();
+        var results = parted;
         var budget = new FalloutScriptExecutionBudget();
         var mutationAtEntry = inventory.ScriptMutationRevision;
         using var iteration = inventory.EnterScriptIteration(traversalOwned);
@@ -93,7 +104,9 @@ internal sealed partial class FalloutReferenceScripts
                         // reloads the actual outer head, clears the flag, then
                         // advances to head.next. The head may be nonscripted.
                         seenMutation = inventory.ScriptMutationRevision;
-                        outer = 1; restarted = true; break;
+                        outer = 1;
+                        restarted = true;
+                        break;
                     }
                     ++inner;
                 }
@@ -115,20 +128,15 @@ internal sealed partial class FalloutReferenceScripts
             var state = inventory.Item(form)?.Variants?
                 .SingleOrDefault(variant => variant.ScriptState?.Identity == identity)?.ScriptState;
             if (state is null) throw new InvalidDataException("Native script cursor lost its actual retained event list.");
-            if (state.Error is { } previous) { results.Add(new(form, identity, 0, previous)); return; }
+            if (state.Error is { } previous)
+            {
+                results.Add(new(form, identity, 0, previous));
+                return;
+            }
             if (initialization is null && !gameMode && state.Events is not { Count: > 0 }) return;
             using var invocation = inventory.EnterScriptInvocation(identity);
-            var script = records.GetEffective(state.Script);
-            var locals = state.Resolve(script);
-            var key = (form, state.Script, state.Sha256);
-            if (!_inventoryPrograms.TryGetValue(key, out var program))
-            {
-                var fields = script.ReadSubrecords().ToArray();
-                var source = fields.Single(field => field.Signature == "SCTX");
-                program = (new(records, records.GetEffective(form), script, fields),
-                    FalloutGameModeProgram.ReadEvents(FalloutDialogueTopic.ScriptText(source.Data.Span)));
-                _inventoryPrograms.Add(key, program);
-            }
+            var locals = state.Resolve(records.GetEffective(state.Script));
+            var program = InventoryProgram(form, state);
             var executed = 0;
             string? failure = null;
             try
@@ -139,7 +147,7 @@ internal sealed partial class FalloutReferenceScripts
                 {
                     var pending = inventory.Item(form)?.Variants?
                         .SingleOrDefault(variant => variant.ScriptState?.Identity == identity)?.ScriptState?.Events ?? [];
-                    var mask = block.Event.ToLowerInvariant() switch { "onadd" => 1u, "onequip" => 2u, "onunequip" => 8u, "onhit" => 128u, "onfire" => 256u, _ => 0u };
+                    var mask = block.Event.ToLowerInvariant() switch { "onadd" => 1u, "onequip" => 2u, "onunequip" => 8u, "onhit" => 128u, "onfire" => 256u, "onsell" => FalloutInventoryScriptState.Sold, "ondrop" => FalloutInventoryScriptState.Dropped, _ => 0u };
                     var admitted = !eventOnly && (initialization?.GameMode ?? gameMode) && block.Event.Equals("GameMode", StringComparison.OrdinalIgnoreCase) ||
                         initialization is null && mask != 0 && pending.Any(value => (value.Mask & mask) != 0 &&
                             (block.Filter is null || program.Bindings.Reference(block.Filter) == value.Actor));
@@ -166,5 +174,74 @@ internal sealed partial class FalloutReferenceScripts
                 { Locals = locals.Capture(), Events = failure is null && initialization is null ? null : retained.Events, Error = failure });
             results.Add(new(form, identity, executed, failure));
         }
+    }
+
+    /// <summary>Runs the scripts of things that lie where they were dropped. They remember what they did while they were carried.</summary>
+    internal IReadOnlyList<FalloutInventoryScriptResult> AdvanceDropped(double seconds, bool gameMode)
+    {
+        var results = new List<FalloutInventoryScriptResult>();
+        foreach (var item in world.ScriptedDroppedItems(gameMode))
+        {
+            if (!world.IsDropped(item.Identity)) continue;
+            var state = item.Item.ScriptState!;
+            var executed = 0;
+            string? failure = null;
+            var locals = state.Resolve(records.GetEffective(state.Script));
+            try
+            {
+                var program = InventoryProgram(item.Base, state);
+                var context = new FalloutInventoryScriptContext(null, () => world.RemoveDropped(item.Identity), gameMode, new(item.Base, state.Identity, null, () => world.IsDropped(item.Identity)));
+                foreach (var block in program.Blocks)
+                {
+                    var mask = block.Event.ToLowerInvariant() switch { "ondrop" => FalloutInventoryScriptState.Dropped, "ongrab" => FalloutInventoryScriptState.Grabbed, "onrelease" => FalloutInventoryScriptState.Released, "onunequip" => 8u, _ => 0u };
+                    if (!(gameMode && block.Event.Equals("GameMode", StringComparison.OrdinalIgnoreCase)) &&
+                        !(state.Events ?? []).Any(value => (value.Mask & mask) != 0 && (block.Filter is null || program.Bindings.Reference(block.Filter) == value.Actor))) continue;
+                    foreach (var _ in Steps(item.Base, program.Bindings, block.Program, null, gameMode ? seconds : 0, effectLocals: locals, inventoryContext: context)) { }
+                    ++executed;
+                }
+            }
+            catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or KeyNotFoundException or OverflowException)
+            {
+                failure = error.Message;
+            }
+            world.StoreDroppedScript(item.Identity, state with { Locals = locals.Capture(), Events = null, Error = failure });
+            results.Add(new(item.Base, state.Identity, executed, failure));
+        }
+        return results;
+    }
+
+    private (FalloutScriptBindings Bindings, IReadOnlyList<FalloutScriptEventProgram> Blocks) InventoryProgram(FalloutFormKey form, FalloutInventoryScriptState state)
+    {
+        var key = (form, state.Script, state.Sha256);
+        if (_inventoryPrograms.TryGetValue(key, out var program)) return program;
+        var script = records.GetEffective(state.Script);
+        var fields = script.ReadSubrecords().ToArray();
+        var source = fields.Single(field => field.Signature == "SCTX");
+        program = (new(records, records.GetEffective(form), script, fields),
+            FalloutGameModeProgram.ReadEvents(FalloutDialogueTopic.ScriptText(source.Data.Span)));
+        _inventoryPrograms.Add(key, program);
+        return program;
+    }
+
+    // Sold, dropped or taken away while it was worn: whoever wore it is told that it came off, though it is no longer there.
+    private FalloutInventoryScriptResult TellParted(FalloutFormKey container, FalloutPartedScript parted)
+    {
+        var state = parted.State;
+        var executed = 0;
+        try
+        {
+            var locals = state.Resolve(records.GetEffective(state.Script));
+            var program = InventoryProgram(parted.Item, state);
+            var context = new FalloutInventoryScriptContext(container, () => { }, false, new(parted.Item, state.Identity, container, () => true));
+            foreach (var block in program.Blocks.Where(block => block.Event.Equals("OnUnequip", StringComparison.OrdinalIgnoreCase) &&
+                (block.Filter is null || state.Events!.Any(value => program.Bindings.Reference(block.Filter) == value.Actor))))
+            {
+                foreach (var _ in Steps(parted.Item, program.Bindings, block.Program, null, 0, effectLocals: locals, inventoryContext: context)) { }
+                ++executed;
+            }
+            return new(parted.Item, state.Identity, executed, null);
+        }
+        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or KeyNotFoundException or OverflowException)
+        { return new(parted.Item, state.Identity, executed, error.Message); }
     }
 }

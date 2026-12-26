@@ -11,13 +11,15 @@ internal sealed record FalloutInventoryScriptState(Guid Identity, FalloutFormKey
     IReadOnlyList<FalloutScriptEffectLocalCell> Locals, IReadOnlyList<FalloutInventoryScriptEvent>? Events = null,
     string? Error = null, bool? LeveledItem = null)
 {
+    internal const uint Dropped = 4, Sold = 0x4000, Grabbed = 0x10000, Released = 0x20000;
+
     internal void ValidateShape()
     {
         if (Identity == Guid.Empty || Script.ObjectId == 0 || string.IsNullOrWhiteSpace(Script.OwnerPlugin) ||
             Sha256 is not { Length: 64 } || Sha256.Any(value => !char.IsAsciiHexDigit(value)) ||
             Locals is null || Locals.Any(value => value is null) ||
             Events is { } events && (events.Any(value => value is null || value.Actor.ObjectId == 0 ||
-                string.IsNullOrWhiteSpace(value.Actor.OwnerPlugin) || value.Mask == 0 || (value.Mask & ~395u) != 0) ||
+                string.IsNullOrWhiteSpace(value.Actor.OwnerPlugin) || value.Mask == 0 || (value.Mask & ~(395u | Dropped | Sold | Grabbed | Released)) != 0) ||
                 events.Select(value => value.Actor).Distinct().Count() != events.Count) ||
             Error is not null && string.IsNullOrWhiteSpace(Error))
             throw new InvalidDataException("Inventory script event-list identity or retained cells are invalid.");
@@ -25,7 +27,7 @@ internal sealed record FalloutInventoryScriptState(Guid Identity, FalloutFormKey
 
     internal FalloutInventoryScriptState Admit(FalloutFormKey actor, uint mask)
     {
-        if (mask is not (1u or 2u or 8u or 128u or 256u)) throw new ArgumentOutOfRangeException(nameof(mask));
+        if (mask is not (1u or 2u or 8u or 128u or 256u or Dropped or Sold or Grabbed or Released)) throw new ArgumentOutOfRangeException(nameof(mask));
         var pending = (Events ?? []).ToList();
         var index = pending.FindIndex(value => value.Actor == actor);
         if (index < 0) pending.Add(new(actor, mask));
@@ -59,7 +61,11 @@ internal sealed record FalloutInventoryScriptState(Guid Identity, FalloutFormKey
             throw new NotSupportedException("Inventory script requires its complete compiled identity and source.");
         if (variant.Count != 1)
             throw new NotSupportedException("Stacked inventory script event-list allocation/splitting is not qualified.");
-        if (variant.ScriptState is { } retained) { _ = retained.Resolve(script); return retained; }
+        if (variant.ScriptState is { } retained)
+        {
+            _ = retained.Resolve(script);
+            return retained;
+        }
         return new(Guid.NewGuid(), script.FormKey, Hash(script), new FalloutScriptEffectLocals(script).Capture());
     }
 

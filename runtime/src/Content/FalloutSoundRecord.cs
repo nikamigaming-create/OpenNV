@@ -49,6 +49,7 @@ internal sealed record FalloutSoundRecord(
 
     internal bool HasExactFile => Path.HasExtension(LogicalPath);
     internal bool IsLooping => (Flags & FalloutSoundFlags.Loop) != 0;
+    internal bool HasStereoRadius => (Flags & FalloutSoundFlags.Radius2D) != 0;
     internal bool IsTwoDimensional =>
         (Flags & (FalloutSoundFlags.TwoDimensional | FalloutSoundFlags.MenuSound)) != 0;
     internal float StaticAttenuationDb => StaticAttenuationHundredthsDb / HundredthsPerDb;
@@ -64,9 +65,8 @@ internal sealed record FalloutSoundRecord(
         ValidateAttenuationCurve();
         var minimum = MinimumDistanceGameUnits;
         var maximum = MaximumDistanceGameUnits;
-        if (maximum <= minimum)
-            throw new NotSupportedException(
-                $"SOUN {FormKey} attenuation range is empty or reversed: {minimum}/{maximum}.");
+        // A few sounds name no distance over which they fade: all there up to that distance, and beyond it as faint as they get.
+        if (maximum <= minimum) maximum = MathF.BitIncrement(minimum);
         float gainPercent;
         if (distance <= minimum)
             gainPercent = AttenuationCurve[0];

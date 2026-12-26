@@ -12,6 +12,10 @@ internal sealed record FalloutMineState(FalloutFormKey Projectile, string Source
 {
     internal static FalloutMineState Initial(FalloutMineSource source) => new(source.Projectile.Form, source.Sha256);
 
+    /// <summary>As it is when somebody has just laid it. A charge with a clock begins to count at once.</summary>
+    internal static FalloutMineState Laid(FalloutMineSource source, FalloutFormKey by) => source.Projectile.IsTimedCharge
+        ? Initial(source) with { Phase = FalloutMinePhase.Countdown, RemainingSeconds = source.Projectile.ExplosionAltTriggerTimer, TriggerActor = by } : Initial(source);
+
     internal void Validate()
     {
         if (Projectile.ObjectId is 0 or > FalloutFormKey.ObjectIdMask || string.IsNullOrWhiteSpace(Projectile.OwnerPlugin) ||

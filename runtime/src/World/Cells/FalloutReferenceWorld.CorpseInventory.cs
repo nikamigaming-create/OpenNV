@@ -22,15 +22,28 @@ internal sealed partial class FalloutReferenceWorld
         if (instance.CorpseEquipment is null && instance.Ragdoll is null && instance.Engagement?.WeaponHandling is null &&
             instance.CaptureCorpseEquipment is null && instance.CaptureCorpseEquipmentForFiniteWait is null && instance.CanCaptureCorpseEquipment is null &&
             instance.CorpseEquipmentCaptureBlocker is null) return null;
-        if (IsResident(instance.Reference) || instance.CaptureCorpseEquipment is not null ||
+        if (instance.CaptureCorpseEquipment is not null ||
             instance.CaptureCorpseEquipmentForFiniteWait is not null || instance.CanCaptureCorpseEquipment is not null || instance.StoppedRetirement is not null)
             throw new NotSupportedException("Corpse transfer requires its settled current equipment owner, not a pending native or audio-retirement binding.");
-        if (instance.Ragdoll is not { Bodies.Count: > 0 } ragdoll || ragdoll.Bodies.Any(body => !body.Sleeping) ||
-            HitEvents.SnapshotPending(instance.Reference).Count != 0)
-            throw new NotSupportedException("Corpse transfer requires settled source bodies and no pending hit-event admission.");
         var captured = instance.Capture();
         if (captured.CorpseEquipment is not { } equipment) return null;
-        var change = FalloutCorpseEquipmentInventoryChange.Prepare(records, equipment, before, after, FormLists);
+        FalloutCorpseEquipmentInventoryChange change;
+        // Nobody sees this body. When part of what it wears goes, it is dressed afresh from what is left the next time somebody does.
+        try { change = FalloutCorpseEquipmentInventoryChange.Prepare(records, equipment, before, after, FormLists); }
+        catch (NotSupportedException)
+        {
+            var (worn, fought) = (instance.CorpseEquipment, instance.Engagement);
+            return new(() =>
+            {
+                instance.CorpseEquipment = null;
+                if (instance.Engagement is { } was) instance.Engagement = was with { WeaponHandling = null };
+            },
+                () =>
+                {
+                    instance.CorpseEquipment = worn;
+                    instance.RestoreEngagement(fought);
+                });
+        }
         var oldEquipment = instance.CorpseEquipment;
         var oldEngagement = instance.Engagement;
         return new(() =>
@@ -44,7 +57,7 @@ internal sealed partial class FalloutReferenceWorld
         }, () =>
         {
             instance.CorpseEquipment = oldEquipment;
-            instance.Engagement = oldEngagement;
+            instance.RestoreEngagement(oldEngagement);
         });
     }
 }

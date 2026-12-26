@@ -24,8 +24,12 @@ internal sealed partial class NativeOwnedPipBoyMenu
 
     private void BeginInventoryAction(string action, FalloutCampaignItem selected)
     {
-        _inventoryAction = action; _actionItem = selected.FormKey; _actionVariant = _selectedVariant;
-        _actionRevision = _inventory.Revision; _offset = 0; Refresh();
+        _inventoryAction = action;
+        _actionItem = selected.FormKey;
+        _actionVariant = _selectedVariant;
+        _actionRevision = _inventory.Revision;
+        _offset = 0;
+        Refresh();
     }
 
     private void InventoryActionButton(string name, string label, Action action, bool enabled = true, bool forceVisible = false)
@@ -49,6 +53,7 @@ internal sealed partial class NativeOwnedPipBoyMenu
             () => BeginInventoryAction("repair", SelectedInventoryItem()), canRepair);
         if (selected.RecordType is "WEAP" or "ARMO" or "ALCH" or "INGR")
             InventoryActionButton("IM_HotkeyButton", "Hotkey", () => BeginInventoryAction("hotkey", SelectedInventoryItem()));
+        if (_records.IsStandaloneFallout3) return;
         var instance = _inventory.Instances(selected.FormKey)[_selectedVariant].Extra;
         var canModify = selected.RecordType == "WEAP" && FalloutWeaponModifications.Read(_records, selected.FormKey)
             .Any(modification => (instance.WeaponMods & (1 << modification.Slot)) == 0 &&
@@ -65,7 +70,8 @@ internal sealed partial class NativeOwnedPipBoyMenu
             _inventoryAction = null;
             return false;
         }
-        Hide("IM_EquipButton", "IM_DropButton", "IM_RepairButton", "IM_HotkeyButton", "IM_ModButton");
+        Hide("IM_EquipButton", "IM_DropButton", "IM_RepairButton", "IM_HotkeyButton");
+        if (!_records.IsStandaloneFallout3) Hide("IM_ModButton");
         var rows = new List<(string Label, Action Action, bool Equipped)>();
         var selected = _inventory.Instances(_actionItem)[_actionVariant].Extra;
         var title = _inventoryAction switch
@@ -110,7 +116,7 @@ internal sealed partial class NativeOwnedPipBoyMenu
         }
         else
         {
-            foreach (var slot in new byte[] { 1, 3, 4, 5, 6, 7, 8 })
+            foreach (var slot in _records.IsStandaloneFallout3 ? new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 } : [1, 3, 4, 5, 6, 7, 8])
             {
                 var assigned = _inventory.Hotkey(slot);
                 rows.Add(($"{slot}  {(assigned is null ? "Empty" : NameOf(assigned.Form))}", () =>
@@ -127,13 +133,21 @@ internal sealed partial class NativeOwnedPipBoyMenu
         }
         AddText(NameOf(_actionItem) + "\n" + title, new(470, 440), new(400, 140));
         ListRows(Tile("IM_InventoryList"), "IM_InventoryListTemplate", rows);
-        InventoryActionButton("IM_CancelButton", "Cancel", () => { _inventoryAction = null; _offset = 0; Refresh(); }, forceVisible: true);
+        InventoryActionButton("IM_CancelButton", "Cancel", () =>
+        {
+            _inventoryAction = null;
+            _offset = 0;
+            Refresh();
+        }, forceVisible: true);
         if (rows.Count == 0) AddText("No eligible items", new(470, 590), new(400, 50));
         return true;
     }
 
     private void EndInventoryAction()
     {
-        _inventoryAction = null; _selectedVariant = 0; _offset = 0; Refresh();
+        _inventoryAction = null;
+        _selectedVariant = 0;
+        _offset = 0;
+        Refresh();
     }
 }

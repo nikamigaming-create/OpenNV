@@ -59,9 +59,14 @@ internal static class CompiledScriptContracts
             // Build a synthetic plugin stack with:
             // - GLOB 0x10 (initial 5)
             // - SCPT 0x20 attached to QUST 0x30 (short sVar = slot 1, float fVar = slot 2)
-            var intSlot = new byte[24]; intSlot[0] = 1; intSlot[16] = 1;
-            var floatSlot = new byte[24]; floatSlot[0] = 2; floatSlot[16] = 0;
-            var questData = new byte[2]; questData[0] = 1;
+            var intSlot = new byte[24];
+            intSlot[0] = 1;
+            intSlot[16] = 1;
+            var floatSlot = new byte[24];
+            floatSlot[0] = 2;
+            floatSlot[16] = 0;
+            var questData = new byte[2];
+            questData[0] = 1;
 
             var pluginBytes = Join(
                 Record("TES4", 0, Field("HEDR", new byte[12])),
@@ -187,7 +192,7 @@ internal static class CompiledScriptContracts
         var arrivalEvent = new FalloutPackageEvent(patrolPoint, "XPPA", xppaFields);
         var decodedPatrol = FalloutCompiledScript.Decode(arrivalEvent.Compiled.Span);
         Require(decodedPatrol.Count == 1 && decodedPatrol[0].Kind == FalloutCompiledStatementKind.Command,
-            $"Unexpected FalloutNV.esm:1377d1 statements: {decodedPatrol.Count} (xppaFields={ string.Join(",", xppaFields.Select(f => f.Signature)) }, all={ string.Join(",", patrolRows.Select(f => f.Signature)) })");
+            $"Unexpected FalloutNV.esm:1377d1 statements: {decodedPatrol.Count} (xppaFields={string.Join(",", xppaFields.Select(f => f.Signature))}, all={string.Join(",", patrolRows.Select(f => f.Signature))})");
         var patrolScroRaw = BinaryPrimitives.ReadUInt32LittleEndian(
             xppaFields.First(row => row.Signature == "SCRO").Data.Span);
         var destinationMarker = patrolPoint.Plugin.AdjustFormId(patrolScroRaw);

@@ -23,7 +23,8 @@ internal sealed partial class RuntimeNativePlayerActor
         if (_shadowMeshes.Count == 0)
             _shadowMeshes.AddRange(FindChildren("*", "", true, false).OfType<GeometryInstance3D>()
                 .Select(mesh => (mesh, mesh.CastShadow, mesh.Layers)));
-        _eyeVisible = eyeVisible; _castsWorldShadow = castsWorldShadow;
+        _eyeVisible = eyeVisible;
+        _castsWorldShadow = castsWorldShadow;
         foreach (var (mesh, source, layers) in _shadowMeshes)
         {
             mesh.CastShadow = !castsWorldShadow ? GeometryInstance3D.ShadowCastingSetting.Off :
@@ -32,7 +33,7 @@ internal sealed partial class RuntimeNativePlayerActor
             // ShadowsOnly has no equivalent when shadow casting is disabled.
             // Mask that eye pass without changing authored animation visibility.
             mesh.Layers = !eyeVisible && (!castsWorldShadow || source == GeometryInstance3D.ShadowCastingSetting.Off) ? 0 : layers;
-            if (eyeVisible && _trackedBodyView && _selfExcludedMeshes.Contains(mesh)) mesh.Layers = SelfHeadLayer;
+            if (eyeVisible && layers != 0 && _trackedBodyView && _selfExcludedMeshes.Contains(mesh)) mesh.Layers = SelfHeadLayer;
         }
     }
 
@@ -47,9 +48,14 @@ internal sealed partial class RuntimeNativePlayerActor
         foreach (var part in firstPerson.Actor.Parts)
             if (firstPerson.WristDevice() is not { } device || part.Root != device.Root)
                 foreach (var mesh in part.Root.FindChildren("*", "", true, false).OfType<GeometryInstance3D>())
-                { mesh.Layers = 0; mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; }
-        _trackedBodyView = true; _eyeVisible = null;
-        _xrLeftLeg = new(Skeleton, true); _xrRightLeg = new(Skeleton, false);
+                {
+                    mesh.Layers = 0;
+                    mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                }
+        _trackedBodyView = true;
+        _eyeVisible = null;
+        _xrLeftLeg = new(Skeleton, true);
+        _xrRightLeg = new(Skeleton, false);
         _xrSpine = new(Skeleton);
         SetViewPolicy(true, true);
         UseTrackedWristShadow(firstPerson);

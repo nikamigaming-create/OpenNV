@@ -38,14 +38,18 @@ internal static class OwnedPackageDataProbe
         if (saved.SaveCompatibilityId != content.SaveCompatibilityId || saved.Quests is null || saved.Globals is null ||
             saved.GameTime is null || saved.References is null)
             throw new InvalidDataException("Package priority proof needs a complete checkpoint from the selected owned source graph.");
-        var quests = new FalloutQuestState(records); quests.Restore(saved.Quests);
-        var globals = FalloutGlobalState.Read(records); globals.Restore(saved.Globals);
+        var quests = new FalloutQuestState(records);
+        quests.Restore(saved.Quests);
+        var globals = FalloutGlobalState.Read(records);
+        globals.Restore(saved.Globals);
         var clock = new FalloutGameTime(globals, FalloutGameTimeBindings.Read(records),
             FalloutCalendar.Read(Path.Combine(game, "FalloutNV.exe")));
         clock.Restore(saved.GameTime);
         using var world = new FalloutReferenceWorld(records);
-        world.RestoreEncounterZones(saved.EncounterZones); world.Restore(saved.References);
-        world.RestoreActorOverrides(saved.ActorOverrides); world.RestoreFactionRelations(saved.FactionRelations);
+        world.RestoreEncounterZones(saved.EncounterZones);
+        world.Restore(saved.References);
+        world.RestoreActorOverrides(saved.ActorOverrides);
+        world.RestoreFactionRelations(saved.FactionRelations);
         if (records.GetEffective(reference).Signature != "ACHR")
             throw new InvalidDataException("Owned package priority reference is not a winning ACHR.");
         var actor = world.Get(reference);
@@ -89,8 +93,10 @@ internal static class OwnedPackageDataProbe
         if (!sourceSchedule.IsActive(clock)) throw new InvalidDataException("Owned priority proof lost its authored schedule.");
         var snapshots = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
         using var cold = new FalloutReferenceWorld(records);
-        cold.RestoreEncounterZones(world.CaptureEncounterZones()); cold.Restore(snapshots);
-        cold.RestoreActorOverrides(world.CaptureActorOverrides()); cold.RestoreFactionRelations(world.CaptureFactionRelations());
+        cold.RestoreEncounterZones(world.CaptureEncounterZones());
+        cold.Restore(snapshots);
+        cold.RestoreActorOverrides(world.CaptureActorOverrides());
+        cold.RestoreFactionRelations(world.CaptureFactionRelations());
         var coldProgress = JsonSerializer.Deserialize<FalloutEditorTravelProgress>(JsonSerializer.Serialize(progress))!;
         editorTravel.Validate(cold, reference, coldProgress);
         if (coldProgress.Complete || !cold.Placement(reference).Position.SequenceEqual(world.Placement(reference).Position))
@@ -98,11 +104,15 @@ internal static class OwnedPackageDataProbe
         var events = new List<string>();
         var lifecycle = new FalloutPackageEvents((package, kind) =>
         {
-            package.EventPrograms[kind].RequireEmptyScript(); events.Add(kind);
+            package.EventPrograms[kind].RequireEmptyScript();
+            events.Add(kind);
         });
-        lifecycle.Change(declaration); lifecycle.Complete(); lifecycle.Complete();
+        lifecycle.Change(declaration);
+        lifecycle.Complete();
+        lifecycle.Complete();
         var restored = new FalloutPackageEvents((_, kind) => events.Add(kind));
-        restored.Restore(declaration, true); restored.Complete();
+        restored.Restore(declaration, true);
+        restored.Complete();
         if (!events.SequenceEqual(["POBA", "POEA"]))
             throw new InvalidDataException("Owned package lifecycle or restoration replayed an event.");
         if (headers.Any(row => Hash(row.Record) != row.Hash) ||
@@ -110,21 +120,37 @@ internal static class OwnedPackageDataProbe
             throw new InvalidDataException("Owned package-data audit changed its source or checkpoint bytes.");
         Console.WriteLine(JsonSerializer.Serialize(new
         {
-            schema = "opennv-owned-package-data-audit/v1", content.SaveCompatibilityId,
+            schema = "opennv-owned-package-data-audit/v1",
+            content.SaveCompatibilityId,
             checkpointSha256 = Convert.ToHexString(SHA256.HashData(checkpointBytes)),
             admittedCheckpointSchema = saved.Schema,
             runtimeBuild = typeof(FalloutPackageData).Assembly.ManifestModule.ModuleVersionId,
             packages = headers.Length,
             extents = headers.GroupBy(row => row.Data.SourceExtent).OrderBy(group => group.Key)
-                .Select(group => new { extent = group.Key, count = group.Count(),
+                .Select(group => new
+                {
+                    extent = group.Key,
+                    count = group.Count(),
                     procedures = group.GroupBy(row => row.Data.Procedure).OrderBy(procedure => procedure.Key)
-                        .Select(procedure => new { procedure = procedure.Key, count = procedure.Count() }) }),
-            reference = reference.ToString(), actorBase = actor.Base.ToString(), packageOwner = owner.FormKey.ToString(),
+                        .Select(procedure => new { procedure = procedure.Key, count = procedure.Count() })
+                }),
+            reference = reference.ToString(),
+            actorBase = actor.Base.ToString(),
+            packageOwner = owner.FormKey.ToString(),
             candidates = candidates.Select(package => new { form = package.FormKey.ToString(), winner = package.Plugin.Name, sha256 = Hash(package) }),
-            selected = selected.FormKey.ToString(), selectedSha256 = Hash(selected),
-            header, sourceSchedule, scheduleTime = clock.ScheduleTime(), evaluations,
-            editorDestination = progress, cold = true, eventOnce = true, sourceUnchanged = true,
-            nativeExecution = "unverified by this source-only audit", campaign = false, framesRecorded = false,
+            selected = selected.FormKey.ToString(),
+            selectedSha256 = Hash(selected),
+            header,
+            sourceSchedule,
+            scheduleTime = clock.ScheduleTime(),
+            evaluations,
+            editorDestination = progress,
+            cold = true,
+            eventOnce = true,
+            sourceUnchanged = true,
+            nativeExecution = "unverified by this source-only audit",
+            campaign = false,
+            framesRecorded = false,
         }));
         Console.WriteLine("OPENNV_OWNED_PACKAGE_DATA_PASS winningHeaders=true checkpointPriority=true absentSpecificFlags=true authoredSchedule=true editorDestination=true cold=true eventOnce=true sourceUnchanged=true nativeExecution=false campaign=false framesRecorded=false");
     }

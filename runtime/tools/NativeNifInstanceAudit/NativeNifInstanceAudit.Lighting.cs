@@ -5,6 +5,73 @@ using OpenNV.Runtime.Presentation.Rendering;
 
 public partial class NativeNifInstanceAudit
 {
+    private void ExerciseControlledLights(string root, string campaign, string cellId, string[] references)
+    {
+        if (references.Length == 0) throw new ArgumentException("Select one or more placed light references.");
+        const float units = .0142875f;
+        using var content = RuntimeLiveContentSource.Open(root, campaign,
+            activePlugins: RuntimeLiveContentSource.ResolveVanillaPlugins(root), includeImplicitPlugins: false);
+        using var records = FalloutPluginStack.Load(content.PluginSources);
+        var cell = FalloutCellSceneReader.Read(records, records.RuntimeFormKey(Convert.ToUInt32(cellId, 16)));
+        foreach (var referenceId in references)
+        {
+            var key = records.RuntimeFormKey(Convert.ToUInt32(referenceId, 16));
+            var reference = cell.References.Single(row => row.FormKey == key);
+            var basis = cell.BaseObjects[reference.Base];
+            if (basis.Light is null || basis.ModelPath is not { } model ||
+                !content.TryRead(model, null, out var bytes, out _))
+                throw new InvalidDataException($"Placed light {key} has no mounted model.");
+            var nif = FalloutNifFile.Read(bytes);
+            var prototype = new RuntimeNativeNifPrototype(nif, units, contentSource: content);
+            Node3D? instance = null;
+            try
+            {
+                instance = prototype.InstantiatePlaced(Transform3D.Identity, autoStartManagedLoops: false);
+                instance.SetMeta("opennv_reference_form_key", key.ToString());
+                instance.SetMeta("opennv_source_model", model);
+                instance.SetMeta("opennv_source_form", basis.FormKey.ToString());
+                AddChild(instance);
+                var attachment = RuntimeNativePlacedLightBuilder.ModelAttachment(instance);
+                if (attachment is not NativeNifLightSocket { HasChannel: true })
+                    throw new InvalidDataException($"Light {key} did not bind its controlled point.");
+                var light = RuntimeNativePlacedLightBuilder.Build(reference, basis, Transform3D.Identity, units, 1, 0,
+                    records, sourceModel: instance);
+                attachment.AddChild(light);
+                var player = instance.FindChildren("*", "", true, false).OfType<RuntimeNifControllerPlayer>().Single();
+                var samples = 0;
+                var colours = new HashSet<Color>();
+                var range = light.OmniRange;
+                foreach (var sequence in nif.Blocks.Where(block => block.TypeName == "NiControllerSequence")
+                    .Select(block => nif.ReadControllerSequence(block.Index)))
+                {
+                    foreach (var channel in sequence.ControlledBlocks.Where(link => link.ControllerType == "NiLightColorController"))
+                    {
+                        player.RequestSourceSequence(sequence.Name, 1);
+                        var keys = (FalloutNifPositionData)nif.ReadObject(((FalloutNifPoint3Interpolator)nif.ReadObject(channel.Interpolator)).Data);
+                        foreach (var sample in keys.Keys.Where(frame => frame.Time >= sequence.StartTime &&
+                            (frame.Time < sequence.StopTime || sequence.CycleType == 2 && frame.Time == sequence.StopTime)))
+                        {
+                            player.SeekSourceTime(sample.Time);
+                            var rgb = sample.Value;
+                            var expected = RetailLighting.GodotLightColor(new(Math.Max(0, rgb.X), Math.Max(0, rgb.Y), Math.Max(0, rgb.Z)));
+                            if (!light.LightColor.IsEqualApprox(expected) || light.OmniRange != range)
+                                throw new InvalidDataException($"Placed light {key} diverged at {sequence.Name} {sample.Time}: {light.LightColor} vs {expected}.");
+                            samples++;
+                            colours.Add(light.LightColor);
+                        }
+                    }
+                }
+                if (colours.Count < 2) throw new InvalidDataException("The selected light did not exercise varying colour.");
+                GD.Print($"OPENNV_OWNED_LIGHT_CHANNEL_PASS ref={key} samples={samples} colours={colours.Count} range={range} pixels=unverified");
+            }
+            finally
+            {
+                instance?.Free();
+                prototype.Scene.Root.Free();
+            }
+        }
+    }
+
     private static void ExercisePlacedLights()
     {
         var baseKey = new FalloutFormKey("Synthetic.esm", 0x801);
@@ -19,7 +86,7 @@ public partial class NativeNifInstanceAudit
         })
         {
             var light = RuntimeNativePlacedLightBuilder.Build(reference with { RadiusAdjustmentGameUnits = adjustment },
-                source, placement, 1f / 64, 1, 0, false);
+                source, placement, 1f / 64, 1, 0);
             try
             {
                 if (light.OmniRange != expected || light.Transform != placement || light.LightEnergy != 1.5f ||
@@ -33,10 +100,20 @@ public partial class NativeNifInstanceAudit
             }
             finally { light.Free(); }
         }
+        var fixture = placement.ScaledLocal(Vector3.One * 1.04f);
+        var scaled = RuntimeNativePlacedLightBuilder.Build(reference with { Scale = 1.04f },
+            source, fixture, 1f / 64, 1, 0);
+        try
+        {
+            if (!scaled.IsScaleDisabled() || scaled.Position != placement.Origin ||
+                scaled.OmniRange != 3.125f || scaled.LightEnergy != 1.5f)
+                throw new InvalidOperationException("A scaled lamp changed its emitter's position, reach or intensity.");
+        }
+        finally { scaled.Free(); }
         ExercisePlacedLightModelAttachment(source, reference);
         ExerciseLightFlicker(source, reference);
         ExerciseLightPulse(source, reference);
-        ExercisePointLightOverflow();
+        ExercisePointLightList();
         ExerciseIsolatedModelLifetime();
         GD.Print("OPENNV_PLACED_LIGHT_BINDING_PASS signedAdjustment=true sourceReach=true units=true pixels=unverified");
     }
@@ -49,36 +126,49 @@ public partial class NativeNifInstanceAudit
         tree.Root.AddChild(view);
         try
         {
-            var camera = new Camera3D(); view.AddChild(camera);
+            var camera = new Camera3D();
+            view.AddChild(camera);
             camera.GetWorld3D().Environment = environment;
-            Node3D? model = new Node3D(); view.AddChild(model);
+            Node3D? model = new Node3D();
+            view.AddChild(model);
             model.AddChild(new MeshInstance3D { Mesh = new BoxMesh() });
             var bridge = new NativeIsolatedViewLighting();
-            bridge.Configure(camera, camera, () => model, 1, 1); view.AddChild(bridge);
+            bridge.Configure(camera, camera, () => model, 1, 1);
+            view.AddChild(bridge);
             bridge._Process(0);
             // Free the actually bound model without an intervening lighting tick.
-            var retired = model; model = null; retired.Free();
+            var retired = model;
+            model = null;
+            retired.Free();
             view.AddChild(new MeshInstance3D { Mesh = new BoxMesh() });
             // Also cover a hidden/absent model observed before its later free.
-            model = new Node3D(); view.AddChild(model);
+            model = new Node3D();
+            view.AddChild(model);
             model.AddChild(new MeshInstance3D { Mesh = new BoxMesh() });
             bridge._Process(0);
-            retired = model; model = null; bridge._Process(0); retired.Free();
+            retired = model;
+            model = null;
+            bridge._Process(0);
+            retired.Free();
             view.AddChild(new MeshInstance3D { Mesh = new BoxMesh() });
-            model = new Node3D(); view.AddChild(model);
+            model = new Node3D();
+            view.AddChild(model);
             model.AddChild(new MeshInstance3D { Mesh = new BoxMesh() });
             bridge._Process(0);
             if (bridge.HasMeta("opennv_isolated_lighting_error"))
                 throw new InvalidOperationException("Isolated lighting failed to bind the actual replacement model.");
-            view.RemoveChild(bridge); bridge.Free();
-            retired = model; model = null; retired.Free();
+            view.RemoveChild(bridge);
+            bridge.Free();
+            retired = model;
+            model = null;
+            retired.Free();
             view.AddChild(new MeshInstance3D { Mesh = new BoxMesh() });
             GD.Print("OPENNV_ISOLATED_MODEL_LIFETIME_PASS retiredModel=true nullModel=true replacement=true ownerUnsubscribed=true pixels=unverified");
         }
         finally { view.Free(); }
     }
 
-    private static void ExercisePointLightOverflow()
+    private static void ExercisePointLightList()
     {
         using var shader = new Shader
         {
@@ -88,28 +178,28 @@ public partial class NativeNifInstanceAudit
         using var material = new ShaderMaterial { Shader = shader };
         var lights = Enumerable.Range(0, 9).Select(index =>
             new NativeNifPointLight(new(index, 2, 3), new(.25f, .5f, .75f), index + 1)).ToArray();
-        NativeNifPointLighting.Bind(material, lights, .02f, storeEncoded: true,
-            directional: [new(Vector3.Up, Vector3.One)], isolatedWorld: true);
-        var overflow = material.GetShaderParameter("owned_point_overflow").AsGodotObject() as ImageTexture
-            ?? throw new InvalidOperationException("Ninth source point light lost its overflow texture.");
-        using (var pixels = overflow.GetImage())
+        var list = new NativeNifLightList();
+        if (!list.Write(lights, [new(Vector3.Up, Vector3.One)]) || list.Write(lights, [new(Vector3.Up, Vector3.One)]))
+            throw new InvalidOperationException("Materials are bound anew for every frame, or not for another number of lights.");
+        NativeNifPointLighting.Bind(material, list, .02f, storeEncoded: true, isolatedWorld: true);
+        using (var pixels = ((ImageTexture)material.GetShaderParameter("owned_lights").AsGodotObject()).GetImage())
         {
             if (material.GetShaderParameter("owned_point_count").AsInt32() != lights.Length ||
-                pixels.GetWidth() != 2 || pixels.GetHeight() != 1 ||
-                pixels.GetPixel(0, 0) != new Color(8, 2, 3, 9) ||
-                pixels.GetPixel(1, 0) != new Color(.25f, .5f, .75f, 0) ||
+                pixels.GetWidth() != 2 || pixels.GetHeight() != lights.Length + 1 ||
+                pixels.GetPixel(0, 8) != new Color(8, 2, 3, 9) ||
+                pixels.GetPixel(1, 8) != new Color(.25f, .5f, .75f, 0) ||
+                pixels.GetPixel(0, 9) != new Color(0, 1, 0, 0) ||
                 material.GetShaderParameter("owned_directional_count").AsInt32() != 1 ||
                 !material.GetShaderParameter("owned_isolated_world").AsBool())
-                throw new InvalidOperationException("Point-light overflow payload or isolated-view ownership changed.");
+                throw new InvalidOperationException("The lights of an isolated view are not what its materials read.");
         }
-        NativeNifPointLighting.Bind(material, lights.Take(1).ToArray(), 1);
-        if (material.GetShaderParameter("owned_point_count").AsInt32() != 1 ||
+        NativeNifPointLighting.Bind(material, [], 1);
+        if (material.GetShaderParameter("owned_point_count").AsInt32() != 0 ||
             material.GetShaderParameter("owned_directional_count").AsInt32() != 0 ||
             material.GetShaderParameter("owned_isolated_world").AsBool() ||
-            material.GetShaderParameter("owned_point_overflow").AsGodotObject() is not null ||
-            material.GetShaderParameter("owned_directional_data").AsGodotObject() is not null)
-            throw new InvalidOperationException("Rebinding fewer source lights retained stale overflow or view state.");
-        GD.Print("OPENNV_POINT_LIGHT_OVERFLOW_PASS sourceCount=9 overflowPayload=true rebind=true pixels=unverified");
+            material.GetShaderParameter("owned_lights").AsGodotObject() is not null)
+            throw new InvalidOperationException("Rebinding without lights retained stale ones or view state.");
+        GD.Print("OPENNV_POINT_LIGHT_LIST_PASS sourceCount=9 payload=true rebind=true pixels=unverified");
     }
 
     private static void ExerciseLightFlicker(FalloutBaseObjectDefinition source, FalloutPlacedReference reference)
@@ -120,7 +210,11 @@ public partial class NativeNifInstanceAudit
             if (resolved.AnimationFlags != flags) throw new InvalidOperationException("Source point-light flags were lost.");
         }
         var draws = 0;
-        uint Draw() { draws++; return 0; }
+        uint Draw()
+        {
+            draws++;
+            return 0;
+        }
         var ordinary = new FalloutLightFlicker(8, 8, Draw);
         if (ordinary.PhaseX != 0 || ordinary.PhaseY != 1 || ordinary.PhaseZ != 0)
             throw new InvalidOperationException("New point-light phases differ from the source constructor.");

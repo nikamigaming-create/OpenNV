@@ -135,7 +135,8 @@ internal static partial class FalloutExecutableStringTable
                 if (body[at] != 0xc7 || body[at + 1] is not (0 or 1 or 2)) continue;
                 if (DescriptorType(U32(body, at + 2)) is not { } candidate) continue;
                 if (family is not null) throw new InvalidDataException("INI constructor has ambiguous typed descriptor writes.");
-                family = candidate; virtualAt = at;
+                family = candidate;
+                virtualAt = at;
             }
             if (family is null) return null;
             body = Body(target, 192);
@@ -180,21 +181,33 @@ internal static partial class FalloutExecutableStringTable
             var row = code.AsSpan(at, Math.Min(160, code.Length - at));
             var receiver = U32(row, 2);
             if (!writable(receiver, 12) || literal(U32(row, 16)) is not { Length: > 0 } name) return;
-            var derivedAt = -1; FalloutIniCollection? family = null;
+            var derivedAt = -1;
+            FalloutIniCollection? family = null;
             for (var index = 20; index <= row.Length - 20; ++index)
             {
                 if (row[index] != 0xc7 || row[index + 1] != 0x05 || U32(row, index + 2) != receiver || row[index + 10] != 0xe8) continue;
                 if (DescriptorType(U32(row, index + 6)) is not { } candidate) continue;
-                derivedAt = index; family = candidate; break;
+                derivedAt = index;
+                family = candidate;
+                break;
             }
             if (family is null) return;
             var payload = InlinePayload(at, row.Slice(20, derivedAt - 20), checked(receiver + 4), name);
             var singleton = row[(derivedAt + 15)..];
             var registerAt = derivedAt + 20;
-            uint slot; byte resultRegister;
-            if (singleton[0] == 0xa1) { slot = U32(singleton, 1); resultRegister = 0; }
+            uint slot;
+            byte resultRegister;
+            if (singleton[0] == 0xa1)
+            {
+                slot = U32(singleton, 1);
+                resultRegister = 0;
+            }
             else if (singleton.Length >= 6 && singleton[0] == 0x8b && singleton[1] == 0x15)
-            { slot = U32(singleton, 2); resultRegister = 2; ++registerAt; }
+            {
+                slot = U32(singleton, 2);
+                resultRegister = 2;
+                ++registerAt;
+            }
             else throw Unbound("inline collection singleton");
             if (Factory(Target(at + derivedAt + 10), slot) != family) throw Unbound("inline collection identity");
             Register(row[registerAt..], null, receiver, resultRegister);
@@ -264,7 +277,11 @@ internal static partial class FalloutExecutableStringTable
             var body = Body(target, 192);
             var check = -1;
             for (var at = 0; at <= body.Length - 7; ++at)
-                if (body[at] == 0x83 && body[at + 1] == 0x3d && U32(body, at + 2) == slot && body[at + 6] == 0) { check = at; break; }
+                if (body[at] == 0x83 && body[at + 1] == 0x3d && U32(body, at + 2) == slot && body[at + 6] == 0)
+                {
+                    check = at;
+                    break;
+                }
             if (check < 0 || body.Length - check < 74 || body[check + 7] != 0x75) throw Unbound("collection factory singleton guard");
             var guard = check + 32;
             if (!body.Slice(guard, 2).SequenceEqual(new byte[] { 0x83, 0x7d }) || body[guard + 3] != 0 || body[guard + 4] != 0x74 ||
@@ -346,7 +363,8 @@ internal static partial class FalloutExecutableStringTable
             ? checked((int)(target - codeBase)) : throw Unbound("code target");
         private ReadOnlySpan<byte> Body(uint target, int maximum)
         {
-            var at = Offset(target); var body = code.AsSpan(at, Math.Min(maximum, code.Length - at));
+            var at = Offset(target);
+            var body = code.AsSpan(at, Math.Min(maximum, code.Length - at));
             // These admitted owners have a frame return; never inspect the next
             // function as proof of a registration missing from this one.
             var plain = body.IndexOf(new byte[] { 0x5d, 0xc3 });

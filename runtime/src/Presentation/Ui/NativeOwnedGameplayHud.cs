@@ -48,6 +48,11 @@ internal partial class NativeOwnedGameplayHud : Control
         sourceControls = _lastControls,
         condition = _lastCondition,
         conditionError = _conditionError,
+        status = _lastStatus,
+        statusError = _statusError,
+        experience = _lastExperience,
+        experienceError = _experienceError,
+        statusBoundary = "places-of-foe,stealth,radiation,limbs,hit-marks,armor-icons-and-needs-are-our-own;breath-ring-stands-in-for-its-model",
         conditionBoundary = "ammo-abbreviation-offset,opacity-and-warning-cadence-unverified",
         conditionArrow = _conditionArrows is null ? null : new
         {
@@ -66,12 +71,18 @@ internal partial class NativeOwnedGameplayHud : Control
         Func<GameplayVitals>? vitals = null, Func<NativeHudAmmo?>? ammunition = null, Func<string?>? notice = null,
         FalloutUiComponentStore? scriptUi = null, Func<FalloutPlayerControlState>? controls = null,
         Func<float, OpenNV.Runtime.World.Cells.FalloutCompassFrame>? compass = null,
-        Func<NativeHudCondition?>? condition = null, bool showReticle = true)
+        Func<NativeHudCondition?>? condition = null, bool showReticle = true, Func<NativeHudStatus?>? status = null)
     {
         _compassRecords = records;
-        Name = "HUDMainMenuGameplay"; MouseFilter = MouseFilterEnum.Ignore; ProcessMode = ProcessModeEnum.Always;
+        Name = "HUDMainMenuGameplay";
+        MouseFilter = MouseFilterEnum.Ignore;
+        ProcessMode = ProcessModeEnum.Always;
         _showReticle = showReticle;
-        _target = target; _shown = shown; _vitals = vitals; _ammunition = ammunition; _notice = notice;
+        _target = target;
+        _shown = shown;
+        _vitals = vitals;
+        _ammunition = ammunition;
+        _notice = notice;
         _scriptUi = scriptUi;
         _compassSnapshot = compass;
         _controls = controls ?? (() => FalloutPlayerControlState.AllEnabled);
@@ -80,23 +91,31 @@ internal partial class NativeOwnedGameplayHud : Control
             source.Elements().Where(element => element.Attribute("name") is null).Select(element => new XElement(element)));
         XElement Branch(string name)
         {
-            var tile = new XElement(source.Elements().Single(element => (string?)element.Attribute("name") == name));
-            menu.Add(tile); return tile;
+            var declaration = source.Elements().SingleOrDefault(element => (string?)element.Attribute("name") == name)
+                ?? throw new InvalidDataException($"HUDMainMenu is missing the required {name} branch.");
+            var tile = new XElement(declaration);
+            menu.Add(tile);
+            return tile;
         }
-        _reticle = Branch("ReticleCenter"); _info = Branch("Info");
+        _reticle = Branch("ReticleCenter");
+        _info = Branch("Info");
         XElement Template(string name, XElement parent)
         {
             var tile = new XElement(source.Elements("template").Single(element => (string?)element.Attribute("name") == name).Elements().Single());
-            parent.Add(tile); return tile;
+            parent.Add(tile);
+            return tile;
         }
         var crosshair = Template("template_reticle_center", _reticle);
         _prompt = _info.Elements().Single(element => (string?)element.Attribute("name") == "justify_center_hotrect");
         _name = Template("template_justify_center_text", _info);
         _tiles = new(menu, setting => FalloutGameSettingStrings.Read(records, setting), scriptUi);
         _tiles.Bind(menu, "visible", 1);
-        _tiles.Bind(_reticle, "locus", 1); _tiles.Bind(_info, "locus", 1);
-        _tiles.Bind(crosshair, "x", -32); _tiles.Bind(crosshair, "y", -32);
-        _tiles.Bind(_prompt, "_y", 0); _tiles.Bind(_prompt, "user0", 0);
+        _tiles.Bind(_reticle, "locus", 1);
+        _tiles.Bind(_info, "locus", 1);
+        _tiles.Bind(crosshair, "x", -32);
+        _tiles.Bind(crosshair, "y", -32);
+        _tiles.Bind(_prompt, "_y", 0);
+        _tiles.Bind(_prompt, "user0", 0);
         _tiles.BindText(_prompt, "_PCButtonText", activateKey);
         _tiles.Bind(_name, "y", 45);
         _tiles.Bind(_info, "visible", 0);
@@ -107,28 +126,42 @@ internal partial class NativeOwnedGameplayHud : Control
             if (ammunition is not null)
             {
                 _ammo = Template("template_justify_right_text", _ap);
-                _tiles.Bind(_ammo, "x", 315); _tiles.Bind(_ammo, "y", 80);
-                _tiles.Bind(_ammo, "visible", 0); _tiles.Bind(_ammo, "alpha", 255);
+                _tiles.Bind(_ammo, "x", 315);
+                _tiles.Bind(_ammo, "y", 80);
+                _tiles.Bind(_ammo, "visible", 0);
+                _tiles.Bind(_ammo, "alpha", 255);
             }
         }
+        // The FO3 HUD has a condition meter without New Vegas' arrow overlay.
+        // Honor an installed HUD which supplies the overlay on either engine.
+        var wantsArrows = !records.IsStandaloneFallout3 ||
+            source.Elements().Any(element => (string?)element.Attribute("name") == "CNDArrows");
         InitializeMeterDetails(records, Template, condition,
-            condition is not null && _ap is not null ? Branch("CNDArrows") : null);
+            condition is not null && _ap is not null && wantsArrows ? Branch("CNDArrows") : null);
         if (notice is not null)
         {
             _warning = Template("template_justify_center_text", menu);
-            _tiles.Bind(_warning, "visible", 0); _tiles.Bind(_warning, "alpha", 255); _tiles.Bind(_warning, "y", 55);
+            _tiles.Bind(_warning, "visible", 0);
+            _tiles.Bind(_warning, "alpha", 255);
+            _tiles.Bind(_warning, "y", 55);
         }
         if (compass is not null && _hp is not null) InitializeCompass(source, _hp);
+        InitializeStatus(records, menu, Branch, Template, status);
+        InitializeNewVegasStatus(source, Branch);
+        InitializeBreath(source);
         (XElement Branch, XElement Meter) Meter(string branchName, string labelSetting, bool right)
         {
             var branch = Branch(branchName);
             _tiles.Bind(branch, "locus", 1);
             var label = Template("template_justify_right_text", branch);
-            _tiles.Bind(label, "visible", 1); _tiles.Bind(label, "alpha", 255);
-            _tiles.Bind(label, "x", right ? 315 : 53); _tiles.Bind(label, "y", 8);
+            _tiles.Bind(label, "visible", 1);
+            _tiles.Bind(label, "alpha", 255);
+            _tiles.Bind(label, "x", right ? 315 : 53);
+            _tiles.Bind(label, "y", 8);
             _tiles.Text[label] = FalloutGameSettingStrings.Read(records, labelSetting);
             var meter = Template("template_meter", branch);
-            _tiles.Bind(meter, "_OriginalX", right ? 326 : 20); _tiles.Bind(meter, "y", 41);
+            _tiles.Bind(meter, "_OriginalX", right ? 326 : 20);
+            _tiles.Bind(meter, "y", 41);
             _tiles.Bind(meter, "brightness", 175);
             BindMeter(meter, 1, right, 0);
             return (branch, meter);
@@ -144,13 +177,18 @@ internal partial class NativeOwnedGameplayHud : Control
     {
         var pixels = GetViewportRect().Size;
         var scale = pixels.Y / 960;
-        Scale = Vector2.One * scale; Size = _tiles.Screen = pixels / scale; _tiles.ResolutionConverter = 1 / scale;
-        _tiles.Bind(_reticle, "x", Size.X / 2); _tiles.Bind(_reticle, "y", Size.Y / 2);
-        _tiles.Bind(_info, "x", Size.X / 2); _tiles.Bind(_info, "y", Size.Y / 2 + 72);
+        Scale = Vector2.One * scale;
+        Size = _tiles.Screen = pixels / scale;
+        _tiles.ResolutionConverter = 1 / scale;
+        _tiles.Bind(_reticle, "x", Size.X / 2);
+        _tiles.Bind(_reticle, "y", Size.Y / 2);
+        _tiles.Bind(_info, "x", Size.X / 2);
+        _tiles.Bind(_info, "y", Size.Y / 2 + 72);
         if (_warning is not null) _tiles.Bind(_warning, "x", Size.X / 2);
         if (_hp is not null && _ap is not null)
         {
             LayoutMeterBranches(pixels);
+            LayoutStatus();
         }
         _tiles.ValidateDrawing();
         QueueRedraw();
@@ -165,6 +203,9 @@ internal partial class NativeOwnedGameplayHud : Control
             UpdateCompass();
             AdvanceCompassBlink((float)delta);
             UpdateCondition();
+            UpdateStatus((float)delta);
+            UpdateBreath();
+            UpdateExperience();
             var controls = _controls();
             if (controls != _lastControls)
             {
@@ -186,19 +227,24 @@ internal partial class NativeOwnedGameplayHud : Control
             var ammo = _ammunition?.Invoke();
             if (_ammo is not null && ammo != _lastAmmo)
             {
-                _lastAmmo = ammo; _tiles.Bind(_ammo, "visible", ammo is null ? 0 : 1);
-                _tiles.Text[_ammo] = ammo is null ? "" : $"{ammo.Loaded}/{ammo.Reserve}"; QueueRedraw();
+                _lastAmmo = ammo;
+                _tiles.Bind(_ammo, "visible", ammo is null ? 0 : 1);
+                _tiles.Text[_ammo] = ammo is null ? "" : $"{ammo.Loaded}/{ammo.Reserve}";
+                QueueRedraw();
             }
             var notice = _notice?.Invoke();
             if (_warning is not null && notice != _lastNotice)
             {
-                _lastNotice = notice; _tiles.Bind(_warning, "visible", notice is null ? 0 : 1);
-                _tiles.Text[_warning] = notice ?? ""; QueueRedraw();
+                _lastNotice = notice;
+                _tiles.Bind(_warning, "visible", notice is null ? 0 : 1);
+                _tiles.Text[_warning] = notice ?? "";
+                QueueRedraw();
             }
             var vitals = _vitals?.Invoke();
             if (vitals is not null && vitals != _lastVitals)
             {
-                vitals.Validate(); _lastVitals = vitals;
+                vitals.Validate();
+                _lastVitals = vitals;
                 BindMeter(_hpMeter!, vitals.ExactHitPoints / vitals.MaximumHitPoints, false, vitals.HitPoints > 0 ? 1 : 0);
                 BindMeter(_apMeter!, vitals.ExactActionPoints / vitals.MaximumActionPoints, true, 0);
                 QueueRedraw();
@@ -215,7 +261,11 @@ internal partial class NativeOwnedGameplayHud : Control
             _tiles.ValidateDrawing();
             QueueRedraw();
         }
-        catch (Exception error) { Error = error.Message; GD.PushError($"OPENNV_GAMEPLAY_HUD_FAIL {error.Message}"); }
+        catch (Exception error)
+        {
+            Error = error.Message;
+            GD.PushError($"OPENNV_GAMEPLAY_HUD_FAIL {error.Message}");
+        }
     }
 
     private NativeHudTarget? ReadTarget()
@@ -239,7 +289,15 @@ internal partial class NativeOwnedGameplayHud : Control
     public override void _Draw()
     {
         if (Error is not null) return;
-        try { _tiles.Draw(this); }
-        catch (Exception error) { Error = error.Message; GD.PushError($"OPENNV_GAMEPLAY_HUD_FAIL {error.Message}"); }
+        try
+        {
+            _tiles.Draw(this, DrawsUpright);
+            DrawBreath();
+        }
+        catch (Exception error)
+        {
+            Error = error.Message;
+            GD.PushError($"OPENNV_GAMEPLAY_HUD_FAIL {error.Message}");
+        }
     }
 }

@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Security.Cryptography;
 
 namespace OpenNV.Runtime.Content;
 
@@ -9,6 +8,8 @@ internal sealed record FalloutIngestibleEffect(int Index, FalloutFormKey Form, s
 {
     internal uint EffectiveDuration => (Flags & 0x80) == 0 ? Duration : 0;
     internal int DeclaredActorValue { get; init; }
+    /// <summary>The value that this works on. Some kinds of effect have one of their own, whatever is written beside them.</summary>
+    internal int Value => Archetype switch { 11 => 48, 12 => 49, 13 => 50, 24 => 47, 36 => 51, _ => ActorValue };
 }
 internal sealed record FalloutIngestible(FalloutFormKey Form, string Hash, byte Flags,
     FalloutFormKey? Script, FalloutFormKey? Withdrawal, float AddictionChance,
@@ -35,6 +36,10 @@ internal sealed record FalloutIngestible(FalloutFormKey Form, string Hash, byte 
             record.Signature == "INGR" ? null : record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(header[16..])), ReadEffects(records, record, fields));
     }
 
+    /// <summary>Reads what can be taken, received or be hit with, whichever of them it is.</summary>
+    internal static FalloutIngestible ReadAny(FalloutPluginStack records, FalloutFormKey form) => records.GetEffective(form).Signature switch
+    { "SPEL" => ReadActorEffect(records, form), "ENCH" => ReadWeaponEnchantment(records, form), _ => Read(records, form) };
+
     // Actor effects and consumables share EFID/EFIT/MGEF declarations, but
     // actor effects do not carry ALCH skill scaling or consume an inventory item.
     internal static FalloutIngestible ReadActorEffect(FalloutPluginStack records, FalloutFormKey form)
@@ -46,8 +51,9 @@ internal sealed record FalloutIngestible(FalloutFormKey Form, string Hash, byte 
         if (declarations.Length != 1 || declarations[0].Data.Length != 16)
             throw new InvalidDataException("Actor effect needs one 16-byte SPIT declaration.");
         var header = declarations[0].Data.Span;
-        if (BinaryPrimitives.ReadUInt32LittleEndian(header) != 0 || header[12] != 0)
-            throw new NotSupportedException("Actor effect type or flags require their spell lifecycle owner.");
+        // What somebody receives works the same for a spell, an illness, a power or a poison; the flags are about aiming it at others.
+        if (BinaryPrimitives.ReadUInt32LittleEndian(header) is not (<= 5 or 10))
+            throw new NotSupportedException("Actor effect is of a type that no game has.");
         var effects = ReadEffects(records, record, fields);
         if (effects.Count == 0) throw new InvalidDataException("Actor effect has no source effects.");
         return new(form, HashOf(record), 0, null, null, 0, null, effects);
@@ -78,7 +84,11 @@ internal sealed record FalloutIngestible(FalloutFormKey Form, string Hash, byte 
         {
             if (fields[index].Signature != "EFID") continue;
             if (fields[index].Data.Length != 4) throw new InvalidDataException("Ingestible EFID extent is invalid.");
-            var effect = records.GetEffective(record.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(fields[index].Data.Span)));
+            var named = record.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(fields[index].Data.Span));
+            // Numbers below 0x800 are the program's own. Every chem still names one there that no file has, works on no value (-1) and
+            // was once the craving, which the chem's own withdrawal has since taken over. It does nothing.
+            if (named.ObjectId < 0x800 && !records.TryGetEffective(named, out _)) continue;
+            var effect = records.GetEffective(named);
             if (effect.Signature != "MGEF") throw new InvalidDataException("Ingestible effect is not MGEF.");
             var end = index + 1;
             while (end < fields.Length && fields[end].Signature != "EFID") end++;
@@ -110,5 +120,5 @@ internal sealed record FalloutIngestible(FalloutFormKey Form, string Hash, byte 
         return effects;
     }
 
-    private static string HashOf(FalloutPluginRecord record) => Convert.ToHexString(SHA256.HashData(record.ReadData()));
+    private static string HashOf(FalloutPluginRecord record) => record.ReadDataHash();
 }

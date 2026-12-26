@@ -11,7 +11,10 @@ internal static class ClassicMovementProbe
         Directory.CreateDirectory(temporary);
         try
         {
-            void Require(bool condition, string reason) { if (!condition) throw new InvalidOperationException(reason); }
+            void Require(bool condition, string reason)
+            {
+                if (!condition) throw new InvalidOperationException(reason);
+            }
             void Reject(Action action, string reason)
             {
                 try { action(); } catch (InvalidDataException) { return; }
@@ -23,7 +26,9 @@ internal static class ClassicMovementProbe
                     Require(ClassicHexGrid.Distance(tile, neighbor) == 1, "Hex direction crosses an edge incorrectly.");
                     Require(ClassicHexGrid.Neighbor(neighbor, (ClassicHexGrid.Rotation(tile, neighbor) + 3) % 6) == tile, "Opposite hex directions do not return to origin.");
                 }
-            var start = 20100; var first = ClassicHexGrid.Neighbor(start, 0); var second = ClassicHexGrid.Neighbor(first, 0);
+            var start = 20100;
+            var first = ClassicHexGrid.Neighbor(start, 0);
+            var second = ClassicHexGrid.Neighbor(first, 0);
             Require(ClassicHexGrid.Path(start, second, new HashSet<int> { start, first, second }).SequenceEqual(new[] { first, second }), "Straight path differs from the only legal corridor.");
             Require(ClassicHexGrid.Path(start, second, new HashSet<int> { start, second }).Length == 0, "Path crosses a missing intermediate tile.");
 
@@ -40,24 +45,30 @@ internal static class ClassicMovementProbe
                     .Where(row => row.Path.Length >= 4).OrderBy(row => row.Path.Length).ThenBy(row => row.Tile).First();
                 Require(player.RequestMove(reachable.Tile), "Owned player could not enter a legal path.");
                 var clock = new ClassicPlayerAnimation(path => source.Read(path).Bytes, premade.Character.Female);
-                var rotations = new HashSet<int>(); var before = origin;
+                var rotations = new HashSet<int>();
+                var before = origin;
                 for (var frame = 0; player.Moving && frame < 2000; frame++)
                 {
-                    clock.Tick(player, 0.01); rotations.Add(player.Rotation);
+                    clock.Tick(player, 0.01);
+                    rotations.Add(player.Rotation);
                     Require(player.Walkable.Contains(player.Tile), "Player entered an authored blocker.");
                     if (before != player.Tile) Require(ClassicHexGrid.Distance(before, player.Tile) == 1, "Source animation skipped an intermediate hex.");
                     before = player.Tile;
                 }
                 Require(!player.Moving && player.Tile == reachable.Tile && player.StepFraction == 0 && player.CompletedSteps == reachable.Path.Length,
                     "Player failed to finish the source path and stop exactly at its destination.");
-                var save = Path.Combine(temporary, premade.Id + ".json"); player.Save(save);
+                var save = Path.Combine(temporary, premade.Id + ".json");
+                player.Save(save);
                 var restored = ClassicPlayerSession.Restore(source, save);
                 Require(JsonSerializer.Serialize(restored.Choice) == JsonSerializer.Serialize(choice) && restored.Tile == player.Tile &&
                     restored.Rotation == player.Rotation && restored.CompletedSteps == player.CompletedSteps && restored.HitPoints == player.HitPoints,
                     "Cold restoration changed character or player state.");
-                Require(restored.RequestMove(origin), "Return path was lost after cold load."); clock = new(path => source.Read(path).Bytes, premade.Character.Female);
-                clock.Tick(restored, 0.1); Require(restored.Moving && restored.StepFraction > 0, "Source walk clock did not advance fractional motion.");
-                var stop = restored.NextTile; restored.Stop();
+                Require(restored.RequestMove(origin), "Return path was lost after cold load.");
+                clock = new(path => source.Read(path).Bytes, premade.Character.Female);
+                clock.Tick(restored, 0.1);
+                Require(restored.Moving && restored.StepFraction > 0, "Source walk clock did not advance fractional motion.");
+                var stop = restored.NextTile;
+                restored.Stop();
                 for (var frame = 0; restored.Moving && frame < 100; frame++) clock.Tick(restored, 0.01);
                 Require(!restored.Moving && restored.Tile == stop, "Stop teleported the player or walked past the next hex.");
                 var state = JsonSerializer.Deserialize<ClassicPlayerSave>(File.ReadAllBytes(save))!;
@@ -66,10 +77,19 @@ internal static class ClassicMovementProbe
                 File.WriteAllBytes(save, JsonSerializer.SerializeToUtf8Bytes(state with { Campaign = "fallout-2" }));
                 Reject(() => ClassicPlayerSession.Restore(source, save), "Fallout 2 state was admitted to Fallout 1.");
                 var bytes = source.Read(premade.GcdPath).Bytes;
-                Console.WriteLine(JsonSerializer.Serialize(new { premade.Character.Name, premade.Character.Female,
-                    start = origin, destination = player.Tile, steps = player.CompletedSteps, rotations = rotations.Order().ToArray(),
-                    stats = player.Stats, savedGcdStats = Enumerable.Range(8, 4).Select(index => System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(index * 4))).ToArray(),
-                    coldRestore = true, stopAtNextHex = true }));
+                Console.WriteLine(JsonSerializer.Serialize(new
+                {
+                    premade.Character.Name,
+                    premade.Character.Female,
+                    start = origin,
+                    destination = player.Tile,
+                    steps = player.CompletedSteps,
+                    rotations = rotations.Order().ToArray(),
+                    stats = player.Stats,
+                    savedGcdStats = Enumerable.Range(8, 4).Select(index => System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(index * 4))).ToArray(),
+                    coldRestore = true,
+                    stopAtNextHex = true
+                }));
             }
             foreach (var path in new[] { "iface", "numbers", "hlgrn", "sattkbup", "chaup", "chadn", "invbutup", "invbutdn", "pipup", "pipdn", "mapup", "mapdn", "optiup", "optidn" })
                 _ = Fallout1NativeFrmReader.ReadFirstFrame(source.Read("art/intrface/" + path + ".frm").Bytes);

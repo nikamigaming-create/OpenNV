@@ -78,7 +78,9 @@ internal static partial class FalloutExecutableStringTable
         {
             if (code[at] != 0xb9 || code[at + 5] != 0xe8 ||
                 !settings.TryGetValue(U32(code, at + 1), out var setting) || setting != "sCardCountText") continue;
-            var icons = new List<string>(); var sounds = new List<string>(); var durations = new List<float>();
+            var icons = new List<string>();
+            var sounds = new List<string>();
+            var durations = new List<float>();
             for (var next = at + 10; next + 6 <= Math.Min(code.Length, at + 144); ++next)
             {
                 if (code[next] == 0xd9 && code[next + 1] == 0x05)

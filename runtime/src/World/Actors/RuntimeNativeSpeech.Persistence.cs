@@ -18,8 +18,8 @@ internal partial class RuntimeNativeSpeech
     internal Func<FalloutSpeechCompletionReceipt, bool>? CanResumeSourceCompletion { get; set; }
     internal Action<FalloutSpeechCompletionReceipt>? ResumeSourceCompletion { get; set; }
     private bool NativeVoicesSettled => _deferredRequests.Count == 0 && _npcDialogueParticipants.Count == 0 &&
-        _radioConversations.Values.All(radio => !radio.Active) &&
-        _channels.Values.All(voice => voice.Info is null && !voice.Player.Playing && voice.PackageCompleted is null &&
+        _radioConversations.Values.All(radio => !radio.Active || radio.Transient) &&
+        _channels.Values.All(voice => voice.Radio is { Transient: true } || voice.Info is null && !voice.Player.Playing && voice.PackageCompleted is null &&
             voice.ResponseCompleted is null && voice.NpcExchange is null && voice.Radio is null && voice.PackageEvent is null);
     internal bool CanCaptureFinishedFailure => NativeVoicesSettled && _emptyCompletions.HasCapturableFinishedFailure &&
         Error == _emptyCompletions.Error;
@@ -40,7 +40,7 @@ internal partial class RuntimeNativeSpeech
             _completedPackages, _requestedPackageEventTopics, _completedPackageEventTopics, _disabledCommands, _lastDisabledParticipant,
             CanCaptureFinishedFailure ? null : _emptyCompletions.CaptureHistory(),
             CanCaptureFinishedFailure ? _emptyCompletions.CaptureFinishedFailure() : null, _lastCompletedFailure,
-            _radioConversations.Where(pair => !pair.Value.Active).OrderBy(pair => pair.Key.ToString(), StringComparer.Ordinal)
+            _radioConversations.Where(pair => !pair.Value.Active && !pair.Value.Broadcast).OrderBy(pair => pair.Key.ToString(), StringComparer.Ordinal)
                 .Select(pair => pair.Value.CaptureFinishedState()).ToArray());
     }
 
@@ -118,10 +118,14 @@ internal partial class RuntimeNativeSpeech
             _radioConversations.Add(radio.Station.Reference, conversation);
         }
         foreach (var voice in snapshot.Voices) _restoredVoiceHistory.Add(voice.Speaker, voice);
-        _completedCommands = snapshot.CompletedCommands; _completedPackages = snapshot.CompletedPackages;
-        _requestedPackageEventTopics = snapshot.RequestedPackageEventTopics; _completedPackageEventTopics = snapshot.CompletedPackageEventTopics;
-        _disabledCommands = snapshot.DisabledCommands; _lastDisabledParticipant = snapshot.LastDisabledParticipant;
-        _lastCompletedFailure = snapshot.LastCompletedFailure; Error = snapshot.Failure?.Error;
+        _completedCommands = snapshot.CompletedCommands;
+        _completedPackages = snapshot.CompletedPackages;
+        _requestedPackageEventTopics = snapshot.RequestedPackageEventTopics;
+        _completedPackageEventTopics = snapshot.CompletedPackageEventTopics;
+        _disabledCommands = snapshot.DisabledCommands;
+        _lastDisabledParticipant = snapshot.LastDisabledParticipant;
+        _lastCompletedFailure = snapshot.LastCompletedFailure;
+        Error = snapshot.Failure?.Error;
     }
 
     private void ResumeFinishedSource()
@@ -134,9 +138,11 @@ internal partial class RuntimeNativeSpeech
             {
                 // Audio/results are already committed. Only the completion
                 // counter and its settled notification follow the source suffix.
-                Error = null; _lastCompletedFailure = failure;
+                Error = null;
+                _lastCompletedFailure = failure;
                 var voice = Channel(receipt.Speaker);
-                ++voice.CompletedCommands; ++_completedCommands;
+                ++voice.CompletedCommands;
+                ++_completedCommands;
                 InfoCompleted?.Invoke(receipt.Info!.Value);
             });
         }

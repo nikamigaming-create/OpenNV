@@ -6,6 +6,7 @@ using OpenNV.Runtime.Diagnostics.Parity;
 using OpenNV.Runtime.Gameplay.Bots;
 using OpenNV.Runtime.World.Actors;
 using OpenNV.Runtime.World.Cells;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime;
 
@@ -189,17 +190,18 @@ public partial class RuntimeCoordinator
                 var points = combat.CorpseAimPoints.ToArray();
                 if (points.Length == 0) throw new NotSupportedException("Corpse has no live physical pose for aiming.");
                 aim = points[0];
-                using var query = PhysicsRayQueryParameters3D.Create(activationOrigin, aim, player.CollisionMask | player.CollisionLayer);
+                using var query = NativeRays.Between(activationOrigin, aim, player.CollisionMask | player.CollisionLayer);
                 query.CollideWithAreas = true;
                 query.HitBackFaces = false;
-                query.Exclude = new Godot.Collections.Array<Rid>(player.CombatCollisionRids);
+                query.Exclude = NativeHold.Keep(new Godot.Collections.Array<Rid>(player.CombatCollisionRids));
                 foreach (var point in points)
                 {
                     query.To = point;
                     using var hit = player.GetWorld3D().DirectSpaceState.IntersectRay(query);
                     if (!hit.TryGetValue("collider", out var value) || value.AsGodotObject() is not Node contact ||
                         _nativeReferenceEvents?.AimedReference(contact)?.FormKey != key) continue;
-                    aim = point; break;
+                    aim = point;
+                    break;
                 }
             }
             else if (node is RuntimeNativeNpc actor)

@@ -5,7 +5,8 @@ public partial class NativeLocomotionAudit
 {
     private async Task CheckAirborneContact()
     {
-        var scene = new Node3D(); AddChild(scene);
+        var scene = new Node3D();
+        AddChild(scene);
         LandingBox(scene, new(0, -.5f, 0), new(10, 1, 10));
         LandingBox(scene, new(1, 2, 0), new(.2f, 6, 4));
         var body = CorridorBody(scene, new(0, 2, 0));
@@ -45,7 +46,8 @@ public partial class NativeLocomotionAudit
                 throw new InvalidOperationException("Airborne query retained work after its native owner moved.");
             body.GlobalPosition = new(0, .1f, 0);
             await SettleCorridorBody(body);
-            var grounded = body.GlobalTransform; var blocked = false;
+            var grounded = body.GlobalTransform;
+            var blocked = false;
             try
             {
                 foreach (var ignored in NativeCapsuleNavigation.GroundDeparture(body, Vector3.Right * 3.6f,

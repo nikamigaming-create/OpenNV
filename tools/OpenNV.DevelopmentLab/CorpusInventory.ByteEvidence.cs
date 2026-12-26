@@ -23,10 +23,17 @@ internal sealed class CorpusByteEvidenceCache : IDisposable
 
     internal object State => new
     {
-        fileHashReads = _fileReads, fileLeaseHits = _leaseHits, memberByteReads = _memberReads, memberDigestHits = _memberHits,
-        fileEvictions = _fileEvictions, memberEvictions = _memberEvictions, liveFileLeases = _leases.Count,
-        retainedMemberDigests = _members.Count, baselineFiles = _baseline.Count,
-        maximumFileLeases = MaximumFileLeases, maximumMemberDigests = MaximumMemberDigests,
+        fileHashReads = _fileReads,
+        fileLeaseHits = _leaseHits,
+        memberByteReads = _memberReads,
+        memberDigestHits = _memberHits,
+        fileEvictions = _fileEvictions,
+        memberEvictions = _memberEvictions,
+        liveFileLeases = _leases.Count,
+        retainedMemberDigests = _members.Count,
+        baselineFiles = _baseline.Count,
+        maximumFileLeases = MaximumFileLeases,
+        maximumMemberDigests = MaximumMemberDigests,
         fileEvictionPolicy = "smallest-complete-source-byte-cost-oldest-on-ties",
         sourceBuffersRetained = 0,
         boundary = "Bounded read leases and digest reuse; one finite baseline per encountered original source file. An evicted lease rehashes before reuse. Each selection independently resolves its winner. No selection, byte-read failure or unknown decode/runtime lane is removed by eviction."
@@ -39,7 +46,8 @@ internal sealed class CorpusByteEvidenceCache : IDisposable
         if (_leases.TryGetValue(path, out var cached))
         {
             ValidateMetadata(cached.Value.Evidence);
-            _leaseOrder.Remove(cached); _leaseOrder.AddLast(cached);
+            _leaseOrder.Remove(cached);
+            _leaseOrder.AddLast(cached);
             // Windows FileShare.Read denies both writes and deletion for this lease.
             // On other platforms verify bytes again rather than relying on share flags.
             if (!OperatingSystem.IsWindows()) VerifyBaseline(HashFile(path, cached.Value.Stream));
@@ -61,11 +69,18 @@ internal sealed class CorpusByteEvidenceCache : IDisposable
                 var cheapest = _leaseOrder.First ?? throw new InvalidOperationException("Corpus file lease order is empty.");
                 for (var candidate = cheapest.Next; candidate is not null; candidate = candidate.Next)
                     if (candidate.Value.Evidence.Bytes < cheapest.Value.Evidence.Bytes) cheapest = candidate;
-                _leaseOrder.Remove(cheapest); _leases.Remove(cheapest.Value.Path); cheapest.Value.Stream.Dispose(); ++_fileEvictions;
+                _leaseOrder.Remove(cheapest);
+                _leases.Remove(cheapest.Value.Path);
+                cheapest.Value.Stream.Dispose();
+                ++_fileEvictions;
             }
             return evidence;
         }
-        catch { stream.Dispose(); throw; }
+        catch
+        {
+            stream.Dispose();
+            throw;
+        }
     }
 
     internal MemberEvidence Archive(string file, string logicalPath, long offset, int storedBytes, bool compressed, Func<byte[]> read)
@@ -78,7 +93,9 @@ internal sealed class CorpusByteEvidenceCache : IDisposable
         var key = new MemberKey(original.Sha256, logicalPath, offset, storedBytes, compressed);
         if (_members.TryGetValue(key, out var cached))
         {
-            _memberOrder.Remove(cached); _memberOrder.AddLast(cached); ++_memberHits;
+            _memberOrder.Remove(cached);
+            _memberOrder.AddLast(cached);
+            ++_memberHits;
             return cached.Value.Evidence with { ReadKind = "reused-exact-original-member-evidence" };
         }
         var payload = read();
@@ -92,7 +109,9 @@ internal sealed class CorpusByteEvidenceCache : IDisposable
         while (_members.Count > MaximumMemberDigests)
         {
             var oldest = _memberOrder.First ?? throw new InvalidOperationException("Corpus member digest order is empty.");
-            _memberOrder.RemoveFirst(); _members.Remove(oldest.Value.Key); ++_memberEvictions;
+            _memberOrder.RemoveFirst();
+            _members.Remove(oldest.Value.Key);
+            ++_memberEvictions;
         }
         return evidence;
     }
@@ -108,7 +127,8 @@ internal sealed class CorpusByteEvidenceCache : IDisposable
             throw new InvalidDataException("Owned source did not retain its complete byte extent during the audit: " + path);
         var evidence = new FileEvidence(path, bytes, before.LastWriteTimeUtc.Ticks,
             new DateTimeOffset(before.LastWriteTimeUtc).ToUnixTimeMilliseconds(), hash, "complete-original-file-read");
-        ValidateMetadata(evidence); ++_fileReads;
+        ValidateMetadata(evidence);
+        ++_fileReads;
         return evidence;
     }
 
@@ -131,6 +151,10 @@ internal sealed class CorpusByteEvidenceCache : IDisposable
         if (_disposed) return;
         _disposed = true;
         foreach (var lease in _leaseOrder) lease.Stream.Dispose();
-        _leases.Clear(); _leaseOrder.Clear(); _members.Clear(); _memberOrder.Clear(); _baseline.Clear();
+        _leases.Clear();
+        _leaseOrder.Clear();
+        _members.Clear();
+        _memberOrder.Clear();
+        _baseline.Clear();
     }
 }

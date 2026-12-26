@@ -10,8 +10,9 @@ internal sealed record FalloutLevelUpRules(FalloutLevelUpSkillRate SkillRate, in
     internal static FalloutLevelUpRules Read(FalloutPluginStack records, FalloutLevelUpSkillRate rate)
     {
         var rules = new FalloutLevelUpRules(rate,
-            unchecked((int)FalloutGameSettingIntegers.Read(records, "iMaxCharacterLevel")),
-            unchecked((int)FalloutGameSettingIntegers.Read(records, "iLevelsPerPerk")),
+            FalloutPlayerLevelCap.Read(records),
+            // Fallout 3 has no such setting: every level brings a perk.
+            records.IsStandaloneFallout3 ? 1 : unchecked((int)FalloutGameSettingIntegers.Read(records, "iLevelsPerPerk")),
             unchecked((int)FalloutGameSettingIntegers.Read(records, "iSkillPointsTagSkillMult")),
             rate == FalloutLevelUpSkillRate.RestoredSkillPointBase ?
                 unchecked((int)FalloutGameSettingIntegers.Read(records, "iLevelUpSkillPointsBase")) : 0);
@@ -90,7 +91,10 @@ internal sealed class FalloutPlayerAdvancement
     internal void RequestEligibility()
     {
         RequireHealthy();
-        try { if (Due()) _pending = true; }
+        try
+        {
+            if (Due()) _pending = true;
+        }
         catch (Exception error) { throw Retain(error); }
     }
 
@@ -100,9 +104,14 @@ internal sealed class FalloutPlayerAdvancement
         if (previous < 0 || current < 0 || current != _binding.Experience())
             throw new InvalidDataException("Level-up XP notification differs from the authoritative player value.");
         if (current <= previous) return;
-        try { if (Due()) _pending = true; }
+        try
+        {
+            if (Due()) _pending = true;
+        }
         catch (Exception error) { throw Retain(error); }
     }
+
+    internal bool Waits => _pending && Menu is null && _openingLevel is null;
 
     internal bool TryOpen(bool inCharacterGeneration)
     {
@@ -137,7 +146,11 @@ internal sealed class FalloutPlayerAdvancement
     {
         RequireHealthy();
         if (Menu is not { Completed: false }) return false;
-        try { _binding.Present(Menu); return true; }
+        try
+        {
+            _binding.Present(Menu);
+            return true;
+        }
         catch (Exception error) { throw Retain(error); }
     }
 
@@ -182,7 +195,11 @@ internal sealed class FalloutPlayerAdvancement
     {
         if (Error is not null) throw new InvalidOperationException("Player advancement retains a consumed failure: " + Error);
     }
-    private Exception Retain(Exception error) { _error ??= error.Message; return error; }
+    private Exception Retain(Exception error)
+    {
+        _error ??= error.Message;
+        return error;
+    }
 
     internal FalloutPlayerAdvancementSnapshot Capture() => new(SnapshotSchema, _source, _generation, _pending,
         _binding.Level(), _binding.Experience(), _openingLevel, Menu?.Capture(), _error);

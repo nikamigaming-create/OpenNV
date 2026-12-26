@@ -35,38 +35,93 @@ internal partial class RuntimeNativeNpc
     internal void ConfigureFaceAnimation(FalloutPluginStack records)
     {
         if (_blink is not null) throw new InvalidOperationException("Face animation is already configured.");
-        if (!_faceTargets.ContainsKey("BlinkLeft") && !_faceTargets.ContainsKey("BlinkRight")) return;
-        if (!_faceTargets.ContainsKey("BlinkLeft") || !_faceTargets.ContainsKey("BlinkRight"))
-            throw new NotSupportedException("Bilateral blinking requires both source eyelid morphs.");
+        if (!_faceTargets.ContainsKey("BlinkLeft") || !_faceTargets.ContainsKey("BlinkRight")) return;
         _blink = new(FalloutFaceBlinkSettings.Read(records), _aiRandom.NextUnitFloat);
     }
 
-    private void AdvanceFaceAnimation(double delta)
+    internal bool HasSpeechShapes => _faceTargets.ContainsKey("Aah") && _faceTargets.ContainsKey("Oh");
+    internal void AnimateSpeechEnvelope(Presentation.Speech.SpeechShape shape)
     {
+        if (shape == default)
+        {
+            ClearSpeechFace();
+            return;
+        }
+        void Set(string name, float value)
+        {
+            if (_faceTargets.ContainsKey(name)) _speechFaceWeights[name] = value;
+        }
+        Set("Aah", .45f * shape.Open);
+        Set("Oh", .36f * shape.Round);
+        Set("Ee", .27f * shape.Wide);
+        Set("FV", .48f * shape.Friction);
+        PublishFace();
+    }
+
+    /// <summary>Whether this face can take every one of these shapes.</summary>
+    internal bool HasFaceShapes(IEnumerable<string> names) => names.All(_faceTargets.ContainsKey);
+
+    /// <summary>Sets the mouth to exactly these shapes.</summary>
+    internal void ShapeMouth(ReadOnlySpan<(string Shape, float Weight)> shapes)
+    {
+        _speechFaceWeights.Clear();
+        foreach (var (shape, weight) in shapes) _speechFaceWeights[shape] = weight;
+        PublishFace();
+    }
+
+    private const float ExpressionChangePerSecond = 1.6f;
+    private readonly Dictionary<string, (float Shown, float Wanted)> _expression = new(StringComparer.Ordinal);
+
+    /// <summary>What the face shows beside what it says. It changes from one expression to the next over a moment.</summary>
+    internal void Express(IReadOnlyDictionary<string, float> expression)
+    {
+        foreach (var shape in _expression.Keys.ToArray()) _expression[shape] = _expression[shape] with { Wanted = 0 };
+        foreach (var (shape, weight) in expression)
+            if (_faceTargets.ContainsKey(shape)) _expression[shape] = _expression.GetValueOrDefault(shape) with { Wanted = weight };
+    }
+
+    private void AdvanceExpression(double delta)
+    {
+        var step = (float)delta * ExpressionChangePerSecond;
+        foreach (var (shape, (shown, wanted)) in _expression)
+            if (shown != wanted) _expression[shape] = (Mathf.MoveToward(shown, wanted, step), wanted);
+    }
+
+    internal void AdvanceFaceAnimation(double delta)
+    {
+        AdvanceExpression(delta);
         var lookDown = Skeleton.NamedMorphWeights.Where(value => value.Name == "LookDown")
             .Select(value => value.Weight).DefaultIfEmpty(0).Max();
         _blink?.Advance(delta, lookDown);
         PublishFace();
     }
 
+    // What the face is to look like, and which of its shapes the bones ask for. Both are kept only to be filled again for every frame.
+    private readonly Dictionary<string, float> _wantedFace = new(StringComparer.Ordinal), _boneFace = new(StringComparer.Ordinal);
+
     private void PublishFace()
     {
-        var values = new Dictionary<string, float>(_speechFaceWeights, StringComparer.Ordinal);
-        if (_blink is not null) { values["BlinkLeft"] = _blink.Weight; values["BlinkRight"] = _blink.Weight; }
+        _wantedFace.Clear();
+        _boneFace.Clear();
+        // Whatever was shown before and is not asked for any more goes back.
+        foreach (var name in _faceWeights.Keys) _wantedFace[name] = 0;
+        foreach (var (name, (shown, _)) in _expression) _wantedFace[name] = shown;
+        foreach (var (name, weight) in _speechFaceWeights) _wantedFace[name] = weight;
+        if (_blink is not null) _wantedFace["BlinkLeft"] = _wantedFace["BlinkRight"] = _blink.Weight;
         // Native FaceGen copies the procedural channel group, then applies
         // nonzero authored animation channels at their full selected weight.
-        foreach (var group in Skeleton.NamedMorphWeights.Where(value => value.Weight != 0 && _faceTargets.ContainsKey(value.Name))
-            .GroupBy(value => value.Name, StringComparer.Ordinal))
+        foreach (var (_, name, weight) in Skeleton.NamedMorphWeights)
         {
-            var weights = group.Select(value => value.Weight).Distinct().ToArray();
-            if (weights.Length != 1) throw new NotSupportedException($"Face target {group.Key} has competing source morph owners.");
-            values[group.Key] = weights[0];
+            if (weight == 0 || !_faceTargets.ContainsKey(name)) continue;
+            if (!_boneFace.TryAdd(name, weight) && _boneFace[name] != weight)
+                throw new NotSupportedException($"Face target {name} has competing source morph owners.");
+            _wantedFace[name] = weight;
         }
-        foreach (var name in _faceWeights.Keys.Concat(values.Keys).Distinct(StringComparer.Ordinal).ToArray())
+        foreach (var (name, weight) in _wantedFace)
         {
-            var weight = values.GetValueOrDefault(name);
             if (!float.IsFinite(weight)) throw new InvalidDataException("Face publication contains a non-finite weight.");
-            foreach (var (mesh, target) in _faceTargets[name]) mesh.SetBlendShapeValue(target, weight);
+            if (_faceWeights.TryGetValue(name, out var shown) && shown == weight) continue;
+            foreach (var (mesh, target) in _faceTargets.GetValueOrDefault(name) ?? []) mesh.SetBlendShapeValue(target, weight);
             _faceWeights[name] = weight;
         }
     }
@@ -93,10 +148,18 @@ internal partial class RuntimeNativeNpc
         return result;
     }
 
+    private bool _mouthless;
     internal void ValidateSpeechFace(FaceGenLipConfiguration configuration)
     {
+        // A closed helmet has no mouth to move, and its wearer still speaks.
+        if (_mouthless) return;
         foreach (var name in configuration.MorphTargetNames.OfType<string>().Distinct(StringComparer.Ordinal))
-            if (!_faceTargets.ContainsKey(name)) throw new NotSupportedException($"Source speaker {Appearance.Reference} has no owned TRI target {name}.");
+            if (!_faceTargets.ContainsKey(name))
+            {
+                _mouthless = true;
+                GD.Print($"OPENNV_SPEECH_FACE_ABSENT speaker={Appearance.Reference} target={name}");
+                return;
+            }
     }
 
     internal void ApplySpeechFace(FaceGenLipConfiguration configuration, IReadOnlyList<float> values)

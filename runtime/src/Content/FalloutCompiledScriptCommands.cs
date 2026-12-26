@@ -1177,6 +1177,32 @@ internal static class FalloutCompiledScriptCommands
         "JumpLandRight",
     ];
 
+    private static readonly Lazy<Dictionary<string, FalloutCompiledCommandMetadata>> Named = new(() =>
+    {
+        var named = new Dictionary<string, FalloutCompiledCommandMetadata>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in ScriptCommands) if (row.Name.Length != 0) named.TryAdd(row.Name, row);
+        foreach (var row in ScriptCommands) if (row.ShortName.Length != 0) named.TryAdd(row.ShortName, row);
+        return named;
+    });
+
+    /// <summary>The full name of a command that a script may write by its short one, as in CIOS for CastImmediateOnSelf.</summary>
+    internal static string FullName(string command)
+    {
+        var dot = command.LastIndexOf('.') + 1;
+        return Named.Value.TryGetValue(command[dot..], out var row) && !row.Name.Equals(command[dot..], StringComparison.OrdinalIgnoreCase) ? command[..dot] + row.Name : command;
+    }
+
+    /// <summary>Whether the original refuses a command that nobody in the world is told to carry out.</summary>
+    internal static bool NeedsReference(string operation) => Named.Value.TryGetValue(operation, out var row) && row.RequiresReference;
+
+    /// <summary>Whether a word, with or without a name before its dot, is one of the game's commands or questions.</summary>
+    internal static bool IsCommand(string name) => Named.Value.ContainsKey(name[(name.LastIndexOf('.') + 1)..]);
+
+    /// <summary>What a command is given. The game's compiler passes over whatever stands on the line after the last argument the command takes.</summary>
+    internal static IReadOnlyList<string> Taken(string command, IReadOnlyList<string> arguments) =>
+        Named.Value.TryGetValue(command[(command.LastIndexOf('.') + 1)..], out var row) && !row.IsNonDefaultMessage && !row.IsLiteralMessage &&
+        !arguments.Any(argument => argument.Length != 0 && argument[0] != '"' && !char.IsAsciiLetterOrDigit(argument[0]) && argument[0] is not ('_' or '.' or '$')) && arguments.Count > row.ParameterSignature.Length ? [.. arguments.Take(row.ParameterSignature.Length)] : arguments;
+
     public static bool TryGetBlock(ushort blockId, out FalloutCompiledBlockMetadata metadata)
     {
         if (blockId < Blocks.Length)

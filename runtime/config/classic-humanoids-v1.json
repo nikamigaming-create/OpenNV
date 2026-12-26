@@ -1,191 +1,239 @@
 {
   "Schema": "opennv-classic-humanoids/v1",
   "Bindings": [
-    {
-      "ArtBases": [
-        "hmjmps",
-        "nmvalt"
-      ],
-      "Female": false,
-      "Outfit": "VaultSuit101",
-      "FaceDonor": 1213830,
-      "Palette": [
-        {
-          "TexturePattern": "^textures/armor/vaultsuit/outfit101[fm]\\.dds$",
-          "Color": "183f78",
-          "BlueClothOnly": true,
-          "Brightness": 0.68
-        }
-      ],
-      "Remaining": "vault number, fitted silhouette, individual NPC face"
-    },
-    {
-      "ArtBases": [
-        "hfjmps",
-        "nfvalt"
-      ],
-      "Female": true,
-      "Outfit": "VaultSuit101",
-      "FaceDonor": 678372,
-      "Palette": [
-        {
-          "TexturePattern": "^textures/armor/vaultsuit/outfit101[fm]\\.dds$",
-          "Color": "183f78",
-          "BlueClothOnly": true,
-          "Brightness": 0.68
-        }
-      ],
-      "Remaining": "vault number, fitted silhouette, individual NPC face"
-    },
-    {
-      "ArtBases": [
-        "hmwarr",
-        "nmwarr"
-      ],
-      "Female": false,
-      "Outfit": "NVDLC02DeadHorseStalker",
-      "FaceDonor": 1310331,
-      "HairColor": "070705",
-      "ShoulderWidth": 1.2,
-      "WaistWidth": 0.94,
-      "Remaining": "classic tribal garment, hair, complexion, individual NPC face"
-    },
-    {
-      "ArtBases": [
-        "hfprim",
-        "nfprim"
-      ],
-      "Female": true,
-      "Outfit": "NVDLC02DeadHorseStalker",
-      "FaceDonor": 1042588,
-      "HairColor": "241b14",
-      "Remaining": "classic tribal garment, hair, complexion, individual NPC face"
-    },
-    {
-      "ArtBases": [
-        "hmlthr",
-        "nmlthr"
-      ],
-      "Female": false,
-      "Outfit": "ArmorLeather",
-      "FaceDonor": 1346087,
-      "Remaining": "source armor shape and palette; individual NPC face; held weapon/action bindings"
-    },
-    {
-      "ArtBases": [
-        "hflthr"
-      ],
-      "Female": true,
-      "Outfit": "ArmorLeather",
-      "FaceDonor": 678372,
-      "Remaining": "source armor shape and palette; individual NPC face; held weapon/action bindings"
-    },
-    {
-      "ArtBases": [
-        "hmmetl"
-      ],
-      "Female": false,
-      "Outfit": "ArmorMetal",
-      "FaceDonor": 1346087,
-      "Remaining": "source armor shape and palette; individual NPC face; held weapon/action bindings"
-    },
-    {
-      "ArtBases": [
-        "hfmetl"
-      ],
-      "Female": true,
-      "Outfit": "ArmorMetal",
-      "FaceDonor": 678372,
-      "Remaining": "source armor shape and palette; individual NPC face; held weapon/action bindings"
-    },
-    {
-      "ArtBases": [
-        "hmcmbt"
-      ],
-      "Female": false,
-      "Outfit": "ArmorCombat",
-      "FaceDonor": 1346087,
-      "Remaining": "source armor shape and palette; individual NPC face; held weapon/action bindings"
-    },
-    {
-      "ArtBases": [
-        "hfcmbt"
-      ],
-      "Female": true,
-      "Outfit": "ArmorCombat",
-      "FaceDonor": 678372,
-      "Remaining": "source armor shape and palette; individual NPC face; held weapon/action bindings"
-    }
+    {"ArtBases": ["hmjmps", "nmvalt"], "Female": false, "Outfit": "VaultSuit101", "FaceDonor": 1213830, "Palette": [{"TexturePattern": "^textures/armor/vaultsuit/outfit101[fm]\\.dds$", "Color": "183f78", "BlueClothOnly": true, "Brightness": 0.68}], "Remaining": "fitted silhouette, individual NPC face", "VaryResidents": true},
+    {"ArtBases": ["hfjmps", "nfvalt"], "Female": true, "Outfit": "VaultSuit101", "FaceDonor": 678372, "Palette": [{"TexturePattern": "^textures/armor/vaultsuit/outfit101[fm]\\.dds$", "Color": "183f78", "BlueClothOnly": true, "Brightness": 0.68}], "Remaining": "fitted silhouette, individual NPC face", "VaryResidents": true},
+    {"ArtBases": ["hmwalk"], "Female": false, "Outfit": "VaultSuitWorn", "FaceDonor": 513061, "Remaining": "only seen from behind, at the end of the first game"},
+    {"ArtBases": ["hfwalk"], "Female": true, "Outfit": "VaultSuitWornHers", "FaceDonor": 704021, "Remaining": "only seen from behind, at the end of the first game"},
+    {"ArtBases": ["nmover"], "Female": false, "Outfit": "VaultSuit101", "FaceDonor": 1213830, "HairColor": "aba493", "Idle": "idleanims/dynamicidle_chairsit.kf", "Station": "cell_operator", "Remaining": "individual face, chair pose and fit"},
+    {"ArtBases": ["hmbjmp"], "Female": false, "Outfit": "VaultSuit101", "FaceDonor": 1310331, "HairColor": "16120b", "Remaining": "individual face and jumpsuit fit", "Races": ["AfricanAmerican"], "VaryResidents": true},
+    {"ArtBases": ["nfvred"], "Female": true, "Outfit": "VaultSuit101", "FaceDonor": 678372, "HairColor": "982414", "Remaining": "individual face and hair shape"},
+    {"ArtBases": ["hmwarr", "nmwarr"], "Female": false, "Outfit": "ArroyoSpearman", "FaceDonor": 1310331, "HairColor": "070705", "ShoulderWidth": 1.2, "WaistWidth": 0.94, "Remaining": "hair and complexion", "VaryResidents": true, "Outfits": ["ArroyoSpearman", "ArroyoHunter", "ArroyoFisher", "ArroyoGuard", "ArroyoGatherer"]},
+    {"ArtBases": ["hfprim", "nfprim"], "Female": true, "Outfit": "ArroyoWeaver", "FaceDonor": 1042588, "HairColor": "241b14", "Remaining": "hair and complexion", "VaryResidents": true, "Outfits": ["ArroyoWeaver", "ArroyoTanner", "ArroyoHerbwoman", "ArroyoDigger"]},
+    {"ArtBases": ["hmlthr", "nmlthr"], "Female": false, "Outfit": "ArmorLeather", "FaceDonor": 1346087, "Remaining": "source armor shape and palette; individual NPC face; held weapon/action bindings", "VaryResidents": true, "Outfits": ["ArmorLeather", "ArmorLeatherReinforced"]},
+    {"ArtBases": ["hflthr"], "Female": true, "Outfit": "ArmorLeather", "FaceDonor": 678372, "Remaining": "source armor shape and palette; individual NPC face; held weapon/action bindings", "VaryResidents": true, "Outfits": ["ArmorLeather", "ArmorLeatherReinforced"]},
+    {"ArtBases": ["hmmetl"], "Female": false, "Outfit": "ArmorMetal", "FaceDonor": 1346087, "Remaining": "source armor shape and palette; individual NPC face; held weapon/action bindings", "VaryResidents": true, "Outfits": ["ArmorMetal", "ArmorMetalReinforced"]},
+    {"ArtBases": ["hfmetl", "nfmetl"], "Female": true, "Outfit": "ArmorMetal", "FaceDonor": 678372, "Remaining": "source armor shape and palette; individual NPC face; held weapon/action bindings", "VaryResidents": true, "Outfits": ["ArmorMetal", "ArmorMetalReinforced"]},
+    {"ArtBases": ["hmcmbt"], "Female": false, "Outfit": "ArmorCombat", "FaceDonor": 1346087, "Remaining": "source armor shape and palette; individual NPC face; held weapon/action bindings", "VaryResidents": true, "Outfits": ["ArmorCombat", "ArmorCombatReinforced"]},
+    {"ArtBases": ["hfcmbt"], "Female": true, "Outfit": "ArmorCombat", "FaceDonor": 678372, "Remaining": "source armor shape and palette; individual NPC face; held weapon/action bindings", "VaryResidents": true, "Outfits": ["ArmorCombat", "ArmorCombatReinforced"]},
+    {"ArtBases": ["napowr"], "Female": false, "Outfit": "ArmorPowerBrotherhoodOfSteelT51B", "Helmet": "ArmorPowerT51bHelmet", "FaceDonor": 1346087, "Remaining": "armor silhouette, helmet markings, individual identity"},
+    {"ArtBases": ["nabrwn"], "Female": false, "Outfit": "OutfitBoSScribe", "FaceDonor": 1213830, "Palette": [{"TexturePattern": "^textures/armor/bosscribe/outfit[fm][0-9]*\\.dds$", "Color": "753f36", "Brightness": 0.79}], "Remaining": "robe details, hood and individual identity", "VaryResidents": true},
+    {"ArtBases": ["nablue"], "Female": false, "Outfit": "OutfitBoSScribe", "FaceDonor": 1346087, "Palette": [{"TexturePattern": "^textures/armor/bosscribe/outfit[fm][0-9]*\\.dds$", "Color": "2a4c72", "Brightness": 0.79}], "Remaining": "robe details, hood and individual identity", "VaryResidents": true},
+    {"ArtBases": ["hmmaxx", "nmmaxx"], "Female": false, "Outfit": "OutfitKings", "FaceDonor": 1346087, "HairColor": "33251a", "ShoulderWidth": 1.08, "WaistWidth": 0.95, "Remaining": "source garments, palette, hair and individual identity", "VaryResidents": true},
+    {"ArtBases": ["hfmaxx", "nfmaxx"], "Female": true, "Outfit": "OutfitKings", "FaceDonor": 678372, "HairColor": "1a1412", "Remaining": "source garments, palette, hair and individual identity", "VaryResidents": true},
+    {"ArtBases": ["hmbmet"], "Female": false, "Outfit": "ArmorMetal", "FaceDonor": 1310331, "HairColor": "17130d", "Remaining": "source garments, palette, hair and individual identity", "Races": ["AfricanAmerican"], "Outfits": ["ArmorMetal", "ArmorMetalReinforced"], "VaryResidents": true},
+    {"ArtBases": ["nmpeas"], "Female": false, "Outfit": "OutfitWasteland01", "FaceDonor": 1213830, "HairColor": "5d4b39", "Remaining": "source garments, palette, hair and individual identity", "VaryResidents": true, "Outfits": ["OutfitWasteland01", "OutfitRepublican01", "OutfitWasteland02", "OutfitRepublican04", "OutfitWastelandMerchant01"]},
+    {"ArtBases": ["nmbpea"], "Female": false, "Outfit": "OutfitWasteland01", "FaceDonor": 1310331, "HairColor": "1d140b", "Remaining": "source garments, palette, hair and individual identity", "Races": ["AfricanAmerican"], "Outfits": ["OutfitWasteland01", "OutfitRepublican03", "OutfitWasteland02", "OutfitRepublican02"], "VaryResidents": true},
+    {"ArtBases": ["nfpeas"], "Female": true, "Outfit": "OutfitWasteland01", "FaceDonor": 1042588, "HairColor": "593724", "Remaining": "source garments, palette, hair and individual identity", "VaryResidents": true, "Outfits": ["OutfitWasteland01", "OutfitRepublican02", "OutfitPrewarSpringDirty", "OutfitRepublican04", "OutfitWasteland02"]},
+    {"ArtBases": ["nmbrlp"], "Female": false, "Outfit": "OutfitWasteland03", "FaceDonor": 1310331, "HairColor": "251709", "ShoulderWidth": 0.94, "WaistWidth": 0.95, "Remaining": "source garments, palette, hair and individual identity", "VaryResidents": true, "Outfits": ["OutfitWasteland02", "OutfitRepublican01", "OutfitWasteland03", "OutfitRepublican03", "OutfitWastelandMerchant01", "OutfitWasteland01", "OutfitRepublican02", "OutfitPrewarCasualwearDirty", "OutfitRepublican04", "OutfitPrewarCasualwear2Dirty"]},
+    {"ArtBases": ["nfbrlp"], "Female": true, "Outfit": "OutfitWasteland03", "FaceDonor": 678372, "HairColor": "ad8147", "Remaining": "source garments, palette, hair and individual identity", "VaryResidents": true, "Outfits": ["OutfitWasteland02", "OutfitRepublican02", "OutfitWasteland03", "OutfitPrewarSpringDirty", "OutfitRepublican01", "OutfitWasteland01", "OutfitRepublican04", "OutfitPrewarSpring2Dirty", "OutfitRepublican03", "OutfitWastelandMerchant01"]},
+    {"ArtBases": ["nmlosr"], "Female": false, "Outfit": "OutfitWasteland02", "FaceDonor": 1213830, "HairColor": "775738", "ShoulderWidth": 0.89, "WaistWidth": 0.91, "Remaining": "source garments, palette, hair and individual identity", "Outfits": ["OutfitWasteland03", "OutfitRepublican03", "OutfitWastelandMerchant01", "OutfitWasteland01", "OutfitRepublican02", "OutfitPrewarCasualwearDirty", "OutfitRepublican04", "OutfitPrewarCasualwear2Dirty", "OutfitWasteland02", "OutfitRepublican01"], "VaryResidents": true},
+    {"ArtBases": ["nmgrch"], "Female": false, "Outfit": "OutfitWastelandMerchant01", "FaceDonor": 1346087, "HairColor": "963326", "Scale": 0.84, "Build": {"Head": 1.2, "Hands": 1.18, "Feet": 1.14, "Arms": 0.82, "Legs": 0.74, "Girth": 1.16}, "ShoulderWidth": 1.06, "WaistWidth": 1.15, "Remaining": "source garments, palette, hair and individual identity", "Outfits": ["OutfitWastelandMerchant01", "OutfitRepublican02", "OutfitWasteland03", "OutfitPrewarCasualwearDirty"], "VaryResidents": true},
+    {"ArtBases": ["nmbsnp"], "Female": false, "Outfit": "OutfitPrewarCasualwearDirty", "FaceDonor": 1213830, "HairColor": "41322c", "Remaining": "source garments, palette, hair and individual identity", "Outfits": ["OutfitPrewarCasualwearDirty", "OutfitRepublican04", "OutfitWasteland03", "OutfitPrewarCasualwear2Dirty", "OutfitRepublican01"], "VaryResidents": true},
+    {"ArtBases": ["nftrmp"], "Female": true, "Outfit": "OutfitPrewarSpringDirty", "FaceDonor": 1042588, "HairColor": "482719", "Remaining": "source garments, palette, hair and individual identity", "VaryResidents": true, "Outfits": ["OutfitPrewarSpringDirty", "OutfitPrewarSpring2Dirty", "OutfitWasteland02", "OutfitRepublican02"]},
+    {"ArtBases": ["mamstr"], "Female": false, "Outfit": "VaultSuit101", "FaceDonor": 1310336, "Scale": 1.3, "Palette": [{"TexturePattern": "^textures/armor/vaultsuit/outfit101[fm]\\.dds$", "Color": "3b1a16", "BlueClothOnly": false, "Brightness": 0.42}], "Build": {"Head": 1.1, "Girth": 1.15}, "Station": "=meshes/clutter/consoles/genericconsolpanel01.nif@0,0,1.25,90,0.95,0,0 + meshes/clutter/consoles/mainframesmall01.nif@-1.9,0,0.9,60,0.8,0,0 + meshes/clutter/consoles/mainframesmall01.nif@1.9,0,0.9,-60,0.8,0,0 + meshes/clutter/questitems/vault87gutsbag02.nif@0.5,-0.05,-0.15,20,1.0,0,0 + meshes/clutter/questitems/vault87gutsbag02.nif@-0.5,-0.05,-0.15,140,1.02,0,0 + meshes/clutter/questitems/vault87gutsbag02.nif@0,-0.1,0.5,250,1.08,0,0 + meshes/clutter/questitems/vault87gutsbag02.nif@0.05,-0.25,-0.5,80,0.95,0,0 + meshes/clutter/questitems/vault87gutsbag02.nif@0.42,0.6,0.02,160,0.88,0,0 + meshes/clutter/questitems/vault87gutsbag02.nif@-0.42,0.63,0.05,310,0.88,0,0 + meshes/clutter/questitems/vault87gutsbag02.nif@0.02,0.52,-0.36,35,0.92,0,0 + meshes/clutter/questitems/vault87gutsbag02.nif@0.9,-0.35,0.35,310,1,0,0 + meshes/clutter/questitems/vault87gutsbag02.nif@-0.9,-0.35,0.35,200,1,0,0 + meshes/clutter/supermutantcamp/gorepile01.nif@0.3,1.4,-0.05,30,0.5,0,0 + meshes/clutter/supermutantcamp/gorepile03.nif@-0.3,1.4,0,200,0.5,0,0 + meshes/clutter/supermutantcamp/gorepile04.nif@0,1.25,0.35,120,0.8,0,0 + meshes/clutter/supermutantcamp/gorepile03.nif@0.75,0.05,-0.95,60,1,0,0 + meshes/clutter/supermutantcamp/gorepile01.nif@-0.75,0.05,-0.95,300,1,0,0 + meshes/clutter/supermutantcamp/gorepile04.nif@0,0.05,-1.2,10,1,0,0 + meshes/creatures/centaur/centaur.nif@1.05,-0.1,-0.1,-65,0.8,0,0 + meshes/creatures/centaur/nv_centaur_evolved.nif@-1.05,-0.1,-0.1,65,0.8,0,0", "Remaining": "the eye on its stalk"},
+    {"ArtBases": ["maboss"], "Female": false, "Outfit": "ArmorPowerRemnants", "FaceDonor": 1346087, "Scale": 1.66, "Build": {"Head": 0.76, "Hands": 1.3, "Feet": 1.1, "Arms": 1.12, "Legs": 0.92, "Girth": 1.24}, "ShoulderWidth": 1.24, "WaistWidth": 1.14, "Remaining": "the gun and the blade built into his arms", "Helmet": "ArmorPowerRemnantsHelmet"},
+    {"ArtBases": ["hanpwr"], "Female": false, "Outfit": "Mark1PowerArmor", "FaceDonor": 1346087, "Remaining": "source garments, palette, hair and individual identity", "Helmet": "Mark1PowerHelmet"},
+    {"ArtBases": ["hapowr"], "Female": false, "Outfit": "ArmorPowerBrotherhoodOfSteelT51B", "FaceDonor": 1346087, "Remaining": "source garments, palette, hair and individual identity", "Helmet": "ArmorPowerT51bHelmet"},
+    {"ArtBases": ["nmlabb"], "Female": false, "Outfit": "OutfitFollowersDoctor", "FaceDonor": 1310331, "Remaining": "source garments, palette, hair and individual identity", "VaryResidents": true},
+    {"ArtBases": ["nmcopp"], "Female": false, "Outfit": "ArmorVault34Security", "FaceDonor": 1346087, "Remaining": "source garments, palette, hair and individual identity", "Helmet": "HatPoliceAdult", "VaryResidents": true},
+    {"ArtBases": ["nmdocc"], "Female": false, "Outfit": "OutfitWastelandDoctor01", "FaceDonor": 1213830, "Remaining": "source garments, palette, hair and individual identity", "VaryResidents": true, "Outfits": ["OutfitWastelandDoctor01", "OutfitWastelandDoctor02"]},
+    {"ArtBases": ["narobe"], "Female": false, "Outfit": "OutfitBoSScribe", "FaceDonor": 1213830, "Remaining": "source garments, palette, hair and individual identity", "VaryResidents": true},
+    {"ArtBases": ["harobe"], "Female": false, "Outfit": "OutfitBoSScribe", "FaceDonor": 1346087, "Remaining": "source garments, palette, hair and individual identity", "VaryResidents": true, "Palette": [{"TexturePattern": "^textures/armor/bosscribe/outfit[fm][0-9]*\\.dds$", "Color": "43264a", "Brightness": 0.5}]},
+    {"ArtBases": ["nawhit"], "Female": false, "Outfit": "OutfitBoSScribe", "FaceDonor": 1213830, "Remaining": "source garments, palette, hair and individual identity", "VaryResidents": true, "Palette": [{"TexturePattern": "^textures/armor/bosscribe/outfit[fm][0-9]*\\.dds$", "Color": "3f3c38", "Brightness": 1.0}]},
+    {"ArtBases": ["nmasia"], "Female": false, "Outfit": "OutfitWasteland02", "FaceDonor": 1346087, "Remaining": "source garments, palette, hair and individual identity", "VaryResidents": true, "Races": ["Asian"], "Outfits": ["OutfitWasteland02", "OutfitRepublican01", "OutfitWasteland03", "OutfitRepublican03", "OutfitWastelandMerchant01", "OutfitWasteland01", "OutfitRepublican02", "OutfitPrewarCasualwearDirty", "OutfitRepublican04", "OutfitPrewarCasualwear2Dirty"]},
+    {"ArtBases": ["nfasia"], "Female": true, "Outfit": "OutfitWasteland02", "FaceDonor": 678372, "Remaining": "source garments, palette, hair and individual identity", "VaryResidents": true, "Races": ["Asian"], "Outfits": ["OutfitWasteland02", "OutfitRepublican02", "OutfitWasteland03", "OutfitPrewarSpringDirty", "OutfitRepublican01", "OutfitWasteland01", "OutfitRepublican04", "OutfitPrewarSpring2Dirty", "OutfitRepublican03", "OutfitWastelandMerchant01"]},
+    {"ArtBases": ["nmmexi"], "Female": false, "Outfit": "OutfitMerc02", "FaceDonor": 1310331, "Remaining": "source garments, palette, hair and individual identity", "VaryResidents": true, "Races": ["Hispanic"], "Outfits": ["OutfitMerc02", "OutfitWasteland03", "OutfitRepublican03", "OutfitMerc01", "OutfitWasteland02"]},
+    {"ArtBases": ["nmgang"], "Female": false, "Outfit": "OutfitWasteland03", "FaceDonor": 1346087, "Remaining": "source garments, palette, hair and individual identity", "VaryResidents": true, "Outfits": ["OutfitWasteland03", "OutfitMerc05", "OutfitMerc03", "OutfitTunnelSnake01", "OutfitMerc06", "OutfitMerc01"]},
+    {"ArtBases": ["nmrgng"], "Female": false, "Outfit": "OutfitTunnelSnake01", "FaceDonor": 1346087, "Remaining": "source garments, palette, hair and individual identity", "VaryResidents": true, "Outfits": ["OutfitTunnelSnake01", "OutfitMerc04", "OutfitWasteland03", "OutfitMerc02"]},
+    {"ArtBases": ["nmboxx"], "Female": false, "Outfit": "ArmorLeatherGladiator", "FaceDonor": 1310331, "Remaining": "source garments, palette, hair and individual identity", "VaryResidents": true},
+    {"ArtBases": ["nmnice"], "Female": false, "Outfit": "OutfitFormalWear", "FaceDonor": 1346087, "Remaining": "source garments, palette, hair and individual identity", "VaryResidents": true, "Outfits": ["OutfitFormalWear", "OutfitGambler01", "OutfitPrewarBusinesswearDirty", "OutfitGambler02", "OutfitGambler03", "OutfitPrewarBusinesswearDirtyDARK"]},
+    {"ArtBases": ["nfnice"], "Female": true, "Outfit": "OutfitFormalWear", "FaceDonor": 678372, "Remaining": "source garments, palette, hair and individual identity", "VaryResidents": true, "Outfits": ["OutfitFormalWear", "OutfitPrewarSpring2", "OutfitGambler04", "OutfitPrewarSpring"]},
+    {"ArtBases": ["nmoldd"], "Female": false, "Outfit": "OutfitWasteland01", "FaceDonor": 1213830, "Remaining": "source garments, palette, hair and individual identity", "VaryResidents": true, "Cast": "old", "Outfits": ["OutfitWasteland01", "OutfitPrewarCasualwearDirty", "OutfitRepublican03", "OutfitWasteland02"]},
+    {"ArtBases": ["nmfatt"], "Female": false, "Outfit": "OutfitWastelandMerchant01", "FaceDonor": 1213830, "Remaining": "source garments, palette, hair and individual identity", "VaryResidents": true, "ShoulderWidth": 1.06, "WaistWidth": 1.2, "Outfits": ["OutfitWastelandMerchant01", "OutfitRepublican04", "OutfitPrewarCasualwearDirty", "OutfitWasteland03"]},
+    {"ArtBases": ["nmbonc"], "Female": false, "Outfit": "OutfitPrewarBusinesswearDirty", "FaceDonor": 1346087, "Remaining": "source garments, palette, hair and individual identity", "Helmet": "FormalWearHat", "VaryResidents": true, "ShoulderWidth": 1.15},
+    {"ArtBases": ["nmbrsr"], "Female": false, "Outfit": "OutfitPrewarBusinesswearDirtyDARK", "FaceDonor": 1346087, "Remaining": "source garments, palette, hair and individual identity", "Helmet": "FormalWearHat", "VaryResidents": true},
+    {"ArtBases": ["nmmyrn"], "Female": false, "Outfit": "OutfitPrewarCasualwear", "FaceDonor": 1213830, "Remaining": "source garments, palette, hair and individual identity"},
+    {"ArtBases": ["nflynn"], "Female": true, "Outfit": "VaultSuit101", "FaceDonor": 1042588, "Remaining": "source garments, palette, hair and individual identity"},
+    {"ArtBases": ["nachld"], "Female": false, "Outfit": "KIDOutfitWastelandChild01", "FaceDonor": 1223850, "Remaining": "source garments, palette, hair and individual identity", "Cast": "child", "Outfits": ["KIDOutfitWastelandChild01", "KIDOutfitWastelandChild03", "KIDOutfitWastelandChild02", "KIDOutfitWastelandChild05", "KIDOutfitWastelandChild04", "KIDOutfitPrewarChildOld"], "VaryResidents": true},
+    {"ArtBases": ["naglow"], "Female": false, "Outfit": "OutfitWasteland02", "FaceDonor": 1008496, "Remaining": "individual face", "KnownOnly": true},
+    {"ArtBases": ["naghul"], "Female": false, "Outfit": "ArmorRaider02", "FaceDonor": 1008496, "Remaining": "individual face and garment fit", "VaryResidents": true, "Cast": "ghoul", "Outfits": ["ArmorRaider02", "OutfitWasteland01", "OutfitWasteland02", "OutfitPrewarCasualwearDirty", "OutfitWastelandMerchant01"]},
+    {"ArtBases": ["navgul"], "Female": false, "Outfit": "ArmorRaider01", "FaceDonor": 1310336, "Remaining": "individual face and garment fit", "VaryResidents": true, "Cast": "ghoul", "Outfits": ["ArmorRaider01", "OutfitWasteland03", "ArmorLeather", "ArmorRaider04"]},
+    {"ArtBases": ["nmovr2"], "Female": false, "Outfit": "VaultSuit101", "FaceDonor": 1213830, "HairColor": "aba493", "Palette": [{"TexturePattern": "^textures/armor/vaultsuit/outfit101[fm]\\.dds$", "Color": "183f78", "BlueClothOnly": true, "Brightness": 0.68}], "Remaining": "individual face and garment fit"},
+    {"ArtBases": ["nmgzmo"], "Female": false, "Outfit": "OutfitWastelandMerchant01", "FaceDonor": 1213830, "Remaining": "individual face and garment fit", "ShoulderWidth": 1.12, "WaistWidth": 1.2, "Idle": "idleanims/dynamicidle_chairsit.kf", "Station": "own:gizmo_desk"}
   ],
   "Premades": [
-    {
-      "Campaign": "fallout-1",
-      "Id": "combat",
-      "FaceDonor": 1346087
-    },
-    {
-      "Campaign": "fallout-1",
-      "Id": "stealth",
-      "FaceDonor": 678372
-    },
-    {
-      "Campaign": "fallout-1",
-      "Id": "diplomat",
-      "FaceDonor": 1213830
-    },
-    {
-      "Campaign": "fallout-2",
-      "Id": "combat",
-      "FaceDonor": 1310331
-    },
-    {
-      "Campaign": "fallout-2",
-      "Id": "stealth",
-      "FaceDonor": 1147802
-    },
-    {
-      "Campaign": "fallout-2",
-      "Id": "diplomat",
-      "FaceDonor": 1042588
-    }
+    {"Campaign": "fallout-1", "Id": "combat", "FaceDonor": 1346087},
+    {"Campaign": "fallout-1", "Id": "stealth", "FaceDonor": 678372},
+    {"Campaign": "fallout-1", "Id": "diplomat", "FaceDonor": 1213830},
+    {"Campaign": "fallout-2", "Id": "combat", "FaceDonor": 1310331},
+    {"Campaign": "fallout-2", "Id": "stealth", "FaceDonor": 1147802},
+    {"Campaign": "fallout-2", "Id": "diplomat", "FaceDonor": 1042588}
   ],
   "HeldItems": [
-    {
-      "Pid": 4,
-      "WeaponAnimation": 1,
-      "Model": "meshes/weapons/1handmelee/combatknife.nif",
-      "Pose": "meshes/characters/_male/1hmaim.kf",
-      "Socket": "Weapon"
-    },
-    {
-      "Pid": 45,
-      "WeaponAnimation": 1,
-      "Model": "meshes/weapons/1handgrenadethrow/throwingknife.nif",
-      "Pose": "meshes/characters/_male/1hmaim.kf",
-      "Socket": "Weapon"
-    },
-    {
-      "Pid": 8,
-      "WeaponAnimation": 5,
-      "Model": "meshes/weapons/1handpistol/10mmpistol.nif",
-      "Pose": "meshes/characters/_male/1hpaim.kf",
-      "Grip": "meshes/characters/_male/1hphandgrip1.kf",
-      "Socket": "Weapon"
-    },
-    {
-      "Pid": 7,
-      "WeaponAnimation": 4,
-      "Model": "meshes/weapons/1handgrenadethrow/spear.nif",
-      "Pose": "meshes/characters/_male/1gtaim.kf",
-      "Grip": "meshes/characters/_male/1gthandgrip1.kf",
-      "Socket": "Weapon"
-    },
-    {
-      "Pid": 236,
-      "WeaponAnimation": 1,
-      "Model": "meshes/weapons/1handmelee/combatknife.nif",
-      "Pose": "meshes/characters/_male/1hmaim.kf",
-      "Socket": "Weapon"
-    }
-  ]
+    {"Pid": 4, "WeaponAnimation": 1, "Model": "own:knife", "Pose": "meshes/characters/_male/1hmaim.kf", "Socket": "Weapon"},
+    {"Pid": 45, "WeaponAnimation": 1, "Model": "own:throwing_knife", "Pose": "meshes/characters/_male/1hmaim.kf", "Socket": "Weapon"},
+    {"Pid": 8, "WeaponAnimation": 5, "Model": "own:pistol_10mm", "Pose": "meshes/characters/_male/1hpaim.kf", "Grip": "meshes/characters/_male/1hphandgrip1.kf", "Socket": "Weapon"},
+    {"Pid": 7, "WeaponAnimation": 4, "Model": "own:spear", "Pose": "meshes/characters/_male/1gtaim.kf", "Grip": "meshes/characters/_male/1gthandgrip1.kf", "Socket": "Weapon"},
+    {"Pid": 236, "WeaponAnimation": 1, "Model": "own:combat_knife", "Pose": "meshes/characters/_male/1hmaim.kf", "Socket": "Weapon"},
+    {"Pid": 12, "WeaponAnimation": 9, "Model": "own:minigun", "Pose": "meshes/characters/_male/2hhaim.kf", "Socket": "Weapon"},
+    {"Pid": 28, "WeaponAnimation": 9, "Model": "own:gatling_laser", "Pose": "meshes/characters/_male/2hhaim.kf", "Socket": "Weapon"},
+    {"Pid": 6, "WeaponAnimation": 3, "Model": "own:sledgehammer", "Pose": "meshes/characters/_male/2hmaim.kf", "Socket": "Weapon"},
+    {"Pid": 9, "WeaponAnimation": 6, "Model": "own:smg_10mm", "Pose": "meshes/characters/_male/1hpaim.kf", "Grip": "meshes/characters/_male/1hphandgrip1.kf", "Socket": "Weapon"},
+    {"Pid": 10, "WeaponAnimation": 7, "Model": "own:hunting_rifle", "Pose": "meshes/characters/_male/2hraim.kf", "Socket": "Weapon"},
+    {"Pid": 18, "WeaponAnimation": 5, "Model": "own:desert_eagle", "Pose": "meshes/characters/_male/1hpaim.kf", "Grip": "meshes/characters/_male/1hphandgrip1.kf", "Socket": "Weapon"},
+    {"Pid": 22, "WeaponAnimation": 6, "Model": "own:pistol_14mm", "Pose": "meshes/characters/_male/1hpaim.kf", "Grip": "meshes/characters/_male/1hphandgrip1.kf", "Socket": "Weapon"},
+    {"Pid": 23, "WeaponAnimation": 7, "Model": "own:assault_rifle", "Pose": "meshes/characters/_male/2haaim.kf", "Socket": "Weapon"},
+    {"Pid": 94, "WeaponAnimation": 7, "Model": "own:shotgun", "Pose": "meshes/characters/_male/2hraim.kf", "Socket": "Weapon"},
+    {"Pid": 5, "WeaponAnimation": 2, "Model": "own:police_baton", "Pose": "meshes/characters/_male/1hmaim.kf", "Socket": "Weapon"},
+    {"Pid": 11, "WeaponAnimation": 8, "Model": "own:flamer", "Pose": "meshes/characters/_male/2hhaim.kf", "Socket": "Weapon"},
+    {"Pid": 13, "WeaponAnimation": 10, "Model": "own:rocket_launcher@-90", "Pose": "meshes/characters/_male/2hlaim.kf", "Socket": "Weapon"},
+    {"Pid": 15, "WeaponAnimation": 8, "Model": "own:plasma_rifle", "Pose": "meshes/characters/_male/2hraim.kf", "Socket": "Weapon"},
+    {"Pid": 16, "WeaponAnimation": 5, "Model": "own:laser_pistol", "Pose": "meshes/characters/_male/1hpaim.kf", "Grip": "meshes/characters/_male/1hphandgrip1.kf", "Socket": "Weapon"},
+    {"Pid": 20, "WeaponAnimation": 2, "Model": "own:crowbar", "Pose": "meshes/characters/_male/1hmaim.kf", "Socket": "Weapon"},
+    {"Pid": 24, "WeaponAnimation": 5, "Model": "own:plasma_pistol", "Pose": "meshes/characters/_male/1hpaim.kf", "Grip": "meshes/characters/_male/1hphandgrip1.kf", "Socket": "Weapon"},
+    {"Pid": 115, "WeaponAnimation": 3, "Model": "own:super_sledge", "Pose": "meshes/characters/_male/2hmaim.kf", "Socket": "Weapon"},
+    {"Pid": 116, "WeaponAnimation": 1, "Model": "own:ripper", "Pose": "meshes/characters/_male/1hmaim.kf", "Socket": "Weapon"},
+    {"Pid": 118, "WeaponAnimation": 8, "Model": "own:laser_rifle", "Pose": "meshes/characters/_male/2hraim.kf", "Socket": "Weapon"},
+    {"Pid": 122, "WeaponAnimation": 5, "Model": "own:mauser", "Pose": "meshes/characters/_male/1hpaim.kf", "Grip": "meshes/characters/_male/1hphandgrip1.kf", "Socket": "Weapon"},
+    {"Pid": 143, "WeaponAnimation": 7, "Model": "own:sniper_rifle", "Pose": "meshes/characters/_male/2hraim.kf", "Socket": "Weapon"},
+    {"Pid": 160, "WeaponAnimation": 2, "Model": "own:cattle_prod", "Pose": "meshes/characters/_male/1hmaim.kf", "Socket": "Weapon"},
+    {"Pid": 161, "WeaponAnimation": 7, "Model": "own:red_ryder", "Pose": "meshes/characters/_male/2hraim.kf", "Socket": "Weapon"},
+    {"Pid": 162, "WeaponAnimation": 7, "Model": "own:red_ryder_le", "Pose": "meshes/characters/_male/2hraim.kf", "Socket": "Weapon"},
+    {"Pid": 233, "WeaponAnimation": 8, "Model": "own:turbo_plasma_rifle", "Pose": "meshes/characters/_male/2hraim.kf", "Socket": "Weapon"},
+    {"Pid": 241, "WeaponAnimation": 6, "Model": "own:pistol_223", "Pose": "meshes/characters/_male/1hpaim.kf", "Grip": "meshes/characters/_male/1hphandgrip1.kf", "Socket": "Weapon"},
+    {"Pid": 242, "WeaponAnimation": 7, "Model": "own:combat_shotgun", "Pose": "meshes/characters/_male/2hraim.kf", "Socket": "Weapon"},
+    {"Pid": 120, "WeaponAnimation": 5, "Model": "own:alien_blaster", "Pose": "meshes/characters/_male/1hpaim.kf", "Socket": "Weapon", "Grip": "meshes/characters/_male/1hphandgrip1.kf"},
+    {"Pid": 261, "WeaponAnimation": 7, "Model": "own:jonnys_bb_gun", "Pose": "meshes/characters/_male/2hraim.kf", "Socket": "Weapon"},
+    {"Pid": 268, "WeaponAnimation": 7, "Model": "own:hk_caws", "Pose": "meshes/characters/_male/2hraim.kf", "Socket": "Weapon"},
+    {"Pid": 280, "WeaponAnimation": 4, "Model": "own:sharpened_spear", "Pose": "meshes/characters/_male/1gtaim.kf", "Socket": "Weapon", "Grip": "meshes/characters/_male/1gthandgrip1.kf"},
+    {"Pid": 283, "WeaponAnimation": 7, "Model": "own:tommy_gun", "Pose": "meshes/characters/_male/2haaim.kf", "Socket": "Weapon"},
+    {"Pid": 287, "WeaponAnimation": 7, "Model": "own:hunting_rifle_scoped", "Pose": "meshes/characters/_male/2hraim.kf", "Socket": "Weapon"},
+    {"Pid": 296, "WeaponAnimation": 6, "Model": "own:p90c", "Pose": "meshes/characters/_male/2haaim.kf", "Socket": "Weapon"},
+    {"Pid": 299, "WeaponAnimation": 7, "Model": "own:pipe_rifle", "Pose": "meshes/characters/_male/2hraim.kf", "Socket": "Weapon"},
+    {"Pid": 300, "WeaponAnimation": 5, "Model": "own:zip_gun", "Pose": "meshes/characters/_male/1hpaim.kf", "Socket": "Weapon", "Grip": "meshes/characters/_male/1hphandgrip1.kf"},
+    {"Pid": 313, "WeaponAnimation": 5, "Model": "own:magnum_44", "Pose": "meshes/characters/_male/1hpaim.kf", "Socket": "Weapon", "Grip": "meshes/characters/_male/1hphandgrip1.kf"},
+    {"Pid": 398, "WeaponAnimation": 5, "Model": "own:magnum_44_speed", "Pose": "meshes/characters/_male/1hpaim.kf", "Socket": "Weapon", "Grip": "meshes/characters/_male/1hphandgrip1.kf"},
+    {"Pid": 319, "WeaponAnimation": 1, "Model": "own:switchblade", "Pose": "meshes/characters/_male/1hmaim.kf", "Socket": "Weapon"},
+    {"Pid": 320, "WeaponAnimation": 4, "Model": "own:sharpened_pole", "Pose": "meshes/characters/_male/1gtaim.kf", "Socket": "Weapon", "Grip": "meshes/characters/_male/1gthandgrip1.kf"},
+    {"Pid": 332, "WeaponAnimation": 6, "Model": "own:grease_gun", "Pose": "meshes/characters/_male/2haaim.kf", "Socket": "Weapon"},
+    {"Pid": 350, "WeaponAnimation": 8, "Model": "own:bozar", "Pose": "meshes/characters/_male/2haaim.kf", "Socket": "Weapon"},
+    {"Pid": 351, "WeaponAnimation": 7, "Model": "own:fn_fal", "Pose": "meshes/characters/_male/2haaim.kf", "Socket": "Weapon"},
+    {"Pid": 403, "WeaponAnimation": 7, "Model": "own:fn_fal_night", "Pose": "meshes/characters/_male/2haaim.kf", "Socket": "Weapon"},
+    {"Pid": 500, "WeaponAnimation": 7, "Model": "own:fn_fal", "Pose": "meshes/characters/_male/2haaim.kf", "Socket": "Weapon"},
+    {"Pid": 352, "WeaponAnimation": 6, "Model": "own:g11", "Pose": "meshes/characters/_male/2haaim.kf", "Socket": "Weapon"},
+    {"Pid": 391, "WeaponAnimation": 6, "Model": "own:g11e", "Pose": "meshes/characters/_male/2haaim.kf", "Socket": "Weapon"},
+    {"Pid": 353, "WeaponAnimation": 7, "Model": "own:xl70e3", "Pose": "meshes/characters/_male/2haaim.kf", "Socket": "Weapon"},
+    {"Pid": 354, "WeaponAnimation": 7, "Model": "own:jackhammer", "Pose": "meshes/characters/_male/2hraim.kf", "Socket": "Weapon"},
+    {"Pid": 355, "WeaponAnimation": 8, "Model": "own:light_support_weapon", "Pose": "meshes/characters/_male/2haaim.kf", "Socket": "Weapon"},
+    {"Pid": 383, "WeaponAnimation": 1, "Model": "own:shiv", "Pose": "meshes/characters/_male/1hmaim.kf", "Socket": "Weapon"},
+    {"Pid": 384, "WeaponAnimation": 2, "Model": "own:wrench", "Pose": "meshes/characters/_male/1hmaim.kf", "Socket": "Weapon"},
+    {"Pid": 385, "WeaponAnimation": 7, "Model": "own:sawed_off", "Pose": "meshes/characters/_male/1hpaim.kf", "Socket": "Weapon", "Grip": "meshes/characters/_male/1hphandgrip1.kf"},
+    {"Pid": 386, "WeaponAnimation": 2, "Model": "own:louisville_slugger", "Pose": "meshes/characters/_male/2hmaim.kf", "Socket": "Weapon"},
+    {"Pid": 387, "WeaponAnimation": 8, "Model": "own:m60", "Pose": "meshes/characters/_male/2haaim.kf", "Socket": "Weapon"},
+    {"Pid": 388, "WeaponAnimation": 5, "Model": "own:needler_pistol", "Pose": "meshes/characters/_male/1hpaim.kf", "Socket": "Weapon", "Grip": "meshes/characters/_male/1hphandgrip1.kf"},
+    {"Pid": 389, "WeaponAnimation": 9, "Model": "own:avenger_minigun", "Pose": "meshes/characters/_male/2hhaim.kf", "Socket": "Weapon"},
+    {"Pid": 390, "WeaponAnimation": 5, "Model": "own:solar_scorcher", "Pose": "meshes/characters/_male/1hpaim.kf", "Socket": "Weapon", "Grip": "meshes/characters/_male/1hphandgrip1.kf"},
+    {"Pid": 392, "WeaponAnimation": 7, "Model": "own:m72_gauss_rifle", "Pose": "meshes/characters/_male/2hraim.kf", "Socket": "Weapon"},
+    {"Pid": 393, "WeaponAnimation": 5, "Model": "own:phazer", "Pose": "meshes/characters/_male/1hpaim.kf", "Socket": "Weapon", "Grip": "meshes/characters/_male/1hphandgrip1.kf"},
+    {"Pid": 394, "WeaponAnimation": 5, "Model": "own:gauss_pistol", "Pose": "meshes/characters/_male/1hpaim.kf", "Socket": "Weapon", "Grip": "meshes/characters/_male/1hphandgrip1.kf"},
+    {"Pid": 395, "WeaponAnimation": 9, "Model": "own:vindicator_minigun", "Pose": "meshes/characters/_male/2hhaim.kf", "Socket": "Weapon"},
+    {"Pid": 396, "WeaponAnimation": 5, "Model": "own:pulse_pistol", "Pose": "meshes/characters/_male/1hpaim.kf", "Socket": "Weapon", "Grip": "meshes/characters/_male/1hphandgrip1.kf"},
+    {"Pid": 397, "WeaponAnimation": 8, "Model": "own:pulse_rifle", "Pose": "meshes/characters/_male/2hraim.kf", "Socket": "Weapon"},
+    {"Pid": 399, "WeaponAnimation": 2, "Model": "own:super_cattle_prod", "Pose": "meshes/characters/_male/1hmaim.kf", "Socket": "Weapon"},
+    {"Pid": 400, "WeaponAnimation": 8, "Model": "own:improved_flamer", "Pose": "meshes/characters/_male/2hhaim.kf", "Socket": "Weapon"},
+    {"Pid": 401, "WeaponAnimation": 8, "Model": "own:laser_rifle_ext", "Pose": "meshes/characters/_male/2hraim.kf", "Socket": "Weapon"},
+    {"Pid": 402, "WeaponAnimation": 5, "Model": "own:magneto_laser_pistol", "Pose": "meshes/characters/_male/1hpaim.kf", "Socket": "Weapon", "Grip": "meshes/characters/_male/1hphandgrip1.kf"},
+    {"Pid": 404, "WeaponAnimation": 5, "Model": "own:desert_eagle_ext", "Pose": "meshes/characters/_male/1hpaim.kf", "Socket": "Weapon", "Grip": "meshes/characters/_male/1hphandgrip1.kf"},
+    {"Pid": 405, "WeaponAnimation": 7, "Model": "own:assault_rifle_ext", "Pose": "meshes/characters/_male/2haaim.kf", "Socket": "Weapon"},
+    {"Pid": 406, "WeaponAnimation": 5, "Model": "own:plasma_pistol_ext", "Pose": "meshes/characters/_male/1hpaim.kf", "Socket": "Weapon", "Grip": "meshes/characters/_male/1hphandgrip1.kf"},
+    {"Pid": 498, "WeaponAnimation": 5, "Model": "meshes/weapons/1handpistol/plasmadefender.nif", "Pose": "meshes/characters/_male/1hpaim.kf", "Socket": "Weapon", "Grip": "meshes/characters/_male/1hphandgrip1.kf"},
+    {"Pid": 517, "WeaponAnimation": 1, "Model": "own:little_jesus", "Pose": "meshes/characters/_male/1hmaim.kf", "Socket": "Weapon"},
+    {"Pid": 518, "WeaponAnimation": 9, "Model": "meshes/weapons/2handhandle/minigun.nif", "Pose": "meshes/characters/_male/2hhaim.kf", "Socket": "Weapon"},
+    {"Pid": 520, "WeaponAnimation": 9, "Model": "meshes/weapons/2handhandle/minigununique.nif", "Pose": "meshes/characters/_male/2hhaim.kf", "Socket": "Weapon"},
+    {"Pid": 522, "WeaponAnimation": 1, "Model": "own:wakizashi", "Pose": "meshes/characters/_male/1hmaim.kf", "Socket": "Weapon"},
+    {"Pid": 530, "WeaponAnimation": 1, "Model": "meshes/weapons/1handmelee/combatknife.nif", "Pose": "meshes/characters/_male/1hmaim.kf", "Socket": "Weapon"},
+    {"Pid": 531, "WeaponAnimation": 8, "Model": "meshes/weapons/2handhandle/plasmacaster.nif", "Pose": "meshes/characters/_male/2hhaim.kf", "Socket": "Weapon"},
+    {"Pid": 21, "WeaponAnimation": 0, "Model": "own:brass_knuckles", "Socket": "Bip01 R Hand", "At": [90, 3, -24], "Curl": 1, "Size": 0.84},
+    {"Pid": 234, "WeaponAnimation": 0, "Model": "own:spiked_knuckles", "Socket": "Bip01 R Hand", "At": [90, 3, -24], "Curl": 1, "Size": 0.84},
+    {"Pid": 235, "WeaponAnimation": 0, "Model": "own:power_fist", "Socket": "Bip01 R Hand", "At": [72, 0, -14], "Curl": 1, "Covers": true},
+    {"Pid": 407, "WeaponAnimation": 0, "Model": "own:mega_power_fist", "Socket": "Bip01 R Hand", "At": [-37, 0, -28], "Turn": [90, 0, 0], "Curl": 1, "Covers": true},
+    {"Pid": 292, "WeaponAnimation": 0, "Model": "own:boxing_glove", "Socket": "Bip01 R Hand", "At": [85, 0, -8], "Curl": 1, "Other": "own:boxing_glove_left", "Covers": true},
+    {"Pid": 293, "WeaponAnimation": 0, "Model": "own:plated_boxing_glove", "Socket": "Bip01 R Hand", "At": [85, 0, -8], "Curl": 1, "Other": "own:plated_boxing_glove_left", "Covers": true},
+    {"Pid": 496, "WeaponAnimation": 0, "Model": "own:boxing_glove", "Socket": "Bip01 R Hand", "At": [85, 0, -8], "Curl": 1, "Other": "own:boxing_glove_left", "Covers": true},
+    {"Pid": 497, "WeaponAnimation": 0, "Model": "own:plated_boxing_glove", "Socket": "Bip01 R Hand", "At": [85, 0, -8], "Curl": 1, "Other": "own:plated_boxing_glove_left", "Covers": true},
+    {"Pid": 25, "WeaponAnimation": 0, "Model": "own:grenade_frag", "Socket": "Bip01 R Hand", "At": [78, 0, -42], "Curl": 0.6},
+    {"Pid": 26, "WeaponAnimation": 0, "Model": "own:grenade_plasma", "Socket": "Bip01 R Hand", "At": [78, 0, -40], "Curl": 0.62},
+    {"Pid": 27, "WeaponAnimation": 0, "Model": "own:grenade_pulse", "Socket": "Bip01 R Hand", "At": [80, 0, -50], "Curl": 0.5},
+    {"Pid": 421, "WeaponAnimation": 0, "Model": "own:holy_grenade", "Socket": "Bip01 R Hand", "At": [80, 0, -52], "Curl": 0.46},
+    {"Pid": 159, "WeaponAnimation": 0, "Model": "own:molotov", "Socket": "Bip01 R Hand", "At": [78, 20, -45], "Curl": 0.56},
+    {"Pid": 79, "WeaponAnimation": 0, "Model": "own:flare", "Socket": "Bip01 R Hand", "At": [78, 50, -30], "Curl": 0.86},
+    {"Pid": 205, "WeaponAnimation": 0, "Model": "own:flare_lit", "Socket": "Bip01 R Hand", "At": [78, 50, -30], "Curl": 0.86},
+    {"Pid": 365, "WeaponAnimation": 0, "Model": "own:plant_spike", "Socket": "Bip01 R Hand", "At": [78, 0, -34], "Turn": [0, 0, -90], "Curl": 0.72},
+    {"Pid": 19, "WeaponAnimation": 0, "Model": "own:rock", "Socket": "Bip01 R Hand", "At": [80, 0, -52], "Curl": 0.42},
+    {"Pid": 423, "WeaponAnimation": 0, "Model": "own:gold_nugget", "Socket": "Bip01 R Hand", "At": [80, 0, -42], "Curl": 0.62},
+    {"Pid": 426, "WeaponAnimation": 0, "Model": "own:uranium_ore", "Socket": "Bip01 R Hand", "At": [80, 0, -50], "Curl": 0.48},
+    {"Pid": 486, "WeaponAnimation": 0, "Model": "own:uranium_ore", "Socket": "Bip01 R Hand", "At": [80, 0, -50], "Curl": 0.48}
+  ],
+  "Poses": {
+    "hands_on_desk": {"Bones": {"Bip01 L UpperArm": [31, 9, -26], "Bip01 L Forearm": [8, -12, 23], "Bip01 L Hand": [0, 18, 6], "Bip01 R UpperArm": [20, -12, 20], "Bip01 R Forearm": [27, 5, -26], "Bip01 R Hand": [4, -2, 13]}},
+    "hunched": {"Bones": {"Bip01 Spine": [-9, 0, 0], "Bip01 Spine1": [-11, 0, 0], "Bip01 Spine2": [-13, 0, 3], "Bip01 Neck": [-8, 0, 4], "Bip01 Head": [30, 0, -8], "Bip01 L UpperArm": [22, 0, 0], "Bip01 R UpperArm": [26, 0, 0]}},
+    "riddling": {"Bones": {"Bip01 Spine": [-4, 0, 0], "Bip01 Spine1": [-6, 3, 0], "Bip01 Spine2": [-7, 4, -2], "Bip01 L Clavicle": [0, 0, -6], "Bip01 R Clavicle": [0, 0, 4], "Bip01 Neck": [-5, -2, 1], "Bip01 Head": [14, -3, 4], "Bip01 L UpperArm": [12, 0, -4], "Bip01 R UpperArm": [15, 0, 5]}},
+    "dead_back": {"Bones": {"Bip01 NonAccum": [88, 0, 0], "Bip01 Spine1": [0, 6, 0], "Bip01 Head": [0, 35, 0], "Bip01 L UpperArm": [0, 0, -62], "Bip01 R UpperArm": [8, 0, 78], "Bip01 L Forearm": [0, 0, -25], "Bip01 R Forearm": [0, 0, 40], "Bip01 L Thigh": [4, 0, -14], "Bip01 R Thigh": [34, 0, 16], "Bip01 R Calf": [-58, 0, 0]}, "Move": [0, -0.86, 0]},
+    "fall_back": {"Bones": {"Bip01 NonAccum": [34, 0, 0], "Bip01 Spine": [-10, 0, 0], "Bip01 Spine2": [-10, 0, 0], "Bip01 Head": [-18, 0, 0], "Bip01 L UpperArm": [70, 0, -30], "Bip01 R UpperArm": [55, 0, 40], "Bip01 L Forearm": [20, 0, 0], "Bip01 R Forearm": [35, 0, 0], "Bip01 L Thigh": [50, 0, -6], "Bip01 R Thigh": [62, 0, 8], "Bip01 L Calf": [-55, 0, 0], "Bip01 R Calf": [-70, 0, 0]}, "Move": [0, -0.42, 0.12]},
+    "dead_front": {"Bones": {"Bip01 NonAccum": [-88, 0, 0], "Bip01 Spine1": [0, -6, 0], "Bip01 Head": [10, 55, 0], "Bip01 L UpperArm": [20, 0, -130], "Bip01 R UpperArm": [8, 0, 60], "Bip01 L Forearm": [0, 0, -35], "Bip01 R Forearm": [0, 0, 55], "Bip01 L Thigh": [-2, 0, -14], "Bip01 R Thigh": [12, 0, 22], "Bip01 R Calf": [-30, 0, 0]}, "Move": [0, -0.84, 0]},
+    "fall_front": {"Bones": {"Bip01 NonAccum": [-30, 0, 0], "Bip01 Spine": [-14, 0, 0], "Bip01 Spine2": [-10, 0, 0], "Bip01 Head": [-22, 0, 0], "Bip01 L UpperArm": [60, 0, -14], "Bip01 R UpperArm": [45, 0, 12], "Bip01 L Forearm": [50, 0, 0], "Bip01 R Forearm": [60, 0, 0], "Bip01 L Thigh": [40, 0, -6], "Bip01 R Thigh": [22, 0, 6], "Bip01 L Calf": [-85, 0, 0], "Bip01 R Calf": [-80, 0, 0]}, "Move": [0, -0.44, -0.1]},
+    "hit_back": {"Bones": {"Bip01 Spine": [8, 0, 0], "Bip01 Spine1": [10, 14, 0], "Bip01 Spine2": [8, 0, 0], "Bip01 Head": [12, -10, 0], "Bip01 L UpperArm": [30, 0, -28], "Bip01 R UpperArm": [20, 0, 30], "Bip01 L Forearm": [35, 0, 0], "Bip01 R Forearm": [25, 0, 0], "Bip01 R Thigh": [-14, 0, 0], "Bip01 R Calf": [-12, 0, 0]}, "Move": [0, -0.03, 0.05]},
+    "hit_front": {"Bones": {"Bip01 Spine": [-12, 0, 0], "Bip01 Spine1": [-14, -12, 0], "Bip01 Spine2": [-8, 0, 0], "Bip01 Head": [-14, 0, 0], "Bip01 L UpperArm": [-24, 0, -18], "Bip01 R UpperArm": [-18, 0, 18], "Bip01 L Thigh": [22, 0, 0], "Bip01 L Calf": [-24, 0, 0]}, "Move": [0, -0.05, -0.06]},
+    "dodge": {"Bones": {"Bip01 Spine": [-22, 0, 10], "Bip01 Spine1": [-14, 0, 8], "Bip01 Head": [14, 0, 0], "Bip01 L UpperArm": [60, 0, -10], "Bip01 R UpperArm": [70, 0, 10], "Bip01 L Forearm": [90, 0, 0], "Bip01 R Forearm": [90, 0, 0], "Bip01 L Thigh": [48, 0, -6], "Bip01 R Thigh": [30, 0, 8], "Bip01 L Calf": [-72, 0, 0], "Bip01 R Calf": [-62, 0, 0]}, "Move": [0, -0.22, 0.04]},
+    "punch_back": {"Bones": {"Bip01 Spine1": [-4, -22, 0], "Bip01 Spine2": [-4, -14, 0], "Bip01 R UpperArm": [-22, 0, 20], "Bip01 R Forearm": [112, 0, 0], "Bip01 L UpperArm": [52, 0, -8], "Bip01 L Forearm": [86, 0, 0], "Bip01 L Thigh": [14, 0, 0], "Bip01 L Calf": [-14, 0, 0], "Bip01 R Thigh": [-8, 0, 0]}, "Move": [0, -0.05, 0]},
+    "punch": {"Bones": {"Bip01 Spine": [-8, 0, 0], "Bip01 Spine1": [-6, 24, 0], "Bip01 Spine2": [-4, 18, 0], "Bip01 Head": [6, -26, 0], "Bip01 R UpperArm": [90, 8, 0], "Bip01 R Forearm": [4, 0, 0], "Bip01 L UpperArm": [20, 0, -12], "Bip01 L Forearm": [100, 0, 0], "Bip01 L Thigh": [26, 0, 0], "Bip01 L Calf": [-24, 0, 0], "Bip01 R Thigh": [-18, 0, 0]}, "Move": [0, -0.07, -0.1]},
+    "kick": {"Bones": {"Bip01 Spine": [12, 0, 0], "Bip01 Spine1": [8, 0, 0], "Bip01 R Thigh": [86, 0, 0], "Bip01 R Calf": [-6, 0, 0], "Bip01 L Calf": [-10, 0, 0], "Bip01 L UpperArm": [30, 0, -46], "Bip01 R UpperArm": [-20, 0, 42], "Bip01 L Forearm": [50, 0, 0], "Bip01 R Forearm": [40, 0, 0]}, "Move": [0, -0.04, 0.06]},
+    "raised": {"Bones": {"Bip01 Spine1": [6, -18, 0], "Bip01 Spine2": [6, -10, 0], "Bip01 R UpperArm": [150, 0, 16], "Bip01 R Forearm": [52, 0, 0], "Bip01 L UpperArm": [36, 0, -14], "Bip01 L Forearm": [60, 0, 0], "Bip01 L Thigh": [12, 0, 0], "Bip01 L Calf": [-10, 0, 0], "Bip01 R Thigh": [-10, 0, 0]}, "Move": [0, -0.03, 0.04]},
+    "struck": {"Bones": {"Bip01 Spine": [-14, 0, 0], "Bip01 Spine1": [-12, 20, 0], "Bip01 Spine2": [-6, 14, 0], "Bip01 Head": [12, -20, 0], "Bip01 R UpperArm": [62, 16, 0], "Bip01 R Forearm": [14, 0, 0], "Bip01 L UpperArm": [-6, 0, -22], "Bip01 L Forearm": [40, 0, 0], "Bip01 L Thigh": [34, 0, 0], "Bip01 L Calf": [-32, 0, 0], "Bip01 R Thigh": [-20, 0, 0]}, "Move": [0, -0.09, -0.1]},
+    "recoil": {"Bones": {"Bip01 Spine2": [4, 0, 0], "Bip01 Head": [-3, 0, 0], "Bip01 R UpperArm": [7, 0, 0], "Bip01 L UpperArm": [6, 0, 0]}, "Move": [0, 0, 0.03]},
+    "reach": {"Bones": {"Bip01 Spine": [-8, 0, 0], "Bip01 Spine1": [-8, 0, 0], "Bip01 Head": [-6, 0, 0], "Bip01 R UpperArm": [62, 0, 0], "Bip01 R Forearm": [24, 0, 0], "Bip01 L UpperArm": [46, 0, 0], "Bip01 L Forearm": [40, 0, 0]}, "Move": [0, -0.03, -0.03]},
+    "crouch": {"Bones": {"Bip01 Spine": [-20, 0, 0], "Bip01 Spine1": [-12, 0, 0], "Bip01 Head": [8, 0, 0], "Bip01 R UpperArm": [58, 0, 0], "Bip01 R Forearm": [14, 0, 0], "Bip01 L UpperArm": [40, 0, 0], "Bip01 L Forearm": [50, 0, 0], "Bip01 L Thigh": [84, 0, -6], "Bip01 L Calf": [-96, 0, 0], "Bip01 R Thigh": [28, 0, 6], "Bip01 R Calf": [-104, 0, 0]}, "Move": [0, -0.42, 0.05]}
+  },
+  "Actions": [
+    {"Animations": [20, 22, 23, 24, 26, 27, 33, 34], "Steps": [{"At": 0}, {"At": 0.4, "Pose": "fall_back"}, {"At": 0.8, "Pose": "dead_back"}, {"At": 1, "Pose": "dead_back"}]},
+    {"Animations": [21, 35], "Steps": [{"At": 0}, {"At": 0.4, "Pose": "fall_front"}, {"At": 0.8, "Pose": "dead_front"}, {"At": 1, "Pose": "dead_front"}]},
+    {"Animations": [25, 28, 31], "Steps": [{"At": 0}, {"At": 0.4, "Pose": "fall_back"}, {"At": 0.8, "Pose": "dead_back"}, {"At": 1, "Pose": "dead_back"}], "Becomes": "meshes/clutter/supermutantcamp/gorepile01.nif"},
+    {"Animations": [29, 30, 32], "Steps": [{"At": 0}, {"At": 0.4, "Pose": "fall_back"}, {"At": 0.8, "Pose": "dead_back"}, {"At": 1, "Pose": "dead_back"}], "Becomes": "own:ash_heap"},
+    {"Animations": [36], "Steps": [{"At": 0, "Pose": "dead_front"}, {"At": 0.5, "Pose": "fall_front"}, {"At": 1}]},
+    {"Animations": [37], "Steps": [{"At": 0, "Pose": "dead_back"}, {"At": 0.5, "Pose": "fall_back"}, {"At": 1}]},
+    {"Animations": [14], "Steps": [{"At": 0}, {"At": 0.3, "Pose": "hit_back"}, {"At": 1}]},
+    {"Animations": [15], "Steps": [{"At": 0}, {"At": 0.3, "Pose": "hit_front"}, {"At": 1}]},
+    {"Animations": [13], "Steps": [{"At": 0}, {"At": 0.4, "Pose": "dodge"}, {"At": 0.65, "Pose": "dodge"}, {"At": 1}]},
+    {"Animations": [16, 41], "Steps": [{"At": 0}, {"At": 0.3, "Pose": "punch_back"}, {"At": 0.5, "Pose": "punch"}, {"At": 0.62, "Pose": "punch"}, {"At": 1}]},
+    {"Animations": [17], "Steps": [{"At": 0}, {"At": 0.45, "Pose": "kick"}, {"At": 0.6, "Pose": "kick"}, {"At": 1}]},
+    {"Animations": [18, 42], "Steps": [{"At": 0}, {"At": 0.35, "Pose": "raised"}, {"At": 0.55, "Pose": "struck"}, {"At": 0.68, "Pose": "struck"}, {"At": 1}]},
+    {"Animations": [43, 45], "Steps": [{"At": 0}, {"At": 0.35}, {"At": 0.45, "Pose": "recoil"}, {"At": 0.75}, {"At": 1}]},
+    {"Animations": [46, 47], "Steps": [{"At": 0}, {"At": 0.2, "Pose": "recoil"}, {"At": 0.3}, {"At": 0.4, "Pose": "recoil"}, {"At": 0.5}, {"At": 0.6, "Pose": "recoil"}, {"At": 0.7}, {"At": 0.8, "Pose": "recoil"}, {"At": 1}]},
+    {"Animations": [11, 12, 2], "Steps": [{"At": 0}, {"At": 0.4, "Pose": "reach"}, {"At": 0.65, "Pose": "reach"}, {"At": 1}]},
+    {"Animations": [10], "Steps": [{"At": 0}, {"At": 0.4, "Pose": "crouch"}, {"At": 0.65, "Pose": "crouch"}, {"At": 1}]},
+    {"Animations": [38, 39, 40, 44], "Steps": [{"At": 0}, {"At": 1}]}
+  ],
+  "OwnOutfits": {
+    "VaultSuitWorn": {"File": "vault_worn", "Pieces": ["man_suit", "man_pad", "man_straps", "man_belt", "man_bandage", "man_boots"], "Over": "NVDLC02SorrowOutfit", "Hides": "Clothes"},
+    "VaultSuitWornHers": {"File": "vault_worn", "Pieces": ["woman_suit", "woman_pad", "woman_straps", "woman_belt", "woman_bandage", "woman_boots"], "Over": "NVDLC02SorrowOutfit", "Hides": "Clothes"},
+    "SulikHides": {"File": "arroyo", "Pieces": ["man_trousers", "man_lacing", "man_belt", "man_wraps", "man_necklace", "man_armband"], "Over": "NVDLC02SorrowOutfit", "Hides": "Clothes", "Dye": "d6c2ac"},
+    "SulikTrophies": {"File": "gear", "Pieces": ["sulik_crest", "sulik_nose_bone", "sulik_skull"]},
+    "SetRig": {"File": "gear", "Pieces": ["set_crown", "set_lens", "set_guard"]},
+    "PaddedCoif": {"File": "gear", "Pieces": ["coif"]},
+    "ArroyoSpearman": {"File": "arroyo", "Pieces": ["man_trousers", "man_lacing", "man_belt", "man_flap", "man_wraps", "man_straps", "man_shoulder", "man_armband", "man_necklace"], "Over": "NVDLC02SorrowOutfit", "Hides": "Clothes"},
+    "ArroyoHunter": {"File": "arroyo", "Pieces": ["man_trousers", "man_lacing", "man_belt", "man_wraps", "man_straps", "man_armband"], "Over": "NVDLC02SorrowOutfit", "Hides": "Clothes", "Dye": "c9b7a4"},
+    "ArroyoFisher": {"File": "arroyo", "Pieces": ["man_trousers", "man_lacing", "man_belt", "man_flap", "man_necklace"], "Over": "NVDLC02SorrowOutfit", "Hides": "Clothes", "Dye": "e6d3b4"},
+    "ArroyoGuard": {"File": "arroyo", "Pieces": ["man_trousers", "man_lacing", "man_belt", "man_wraps", "man_straps", "man_shoulder"], "Over": "NVDLC02SorrowOutfit", "Hides": "Clothes", "Dye": "a89a90"},
+    "ArroyoGatherer": {"File": "arroyo", "Pieces": ["man_trousers", "man_belt", "man_flap", "man_wraps", "man_armband", "man_necklace"], "Over": "NVDLC02SorrowOutfit", "Hides": "Clothes", "Dye": "d8bfa8"},
+    "ArroyoWeaver": {"File": "arroyo", "Pieces": ["woman_trousers", "woman_lacing", "woman_top", "woman_top_trim", "woman_sash", "woman_pouch", "woman_wraps", "woman_armband", "woman_necklace"], "Over": "NVDLC02SorrowOutfit", "Hides": "Clothes"},
+    "ArroyoTanner": {"File": "arroyo", "Pieces": ["woman_trousers", "woman_lacing", "woman_top", "woman_top_trim", "woman_wraps", "woman_armband"], "Over": "NVDLC02SorrowOutfit", "Hides": "Clothes", "Dye": "cdbba6"},
+    "ArroyoHerbwoman": {"File": "arroyo", "Pieces": ["woman_trousers", "woman_lacing", "woman_top", "woman_top_trim", "woman_sash", "woman_pouch", "woman_necklace"], "Over": "NVDLC02SorrowOutfit", "Hides": "Clothes", "Dye": "e4cfae"},
+    "ArroyoDigger": {"File": "arroyo", "Pieces": ["woman_trousers", "woman_top", "woman_top_trim", "woman_sash", "woman_wraps"], "Over": "NVDLC02SorrowOutfit", "Hides": "Clothes", "Dye": "b0a094"},
+    "BrotherhoodLeather": {"File": "brotherhood_leather", "Pieces": ["armour", "clothes"], "Over": "NVDLC02SorrowOutfit", "Hides": "Body"},
+    "Mark1PowerArmor": {"File": "mark1", "Pieces": ["armour", "padding"], "Over": "ArmorPowerRemnants", "Hides": "Body"},
+    "Mark1PowerHelmet": {"File": "mark1", "Pieces": ["helmet", "helmet_eyes"], "Over": "ArmorPowerRemnantsHelmet", "Hides": "Everything"},
+    "ArroyoElder": {"File": "elder", "Pieces": ["elder_dress", "elder_leggings", "elder_cape", "elder_belt", "elder_beads", "elder_wraps"], "Over": "NVDLC02SorrowOutfit", "Hides": "Clothes"},
+    "ElderHood": {"File": "elder_hood", "Pieces": ["elder_hood", "elder_hood_pin"]}
+  }
 }

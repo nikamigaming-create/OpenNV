@@ -9,6 +9,7 @@ using OpenNV.Runtime.InputSystem;
 using OpenNV.Runtime.World.Actors;
 using OpenNV.Runtime.World.Cells;
 using NumericVector = System.Numerics.Vector3;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime;
 
@@ -31,7 +32,9 @@ public partial class RuntimeCoordinator
             var sources = RuntimeLiveContentSource.Current?.SaveCompatibilityId + "\n" +
                 string.Join('\n', _nativePluginStack?.Plugins.Select(plugin => plugin.Plugin.Name + ":" + plugin.Sha256) ?? []);
             _botCombatSource = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sources)));
-            _botCombatWeaponIdentity = null; _botCombatWeaponSource = null; _botCombatShotSource = null;
+            _botCombatWeaponIdentity = null;
+            _botCombatWeaponSource = null;
+            _botCombatShotSource = null;
             _botCombatObservedThreats.Clear();
         }
         return new(typeof(ReactiveCombatSkill).Module.ModuleVersionId.ToString("D"), _botCombatSource ?? "unbound",
@@ -44,7 +47,10 @@ public partial class RuntimeCoordinator
         var player = _nativePlayer ?? throw new InvalidOperationException("No native player owner for ordinary bot observation.");
         var scene = _nativeActiveCell?.Cell.FormKey.ToString() ?? "loading";
         if (_botCombatScene != scene)
-        { _botCombatScene = scene; _botCombatObservedThreats.Clear(); }
+        {
+            _botCombatScene = scene;
+            _botCombatObservedThreats.Clear();
+        }
         var world = _nativeReferences;
         var binding = NativeBotSkillBinding(player);
         var controls = player.SourceControls;
@@ -54,7 +60,8 @@ public partial class RuntimeCoordinator
         var defeated = _nativeDeathPresented || player.IsDefeated?.Invoke() == true;
         var camera = player.Camera.GlobalPosition;
         var forward = -player.Camera.GlobalBasis.Z.Normalized();
-        var muzzle = camera; var muzzleForward = forward;
+        var muzzle = camera;
+        var muzzleForward = forward;
         var vitals = _nativeOpeningStageDriver?.Vitals;
         var fault = _nativeOpeningStageDriver?.BlockingExecutionFault ?? _nativeQuestScripts?.StartupError ??
             world?.PlayerMoves.Error ?? _nativeReferencePresentation?.Error;
@@ -173,7 +180,8 @@ public partial class RuntimeCoordinator
     private BotCombatWeapon? ObserveNativeBotWeapon(RuntimeNativePlayer player, JsonElement presentation, JsonElement handling,
         out Vector3 muzzle, out Vector3 muzzleForward)
     {
-        muzzle = player.Camera.GlobalPosition; muzzleForward = -player.Camera.GlobalBasis.Z.Normalized();
+        muzzle = player.Camera.GlobalPosition;
+        muzzleForward = -player.Camera.GlobalBasis.Z.Normalized();
         var view = presentation.GetProperty(presentation.GetProperty("thirdPerson").GetBoolean() ? "third" : "first");
         if (view.ValueKind != JsonValueKind.Object || BotCombatTelemetry.Text(view, "weapon") is not { } identity) return null;
         var reference = BotSourceReference(identity);
@@ -200,7 +208,8 @@ public partial class RuntimeCoordinator
             if (_botCombatWeaponIdentity != (reference, selected))
             {
                 var prepared = FalloutWeaponShot.Read(_nativePluginStack!, reference, selected);
-                _botCombatWeaponIdentity = (reference, selected); _botCombatWeaponSource = source;
+                _botCombatWeaponIdentity = (reference, selected);
+                _botCombatWeaponSource = source;
                 _botCombatShotSource = prepared;
             }
             shot = _botCombatShotSource;
@@ -222,7 +231,8 @@ public partial class RuntimeCoordinator
             var transform = actor.ProjectileTransform();
             if (_nativeXr is null && !presentation.GetProperty("thirdPerson").GetBoolean())
                 transform = player.Camera.GlobalTransform * actor.SourceCamera.AffineInverse() * transform;
-            muzzle = transform.Origin; muzzleForward = -transform.Basis.Z.Normalized();
+            muzzle = transform.Origin;
+            muzzleForward = -transform.Basis.Z.Normalized();
             if (!muzzle.IsFinite() || !muzzleForward.IsFinite()) error ??= "Actual source projectile socket pose is invalid.";
         }
         return new(identity, ammo?.ToString(), shot?.Projectile.Form.ToString(), snapshot.Drawn,
@@ -233,9 +243,10 @@ public partial class RuntimeCoordinator
     private (string? Reference, string? Collider) NativeBotCombatRay(RuntimeNativePlayer player, Vector3 from, Vector3 to)
     {
         if (!from.IsFinite() || !to.IsFinite() || from.DistanceSquaredTo(to) < .0001f) return (null, "invalid-ray");
-        using var query = PhysicsRayQueryParameters3D.Create(from, to, player.CollisionMask | player.CollisionLayer);
-        query.CollideWithAreas = true; query.HitBackFaces = false;
-        query.Exclude = new Godot.Collections.Array<Rid>(player.CombatCollisionRids);
+        using var query = NativeRays.Between(from, to, player.CollisionMask | player.CollisionLayer);
+        query.CollideWithAreas = true;
+        query.HitBackFaces = false;
+        query.Exclude = NativeHold.Keep(new Godot.Collections.Array<Rid>(player.CombatCollisionRids));
         using var hit = player.GetWorld3D().DirectSpaceState.IntersectRay(query);
         if (!hit.TryGetValue("collider", out var value) || value.AsGodotObject() is not Node contact)
             return (null, "no-native-source-contact");

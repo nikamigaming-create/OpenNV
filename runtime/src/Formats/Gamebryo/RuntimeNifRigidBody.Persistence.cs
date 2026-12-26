@@ -60,7 +60,11 @@ internal partial class RuntimeNifRigidBody
     internal void RestorePhysics(FalloutObjectPhysicsSnapshot state)
     {
         ValidatePhysics(state);
-        if (_visual is null) { _pendingPhysics = state.Copy(); return; }
+        if (_visual is null)
+        {
+            _pendingPhysics = state.Copy();
+            return;
+        }
         var values = state.Transform;
         var pose = new Transform3D(new Basis(new(values[0], values[1], values[2]),
             new(values[3], values[4], values[5]), new(values[6], values[7], values[8])), new(values[9], values[10], values[11]));

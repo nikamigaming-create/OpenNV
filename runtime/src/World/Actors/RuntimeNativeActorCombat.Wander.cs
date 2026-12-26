@@ -59,7 +59,11 @@ internal sealed partial class RuntimeNativeActorCombat
         if (OwnsPose || !PackageMovementReady) return progress;
         var context = _context ?? throw new NotSupportedException("Sandbox has no gameplay context.");
         var busy = context.DialogueBusy ?? throw new NotSupportedException("Sandbox has no dialogue participant owner.");
-        if (busy(_state.Reference)) { StopPackageMotion(); return progress; }
+        if (busy(_state.Reference))
+        {
+            StopPackageMotion();
+            return progress;
+        }
         var time = _sandboxTimeBindings ??= FalloutGameTimeBindings.Read(_records);
         var hour = context.Globals.Get(time.Hour);
         var day = SandboxDay(context);
@@ -155,8 +159,12 @@ internal sealed partial class RuntimeNativeActorCombat
         {
             using var scope = OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Measure(OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Owner.SandboxDestination);
             var location = source.Location(_records, _world, _state.Reference);
-            if (_world.TravelRegion(location.Cell) != _world.TravelRegion(_world.Placement(_state.Reference).Cell))
-                throw new NotSupportedException("Sandbox location needs an other-region approach owner.");
+            var here = _world.Placement(_state.Reference);
+            if (_world.TravelRegion(location.Cell) != _world.TravelRegion(here.Cell))
+            {
+                FalloutPackageParts.Report(package.FormKey, "going to another region first");
+                location = location with { Cell = here.Cell, Location = here.Position };
+            }
             progress = _world.BeginPackageWander(_state.Reference,
                 new Vector3(location.Location[0], location.Location[1], location.Location[2]), source.Radius,
                 _records.NumericSettings, context.Globals, _skeleton.UnitsToMetres);
@@ -191,26 +199,39 @@ internal sealed partial class RuntimeNativeActorCombat
         var admitted = new List<FalloutSandboxCandidateSource>();
         foreach (var candidate in candidates)
         {
-            if (candidate.Activity == FalloutSandboxActivity.Wander) { admitted.Add(candidate); continue; }
+            if (candidate.Activity == FalloutSandboxActivity.Wander)
+            {
+                admitted.Add(candidate);
+                continue;
+            }
             if (candidate.Activity == FalloutSandboxActivity.IdleMarker)
             {
                 if (!_world.IdleMarkerAvailable(candidate.Reference ??
                     throw new InvalidDataException("Idle marker candidate has no source reference."), 0,
                     _state.Reference, _world.IdleMarkerOccupied)) continue;
-                admitted.Add(candidate); continue;
+                admitted.Add(candidate);
+                continue;
             }
             if (candidate.Activity is FalloutSandboxActivity.Furniture or FalloutSandboxActivity.Sleep)
             {
+                // Chairs and beds are made for people; no creature of either game has a way to sit on one.
+                if (_records.GetEffective(_state.Base).Signature == "CREA") continue;
                 if (!_world.ActorMayUseFurniture(_state.Reference, candidate.Reference ??
                         throw new InvalidDataException("Furniture candidate has no source reference."))) continue;
-                admitted.Add(candidate); continue;
+                admitted.Add(candidate);
+                continue;
             }
             if (candidate.Activity == FalloutSandboxActivity.Eat)
             {
                 if (candidate.Reference is { } food && !_world.ActorMayEatWorldFood(_state.Reference, food)) continue;
-                admitted.Add(candidate); continue;
+                admitted.Add(candidate);
+                continue;
             }
-            if (candidate.Activity != FalloutSandboxActivity.Dialogue) { admitted.Add(candidate); continue; }
+            if (candidate.Activity != FalloutSandboxActivity.Dialogue)
+            {
+                admitted.Add(candidate);
+                continue;
+            }
             if (_state.ConversationSuppressionSeconds is > 0 || busy(_state.Reference) || _world.BlocksAmbientConversation(_state.Reference)) continue;
             var target = candidate.Reference ?? throw new InvalidDataException("Sandbox dialogue candidate has no reference.");
             if (busy(target) || _world.BlocksAmbientConversationTarget(target) ||
@@ -250,7 +271,16 @@ internal sealed partial class RuntimeNativeActorCombat
     private void HoldSandboxActivity(FalloutPluginRecord package, FalloutSandboxPackage source,
         FalloutSandboxActivityProgress activity, double delta)
     {
-        AdvancePackageMotion(package, _actor.GlobalPosition, 0, false, delta, source.WeaponDrawn);
+        Vector3? pad = null;
+        if (delta > 0 && activity.Activity == FalloutSandboxActivityProgress.NoActivity &&
+            source.Radius > 0 && PackagePlayer is { HexViewActive: true } player)
+        {
+            var location = source.Location(_records, _world, _state.Reference);
+            var point = location.Location;
+            var center = _actor.GetParent<Node3D>().ToGlobal(new Vector3(point[0], point[2], -point[1]) * _skeleton.UnitsToMetres);
+            pad = TacticalLanding(player, target => target.DistanceTo(center) <= source.Radius * _skeleton.UnitsToMetres);
+        }
+        AdvancePackageMotion(package, pad ?? _actor.GlobalPosition, pad is null ? 0 : .04f, false, delta, source.WeaponDrawn);
         _state.PackageMotion = (_state.PackageMotion ?? throw new InvalidOperationException("Sandbox has no native idle observation."))
             with
         { Sandbox = activity, Wander = null };

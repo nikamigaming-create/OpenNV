@@ -63,7 +63,7 @@ internal sealed partial class RuntimeNativeCreature
         _aiPackage?.FormKey == failure.Package && _sandboxPackage?.Form == failure.Package &&
         state.ProcedureCaptureBlocker == FalloutSandboxPackage.CaptureBlockerPrefix + failure.Message &&
         _initialPackageSelected && _packageSelectionAttempted && _packageSelectionAttempts is > 0 and < long.MaxValue &&
-        _packageEvents is { Active: { Procedure: 12, Idles.Count: 0 } active, Done: false, Error: null, LastEvent: "POBA" } events &&
+        _packageEvents is { Active: { Sandboxes: true } active, Done: false, Error: null, LastEvent: "POBA" } events &&
         active.Form == failure.Package && events.LastPackage == failure.Package && events.Revision is > 0 and < long.MaxValue &&
         Error is null && state.ScriptError is null && state.ScriptStoppedFrame is null &&
         !ScriptIdleActive && !_scriptIdleSourceCancelled && _eventIdleAnimation is null && _eventIdleClock is null &&
@@ -89,7 +89,8 @@ internal sealed partial class RuntimeNativeCreature
         var state = _aiState!;
         var package = _aiPackage!;
         var hash = FalloutActorFurnitureContinuation.RecordHash(package);
-        var position = GlobalPosition; var basis = GlobalBasis;
+        var position = GlobalPosition;
+        var basis = GlobalBasis;
         var events = _packageEvents!;
         var activity = Activity.Capture();
         var saved = new FalloutActorSandboxAdmissionFailure(package.FormKey, hash, _aiError!,
@@ -118,12 +119,16 @@ internal sealed partial class RuntimeNativeCreature
         _sandboxPackage = FalloutSandboxPackage.Read(_aiPackage);
         _sandboxWander = null;
         _sandboxAdmissionFailure = new(saved.Package, saved.Error);
-        _aiError = saved.Error; _failedPackage = saved.Package;
-        _initialPackageSelected = true; _packageSelectionAttempted = true;
+        _aiError = saved.Error;
+        _failedPackage = saved.Package;
+        _initialPackageSelected = true;
+        _packageSelectionAttempted = true;
         _packageSelectionAttempts = saved.SelectionAttempts ??
             throw new InvalidDataException("Stopped creature Sandbox lost its selection-attempt count.");
-        _evaluateRequested = false; _packageClock = saved.PollRemaining;
-        _aiScheduleTime = saved.ScheduleTime; _aiQuestRevision = saved.QuestRevision;
+        _evaluateRequested = false;
+        _packageClock = saved.PollRemaining;
+        _aiScheduleTime = saved.ScheduleTime;
+        _aiQuestRevision = saved.QuestRevision;
         state.ProcedureCaptureBlocker = FalloutSandboxPackage.CaptureBlockerPrefix + saved.Error;
         _sandboxAdmissionStagedPose = saved.Copy();
     }

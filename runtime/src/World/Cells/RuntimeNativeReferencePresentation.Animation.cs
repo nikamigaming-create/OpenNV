@@ -1,6 +1,7 @@
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.Presentation.Rendering.RayTracing;
 using OpenNV.Runtime.SceneGraph;
 using OpenNV.Runtime.World.Actors;
 
@@ -9,7 +10,7 @@ namespace OpenNV.Runtime.World.Cells;
 internal partial class RuntimeNativeReferencePresentation
 {
     private readonly Dictionary<FalloutFormKey, RuntimeNifControllerPlayer[]> _objectControllers = [];
-    private readonly Dictionary<FalloutFormKey, Node3D> _doorNodes = [];
+    private readonly Dictionary<FalloutFormKey, RuntimeNativeDoorMotion> _doorMotions = [];
     private readonly Dictionary<FalloutFormKey, FalloutReferenceInstance> _animationInstances = [];
     private readonly Dictionary<FalloutFormKey, Func<IReadOnlyList<FalloutObjectAnimationSnapshot>>> _animationCaptures = [];
 
@@ -41,7 +42,10 @@ internal partial class RuntimeNativeReferencePresentation
         }).ToArray();
         foreach (var (controller, state) in restored) controller.RestoreObjectState(state);
         _objectControllers[key] = controllers;
-        if (RuntimeNativeDoorMotion.HasOpenClose(controllers)) _doorNodes.Add(key, node);
+        // Scenery that nothing moves is there for the rays; the rest casts into the shadow maps.
+        if (controllers.Length == 0 && !sourceNodes.OfType<RuntimeNifRigidBody>().Any(body => !body.Freeze))
+            NativeRayScene.Admit(node, NativeRayScene.Near, node.Visible);
+        if (sourceNodes.OfType<RuntimeNativeDoorMotion>().SingleOrDefault() is { } motion) _doorMotions.Add(key, motion);
         _animationInstances[key] = instance;
         if (managed.Length != 0)
         {
@@ -55,7 +59,7 @@ internal partial class RuntimeNativeReferencePresentation
     private void UnbindObjectAnimation(FalloutFormKey key)
     {
         UnbindObjectPhysics(key);
-        _doorNodes.Remove(key);
+        _doorMotions.Remove(key);
         if (!_objectControllers.Remove(key)) return;
         var instance = _animationInstances[key];
         _animationInstances.Remove(key);
@@ -78,19 +82,28 @@ internal partial class RuntimeNativeReferencePresentation
         }
     }
 
-    public override void _ExitTree() => RetireBindings();
+    public override void _ExitTree()
+    {
+        _world.PresentationChanged -= Changed;
+        RetireBindings();
+    }
 
     private RuntimeNifControllerPlayer[] ObjectControllers(FalloutFormKey key)
     {
-        var node = Resolve(key) ?? throw new NotSupportedException($"Animation target {key} has no source model.");
-        if (node is RuntimeNativeNpc or RuntimeNativeCreature)
-            throw new NotSupportedException("Actor animation groups require the actor's skeleton owner.");
-        return _objectControllers[key];
+        // People and creatures move by their skeleton and own no such movements, nor does what is not here or has no model.
+        return Resolve(key) is null or RuntimeNativeNpc or RuntimeNativeCreature ? [] : _objectControllers[key];
     }
 
     internal void PlayGroup(FalloutFormKey key, string group, int initialization)
     {
+        if (OutOfSight(key)) return;
         var matching = ObjectControllers(key).Where(controller => controller.SourceController >= 0 && controller.HasSequence(group)).ToArray();
+        // A radio told to play what only a loudspeaker can: nothing happens.
+        if (matching.Length == 0)
+        {
+            if (_unmoved.Add((key, group))) GD.Print($"OPENNV_PLAY_GROUP_ABSENT reference={key} group={group}");
+            return;
+        }
         if (matching.Length != 1) throw new NotSupportedException($"Reference {key} has no unique source animation group {group}.");
         var motion = _nodes[key].GetChildren().OfType<RuntimeNativeDoorMotion>().SingleOrDefault();
         motion?.RequireScriptSelection(matching[0]);
@@ -98,14 +111,20 @@ internal partial class RuntimeNativeReferencePresentation
         motion?.ScriptSelected(matching[0]);
     }
 
+    private readonly HashSet<(FalloutFormKey, string)> _unmoved = [];
+    // Put into the world a moment ago, or left behind in another place: not here to be seen moving.
+    private bool OutOfSight(FalloutFormKey key) => !_nodes.ContainsKey(key) && !_referencesByKey.ContainsKey(key);
+
     internal bool IsAnimPlaying(FalloutFormKey key, string? group)
     {
+        if (Resolve(key) is RuntimeNativeNpc or RuntimeNativeCreature) return RuntimeNativeActorCombat.Find(Resolve(key))?.Plays(group) == true;
         var controllers = ObjectControllers(key);
         if (group is null) return controllers.Any(controller => controller.Playing);
         // The optional group selects a sequence type, not an active clip name.
         // Object alternatives in one source manager share that type. Actor
         // upper/lower-body types and absent groups remain explicit boundaries.
         var matching = controllers.Where(controller => controller.SourceController >= 0 && controller.HasSequence(group)).ToArray();
+        if (matching.Length == 0) return false;
         if (matching.Length != 1) throw new NotSupportedException($"Reference {key} has no unique animation type for group {group}.");
         return matching[0].Playing;
     }
@@ -114,6 +133,8 @@ internal partial class RuntimeNativeReferencePresentation
 
     internal int GetOpenState(FalloutFormKey key)
     {
+        // Where nobody sees it, a door is simply open or shut.
+        if (!_nodes.ContainsKey(key)) return _world.Get(key).DoorOpen ? 1 : 3;
         var controllers = ObjectControllers(key);
         var node = _nodes[key];
         if (node.GetChildren().OfType<RuntimeNativeDoorMotion>().SingleOrDefault() is { } motion) return motion.OpenState();

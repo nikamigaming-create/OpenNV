@@ -38,6 +38,9 @@ internal sealed record FalloutCondition(FalloutPluginRecord Owner, byte Flags, f
             bytes.Length == 28 ? BinaryPrimitives.ReadUInt32LittleEndian(bytes[24..]) : 0);
     }
 
+    /// <summary>What a condition about somebody answers when there is no such somebody. It fails then, whatever it compares with.</summary>
+    internal const float Nobody = float.NaN;
+
     internal static bool AllPass(IReadOnlyList<FalloutCondition> conditions, Func<FalloutCondition, float> evaluate,
         bool evaluateRunOn = false)
     {
@@ -49,7 +52,7 @@ internal sealed record FalloutCondition(FalloutPluginRecord Owner, byte Flags, f
                 if ((condition.Flags & 0x18) != 0 || condition.SubjectRunOn != 0 && !evaluateRunOn)
                     throw new NotSupportedException($"{condition.Owner.FormKey} CTDA needs its flags/run-on owner.");
                 var actual = evaluate(condition);
-                if (!float.IsFinite(actual)) throw new InvalidDataException("Non-finite condition result.");
+                if (!float.IsFinite(actual) && !float.IsNaN(actual)) throw new InvalidDataException("Non-finite condition result.");
                 // The comparison union contains a declaring-plugin GLOB FormID
                 // when Use Global is set. Its value uses the same bound global
                 // query owner as an authored GetGlobalValue predicate.
@@ -64,7 +67,7 @@ internal sealed record FalloutCondition(FalloutPluginRecord Owner, byte Flags, f
                     Reference = 0,
                 });
                 if (!float.IsFinite(comparison)) throw new InvalidDataException("Non-finite condition comparison.");
-                group = (condition.Flags >> 5) switch
+                group = !float.IsNaN(actual) && (condition.Flags >> 5) switch
                 {
                     0 => actual == comparison,
                     1 => actual != comparison,

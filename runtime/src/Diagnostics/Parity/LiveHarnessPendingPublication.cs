@@ -65,7 +65,8 @@ internal sealed class LiveHarnessPendingPublication
     private LiveHarnessPendingPublication(long publication, long failureGeneration,
         Func<double> clock, Func<Action<LiveHarnessFilePhase>, LiveHarnessFileWrite> write)
     {
-        _clock = clock; _write = write;
+        _clock = clock;
+        _write = write;
         var enqueued = clock();
         if (!double.IsFinite(enqueued) || enqueued < 0) throw new InvalidDataException("Publication clock is invalid.");
         _lastClock = enqueued;
@@ -136,7 +137,11 @@ internal sealed class LiveHarnessPendingPublication
         {
             double completed;
             try { completed = ReadClock(); }
-            catch (Exception error) { completed = _lastClock; failure = failure is null ? error : new AggregateException(failure, error); }
+            catch (Exception error)
+            {
+                completed = _lastClock;
+                failure = failure is null ? error : new AggregateException(failure, error);
+            }
             _timing = _timing with { CompletedMilliseconds = completed };
             // Receipt and completion time become observable atomically. Polling
             // never relies on a Task continuation's later completion signal.

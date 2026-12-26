@@ -1,0 +1,309 @@
+# OpenNV plan
+
+This is the only plan. It replaces every earlier plan, status page, audit note
+and checklist; those remain in Git history before this file appeared.
+Work was paused on 26 December 2026: `handoff.md` says where to pick it up.
+
+## What done means
+
+Fallout, Fallout 2, Fallout Tactics, Fallout 3, New Vegas and Tale of Two
+Wastelands play from New Game to every ending, with official add-ons, through
+ordinary controls and reloadable saves. Each game offers the hex view and an
+eye-level view. Fallout Tactics gets what the first two games have: a real body
+for every person, creature, vehicle and thing, and one land that can be crossed. Fallout 3
+and New Vegas also play in a headset. One runtime owns all of it.
+
+The work ends with a film: one montage of real play showing the start, the
+middle and the ending of every game, in every view that game offers, including
+the headset. Each clip is recorded from ordinary play on a save that got there
+by playing. Nothing in it is staged, and no clip exists until its game reaches
+that point.
+
+An item is **checked** only when a named check passed on the current source.
+**Partial** means some of it runs and the rest is stated. **Open** means nobody
+has shown it working. Earlier notes describe longer play sessions; they are
+leads to reproduce, not proof, because their captures are gone and the source
+has moved.
+
+## Checked on 22 to 24 December 2026
+
+| Check | Result |
+| --- | --- |
+| Contract probes in the gate | 35, among them the shared export and Fallout Tactics; due again as a whole |
+| Every Fallout and Fallout 2 floor built and counted | Every person and creature has a posed 3D body. Every prop has a 3D model except two animated casino pieces in San Francisco. 94 painted floor markers in one map and 51 tables with goods over the edge remain |
+| Fallout and Fallout 2 weapons as our own models | 94 models cover 98 weapons, with their own worn metal, wood and cloth, shaded after the installed game's own picture. 77 were looked at in the hand beside the original. The other 17, worn on the fist or thrown, now show in the hand too, gloves on both. Barrels the old pictures show coming towards you are straight again, and the wear was judged beside New Vegas's own weapons. The 57 that take ammunition and are held as guns have a magazine, slide, bolt, cylinder or hatch that moves, and the barrels of the miniguns turn. About 10 creature and turret weapons still use other models |
+| Hand loading in VR, every gun with ammunition in all four games | 57 guns of Fallout and Fallout 2, 109 of New Vegas and 39 of Fallout 3 with their add-ons, passed by a scripted pair of controllers without a headset: from empty, shot dry, with fumbles, a magazine picked up again and other ammunition chosen; no round lost. How it feels in a headset is unknown. The Tesla Cannon is loaded by the button with the original's own movement, because its cell sits behind the shoulder. Ripper, prods and power fists take cells by the button only. What a wrist cannot turn, the gun turns in the fist, so it always points where the controller does. Launchers lie on the shoulder with the hand on their own handle. A few steps still ask the left wrist for more than a person has, and that hand then stops short |
+| Every weapon drawn, loaded and used by ordinary keys, Fallout 3 and New Vegas | 245 of 245 in New Vegas and 99 of 99 in Fallout 3 with their add-ons, one of each model and movement. Charges are laid by the game itself; how each lands and goes off in a real place was not watched |
+| Tracked arms held to a person's joints, every game | 8,000 random hand poses: forearm turn within 85 degrees, wrist within 72, no bone stretched, no elbow or hand jump while moving |
+| Every floor and roof tile given a surface | All floor and roof art families but the plain black void now have a real material over their own colours; about 60,000 floor and 29,000 roof squares had only the raw picture before. Viewed in some 20 maps, not in all |
+| Every model named by the Fallout 3 and New Vegas records | 37,705 of 37,705 build. A few leave out a small part they name badly; the part is reported, not hidden |
+| Every map square of both later games, with add-ons | All lands and rooms gone over: the Mojave has 16,396 squares with 143,757 placed things, the Capital Wasteland 38,463 with 308,274, and there are 1,090 rooms with 487,937. In both main lands every placed model is there and reads. Seven squares name a ground picture that neither game ships, and get the usual ground. What is absent elsewhere is absent from the installed files too, mostly in test areas. This says nothing about how a square looks; that is for the street visits |
+| Exterior land and water of both later games | 88,366 cells read; 5,739 of them have no land of their own and borrow or stay bare as recorded. The look of water is not matched to the original |
+| Routines of people and creatures, both later games | 9,573 of 9,573 records are accepted and bound to a rule. People out of sight now keep their hours too: Megaton has 12 people out at noon where it had 3. They arrive at once instead of walking the way, and those who sat get up and go; anyone last seen talking or fighting stays put. Nights are not checked in a running game yet |
+| Fly over Fallout 3 and New Vegas from the running game | One route each at 1920x1080 on 25 December, and one over the Mojave at night. One ground reaches from the feet to the horizon and the way ends on solid ground. The middle picture took 10 to 12 ms, the slowest hundredth 39 to 50 and the longest 75 to 154. So stutter is not gone. The sky of Fallout 3 burns out to white at street level, and the windows of the Ultra-Luxe blaze at night |
+| Random crashes on long ways | Two causes found, both in how the engine's C# layer counts what native code still uses: resources shared by many threads, and parts left out of a call that the layer fills in itself. A stress run brought the engine down or damaged its counts four times out of five the old way, and not once in five the new way. One night flight had crashed before the second cause was closed; how often it still does is not yet known |
+| Things popping in, both later games | Better, not solved. In picture pairs taken on 25 December most ways are clean, walking still changes something in up to 7 of 120 and flying in up to 9 of 81, each a few patches of a picture. Full things hand over to copies made from them at about 90 m without a change that can be seen; what is still seen as a radius is where grass, small things and their shadows end |
+| Things popping in, Fallout and Fallout 2, same three speeds | None on the way to Shady Sands and Klamath |
+| Street visits in Fallout and Fallout 2 | Fifteen towns pass: Shady Sands, Junktown, the Hub, Necropolis, Boneyard, Klamath, the Den, Modoc, Vault City, Gecko, New Reno, Redding, N.C.R., San Francisco and Broken Hills, and the Navarro base. Mostly near 60 frames per second, 24 to 40 for moments in the fullest. Shimmer 0.1 to 1.9 % of a picture, the worst being thin plank lines. No face is shared by more than two people in a town |
+| Arrive at every place the Fallout 3 and New Vegas maps name | Pass: 188 of 188 and 158 of 158. Five more Fallout 3 markers are switched off by the game itself and are no longer shown |
+| Script lines run one by one against the real records, New Vegas | 71,016 lines, 61 refused; a refused line stops that script. This shows a command is understood, not that a quest plays |
+| Same, Fallout 3 | 69,046 lines, 61 refused |
+| Same, Tale of Two Wastelands, with the helper commands of the script extenders | 285 refused in twelve parts, most of them because the check has no running game. 335 scripts are still unreadable. Nothing of this has been tried in a running game |
+| Every chem, food, drink, poison, spell, illness, worn effect, perk and challenge of both later games | 1,428 and 862 taken, worn, learned or finished, none refused. Conditions are stand-ins, and the lines of effect scripts are covered by the check above. All 105 New Vegas challenges can be finished and pay once. Chems, whiskey, addiction and stealth also tried in both running games, a poisoned blade in New Vegas. Withdrawal, hardcore needs over days and poison striking somebody are not yet tried in play. Heavy blows, blocking, the taught unarmed moves and the three senses of companions are built; only the hammer in hand has been seen in play |
+| Every item of both later games used, worn, sold, dropped and read | 3,475 and 2,763 items, 35,368 and 28,317 deeds; 33 and 45 refused, all because the check has no placed owner for them |
+| Every placed object of both later games touched, opened, read, sat on or unlocked | 57,820 objects in New Vegas and the same check in Fallout 3: 168,726 and 283,372 deeds, 3 and 0 refused. The three are pieces of furniture without a movement for the player |
+| Every weapon drawn, fired, reloaded, aimed, swung hard and held up to block, by its rules and movements | 187 and 216 weapons, 3 and 1 refused: the binoculars' trigger, which does nothing in the original either, and a test weapon |
+| Every placed person and creature armed with what they carry, struck and killed, by the same rules | 6,385 and 7,635, none refused. Before, 27 kinds of them could freeze in the middle of a fight |
+| Every quest stage and ending of both later games, asked whether anything in the game can ever bring it about | Fallout 3: all 48 quests of the journal have an ending that can come about. New Vegas: 77 of 83; the other six look like things that were left out of the finished game. This assumes that the player can win every fight and reach every place, so it finds what is impossible and does not prove that a quest plays |
+| Places that come back to life after three days away | People and boxes that carry the game's own mark return and refill, merchants restock on two days of the week, scripts hear of it. By test only, not yet in play |
+| The casino tables in the running New Vegas | Roulette, blackjack and slot machines open at The Tops, take a bet, play it out, pay or keep it, and close; seen in pictures. Losing no longer shuts the player out. Caravan has its own table, bids and deck builder, by test only |
+| V.A.T.S. in both running games | Opens, names the target, queues shots, plays them through its own cameras and comes back. The target's friends then fight back. Special unarmed moves, objects and weapon parts as targets are by test only |
+| Levelling up in the running New Vegas | The skill and perk pages open, fit the screen and take the choice; the experience meter shows a kill |
+| How people of Fallout and Fallout 2 talk, from their files | All 1,601 and 1,029 mouth movement files read. People in Fallout can be asked about what the player has heard of: 497 of 500 recorded answers can be reached, and no name leads to the other three. Moods open and change as the scripts say. Gestures by mood, creatures that turn and open their jaws, and the look of all of it have not been seen in a running game yet |
+| Fallout and Fallout 2 written out for other engines (`docs/shared-content.md`) | People, things, creatures, conversations and scripts as steps, without Godot, for both games. The numbers, faces and 1.2 million script commands were compared with what the running game's classes say and agree. The land, rooms and films are written by the running program itself: Junktown's three maps in 75 seconds with 8 rows named as unsupported, and one dream with its scene, camera and light. The other maps and films are next. No other engine has read any of it yet |
+| Films of Fallout and Fallout 2, the originals | All 26 decode to their end. Every picture is the same as in a second decoder, and so is the sound of 23 of the 24 that have any; the last starts its sound twice, and we keep it with the pictures. They are hooked up at the start, before a new game, to scripts, to the water running out, to the village's dreams, to death and to the endings; which film comes on which day was counted without the game. Six were seen in the running program, outside a campaign; none has been seen coming up in play. The campaign clock now holds more than thirteen years, and counted without the game the film for them comes on day 4,748. The credits roll after the last film, read from the installed game |
+| The same films as 3D scenes | Every film but the three with the publishers' marks has a scene: 23 of 26. All are held against the original second by second. The Cathedral, the three water films and the tanker stand up to it in most shots; the dreams, the desert walk, the Elder, the vats, both openings and the credits are still being worked on. None has been seen coming up in play |
+| Music and surrounding noises of Fallout and Fallout 2 | Every map's song and noises are read from the owned games, for all 72 and 155 maps, and play. Not yet heard in the running game. The pause between two noises is our own rule, and four maps stay silent because the game's own list misspells their songs |
+| Everybody of note in Fallout and Fallout 2, photographed | 175 and 303 people stood before the camera in the running program, whole and from close by, and nobody was missing. The 33 with a large talking face in the originals were then held beside it: Gizmo, the Lieutenant, Harold, Frank Horrigan and the armoured trooper stand up to it, about 25 do not and get a head or a body of their own |
+| The large talking face in the view from above | Whoever speaks is seen alive behind the glass of the player's own Fallout interface, with lips, under one hard lamp from the side as in the originals. Photographed with ten people, not yet seen in play |
+| Fallout Tactics, read from its own install | All 116 missions, 29,957 tiles, 2.26 million placed pieces and 29,060 people and things read without a gap, and with them 1,331 triggers, 1,248 speeches, 1,537 entity files, the rules, texts, world map, sounds and films. What nobody understands yet is named by `FalloutTacticsProbe`. The world map was laid out in the wrong order until 26 December 2026; its squares now fit their neighbours. The shared export has all of it as `missions` |
+| Fallout Tactics, played by the rules without a screen | The first mission is won from the opening orders to the debriefing by ordinary orders, three times out of three: walking, keys, doors, medicine, speech, fights and the triggers of the mission. After it the squad is in the bunker, takes on recruits, trades, saves, loads the same game back and arrives in the second mission. The second is not played yet. Turns, levels, patrols and meetings on the way are missing, and none of this has been seen on a screen |
+| Everybody in Fallout Tactics as a 3D body | Every person and creature of the missions has a row in `runtime/config/tactics-looks-v1.json`: a body of ours, of the owned later games, or a place on the list of 117 looks that need a new model. `FalloutTacticsProbe` goes through all of them, with the vehicles, things and entity files, and finds no unknown one. The robots are being modelled first. Not yet seen in the game |
+| Hex view panels of both later games | One plain worn bar each, laid out like the panels of Fallout and Fallout 2 and faced with sheet metal read from the installed game. Every key was clicked in both running games and does its work, except Use and V.A.T.S., which were clicked with nobody to use them on |
+| Every dialogue line of both later games, asked whether the engine would let it be said | 23,247 and 28,515, none refused; about 2,000 were. This does not show that somebody is there to say it |
+| Crime, karma and rewards, tried in both running games | Pass: stealing, picking pockets, being caught, experience for a kill, tallies. Karma for murder seen in New Vegas. Not yet tried: losing reputation when seen, a planted grenade, a challenge's reward in play. Warnings before an alarm and some amounts are our own |
+| People speaking up by themselves | Heard: shouts in fights in both games, greetings in Megaton and in the Silver Rush. Talking Megaton's sheriff into a better price was won once and lost once in a running game, with the right words and reward |
+| Aiming in V.A.T.S. with fists, shotguns and grenades | Fists landed in Fallout 3 and were rightly stopped by a fence in New Vegas; all seven pellets of a shotgun landed. A grenade killed in Primm and a hammer killed or hit in both games. Thrown spears are not yet tried. How the chance of a blow or a throw is worked out is our own |
+| Walking from the open land into a building | Five New Vegas rooms and one in Megaton are drawn whole after a fault that left the first one empty. Every other room in both games is still to be visited, and no door has been walked through in this check |
+| Sleeping, waiting and paid repair | The games' own screens open and pass the hours in a running New Vegas. Not yet tried: a repair paid for, the well rested bonus, hours with companions, and any of it in Fallout 3 |
+| Things put into the world by a script in play | Pass in both later games for every kind of record tried; what was placed is saved |
+| Difficulty, and level caps by add-on | Five settings scale blows both ways and experience for kills, by the games' own numbers; New Vegas allows level 30 and five more for each story add-on. By test only |
+| Followers, pursuit through doors, noises, giving up a search, worn armor, lost limbs, trade, breath, drinking, theft | Written to the games' records and settings and covered by contract probes. Almost none of it has been seen in play yet |
+| Meetings on the road in Fallout 3 and New Vegas | Pass: an option, on in the hex view and off elsewhere. Chance and kinds are our own |
+| Signs, posters, graffiti, doors, windows and vents | 126 modelled and hung on the wall behind them; spray paint and stains lie on the surface. Looked at in about 30 places. Doors opening during play and the rest of the maps are not checked |
+| Ray scan of every reachable hex on 338 floors | Findings left: surfaces that shimmer into each other 599 and 1,216 (were 1,267 and 2,927), hollow backs 97 and 241, no ground 1,802 and 3,839, things in a wall 484 and 1,519. Sampled in pictures, most of the last two are floor edges and things that sit right; the rule is stricter than the eye. One later change to how walls make room for each other was rescanned on 14 floors only |
+| Prop outlines against their pictures | 680 measured alone; 83 that were too big or misplaced are corrected. Whole assemblies are not covered by this measure |
+
+Checked on 19 to 21 December, on source that has since moved, and due again:
+
+| Check | Result then |
+| --- | --- |
+| Fallout 2 quests driven to an end by script | 107 of 111, 3 cannot be finished as shipped, 1 left: guarding Salvatore's deal in the desert, played six of ten steps in. This does not show that people can be walked to |
+| Fallout quests, same method | 21, and 13 that cannot be finished as shipped; the run prints the reason for each |
+| Overland trips by script, both games | 480 each, 831 meetings on the way, no faults |
+| Open towns whose road comes in through a gate or gap to a street, by plan | 11 of 11 and 20 of 20; not yet looked at up close |
+| Floors of both games scanned | 338, 4.26 million hexes; every person on them now has a body |
+| Walking to people and things from each entrance | Fallout 1,399 reached and 88 not; Fallout 2 3,573 reached and 137 not |
+| Walk from one town to the next across the connected land, both games | Pass. Up to three towns within a kilometre stand on the horizon, built on another thread in 4 to 47 seconds each; putting one in place stops the game for at most a tenth of a second |
+| Fly over the connected land with the free camera (F8), both games | Pass from the first map to six other towns, once round each, and the player is still where they were left. |
+| Hand-made sites in the connected land | 189 (89 and 100), so that every square with dry land has one, but for one that is mostly water; every model named exists. About 30 were looked at in pictures, from one side each; not yet walked round in play or seen in a headset |
+| Animals of the connected land | Packs live between the towns by the games' own tables. They graze, roam, hunt, flee, bite, die and feed, and a hunting pack attacks whoever comes too near. The rules pass a contract probe; bodies and the fight that follows are not yet seen in play |
+| Every kind of body in both later games | All 44 skeletons of New Vegas and 39 of Fallout 3 are built and fall apart or fall over when killed, in a sweep without a screen. Turrets can be destroyed, and the Anchorage tank and the Zeta battle drone, which could never appear before, were seen standing in the game. Their smoke is not shown |
+| The sound of the later games' world | Sounds of the country, the hum of rooms and the music of places, fights and deaths play from the games' own lists. Heard by day and night in Goodsprings, in Doc Mitchell's house, at the Gomorrah, in Springvale and in Megaton, by reading what was playing and not by ear. How often a passing sound comes is our own rule. Echo of rooms and the few bars now and then in the open country have not been heard yet |
+| Levels in Fallout 3 | The level-up screen opens, gives 10 points plus Intelligence and a perk every level, and works with the keys. Played from level 2 to 5 |
+| A quest player in the running game | Works backwards from what a quest waits for, walks there with the player's keys, goes through doors, talks, takes, reads and shoots. Ten quests have ended this way, five in each game, among them Sunny's lesson, They Went That-A-Way and Megaton's bomb; most others stop part of the way. It starts after the opening scene with a pistol and full skills, opens every lock it touches, cannot be killed, kills by the game's rule for killing rather than by fighting, and still jumps where a walk is too long or fails, and says so. A run can stop, save and go on later from its own save It now also waits for the hour a deed needs, brings in whoever has to be there first, and carries one playthrough of New Vegas on from its own save; the tutorial hunt with Sunny is six steps of ten into it, the fight for Goodsprings one. |
+| Speed of the game code | Starting New Vegas takes about 18 seconds, from 41 to 47, by looking straight into the records on all processors. Values of the player, menu numbers, names and folders of sounds are no longer worked out anew every time they are asked for, and smoke nobody looks at lives in coarser steps. The full checks took 461 seconds, from 738, once the game run from source was compiled for speed. Frame time in a window with pictures has not been measured again since. |
+| The same questions put to the original New Vegas and to ours, side by side | Every condition on every spoken line, 58,973 of them, gets the same answer in 99.7 %. Quest stages set one after another in both leave the same quests, goals, variables and things switched on, apart from differences that are looked into one by one. The rules for goals, for asking about nobody, for bare hands, for people's skills and levels, for whole numbers, for stages that end a quest, for lines spoken out of sight and for the hourly turn that everybody far away takes were corrected from it. Only the base game without its add-ons is compared, and it says what a stage does, not that a player can get there |
+| Fallout 3 and New Vegas title menu and New Game | Pass with 5 and 9 add-ons |
+| Live OpenXR rig, no headset | Bindings and poses resolve |
+
+None of this shows that a campaign can be finished by playing it.
+
+## Games
+
+| Area | Fallout | Fallout 2 | Tactics | Fallout 3 | New Vegas | TTW |
+| --- | --- | --- | --- | --- | --- | --- |
+| Starts from owned files | Partial | Partial | Partial | Checked | Checked | Partial |
+| Opening playable end to end | Open | Open | Open | Partial | Partial | Open |
+| Main quest to an ending | Open | Open | Open | Open | Open | Open |
+| Side quests and add-ons | Open | Open | Open | Open | Open | Open |
+| Hex view | Partial | Partial | Partial | Partial | Partial | Open |
+| Eye-level view | Partial | Partial | Partial | Partial | Partial | Open |
+| Headset | Preview | Preview | Open | Open | Open | Open |
+| Combat | Open | Open | Partial | Partial | Partial | Open |
+| Voice and dialogue | Partial | Partial | Partial | Partial | Partial | Open |
+| Save and reload | Partial | Partial | Partial | Partial | Partial | Open |
+
+## The connected land
+
+Fallout and Fallout 2 each get one shrunk continuous land with every town in its
+real place, crossed on foot or by car in real time. It is on by default, and the
+old travel map stays as an option. The look follows Fallout 3 and New Vegas.
+Nothing moves when the view changes.
+
+The owner asked for landmarks and small stories placed by hand across both
+lands. That overrides the usual rule against placing props by hand, for these
+lands only. People and creatures still come from records and encounters.
+
+- Travel must stay smooth beside towns, and saving afield must be proven.
+- Every town needs the street tour that Shady Sands and Klamath had: roofs from
+  above and from inside, flicker, brush on real ground, signs, road ends, people.
+- Caves and vaults get a passage where a way out used to end at a bare edge.
+  They are built for the ways out marked on the map and not yet all looked at.
+- Flyovers of all four games from the running game, once they pass that tour.
+
+## The cast and the films of Fallout and Fallout 2
+
+Everybody with recorded lines, every companion and everybody who trades is a
+person of their own: one look and one voice on every map, under their real name.
+Where the later games have nothing that fits, a new model is made. A recording
+of the original always plays where there is one. Other lines get a voice of our
+own that suits the character and imitates no actor.
+
+Every film of both games is to be staged again in 3D, as an own staging of the same moments, with its
+original voices and sound. The option to watch the original film stays, and the
+original plays wherever no finished 3D one exists. Each is shown beside the
+original, second by second, and light, camera, faces and body language are
+worked on until somebody who does not know which is which would pick ours. **Open.**
+
+What is placed by hand in the connected land has to tell a story that can be
+read by looking: who was there and what went wrong. No scene comes twice. Each
+square of both lands is photographed from above and four sides, scanned, and
+judged by somebody who did not build it.
+
+## The worlds of the three older games
+
+First work of all since 26 December 2026, by the owner's order. The original
+decides layout, places, colours and mood. The finish is that of Fallout 3 and New
+Vegas. For Fallout, Fallout 2 and Tactics alike:
+
+1. Real ground. No square of the original floor can be told from its neighbours,
+   kinds of ground run into each other, and paving alone keeps its edges.
+2. Layout. Each building, road and wreck stands where the original has it.
+3. Known buildings are modelled one by one, beside the original drawn with its roof.
+4. A second round by hand in every square: ruins, stories told by things, light, dust.
+5. The land seen from 3 km up and the street seen from eye height are one place,
+   with nothing that changes on the way down.
+
+Each land has a grid of 110 squares and each Tactics mission one of about 25 m
+squares. A square passes only when somebody who did not build it says so from its
+pictures. **Open** in all three. The soil of Fallout and Fallout 2 towns is done;
+one Junktown view has been looked at.
+
+## Work order
+
+Take the first item that is not checked. Fix the general behavior at its owner,
+add a check that fails without the fix, then update this file.
+
+### 1. Fallout 3: Vault 101 to Megaton
+
+- Escape saves after the atrium: an old guard state blocked the save at the
+  vault exit. Repeat from the atrium with the current package binding.
+- Cold load at every Escape checkpoint, including separate combat poses and the
+  scripted move at the gear door.
+- Walk the exterior approach and enter a populated Megaton.
+
+### 2. New Vegas: Goodsprings to Primm and on
+
+- A follower that starts on furniture or a counter has no floor beneath its
+  start point, so it never sets off. Require real body clearance, a supported
+  landing and a connected floor, then follow the leader through a door.
+- Sunny's tutorials, campfire crafting, and one full Goodsprings outcome.
+- The road to Novac, Boulder City and the Strip.
+
+### 3. Fallout: Vault 13 to Shady Sands
+
+- Play the road to Shady Sands. The timer that stopped its entry script asked
+  whether an object was on screen; that now has an answer.
+- Remaining script stops: character animations and resting poses, radiation,
+  skill use on scenery, scripted items that carry their own script, and the
+  search for a free hex when a created character's spot is taken.
+- A second overland trip, clock progression and encounters.
+- Combat. No fight has been played through on the current source.
+
+### 4. Fallout 2: Temple to Arroyo and Klamath
+
+- The first melee stops when a third participant has to decide whether it has
+  noticed the fight and whose side it takes.
+- A continuous walk from the temple to the village.
+- Remaining script stops: walks by hidden characters, scenery made during play,
+  drawing and putting away weapons, moving places on
+  the world map, one-shot animations, using an item on a character, object
+  lights, and Den gang members created by another script.
+- Combat is bare fists only, against opponents who carry no weapon, armor or
+  drugs. Weapons, armor, criticals and approach moves are open.
+
+### 5. Tale of Two Wastelands
+
+- Both campaigns under one stack, the train between them, and saves that cross.
+- The mod's scripts lean on about 370 commands that script extenders added. They
+  have meanings now; a real start of the mod in play comes next.
+- The TTWVR plugin faults during PostLoad. Native extensions stay disabled in
+  play until their interfaces are bound to the C# owners.
+
+### 6. Headset play for Fallout 3 and New Vegas
+
+- A person in a physical headset must complete the same opening, fight, menus
+  and save as on a monitor. Simulators cannot close this.
+- Sustained frame time at the headset's refresh rate.
+
+### 7. Everything the campaigns share
+
+- **Quests:** each stage, branch, failure and ending in the winning records.
+- **Combat:** weapon, creature and perk coverage; criticals, sneak attacks, VATS.
+- **World:** crime, factions, respawns; walking instead of arriving at once for people off screen.
+- **Models:** missing trees and plants, ragdoll joints, unread shaders, and the
+  Fallout and Fallout 2 objects that still draw as flat sprites.
+- **Voice:** owned recordings with lip sync and correct cut-off; the original
+  cast in `art/voices` for lines that shipped without a recording. Radio
+  stations broadcast in both later games, on the Pip-Boy and from sets in the
+  room; subtitles for broadcasts are missing, and a station picked up again
+  after loading starts its round over. In Fallout and Fallout 2 the mouths,
+  gestures and moods have to be watched in play. Frank Horrigan, Goris, the Mr.
+  Handy and the brain robot have no jaw and only move the head or eye.
+- **People of Fallout and Fallout 2:** `runtime/config/classic-cast-v1.json` says
+  who each named talker, companion and trader is: face, clothes, build and a
+  voice in words. `ClassicCastProbe` checks it against the owned games. Being
+  modelled: a head of their own for about 22 large talking faces, Hakunin,
+  Marcus, Harry, and twelve small things people carry, the Water Chip among
+  them. Made voices are the 24 of `art/voices` at five depths; a voice of their
+  own for each person can be designed from those words.
+- **Rooms:** a headless tour (`tools/FlightAudit`, `OPENNV_ROOMS`) enters the
+  interiors of Fallout 3 and New Vegas and lists what fails in each. It has not
+  yet finished for every room, and it judges no picture.
+- **Routines from scripts:** a script can hand anybody a routine of its own. It
+  goes before all others until it is done, replaced or taken away. Joe Cobb in
+  Goodsprings and Lucas Simms in Megaton took theirs in a running game; the
+  other uses, about 1,100 in both games, have only been read.
+- **Interface:** Pip-Boy item actions, local map, fast travel, hotkeys, repair.
+  The display now has an enemy's health, the stealth state, radiation taken in,
+  crippled limbs, the side a blow came from, a warning of live grenades and, in
+  New Vegas, armor shields, the ammunition kind and the hardcore needs. No
+  picture of them has been checked yet, and their places are our own.
+- **Casinos (New Vegas):** blackjack, roulette and slot machines are played at
+  the game's own tables with its cards, chips, sounds and house rules; winnings
+  are kept per casino, saved, and lead to the casino's own quest and to a ban.
+  The rules are checked for every bet, every reel stop and thousands of rounds.
+  The return of the slot machines and the weight of Luck are our own; the wait
+  after loading is missing.
+- **Mods:** unmodified plugins, then script extender behavior. JAM modules have
+  no runtime support today.
+- **Speed:** 3840x2160 at a sustained 60 frames per second.
+
+### 8. Match and release
+
+- Compare against the original games on data, events, timing, audio, interface
+  and pixels separately. One lane passing says nothing about another.
+- Package without game files, install on a clean machine, and play it there.
+- Record the montage: start, middle and ending for each game and view. Tale of
+  Two Wastelands shows both campaigns. Raw captures go once the film is cut.
+
+## How to check
+
+```powershell
+.\scripts\Test-GodotRuntime.ps1 -Godot <console executable>
+dotnet run --project tools/OpenNV.DevelopmentLab -c Release -- classic-script-survey <install> fallout-2 runtime/config/classic-retail-random-fo2-1.02-v1.json 60
+dotnet run --project tools/OpenNV.DevelopmentLab -c Release -- classic-speech <install> fallout-1
+dotnet run --project tools/OpenNV.SharedContent -c Release -- export fallout-1 --install <install> --stage <New Vegas Data> --to <folder>
+dotnet run --project tools/OpenNV.SharedContent -c Release -- check <folder>
+dotnet run --project contract-tests/SharedContentProbe -c Release -- <folder>/fallout-1 <install> <New Vegas Data>
+dotnet run --project tools/OpenNV.DevelopmentLab -c Release -- classic-films <install> fallout-2
+dotnet run --project tools/OpenNV.DevelopmentLab -c Release -- classic-film-days <install> fallout-2 runtime/config/classic-retail-random-fo2-1.02-v1.json
+<console> --path runtime res://tools/ClassicFilmAudit/ClassicFilmAudit.tscn -- <install> fallout-2 - vsuit elder
+.\scripts\Test-StartMenu.ps1 -Godot <console> -DataRoot <Data> -Campaign fallout-3 -ExpectedAddons 5
+.\scripts\Test-ClassicInteriors.ps1 -Godot <console> -FalloutRoot <dir> -Fallout2Root <dir> -NewVegasRoot <Data> -Fallout3Root <Data>
+.\scripts\Measure-ClassicWorlds.ps1 -Godot <console> -Campaign fallout-1 -Install <dir> -NewVegasRoot <Data> -Fallout3Root <Data>
+```
+
+Play checks use ordinary input on a fresh save. Never force a stage, move an
+actor by hand or skip an unsupported command to get past a blocker.

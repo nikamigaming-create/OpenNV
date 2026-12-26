@@ -50,7 +50,9 @@ internal sealed partial class FalloutQuestScripts
         internal PreparedMessageBatch(FalloutQuestScripts owner, FalloutMessageResultsSnapshot before,
             FalloutSourceMessage[] messages, FalloutHudEvent[] hud)
         {
-            _owner = owner; _before = before; _messages = messages.Where(message => message.Modal).ToArray();
+            _owner = owner;
+            _before = before;
+            _messages = messages.Where(message => message.Modal).ToArray();
             _requests = messages.Select(message => message.Request!).ToArray();
             _sequences = _messages.Select(message => message.Request!.Sequence).ToHashSet();
             HudEvents = Array.AsReadOnly(hud);
@@ -76,7 +78,11 @@ internal sealed partial class FalloutQuestScripts
         internal void Rollback()
         {
             if (_phase == 2) return;
-            if (_phase == 0) { _phase = 2; return; }
+            if (_phase == 0)
+            {
+                _phase = 2;
+                return;
+            }
             if (_messages.Length != 0 && _owner._lastPresentedMessageSequence >= _messages[0].Request!.Sequence)
                 throw new InvalidOperationException("Published message batch cannot roll back an exposed modal.");
             var queued = _owner._messages.ToArray();

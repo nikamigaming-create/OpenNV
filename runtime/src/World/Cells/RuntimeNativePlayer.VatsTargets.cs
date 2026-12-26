@@ -4,6 +4,7 @@ using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.World.Actors;
 using OpenNV.Runtime.Presentation.Rendering;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Cells;
 
@@ -17,42 +18,58 @@ internal partial class RuntimeNativePlayer
     private void DiscoverVatsActors()
     {
         _vatsActors.Clear();
-        foreach (var node in GetTree().Root.FindChildren("*", "", true, false).OfType<Node3D>())
+        foreach (var combat in RuntimeNativeActorCombat.Present)
         {
-            VatsActor? actor = node switch
+            VatsActor? actor = combat.Body switch
             {
-                RuntimeNativeNpc { Combat: { } combat, Appearance.Reference: { } reference } npc => new(npc, reference, npc.Skeleton, combat),
-                RuntimeNativeCreature { Combat: { } combat, Appearance.Reference: { } reference } creature => new(creature, reference, creature.Skeleton, combat),
+                RuntimeNativeNpc { Appearance.Reference: { } reference } npc => new(npc, reference, npc.Skeleton, combat),
+                RuntimeNativeCreature { Appearance.Reference: { } reference } creature => new(creature, reference, creature.Skeleton, combat),
                 _ => null
             };
-            if (actor is not null && actor.Node.IsInsideTree() && !actor.Node.IsQueuedForDeletion() && actor.Combat.EffectiveEnabled && !actor.Combat.Dead)
+            if (actor is not null && actor.Node.IsInsideTree() && !actor.Node.IsQueuedForDeletion() && actor.Combat.EffectiveEnabled && !actor.Combat.Dead &&
+                _vatsAllowed.GetValueOrDefault(actor.Reference, true))
                 _vatsActors.Add(actor.Reference, actor);
         }
         var maximum = FalloutGameSettingFloats.Read(_presentationRecords!, "fVATSMaxEngageDistance");
         if (!float.IsFinite(maximum) || maximum < 0) throw new InvalidDataException("VATS maximum engage distance is invalid.");
         _vatsActorChoices = _vatsActors.Values.Where(ActorAvailable)
-            .Where(actor => GlobalPosition.DistanceTo(actor.Node.GlobalPosition) / UnitsToMeters <= maximum)
-            .OrderBy(actor => GlobalPosition.DistanceSquaredTo(actor.Node.GlobalPosition))
-            .Select(actor => actor.Reference).ToArray();
+            .Select(actor => (actor.Reference, Away: GlobalPosition.DistanceTo(actor.Node.GlobalPosition)))
+            // Things are offered after people, and only while something of them is in sight.
+            .Concat(NearbyVatsThings(maximum)).Where(entry => entry.Away / UnitsToMeters <= maximum)
+            .OrderBy(entry => _vatsThings.ContainsKey(entry.Reference)).ThenBy(entry => entry.Away)
+            .Select(entry => entry.Reference).ToArray();
     }
 
-    private IReadOnlyList<FalloutVatsSession.Target> VatsTargets() => _vatsTargets ?? [];
+    private (FalloutFormKey Reference, float Away)[] NearbyVatsThings(float maximum)
+    {
+        DiscoverVatsThings();
+        var camera = _xr?.Camera ?? _camera;
+        return [.. _vatsThings.Values.Select(thing => (Thing: thing, Away: GlobalPosition.DistanceTo(thing.Node.GlobalPosition)))
+            .Where(entry => entry.Away / UnitsToMeters <= maximum && ThingSeen(entry.Thing, camera) > 0).Select(entry => (entry.Thing.Reference, entry.Away))];
+    }
+
+    private IReadOnlyList<FalloutVatsSession.Target> VatsTargets() => Steadied(_vatsTargets ?? []);
 
     private async Task PrepareVatsTargets(FalloutVatsSession session, long generation)
     {
         NativeVatsVisibilitySamples? samples = null;
         try
         {
-            samples = new(this, _xr?.Camera ?? _camera); _vatsVisibility = samples;
+            samples = new(this, _xr?.Camera ?? _camera);
+            _vatsVisibility = samples;
             var targets = await MeasureVatsTargets(samples, session, generation);
             if (generation != _vatsGeneration || !ReferenceEquals(session, _vats) || !VatsMenuActive) return;
-            _vatsTargets = targets; _vatsPreparing = false; _vatsMenu!.Refresh();
+            _vatsTargets = targets;
+            _vatsPreparing = false;
+            _vatsMenu!.Refresh();
         }
         catch (Exception error)
         {
             if (generation != _vatsGeneration || !ReferenceEquals(session, _vats) || !VatsMenuActive) return;
-            _vatsError = error.Message; _vatsPreparing = false;
-            RetireVats("visibility-failed"); GD.PushError("OPENNV_NATIVE_VATS_VISIBILITY_DIVERGENCE: " + error.Message);
+            _vatsError = error.Message;
+            _vatsPreparing = false;
+            RetireVats("visibility-failed");
+            GD.PushError("OPENNV_NATIVE_VATS_VISIBILITY_DIVERGENCE: " + error.Message);
         }
         finally
         {
@@ -70,45 +87,62 @@ internal partial class RuntimeNativePlayer
         FalloutVatsSession session, long generation)
     {
         var weapon = RequireVatsWeapon();
-        var instance = _presentationInventory!.SelectedWeapon(weapon.Form).Extra.Instance;
+        var instance = VatsInstance(weapon.Form);
         var selectedActor = _vatsSelectedActor ?? throw new InvalidOperationException("VATS has no selected-view actor.");
         void RequireCurrent()
         {
             if (generation != _vatsGeneration || !ReferenceEquals(session, _vats) || !VatsMenuActive ||
                 session.CurrentPhase != FalloutVatsSession.Phase.Selecting || _vatsSelectedActor != selectedActor || RequireVatsWeapon().Form != weapon.Form ||
-                _presentationInventory.SelectedWeapon(weapon.Form).Extra.Instance != instance)
+                VatsInstance(weapon.Form) != instance)
                 throw new InvalidOperationException("VATS visibility preparation lost its selected session/weapon instance.");
         }
         RequireCurrent();
         var records = _presentationRecords!;
         var world = _hitReferences!;
         var content = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("VATS owned content source is absent.");
-        var ammunition = _weaponHandling!.Ammunition(weapon);
-        if (weapon.HasAmmunitionSource && ammunition is null) throw new InvalidOperationException("The equipped VATS weapon has no available ammunition.");
-        var shot = FalloutWeaponShot.Read(records, weapon.Form, ammunition, weapon.HasAmmunitionSource);
-        shot = FalloutWeaponModifications.Apply(records, shot, _presentationInventory!.WeaponModMask(weapon.Form));
-        shot.RequireRuntimeAttackOwner();
-        if (shot.Projectiles != 1) throw new NotSupportedException("Multiple-projectile VATS requires its separate spread owner.");
+        // A handful of pellets is aimed like one bullet: the spread of the gun is that of the whole handful.
+        FalloutWeaponShot? shot = null;
+        var whole = AimsAtAll(weapon);
+        if (!IsMeleeWeapon(weapon))
+        {
+            var ammunition = _weaponHandling!.Ammunition(weapon);
+            if (weapon.HasAmmunitionSource && ammunition is null) throw new InvalidOperationException("The equipped VATS weapon has no available ammunition.");
+            shot = FalloutWeaponShot.Read(records, weapon.Form, ammunition, weapon.HasAmmunitionSource);
+            shot = FalloutWeaponModifications.Apply(records, shot, _presentationInventory!.WeaponModMask(weapon.Form));
+            shot.RequireRuntimeAttackOwner();
+        }
         var cost = FalloutVatsWeaponCost.Read(records, weapon.Form).ApplyPerks(_combatPerks?.Invoke() ?? [], VatsPerkCondition);
         var actorValue = _combatActorValue ?? throw new InvalidOperationException("VATS actor values are absent.");
         var arms = CrippledArms(_vatsVitals!.State);
-        var spread = (_weaponSpread ??= new(records)).PlayerVatsWobbleDegrees(shot, actorValue(shot.SkillActorValue), actorValue(5),
-            arms.Left, arms.Right, _combatPerks?.Invoke() ?? [], _combatCondition!);
+        var spread = whole ? 0 : (_weaponSpread ??= new(records)).PlayerVatsWobbleDegrees(shot!, actorValue(shot!.SkillActorValue), actorValue(5),
+            arms.Left, arms.Right, _combatPerks?.Invoke() ?? [], _combatCondition!,
+            records.IsStandaloneFallout3 ? _weaponHandling!.ShotCondition(shot.Weapon) : 1);
         var maximumDistance = FalloutGameSettingFloats.Read(records, "fVATSMaxEngageDistance");
         if (!float.IsFinite(maximumDistance) || maximumDistance < 0) throw new InvalidDataException("VATS maximum engage distance is invalid.");
         var chanceOwner = new FalloutVatsRangedChance(records);
+        if (_vatsThings.TryGetValue(selectedActor, out var thing))
+            return whole || !ThingAvailable(thing) ? [] : [MeasureThing(thing, cost, (distance, diameter, seen) =>
+                chanceOwner.Calculate(shot!.ResolvedMinimumSpread, spread + _playerProjectileLaunch!.AimChaseRadians, distance, diameter, seen, 100))];
         var targets = new List<FalloutVatsSession.Target>();
         var candidates = _vatsActors.Values.Where(actor => actor.Reference == selectedActor).Where(ActorAvailable)
             .Where(actor => GlobalPosition.DistanceTo(actor.Node.GlobalPosition) / UnitsToMeters <= maximumDistance)
             .OrderBy(actor => GlobalPosition.DistanceSquaredTo(actor.Node.GlobalPosition))
-            .Select(actor => (Actor: actor, Parts: world.BodyParts(actor.Reference).Parts)).ToArray();
+            .Select(actor => (Actor: actor, Parts: (IReadOnlyList<FalloutBodyPart>)[.. world.BodyParts(actor.Reference).Parts.Where(part => !whole || part.Type == 0)])).ToArray();
         _vatsPreparationCandidates = candidates.Sum(candidate => candidate.Parts.Count);
         foreach (var candidate in candidates)
         {
             var actor = candidate.Actor;
-            if (!ActorAvailable(actor)) { _vatsPreparationSkipped += candidate.Parts.Count; continue; }
+            if (!ActorAvailable(actor))
+            {
+                _vatsPreparationSkipped += candidate.Parts.Count;
+                continue;
+            }
             var distance = GlobalPosition.DistanceTo(actor.Node.GlobalPosition) / UnitsToMeters;
-            if (distance > maximumDistance) { _vatsPreparationSkipped += candidate.Parts.Count; continue; }
+            if (distance > maximumDistance)
+            {
+                _vatsPreparationSkipped += candidate.Parts.Count;
+                continue;
+            }
             var bound = actor.Node switch
             {
                 RuntimeNativeNpc npc => npc.CurrentWorldBound(content),
@@ -121,7 +155,17 @@ internal partial class RuntimeNativePlayer
             foreach (var part in candidate.Parts)
             {
                 RequireCurrent();
-                if (!TryVatsPoint(actor.Reference, part.Type, out _, out var visible)) { ++_vatsPreparationSkipped; continue; }
+                // Whoever holds nothing has nothing to be shot out of the hands.
+                if (part.Type == 14 && actor.Combat.AnimationWeapon is null)
+                {
+                    ++_vatsPreparationSkipped;
+                    continue;
+                }
+                if (!TryVatsPoint(actor.Reference, part.Type, out _, out var visible))
+                {
+                    ++_vatsPreparationSkipped;
+                    continue;
+                }
                 var fraction = await samples.MeasureAsync(actor.Node, part.Type);
                 // An awaited old sampler may finish after cancel/reopen. Check
                 // its actual owner before writing the replacement's telemetry.
@@ -137,7 +181,7 @@ internal partial class RuntimeNativePlayer
                 RequireCurrent();
                 if (!ActorAvailable(actor)) throw new InvalidOperationException("VATS visibility target retired during source sampling.");
                 ++_vatsPreparationMeasured;
-                var chance = chanceOwner.Calculate(shot.ResolvedMinimumSpread, spread + _playerProjectileLaunch!.AimChaseRadians,
+                var chance = whole ? CloseChance(weapon, shot?.Projectile, distance, shot is null ? 0 : actorValue(shot.SkillActorValue)) : chanceOwner.Calculate(shot!.ResolvedMinimumSpread, spread + _playerProjectileLaunch!.AimChaseRadians,
                     distance, diameter, fraction, part.HitChance);
                 _vatsConditionTarget = actor.Reference;
                 try
@@ -147,8 +191,8 @@ internal partial class RuntimeNativePlayer
                         _combatPerks?.Invoke() ?? [], VatsPerkCondition) * 100);
                 }
                 finally { _vatsConditionTarget = null; }
-                targets.Add(new(actor.Reference, part.Type, name, part.Name.Length == 0 ? "Part " + part.Type : part.Name,
-                    Math.Clamp(chance, 0, 100), cost, fraction > 0, source.FormKey, part.ActorValue));
+                targets.Add(new(actor.Reference, part.Type, name, whole ? name : part.Name.Length == 0 ? name : part.Name,
+                    Math.Clamp(chance, 0, 100), cost, fraction > 0 && (!whole || chance > 0), source.FormKey, part.ActorValue));
             }
         }
         return targets;
@@ -162,8 +206,7 @@ internal partial class RuntimeNativePlayer
     {
         if (!_vatsActors.TryGetValue(reference, out var actor) || !ActorAvailable(actor)) return null;
         var part = _hitReferences!.BodyParts(reference).Parts.Single(value => value.Type == partType);
-        var bone = actor.Skeleton.BoneIndex(string.IsNullOrEmpty(part.Target) ? part.Node : part.Target);
-        if (bone < 0) throw new NotSupportedException("VATS miss lost its selected source node.");
+        if (!actor.Skeleton.TryBoneIndex(string.IsNullOrEmpty(part.Target) ? part.Node : part.Target, out var bone)) return null;
         var content = RuntimeLiveContentSource.Current!;
         return actor.Node switch
         {
@@ -177,13 +220,7 @@ internal partial class RuntimeNativePlayer
     // remains the prepared gameplay sample. No raycasts or actor scans per draw.
     private Vector2? ProjectVatsTarget(FalloutVatsSession.Target target)
     {
-        if (!_vatsActors.TryGetValue(target.Reference, out var actor) || !ActorAvailable(actor)) return null;
-        var part = _hitReferences!.BodyParts(target.Reference).Parts.Single(value => value.Type == target.Part);
-        if (target.Part == 14) throw new NotSupportedException("VATS weapon-part projection requires its current process weapon-node owner.");
-        if (string.IsNullOrEmpty(part.Target)) return null;
-        var bone = actor.Skeleton.BoneIndex(part.Target);
-        if (bone < 0) throw new NotSupportedException("VATS overlay lost its authored target node.");
-        var point = (actor.Skeleton.Node.GlobalTransform * actor.Skeleton.Node.GetBoneGlobalPose(bone)).Origin;
+        if (!TryVatsAimPoint(target.Reference, target.Part, out var point)) return null;
         var camera = _xr?.Camera ?? _camera;
         if (camera.IsPositionBehind(point)) return null;
         var pixel = camera.UnprojectPosition(point);
@@ -194,12 +231,17 @@ internal partial class RuntimeNativePlayer
     private bool TryVatsAimPoint(FalloutFormKey reference, byte partType, out Vector3 point)
     {
         point = Vector3.Zero;
+        if (_vatsThings.TryGetValue(reference, out var thing))
+        {
+            if (!ThingAvailable(thing)) return false;
+            point = ThingBounds(thing.Node).GetCenter();
+            return point.IsFinite();
+        }
         if (!_vatsActors.TryGetValue(reference, out var actor) || !ActorAvailable(actor)) return false;
         var part = _hitReferences!.BodyParts(reference).Parts.SingleOrDefault(part => part.Type == partType);
         if (part is null) return false;
-        if (partType == 14) throw new NotSupportedException("VATS weapon aim requires its current process weapon-node owner.");
-        var bone = actor.Skeleton.BoneIndex(string.IsNullOrEmpty(part.Target) ? part.Node : part.Target);
-        if (bone < 0) throw new NotSupportedException($"VATS part {reference}/{partType} lacks its authored target bone.");
+        // A part whose bone this body does not have, such as a weapon that is not carried, is not there to be aimed at.
+        if (!actor.Skeleton.TryBoneIndex(string.IsNullOrEmpty(part.Target) ? part.Node : part.Target, out var bone)) return false;
         point = (actor.Skeleton.Node.GlobalTransform * actor.Skeleton.Node.GetBoneGlobalPose(bone)).Origin;
         if (!point.IsFinite()) throw new InvalidDataException("VATS source aim point is non-finite.");
         return true;
@@ -207,6 +249,7 @@ internal partial class RuntimeNativePlayer
 
     private bool VatsActorLineOfSight(FalloutFormKey reference)
     {
+        if (_vatsThings.TryGetValue(reference, out var thing)) return ThingAvailable(thing) && ThingSeen(thing, _xr?.Camera ?? _camera) > 0;
         if (!_vatsActors.TryGetValue(reference, out var actor) || !ActorAvailable(actor))
             throw new InvalidOperationException("Queued VATS actor retired before its sight outcome.");
         var offset = actor.Node.GlobalPosition - GlobalPosition;
@@ -215,11 +258,11 @@ internal partial class RuntimeNativePlayer
         var cone = FalloutGameSettingFloats.Read(_presentationRecords!, "fDetectionViewCone");
         if (!FalloutActorSight.InCone(new(offset.X, offset.Y, offset.Z),
             new(-GlobalBasis.Z.X, -GlobalBasis.Z.Y, -GlobalBasis.Z.Z), cone)) return false;
-        var exclusions = new Godot.Collections.Array<Rid>(CombatCollisionRids);
+        var exclusions = NativeHold.Keep(new Godot.Collections.Array<Rid>(CombatCollisionRids));
         var points = actor.Combat.DetectionSightPoints;
         return FalloutActorSight.AnyClear(points, point =>
         {
-            using var query = PhysicsRayQueryParameters3D.Create(DetectionOrigin, new(point.X, point.Y, point.Z),
+            using var query = NativeRays.Between(DetectionOrigin, new(point.X, point.Y, point.Z),
                 CollisionMask | CollisionLayer, exclusions);
             using var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
             return hit.Count == 0 || hit["collider"].AsGodotObject() is Node collider &&
@@ -230,7 +273,7 @@ internal partial class RuntimeNativePlayer
     private bool TryVatsPoint(FalloutFormKey reference, byte partType, out Vector3 point, out bool visible)
     {
         visible = false;
-        if (!TryVatsAimPoint(reference, partType, out point)) return false;
+        if (!TryVatsAimPoint(reference, partType, out point) || !_vatsActors.ContainsKey(reference)) return false;
         var actor = _vatsActors[reference];
         var camera = _xr?.Camera ?? _camera;
         var screen = camera.UnprojectPosition(point);

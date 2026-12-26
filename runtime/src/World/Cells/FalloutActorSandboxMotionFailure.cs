@@ -14,7 +14,8 @@ internal sealed record FalloutSandboxMotionPrefix(FalloutSandboxActivityProgress
     internal void Validate()
     {
         if (Activity is null || Wander is null) throw new InvalidDataException("Stopped Sandbox has no accepted request.");
-        Activity.Validate(); Wander.Validate();
+        Activity.Validate();
+        Wander.Validate();
         if (Activity.Activity != FalloutSandboxActivity.Wander || RandomBeforeMotion != RandomAfterFailure)
             throw new InvalidDataException("Stopped Sandbox motion has an unowned consumed movement suffix.");
     }
@@ -77,7 +78,10 @@ internal sealed record FalloutActorSandboxMotionFailure(FalloutFormKey Reference
             ScheduleTime is { } time && (time.Month is < 0 or > 11 || time.Date is < 1 or > 31 ||
                 time.Weekday is < 0 or > 6 || !float.IsFinite(time.Hour) || time.Hour is < 0 or >= 24))
             throw new InvalidDataException("Saved stopped Sandbox motion is invalid.");
-        Prefix.Validate(); Pose.Validate(); Activity.Validate(); FalloutActorAnimationState.Validate(Animation);
+        Prefix.Validate();
+        Pose.Validate();
+        Activity.Validate();
+        FalloutActorAnimationState.Validate(Animation);
         var x = new Vector3(Basis[0], Basis[1], Basis[2]);
         var y = new Vector3(Basis[3], Basis[4], Basis[5]);
         var z = new Vector3(Basis[6], Basis[7], Basis[8]);
@@ -114,7 +118,9 @@ internal sealed record FalloutActorSandboxMotionFailure(FalloutFormKey Reference
         if (actor.Animation.Capture() != Animation || actor.SoundRandom.State != SoundRandomState ||
             !SameMotion(PriorMotion, actor.PackageMotion))
             throw new InvalidDataException("Stopped Sandbox clock, randomness or prior observation differs from reference state.");
-        RequireHash(Base, BaseSha256); RequireHash(ModelOwner, ModelOwnerSha256); RequireHash(Package, PackageSha256);
+        RequireHash(Base, BaseSha256);
+        RequireHash(ModelOwner, ModelOwnerSha256);
+        RequireHash(Package, PackageSha256);
         var package = records.GetEffective(Package);
         if (package.Signature != "PACK") throw new InvalidDataException("Stopped Sandbox source is not PACK.");
         FalloutSandboxPackage.Read(package).RequireRetainedStart(records, actor);
@@ -132,8 +138,7 @@ internal sealed record FalloutActorSandboxMotionFailure(FalloutFormKey Reference
                 throw new InvalidDataException("Stopped Sandbox zero-turn failure differs from its source movement fields.");
         }
         var owner = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(Base), 32, actor.Templates);
-        if (!owner.ReadSubrecords().Any(field => field.Signature == "PKID" && field.Data.Length == 4 &&
-            owner.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span)) == Package))
+        if (!actor.HasPackage(owner, Package))
             throw new InvalidDataException("Stopped Sandbox is absent from the winning actor package list.");
 
         void RequireHash(FalloutFormKey key, string hash)

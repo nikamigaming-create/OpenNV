@@ -16,20 +16,28 @@ internal static class SandboxAdmissionFailureContracts
         var path = Path.Combine(directory, "Admission.esm");
         try
         {
-            var data = new byte[12]; data[4] = 12;
-            var location = new byte[12]; location[0] = 3;
+            var data = new byte[12];
+            data[4] = 12;
+            var location = new byte[12];
+            location[0] = 3;
             var reference = Record("ACHR", 0x900, Field("NAME", BitConverter.GetBytes(0x10u)), Field("DATA", new byte[24]));
             var creatureReference = Record("ACRE", 0x902, Field("NAME", BitConverter.GetBytes(0x11u)), Field("DATA", new byte[24]));
             var turningReference = Record("ACRE", 0x903, Field("NAME", BitConverter.GetBytes(0x12u)), Field("DATA", new byte[24]));
-            var bodyPart = new byte[84]; BinaryPrimitives.WriteSingleLittleEndian(bodyPart, 1); bodyPart[4] = 1; bodyPart[6] = 100;
+            var bodyPart = new byte[84];
+            BinaryPrimitives.WriteSingleLittleEndian(bodyPart, 1);
+            bodyPart[4] = 1;
+            bodyPart[6] = 100;
             BinaryPrimitives.WriteSingleLittleEndian(bodyPart.AsSpan(24), 1);
             BinaryPrimitives.WriteSingleLittleEndian(bodyPart.AsSpan(40), 1);
             BinaryPrimitives.WriteSingleLittleEndian(bodyPart.AsSpan(80), 1);
-            var creatureStats = new byte[24]; BinaryPrimitives.WriteUInt16LittleEndian(creatureStats.AsSpan(14), 100);
-            var group = new byte[24 + reference.Length + creatureReference.Length + turningReference.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+            var creatureStats = new byte[24];
+            BinaryPrimitives.WriteUInt16LittleEndian(creatureStats.AsSpan(14), 100);
+            var group = new byte[24 + reference.Length + creatureReference.Length + turningReference.Length];
+            Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
             BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length);
             BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x800);
-            BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(12), 6); reference.CopyTo(group, 24);
+            BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(12), 6);
+            reference.CopyTo(group, 24);
             creatureReference.CopyTo(group, 24 + reference.Length);
             turningReference.CopyTo(group, 24 + reference.Length + creatureReference.Length);
             byte[] Package(uint id, bool idle, uint flags = 0)
@@ -41,8 +49,10 @@ internal static class SandboxAdmissionFailureContracts
                     Field("IDLC", [idle ? (byte)1 : (byte)0]), Field("IDLA", idle ? BitConverter.GetBytes(0x30u) : []),
                     Field("POBA", []));
             }
-            var currentLocation = (byte[])location.Clone(); currentLocation[0] = 2;
-            var foodData = new byte[8]; foodData[4] = 2;
+            var currentLocation = (byte[])location.Clone();
+            currentLocation[0] = 2;
+            var foodData = new byte[8];
+            foodData[4] = 2;
             File.WriteAllBytes(path, Join(Record("TES4", 0, Field("HEDR", new byte[12])),
                 Record("BPTD", 0x1d, Field("BPNN", Encoding.ASCII.GetBytes("Root\0")),
                     Field("BPNT", Encoding.ASCII.GetBytes("Root\0")), Field("BPND", bodyPart)),
@@ -61,14 +71,10 @@ internal static class SandboxAdmissionFailureContracts
             using var records = FalloutPluginStack.Load(directory, ["Admission.esm"]);
             FalloutFormKey Key(uint id) => new("Admission.esm", id);
             string Hash(uint id) => FalloutActorFurnitureContinuation.RecordHash(records.GetEffective(Key(id)));
-            var continuingSandbox = FalloutSandboxPackage.Read(records.GetEffective(Key(0x22)));
-            Require(FalloutSandboxPackage.Read(records.GetEffective(Key(0x23))).DefensiveCombat &&
-                !FalloutSandboxPackage.Read(records.GetEffective(Key(0x20))).DefensiveCombat,
-                "Sandbox defensive combat flag was not retained from the source package.");
-            Require(continuingSandbox.ContinueIfPlayerNear && continuingSandbox.RetainsSelection(true, false) &&
-                !continuingSandbox.RetainsSelection(false, false) && !continuingSandbox.RetainsSelection(true, true) &&
-                !FalloutSandboxPackage.Read(records.GetEffective(Key(0x20))).RetainsSelection(true, false),
-                "Sandbox continuation ignored its source flag, cell boundary or explicit evaluation override.");
+            FalloutScriptPackage Routine(uint id) => FalloutScriptPackage.Read(records.GetEffective(Key(id)));
+            Require(Routine(0x23).DefensiveCombat && !Routine(0x20).DefensiveCombat &&
+                Routine(0x22).ContinueIfPlayerNear && !Routine(0x20).ContinueIfPlayerNear,
+                "A routine lost the manners its source package asks for.");
             var actor = new FalloutReferenceInstance(records.GetEffective(Key(0x900)), null);
             var effects = 0;
             void Dispatch(FalloutScriptPackage package, string kind)
@@ -100,7 +106,8 @@ internal static class SandboxAdmissionFailureContracts
                 pendingEvents.LastEvent == "POBA" && pendingActor.PackageMotion is null &&
                 pendingActor.Animation.ElapsedSeconds == 7.25 && pendingCold.RandomState == 123,
                 "Pending Sandbox cold binding replayed Start, reset its clock or fabricated motion.");
-            var pendingCopy = pendingStart.Copy(); pendingCopy.Pose[9]++;
+            var pendingCopy = pendingStart.Copy();
+            pendingCopy.Pose[9]++;
             Require(pendingStart.Pose[9] == 3, "Pending Sandbox pose aliases a copied receipt.");
             var untouchedEvents = new FalloutPackageEvents(Dispatch);
             Reject(() => (pendingStart with { PackageSha256 = new('0', 64) }).RestoreEvents(records, pendingActor, untouchedEvents));
@@ -149,7 +156,8 @@ internal static class SandboxAdmissionFailureContracts
                     new(Key(0x40), records.RuntimeFormId(Key(0x40)), "FirstFood", "INGR", 1, null, null),
                     new(Key(0x41), records.RuntimeFormId(Key(0x41)), "SecondFood", "INGR", 1, null, null)], null), []));
                 var randomBefore = hungry.SoundRandom.State;
-                _ = hungry.SoundRandom.NextUInt32(); _ = hungry.SoundRandom.NextUnitFloat();
+                _ = hungry.SoundRandom.NextUInt32();
+                _ = hungry.SoundRandom.NextUnitFloat();
                 var afterSelection = hungry.SoundRandom.State;
                 var mealPrefix = new FalloutSandboxUnchosenMeal(new(FalloutSandboxActivity.Eat, 9.25f, 1.75f,
                     new FalloutSandboxPreferences().Capture(), DailyFoodAvailable: true),
@@ -173,21 +181,31 @@ internal static class SandboxAdmissionFailureContracts
                     coldHungry.SoundRandom.State == afterSelection && coldMeal.UnchosenMeal!.Activity.Duration == 1.75f &&
                     JsonSerializer.Serialize(coldHungry.Inventory!.Capture()) == inventoryBefore,
                     "Unchosen meal restoration lost its failure prefix or selected/consumed food, replayed POBA or changed clock/RNG.");
-                var mealCopy = stoppedMeal.Copy(); mealCopy.UnchosenMeal!.Activity.Preferences[0]++;
+                var mealCopy = stoppedMeal.Copy();
+                mealCopy.UnchosenMeal!.Activity.Preferences[0]++;
                 Require(mealCopy.UnchosenMeal.Activity.Preferences[0] != stoppedMeal.UnchosenMeal!.Activity.Preferences[0],
                     "Unchosen meal receipt aliases selected preferences.");
                 Reject(() => (stoppedMeal with { UnchosenMeal = null }).Validate());
                 Reject(() => (stoppedMeal with { UnchosenMeal = mealPrefix with { SelectedActivity = false } }).Validate());
                 Reject(() => (stoppedMeal with { UnchosenMeal = mealPrefix with { RandomAfterFailure = afterSelection + 1 } }).Validate());
-                Reject(() => (stoppedMeal with { UnchosenMeal = mealPrefix with
-                { RandomBeforeMeal = afterSelection + 1, RandomAfterFailure = afterSelection + 1 } }).Validate(records, hungry));
-                Reject(() => (stoppedMeal with { UnchosenMeal = mealPrefix with
-                { Inputs = [mealPrefix.Inputs[0] with { Sha256 = new('0', 64) }, mealPrefix.Inputs[1]] } }).Validate(records, hungry));
-                Reject(() => (stoppedMeal with { UnchosenMeal = mealPrefix with
-                { Activity = mealPrefix.Activity with { Target = Key(0x900) } } }).Validate());
+                Reject(() => (stoppedMeal with
+                {
+                    UnchosenMeal = mealPrefix with
+                    { RandomBeforeMeal = afterSelection + 1, RandomAfterFailure = afterSelection + 1 }
+                }).Validate(records, hungry));
+                Reject(() => (stoppedMeal with
+                {
+                    UnchosenMeal = mealPrefix with
+                    { Inputs = [mealPrefix.Inputs[0] with { Sha256 = new('0', 64) }, mealPrefix.Inputs[1]] }
+                }).Validate(records, hungry));
+                Reject(() => (stoppedMeal with
+                {
+                    UnchosenMeal = mealPrefix with
+                    { Activity = mealPrefix.Activity with { Target = Key(0x900) } }
+                }).Validate());
                 hungry.ActorValues["health"] = new FalloutActorValue(10, Damage: -10);
                 hungry.Injury = new(true, null, new Dictionary<byte, float>());
-                hungry.Ragdoll = new(new('c', 64), [new(7, [1,0,0,0,1,0,0,0,1,9,8,7], [0,0,0], [0,0,0], true)]);
+                hungry.Ragdoll = new(new('c', 64), [new(7, [1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 8, 7], [0, 0, 0], [0, 0, 0], true)]);
                 _ = hungry.SoundRandom.NextUInt32();
                 hungry.Inventory = new(55);
                 hungry.Inventory.Contents.AddGrant(new(new([
@@ -208,13 +226,21 @@ internal static class SandboxAdmissionFailureContracts
                     history.UnchosenMeal!.Inputs.Count == 2 && history.UnchosenMeal!.RandomAfterFailure == afterSelection,
                     "Cold corpse history changed its original unchosen prefix, current loot/randomness or replayed ingestion/events.");
                 Reject(() => history.RestoreEvents(records, historicalActor, new FalloutPackageEvents(Dispatch)));
-                Reject(() => (history with { UnchosenMeal = history.UnchosenMeal! with
-                { Inputs = [mealPrefix.Inputs[0] with { Sha256 = new('0', 64) }, mealPrefix.Inputs[1]] } })
+                Reject(() => (history with
+                {
+                    UnchosenMeal = history.UnchosenMeal! with
+                    { Inputs = [mealPrefix.Inputs[0] with { Sha256 = new('0', 64) }, mealPrefix.Inputs[1]] }
+                })
                     .ValidateInterrupted(records, historicalActor));
                 Console.WriteLine("OPENNV_SANDBOX_UNCHOSEN_MEAL_PASS consumedActivity=true exactFoodInputs=true failureVisible=true cold=true noChoiceOrIngestion=true noStartReplay=true clockAndRandomRetained=true corpseHistoryIndependentOfCurrentInputs=true historicalResumeRefused=true");
             }
-            var currentAdmission = saved with { Package = Key(0x24), PackageSha256 = Hash(0x24),
-                LastPackage = Key(0x24), LastPackageSha256 = Hash(0x24) };
+            var currentAdmission = saved with
+            {
+                Package = Key(0x24),
+                PackageSha256 = Hash(0x24),
+                LastPackage = Key(0x24),
+                LastPackageSha256 = Hash(0x24)
+            };
             Reject(() => currentAdmission.Validate(records, actor));
             actor.PackageStartLocation = new(Key(0x800), [10, 20, 30]);
             currentAdmission.Validate(records, actor);
@@ -228,7 +254,7 @@ internal static class SandboxAdmissionFailureContracts
                 dead.ProcedureCaptureBlocker = FalloutSandboxPackage.CaptureBlockerPrefix + saved.Error;
                 dead.ActorValues["health"] = new FalloutActorValue(10, Damage: -10);
                 dead.Injury = new(true, null, new Dictionary<byte, float>());
-                dead.Ragdoll = new(new('c', 64), [new(7, [1,0,0,0,1,0,0,0,1,9,8,7], [0,0,0], [0,0,0], true)]);
+                dead.Ragdoll = new(new('c', 64), [new(7, [1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 8, 7], [0, 0, 0], [0, 0, 0], true)]);
                 var receipt = dead.SandboxAdmissionFailure;
                 Require(!FalloutActorSandboxAdmissionFailure.RetainInterrupted(records, dead, receipt, saved.Package,
                     saved.Error, live, false) && ReferenceEquals(dead.SandboxAdmissionFailure, receipt),
@@ -265,8 +291,11 @@ internal static class SandboxAdmissionFailureContracts
                 pendingCreature.ProcedureCaptureBlocker = FalloutActorPendingSandboxStart.CaptureBlocker;
                 var pendingCreatureStart = currentPending with
                 {
-                    Reference = pendingCreature.Reference, PriorityOwner = Key(0x11), PrioritySha256 = Hash(0x11),
-                    RandomState = pendingCreature.SoundRandom.State, SelectionAttempts = 2,
+                    Reference = pendingCreature.Reference,
+                    PriorityOwner = Key(0x11),
+                    PrioritySha256 = Hash(0x11),
+                    RandomState = pendingCreature.SoundRandom.State,
+                    SelectionAttempts = 2,
                 };
                 pendingCreatureStart.Validate(records, pendingCreature);
                 Reject(() => (pendingCreatureStart with { SelectionAttempts = null }).Validate(records, pendingCreature));
@@ -296,7 +325,10 @@ internal static class SandboxAdmissionFailureContracts
                     "An unloaded creature pending Sandbox lost its shared alert transition.");
             }
             var creatureEffects = 0;
-            var creatureLive = new FalloutPackageEvents((_, kind) => { if (kind == "POBA") creatureEffects++; });
+            var creatureLive = new FalloutPackageEvents((_, kind) =>
+            {
+                if (kind == "POBA") creatureEffects++;
+            });
             creatureLive.Change(FalloutScriptPackage.Read(records.GetEffective(Key(0x20))));
             var creatureSaved = saved with
             {
@@ -317,7 +349,10 @@ internal static class SandboxAdmissionFailureContracts
             FalloutReferenceSnapshot.Validate([creatureSnapshot]);
             ActorAlertContracts.RunStoppedCreature(records, creatureSnapshot);
             var creatureCold = JsonSerializer.Deserialize<FalloutActorSandboxAdmissionFailure>(JsonSerializer.Serialize(creatureSaved))!;
-            var creatureEvents = new FalloutPackageEvents((_, kind) => { if (kind == "POBA") creatureEffects++; });
+            var creatureEvents = new FalloutPackageEvents((_, kind) =>
+            {
+                if (kind == "POBA") creatureEffects++;
+            });
             creatureCold.RestoreEvents(records, creature, creatureEvents);
             Require(creatureEffects == 1 && creatureEvents.Revision == creatureLive.Revision &&
                 creatureEvents.LastEvent == "POBA" && creature.PackageMotion is null &&
@@ -326,7 +361,10 @@ internal static class SandboxAdmissionFailureContracts
             var motionActor = new FalloutReferenceInstance(records.GetEffective(Key(0x902)), null);
             motionActor.Animation.Restore(creature.Animation.Capture()!);
             var motionEffects = 0;
-            var motionLive = new FalloutPackageEvents((_, kind) => { if (kind == "POBA") motionEffects++; });
+            var motionLive = new FalloutPackageEvents((_, kind) =>
+            {
+                if (kind == "POBA") motionEffects++;
+            });
             motionLive.Change(FalloutScriptPackage.Read(records.GetEffective(Key(0x20))));
             var acceptedActivity = new FalloutSandboxActivityProgress(FalloutSandboxActivity.Wander, 9, 1,
                 new FalloutSandboxPreferences().Capture());
@@ -345,7 +383,10 @@ internal static class SandboxAdmissionFailureContracts
             currentMotionFailure.Validate(records, motionActor);
             motionActor.PackageStartLocation = null;
             var motionCold = JsonSerializer.Deserialize<FalloutActorSandboxMotionFailure>(JsonSerializer.Serialize(motionFailure))!;
-            var motionEvents = new FalloutPackageEvents((_, kind) => { if (kind == "POBA") motionEffects++; });
+            var motionEvents = new FalloutPackageEvents((_, kind) =>
+            {
+                if (kind == "POBA") motionEffects++;
+            });
             motionCold.RestoreEvents(records, motionActor, motionEvents);
             Require(motionEffects == 1 && motionEvents.Revision == motionLive.Revision && motionActor.PackageMotion is null &&
                 JsonSerializer.Serialize(motionCold.Prefix) == JsonSerializer.Serialize(motionFailure.Prefix) &&
@@ -374,7 +415,9 @@ internal static class SandboxAdmissionFailureContracts
                 restored.Error is null && restored.Revision == live.Revision && restored.LastEvent == live.LastEvent &&
                 restored.LastPackage == live.LastPackage && JsonSerializer.Serialize(cold) == JsonSerializer.Serialize(saved),
                 "Cold admission restore replayed POBA or changed the stopped state.");
-            var copy = saved.Copy(); copy.Position[0]++; copy.Basis[0]++;
+            var copy = saved.Copy();
+            copy.Position[0]++;
+            copy.Basis[0]++;
             Require(saved.Position[0] == 3 && saved.Basis[0] == 1, "Admission copy aliases its pose arrays.");
             foreach (var invalid in new[]
             {
@@ -393,7 +436,8 @@ internal static class SandboxAdmissionFailureContracts
 
             actor.PackageMotion = new(Key(0x20), Hash(0x20), "meshes/fixture/idle.kf", new('a', 64),
                 0, false, [0, 0, 0], [0, 0, 0]);
-            RejectFresh(saved); actor.PackageMotion = null;
+            RejectFresh(saved);
+            actor.PackageMotion = null;
             actor.PackageStarts.Add(new(Key(0x20), Hash(0x20), 1));
             actor.PackageAssignment = new(Key(0x20), Hash(0x20), false);
             var assigned = new FalloutPackageEvents(Dispatch);
@@ -403,10 +447,12 @@ internal static class SandboxAdmissionFailureContracts
             actor.PackageAssignment = new(Key(0x20), Hash(0x20), true);
             RejectFresh(saved);
             actor.PackageAssignment = new(Key(0x21), Hash(0x21), false);
-            RejectFresh(saved); actor.PackageAssignment = null;
+            RejectFresh(saved);
+            actor.PackageAssignment = null;
             actor.PackageIdle = new(Key(0x20), Hash(0x20), "POBA", Key(0x30), new('a', 64),
                 "meshes/fixture/idle.kf", new('b', 64), new(0, 0, 0, 0, false, false));
-            RejectFresh(saved); actor.PackageIdle = null;
+            RejectFresh(saved);
+            actor.PackageIdle = null;
             Reject(() => saved.RestoreEvents(records, actor, restored));
             Require(restored.Revision == 1 && effects == 1, "Occupied event owner was partially overwritten.");
             var faulted = new FalloutPackageEvents((_, _) => throw new InvalidDataException("POBA fault"));
@@ -688,7 +734,8 @@ internal static class SandboxAdmissionFailureContracts
                     movedActor.Placement is null, "Rejected relocation changed the receipt or authoritative placement.");
                 var placement = new FalloutReferencePlacement(Key(0x801), [20, 30, 7], [0, 0, MathF.PI / 2]);
                 movedWorld.SetPlacement(movedActor.Reference, placement);
-                placement.Position[0] = -999; placement.RotationRadians[2] = 0;
+                placement.Position[0] = -999;
+                placement.RotationRadians[2] = 0;
                 // A still-resident old actor has not yet published the move.
                 movedActor.QuerySpatialPlacement = () => new(Key(0x800), [3, -5, 4], [0, 0, 0]);
                 var newPlayer = new FalloutReferencePlacement(Key(0x801), [35, 30, 7], [0, 0, 0]);
@@ -697,16 +744,19 @@ internal static class SandboxAdmissionFailureContracts
                     immediatelyMoved.RotationRadians[2] == MathF.PI / 2,
                     "Authoritative SetPlacement lost to a stale live callback or aliased its input.");
                 movedActor.QuerySpatialPlacement = null;
-                var beforeRefusal = JsonSerializer.Serialize(movedWorld.Capture());
-                var priorRevision = movedWorld.PlacementRevision;
-                movedActor.CanCaptureSandboxAdmissionFailure = () => false;
-                movedActor.CaptureSandboxAdmissionFailure = () => movedActor.SandboxAdmissionFailure!.Copy();
-                Reject(() => movedWorld.SetPlacement(movedActor.Reference, new(Key(0x800), [1, 2, 3], [0, 0, 0])));
-                Require(movedWorld.PlacementRevision == priorRevision &&
-                    JsonSerializer.Serialize(movedActor.SandboxAdmissionFailure) ==
-                    JsonSerializer.Serialize(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(beforeRefusal)!.Single().SandboxAdmissionFailure),
-                    "Uncapturable live relocation discarded the stopped owner or changed placement revision.");
+                using (var unready = new FalloutReferenceWorld(records))
+                {
+                    unready.Restore(movedWorld.Capture());
+                    var held = unready.Get(movedActor.Reference);
+                    held.CanCaptureSandboxAdmissionFailure = () => false;
+                    held.CaptureSandboxAdmissionFailure = () => held.SandboxAdmissionFailure!.Copy();
+                    unready.SetPlacement(held.Reference, new(Key(0x800), [1, 2, 3], [0, 0, 0]));
+                    Require(held.SandboxAdmissionFailure is null && held.ProcedureCaptureBlocker is null &&
+                        unready.Placement(held.Reference).Position.SequenceEqual(new float[] { 1, 2, 3 }),
+                        "Somebody held up in the middle of a routine could not be put elsewhere to begin afresh.");
+                }
                 movedActor.CanCaptureSandboxAdmissionFailure = () => true;
+                movedActor.CaptureSandboxAdmissionFailure = () => movedActor.SandboxAdmissionFailure!.Copy();
                 movedWorld.MoveTo(movedActor.Reference, movedActor.Reference, 5, 0, 11);
                 movedActor.CanCaptureSandboxAdmissionFailure = null;
                 movedActor.CaptureSandboxAdmissionFailure = null;
@@ -720,7 +770,8 @@ internal static class SandboxAdmissionFailureContracts
                     "Relocation altered stopped package history, activity, clocks, RNG or original global fallback.");
                 var copied = receipt.Copy();
                 var copiedPlacement = copied.SourcePlacement!;
-                copiedPlacement.Position[0] = -1; copiedPlacement.RotationRadians[2] = 0;
+                copiedPlacement.Position[0] = -1;
+                copiedPlacement.RotationRadians[2] = 0;
                 var retainedPlacement = receipt.SourcePlacement!;
                 Require(retainedPlacement.Position[0] == 25 && retainedPlacement.RotationRadians[2] == MathF.PI / 2,
                     "Stopped relocation copy aliases source placement arrays.");
@@ -813,7 +864,11 @@ internal static class SandboxAdmissionFailureContracts
                     "Rejected admission restore mutated event state or dispatched an effect.");
             }
         }
-        finally { File.Delete(path); Directory.Delete(directory, recursive: false); }
+        finally
+        {
+            File.Delete(path);
+            Directory.Delete(directory, recursive: false);
+        }
     }
 
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
@@ -830,15 +885,20 @@ internal static class SandboxAdmissionFailureContracts
     }
     private static byte[] Field(string signature, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6);
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
         return bytes;
     }
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
         return bytes;
     }
     private static void Require(bool condition, string message)

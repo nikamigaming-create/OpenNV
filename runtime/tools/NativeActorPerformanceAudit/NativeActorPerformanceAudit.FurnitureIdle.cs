@@ -35,7 +35,10 @@ public partial class NativeActorPerformanceAudit
             var refused = false;
             try { admitted = assemble(rejected); }
             catch (InvalidDataException error) when (error.Message == reason) { refused = true; }
-            finally { if (admitted is not null) admitted.Free(); }
+            finally
+            {
+                if (admitted is not null) admitted.Free();
+            }
             if (!refused) throw new InvalidDataException("Native residual source drift reached bone publication.");
         }
     }
@@ -52,7 +55,8 @@ public partial class NativeActorPerformanceAudit
         var crossedKeys = 0;
         for (var frame = 0; frame < 1200; ++frame)
         {
-            warm._Process(.125); resumed._Process(.125);
+            warm._Process(.125);
+            resumed._Process(.125);
             if (warm.ActiveIdle != idle.Idle || resumed.ActiveIdle != idle.Idle ||
                 JsonSerializer.Serialize(world.Get(actor).Capture()) != JsonSerializer.Serialize(cold.Get(actor).Capture()) ||
                 warm.Skeleton.Node.GetBoneCount() != resumed.Skeleton.Node.GetBoneCount())
@@ -80,7 +84,8 @@ public partial class NativeActorPerformanceAudit
             crossedKeys += warmKeys.Length;
             if (world.Get(actor).Capture().FurnitureContinuation!.IdleState!.ActiveAnimation!.Clock.CompletedRepeats > idle.Clock.CompletedRepeats)
             {
-                crossedRepeat = true; break;
+                crossedRepeat = true;
+                break;
             }
         }
         if (!crossedRepeat || crossedKeys == 0)

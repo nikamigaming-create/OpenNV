@@ -9,7 +9,8 @@ internal static partial class ActorSourceContracts
     {
         byte[] Actor(uint id, ushort groups, uint template, params byte[][] extra)
         {
-            var acbs = new byte[24]; BinaryPrimitives.WriteUInt16LittleEndian(acbs.AsSpan(22), groups);
+            var acbs = new byte[24];
+            BinaryPrimitives.WriteUInt16LittleEndian(acbs.AsSpan(22), groups);
             return Record("CREA", id, Field("ACBS", acbs), Field("TPLT", BitConverter.GetBytes(template)),
                 Field("EDID", Text("EditorOnly" + id)), Join(extra));
         }
@@ -45,9 +46,11 @@ internal static partial class ActorSourceContracts
             "Cold name resolution changed the actual selected template or consumed random state.");
         static byte[] Entry(uint form)
         {
-            var data = new byte[12]; BinaryPrimitives.WriteUInt16LittleEndian(data, 1);
+            var data = new byte[12];
+            BinaryPrimitives.WriteUInt16LittleEndian(data, 1);
             BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), form);
-            BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(8), 1); return data;
+            BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(8), 1);
+            return data;
         }
     }
 }

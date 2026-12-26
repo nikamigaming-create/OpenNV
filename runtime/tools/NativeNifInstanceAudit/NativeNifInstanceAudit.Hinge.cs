@@ -16,7 +16,9 @@ public partial class NativeNifInstanceAudit
         floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(12, .2f, 12) }, Position = new(0, -.1f, 0) });
         try
         {
-            AddChild(floor); AddChild(first); AddChild(second);
+            AddChild(floor);
+            AddChild(first);
+            AddChild(second);
             var bodies = first.FindChildren("*", "", true, false).OfType<RuntimeNifRigidBody>().ToArray();
             var joints = first.GetChildren().OfType<RuntimeNifHingeJoint>().ToArray();
             var otherJoints = second.GetChildren().OfType<RuntimeNifHingeJoint>().ToArray();
@@ -68,6 +70,12 @@ public partial class NativeNifInstanceAudit
                 throw new InvalidDataException("Hinge detached its pivots, drove a sibling instance or modified its prototype.");
             GD.Print($"OPENNV_NIF_HINGE_PASS model={model} falling=true settled=true sourceAxis=true maximumPivotGap={maximumGap} independentInstances=true reentry=true sourcePrototype=unchanged retailPhysics=unmeasured");
         }
-        finally { first.Free(); second.Free(); floor.Free(); prototype.Scene.Root.Free(); }
+        finally
+        {
+            first.Free();
+            second.Free();
+            floor.Free();
+            prototype.Scene.Root.Free();
+        }
     }
 }

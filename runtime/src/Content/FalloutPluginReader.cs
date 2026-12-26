@@ -27,6 +27,9 @@ internal readonly record struct FalloutFormKey(string OwnerPlugin, uint ObjectId
     internal const uint ObjectIdMask = (1u << ObjectIdBits) - 1u;
 
     public override string ToString() => $"{OwnerPlugin}:{ObjectId:x6}";
+
+    // Two plugins seldom use the same object number, so hashing the whole plugin name on every lookup gains nothing; equality still compares it.
+    public override int GetHashCode() => HashCode.Combine(ObjectId, OwnerPlugin?.Length);
 }
 
 internal readonly record struct FalloutPluginGroup(byte[] Label, int Type)
@@ -35,6 +38,108 @@ internal readonly record struct FalloutPluginGroup(byte[] Label, int Type)
 }
 
 internal readonly record struct FalloutPluginSubrecord(string Signature, ReadOnlyMemory<byte> Data);
+
+/// <summary>
+/// What records hold, unpacked, while there is room for it. Everything the game does reads records, on many threads at once, so what is
+/// here is found without waiting for anybody. When room is needed, whatever was not asked for since it was last looked at makes way.
+/// </summary>
+internal sealed class FalloutRecordCache(long budget, int capacity)
+{
+    internal sealed class Kept(FalloutPluginRecord record, byte[] data)
+    {
+        internal FalloutPluginRecord Record { get; } = record;
+        internal byte[] Data { get; } = data;
+        internal FalloutPluginSubrecord[]? Fields { get; set; }
+        internal string? Hash { get; set; }
+        internal bool Asked { get; set; }
+    }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<FalloutPluginRecord, Kept> _kept = [];
+    private readonly object _gate = new();
+    private readonly Queue<Kept> _line = [];
+    private readonly Dictionary<FalloutPluginRecord, Lazy<byte[]>> _reads = [];
+    private long _bytes, _decodes;
+    private bool _closed;
+
+    internal (int Entries, long Bytes, long Decodes) State
+    {
+        get { lock (_gate) return (_line.Count, _bytes, _decodes); }
+    }
+
+    internal Kept? Known(FalloutPluginRecord record) => _kept.GetValueOrDefault(record);
+
+    internal Kept? Find(FalloutPluginRecord record)
+    {
+        var kept = Known(record);
+        // Written once and not at every look, so that processors do not take the line from each other.
+        if (kept is { Asked: false }) kept.Asked = true;
+        return kept;
+    }
+
+    /// <summary>
+    /// The file is read and unpacked outside the lock, so that one thread reading through a whole world never makes the others wait; two who
+    /// want the same record share one read.
+    /// </summary>
+    internal byte[] Read(FalloutPluginRecord record)
+    {
+        if (Find(record) is { } found) return found.Data;
+        Lazy<byte[]> read;
+        lock (_gate)
+        {
+            if (Find(record) is { } made) return made.Data;
+            if (!_reads.TryGetValue(record, out read!)) _reads.Add(record, read = new(record.ReadUncachedData));
+        }
+        byte[] data;
+        try { data = read.Value; }
+        catch
+        {
+            lock (_gate) _ = Finished(record, read);
+            throw;
+        }
+        lock (_gate) if (Finished(record, read) && !_closed && data.Length <= budget) Keep(new(record, data));
+        return data;
+    }
+
+    // The first of those who shared a read puts it away.
+    private bool Finished(FalloutPluginRecord record, Lazy<byte[]> read)
+    {
+        if (_reads.GetValueOrDefault(record) != read) return false;
+        _reads.Remove(record);
+        _decodes++;
+        return true;
+    }
+
+    private void Keep(Kept kept)
+    {
+        while (_line.Count != 0 && (_bytes + kept.Data.Length > budget || _line.Count >= capacity))
+        {
+            var oldest = _line.Dequeue();
+            if (oldest.Asked)
+            {
+                oldest.Asked = false;
+                _line.Enqueue(oldest);
+                continue;
+            }
+            _ = _kept.TryRemove(oldest.Record, out _);
+            _bytes -= oldest.Data.Length;
+        }
+        _kept[kept.Record] = kept;
+        _line.Enqueue(kept);
+        _bytes += kept.Data.Length;
+    }
+
+    internal void Close()
+    {
+        lock (_gate)
+        {
+            _closed = true;
+            _kept.Clear();
+            _line.Clear();
+            _reads.Clear();
+            _bytes = 0;
+        }
+    }
+}
 
 internal sealed class FalloutPluginRecord
 {
@@ -90,6 +195,8 @@ internal sealed class FalloutPluginRecord
     internal long HeaderOffset { get; }
     internal IReadOnlyList<FalloutPluginGroup> Groups { get; }
     internal static Action<FalloutPluginRecord, ReadOnlyMemory<byte>>? ReadObserver { get; set; }
+    /// <summary>The fields of a record that no file holds.</summary>
+    internal byte[]? Made { get; init; }
     internal long DataOffset => _dataOffset;
     internal int StoredSize => _storedSize;
     internal byte[] ReadDataForObservation() => ReadDataCore();
@@ -108,6 +215,7 @@ internal sealed class FalloutPluginRecord
 
     internal byte[] ReadUncachedData()
     {
+        if (Made is { } made) return made;
         var stored = _plugin.ReadAt(_dataOffset, _storedSize, $"{Signature} record data");
         if (!IsCompressed)
             return stored;
@@ -123,6 +231,8 @@ internal sealed class FalloutPluginRecord
         // exception, so admit the envelope before asking it to inflate.
         if (!HasSupportedZlibHeader(payload.Span))
             throw Error("has invalid zlib data: missing or unsupported compressed envelope");
+        if (FalloutZlibFrame.TryInflate(new(stored, sizeof(uint), payload.Length), expectedSize, out var whole)) return whole;
+        // Something is not as it should be. What exactly is looked into step by step.
         try
         {
             _ = FalloutDeflateExtent.ValidateZlibFrame(payload.Span, expectedSize);
@@ -232,9 +342,48 @@ internal sealed class FalloutPluginRecord
             !presetDictionary;
     }
 
+    /// <summary>
+    /// The first field of that name, or null. For looking through very many records for the few that matter: it looks straight into the file,
+    /// keeps nothing and waits for nobody. What is packed is unpacked for it, and what is wrong in a record is told as by a full read.
+    /// </summary>
+    internal byte[]? Find(string signature) => Seek(signature, out var found) ? found :
+        ReadSubrecords().Where(field => field.Signature == signature).Select(field => field.Data.ToArray()).FirstOrDefault();
+
+    /// <summary>False when a look into the file shows that there is no field of that name; whoever reads the record in full anyway need not be told twice.</summary>
+    internal bool MayHold(string signature) => !Seek(signature, out var found) || found is not null;
+
+    private bool Seek(string signature, out byte[]? found)
+    {
+        found = null;
+        if (ReadObserver is not null || Made is not null) return false;
+        if (!IsCompressed) return _plugin.Look(_dataOffset, _storedSize, signature, out found);
+        foreach (var field in ParseSubrecords(ReadUncachedData())) if (field.Signature == signature)
+        {
+            found = field.Data.ToArray();
+            break;
+        }
+        return true;
+    }
+
     internal IEnumerable<FalloutPluginSubrecord> ReadSubrecords()
     {
-        var data = ReadData();
+        if (_plugin.KeptFields(this) is { } kept) return kept;
+        return ReadObserver is null ? KeepSubrecords() : ParseSubrecords(ReadData());
+    }
+
+    private IEnumerable<FalloutPluginSubrecord> KeepSubrecords()
+    {
+        var fields = new List<FalloutPluginSubrecord>();
+        foreach (var field in ParseSubrecords(_plugin.ReadShared(this)))
+        {
+            fields.Add(field);
+            yield return field;
+        }
+        _plugin.KeepFields(this, [.. fields]);
+    }
+
+    private IEnumerable<FalloutPluginSubrecord> ParseSubrecords(byte[] data)
+    {
         var offset = 0;
         uint? extendedSize = null;
         while (offset < data.Length)
@@ -296,14 +445,11 @@ internal sealed class FalloutPlugin : IDisposable
     private const int MaximumGroupDepth = 64;
 
     private readonly long _length;
-    private readonly SafeFileHandle _handle;
-    internal const int RecordCacheBudgetBytes = 16 * 1024 * 1024;
-    internal const int RecordCacheCapacity = 4096;
-    private readonly object _recordDataGate = new();
-    private readonly Dictionary<FalloutPluginRecord, LinkedListNode<(FalloutPluginRecord Record, byte[] Data)>> _recordData = [];
-    private readonly LinkedList<(FalloutPluginRecord Record, byte[] Data)> _recordDataLru = [];
-    private readonly Dictionary<FalloutPluginRecord, string> _recordDataHashes = [];
-    private long _recordDataBytes, _recordDataDecodes;
+    private readonly SafeFileHandle? _handle;
+    internal const int RecordCacheBudgetBytes = 64 * 1024 * 1024;
+    internal const int RecordCacheCapacity = 32768;
+    private readonly object _viewGate = new();
+    private readonly FalloutRecordCache _kept = new(RecordCacheBudgetBytes, RecordCacheCapacity);
     private ReadOnlyCollection<string> _masters;
     private ReadOnlyCollection<string> _namespaces;
     private ReadOnlyCollection<FalloutPluginRecord> _records;
@@ -328,11 +474,33 @@ internal sealed class FalloutPlugin : IDisposable
         _records = new ReadOnlyCollection<FalloutPluginRecord>(records.ToArray());
     }
 
+    // A plugin that exists in memory alone. Its numbers are those of the whole load order, and FF is its own.
+    private FalloutPlugin(string name, IReadOnlyList<string> loaded)
+    {
+        Path = "";
+        Name = name;
+        _masters = new ReadOnlyCollection<string>(loaded.ToArray());
+        _namespaces = _masters;
+        _records = new ReadOnlyCollection<FalloutPluginRecord>([]);
+        _injectedNamespaces = new ReadOnlyDictionary<uint, string>(new Dictionary<uint, string> { [0xff] = name });
+    }
+    internal static FalloutPlugin InMemory(string name, IReadOnlyList<string> loaded) => new(name, loaded);
+
     internal string Path { get; }
     internal string Name { get; }
     internal IReadOnlyList<string> Masters => _masters;
     internal IReadOnlyList<string> Namespaces => _namespaces;
     internal IReadOnlyList<FalloutPluginRecord> Records => _records;
+
+    /// <summary>The version that a file's header states for the program it was made with.</summary>
+    internal static float ReadVersion(string path)
+    {
+        using var stream = File.OpenRead(path);
+        Span<byte> start = stackalloc byte[RecordHeaderSize + 10];
+        stream.ReadExactly(start);
+        return start[..SignatureSize].SequenceEqual("TES4"u8) && start[RecordHeaderSize..][..SignatureSize].SequenceEqual("HEDR"u8)
+            ? BinaryPrimitives.ReadSingleLittleEndian(start[(RecordHeaderSize + 6)..]) : throw new FalloutPluginFormatException($"Plugin header states no version: {path}");
+    }
 
     internal static bool ReadMasterFlag(string path)
     {
@@ -480,7 +648,7 @@ internal sealed class FalloutPlugin : IDisposable
         var read = 0;
         while (read < result.Length)
         {
-            var count = RandomAccess.Read(_handle, result.AsSpan(read), offset + read);
+            var count = RandomAccess.Read(_handle ?? throw new InvalidOperationException($"{Name} has no file."), result.AsSpan(read), offset + read);
             if (count == 0)
                 throw new FalloutPluginFormatException($"Truncated {description} in {Name}.");
             read += count;
@@ -488,97 +656,117 @@ internal sealed class FalloutPlugin : IDisposable
         return result;
     }
 
-    internal (int Entries, long Bytes, long Decodes) RecordCacheState
+    private System.IO.MemoryMappedFiles.MemoryMappedFile? _map;
+    private System.IO.MemoryMappedFiles.MemoryMappedViewAccessor? _view;
+
+    /// <summary>Whether the fields that lie there could be read through; if so, a copy of the first one of that name, or null.</summary>
+    internal bool Look(long at, int size, string signature, out byte[]? found)
     {
-        get { lock (_recordDataGate) return (_recordData.Count, _recordDataBytes, _recordDataDecodes); }
+        found = null;
+        if (_handle is null || at < 0 || size < 0 || at > _length - size || signature.Length != SignatureSize) return false;
+        if (Volatile.Read(ref _view) is not { } view)
+            lock (_viewGate)
+            {
+                ObjectDisposedException.ThrowIf(_handle.IsClosed, this);
+                EnsureUnchanged();
+                if (_view is null)
+                {
+                    _map = System.IO.MemoryMappedFiles.MemoryMappedFile.CreateFromFile(_handle, null, 0, System.IO.MemoryMappedFiles.MemoryMappedFileAccess.Read, HandleInheritability.None, true);
+                    Volatile.Write(ref _view, _map.CreateViewAccessor(0, 0, System.IO.MemoryMappedFiles.MemoryMappedFileAccess.Read));
+                }
+                view = _view!;
+            }
+        var lent = System.Buffers.ArrayPool<byte>.Shared.Rent(Math.Max(1, size));
+        try
+        {
+            view.SafeMemoryMappedViewHandle.ReadSpan((ulong)(view.PointerOffset + at), lent.AsSpan(0, size));
+            ReadOnlySpan<byte> data = lent.AsSpan(0, size);
+            var offset = 0;
+            uint? extended = null;
+            Span<byte> name = stackalloc byte[SignatureSize];
+            for (var index = 0; index < SignatureSize; index++) name[index] = (byte)signature[index];
+            while (offset < size)
+            {
+                if (size - offset < SubrecordHeaderSize) return false;
+                var here = data.Slice(offset, SignatureSize);
+                var declared = BinaryPrimitives.ReadUInt16LittleEndian(data[(offset + SignatureSize)..]);
+                offset += SubrecordHeaderSize;
+                if (here.SequenceEqual("XXXX"u8))
+                {
+                    if (declared != sizeof(uint) || extended.HasValue || size - offset < sizeof(uint)) return false;
+                    extended = BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]);
+                    offset += sizeof(uint);
+                    continue;
+                }
+                var length = extended ?? declared;
+                extended = null;
+                if (length > size - offset) return false;
+                if (here.SequenceEqual(name))
+                {
+                    found = data.Slice(offset, (int)length).ToArray();
+                    return true;
+                }
+                offset += (int)length;
+            }
+            return !extended.HasValue;
+        }
+        finally { System.Buffers.ArrayPool<byte>.Shared.Return(lent); }
     }
+
+    internal (int Entries, long Bytes, long Decodes) RecordCacheState => _kept.State;
 
     internal byte[] ReadRecordData(FalloutPluginRecord record)
     {
-        byte[] data;
-        lock (_recordDataGate) data = ReadRecordDataLocked(record);
         // Returned payloads and observer inputs remain independently mutable.
-        return data.ToArray();
+        return ReadShared(record).ToArray();
     }
 
     internal string ReadRecordDataHash(FalloutPluginRecord record)
     {
-        byte[] observed;
-        Action<FalloutPluginRecord, ReadOnlyMemory<byte>>? observer;
-        lock (_recordDataGate)
-        {
-            var data = ReadRecordDataLocked(record);
-            observer = FalloutPluginRecord.ReadObserver;
-            if (observer is null)
-            {
-                if (!_recordDataHashes.TryGetValue(record, out var hash))
-                {
-                    hash = Convert.ToHexString(SHA256.HashData(data));
-                    if (_recordData.ContainsKey(record)) _recordDataHashes.Add(record, hash);
-                }
-                return hash;
-            }
-            // Observers can intentionally mutate their private input or throw.
-            // Preserve both effects without contaminating the canonical digest.
-            observed = data.ToArray();
-        }
+        var data = ReadShared(record);
+        if (FalloutPluginRecord.ReadObserver is not { } observer)
+            return _kept.Known(record) is { } kept ? kept.Hash ??= Convert.ToHexString(SHA256.HashData(data)) : Convert.ToHexString(SHA256.HashData(data));
+        // Observers can intentionally mutate their private input or throw.
+        // Preserve both effects without contaminating the canonical digest.
+        var observed = data.ToArray();
         observer(record, observed);
         return Convert.ToHexString(SHA256.HashData(observed));
     }
 
-    private byte[] ReadRecordDataLocked(FalloutPluginRecord record)
+    /// <summary>
+    /// The fields of a record, read apart once for as long as the record is kept. Null when it has to be read apart in the open: it is
+    /// watched, or something in it is wrong.
+    /// </summary>
+    internal FalloutPluginSubrecord[]? KeptFields(FalloutPluginRecord record) =>
+        FalloutPluginRecord.ReadObserver is null ? _kept.Find(record)?.Fields : null;
+
+    internal void KeepFields(FalloutPluginRecord record, FalloutPluginSubrecord[] fields)
     {
-        byte[] data;
-        // Cache lifetime is the open source handle, including cache hits.
-        // Serialize misses with retirement and other reads of this plugin.
-        EnsureUnchanged();
-        if (_recordData.TryGetValue(record, out var cached))
-        {
-            _recordDataLru.Remove(cached);
-            _recordDataLru.AddLast(cached);
-            data = cached.Value.Data;
-        }
-        else
-        {
-            data = record.ReadUncachedData();
-            _recordDataDecodes++;
-            if (data.Length <= RecordCacheBudgetBytes)
-            {
-                while ((_recordDataBytes + data.Length > RecordCacheBudgetBytes ||
-                        _recordData.Count >= RecordCacheCapacity) && _recordDataLru.First is { } oldest)
-                {
-                    _recordData.Remove(oldest.Value.Record);
-                    _recordDataHashes.Remove(oldest.Value.Record);
-                    _recordDataBytes -= oldest.Value.Data.Length;
-                    _recordDataLru.RemoveFirst();
-                }
-                _recordData.Add(record, _recordDataLru.AddLast((record, data)));
-                _recordDataBytes += data.Length;
-            }
-        }
-        return data;
+        if (_kept.Known(record) is { } kept) kept.Fields = fields;
     }
+
+    /// <summary>What a record holds, shared by everyone who reads it: never change it.</summary>
+    internal byte[] ReadShared(FalloutPluginRecord record) => _kept.Read(record);
 
     public void Dispose()
     {
-        lock (_recordDataGate)
+        _kept.Close();
+        lock (_viewGate)
         {
-            _recordData.Clear();
-            _recordDataHashes.Clear();
-            _recordDataLru.Clear();
-            _recordDataBytes = 0;
-            _handle.Dispose();
+            _view?.Dispose();
+            _map?.Dispose();
+            _handle?.Dispose();
         }
     }
 
     internal void ValidateReadSource()
     {
-        lock (_recordDataGate) EnsureUnchanged();
+        EnsureUnchanged();
     }
 
     private void EnsureUnchanged()
     {
-        if (RandomAccess.GetLength(_handle) != _length)
+        if (_handle is not null && RandomAccess.GetLength(_handle) != _length)
             throw new FalloutPluginFormatException($"Plugin changed after indexing: {Path}");
     }
 
@@ -591,6 +779,8 @@ internal sealed class FalloutPlugin : IDisposable
         int depth)
     {
         var headerBuffer = new byte[RecordHeaderSize];
+        // The records of a group lie in the same groups: they share one list of them.
+        var within = new ReadOnlyCollection<FalloutPluginGroup>([.. groups]);
         while (stream.Position < end)
         {
             var offset = stream.Position;
@@ -638,7 +828,7 @@ internal sealed class FalloutPlugin : IDisposable
                 offset,
                 dataOffset,
                 (int)size,
-                new ReadOnlyCollection<FalloutPluginGroup>(groups.ToArray())));
+                within));
             stream.Position = dataEnd;
         }
         if (stream.Position != end)
@@ -665,11 +855,15 @@ internal sealed class FalloutPlugin : IDisposable
         return DecodeSignature(bytes, offset);
     }
 
+    // A game holds millions of fields and a few hundred kinds of them: each name is kept once.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<uint, string> KnownSignatures = new();
+
     private static string DecodeSignature(ReadOnlySpan<byte> bytes, long offset)
     {
+        if (bytes.Length == SignatureSize && KnownSignatures.TryGetValue(BinaryPrimitives.ReadUInt32LittleEndian(bytes), out var known)) return known;
         if (bytes.Length != SignatureSize || !HasValidSignatureCharacters(bytes))
             throw new FalloutPluginFormatException($"Invalid record signature at 0x{offset:x}.");
-        return Encoding.ASCII.GetString(bytes);
+        return KnownSignatures.GetOrAdd(BinaryPrimitives.ReadUInt32LittleEndian(bytes), Encoding.ASCII.GetString(bytes));
     }
 
     private static bool HasValidSignatureCharacters(ReadOnlySpan<byte> bytes)

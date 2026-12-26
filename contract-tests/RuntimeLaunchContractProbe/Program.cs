@@ -25,16 +25,19 @@ foreach (var (game, campaign) in campaigns)
         MustReject<ArgumentException>(() => RuntimeLaunchValidator.ValidateInstallation(options, installation));
     }
     options["campaign"] = campaign;
-    if (game is not (NativeGame.Fallout1 or NativeGame.Fallout2))
-        continue;
-    foreach (var mode in new[] { "first-person", "unknown" })
-    {
-        options["presentation"] = mode;
-        MustReject<NotSupportedException>(() => RuntimeLaunchValidator.ValidateInstallation(options, installation));
-    }
+    options["presentation"] = "unknown";
+    MustReject<NotSupportedException>(() => RuntimeLaunchValidator.ValidateInstallation(options, installation));
+    options["presentation"] = "first-person";
+    RuntimeLaunchValidator.ValidateInstallation(options, installation);
     options["presentation"] = "openxr";
     RuntimeLaunchValidator.NormalizePresentation(options);
     RuntimeLaunchValidator.ValidateInstallation(options, installation);
+    options.Remove("vr");
+    options["presentation"] = "openxr-hex";
+    RuntimeLaunchValidator.NormalizePresentation(options);
+    RuntimeLaunchValidator.ValidateInstallation(options, installation);
+    if (options["presentation"] != "openxr-hex" || options.GetValueOrDefault("vr") != "true")
+        throw new InvalidOperationException("Tracked hex mode lost its camera or XR runtime.");
     options.Remove("vr");
     options["presentation"] = "hex-tactical";
     RuntimeLaunchValidator.ValidateInstallation(options, installation);

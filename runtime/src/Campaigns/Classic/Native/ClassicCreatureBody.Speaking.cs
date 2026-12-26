@@ -1,0 +1,78 @@
+using Godot;
+
+namespace OpenNV.Runtime.Campaigns.Classic.Native;
+
+/// <summary>Talking and listening with a body the later games gave nothing to say.</summary>
+internal sealed partial class ClassicCreatureBody : IClassicSpeaker
+{
+    private const float TurnPerSecond = 2.6f;
+
+    private readonly ClassicDemeanour _demeanour = new();
+    private ClassicCreatureFace? _face;
+    private Vector3 _facing = Vector3.Forward;
+    private bool _turned;
+    /// <summary>The share of its idle that went by in conversations, while the original's clock stood still.</summary>
+    private double _talked;
+
+    public string SpeaksWith => _face switch { null => "nothing", { HasLips: true } => "face", { HasJaw: true } => "jaw", _ => "head" };
+    public Vector3 FacePosition => _face?.Position ?? GlobalPosition + Vector3.Up * PresentationHeight * .9f;
+
+    public ClassicLamp[] Lamps { get; internal set; } = ClassicLamp.Ordinary;
+
+    public Vector3 Facing => (GlobalBasis * _facing).Slide(Vector3.Up).Normalized();
+
+    public void AttendTo(Vector3 target, double delta)
+    {
+        _demeanour.Advance(delta);
+        if (_binding.Speech?.Rooted != true)
+        {
+            var direction = GlobalBasis.Inverse() * (target - GlobalPosition);
+            direction.Y = 0;
+            if (direction.LengthSquared() > .0001f) TurnTo(direction, delta);
+        }
+        _face?.LookAt(_demeanour.LookingFrom(FacePosition, target), delta);
+        if (_own is not null)
+        {
+            PassIdle(delta);
+            return;
+        }
+        var share = delta / (_idle ? _cycleSeconds : _animation.Sequence.StopTime - _animation.Sequence.StartTime);
+        _talked = (_talked + share) % 1;
+        _phase = (_phase + share) % 1;
+        Publish();
+    }
+
+    public void TurnAway() => _demeanour.Forget();
+    public void Feel(ClassicMood mood) => _demeanour.Feel(mood);
+    public void Say(double? seconds, double length) => _demeanour.Speaking = seconds is not null;
+    public void Shape(ClassicMouth mouth)
+    {
+        if (_face is null) return;
+        _face.Mouth = mouth;
+        _face.Apply();
+    }
+
+    /// <summary>Turns the way the original has it facing, a little at a time when it comes from a conversation.</summary>
+    internal void Face(Vector3 facing)
+    {
+        if (_face is { Looking: true }) _face.LookAt(null, GetProcessDeltaTime());
+        if (_turned) _turned = !TurnTo(facing, GetProcessDeltaTime());
+        else
+        {
+            _facing = facing;
+            Stand(facing);
+        }
+    }
+
+    /// <summary>True once it faces that way.</summary>
+    private bool TurnTo(Vector3 facing, double delta)
+    {
+        _turned = true;
+        var angle = _facing.SignedAngleTo(facing, Vector3.Up);
+        var step = TurnPerSecond * (float)delta;
+        var arrived = Math.Abs(angle) <= step;
+        _facing = arrived ? facing : _facing.Rotated(Vector3.Up, Math.Sign(angle) * step);
+        Stand(_facing);
+        return arrived;
+    }
+}

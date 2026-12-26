@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Cells;
 
@@ -51,7 +52,11 @@ internal partial class RuntimeNativePlayer
         {
             var current = actor.Skeleton.Node.GetBoneName(bone).ToString();
             var part = parts.Parts.SingleOrDefault(value => value.Node == current);
-            if (part is not null) { _combatHitParts.Add(boneName, part.Type); return part.Type; }
+            if (part is not null)
+            {
+                _combatHitParts.Add(boneName, part.Type);
+                return part.Type;
+            }
         }
         var torso = parts.Parts.Single(value => value.Type == 0).Type;
         _combatHitParts.Add(boneName, torso);
@@ -64,12 +69,12 @@ internal partial class RuntimeNativePlayer
         if (actor.BodyContacts.Count == 0) throw new NotSupportedException("Player has no source body-part hit volumes.");
         var target = CombatTargetPoint;
         if (!origin.IsFinite() || !target.IsFinite()) throw new InvalidDataException("Player combat ray is invalid.");
-        var excluded = new Godot.Collections.Array<Rid> { GetRid() };
+        var excluded = NativeHold.Keep(new Godot.Collections.Array<Rid> { GetRid() });
         if (attacker is CollisionObject3D source) excluded.Add(source.GetRid());
         if (attacker is not null)
             foreach (var body in attacker.FindChildren("*", "", true, false).OfType<CollisionObject3D>())
                 excluded.Add(body.GetRid());
-        using var query = PhysicsRayQueryParameters3D.Create(origin, target, _configuration.Player.CollisionLayer, excluded);
+        using var query = NativeRays.Between(origin, target, _configuration.Player.CollisionLayer, excluded);
         query.CollideWithAreas = true;
         query.CollideWithBodies = false;
         // A source strike bone may already overlap the target anatomy at its

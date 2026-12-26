@@ -55,7 +55,12 @@ internal sealed record RuntimeConfiguration(
         "zeroSpecularEpsilon",
     ];
 
-    internal static RuntimeConfiguration Load()
+    private static readonly Lazy<RuntimeConfiguration> Loaded = new(Read);
+
+    /// <summary>The configuration of this program. It is read once.</summary>
+    internal static RuntimeConfiguration Load() => Loaded.Value;
+
+    private static RuntimeConfiguration Read()
     {
         var payload = Godot.FileAccess.GetFileAsBytes(ResourcePath);
         if (payload.Length == 0)

@@ -86,10 +86,15 @@ internal static partial class CellGraphAudit
                 var key = textKeys.Keys[index];
                 var row = new AnimationTextKeyRow
                 {
-                    Block = textKeys.Block.Index, Type = textKeys.Block.TypeName,
-                    Offset = textKeys.Block.Offset, Bytes = textKeys.Block.Size,
-                    Name = textKeys.Name, SourceOrdinal = index, SourceSeconds = key.Time,
-                    SourceTimeBits = BitConverter.SingleToUInt32Bits(key.Time), RawText = key.Value
+                    Block = textKeys.Block.Index,
+                    Type = textKeys.Block.TypeName,
+                    Offset = textKeys.Block.Offset,
+                    Bytes = textKeys.Block.Size,
+                    Name = textKeys.Name,
+                    SourceOrdinal = index,
+                    SourceSeconds = key.Time,
+                    SourceTimeBits = BitConverter.SingleToUInt32Bits(key.Time),
+                    RawText = key.Value
                 };
                 result.Keys.Add(row);
                 foreach (var declaration in FalloutNifTextKeyDeclarations.Read(key.Value))
@@ -110,9 +115,11 @@ internal static partial class CellGraphAudit
                         segment.WinningPlugin = record.Plugin.Name;
                         segment.WinningLoadOrder = owner.Plugins.Single(context => ReferenceEquals(context.Plugin, record.Plugin)).LoadOrderIndex;
                         segment.DeclaredMasters = record.Plugin.Masters.ToArray();
-                        segment.RawFormId = record.RawFormId; segment.RecordFlags = record.Flags;
+                        segment.RawFormId = record.RawFormId;
+                        segment.RecordFlags = record.Flags;
                         segment.FormVersion = record.FormVersion;
-                        segment.HeaderOffset = record.HeaderOffset; segment.DataOffset = record.DataOffset;
+                        segment.HeaderOffset = record.HeaderOffset;
+                        segment.DataOffset = record.DataOffset;
                         segment.StoredBytes = record.StoredSize;
                         segment.ReaderOperation = "FalloutPluginRecord.ReadData";
                         var data = record.ReadData();
@@ -120,7 +127,8 @@ internal static partial class CellGraphAudit
                         segment.RecordSha256 = Convert.ToHexString(SHA256.HashData(data));
                         segment.ReaderOperation = "FalloutSoundPaths.Read";
                         var path = owner.SoundPaths.Read(record.FormKey);
-                        segment.CurrentFile = path.File; segment.PathRevision = path.Revision;
+                        segment.CurrentFile = path.File;
+                        segment.PathRevision = path.Revision;
                         segment.ReaderOperation = "FalloutSoundRecordReader.Read";
                         var descriptor = FalloutSoundRecordReader.Read(owner, record.FormKey);
                         segment.Descriptor = descriptor;
@@ -148,13 +156,26 @@ internal static partial class CellGraphAudit
                     catch (Exception error)
                     {
                         segment.SourceDisposition = "sound-source-declaration-refused";
-                        segment.ErrorType = error.GetType().FullName; segment.Error = error.Message;
-                        result.Failures.Add(new { lane = "nif-animation-sound-declaration", block = textKeys.Block.Index,
-                            type = textKeys.Block.TypeName, sourceOrdinal = index, sourceSeconds = key.Time,
-                            sourceTimeBits = row.SourceTimeBits, rawText = key.Value,
-                            rawSegmentOrdinal = declaration.RawSegmentOrdinal, dispatchOrdinal = declaration.DispatchOrdinal,
-                            declaration.Text, declaration.EditorId, declaration.Emitter,
-                            operation = segment.ReaderOperation, errorType = segment.ErrorType, error = error.Message });
+                        segment.ErrorType = error.GetType().FullName;
+                        segment.Error = error.Message;
+                        result.Failures.Add(new
+                        {
+                            lane = "nif-animation-sound-declaration",
+                            block = textKeys.Block.Index,
+                            type = textKeys.Block.TypeName,
+                            sourceOrdinal = index,
+                            sourceSeconds = key.Time,
+                            sourceTimeBits = row.SourceTimeBits,
+                            rawText = key.Value,
+                            rawSegmentOrdinal = declaration.RawSegmentOrdinal,
+                            dispatchOrdinal = declaration.DispatchOrdinal,
+                            declaration.Text,
+                            declaration.EditorId,
+                            declaration.Emitter,
+                            operation = segment.ReaderOperation,
+                            errorType = segment.ErrorType,
+                            error = error.Message
+                        });
                     }
                 }
             }

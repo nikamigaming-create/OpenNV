@@ -14,23 +14,23 @@ internal sealed record FalloutActorStoppedIdleAnimation(string Owner, FalloutAct
 
     internal void Validate()
     {
-        if (Owner is not ("script" or "ambient" or "eat" or "dialogue-response" or "package-event") || Animation is null)
+        if (Owner is not ("script" or "ambient" or "eat" or "sandbox-marker" or "dialogue-response" or "package-event") || Animation is null)
             throw new InvalidDataException("Stopped source IDLE has an invalid independent owner.");
         Animation.Validate(allowCompleted: OwnsCompletedClock);
         Transition?.Validate();
         ScriptPhase?.Validate(Transition);
         Requests?.Validate();
-        if (Requests is not null && (Owner is not ("script" or "ambient" or "eat") || ScriptPhase is null) ||
+        if (Requests is not null && (Owner is not ("script" or "ambient" or "eat" or "sandbox-marker") || ScriptPhase is null) ||
             ScriptPhase is { SequenceState: 2 } && Transition is not null)
             throw new InvalidDataException("Creature queued/ease owner conflicts with its current source phase.");
         if ((ScriptPhase is { SequenceState: 2 }) != (Requests?.IncomingEase is not null) ||
             ScriptPhase is { RequestState: 3 } && Requests is not { Outgoing.Count: > 0 } && Requests?.Queued is null)
             throw new InvalidDataException("Creature request continuation disagrees with its active phase.");
-        if (ScriptPhase?.Interrupted == true && Owner is not ("ambient" or "eat"))
+        if (ScriptPhase?.Interrupted == true && Owner is not ("ambient" or "eat" or "sandbox-marker"))
             throw new InvalidDataException("Only an automatic idle retains this source interruption receipt.");
-        if (ScriptPhase is not null && Owner is not ("script" or "ambient" or "eat"))
+        if (ScriptPhase is not null && Owner is not ("script" or "ambient" or "eat" or "sandbox-marker"))
             throw new InvalidDataException("Creature return phase belongs to a script idle owner.");
-        if (Transition is not null && Owner is not ("script" or "ambient" or "eat"))
+        if (Transition is not null && Owner is not ("script" or "ambient" or "eat" or "sandbox-marker"))
             throw new InvalidDataException("Snapshot transition belongs to a script idle owner.");
         if (Transition is { Phase.Complete: false } && (Animation.Clock.SourceSeconds != 0 || Animation.Clock.CompletedRepeats != 0))
             throw new InvalidDataException("Snapshot transition advanced its held incoming source phase.");
@@ -53,7 +53,7 @@ internal sealed record FalloutActorStoppedIdleAnimation(string Owner, FalloutAct
     // Blend fields were compiled when these actual sequences entered their
     // snapshot, replacement or deactivation owners. A queued future request
     // does not own metadata before its sequence is bound.
-    internal bool OwnsTransitionMetadata(FalloutFormKey idle) => Owner is "script" or "ambient" or "eat" &&
+    internal bool OwnsTransitionMetadata(FalloutFormKey idle) => Owner is "script" or "ambient" or "eat" or "sandbox-marker" &&
         (ScriptPhase is { RequestState: 2 } && Animation.Idle == idle ||
          Requests?.Outgoing.Any(value => value.Animation.Idle == idle) == true);
 
@@ -132,7 +132,7 @@ internal sealed record FalloutActorIdleSnapshotTarget(string Name, byte Priority
     {
         if (string.IsNullOrWhiteSpace(Name) || Position is null || Position.Count != 3 || Position.Any(value => !float.IsFinite(value)) ||
             Rotation is null || Rotation.Count != 4 || Rotation.Any(value => !float.IsFinite(value)) ||
-            Math.Abs(Rotation.Sum(value => value * value) - 1) > .001f || !float.IsFinite(Scale) || Scale <= 0)
+            Math.Abs(Rotation.Sum(value => value * value) - 1) > .001f || !float.IsFinite(Scale))
             throw new InvalidDataException("Idle snapshot external transform is invalid.");
     }
     internal FalloutActorIdleSnapshotTarget Copy() => this with { Position = Position.ToArray(), Rotation = Rotation.ToArray() };

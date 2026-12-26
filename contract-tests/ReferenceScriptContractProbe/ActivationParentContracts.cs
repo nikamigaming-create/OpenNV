@@ -13,7 +13,8 @@ internal static class ActivationParentContracts
         Directory.CreateDirectory(directory);
         try
         {
-            var path = Path.Combine(directory, "Parents.esm"); File.WriteAllBytes(path, Fixture());
+            var path = Path.Combine(directory, "Parents.esm");
+            File.WriteAllBytes(path, Fixture());
             var hash = SHA256.HashData(File.ReadAllBytes(path));
             SourceIndexContracts.Verify(directory, "Parents.esm", (owner, token) => owner.ReadActivationParentIndex(token),
                 index => JsonSerializer.Serialize(new
@@ -25,12 +26,16 @@ internal static class ActivationParentContracts
                 owner => owner.ReadActivationParentIndex());
             using var records = FalloutPluginStack.Load(directory, ["Parents.esm"]);
             var cell = FalloutCellSceneReader.Read(records, Key(0x800));
-            using var world = new FalloutReferenceWorld(records); world.LoadCell(cell);
-            var player = records.RuntimeFormKey(0x14); var parent = Key(0x900); var child = Key(0x901);
-            var idleRevision = world.PresentationRevision;
+            using var world = new FalloutReferenceWorld(records);
+            world.LoadCell(cell);
+            var player = records.RuntimeFormKey(0x14);
+            var parent = Key(0x900);
+            var child = Key(0x901);
+            var changes = 0;
+            world.PresentationChanged += _ => ++changes;
             for (var frame = 0; frame < 120; ++frame)
                 Require(world.AdvanceActivationRelays(1f / 144).Count == 0, "Idle world invented an activation delivery.");
-            Require(world.PendingActivationWorkCount == 0 && world.PresentationRevision == idleRevision,
+            Require(world.PendingActivationWorkCount == 0 && changes == 0,
                 "Idle activation work changed visibility or retained a pending parent.");
             Require(records.ReadActivationParentIndex().Children[Key(0x920)].Select(value => value.Child)
                 .SequenceEqual(new uint[] { 0x921, 0x922, 0x923, 0x924 }.Select(Key)),
@@ -46,7 +51,8 @@ internal static class ActivationParentContracts
             var logicalSave = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
             using (var logicalCold = new FalloutReferenceWorld(records))
             {
-                logicalCold.Restore(logicalSave); logicalCold.LoadCell(cell);
+                logicalCold.Restore(logicalSave);
+                logicalCold.LoadCell(cell);
                 Require(logicalCold.LogicalActivatorOpenState(parent) == 1 && logicalCold.Get(parent).DoorMotion is null,
                     "Cold restore lost an animationless ACTI's logical open bit or invented animation replay.");
                 logicalCold.DefaultActivateUnanimatedActivator(parent);
@@ -54,12 +60,12 @@ internal static class ActivationParentContracts
                     "Logical ACTI close did not preserve independent world ownership.");
             }
             world.DefaultActivateUnanimatedActivator(parent);
-            foreach (var blocked in new uint[] { 0x925, 0x926, 0x927, 0x928 })
+            foreach (var switched in new uint[] { 0x925, 0x926, 0x928 })
             {
-                var before = JsonSerializer.Serialize(world.Capture());
-                Reject(() => world.DefaultActivateUnanimatedActivator(Key(blocked)));
-                Require(JsonSerializer.Serialize(world.Capture()) == before,
-                    "Unsupported ACTI activation declaration partially toggled world state.");
+                // Its sound, its kind of water and its kind of radio change nothing about being switched.
+                world.DefaultActivateUnanimatedActivator(Key(switched));
+                Require(world.LogicalActivatorOpenState(Key(switched)) == 1, "A thing with a sound of its own was not switched on.");
+                world.DefaultActivateUnanimatedActivator(Key(switched));
             }
             var unchanged = JsonSerializer.Serialize(world.Capture());
             foreach (var root in new uint[] { 0x912, 0x913, 0x916, 0x917, 0xa00, 1 })
@@ -102,9 +108,12 @@ internal static class ActivationParentContracts
             Require(world.PendingActivationWorkCount == 0 && world.Get(parent).ActivationRelay is { ElapsedSeconds: 0, Children.Count: 0 } &&
                 world.AdvanceActivationRelays(10).Count == 0, "Settled parent clock did not reset or replayed a source activation.");
 
-            world.ArmActivationChildren(parent, player); world.AdvanceActivationRelays(.25f);
+            world.ArmActivationChildren(parent, player);
+            world.AdvanceActivationRelays(.25f);
             var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
-            using var cold = new FalloutReferenceWorld(records); cold.Restore(saved); cold.LoadCell(cell);
+            using var cold = new FalloutReferenceWorld(records);
+            cold.Restore(saved);
+            cold.LoadCell(cell);
             Require(JsonSerializer.Serialize(cold.ActivationParentIssues) == JsonSerializer.Serialize(world.ActivationParentIssues),
                 "Cold loading lost the explicit source graph issues.");
             Require(JsonSerializer.Serialize(cold.Get(parent).ActivationRelay) == JsonSerializer.Serialize(world.Get(parent).ActivationRelay),
@@ -113,20 +122,24 @@ internal static class ActivationParentContracts
             var coldReady = cold.AdvanceActivationRelays(.25f).Single();
             Require(coldReady.Child.ActionReference == parent && Scripts(cold).Activate(child, parent).Error is null &&
                 cold.Get(child).Read(1) == 2, "Cold delivery lost its single remaining source action.");
-            cold.ConsumeActivationRelay(coldReady); Require(cold.AdvanceActivationRelays(0).Count == 0, "Cold receipt replayed.");
+            cold.ConsumeActivationRelay(coldReady);
+            Require(cold.AdvanceActivationRelays(0).Count == 0, "Cold receipt replayed.");
             var stale = world.AdvanceActivationRelays(.25f).Single();
-            world.ArmActivationChildren(parent, player); world.ConsumeActivationRelay(stale);
+            world.ArmActivationChildren(parent, player);
+            world.ConsumeActivationRelay(stale);
             Require(world.Get(parent).ActivationRelay!.Children.Single(value => value.Reference == child).Revision > stale.Child.Revision,
                 "Consuming an old admission erased a newer source rearm.");
             world.UnloadCell(cell.Cell.FormKey);
             var suspended = JsonSerializer.Serialize(world.Get(parent).ActivationRelay);
             Require(world.AdvanceActivationRelays(5).Count == 0 && JsonSerializer.Serialize(world.Get(parent).ActivationRelay) == suspended,
                 "Unloaded parent advanced a nonexistent native update owner.");
-            world.LoadCell(cell); world.AdvanceActivationRelays(.25f);
+            world.LoadCell(cell);
+            world.AdvanceActivationRelays(.25f);
             var due = world.Get(parent).ActivationRelay!.Children.Single();
             Require(due.Due && due.Reference == Key(0x903), "Warm reuse lost the next crossing or replayed an already crossed rearm threshold.");
             world.Get(due.Reference).ScriptError = "GameMode: retained source failure.";
-            var calls = world.Get(due.Reference).Read(1); var priorEffects = effects.Count;
+            var calls = world.Get(due.Reference).Read(1);
+            var priorEffects = effects.Count;
             Require(scripts.Activate(due.Reference, parent).Error == world.Get(due.Reference).ScriptError && world.Get(due.Reference).Read(1) == calls &&
                 effects.Count == priorEffects, "Activation parent cleared or replayed a stopped invocation.");
             world.ConsumeActivationRelay(new(parent, due));
@@ -134,10 +147,12 @@ internal static class ActivationParentContracts
             {
                 ActivationRelay = value.ActivationRelay! with { SourceSha256 = new string('0', 64) }
             } : value).ToArray();
-            using var rejected = new FalloutReferenceWorld(records); Reject(() => rejected.Restore(corrupted));
+            using var rejected = new FalloutReferenceWorld(records);
+            Reject(() => rejected.Restore(corrupted));
             Require(rejected.InstanceCount == 0 && hash.SequenceEqual(SHA256.HashData(File.ReadAllBytes(path))),
                 "Source-drift refusal mutated the world or owned bytes.");
-            var patchHeader = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(patchHeader, 1.34f);
+            var patchHeader = new byte[12];
+            BinaryPrimitives.WriteSingleLittleEndian(patchHeader, 1.34f);
             File.WriteAllBytes(Path.Combine(directory, "Patch.esp"), Join(
                 Record("TES4", 0, Field("HEDR", patchHeader), Field("MAST", Text("Parents.esm")), Field("DATA", new byte[8])),
                 Record("REFR", 0x901, Field("XAPR", Join(BitConverter.GetBytes(0x900u), BitConverter.GetBytes(.25f)))), Deleted(0x903)));
@@ -152,7 +167,8 @@ internal static class ActivationParentContracts
     }
     private static byte[] Fixture()
     {
-        var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+        var header = new byte[12];
+        BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
         byte[] Parent(uint id, float delay) => Join(Field("NAME", BitConverter.GetBytes(2u)), Field("DATA", new byte[24]),
             Field("XAPR", Join(BitConverter.GetBytes(id), BitConverter.GetBytes(delay))), Field("XAPD", [1]));
         var children = Join(Record("REFR", 0x900, Field("NAME", BitConverter.GetBytes(1u)), Field("DATA", new byte[24])),
@@ -173,10 +189,16 @@ internal static class ActivationParentContracts
             Record("REFR", 0x926, Field("NAME", BitConverter.GetBytes(4u)), Field("DATA", new byte[24])),
             Record("REFR", 0x927, Field("NAME", BitConverter.GetBytes(5u)), Field("DATA", new byte[24])),
             Record("REFR", 0x928, Field("NAME", BitConverter.GetBytes(6u)), Field("DATA", new byte[24])));
-        var group = new byte[24 + children.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
-        UInt(group, 4, (uint)group.Length); UInt(group, 8, 0x800); UInt(group, 12, 6); children.CopyTo(group, 24);
-        var scriptHeader = new byte[20]; UInt(scriptHeader, 12, 1);
-        var local = new byte[24]; UInt(local, 0, 1);
+        var group = new byte[24 + children.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+        UInt(group, 4, (uint)group.Length);
+        UInt(group, 8, 0x800);
+        UInt(group, 12, 6);
+        children.CopyTo(group, 24);
+        var scriptHeader = new byte[20];
+        UInt(scriptHeader, 12, 1);
+        var local = new byte[24];
+        UInt(local, 0, 1);
         return Join(Record("TES4", 0, Field("HEDR", header)), Record("ACTI", 1),
             Record("ACTI", 3, Field("VNAM", BitConverter.GetBytes(1u))),
             Record("ACTI", 4, Field("WNAM", BitConverter.GetBytes(1u))),
@@ -192,12 +214,24 @@ internal static class ActivationParentContracts
     private static FalloutFormKey Key(uint id) => new("Parents.esm", id);
     private static byte[] Deleted(uint id)
     {
-        var bytes = Record("REFR", id); UInt(bytes, 8, 0x20); return bytes;
+        var bytes = Record("REFR", id);
+        UInt(bytes, 8, 0x20);
+        return bytes;
     }
-    private static void Require(bool value, string error) { if (!value) throw new InvalidDataException(error); }
+    private static void Require(bool value, string error)
+    {
+        if (!value) throw new InvalidDataException(error);
+    }
     private static void Reject(Action action)
     {
-        try { action(); } catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException) { return; }
+        try
+        {
+            action();
+        }
+        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException)
+        {
+            return;
+        }
         throw new InvalidDataException("Invalid source activation receipt was accepted.");
     }
     private static byte[] Text(string text) => Encoding.ASCII.GetBytes(text + '\0');
@@ -205,12 +239,20 @@ internal static class ActivationParentContracts
     private static void UInt(byte[] bytes, int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset), value);
     private static byte[] Field(string signature, byte[] payload)
     {
-        var bytes = new byte[6 + payload.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)payload.Length)); payload.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + payload.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)payload.Length));
+        payload.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
-        var payload = Join(fields); var bytes = new byte[24 + payload.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        UInt(bytes, 4, (uint)payload.Length); UInt(bytes, 12, id); payload.CopyTo(bytes, 24); return bytes;
+        var payload = Join(fields);
+        var bytes = new byte[24 + payload.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        UInt(bytes, 4, (uint)payload.Length);
+        UInt(bytes, 12, id);
+        payload.CopyTo(bytes, 24);
+        return bytes;
     }
 }

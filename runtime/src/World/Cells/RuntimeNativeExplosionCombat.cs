@@ -2,6 +2,7 @@ using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.World.Actors;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Cells;
 
@@ -18,10 +19,15 @@ internal static partial class RuntimeNativeExplosionCombat
         ArgumentNullException.ThrowIfNull(shooter);
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
         explosion.RequireRuntimeDamageOwner();
+        damage = damage with { Blast = explosion.Form };
         if (!point.IsFinite() || !float.IsFinite(unitsToMeters) || unitsToMeters <= 0 || collisionMask == 0)
             throw new InvalidDataException("Explosion query inputs are invalid.");
         var exposureDone = System.Diagnostics.Stopwatch.GetTimestamp();
 
+        // A crater, a fire, a cloud: what the blast leaves standing is part of the world and of the save.
+        if (explosion.PlacedImpactObject is { } leaves) player?.LeaveBehind(leaves, point);
+        player?.HearBlast(explosion, attacker, point);
+        if (explosion is { Radius: 0, ObjectEffect: { } effect }) GD.Print($"OPENNV_EXPLOSION_TOUCH_UNBOUND explosion={explosion.Form} effect={effect}");
         var radius = explosion.Radius * unitsToMeters;
         if (!float.IsFinite(radius)) throw new InvalidDataException("Explosion radius is not finite.");
         if (radius == 0)
@@ -84,6 +90,9 @@ internal static partial class RuntimeNativeExplosionCombat
             if (collider is RigidBody3D { Freeze: false } rigid && actor is null or { Dead: true })
                 rigidTargets.Add(rigid);
         }
+        // Whatever part the blast went off at takes it; anybody else suffers it as a whole.
+        var touched = Touching(space, parameters, point);
+        damage = damage with { Blasted = true };
         var targetsDone = System.Diagnostics.Stopwatch.GetTimestamp();
         var actorContacts = actorTargets.OrderBy(pair => pair.Value.Distance).Where(target => explosion.IgnoresLineOfSight ||
             ClearLineOfSight(space, point, ((Node3D)target.Value.Collider).GlobalPosition,
@@ -93,7 +102,9 @@ internal static partial class RuntimeNativeExplosionCombat
         if (player is not null && playerTargets.Count != 0)
         {
             var selected = playerTargets.OrderBy(target => target.Distance).First();
-            playerPart = explosion.IgnoresLineOfSight
+            var struck = touched.FirstOrDefault(value => HasBone(value) && player.IsAncestorOf(value));
+            damage = damage with { Whole = struck is null };
+            playerPart = struck is not null ? player.CombatHitPart(struck) : explosion.IgnoresLineOfSight
                 ? selected.Collider == player ? (byte)0 : player.CombatHitPart(selected.Collider)
                 : player.CombatHitPartFrom(point, shooter);
             if (playerPart is not null && damagePlayer is null)
@@ -113,8 +124,8 @@ internal static partial class RuntimeNativeExplosionCombat
         foreach (var target in actorContacts)
         {
             var combat = target.Key;
-            var collider = target.Value.Collider;
-            var hit = combat.Hit(collider, damage, attacker, level, globals,
+            var struck = touched.FirstOrDefault(value => RuntimeNativeActorCombat.Find(value) == combat);
+            var hit = combat.Hit(struck ?? target.Value.Collider, damage with { Whole = struck is null }, attacker, level, globals,
                 weaponOnHitBehavior, nextWeaponRandomUnit, explosionDamage: true);
             combat.ApplyExplosionPhysics(explosion, hit, point, !explosion.PushesSourceOnly || shooter.IsAncestorOf(combat));
             actorHits.Add(new
@@ -139,8 +150,8 @@ internal static partial class RuntimeNativeExplosionCombat
             if (!IsValid(target) || !IsValid(destructible)) continue;
             if (!explosion.IgnoresLineOfSight)
             {
-                var excluded = new Godot.Collections.Array<Rid>(CollisionRids((Node3D)destructible.GetParent()).Concat(CollisionRids(shooter)));
-                using var ray = PhysicsRayQueryParameters3D.Create(point, target.GlobalPosition, collisionMask, excluded);
+                var excluded = NativeHold.Keep(new Godot.Collections.Array<Rid>(CollisionRids((Node3D)destructible.GetParent()).Concat(CollisionRids(shooter))));
+                using var ray = NativeRays.Between(point, target.GlobalPosition, collisionMask, excluded);
                 using var obstruction = space.IntersectRay(ray);
                 if (obstruction.Count != 0) continue;
             }
@@ -154,8 +165,8 @@ internal static partial class RuntimeNativeExplosionCombat
             var offset = body.GlobalPosition - point;
             if (!explosion.IgnoresLineOfSight)
             {
-                using var ray = PhysicsRayQueryParameters3D.Create(point, body.GlobalPosition, collisionMask,
-                    new Godot.Collections.Array<Rid> { body.GetRid() });
+                using var ray = NativeRays.Between(point, body.GlobalPosition, collisionMask,
+                    NativeHold.Keep(new Godot.Collections.Array<Rid> { body.GetRid() }));
                 using var obstruction = space.IntersectRay(ray);
                 if (obstruction.Count != 0) continue;
             }
@@ -192,6 +203,17 @@ internal static partial class RuntimeNativeExplosionCombat
         };
     }
 
+    private const float TouchMeters = .1f;
+    private static bool HasBone(Node? node) => node?.HasMeta("opennv_nif_collision_bone") == true;
+    private static Node3D[] Touching(PhysicsDirectSpaceState3D space, PhysicsShapeQueryParameters3D reached, Vector3 point)
+    {
+        using var shape = new SphereShape3D { Radius = TouchMeters };
+        using var parameters = new PhysicsShapeQueryParameters3D
+        { Shape = shape, Transform = reached.Transform, CollisionMask = reached.CollisionMask, CollideWithAreas = true, CollideWithBodies = true };
+        return [.. space.IntersectShape(parameters).Select(collision => collision.TryGetValue("collider", out var value) ? value.AsGodotObject() as Node3D : null)
+            .OfType<Node3D>().Where(node => HasBone(node) || HasBone(node.GetParent())).Distinct().OrderBy(node => node.GlobalPosition.DistanceSquaredTo(point))];
+    }
+
     private static bool IsValid(Node node) => GodotObject.IsInstanceValid(node) && node.IsInsideTree() && !node.IsQueuedForDeletion();
 
     private static bool ClearLineOfSight(PhysicsDirectSpaceState3D space, Vector3 from, Vector3 to,
@@ -200,9 +222,9 @@ internal static partial class RuntimeNativeExplosionCombat
         if (from.DistanceSquaredTo(to) < 0.000001f) return true;
         var excluded = new HashSet<Rid>(CollisionRids(shooter));
         excluded.UnionWith(target.CollisionRids);
-        var rids = new Godot.Collections.Array<Rid>();
+        var rids = NativeHold.Keep(new Godot.Collections.Array<Rid>());
         foreach (var rid in excluded) rids.Add(rid);
-        using var query = PhysicsRayQueryParameters3D.Create(from, to, collisionMask, rids);
+        using var query = NativeRays.Between(from, to, collisionMask, rids);
         query.CollideWithAreas = true;
         query.CollideWithBodies = true;
         using var obstruction = space.IntersectRay(query);

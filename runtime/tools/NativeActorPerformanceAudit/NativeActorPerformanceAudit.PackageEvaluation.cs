@@ -44,7 +44,8 @@ public partial class NativeActorPerformanceAudit
             // the preceding campaign and its effects are not executed.
             world.Get(caller).Enabled = true;
             world.Get(caller).TalkedToPlayer = true;
-            var cell = FalloutCellSceneReader.Read(records, world.Get(caller).Cell); world.LoadCell(cell);
+            var cell = FalloutCellSceneReader.Read(records, world.Get(caller).Cell);
+            world.LoadCell(cell);
             var placed = cell.References.Single(value => value.FormKey == caller);
             var units = RuntimeConfiguration.Load().World.GameUnitsToMeters;
             var templates = world.InitializeActorTemplates(caller, 1);
@@ -77,13 +78,18 @@ public partial class NativeActorPerformanceAudit
                 GamebryoCoordinate.ConvertVector(new(reference.Position[0], reference.Position[1], reference.Position[2])) * units);
             actor.Transform = Placement(placed);
             if (!stoppedFailure) presentation.AddChild(actor);
-            actor.SetProcess(false); actor.SetPhysicsProcess(false);
+            actor.SetProcess(false);
+            actor.SetPhysicsProcess(false);
             actor.ConfigureAi(records, quests, cell, Placement, clock: clock, globals: globals, world: world);
             if (stoppedFailure)
             {
                 if (world.Get(caller).PackageBindingFailureCaptureReady)
                     throw new InvalidDataException("Detached binding published a global pose capture owner.");
-                try { _ = world.Get(caller).Capture(); throw new InvalidDataException("Detached binding captured Godot identity instead of source pose."); }
+                try
+                {
+                    _ = world.Get(caller).Capture();
+                    throw new InvalidDataException("Detached binding captured Godot identity instead of source pose.");
+                }
                 catch (NotSupportedException) { }
                 presentation.AddChild(actor);
             }
@@ -91,7 +97,8 @@ public partial class NativeActorPerformanceAudit
                 throw new InvalidDataException("Evaluation fixture needs a selected source package with an unowned native procedure.");
             if (expectedPackages is not null && !expectedPackages.Contains(selected))
                 throw new InvalidDataException("Source conditions selected a different package than the named fixture.");
-            var package = records.GetEffective(selected); var hash = SHA256.HashData(package.ReadData());
+            var package = records.GetEffective(selected);
+            var hash = SHA256.HashData(package.ReadData());
             var before = actor.Transform;
             // EVP legitimately draws new random conditions. A named cold-binding
             // fixture keeps the already selected result; the separate command
@@ -144,7 +151,9 @@ public partial class NativeActorPerformanceAudit
                     cold.InitializeActorTemplates(caller, 1));
                 try
                 {
-                    presentation.AddChild(resumed); resumed.SetProcess(false); resumed.SetPhysicsProcess(false);
+                    presentation.AddChild(resumed);
+                    resumed.SetProcess(false);
+                    resumed.SetPhysicsProcess(false);
                     resumed.Transform = Placement(placed);
                     resumed.ConfigureAi(records, quests, cell, Placement, clock: clock, globals: globals, world: cold);
                     var recaptured = cold.Get(caller).Capture();
@@ -158,7 +167,8 @@ public partial class NativeActorPerformanceAudit
                             $"poseSame={resumed.Transform == actor.Transform} clockSame={recaptured.Animation == savedActor.Animation} " +
                             $"failureSame={failureSame} before={JsonSerializer.Serialize(savedActor.PackageBindingFailure)} " +
                             $"after={JsonSerializer.Serialize(recaptured.PackageBindingFailure)}");
-                    actor._Process(.125); resumed._Process(.125);
+                    actor._Process(.125);
+                    resumed._Process(.125);
                     if (JsonSerializer.Serialize(cold.Get(caller).Capture().PackageBindingFailure) !=
                         JsonSerializer.Serialize(world.Get(caller).Capture().PackageBindingFailure) ||
                         cold.Get(caller).Animation.Capture() != world.Get(caller).Animation.Capture())
@@ -173,7 +183,11 @@ public partial class NativeActorPerformanceAudit
             }
             else
             {
-                try { _ = world.Get(caller).Capture(); throw new InvalidDataException("Unowned active continuation became saveable."); }
+                try
+                {
+                    _ = world.Get(caller).Capture();
+                    throw new InvalidDataException("Unowned active continuation became saveable.");
+                }
                 catch (NotSupportedException) { }
             }
 
@@ -187,21 +201,16 @@ public partial class NativeActorPerformanceAudit
                 var diagnostic = state.ObservePackageBindingCapture;
                 var scriptError = state.ScriptError;
                 var snapshot = JsonSerializer.Serialize(state.Capture());
-                using (var preparation = new RuntimeNativeNpc.Assembly(
-                    FalloutNpcPreparedGeometry.Read(actor.Appearance, content), content, units,
-                    (_, _, _, _) => new StandardMaterial3D()))
+                var body = RuntimeNativeNpc.Build(FalloutNpcPreparedGeometry.Read(actor.Appearance, content), content, units,
+                    (_, _, _, _) => new StandardMaterial3D());
+                try
                 {
-                    while (!preparation.Advance()) { }
-                    var body = preparation.Take();
-                    try
-                    {
-                        if (body.IsInsideTree() || body.Combat is not null ||
-                            !ReferenceEquals(state.CapturePackageBindingFailure, capture) ||
-                            !ReferenceEquals(state.QueryCurrentPackage, query) || JsonSerializer.Serialize(state.Capture()) != snapshot)
-                            throw new InvalidDataException("Prepared NPC geometry acquired gameplay ownership or changed captured state.");
-                    }
-                    finally { body.Free(); }
+                    if (body.IsInsideTree() || body.Combat is not null ||
+                        !ReferenceEquals(state.CapturePackageBindingFailure, capture) ||
+                        !ReferenceEquals(state.QueryCurrentPackage, query) || JsonSerializer.Serialize(state.Capture()) != snapshot)
+                        throw new InvalidDataException("Prepared NPC geometry acquired gameplay ownership or changed captured state.");
                 }
+                finally { body.Free(); }
                 if (JsonSerializer.Serialize(state.Capture()) != snapshot)
                     throw new InvalidDataException("Discarding prepared NPC geometry changed authoritative state.");
                 GD.Print("OPENNV_NPC_GEOMETRY_PREFETCH_PASS liveBindingsUnchanged=true captureUnchanged=true cancellationUnchanged=true");
@@ -215,7 +224,8 @@ public partial class NativeActorPerformanceAudit
                         failedActor.Transform = Placement(placed);
                         if (ownership == "attached-actor") presentation.AddChild(failedActor);
                         else stagedCell?.AddChild(failedActor);
-                        failedActor.SetProcess(false); failedActor.SetPhysicsProcess(false);
+                        failedActor.SetProcess(false);
+                        failedActor.SetPhysicsProcess(false);
                         failedActor.ConfigureAi(records, quests, cell, Placement, clock: clock, globals: globals, world: world);
                         if (ReferenceEquals(state.QueryCurrentPackage, query))
                             throw new InvalidDataException("Failed-construction fixture did not acquire the candidate's binding.");
@@ -252,7 +262,11 @@ public partial class NativeActorPerformanceAudit
             world.Get(caller).ScriptError = failure;
             foreach (var reset in new[] { false, true })
             {
-                try { actor.EvaluatePackages(reset); throw new InvalidDataException("EVP erased a retained result failure."); }
+                try
+                {
+                    actor.EvaluatePackages(reset);
+                    throw new InvalidDataException("EVP erased a retained result failure.");
+                }
                 catch (NotSupportedException error) when (error.Message == failure) { }
             }
             if (world.Get(caller).ScriptError != failure || actor.Transform != before ||
@@ -262,11 +276,17 @@ public partial class NativeActorPerformanceAudit
                 $"evaluationCommand={evaluationCommand} queuedSelectionCold={evaluationCommand} nativeFaultVisible=true stoppedCold={stoppedCold} retainedResults=true " +
                 $"detachedCaptureRefused={stoppedFailure} transformedParent={stoppedFailure} failedConstructionRetired={stoppedFailure} sourceReadonly=true fixture=isolated-owned-command campaignAndParity=unverified recording=false");
         }
-        finally { if (GodotObject.IsInstanceValid(presentation)) presentation!.Free(); }
+        finally
+        {
+            if (GodotObject.IsInstanceValid(presentation)) presentation!.Free();
+        }
     }
 
     private sealed class PackageFixtureLifetime(Node node) : IDisposable
     {
-        public void Dispose() { if (GodotObject.IsInstanceValid(node)) node.Free(); }
+        public void Dispose()
+        {
+            if (GodotObject.IsInstanceValid(node)) node.Free();
+        }
     }
 }

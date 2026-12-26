@@ -15,13 +15,17 @@ internal partial class RuntimeNativeNpc
             throw new InvalidDataException("NPC package base rebind differs from its owned looping source.");
         if (!clock.Resource.Equals(_baseResource, StringComparison.OrdinalIgnoreCase))
         {
-            _baseAnimation = animation; _baseResource = clock.Resource; _baseHash = clock.Sha256;
-            _baseAmbient = false; _baseLocomotionMoving = false;
+            _baseAnimation = animation;
+            _baseResource = clock.Resource;
+            _baseHash = clock.Sha256;
+            _baseAmbient = false;
+            _baseLocomotionMoving = false;
             SetMeta("opennv_base_animation_source", clock.Resource);
         }
         if (!clock.Resource.Equals(_baseClock.Resource, StringComparison.OrdinalIgnoreCase))
             _baseClock.Change(clock.Resource, clock.Sha256);
-        _baseClock.Restore(clock); _packageBaseAdoptFrame = Engine.GetProcessFrames();
+        _baseClock.Restore(clock);
+        _packageBaseAdoptFrame = Engine.GetProcessFrames();
         // Adoption resumes an established clock. The ordinary base-binding
         // path may seed a new ambient loop and must not reinitialize it here.
         var sequence = _baseAnimation?.Sequence ??

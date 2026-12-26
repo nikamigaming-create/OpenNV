@@ -42,30 +42,23 @@ public partial class NativeActorPerformanceAudit
             }).GetAwaiter().GetResult();
             var prepareMilliseconds = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             VerifyPreparedNpc(prepared, content);
-            var phases = new List<double>();
-            using var assembly = new RuntimeNativeNpc.Assembly(prepared, content, .0142875f,
+            RuntimeNativeNpc Build() => RuntimeNativeNpc.Build(prepared, content, .0142875f,
                 (look, part, nif, geometry) => NativeNpcMaterial.Resolve(look, part, nif, geometry, records, new Color(.3f, .3f, .3f), content));
-            var complete = false;
-            while (!complete)
-            {
-                var stage = assembly.NextStage;
-                started = Stopwatch.GetTimestamp();
-                complete = assembly.Advance();
-                var milliseconds = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-                phases.Add(milliseconds);
-                if (milliseconds > 16.667) GD.Print($"OPENNV_NPC_ASSEMBLY_SLOW stage={stage} milliseconds={milliseconds:F3}");
-            }
-            var actor = assembly.Take();
+            started = Stopwatch.GetTimestamp();
+            var actor = FalloutContentWorkers.Run(Build).GetAwaiter().GetResult();
+            var buildMilliseconds = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            var direct = Build();
+            try { Compare(direct, actor); }
+            finally { direct.Free(); }
             actor.BindSourceBehavior(records, selection);
-            GD.Print("OPENNV_NPC_ASSEMBLY_COST " + JsonSerializer.Serialize(new { key, prepareMilliseconds, nativeMilliseconds = phases.Sum(), maximumStepMilliseconds = phases.Max(), phases }));
+            GD.Print("OPENNV_NPC_WORKER_BODY " + JsonSerializer.Serialize(new { key, prepareMilliseconds, buildMilliseconds }));
             try
             {
                 AddChild(actor);
                 if (actor.Parts.Count != actor.Appearance.Models.Count ||
                     actor.Parts.Sum(part => part.Surfaces) == 0)
                     throw new InvalidDataException("Source NPC assembly omitted a selected body part.");
-                VerifyActorPartAssembly(prepared, actor, content, records);
-                GD.Print($"OPENNV_NPC_ASSEMBLY_PASS reference={key} parts={actor.Parts.Count} ownedMaterials=true runtimeInventory=true finalPixels=unverified");
+                GD.Print($"OPENNV_NPC_WORKER_BODY_PASS reference={key} parts={actor.Parts.Count} sameAsSceneThread=true ownedMaterials=true runtimeInventory=true finalPixels=unverified");
             }
             finally { actor.Free(); }
         }

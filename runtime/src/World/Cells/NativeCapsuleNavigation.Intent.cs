@@ -18,8 +18,14 @@ internal static partial class NativeCapsuleNavigation
 
     internal static Vector3[] TerminalRegionCorridor(IReadOnlyList<Vector3> path, Func<Vector3, bool> arrival)
     {
-        if (path.Count == 0 || !arrival(path[^1]))
-            throw new InvalidDataException("Source corridor has no terminal arrival region.");
+        if (path.Count == 0 || !path[^1].IsFinite())
+            throw new InvalidDataException("Source corridor has no finite endpoint.");
+        // The source endpoint has already passed NAVM connectivity and
+        // radius admission. A moving target's physical height may now put
+        // that endpoint on a different floor. Refuse this route and let the
+        // normal pursuit retry clock replan without retiring the engagement.
+        if (!arrival(path[^1]))
+            throw new InvalidOperationException($"Physical endpoint {path[^1]} is outside the source arrival region.");
         var end = path.Count - 1;
         // Portal midpoints wholly inside the final reachable region are seeds,
         // not compulsory positions inside the target's collision body. Retain
@@ -58,7 +64,11 @@ internal static partial class NativeCapsuleNavigation
         var corridor = path.Take(resume).Append(target).ToArray();
         var previous = start;
         var remaining = 0f;
-        foreach (var point in corridor) { remaining += previous.DistanceTo(point); previous = point; }
+        foreach (var point in corridor)
+        {
+            remaining += previous.DistanceTo(point);
+            previous = point;
+        }
         if (referenceTarget is { } reference && resume == path.Count && remaining <= .2f)
             return new(reference, resume, referenceRadius, true, []);
         if (projection is null && referenceTarget is { } terminal && referenceRadius > 0 &&
@@ -68,7 +78,11 @@ internal static partial class NativeCapsuleNavigation
             var required = path.Take(path.Count - 1).ToArray();
             previous = start;
             var requiredDistance = 0f;
-            foreach (var point in required) { requiredDistance += previous.DistanceTo(point); previous = point; }
+            foreach (var point in required)
+            {
+                requiredDistance += previous.DistanceTo(point);
+                previous = point;
+            }
             // Keep the existing source-prefix handoff threshold. Endpoint
             // proximity alone cannot consume an untraversed folded corridor.
             if (requiredDistance <= .2f) return new(terminal, resume, referenceRadius, true, []);

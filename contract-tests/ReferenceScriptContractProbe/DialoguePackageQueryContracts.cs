@@ -21,10 +21,14 @@ internal static class DialoguePackageQueryContracts
         var source = declarations.GetEffective(new("PackageQuery.esp", 0x800));
         var condition = FalloutCondition.Read(source).Single();
         FalloutFormKey Key(uint id) => new("Actors.esm", id);
-        var speaker = Key(0x900); var listener = Key(0x901); var player = Key(0x14);
-        var first = Key(0x8f3); var other = Key(0x8f4);
+        var speaker = Key(0x900);
+        var listener = Key(0x901);
+        var player = Key(0x14);
+        var first = Key(0x8f3);
+        var other = Key(0x8f4);
         FalloutFormKey? speakerPackage = first, listenerPackage = other, playerPackage = other, queried = null;
-        var speakerState = world.Get(speaker); var listenerState = world.Get(listener);
+        var speakerState = world.Get(speaker);
+        var listenerState = world.Get(listener);
         using var scriptWorld = new FalloutReferenceWorld(declarations);
         scriptWorld.LoadCell(FalloutCellSceneReader.Read(declarations, speakerState.Cell));
         speakerState.QueryCurrentPackage = () => speakerPackage;
@@ -51,6 +55,29 @@ internal static class DialoguePackageQueryContracts
                     FalloutGameModeProgram.Read($"begin GameMode\nif {expression}\nActivate\nendif\nend"), 0);
                 Check(effects == (expected ? 1 : 0), "Script current-package query lost its subject or live assignment.");
             }
+            var scriptedObserver = scriptWorld.Get(speaker);
+            scriptedObserver.Engagement = new(player);
+            ScriptQuery("BoundCreature.IsCombatTarget player == 1", true);
+            ScriptQuery("IsCombatTarget BoundCreature", false);
+            ScriptQuery("GetCombatTarget == player", true);
+            scriptedObserver.Engagement = null;
+            ScriptQuery("BoundCreature.IsCombatTarget player", false);
+            ScriptQuery("GetCombatTarget == player", false);
+            scriptedObserver.QueryNativeCondition = value => value.Function == 45 &&
+                value.FormArgument1 == player ? 1 : 0;
+            ScriptQuery("GetDetected player > 0", true);
+            ScriptQuery("BoundCreature.GetDetected BoundCreature == 1", false);
+            var visibility = new FalloutConditionRuntime(declarations, new(declarations), scriptWorld);
+            var detect = condition with { Function = 45, Argument1 = 0, Owner = declarations.GetEffective(new("PackageQuery.esp", 0x801)) };
+            Check(visibility.Evaluate(detect, new(speaker)) == 0 &&
+                visibility.Evaluate(detect with { Argument1 = 0x01000014 }, new(speaker)) == 1,
+                "Explicit actor detection did not override the package target.");
+            scriptedObserver.QueryNativeCondition = value => value.FormArgument1 == listener ? 1 : 0;
+            Check(visibility.Evaluate(detect, new(speaker)) == 1, "A PACK target did not use the declaring master's actor.");
+            scriptedObserver.QueryNativeCondition = null;
+            Check(visibility.Evaluate(detect, new(speaker)) == 0, "Somebody out of sight noticed the package target.");
+            Check(visibility.Evaluate(detect with { Owner = source }, new(speaker)) == 0, "Somebody noticed nobody.");
+            Console.WriteLine("OPENNV_COMBAT_TARGET_QUERY_PASS typed=true live=true implicitPackage=true absentObserverSeesNothing=true");
             ScriptQuery("GetIsCurrentPackage FirstActorPackage", true);
             ScriptQuery("BoundCreature.GetIsCurrentPackage OtherActorPackage", false);
             ScriptQuery("( GetSelf ).GetIsCurrentPackage FirstActorPackage", true);
@@ -87,9 +114,9 @@ internal static class DialoguePackageQueryContracts
             speakerPackage = null;
             Check(context.Evaluate(condition) == 0, "An active owner with no package acquired an invented assignment.");
             speakerState.QueryCurrentPackage = null;
-            Reject(() => context.Evaluate(condition));
-            Reject(() => context.Evaluate(condition with { RunOn = 2 }));
-            Reject(() => context.Evaluate(condition with { RunOn = 3 }));
+            Check(context.Evaluate(condition) == 0, "Somebody between two routines was said to be in one.");
+            ConditionOfNobody.NotTrue(() => context.Evaluate(condition with { RunOn = 2 }));
+            ConditionOfNobody.NotTrue(() => context.Evaluate(condition with { RunOn = 3 }));
             Reject(() => world.CurrentPackage(Key(0x903)));
             var absent = new FalloutDialogueConditions(records, new(records), speaker, identity, Fallback);
             Reject(() => absent.Evaluate(condition));
@@ -105,7 +132,8 @@ internal static class DialoguePackageQueryContracts
             Check(!Combat(combatCondition) && Combat(combatCondition with { RunOn = 1 }) &&
                 Combat(combatCondition with { RunOn = 2, Reference = 0x01000901 }),
                 "Combat query borrowed self state or lost source target/master identity.");
-            using var combatCold = new FalloutReferenceWorld(records); combatCold.Restore(combat.Capture());
+            using var combatCold = new FalloutReferenceWorld(records);
+            combatCold.Restore(combat.Capture());
             combatCold.LoadCell(FalloutCellSceneReader.Read(records, Key(0x880)));
             Check(combatCold.PlayerInCombat(), "Cold player combat lost the resident authoritative engagement.");
             Check(combatCold.IsInCombat(listener), "Cold combat query lost retained engagement state.");
@@ -126,7 +154,8 @@ internal static class DialoguePackageQueryContracts
             combat.Get(listener).Engagement = null;
             Check(!Combat(combatCondition with { RunOn = 1 }) && !combat.PlayerInCombat() &&
                 !combat.HasSelectedCombatTarget(listener, player), "Retired engagement retained combat membership or a selected target.");
-            combat.Get(listener).Engagement = new(player); combat.Get(listener).Enabled = false;
+            combat.Get(listener).Engagement = new(player);
+            combat.Get(listener).Enabled = false;
             Check(!Combat(combatCondition with { RunOn = 1 }) && !combat.PlayerInCombat() &&
                 !combat.HasSelectedCombatTarget(listener, player), "Disabled actor retained combat membership or its selected target.");
             combat.Get(listener).Enabled = true;
@@ -143,17 +172,25 @@ internal static class DialoguePackageQueryContracts
             Reject(() => Combat(combatCondition with { RunOn = 4 }));
             Console.WriteLine("OPENNV_COMBAT_CONDITION_SUBJECT_PASS self=true sourceTarget=true explicitReference=true sourceMasters=true liveCombat=true actionIndependent=true exactSelectedTarget=true retiredDeadDisabledRefused=true cold=true playerOwner=true");
         }
-        finally { speakerState.QueryCurrentPackage = null; listenerState.QueryCurrentPackage = null; }
+        finally
+        {
+            speakerState.QueryCurrentPackage = null;
+            listenerState.QueryCurrentPackage = null;
+        }
     }
 
     private static byte[] Condition()
     {
-        var data = new byte[28]; BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(4), 1);
+        var data = new byte[28];
+        BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(4), 1);
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(8), 161);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(12), 0x010008f3);
         return data;
     }
-    private static void Check(bool pass, string error) { if (!pass) throw new InvalidDataException(error); }
+    private static void Check(bool pass, string error)
+    {
+        if (!pass) throw new InvalidDataException(error);
+    }
     private static void Reject(Action action)
     {
         try { action(); }
@@ -163,19 +200,27 @@ internal static class DialoguePackageQueryContracts
     private static byte[] Join(params byte[][] fields) => fields.SelectMany(field => field).ToArray();
     private static byte[] Header(params string[] masters)
     {
-        var data = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(data, 1.34f);
+        var data = new byte[12];
+        BinaryPrimitives.WriteSingleLittleEndian(data, 1.34f);
         return Record("TES4", 0, Field("HEDR", data), Join(masters.Select(master =>
             Join(Field("MAST", Encoding.ASCII.GetBytes(master + '\0')), Field("DATA", new byte[8]))).ToArray()));
     }
     private static byte[] Field(string name, byte[] data)
     {
-        var result = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(result, 6); return result;
+        var result = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(result, 6);
+        return result;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var result = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
+        var data = Join(fields);
+        var result = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), checked((uint)data.Length));
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id); data.CopyTo(result, 24); return result;
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id);
+        data.CopyTo(result, 24);
+        return result;
     }
 }

@@ -18,7 +18,9 @@ internal static class ExplosionContracts
         var always = FalloutExplosion.Read(records, records.RuntimeFormKey(0xA04));
         var formula = FalloutExplosion.Read(records, records.RuntimeFormKey(0xA05));
         var sourceOnly = FalloutExplosion.Read(records, records.RuntimeFormKey(0xA06));
-        always.RequireRuntimeDamageOwner(); formula.RequireRuntimeDamageOwner(); sourceOnly.RequireRuntimeDamageOwner();
+        always.RequireRuntimeDamageOwner();
+        formula.RequireRuntimeDamageOwner();
+        sourceOnly.RequireRuntimeDamageOwner();
         Require(always.KnocksDownAlways && !always.KnocksDownByFormula && !always.UsesWorldOrientation &&
             formula.KnocksDownByFormula && !formula.IgnoresLineOfSight && sourceOnly.PushesSourceOnly && !sourceOnly.IgnoresImageSpaceSwap,
             "Source explosion bit indices were shifted or conflated.");

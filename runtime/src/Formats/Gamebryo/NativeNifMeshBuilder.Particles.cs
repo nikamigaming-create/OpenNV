@@ -18,7 +18,8 @@ internal static partial class RuntimeNativeNifMeshBuilder
             var transform = ConvertTransform(geometry.Transform);
             _ = ValidateExtraData(geometry.Block, geometry.ExtraData, collisionContract: false);
             var runtime = new RuntimeNifParticleSystem();
-            var nodeAdded = false; var particleAdded = false;
+            var nodeAdded = false;
+            var particleAdded = false;
             try
             {
                 runtime.Name = $"NifParticleSystem{source.Block.Index}";
@@ -27,8 +28,10 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 runtime.ProcessPriority = 1;
                 runtime.SetMeta("opennv_nif_block", source.Block.Index);
                 runtime.SetMeta("opennv_nif_source_name", geometry.Name);
-                _nodes.Add(source.Block.Index, runtime); nodeAdded = true;
-                _particles.Add(source.Block.Index, (source, runtime)); particleAdded = true;
+                _nodes.Add(source.Block.Index, runtime);
+                nodeAdded = true;
+                _particles.Add(source.Block.Index, (source, runtime));
+                particleAdded = true;
                 NodeCount++;
                 return runtime;
             }
@@ -41,18 +44,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
             }
         }
 
-        internal sealed record ParticleSetup(FalloutNifParticleSystem Source, RuntimeNifParticleSystem Runtime,
-            List<FalloutNifParticleController> DirectEmitters);
-
-        internal ParticleSetup? PrepareSingleParticleSystem()
-        {
-            if (_particles.Count == 0) return null;
-            if (_particles.Count != 1) throw new InvalidOperationException("Deferred attachment requires at most one particle system.");
-            var (source, runtime) = _particles.Values.Single();
-            return PrepareParticleSystem(source, runtime);
-        }
-
-        private ParticleSetup PrepareParticleSystem(FalloutNifParticleSystem source, RuntimeNifParticleSystem runtime)
+        private void ConfigureParticleSystem(FalloutNifParticleSystem source, RuntimeNifParticleSystem runtime)
         {
             var seen = new HashSet<int>();
             var cursor = source.Geometry.Controller;
@@ -65,16 +57,14 @@ internal static partial class RuntimeNativeNifMeshBuilder
                     visibility.Time.Target == source.Block.Index && visibility.Time.UnknownInteger == 0)
                 {
                     if ((visibility.Time.Flags & 0x20) == 0) BuildDirectVisibilityController(visibility, runtime);
-                    cursor = visibility.Time.NextController; continue;
+                    cursor = visibility.Time.NextController;
+                    continue;
                 }
                 if (_source.ReadObject(cursor) is not FalloutNifParticleController controller ||
                     controller.Time.Target != source.Block.Index || (controller.Time.Flags & 0x40) == 0)
                     throw new NotSupportedException($"Particle system {source.Block.Index} has an unbound controller chain.");
                 hasUpdate |= controller.Block.TypeName == "NiPSysUpdateCtlr";
-                if (controller.Block.TypeName == "BSPSysMultiTargetEmitterCtlr" &&
-                    (controller.MaximumEmitters is null or 0 || controller.Master < 0 ||
-                        _source.ReadNode(controller.Master).ParticleMaster is not { } master || !master.ParticleSystems.Contains(source.Block.Index)))
-                    throw new InvalidDataException("Multi-target emitter has no matching source master/capacity.");
+                // The master only shares one budget between several systems. Without it a system keeps to its own.
                 // Scalar owners must bind or refuse through the
                 // scalar sampler; an incompatible interpolator must never
                 // silently remove a reached direct controller.
@@ -87,23 +77,12 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 cursor = controller.Time.NextController;
             }
             if (!hasUpdate) throw new NotSupportedException($"Particle system {source.Block.Index} has no update controller.");
-            return new(source, runtime, directEmitters);
-        }
-
-        internal Material PrepareParticleMaterial(ParticleSetup setup) => BuildMaterial(setup.Source.Geometry);
-
-        internal void BeginParticleSystem(ParticleSetup setup, Material material) =>
-            setup.Runtime.BeginConfigure(_source, setup.Source, _nodes, material, _unitsToMetres);
-
-        internal void FinishParticleSystem(ParticleSetup setup)
-        {
-            var (source, runtime, directEmitters) = setup;
-            runtime.FinishConfigure();
+            runtime.Configure(_source, source, _nodes, BuildMaterial(source.Geometry), _unitsToMetres);
             foreach (var controller in directEmitters)
             {
                 // Effects can author dormant clocks. They are bound here,
                 // and their impact/sever event explicitly starts playback.
-                FalloutNifControllerClock.Validate(controller.Time, requireActive: false);
+                FalloutNifControllerClock.Validate(controller.Time);
                 var scalar = controller.Block.TypeName is "NiPSysEmitterSpeedCtlr" or "NiPSysEmitterLifeSpanCtlr" or
                     "NiPSysEmitterInitialRadiusCtlr" or "NiPSysGravityStrengthCtlr";
                 var type = controller.Block.TypeName == "BSPSysMultiTargetEmitterCtlr" ? "NiPSysEmitterCtlr" : controller.Block.TypeName;
@@ -121,11 +100,21 @@ internal static partial class RuntimeNativeNifMeshBuilder
 
         private void ConfigureParticleSystems()
         {
+            var refused = new List<int>();
             foreach (var (source, runtime) in _particles.Values)
             {
-                var setup = PrepareParticleSystem(source, runtime);
-                BeginParticleSystem(setup, PrepareParticleMaterial(setup));
-                FinishParticleSystem(setup);
+                if (!Part("particles", source.Block.Index, () => ConfigureParticleSystem(source, runtime))) refused.Add(source.Block.Index);
+            }
+            foreach (var block in refused)
+            {
+                // Clips and other systems still find its place in the tree; it only lets nothing fly.
+                var gone = _particles[block].Runtime;
+                var place = new Node3D { Name = gone.Name, Transform = gone.Transform, Visible = gone.Visible };
+                gone.GetParent()?.AddChild(place);
+                gone.GetParent()?.RemoveChild(gone);
+                gone.Free();
+                _particles.Remove(block);
+                _nodes[block] = place;
             }
         }
 

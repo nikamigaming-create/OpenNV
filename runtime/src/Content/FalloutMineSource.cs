@@ -5,13 +5,16 @@ namespace OpenNV.Runtime.Content;
 /// <summary>Source declaration shared by authored and actor-deployed proximity mines.</summary>
 internal sealed record FalloutMineSource(FalloutProjectile Projectile, string Sha256)
 {
-    internal static FalloutMineSource? Read(FalloutPluginStack records, FalloutFormKey key)
+    /// <param name="laid">Laid by hand, where a charge on a clock and bait that only lies there count as well.</param>
+    internal static FalloutMineSource? Read(FalloutPluginStack records, FalloutFormKey key, bool laid = false)
     {
         if (records.GetEffective(key).Signature != "PROJ") return null;
         var projectile = FalloutProjectile.Read(records, key);
-        if (!projectile.IsProximityMine && !projectile.IsRemoteMine) return null;
+        if (!projectile.IsProximityMine && !projectile.IsRemoteMine && !(laid && Laid(projectile))) return null;
         return new(projectile, Convert.ToHexString(SHA256.HashData(records.GetEffective(key).ReadData())).ToLowerInvariant());
     }
+
+    internal static bool Laid(FalloutProjectile projectile) => projectile.IsTimedCharge || projectile.Type == 2 && projectile.ExplosionSource is null;
 
     internal float Radius(FalloutPluginStack records, bool exterior)
     {

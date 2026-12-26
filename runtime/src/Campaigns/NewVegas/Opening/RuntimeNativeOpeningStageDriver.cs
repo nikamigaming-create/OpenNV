@@ -73,7 +73,11 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
     internal string? ExecutionError
     {
         get => _executionError;
-        private set { _executionError = value; _stageResultDriverFailure = null; }
+        private set
+        {
+            _executionError = value;
+            _stageResultDriverFailure = null;
+        }
     }
     internal string? ExecutionFault => ExecutionError ?? _speech?.Error ?? _conversation?.ExecutionFault ?? TerminalExecutionFault ?? SourceManualSaveFailure;
     internal string? BlockingExecutionError => _stageResultDriverFailure?.Error == ExecutionError ? null : ExecutionError;
@@ -87,6 +91,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
     internal IReadOnlyCollection<string> PendingBlockers => _machine?.PendingBlockers ?? [];
     private FalloutPlayerControlState PlayerControls => _machine?.ControlState ?? _sourceControls;
     internal FalloutFormKey ActiveCell => _activeCell;
+    internal FalloutOpeningInventoryGrant InventoryState => _inventory.Capture();
     internal FalloutFastTravel FastTravel { get; } = new();
     internal void EnterWorldCell(FalloutFormKey cell) => _activeCell = cell;
     internal void RequestWorldSave()
@@ -99,22 +104,47 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         }
         _saveRequested = true;
     }
+    internal bool WorldSaveRequested => _saveRequested;
+    internal string? WorldSaveHeldBy => _saveRequested ? _saveAdmissionBlocker : null;
     internal bool HasCampaignSave => File.Exists(_savePath);
     internal string PlayerName => _playerName;
     internal int PlayerLevel => SourcePlayerLevel;
     internal FalloutNativeSpecialState Special => _playerActorValues.BaseSpecial;
     internal FalloutSpecialAllocationBinding SpecialAllocationBinding => _playerActorValues.AllocationBinding;
     internal GameplayVitals Vitals => _vitals.State;
+    internal void KeepStanding() => _vitals.Unfelled = true;
     private FalloutActorDefenseResolver? _incomingDefense;
+    /// <summary>Who struck the player last, and how often the player has been struck.</summary>
+    internal FalloutFormKey? LastHitBy { get; private set; }
+    internal long HitsTaken { get; private set; }
+    internal FalloutArmorShown LastArmor { get; private set; }
+    internal FalloutPlayerNeedLevels Needs => _ingestibles.Needs;
     internal void DamagePlayer(FalloutWeaponDamage damage, byte part)
     {
+        LastHitBy = damage.By;
+        ++HitsTaken;
+        _scripts.References?.PlayerStruck(damage);
         _scripts.References?.BeforeActorHit(_pluginStack.RuntimeFormKey(0x14));
         var defense = ReadSharedPlayerDefense();
-        _vitals.Damage(defense.Absorb(damage.Amount, FalloutGameSettingFloats.Read(_pluginStack, "fMinDamMultiplier"), damage.AmmoEffects),
-            part, damage.LimbMultiplier);
+        var amount = damage.Amount;
+        var limb = damage.LimbMultiplier;
+        FalloutStrike? strike = null;
+        if (damage.By is { } attacker && _scripts.References is { } world)
+        {
+            var struck = world.Strike(damage, attacker, PlayerKey, damage.With, damage.Blasted, false);
+            defense = world.Against(defense, struck, PlayerKey, attacker, damage.With);
+            amount = struck.Amount;
+            limb = struck.LimbMultiplier;
+            strike = struck;
+        }
+        if (amount > 0) Look(HitLook);
+        LastArmor = defense.Shown(_pluginStack, amount, damage.AmmoEffects);
+        SufferBlow(defense.Absorb(_pluginStack, amount, damage.AmmoEffects), amount, limb, damage, part);
+        foreach (var (spell, onlyWhenKilled) in strike?.Effects ?? []) if (!onlyWhenKilled) _scripts.References!.ReceiveSpell?.Invoke(PlayerKey, damage.By!.Value, spell);
     }
     internal object? SpeechState => _speech?.State;
     internal FalloutSpeechSubtitle? Subtitle => _speech?.Subtitle;
+    internal Node3D? SpeakingActor => _speech?.SpeakingActor;
     internal bool SpeechActive => _speech?.Active == true;
     internal Action<FalloutSpeechSubtitle>? PrepareSubtitle { get; set; }
     internal Action<FalloutSpeechCompletionReceipt>? SayToCompleted { get; set; }
@@ -134,7 +164,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         if (_recipeMenu is not null) yield return 1077;
         if (_recipeMenu?.QuantityOpen == true) yield return 1016;
         if (_barterMenu is not null) yield return 1053;
-        if (_caravanMenu is not null) yield return _caravanMenu.MenuId;
+        if (_serviceMenu is not null) yield return _serviceMenu.MenuId;
         if (_player.VatsMenuActive) yield return NativeVatsMenu.MenuId;
         if (_terminalMenus.Values.Any(menu => menu.Active)) yield return FalloutTerminal.MenuId;
     }
@@ -202,6 +232,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         _quests = quests;
         _scripts = scripts;
         _scripts.References!.BindHardcore(() => _scripts.Session.Hardcore);
+        _scripts.References!.StandingChanged = _scripts.ShowStanding;
         BindSourceManualSaves();
         _scripts.References!.BindActorAlert(_pluginStack.RuntimeFormKey(0x14), _player.Activity);
         _player.Activity.Restore(_player.Activity.Capture() with { Sneaking = restore?.State.PlayerSneaking ?? false });
@@ -255,50 +286,47 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         _playerSkills = new(pluginStack, () => Special, IsPlayerTagSkill, () => _traits, globals, inventory,
             raceSexContract.Player, () => _scripts.References!.ActorRace(pluginStack.RuntimeFormKey(0x14)), () => _scripts.Session.Hardcore,
             () => _scripts.References!.AcquiredPerks(pluginStack.RuntimeFormKey(0x14)), _playerActorValues);
+        inventory.PowerArmorTrained = () => _scripts.References!.PowerArmorTrained;
+        _playerSkills.Granted = own => _scripts.References!.WithGrantedSpells(pluginStack.RuntimeFormKey(0x14), own);
         BindPlayerAbilityState(restore, gameTime);
         _playerActorValues.BindConstantModifiers(_playerSkills.Modifiers);
         _playerAbilities.Synchronize();
         _vitals = FalloutPlayerVitals.FromActorValues(pluginStack, _playerActorValues, restore?.State.Vitals);
-        _playerActorValues.BindFatigueLevel(() => _vitals.State.Level);
+        _playerActorValues.BindFatigueLevel(() => _vitals.Level);
         _player.ConfigureFatigueKnockout(_pluginStack, _pluginStack.GetEffective(_raceSexContract.Player),
-            () => _playerActorValues.ReadCurrent(22), () =>
-            {
-                _playerSkills.RequireFatigueKnockoutEffects();
-                _ingestibles.RequireFatigueKnockoutEffects();
-            }, restore?.State.PlayerFatigueKnockout);
+            // Somebody who cannot move lies there for as long as it lasts, just like somebody worn out.
+            () => _playerSkills.Value(47) > 0 ? -1 : _playerActorValues.ReadCurrent(22), () => { }, restore?.State.PlayerFatigueKnockout);
         _player.ConfigureWeaponTouchEffects((target, caster, condition) => SharedConditions.Evaluate(condition,
             new(target, caster, _scripts.References!.GetLinkedRef)), amount => _vitals.Damage(amount));
-        _player.ConfigureTouchEnchantments((target, caster, source) =>
-        {
-            float Condition(FalloutCondition condition) => SharedConditions.Evaluate(condition,
-                new(target, caster, _scripts.References!.GetLinkedRef));
-            if (target != _pluginStack.RuntimeFormKey(0x14))
-                return _scripts.References!.PrepareActorTouchEnchantment(target, source, Condition, areaDelivered: true);
-            var apply = _playerActorValues.PrepareTouchEnchantment(source, Condition, areaDelivered: true);
-            return () => { if (_vitals.State.ExactHitPoints > 0) apply(); };
-        });
+        _player.ConfigureTouchEnchantments(PrepareReceivedEffects);
         _player.ConfigureVats(_vitals, EvaluateTargetCondition, restore?.State.PlayerProjectileLaunch);
         _playerSkills.HealthPercentage = () => _vitals.State.MaximumHitPoints <= 0 ? 1f :
             Math.Clamp((float)(_vitals.State.ExactHitPoints / _vitals.State.MaximumHitPoints), 0f, 1f);
         _experience = new(pluginStack, _vitals, () => _playerSkills.PerkEntries);
         _experience.BindPerkConditions(PlayerExperienceCondition);
-        if (!FalloutNativeTagSkillResolver.UsesFallout3Skills(pluginStack))
-            ConfigurePlayerAdvancement(FalloutPlayerAdvancementSource.Bind(_playerActorValues.Source,
-                FalloutLevelUpSkillRate.NewVegas, FalloutLevelUpSkillBudget.SourceContractSha256),
-                (intelligence, level) => FalloutLevelUpSkillBudget.ReadBudget(intelligence, level,
-                    _playerSkills.PerkEntries, PlayerExperienceCondition),
-                (before, derived) => before.WithDerivedMaximums(derived), restore?.State.PlayerAdvancement);
+        BindExperienceMeter();
+        var fallout3 = FalloutNativeTagSkillResolver.UsesFallout3Skills(pluginStack);
+        ConfigurePlayerAdvancement(FalloutPlayerAdvancementSource.Bind(_playerActorValues.Source,
+            fallout3 ? FalloutLevelUpSkillRate.RestoredSkillPointBase : FalloutLevelUpSkillRate.NewVegas,
+            fallout3 ? FalloutLevelUpSkillBudget.Fallout3ContractSha256 : FalloutLevelUpSkillBudget.SourceContractSha256),
+            (intelligence, level) => fallout3
+                ? FalloutLevelUpSkillBudget.ReadFallout3Budget(_pluginStack, intelligence, _playerSkills.PerkEntries, PlayerExperienceCondition)
+                : FalloutLevelUpSkillBudget.ReadBudget(intelligence, level, _playerSkills.PerkEntries, PlayerExperienceCondition),
+            (before, derived) => before.WithDerivedMaximums(derived), restore?.State.PlayerAdvancement);
         _ingestibles = new(pluginStack, inventory, _vitals,
             FalloutBodyPartData.Read(pluginStack.GetEffective(pluginStack.RuntimeFormKey(0x1d))),
-            _playerSkills.Value, _playerSkills.HasPerk, () => _scripts.Session.Hardcore, _playerActorValues);
+            _playerSkills.Value, _playerSkills.HasPerk, () => _scripts.Session.Hardcore, _playerActorValues, PlayerEffects());
         if (restore?.State.Ingestibles is { } ingestibles) _ingestibles.Restore(ingestibles);
+        BindPlayerEffects();
+        BindPlayerPerks();
+        BindDeeds();
         _player.ConfigureHitKnockback(_pluginStack, _pluginStack.GetEffective(_raceSexContract.Player), restore?.State.PlayerHitKnockback);
         _player.ConfigureExplosionExposure(() => _activeCell, amount =>
         {
-            var resistance = Math.Min(_playerSkills.Value(20), FalloutGameSettingFloats.Read(pluginStack, "fPlayerMaxResistance"));
-            var absorbed = amount * (1 - resistance / 100f) * FalloutGameSettingFloats.Read(pluginStack, "fRadiationAccumulationRate");
+            var absorbed = RadiationFelt(amount) * FalloutGameSettingFloats.Read(pluginStack, "fRadiationAccumulationRate");
             _vitals.Publish(Vitals with { RadiationRads = Vitals.RadiationRads + absorbed });
         }, _imageSpaceState, restore?.State.ExplosionExposure);
+        _player.Drown = share => _vitals.Damage(share * Vitals.MaximumHitPoints);
         _gameTime = gameTime;
         _skyLighting = skyLighting;
         _restoringEnteredStage = restore is not null;
@@ -331,7 +359,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         var contract = _vigorContract ?? throw new NotSupportedException("SPECIAL tester menu has no source device contract.");
         _specialMenuContract = contract with { RequiredTotal = total };
         _vigorEntry = new RuntimeNativeVigorEntry();
-        AddChild(_vigorEntry);
+        OpenNV.Runtime.Presentation.OpenXR.NativeXrCanvas.Show(this, _vigorEntry);
         _vigorEntry.Accepted += AcceptSpecial;
         _vigorEntry.Configure(_specialMenuContract, Special, _pluginStack, _imageSpacePresenter());
         _player.SetModalInput(true);
@@ -348,25 +376,34 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         try
         {
             _playerAbilities.Synchronize();
+            AdvancePackageEnds(delta);
             DrainSourceManualSaves();
             if (BlockingExecutionError is not null) return;
             RefreshRadioStations();
-            _ingestibles.Advance(delta);
+            _scripts.References?.FollowPlayerLevel();
             if (!GetTree().Paused)
             {
+                AdvanceEffects(delta, false);
                 _playerActorValues.AdvanceFatigue(delta);
                 _scripts.References?.AdvanceActorFatigue(delta);
-                _deliveredEffects.Advance(delta);
             }
-            _scripts.References?.AdvanceActorIngestibles(delta);
             _stageResults?.Continue();
-            AdvancePlayerAdvancement();
+            AdvancePlayerAdvancement(AwaitsExperienceMeter(delta));
             if (_saveRequested && Vitals.HitPoints > 0)
             {
                 _saveAdmissionBlocker = ObserveAutoSaveBlocker();
                 _saveAdmissionFrame = Engine.GetProcessFrames();
                 _saveAdmissionTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
-                if (_saveAdmissionBlocker is null) SaveCurrentState();
+                if (_saveAdmissionBlocker is null)
+                {
+                    // A save that cannot be written now is written later. It is no reason for the game to stand still.
+                    try { SaveCurrentState(); }
+                    catch (NotSupportedException error)
+                    {
+                        _saveAdmissionBlocker = error.Message;
+                        if (_saveRefusal != error.Message) GD.PushError($"OPENNV_NATIVE_AUTOSAVE_LATER {_saveRefusal = error.Message}");
+                    }
+                }
             }
             _playerPackage?.Advance(delta);
         }
@@ -377,7 +414,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
             return;
         }
         if (_machine is not null && !_moviePlaying && _nameEntry is null && _raceSexEntry is null && _vigorEntry is null && _specialBookEntry is null &&
-            _tagSkillEntry is null && _traitEntry is null && _recipeMenu is null && _barterMenu is null && _caravanMenu is null && _levelUpMenu is null)
+            _tagSkillEntry is null && _traitEntry is null && _recipeMenu is null && _barterMenu is null && _serviceMenu is null && _levelUpMenu is null)
         {
             try { _scripts.AdvanceClaimed(_controls.Stage(QuestEditorId, Stage).Quest, delta, _scriptHost); }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or KeyNotFoundException or OverflowException)
@@ -396,8 +433,9 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         _playerPackage = new RuntimeNativePlayerPackage(_pluginStack, _player, _scripts.Session, _scripts.References!, () => _activeCell,
             _restorePlayerPackageAudio);
         _scripts.References!.UnloadedPackages = new(_pluginStack, _scripts.References, _quests, _gameTime,
-            _globals, ExecutePackageEvent, () => SourcePlayerLevel, ActorSitting, _player.UnitsToMeters,
-            () => SharedConditions.PlayerPlacement?.Invoke());
+            _globals, ExecuteUnloadedPackageEvent, () => SourcePlayerLevel, ActorSitting, _player.UnitsToMeters,
+            () => SharedConditions.PlayerPlacement?.Invoke())
+        { Heard = actor => _resultScripts?.HearUnseen(actor), Thinks = (actor, seconds) => _resultScripts?.ThinkUnseen(actor, seconds), Use = (actor, thing) => _resultScripts?.UseUnseen(actor, thing) == true };
         _speech = new RuntimeNativeSpeech();
         _speech.PrepareSubtitle = subtitle => (PrepareSubtitle ??
             throw new NotSupportedException("Source subtitle presentation is absent."))(subtitle);
@@ -416,8 +454,14 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
             actor => _scripts.References!.Get(actor).SoundRandom, _player.UnitsToMeters, _quests, () => _character.Female,
             actor => _scripts.References!.ActorRace(actor), DialogueActorValue, _scripts.ScriptValues.RandomBounded, _scripts.References,
             CurrentActorPackage, _scripts.ActorQueries.GetVampire, InventoryCommands.ItemCount,
-            reference => ReferencePresentation().TryResolve(reference), ReferenceDistance, ReferenceInZone, ActorSitting,
+            reference => ReferencePresentation().Resolve(reference), ReferenceDistance, ReferenceInZone, ActorSitting,
             _scripts.References!.GetDeadCount, DialogueActorDead);
+        _speech.ListenerPosition = () => _player.GlobalPosition;
+        _scripts.References!.LivePlayer = () => PlayerStands;
+        _scripts.References!.Reticle = reach => _player.AimedSpot(reach * _player.UnitsToMeters) is { } spot
+            ? new(_activeCell, [spot.X / _player.UnitsToMeters, -spot.Z / _player.UnitsToMeters, spot.Y / _player.UnitsToMeters], PlayerStands!.RotationRadians) : null;
+        _scripts.References!.LiveUnitsToMetres = () => _player.UnitsToMeters;
+        _speech.StationInRange = station => _scripts.Radio?.Hears(station) == true;
         AddChild(_speech);
         ConfigureConversation();
         ConfigureDetectionAndFinishedSpeech();
@@ -465,7 +509,11 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         {
             while (_machine.TryTakeEnteredStage(out var stage))
             {
-                if (_restoringEnteredStage) { _restoringEnteredStage = false; continue; }
+                if (_restoringEnteredStage)
+                {
+                    _restoringEnteredStage = false;
+                    continue;
+                }
                 (_stageResults ?? throw new InvalidOperationException("Quest stage owner is absent.")).Enter(stage!.Quest, stage.Stage);
             }
         }
@@ -478,8 +526,15 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
 
     private void ApplyLookCommand(FalloutBoundLookCommand command)
     {
-        var actor = GetTree().Root.FindChildren("*", "", true, false).OfType<RuntimeNativeNpc>()
-            .SingleOrDefault(value => value.Appearance.Reference == command.Actor);
+        var body = ReferencePresentation().Nodes.GetValueOrDefault(command.Actor);
+        var actor = body as RuntimeNativeNpc;
+        if (body is RuntimeNativeCreature creature)
+        {
+            // A creature has no neck that turns by itself: it looks with its whole body or not at all.
+            creature.Combat?.LookWithBody(command.Body ? command.Target : null);
+            GD.Print($"OPENNV_NATIVE_LOOK_RESULT actor={command.Actor} target={command.Target?.ToString() ?? "none"} body={command.Body}");
+            return;
+        }
         var requiresProcess = FalloutHeadTrackingPrograms.RequiresProcess(_pluginStack.GetEffective(command.Actor), _activeCell, actor is not null);
         if (requiresProcess) actor!.ApplyBoundHeadTrackingCommand(command);
         _headTrackingCommands.Add(new
@@ -538,7 +593,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         if (_nameEntry is not null)
             return;
         _nameEntry = new RuntimeNativePlayerNameEntry();
-        AddChild(_nameEntry);
+        OpenNV.Runtime.Presentation.OpenXR.NativeXrCanvas.Show(this, _nameEntry);
         _nameEntry.Accepted += AcceptPlayerName;
         _nameEntry.Configure(_playerName, _pluginStack);
         GD.Print(
@@ -602,7 +657,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         _raceMenuCommand = sourceCommand ?? pendingCommand ?? "showracemenu";
         var modelPath = RaceMenuModel(_raceMenuCommand);
         var entry = new RuntimeNativeRaceSexEntry();
-        AddChild(entry);
+        OpenNV.Runtime.Presentation.OpenXR.NativeXrCanvas.Show(this, entry);
         _player.SetModalInput(true);
         entry.Accepted += AcceptCharacter;
         entry.Failed += error =>
@@ -711,7 +766,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         if (_tagSkillEntry is not null)
             return;
         _tagSkillEntry = new RuntimeNativeTagSkillEntry();
-        AddChild(_tagSkillEntry);
+        OpenNV.Runtime.Presentation.OpenXR.NativeXrCanvas.Show(this, _tagSkillEntry);
         _tagSkillEntry.Accepted += AcceptTagSkills;
         _tagSkillEntry.Failed += error => ExecutionError = error.Message;
         var request = _tagMenuRequest ?? new(_tagSkillContract?.RequiredCount ??
@@ -769,7 +824,7 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
             return;
         var contract = _traitFarewellContract ?? throw new NotSupportedException("Trait menu has no source creation contract.");
         _traitEntry = new RuntimeNativeTraitEntry();
-        AddChild(_traitEntry);
+        OpenNV.Runtime.Presentation.OpenXR.NativeXrCanvas.Show(this, _traitEntry);
         _traitEntry.Accepted += AcceptTraits;
         _traitEntry.Failed += error => ExecutionError = error.Message;
         _traitEntry.Configure(_pluginStack, contract, _traits);

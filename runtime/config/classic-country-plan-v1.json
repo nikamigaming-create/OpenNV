@@ -1,0 +1,72 @@
+{
+  "Schema": "opennv-classic-country-plan/v1",
+  "Campaigns": {
+    "fallout-1": {
+      "Forms": [
+        {"Name": "The surveyor's table", "Kind": "Mesa", "At": [335, 66], "Wide": 62, "High": 34, "Long": 1.5, "Turn": 20, "Steps": 2},
+        {"Name": "Postman's gorge", "Kind": "Canyon", "At": [505, 110], "Wide": 26, "High": 12, "Way": [[548, 58], [512, 84], [490, 118], [478, 160]]},
+        {"Name": "The comb", "Kind": "Hogback", "At": [1012, 34], "Wide": 42, "High": 22, "Long": 3, "Turn": 62},
+        {"Name": "Relay butte", "Kind": "Mesa", "At": [1212, 30], "Wide": 44, "High": 40, "Steps": 2},
+        {"Name": "Ash hat", "Kind": "Cone", "At": [1352, 102], "Wide": 95, "High": 38, "Turn": 200},
+        {"Name": "The tall sister", "Kind": "Mesa", "At": [312, 190], "Wide": 32, "High": 48, "Turn": 30, "Long": 1.2},
+        {"Name": "The short sister", "Kind": "Mesa", "At": [347, 167], "Wide": 22, "High": 36},
+        {"Name": "The drag strip", "Kind": "Pan", "At": [468, 226], "Wide": 125, "High": 1.2, "Long": 1.4, "Turn": 35},
+        {"Name": "Old Smoky", "Kind": "Cone", "At": [1222, 228], "Wide": 125, "High": 50, "Turn": 95},
+        {"Name": "The spine", "Kind": "Hogback", "At": [1322, 178], "Wide": 58, "High": 34, "Long": 3.4, "Turn": 70},
+        {"Name": "Sunset wash", "Kind": "Canyon", "At": [322, 350], "Wide": 30, "High": 11, "Way": [[292, 296], [320, 322], [316, 354], [346, 380], [338, 408]]},
+        {"Name": "The altar", "Kind": "Mesa", "At": [516, 306], "Wide": 70, "High": 37, "Long": 1.3, "Turn": 110, "Steps": 2},
+        {"Name": "Nine flask lake", "Kind": "Pan", "At": [894, 340], "Wide": 105, "High": 1.2, "Long": 1.5, "Turn": 80},
+        {"Name": "Dolores lake", "Kind": "Pan", "At": [1200, 366], "Wide": 88, "High": 1.4, "Long": 1.3, "Turn": 150},
+        {"Name": "The anvil", "Kind": "Mesa", "At": [1236, 312], "Wide": 28, "High": 33, "Long": 1.6, "Turn": 60},
+        {"Name": "The walking sand", "Kind": "Dunes", "At": [1338, 352], "Wide": 135, "High": 8, "Long": 1.3, "Turn": 20},
+        {"Name": "The congregation", "Kind": "Needles", "At": [352, 468], "Wide": 56, "High": 36, "Long": 1.8, "Turn": 40},
+        {"Name": "Salt pan", "Kind": "Pan", "At": [500, 492], "Wide": 105, "High": 1.2, "Long": 1.4, "Turn": 60},
+        {"Name": "The armchair", "Kind": "Mesa", "At": [1092, 428], "Wide": 52, "High": 42, "Steps": 2, "Bite": 0.55, "Turn": 150},
+        {"Name": "The ridge", "Kind": "Hogback", "At": [1186, 474], "Wide": 46, "High": 27, "Long": 4, "Turn": 100},
+        {"Name": "Wedding cake", "Kind": "Mesa", "At": [1348, 502], "Wide": 88, "High": 46, "Long": 1.4, "Turn": 30, "Steps": 3},
+        {"Name": "The two steps", "Kind": "Mesa", "At": [212, 596], "Wide": 58, "High": 30, "Long": 1.8, "Turn": 120, "Steps": 2},
+        {"Name": "Harold's chimney", "Kind": "Mesa", "At": [392, 630], "Wide": 24, "High": 50},
+        {"Name": "The courtroom", "Kind": "Mesa", "At": [472, 582], "Wide": 78, "High": 31, "Bite": 0.78, "Turn": 180},
+        {"Name": "The sink", "Kind": "Sink", "At": [604, 600], "Wide": 38, "High": 13},
+        {"Name": "The long table", "Kind": "Mesa", "At": [1092, 582], "Wide": 50, "High": 28, "Long": 1.7, "Turn": 150},
+        {"Name": "The hermit's sea", "Kind": "Pan", "At": [1306, 570], "Wide": 52, "High": 1, "Long": 1.2},
+        {"Name": "The hermit's wall", "Kind": "Hogback", "At": [1348, 604], "Wide": 36, "High": 31, "Long": 3, "Turn": 45},
+        {"Name": "The loaf", "Kind": "Mesa", "At": [1082, 748], "Wide": 42, "High": 24, "Long": 2, "Turn": 15},
+        {"Name": "Two cap gorge", "Kind": "Canyon", "At": [1192, 768], "Wide": 26, "High": 10, "Way": [[1240, 700], [1216, 736], [1193, 768], [1168, 802], [1152, 838]]},
+        {"Name": "The left hand", "Kind": "Mesa", "At": [1346, 722], "Wide": 38, "High": 38, "Long": 1.3, "Turn": 100},
+        {"Name": "The right hand", "Kind": "Mesa", "At": [1334, 790], "Wide": 50, "High": 47, "Steps": 2, "Turn": 40, "Long": 1.2},
+        {"Name": "The brahmin gorge", "Kind": "Canyon", "At": [1188, 884], "Wide": 40, "High": 12, "Way": [[1252, 848], [1222, 872], [1186, 885], [1150, 880], [1122, 906]]},
+        {"Name": "The choir", "Kind": "Needles", "At": [1344, 880], "Wide": 46, "High": 31, "Long": 1.5, "Turn": 80},
+        {"Name": "Los Angeles", "Kind": "Plain", "At": [772, 955], "Wide": 360, "High": 2.2, "Long": 1.05, "Turn": 90},
+        {"Name": "The bench", "Kind": "Mesa", "At": [932, 1008], "Wide": 46, "High": 27, "Long": 2, "Turn": 60, "Steps": 2},
+        {"Name": "The ear", "Kind": "Pan", "At": [1330, 1030], "Wide": 98, "High": 1.6},
+        {"Name": "The shepherd's hill", "Kind": "Cone", "At": [1346, 1176], "Wide": 130, "High": 56, "Turn": 45},
+        {"Name": "Goat table", "Kind": "Mesa", "At": [1364, 1288], "Wide": 68, "High": 41, "Long": 1.3, "Turn": 80, "Steps": 2},
+        {"Name": "The clean step", "Kind": "Mesa", "At": [1164, 1418], "Wide": 46, "High": 37, "Long": 1.4, "Turn": 20},
+        {"Name": "Last ridge", "Kind": "Hogback", "At": [1286, 1452], "Wide": 50, "High": 33, "Long": 3.4, "Turn": 120}
+      ],
+      "Streets": [
+        {"Name": "Grand", "Way": [[680, 846], [680, 900], [681, 958], [679, 1012], [676, 1052]]},
+        {"Name": "Hope", "Way": [[724, 838], [724, 905], [724, 955], [725, 1006], [722, 1066]]},
+        {"Name": "Main", "Way": [[826, 846], [826, 905], [826, 955], [827, 1005], [830, 1052]]},
+        {"Name": "Alameda", "Way": [[874, 858], [874, 905], [873, 955], [876, 1012], [880, 1040]]},
+        {"Name": "Third", "Way": [[636, 873], [680, 872], [724, 872], [790, 873], [826, 872], [896, 871]]},
+        {"Name": "Seventh", "Way": [[628, 905], [680, 905], [724, 905], [745, 905]]},
+        {"Name": "Seventh east", "Way": [[806, 905], [874, 905], [918, 907]]},
+        {"Name": "Pico", "Way": [[634, 957], [680, 955], [724, 955], [745, 955]]},
+        {"Name": "Pico east", "Way": [[806, 955], [874, 955], [920, 953]]},
+        {"Name": "Adams", "Way": [[650, 1005], [724, 1005], [744, 1005]]},
+        {"Name": "Adams east", "Way": [[806, 1005], [876, 1005], [906, 1008]]},
+        {"Name": "Slauson", "Way": [[664, 1042], [722, 1043], [745, 1043]]},
+        {"Name": "Civic", "Way": [[724, 975], [775, 976], [826, 975]]},
+        {"Name": "Slauson east", "Way": [[806, 1043], [880, 1040]]}
+      ],
+      "Lines": [
+        {"Name": "The Mariposa line", "Way": [[300, 20], [286, 84], [330, 140], [388, 196], [440, 262], [456, 330], [520, 402], [576, 424]]},
+        {"Name": "The Hoover line", "Way": [[1395, 240], [1300, 262], [1180, 276], [1130, 330], [1010, 420], [960, 480], [930, 560], [925, 640], [935, 690], [905, 800], [880, 850]]},
+        {"Name": "The coast line", "Way": [[620, 850], [560, 790], [500, 740], [420, 690], [330, 640], [250, 560], [200, 520]]},
+        {"Name": "The south line", "Way": [[905, 1000], [960, 1040], [1000, 1080], [1110, 1040], [1200, 1060], [1290, 1090], [1395, 1130]]}
+      ]
+    }
+  }
+}

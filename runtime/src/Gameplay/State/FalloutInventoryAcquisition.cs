@@ -17,6 +17,14 @@ internal sealed class FalloutInventoryAcquisition(FalloutPluginStack records, Fa
     }
     private FalloutFormKey Player => records.RuntimeFormKey(0x14);
 
+    // Most of what an item's script does on being picked up is worked out before anything changes, all or nothing. Where such a script also
+    // reaches into the world, the item is taken first and its script runs in full on the next frame, as its other events do.
+    private static void Attempt(Func<bool, bool> run)
+    {
+        try { _ = run(false); }
+        catch (FalloutInventoryUnstagedException) { _ = run(true); }
+    }
+
     internal void Transfer(FalloutPlayerInventory source, FalloutPlayerInventory destination,
         FalloutFormKey sourceReference, FalloutFormKey recipient, IReadOnlyList<FalloutInventoryTransfer> transfers)
     {
@@ -25,39 +33,56 @@ internal sealed class FalloutInventoryAcquisition(FalloutPluginStack records, Fa
         if (!ReferenceEquals(Actual(sourceReference), source) || !ReferenceEquals(Actual(recipient), destination))
             throw new InvalidOperationException("Inventory event transfer does not own its actual source/receiver inventories.");
         FalloutInventoryScriptState.ValidateInventory(records, source.Items.Concat(destination.Items));
-        using var plan = new Plan(records, world, player, quests, scripts, stages, level, globals, error => _failure = error);
-        var lease = new FalloutInventoryChangeLease(() => { plan.Commit(); plan.Accept(); }, plan.Rollback, plan.Complete);
-        Execute(plan, () => source.TransferItemsWithPreparedOwner(destination, transfers, lease, (from, to) =>
+        Attempt(later =>
         {
-            plan.Bind(sourceReference, source, from); plan.Bind(recipient, destination, to);
-            from.StageEventTransferTo(to, transfers, addition => plan.Prepare(addition, recipient),
-                incoming => plan.Dispatch(to, recipient, incoming));
-            plan.OriginNotices(transfers.Select(transfer => new FalloutHudEvent(recipient == Player
-                ? FalloutHudEventKind.ItemAdded : FalloutHudEventKind.ItemRemoved, transfer.Item, transfer.Count)).ToArray());
-            plan.PrepareEffects();
-        }));
+            using var plan = new Plan(records, world, player, quests, scripts, stages, level, globals, error => _failure = error) { Later = later };
+            var lease = new FalloutInventoryChangeLease(() =>
+            {
+                plan.Commit();
+                plan.Accept();
+            }, plan.Rollback, plan.Complete);
+            Execute(plan, () => source.TransferItemsWithPreparedOwner(destination, transfers, lease, (from, to) =>
+            {
+                plan.Bind(sourceReference, source, from);
+                plan.Bind(recipient, destination, to);
+                from.StageEventTransferTo(to, transfers, addition => plan.Prepare(addition, recipient),
+                    incoming => plan.Dispatch(to, recipient, incoming));
+                plan.OriginNotices(transfers
+                    .Where(transfer => recipient != Player || records.GetEffective(transfer.Item).Signature != "NOTE")
+                    .Select(transfer => new FalloutHudEvent(recipient == Player
+                        ? FalloutHudEventKind.ItemAdded : FalloutHudEventKind.ItemRemoved, transfer.Item, transfer.Count)).ToArray());
+                plan.PrepareEffects();
+            }));
+            return true;
+        });
     }
 
-    internal void Add(FalloutFormKey item, int count, bool silent)
+    internal void Add(FalloutFormKey item, int count, bool silent, FalloutItemVariant? extra = null)
     {
         RequireHealthy();
-        using var plan = new Plan(records, world, player, quests, scripts, stages, level, globals, error => _failure = error);
-        var lease = new FalloutInventoryChangeLease(() => { plan.Commit(); plan.Accept(); }, plan.Rollback, plan.Complete);
-        Execute(plan, () => player.ModifyWithPreparedOwner(staged =>
+        Attempt(later =>
         {
-            plan.Bind(Player, player, staged);
-            plan.Add(Player, item, count, silent);
-            plan.PrepareEffects();
-        }, lease));
+            using var plan = new Plan(records, world, player, quests, scripts, stages, level, globals, error => _failure = error) { Later = later };
+            var lease = new FalloutInventoryChangeLease(() =>
+            {
+                plan.Commit();
+                plan.Accept();
+            }, plan.Rollback, plan.Complete);
+            Execute(plan, () => player.ModifyWithPreparedOwner(staged =>
+            {
+                plan.Bind(Player, player, staged);
+                plan.Add(Player, item, count, silent, extra);
+                plan.PrepareEffects();
+            }, lease));
+            return true;
+        });
     }
 
     internal void TakePlaced(FalloutFormKey reference, FalloutReferenceInstance instance, FalloutItemVariant variant)
     {
         RequireHealthy();
-        var script = FalloutScriptLocals.AttachedScript(records, records.GetEffective(instance.Base));
-        if (script is not null && FalloutScriptLocals.ReadDeclarations(script).Count != 0)
-            throw new NotSupportedException("Placed inventory-event pickup needs its retained reference-local handoff.");
-        var taken = instance.Taken; var changed = false;
+        var taken = instance.Taken;
+        var changed = false;
         void RequireSource()
         {
             var ownership = world.Ownership(reference);
@@ -65,21 +90,32 @@ internal sealed class FalloutInventoryAcquisition(FalloutPluginStack records, Fa
                 ownership.Global != variant.Global || ownership.FactionRank != variant.FactionRank)
                 throw new InvalidOperationException("Placed item changed during inventory-event preparation.");
         }
-        using var plan = new Plan(records, world, player, quests, scripts, stages, level, globals, error => _failure = error);
-        var lease = new FalloutInventoryChangeLease(() =>
+        Attempt(later =>
         {
-            RequireSource(); plan.Commit(); changed = true; instance.Taken = true; plan.Accept();
-        }, () =>
-        {
-            try { if (changed) instance.Taken = taken; }
-            finally { plan.Rollback(); }
-        }, plan.Complete);
-        Execute(plan, () => player.ModifyWithPreparedOwner(staged =>
-        {
-            plan.Bind(Player, player, staged);
-            plan.Add(Player, instance.Base, 1, false, variant);
-            plan.PrepareEffects();
-        }, lease));
+            using var plan = new Plan(records, world, player, quests, scripts, stages, level, globals, error => _failure = error) { Later = later };
+            var lease = new FalloutInventoryChangeLease(() =>
+            {
+                RequireSource();
+                plan.Commit();
+                changed = true;
+                instance.Taken = true;
+                plan.Accept();
+            }, () =>
+            {
+                try
+                {
+                    if (changed) instance.Taken = taken;
+                }
+                finally { plan.Rollback(); }
+            }, plan.Complete);
+            Execute(plan, () => player.ModifyWithPreparedOwner(staged =>
+            {
+                plan.Bind(Player, player, staged);
+                plan.Add(Player, instance.Base, variant.Count, false, variant);
+                plan.PrepareEffects();
+            }, lease));
+            return true;
+        });
     }
 
     private void Execute(Plan plan, Action action)
@@ -120,6 +156,7 @@ internal sealed class FalloutInventoryAcquisition(FalloutPluginStack records, Fa
         private FalloutQuestScripts.PreparedMessageBatch? _messageBatch;
         private bool _prepared, _completed, _messageCommitted;
         private int _committed;
+        internal bool Later { get; init; }
         internal bool Accepted { get; private set; }
         internal void Accept() => Accepted = true;
         private FalloutFormKey Player => _records.RuntimeFormKey(0x14);
@@ -128,11 +165,20 @@ internal sealed class FalloutInventoryAcquisition(FalloutPluginStack records, Fa
             FalloutQuestState quests, FalloutQuestScripts scripts, Func<FalloutQuestStages> stages,
             Func<int> level, FalloutGlobalState? globals, Action<string> failFinalization)
         {
-            _records = records; _world = world; _player = player; _quests = quests;
-            _scripts = scripts; _stages = stages; _level = level; _globals = globals; _failFinalization = failFinalization;
+            _records = records;
+            _world = world;
+            _player = player;
+            _quests = quests;
+            _scripts = scripts;
+            _stages = stages;
+            _level = level;
+            _globals = globals;
+            _failFinalization = failFinalization;
             _sourceLevel = level();
             _globalBaseline = globals is null ? null : System.Text.Json.JsonSerializer.Serialize(globals.Capture());
-            _questRevision = quests.Revision; _noteRevision = world.PlayerNotes.Revision; _cardRevision = world.PlayerCaravanCards.Revision;
+            _questRevision = quests.Revision;
+            _noteRevision = world.PlayerNotes.Revision;
+            _cardRevision = world.PlayerCaravanCards.Revision;
             _shadowQuests = quests.CopyForInventoryEvents();
             _shadowQuests.ObjectiveChanged += change =>
             {
@@ -143,7 +189,8 @@ internal sealed class FalloutInventoryAcquisition(FalloutPluginStack records, Fa
                         change.Quest, 0, Quest: change.Quest, ObjectiveIndex: change.After.Index));
             };
             _notes = world.PlayerNotes.CopyForInventoryEvents();
-            _cards = new(records); _cards.Restore(world.PlayerCaravanCards.Capture());
+            _cards = new(records);
+            _cards.Restore(world.PlayerCaravanCards.Capture());
         }
 
         internal void Bind(FalloutFormKey reference, FalloutPlayerInventory actual, FalloutPlayerInventory staged)
@@ -164,18 +211,35 @@ internal sealed class FalloutInventoryAcquisition(FalloutPluginStack records, Fa
         internal FalloutItemAddition Prepare(FalloutItemAddition addition, FalloutFormKey recipient)
         {
             var item = _records.GetEffective(addition.Form);
-            if (item.Signature == "NOTE")
-                throw new NotSupportedException("Collected-note transfer requires its placed/inventory retirement owner.");
+            if (item.Signature == "NOTE" && recipient == Player)
+            {
+                if (addition.Variant.ScriptState is not null || FalloutScriptLocals.AttachedScript(_records, item) is not null)
+                    throw new NotSupportedException("Scripted note collection requires its event-list retirement owner.");
+                return addition;
+            }
             var state = FalloutInventoryScriptState.Prepare(_records, item, addition.Variant);
             return addition with { Variant = addition.Variant with { ScriptState = state } };
         }
 
         internal void Dispatch(FalloutPlayerInventory inventory, FalloutFormKey recipient, IReadOnlyList<FalloutItemAddition> incoming)
         {
+            // Physical notes in a container become ordered player knowledge.
+            // Consume only this batch on the detached receiver. The existing
+            // transaction commits source removal, membership and HUD together.
+            if (recipient == Player)
+                foreach (var group in incoming.Where(value => _records.GetEffective(value.Form).Signature == "NOTE")
+                    .GroupBy(value => value.Form))
+                {
+                    var count = group.Sum(value => value.Variant.Count);
+                    if (inventory.Item(group.Key)?.Count != count)
+                        throw new InvalidOperationException("Note collection would retire unrelated physical copies.");
+                    inventory.Remove(group.Key, count, silent: true);
+                    if (_notes.AddMembership(group.Key)) _notices.Add(_world.PlayerNoteNotice(group.Key));
+                }
             foreach (var addition in incoming)
             {
                 if (addition.Variant.ScriptState is not { } state) continue;
-                if (_world.InventoryScriptFrameActive)
+                if (Later || _world.InventoryScriptFrameActive)
                 {
                     inventory.StoreInventoryScriptState(addition.Form, state.Admit(recipient, 1));
                     continue;
@@ -197,10 +261,13 @@ internal sealed class FalloutInventoryAcquisition(FalloutPluginStack records, Fa
         internal void Add(FalloutFormKey recipient, FalloutFormKey form, int count, bool silent, FalloutItemVariant? extra = null)
         {
             var inventory = Inventory(recipient);
-            var incoming = inventory.Add(_records, form, count, _level(), true, _globals, extra,
-                leveledItems: _world.LeveledItems, prepareAddition: addition => Prepare(addition, recipient));
+            // Several things with a script of their own come one at a time.
+            var singly = count > 1 && FalloutScriptLocals.AttachedScript(_records, _records.GetEffective(form)) is not null;
+            var incoming = Enumerable.Range(0, singly ? count : 1).SelectMany(_ => inventory.Add(_records, form, singly ? 1 : count, _level(), true, _globals, extra,
+                leveledItems: _world.LeveledItems, prepareAddition: addition => Prepare(addition, recipient))).ToArray();
             if (recipient == Player && !silent)
-                _notices.AddRange(incoming.GroupBy(value => value.Form).Select(group =>
+                _notices.AddRange(incoming.Where(value => _records.GetEffective(value.Form).Signature != "NOTE")
+                    .GroupBy(value => value.Form).Select(group =>
                     new FalloutHudEvent(FalloutHudEventKind.ItemAdded, group.Key, group.Sum(value => value.Variant.Count))));
             Dispatch(inventory, recipient, incoming);
         }
@@ -214,26 +281,34 @@ internal sealed class FalloutInventoryAcquisition(FalloutPluginStack records, Fa
             {
                 if (locals?.Contains(name) == true) return locals.Read(name);
                 if (FalloutScriptBindings.IsPlayer(name) && bindings.HasPlayerReference) return FalloutScriptValue.Form(_records.RuntimeFormId(bindings.Reference(name)));
+                if (bindings.TryForm(name) is { Signature: "GLOB" }) throw new FalloutInventoryUnstagedException("Inventory event reads a number of the whole game: " + name);
                 if (bindings.HasVariable(name))
                 {
                     var variable = bindings.Variable(name);
                     if (_records.GetEffective(variable.Owner).Signature != "QUST")
-                        throw new NotSupportedException("Inventory script placed-local access needs its staged reference owner.");
+                        throw new FalloutInventoryUnstagedException("Inventory script placed-local access needs its staged reference owner.");
                     return _shadowQuests.Variable(variable.Owner, variable.Index);
                 }
                 if (bindings.TryForm(name) is { } form) return FalloutScriptValue.Form(_records.RuntimeFormId(form.FormKey));
-                throw new NotSupportedException("Inventory event operand has no staged owner: " + name);
+                throw new FalloutInventoryUnstagedException("Inventory event operand has no staged owner: " + name);
             }
             void Write(string name, FalloutScriptValue value)
             {
-                if (locals?.Contains(name) == true) { locals.Write(name, value); return; }
+                if (locals?.Contains(name) == true)
+                {
+                    locals.Write(name, value);
+                    return;
+                }
+                if (bindings.TryForm(name) is { Signature: "GLOB" }) throw new FalloutInventoryUnstagedException("Inventory event writes a number of the whole game: " + name);
                 var variable = bindings.Variable(name);
                 if (_records.GetEffective(variable.Owner).Signature != "QUST" || value.Kind != FalloutScriptValueKind.Number)
-                    throw new NotSupportedException("Inventory event write has no staged quest numeric owner.");
+                    throw new FalloutInventoryUnstagedException("Inventory event write has no staged quest numeric owner.");
                 _shadowQuests.SetVariable(variable.Owner, variable.Index, value.Number);
             }
             var values = new FalloutScriptValueContext(Read, Write, IsForm: IsForm);
-            FalloutScriptFunction? Function(string name) => name.Equals("GetContainer", StringComparison.OrdinalIgnoreCase)
+            // Any other question is put to the world, and so has to wait until the item is there.
+            FalloutScriptFunction? Function(string name) => !name.Equals("GetContainer", StringComparison.OrdinalIgnoreCase) &&
+                (FalloutCompiledScriptCommands.IsCommand(name) || FalloutReferenceScripts.IsHelper(name)) ? throw new FalloutInventoryUnstagedException("Inventory event asks the world: " + name) : name.Equals("GetContainer", StringComparison.OrdinalIgnoreCase)
                 ? FalloutScriptFunction.Typed([], _ => FalloutScriptValue.Form(_records.RuntimeFormId(recipient)), readOnly: true) : null;
             double Number(string token) => FalloutNvseNumericExpression.EvaluateValue([token], values, Function).Number;
             int Integer(string token)
@@ -246,20 +321,21 @@ internal sealed class FalloutInventoryAcquisition(FalloutPluginStack records, Fa
             void Command(string name, IReadOnlyList<string> arguments)
             {
                 var parts = name.Split('.');
-                if (parts.Length > 2) throw new NotSupportedException("Inventory event receiver path is unbound.");
+                if (parts.Length > 2) throw new FalloutInventoryUnstagedException("Inventory event receiver path is unbound.");
                 var target = parts.Length == 2 ? bindings.Reference(parts[0]) : recipient;
                 var operation = parts[^1].ToLowerInvariant();
                 switch (operation)
                 {
                     case "additem":
-                        if (parts.Length != 2 || arguments.Count is < 2 or > 3) throw new NotSupportedException("AddItem receiver/argument ownership is unbound.");
+                        if (parts.Length != 2 || arguments.Count is < 2 or > 3) throw new FalloutInventoryUnstagedException("AddItem receiver/argument ownership is unbound.");
                         Add(target, bindings.Form(arguments[0]).FormKey, Integer(arguments[1]), arguments.Count == 3 && Integer(arguments[2]) != 0);
                         return;
                     case "removeitem":
-                        if (parts.Length != 2 || arguments.Count != 2) throw new NotSupportedException("RemoveItem receiver/destination ownership is unbound.");
-                        var removed = bindings.Form(arguments[0]).FormKey; var count = Integer(arguments[1]);
+                        if (parts.Length != 2 || arguments.Count != 2) throw new FalloutInventoryUnstagedException("RemoveItem receiver/destination ownership is unbound.");
+                        var removed = bindings.Form(arguments[0]).FormKey;
+                        var count = Integer(arguments[1]);
                         if (!FalloutReferenceWorld.IsInventoryItem(_records.GetEffective(removed).Signature))
-                            throw new NotSupportedException("RemoveItem non-item/list expansion has no staged removal owner.");
+                            throw new FalloutInventoryUnstagedException("RemoveItem non-item/list expansion has no staged removal owner.");
                         if (count < 0) throw new NotSupportedException("Negative RemoveItem count is unbound.");
                         if (count == 0) return;
                         var inventory = Inventory(target);
@@ -271,13 +347,15 @@ internal sealed class FalloutInventoryAcquisition(FalloutPluginStack records, Fa
                     case "removeme":
                         if (arguments.Count != 0 || parts.Length != 1 || removeMe is null)
                             throw new NotSupportedException("RemoveMe has no actual incoming item owner.");
-                        removeMe(); return;
+                        removeMe();
+                        return;
                     case "addcardtoplayer":
                     case "addcard":
-                        if (parts.Length != 1 || arguments.Count != 0) throw new NotSupportedException("Card addition arguments are unbound.");
-                        _cards.Add(owner.FormKey); return;
+                        if (parts.Length != 1 || arguments.Count != 0) throw new FalloutInventoryUnstagedException("Card addition arguments are unbound.");
+                        _cards.Add(owner.FormKey);
+                        return;
                     case "showmessage":
-                        if (parts.Length != 1 || arguments.Count != 1) throw new NotSupportedException("Formatted ShowMessage is unbound.");
+                        if (parts.Length != 1 || arguments.Count != 1) throw new FalloutInventoryUnstagedException("Formatted ShowMessage is unbound.");
                         var messageForm = bindings.Form(arguments[0]).FormKey;
                         var message = FalloutSourceMessage.Read(_records.GetEffective(messageForm));
                         var messageScript = script.Signature == "QUST"
@@ -288,22 +366,28 @@ internal sealed class FalloutInventoryAcquisition(FalloutPluginStack records, Fa
                         if (!message.Modal) _notices.Add(new(FalloutHudEventKind.Message, messageForm, 0, Script: messageScript));
                         return;
                     case "playsound":
-                        if (parts.Length != 1 || arguments.Count != 1) throw new NotSupportedException("PlaySound argument ownership is unbound.");
-                        _sounds.Add(new(script.FormKey, bindings.Form(arguments[0]).FormKey)); return;
+                        if (parts.Length != 1 || arguments.Count != 1) throw new FalloutInventoryUnstagedException("PlaySound argument ownership is unbound.");
+                        _sounds.Add(new(script.FormKey, bindings.Form(arguments[0]).FormKey));
+                        return;
                     case "addnote":
-                        if (parts.Length != 1 || arguments.Count != 1) throw new NotSupportedException("AddNote receiver is unbound.");
+                        if (parts.Length != 1 || arguments.Count != 1) throw new FalloutInventoryUnstagedException("AddNote receiver is unbound.");
                         var note = bindings.Form(arguments[0]).FormKey;
                         if (_notes.AddMembership(note)) _notices.Add(_world.PlayerNoteNotice(note));
                         return;
                     case "setstage":
-                        if (parts.Length != 1 || arguments.Count != 2) throw new NotSupportedException("SetStage argument ownership is unbound.");
-                        StageOwner().Enter(bindings.Form(arguments[0]).FormKey, checked((short)Integer(arguments[1]))); return;
+                        if (parts.Length != 1 || arguments.Count != 2) throw new FalloutInventoryUnstagedException("SetStage argument ownership is unbound.");
+                        StageOwner().Enter(bindings.Form(arguments[0]).FormKey, checked((short)Integer(arguments[1])));
+                        return;
                     case "setobjectivecompleted":
                     case "setobjectivedisplayed":
-                        if (parts.Length != 1 || arguments.Count != 3) throw new NotSupportedException("Objective argument ownership is unbound.");
+                        if (parts.Length != 1 || arguments.Count != 3) throw new FalloutInventoryUnstagedException("Objective argument ownership is unbound.");
                         _shadowQuests.ApplyObjective(bindings.Form(arguments[0]).FormKey, checked((uint)Integer(arguments[1])),
-                            operation == "setobjectivedisplayed", Integer(arguments[2]) != 0); return;
-                    default: throw new NotSupportedException("Inventory event command has no staged owner: " + name);
+                            operation == "setobjectivedisplayed", Integer(arguments[2]) != 0);
+                        return;
+                    // Something that is no command of the game at all is no work for later, and nothing of this change is kept.
+                    default:
+                        throw FalloutCompiledScriptCommands.IsCommand(parts[^1]) || FalloutReferenceScripts.IsHelper(parts[^1]) ? new FalloutInventoryUnstagedException("Inventory event command has no staged owner: " + name) :
+                        new NotSupportedException("Inventory event command has no staged owner: " + name);
                 }
             }
             return new(values, Function, Command, Budget: _budget);
@@ -320,7 +404,7 @@ internal sealed class FalloutInventoryAcquisition(FalloutPluginStack records, Fa
                 return FalloutGameModeProgram.Read("begin Result\n" + source + "\nend", "Result").Steps(name => execution.Values.Read(name).Number,
                     (name, value) => execution.Values.Write(name, value), execution.Command,
                     execution.Function, execution.UserFunction, _budget, execution.Values);
-            }, _ => throw new NotSupportedException("Inventory stage conditions need a staged gameplay query owner."));
+            }, _ => throw new FalloutInventoryUnstagedException("Inventory stage conditions need a staged gameplay query owner."));
             _shadowStages.RestoreResults(_stageBaseline);
             return _shadowStages;
         }
@@ -357,7 +441,11 @@ internal sealed class FalloutInventoryAcquisition(FalloutPluginStack records, Fa
                 throw new InvalidOperationException("Inventory event source state changed before publication.");
             _messageBatch?.RequireCurrent();
             while (_committed < _leases.Count) _leases[_committed++].Commit();
-            if (_messageBatch is not null) { _messageBatch.Commit(); _messageCommitted = true; }
+            if (_messageBatch is not null)
+            {
+                _messageBatch.Commit();
+                _messageCommitted = true;
+            }
         }
 
         internal void Rollback()
@@ -409,7 +497,10 @@ internal sealed class FalloutInventoryAcquisition(FalloutPluginStack records, Fa
                 return;
             }
             var failures = new List<Exception>();
-            try { if (!_completed && _committed != 0) Rollback(); }
+            try
+            {
+                if (!_completed && _committed != 0) Rollback();
+            }
             catch (Exception error) { failures.Add(error); }
             foreach (var lease in _leases)
                 try { lease.Dispose(); } catch (Exception error) { failures.Add(error); }
@@ -417,3 +508,6 @@ internal sealed class FalloutInventoryAcquisition(FalloutPluginStack records, Fa
         }
     }
 }
+
+/// <summary>An item's own script does something on pick-up that cannot be worked out ahead of taking the item.</summary>
+internal sealed class FalloutInventoryUnstagedException(string message) : NotSupportedException(message);

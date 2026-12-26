@@ -1,0 +1,83 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/films.list/v1.0",
+ "description": "All films of a game: which there are, when they are shown, and whether they are staged in 3D.",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/films.list/v1.0"
+  },
+  "Films": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Name": {
+      "type": "string"
+     },
+     "StartedBy": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "Original": {
+      "description": "What of the original film goes with the scene. All paths are those inside the player\u0027s own game.",
+      "type": "object",
+      "properties": {
+       "File": {
+        "description": "The film itself, whose sound is heard.",
+        "type": "string"
+       },
+       "Subtitles": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Fades": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Music": {
+        "description": "Heard in place of the film\u0027s sound, which such a film does not have.",
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       }
+      },
+      "required": [
+       "File"
+      ],
+      "additionalProperties": false
+     },
+     "Scene": {
+      "description": "The document of the staged film. Without it only the original can be shown.",
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     }
+    },
+    "required": [
+     "Name",
+     "StartedBy",
+     "Original"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "Films"
+ ],
+ "additionalProperties": false
+}

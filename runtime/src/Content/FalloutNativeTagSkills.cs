@@ -33,9 +33,7 @@ internal static partial class FalloutNativeTagSkillResolver
     ];
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FalloutPluginStack, Dictionary<uint, string>> Slots = new();
 
-    internal static bool UsesFallout3Skills(FalloutPluginStack records) => records.OwnedSource is { } source
-        ? source.Game == RuntimeLiveContentSource.Fallout3Game
-        : records.Plugins[0].Plugin.Name.Equals("Fallout3.esm", StringComparison.OrdinalIgnoreCase);
+    internal static bool UsesFallout3Skills(FalloutPluginStack records) => records.IsStandaloneFallout3;
 
     internal static IReadOnlyList<FalloutNativeSkillIdentity> ResolveSkills(FalloutPluginStack records) =>
         SlotBindings(records).Select(slot =>

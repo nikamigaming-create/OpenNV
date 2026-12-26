@@ -24,25 +24,29 @@ internal sealed partial class RuntimeNativeCreature : INativeActorPortal
         _aiState!, Skeleton.UnitsToMetres, () => _aiRecords!.GetEffective(_aiPackage!.FormKey), CurrentPortalTargetCell,
         () => _aiError is null && (_followPackage is { } follow && follow.Form == _aiPackage?.FormKey &&
             _aiWorld!.IsEnabled(follow.Target) || _travelPackage is { } travel && travel.Form == _aiPackage?.FormKey &&
-            _travelProgress is { Complete: false }), AccompanyPortalPlaybackReady, error =>
+            _travelProgress is { Complete: false } || _patrol is { } patrol && patrol.Package == _aiPackage?.FormKey &&
+            _patrolProgress is { Complete: false }), AccompanyPortalPlaybackReady, error =>
         {
-            _aiError = error; _failedPackage = _aiPackage?.FormKey; _aiState!.ProcedureCaptureBlocker = error;
+            _aiError = error;
+            _failedPackage = _aiPackage?.FormKey;
+            _aiState!.ProcedureCaptureBlocker = error;
             GD.PushError($"OPENNV_NATIVE_CREATURE_PORTAL_DIVERGENCE actor={Appearance.Reference}: {error}");
         });
 
     private FalloutFormKey CurrentPortalTargetCell() => _travelPackage is { } travel
         ? travel.Start(_aiRecords!, _aiWorld!, Appearance.Reference!.Value).Cell
+        : _patrol is { } patrol ? _aiWorld!.Placement(patrol.Points[_patrolProgress!.Index].Reference).Cell
         : NativeActorFollowTarget.Cell(_aiRecords!, _aiWorld!, Combat!, _followPackage!.Target);
 
     private bool AdvanceAccompanyPortal(FalloutFollowPackage package, double delta)
     {
         var world = _aiWorld ?? throw new NotSupportedException("Creature follower has no world owner.");
         if (!world.IsEnabled(package.Target)) return false;
-        return AdvancePackagePortal(NativeActorFollowTarget.Cell(_aiRecords!, world, Combat!, package.Target), package.Running, false, delta);
+        return AdvancePackagePortal(NativeActorFollowTarget.Cell(_aiRecords!, world, Combat!, package.Target), package.Running, StealthyWithPlayer, delta);
     }
 
-    private bool AdvancePackagePortal(FalloutFormKey targetCell, bool running, bool sneaking, double delta) =>
-        PackagePortal.Advance(targetCell, running, sneaking, delta, _travelProgress);
+    private bool AdvancePackagePortal(FalloutFormKey targetCell, bool running, bool sneaking, double delta, Action? moved = null) =>
+        PackagePortal.Advance(targetCell, running, sneaking, delta, moved);
 
     private bool AccompanyPortalPlaybackReady()
     {

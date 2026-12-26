@@ -34,3 +34,27 @@
 !.dev.vars.example
 .env*
 !.env.example
+*.blend1
+
+# Godot unpacks these from the people's models when it imports them.
+/runtime/assets/classic/people/*_colour.jpg*
+/runtime/assets/classic/people/*_normal.jpg*
+/runtime/assets/classic/people/*_orm.jpg*
+/runtime/assets/classic/props/*_colour.jpg*
+/runtime/assets/classic/props/*_normal.jpg*
+/runtime/assets/classic/props/*_orm.jpg*
+/runtime/assets/classic/props/film_*.png*
+/runtime/assets/classic/props/film_flattened_city_*.jpg*
+/runtime/assets/classic/creatures/*_colour.*
+/runtime/assets/classic/creatures/*_normal.*
+/runtime/assets/classic/creatures/*_orm.*
+/runtime/assets/classic/creatures/*.webp*
+/runtime/assets/classic/heads/*.webp*
+/runtime/assets/tactics/robots/*.webp*
+/runtime/assets/tactics/robots/*.jpg*
+/runtime/assets/tactics/*.jpg*
+/runtime/assets/tactics/*/*_colour.jpg*
+/runtime/assets/tactics/*/*_normal.jpg*
+/runtime/assets/tactics/*/*_orm.jpg*
+/runtime/assets/tactics/*/*_glow.jpg*
+/runtime/assets/tactics/*/*.webp*

@@ -33,9 +33,11 @@ public partial class NativeNifInstanceAudit
             world = new(records);
             var reference = new FalloutFormKey("BoneEmitter.esm", 2);
             var state = world.Get(reference);
-            actor = BoneEmitterActor(reference, "WarmSkeleton"); AddChild(actor);
+            actor = BoneEmitterActor(reference, "WarmSkeleton");
+            AddChild(actor);
             var skeleton = actor.GetChildren().OfType<Skeleton3D>().Single();
-            var poses = BoneEmitterPoses(skeleton); var placement = actor.Transform;
+            var poses = BoneEmitterPoses(skeleton);
+            var placement = actor.Transform;
             var randomBefore = state.SoundRandom.State;
             var owner = new NativeOwnedAnimationSoundPlayer(records, null!, actor, .01f, state.SoundRandom, state.AnimationSoundEvents);
             actor.AddChild(owner);
@@ -65,7 +67,11 @@ public partial class NativeNifInstanceAudit
                 player.ProcessMode = ProcessModeEnum.Always;
                 Require(warmPlayback.MixAudio(1.137f, 1283).Length == 1283, "Actual native source-bone PCM did not start.");
             }
-            finally { player.ProcessMode = ProcessModeEnum.Inherit; AudioServer.Unlock(); }
+            finally
+            {
+                player.ProcessMode = ProcessModeEnum.Inherit;
+                AudioServer.Unlock();
+            }
             var random = state.SoundRandom.State;
             var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
             var active = saved.Single(value => value.Reference == reference).AnimationSoundEvents!.Events.Single();
@@ -78,7 +84,8 @@ public partial class NativeNifInstanceAudit
                 "Warm PCM did not retain its fractional clock and actual parsed source skeleton identity.");
             cold = new(records);
             cold.Restore(saved.Select(value => value with { AnimationSoundEvents = null }).ToArray());
-            coldActor = BoneEmitterActor(reference, "ColdSkeleton"); AddChild(coldActor);
+            coldActor = BoneEmitterActor(reference, "ColdSkeleton");
+            AddChild(coldActor);
             var coldSkeleton = coldActor.GetChildren().OfType<Skeleton3D>().Single();
             Require(!coldSkeleton.GetChildren().OfType<BoneAttachment3D>().Any(),
                 "Fresh source skeleton already contained a sound adapter or replayed a sound key.");
@@ -91,7 +98,8 @@ public partial class NativeNifInstanceAudit
             audioOwners.Add("coldWav", coldWav.GetInstanceId());
             BoneEmitterStreams(coldOwner).Add(sound.LogicalPath, coldWav);
             coldEvents.Restore(saved.Single(value => value.Reference == reference).AnimationSoundEvents!, records);
-            coldActor.AddChild(coldOwner); coldOwner.RequirePcmRestored();
+            coldActor.AddChild(coldOwner);
+            coldOwner.RequirePcmRestored();
             var coldPlayer = (AudioStreamPlayer)coldOwner.ActiveNativeVoices.Single();
             var coldPcm = BoneEmitterPcm(coldOwner, coldPlayer);
             audioOwners.Add("coldStream", coldPcm.Stream.GetInstanceId());
@@ -106,21 +114,25 @@ public partial class NativeNifInstanceAudit
             AudioServer.Lock();
             try
             {
-                var warmReferences = warmPlayback.GetReferenceCount(); var coldReferences = coldPlayback.GetReferenceCount();
+                var warmReferences = warmPlayback.GetReferenceCount();
+                var coldReferences = coldPlayback.GetReferenceCount();
                 for (var index = 0; index < 8; index++)
                     Require(BoneEmitterInstanceAlive(nativeValidity, warmPlayback.GetInstanceId()) &&
                         BoneEmitterInstanceAlive(nativeValidity, coldPlayback.GetInstanceId()),
                         "Native validity query lost an actual bound playback.");
                 Require(warmPlayback.GetReferenceCount() == warmReferences && coldPlayback.GetReferenceCount() == coldReferences,
                     "Native validity polling acquired or released an original playback reference.");
-                player.ProcessMode = ProcessModeEnum.Always; coldPlayer.ProcessMode = ProcessModeEnum.Always;
-                var expected = warmPlayback.MixAudio(1.137f, 257); var actual = coldPlayback.MixAudio(1.137f, 257);
+                player.ProcessMode = ProcessModeEnum.Always;
+                coldPlayer.ProcessMode = ProcessModeEnum.Always;
+                var expected = warmPlayback.MixAudio(1.137f, 257);
+                var actual = coldPlayback.MixAudio(1.137f, 257);
                 Require(expected.Length == 257 && expected.SequenceEqual(actual) && pcm.Capture() == coldPcm.Capture(),
                     "Native bone-emitter cold restoration changed the exact interpolated 257-sample suffix or fractional clock.");
             }
             finally
             {
-                player.ProcessMode = ProcessModeEnum.Inherit; coldPlayer.ProcessMode = ProcessModeEnum.Inherit;
+                player.ProcessMode = ProcessModeEnum.Inherit;
+                coldPlayer.ProcessMode = ProcessModeEnum.Inherit;
                 AudioServer.Unlock();
             }
             var cache = new Dictionary<string, Node3D>(StringComparer.Ordinal);
@@ -141,7 +153,8 @@ public partial class NativeNifInstanceAudit
             try { BoneEmitterReject(() => RuntimeNativeNifSoundEmitters.RestoreBone(coldActor, reference, identity, cache)); }
             finally { coldSkeleton.SetMeta("opennv_nif_fixed_strings", catalog); }
             var duplicate = new BoneAttachment3D { Name = "DuplicateSourceSoundBone", BoneIdx = coldBone.BoneIdx };
-            duplicate.SetMeta("opennv_nif_sound_bone_emitter", true); coldSkeleton.AddChild(duplicate);
+            duplicate.SetMeta("opennv_nif_sound_bone_emitter", true);
+            coldSkeleton.AddChild(duplicate);
             try { BoneEmitterReject(() => RuntimeNativeNifSoundEmitters.RestoreBone(coldActor, reference, identity, cache)); }
             finally { duplicate.Free(); }
             var originalBlock = coldBone.GetMeta("opennv_nif_block");
@@ -183,10 +196,14 @@ public partial class NativeNifInstanceAudit
             {
                 // These are the fixture's original GetStreamPlayback bindings.
                 // Keep them through real player retirement, then release them.
-                coldPlayback?.Dispose(); warmPlayback?.Dispose();
+                coldPlayback?.Dispose();
+                warmPlayback?.Dispose();
             }
-            cold?.Dispose(); world?.Dispose(); records?.Dispose();
-            File.Delete(plugin); Directory.Delete(directory);
+            cold?.Dispose();
+            world?.Dispose();
+            records?.Dispose();
+            File.Delete(plugin);
+            Directory.Delete(directory);
             // Mixer and main-thread retirement are asynchronous. Observe the
             // native boolean utility without recreating a managed binding.
             // Real wall time bounds failure even if the driver stops mixing.
@@ -228,14 +245,21 @@ public partial class NativeNifInstanceAudit
         try
         {
             actor.SetMeta("opennv_reference_form_key", reference.ToString());
-            skeleton.Node.Name = name; skeleton.Node.SetMeta("opennv_source_model", "meshes\\fixture\\skeleton.nif");
-            actor.AddChild(skeleton.Node); skeleton.BindSoundSource(actor);
+            skeleton.Node.Name = name;
+            skeleton.Node.SetMeta("opennv_source_model", "meshes\\fixture\\skeleton.nif");
+            actor.AddChild(skeleton.Node);
+            skeleton.BindSoundSource(actor);
             skeleton.Node.SetBonePosePosition(skeleton.BoneIndex("ActorRoot"), new(2, 1, -4));
             skeleton.Node.SetBonePosePosition(skeleton.BoneIndex("Joint"), new(1, 3, 2));
             skeleton.Node.SetBonePoseRotation(skeleton.BoneIndex("Joint"), new(Vector3.Up, .3f));
             return actor;
         }
-        catch { if (skeleton.Node.GetParent() is null) skeleton.Node.Free(); actor.Free(); throw; }
+        catch
+        {
+            if (skeleton.Node.GetParent() is null) skeleton.Node.Free();
+            actor.Free();
+            throw;
+        }
     }
     private static Transform3D[] BoneEmitterPoses(Skeleton3D skeleton) =>
         Enumerable.Range(0, skeleton.GetBoneCount()).Select(skeleton.GetBonePose).ToArray();
@@ -266,24 +290,37 @@ public partial class NativeNifInstanceAudit
         var samples = Enumerable.Range(0, 1024).SelectMany(index => BitConverter.GetBytes(checked((short)(index * 29 - 14000)))).ToArray();
         var wav = new AudioStreamWav { Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = 32000, Data = samples };
         wav.SetMeta("opennv_owned_media_source", "first-party-bone-emitter-persistence-fixture");
-        wav.SetMeta("opennv_owned_media_path", path); wav.SetMeta("opennv_owned_media_sha256", Convert.ToHexString(SHA256.HashData(samples)));
+        wav.SetMeta("opennv_owned_media_path", path);
+        wav.SetMeta("opennv_owned_media_sha256", Convert.ToHexString(SHA256.HashData(samples)));
         return wav;
     }
     private static byte[] BoneEmitterPlugin(bool positioned = false)
     {
         static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
         static byte[] Field(string name, byte[] payload) => Bytes(writer =>
-        { writer.Write(System.Text.Encoding.ASCII.GetBytes(name)); writer.Write(checked((ushort)payload.Length)); writer.Write(payload); });
+        {
+            writer.Write(System.Text.Encoding.ASCII.GetBytes(name));
+            writer.Write(checked((ushort)payload.Length));
+            writer.Write(payload);
+        });
         static byte[] Record(string name, uint id, params byte[][] fields) => Bytes(writer =>
         {
-            var payload = Join(fields); writer.Write(System.Text.Encoding.ASCII.GetBytes(name)); writer.Write(payload.Length);
-            writer.Write(0U); writer.Write(id); writer.Write(0UL); writer.Write(payload);
+            var payload = Join(fields);
+            writer.Write(System.Text.Encoding.ASCII.GetBytes(name));
+            writer.Write(payload.Length);
+            writer.Write(0U);
+            writer.Write(id);
+            writer.Write(0UL);
+            writer.Write(payload);
         });
-        var data = new byte[36]; data[0] = 1; data[1] = 2;
+        var data = new byte[36];
+        data[0] = 1;
+        data[1] = 2;
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), (uint)((positioned ? 0 : FalloutSoundFlags.TwoDimensional) | FalloutSoundFlags.Loop));
         for (var index = 0; index < 5; index++) BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(12 + index * 2), 100);
         BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(22), 100);
-        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(28), 23); BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(32), 117);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(28), 23);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(32), 117);
         var finite = (byte[])data.Clone();
         BinaryPrimitives.WriteUInt32LittleEndian(finite.AsSpan(4), positioned ? 0U : (uint)FalloutSoundFlags.TwoDimensional);
         Array.Clear(finite, 28, 8);
@@ -293,7 +330,14 @@ public partial class NativeNifInstanceAudit
             Record("REFR", 6, Field("NAME", BitConverter.GetBytes(1U)), Field("DATA",
                 Join(BitConverter.GetBytes(300f), BitConverter.GetBytes(400f), BitConverter.GetBytes(200f), new byte[12]))));
         var group = Bytes(writer =>
-        { writer.Write("GRUP"u8); writer.Write(24 + references.Length); writer.Write(20U); writer.Write(6U); writer.Write(0UL); writer.Write(references); });
+        {
+            writer.Write("GRUP"u8);
+            writer.Write(24 + references.Length);
+            writer.Write(20U);
+            writer.Write(6U);
+            writer.Write(0UL);
+            writer.Write(references);
+        });
         return Join(Record("TES4", 0), Record("NPC_", 3), Record("STAT", 5),
             Record("SOUN", 1, Field("EDID", "EmitterLoop\0"u8.ToArray()), Field("FNAM", "fx\\bone.wav\0"u8.ToArray()), Field("SNDD", data)),
             Record("SOUN", 7, Field("EDID", "EmitterFinite\0"u8.ToArray()), Field("FNAM", "fx\\bone.wav\0"u8.ToArray()), Field("SNDD", finite)),

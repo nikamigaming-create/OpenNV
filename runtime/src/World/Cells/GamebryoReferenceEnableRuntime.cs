@@ -14,9 +14,9 @@ internal interface IGamebryoReferenceEnableLifecycle
 
 internal static class GamebryoReferenceEnableRuntime
 {
-    private const string CollisionLayerMeta = "opennv_enabled_collision_layer";
-    private const string CollisionMaskMeta = "opennv_enabled_collision_mask";
-    private const string EnabledMeta = "opennv_reference_enabled";
+    private static readonly StringName CollisionLayerMeta = "opennv_enabled_collision_layer";
+    private static readonly StringName CollisionMaskMeta = "opennv_enabled_collision_mask";
+    private static readonly StringName EnabledMeta = "opennv_reference_enabled";
 
     // Runtime state (for example death) can change a body's intended filters
     // after the reference was registered. Keep those changes across Disable /
@@ -27,9 +27,21 @@ internal static class GamebryoReferenceEnableRuntime
         collision.SetMeta(CollisionMaskMeta, mask);
         var enabled = true;
         for (Node? node = collision; node is not null; node = node.GetParent())
-            if (node.HasMeta(EnabledMeta) && !node.GetMeta(EnabledMeta).AsBool()) { enabled = false; break; }
+            if (node.HasMeta(EnabledMeta) && !node.GetMeta(EnabledMeta).AsBool())
+            {
+                enabled = false;
+                break;
+            }
         collision.CollisionLayer = enabled ? layer : 0;
         collision.CollisionMask = enabled ? mask : 0;
+    }
+
+    /// <summary>Everything that can be bumped into, asked of the engine in one go.</summary>
+    private static CollisionObject3D[] Bodies(Node3D reference)
+    {
+        using var below = (Godot.Collections.Array)reference.FindChildren("*", nameof(CollisionObject3D), true, false);
+        var found = below.Select(node => (CollisionObject3D)node.AsGodotObject());
+        return [.. reference is CollisionObject3D own ? found.Prepend(own) : found];
     }
 
     internal static void Apply(Node3D reference, bool enabled)
@@ -62,7 +74,7 @@ internal static class GamebryoReferenceEnableRuntime
                 foreach (var owner in lifecycleSnapshot)
                     Attempt(owner.BeforeReferenceDisabled);
             }
-            else collisions = NodeTraversal.SelfAndDescendants<CollisionObject3D>(reference).ToArray();
+            else collisions = Bodies(reference);
         }
         catch (Exception error) { failure ??= ExceptionDispatchInfo.Capture(error); }
         finally
@@ -71,11 +83,12 @@ internal static class GamebryoReferenceEnableRuntime
             // retain its fault, not leave visible, processing or colliding state.
             Attempt(() => reference.SetMeta(EnabledMeta, enabled));
             Attempt(() => reference.Visible = enabled);
+            Attempt(() => Presentation.Rendering.RayTracing.NativeRayScene.Show(reference, enabled));
             Attempt(() => reference.ProcessMode = enabled
                 ? Node.ProcessModeEnum.Inherit : Node.ProcessModeEnum.Disabled);
             Attempt(() =>
             {
-                collisions ??= NodeTraversal.SelfAndDescendants<CollisionObject3D>(reference).ToArray();
+                collisions ??= Bodies(reference);
                 foreach (var collision in collisions)
                 {
                     Attempt(() =>

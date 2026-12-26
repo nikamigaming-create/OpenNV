@@ -15,9 +15,6 @@ internal static class WeaponTouchEffectContracts
         var condition = new FalloutCondition(records.GetEffective(Key(1)), 0, 1, ushort.MaxValue, 0, 0, 0, 0);
         var script = effect with { Index = 1, Archetype = 1, Duration = 8, Script = Key(0xa2), Conditions = [condition] };
         var marker = effect with { Index = 2, ActorValue = -1, Flags = 0x2030, Magnitude = 0 };
-        Reject(() => FalloutInstantTouchEffects.RequireSourceOwner(source));
-        FalloutInstantTouchEffects.RequireSourceOwner(source, healthDelivered: true);
-        Reject(() => FalloutInstantTouchEffects.RequireSourceOwner(source with { Effects = [effect, script] }, healthDelivered: true));
         var contacts = new[] { new FalloutTouchEffectContact(Key(0x91), 0, 0, 0) };
         var blast = FalloutTouchEffectContacts.Select(records, source with { Effects = [effect, marker with { Area = 999 }] },
             contacts, new HashSet<FalloutFormKey> { Key(0x91) }, (_, _) => true);
@@ -27,12 +24,10 @@ internal static class WeaponTouchEffectContracts
         var selected = FalloutWeaponTouchEffects.Select(source with { Effects = [effect, script, marker] }, _ => 0);
         Require(selected.Effects.Count == 1 && FalloutWeaponTouchEffects.HealthDamage(selected) == 10,
             "Inactive script or tooltip marker refused or changed an actual instant contact.");
-        Reject(() => FalloutWeaponTouchEffects.Select(source with { Effects = [effect, script, marker] }, _ => 1));
-        Reject(() => FalloutWeaponTouchEffects.Select(source with { Effects = [effect with { AdditionalPresentation = true }] }, _ => 0));
-        Reject(() => FalloutWeaponTouchEffects.Select(source with { Effects = [effect with { Duration = 1 }] }, _ => 0));
-        Reject(() => FalloutWeaponTouchEffects.Select(source with { Effects = [effect with { Resistance = 52 }] }, _ => 0));
-        Reject(() => FalloutWeaponTouchEffects.Select(source with { Effects = [effect with { Flags = 0x71 }] }, _ => 0));
-        Reject(() => FalloutWeaponTouchEffects.Select(source with { Effects = [effect with { Flags = 0x80000075 }] }, _ => 0));
+        // The wound is dealt at once; a script and what lasts are left to those who carry them out.
+        var all = FalloutWeaponTouchEffects.Select(source with { Effects = [effect, script, effect with { Index = 3, Duration = 5 }, marker] }, _ => 1);
+        Require(FalloutWeaponTouchEffects.HealthDamage(all) == 10 && FalloutWeaponTouchEffects.Rest(all).Effects.Select(rest => rest.Index).SequenceEqual([1, 3]),
+            "A hit lost its script or lasting part, or dealt them as a wound.");
         Require(FalloutWeaponTouchEffects.Select(source with { Effects = [script] }, _ => 0).Effects.Count == 0,
             "A false source condition became an active effect.");
         Require(FalloutWeaponTouchEffects.HealthDamage(FalloutWeaponTouchEffects.Select(source with
@@ -41,7 +36,8 @@ internal static class WeaponTouchEffectContracts
 
         using var world = new FalloutReferenceWorld(records);
         world.LoadCell(cell);
-        var victim = Key(0x91); var attacker = Key(0x92);
+        var victim = Key(0x91);
+        var attacker = Key(0x92);
         var hit = world.DamageActor(victim, attacker, 1, FalloutWeaponTouchEffects.HealthDamage(selected),
             99, 1, healthOnly: true);
         Require(hit is { HealthBefore: 50, HealthAfter: 40, HealthDamage: 10, LimbDamage: 0, Dead: false } &&
@@ -63,7 +59,9 @@ internal static class WeaponTouchEffectContracts
     }
 
     private static void Require(bool value, string message)
-    { if (!value) throw new InvalidDataException(message); }
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
 
     private static void Reject(Action action)
     {

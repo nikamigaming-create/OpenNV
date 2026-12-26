@@ -66,7 +66,8 @@ public partial class NativeReferenceEventsAudit
                 "The real player's native input callbacks were disabled.");
             await Press(Godot.Key.F5);
             Require(callbacks == 1, "Ordinary native F5 did not invoke Save once.");
-            RequireMap(State(), 63); RequireDispatch(State(), 63);
+            RequireMap(State(), 63);
+            RequireDispatch(State(), 63);
 
             var dispatched = State().GetProperty("lastDispatch").GetProperty("eventOwner").GetUInt64();
             player.SetModalInput(true);
@@ -86,13 +87,13 @@ public partial class NativeReferenceEventsAudit
             Require(callbacks == 1 && !State().GetProperty("lastUnhandled").GetProperty("matchesAlias").GetBoolean(),
                 "An old Save key still invoked the remapped callback.");
             await Press(Godot.Key.F6);
-            Require(callbacks == 2, "A source-remapped Save key did not invoke the callback.");
+            Require(callbacks == 2 && !player.HexPresentation, "A source-remapped Save key was lost or changed presentation.");
             RequireDispatch(State(), 64);
 
             InputMap.ActionEraseEvents(configuration.Player.DesktopInput.Save.Action);
             await Press(Godot.Key.F6);
             var missing = State();
-            Require(callbacks == 2 && missing.GetProperty("sourceMap").GetProperty("events").GetArrayLength() == 1 &&
+            Require(callbacks == 2 && !player.HexPresentation && missing.GetProperty("sourceMap").GetProperty("events").GetArrayLength() == 1 &&
                 missing.GetProperty("aliasMap").GetProperty("events").GetArrayLength() == 0 &&
                 missing.GetProperty("lastUnhandled").GetProperty("matchesSource").GetBoolean() &&
                 !missing.GetProperty("lastUnhandled").GetProperty("matchesAlias").GetBoolean() &&
@@ -100,26 +101,30 @@ public partial class NativeReferenceEventsAudit
                 "A missing native alias map was hidden or replaced with a routing workaround.");
             controls.Flush();
             var warmOwner = player.GetInstanceId();
-            player.Free(); player = null;
+            player.Free();
+            player = null;
             player = Create(controls);
             Require(player.GetInstanceId() != warmOwner && State().GetProperty("lastIngress").ValueKind == JsonValueKind.Null,
                 "Scene reentry retained the old native player or stale input receipt.");
             await Press(Godot.Key.F6);
             Require(callbacks == 3, "Scene reentry did not rebuild the source Save alias.");
-            RequireMap(State(), 64); RequireDispatch(State(), 64);
+            RequireMap(State(), 64);
+            RequireDispatch(State(), 64);
 
             player.SaveGame = null;
             await Press(Godot.Key.F6);
             Require(callbacks == 3, "An absent Save delegate invented a callback.");
             RequireDispatch(State(), 64, bound: false);
-            player.Free(); player = null;
+            player.Free();
+            player = null;
             var cold = new FalloutInputControls(_ => throw new InvalidDataException("Cold profile fell back to source defaults."), profile);
             player = Create(cold);
             Require(cold.Get(25) == 64 && State().GetProperty("lastDispatch").ValueKind == JsonValueKind.Null,
                 "Cold profile restoration lost the remap or invented a prior dispatch.");
             await Press(Godot.Key.F6);
             Require(callbacks == 4, "Cold profile Save admission did not reach the actual callback.");
-            RequireMap(State(), 64); RequireDispatch(State(), 64);
+            RequireMap(State(), 64);
+            RequireDispatch(State(), 64);
             GD.Print($"OPENNV_NATIVE_SAVE_INPUT_PASS ownerMvid={typeof(RuntimeNativePlayer).Assembly.ManifestModule.ModuleVersionId} " +
                 "nativeEvent=true sourceMap=true aliasMap=true callback=true modal=true echo=true remap=true " +
                 "missingAliasVisible=true reentry=true coldProfile=true absentCallbackVisible=true " +

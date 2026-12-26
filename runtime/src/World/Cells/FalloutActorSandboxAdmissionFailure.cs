@@ -142,8 +142,7 @@ internal sealed record FalloutActorSandboxAdmissionFailure(FalloutFormKey Packag
             throw new InvalidDataException("Saved Sandbox package differs from its winning source.");
         FalloutSandboxPackage.Read(record).RequireRetainedStart(records, actor);
         var owner = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(actor.Base), 32, actor.Templates);
-        if (!owner.ReadSubrecords().Where(field => field.Signature == "PKID").Any(field => field.Data.Length == 4 &&
-            owner.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span)) == Package))
+        if (!actor.HasPackage(owner, Package))
             throw new InvalidDataException("Stopped Sandbox is absent from the actor's winning package list.");
         if (Blink is not null && Blink.Settings != FalloutFaceBlinkSettings.Read(records))
             throw new InvalidDataException("Saved Sandbox blink settings differ from their source.");
@@ -190,7 +189,8 @@ internal sealed record FalloutActorSandboxAdmissionFailure(FalloutFormKey Packag
 
     internal FalloutActorSandboxAdmissionFailure Relocate(FalloutReferencePlacement placement)
     {
-        Validate(); placement.Validate();
+        Validate();
+        placement.Validate();
         return Copy() with { SourcePlacement = placement.Copy() };
     }
 

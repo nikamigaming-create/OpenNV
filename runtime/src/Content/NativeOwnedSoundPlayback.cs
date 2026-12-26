@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 
 namespace OpenNV.Runtime.Content;
@@ -31,7 +32,10 @@ internal static class NativeOwnedSoundPlayback
         // supplies the winning asset, gain, pitch and loop declaration.
         // Environmental/submersion gates belong to positioned sounds. A menu
         // request has no world position or underwater listener relationship.
-        var menuFlags = descriptor.Flags & ~(FalloutSoundFlags.EnvironmentIgnored | FalloutSoundFlags.MuteWhenSubmerged);
+        // Neither do chance, the hour of the day, the place and the way a loop swells: they are about sounds of the world.
+        var menuFlags = descriptor.Flags & (SupportedTwoDimensionalFlags | FalloutSoundFlags.RandomFrequencyShift);
+        if (!descriptor.IsLooping) descriptor = descriptor with { LoopStartSample = 0, LoopEndSample = 0 };
+        descriptor = descriptor with { RandomChancePercent = 0, StartTime = 0, StopTime = 0 };
         var pitch = FalloutSoundPlaybackContract.SelectPitch(descriptor, stagedRandom);
         var player = CreateSelectedTwoDimensional(descriptor with
         {
@@ -197,7 +201,7 @@ internal static class NativeOwnedSoundPlayback
         result.LoopMode = AudioStreamWav.LoopModeEnum.Forward;
         result.LoopBegin = checked((int)loop.Start);
         result.LoopEnd = loop.End == 0 ? checked((int)frames) : checked((int)loop.End);
-        return result;
+        return NativeHold.Keep(result);
     }
 
     private static NotSupportedException Unsupported(FalloutSoundRecord descriptor, string behavior) =>

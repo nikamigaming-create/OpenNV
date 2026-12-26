@@ -19,7 +19,13 @@ internal sealed class FalloutPerkParameters(FalloutPluginStack records)
     internal int Count(FalloutFormKey form) { lock (_sync) return Read(form).Length; }
     internal int Type(FalloutFormKey form, uint index) { lock (_sync) return Entry(form, index)?.Type ?? 0; }
     internal int EntryPoint(FalloutFormKey form, uint index) { lock (_sync) return Entry(form, index)?.EntryPoint ?? -1; }
-    internal bool HasOverrides(FalloutFormKey form) { lock (_sync) return _changedForms.Contains(form); }
+    // Hardly any game changes one, and every value of everybody asks.
+    private volatile bool _changed;
+    internal bool HasOverrides(FalloutFormKey form)
+    {
+        if (!_changed) return false;
+        lock (_sync) return _changedForms.Contains(form);
+    }
 
     internal float Get(FalloutFormKey form, uint index, int slot = 0)
     {
@@ -46,6 +52,7 @@ internal sealed class FalloutPerkParameters(FalloutPluginStack records)
             }
             _values[(form, index, slot)] = value;
             _changedForms.Add(form);
+            _changed = true;
             return true;
         }
     }
@@ -100,7 +107,9 @@ internal sealed class FalloutPerkParameters(FalloutPluginStack records)
             else if (header[0] == 1 && data.Length == 4) result.Add(new(5, -1, null, null));
             else if (header[0] == 2 && data.Length == 3)
             {
-                var type = group.Single(field => field.Signature == "EPFT").Data.Span;
+                var type = group.SingleOrDefault(field => field.Signature == "EPFT").Data.Span;
+                // Some entries only switch something on and have no number of their own.
+                if (type.IsEmpty) type = [(byte)0];
                 if (type.Length != 1 || type[0] > 4) throw new NotSupportedException("Perk parameter type is unbound.");
                 float? first = null, second = null;
                 if (type[0] is 1 or 2)

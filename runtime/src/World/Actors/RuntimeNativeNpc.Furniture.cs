@@ -1,6 +1,7 @@
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.World.Cells;
 
 namespace OpenNV.Runtime.World.Actors;
 
@@ -18,7 +19,11 @@ internal partial class RuntimeNativeNpc
     private string? _furnitureModel, _furnitureModelHash;
 
     private sealed record FurnitureClip(FalloutNifFile Nif, FalloutNifControllerSequence Sequence, string Identity,
-        string Path, FalloutFormKey Idle, string IdleHash);
+        string Path, FalloutFormKey Idle, string IdleHash, FalloutActorIdleSource Source)
+    {
+        // The furniture asks nothing of them just now: they stand there as anybody stands.
+        internal bool Standing => Path != Source.AnimationPath;
+    }
 
     private void BeginFurniturePackage(FalloutPluginRecord package, FalloutPlacedReference reference,
         FalloutPluginRecord furniture, bool initializing)
@@ -41,16 +46,8 @@ internal partial class RuntimeNativeNpc
         if (!content.TryRead(path, null, out var bytes, out _)) throw new FileNotFoundException("Furniture model is absent.", path);
         var nif = FalloutNifFile.Read(bytes);
         var seats = FalloutFurnitureSource.ReadSeats(_aiStack!, furniture, nif);
-        Transform3D Occupied(FalloutFurnitureSeat value)
-        {
-            var offset = value.Marker.Offset;
-            var units = Skeleton.UnitsToMetres;
-            return GamebryoPackagePlacement.FromFurnitureMarker(reference.FormKey.ToString(), _referenceTransform!(reference),
-                GamebryoCoordinate.ConvertVector(new(offset.X, offset.Y, offset.Z)) * units,
-                new Quaternion(Vector3.Up, -value.Marker.Orientation / 1000.0f),
-                GamebryoCoordinate.ConvertVector(new(value.PlacementOffset[0], value.PlacementOffset[1], value.PlacementOffset[2])) * units,
-                new Quaternion(Vector3.Up, -value.HeadingDelta), Scale).SourceTransform;
-        }
+        Transform3D Occupied(FalloutFurnitureSeat value) => NativeFurnitureRootMotion.Occupied(
+            reference.FormKey, _referenceTransform!(reference), value, Skeleton.UnitsToMetres, Scale);
         var candidates = seats.Select(value => (Seat: value, Occupied: Occupied(value)))
             .OrderBy(value => value.Occupied.Origin.DistanceSquaredTo(Position));
         var chosen = candidates.FirstOrDefault(value => _aiWorld?.ReserveFurnitureSeat(reference.FormKey,
@@ -60,7 +57,8 @@ internal partial class RuntimeNativeNpc
         {
             _reservedFurniture = reference.FormKey;
             _furnitureSandboxActivity = sandboxActivity;
-            _furnitureModel = path; _furnitureModelHash = nif.Sha256;
+            _furnitureModel = path;
+            _furnitureModelHash = nif.Sha256;
             if (_aiReferenceState is { } state) state.ProcedureCaptureBlocker = FindFurnitureCaptureBlocker;
             _furnitureIdles ??= new(_aiStack!, Appearance.SkeletonPath);
             _seat = seat;
@@ -139,7 +137,9 @@ internal partial class RuntimeNativeNpc
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or IOException)
         {
-            Combat.StopPackageMotion(); _aiError = error.Message; _failedPackage = _aiPackage?.FormKey;
+            Combat.StopPackageMotion();
+            _aiError = error.Message;
+            _failedPackage = _aiPackage?.FormKey;
             ClearFurniture();
             BlockSelectionCapture($"Furniture approach continuation is unbound: {error.Message}");
             GD.PushError($"OPENNV_NATIVE_FURNITURE_APPROACH_DIVERGENCE reference={Appearance.Reference}: {error.Message}");
@@ -164,7 +164,7 @@ internal partial class RuntimeNativeNpc
             143 when sitting == 2 && condition.RunOn == 0 && condition.Argument1 == 0 && condition.Argument2 == 0 &&
                 _sandboxPackage is not null && _furnitureSandboxActivity &&
                 Combat?.CurrentSandboxActivity is { } activity && activity.Target == _reservedFurniture => CurrentSandboxAiProcedure,
-            143 when sitting == 2 => throw new NotSupportedException("Furniture entry condition needs its native script-visible procedure code."),
+            143 when sitting == 2 && condition.RunOn == 0 => CurrentAiProcedure,
             _ => EvaluateAiCondition(condition),
         });
         return ReadFurnitureClip(idle, sitting);
@@ -173,28 +173,30 @@ internal partial class RuntimeNativeNpc
     private FurnitureClip ReadFurnitureClip(FalloutPluginRecord idle, int sitting)
     {
         var source = FalloutActorIdleSource.Resolve(_aiStack!, idle);
-        if (source.Objects.Count != 0) throw new NotSupportedException("Furniture base ANIO requires object ownership.");
         var content = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Owned files are absent.");
-        if (!content.TryRead(source.AnimationPath, null, out var bytes, out var identity))
-            throw new FileNotFoundException("Furniture animation is absent.", source.AnimationPath);
+        var path = source.AnimationPath.EndsWith(".kf", StringComparison.OrdinalIgnoreCase) ? source.AnimationPath
+            : $"{Appearance.SkeletonPath[..Appearance.SkeletonPath.LastIndexOf('/')]}/locomotion/mtidle.kf";
+        if (!content.TryRead(path, null, out var bytes, out var identity))
+            throw new FileNotFoundException("Furniture animation is absent.", path);
         var nif = FalloutNifFile.Read(bytes);
         var sequence = FalloutKfSequenceSource.Primary(nif);
-        if (sequence.Frequency <= 0 || sequence.StopTime <= sequence.StartTime ||
-            sequence.CycleType != (sitting is 2 or 4 ? 2 : 0))
+        // Whether it would go round or stop is no matter: getting on and off ends with its last picture, being there goes on.
+        if (sequence.Frequency <= 0 || sequence.StopTime <= sequence.StartTime)
             throw new NotSupportedException("Furniture procedure has an unsupported source clock.");
-        return new(nif, sequence, identity, source.AnimationPath, idle.FormKey,
-            OpenNV.Runtime.World.Cells.FalloutActorFurnitureContinuation.RecordHash(idle));
+        return new(nif, sequence, identity, path, idle.FormKey,
+            OpenNV.Runtime.World.Cells.FalloutActorFurnitureContinuation.RecordHash(idle), source);
     }
 
     private (Vector3 Start, Vector3 End) FurnitureRootEndpoints(FurnitureClip clip)
     {
-        var root = clip.Sequence.ControlledBlocks.SingleOrDefault(link =>
-            link.NodeName == clip.Sequence.TargetName && link.ControllerType == "NiTransformController")
-            ?? throw new NotSupportedException("Furniture transition has no authored accumulation channel.");
+        var root = clip.Standing ? null : clip.Sequence.ControlledBlocks.SingleOrDefault(link =>
+            link.NodeName == clip.Sequence.TargetName && link.ControllerType == "NiTransformController");
+        if (root is null) return (Vector3.Zero, Vector3.Zero); // done on the spot
         var sampler = new FalloutNifAnimationSampler(clip.Nif, root.Interpolator);
         var start = sampler.Sample(clip.Sequence.StartTime);
         var end = sampler.Sample(clip.Sequence.StopTime);
-        RequireTranslationOnlyRoot(start); RequireTranslationOnlyRoot(end);
+        RequireTranslationOnlyRoot(start);
+        RequireTranslationOnlyRoot(end);
         return (SourceTranslation(start), SourceTranslation(end));
     }
 
@@ -228,7 +230,12 @@ internal partial class RuntimeNativeNpc
     {
         _furnitureClip = clip;
         Action<FalloutNifAnimationSample>? rootOwner = null;
-        if (_sitting is 2 or 4)
+        if (clip.Standing || _sitting is not (2 or 4))
+        {
+            if (clip.Standing) Transform = _furnitureOccupied;
+            rootOwner = _ => { };
+        } // they stay where they are
+        else
         {
             var (start, end) = FurnitureRootEndpoints(clip);
             var motion = _sitting == 2
@@ -240,15 +247,21 @@ internal partial class RuntimeNativeNpc
                 Transform = motion.Sample(SourceTranslation(sample));
             };
         }
-        else if (clip.Sequence.ControlledBlocks.Any(link => link.NodeName == clip.Sequence.TargetName))
-            throw new NotSupportedException("Furniture base accumulation requires root-motion extraction.");
-        var animation = new RuntimeNativeNifAnimation(clip.Nif, clip.Sequence, Skeleton, accumulationRoot: rootOwner);
+        // What they hold while they sit there: a cup, a welding torch, a wrench.
+        ReleaseFurnitureObjects();
+        if (clip.Source.Objects.Count != 0)
+            _furnitureObjects = new(_aiStack!, RuntimeLiveContentSource.Current!, Skeleton, clip.Source);
+        var held = _furnitureObjects;
+        var animation = new RuntimeNativeNifAnimation(clip.Nif, clip.Sequence, Skeleton,
+            held is null ? null : link => held.Bind(link), accumulationRoot: rootOwner, externalObjectTargets: held?.Targets);
+        held?.SetVisible(true);
         Skeleton.Node.SetBonePose(Skeleton.BoneIndex(animation.Sequence.TargetName), Transform3D.Identity);
         animation.ApplySourceTime(animation.Sequence.StartTime);
         _baseAnimation = animation;
         _baseAnimationSeconds = animation.Sequence.StartTime;
         _baseElapsedSeconds = 0;
         BindBaseClock(clip.Nif, clip.Path, ambient: _sitting == 1);
+        _baseLocomotionMoving = false;
         SetMeta("opennv_base_animation_source", clip.Identity);
     }
 
@@ -271,7 +284,9 @@ internal partial class RuntimeNativeNpc
         _sitting = 1;
         StartFurnitureAnimation();
         _furnitureEntry = null;
-        if (!_furnitureSandboxActivity && _sleepPackage is null && _eatPackage is null) _packageEvents!.Complete();
+        if (!_furnitureSandboxActivity && _sleepPackage is null && _eatPackage is null && _dialoguePackage is null) _packageEvents!.Complete();
+        else if ((_sleepPackage is not null || _eatPackage is not null) && _packageEvents?.Active is { } kept && (kept.Flags & FalloutScriptPackage.DoorFlags) != 0)
+            _aiWorld?.RequirePackageDoorActions(Appearance.Reference!.Value, kept, "PLDT");
         GD.Print($"OPENNV_NATIVE_FURNITURE_OCCUPIED reference={Appearance.Reference} package={_aiPackage!.FormKey} " +
             $"target={_furnitureReference} marker={_seat!.MarkerId} sourceIndex={_seat.Index} " +
             $"initialPlacement={_furnitureInitialPlacement} animation={_baseAnimation!.Sequence.Name} parity=unmeasured");
@@ -306,7 +321,9 @@ internal partial class RuntimeNativeNpc
             _requestedSelection = _furniturePendingSelection ??
                 throw new InvalidOperationException("Sleep exit lost its accepted package selection.");
             _furniturePendingSelection = null;
-            _sleepPackage = null; _sleepProgress = null; _sleepBeds = null;
+            _sleepPackage = null;
+            _sleepProgress = null;
+            _sleepBeds = null;
         }
         if (eat)
         {
@@ -314,7 +331,8 @@ internal partial class RuntimeNativeNpc
                 throw new InvalidOperationException("Eat exit lost its accepted package selection.");
             _furniturePendingSelection = null;
             CancelProcedureIdle("eat");
-            _eatPackage = null; _eatProgress = null;
+            _eatPackage = null;
+            _eatProgress = null;
         }
         if (sandboxActivity && !packageExit)
         {
@@ -356,8 +374,16 @@ internal partial class RuntimeNativeNpc
         AdvanceAi();
     }
 
+    private NativeActorIdleObjects? _furnitureObjects;
+    private void ReleaseFurnitureObjects()
+    {
+        _furnitureObjects?.Dispose();
+        _furnitureObjects = null;
+    }
+
     private void ClearFurniture(bool retire = true)
     {
+        ReleaseFurnitureObjects();
         _furnitureIdleGeneration++;
         CancelProcedureIdle("furniture");
         if (retire && _reservedFurniture is { } furniture && _seat is { } seat)
@@ -372,7 +398,8 @@ internal partial class RuntimeNativeNpc
         _furnitureReference = null;
         _furnitureEntry = null;
         _furnitureClip = null;
-        _furnitureModel = null; _furnitureModelHash = null;
+        _furnitureModel = null;
+        _furnitureModelHash = null;
         _furnitureApproaching = false;
         _furnitureApproachFloor = null;
         _furnitureInitialPlacement = false;
@@ -393,8 +420,9 @@ internal partial class RuntimeNativeNpc
             if (!find.Candidates(_aiStack!, _aiWorld!, Appearance.Reference!.Value, _aiCell!)
                 .Any(reference => reference.FormKey == _furnitureReference)) return false;
         }
-        else if (source.Procedure != 6 || source.LocationType != 0 || source.LocationRadius != 0 ||
-            source.LocationReference != _furnitureReference) return false;
+        else if (!FalloutPackageTravelGoal.LeadsTo(_aiWorld!, Appearance.Reference!.Value, source, _furnitureReference) &&
+            (source.Procedure != 15 || source.LocationType != 0 || source.LocationRadius != 0 || source.LocationReference != _furnitureReference)) return false;
+        var dialogue = source.Procedure == 15 ? FalloutDialoguePackage.ReadSeated(selected, source, _furnitureReference!.Value) : null;
         // A source package can enable seated conversation after occupation.
         // Its change/end events do not require leaving and re-entering the
         // same seat, and its existing animation keeps its observed phase.
@@ -404,7 +432,9 @@ internal partial class RuntimeNativeNpc
         {
             _packageEvents!.Change(null);
             Combat?.RetirePackageMotionNavigation(sleep.Form);
-            _sleepPackage = null; _sleepProgress = null; _sleepBeds = null;
+            _sleepPackage = null;
+            _sleepProgress = null;
+            _sleepBeds = null;
             // FurnitureContinuation retains the physical seat and clock.
             // The outgoing Sleep movement intent cannot own the new PACK.
             if (_aiReferenceState?.PackageMotion?.Package == sleep.Form)
@@ -415,15 +445,18 @@ internal partial class RuntimeNativeNpc
             CancelProcedureIdle("eat");
             _packageEvents!.Change(null);
             Combat?.RetirePackageMotionNavigation(eating.Form);
-            _eatPackage = null; _eatProgress = null;
+            _eatPackage = null;
+            _eatProgress = null;
             if (_aiReferenceState?.PackageMotion?.Package == eating.Form)
                 _aiReferenceState.PackageMotion = null;
         }
-        _aiPackage = selected; _packageIdleSource = source;
+        _aiPackage = selected;
+        _packageIdleSource = source;
         _findFurniture = find;
-        _packageIdles = new(source, _idleReplays, idle => _idleConditions!.AllPass(idle, EvaluateAiCondition));
+        _packageIdles = CreatePackageIdles(source);
+        if (dialogue is not null) ConfigureSeatedDialogue(dialogue, false);
         _packageEvents!.Change(source);
-        _packageEvents.Complete();
+        if (dialogue is null) _packageEvents.Complete();
         return true;
     }
 
@@ -439,6 +472,10 @@ internal partial class RuntimeNativeNpc
             ReferenceEquals(owner.CaptureFurniture, _furnitureCapture) && ReferenceEquals(owner.CanCaptureFurniture, _furnitureCaptureReady);
         var retainedFurniture = false;
         var retainedMarker = false;
+        // Only the body that stands in the world speaks for its person; one that never got there leaves them as they were.
+        var speaks = IsInsideTree() && !HasDetachedPendingSandboxStart && _sandboxAdmissionStaging is null or { IsLive: true } &&
+            _aiReferenceState is { } person && _packageEvents is not null && ReferenceEquals(person.QueryCurrentPackage, _currentPackageQuery);
+        string? lost = null;
         try
         {
             if (HasDetachedPendingSandboxStart) return;
@@ -448,27 +485,36 @@ internal partial class RuntimeNativeNpc
             }
             else RetainLiveSources();
         }
+        catch (Exception error) when (speaks && FalloutReferenceWorld.RoutineFault(error)) { lost = error.Message; }
         finally
         {
             ReleaseSourceBindings();
             ClearFurniture(retire: ownsFurniture && !retainedFurniture);
             ClearSandboxMarker(release: !retainedMarker, clearRetained: !retainedMarker);
         }
+        if (speaks && _aiWorld?.PutAway(Appearance.Reference!.Value, lost) is { } reason)
+            GD.Print($"OPENNV_NATIVE_ROUTINE_ANEW actor={Appearance.Reference} reason={reason}");
 
         void RetainLiveSources()
         {
-            RetainHeadTracking();
-            RetainPendingSelection();
-            RetainPendingSandboxStart();
-            RetainBindingFailure();
-            RetainSandboxAdmissionFailure();
-            RetainSelectionFailure();
-            RetainDialogueContinuation();
-            retainedFurniture = RetainFurnitureContinuation();
-            retainedMarker = RetainSandboxMarkerContinuation();
-            RetainIdleRequestContinuation();
-            if (_aiReferenceState is { } state && ReferenceEquals(state.QueryCurrentPackage, _currentPackageQuery) && _packageEvents is not null)
-                _aiWorld?.UnloadedPackages?.Retain(Appearance.Reference!.Value, _packageEvents);
+            try
+            {
+                RetainHeadTracking();
+                RetainPendingSelection();
+                RetainPendingSandboxStart();
+                RetainBindingFailure();
+                RetainSandboxAdmissionFailure();
+                RetainSelectionFailure();
+                RetainDialogueContinuation();
+                retainedFurniture = RetainFurnitureContinuation();
+                retainedMarker = RetainSandboxMarkerContinuation();
+                RetainIdleRequestContinuation();
+            }
+            finally
+            {
+                if (_aiReferenceState is { } state && ReferenceEquals(state.QueryCurrentPackage, _currentPackageQuery) && _packageEvents is not null)
+                    _aiWorld?.UnloadedPackages?.Retain(Appearance.Reference!.Value, _packageEvents);
+            }
         }
     }
 }

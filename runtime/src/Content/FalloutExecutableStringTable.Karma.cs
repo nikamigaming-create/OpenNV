@@ -3,8 +3,11 @@ namespace OpenNV.Runtime.Content;
 internal sealed record FalloutKarmaNotice(string ImageSetting, float Seconds);
 internal static partial class FalloutExecutableStringTable
 {
-    internal static IReadOnlyDictionary<string, FalloutKarmaNotice> ReadKarmaNotices(string path)
+    /// <summary>How long the older game shows these is not written where the newer one keeps it. Two seconds is our own.</summary>
+    internal static IReadOnlyDictionary<string, FalloutKarmaNotice> ReadKarmaNotices(string path, bool older = false)
     {
+        if (older)
+            return new[] { "sKarmaMajorLost", "sKarmaMinorLost", "sKarmaMajorGained", "sKarmaMinorGained" }.ToDictionary(name => name, name => new FalloutKarmaNotice(name + "Image", 2));
         var (code, image) = Load(path);
         return ReadKarmaNotices(code, ControlDescriptors(code, image), address => BitConverter.ToSingle(image.Read(address, sizeof(float))));
     }

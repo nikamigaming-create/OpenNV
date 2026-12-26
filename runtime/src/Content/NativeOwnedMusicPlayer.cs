@@ -64,11 +64,19 @@ internal sealed partial class NativeOwnedMusicPlayer(FalloutPluginStack records)
                     throw new InvalidDataException("Saved music media or duration differs from the owned stream.");
                 switch (stream)
                 {
-                    case AudioStreamMP3 mp3: mp3.Loop = source.Loop; break;
-                    case AudioStreamOggVorbis ogg: ogg.Loop = source.Loop; break;
+                    case AudioStreamMP3 mp3:
+                        mp3.Loop = source.Loop;
+                        break;
+                    case AudioStreamOggVorbis ogg:
+                        ogg.Loop = source.Loop;
+                        break;
                     case AudioStreamWav wav:
                         wav.LoopMode = source.Loop ? AudioStreamWav.LoopModeEnum.Forward : AudioStreamWav.LoopModeEnum.Disabled;
-                        if (source.Loop) { wav.LoopBegin = 0; wav.LoopEnd = checked((int)Math.Round(duration * wav.MixRate)); }
+                        if (source.Loop)
+                        {
+                            wav.LoopBegin = 0;
+                            wav.LoopEnd = checked((int)Math.Round(duration * wav.MixRate));
+                        }
                         break;
                     default: throw new NotSupportedException("Music decoder returned an unowned stream type.");
                 }
@@ -81,13 +89,14 @@ internal sealed partial class NativeOwnedMusicPlayer(FalloutPluginStack records)
                         Stream = stream,
                         VolumeDb = source.GainDb
                     };
-                    voice.AddToGroup("opennv_music");
+                    voice.AddToGroup(NativeSoundHush.Music);
                     voice.SetMeta("opennv_music_form_key", source.Form.ToString());
                     var selectedVoice = voice;
                     voice.Finished += () =>
                     {
                         if (!ReferenceEquals(_voice, selectedVoice)) return;
-                        _active = false; _position = _duration;
+                        _active = false;
+                        _position = _duration;
                         RetireVoice();
                         GD.Print($"OPENNV_SCRIPT_MUSIC_FINISHED music={source.Form}");
                     };
@@ -96,18 +105,27 @@ internal sealed partial class NativeOwnedMusicPlayer(FalloutPluginStack records)
             }
             // Reading, decoding and snapshot validation precede replacement.
             RetireVoice();
-            _source = source; _mediaHash = mediaHash; _duration = duration;
-            _position = snapshot?.PositionSeconds ?? 0; _active = active;
-            _voice = voice; _stream = active ? stream : null;
+            _source = source;
+            _mediaHash = mediaHash;
+            _duration = duration;
+            _position = snapshot?.PositionSeconds ?? 0;
+            _active = active;
+            _voice = voice;
+            _stream = active ? stream : null;
             if (!active) stream?.Dispose();
-            stream = null; voice = null;
+            stream = null;
+            voice = null;
             if (_active && IsInsideTree()) _voice!.Play((float)_position);
             GD.Print($"OPENNV_SCRIPT_MUSIC_PLAY music={source.Form} path={source.Path} gainDb={source.GainDb:R} " +
                 $"loop={source.Loop} playing={_active} position={_position:R} restored={snapshot is not null} parity=unverified");
         }
         catch
         {
-            if (voice is not null) { voice.Stream = null; voice.Free(); }
+            if (voice is not null)
+            {
+                voice.Stream = null;
+                voice.Free();
+            }
             stream?.Dispose();
             throw;
         }
@@ -117,13 +135,19 @@ internal sealed partial class NativeOwnedMusicPlayer(FalloutPluginStack records)
     {
         if (_voice is not null)
         {
-            _voice.Stop(); _voice.Stream = null; _voice.QueueFree(); _voice = null;
+            _voice.Stop();
+            _voice.Stream = null;
+            _voice.QueueFree();
+            _voice = null;
         }
-        _stream?.Dispose(); _stream = null;
+        _stream?.Dispose();
+        _stream = null;
     }
 
     public override void _ExitTree()
     {
-        RetireVoice(); _source = null; _active = false;
+        RetireVoice();
+        _source = null;
+        _active = false;
     }
 }

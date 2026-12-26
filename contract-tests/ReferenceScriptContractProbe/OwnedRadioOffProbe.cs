@@ -34,7 +34,8 @@ internal static class OwnedRadioOffProbe
             var station = records.EffectiveRecords("REFR")
                 .Where(reference => stationBases.Contains(FalloutDialogueTopic.RequiredForm(reference, "NAME")))
                 .Select(reference => FalloutRadioStation.Read(records, reference)).First(source => source.PipBoy);
-            var receiverStops = 0; var unrelatedStops = 0;
+            var receiverStops = 0;
+            var unrelatedStops = 0;
             using var receiver = world.PipBoyRadio.Bind(_ => new Lease(() => ++receiverStops));
             using var unrelated = records.SoundVoices.Register(records.EffectiveRecords("SOUN").First().FormKey,
                 null, "isolated-owned-world-voice", () => true, () => ++unrelatedStops);
@@ -54,18 +55,34 @@ internal static class OwnedRadioOffProbe
             Require(before.AsSpan().SequenceEqual(SHA256.HashData(quest.ReadData())), "Receiver audit changed owned source bytes.");
             Console.WriteLine(JsonSerializer.Serialize(new
             {
-                schema = "opennv-owned-radio-off-audit/v1", quest = quest.FormKey, winner = quest.Plugin.Name, stage,
-                station = station.Reference, receiverStops, unrelatedStops, coldOff = true, sourceReadOnly = true, recording = false,
+                schema = "opennv-owned-radio-off-audit/v1",
+                quest = quest.FormKey,
+                winner = quest.Plugin.Name,
+                stage,
+                station = station.Reference,
+                receiverStops,
+                unrelatedStops,
+                coldOff = true,
+                sourceReadOnly = true,
+                recording = false,
                 boundary = "isolated-source-command-with-synthetic-playback-lease;broadcast-timeline-and-ordinary-campaign-unverified"
             }));
         }
         finally { RuntimeLiveContentSource.Clear(); }
     }
 
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
     private sealed class Lease(Action release) : IDisposable
     {
         private Action? _release = release;
-        public void Dispose() { var callback = _release; _release = null; callback?.Invoke(); }
+        public void Dispose()
+        {
+            var callback = _release;
+            _release = null;
+            callback?.Invoke();
+        }
     }
 }

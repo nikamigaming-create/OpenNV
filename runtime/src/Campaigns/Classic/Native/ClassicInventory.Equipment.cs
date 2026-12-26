@@ -10,7 +10,8 @@ internal sealed partial class ClassicInventory
         if (actionSequence < 0 || _expenditures.Count != 0 && actionSequence <= _expenditures[^1].ActionSequence ||
             rounds <= 0 || entry.Amount != 1 || weapon.Capacity <= 0 || entry.Object.InstanceValues.Count != 2)
             throw new InvalidOperationException("Shot identity, quantity or magazine is invalid.");
-        var loaded = entry.Object.InstanceValues[0]; var pid = entry.Object.InstanceValues[1];
+        var loaded = entry.Object.InstanceValues[0];
+        var pid = entry.Object.InstanceValues[1];
         if (loaded < rounds || loaded > weapon.Capacity || Definition(pid).Ammo?.Caliber != weapon.Caliber)
             throw new InvalidOperationException("The held magazine lacks compatible rounds.");
         return new(actionSequence, entry.Id, entry.Origin, pid, loaded, rounds);
@@ -25,13 +26,18 @@ internal sealed partial class ClassicInventory
         var before = State;
         try
         {
-            var stacks = Touch(plan.Origin); var gun = stacks.Single(row => row.Id == plan.WeaponId);
+            var stacks = Touch(plan.Origin);
+            var gun = stacks.Single(row => row.Id == plan.WeaponId);
             stacks[stacks.IndexOf(gun)] = gun with { InstanceValues = [plan.BeforeRounds - plan.Rounds, plan.AmmoPid] };
             Set(plan.Origin, stacks);
             _expenditures.Add(new(plan.ActionSequence, plan.WeaponId, plan.Origin, plan.AmmoPid, plan.Rounds));
             ValidateOwnership();
         }
-        catch { RestoreUnchecked(before); throw; }
+        catch
+        {
+            RestoreUnchecked(before);
+            throw;
+        }
     }
 
     internal void PublishShot() => Changed?.Invoke();
@@ -42,47 +48,77 @@ internal sealed partial class ClassicInventory
         if (slot is not ("left" or "right" or "armor")) throw new ArgumentException("Unknown equipment slot.");
         if (id is not null)
         {
-            var entry = Carried.Single(row => row.Id == id); CheckItem(entry);
+            var entry = Carried.Single(row => row.Id == id);
+            CheckItem(entry);
             if (slot == "armor" && entry.Definition.Armor is null) throw new InvalidOperationException("That item is not armor.");
             if (slot != "armor" && entry.Definition.Armor is not null) throw new InvalidOperationException("Put armor in the armor slot.");
             if (LeftHand == id) LeftHand = null;
             if (RightHand == id) RightHand = null;
             if (Armor == id) Armor = null;
         }
-        switch (slot) { case "left": LeftHand = id; break; case "right": RightHand = id; break; case "armor": Armor = id; break; }
-        Changed?.Invoke(); EquipmentChanged?.Invoke();
+        switch (slot)
+        {
+            case "left":
+                LeftHand = id;
+                break;
+            case "right":
+                RightHand = id;
+                break;
+            case "armor":
+                Armor = id;
+                break;
+        }
+        Changed?.Invoke();
+        EquipmentChanged?.Invoke();
     }
-    internal void SwitchHand() { ActiveHand = 1 - ActiveHand; Changed?.Invoke(); EquipmentChanged?.Invoke(); }
-
-    internal int Unload(string weaponId)
+    internal void SwitchHand()
     {
-        var entry = Carried.Single(row => row.Id == weaponId); CheckItem(entry);
+        ActiveHand = 1 - ActiveHand;
+        Changed?.Invoke();
+        EquipmentChanged?.Invoke();
+    }
+
+    /// <summary>Puts the loaded rounds back into the bag, all but <paramref name="keep"/> of them.</summary>
+    internal int Unload(string weaponId, int keep = 0)
+    {
+        var entry = Carried.Single(row => row.Id == weaponId);
+        CheckItem(entry);
         var weapon = entry.Definition.Weapon ?? throw new InvalidOperationException("That item is not a weapon.");
         if (weapon.Capacity <= 0) throw new InvalidOperationException("That weapon does not use ammunition.");
         if (entry.Amount != 1) throw new InvalidOperationException("Separate one weapon from the stack before unloading.");
         var values = entry.Object.InstanceValues.ToArray();
         if (values.Length != 2 || values[0] < 0 || values[0] > weapon.Capacity) throw new InvalidDataException("Weapon magazine is invalid.");
-        if (values[0] == 0) return 0;
+        ArgumentOutOfRangeException.ThrowIfNegative(keep);
+        if (values[0] <= keep) return 0;
         var definition = Definition(values[1]);
         if (definition.Ammo?.Caliber != weapon.Caliber) throw new InvalidDataException("Weapon ammunition is incompatible.");
-        var before = State; var rounds = values[0];
+        var before = State;
+        var rounds = values[0] - keep;
         try
         {
-            var stacks = Touch(entry.Origin); var gun = stacks.Single(row => row.Id == entry.Id);
-            stacks[stacks.IndexOf(gun)] = gun with { InstanceValues = [0, values[1]] };
+            var stacks = Touch(entry.Origin);
+            var gun = stacks.Single(row => row.Id == entry.Id);
+            stacks[stacks.IndexOf(gun)] = gun with { InstanceValues = [keep, values[1]] };
             var ammunition = stacks.FirstOrDefault(row => row.AmmoPid == values[1] && row.Location == ClassicItemLocation.Player);
             if (ammunition is null) stacks.Add(new(NewId(entry.Origin), entry.Origin, ClassicItemLocation.Player, rounds, [0], values[1]));
             else stacks[stacks.IndexOf(ammunition)] = ammunition with { Amount = checked(ammunition.Amount + rounds) };
-            Set(entry.Origin, stacks); ValidateOwnership();
+            Set(entry.Origin, stacks);
+            ValidateOwnership();
             if (Weight > Capacity) throw new InvalidOperationException("You cannot carry the unloaded ammunition.");
         }
-        catch { RestoreUnchecked(before); throw; }
-        Changed?.Invoke(); return rounds;
+        catch
+        {
+            RestoreUnchecked(before);
+            throw;
+        }
+        Changed?.Invoke();
+        return rounds;
     }
 
-    internal int Reload(string weaponId, string? ammunitionId = null)
+    internal int Reload(string weaponId, string? ammunitionId = null, int most = int.MaxValue)
     {
-        var entry = Carried.Single(row => row.Id == weaponId); CheckItem(entry);
+        var entry = Carried.Single(row => row.Id == weaponId);
+        CheckItem(entry);
         var weapon = entry.Definition.Weapon ?? throw new InvalidOperationException("That item is not a weapon.");
         if (weapon.Capacity <= 0) throw new InvalidOperationException("That weapon does not use ammunition.");
         if (entry.Amount != 1) throw new InvalidOperationException("Separate one weapon from the stack before reloading.");
@@ -92,25 +128,37 @@ internal sealed partial class ClassicInventory
         var candidates = Carried.Where(row => row.Definition.Ammo?.Caliber == weapon.Caliber &&
             (ammunitionId is null || row.Id == ammunitionId) && (values[0] == 0 || row.Object.Pid == values[1])).ToArray();
         if (candidates.Length == 0) throw new InvalidOperationException("No compatible ammunition is available; loaded ammunition types cannot be mixed.");
-        var before = State; var loaded = 0;
+        var before = State;
+        var loaded = 0;
         try
         {
             var ammunitionPid = candidates[0].Object.Pid;
             foreach (var ammunition in candidates.Where(row => row.Object.Pid == ammunitionPid))
             {
-                if (values[0] == weapon.Capacity) break;
+                if (values[0] == weapon.Capacity || loaded >= most) break;
                 CheckItem(ammunition);
-                var rounds = Math.Min(ammunition.Amount, weapon.Capacity - values[0]);
-                var ammoStacks = Touch(ammunition.Origin); var source = ammoStacks.Single(row => row.Id == ammunition.Id);
+                var rounds = Math.Min(Math.Min(ammunition.Amount, weapon.Capacity - values[0]), most - loaded);
+                var ammoStacks = Touch(ammunition.Origin);
+                var source = ammoStacks.Single(row => row.Id == ammunition.Id);
                 if (source.Amount == rounds) ammoStacks.Remove(source);
                 else ammoStacks[ammoStacks.IndexOf(source)] = source with { Amount = source.Amount - rounds };
-                Set(ammunition.Origin, ammoStacks); values[0] += rounds; values[1] = ammunitionPid; loaded += rounds;
+                Set(ammunition.Origin, ammoStacks);
+                values[0] += rounds;
+                values[1] = ammunitionPid;
+                loaded += rounds;
             }
-            var weaponStacks = Touch(entry.Origin); var target = weaponStacks.Single(row => row.Id == entry.Id);
+            var weaponStacks = Touch(entry.Origin);
+            var target = weaponStacks.Single(row => row.Id == entry.Id);
             weaponStacks[weaponStacks.IndexOf(target)] = target with { InstanceValues = values };
-            Set(entry.Origin, weaponStacks); ValidateOwnership(); ClearAbsentEquipment();
+            Set(entry.Origin, weaponStacks);
+            ValidateOwnership();
+            ClearAbsentEquipment();
         }
-        catch { RestoreUnchecked(before); throw; }
+        catch
+        {
+            RestoreUnchecked(before);
+            throw;
+        }
         Changed?.Invoke();
         if (LeftHand != before.LeftHand || RightHand != before.RightHand) EquipmentChanged?.Invoke();
         return loaded;

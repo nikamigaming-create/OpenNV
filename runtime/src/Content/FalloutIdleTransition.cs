@@ -4,6 +4,11 @@ namespace OpenNV.Runtime.Content;
 // The caller owns the snapshot pose, source bindings, and timed source events.
 internal sealed class FalloutIdleTransition
 {
+    internal static bool ContinuesPackageIdle(string nextEvent, FalloutFormKey change, FalloutFormKey next,
+        int requestState, int sequenceState, bool complete) =>
+        nextEvent == "POBA" && change == next &&
+        (requestState == 1 || requestState == 2 && sequenceState is 1 or 2 or 5 && !complete);
+
     internal readonly record struct Metadata(byte Blend, byte BlendIn, byte BlendOut);
     internal readonly record struct Admission(byte RecordGroup, bool HasActiveOutgoing,
         bool HasSynchronization, bool MenuOverride, bool InstantOverride, bool ApplicationOverride);
@@ -40,7 +45,10 @@ internal sealed class FalloutIdleTransition
     internal float IncomingHeldPhase => 0;
 
     private FalloutIdleTransition(ExecutionSlot slot, float durationSeconds)
-    { Slot = slot; DurationSeconds = durationSeconds; }
+    {
+        Slot = slot;
+        DurationSeconds = durationSeconds;
+    }
 
     internal static FalloutIdleTransition CreateSnapshot(Admission admission, Metadata incoming,
         Metadata? outgoing, Settings settings)

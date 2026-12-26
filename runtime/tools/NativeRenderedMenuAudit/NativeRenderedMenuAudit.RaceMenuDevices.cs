@@ -20,7 +20,8 @@ public partial class NativeRenderedMenuAudit
             if (!source.TryRead("nvse/plugins/ttw_nvse.dll", null, out var plugin, out var pluginIdentity))
                 throw new FileNotFoundException("Selected TTW plugin is absent.");
             var executable = Path.Combine(baseRoot, "FalloutNV.exe");
-            var executableHash = SHA256.HashData(File.ReadAllBytes(executable)); var pluginHash = SHA256.HashData(plugin);
+            var executableHash = SHA256.HashData(File.ReadAllBytes(executable));
+            var pluginHash = SHA256.HashData(plugin);
             var models = FalloutExecutableStringTable.ReadTtwRaceMenuDevices(executable, plugin);
             var settings = FalloutInstallationSettings.Read(source);
             var contract = FalloutNativeRaceSexResolver.Resolve(records);
@@ -29,11 +30,18 @@ public partial class NativeRenderedMenuAudit
             byte[]? first = null, projector = null;
             foreach (var command in new[] { "ShowRaceMenu", "TTW_ShowGeneProjector", "ShowRaceMenu" })
             {
-                Exception? failure = null; var activations = 0;
+                Exception? failure = null;
+                var activations = 0;
                 var model = models.ModelFor(command);
-                device = new(model, settings) { Size = Size }; AddChild(device);
-                screen = new(device, records, settings, error => failure = error); AddChild(screen);
-                void Select(bool female) { creation.ChangeIdentity(creation.Selection.RaceRuntimeFormId, female); activations++; }
+                device = new(model, settings) { Size = Size };
+                AddChild(device);
+                screen = new(device, records, settings, error => failure = error);
+                AddChild(screen);
+                void Select(bool female)
+                {
+                    creation.ChangeIdentity(creation.Selection.RaceRuntimeFormId, female);
+                    activations++;
+                }
                 screen.Menu.SetPage(0, FalloutGameSettingStrings.Read(records, "sRSMSex"),
                     [new(FalloutGameSettingStrings.Read(records, "sMale"), !creation.Selection.Female, () => Select(false)),
                      new(FalloutGameSettingStrings.Read(records, "sFemale"), creation.Selection.Female, () => Select(true))]);
@@ -48,17 +56,22 @@ public partial class NativeRenderedMenuAudit
                 var femaleLabel = FalloutGameSettingStrings.Read(records, "sFemale");
                 var target = screen.Menu.GetChildren().OfType<NativeOwnedTileTarget>().Single(button => button.Text == femaleLabel);
                 var rectangle = target.GetGlobalRect();
-                var geometry = device.Geometry(device.ScreenName); var arrays = geometry.Mesh.SurfaceGetArrays(0);
-                var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(); var uvs = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+                var geometry = device.Geometry(device.ScreenName);
+                var arrays = geometry.Mesh.SurfaceGetArrays(0);
+                var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                var uvs = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
                 var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
                 Vector2? pointer = null;
                 for (var triangle = 0; triangle < indices.Length && pointer is null; triangle += 3)
                 {
-                    var a = indices[triangle]; var b = indices[triangle + 1]; var c = indices[triangle + 2];
+                    var a = indices[triangle];
+                    var b = indices[triangle + 1];
+                    var c = indices[triangle + 2];
                     for (var firstWeight = 1; firstWeight < 24 && pointer is null; ++firstWeight)
                         for (var secondWeight = 1; secondWeight < 24 - firstWeight && pointer is null; ++secondWeight)
                         {
-                            var u = firstWeight / 24f; var v = secondWeight / 24f;
+                            var u = firstWeight / 24f;
+                            var v = secondWeight / 24f;
                             if (screen.CanvasPoint(uvs[a] * (1 - u - v) + uvs[b] * u + uvs[c] * v) is not { } canvas || !rectangle.HasPoint(canvas)) continue;
                             var point = device.Camera.UnprojectPosition(geometry.GlobalTransform * (vertices[a] * (1 - u - v) + vertices[b] * u + vertices[c] * v));
                             if (screen.SourcePoint(point) is { } mapped && rectangle.HasPoint(mapped)) pointer = point;
@@ -72,7 +85,10 @@ public partial class NativeRenderedMenuAudit
                     foreach (var pressed in new[] { true, false }) GetViewport().PushInput(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = pressed }, true);
                 if (creation.Selection.Female || activations != 2 || failure is not null) throw new InvalidDataException("Race-menu keyboard did not edit the shared draft.");
                 traces.Add(new { command, model, sourceHash = device.Source.Sha256, pointer = true, keyboard = true });
-                screen.Free(); screen = null; device.Free(); device = null;
+                screen.Free();
+                screen = null;
+                device.Free();
+                device = null;
             }
             if (first is null || projector is null || first.AsSpan().SequenceEqual(projector))
                 throw new InvalidDataException("Distinct source race-menu models produced indistinguishable native pixels.");
@@ -90,6 +106,11 @@ public partial class NativeRenderedMenuAudit
                 boundary = "isolated-owned-device-XML-font-pointer-keyboard;portrait-campaign-retail-and-XR-unverified"
             }));
         }
-        finally { screen?.Free(); device?.Free(); RuntimeLiveContentSource.Clear(); }
+        finally
+        {
+            screen?.Free();
+            device?.Free();
+            RuntimeLiveContentSource.Clear();
+        }
     }
 }

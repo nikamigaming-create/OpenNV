@@ -68,7 +68,8 @@ internal static class SingleGameRecording
                 frames.Add(new { index, frame.Draw, frame.Sequence, frame.Nanoseconds });
             }
             cancellation.Cancel();
-            writer!.StandardInput.Close(); await writer.WaitForExitAsync();
+            writer!.StandardInput.Close();
+            await writer.WaitForExitAsync();
             if (writer.ExitCode != 0) throw new IOException(await errors!);
             await audio;
             using var audioReport = JsonDocument.Parse(File.ReadAllText(Path.Combine(audioDirectory, "audio.json")));
@@ -77,15 +78,27 @@ internal static class SingleGameRecording
             using var mux = Start(encoder, ["-hide_banner", "-loglevel", "error", "-i", video, "-itsoffset", delay.ToString("R", CultureInfo.InvariantCulture),
                 "-i", Path.Combine(audioDirectory, "audio.wav"), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac",
                 "-t", (frames.Count / 30d).ToString("R", CultureInfo.InvariantCulture), "-movflags", "+faststart", output], false);
-            var muxErrors = mux.StandardError.ReadToEndAsync(); await mux.WaitForExitAsync();
+            var muxErrors = mux.StandardError.ReadToEndAsync();
+            await mux.WaitForExitAsync();
             if (mux.ExitCode != 0) throw new IOException(await muxErrors);
-            File.WriteAllText(Path.ChangeExtension(output, ".json"), JsonSerializer.Serialize(new { processId, seconds = frames.Count / 30d, maximumSeconds = seconds, frames,
-                audioDelaySeconds = delay, limitation = "Ordinary gameplay at 30 fps; repeated latest frames retained, exact audiovisual parity unverified." }, Program.Json));
+            File.WriteAllText(Path.ChangeExtension(output, ".json"), JsonSerializer.Serialize(new
+            {
+                processId,
+                seconds = frames.Count / 30d,
+                maximumSeconds = seconds,
+                frames,
+                audioDelaySeconds = delay,
+                limitation = "Ordinary gameplay at 30 fps; repeated latest frames retained, exact audiovisual parity unverified."
+            }, Program.Json));
             Console.WriteLine("OPENNV_SINGLE_GAME_RECORDING_COMPLETE " + output);
         }
         catch
         {
-            if (writer is { HasExited: false }) { writer.Kill(); await writer.WaitForExitAsync(); }
+            if (writer is { HasExited: false })
+            {
+                writer.Kill();
+                await writer.WaitForExitAsync();
+            }
             File.Delete(output);
             throw;
         }
@@ -98,8 +111,13 @@ internal static class SingleGameRecording
     }
     private static Process Start(string encoder, string[] arguments, bool input)
     {
-        var start = new ProcessStartInfo(encoder) { UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardInput = input, RedirectStandardError = true };
+        var start = new ProcessStartInfo(encoder)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = input,
+            RedirectStandardError = true
+        };
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         return Process.Start(start) ?? throw new IOException("Could not start video encoder.");
     }

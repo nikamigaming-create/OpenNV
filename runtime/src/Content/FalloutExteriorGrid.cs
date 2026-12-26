@@ -14,8 +14,7 @@ internal sealed class FalloutExteriorGrid(FalloutPluginStack records)
     private readonly object _gate = new();
     // Winning cell coordinates are immutable for a loaded plugin stack. Reuse
     // the streaming index when save capture resolves the player's spatial cell.
-    private static readonly ConditionalWeakTable<FalloutPluginStack,
-        ConcurrentDictionary<FalloutFormKey, Lazy<Dictionary<(int X, int Y), FalloutFormKey>>>> WorldIndexes = new();
+    private static readonly ConditionalWeakTable<FalloutPluginStack, Lazy<LandIndex>> LandIndexes = [];
     private readonly Dictionary<FalloutFormKey, (FalloutCellScene Scene, ulong Use)> _cells = [];
     private ulong _cellUse;
     private const int DecodedCellCacheCapacity = 128;
@@ -54,21 +53,49 @@ internal sealed class FalloutExteriorGrid(FalloutPluginStack records)
                 ? cell : throw new InvalidDataException("Position has no authored exterior grid cell.");
     }
 
-    private Dictionary<(int X, int Y), FalloutFormKey> WorldCells(FalloutFormKey world) =>
-        WorldIndexes.GetOrCreateValue(records).GetOrAdd(world,
-            key => new(() => BuildWorldCells(key), LazyThreadSafetyMode.ExecutionAndPublication)).Value;
+    /// <summary>The cell of a land at these grid coordinates, or null.</summary>
+    internal static FalloutFormKey? CellAt(FalloutPluginStack stack, FalloutFormKey world, (int X, int Y) at) =>
+        new FalloutExteriorGrid(stack).WorldCells(world).TryGetValue(at, out var cell) ? cell : null;
 
-    private Dictionary<(int X, int Y), FalloutFormKey> BuildWorldCells(FalloutFormKey world)
+    /// <summary>Where the cells of a land lie.</summary>
+    internal static IReadOnlyCollection<(int X, int Y)> Extent(FalloutPluginStack stack, FalloutFormKey world) => [.. WorldCells(stack, world).Keys];
+
+    private IReadOnlyDictionary<(int X, int Y), FalloutFormKey> WorldCells(FalloutFormKey world) => WorldCells(records, world);
+
+    private static IReadOnlyDictionary<(int X, int Y), FalloutFormKey> WorldCells(FalloutPluginStack records, FalloutFormKey world)
     {
-        var index = new Dictionary<(int X, int Y), FalloutFormKey>();
-        foreach (var record in records.EffectiveRecords("CELL"))
+        var lands = Lands(records);
+        if (lands.Doubled.Contains(world)) throw new InvalidDataException("Worldspace has duplicate winning grid cells.");
+        return lands.Cells.TryGetValue(world, out var cells) ? cells : Empty;
+    }
+
+    private static readonly Dictionary<(int X, int Y), FalloutFormKey> Empty = [];
+
+    private sealed record LandIndex(Dictionary<FalloutFormKey, Dictionary<(int X, int Y), FalloutFormKey>> Cells, HashSet<FalloutFormKey> Doubled);
+
+    /// <summary>Reads where every cell of every land stands, once and on any thread, so that a first journey does not wait for it.</summary>
+    internal static void ReadLandsAhead(FalloutPluginStack records) => _ = Lands(records);
+
+    private static LandIndex Lands(FalloutPluginStack records) => LandIndexes.GetValue(records,
+        stack => new(() => ReadLands(stack), LazyThreadSafetyMode.ExecutionAndPublication)).Value;
+
+    private static LandIndex ReadLands(FalloutPluginStack records)
+    {
+        var found = records.EffectiveRecords("CELL").AsParallel().AsOrdered().Select(record =>
         {
-            if ((record.Flags & 0x400) != 0 || FalloutCellSceneReader.ParentWorldspace(record) != world) continue;
+            if ((record.Flags & 0x400) != 0 || FalloutCellSceneReader.ParentWorldspace(record) is not { } world) return default;
             var field = record.ReadSubrecords().SingleOrDefault(field => field.Signature == "XCLC").Data;
-            if (field.IsEmpty) continue;
+            if (field.IsEmpty) return default;
             if (field.Length is not (8 or 12)) throw new InvalidDataException("Exterior CELL coordinates have an invalid extent.");
-            if (!index.TryAdd((BinaryPrimitives.ReadInt32LittleEndian(field.Span), BinaryPrimitives.ReadInt32LittleEndian(field.Span[4..])), record.FormKey))
-                throw new InvalidDataException("Worldspace has duplicate winning grid cells.");
+            return (World: (FalloutFormKey?)world, X: BinaryPrimitives.ReadInt32LittleEndian(field.Span),
+                Y: BinaryPrimitives.ReadInt32LittleEndian(field.Span[4..]), Cell: record.FormKey);
+        }).ToArray();
+        var index = new LandIndex([], []);
+        foreach (var (world, x, y, cell) in found)
+        {
+            if (world is not { } land) continue;
+            if (!index.Cells.TryGetValue(land, out var cells)) index.Cells.Add(land, cells = []);
+            if (!cells.TryAdd((x, y), cell)) index.Doubled.Add(land);
         }
         return index;
     }

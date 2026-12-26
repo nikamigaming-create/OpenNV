@@ -1,3 +1,4 @@
+using Procedure = OpenNV.Runtime.Content.Definitions.FalloutAiProcedure;
 using Function = OpenNV.Runtime.Content.Definitions.FalloutConditionFunction;
 using Godot;
 using OpenNV.Runtime.Content;
@@ -28,6 +29,8 @@ internal sealed partial class RuntimeNativeCreature
     private string? _followOwnedBlocker;
     private FalloutGuardPackage? _guardPackage;
     private FalloutTravelProgress? _guardProgress;
+    internal (FalloutGuardPackage Source, FalloutTravelProgress Progress)? GuardCombatSource =>
+        _guardPackage is { ContinueCombat: true } source && _guardProgress is { } progress ? (source, progress) : null;
     private FalloutSandboxPackage? _sandboxPackage;
     private FalloutWanderProgress? _sandboxWander;
     private FalloutDialoguePackage? _dialoguePackage;
@@ -43,16 +46,18 @@ internal sealed partial class RuntimeNativeCreature
     private string? _aiError;
     private FalloutFormKey? _waitingForTarget;
     internal Action<FalloutDialoguePackage, Action>? BeginPackageDialogue { get; set; }
-    internal bool FollowingPlayer => _aiState?.PlayerTeammate == true && _aiError is null &&
-        _followPackage?.Target == _aiRecords?.RuntimeFormKey(0x14) && Combat?.Dead == false &&
-        Combat.FollowCombatError is null && !_aiState.Restrained;
+    private readonly NativeFollowGap _followGap = new();
+    internal bool FollowingPlayer => _aiError is null && _followPackage is { } follow && follow.Target == _aiRecords?.RuntimeFormKey(0x14);
+    internal void StepBack(Vector3 spot) => _followGap.StepBack(spot);
+    private bool StealthyWithPlayer => FollowingPlayer && _aiState?.PlayerTeammate == true && Combat?.PackagePlayer?.Activity.Sneaking == true;
     internal object AiState => new
     {
         package = _aiPackage?.FormKey.ToString(),
         failedSelection = _failedPackage?.ToString(),
         selectionAttempts = _packageSelectionAttempts,
         follow = _followPackage,
-        followCombatError = Combat?.FollowCombatError,
+        followTraversal = _followPackage is { AllowSwimming: true } or { AllowFalls: true }
+            ? "grounded-only;swim-and-fall-routes-unbound" : null,
         accompanyPortal = new
         {
             door = _accompanyDoor?.ToString(),
@@ -88,12 +93,16 @@ internal sealed partial class RuntimeNativeCreature
         FalloutGameTime? clock = null, FalloutGlobalState? globals = null,
         Func<FalloutFormKey, FalloutFormKey, double>? itemCount = null)
     {
-        _aiRecords = records; _aiQuests = quests; _aiWorld = world;
-        _aiClock = clock; _aiGlobals = globals;
+        _aiRecords = records;
+        _aiQuests = quests;
+        _aiWorld = world;
+        _aiClock = clock;
+        _aiGlobals = globals;
         _aiItemCount = itemCount;
         _aiState = world.Get(Appearance.Reference!.Value);
         _sharedConditions = null;
-        _aiState.QueryNativeCondition = _nativeConditionQuery = EvaluateNativeCondition;
+        // Others may ask before the body stands in the world: then it has noticed nobody yet.
+        _aiState.QueryNativeCondition = _nativeConditionQuery = condition => condition.Kind == Function.GetDetected && !IsInsideTree() ? 0 : EvaluateNativeCondition(condition);
         world.BindActorAlert(Appearance.Reference!.Value, Activity);
         _aiState.QueryCurrentPackage = _currentPackageQuery = () => _aiPackage?.FormKey;
         _aiState.QueryLastIdleRequest = _lastIdleRequestQuery = () => _aiState.LastIdleRequest;
@@ -124,6 +133,7 @@ internal sealed partial class RuntimeNativeCreature
             deferred.BindNative(records, _aiState, _packageEvents);
         _aiState.CapturePackageAssignment = _packageAssignmentCapture = () => _initialPackageSelected
             ? FalloutActorPackageAssignment.Capture(records, _packageEvents) : _aiState.PackageAssignment;
+        BindCreatureMarker();
         RestoreEventIdle();
         RestoreScriptIdle();
         BindScriptIdleCapture();
@@ -162,13 +172,17 @@ internal sealed partial class RuntimeNativeCreature
         if (_sourceBindingsRetired) return;
         Exception? retirementFailure = null;
         var detachedAdmission = HasDetachedSandboxAdmission || HasDetachedPendingSandboxStart;
+        // Only the body that stands in the world speaks for its creature; one that never got there leaves it as it was.
+        var speaks = IsInsideTree() && !detachedAdmission && _packageEvents is not null && _aiState is { } creature && ReferenceEquals(creature.QueryCurrentPackage, _currentPackageQuery);
         if (detachedAdmission) ReleaseDetachedSandboxAdmissionBindings();
         else
         {
             try { RetirePendingSandboxStartCapture(); }
             catch (Exception error) { retirementFailure = error; }
+            try { RetireCreatureMarker(); }
+            catch (Exception error) { retirementFailure ??= error; }
             try { RetireScriptIdleCapture(); }
-            catch (Exception error) { retirementFailure = error; }
+            catch (Exception error) { retirementFailure ??= error; }
             try { RetireSandboxMotionFailureCapture(); }
             catch (Exception error) { retirementFailure ??= error; }
             try { RetireSandboxAdmissionCapture(); }
@@ -193,7 +207,12 @@ internal sealed partial class RuntimeNativeCreature
                 if (ReferenceEquals(state.CapturePackageAssignment, _packageAssignmentCapture)) state.CapturePackageAssignment = null;
             }
         }
-        if (retirementFailure is not null)
+        if (speaks && (retirementFailure is null || FalloutReferenceWorld.RoutineFault(retirementFailure)))
+        {
+            if (_aiWorld!.PutAway(Appearance.Reference!.Value, retirementFailure?.Message) is { } reason)
+                GD.Print($"OPENNV_NATIVE_ROUTINE_ANEW actor={Appearance.Reference} reason={reason}");
+        }
+        else if (retirementFailure is not null)
             throw new InvalidOperationException("Creature source retirement could not retain its continuation.", retirementFailure);
     }
 
@@ -206,6 +225,9 @@ internal sealed partial class RuntimeNativeCreature
         state.QueryNativeCondition ??= _nativeConditionQuery;
         state.QuerySitting ??= _sittingQuery;
         state.CapturePackageAssignment ??= _packageAssignmentCapture;
+        state.CanCaptureSandboxMarker ??= _markerReady;
+        state.CaptureSandboxMarker ??= _markerCapture;
+        state.RetireMarkerApproach ??= _markerRelocation;
         RebindSandboxAdmissionCapture();
         state.CanCapturePendingSandboxStart ??= _pendingSandboxReady;
         state.CapturePendingSandboxStart ??= _pendingSandboxCapture;
@@ -221,6 +243,7 @@ internal sealed partial class RuntimeNativeCreature
     private float EvaluateNativeCondition(FalloutConditionQuery condition) => condition.Kind switch
     {
         Function.GetArmorRating => (Combat ?? throw new NotSupportedException("Armor rating has no live equipment owner.")).ScriptArmorRating,
+        Function.GetDetected => Combat?.Detects(condition.FormArgument1) == true ? 1 : 0,
         Function.IsSwimming => Activity.Swimming ? 1 : 0,
         Function.GetForceHitReaction => Activity.ForceHitReaction ? 1 : 0,
         Function.GetDialogueEmotion => !_dialogueRequested &&
@@ -230,9 +253,11 @@ internal sealed partial class RuntimeNativeCreature
         Function.GetCurrentAIProcedure => Combat?.ScriptCombatProcedure ?? Combat?.ScriptEatProcedure ??
             (_findFoodPackage is not null ? CurrentFindFoodProcedure : (int?)null) ??
             (_creatureEatPackage is not null ? _creatureEatProgress?.Creature?.Arrived == true ? 10 : 0 : (int?)null) ??
-            (_sandboxPackage is not null ? Combat?.ScriptSandboxProcedure ?? throw new NotSupportedException("Creature Sandbox has no live phase owner.") :
+            (_sandboxPackage is not null ? Combat?.ScriptSandboxProcedure ?? FalloutSandboxProcedure.Read(0, null) :
+                _followPackage is { } follower ? (int)(follower.Accompany ? Procedure.Accompany : Procedure.Follow) :
+                _guardPackage is not null ? (int)Procedure.Guard :
                 _travelPackage is not null ? CurrentTravelProcedure :
-                _aiPackage is null ? 0 : throw new NotSupportedException("Creature current AI procedure requires its admitted package-phase owner.")),
+                _aiPackage is not null && _packageEvents?.Done == true ? (int)Procedure.Done : 0),
         Function.IsMoving => Combat?.PackageMoving == true ? 1 : 0,
         Function.GetAttacked => Activity.Attacked ? 1 : 0,
         Function.GetPlantedExplosive => Activity.PlantedExplosive ? 1 : 0,
@@ -244,7 +269,9 @@ internal sealed partial class RuntimeNativeCreature
         Function.GetCurrentAIPackage => Combat?.ScriptCombatPackage ??
             FalloutPackageData.CurrentAiPackageCode(_aiPackage is null ? null : FalloutPackageData.Read(_aiPackage).Procedure),
         Function.GetEquipped => (Combat ?? throw new NotSupportedException("Creature equipment has no live owner.")).PackageIsEquipped(condition.FormArgument1) ? 1 : 0,
-        Function.IsSneaking => Activity.Sneaking ? 1 : 0,
+        Function.IsWeaponInList => (Combat ?? throw new NotSupportedException("Creature equipment has no live owner."))
+            .PackageWeaponInList(_aiRecords ?? throw new NotSupportedException("Weapon list has no source owner."), condition.FormArgument1) ? 1 : 0,
+        Function.IsSneaking => Activity.Sneaking || Appearance.Reference is { } self && _aiWorld?.ForcedSneak(self) == true ? 1 : 0,
         Function.IsRunning => Activity.Running ? 1 : 0,
         _ => throw new NotSupportedException($"Creature condition {condition.Owner.FormKey}/{condition.Function} has no native owner."),
     };
@@ -289,6 +316,7 @@ internal sealed partial class RuntimeNativeCreature
             ? _aiState.DeferredPackageContinuation : null;
         var selected = deferred is not null ? _aiRecords!.GetEffective(deferred.Assignment.Package) :
             restoreTravel || restoreGuard || restoreAccompany || restoreFollow || restorePatrol || restoreSandbox || restoreEat || restoreFindFood ? _aiRecords!.GetEffective(retained!.Package) :
+            _aiWorld!.HandedPackage(Appearance.Reference!.Value, _packageEvents?.Active?.Form, _packageEvents?.Done == true) ??
             FalloutAiPackages.Select(_aiRecords!, Appearance.Creature, PackageCondition, _aiState!.Templates, _aiClock,
                 evaluateRunOn: true,
                 eligible: package => _aiWorld!.PackageEligible(Appearance.Reference!.Value, package, _aiClock,
@@ -296,27 +324,40 @@ internal sealed partial class RuntimeNativeCreature
         if (_creatureEatPackage is { } activeEat && selected?.FormKey != activeEat.Form)
         {
             if (!activeEat.TimedMustCompleteExpired(_aiPackage!, CreatureEatHour(), _creatureEatProgress!.Creature!.StartedHour)) return;
-            if (EatIdleActive) { _creatureEatRetiring = true; _evaluateRequested = true; return; }
+            if (EatIdleActive)
+            {
+                _creatureEatRetiring = true;
+                _evaluateRequested = true;
+                return;
+            }
         }
         if (_aiError is not null && selected is not null && previousFailure == selected.FormKey)
-        { _failedPackage = previousFailure; return; }
-        // A healthy active Sandbox retains its already-consumed package
-        // lifecycle while the player remains in the same cell. Explicit EVP
-        // still forces a fresh source selection, as it does for NPCs.
-        if (_aiError is null && _sandboxPackage is { ContinueIfPlayerNear: true } current &&
-            selected?.FormKey != current.Form && !forced &&
-            current.RetainsSelection(Combat!.PackagePlayerInSameCell(), forced)) return;
-        if (_aiError is null && _followPackage is { ContinueIfPlayerNear: true } currentFollow && selected?.FormKey != currentFollow.Form &&
-            currentFollow.RetainsSelection(Combat!.PackagePlayerInSameCell(), forced)) return;
+        {
+            _failedPackage = previousFailure;
+            return;
+        }
+        // Explicit EVP still forces a fresh source selection, as it does for NPCs.
+        if (_aiError is null && !forced && selected?.FormKey != _aiPackage?.FormKey && StaysWhilePlayerIsNear) return;
         _aiError = null;
-        if (_aiPackage?.FormKey == selected?.FormKey)
+        if (_aiPackage?.FormKey == selected?.FormKey && !(selected is not null && _followPackage is null && FalloutPackageData.Read(selected).Procedure is 1 or 7))
         {
             if (_patrol is { } route && _patrolProgress?.Complete == true && _packageEvents?.Done == true)
             {
-                _patrolProgress = route.Start(_ => 0); Combat!.SetPatrolProgress(_patrolProgress);
-                _packageEvents.Change(null); _packageEvents.Change(FalloutScriptPackage.Read(selected!));
+                _patrolProgress = route.Start(_ => 0);
+                Combat!.SetPatrolProgress(_patrolProgress);
+                _packageEvents.Change(null);
+                _packageEvents.Change(FalloutScriptPackage.Read(selected!));
             }
             return;
+        }
+        if (_markerTarget is not null)
+        {
+            if (MarkerIdleActive)
+            {
+                _evaluateRequested = true;
+                return;
+            }
+            ReleaseCreatureMarker();
         }
         _aiState!.PendingSandboxStart = null;
         _failedPackage = selected?.FormKey;
@@ -329,20 +370,20 @@ internal sealed partial class RuntimeNativeCreature
         FalloutGuardPackage? guard = null;
         FalloutSandboxPackage? sandbox = null;
         FalloutPatrolRoute? patrol = null;
-        if (source is not null)
+        if (source is not null && !FalloutPackageEnding.EndedUnseen(_aiRecords!, _aiWorld!, _aiState!, selected!, _packageEvents))
         {
-            if (source.Procedure == 0) findFood = FalloutFindFoodPackage.Read(selected!);
-            else if (source.Procedure == 1) follow = FalloutFollowContinuation.ReadResident(selected!).ResolveTarget(() => _aiWorld!.GetLinkedRef(Appearance.Reference!.Value));
+            if (source.Procedure == 0 && FalloutFindFoodPackage.Qualifies(selected!)) findFood = FalloutFindFoodPackage.Read(selected!);
+            else if (source.Procedure == 1) follow = FalloutFollowContinuation.ReadResident(selected!).ResolveTarget(() => _aiWorld!.GetLinkedRef(Appearance.Reference!.Value),
+                kind => _aiWorld!.PackagePlace(Appearance.Reference!.Value, 4, kind));
             else if (source.Procedure == 7)
             {
-                follow = FalloutFollowContinuation.ReadResident(selected!).ResolveTarget(() => _aiWorld!.GetLinkedRef(Appearance.Reference!.Value));
-                if (follow.DefensiveCombat && _aiRecords!.RuntimeFormId(follow.Target) == 0x14)
-                    throw new NotSupportedException("Defensive Accompany of the player requires its player-hit assistance owner.");
+                follow = FalloutFollowContinuation.ReadResident(selected!).ResolveTarget(() => _aiWorld!.GetLinkedRef(Appearance.Reference!.Value),
+                kind => _aiWorld!.PackagePlace(Appearance.Reference!.Value, 4, kind));
             }
-            else if (source.Procedure == 3) eat = FalloutEatPackage.Read(selected!, creature: true);
-            else if (source.Procedure == 6) travel = FalloutTravelPackage.Read(selected!);
+            else if (source.Procedure == 3 && FalloutEatPackage.CreatureEats(selected!)) eat = FalloutEatPackage.Read(selected!, creature: true);
+            else if (FalloutTravelPackage.Carries(source.Procedure, creature: true)) travel = FalloutTravelPackage.Read(selected!);
             else if (source.Procedure == 14) guard = FalloutGuardPackage.Read(selected!);
-            else if (source.Procedure == 12)
+            else if (source.Sandboxes)
             {
                 sandbox = FalloutSandboxPackage.Read(selected!);
             }
@@ -351,33 +392,49 @@ internal sealed partial class RuntimeNativeCreature
             {
                 dialogue = FalloutDialoguePackage.Read(selected!);
                 if (source.LocationType is not null || selected!.ReadSubrecords().Any(field => field.Signature == "PLD2"))
-                    throw new NotSupportedException("Creature dialogue start/end location is unbound.");
+                    FalloutPackageParts.Report(source.Form, "where a creature waits or is met to talk");
             }
             else throw new NotSupportedException($"Creature package {source.Form} procedure {source.Procedure} is unbound.");
         }
-        if (follow is not null)
-        {
-            NativeActorFollowTarget.ValidateReference(_aiRecords!, follow.Target);
-            if (follow.Target == Appearance.Reference!.Value)
-                throw new NotSupportedException("Self-target follower needs its native termination policy.");
-        }
+        if (follow?.Target == Appearance.Reference!.Value) follow = null;
+        if (follow is not null) NativeActorFollowTarget.ValidateReference(_aiRecords!, follow.Target);
+        else if (source?.Procedure is 1 or 7) FalloutPackageParts.Report(source.Form, "following somebody who is not there");
         var restoredDialogue = assignedMotion && dialogue?.Type == 1 && retained is { DialogueCompleted: true } motion && motion.Package == source!.Form;
         if (findFood is not null) BeginFindFood(selected!, findFood, restoreFindFood);
-        else { _findFoodPackage = null; _findFoodProgress = null; }
+        else
+        {
+            _findFoodPackage = null;
+            _findFoodProgress = null;
+        }
         if (eat is not null) BeginCreatureEat(selected!, eat, restoreEat);
-        else { _creatureEatPackage = null; _creatureEatProgress = null; _creatureEatRetiring = false; }
+        else
+        {
+            _creatureEatPackage = null;
+            _creatureEatProgress = null;
+            _creatureEatRetiring = false;
+        }
         if (travel is not null) BeginTravel(selected!, restoreTravel);
-        else { _travelPackage = null; _travelProgress = null; _travelDestination = null; }
+        else
+        {
+            _travelPackage = null;
+            _travelProgress = null;
+            _travelDestination = null;
+        }
         if (guard is not null)
         {
             var progress = restoreGuard ? retained!.Guard! : guard.Start(_aiRecords!, _aiWorld!, Appearance.Reference!.Value);
             guard.Validate(_aiRecords!, _aiWorld!, Appearance.Reference!.Value, progress);
             if (progress.Cell != _aiWorld!.Placement(Appearance.Reference!.Value).Cell)
                 throw new NotSupportedException("Guard requires its other-cell route owner.");
-            _guardPackage = guard; _guardProgress = progress;
+            _guardPackage = guard;
+            _guardProgress = progress;
             _aiState!.ProcedureCaptureBlocker = restoreGuard ? null : "Guard approach has no first native motion observation.";
         }
-        else { _guardPackage = null; _guardProgress = null; }
+        else
+        {
+            _guardPackage = null;
+            _guardProgress = null;
+        }
         _sandboxPackage = sandbox;
         _sandboxWander = sandbox is not null && restoreSandbox ? retained!.Wander : null;
         if (sandbox?.LocationType == 2)
@@ -394,20 +451,28 @@ internal sealed partial class RuntimeNativeCreature
         }
         if (_sandboxWander is not null) _aiWorld!.ValidatePackageWander(Appearance.Reference!.Value, _sandboxWander);
         if (patrol is not null) BeginPatrol(patrol, restorePatrol);
-        else { _patrol = null; _patrolProgress = null; _patrolDestination = null; }
+        else
+        {
+            _patrol = null;
+            _patrolProgress = null;
+            _patrolDestination = null;
+        }
         _incomingResidentProcedure = null;
         _initialPackageSelected = true;
         if (restoreTravel || restoreGuard || restoreAccompany || restoreFollow || restorePatrol || restoreSandbox || restoreEat || restoreFindFood || restoredDialogue)
             _packageEvents!.Restore(source!, restoreFollow ? _aiState!.PackageAssignment!.Done :
                 restorePatrol ? _aiState!.PackageAssignment?.Done == true :
                 restoreFindFood ? _findFoodProgress!.Phase == FalloutFindFoodPhase.Done :
-                restoreGuard || restoreAccompany || restoreSandbox || restoreEat ? false : restoreTravel ? _travelProgress!.Complete : true);
+                restoreGuard || restoreAccompany || restoreSandbox || restoreEat ? false : restoreTravel ? _travelProgress!.Complete && (_travelPackage!.EndsOnArrival || _aiState!.PackageAssignment!.Done) : true);
         else _packageEvents!.Change(source);
-        if (_followPackage is { } retiringFollow) Combat!.RetireFollowCombatPolicy(retiringFollow.Form);
         ClearFollowCaptureBlocker();
         _actorPackagePortal?.Retire();
-        _aiPackage = selected; _followPackage = follow; _dialoguePackage = dialogue; _dialogueRequested = restoredDialogue;
-        _actorPackagePortal = null; _accompanyPlaybackWait = null;
+        _aiPackage = selected;
+        _followPackage = follow;
+        _dialoguePackage = dialogue;
+        _dialogueRequested = restoredDialogue;
+        _actorPackagePortal = null;
+        _accompanyPlaybackWait = null;
         if (travel is null && guard is null && patrol is null)
             _aiState!.ProcedureCaptureBlocker = dialogue is not null && !restoredDialogue ? DialogueCaptureBlocker : null;
         if (eat is not null && !restoreEat) _aiState!.ProcedureCaptureBlocker = CreatureEatCaptureBlocker;
@@ -458,17 +523,30 @@ internal sealed partial class RuntimeNativeCreature
         return node;
     }
 
+    private double _unhurried;
+
     public override void _PhysicsProcess(double delta)
     {
+        if (!NativeActorPace.Due(this, Combat, ref _unhurried, ref delta)) return;
         using var frameWork = OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Measure(OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Owner.CreaturePackages);
         Combat?.StopPackageMotion();
         _waitingForTarget = null;
-        if (ScriptIdleActive && !AmbientIdleActive && !EatIdleActive) { ObserveScriptIdleInterruption(); return; }
+        if (_markerTarget is not null && Combat?.Dead == true) ReleaseCreatureMarker();
+        if (ScriptIdleActive && !AmbientIdleActive && !EatIdleActive && !MarkerIdleActive)
+        {
+            if (_patrolProgress is { Arrived: true }) _patrolIdleSeconds += delta;
+            ObserveScriptIdleInterruption();
+            return;
+        }
         if (SandboxMotionError is not null) return;
         if (SandboxAdmissionError is not null || HasDetachedSandboxAdmission || HasDetachedPendingSandboxStart) return;
-        if (_aiRecords is null || Combat is null || Combat.OwnsPose && (Combat.FollowCombatError is null || !_evaluateRequested) ||
+        if (_aiRecords is null || Combat is null || Combat.OwnsPose ||
             !Combat.PackageMovementReady || _conversationTarget is not null) return;
-        if (_aiState?.ScriptError is { } scriptError) { _aiError = scriptError; return; }
+        if (_aiState?.ScriptError is { } scriptError)
+        {
+            _aiError = scriptError;
+            return;
+        }
         var selecting = false;
         try
         {
@@ -482,23 +560,25 @@ internal sealed partial class RuntimeNativeCreature
                 _patrol is not null && _patrolProgress?.Complete != true && !_evaluateRequested;
             if (!_packageSelectionAttempted || !PackageEndIdlePending && !(_travelPackage?.MustReach == true && _travelProgress?.Complete == false) &&
                 !patrolHolding &&
-                (_evaluateRequested || _packageClock <= 0 || scheduleTime != _aiScheduleTime || _aiQuestRevision != _aiQuests!.ProgressRevision))
+                (_evaluateRequested || _packageClock <= 0 || _aiWorld!.ScriptPackageDone(Appearance.Reference!.Value, _packageEvents?.Active?.Form, _packageEvents?.Done == true) || scheduleTime != _aiScheduleTime || _aiQuestRevision != _aiQuests!.ProgressRevision))
             {
                 var forced = _evaluateRequested;
-                _evaluateRequested = false; _packageClock = 10;
+                _evaluateRequested = false;
+                _packageClock = 10;
                 _aiScheduleTime = scheduleTime;
                 _aiQuestRevision = _aiQuests!.ProgressRevision;
                 // A failed first selection still used this evaluation window.
                 // Keep cold continuation separate: it is consumed only after
                 // a successful selection. Explicit requests and changed inputs
                 // may retry immediately; an unchanged failure waits for polling.
-                _packageSelectionAttempted = true; ++_packageSelectionAttempts;
+                _packageSelectionAttempted = true;
+                ++_packageSelectionAttempts;
                 selecting = true;
                 using (OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Measure(OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Owner.CreaturePackageSelection))
                     SelectPackage(forced);
                 selecting = false;
             }
-            if (_aiError is not null || _evaluateRequested || Combat.OwnsPose || Combat.FollowCombatError is not null) return;
+            if (_aiError is not null || _evaluateRequested || Combat.OwnsPose) return;
             if (_findFoodPackage is not null) AdvanceFindFood(delta);
             else if (_creatureEatPackage is not null) AdvanceCreatureEat(delta);
             else if (_travelPackage is not null)
@@ -509,7 +589,7 @@ internal sealed partial class RuntimeNativeCreature
             else if (_sandboxPackage is { } sandbox)
             {
                 using var scope = OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Measure(OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Owner.CreatureSandbox);
-                _sandboxWander = Combat.AdvanceSandboxWander(_aiPackage!, sandbox, _sandboxWander, delta);
+                _sandboxWander = Combat.AdvanceSandboxWander(_aiPackage!, sandbox, _sandboxWander, delta, this);
                 if (_aiState!.ProcedureCaptureBlocker != FalloutActorPendingSandboxStart.CaptureBlocker)
                     _aiState.PendingSandboxStart = null;
             }
@@ -522,23 +602,52 @@ internal sealed partial class RuntimeNativeCreature
                 _guardProgress = Combat.AdvanceGuard(_aiPackage!, guard, _guardProgress!, delta);
             else if (_followPackage is { } follow)
             {
-                if (!_aiWorld!.IsEnabled(follow.Target)) { RefuseFollowWait("waiting-for-enabled-target"); return; }
+                if (_aiWorld!.ToldToWait(Appearance.Reference!.Value, follow.Form))
+                {
+                    Combat.StopPackageMotion();
+                    return;
+                }
+                if (!_aiWorld.IsEnabled(follow.Target))
+                {
+                    RefuseFollowWait("waiting-for-enabled-target");
+                    return;
+                }
                 if (follow.Target == _aiRecords.RuntimeFormKey(0x14) && Combat.PackagePlayerCell is null)
-                { RefuseFollowWait("waiting-for-player-cell-owner"); return; }
-                if (AdvanceAccompanyPortal(follow, delta)) { ClearFollowCaptureBlocker(); return; }
+                {
+                    RefuseFollowWait("waiting-for-player-cell-owner");
+                    return;
+                }
+                if (AdvanceAccompanyPortal(follow, delta))
+                {
+                    ClearFollowCaptureBlocker();
+                    return;
+                }
                 var target = NativeActorFollowTarget.Node(_aiRecords!, _aiWorld!, Combat, follow.Target, ResolvePackageTarget);
-                var plan = target is null ? NativeActorFollowTarget.RetainedPlan(_aiWorld!, follow, Skeleton.UnitsToMetres) :
+                var plan = target is null ? NativeActorFollowTarget.RetainedPlan(_aiWorld!, follow, this, Skeleton.UnitsToMetres) :
                     NativeActorFollowTarget.Plan(follow, GlobalPosition, target, Skeleton.UnitsToMetres);
-                if (target is null && plan is null) { RefuseFollowWait("waiting-for-qualified-target-process"); return; }
-                if (plan is not { } movement) { RefuseFollowWait("waiting-for-leader-destination"); return; }
-                Combat.AdvancePackageMotion(_aiPackage!, movement.Destination, movement.Distance, movement.Running,
-                    delta, requireArrivalHeight: true);
+                if (target is null && plan is null)
+                {
+                    RefuseFollowWait("waiting-for-qualified-target-process");
+                    return;
+                }
+                if (plan is not { } wanted)
+                {
+                    RefuseFollowWait("waiting-for-leader-destination");
+                    return;
+                }
+                var movement = NativeActorFollowTarget.Next(_followGap, GlobalPosition, wanted, follow, Skeleton.UnitsToMetres, delta);
+                Combat.AdvancePackageMotion(_aiPackage!, movement.Destination, movement.Distance,
+                    movement.Running, delta, requireArrivalHeight: true, sneaking: StealthyWithPlayer);
                 ClearFollowCaptureBlocker();
             }
             else if (_dialoguePackage is { } dialogue && !_dialogueRequested)
             {
                 var targetNode = TargetNode(dialogue.Target);
-                if (targetNode is null) { _waitingForTarget = dialogue.Target; return; }
+                if (targetNode is null)
+                {
+                    _waitingForTarget = dialogue.Target;
+                    return;
+                }
                 var target = targetNode.GlobalPosition;
                 var distance = dialogue.ActivationDistance * Skeleton.UnitsToMetres;
                 Combat.AdvancePackageMotion(_aiPackage!, target, distance, dialogue.Running, delta, dialogue.WeaponDrawn, requireArrivalHeight: true);
@@ -550,7 +659,8 @@ internal sealed partial class RuntimeNativeCreature
                         {
                             if (!IsInstanceValid(this) || !IsInsideTree() || !ReferenceEquals(_dialoguePackage, dialogue)) return;
                             if (dialogue.Type == 1) Combat.CompleteDialoguePackage();
-                            _packageEvents!.Complete(); _evaluateRequested = true;
+                            _packageEvents!.Complete();
+                            _evaluateRequested = true;
                             if (ReferenceEquals(_dialoguePackage, dialogue) && _packageEvents.Done &&
                                 _aiState!.ProcedureCaptureBlocker == DialogueCaptureBlocker)
                                 _aiState.ProcedureCaptureBlocker = null;

@@ -69,27 +69,51 @@ public partial class NativeNifInstanceAudit
             Data: templateBytes.AsSpan(block.Offset, block.Size).ToArray())).ToList();
         byte[] Node(params int[] children) => Bytes(w =>
         {
-            w.Write(0); w.Write(0); w.Write(-1); w.Write(14U);
+            w.Write(0);
+            w.Write(0);
+            w.Write(-1);
+            w.Write(14U);
             foreach (var value in new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1 }) w.Write(value);
-            w.Write(0); w.Write(-1); w.Write(children.Length);
+            w.Write(0);
+            w.Write(-1);
+            w.Write(children.Length);
             foreach (var child in children) w.Write(child);
             w.Write(0);
         });
         blocks[0] = ("NiNode", Node(6, 7, extraChild));
         blocks.Add(("NiNode", particles ? Node(8, 10, 1) : Node(8, -1, 1)));
         for (var i = 0; i < 3; i++) blocks.Add(("NiTriShape", blocks[1].Data.ToArray()));
-        if (particles) blocks.Add(("NiParticleSystem", Bytes(w => { w.Write(blocks[1].Data); w.Write(false); w.Write(0); })));
+        if (particles) blocks.Add(("NiParticleSystem", Bytes(w =>
+        {
+            w.Write(blocks[1].Data);
+            w.Write(false);
+            w.Write(0);
+        })));
         return Bytes(w =>
         {
-            w.Write("Gamebryo File Format, Version 20.2.0.7\n"u8); w.Write(FalloutNifFile.Version);
-            w.Write((byte)1); w.Write(FalloutNifFile.UserVersion); w.Write(blocks.Count); w.Write(34U);
-            w.Write(new byte[] { 1, 0, 1, 0, 1, 0 }); w.Write((ushort)blocks.Count);
-            foreach (var block in blocks) { w.Write(block.Type.Length); w.Write(Encoding.ASCII.GetBytes(block.Type)); }
+            w.Write("Gamebryo File Format, Version 20.2.0.7\n"u8);
+            w.Write(FalloutNifFile.Version);
+            w.Write((byte)1);
+            w.Write(FalloutNifFile.UserVersion);
+            w.Write(blocks.Count);
+            w.Write(34U);
+            w.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
+            w.Write((ushort)blocks.Count);
+            foreach (var block in blocks)
+            {
+                w.Write(block.Type.Length);
+                w.Write(Encoding.ASCII.GetBytes(block.Type));
+            }
             for (var i = 0; i < blocks.Count; i++) w.Write((ushort)i);
             foreach (var block in blocks) w.Write(block.Data.Length);
-            w.Write(1); w.Write(7); w.Write(7); w.Write("surface"u8); w.Write(0);
+            w.Write(1);
+            w.Write(7);
+            w.Write(7);
+            w.Write("surface"u8);
+            w.Write(0);
             foreach (var block in blocks) w.Write(block.Data);
-            w.Write(1); w.Write(0);
+            w.Write(1);
+            w.Write(0);
         });
     }
 }

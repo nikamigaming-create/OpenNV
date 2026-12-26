@@ -30,7 +30,9 @@ internal sealed record FalloutPipBoyLight(FalloutFormKey Spell, FalloutFormKey E
         FalloutPlacedLightResolver.RequireStaticPoint(definition, light.FormKey);
         var magnitude = BinaryPrimitives.ReadUInt32LittleEndian(effectData);
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        hash.AppendData(spell.ReadData()); hash.AppendData(effect.ReadData()); hash.AppendData(light.ReadData());
+        hash.AppendData(spell.ReadData());
+        hash.AppendData(effect.ReadData());
+        hash.AppendData(light.ReadData());
         return new(spell.FormKey, effect.FormKey, light.FormKey, Convert.ToHexString(hash.GetHashAndReset()), magnitude, definition);
     }
 

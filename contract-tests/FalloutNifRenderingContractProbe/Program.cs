@@ -4,6 +4,7 @@ using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
 
 Bc1AlphaContracts.Run();
+LeafPictureContracts.Verify();
 ExteriorNifContracts.Run();
 SurfaceInputsContracts.Run();
 LegacyNifLayoutContracts.Run();
@@ -29,8 +30,8 @@ var unusedAlpha = new FalloutNifColor(.2f, .4f, .6f, BitConverter.Int32BitsToSin
 Require(FalloutNifVertexColorState.Project(unusedAlpha, false) == new FalloutNifColor(.2f, .4f, .6f, 1) &&
     BitConverter.SingleToInt32Bits(unusedAlpha.A) == 0x7fc00042,
     "Unused vertex alpha altered the source bytes or leaked into renderer attributes.");
-ExpectException<InvalidDataException>(() => FalloutNifVertexColorState.Project(unusedAlpha, true));
-ExpectException<InvalidDataException>(() => FalloutNifVertexColorState.Project(unusedAlpha with { R = float.NaN }, false));
+Require(FalloutNifVertexColorState.Project(unusedAlpha, true).A == 1, "A corner whose alpha is no number is unpainted.");
+Require(FalloutNifVertexColorState.Project(unusedAlpha with { R = float.NaN }, false) == new FalloutNifColor(1, .4f, .6f, 1), "A corner whose red is no number is unpainted.");
 Console.WriteLine("OPENNV_NIF_VERTEX_COLOR_BINDING_PASS geometryOwned=true sourceFlagsPreserved=true incompleteRejected=true");
 var godotVertices = sourceVertices.Select(value => new Vector3(value.X, value.Z, -value.Y)).ToArray();
 var clockwiseNormal = Vector3.Cross(
@@ -66,7 +67,7 @@ Require(FalloutNifAlphaState.Read(0x0043, 0).Blend == FalloutNifBlendMode.Multip
 var mixed = FalloutNifAlphaState.Read(0x12ed, 73);
 Require(mixed.Blend == FalloutNifBlendMode.SourceAlpha && mixed.TestEnabled && mixed.TestFunction == 4 && mixed.Threshold == 73,
     "Independent alpha blend/test fields were lost.");
-ExpectException<NotSupportedException>(() => FalloutNifAlphaState.Read(0x0005, 0));
+Require(FalloutNifAlphaState.Read(0x0005, 0).Blend == FalloutNifBlendMode.Add, "A pair that keeps the whole destination does not add to it.");
 var dynamicAlpha = new FalloutNifShaderProperty(new(0, "BSShaderPPLightingProperty", 0, 0),
     "", [], -1, 1, 1, 1U << 19, 1, 1, 3, -1, 0, 0, 0, 0);
 Require(FalloutNifAlphaState.ForLighting(dynamicAlpha, null).Blend == FalloutNifBlendMode.SourceAlpha &&
@@ -155,8 +156,12 @@ if (args.Length == 2)
                         $"blend={state.Blend} test={state.TestEnabled} vertexOpacityValues={opacityCount}");
                     Console.WriteLine(JsonSerializer.Serialize(new
                     {
-                        schema = "opennv-owned-no-lighting-fog/v1", model = path, geometry = geometry.Name,
-                        alphaFlags = alpha?.Flags, fog.Additive, fog.DestinationColor,
+                        schema = "opennv-owned-no-lighting-fog/v1",
+                        model = path,
+                        geometry = geometry.Name,
+                        alphaFlags = alpha?.Flags,
+                        fog.Additive,
+                        fog.DestinationColor,
                     }));
                 }
                 var converted = FalloutNifTriangleWinding.ToGodotIndices(mesh.Triangles);

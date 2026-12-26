@@ -17,12 +17,7 @@ internal sealed partial class RuntimeNativeCreature
         Sitting = PackageSitting,
         Native = (subject, condition) => subject == Appearance.Reference ? EvaluateNativeCondition(condition) :
             (_aiWorld ?? throw new NotSupportedException("Creature has no other-subject process owner.")).QueryNativeCondition(subject, condition),
-        PlayerPlacement = () =>
-        {
-            if (Combat?.PackagePlayer is not { } player || Combat.PackagePlayerCell is not { } cell) return null;
-            var position = player.GlobalPosition / Skeleton.UnitsToMetres;
-            return new FalloutReferencePlacement(cell, [position.X, -position.Z, position.Y], [0, 0, 0]);
-        },
+        PlayerPlacement = () => Combat?.PackagePlayerPlacement(),
         UnitsToMetres = () => Skeleton.UnitsToMetres,
     };
 }

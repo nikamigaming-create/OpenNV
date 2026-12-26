@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.World.Actors;
@@ -36,6 +37,8 @@ internal sealed partial class RuntimeNativeProjectileFlight : Node3D
     private int _transparentLayerUnresolvedContacts;
     private bool _active;
     private string _status = "prepared";
+
+    public override void _EnterTree() => AddToGroup(RuntimeNativePlayer.AimableGroup);
 
     internal Action<RuntimeNativeProjectileContact>? OnContact { get; set; }
     internal Action<RuntimeNativeProjectileFlight>? OnFinished { get; set; }
@@ -105,10 +108,31 @@ internal sealed partial class RuntimeNativeProjectileFlight : Node3D
         AddChild(model);
     }
 
+    internal Vector3 Velocity => _velocity;
+    internal FalloutFormKey Source => _source.Form;
+    /// <summary>Whether it flies or lies there and has yet to go off.</summary>
+    internal bool CanBeSetOff => _active && !IsFinished && _source.Type == 2 && _source.ExplosionSource is not null;
+    internal void SetOff()
+    {
+        if (CanBeSetOff) Detonate();
+    }
     internal Action<Vector3>? OnDetonate { get; set; }
+    /// <summary>Whether it is where it was meant to go off.</summary>
+    internal Func<Vector3, bool>? Arrived { get; set; }
+
+    private static readonly StringName LiveCharges = "OpenNVLiveCharges";
+
+    /// <summary>Where everything thrown lies or flies that has yet to go off.</summary>
+    internal static IEnumerable<Vector3> AboutToExplode(SceneTree tree)
+    {
+        var nodes = tree.GetNodesInGroup(LiveCharges);
+        using var lifetime = (Godot.Collections.Array)nodes;
+        return [.. nodes.OfType<RuntimeNativeProjectileFlight>().Where(flight => !flight.IsFinished && !flight.IsQueuedForDeletion()).Select(flight => flight.GlobalPosition)];
+    }
 
     internal void Start()
     {
+        if (Timed) AddToGroup(LiveCharges);
         if (!IsInsideTree() || _active || IsFinished) throw new InvalidOperationException("Projectile flight is not ready to start.");
         if (_source.ExplosionSource is not null && OnDetonate is null)
             throw new InvalidOperationException("Explosive projectile has no runtime detonation owner.");
@@ -132,9 +156,17 @@ internal sealed partial class RuntimeNativeProjectileFlight : Node3D
         var seconds = (float)(Timed ? Math.Min(delta, Math.Max(0, _source.ExplosionAltTriggerTimer - _elapsed)) : delta);
         _elapsed += seconds;
         if (Timed && _elapsed >= _source.ExplosionAltTriggerTimer && (seconds <= 0 || _resting))
-        { Detonate(); return; }
+        {
+            Detonate();
+            return;
+        }
         if (_resting) return;
         AdvanceFlight(seconds);
+        if (!IsFinished && Arrived?.Invoke(GlobalPosition) == true)
+        {
+            Detonate();
+            return;
+        }
         if (!IsFinished && Timed && _elapsed >= _source.ExplosionAltTriggerTimer) Detonate();
     }
 
@@ -170,7 +202,7 @@ internal sealed partial class RuntimeNativeProjectileFlight : Node3D
             return;
         }
 
-        using var query = PhysicsRayQueryParameters3D.Create(start, destination, _collisionMask, _exclusions);
+        using var query = NativeRays.Between(start, destination, _collisionMask, _exclusions);
         query.CollideWithAreas = true;
         using var collision = GetWorld3D().DirectSpaceState.IntersectRay(query);
         if (collision.Count != 0)
@@ -296,7 +328,11 @@ internal sealed partial class RuntimeNativeProjectileFlight : Node3D
             {
                 GlobalPosition = point;
                 OrientTo(direction);
-                if (Timed) { NotifyContact(contact); StopOrFinish("hit"); }
+                if (Timed)
+                {
+                    NotifyContact(contact);
+                    StopOrFinish("hit");
+                }
                 else Finish("hit", contact);
             }
             return;
@@ -311,8 +347,14 @@ internal sealed partial class RuntimeNativeProjectileFlight : Node3D
 
     private void StopOrFinish(string reason)
     {
-        if (!Timed) { Finish(reason); return; }
-        _resting = true; _velocity = Vector3.Zero; _status = "resting";
+        if (!Timed)
+        {
+            Finish(reason);
+            return;
+        }
+        _resting = true;
+        _velocity = Vector3.Zero;
+        _status = "resting";
     }
 
     private void Detonate()

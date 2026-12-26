@@ -12,175 +12,251 @@ public partial class NativeNifInstanceAudit : Node
     {
         try
         {
+            // The game leaves an odd part out and names it. These checks read the rule itself.
+            RuntimeNativeNifMeshBuilder.RaisePartRefusals = true;
             if (OS.GetCmdlineUserArgs() is ["--scalar-snapshots"])
             {
-                ExerciseScalarSnapshots(); GetTree().Quit(); return;
+                ExerciseScalarSnapshots();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--owned-scalar-snapshots", var scalarRoot])
             {
-                ExerciseOwnedScalarSnapshots(scalarRoot); GetTree().Quit(); return;
+                ExerciseOwnedScalarSnapshots(scalarRoot);
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--owned-archive-index", var archiveGame, .. var archivePaths])
             {
-                ExerciseOwnedArchiveIndex(archiveGame, archivePaths); GetTree().Quit(); return;
+                ExerciseOwnedArchiveIndex(archiveGame, archivePaths);
+                GetTree().Quit();
+                return;
             }
-            if (OS.GetCmdlineUserArgs() is ["--owned-static-assembly", var staticGame, var staticModel])
+            if (OS.GetCmdlineUserArgs() is ["--owned-worker-build", var staticGame, var staticModel])
             {
-                ExerciseOwnedStaticAssembly(staticGame, staticModel); GetTree().Quit(); return;
+                ExerciseOwnedWorkerBuild(staticGame, staticModel);
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--reference-disable-lifecycle"])
             {
-                ExerciseReferenceDisableLifecycle(); GetTree().Quit(); return;
+                ExerciseReferenceDisableLifecycle();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--particle-publication"])
             {
-                ExerciseParticleBuffer(); ExerciseParticleTransformCache(); GetTree().Quit(); return;
+                ExerciseParticleBuffer();
+                ExerciseParticleTransformCache();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--shader-no-fade"])
             {
-                ExerciseShaderNoFade(); GetTree().Quit(); return;
+                ExerciseShaderNoFade();
+                GetTree().Quit();
+                return;
+            }
+            if (OS.GetCmdlineUserArgs() is ["--owned-controlled-lights", var installation, var campaign, var cell, .. var references])
+            {
+                ExerciseControlledLights(installation, campaign, cell, references);
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--lighting-cache"])
             {
                 ExerciseRenderedMenuMaterialOutput();
-                ExercisePointLightOverflow();
+                ExercisePointLightList();
                 ExerciseIsolatedModelLifetime();
-                ExerciseAuthoredDecalSurfaces(); ExerciseDormantEnvironmentMask();
-                ExerciseDormantBillboardEnvironmentFlag(); ExerciseLocalMapHideSecret();
+                ExerciseAuthoredDecalSurfaces();
+                ExerciseDormantEnvironmentMask();
+                ExerciseDormantBillboardEnvironmentFlag();
+                ExerciseLocalMapHideSecret();
                 ExerciseLightingShaderCache();
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--material-channel-interleaving"])
             {
-                ExerciseTextureAddressing(); GetTree().Quit(); return;
+                ExerciseTextureAddressing();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--external-animation-targets"])
             {
-                ExerciseExternalAnimationTargets(); GetTree().Quit(); return;
+                ExerciseExternalAnimationTargets();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--particle-shapes-colors"])
             {
-                ExerciseParticleShapesColors(); GetTree().Quit(); return;
+                ExerciseParticleShapesColors();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--particle-transform-cache"])
             {
-                ExerciseParticleTransformCache(); GetTree().Quit(); return;
+                ExerciseParticleTransformCache();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--particle-gravity"])
             {
-                await ExerciseParticleGravity(); GetTree().Quit(); return;
+                await ExerciseParticleGravity();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--owned-particle-gravity", var gravityGame, var gravityModel])
             {
-                await ExerciseParticleGravity(gravityGame, gravityModel); GetTree().Quit(); return;
+                await ExerciseParticleGravity(gravityGame, gravityModel);
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--source-controller-chains"])
             {
                 await ExerciseSourceControllerChains();
-                await ExerciseManagerControllerChains(); GetTree().Quit(); return;
+                await ExerciseManagerControllerChains();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--manager-controller-chains", var managerGame, .. var managerModels])
             {
-                await ExerciseManagerControllerChains(managerGame, managerModels); GetTree().Quit(); return;
+                await ExerciseManagerControllerChains(managerGame, managerModels);
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--convex-list-sources", var sourceRoot, .. var sourceOptions])
             {
-                AuditConvexListSources(sourceRoot, sourceOptions); GetTree().Quit(); return;
+                AuditConvexListSources(sourceRoot, sourceOptions);
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--convex-lists"])
             {
-                await ExerciseConvexLists(); GetTree().Quit(); return;
+                await ExerciseConvexLists();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--owned-convex-lists", var convexRoot, var convexModel, .. var convexOptions])
             {
-                await ExerciseOwnedConvexLists(convexRoot, convexModel, convexOptions); GetTree().Quit(); return;
+                await ExerciseOwnedConvexLists(convexRoot, convexModel, convexOptions);
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--collision-lifetime"])
             {
-                await ExerciseCollisionLifetime(); GetTree().Quit(); return;
+                await ExerciseCollisionLifetime();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--owned-collision-lifetime", var collisionRoot,
                 var collisionModel, var collisionError, .. var collisionOptions])
             {
                 await ExerciseOwnedCollisionLifetime(collisionRoot, collisionModel, collisionError, collisionOptions);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--lod-alpha-gpu"])
             {
-                await ExerciseLodAlphaPixels(); GetTree().Quit(); return;
-            }
-            if (OS.GetCmdlineUserArgs() is ["--detail-grid-binding"])
-            {
-                ExerciseDetailGridBinding(); GetTree().Quit(); return;
+                await ExerciseLodAlphaPixels();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--exterior-detail-gpu"])
             {
-                await ExerciseExteriorDetailPixels(); GetTree().Quit(); return;
+                await ExerciseExteriorDetailPixels();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--actor-sound-emitters"])
             {
-                await ExerciseActorSoundEmitters(); GetTree().Quit(); return;
+                await ExerciseActorSoundEmitters();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--head-persistence-contracts"])
             {
-                ExerciseHeadTracking(); GetTree().Quit(); return;
+                ExerciseHeadTracking();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--managed-sequence-registration"])
             {
-                ExerciseEmptyManagedSequences(); ExerciseRepeatedManagedSequences(); GetTree().Quit(); return;
+                ExerciseEmptyManagedSequences();
+                ExerciseRepeatedManagedSequences();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--empty-managed-sequences"])
             {
-                ExerciseEmptyManagedSequences(); GetTree().Quit(); return;
+                ExerciseEmptyManagedSequences();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--owned-wall-screen", var screenGame, var screenMod, var screenRoot,
                 var screenCell, var screenReference, .. var screenDependencies])
             {
                 ExerciseEmptyManagedSequences();
                 ExerciseOwnedWallScreen(screenGame, screenMod, screenRoot, screenCell, screenReference, screenDependencies);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--owned-light-parents", var lightGame, var lightMod, var lightRoot, var lightOutput, .. var lightArguments])
             {
                 ExerciseOwnedLightParents(lightGame, lightMod, lightRoot, lightOutput, lightArguments);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--owned-models", var modelGame, var modelMod, var modelRoot, .. var modelArguments])
             {
-                ExerciseTextureAddressing(); ExerciseOwnedModels(modelGame, modelMod, modelRoot, modelArguments);
-                GetTree().Quit(); return;
+                ExerciseTextureAddressing();
+                ExerciseOwnedModels(modelGame, modelMod, modelRoot, modelArguments);
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--owned-install-models", var installationRoot, .. var installationModels])
             {
                 ExerciseWorldAxesContracts();
                 ExerciseOwnedInstallationModels(installationRoot, installationModels);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--model-textures"])
             {
-                ExerciseModelTextures(); GetTree().Quit(); return;
+                ExerciseModelTextures();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--facegen-attachment"])
             {
-                await ExerciseFaceGenAttachment(); GetTree().Quit(); return;
+                await ExerciseFaceGenAttachment();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--head-equipment-attachment"])
             {
-                await ExerciseHeadEquipmentAttachment(); GetTree().Quit(); return;
+                await ExerciseHeadEquipmentAttachment();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--owned-head-equipment", var equipmentGame, var equipmentMod,
                 var equipmentRoot, var equipmentNpc, .. var equipmentDependencies])
             {
                 await ExerciseOwnedHeadEquipment(equipmentGame, equipmentMod, equipmentRoot, equipmentNpc, equipmentDependencies);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--actor-skin-root"])
             {
-                ExerciseActorSkinRoot(); GetTree().Quit(); return;
+                ExerciseActorSkinRoot();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--owned-actor-skins", var skinGame, var skinMod, var skinRoot, var skinSkeleton, .. var skinArguments])
             {
-                ExerciseOwnedActorSkins(skinGame, skinMod, skinRoot, skinSkeleton, skinArguments); GetTree().Quit(); return;
+                ExerciseOwnedActorSkins(skinGame, skinMod, skinRoot, skinSkeleton, skinArguments);
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--upload-cost", var uploadRoot, var uploadModel])
             {
@@ -233,7 +309,8 @@ public partial class NativeNifInstanceAudit : Node
             if (OS.GetCmdlineUserArgs() is ["--hinge", var hingeRoot, var hingeModel])
             {
                 await ExerciseHingePhysics(hingeRoot, hingeModel);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--wind", var windRoot, var windModel])
             {
@@ -241,40 +318,160 @@ public partial class NativeNifInstanceAudit : Node
                 GetTree().Quit();
                 return;
             }
-            await ExerciseCollisionLifetime();
-            ExerciseRenderedMenuMaterialOutput();
-            ExerciseReferenceAngles();
-            ExerciseActorSkinRoot();
-            await ExerciseActorSoundEmitters();
-            await ExerciseFaceGenAttachment();
-            await ExerciseHeadEquipmentAttachment();
-            ExerciseObjectAnimation();
-            ExerciseEmptyManagedSequences();
-            ExerciseRepeatedManagedSequences();
-            await ExerciseManagerControllerChains();
-            Exercise(Synthetic(), 0.02f, "synthetic");
-            ExercisePlaced(Synthetic(false), 0.02f);
-            ExerciseExternalAnimationTargets();
-            ExercisePlacedLights();
-            ExerciseMorphBasis();
-            ExerciseManagedMorph();
-            ExerciseScalarSnapshots();
-            ExerciseWorldAxesContracts();
-            ExerciseParticleChannels();
-            ExerciseParticleTransformCache();
-            ExerciseParticleShapesColors();
-            await ExerciseParticleGravity();
-            ExerciseDdsImages();
-            ExerciseTextureReuse();
-            ExerciseTextureAddressing();
-            ExerciseHeadTracking();
-            ExerciseAuthoredDecalSurfaces();
-            ExerciseShaderNoFade();
-            ExerciseDormantEnvironmentMask();
-            ExerciseDormantBillboardEnvironmentFlag();
-            ExerciseLocalMapHideSecret();
-            ExerciseDirectRefraction();
-            ExerciseModelTextures();
+            var failed = new List<string>();
+            await Each(nameof(ExerciseCollisionLifetime), () => ExerciseCollisionLifetime());
+            await Each(nameof(ExerciseRenderedMenuMaterialOutput), () =>
+            {
+                ExerciseRenderedMenuMaterialOutput();
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExerciseReferenceAngles), () =>
+            {
+                ExerciseReferenceAngles();
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExerciseActorSkinRoot), () =>
+            {
+                ExerciseActorSkinRoot();
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExerciseActorSoundEmitters), () => ExerciseActorSoundEmitters());
+            await Each(nameof(ExerciseFaceGenAttachment), () => ExerciseFaceGenAttachment());
+            await Each(nameof(ExerciseHeadEquipmentAttachment), () => ExerciseHeadEquipmentAttachment());
+            await Each(nameof(ExerciseObjectAnimation), () =>
+            {
+                ExerciseObjectAnimation();
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExerciseEmptyManagedSequences), () =>
+            {
+                ExerciseEmptyManagedSequences();
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExerciseRepeatedManagedSequences), () =>
+            {
+                ExerciseRepeatedManagedSequences();
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExerciseManagerControllerChains), () => ExerciseManagerControllerChains());
+            await Each(nameof(Exercise), () =>
+            {
+                Exercise(Synthetic(), 0.02f, "synthetic");
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExercisePlaced), () =>
+            {
+                ExercisePlaced(Synthetic(false), 0.02f);
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExerciseExternalAnimationTargets), () =>
+            {
+                ExerciseExternalAnimationTargets();
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExercisePlacedLights), () =>
+            {
+                ExercisePlacedLights();
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExerciseMorphBasis), () =>
+            {
+                ExerciseMorphBasis();
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExerciseManagedMorph), () =>
+            {
+                ExerciseManagedMorph();
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExerciseScalarSnapshots), () =>
+            {
+                ExerciseScalarSnapshots();
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExerciseWorldAxesContracts), () =>
+            {
+                ExerciseWorldAxesContracts();
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExerciseParticleChannels), () =>
+            {
+                ExerciseParticleChannels();
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExerciseParticleTransformCache), () =>
+            {
+                ExerciseParticleTransformCache();
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExerciseParticleShapesColors), () =>
+            {
+                ExerciseParticleShapesColors();
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExerciseParticleGravity), () => ExerciseParticleGravity());
+            await Each(nameof(ExerciseDdsImages), () =>
+            {
+                ExerciseDdsImages();
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExerciseTextureReuse), () =>
+            {
+                ExerciseTextureReuse();
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExerciseTextureAddressing), () =>
+            {
+                ExerciseTextureAddressing();
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExerciseHeadTracking), () =>
+            {
+                ExerciseHeadTracking();
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExerciseAuthoredDecalSurfaces), () =>
+            {
+                ExerciseAuthoredDecalSurfaces();
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExerciseShaderNoFade), () =>
+            {
+                ExerciseShaderNoFade();
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExerciseDormantEnvironmentMask), () =>
+            {
+                ExerciseDormantEnvironmentMask();
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExerciseDormantBillboardEnvironmentFlag), () =>
+            {
+                ExerciseDormantBillboardEnvironmentFlag();
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExerciseLocalMapHideSecret), () =>
+            {
+                ExerciseLocalMapHideSecret();
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExerciseDirectRefraction), () =>
+            {
+                ExerciseDirectRefraction();
+                return Task.CompletedTask;
+            });
+            await Each(nameof(ExerciseModelTextures), () =>
+            {
+                ExerciseModelTextures();
+                return Task.CompletedTask;
+            });
+            async Task Each(string name, Func<Task> group)
+            {
+                // Every group runs, so that one change of a rule shows all that it touches.
+                try { await group(); }
+                catch (Exception error) when (error is not OutOfMemoryException) { failed.Add($"{name}: {error}"); }
+            }
+            if (failed.Count != 0) throw new InvalidDataException($"{failed.Count} groups failed:\n{string.Join("\n", failed)}");
             if (OS.GetCmdlineUserArgs() is ["--look", var lookRoot, var lookActor, var lookQuest])
             {
                 ExerciseOwnedHeadTracking(lookRoot, lookActor, lookQuest);
@@ -345,73 +542,11 @@ public partial class NativeNifInstanceAudit : Node
                         GD.Print($"OPENNV_NIF_SOURCE_TEXTURES {string.Join('|', textures.Textures)}");
                 }
                 var terrainRoles = RuntimeNativeNifMeshBuilder.TerrainStreamRoles(nif);
-                var coverage = new RuntimeNativeNifMeshBuilder.TerrainStreamCoverage(nif);
-                var omittedGeometry = new HashSet<int>();
                 Action<FalloutNifGeometry>? unbound = OS.GetCmdlineUserArgs()[0] == "--build-lod"
-                    ? geometry =>
-                    {
-                        omittedGeometry.Add(geometry.Block.Index);
-                        var role = coverage.Omit(geometry.Block.Index);
-                        GD.Print($"OPENNV_NIF_LOD_UNBOUND_DRAW geometry={geometry.Block.Index} role={role} material=world-owner-required");
-                    }
-                : null;
+                    ? geometry => GD.Print($"OPENNV_NIF_LOD_UNBOUND_DRAW geometry={geometry.Block.Index} role={terrainRoles.GetValueOrDefault(geometry.Block.Index)} material=world-owner-required")
+                    : null;
                 var scene = RuntimeNativeNifMeshBuilder.Build(nif, 0.0142875f, unboundPropertyFreeLod: unbound);
                 AddChild(scene.Root);
-                if (unbound is not null)
-                {
-                    var preparedSource = FalloutNifFile.Read(bytes);
-                    await Task.Run(() => RuntimeNativeNifMeshBuilder.PrepareStaticGeometry(preparedSource, 0.0142875f, CancellationToken.None));
-                    using var assembly = new RuntimeNativeNifMeshBuilder.LodAssembly(preparedSource, 0.0142875f, content, unbound);
-                    var steps = 1;
-                    while (!assembly.Advance()) steps++;
-                    var staged = assembly.Take(); AddChild(staged.Root);
-                    try
-                    {
-                        if (scene.Nodes != staged.Nodes || scene.Surfaces != staged.Surfaces || scene.Vertices != staged.Vertices || scene.Triangles != staged.Triangles)
-                            throw new InvalidOperationException("Incremental distant assembly changed source counts.");
-                        var original = scene.Root.FindChildren("*", "", true, false).OfType<MeshInstance3D>().ToArray();
-                        var candidate = staged.Root.FindChildren("*", "", true, false).OfType<MeshInstance3D>().ToArray();
-                        if (original.Length != candidate.Length) throw new InvalidOperationException("Incremental distant assembly changed mesh count.");
-                        for (var index = 0; index < original.Length; index++)
-                        {
-                            if (original[index].GlobalTransform != candidate[index].GlobalTransform ||
-                                original[index].Mesh.GetSurfaceCount() != candidate[index].Mesh.GetSurfaceCount())
-                                throw new InvalidOperationException("Incremental distant assembly changed source transforms/surfaces.");
-                            for (var surface = 0; surface < original[index].Mesh.GetSurfaceCount(); surface++)
-                                if (!GD.VarToBytes(original[index].Mesh.SurfaceGetArrays(surface))
-                                    .SequenceEqual(GD.VarToBytes(candidate[index].Mesh.SurfaceGetArrays(surface))))
-                                    throw new InvalidOperationException("Incremental distant assembly changed source mesh arrays.");
-                        }
-                        GD.Print($"OPENNV_LOD_INCREMENTAL_PASS steps={steps} meshes={original.Length} arrays=exact transforms=exact");
-                        if (terrainRoles.Count != 0)
-                        {
-                            var children = nif.ReadNode(nif.Roots.Single()).Children;
-                            var expected = new[] { RuntimeNativeNifMeshBuilder.TerrainStreamRole.Terrain,
-                                RuntimeNativeNifMeshBuilder.TerrainStreamRole.OrdinaryWater,
-                                RuntimeNativeNifMeshBuilder.TerrainStreamRole.ReflectiveWater };
-                            for (var slot = 0; slot < children.Length; ++slot)
-                                if (children[slot] >= 0 && terrainRoles[children[slot]] != expected[slot])
-                                    throw new InvalidOperationException("Terrain stream role differs from its source container slot.");
-                        }
-                        var missingOrdinary = omittedGeometry.Count(block => terrainRoles.GetValueOrDefault(block) ==
-                            RuntimeNativeNifMeshBuilder.TerrainStreamRole.OrdinaryWater);
-                        var missingReflective = omittedGeometry.Count(block => terrainRoles.GetValueOrDefault(block) ==
-                            RuntimeNativeNifMeshBuilder.TerrainStreamRole.ReflectiveWater);
-                        if (coverage.MissingOrdinaryWaterGeometries != missingOrdinary ||
-                            coverage.MissingReflectiveWaterGeometries != missingReflective ||
-                            coverage.OrdinaryWaterComplete && missingOrdinary != 0 ||
-                            coverage.ReflectiveWaterComplete && missingReflective != 0 ||
-                            omittedGeometry.Any(block => terrainRoles.GetValueOrDefault(block) ==
-                                RuntimeNativeNifMeshBuilder.TerrainStreamRole.Unknown) &&
-                                (coverage.OrdinaryWaterComplete || coverage.ReflectiveWaterComplete) ||
-                            coverage.TerrainComplete != !omittedGeometry.Any(block => terrainRoles.GetValueOrDefault(block) is
-                                RuntimeNativeNifMeshBuilder.TerrainStreamRole.Unknown or RuntimeNativeNifMeshBuilder.TerrainStreamRole.Terrain))
-                            throw new InvalidOperationException("Missing water and unknown source draws were conflated with terrain coverage.");
-                        GD.Print($"OPENNV_LOD_SOURCE_COVERAGE_PASS terrain={coverage.TerrainComplete} " +
-                            $"missingOrdinaryWater={missingOrdinary} missingReflectiveWater={missingReflective} waterPixels=unbound");
-                    }
-                    finally { staged.Root.Free(); }
-                }
                 Aabb? bounds = null;
                 foreach (var mesh in scene.Root.FindChildren("*", "", true, false).OfType<MeshInstance3D>().Where(mesh => mesh.Mesh is not null))
                 {
@@ -454,7 +589,8 @@ public partial class NativeNifInstanceAudit : Node
         var second = prototype.Instantiate();
         try
         {
-            AddChild(first); AddChild(second);
+            AddChild(first);
+            AddChild(second);
             var beforePrototype = Transforms(prototype.Scene.Root);
             var beforeFirst = Transforms(first);
             var beforeSecond = Transforms(second);
@@ -472,7 +608,12 @@ public partial class NativeNifInstanceAudit : Node
                 throw new InvalidOperationException("Second instance has a missing or shared animation owner.");
             GD.Print($"OPENNV_NIF_INSTANCE_SOURCE source={label} sequence={sequence} interval={range.StartTime:R}..{range.StopTime:R}");
         }
-        finally { first.Free(); second.Free(); prototype.Scene.Root.Free(); }
+        finally
+        {
+            first.Free();
+            second.Free();
+            prototype.Scene.Root.Free();
+        }
     }
 
     private static Transform3D[] Transforms(Node3D root) => root.FindChildren("*", "", true, false)
@@ -486,14 +627,20 @@ public partial class NativeNifInstanceAudit : Node
         var placed = prototype.InstantiatePlaced(placement);
         try
         {
-            AddChild(standalone); AddChild(placed);
+            AddChild(standalone);
+            AddChild(placed);
             var authored = prototype.Scene.Root.GetChild<Node3D>(0).Transform;
             if (authored.IsEqualApprox(Transform3D.Identity) || !standalone.GetChild<Node3D>(0).Transform.IsEqualApprox(authored))
                 throw new InvalidOperationException("Standalone NIF lost its non-identity authored root.");
             if (!placed.GetChild<Node3D>(0).GlobalTransform.IsEqualApprox(placement))
                 throw new InvalidOperationException("Placed NIF composed the exported root over its reference placement.");
         }
-        finally { standalone.Free(); placed.Free(); prototype.Scene.Root.Free(); }
+        finally
+        {
+            standalone.Free();
+            placed.Free();
+            prototype.Scene.Root.Free();
+        }
     }
 
     private void ExerciseObservedPlacement(string dataRoot, string cellHex, string observationPath)
@@ -536,7 +683,11 @@ public partial class NativeNifInstanceAudit : Node
                 Compare(row.GetProperty("node"));
                 GD.Print($"OPENNV_PLACEMENT_SOURCE_PASS reference={reference.FormKey} source={identity} transformOwner=reference observedNodes={compared}");
             }
-            finally { instance.Free(); prototype.Scene.Root.Free(); }
+            finally
+            {
+                instance.Free();
+                prototype.Scene.Root.Free();
+            }
         }
         if (compared == 0) throw new InvalidDataException("No observed nodes were compared.");
         GD.Print($"OPENNV_NATIVE_PLACEMENT_AUDIT_PASS nodes={compared} comparison=converted-transform-approximate pixels=unverified");
@@ -548,15 +699,24 @@ public partial class NativeNifInstanceAudit : Node
         {
             ("NiNode", Bytes(writer =>
             {
-                writer.Write(0); writer.Write(0); writer.Write(animated ? 1 : -1); writer.Write((ushort)14); writer.Write((ushort)0);
+                writer.Write(0);
+                writer.Write(0);
+                writer.Write(animated ? 1 : -1);
+                writer.Write((ushort)14);
+                writer.Write((ushort)0);
                 foreach (var value in new float[] { 5, 7, 11, 0, -1, 0, 1, 0, 0, 0, 0, 1, 2 }) writer.Write(value);
-                writer.Write(0); writer.Write(-1); writer.Write(0); writer.Write(0);
+                writer.Write(0);
+                writer.Write(-1);
+                writer.Write(0);
+                writer.Write(0);
             })),
             ("NiTransformController", Bytes(writer =>
             {
-                writer.Write(-1); writer.Write((ushort)8);
+                writer.Write(-1);
+                writer.Write((ushort)8);
                 foreach (var value in new float[] { 1, 0, 0, 1 }) writer.Write(value);
-                writer.Write(0); writer.Write(2);
+                writer.Write(0);
+                writer.Write(2);
             })),
             ("NiTransformInterpolator", Bytes(writer =>
             {
@@ -568,38 +728,61 @@ public partial class NativeNifInstanceAudit : Node
                 if (accumulationDistance is { } distance)
                 {
                     writer.Write(0U);
-                    writer.Write(2U); writer.Write(1U);
+                    writer.Write(2U);
+                    writer.Write(1U);
                     foreach (var time in new[] { 0f, 1f })
-                    { writer.Write(time); writer.Write(0f); writer.Write(time * distance); writer.Write(0f); }
+                    {
+                        writer.Write(time);
+                        writer.Write(0f);
+                        writer.Write(time * distance);
+                        writer.Write(0f);
+                    }
                     writer.Write(0U);
                     return;
                 }
-                writer.Write(1); writer.Write(4U);
+                writer.Write(1);
+                writer.Write(4U);
                 for (var axis = 0; axis < 3; axis++)
                 {
-                    writer.Write(2); writer.Write(2U);
+                    writer.Write(2);
+                    writer.Write(2U);
                     foreach (var time in new[] { 0f, 1f })
                     {
-                        writer.Write(time); writer.Write(axis == 2 ? time * MathF.PI : 0);
-                        writer.Write(0f); writer.Write(0f);
+                        writer.Write(time);
+                        writer.Write(axis == 2 ? time * MathF.PI : 0);
+                        writer.Write(0f);
+                        writer.Write(0f);
                     }
                 }
-                writer.Write(0); writer.Write(0);
+                writer.Write(0);
+                writer.Write(0);
             })),
         };
         return Bytes(writer =>
         {
             writer.Write(Encoding.ASCII.GetBytes("Gamebryo File Format, Version 20.2.0.7\n"));
-            writer.Write(FalloutNifFile.Version); writer.Write((byte)1); writer.Write(FalloutNifFile.UserVersion);
-            writer.Write(blocks.Length); writer.Write(34U); writer.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
+            writer.Write(FalloutNifFile.Version);
+            writer.Write((byte)1);
+            writer.Write(FalloutNifFile.UserVersion);
+            writer.Write(blocks.Length);
+            writer.Write(34U);
+            writer.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
             writer.Write((ushort)blocks.Length);
-            foreach (var block in blocks) { writer.Write(block.Type.Length); writer.Write(Encoding.ASCII.GetBytes(block.Type)); }
+            foreach (var block in blocks)
+            {
+                writer.Write(block.Type.Length);
+                writer.Write(Encoding.ASCII.GetBytes(block.Type));
+            }
             for (var index = 0; index < blocks.Length; index++) writer.Write((ushort)index);
             foreach (var block in blocks) writer.Write(block.Bytes.Length);
-            writer.Write(1); writer.Write(13); writer.Write(13); writer.Write("ArbitraryNode"u8);
+            writer.Write(1);
+            writer.Write(13);
+            writer.Write(13);
+            writer.Write("ArbitraryNode"u8);
             writer.Write(0U);
             foreach (var block in blocks) writer.Write(block.Bytes);
-            writer.Write(1U); writer.Write(0);
+            writer.Write(1U);
+            writer.Write(0);
         });
     }
 

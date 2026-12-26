@@ -18,7 +18,8 @@ internal sealed partial class NativeOwnedLockpickModels : Control
     {
         try
         {
-            ProcessMode = ProcessModeEnum.Always; MouseFilter = MouseFilterEnum.Ignore;
+            ProcessMode = ProcessModeEnum.Always;
+            MouseFilter = MouseFilterEnum.Ignore;
             var content = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Owned lockpick content is absent.");
             FalloutNifFile Read(string path)
             {
@@ -26,7 +27,8 @@ internal sealed partial class NativeOwnedLockpickModels : Control
                 SetMeta(path == LockPath ? "opennv_lock_source" : "opennv_pin_source", identity);
                 return FalloutNifFile.Read(bytes);
             }
-            var sourceLock = Read(LockPath); var sourcePin = Read(PinPath);
+            var sourceLock = Read(LockPath);
+            var sourcePin = Read(PinPath);
             if (new[] { sourceLock, sourcePin }.Select(FalloutNifBounds.ReadStatic).Any(bound => !float.IsFinite(bound.Radius) || bound.Radius <= 0))
                 throw new InvalidDataException("Owned lockpick model bounds are invalid.");
             var center = GamebryoCoordinate.ConvertVector(new(125, 0, 0));
@@ -39,7 +41,8 @@ internal sealed partial class NativeOwnedLockpickModels : Control
                 new(PinPath, sourcePin, new(Basis.Identity, GamebryoCoordinate.ConvertVector(new(0, 0, -1.6f))))],
                 new(camera, _ => slope, .1f, 2000, 3, Vector3.One, ModelRelativeFallbackLight: true));
             AddChild(Surface);
-            var c = MathF.Cos(MathF.PI / 2); var s = MathF.Sin(MathF.PI / 2);
+            var c = MathF.Cos(MathF.PI / 2);
+            var s = MathF.Sin(MathF.PI / 2);
             var a = new float[] { 1, 0, 0, 0, c, s, 0, -s, c };
             var b = new float[] { c, s, 0, -s, c, 0, 0, 0, 1 };
             var product = new float[9];
@@ -48,7 +51,8 @@ internal sealed partial class NativeOwnedLockpickModels : Control
                     for (var axis = 0; axis < 3; axis++)
                         product[row * 3 + column] += a[row * 3 + axis] * b[axis * 3 + column];
             Surface.ModelsRoot.Transform = new(GamebryoCoordinate.ConvertBasis(product, 1, "lockpick model group"), center);
-            _lock = Surface.Model(LockPath); _pin = Surface.Model(PinPath);
+            _lock = Surface.Model(LockPath);
+            _pin = Surface.Model(PinPath);
             foreach (var model in new[] { _lock, _pin })
             {
                 var animation = model.Animation;
@@ -61,7 +65,11 @@ internal sealed partial class NativeOwnedLockpickModels : Control
             _lockStop = _lock.Animation.SequenceRange("Backward").StopTime;
             SetMeta("opennv_unbound_presentation", "retail-camera,lighting,opening-and-replacement-blends,break-animation,visual-jitter,matched-pixels");
         }
-        catch { Free(); throw; }
+        catch
+        {
+            Free();
+            throw;
+        }
     }
 
     internal void Publish(float position, float width, float cylinderAngle)
@@ -70,7 +78,8 @@ internal sealed partial class NativeOwnedLockpickModels : Control
             !float.IsFinite(cylinderAngle) || cylinderAngle < 0 || cylinderAngle > 90)
             throw new InvalidDataException("Lockpick model pose is invalid.");
         var theta = PinAngle(position, width);
-        var c = MathF.Cos(theta); var s = MathF.Sin(theta);
+        var c = MathF.Cos(theta);
+        var s = MathF.Sin(theta);
         var basis = GamebryoCoordinate.ConvertBasis([c, 0, -s, 0, 1, 0, s, 0, c], 1, "lockpick pin pivot");
         var p = GamebryoCoordinate.ConvertVector(new(0, 0, -1.6f));
         var q = GamebryoCoordinate.ConvertVector(new(0, 0, .6f));
@@ -99,7 +108,8 @@ internal sealed partial class NativeOwnedLockpickModels : Control
     {
         // Godot enables overridden _Process callbacks when nodes enter the
         // tree, so enforce the pose-owned clock after both children are ready.
-        _lock.Animation.SetProcess(false); _pin.Animation.SetProcess(false);
+        _lock.Animation.SetProcess(false);
+        _pin.Animation.SetProcess(false);
         Layout();
     }
     public override void _Notification(int what)

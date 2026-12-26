@@ -12,6 +12,13 @@ internal static class SoundEmitterPersistenceContracts
     {
         var reference = new FalloutFormKey("Pose.esm", 0x900);
         var source = FalloutSoundRecordReader.Read(records, new("Pose.esm", 0x6a));
+        var line = new FalloutReferencePrimitive(750, 0, 0, 1, null);
+        Require(line.ClosestSoundPoint(900, 71, 22) == (750, 0, 0) &&
+            line.ClosestSoundPoint(-375, 30, -120) == (-375, 0, 0) &&
+            line.ClosestSoundPoint(-900, 5, 0) == (-750, 0, 0) &&
+            (line with { Y = 100, Z = 50 }).ClosestSoundPoint(64, -25, 80) == (64, -25, 50),
+            "A placed sound no longer follows the nearest part of its source primitive.");
+        Reject(() => line.ClosestSoundPoint(float.NaN, 0, 0));
         var history = new FalloutAnimationSoundEvents(reference);
         var selected = FalloutAnimationSound.Select(source, [source.LogicalPath], new(7), true);
         var generation = history.Begin(records, selected, "Sound:FixtureLoop Joint", false, [source.LogicalPath]);
@@ -47,18 +54,19 @@ internal static class SoundEmitterPersistenceContracts
     {
         var validate = typeof(FalloutNativeCampaignSave).GetMethod("Validate", BindingFlags.Static | BindingFlags.NonPublic)!;
         foreach (var schema in new[] { FalloutNativeCampaignSave.FinishedRadioSchema, FalloutNativeCampaignSave.PlayerAudioSchema })
-        foreach (var player in new[] { false, true })
-        {
-            var state = new FalloutNativeCampaignState(schema, "", default, "", 0, "", null!, null!, [], [], [], [], [], [], [],
-                References: player ? null : [new(sounds.Reference.RequireSource(), new("Pose.esm", 0x800), new("Pose.esm", 0x10), null, null,
+            foreach (var player in new[] { false, true })
+            {
+                var state = new FalloutNativeCampaignState(schema, "", default, "", 0, "", null!, null!, [], [], [], [], [], [], [],
+                    References: player ? null : [new(sounds.Reference.RequireSource(), new("Pose.esm", 0x800), new("Pose.esm", 0x10), null, null,
                     new Dictionary<uint, double>(), null,
                     AnimationSoundEvents: sounds)],
-                PlayerPackageAudio: player ? new(sounds, 7) : null);
-            try { validate.Invoke(null, [state, ""]); }
-            catch (TargetInvocationException error) when (error.InnerException is InvalidDataException rejected &&
-                rejected.Message == "Legacy campaign schema contains future source sound bone continuation.") { continue; }
-            throw new InvalidDataException("Legacy campaign schema accepted future typed source emitter continuation.");
-        }
+                    PlayerPackageAudio: player ? new(sounds, 7) : null);
+                try { validate.Invoke(null, [state, ""]); }
+                catch (TargetInvocationException error) when (error.InnerException is InvalidDataException rejected &&
+                    rejected.Message == "Legacy campaign schema contains future source sound bone continuation.")
+                { continue; }
+                throw new InvalidDataException("Legacy campaign schema accepted future typed source emitter continuation.");
+            }
     }
 
     private static void EnableOwnership()
@@ -75,15 +83,22 @@ internal static class SoundEmitterPersistenceContracts
                 var parent = new FalloutFormKey("Emitter.esm", 1);
                 var normal = world.Get(new("Emitter.esm", 2)).AnimationSoundEvents;
                 var opposite = world.Get(new("Emitter.esm", 3)).AnimationSoundEvents;
-                normal.RequireEnabledSourceEmitter(); Reject(opposite.RequireEnabledSourceEmitter);
+                normal.RequireEnabledSourceEmitter();
+                Reject(opposite.RequireEnabledSourceEmitter);
                 world.SetEnabled(parent, false);
                 normal.RequireEnabledSourceEmitter(); // Queued disable is not applied source state.
+                Require(!normal.SourceEmitterDisabled && opposite.SourceEmitterDisabled,
+                    "Queued disable retired a live sound emitter before the world applied it.");
                 world.AdvanceEnableChanges(0, new(1, 1), _ => false);
                 Require(world.Get(normal.Reference).Enabled && !world.IsEnabled(normal.Reference),
                     "Enable fixture did not retain its own enabled flag beneath the disabled XESP parent.");
-                Reject(normal.RequireEnabledSourceEmitter); opposite.RequireEnabledSourceEmitter();
+                Reject(normal.RequireEnabledSourceEmitter);
+                opposite.RequireEnabledSourceEmitter();
+                Require(normal.SourceEmitterDisabled && !opposite.SourceEmitterDisabled,
+                    "Source loop retirement did not follow the effective parent state.");
                 var snapshots = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
-                using var cold = new FalloutReferenceWorld(records); cold.Restore(snapshots);
+                using var cold = new FalloutReferenceWorld(records);
+                cold.Restore(snapshots);
                 Reject(cold.Get(normal.Reference).AnimationSoundEvents.RequireEnabledSourceEmitter);
                 cold.Get(opposite.Reference).AnimationSoundEvents.RequireEnabledSourceEmitter();
                 world.Dispose();
@@ -93,7 +108,11 @@ internal static class SoundEmitterPersistenceContracts
             }
             finally { world.Dispose(); }
         }
-        finally { File.Delete(Path.Combine(directory, "Emitter.esm")); Directory.Delete(directory); }
+        finally
+        {
+            File.Delete(Path.Combine(directory, "Emitter.esm"));
+            Directory.Delete(directory);
+        }
     }
 
     private static byte[] EnablePlugin()
@@ -101,23 +120,32 @@ internal static class SoundEmitterPersistenceContracts
         static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
         static byte[] Field(string name, byte[] payload)
         {
-            var bytes = new byte[6 + payload.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)payload.Length)); payload.CopyTo(bytes, 6); return bytes;
+            var bytes = new byte[6 + payload.Length];
+            Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)payload.Length));
+            payload.CopyTo(bytes, 6);
+            return bytes;
         }
         static byte[] Record(string name, uint id, params byte[][] fields)
         {
-            var payload = Join(fields); var bytes = new byte[24 + payload.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+            var payload = Join(fields);
+            var bytes = new byte[24 + payload.Length];
+            Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
             BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), checked((uint)payload.Length));
-            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); payload.CopyTo(bytes, 24); return bytes;
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+            payload.CopyTo(bytes, 24);
+            return bytes;
         }
         static byte[] Reference(uint id, byte? opposite = null) => Record("REFR", id,
             Field("NAME", BitConverter.GetBytes(10U)), Field("DATA", new byte[24]),
             opposite is { } flags ? Field("XESP", [1, 0, 0, 0, flags, 0xa5, 0x5a, 0xff]) : []);
         var references = Join(Reference(1), Reference(2, 0), Reference(3, 1));
-        var group = new byte[24 + references.Length]; "GRUP"u8.CopyTo(group);
+        var group = new byte[24 + references.Length];
+        "GRUP"u8.CopyTo(group);
         BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), checked((uint)group.Length));
         BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 20);
-        BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(12), 6); references.CopyTo(group, 24);
+        BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(12), 6);
+        references.CopyTo(group, 24);
         return Join(Record("TES4", 0), Record("STAT", 10), Record("CELL", 20, Field("DATA", [1])), group);
     }
 
@@ -127,5 +155,8 @@ internal static class SoundEmitterPersistenceContracts
         catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }
         throw new InvalidDataException("Unowned or malformed source sound emitter was admitted.");
     }
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
 }

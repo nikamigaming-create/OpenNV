@@ -24,12 +24,17 @@ internal static partial class FalloutExecutableStringTable
                 if (code[before] == 0x68 && literal(U32(code, before + 1)) is { } sound &&
                     sound.StartsWith("UI", StringComparison.Ordinal)) sounds.Add(sound);
             if (sounds.Count == 0) continue; // Setting construction/getters are not notice declarations.
-            var resources = new List<string>(); float? duration = null;
+            var resources = new List<string>();
+            float? duration = null;
             for (var next = at + 10; next + 6 <= Math.Min(code.Length, at + 80); next++)
             {
                 if (code[next] == 0xd9 && code[next + 1] == 0x05) duration = scalar(U32(code, next + 2));
                 if (code[next] == 0x68 && literal(U32(code, next + 1)) is { } path &&
-                    path.EndsWith(".dds", StringComparison.OrdinalIgnoreCase)) { resources.Add(path); break; }
+                    path.EndsWith(".dds", StringComparison.OrdinalIgnoreCase))
+                {
+                    resources.Add(path);
+                    break;
+                }
             }
             if (resources.Count != 1 || sounds.Count != 1 || duration is not { } seconds || !float.IsFinite(seconds) || seconds <= 0)
                 throw new NotSupportedException("Owned radio discovery notice declaration is unbound.");

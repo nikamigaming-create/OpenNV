@@ -24,6 +24,14 @@ internal sealed record FalloutAmmoEffect(FalloutFormKey Form, uint Type, uint Op
         return new(form, type, operation, value);
     }
 
+    /// <summary>How many times over ammunition makes a hit, whatever else it adds.</summary>
+    internal static float DamageScale(IReadOnlyList<FalloutAmmoEffect>? effects)
+    {
+        var scale = 1f;
+        foreach (var effect in effects ?? []) if (effect is { Type: Damage, Operation: 1 }) scale *= Math.Max(0, effect.Value);
+        return scale;
+    }
+
     internal float Apply(float source)
     {
         if (!float.IsFinite(source)) throw new InvalidDataException("Ammo effect input is not finite.");

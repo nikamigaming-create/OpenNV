@@ -7,15 +7,31 @@ internal sealed record FalloutScriptPackage(FalloutFormKey Form, string EditorId
     float IdleTimer, IReadOnlyList<FalloutFormKey> Idles, IReadOnlyDictionary<string, FalloutFormKey?> Events)
 {
     internal const uint DoorStartEndFlags = 0x000000d8;
+    /// <summary>Locks or opens doors as the routine begins, has come to its place or is over.</summary>
+    internal const uint DoorFlags = DoorStartEndFlags | 0x120;
     internal const uint HeadTrackingOffFlag = 0x100000;
     internal const uint AllowFallsFlag = 0x00080000;
     internal const uint WeaponsUnequippedFlag = 0x200000;
+    private const uint ContinueIfPlayerNearFlag = 0x200, SneakFlag = 0x20000, DefensiveCombatFlag = 0x400000,
+        NoCombatAlertFlag = 0x08000000, NoWarningFlag = 0x10000000;
+    /// <summary>What whoever carries out a routine keeps to, whatever the routine is.</summary>
+    internal const uint CommonMannerFlags = ContinueIfPlayerNearFlag | SneakFlag | HeadTrackingOffFlag | WeaponsUnequippedFlag |
+        DefensiveCombatFlag | NoCombatAlertFlag | NoWarningFlag;
     internal uint Flags { get; init; }
     internal bool HeadTrackingEnabled => (Flags & HeadTrackingOffFlag) == 0;
     internal bool WeaponsVisible => (Flags & WeaponsUnequippedFlag) == 0;
+    internal bool ContinueIfPlayerNear => (Flags & ContinueIfPlayerNearFlag) != 0;
+    internal bool Sneaking => (Flags & SneakFlag) != 0;
+    /// <summary>Starts no fight, and joins one only for whoever the routine is about.</summary>
+    internal bool DefensiveCombat => (Flags & DefensiveCombatFlag) != 0;
+    /// <summary>Does not go looking for what was heard or half seen.</summary>
+    internal bool NoCombatAlert => (Flags & NoCombatAlertFlag) != 0;
+    /// <summary>Lets those come close who are no enemies.</summary>
+    internal bool NoWarning => (Flags & NoWarningFlag) != 0;
     internal bool RunInSequence => (IdleFlags & 1) != 0;
     internal bool DoOnce => (IdleFlags & 4) != 0;
     internal byte Procedure { get; init; }
+    internal bool Sandboxes => Procedure is 5 or 12;
     internal int? LocationType { get; init; }
     internal FalloutPackageLocation? LocationDeclaration { get; init; }
     internal FalloutFormKey? LocationReference { get; init; }
@@ -53,7 +69,11 @@ internal sealed record FalloutScriptPackage(FalloutFormKey Form, string EditorId
         // use the target procedure immediately, not a missing source field.
         var location = FalloutPackageLocation.Read(record);
         var idleFlags = fields.Any(field => field.Signature == "IDLF") ? Required("IDLF", 1).Span[0] : (byte)0;
-        if ((idleFlags & ~5) != 0) throw new NotSupportedException($"PACK {record.FormKey} has unbound idle flags {idleFlags:x2}.");
+        if ((idleFlags & ~5) != 0)
+        {
+            FalloutPackageParts.Report(record.FormKey, $"idle flags 0x{idleFlags & ~5:x2}");
+            idleFlags &= 5;
+        }
         var counts = fields.Where(field => field.Signature == "IDLC").ToArray();
         if (counts.Length > 1) throw new InvalidDataException("Package repeats its idle count.");
         var count = counts.Length == 0 ? 0u : counts[0].Data.Length switch
@@ -121,6 +141,21 @@ internal sealed record FalloutScriptPackage(FalloutFormKey Form, string EditorId
 internal sealed record FalloutPackageEvent(FalloutPluginRecord Package, string Kind,
     IReadOnlyList<FalloutPluginSubrecord> Fields)
 {
+    /// <summary>What happens when somebody on their round reaches this point: a gesture, a script, a line to say, or nothing.</summary>
+    internal static FalloutPackageEvent? PatrolArrival(FalloutPluginRecord point)
+    {
+        var rows = point.ReadSubrecords().ToArray();
+        var marker = Array.FindIndex(rows, row => row.Signature == "XPPA");
+        if (marker < 0) return null;
+        if (rows.Count(row => row.Signature == "XPPA") != 1 || rows[marker].Data.Length != 0) throw new InvalidDataException("Patrol arrival marker is invalid.");
+        return new(point, "XPPA", rows.Skip(marker + 1).TakeWhile(row =>
+            row.Signature is "INAM" or "SCHR" or "SCDA" or "SCTX" or "SCRO" or "SCRV" or "SLSD" or "SCVR" or "TNAM").ToArray());
+    }
+
+    /// <summary>The event of this kind that a package or a point of a round holds.</summary>
+    internal static FalloutPackageEvent? Of(FalloutPluginRecord source, string kind) => source.Signature == "PACK" ?
+        FalloutScriptPackage.Read(source).EventPrograms.GetValueOrDefault(kind) : kind == "XPPA" ? PatrolArrival(source) : null;
+
     internal FalloutFormKey? Topic
     {
         get
@@ -162,7 +197,7 @@ internal sealed record FalloutPackageEvent(FalloutPluginRecord Package, string K
     internal void ValidateScript()
     {
         if (!(Package.Signature == "PACK" && Kind is "POBA" or "POEA" or "POCA" ||
-            Package.Signature == "REFR" && Kind == "XPPA"))
+            Package.Signature is "REFR" or "ACHR" or "ACRE" && Kind == "XPPA"))
             throw new InvalidDataException("Package event has no typed source lifecycle owner.");
         var compiled = Fields.Where(field => field.Signature == "SCDA").ToArray();
         if (compiled.Length > 1) throw new InvalidDataException("Package event repeats its compiled program.");
@@ -231,7 +266,9 @@ internal sealed class FalloutPackageEvents(Action<FalloutScriptPackage, string> 
             (revision == 0 ? lastEvent is not null || lastPackage is not null :
                 lastEvent is not ("POBA" or "POCA" or "POEA") || lastPackage is not { ObjectId: > 0 }))
             throw new InvalidDataException("Package history restoration requires a fresh, valid lifecycle.");
-        Revision = revision; LastEvent = lastEvent; LastPackage = lastPackage;
+        Revision = revision;
+        LastEvent = lastEvent;
+        LastPackage = lastPackage;
     }
 
     internal void RestoreRetirement(FalloutPackageRetirement retirement)

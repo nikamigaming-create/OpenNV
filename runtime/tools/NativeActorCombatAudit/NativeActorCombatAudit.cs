@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Text.Json;
 using Godot;
 using OpenNV.Runtime.Content;
@@ -8,11 +9,73 @@ using OpenNV.Runtime.World.Cells;
 
 public partial class NativeActorCombatAudit : Node3D
 {
+    private static void CheckArrival(FalloutPluginStack records)
+    {
+        var actor = new RuntimeNativeActorCombat();
+        var placement = new FalloutReferencePlacement(records.EffectiveRecords("CELL").First().FormKey,
+            [12, -40, 72], [0, 0, 0]);
+        try
+        {
+            void CheckBinding()
+            {
+                if (actor.PackagePlayerPlacement() != placement || actor.PackagePlayer is not null)
+                    throw new InvalidOperationException("Package placement was lost or became a live combat target.");
+            }
+            actor.BindPackagesAtArrival(placement, CheckBinding);
+            if (actor.PackagePlayerPlacement() is not null) throw new InvalidOperationException("Arrival survived binding.");
+            var failure = new InvalidDataException("Fixture rejects a package.");
+            try
+            {
+                actor.BindPackagesAtArrival(placement, () =>
+            {
+                CheckBinding();
+                throw failure;
+            });
+            }
+            catch (InvalidDataException error) when (ReferenceEquals(error, failure)) { }
+            if (actor.PackagePlayerPlacement() is not null) throw new InvalidOperationException("Arrival survived rejection.");
+        }
+        finally { actor.Free(); }
+        GD.Print("OPENNV_ACTOR_ARRIVAL_PASS scoped=true detached=true failureCleanup=true");
+    }
+
+    private static void CheckDefense(string root, string campaign)
+    {
+        RuntimeLiveContentSource.Configure(root, campaign,
+            activePlugins: RuntimeLiveContentSource.ResolveVanillaPlugins(root), includeImplicitPlugins: false);
+        using var content = RuntimeLiveContentSource.Current!;
+        using var records = FalloutPluginStack.Load(content.PluginSources);
+        CheckArrival(records);
+        float full = new FalloutActorDefense(0, 0).Absorb(records, 100);
+        float light = new FalloutActorDefense(0, 23).Absorb(records, 100);
+        float heavy = new FalloutActorDefense(0, 99).Absorb(records, 100);
+        float threshold = new FalloutActorDefense(30, 23).Absorb(records, 100);
+        if (!Mathf.IsEqualApprox(full, 100) || !Mathf.IsEqualApprox(light, 77) ||
+            !Mathf.IsEqualApprox(heavy, records.IsStandaloneFallout3 ? 15 : 20) ||
+            !Mathf.IsEqualApprox(threshold, records.IsStandaloneFallout3 ? 77 : 47))
+            throw new InvalidOperationException($"Armor mismatch {full} {light} {heavy} {threshold}.");
+        float Rate(int agility) => FalloutWeaponReloadSpeed.FromSource(records, value =>
+            value == 10 && !records.IsStandaloneFallout3 ? agility : throw new InvalidOperationException("Unneeded actor value."), [], _ => 1);
+        var slow = Rate(1);
+        var fast = Rate(10);
+        var boosted = FalloutWeaponReloadSpeed.FromSource(records, _ => 10, [new(37, 3, 1.25f, [])], _ => 1);
+        if ((records.IsStandaloneFallout3 ? slow != 1 || fast != 1 : fast <= slow) || !Mathf.IsEqualApprox(boosted, fast * 1.25f))
+            throw new InvalidOperationException($"Reload clock mismatch {slow} {fast} {boosted}.");
+        GD.Print($"OPENNV_DEFENSE campaign={campaign} full={full} light={light} heavy={heavy} threshold={threshold} " +
+            $"reloadLow={slow} reloadHigh={fast} reloadPerk={boosted}");
+    }
+
     public override async void _Ready()
     {
         try
         {
             var args = OS.GetCmdlineUserArgs();
+            if (args is [var root, "--defense", var campaign])
+            {
+                CheckDefense(root, campaign);
+                GetTree().Quit();
+                return;
+            }
             RuntimeLiveContentSource.Configure(args[0], RuntimeLiveContentSource.FalloutNewVegasGame);
             using var content = RuntimeLiveContentSource.Current!;
             using var records = FalloutPluginStack.Load(content.PluginSources);
@@ -48,7 +111,11 @@ public partial class NativeActorCombatAudit : Node3D
             GD.Print("OPENNV_NATIVE_ACTOR_COMBAT_AUDIT_PASS sourceContacts=true health=true ragdoll=true deathInventory=true coldRestore=true ordinaryGameplay=separate");
             GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError("OPENNV_NATIVE_ACTOR_COMBAT_AUDIT_FAIL " + error); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError("OPENNV_NATIVE_ACTOR_COMBAT_AUDIT_FAIL " + error);
+            GetTree().Quit(1);
+        }
     }
 
     private async Task Exercise(FalloutPluginStack records, RuntimeLiveContentSource content, FalloutGlobalState globals, string hex)
@@ -71,7 +138,8 @@ public partial class NativeActorCombatAudit : Node3D
             GamebryoCoordinate.ConvertVector(new(placed.Position[0], placed.Position[1], placed.Position[2])) * .0142875f);
         AddChild(actor);
         var floor = new StaticBody3D { Position = actor.GlobalPosition - Vector3.Up * .05f };
-        floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(20, .1f, 20) } }); AddChild(floor);
+        floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(20, .1f, 20) } });
+        AddChild(floor);
         RuntimeNativeActorContacts.Configure(actor, actor.Skeleton, 2);
         actor.Combat = RuntimeNativeActorCombat.Attach(actor, actor.Skeleton, actor.Appearance.SkeletonPath, world, world.Get(key), records, content, 2, 3);
         try
@@ -82,7 +150,7 @@ public partial class NativeActorCombatAudit : Node3D
             var health = world.Health(key).Current;
             var defense = world.Defense(key, 1, globals);
             var first = actor.Combat.Hit(contact, new(health / 4, 1, 100, 1), records.RuntimeFormKey(0x14), 1, globals);
-            var expected = health - defense.Absorb(health / 4, FalloutGameSettingFloats.Read(records, "fMinDamMultiplier"));
+            var expected = health - defense.Absorb(records, health / 4);
             if (first.Dead || first.HealthAfter != expected) throw new InvalidDataException("Nonfatal source hit did not preserve life.");
             var died = actor.Combat.Hit(contact, new(health * 10, 1, 100, 1), records.RuntimeFormKey(0x14), 1, globals);
             if (!died.Died || !actor.Combat.Dead) throw new InvalidDataException("Fatal source hit did not publish death.");
@@ -104,7 +172,9 @@ public partial class NativeActorCombatAudit : Node3D
             var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot>(JsonSerializer.Serialize(world.Get(key).Capture()))!;
             var authoredTransform = actor.Transform;
             actor.Free();
-            using var restored = new FalloutReferenceWorld(records); restored.Restore([saved]); restored.LoadCell(cell);
+            using var restored = new FalloutReferenceWorld(records);
+            restored.Restore([saved]);
+            restored.LoadCell(cell);
             var cold = RuntimeNativeCreature.Create(records, content, placed, restored.Get(key), .0142875f);
             cold.Transform = authoredTransform;
             RuntimeNativeActorContacts.Configure(cold, cold.Skeleton, 2);
@@ -112,7 +182,9 @@ public partial class NativeActorCombatAudit : Node3D
             cold.Combat = RuntimeNativeActorCombat.Attach(cold, cold.Skeleton, cold.Appearance.SkeletonPath, restored, restored.Get(key), records, content, 2, 3);
             // Production builds the whole cell off-tree before mounting it.
             // Exercise that ordering, including the parent's Ready traversal.
-            var coldCell = new Node3D(); coldCell.AddChild(cold); AddChild(coldCell);
+            var coldCell = new Node3D();
+            coldCell.AddChild(cold);
+            AddChild(coldCell);
             try
             {
                 var initialized = new TaskCompletionSource();
@@ -133,7 +205,7 @@ public partial class NativeActorCombatAudit : Node3D
                     throw new InvalidDataException("Cold corpse lost pose, resurrected, or rerolled its inventory.");
                 await Frames(3);
                 var center = bodies[0].GlobalPosition;
-                using var query = PhysicsRayQueryParameters3D.Create(center + Vector3.Up * 2, center - Vector3.Up, 2);
+                using var query = NativeRays.Between(center + Vector3.Up * 2, center - Vector3.Up, 2);
                 var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
                 if (hit.Count == 0 || RuntimeNativeActorCombat.Find(hit["collider"].AsGodotObject() as Node) != cold.Combat)
                     throw new InvalidDataException("Cold corpse cannot be targeted through the normal physics query.");
@@ -141,11 +213,19 @@ public partial class NativeActorCombatAudit : Node3D
             }
             finally { coldCell.Free(); }
         }
-        finally { if (IsInstanceValid(actor)) actor.Free(); floor.Free(); }
+        finally
+        {
+            if (IsInstanceValid(actor)) actor.Free();
+            floor.Free();
+        }
     }
 
     private async Task Frames(int count)
     {
-        for (var i = 0; i < count; i++) { await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        for (var i = 0; i < count; i++)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
     }
 }

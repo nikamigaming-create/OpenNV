@@ -15,6 +15,7 @@ internal partial class RuntimeNativeOpeningStageDriver
     private FalloutCaravanMinimumNotice? _caravanMinimumNotice;
     internal FalloutFormKey? SourceMusic => _scriptMusic?.SourceForm;
     private bool _saveRequested;
+    private string? _saveRefusal;
     private ulong? _saveAdmissionFrame;
     private long? _saveAdmissionTimestamp;
     private string? _saveAdmissionBlocker;
@@ -27,7 +28,6 @@ internal partial class RuntimeNativeOpeningStageDriver
     private NativeOwnedBarterMenu? _barterMenu;
     private Action? _releaseRecipeInput;
     private Action? _releaseBarterInput;
-    private readonly HashSet<CanvasItem> _screenSplatters = [];
     private string? SaveInteractionBlocker =>
         _inventoryAcquisition?.Failure is not null ? "inventory-event-failure" :
         _player.VatsSaveBlocker is { } vats ? vats :
@@ -39,10 +39,11 @@ internal partial class RuntimeNativeOpeningStageDriver
         _specialBookEntry is not null ? "special-book-menu" :
         _vigorEntry is not null ? "special-menu" : _tagSkillEntry is not null ? "tag-menu" :
         _traitEntry is not null ? "trait-menu" : _recipeMenu is not null ? "recipe-menu" :
-        _barterMenu is not null ? "barter-menu" : _caravanMenu is not null ? "caravan-menu" :
+        _barterMenu is not null ? "barter-menu" : _serviceMenu is not null ? _serviceMenu is NativeCaravanMenu ? "caravan-menu" : "service-menu" :
         TerminalSaveBlocker;
     private string? SaveContinuationBlocker => SaveInteractionBlocker ?? (
         _scripts.References?.RegionPublicationPending == true ? "regional-reference-gameplay-binding" :
+        _scripts.References?.EnteredExteriorCell is { } entered && SpatialSaveCell(entered) != entered ? "exterior-cell-entry" :
         _scripts.References?.HasPendingProcedureCapture == true ? "actor-procedure-initialization" :
         _scripts.References?.HasPendingCorpseEquipmentCapture == true ? "actor-corpse-continuation" :
         _scripts.References?.TransientExplosions.SaveBlocker ?? StageResultsSaveBlocker);
@@ -83,6 +84,12 @@ internal partial class RuntimeNativeOpeningStageDriver
             case "stopcombatalarmonactor" or "scaonactor" when arguments.Count == 0:
                 _scripts.References!.StopCombatAlarmOnActor(target);
                 break;
+            case "ttw_enableradiofix" when parts.Length == 1 && arguments.Count == 1:
+                if (!double.TryParse(arguments[0], System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out var reception))
+                    throw new InvalidDataException("TTW_EnableRadioFix requires a numeric flag.");
+                Radio.SetChildWorldReception(reception);
+                break;
             case "forceradiostationupdate" or "frsu" when parts.Length == 1 && arguments.Count == 0:
                 RefreshRadioStations(force: true);
                 break;
@@ -112,9 +119,7 @@ internal partial class RuntimeNativeOpeningStageDriver
                 _characterRevision++;
                 break;
             case "clearscreensplatter" when parts.Length == 1 && arguments.Count == 0:
-                foreach (var splatter in _screenSplatters)
-                    if (GodotObject.IsInstanceValid(splatter)) splatter.QueueFree();
-                _screenSplatters.Clear();
+                // Nothing is ever splattered yet, so there is nothing to clear.
                 break;
             case "removescriptpackage" when arguments.Count == 0 && _pluginStack.RuntimeFormId(target) == 0x14:
                 _playerPackage!.Apply(null);
@@ -128,7 +133,13 @@ internal partial class RuntimeNativeOpeningStageDriver
                         RuntimeNativeNpc npc => npc.Appearance.Reference == target,
                         RuntimeNativeCreature creature => creature.Appearance.Reference == target,
                         _ => false
-                    })).Single();
+                    })).SingleOrDefault();
+                // Nobody sees a gesture of somebody who is elsewhere, and the rest of the script goes on.
+                if (idleActor is null)
+                {
+                    GD.Print($"OPENNV_GESTURE_UNSEEN reference={target} idle={arguments[0]}");
+                    break;
+                }
                 if (idleActor is RuntimeNativeNpc idleNpc) idleNpc.PlayIdle(_pluginStack, arguments[0].Trim('"'));
                 else ((RuntimeNativeCreature)idleActor).PlayIdle(_pluginStack, arguments[0].Trim('"'));
                 break;
@@ -241,6 +252,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         FalloutNativeCampaignSave.Write(_savePath, state);
         _stage200Saved = state.CharacterCreationComplete;
         _saveRequested = false;
+        _saveRefusal = null;
         GD.Print($"OPENNV_NATIVE_CAMPAIGN_SAVED quest={QuestEditorId} stage={Stage} creationComplete={state.CharacterCreationComplete} save={_savePath}");
     }
 
@@ -259,13 +271,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         _playerAbilities.Synchronize();
         var vitals = Vitals;
         var transform = _player.GlobalTransform;
-        var sourceCell = FalloutCellSceneReader.ReadDefinition(_pluginStack, activeCell);
-        if (sourceCell.Worldspace is { } world)
-        {
-            _saveExteriorGrid ??= new(_pluginStack);
-            activeCell = _saveExteriorGrid.SpatialCell(world,
-                transform.Origin.X / _player.UnitsToMeters, -transform.Origin.Z / _player.UnitsToMeters);
-        }
+        activeCell = SpatialSaveCell(activeCell);
         var rotation = transform.Basis.Orthonormalized().GetRotationQuaternion().Normalized();
         var complete = _tagSkillContract is null ? !_scripts.Session.InCharGen :
             _quests.IsCompleted(FalloutDialogueTopic.Find(_pluginStack, "QUST", FalloutNativeCampaignSave.OpeningQuestEditorId).FormKey);
@@ -292,6 +298,9 @@ internal partial class RuntimeNativeOpeningStageDriver
             ActorOverrides = _scripts.References!.CaptureActorOverrides(),
             FactionRelations = _scripts.References.CaptureFactionRelations(),
             Reputations = _scripts.References.CaptureReputations(),
+            ScriptFacts = _scripts.References.CaptureScriptFacts(),
+            PlacesLeft = _scripts.References.CapturePlacesLeft(),
+            OwnMarker = _scripts.References.OwnMarker,
             FormLists = _scripts.References.FormLists.Capture(),
             LeveledItems = _scripts.References.LeveledItems.Capture(),
             PipBoyLight = _player.CapturePipBoyLight(),
@@ -302,6 +311,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             DroppedItems = _scripts.References.CaptureDroppedItems(),
             DynamicMines = _scripts.References.CaptureDynamicMines(),
             RuntimeReferences = _scripts.References.RuntimeReferences.Capture(),
+            PlacedAtRuntime = _scripts.References.CapturePlacedAtRuntime(),
             PlayerProjectileLaunch = _player.CaptureProjectileLaunch(),
             PlayerAdvancement = _advancement?.CaptureSettled(),
             EncounterZones = _scripts.References.CaptureEncounterZones(),
@@ -311,11 +321,24 @@ internal partial class RuntimeNativeOpeningStageDriver
     }
 
     private FalloutExteriorGrid? _saveExteriorGrid;
+    private FalloutCellDefinition? _saveCellDefinition;
+
+    // Do not freeze a player in the new cell with the old cell's region
+    // membership. Let ordinary streaming and reference activation finish.
+    private FalloutFormKey SpatialSaveCell(FalloutFormKey activeCell)
+    {
+        if (_saveCellDefinition?.FormKey != activeCell)
+            _saveCellDefinition = FalloutCellSceneReader.ReadDefinition(_pluginStack, activeCell);
+        if (_saveCellDefinition.Worldspace is not { } world) return activeCell;
+        _saveExteriorGrid ??= new(_pluginStack);
+        var position = _player.GlobalPosition;
+        return _saveExteriorGrid.SpatialCell(world, position.X / _player.UnitsToMeters, -position.Z / _player.UnitsToMeters);
+    }
 
     private void OpenRecipeMenu(FalloutFormKey categoryForm)
     {
         if (_recipeMenu is not null) throw new InvalidOperationException("A recipe menu is already active.");
-        if (_barterMenu is not null || _levelUpMenu is not null || _player.FurnitureActive || _conversation?.Active == true || _speech?.Active == true ||
+        if (_barterMenu is not null || _levelUpMenu is not null || _player.FurnitureActive || _conversation?.Active == true ||
             _nameEntry is not null || _raceSexEntry is not null || _vigorEntry is not null || _specialBookEntry is not null ||
             _tagSkillEntry is not null || _traitEntry is not null)
             throw new InvalidOperationException("Crafting cannot open while another player interaction owns input.");
@@ -330,6 +353,7 @@ internal partial class RuntimeNativeOpeningStageDriver
                     recipe.RequiredSkill != -1 && _playerSkills.Value(recipe.RequiredSkill) < recipe.RequiredLevel)
                     throw new InvalidOperationException("Crafting requirements changed before confirmation.");
                 _inventory.Craft(_pluginStack, recipe, SourcePlayerLevel, _globals, quantity, revision);
+                Crafted(recipe, quantity);
             },
             CloseRecipeMenu);
         _recipeLayer = layer;
@@ -337,11 +361,13 @@ internal partial class RuntimeNativeOpeningStageDriver
         try
         {
             _releaseRecipeInput = AcquireInteractionInput();
-            _recipeWasPaused = GetTree().Paused; GetTree().Paused = true; _recipeOwnsPause = true;
+            _recipeWasPaused = GetTree().Paused;
+            GetTree().Paused = true;
+            _recipeOwnsPause = true;
             _recipeBackground = _imageSpacePresenter().BeginMenuBackground(_pluginStack, FalloutMenuBackgroundKind.Popup);
             layer.TreeExiting += CloseRecipeMenu;
             menu.TreeExiting += CloseRecipeMenu;
-            AddChild(layer);
+            OpenNV.Runtime.Presentation.OpenXR.NativeXrCanvas.Show(this, layer);
             layer.AddChild(menu);
         }
         catch
@@ -388,48 +414,58 @@ internal partial class RuntimeNativeOpeningStageDriver
 
     private void OpenBarterMenu(FalloutFormKey actorReference, int discount)
     {
+        LastService = 1;
         if (_barterMenu is not null) throw new InvalidOperationException("A barter menu is already active.");
         if (_moviePlaying || _levelUpMenu is not null || _player.FurnitureActive || _recipeMenu is not null || _nameEntry is not null ||
             _raceSexEntry is not null || _vigorEntry is not null || _specialBookEntry is not null || _tagSkillEntry is not null || _traitEntry is not null)
             throw new InvalidOperationException("Barter cannot open while another player interaction owns input.");
 
         var actor = _pluginStack.GetEffective(actorReference);
-        if (actor.Signature != "ACHR")
+        if (actor.Signature is not ("ACHR" or "ACRE"))
             throw new InvalidDataException($"ShowBarterMenu target {actorReference} is not an actor reference.");
+        var lent = _scripts.References!.ScriptFact(FalloutScriptFactKind.MerchantContainer, actorReference)?.Form;
         var merchantLinks = actor.ReadSubrecords().Where(field => field.Signature == "XMRC").ToArray();
-        if (merchantLinks.Length != 1 || merchantLinks[0].Data.Length != sizeof(uint))
+        if (merchantLinks.Length > 1 || merchantLinks.Any(field => field.Data.Length != sizeof(uint)))
             throw new NotSupportedException($"Actor {actorReference} has no supported merchant-container reference.");
-        var merchantContainer = actor.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(merchantLinks[0].Data.Span))
-            ?? throw new InvalidDataException($"Actor {actorReference} has an empty merchant-container reference.");
-        var merchantReference = _pluginStack.GetEffective(merchantContainer);
-        if (merchantReference.Signature != "REFR" ||
-            _pluginStack.GetEffective(FalloutDialogueTopic.RequiredForm(merchantReference, "NAME")).Signature != "CONT")
+        var merchantContainer = lent ?? (merchantLinks.Length == 0 ? null : actor.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(merchantLinks[0].Data.Span)));
+        if (merchantContainer is { } declared && (_pluginStack.GetEffective(declared) is not { Signature: "REFR" } merchantReference ||
+            _pluginStack.GetEffective(FalloutDialogueTopic.RequiredForm(merchantReference, "NAME")).Signature != "CONT"))
             throw new InvalidDataException($"Actor {actorReference} XMRC does not resolve to a container reference.");
 
         var baseActor = _pluginStack.GetEffective(FalloutDialogueTopic.RequiredForm(actor, "NAME"));
-        if (baseActor.Signature != "NPC_")
-            throw new InvalidDataException($"Merchant actor {baseActor.FormKey} does not use the source NPC_ base type.");
+        if (baseActor.Signature is not ("NPC_" or "CREA"))
+            throw new InvalidDataException($"Merchant actor {baseActor.FormKey} has no person or creature behind it.");
         var fullName = baseActor.ReadSubrecords().Where(field => field.Signature == "FULL").ToArray();
         var editorId = baseActor.ReadSubrecords().Where(field => field.Signature == "EDID").ToArray();
         if (fullName.Length > 1 || editorId.Length != 1)
             throw new InvalidDataException($"Merchant actor {baseActor.FormKey} has ambiguous display identity.");
-        var merchantName = fullName.Length == 1 ? FalloutDialogueTopic.Text(fullName[0].Data.Span) :
+        var merchantName = _scripts.References!.ActorDisplayName(actorReference) is { Length: > 0 } called ? called : fullName.Length == 1 ? FalloutDialogueTopic.Text(fullName[0].Data.Span) :
             FalloutDialogueTopic.Text(editorId[0].Data.Span);
         var caps = FalloutDialogueTopic.Find(_pluginStack, "MISC", "Caps001").FormKey;
-        var merchantInventory = (_scripts.References ?? throw new InvalidOperationException("Merchant reference inventory owner is absent."))
-            .Inventory(merchantContainer, SourcePlayerLevel, _globals).Contents;
-        var pricing = new FalloutBarterPricing(_pluginStack);
+        if (merchantContainer is { } box && _scripts.References!.Restock(box)) GD.Print($"OPENNV_MERCHANT_RESTOCKED merchant={merchantContainer}");
+        var shop = new FalloutShop(_pluginStack, _scripts.References ?? throw new InvalidOperationException("Merchant reference inventory owner is absent."),
+            actorReference, merchantContainer, caps, SourcePlayerLevel, _globals);
+        var pricing = new FalloutBarterPricing(_pluginStack, _scripts.References!.ScriptedItemValue,
+            price => _scripts.References!.Perks.Apply(FalloutPerkPoint.BuyPrice, price, PlayerKey, null, actorReference));
         var layer = new CanvasLayer { Layer = 96 };
-        var menu = new NativeOwnedBarterMenu(_pluginStack, _inventory, merchantInventory, caps, merchantName, discount,
-            pricing, () => _playerSkills.Value("Barter"), transfers => _inventory.Exchange(merchantInventory, transfers),
-            CloseBarterMenu);
-        _barterLayer = layer; _barterMenu = menu;
+        var menu = new NativeOwnedBarterMenu(_pluginStack, _inventory, shop, caps, merchantName, discount,
+            pricing, () => _playerSkills.Value("Barter"), transfers =>
+            {
+                // What is sold hears of it while it is still the player's: some things take back what they gave.
+                if (_inventory.AdmitInventorySale(_pluginStack, transfers.Where(row => row.FromThisInventory).Select(row => row.Form), PlayerKey))
+                    PlaceEvents().AdvancePlayerInventoryScripts(0, false);
+                shop.Fetch(transfers.Where(row => !row.FromThisInventory && row.Form != caps));
+                _inventory.Exchange(shop.Counter, transfers);
+                Tally("Barter Amount Traded", transfers.Where(row => row.Form == caps).Sum(row => row.Count));
+            }, CloseBarterMenu);
+        _barterLayer = layer;
+        _barterMenu = menu;
         try
         {
             _releaseBarterInput = AcquireInteractionInput();
             layer.TreeExiting += CloseBarterMenu;
             menu.TreeExiting += CloseBarterMenu;
-            AddChild(layer);
+            OpenNV.Runtime.Presentation.OpenXR.NativeXrCanvas.Show(this, layer);
             layer.AddChild(menu);
         }
         catch
@@ -440,8 +476,8 @@ internal partial class RuntimeNativeOpeningStageDriver
             throw;
         }
         GD.Print($"OPENNV_NATIVE_BARTER_MENU_OPEN actor={actorReference} merchant={merchantContainer} discount={discount} " +
-            $"items={_inventory.Items.Count}/{merchantInventory.Items.Count} source=ACHR-XMRC-GMST owner=shared-inventory " +
-            "price-modifiers-restock-matched-ui-physical-xr-acceptance=unverified");
+            $"items={_inventory.Items.Count}/{shop.Items.Count} source=ACHR-XMRC-GMST owner=shared-inventory " +
+            "price-modifiers-matched-ui-physical-xr-acceptance=unverified");
     }
 
     private void CloseBarterMenu()
@@ -453,7 +489,10 @@ internal partial class RuntimeNativeOpeningStageDriver
         var release = _releaseBarterInput;
         _releaseBarterInput = null;
         try { release?.Invoke(); }
-        finally { if (layer is not null && !layer.IsQueuedForDeletion()) layer.QueueFree(); }
+        finally
+        {
+            if (layer is not null && !layer.IsQueuedForDeletion()) layer.QueueFree();
+        }
     }
 
     private Action AcquireInteractionInput()

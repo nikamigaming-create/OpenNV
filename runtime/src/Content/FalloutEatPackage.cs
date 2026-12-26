@@ -14,29 +14,34 @@ internal sealed record FalloutEatPackage(FalloutFormKey Form, uint Flags, Fallou
     {
         var declaration = FalloutScriptPackage.Read(record);
         var data = FalloutPackageData.Read(record);
-        var supported = 0x2000u | FalloutScriptPackage.HeadTrackingOffFlag | FalloutScriptPackage.WeaponsUnequippedFlag |
-            (creature ? 6u | FalloutScriptPackage.AllowFallsFlag : 0u);
-        if ((data.Flags & ~supported) != 0 || data.BehaviorFlags != 0 ||
-            (creature ? data.SpecificFlags is not (null or 0 or 0x200) : data.SpecificFlags is not (null or 0)))
-            throw new NotSupportedException("Eat has unowned package behavior or specific flags.");
-        if (declaration.Procedure != 3 || declaration.LocationDeclaration is not { Type: 0 or 1 or 2 or 3 } location)
-            throw new NotSupportedException("Eat requires its standard source location.");
+        const uint owned = 2 | 4 | 0x400 | 0x1000 | 0x2000 | 0x800000;
+        FalloutPackageParts.Manners(record, data, owned, 0x200, "PTD2");
+        if (declaration.Procedure != 3) throw new InvalidDataException("Package is not Eat.");
+        var location = declaration.LocationDeclaration ?? new(3, 0, null, 0);
         var fields = record.ReadSubrecords().ToArray();
-        if (fields.Any(field => field.Signature == "PTD2") || !creature && fields.Any(field => field.Signature == "PLD2"))
-            throw new NotSupportedException("Eat has additional location or target inputs without an execution owner.");
+        // A person eats what they carry. Where else to look for food is only wanted once that is gone.
+        if (!creature && fields.Any(field => field.Signature == "PLD2")) FalloutPackageParts.Report(record.FormKey, "looking for food elsewhere");
         var searchLocation = creature ? CreatureSearchLocation(record) : null;
         var target = fields.Any(field => field.Signature == "PTDT") ? FalloutPackageTarget.Read(record) : null;
-        if (target is { AuxiliaryBits: not 0 } || target is { CountOrDistance: not 0 })
-            throw new NotSupportedException("Eat target has unowned auxiliary or quantity inputs.");
-        if (target is { Type: 0 })
-            throw new NotSupportedException("Eat reference target requires its exact source-reference ownership and acquisition.");
         if (target is not null && target is not ({ Type: 1, Form: not null } or { Type: 2, RawTarget: 0 or 18 }))
-            throw new NotSupportedException("Eat has an unowned food target category.");
+        {
+            FalloutPackageParts.Report(record.FormKey, $"eating only food of target kind {target.Type}/{(target.Type == 2 ? target.RawTarget : 0)}");
+            target = null;
+        }
+        if (target is { CountOrDistance: not 0 }) FalloutPackageParts.Report(record.FormKey, "eating a set number of meals");
         if (location.Type == 1 && location.Form is null)
             throw new InvalidDataException("In-cell Eat has no source CELL.");
         if (creature && (location.Type != 2 || (data.Flags & 4) == 0 || FalloutPackageSchedule.Read(record).Duration == 0))
             throw new NotSupportedException("Creature Eat requires its qualified current-location timed MustComplete owner.");
         return new(record.FormKey, data.Flags, location, data.BehaviorFlags, data.SpecificFlags, target, creature, searchLocation);
+    }
+
+    /// <summary>A creature eats on the spot for a set time. Any other meal of a creature is only the way to it.</summary>
+    internal static bool CreatureEats(FalloutPluginRecord record)
+    {
+        var search = record.ReadSubrecords().Where(field => field.Signature == "PLD2").ToArray();
+        return FalloutPackageLocation.Read(record)?.Type == 2 && (FalloutPackageData.Read(record).Flags & 4) != 0 && FalloutPackageSchedule.Read(record).Duration != 0 &&
+            (search.Length == 0 || search.All(field => field.Data.Span.SequenceEqual(search[0].Data.Span)) && FalloutPackageLocation.ReadAny(record, "PLD2")?.Type == 0);
     }
 
     private static FalloutPackageLocation? CreatureSearchLocation(FalloutPluginRecord record)
@@ -66,7 +71,7 @@ internal sealed record FalloutEatPackage(FalloutFormKey Form, uint Flags, Fallou
         if (FoodTarget is { Type: 1, Form: { } required })
         {
             if (records.GetEffective(required).Signature == "FLST")
-                throw new NotSupportedException("Eat FormList target requires its qualified target-selection owner.");
+                return FalloutFormList.Read(records, required).Members.Contains(food);
             return food == required;
         }
         if (FoodTarget is { Type: 0 })
@@ -79,7 +84,7 @@ internal sealed record FalloutEatPackage(FalloutFormKey Form, uint Flags, Fallou
         if (Location.Type == 1) return (Location.Form!.Value, null);
         var placement = Location.Type switch
         {
-            0 => world.Placement(Location.Form ?? throw new InvalidDataException("Eat reference location is absent.")),
+            0 or 4 or 6 => world.Placement(world.PackagePlace(actor, Location.Type, Location.Form)!.Value),
             2 => world.ActorPackageStartLocation(actor) is { } start ? new FalloutReferencePlacement(start.Cell, start.Position, [0, 0, 0]) :
                 throw new NotSupportedException("Current-location Eat has no observed package-start anchor."),
             3 => world.EditorPlacement(actor),

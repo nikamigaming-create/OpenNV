@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace OpenNV.Runtime.Content;
 
-internal sealed record FalloutLookCommand(int Line, string? Actor, string? Target);
+internal sealed record FalloutLookCommand(int Line, string? Actor, string? Target, bool Body = false);
 
 internal static partial class FalloutLookCommands
 {
@@ -24,12 +24,12 @@ internal static partial class FalloutLookCommands
             var target = match.Groups["target"].Success ? match.Groups["target"].Value : null;
             if (!stop && target is null || stop && match.Groups["body"].Success)
                 throw new InvalidDataException("Look/StopLook argument count is invalid.");
-            if (match.Groups["body"].Success &&
-                (!int.TryParse(match.Groups["body"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var body) || body != 0))
-                throw new NotSupportedException("Nonzero Look mode requires the whole-body turn owner.");
+            var body = 0;
+            if (match.Groups["body"].Success && !int.TryParse(match.Groups["body"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out body))
+                throw new InvalidDataException("Look has no readable body flag.");
             // StopLook declares no parameters. A trailing reference spelling
             // in source is ignored by that command's compiled argument table.
-            result.Add(new(index, match.Groups["actor"].Success ? match.Groups["actor"].Value : null, stop ? null : target));
+            result.Add(new(index, match.Groups["actor"].Success ? match.Groups["actor"].Value : null, stop ? null : target, body != 0));
         }
         if (result.Count != 0 && lines.Any(line => Regex.IsMatch(line, @"^(?:while|loop|goto|return)\b", RegexOptions.IgnoreCase)))
             throw new NotSupportedException("Look result requires its loop/return control-flow owner.");

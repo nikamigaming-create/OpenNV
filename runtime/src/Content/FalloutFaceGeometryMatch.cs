@@ -43,7 +43,8 @@ internal static class FalloutFaceGeometryMatch
     {
         if (target.Length == 0 || target.Length % 4 != 0 || source.Length != target.Length || preset.Length != target.Length)
             throw new InvalidDataException("Face matching has incompatible geometry extents.");
-        var result = new byte[target.Length]; var scale = (float)(percentage / 100.0);
+        var result = new byte[target.Length];
+        var scale = (float)(percentage / 100.0);
         for (var index = 0; index < target.Length; index += 4)
         {
             var delta = Read(source, index) - Read(preset, index);

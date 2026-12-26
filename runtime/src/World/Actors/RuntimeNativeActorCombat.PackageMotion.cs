@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Godot;
 using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.Content;
@@ -14,14 +13,14 @@ internal sealed partial class RuntimeNativeActorCombat
     internal FalloutActorMovementAnimation? PackageAnimationSelection { get; private set; }
     private NativeActorCombatAnimation? _packageSneakWalk, _packageSneakRun, _packageSneakIdle;
     private NativeOwnedAnimationSoundPlayer? _packageSounds;
-    private readonly Dictionary<FalloutFormKey, string> _packageHashes = [];
     private NativeOwnedAnimationSoundPlayer PackageSounds()
     {
         if (_packageSounds is not null) return _packageSounds;
         _packageSounds = new(_records, _content, _actor, _skeleton.UnitsToMetres,
             _state.SoundRandom, _state.AnimationSoundEvents,
                 (_actor as RuntimeNativeCreature)?.Appearance.Creature);
-        _actor.AddChild(_packageSounds); return _packageSounds;
+        _actor.AddChild(_packageSounds);
+        return _packageSounds;
     }
 
     internal void UseIngestible(FalloutFormKey item)
@@ -31,6 +30,7 @@ internal sealed partial class RuntimeNativeActorCombat
             _world.PlayerHardcore);
         if (use.Sound is { } sound) PackageSounds().PrepareSound(sound);
         use.Commit();
+        _world.AidTaken(_state.Reference, item);
         if (use.Sound is { } consumedSound) PackageSounds().DispatchSound(consumedSound);
     }
     internal bool PackageOwnsPose { get; private set; }
@@ -40,7 +40,12 @@ internal sealed partial class RuntimeNativeActorCombat
     internal Vector3? PackageDestination => PackageOwnsPose && _packageDestinationActive ? _packageDestination : null;
     internal bool PackageMovementReady => _context is not null &&
         _context.Resident(_actor.GlobalPosition) && _world.IsEnabled(_state.Reference) &&
-        !Dead && !_state.Unconscious && !_state.Restrained;
+        !Dead && !_state.Unconscious && !HeldStill;
+    /// <summary>One line on how the way goes, for whoever watches.</summary>
+    internal string Gait => $"goes={(PackageRoutePending ? "looks for the way" : _pursuitPath.Length > 0 ? $"on the way {_pursuitCursor}/{_pursuitPath.Length}" : "stands")} searches={_routeRequests} failed={_routeFailures} " +
+        $"last={_routeMilliseconds:f0}ms door={_routeDoor?.ToString() ?? "-"} blocked={_movementBlock ?? _stepBlock ?? "-"} stall={_routeStall:f2} turning={_routeTurning} next={_waypointDistance:f2} moved={_lastRootMotion.Length() * 1000:f1}mm scale={_motionScale:f2}/{_pathHeadingMotionScale:f2} again={_replanned} from={_actor.GlobalPosition:f2} to={_routeTarget:f2} no={(_routeError is { } wrong ? wrong[..Math.Min(wrong.Length, 420)] : "-")}";
+    private Vector3 _lastRootMotion;
+    private string _replanned = "-";
     internal bool PackageRouteRestorable => _routeSearch is null && _pursuitPath.Length > 0;
     internal bool PackageRoutePending => _routeSearch is not null;
     internal FalloutTravelRouteFailure? PackageRouteFailure => _routeSearch is null && _routeDoor is null &&
@@ -48,14 +53,28 @@ internal sealed partial class RuntimeNativeActorCombat
             ? new(error, _routeFailures, Math.Max(0, _routeClock)) : null;
     internal RuntimeNativePlayer? PackagePlayer => _context?.Player();
     internal FalloutFormKey? PackagePlayerCell => _context?.PlayerCell?.Invoke();
-    internal bool PackagePlayerInSameCell()
+    private FalloutReferencePlacement? _playerArrival;
+
+    internal void BindPackagesAtArrival(FalloutReferencePlacement? placement, Action bind)
     {
-        var player = PackagePlayer ?? throw new NotSupportedException("Package continuation has no live player spatial owner.");
-        var cell = PackagePlayerCell ?? throw new NotSupportedException("Package continuation has no current player cell.");
-        var position = player.GlobalPosition / _skeleton.UnitsToMetres;
-        return _world.InSameCell(_state.Reference, _records.RuntimeFormKey(0x14),
-            new(cell, [position.X, -position.Z, position.Y], [0, 0, 0]), _skeleton.UnitsToMetres);
+        // The detached destination evaluates package conditions before the
+        // player body can move there. Scope the actual save/door destination
+        // to that evaluation. Never expose it to live perception or combat.
+        _playerArrival = placement;
+        try { bind(); }
+        finally { _playerArrival = null; }
     }
+
+    internal FalloutReferencePlacement? PackagePlayerPlacement()
+    {
+        if (_playerArrival is not null) return _playerArrival;
+        if (PackagePlayer is not { } player || PackagePlayerCell is not { } cell) return null;
+        var position = player.GlobalPosition / _skeleton.UnitsToMetres;
+        return new(cell, [position.X, -position.Z, position.Y], [0, 0, Formats.Gamebryo.GamebryoCoordinate.ReferenceEuler(player.GlobalBasis.Orthonormalized()).Z]);
+    }
+
+    internal bool PackagePlayerInSameCell() => _world.InSameCell(_state.Reference, _records.RuntimeFormKey(0x14),
+        PackagePlayerPlacement() ?? throw new NotSupportedException("Package continuation has no player spatial owner."), _skeleton.UnitsToMetres);
     internal FalloutActorPackageMotion? PackageMotion => _state.PackageMotion;
     internal bool SandboxAdmissionCaptureReady => !Dead && !OwnsPose && !_state.Restrained && StoppedAiPoseCaptureReady &&
         _state.Engagement is null && _state.PackageMotion is null && _pursuitPath.Length == 0 &&
@@ -119,10 +138,14 @@ internal sealed partial class RuntimeNativeActorCombat
         DisposeRouteSearch();
         // An actor can begin inside its source destination. This consumed
         // point records its observed stationary pose, with no invented edge.
-        _pursuitPath = [_actor.GlobalPosition]; _pursuitCursor = 1;
+        _pursuitPath = [_actor.GlobalPosition];
+        _pursuitCursor = 1;
         _routePackage = _state.PackageMotion?.Package;
-        _routeTarget = destination; _routeClock = 0; _routeStall = 0;
-        _routeError = null; _routeFailures = 0;
+        _routeTarget = destination;
+        _routeClock = 0;
+        _routeStall = 0;
+        _routeError = null;
+        _routeFailures = 0;
     }
     internal void CompleteDialoguePackage()
     {
@@ -144,33 +167,18 @@ internal sealed partial class RuntimeNativeActorCombat
     {
         PrepareMovement();
         var route = _context!.Route(authored, authored);
-        return ProjectPackageDestination(authored, route, _radius);
+        return ProjectPackageDestination(authored, route);
     }
 
-    internal Vector3 ProjectPackagePortalDestination(Vector3 authored, FalloutFormKey door, CellNavigationGraph navigation)
-    {
-        PrepareMovement();
-        var route = _context!.Route(authored, authored);
-        var parent = _actor.GetParent<Node3D>();
-        bool AuthoredDoorFloor(Vector3 point)
-        {
-            var local = parent.ToLocal(point) / _skeleton.UnitsToMetres;
-            return navigation.ContainsDoorFloor(door, new(local.X, -local.Z, local.Y),
-                _mover!.SafeMargin / _skeleton.UnitsToMetres);
-        }
-        return ProjectPackageDestination(authored, route, _radius, AuthoredDoorFloor);
-    }
-
-    internal static Vector3 ProjectPackageDestination(Vector3 authored, IReadOnlyList<Vector3> route, float radius,
-        Func<Vector3, bool>? authoredDoorFloor = null)
+    internal static Vector3 ProjectPackageDestination(Vector3 authored, IReadOnlyList<Vector3> route)
     {
         // Source markers may float above their NAVM floor. Their elevation is
         // not a locomotion step: movement still follows and physically refines
         // the authored route to the projected floor. Retain lateral proximity
         // and the existing bound for projections above the marker.
         var offset = route.Count == 0 ? Vector3.Inf : route[^1] - authored;
-        if (!offset.IsFinite() || new Vector3(offset.X, Math.Max(0, offset.Y), offset.Z).Length() > radius * 6 &&
-            authoredDoorFloor?.Invoke(route[^1]) != true)
+        // Where the floor ends short of the spot, one stops at its edge.
+        if (!offset.IsFinite())
             throw new NotSupportedException("Package destination has no nearby authored navigation floor.");
         return route[^1];
     }
@@ -192,13 +200,26 @@ internal sealed partial class RuntimeNativeActorCombat
     internal void RetirePackageMotionNavigation(FalloutFormKey outgoingPackage)
     {
         if (_routePackage != outgoingPackage || OwnsPose) return;
-        if (_routeSearch is not null) { DisposeRouteSearch(); ++_retiredPursuitSearches; }
+        if (_routeSearch is not null)
+        {
+            DisposeRouteSearch();
+            ++_retiredPursuitSearches;
+        }
         InvalidatePackageRouteReceipt();
         ResetDoorNavigation();
-        _routePackage = null; _routeIntent = null; _routeArrival = null; _routeWork = null;
-        _routeTarget = Vector3.Zero; _routeEnd = Vector3.Zero;
-        _routeClock = 0; _routeStall = 0; _waypointDistance = float.PositiveInfinity;
-        _routeError = null; _routeFailures = 0; _coarseRouteError = null; _routeRefinements = 0;
+        _routePackage = null;
+        _routeIntent = null;
+        _routeArrival = null;
+        _routeWork = null;
+        _routeTarget = Vector3.Zero;
+        _routeEnd = Vector3.Zero;
+        _routeClock = 0;
+        _routeStall = 0;
+        _waypointDistance = float.PositiveInfinity;
+        _routeError = null;
+        _routeFailures = 0;
+        _coarseRouteError = null;
+        _routeRefinements = 0;
     }
 
     internal void RestorePackageMotion()
@@ -279,6 +300,7 @@ internal sealed partial class RuntimeNativeActorCombat
     {
         var deferred = _state.DeferredPackageContinuation?.RetainedAssignment is not null
             ? _state.DeferredPackageContinuation : null;
+        sneaking |= Routine?.Sneaking == true;
         try
         {
             return AdvancePackageMotionCore(package, target, distance, running, delta, weaponDrawn, requireArrivalHeight,
@@ -304,15 +326,14 @@ internal sealed partial class RuntimeNativeActorCombat
         {
             var incoming = _state.CapturePackageAssignment?.Invoke();
             if (incoming is null || incoming.Done || incoming.Package != package.FormKey ||
-                !incoming.Sha256.Equals(Convert.ToHexString(SHA256.HashData(package.ReadData())), StringComparison.OrdinalIgnoreCase))
+                !incoming.Sha256.Equals(package.ReadDataHash(), StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Deferred native motion has no matching active source assignment.");
         }
         StopPackageMotion();
         if (OwnsPose || !PackageMovementReady) return false;
         PrepareMovement();
         ValidatePackageRouteContinuity(package.FormKey, target, distance, navigationSha256);
-        if (!_packageHashes.TryGetValue(package.FormKey, out var hash))
-            _packageHashes.Add(package.FormKey, hash = Convert.ToHexString(SHA256.HashData(package.ReadData())));
+        var hash = package.ReadDataHash();
         var offset = target - _actor.GlobalPosition;
         var moving = (requireArrivalHeight ? offset.Length() : new Vector2(offset.X, offset.Z).Length()) > distance;
         var movementRequested = moving;
@@ -338,7 +359,11 @@ internal sealed partial class RuntimeNativeActorCombat
             var alreadyReached = arrival.MinimumRemainingSeconds == 0 &&
                 MathF.Abs(WrappedHeading(arrival.HeadingRadians - current)) <= PathTurnAdmissionRadians;
             turning = FacePath(headingTarget.Value, delta, arrival, out arrivalTurn, out turnLeft);
-            if (alreadyReached) { turning = false; _routeTurning = false; }
+            if (alreadyReached)
+            {
+                turning = false;
+                _routeTurning = false;
+            }
         }
         else turning = headingTarget is { } facingTarget &&
             FacePath(facingTarget, delta, retained?.Package == package.FormKey ? retained.PathTurn : null,
@@ -360,9 +385,10 @@ internal sealed partial class RuntimeNativeActorCombat
         if (retained?.Package == package.FormKey && !retained.PackageSha256.Equals(hash, StringComparison.OrdinalIgnoreCase))
             throw new NotSupportedException("Saved package differs from its winning source.");
         var playback = AdvancePackageAnimationLayers(retained, turning || moving ? requestedClip : null, delta, idleClip);
-        var clip = playback.Clip; var next = playback.To;
+        var clip = playback.Clip;
+        var next = playback.To;
         Activity.SetMovement(running && moving, sneaking);
-        var rootMotion = ConsumePackageAccumulation();
+        var rootMotion = _lastRootMotion = ConsumePackageAccumulation();
         // The latched source turn handler explicitly clears translation even
         // while old manager sequences continue their actual accumulation.
         MoveActor(turning || retainedArrival is not null ? Vector3.Zero : rootMotion, delta, destination);
@@ -380,10 +406,15 @@ internal sealed partial class RuntimeNativeActorCombat
             if (!_headless)
             {
                 PublishPackageAnimationLayers();
-                if (weaponDrawn) { _packageAim?.Animation.ApplySourceTime(_packageAim.Time(next)); _packageGrip?.Animation.ApplySourceTime(_packageGrip.Time(next)); }
+                if (weaponDrawn)
+                {
+                    _packageAim?.Animation.ApplySourceTime(_packageAim.Time(next));
+                    _packageGrip?.Animation.ApplySourceTime(_packageGrip.Time(next));
+                }
             }
         using var snapshotWork = OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Measure(OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Owner.PackageSnapshot);
-        var position = _actor.GlobalPosition; var rotation = _actor.GlobalBasis.Orthonormalized().GetRotationQuaternion();
+        var position = _actor.GlobalPosition;
+        var rotation = _actor.GlobalBasis.Orthonormalized().GetRotationQuaternion();
         // A committed Accompany portal receipt ends at this first actual
         // destination-body observation, without repeating its source event.
         _state.PackageMotion = new(package.FormKey, hash, clip.Path, clip.Hash, next,
@@ -416,9 +447,9 @@ internal sealed partial class RuntimeNativeActorCombat
         PackageAnimationSelection = null;
         if (sneaking)
         {
-            if (!moving) return _packageSneakIdle ??= Load("sneakmtidle");
-            if (running) return _packageSneakRun ??= Load("sneakmtfastforward");
-            return _packageSneakWalk ??= Load("sneakmtforward");
+            if (!moving) return _packageSneakIdle ??= Load("sneakmtidle", "mtidle", "locomotion/mtidle");
+            if (running) return _packageSneakRun ??= Load("sneakmtfastforward", "sneakmtforward", "mtfastforward", "locomotion/mtfastforward", "mtforward", "locomotion/mtforward", "mtidle");
+            return _packageSneakWalk ??= Load("sneakmtforward", "mtforward", "locomotion/mtforward", "mtidle", "locomotion/mtidle");
         }
         if (!moving) return _packageIdle ??= Load("mtidle", "locomotion/mtidle");
         var group = running ? "mtfastforward" : "mtforward";

@@ -33,13 +33,9 @@ internal sealed record FalloutProjectile(FalloutFormKey Form, ushort Flags, usho
     internal FalloutFormKey? DisableSound { get; private init; }
     internal FalloutFormKey? DefaultWeapon { get; private init; }
     internal bool IsRemoteMine => Type == 2 && Detonates && ExplosionSource is not null;
+    /// <summary>A charge with a clock: nobody has to come near it. A grenade is the same thing, only thrown.</summary>
+    internal bool IsTimedCharge => Type == 2 && (Flags & 6) == 6 && !Detonates && ExplosionAltTriggerProximity == 0 && ExplosionAltTriggerTimer > 0;
     internal bool IsProximityMine => (Flags & 6) == 6 && ExplosionAltTriggerProximity > 0;
-
-    internal void RequireFlightBounceOwner()
-    {
-        if (BouncyMultiplier < 0)
-            throw new NotSupportedException($"Projectile {Form} requires its signed Bouncy Mult flight behavior owner.");
-    }
 
     internal float HitscanImpactDelaySeconds(float distanceMeters, float unitsToMeters)
     {

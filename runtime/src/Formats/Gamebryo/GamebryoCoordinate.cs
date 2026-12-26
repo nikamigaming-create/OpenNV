@@ -6,13 +6,6 @@ internal static class GamebryoCoordinate
 {
     internal const int SpatialDimensions = 3;
 
-    private static readonly float[,] GameToGodot =
-    {
-        { 1.0f, 0.0f, 0.0f },
-        { 0.0f, 0.0f, 1.0f },
-        { 0.0f, -1.0f, 0.0f },
-    };
-
     internal static Vector3 ConvertVector(Vector3 source) =>
         new(source.X, source.Z, -source.Y);
 
@@ -49,10 +42,7 @@ internal static class GamebryoCoordinate
         IReadOnlyList<float> gameRowMajor,
         string label)
     {
-        if (gameRowMajor.Count != SpatialDimensions * SpatialDimensions ||
-            gameRowMajor.Any(value => !float.IsFinite(value)))
-            throw new InvalidOperationException(
-                $"Gamebryo {label} must contain nine finite row-major values.");
+        RequireRotation(gameRowMajor, label);
         var forward = ConvertVector(new Vector3(
             gameRowMajor[0], gameRowMajor[SpatialDimensions],
             gameRowMajor[SpatialDimensions * 2]));
@@ -72,47 +62,27 @@ internal static class GamebryoCoordinate
         float scale,
         string label)
     {
-        if (gameRowMajor.Count != SpatialDimensions * SpatialDimensions ||
-            gameRowMajor.Any(value => !float.IsFinite(value)))
-            throw new InvalidOperationException(
-                $"Gamebryo {label} must contain nine finite row-major values.");
-        if (!float.IsFinite(scale) || scale <= 0.0f)
-            throw new InvalidOperationException($"Gamebryo {label} has invalid scale.");
+        RequireRotation(gameRowMajor, label);
+        // The curve of something shrinking to nothing swings a hair past it.
+        if (!float.IsFinite(scale) || scale < -.05f)
+            throw new InvalidOperationException($"Gamebryo {label} has invalid scale {scale}.");
+        // Effects start from nothing at all or shrink to it. A speck too small to see keeps the transform usable.
+        if (scale <= 0) scale = 1e-5f;
 
-        var source = new float[SpatialDimensions, SpatialDimensions];
-        for (var row = 0; row < SpatialDimensions; row++)
-            for (var column = 0; column < SpatialDimensions; column++)
-                source[row, column] = gameRowMajor[row * SpatialDimensions + column];
         // Runtime NiTransform world/local composition is parent * child: the
         // observed matrix is already a column-vector transform. The NIF file
         // exporter has a separate row-vector serialization boundary and
         // performs its transpose there.
-        var converted = Multiply(
-            GameToGodot,
-            Multiply(source, Transpose(GameToGodot)));
-        return new Basis(
-            new Vector3(converted[0, 0], converted[1, 0], converted[2, 0]),
-            new Vector3(converted[0, 1], converted[1, 1], converted[2, 1]),
-            new Vector3(converted[0, 2], converted[1, 2], converted[2, 2]))
-            .Scaled(Vector3.One * scale);
+        // Godot's axes are the game's X, Z and turned Y, so its columns are those of the game in that order.
+        Vector3 Column(int column) => ConvertVector(new(gameRowMajor[column], gameRowMajor[SpatialDimensions + column], gameRowMajor[SpatialDimensions * 2 + column]));
+        return new Basis(Column(0) * scale, Column(2) * scale, -Column(1) * scale);
     }
 
-    private static float[,] Multiply(float[,] left, float[,] right)
+    // Every moving part of the world comes through here in every frame.
+    private static void RequireRotation(IReadOnlyList<float> gameRowMajor, string label)
     {
-        var result = new float[SpatialDimensions, SpatialDimensions];
-        for (var row = 0; row < SpatialDimensions; row++)
-            for (var column = 0; column < SpatialDimensions; column++)
-                for (var axis = 0; axis < SpatialDimensions; axis++)
-                    result[row, column] += left[row, axis] * right[axis, column];
-        return result;
-    }
-
-    private static float[,] Transpose(float[,] source)
-    {
-        var result = new float[SpatialDimensions, SpatialDimensions];
-        for (var row = 0; row < SpatialDimensions; row++)
-            for (var column = 0; column < SpatialDimensions; column++)
-                result[row, column] = source[column, row];
-        return result;
+        var sound = gameRowMajor.Count == SpatialDimensions * SpatialDimensions;
+        for (var index = 0; sound && index < gameRowMajor.Count; index++) sound = float.IsFinite(gameRowMajor[index]);
+        if (!sound) throw new InvalidOperationException($"Gamebryo {label} must contain nine finite row-major values.");
     }
 }

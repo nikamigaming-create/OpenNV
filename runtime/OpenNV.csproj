@@ -9,14 +9,24 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Deterministic>true</Deterministic>
+    <!-- The game run from source is played and tested too, so it is no slower than a release. -->
+    <Optimize>true</Optimize>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- Compile the Windows release export ahead of gameplay to reduce cold
          action JIT work. Keep IL for runtime fallback; this is not NativeAOT. -->
     <PublishReadyToRun Condition="'$(Configuration)' == 'ExportRelease' and '$(RuntimeIdentifier)' == 'win-x64'">true</PublishReadyToRun>
+    <!-- Tidying memory stops the whole game, so eight cores do it together. The stops then no longer show. -->
+    <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
+    <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="tools\OpenNV.ResourceProbe\**\*.cs" />
-    <Compile Remove="tools\NativeStackStartupAudit\**\*.cs" />
+    <RuntimeHostConfigurationOption Include="System.GC.HeapCount" Value="8" />
+    <RuntimeHostConfigurationOption Include="System.GC.NoAffinitize" Value="true" />
+    <RuntimeHostConfigurationOption Include="System.GC.DynamicAdaptationMode" Value="0" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\art\voices\cast.json" LogicalName="OpenNV.OriginalVoices" />
+    <EmbeddedResource Include="config\classic-cast-v1.json" LogicalName="OpenNV.ClassicCast" />
     <Compile Remove="tools\ParityRetailPublisher\**\*.cs" />
     <Compile Remove="tools\ParityLiveComparator\**\*.cs" />
   </ItemGroup>

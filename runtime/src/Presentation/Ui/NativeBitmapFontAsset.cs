@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Ui;
 
@@ -40,7 +41,7 @@ internal sealed record NativeBitmapFontAsset(FalloutBitmapFont Font, Texture2D A
                 (glyph.Right - glyph.Left) * Atlas.GetWidth(), (glyph.Bottom - glyph.Top) * Atlas.GetHeight()));
             result.SetGlyphTextureIdx(0, cacheSize, codepoint, 0);
         }
-        return result;
+        return NativeHold.Keep(result);
     }
 
     internal static NativeBitmapFontAsset Read(FalloutInstallationSettings settings, int id)
@@ -66,7 +67,7 @@ internal sealed record NativeBitmapFontAsset(FalloutBitmapFont Font, Texture2D A
         if (width <= 0 || height <= 0 || tex.Length != checked(8 + width * height * 4))
             throw new InvalidDataException("Font TEX dimensions do not match its original RGBA bytes.");
         using var image = Image.CreateFromData(width, height, false, Image.Format.Rgba8, tex.AsSpan(8).ToArray());
-        var asset = new NativeBitmapFontAsset(font, ImageTexture.CreateFromImage(image));
+        var asset = new NativeBitmapFontAsset(font, NativeHold.Keep(ImageTexture.CreateFromImage(image)));
         cache[path] = (hash, asset);
         return asset;
     }

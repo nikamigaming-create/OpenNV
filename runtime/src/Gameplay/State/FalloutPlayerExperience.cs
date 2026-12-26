@@ -17,13 +17,20 @@ internal sealed class FalloutPlayerExperience(FalloutPluginStack records, Fallou
         _perkConditions = evaluate;
     }
 
+    /// <summary>Puts the player at the start of a level, up or down, at once and with nothing to choose for it, as the test scripts do.</summary>
+    internal void SetLevel(int level)
+    {
+        var cap = FalloutPlayerLevelCap.Read(records);
+        vitals.SetLevel(Math.Clamp(level, 1, cap));
+    }
+
     internal int Reward(double operand)
     {
         if (!double.IsFinite(operand) || operand != Math.Truncate(operand) || operand < int.MinValue || operand > int.MaxValue)
             throw new InvalidDataException("RewardXP requires one signed integer.");
         var amount = (int)operand;
         var before = vitals.State;
-        var cap = unchecked((int)FalloutGameSettingIntegers.Read(records, "iMaxCharacterLevel"));
+        var cap = FalloutPlayerLevelCap.Read(records);
         if (cap < 1) throw new InvalidDataException("Source maximum player level is not positive.");
         if (before.Level >= cap) return 0;
 
@@ -36,9 +43,8 @@ internal sealed class FalloutPlayerExperience(FalloutPluginStack records, Fallou
         if (total is < int.MinValue or > int.MaxValue)
             throw new NotSupportedException("RewardXP requires an unadmitted signed XP overflow policy.");
         var maximum = vitals.ExperienceThreshold(cap);
-        var after = Math.Min(total, maximum);
-        if (after < 0)
-            throw new NotSupportedException("RewardXP below zero requires the signed player XP pool owner.");
+        // Nobody can owe experience.
+        var after = Math.Clamp(total, 0, maximum);
         var published = checked((int)after);
         vitals.Publish(before with { ExperiencePoints = published });
         if (published != before.ExperiencePoints) ExperienceChanged?.Invoke(before.ExperiencePoints, published);

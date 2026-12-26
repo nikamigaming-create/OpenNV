@@ -99,7 +99,10 @@ internal sealed partial class NativeGodotLauncher
                 (campaign.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                  campaign.Id.Contains(query, StringComparison.OrdinalIgnoreCase));
             _libraryRows[campaign.Id].Visible = visible;
-            if (visible) { if (isMod) mods++; else games++; }
+            if (visible)
+            {
+                if (isMod) mods++; else games++;
+            }
         }
         _gamesHeading.Visible = games != 0;
         _modsHeading.Visible = mods != 0;
@@ -120,7 +123,7 @@ internal sealed partial class NativeGodotLauncher
         if (!FalloutModInstallation.IsMod(campaign.Id))
         {
             _selectedGameId = campaign.Id;
-            if (!campaign.Presentations.ContainsKey(_selectedPresentation))
+            if (!_modeChosen || !campaign.Presentations.ContainsKey(_selectedPresentation))
                 _selectedPresentation = campaign.DefaultPresentation;
         }
         _toast.Text = string.Empty;
@@ -130,15 +133,16 @@ internal sealed partial class NativeGodotLauncher
     private bool SelectLauncherPresentation(string mode)
     {
         var campaign = LaunchCampaign();
-        if (!campaign.Presentations.TryGetValue(mode, out var route) || !route.Launchable || mode == "openxr" && !XrAvailable)
+        if (!campaign.Presentations.TryGetValue(mode, out var route) || !route.Launchable || RuntimeLaunchValidator.UsesOpenXr(mode) && !XrAvailable)
         {
-            ShowToast(mode == "openxr" && !XrAvailable
+            ShowToast(RuntimeLaunchValidator.UsesOpenXr(mode) && !XrAvailable
                 ? "Start OpenNV VR with your headset runtime active to enable this mode."
                 : route?.Status ?? "This game has no supported " + RouteLabel(mode) + " mode.");
             RefreshInstrument();
             return false;
         }
         _selectedPresentation = mode;
+        _modeChosen = true;
         _toast.Text = string.Empty;
         Refresh();
         return true;
@@ -151,8 +155,7 @@ internal sealed partial class NativeGodotLauncher
             _presentationList.RemoveChild(child);
             child.QueueFree();
         }
-        var modes = campaign.Id is "fallout1" or "fallout2"
-            ? new[] { "hex-tactical", "first-person", "openxr" } : new[] { "first-person", "openxr" };
+        var modes = InstrumentModes(campaign);
         foreach (var mode in modes)
         {
             campaign.Presentations.TryGetValue(mode, out var presentation);
@@ -160,8 +163,8 @@ internal sealed partial class NativeGodotLauncher
             button.Name = "Presentation_" + mode;
             button.CustomMinimumSize = new Vector2(84, 36);
             button.AddThemeFontSizeOverride("font_size", 13);
-            button.Disabled = presentation is null || !presentation.Launchable || mode == "openxr" && !XrAvailable;
-            button.TooltipText = mode == "openxr" && !XrAvailable
+            button.Disabled = presentation is null || !presentation.Launchable || RuntimeLaunchValidator.UsesOpenXr(mode) && !XrAvailable;
+            button.TooltipText = RuntimeLaunchValidator.UsesOpenXr(mode) && !XrAvailable
                 ? "Start OpenNV VR with your headset runtime active to enable this mode."
                 : presentation?.Status ?? "Gameplay for this profile is still in development.";
             if (_selectedPresentation == mode)
@@ -182,7 +185,7 @@ internal sealed partial class NativeGodotLauncher
         var profile = validated ?? stored;
         var presentation = campaign.Presentations.GetValueOrDefault(_selectedPresentation);
         var routeReady = campaign.Launchable && presentation?.Launchable == true && profileReady &&
-            (_selectedPresentation != "openxr" || XrAvailable);
+            (!RuntimeLaunchValidator.UsesOpenXr(_selectedPresentation) || XrAvailable);
         var modSelected = FalloutModInstallation.IsMod(campaign.Id);
         _selectionTitle.Text = campaign.Id == "jam" ? "Just Assorted Mods" : LibraryTitle(campaign);
         _selectionCategory.Text = modSelected ? "MOD COLLECTION  /  FALLOUT: NEW VEGAS" : "YOUR NEXT ADVENTURE";
@@ -232,9 +235,10 @@ internal sealed partial class NativeGodotLauncher
 
     private static string RouteLabel(string mode) => mode switch
     {
-        "hex-tactical" => "Classic",
-        "first-person" => "Desktop",
-        "openxr" => "VR",
+        "hex-tactical" => "Hex",
+        "first-person" => "First person",
+        "openxr" => "VR eye",
+        "openxr-hex" => "VR hex",
         _ => mode,
     };
 

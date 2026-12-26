@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Security.Cryptography;
 using Godot;
 using OpenNV.Runtime.Content;
@@ -10,7 +11,7 @@ namespace OpenNV.Runtime.World.Actors;
 // attachment frames; physics publication replaces the living animation owner.
 internal sealed partial class RuntimeNativeActorRagdoll : Node3D
 {
-    private sealed record Body(int Source, int Bone, Transform3D Attachment, Vector3 Center, RigidBody3D Node);
+    private sealed record Body(int Source, int Bone, int Parent, Transform3D Attachment, Vector3 Center, RigidBody3D Node);
     private readonly List<Body> _bodies = [];
     private sealed record Joint(int Source, Body First, Body Second, Rid Handle);
     private readonly List<Joint> _joints = [];
@@ -39,7 +40,8 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
         get
         {
             var torso = _skeleton.BoneIndex(_parts.Single(part => part.Type == 0).Node);
-            var body = _bodies.FirstOrDefault(value => value.Bone == torso) ?? _bodies[0];
+            var body = _bodies.FirstOrDefault(value => value.Bone == torso) ?? _bodies.FirstOrDefault();
+            if (body is null) return _skeleton.Node.GlobalTransform * _skeleton.Node.GetBoneGlobalPose(torso);
             return body.Node.GlobalTransform * body.Attachment.AffineInverse();
         }
     }
@@ -59,6 +61,8 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
         }
     }
 
+    internal float Mass => _bodies.Sum(body => body.Node.Mass);
+
     internal void ApplyBlast(Vector3 center, float impulse)
     {
         if (!_active || !float.IsFinite(impulse) || impulse < 0) throw new InvalidOperationException("Blast requires an active source ragdoll.");
@@ -74,8 +78,15 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
     internal void EndLivingSimulation()
     {
         if (_state.Dead) throw new InvalidOperationException("A dead actor cannot recover from knockdown.");
-        _active = false; _state.CaptureRagdoll = null; _state.Ragdoll = null;
-        foreach (var body in _bodies) { body.Node.Freeze = true; body.Node.CollisionLayer = 0; body.Node.CollisionMask = 0; }
+        _active = false;
+        _state.CaptureRagdoll = null;
+        _state.Ragdoll = null;
+        foreach (var body in _bodies)
+        {
+            body.Node.Freeze = true;
+            body.Node.CollisionLayer = 0;
+            body.Node.CollisionMask = 0;
+        }
     }
     internal IEnumerable<Vector3> AimPoints => _bodies.Select(body => body.Node.GlobalTransform * body.Center);
     internal object Observation => new
@@ -138,28 +149,31 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
                         LinearDamp = body.LinearDamping,
                         AngularDampMode = RigidBody3D.DampMode.Replace,
                         AngularDamp = body.AngularDamping,
-                        PhysicsMaterialOverride = new() { Friction = body.Friction, Bounce = body.Restitution },
+                        PhysicsMaterialOverride = NativeHold.Keep(new PhysicsMaterial() { Friction = body.Friction, Bounce = body.Restitution }),
                         ContinuousCd = true
                     };
                     result.AddChild(rigid);
                     foreach (var shape in built.Body.GetChildren().OfType<CollisionShape3D>().ToArray())
                     {
-                        built.Body.RemoveChild(shape); rigid.AddChild(shape);
+                        built.Body.RemoveChild(shape);
+                        rigid.AddChild(shape);
                     }
                     rigid.SetMeta("opennv_nif_collision_bone", node.Name);
                     rigid.SetMeta("opennv_nif_collision_body", body.Block.Index);
                     rigid.SetMeta("opennv_collision_havok_layer", built.Body.GetMeta("opennv_collision_havok_layer"));
                     rigid.SetMeta("opennv_reference_form_key", state.Reference.ToString());
                     var center = GamebryoCoordinate.ConvertVector(new(body.Center.X, body.Center.Y, body.Center.Z)) * (7 * skeleton.UnitsToMetres);
-                    var entry = new Body(body.Block.Index, skeleton.BoneIndex(node.Name), built.Body.Transform, center, rigid);
-                    result._bodies.Add(entry); result._bySource.Add(entry.Source, entry);
+                    var bone = skeleton.BoneIndex(node.Name);
+                    var entry = new Body(body.Block.Index, bone, skeleton.Node.GetBoneParent(bone), built.Body.Transform, center, rigid);
+                    result._bodies.Add(entry);
+                    result._bySource.Add(entry.Source, entry);
                 }
                 finally { built.Body.Free(); }
             }
-            if (result._bodies.Count == 0) throw new NotSupportedException("Actor has no source ragdoll bodies.");
+            // A talking machine is made in one piece: with nothing loose on it, it is dead where it stands.
             // Decode and validate every reached constraint before health changes.
             var joints = result._bodies.SelectMany(body => ((FalloutNifRigidBody)source.ReadObject(body.Source)).Constraints)
-                .Where(index => index >= 0).Distinct().Select(source.ReadRagdollConstraint).ToArray();
+                .Where(index => index >= 0 && source.IsJoint(index)).Distinct().Select(source.ReadRagdollConstraint).ToArray();
             if (joints.Any(joint => !result._bySource.ContainsKey(joint.Header.EntityA) || !result._bySource.ContainsKey(joint.Header.EntityB)))
                 throw new InvalidDataException("Ragdoll joint leaves the actor's body graph.");
             result._bodies.Sort((left, right) => left.Bone.CompareTo(right.Bone));
@@ -179,14 +193,26 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
             result.SetMeta("opennv_body_layer", layer);
             return result;
         }
-        catch { result.Free(); throw; }
+        catch
+        {
+            result.Free();
+            throw;
+        }
     }
 
     internal static void ApplyAuthoredPose(RuntimeNativeNifSkeleton skeleton, FalloutAuthoredRagdoll authored,
         bool applyBodyPose = true)
     {
         // Validate the complete source binding before publishing any component.
-        var poses = FalloutNifAuthoredRagdoll.Bind(skeleton.Source, authored).Select(value =>
+        IReadOnlyList<(string Bone, FalloutAuthoredRagdollBone Pose)> bound;
+        try { bound = FalloutNifAuthoredRagdoll.Bind(skeleton.Source, authored); }
+        catch (InvalidDataException error)
+        {
+            // Laid out for another skeleton: the body falls as it stands instead.
+            GD.PushWarning($"OPENNV_LAID_OUT_BODY_DIVERGENCE {error.Message}");
+            return;
+        }
+        var poses = bound.Select(value =>
         {
             var bone = skeleton.BoneIndex(value.Bone);
             var pose = value.Pose;
@@ -221,8 +247,10 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
 
     private void BuildJoint(FalloutNifRagdollConstraint source)
     {
-        var first = _bySource[source.Header.EntityA]; var second = _bySource[source.Header.EntityB];
-        var joint = PhysicsServer3D.JointCreate(); _joints.Add(new(source.Header.Block.Index, first, second, joint));
+        var first = _bySource[source.Header.EntityA];
+        var second = _bySource[source.Header.EntityB];
+        var joint = PhysicsServer3D.JointCreate();
+        _joints.Add(new(source.Header.Block.Index, first, second, joint));
         var scale = _skeleton.Node.GlobalBasis.Scale;
         if (MathF.Abs(scale.X - scale.Y) > .001f || MathF.Abs(scale.X - scale.Z) > .001f)
             throw new NotSupportedException("Nonuniform ragdoll scale is unsupported.");
@@ -241,18 +269,24 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
             Frame(source.TwistA, source.PlaneA, source.MotorA, source.PivotA), second.Node.GetRid(),
             Frame(source.TwistB, source.PlaneB, source.MotorB, source.PivotB));
         PhysicsServer3D.JointDisableCollisionsBetweenBodies(joint, true);
+        var reach = 7 * _skeleton.UnitsToMetres * scale.X;
         for (var axis = 0; axis < 3; axis++)
         {
             var index = (Vector3.Axis)axis;
             PhysicsServer3D.Generic6DofJointSetFlag(joint, index, PhysicsServer3D.G6DofJointAxisFlag.EnableLinearLimit, true);
-            PhysicsServer3D.Generic6DofJointSetParam(joint, index, PhysicsServer3D.G6DofJointAxisParam.LinearLowerLimit, 0);
-            PhysicsServer3D.Generic6DofJointSetParam(joint, index, PhysicsServer3D.G6DofJointAxisParam.LinearUpperLimit, 0);
+            PhysicsServer3D.Generic6DofJointSetParam(joint, index, PhysicsServer3D.G6DofJointAxisParam.LinearLowerLimit, axis == 0 ? source.Slide.From * reach : 0);
+            PhysicsServer3D.Generic6DofJointSetParam(joint, index, PhysicsServer3D.G6DofJointAxisParam.LinearUpperLimit, axis == 0 ? source.Slide.To * reach : 0);
             PhysicsServer3D.Generic6DofJointSetFlag(joint, index, PhysicsServer3D.G6DofJointAxisFlag.EnableAngularLimit, true);
             var lower = axis == 0 ? source.TwistMinimum : axis == 1 ? source.PlaneMinimum : -source.Cone;
             var upper = axis == 0 ? source.TwistMaximum : axis == 1 ? source.PlaneMaximum : source.Cone;
             PhysicsServer3D.Generic6DofJointSetParam(joint, index, PhysicsServer3D.G6DofJointAxisParam.AngularLowerLimit, lower);
             PhysicsServer3D.Generic6DofJointSetParam(joint, index, PhysicsServer3D.G6DofJointAxisParam.AngularUpperLimit, upper);
         }
+        // A powered joint (a big turret's gun) holds where it stands for as long as its motor is strong enough.
+        if (source.Motor is not FalloutNifPositionConstraintMotor { Enabled: true } motor) return;
+        PhysicsServer3D.Generic6DofJointSetFlag(joint, Vector3.Axis.X, PhysicsServer3D.G6DofJointAxisFlag.EnableAngularMotor, true);
+        PhysicsServer3D.Generic6DofJointSetParam(joint, Vector3.Axis.X, PhysicsServer3D.G6DofJointAxisParam.AngularMotorTargetVelocity, 0);
+        PhysicsServer3D.Generic6DofJointSetParam(joint, Vector3.Axis.X, PhysicsServer3D.G6DofJointAxisParam.AngularDriveTorqueLimit, Mathf.Min(motor.MaximumForce, 1e6f) * reach * reach);
     }
 
     internal void Activate()
@@ -270,12 +304,21 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
             body.Node.Freeze = false;
             if (snapshot is not null)
             {
-                body.Node.LinearVelocity = Vector(snapshot.LinearVelocity); body.Node.AngularVelocity = Vector(snapshot.AngularVelocity);
+                body.Node.LinearVelocity = Vector(snapshot.LinearVelocity);
+                body.Node.AngularVelocity = Vector(snapshot.AngularVelocity);
                 body.Node.Sleeping = snapshot.Sleeping;
             }
         }
         foreach (var cut in saved?.Cuts ?? []) Sever(cut.Part, cut);
-        _active = true; _state.CaptureRagdoll = Capture;
+        foreach (var part in _state.SeveredParts.Where(part => !_severed.Contains(part)).ToArray())
+            try { Sever(part); }
+            catch (NotSupportedException error)
+            {
+                GD.PushWarning($"OPENNV_ACTOR_LIMB_DIVERGENCE reference={_state.Reference} part={part}: {error.Message}");
+            }
+        foreach (var burst in _state.BurstParts) Burst(burst);
+        _active = true;
+        _state.CaptureRagdoll = Capture;
         Publish();
     }
 
@@ -288,7 +331,8 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
             if (saved.SkeletonSha256 != _sourceHash || !saved.Bodies.Select(body => body.SourceBody).Order().SequenceEqual(_bySource.Keys.Order()))
                 throw new InvalidDataException("Saved ragdoll differs from its winning source skeleton.");
         }
-        if (!(saved?.Cuts ?? []).Select(cut => cut.Part).Order().SequenceEqual(_state.SeveredParts.Order()))
+        // Somebody placed already in pieces is cut as they lie.
+        if (saved is not null && !(saved.Cuts ?? []).Select(cut => cut.Part).Order().SequenceEqual(_state.SeveredParts.Order()))
             throw new InvalidDataException("Saved limb separation lacks its cut-time skin pose.");
     }
 
@@ -327,6 +371,25 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
         foreach (var body in _bodies) body.Node.Sleeping = false;
     }
 
+    private readonly List<int> _burst = [];
+
+    /// <summary>What has burst is no longer there: neither to be seen nor to be bumped into.</summary>
+    internal void Burst(byte type)
+    {
+        _shownAtRest = false;
+        var root = _skeleton.BoneIndex(_parts.Single(part => part.Type == type).Node);
+        // Of a burst trunk the severed limbs remain. A body without separate parts goes altogether.
+        var trunk = type == 0 && _severed.Count != 0;
+        var kept = trunk ? _severed.Select(limb => _skeleton.BoneIndex(_parts.Single(part => part.Type == limb).Node)).ToArray() : [];
+        if (trunk) foreach (var mesh in _partMeshes)
+        {
+            if (mesh.GetMeta("opennv_nif_body_part").AsInt32() is 0 or (>= 200 and < 1000) or >= 1000) mesh.SetMeta("opennv_nif_authored_visible", mesh.Visible = false);
+        }
+        else _burst.Add(type == 0 ? 0 : root);
+        foreach (var body in _bodies.Where(body => (type == 0 || DescendsFrom(body.Bone, root)) && !kept.Any(limb => DescendsFrom(body.Bone, limb))))
+            GamebryoReferenceEnableRuntime.SetCollisionFilter(body.Node, 0, body.Node.CollisionMask);
+    }
+
     private bool DescendsFrom(int bone, int parent)
     {
         for (var current = bone; current >= 0; current = _skeleton.Node.GetBoneParent(current))
@@ -343,21 +406,89 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
         var outward = origin - GetParent<Node3D>().GlobalPosition;
         _lastSeparationVelocity = outward.Normalized() * (gameUnitsPerSecond * _skeleton.UnitsToMetres);
         foreach (var body in _bodies)
-            if (DescendsFrom(body.Bone, root)) { body.Node.LinearVelocity += _lastSeparationVelocity; body.Node.Sleeping = false; }
+            if (DescendsFrom(body.Bone, root))
+            {
+                body.Node.LinearVelocity += _lastSeparationVelocity;
+                body.Node.Sleeping = false;
+            }
     }
 
-    public override void _Process(double delta) { if (_active) Publish(); }
-    internal void PublishCurrentPose() { if (_active) Publish(); }
+    // A nail or a spike takes what it shot off along with it and holds it to the first wall.
+    private readonly List<(byte Part, RigidBody3D Held, Vector3 Way, float Left)> _nailed = [];
+    private const float NailedSpeed = 30;
+
+    internal void Nail(byte type, Vector3 way, float reach)
+    {
+        if (!_active || !_severed.Contains(type) || _nailed.Any(row => row.Part == type) || way.IsZeroApprox()) return;
+        var root = _skeleton.BoneIndex(_parts.Single(part => part.Type == type).Node);
+        var limb = _bodies.Where(body => DescendsFrom(body.Bone, root)).ToArray();
+        if (limb.Length == 0) return;
+        foreach (var body in limb)
+        {
+            body.Node.LinearVelocity = way.Normalized() * NailedSpeed;
+            body.Node.Sleeping = false;
+        }
+        _nailed.Add((type, limb[0].Node, way.Normalized(), reach));
+        SetPhysicsProcess(true);
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        for (var index = _nailed.Count - 1; index >= 0; index--)
+        {
+            var (part, held, way, left) = _nailed[index];
+            var step = NailedSpeed * (float)delta;
+            var from = held.GlobalPosition;
+            var query = NativeRays.Between(from, from + way * (step + .1f), held.CollisionMask);
+            query.Exclude = [.. _bodies.Select(body => body.Node.GetRid())];
+            var wall = held.GetWorld3D().DirectSpaceState.IntersectRay(NativeHold.Keep(query));
+            left -= step;
+            if (wall.Count != 0 && wall["collider"].AsGodotObject() is StaticBody3D)
+            {
+                held.GlobalPosition = wall["position"].AsVector3() - way * .05f;
+                held.LinearVelocity = held.AngularVelocity = Vector3.Zero;
+                held.Freeze = true;
+                _nailed.RemoveAt(index);
+                continue;
+            }
+            if (left <= 0)
+            {
+                _nailed.RemoveAt(index);
+                continue;
+            }
+            held.LinearVelocity = way * NailedSpeed;
+            _nailed[index] = (part, held, way, left);
+        }
+        if (_nailed.Count == 0) SetPhysicsProcess(false);
+    }
+
+    // A body that has come to rest and has been shown so needs no more looking after until something stirs it.
+    private bool _shownAtRest;
+
+    public override void _Process(double delta)
+    {
+        if (!_active) return;
+        var atRest = _bodies.All(body => body.Node.Sleeping || body.Node.Freeze);
+        if (!atRest || !_shownAtRest) Publish();
+        _shownAtRest = atRest;
+    }
+
+    internal void PublishCurrentPose()
+    {
+        if (_active) Publish();
+    }
 
     private void Publish()
     {
         var inverse = _skeleton.Node.GlobalTransform.AffineInverse();
+        foreach (var bone in _burst) _skeleton.Node.SetBonePoseScale(bone, Vector3.One);
         foreach (var body in _bodies)
         {
             var target = inverse * body.Node.GlobalTransform * body.Attachment.AffineInverse();
-            var parent = _skeleton.Node.GetBoneParent(body.Bone);
-            _skeleton.Node.SetBonePose(body.Bone, parent < 0 ? target : _skeleton.Node.GetBoneGlobalPose(parent).AffineInverse() * target);
+            _skeleton.Node.SetBonePose(body.Bone, body.Parent < 0 ? target : _skeleton.Node.GetBoneGlobalPose(body.Parent).AffineInverse() * target);
         }
+        // Everything that hangs on the bone goes with it, faces and hats included.
+        foreach (var bone in _burst) _skeleton.Node.SetBonePoseScale(bone, Vector3.One * .0001f);
     }
 
     internal FalloutActorRagdollState Capture() => new(_sourceHash, _bodies.Select(body => new FalloutRagdollBodyState(body.Source,
@@ -367,8 +498,10 @@ internal sealed partial class RuntimeNativeActorRagdoll : Node3D
     {
         if (_active && _state.CaptureRagdoll == Capture)
         {
-            _retiredCapture = Capture(); _retiredCapture.Validate();
-            _state.Ragdoll = _retiredCapture; _state.CaptureRagdoll = null;
+            _retiredCapture = Capture();
+            _retiredCapture.Validate();
+            _state.Ragdoll = _retiredCapture;
+            _state.CaptureRagdoll = null;
         }
         foreach (var joint in _joints) PhysicsServer3D.FreeRid(joint.Handle);
         _joints.Clear();

@@ -1,5 +1,5 @@
+using System.Buffers;
 using System.Globalization;
-using System.Text.RegularExpressions;
 
 namespace OpenNV.Runtime.Content;
 
@@ -15,9 +15,19 @@ internal static class FalloutNvseNumericExpression
 
         internal Operand(Func<FalloutScriptValue> evaluate,
             Func<(Func<FalloutScriptValue> Read, Action<FalloutScriptValue> Write)>? target = null)
-        { _evaluate = evaluate; Target = target; _constant = default; }
+        {
+            _evaluate = evaluate;
+            Target = target;
+            _constant = default;
+        }
         internal Operand(FalloutScriptValue constant)
-        { _constant = constant; _evaluate = null; Target = null; }
+        {
+            _constant = constant;
+            _evaluate = null;
+            Target = null;
+        }
+        /// <summary>A whole number written out, or worked out of nothing but such numbers.</summary>
+        internal bool Whole { get; init; }
         internal FalloutScriptValue Value() => _evaluate is null ? _constant : _evaluate();
         internal Func<FalloutScriptValue> Deferred() => _evaluate ?? ConstantReader(_constant);
         private static Func<FalloutScriptValue> ConstantReader(FalloutScriptValue constant) => () => constant;
@@ -143,7 +153,7 @@ internal static class FalloutNvseNumericExpression
             else if (TryLiteral(token, out var number))
             {
                 var literal = (FalloutScriptValue)Finite(number);
-                left = new(literal);
+                left = new(literal) { Whole = !nvseLogical && number == Math.Truncate(number) && token.AsSpan().IndexOfAny('.', 'e', 'E') < 0 };
             }
             else if (!Identifier(token))
             {
@@ -153,6 +163,9 @@ internal static class FalloutNvseNumericExpression
             {
                 var arguments = Arguments(token, command);
                 left = FunctionValue(command, arguments);
+                // Whatever stands behind the last argument of a question is passed over, as the game's compiler does.
+                if (precedence < 13 && command.Variadic is null)
+                    while (at < tokens.Count && (TryLiteral(tokens[at], out _) || Identifier(tokens[at]) && Priority(tokens[at]) < 0)) ++at;
             }
             else
             {
@@ -163,13 +176,13 @@ internal static class FalloutNvseNumericExpression
                 left = Variable(token, bareSourceName, values);
             }
 
+            var compared = false;
             while (at < tokens.Count)
             {
                 if (tokens[at] == ".")
                 {
                     ++at;
-                    if (at >= tokens.Count || !Regex.IsMatch(tokens[at],
-                        @"^[A-Za-z_][A-Za-z0-9_]*$", RegexOptions.CultureInvariant))
+                    if (at >= tokens.Count || !FalloutScriptValueContext.IsBareSourceName(tokens[at]))
                         throw new InvalidDataException("Postfix reference call needs a method name.");
                     var name = tokens[at++];
                     var command = values.ReferenceFunction?.Invoke(name) ??
@@ -196,6 +209,13 @@ internal static class FalloutNvseNumericExpression
                 // operators follow the documented NVSE precedence table.
                 var right = Read(op is "=" or ":=" ? priority - 1 : priority);
                 left = Combine(op, before, right, values, nvseLogical);
+                compared |= op is "==" or "!=" or "<" or ">" or "<=" or ">=" or "&&" or "||";
+            }
+            // Two comparisons side by side with no word between them, as a few of the games' own scripts have it. Both must hold.
+            if (precedence < 0 && compared && at < tokens.Count && CanStartOperand(tokens[at]))
+            {
+                if (MissingWords.TryAdd(string.Join(' ', tokens), true)) Console.WriteLine($"OPENNV_SCRIPT_MISSING_OPERATOR taken=and text={string.Join(' ', tokens)}");
+                left = Combine("&&", left, Read(precedence), values, nvseLogical);
             }
             return left;
         }
@@ -232,7 +252,8 @@ internal static class FalloutNvseNumericExpression
             "!" => value.Truth ? 0 : 1,
             _ => value.Stringize(values.FormName),
         };
-    });
+    })
+    { Whole = token is "-" or "+" && operand.Whole };
 
     private static Operand Variable(string token, bool bareSourceName, FalloutScriptValueContext values) =>
         new(() => bareSourceName ? values.ReadSourceString(token) : values.Read(token),
@@ -264,6 +285,9 @@ internal static class FalloutNvseNumericExpression
 
     private static Operand Combine(string op, Operand before, Operand right, FalloutScriptValueContext values, bool nvseLogical)
     {
+        // The game's own arithmetic keeps to whole numbers as long as nothing else comes in: 7 / 2 is 3, 7.0 / 2 is 3.5.
+        if (before.Whole && right.Whole && op is "+" or "-" or "*" or "/")
+            return new(() => Math.Truncate(Apply(op, before.Value(), right.Value(), values.Arrays).Number)) { Whole = true };
         if (IsAssignment(op))
         {
             var target = before.Target ?? throw new InvalidDataException(
@@ -295,14 +319,25 @@ internal static class FalloutNvseNumericExpression
 
     // Owned editor IDs can start with digits. Keep the same complete token
     // that the lexer retained; actual numeric literals still take precedence.
-    internal static bool Identifier(string token) => Regex.IsMatch(token,
-        @"^(?:[A-Za-z_$]|[0-9]+[A-Za-z_])[A-Za-z0-9_.]*$", RegexOptions.CultureInvariant) &&
-        token != "$" && (!char.IsAsciiDigit(token[0]) || !TryLiteral(token, out _));
+    internal static bool Identifier(string token)
+    {
+        var digits = token.AsSpan().IndexOfAnyExceptInRange('0', '9');
+        if (digits < 0 || token.AsSpan(digits + 1).ContainsAnyExcept(DottedName)) return false;
+        return token[digits] switch
+        {
+            '$' => digits == 0 && token.Length > 1,
+            '.' => digits == 8 && token.Length > 9 && FalloutScriptValueContext.BeginsName(token[9]),
+            var first => FalloutScriptValueContext.BeginsName(first),
+        } && (digits == 0 || !TryLiteral(token, out _));
+    }
+
+    private static readonly SearchValues<char> DottedName = SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.");
 
     // Optional command arguments are whitespace-delimited in compiled source.
     // A bare prefix operator after the last required argument is therefore an
     // expression operator, not an omitted argument. Negative optional values
     // remain expressible as a parenthesized expression, e.g. (-1).
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> MissingWords = new();
     private static bool CanStartOperand(string token) => token is "(" ||
         token.Equals("ToString", StringComparison.OrdinalIgnoreCase) ||
         token.Length >= 2 && token[0] == '"' && token[^1] == '"' ||
@@ -384,6 +419,8 @@ internal static class FalloutNvseNumericExpression
             "-" => Finite(first - second),
             "*" => Finite(first * second),
             "/" when second != 0 => Finite(first / second),
+            // As in the plain expressions: the run ends there, and nothing worse comes of it.
+            "/" => throw new FalloutScriptNoReferenceException("divisor"),
             _ => throw new NotSupportedException($"NVSE operator {op} is invalid or unbound."),
         };
     }

@@ -1,6 +1,6 @@
 namespace OpenNV.Runtime.Content;
 
-internal sealed record FalloutMessageRequest(FalloutFormKey Form, FalloutFormKey Caller, ulong Sequence);
+internal sealed record FalloutMessageRequest(FalloutFormKey Form, FalloutFormKey Caller, ulong Sequence, string? Words = null);
 internal sealed record FalloutMessageResultsSnapshot(ulong Sequence, FalloutFormKey? Caller, int Button, ulong? OwnerSequence = null);
 
 // ShowMessage and GetButtonPressed share one consumptive result slot. Object
@@ -21,6 +21,9 @@ internal sealed class FalloutMessageResults
         _button = -1;
         return new(form, caller, _sequence);
     }
+
+    /// <summary>A box that the game puts up by itself. No script asks which button was pressed, and an answer that one still waits for stays its own.</summary>
+    internal FalloutMessageRequest Unasked(FalloutFormKey about, string words) => new(about, about, _sequence = checked(_sequence + 1), words);
 
     internal bool Select(FalloutMessageRequest request, int button)
     {
@@ -61,14 +64,17 @@ internal sealed class FalloutMessageResults
                 throw new InvalidDataException("Prepared messages lost source sequence order.");
         if (requests.Count == 0) return;
         var last = requests[^1];
-        _sequence = _ownerSequence = last.Sequence; _caller = last.Caller; _button = -1;
+        _sequence = _ownerSequence = last.Sequence;
+        _caller = last.Caller;
+        _button = -1;
     }
 
     internal void RollbackPrepared(FalloutMessageResultsSnapshot before, ulong lastOwned)
     {
         // Preserve a later source request/result. Never reuse an exposed ID.
         if (_ownerSequence != lastOwned) return;
-        _caller = before.Caller; _button = before.Button;
+        _caller = before.Caller;
+        _button = before.Button;
         _ownerSequence = before.OwnerSequence ?? (before.Caller is null ? 0 : before.Sequence);
     }
 
@@ -81,6 +87,9 @@ internal sealed class FalloutMessageResults
             (snapshot.Caller is null) != (owner == 0) ||
             snapshot.Sequence == 0 && (snapshot.Caller is not null || snapshot.Button != -1))
             throw new InvalidDataException("Saved message result is invalid.");
-        _sequence = snapshot.Sequence; _ownerSequence = owner; _caller = snapshot.Caller; _button = snapshot.Button;
+        _sequence = snapshot.Sequence;
+        _ownerSequence = owner;
+        _caller = snapshot.Caller;
+        _button = snapshot.Button;
     }
 }

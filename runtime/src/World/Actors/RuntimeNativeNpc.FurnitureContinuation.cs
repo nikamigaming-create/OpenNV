@@ -9,13 +9,16 @@ internal partial class RuntimeNativeNpc
 {
     private Func<bool>? _furnitureCaptureReady;
     private Func<FalloutActorFurnitureContinuation?>? _furnitureCapture;
+    private Action? _seatLeaving;
+    private bool _seatLeft;
 
     private bool FurnitureProcedureActive => _findFurniture is not null || _seat is not null;
-    private bool CanCaptureFurnitureContinuation() => FurnitureProcedureActive && !_bindingInitialBase &&
+    private bool CanCaptureFurnitureContinuation() => FurnitureProcedureActive && !_seatLeft && !_bindingInitialBase &&
         !_travelActive && _requestedSelection is null && _aiError is null &&
         AnimationError is null && _packageEvents is { Active: not null, Error: null } &&
         _packageIdleSource is not null && (_animation is null || CanCaptureIdleRequestContinuation()) && !_responseIdleActive &&
         _conversationTarget is null && Combat?.OwnsPose != true &&
+        (_dialoguePackage is null || _dialoguePackageRequested == _packageEvents.Done && NpcDialogueActive?.Invoke() != true) &&
         _baseClock.Resource.Length != 0 && _aiReferenceState?.ProcedureCaptureBlocker == FindFurnitureCaptureBlocker;
 
     private void BindFurnitureCapture()
@@ -23,6 +26,43 @@ internal partial class RuntimeNativeNpc
         if (_aiReferenceState is not { } state) return;
         state.CanCaptureFurniture = _furnitureCaptureReady = CanCaptureFurnitureContinuation;
         state.CaptureFurniture = _furnitureCapture = CaptureFurnitureContinuation;
+        // A script of their own may be what moves them, so the seat is given up only at their next step.
+        state.LeaveSeat = _seatLeaving = () => _seatLeft = _seat is not null;
+    }
+
+    /// <summary>Put elsewhere while seated: the seat stays behind, and the routine they had begins anew from where they are now.</summary>
+    private void LeaveSeatBehind()
+    {
+        _seatLeft = false;
+        if (_seat is null || _aiPackage is not { } package) return;
+        CancelIdle();
+        CancelProcedureIdle("eat");
+        Combat?.RetirePackageMotionNavigation(package.FormKey);
+        if (_aiReferenceState is { } state && state.PackageMotion?.Package == package.FormKey) state.PackageMotion = null;
+        _travelProgress?.Cancel();
+        ClearFurniture();
+        ClearDialoguePackage();
+        ClearPendingSandboxStart(clearBlocker: true);
+        _furniturePendingSelection = null;
+        _pendingPackage = null;
+        _findFurniture = null;
+        _sleepPackage = null;
+        _sleepProgress = null;
+        _sleepBeds = null;
+        _eatPackage = null;
+        _eatProgress = null;
+        _sandboxPackage = null;
+        _sandboxWander = null;
+        _pendingCurrentLocationSandbox = null;
+        _nativeMarkerTravel = null;
+        _nativeMarkerTravelProgress = null;
+        _nativeMarkerTravelDestination = null;
+        _aiPackage = null;
+        _packageIdleSource = null;
+        _packageIdles = null;
+        _baseAnimation = null;
+        _aiQuestRevision = -1;
+        PlayLocomotion(moving: false);
     }
 
     private FalloutActorFurnitureContinuation? CaptureFurnitureContinuation()
@@ -45,7 +85,8 @@ internal partial class RuntimeNativeNpc
             _furnitureSandboxActivity, _sandboxFurniturePackageExit,
             _furnitureApproaching ? WriteFurniturePose(_furnitureApproach) : null,
             _furnitureApproaching && _furnitureApproachFloor is { } floor ? [floor.X, floor.Y, floor.Z] : null,
-            _furniturePendingSelection is not null, _furniturePendingSelection?.Forced == true, _sleepPackage is not null, _eatPackage is not null);
+            _furniturePendingSelection is not null, _furniturePendingSelection?.Forced == true, _sleepPackage is not null, _eatPackage is not null,
+            _dialoguePackage is not null);
         state.Validate();
         state.ValidateClock(_baseClock.Capture());
         return state;
@@ -80,12 +121,16 @@ internal partial class RuntimeNativeNpc
                 throw new InvalidDataException("Saved furniture KF or selected IDLE differs from its winning source.");
             if (!_aiWorld!.OwnsFurnitureSeat(furniture, seat.Index, Appearance.Reference!.Value))
                 throw new InvalidDataException("Saved furniture reservation has no matching shared owner.");
-            _seat = seat; _reservedFurniture = furniture; _furnitureReference = saved.Phase == 1 ? null : furniture;
+            _seat = seat;
+            _reservedFurniture = furniture;
+            _furnitureReference = saved.Phase == 1 ? null : furniture;
             _furnitureOccupied = ReadFurniturePose(saved.Occupied!);
-            _furnitureModel = saved.Model; _furnitureModelHash = saved.ModelSha256;
+            _furnitureModel = saved.Model;
+            _furnitureModelHash = saved.ModelSha256;
             _furnitureInitialPlacement = saved.InitialPlacement;
         }
-        _aiPackage = package; _packageIdleSource = source;
+        _aiPackage = package;
+        _packageIdleSource = source;
         if (source.Procedure == 4)
         {
             _sleepPackage = FalloutSleepPackage.Read(package);
@@ -105,7 +150,7 @@ internal partial class RuntimeNativeNpc
         _sandboxFurniturePackageExit = saved.SandboxPackageExit;
         _sandboxPackage = saved.SandboxActivity ? FalloutSandboxPackage.Read(package) : null;
         _sandboxWander = null;
-        _packageIdles = saved.SandboxActivity ? null : new(source, _idleReplays, idle => _idleConditions!.AllPass(idle, EvaluateAiCondition));
+        _packageIdles = saved.SandboxActivity ? null : CreatePackageIdles(source);
         RestorePackageIdleState(saved.IdleState);
         _furnitureIdles = new(_aiStack, Appearance.SkeletonPath);
         _furnitureSearchRemaining = saved.SearchRemaining;
@@ -113,6 +158,8 @@ internal partial class RuntimeNativeNpc
         _furnitureApproach = saved.Approach is { } approach ? ReadFurniturePose(approach) : default;
         _furnitureApproachFloor = saved.ApproachFloor is { } floor ? new Vector3(floor[0], floor[1], floor[2]) : null;
         _sitting = saved.Phase == 1 ? 0 : saved.Phase == 3 ? 1 : saved.Phase;
+        if (saved.DialoguePackage)
+            ConfigureSeatedDialogue(FalloutDialoguePackage.ReadSeated(package, source, saved.Furniture!.Value), saved.Assignment.Done);
         _furnitureEntry = saved.Phase is 1 or 2 ? clip : null;
         if (_furnitureApproaching)
         {
@@ -124,7 +171,8 @@ internal partial class RuntimeNativeNpc
         _pendingPackage = saved.PendingPackage is { } pending ? _aiStack.GetEffective(pending) : null;
         _furniturePendingSelection = saved.PendingSelectionAccepted
             ? new(_pendingPackage, _pendingPackage is null ? null : FalloutScriptPackage.Read(_pendingPackage), saved.PendingSelectionForced) : null;
-        _selectedSourcePackage = saved.SelectedPackage; _sourceSelectionKnown = true;
+        _selectedSourcePackage = saved.SelectedPackage;
+        _sourceSelectionKnown = true;
         if (_packageEvents!.Active is null) saved.Assignment.Bind(_aiStack, _packageEvents);
         else if (_packageEvents.Active.Form != saved.Assignment.Package || _packageEvents.Done != saved.Assignment.Done)
             throw new InvalidDataException("Restored furniture lifecycle disagrees with its retained package.");
@@ -137,8 +185,10 @@ internal partial class RuntimeNativeNpc
         if (clip is not null && !_furnitureApproaching) StartFurnitureAnimation(clip);
         else PlayLocomotion(false);
         if (_aiReferenceState!.IdleRequests is null && saved.IdleState?.ActiveAnimation is { } animation) RestoreFurnitureIdleAnimation(animation);
-        _aiQuestRevision = _questState!.ProgressRevision; _aiActivityRevision = Activity.Revision;
-        _aiPollRemaining = saved.PollRemaining; _aiScheduleTime = saved.ScheduleTime;
+        _aiQuestRevision = _questState!.ProgressRevision;
+        _aiActivityRevision = Activity.Revision;
+        _aiPollRemaining = saved.PollRemaining;
+        _aiScheduleTime = saved.ScheduleTime;
         _aiReferenceState!.ProcedureCaptureBlocker = FindFurnitureCaptureBlocker;
     }
 

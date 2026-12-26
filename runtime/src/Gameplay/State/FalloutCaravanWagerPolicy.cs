@@ -26,9 +26,20 @@ internal sealed class FalloutCaravanWagerPolicy(FalloutPlayerInventory player, F
         return checked((int)Math.Min(int.MaxValue, Math.Min(PlayerValue, Math.Floor(OpponentValue * (double)request.BetPercentage))));
     }
 
+    internal bool Payable(int amount)
+    {
+        try
+        {
+            RequirePayable(amount);
+            return true;
+        }
+        catch (InvalidOperationException) { return false; }
+    }
+
     internal void RequirePayable(int amount)
     {
-        _ = Payment(player, amount); _ = Payment(opponent, amount);
+        _ = Payment(player, amount);
+        _ = Payment(opponent, amount);
     }
 
     internal void Settle(int amount, bool playerWon)
@@ -67,7 +78,8 @@ internal sealed class FalloutCaravanWagerPolicy(FalloutPlayerInventory player, F
             if (index + 1 == wallet.Count)
             {
                 if (left % currency.Value != 0 || left / currency.Value > currency.Count) return false;
-                selected[index] = left / currency.Value; return true;
+                selected[index] = left / currency.Value;
+                return true;
             }
             var maximum = Math.Min(currency.Count, left / currency.Value);
             for (var count = maximum; count >= 0; --count)

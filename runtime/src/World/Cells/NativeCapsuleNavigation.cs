@@ -9,6 +9,7 @@ namespace OpenNV.Runtime.World.Cells;
 internal static partial class NativeCapsuleNavigation
 {
     internal const float SourceHeightTolerance = .6f;
+    private static readonly float[] Lip = [.35f, .7f, -.35f], LastLip = [-.35f, .35f];
     private static NativeNavigationWorkSchedule? _workSchedule;
     private static NativeNavigationWorkSchedule WorkSchedule
     {
@@ -35,7 +36,8 @@ internal static partial class NativeCapsuleNavigation
     {
         if (!position.IsFinite() || !accumulatedMotion.IsFinite() || !waypoint.IsFinite())
             throw new InvalidDataException("Native route motion requires finite source accumulation and a finite waypoint.");
-        var remaining = waypoint - position; remaining.Y = 0;
+        var remaining = waypoint - position;
+        remaining.Y = 0;
         accumulatedMotion.Y = 0;
         var distance = remaining.Length();
         var length = accumulatedMotion.Length();
@@ -118,13 +120,19 @@ internal static partial class NativeCapsuleNavigation
         if (!float.IsFinite(coarseSpacing) || !float.IsFinite(refinedSpacing) ||
             coarseSpacing <= 0 || refinedSpacing <= 0 || refinedSpacing > coarseSpacing)
             throw new ArgumentOutOfRangeException(nameof(refinedSpacing));
-        try { return (Find(body, start, target, stepHeight, coarseSpacing, resident, maximumNodes, targetRadius, probe, corridor, arrival), coarseSpacing, null); }
+        try
+        {
+            return (Find(body, start, target, stepHeight, coarseSpacing, resident, maximumNodes, targetRadius, probe, corridor, arrival), coarseSpacing, null);
+        }
         catch (InvalidOperationException coarse) when (refinedSpacing < coarseSpacing)
         {
             // A lattice can miss a supported passage narrower than its node
             // spacing. One finer search keeps the same body, sweep/floor rules
             // and residency predicate, scaling the node bound to match the finer lattice.
-            try { return (Find(body, start, target, stepHeight, refinedSpacing, resident, Math.Max(maximumNodes * 2, 2400), targetRadius, probe, corridor, arrival), refinedSpacing, coarse.Message); }
+            try
+            {
+                return (Find(body, start, target, stepHeight, refinedSpacing, resident, Math.Max(maximumNodes * 2, 2400), targetRadius, probe, corridor, arrival), refinedSpacing, coarse.Message);
+            }
             catch (InvalidOperationException refined)
             {
                 throw new InvalidOperationException($"Coarse capsule query: {coarse.Message} Refined capsule query: {refined.Message}", refined);
@@ -141,13 +149,18 @@ internal static partial class NativeCapsuleNavigation
         var schedule = WorkSchedule;
         if (!GodotObject.IsInstanceValid(body) || !body.IsInsideTree() || body.IsQueuedForDeletion())
             throw new InvalidOperationException("Capsule search requires its actual resident native body.");
-        var identity = body.GetInstanceId(); var rid = body.GetRid(); var world = body.GetWorld3D().GetInstanceId();
+        var identity = body.GetInstanceId();
+        var rid = body.GetRid();
+        var world = body.GetWorld3D().GetInstanceId();
         bool OwnerValid() => GodotObject.IsInstanceValid(body) && body.IsInsideTree() && !body.IsQueuedForDeletion() &&
             body.GetInstanceId() == identity && body.GetRid().Equals(rid) && body.GetWorld3D().GetInstanceId() == world;
         Action BindRetirement(Action retired)
         {
             body.TreeExiting += retired;
-            return () => { if (GodotObject.IsInstanceValid(body)) body.TreeExiting -= retired; };
+            return () =>
+            {
+                if (GodotObject.IsInstanceValid(body)) body.TreeExiting -= retired;
+            };
         }
         return new NativeNavigationScheduledEnumerable<IReadOnlyList<Vector3>?>(schedule,
             work => SearchCore(body, start, target, stepHeight, spacing, resident, maximumNodes, probe,
@@ -171,10 +184,26 @@ internal static partial class NativeCapsuleNavigation
         var directional = body.HasMeta(DirectionalEnvelope) && body.GetMeta(DirectionalEnvelope).AsBool();
         var sampleLength = edgeQueries.SampleLength;
         NativeNavigationContact? rejected = null;
-        bool SingleEdge(Vector3 from, Vector3 desired, out Vector3 landing, bool allowStep)
+        bool SingleEdge(Vector3 from, Vector3 desired, out Vector3 landing, bool allowStep, bool last = false)
         {
-            var accepted = edgeQueries.TrySingleEdge(from, desired, directional ? PlanningBasis(basis, from, desired) : basis, out landing, allowStep);
+            var turned = directional ? PlanningBasis(basis, from, desired) : basis;
+            var accepted = edgeQueries.TrySingleEdge(from, desired, turned, out landing, allowStep);
             rejected = edgeQueries.RejectedContact;
+            // A sample may balance on the lip of a tread or a ledge, where nothing can stand though the way goes on. A little
+            // further or a little less far is looked at before the way counts as shut. Every look is the same full sweep.
+            if (!accepted && allowStep && edgeQueries.RejectionReason is "landing-slope" or "step-landing-support")
+            {
+                var stride = desired - from;
+                stride.Y = 0;
+                foreach (var part in last ? LastLip : Lip)
+                {
+                    if (!edgeQueries.TrySingleEdge(from, desired + stride * part, turned, out var beside, allowStep)) continue;
+                    landing = beside;
+                    accepted = true;
+                    rejected = null;
+                    break;
+                }
+            }
             if (accepted && sourceFloor?.Invoke(landing) == false)
             {
                 probe?.Reject("source-corridor-floor", from, desired, null);
@@ -192,7 +221,7 @@ internal static partial class NativeCapsuleNavigation
             var origin = from;
             for (var index = 1; index <= samples; index++)
             {
-                var accepted = SingleEdge(landing, origin.Lerp(desired, (float)index / samples), out var next, allowStep);
+                var accepted = SingleEdge(landing, origin.Lerp(desired, (float)index / samples), out var next, allowStep, index == samples);
                 // A lattice neighbor or smoothing segment can contain many
                 // complete capsule samples. Give the shared scheduler a budget
                 // boundary after each one, retaining the exact query order.
@@ -228,7 +257,9 @@ internal static partial class NativeCapsuleNavigation
                     work.GuidedSamples++;
                     if (guided.Count >= maximumNodes)
                     {
-                        probe?.Reject("source-corridor-node-bound", from, desired, null); probe?.RejectGuide(); clear = false;
+                        probe?.Reject("source-corridor-node-bound", from, desired, null);
+                        probe?.RejectGuide();
+                        clear = false;
                     }
                     else if (!SingleEdge(from, desired, out var landing, true))
                     {
@@ -241,9 +272,15 @@ internal static partial class NativeCapsuleNavigation
                     // interpolation height is not the physical ground height.
                     else if (sourceFloor is null && Math.Abs(landing.Y - desired.Y) >= SourceHeightTolerance)
                     {
-                        probe?.Reject("source-corridor-height", from, desired, null); probe?.RejectGuide(); clear = false;
+                        probe?.Reject("source-corridor-height", from, desired, null);
+                        probe?.RejectGuide();
+                        clear = false;
                     }
-                    else { guided.Add(landing); from = landing; }
+                    else
+                    {
+                        guided.Add(landing);
+                        from = landing;
+                    }
                     yield return null;
                     if (!clear) break;
                     // An admitted region is already a complete destination.
@@ -252,7 +289,10 @@ internal static partial class NativeCapsuleNavigation
                     if (arrival?.Invoke(from) ?? (targetRadius > 0 && from.DistanceTo(target) <= targetRadius))
                     {
                         foreach (var result in SmoothRoute(guided, start, spacing, body.SafeMargin * 8, FlatEdge))
-                        { if (result is null) work.SmoothingSteps++; yield return result; }
+                        {
+                            if (result is null) work.SmoothingSteps++;
+                            yield return result;
+                        }
                         yield break;
                     }
                 }
@@ -262,7 +302,10 @@ internal static partial class NativeCapsuleNavigation
                 Flat(from, target) <= body.SafeMargin * 8 && Math.Abs(from.Y - target.Y) < SourceHeightTolerance)))
             {
                 foreach (var result in SmoothRoute(guided, start, spacing, body.SafeMargin * 8, FlatEdge))
-                { if (result is null) work.SmoothingSteps++; yield return result; }
+                {
+                    if (result is null) work.SmoothingSteps++;
+                    yield return result;
+                }
                 yield break;
             }
         }
@@ -274,7 +317,10 @@ internal static partial class NativeCapsuleNavigation
         var parents = new Dictionary<(int X, int Z, int Y), (int X, int Z, int Y)>();
         var open = new PriorityQueue<(int X, int Z, int Y), float>();
         var closed = new HashSet<(int X, int Z, int Y)>();
-        var first = Key(start); positions.Add(first, start); costs.Add(first, 0); open.Enqueue(first, Flat(start, target));
+        var first = Key(start);
+        positions.Add(first, start);
+        costs.Add(first, 0);
+        open.Enqueue(first, Flat(start, target));
         var bound = Math.Max(minimumSearchRadius, Math.Max(8, Flat(start, target) + 8));
         var nearest = float.PositiveInfinity;
         var partialNearest = float.PositiveInfinity;
@@ -282,7 +328,11 @@ internal static partial class NativeCapsuleNavigation
         Vector3[] Approach((int X, int Z, int Y) node)
         {
             var path = new List<Vector3> { positions[node] };
-            while (node != first) { node = parents[node]; path.Add(positions[node]); }
+            while (node != first)
+            {
+                node = parents[node];
+                path.Add(positions[node]);
+            }
             path.Reverse();
             return path.ToArray();
         }
@@ -299,7 +349,10 @@ internal static partial class NativeCapsuleNavigation
             nearest = Math.Min(nearest, targetDistance);
             if (partialResult is not null && current != first && (partialCandidate?.Invoke(from) ?? true) &&
                 targetDistance < partialNearest)
-            { partialNearest = targetDistance; partialBest = current; }
+            {
+                partialNearest = targetDistance;
+                partialBest = current;
+            }
             work.ObserveNode(targetDistance);
             // A source approach radius describes a reachable region. Every
             // discovered point already passed the complete capsule sweep and
@@ -308,7 +361,10 @@ internal static partial class NativeCapsuleNavigation
             if (current != first && (arrival?.Invoke(from) ?? (targetRadius > 0 && from.DistanceTo(target) <= targetRadius)))
             {
                 foreach (var result in SmoothRoute(Approach(current), start, spacing, body.SafeMargin * 8, FlatEdge))
-                { if (result is null) work.SmoothingSteps++; yield return result; }
+                {
+                    if (result is null) work.SmoothingSteps++;
+                    yield return result;
+                }
                 yield break;
             }
             Vector3? goal = null;
@@ -322,10 +378,17 @@ internal static partial class NativeCapsuleNavigation
                 Math.Abs(endpoint.Y - target.Y) < SourceHeightTolerance && (arrival is null || arrival(endpoint))))
             {
                 var path = new List<Vector3> { endpoint };
-                while (current != first) { path.Add(positions[current]); current = parents[current]; }
+                while (current != first)
+                {
+                    path.Add(positions[current]);
+                    current = parents[current];
+                }
                 path.Reverse();
                 foreach (var result in SmoothRoute(path, start, spacing, body.SafeMargin * 8, FlatEdge))
-                { if (result is null) work.SmoothingSteps++; yield return result; }
+                {
+                    if (result is null) work.SmoothingSteps++;
+                    yield return result;
+                }
                 yield break;
             }
             Record(current);
@@ -342,11 +405,17 @@ internal static partial class NativeCapsuleNavigation
                         if (sample is { } landing) destination = landing;
                         else yield return null;
                     }
-                    if (destination is not { } next) { Record(current); continue; }
+                    if (destination is not { } next)
+                    {
+                        Record(current);
+                        continue;
+                    }
                     var key = Key(next);
                     var cost = costs[current] + from.DistanceTo(next);
                     if (closed.Contains(key) || costs.TryGetValue(key, out var old) && old <= cost) continue;
-                    costs[key] = cost; positions[key] = next; parents[key] = current;
+                    costs[key] = cost;
+                    positions[key] = next;
+                    parents[key] = current;
                     open.Enqueue(key, cost + Flat(next, target) + Math.Abs(next.Y - target.Y));
                 }
             yield return null;

@@ -5,6 +5,8 @@ namespace OpenNV.Runtime.Gameplay.State;
 // separate evidence, so this type is not yet a gameplay or script owner.
 internal static class FalloutCaravanRules
 {
+    /// <summary>A caravan sells from the one to the other.</summary>
+    internal const int LeastSold = 21, MostSold = 26;
     internal enum Suit { Clubs, Diamonds, Hearts, Spades }
     internal enum Direction { Unset, Ascending, Descending }
     internal enum Sale { Unresolved, First, Second }
@@ -41,7 +43,8 @@ internal static class FalloutCaravanRules
 
     internal static bool CanAppend(NumberCard previous, NumberCard next, Direction direction, Suit currentSuit)
     {
-        previous.Validate(); next.Validate();
+        previous.Validate();
+        next.Validate();
         if (!Enum.IsDefined(direction) || !Enum.IsDefined(currentSuit))
             throw new InvalidDataException("Caravan direction or suit is unknown.");
         if (previous.Value == next.Value) return false;
@@ -81,7 +84,8 @@ internal static class FalloutCaravanRules
         NumberCard? selected = null;
         foreach (var entry in board)
         {
-            entry.Position.Validate(); entry.Card.Validate();
+            entry.Position.Validate();
+            entry.Card.Validate();
             if (!positions.Add(entry.Position)) throw new InvalidDataException("Caravan board contains a duplicate position.");
             if (entry.Position == target) selected = entry.Card;
         }
@@ -94,8 +98,8 @@ internal static class FalloutCaravanRules
     internal static Sale ResolveSale(int first, int second)
     {
         if (first < 0 || second < 0) throw new InvalidDataException("Caravan totals cannot be negative.");
-        var firstSold = first is >= 21 and <= 26;
-        var secondSold = second is >= 21 and <= 26;
+        var firstSold = first is >= LeastSold and <= MostSold;
+        var secondSold = second is >= LeastSold and <= MostSold;
         if (!firstSold && !secondSold || firstSold && secondSold && first == second) return Sale.Unresolved;
         return firstSold && (!secondSold || first > second) ? Sale.First : Sale.Second;
     }
@@ -104,13 +108,18 @@ internal static class FalloutCaravanRules
     {
         ArgumentNullException.ThrowIfNull(opposingCaravans);
         if (opposingCaravans.Count != 3) throw new InvalidDataException("Caravan requires three opposing piles.");
-        var first = 0; var second = 0;
+        var first = 0;
+        var second = 0;
         foreach (var (left, right) in opposingCaravans)
         {
             switch (ResolveSale(left, right))
             {
-                case Sale.First: ++first; break;
-                case Sale.Second: ++second; break;
+                case Sale.First:
+                    ++first;
+                    break;
+                case Sale.Second:
+                    ++second;
+                    break;
                 default: return Sale.Unresolved;
             }
         }

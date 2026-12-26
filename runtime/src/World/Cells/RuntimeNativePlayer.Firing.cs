@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
@@ -8,7 +9,7 @@ namespace OpenNV.Runtime.World.Cells;
 
 internal partial class RuntimeNativePlayer
 {
-    internal RuntimeNativePlayerActor? WeaponActor => _xr is null && _thirdPersonMode ? _thirdPerson : _firstPerson;
+    internal RuntimeNativePlayerActor? WeaponActor => (_xr is null && _thirdPersonMode || _xr is { BoardActive: true }) ? _thirdPerson : _firstPerson;
 
     private FalloutWeaponShot? _shot;
     private int _pendingShotCount;
@@ -36,7 +37,8 @@ internal partial class RuntimeNativePlayer
         Func<int, float> actorValue, Func<IReadOnlyList<FalloutPerkEntry>> perks,
         Func<FalloutCondition, float> evaluateCondition, Action<FalloutWeaponDamage, byte> damageSelf)
     {
-        _damage = new(records, _presentationInventory!, actorValue, perks, evaluateCondition);
+        // Whoever does not feel a crippled limb strikes as hard with it as ever.
+        _damage = new(records, _presentationInventory!, value => value == FalloutHitRules.WeaponArm && actorValue(72) > 0 ? 100 : actorValue(value), perks, evaluateCondition);
         _combatActorValue = actorValue;
         _combatPerks = perks;
         _combatCondition = evaluateCondition;
@@ -68,21 +70,22 @@ internal partial class RuntimeNativePlayer
         preparationTiming = _firePreparationTiming,
         resourcePreparation = _weaponResourcePreparation,
         autoAimShapeCreations = _autoAimShapeCreations,
-        unbound = "auto-aim-screen-percentage-target-ranking-and-retail-correction,encounter-leveled-NPC-health,conditional-resistance,armor-wear,crouch-and-aiming-move-speed-perks,weapon-mod-spread,critical,sneak,weapon-wear,missile-lobber-timing-and-retail-parity,flame-audio,supersonic-projectile-audio-and-retail-parity,continuous-beam,tracers,beam-visuals-and-retail-parity,explosion-distance-attenuation,force,radiation-and-retail-parity"
+        unbound = "auto-aim-screen-percentage-target-ranking-and-retail-correction,encounter-leveled-NPC-health,conditional-resistance,crouch-and-aiming-move-speed-perks,weapon-mod-spread,weapon-wear,missile-lobber-timing-and-retail-parity,flame-audio,supersonic-projectile-audio-and-retail-parity,continuous-beam,tracers,beam-visuals-and-retail-parity,explosion-distance-attenuation,force,radiation-and-retail-parity"
     };
 
     private float ResolvePlayerShotSpread(FalloutWeaponShot shot)
     {
         var vitals = _limbVitals?.Invoke() ?? throw new InvalidOperationException("Player limb state is absent from weapon spread.");
         var arms = CrippledArms(vitals);
-        var aiming = _xr is null ? WeaponAiming : _xr.RightAim.GetHasTrackingData();
+        var aiming = _xr is { BoardActive: false } ? _xr.RightAim.GetHasTrackingData() : WeaponAiming;
         var moving = new Vector2(Velocity.X, Velocity.Z).LengthSquared() > .0001f;
         var actorValue = _combatActorValue ?? throw new InvalidOperationException("Player actor-value owner is absent.");
         return (_weaponSpread ??= new(_presentationRecords ?? throw new InvalidOperationException("Weapon source records are absent.")))
             .PlayerMedianDeviationDegrees(shot, actorValue(shot.SkillActorValue), actorValue(5), aiming,
                 moving, Running, sneaking: Activity.Sneaking, leftArmCrippled: arms.Left, rightArmCrippled: arms.Right,
                 (_combatPerks ?? throw new InvalidOperationException("Player perk owner is absent."))(),
-                _combatCondition ?? throw new InvalidOperationException("Player condition owner is absent."));
+                _combatCondition ?? throw new InvalidOperationException("Player condition owner is absent."),
+                _presentationRecords!.IsStandaloneFallout3 ? _weaponHandling!.ShotCondition(shot.Weapon) : 1);
     }
 
     private void RequestWeaponFire()
@@ -104,10 +107,18 @@ internal partial class RuntimeNativePlayer
                     !timeline.TryRefire(_weaponActionSeconds, out var nextGroup)) return;
                 attackGroup = nextGroup ?? attackGroup;
             }
+            if (!weapon.IsMine && (!IsMeleeWeapon(weapon) || weapon.WeaponAnimationType is not (0 or 1 or 2)) && !_firstPerson!.CanAct(attackGroup)) return; // binoculars are looked through, nothing else
             if (weapon.IsNonDischargeAction)
             {
                 if (VatsExecuting) throw new NotSupportedException("Non-discharge weapon action has no source VATS action owner.");
                 if (!_weaponHandling!.Drawn || !_weaponHandling.CanUse(weapon)) return;
+                if (!_weaponHandling.CanFire(weapon))
+                {
+                    _emptyTriggers++;
+                    EnsureWeaponSounds();
+                    if (weapon.Sounds.TryGetValue("empty", out var dry)) _weaponSounds!.DispatchSound(dry);
+                    return;
+                }
                 _ = PrepareAttackVariants(weapon, attackGroup);
                 _shot = null;
                 _firePreparationError = null;
@@ -174,7 +185,8 @@ internal partial class RuntimeNativePlayer
         }
         catch (Exception error)
         {
-            _firePreparationError = error.Message; _weaponActionError = error.Message;
+            _firePreparationError = error.Message;
+            _weaponActionError = error.Message;
             GD.PushError("OPENNV_WEAPON_FIRE_UNBOUND " + error.Message);
         }
         finally { _firePreparationMilliseconds = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds; }
@@ -188,7 +200,7 @@ internal partial class RuntimeNativePlayer
         _pendingShotCount = 0;
         if (pending == 0) return;
         if (_firstPerson?.Weapon is not { } weapon || _modalInput ||
-            _xr is { } xr && (!xr.RightGrip.GetHasTrackingData() || !xr.RightAim.GetHasTrackingData() || xr.PointAtPipBoy is not null ||
+            _xr is { BoardActive: false } xr && (!xr.RightGrip.GetHasTrackingData() || !xr.RightAim.GetHasTrackingData() || xr.PointAtPipBoy is not null ||
                 xr.WorldPointer || _xrRightContact?.Valid != true || !_firstPerson.XrRightContactReached)) return;
         if (weapon.IsNonDischargeAction)
         {
@@ -196,6 +208,13 @@ internal partial class RuntimeNativePlayer
             {
                 for (var action = 0; action < pending; action++)
                 {
+                    if (weapon.HasAmmunitionSource)
+                    {
+                        var used = FalloutWeaponShot.Read(_presentationRecords!, weapon.Form, _weaponHandling!.Ammunition(weapon), true, nothingLeaves: true);
+                        if (!_weaponHandling.ConsumeShot(weapon, used, _presentationRecords!, PerkValue(FalloutPerkPoint.ItemWear, 1, weapon.Form), PerkValue(FalloutPerkPoint.AmmunitionReturned, 1, weapon.Form))) return;
+                        EnsureWeaponSounds();
+                        if (weapon.Sounds.TryGetValue("shoot", out var click)) _weaponSounds!.DispatchSound(click);
+                    }
                     _presentationInventory!.AdmitInventoryWeaponFire(_presentationRecords!, weapon.Form, _presentationRecords!.RuntimeFormKey(0x14));
                     _shotsFired++;
                     _lastShot = new { ordinal = _shotsFired, weapon = weapon.Form.ToString(), owner = "source-OnFire;non-discharge-action" };
@@ -250,19 +269,23 @@ internal partial class RuntimeNativePlayer
                 var sourceRecords = _presentationRecords ?? throw new InvalidOperationException("Shot settings have no source owner.");
                 var autoAimMaxDist = FalloutGameSettingFloats.Read(sourceRecords, "fAutoAimMaxDistance") * UnitsToMeters;
                 var autoAimMaxDeg = FalloutGameSettingFloats.Read(sourceRecords,
-                    _xr is null && _thirdPersonMode ? "fAutoAimMaxDegrees3rdPerson" : "fAutoAimMaxDegrees");
+                    (_xr is null && _thirdPersonMode || _xr is { BoardActive: true }) ? "fAutoAimMaxDegrees3rdPerson" : "fAutoAimMaxDegrees");
                 if (!float.IsFinite(autoAimMaxDist) || autoAimMaxDist < 0 || !float.IsFinite(autoAimMaxDeg) || autoAimMaxDeg < 0 || autoAimMaxDeg >= 90)
                     throw new InvalidDataException("Shot auto-aim settings are invalid.");
                 var autoAimRange = MathF.Min(shotRange, autoAimMaxDist);
 
-                var aimOrigin = _xr is null ? _camera.GlobalPosition : from;
-                var aimDirection = _xr is null ? -_camera.GlobalBasis.Z.Normalized() : direction;
+                var trackedWeapon = _xr is { BoardActive: false };
+                var eye = _xr is { BoardActive: true } ? AvatarEye : _camera.GlobalTransform;
+                var aimOrigin = trackedWeapon ? from : eye.Origin;
+                var aimDirection = trackedWeapon ? direction : -eye.Basis.Z.Normalized();
                 var aimPoint = VatsAimPoint() ?? ResolveShotAimPoint(aimOrigin, aimDirection, shotRange, autoAimRange, autoAimMaxDeg);
+                var lobbed = VatsBurstActive && weapon.IsThrownWeapon;
                 if (aimPoint is { } target)
-                    direction = (target - from).Normalized();
-                else if (_xr is null)
+                    direction = lobbed ? ThrowDirection(from, target, PerkValue(FalloutPerkPoint.ThrowSpeed, shot.Projectile.Speed, weapon.Form) * UnitsToMeters,
+                        shot.Projectile.Gravity * _configuration.Simulation.GravityMetersPerSecondSquared) : (target - from).Normalized();
+                else if (!trackedWeapon)
                     direction = (aimOrigin + aimDirection * shotRange - from).Normalized();
-                var medianSpreadDegrees = ResolvePlayerShotSpread(shot);
+                var medianSpreadDegrees = lobbed && _vats?.CurrentAttack?.Success == true ? 0 : ResolvePlayerShotSpread(shot);
                 if (!from.IsFinite() || !direction.IsFinite() || direction.LengthSquared() < .99f)
                     throw new InvalidDataException("Source projectile transform is invalid.");
                 // Collision resolution is independent of later damage/effect lanes.
@@ -274,14 +297,15 @@ internal partial class RuntimeNativePlayer
                 var damageOwner = _damage ?? throw new InvalidOperationException("Player damage owner is absent.");
                 // Discharge captures source item, condition and event-list before
                 // ammunition/condition publication can replace the selection.
-                var directDamage = damageOwner.Resolve(shot);
+                var directDamage = damageOwner.Resolve(shot) with { Aimed = VatsBurstActive };
                 FalloutWeaponDamage? blastDamage = isInstantRay && shot.Projectile.ExplosionSource is { } sourceExplosion
                     ? damageOwner.Resolve(shot, sourceExplosion.Damage) : null;
                 List<RuntimeNativeProjectileFlight> preparedFlights = isInstantRay
                     ? []
                     : PrepareProjectileFlights(from, direction, medianSpreadDegrees, directDamage);
                 var loadedBeforeDischarge = _weaponHandling!.Loaded(weapon.Form);
-                if (!_weaponHandling!.ConsumeShot(weapon, shot, _presentationRecords!))
+                if (!_weaponHandling!.ConsumeShot(weapon, shot, _presentationRecords!, PerkValue(FalloutPerkPoint.ItemWear, 1, weapon.Form),
+                    PerkValue(FalloutPerkPoint.AmmunitionReturned, 1, weapon.Form)))
                 {
                     foreach (var flight in preparedFlights) flight.Free();
                     if (weapon.Automatic)
@@ -294,6 +318,7 @@ internal partial class RuntimeNativePlayer
                     return;
                 }
                 if (weapon.Automatic && !_weaponHandling.CanFire(weapon)) _automaticFireStopped = true;
+                MakeNoise(weapon.Form);
                 _shotsFired++;
                 if (!VatsExecuting && _weaponHandling.NeedsAutomaticReload(weapon, loadedBeforeDischarge))
                     _automaticReloadAfterDischarge = (weapon.Form, _presentationInventory!.SelectedWeapon(weapon.Form).Extra.Instance ??
@@ -325,7 +350,10 @@ internal partial class RuntimeNativePlayer
                 var casingDone = System.Diagnostics.Stopwatch.GetTimestamp();
                 var impactCount = damage.ImpactRequests;
                 foreach (var flight in preparedFlights)
-                { LaunchVatsProjectile(flight); PublishVatsShot(); }
+                {
+                    LaunchVatsProjectile(flight);
+                    PublishVatsShot();
+                }
                 var impactDone = System.Diagnostics.Stopwatch.GetTimestamp();
                 var lastTrace = traces.LastOrDefault(trace => trace.Collider is not null) ?? traces.LastOrDefault();
                 _lastShot = new
@@ -386,7 +414,8 @@ internal partial class RuntimeNativePlayer
             }
             catch (Exception error)
             {
-                _weaponActionError = error.Message; _firePreparationError = error.Message;
+                _weaponActionError = error.Message;
+                _firePreparationError = error.Message;
                 FailVatsFiring(error);
                 GD.PushError("OPENNV_WEAPON_SHOT_UNBOUND " + error.Message);
                 return;
@@ -394,9 +423,32 @@ internal partial class RuntimeNativePlayer
         }
     }
 
+    /// <summary>Something a blast leaves standing where it struck.</summary>
+    internal void LeaveBehind(FalloutFormKey what, Vector3 point)
+    {
+        if (_hitReferences is not { } world || _exposureCell?.Invoke() is not { } cell)
+        {
+            GD.Print($"OPENNV_BLAST_LEFT_NOTHING form={what}");
+            return;
+        }
+        var at = point / UnitsToMeters;
+        var id = world.Place(what, new(cell, [at.X, -at.Z, at.Y], [0, 0, 0]));
+        GD.Print($"OPENNV_BLAST_LEAVES form={what} reference={id:x8}");
+    }
+
+    /// <summary>Where the crosshair touches something solid within so many metres.</summary>
+    internal Vector3? AimedSpot(float metres)
+    {
+        Node3D eye = _xr is { BoardActive: false } xr ? xr.RightAim : Camera;
+        var from = eye.GlobalPosition;
+        using var query = NativeRays.Between(from, from - eye.GlobalBasis.Orthonormalized().Z * metres, CollisionMask, SelfQueryBodies);
+        using var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+        return hit.Count == 0 ? null : (Vector3)hit["position"];
+    }
+
     private Godot.Collections.Dictionary CastShotRay(Vector3 from, Vector3 to, Godot.Collections.Array<Rid>? exclusions = null)
     {
-        using var query = PhysicsRayQueryParameters3D.Create(from, to, CollisionMask | CollisionLayer);
+        using var query = NativeRays.Between(from, to, CollisionMask | CollisionLayer);
         query.CollideWithAreas = true;
         query.Exclude = exclusions ?? SelfQueryBodies;
         return GetWorld3D().DirectSpaceState.IntersectRay(query);
@@ -404,7 +456,11 @@ internal partial class RuntimeNativePlayer
 
     private void TryShotEffect(string lane, Action action)
     {
-        try { action(); _shotEffectErrors.Remove(lane); }
+        try
+        {
+            action();
+            _shotEffectErrors.Remove(lane);
+        }
         catch (Exception error)
         {
             if (!_shotEffectErrors.TryGetValue(lane, out var previous) || previous != error.Message)

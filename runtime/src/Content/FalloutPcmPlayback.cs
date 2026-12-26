@@ -27,6 +27,8 @@ internal sealed class FalloutPcmPlayback
     private long _loops;
     private bool _playing, _releasing, _restored;
     private bool _suspended;
+    private bool _audible = true;
+    internal void SetAudible(bool audible) { lock (_gate) _audible = audible; }
     private bool _startPending = true;
     internal string? Error { get; private set; }
 
@@ -36,15 +38,22 @@ internal sealed class FalloutPcmPlayback
         ArgumentNullException.ThrowIfNull(samples);
         if (channels is not (1 or 2) || samples.Length == 0 || samples.Length % channels != 0 ||
             samples.Any(value => !float.IsFinite(value))) throw new InvalidDataException("PCM samples have invalid channels or values.");
-        _samples = samples; _channels = channels; _sourceRate = sourceRate; _outputRate = outputRate;
-        _frames = samples.Length / channels; _loop = loop;
+        _samples = samples;
+        _channels = channels;
+        _sourceRate = sourceRate;
+        _outputRate = outputRate;
+        _frames = samples.Length / channels;
+        _loop = loop;
         new FalloutPcmPlaybackSnapshot(_frames, sourceRate, channels, outputRate, loop, 0, 0, false, false).Validate();
         if (saved is null) return;
         saved.Validate();
         if (saved.Frames != _frames || saved.SourceRate != sourceRate || saved.Channels != channels || saved.Loop != loop)
             throw new InvalidDataException("Saved PCM playback differs from its decoded owned source.");
-        _position = saved.Position; _loops = saved.Loops; _playing = saved.Playing;
-        _releasing = saved.Releasing; _restored = true;
+        _position = saved.Position;
+        _loops = saved.Loops;
+        _playing = saved.Playing;
+        _releasing = saved.Releasing;
+        _restored = true;
         _startPending = saved.StartPending;
     }
 
@@ -55,7 +64,8 @@ internal sealed class FalloutPcmPlayback
             if (Error is not null) throw new InvalidDataException("PCM mixer failed: " + Error);
             var state = new FalloutPcmPlaybackSnapshot(_frames, _sourceRate, _channels, _outputRate,
                 _loop, _position, _loops, _playing, _releasing, _startPending);
-            state.Validate(); return state;
+            state.Validate();
+            return state;
         }
     }
 
@@ -76,15 +86,35 @@ internal sealed class FalloutPcmPlayback
                     if (_restored && value == 0)
                     {
                         _restored = false;
-                        if (_startPending) { _startPending = false; _playing = true; }
+                        if (_startPending)
+                        {
+                            _startPending = false;
+                            _playing = true;
+                        }
                         return 0;
                     }
-                    if (_startPending && value == 0) { _startPending = false; _playing = true; return 0; }
-                    _restored = false; Seek(value); _startPending = false; _playing = true; _releasing = false; _loops = 0; return 0;
-                case 1: _startPending = false; _playing = false; return 0;
+                    if (_startPending && value == 0)
+                    {
+                        _startPending = false;
+                        _playing = true;
+                        return 0;
+                    }
+                    _restored = false;
+                    Seek(value);
+                    _startPending = false;
+                    _playing = true;
+                    _releasing = false;
+                    _loops = 0;
+                    return 0;
+                case 1:
+                    _startPending = false;
+                    _playing = false;
+                    return 0;
                 case 2: return _playing && Error is null ? 1 : 0;
                 case 3: return _position / _sourceRate;
-                case 4: Seek(value); return 0;
+                case 4:
+                    Seek(value);
+                    return 0;
                 case 5: return _loops;
                 default: throw new InvalidDataException("Unknown PCM playback operation.");
             }
@@ -108,7 +138,14 @@ internal sealed class FalloutPcmPlayback
         _position = Math.Min(seconds * _sourceRate, _frames);
     }
 
-    internal void Fail(Exception error) { lock (_gate) { Error ??= error.Message; _playing = false; } }
+    internal void Fail(Exception error)
+    {
+        lock (_gate)
+        {
+            Error ??= error.Message;
+            _playing = false;
+        }
+    }
 
     internal unsafe int Mix(float* stereo, float rateScale, int count)
     {
@@ -132,9 +169,15 @@ internal sealed class FalloutPcmPlayback
                     if (looping && _position >= end)
                     {
                         var turns = Math.Floor((_position - _loop.Start) / (end - _loop.Start));
-                        _position -= turns * (end - _loop.Start); _loops = checked(_loops + (long)turns);
+                        _position -= turns * (end - _loop.Start);
+                        _loops = checked(_loops + (long)turns);
                     }
-                    if (_position >= _frames) { _position = _frames; _playing = false; break; }
+                    if (_position >= _frames)
+                    {
+                        _position = _frames;
+                        _playing = false;
+                        break;
+                    }
                     var current = (int)_position;
                     var next = current + 1;
                     if (looping && next == end) next = checked((int)_loop.Start);
@@ -150,11 +193,18 @@ internal sealed class FalloutPcmPlayback
                 if (looping && _position >= end)
                 {
                     var turns = Math.Floor((_position - _loop.Start) / (end - _loop.Start));
-                    _position -= turns * (end - _loop.Start); _loops = checked(_loops + (long)turns);
+                    _position -= turns * (end - _loop.Start);
+                    _loops = checked(_loops + (long)turns);
                 }
-                else if (!looping && _position >= _frames) { _position = _frames; _playing = false; }
+                else if (!looping && _position >= _frames)
+                {
+                    _position = _frames;
+                    _playing = false;
+                }
             }
-            for (var index = written * 2; index < count * 2; index++) stereo[index] = 0;
+            // A transmitter with no active receiver must advance on exactly the
+            // same sample clock. Silence is presentation state, never a seek.
+            for (var index = _audible ? written * 2 : 0; index < count * 2; index++) stereo[index] = 0;
             return written;
         }
     }

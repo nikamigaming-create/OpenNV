@@ -23,11 +23,21 @@ internal static class FiniteSoundRegistryContracts
             Require(registry.ActiveVoices == 1, "Engine player lost its source voice binding.");
         Require(registry.ActiveVoices == 0, "Engine player voice survived its owner scope.");
 
-        var authoredStops = 0; var cancellations = 0; var graphRetirements = 0;
+        var authoredStops = 0;
+        var cancellations = 0;
+        var graphRetirements = 0;
         var finished = Begin();
         using (var voice = registry.Register(sound, caller, "synthetic-native-finished", () => true,
-            () => { authoredStops++; ledger.Complete(finished, FalloutAnimationSoundEnd.SourceStopped); },
-            () => { cancellations++; ledger.Cancel(finished, "Source graph retired."); }))
+            () =>
+            {
+                authoredStops++;
+                ledger.Complete(finished, FalloutAnimationSoundEnd.SourceStopped);
+            },
+            () =>
+            {
+                cancellations++;
+                ledger.Cancel(finished, "Source graph retired.");
+            }))
         {
             Require(!ledger.CanCapture, "A live registry binding admitted unfinished audio.");
             ledger.Complete(finished, FalloutAnimationSoundEnd.NativeFinished);
@@ -37,27 +47,45 @@ internal static class FiniteSoundRegistryContracts
             "Native completion retained a transient voice or lost its source receipt.");
         var stopped = Begin();
         using (registry.Register(sound, caller, "synthetic-source-stop", () => true,
-            () => { authoredStops++; ledger.Complete(stopped, FalloutAnimationSoundEnd.SourceStopped); },
-            () => { cancellations++; ledger.Cancel(stopped, "Source graph retired."); })) registry.Stop(sound, caller);
+            () =>
+            {
+                authoredStops++;
+                ledger.Complete(stopped, FalloutAnimationSoundEnd.SourceStopped);
+            },
+            () =>
+            {
+                cancellations++;
+                ledger.Cancel(stopped, "Source graph retired.");
+            })) registry.Stop(sound, caller);
         Require(authoredStops == 1 && cancellations == 0 && ledger.Events[1].End == FalloutAnimationSoundEnd.SourceStopped,
             "Authored StopSound lost its distinct completion.");
         var interrupted = Begin();
         using var binding = registry.Register(sound, caller, "synthetic-graph-retirement", () => true,
-            () => { authoredStops++; ledger.Complete(interrupted, FalloutAnimationSoundEnd.SourceStopped); },
-            () => { cancellations++; ledger.Cancel(interrupted, "Source graph retired."); });
+            () =>
+            {
+                authoredStops++;
+                ledger.Complete(interrupted, FalloutAnimationSoundEnd.SourceStopped);
+            },
+            () =>
+            {
+                cancellations++;
+                ledger.Cancel(interrupted, "Source graph retired.");
+            });
         using var lifetime = registry.BindRetirement(() =>
         {
             Require(registry.ActiveVoices == 0 && ledger.Events.Last().End == FalloutAnimationSoundEnd.Cancelled,
                 "Graph retirement ran before its actual cancelled voice receipt.");
             graphRetirements++;
         });
-        registry.Retire(); registry.Retire();
+        registry.Retire();
+        registry.Retire();
         Require(authoredStops == 1 && cancellations == 1 && graphRetirements == 1 && !ledger.CanCapture &&
             JsonSerializer.Serialize(ledger.Events[0]) == JsonSerializer.Serialize(completed.Events[0]) && ledger.PartialLanes.Count() == 2,
             "Graph retirement invented source stop, lost settled history or repeated teardown.");
         Reject(() => ledger.Capture());
         Reject(() => ledger.Complete(interrupted, FalloutAnimationSoundEnd.NativeFinished));
-        var restored = new FalloutAnimationSoundEvents(caller); restored.Restore(completed, records);
+        var restored = new FalloutAnimationSoundEvents(caller);
+        restored.Restore(completed, records);
         Require(restored.Capture().Events.Count == 1 && JsonSerializer.Serialize(restored.Events[0]) == JsonSerializer.Serialize(completed.Events[0]) &&
             random.State == selected.RandomAfter, "Cold settled audio replayed a voice or consumed source RNG.");
         Console.WriteLine("OPENNV_FINITE_SOUND_REGISTRY_CONTRACT_PASS activeRefused=true nativeFinished=true sourceStopDistinct=true graphCancelled=true cancelledImmutable=true history=true partial=true coldNoReplay=true rng=true");
@@ -69,5 +97,8 @@ internal static class FiniteSoundRegistryContracts
         catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }
         throw new InvalidDataException("Cancelled native sound entered a complete receipt.");
     }
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
 }

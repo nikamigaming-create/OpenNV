@@ -2,6 +2,7 @@ using System.Text;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Presentation.Rendering;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Formats.Gamebryo;
 
@@ -22,7 +23,7 @@ internal static class NativeNifLightingMaterial
         var observer = BuildObserver;
         var started = observer is null ? 0 : System.Diagnostics.Stopwatch.GetTimestamp();
         var compiled = GetShader(source, alpha, textures.CullMode, textures.TextureRepeat, out var created);
-        var result = new ShaderMaterial { Shader = compiled, ResourceName = ResourceIdentity };
+        var result = NativeHold.Keep(new ShaderMaterial { Shader = compiled, ResourceName = ResourceIdentity });
         if (textures.NextPass is ShaderMaterial environment && environment.HasMeta("opennv_environment_light_fade"))
         {
             // Compose the source cube contribution with source lighting before
@@ -63,8 +64,7 @@ internal static class NativeNifLightingMaterial
         result.SetMeta("opennv_nif_vertex_color_owner", "bound-geometry-colour-buffer");
         result.SetMeta("opennv_nif_alpha_flags", alpha?.Flags ?? 0);
         result.SetMeta("opennv_source_lighting_domain", "encoded");
-        if ((source.ShaderFlags & FalloutNifSurfaceInputs.SinglePassDecalFlags) != 0)
-            result.SetMeta("opennv_decal_owner", "authored-geometry-single-pass-source-alpha-depth");
+        NativeNifDecalDepth.Configure(result, source.ShaderFlags);
         if (height is not null) result.SetMeta("opennv_parallax_owner", "source-height-red-vertex-tangent-eye-offset;coverage-glow-original-uv");
         NativeNifEmittanceMaterial.Configure(result, source.ShaderFlags);
         if (hair)
@@ -78,12 +78,6 @@ internal static class NativeNifLightingMaterial
         observer?.Invoke(created, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
         return result;
     }
-
-    // Must run on the scene thread: Shader owns a Godot rendering resource.
-    // This only populates the same source-keyed cache used by Build.
-    internal static void WarmShader(FalloutNifShaderProperty source, FalloutNifAlphaProperty? alpha,
-        BaseMaterial3D.CullModeEnum cullMode, bool textureRepeat) =>
-        _ = GetShader(source, alpha, cullMode, textureRepeat, out _);
 
     private static Shader GetShader(FalloutNifShaderProperty source, FalloutNifAlphaProperty? alpha,
         BaseMaterial3D.CullModeEnum cullMode, bool textureRepeat, out bool created)
@@ -105,7 +99,9 @@ internal static class NativeNifLightingMaterial
         var modeText = string.Join(", ", modes);
         var key = new ShaderKey(modeText, textureRepeat, state.Blend, state.TestEnabled,
             state.TestEnabled ? state.TestFunction : (byte)0, state.TestEnabled ? state.Threshold : (byte)0);
-        created = !Shaders.TryGetValue(key, out var compiled);
+        // Models are made on more than one thread.
+        Shader? compiled;
+        lock (Shaders) created = !Shaders.TryGetValue(key, out compiled);
         if (created)
         {
             var code = new StringBuilder($$"""
@@ -136,6 +132,7 @@ internal static class NativeNifLightingMaterial
                 uniform bool use_environment_mask;
                 uniform bool environment_light_fade;
                 uniform float environment_scale;
+                {{NativeNifDecalDepth.Declaration}}
                 {{NativeNifMaterialEnvironment.ShaderSource}}
                 varying float source_fog_factor;
                 varying float source_specular_mask;
@@ -146,7 +143,15 @@ internal static class NativeNifLightingMaterial
                 {{RetailVertexFog.ShaderSource}}
                 {{NativeNifEmittanceMaterial.ShaderSource}}
                 {{NativeExteriorDetailBlend.NearDeclarations}}
+                {{NativeNifBillboard.ShaderSource}}
+                {{NativeLeafGaps.ShaderSource}}
+                {{RetailLighting.ShineSource}}
                 void vertex() {
+                    if (source_billboard_mode >= 0) {
+                        MODELVIEW_MATRIX = VIEW_MATRIX * owned_billboard(MODEL_MATRIX, INV_VIEW_MATRIX);
+                        MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
+                    }
+                    {{NativeNifDecalDepth.Vertex}}
                     {{NativeExteriorDetailBlend.NearVertex}}
                     if (use_parallax) {
                         vec3 local_eye = normalize(inverse(MODELVIEW_MATRIX)[3].xyz - VERTEX);
@@ -155,7 +160,9 @@ internal static class NativeNifLightingMaterial
                     source_fog_factor = owned_vertex_fog(MODELVIEW_MATRIX * vec4(VERTEX, 1.0),
                         PROJECTION_MATRIX, owned_environment_fog_range(), owned_environment_fog_units());
                 }
+                {{NativeNifMaterialEnvironment.TacticalVisibility}}
                 void fragment() {
+                    if (owned_tactical_clip((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, INV_VIEW_MATRIX[3].xyz)) discard;
                     {{NativeExteriorDetailBlend.NearFragment}}
                     vec4 base = use_base_map ? texture(base_map, UV) : vec4(1.0);
                     vec2 material_uv = UV;
@@ -171,14 +178,15 @@ internal static class NativeNifLightingMaterial
                     }
                     base *= base_factor;
                     if (use_vertex_alpha) base.a *= COLOR.a;
-                    {{(state.TestEnabled ? $"if (!({TestExpression(state.TestFunction, state.Threshold)})) discard;" : "")}}
-                    source_specular_mask = 1.0;
+                    {{(state.TestEnabled ? $"if (!({TestExpression(state.TestFunction, state.Threshold, state.Blend)})) discard;" : "")}}
+                    source_specular_mask = 1.0; vec3 mapped_normal = vec3(0.0, 0.0, 1.0);
                     if (use_normal_map) {
                         vec4 normal_sample = texture(normal_map, material_uv);
-                        vec3 tangent_normal = normalize(normal_sample.rgb * 2.0 - 1.0);
+                        mapped_normal = normal_sample.rgb * 2.0 - 1.0; vec3 tangent_normal = normalize(mapped_normal);
                         NORMAL = normalize(TANGENT * tangent_normal.x + BINORMAL * tangent_normal.y + NORMAL * tangent_normal.z);
                         source_specular_mask = normal_sample.a;
                     }
+                    owned_unevenness = owned_uneven(NORMAL, mapped_normal);
                     vec3 reflection = vec3(0.0);
                     if (use_environment) {
                         vec3 reflected_view = reflect(-normalize(VIEW), NORMAL);
@@ -191,7 +199,7 @@ internal static class NativeNifLightingMaterial
                     vec3 lit = base.rgb + (environment_light_fade ? reflection : vec3(0.0));
                     ALBEDO = lit;
                     vec3 glow = use_emissive_map ? texture(emissive_map, UV).rgb : vec3(1.0);
-                    EMISSION = lit * (owned_environment_ambient() + owned_point_irradiance(VERTEX, NORMAL, VIEW, false));
+                    EMISSION = lit * (owned_environment_ambient() * owned_sky_open(FRAGCOORD, PROJECTION_MATRIX, INV_VIEW_MATRIX[3].xyz) + owned_point_irradiance(VERTEX, NORMAL, VIEW, false));
                     // Source SLS applies diffuse/vertex colour to the complete
                     // ambient + emittance + lighting sum, including glow.
                     if (!use_hair) EMISSION += base.rgb * glow * owned_emissive_color(emissive_color * emissive_multiple, emissive_multiple);
@@ -204,9 +212,11 @@ internal static class NativeNifLightingMaterial
             RetailLighting.AppendDiffuseLightFunction(code, isolatedInputs: true);
             // Specular remains a separate source lane. This is the NIF gloss core;
             // native variant/constant and per-light selection still require matching.
-            code.Replace("    DIFFUSE_LIGHT +=", "    SPECULAR_LIGHT += source_specular * source_specular_mask * (LIGHT_COLOR / PI) * retail_attenuation * pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0), source_glossiness);\n    DIFFUSE_LIGHT +=");
-            compiled = new Shader { Code = code.ToString() };
-            Shaders.Add(key, compiled);
+            RetailLighting.AddShine(code, "source_specular * source_specular_mask", "source_glossiness");
+            var pass = new NativeSurfacePass(modeText, textureRepeat,
+                state.TestEnabled ? $"if (!({TestExpression(state.TestFunction, state.Threshold)})) discard;" : "", state.Blend);
+            compiled = pass.Describe(NativeShare.Share(new Shader { Code = code.ToString() }));
+            lock (Shaders) if (!Shaders.TryAdd(key, compiled)) compiled = Shaders[key];
         }
         return compiled!;
     }
@@ -217,10 +227,21 @@ internal static class NativeNifLightingMaterial
         material.SetShaderParameter("use_" + slot + "_map", texture is not null);
     }
 
-    private static string TestExpression(byte function, byte threshold)
+    // What has gaps keeps as much of itself as there is, however far away it is.
+    private static string TestExpression(byte function, byte threshold, FalloutNifBlendMode blend) => function is not (4 or 6)
+        ? TestExpression(function, threshold)
+        : TestExpression(function, threshold).Replace(Number(threshold), $"(use_base_map ? leaf_least({Number(threshold)}, textureQueryLod(base_map, UV).x, textureSize(base_map, 0), " +
+            $"(INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, {(blend == FalloutNifBlendMode.Opaque ? "false" : "true")}) : {Number(threshold)})", StringComparison.Ordinal);
+
+    private static string Number(byte threshold)
     {
         var value = (threshold / 255.0f).ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-        if (!value.Contains('.') && !value.Contains('E')) value += ".0";
+        return value.Contains('.') || value.Contains('E') ? value : value + ".0";
+    }
+
+    private static string TestExpression(byte function, byte threshold)
+    {
+        var value = Number(threshold);
         return function switch
         {
             0 => "true",

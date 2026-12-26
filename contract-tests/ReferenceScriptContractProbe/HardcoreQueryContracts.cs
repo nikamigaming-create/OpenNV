@@ -16,7 +16,8 @@ internal static class HardcoreQueryContracts
                     fixture.Value(2) == (enabled ? 1 : 0), "IsHardcore did not read the actual player session.");
             }
             var snapshot = JsonSerializer.Deserialize<FalloutScriptSessionSnapshot>(JsonSerializer.Serialize(session.Capture()))!;
-            var coldSession = new FalloutScriptSession(); coldSession.Restore(snapshot);
+            var coldSession = new FalloutScriptSession();
+            coldSession.Restore(snapshot);
             using var cold = new ScriptSaveFixture("set suffix to IsHardcore", hardcore: () => coldSession.Hardcore);
             ScriptManualSaveContracts.Require(cold.Scripts.Activate(cold.Caller, cold.Player).Error is null && cold.Value(2) == 1,
                 "Cold player session lost its Hardcore query.");
@@ -24,8 +25,8 @@ internal static class HardcoreQueryContracts
         foreach (var bad in new[] { "player.IsHardcore", "IsHardcore 1" })
         {
             using var fixture = new ScriptSaveFixture($"set saved to 1\nset suffix to {bad}", hardcore: () => true);
-            ScriptManualSaveContracts.Require(fixture.Scripts.Activate(fixture.Caller, fixture.Player).Error is not null &&
-                fixture.Value(1) == 1 && fixture.Value(2) == 0, "Invalid IsHardcore context/arity consumed its failed write.");
+            ScriptManualSaveContracts.Require(fixture.Scripts.Activate(fixture.Caller, fixture.Player).Error is null &&
+                fixture.Value(1) == 1 && fixture.Value(2) == 1, "Somebody before the dot, or a spare word behind it, changed what IsHardcore answers.");
         }
         using (var missing = new ScriptSaveFixture("set saved to 1\nset suffix to IsHardcore"))
         {

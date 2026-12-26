@@ -1,9 +1,10 @@
 using Godot;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.World.Cells;
 
 namespace OpenNV.Runtime.Content;
 
-internal sealed partial class NativeOwnedAnimationSoundPlayer
+internal sealed partial class NativeOwnedAnimationSoundPlayer : IGamebryoReferenceEnableLifecycle
 {
     private sealed record Voice(Node3D Emitter, bool FollowEmitter, FalloutSoundLoop Loop, AudioStream? OwnedStream, Action? Completed, long? Generation)
     {
@@ -11,6 +12,7 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer
         internal NativeOwnedSoundSourceScene? SourceScene { get; init; }
         internal NativeOwnedPcmStream? Pcm { get; init; }
         internal bool Releasing { get; set; }
+        internal bool PlayerCamera { get; set; }
         internal IDisposable? Registration { get; set; }
         internal NativeOwnedFiniteSoundHost.Attachment? Attachment { get; set; }
         internal FalloutFiniteSoundCompletionWait? CompletionWait { get; set; }
@@ -75,7 +77,7 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer
         var sourceScene = _emitterScenes.GetValueOrDefault(emitter);
         sourceScene?.RequireEmitter(emitter);
         var state = new Voice(emitter, followEmitter, loop, loop.Mode == FalloutSoundLoopMode.None ? null : stream, completed, generation)
-        { Pcm = pcm, SourceScene = sourceScene };
+        { Pcm = pcm, SourceScene = sourceScene, PlayerCamera = _cameraKey };
         var entry = generation is { } boundGeneration ? _events!.Events.Single(value => value.Generation == boundGeneration) : null;
         var retain = loop.Mode == FalloutSoundLoopMode.None && entry is { End: FalloutAnimationSoundEnd.Active, Played: true } &&
             stream is not null && double.IsFinite(stream.GetLength()) && stream.GetLength() > 0 &&
@@ -86,8 +88,15 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer
                 throw new NotSupportedException("Positional-only source sound lacks its retained finite source generation.");
             if (retain)
                 state.Attachment = NativeOwnedFiniteSoundHost.Attach(_records, _events!, generation!.Value, voice, emitter, loop,
-                    () => { StopVoice(voice); FinishVoice(voice, FalloutAnimationSoundEnd.Cancelled); },
-                    () => { if (voice is AudioStreamPlayer3D spatialVoice) ApplyListener(spatialVoice, _spatial[spatialVoice]); }, followEmitter, sourceScene);
+                    () =>
+                    {
+                        StopVoice(voice);
+                        FinishVoice(voice, FalloutAnimationSoundEnd.Cancelled);
+                    },
+                    () =>
+                    {
+                        if (voice is AudioStreamPlayer3D spatialVoice) ApplyListener(spatialVoice, _spatial[spatialVoice]);
+                    }, followEmitter, sourceScene);
             else if (voice is AudioStreamPlayer3D && sourceScene is not null)
             {
                 AddChild(voice);
@@ -98,17 +107,30 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer
             else AddChild(voice);
             if (pcm is not null) voice.AddChild(new NativeOwnedPcmVoicePause(voice, pcm));
         }
-        catch { if (voice is AudioStreamPlayer3D spatialVoice) _spatial.Remove(spatialVoice); voice.Free(); throw; }
-        var reference = voice is AudioStreamPlayer3D && followEmitter ? NativeOwnedSoundVoice.Identity(_records, emitter) : null;
+        catch
+        {
+            _spatial.Remove(voice);
+            voice.Free();
+            throw;
+        }
+        var reference = _spatial.ContainsKey(voice) && followEmitter ? NativeOwnedSoundVoice.Identity(_records, emitter) : null;
         state.Registration = _records.SoundVoices.Register(sound, reference, "source-animation-or-response",
             () => GodotObject.IsInstanceValid(voice) && (voice is AudioStreamPlayer3D positioned ? positioned.Playing : ((AudioStreamPlayer)voice).Playing),
-            () => { StopVoice(voice); FinishVoice(voice, FalloutAnimationSoundEnd.SourceStopped); },
-            () => { StopVoice(voice); FinishVoice(voice, FalloutAnimationSoundEnd.Cancelled); },
+            () =>
+            {
+                StopVoice(voice);
+                FinishVoice(voice, FalloutAnimationSoundEnd.SourceStopped);
+            },
+            () =>
+            {
+                StopVoice(voice);
+                FinishVoice(voice, FalloutAnimationSoundEnd.Cancelled);
+            },
             _events?.Identity, () => ReadFiniteVoice(voice, state), () => state.CompletionWait?.State,
             () => PrepareFiniteSaveDrain(voice, state),
             pcm is null ? null : () => ObservePcmVoice(voice, state).Ready);
         _voices.Add(voice, state);
-        if (sourceScene is not null && voice is AudioStreamPlayer3D && state.Attachment is null)
+        if (sourceScene is not null && _spatial.ContainsKey(voice) && state.Attachment is null)
         {
             // Moving the native voice into the correct audio viewport must not
             // silently extend an attached loop beyond its actual source node.
@@ -172,15 +194,24 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer
     internal static void UnloadSourceLoops(Node root)
     {
         foreach (var owner in OpenNV.Runtime.SceneGraph.NodeTraversal.SelfAndDescendants<NativeOwnedAnimationSoundPlayer>(root))
+            owner.RetireAttachedLoops();
+    }
+
+    void IGamebryoReferenceEnableLifecycle.BeforeReferenceDisabled()
+    {
+        if (_voices.Count == 0 || _events?.SourceEmitterDisabled != true) return;
+        RetireAttachedLoops();
+    }
+
+    private void RetireAttachedLoops(bool cameraOnly = false)
+    {
+        // Disabling the source removes the emitter just as a cell unload
+        // does. Never send a Finished callback or disturb a retained one-shot.
+        foreach (var (node, voice) in _voices.ToArray())
         {
-            // A committed cell/reference unload ends its attached loops. Finite
-            // voices retain their independent host until actual playback ends.
-            foreach (var (node, voice) in owner._voices.ToArray())
-            {
-                if (voice.Loop.Mode == FalloutSoundLoopMode.None) continue;
-                StopVoice(node);
-                owner.FinishVoice(node, FalloutAnimationSoundEnd.SourceUnloaded);
-            }
+            if (voice.Loop.Mode == FalloutSoundLoopMode.None || cameraOnly && !voice.PlayerCamera) continue;
+            StopVoice(node);
+            FinishVoice(node, FalloutAnimationSoundEnd.SourceUnloaded);
         }
     }
 
@@ -225,7 +256,7 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer
 
     private void ForgetVoice(Node node)
     {
-        if (node is AudioStreamPlayer3D spatialVoice) _spatial.Remove(spatialVoice);
+        _spatial.Remove(node);
         if (!_voices.Remove(node, out var voice)) return;
         if (voice.SourceEmitterExiting is { } sourceExit && GodotObject.IsInstanceValid(voice.Emitter))
             voice.Emitter.TreeExiting -= sourceExit;
@@ -258,7 +289,8 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer
         foreach (var (node, voice) in _voices.ToArray())
         {
             if (voice.Attachment?.Alive == true) continue;
-            StopVoice(node); FinishVoice(node, FalloutAnimationSoundEnd.Cancelled);
+            StopVoice(node);
+            FinishVoice(node, FalloutAnimationSoundEnd.Cancelled);
         }
         if (_lostCaptureAtRetirement) _retiredCaptureDiagnostic ??= ReadCaptureDiagnostic(true);
         DisposeRetiredStreams();

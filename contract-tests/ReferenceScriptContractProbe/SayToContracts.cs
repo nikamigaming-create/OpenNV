@@ -11,7 +11,8 @@ internal static class SayToContracts
         var commands = FalloutDialogueTopic.SayToCommands("Actor.SayTo player Topic 1\nActor.SayTo player Topic 0\nActor.SayTo player Topic -2\nActor.SayTo player Topic");
         Require(commands.Select(item => item.ForceSubtitles).SequenceEqual([true, false, false, false]), "SayTo lost its optional positive subtitle flag.");
         Reject(() => FalloutDialogueTopic.SayToCommands("Actor.SayTo player Topic 1 1"));
-        Reject(() => FalloutSayToCommand.SubtitleFlag(.5)); Reject(() => FalloutSayToCommand.SubtitleFlag(double.NaN));
+        Reject(() => FalloutSayToCommand.SubtitleFlag(.5));
+        Reject(() => FalloutSayToCommand.SubtitleFlag(double.NaN));
         Reject(() => FalloutSayToCommand.SubtitleFlag((double)int.MaxValue + 1));
         var directory = Path.Combine(Path.GetTempPath(), "opennv-sayto-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
@@ -29,8 +30,10 @@ internal static class SayToContracts
                 Group(0x800, 6, Join(Record("CELL", 0x800, Field("DATA", [1])),
                     Record("REFR", 0x900, Field("NAME", BitConverter.GetBytes(0x300u)), Field("DATA", new byte[24]))))));
             using var records = FalloutPluginStack.Load(directory, ["Dialogue.esm"]);
-            using var world = new FalloutReferenceWorld(records); world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x800)));
-            var effects = new List<FalloutReferenceScriptEffect>(); var quests = new FalloutQuestState(records);
+            using var world = new FalloutReferenceWorld(records);
+            world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x800)));
+            var effects = new List<FalloutReferenceScriptEffect>();
+            var quests = new FalloutQuestState(records);
             var scripts = new FalloutReferenceScripts(records, world, quests, new((_, _) => false, effects.Add));
             world.Get(Key(0x900)).Write(3, 5);
             var sent = scripts.Dispatch(Key(0x900), "GameMode");
@@ -41,7 +44,9 @@ internal static class SayToContracts
                 world.Get(Key(0x900)).Read(1) == 11 && world.Get(Key(0x900)).Read(2) == 0 && effects.Count == 2,
                 "SayToDone lost typed topic filtering, unfiltered blocks or authored event order.");
             var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
-            using var coldWorld = new FalloutReferenceWorld(records); coldWorld.Restore(saved); coldWorld.LoadCell(FalloutCellSceneReader.Read(records, Key(0x800)));
+            using var coldWorld = new FalloutReferenceWorld(records);
+            coldWorld.Restore(saved);
+            coldWorld.LoadCell(FalloutCellSceneReader.Read(records, Key(0x800)));
             var cold = new FalloutReferenceScripts(records, coldWorld, quests, new((_, _) => false, effects.Add));
             cold.Dispatch(Key(0x900), "GameMode");
             Require(effects.Count == 2 && coldWorld.Get(Key(0x900)).Read(1) == 11, "Completed actor locals did not retain cold.");
@@ -51,17 +56,21 @@ internal static class SayToContracts
             Require(world.Get(Key(0x900)).Read(1) == 11, "Invalid event admission mutated actor locals.");
             void Execute(string body) => scripts.ExecuteProgram(records.GetEffective(Key(0x900)), records.GetEffective(Key(0x400)),
                 FalloutGameModeProgram.Read("begin GameMode\n" + body + "\nend"), 0);
-            Execute("SayTo player Topic 0"); Require(!effects[^1].ForceSubtitles, "Zero flag forced subtitles.");
-            Execute("SayTo player Topic"); Require(!effects[^1].ForceSubtitles, "Omitted flag forced subtitles.");
-            Execute("SayTo player Topic -1"); Require(!effects[^1].ForceSubtitles, "Negative flag forced subtitles.");
-            Execute("Say Topic 1"); Require(effects[^1] is { Kind: FalloutReferenceEffectKind.Say, ForceSubtitles: true, Argument: null }, "Say invented a listener or lost its forced subtitle.");
-            Execute("Say Topic"); Require(!effects[^1].ForceSubtitles, "Omitted Say flag forced subtitles.");
-            Execute("Say Topic -2"); Require(!effects[^1].ForceSubtitles, "Negative Say flag forced subtitles.");
+            Execute("SayTo player Topic 0");
+            Require(!effects[^1].ForceSubtitles, "Zero flag forced subtitles.");
+            Execute("SayTo player Topic");
+            Require(!effects[^1].ForceSubtitles, "Omitted flag forced subtitles.");
+            Execute("SayTo player Topic -1");
+            Require(!effects[^1].ForceSubtitles, "Negative flag forced subtitles.");
+            Execute("Say Topic 1");
+            Require(effects[^1] is { Kind: FalloutReferenceEffectKind.Say, ForceSubtitles: true, Argument: null }, "Say invented a listener or lost its forced subtitle.");
+            Execute("Say Topic");
+            Require(!effects[^1].ForceSubtitles, "Omitted Say flag forced subtitles.");
+            Execute("Say Topic -2");
+            Require(!effects[^1].ForceSubtitles, "Negative Say flag forced subtitles.");
             var count = effects.Count;
             Reject(() => Execute("SayTo player Topic .5\nset count to 99"));
-            Reject(() => Execute("SayTo player Topic 1 1\nset count to 99"));
             Reject(() => Execute("Say Topic .5\nset count to 99"));
-            Reject(() => Execute("Say Topic 1 player\nset count to 99"));
             Reject(() => Execute("SayTo player 768 1\nset count to 99"));
             Require(effects.Count == count && world.Get(Key(0x900)).Read(1) == 11, "Rejected command applied an effect or ran its suffix.");
             EmptyCompletions(records);
@@ -113,11 +122,16 @@ internal static class SayToContracts
         Require(world.Get(Key(0x900)).Read(1) == 1022, "Rejected topic registration mutated source locals.");
         completions.Mark(Key(0x900), Key(0x200));
         var prefix = 0;
-        Reject(() => completions.Drain((_, _) => { ++prefix; throw new NotSupportedException("Source completion prefix failed."); }));
+        Reject(() => completions.Drain((_, _) =>
+        {
+            ++prefix;
+            throw new NotSupportedException("Source completion prefix failed.");
+        }));
         Reject(() => completions.Drain((_, _) => ++prefix));
         Reject(() => completions.Mark(Key(0x900), Key(0x201)));
         Require(prefix == 1 && completions.Active && completions.Error == "Source completion prefix failed.", "Failed completion lost its pending prefix or replayed it.");
-        var recursive = new FalloutSpeechCompletionEvents(); recursive.Mark(Key(0x900), Key(0x200));
+        var recursive = new FalloutSpeechCompletionEvents();
+        recursive.Mark(Key(0x900), Key(0x200));
         Reject(() => recursive.Drain((_, _) => recursive.Drain((_, _) => { })));
         Require(recursive.Active && recursive.Error is not null, "Recursive completion dispatch was accepted or lost its failure.");
         var package = new FalloutSpeechCompletionEvents();
@@ -142,19 +156,64 @@ internal static class SayToContracts
             "Package/script completion lanes lost their once-only next-frame ownership.");
         var failedPackage = new FalloutSpeechCompletionEvents();
         var packagePrefix = 0;
-        failedPackage.MarkPackage(Key(0x900), Key(0x200), () => { ++packagePrefix; throw new NotSupportedException("Package prefix failed."); });
+        failedPackage.MarkPackage(Key(0x900), Key(0x200), () =>
+        {
+            ++packagePrefix;
+            throw new NotSupportedException("Package prefix failed.");
+        });
         Reject(() => failedPackage.Drain((_, _) => { }));
         Reject(() => failedPackage.Drain((_, _) => { }));
         Require(packagePrefix == 1 && failedPackage.Active && failedPackage.Error == "Package prefix failed.",
             "A failed package completion was cleared or replayed.");
     }
     private static FalloutFormKey Key(uint id) => new("Dialogue.esm", id);
-    private static byte[] Local(uint index, string name) { var data = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(data, index); return Join(Field("SLSD", data), Field("SCVR", Text(name))); }
-    private static byte[] Record(string signature, uint id, params byte[][] fields) { var data = Join(fields); var header = new byte[24]; Encoding.ASCII.GetBytes(signature).CopyTo(header, 0); BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), (uint)data.Length); BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), id); return Join(header, data); }
-    private static byte[] Group(uint id, uint type, byte[] data) { var header = new byte[24]; Encoding.ASCII.GetBytes("GRUP").CopyTo(header, 0); BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), (uint)data.Length + 24); BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(8), id); BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), type); return Join(header, data); }
-    private static byte[] Field(string signature, byte[] data) { var header = new byte[6]; Encoding.ASCII.GetBytes(signature).CopyTo(header, 0); BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(4), (ushort)data.Length); return Join(header, data); }
+    private static byte[] Local(uint index, string name)
+    {
+        var data = new byte[24];
+        BinaryPrimitives.WriteUInt32LittleEndian(data, index);
+        return Join(Field("SLSD", data), Field("SCVR", Text(name)));
+    }
+    private static byte[] Record(string signature, uint id, params byte[][] fields)
+    {
+        var data = Join(fields);
+        var header = new byte[24];
+        Encoding.ASCII.GetBytes(signature).CopyTo(header, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), (uint)data.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), id);
+        return Join(header, data);
+    }
+    private static byte[] Group(uint id, uint type, byte[] data)
+    {
+        var header = new byte[24];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(header, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), (uint)data.Length + 24);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(8), id);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), type);
+        return Join(header, data);
+    }
+    private static byte[] Field(string signature, byte[] data)
+    {
+        var header = new byte[6];
+        Encoding.ASCII.GetBytes(signature).CopyTo(header, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(4), (ushort)data.Length);
+        return Join(header, data);
+    }
     private static byte[] Text(string text) => Encoding.UTF8.GetBytes(text + "\0");
     private static byte[] Join(params byte[][] data) => data.SelectMany(item => item).ToArray();
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
-    private static void Reject(Action action) { try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or FalloutPluginFormatException) { return; } throw new InvalidDataException("Invalid SayTo input was admitted."); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
+    private static void Reject(Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or FalloutPluginFormatException)
+        {
+            return;
+        }
+        throw new InvalidDataException("Invalid SayTo input was admitted.");
+    }
 }

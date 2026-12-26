@@ -14,7 +14,8 @@ internal sealed class FalloutSandboxProcessClock(Func<uint>? ticks = null)
     {
         var current = _ticks();
         if (_previous is { } previous && !_paused && !paused) Now = unchecked(Now + current - previous);
-        _previous = current; _paused = paused;
+        _previous = current;
+        _paused = paused;
     }
 }
 
@@ -45,7 +46,7 @@ internal sealed record FalloutSandboxRescanSnapshot(FalloutFormKey Package, stri
         }
         if (records is null) return;
         var source = records.GetEffective(Package);
-        if (FalloutPackageData.Read(source).Procedure != 12 ||
+        if (FalloutPackageData.Read(source).Procedure is not (5 or 12) ||
             !source.ReadDataHash().Equals(PackageSha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Sandbox rescan differs from its winning package source.");
     }
@@ -61,8 +62,12 @@ internal sealed class FalloutSandboxRescanOwner
     private IReadOnlyList<FalloutSandboxCandidateSource> _candidates;
     internal FalloutSandboxRescanOwner(FalloutSandboxRescanSnapshot saved, FalloutSandboxProcessClock clock)
     {
-        saved.Validate(); _clock = clock; _package = saved.Package; _hash = saved.PackageSha256;
-        _deadline = unchecked(clock.Now + saved.RemainingMilliseconds); _candidates = Array.AsReadOnly(saved.Candidates.ToArray());
+        saved.Validate();
+        _clock = clock;
+        _package = saved.Package;
+        _hash = saved.PackageSha256;
+        _deadline = unchecked(clock.Now + saved.RemainingMilliseconds);
+        _candidates = Array.AsReadOnly(saved.Candidates.ToArray());
     }
     internal bool Matches(FalloutPluginRecord package) => package.FormKey == _package &&
         package.ReadDataHash().Equals(_hash, StringComparison.OrdinalIgnoreCase);
@@ -78,7 +83,8 @@ internal sealed class FalloutSandboxRescanOwner
         new FalloutSandboxRescanSnapshot(_package, _hash, 0, copy).Validate();
         var span = unchecked(maximum - minimum);
         var delay = unchecked(minimum + (span == 0 ? 0 : random() % span));
-        _candidates = Array.AsReadOnly(copy); _deadline = unchecked(_clock.Now + delay);
+        _candidates = Array.AsReadOnly(copy);
+        _deadline = unchecked(_clock.Now + delay);
     }
     internal FalloutSandboxRescanSnapshot Capture() => new(_package, _hash,
         _clock.Now < _deadline ? _deadline - _clock.Now : 0, _candidates.ToArray());

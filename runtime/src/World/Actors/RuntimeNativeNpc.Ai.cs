@@ -1,3 +1,4 @@
+using Procedure = OpenNV.Runtime.Content.Definitions.FalloutAiProcedure;
 using Function = OpenNV.Runtime.Content.Definitions.FalloutConditionFunction;
 using System.Buffers.Binary;
 using Godot;
@@ -37,6 +38,7 @@ internal partial class RuntimeNativeNpc
     private int _sitting;
     private FalloutScriptPackage? _packageIdleSource;
     private FalloutPackageEvents? _packageEvents;
+    private IdleRequest? _packageChangeIdle;
     internal Action<FalloutPackageEvent, FalloutFormKey>? ExecutePackageEvent { get; set; }
     private FalloutIdleCollectionPlayback? _packageIdles;
     private FalloutIdleConditions? _idleConditions;
@@ -61,15 +63,16 @@ internal partial class RuntimeNativeNpc
     // These are script-visible engine procedure codes. The currently owned
     // travel procedure ends on arrival; furniture exit has its own transition.
     private int CurrentAiProcedure => Combat?.ScriptCombatProcedure ?? Combat?.ScriptEatProcedure ?? (_requestedSelection is not null || _aiError is not null
-        ? throw new NotSupportedException("Current AI procedure has no admitted native continuation.")
+        ? _packageEvents?.Done == true ? (int)Procedure.Done : 0 // about to begin, or standing where the routine left them
         : _sandboxPackage is not null ? CurrentSandboxAiProcedure
-        : _sitting == 2
-        ? throw new NotSupportedException("Furniture entry needs its native script-visible procedure code.")
-        : _followPackage is not null ? throw new NotSupportedException("Follow script-visible procedure code is not qualified.")
-        : _guardPackage is not null ? throw new NotSupportedException("Guard script-visible procedure code has no source declaration.")
-        : _pendingCurrentLocationSleep is not null ? throw new NotSupportedException("Sleep awaits its native package-start location.")
+        : _sitting is 1 or 2 && _seat?.Sleeping == false ? (int)Procedure.Sitting
+        : _sitting == 2 ? (int)Procedure.Sleep
+        : _followPackage is { } follower ? _followStatus == "source-door-leg" ? (int)Procedure.Travel :
+            (int)(follower.Accompany ? Procedure.Accompany : Procedure.Follow)
+        : _guardPackage is not null ? (int)Procedure.Guard
+        : _pendingCurrentLocationSleep is not null ? 0
         : _sleepPackage is not null ? _sitting == 1 && _seat?.Sleeping == true ? 8 :
-            _nativeMarkerTravel is not null ? 0 : throw new NotSupportedException("Sleep transition has no admitted native procedure phase.")
+            0
         : _eatPackage is not null ? CurrentEatAiProcedure
         : _escortPackage is not null ? _escortProgress?.Complete == true ? 17 : _escortStatus switch
         {
@@ -94,7 +97,7 @@ internal partial class RuntimeNativeNpc
                 return FalloutSandboxProcedure.Read(3, activity.Activity);
             if (activity is null && (_pendingSandboxAwaitingFirstMotion || _pendingCurrentLocationSandbox is not null))
                 return FalloutSandboxProcedure.Read(0, null);
-            throw new NotSupportedException("Sandbox script-visible procedure code has no retained native phase.");
+            return FalloutSandboxProcedure.Read(0, null); // between two things to do
         }
     }
 
@@ -281,7 +284,8 @@ internal partial class RuntimeNativeNpc
         _factions = FalloutAiPackages.ReadFactions(stack, Appearance.Npc, _templates);
         _liveFactions = factions;
         _questState = quests;
-        _aiClock = clock; _aiGlobals = globals;
+        _aiClock = clock;
+        _aiGlobals = globals;
         _aiCell = cell;
         _aiWorld = world;
         _aiItemCount = itemCount;
@@ -296,14 +300,14 @@ internal partial class RuntimeNativeNpc
             world.BindActorAlert(Appearance.Reference!.Value, Activity);
             _baseClock = PreparePendingSandboxStartClock() ?? _sandboxAdmissionStaging?.Clock ?? _aiReferenceState.Animation;
             _aiReferenceState.QueryCurrentPackage = _currentPackageQuery = () => CurrentPackage;
-            _aiReferenceState.QueryNativeCondition = _nativeConditionQuery = EvaluateOwnAiCondition;
+            // Others may ask before the body stands in the world: then it has noticed nobody yet.
+            _aiReferenceState.QueryNativeCondition = _nativeConditionQuery = condition => condition.Kind == Function.GetDetected && !IsInsideTree() ? 0 : EvaluateOwnAiCondition(condition);
             _aiReferenceState.QueryLastIdleRequest = _lastIdleRequestQuery = () => _aiReferenceState.LastIdleRequest;
             _aiReferenceState.QuerySitting = _sittingQuery = () => SittingState;
             _aiReferenceState.QuerySleeping = _sleepingQuery = () => SleepingState;
         }
         _referenceTransform = referenceTransform;
         _packageEvents = new(DispatchPackageEvent);
-        _deferredSleepAdmission = _aiReferenceState?.DeferredPackageContinuation?.Assignment.Package;
         if (world?.UnloadedPackages is { } unloaded)
             unloaded.BindNative(Appearance.Reference!.Value, _packageEvents);
         else if (_aiReferenceState?.DeferredPackageContinuation is { } deferred)
@@ -414,6 +418,12 @@ internal partial class RuntimeNativeNpc
             assignment.Bind(_aiStack!, _packageEvents!);
             return;
         }
+        if (declaration.Procedure == 13 && state.FurnitureContinuation is null && state.PackageMotion?.Patrol is { } patrol)
+        {
+            FalloutPatrolRoute.Read(_aiStack!, package, Appearance.Reference!.Value).Validate(patrol);
+            assignment.Bind(_aiStack!, _packageEvents!);
+            return;
+        }
         if (declaration.Procedure != 6 || declaration.LocationType is not (0 or 2)) return;
         if (declaration.LocationType == 0 && _aiStack.GetEffective(_aiWorld!.Get(declaration.LocationReference!.Value).Base).Signature == "FURN" &&
             state.PackageMotion?.Travel is null) return;
@@ -451,9 +461,14 @@ internal partial class RuntimeNativeNpc
 
     private void DispatchPackageActions(FalloutScriptPackage package, string kind)
     {
-        if ((package.Flags & FalloutScriptPackage.DoorStartEndFlags) != 0)
-            (_aiWorld ?? throw new NotSupportedException("Package door actions have no reference world."))
-                .RequirePackageDoorActions(Appearance.Reference!.Value, package, kind);
+        var changeIdle = _packageChangeIdle;
+        _packageChangeIdle = null;
+        if ((package.Flags & FalloutScriptPackage.DoorFlags) != 0)
+        {
+            var doors = _aiWorld ?? throw new NotSupportedException("Package door actions have no reference world.");
+            if (kind == "POEA") doors.RequirePackageDoorActions(Appearance.Reference!.Value, package, "PLDT");
+            doors.RequirePackageDoorActions(Appearance.Reference!.Value, package, kind);
+        }
         // Result scripts precede the event's topic and idle. An unsupported
         // reached effect keeps this event failed, rather than replaying it.
         if (package.EventPrograms.GetValueOrDefault(kind) is { } program)
@@ -474,9 +489,16 @@ internal partial class RuntimeNativeNpc
         }
         if (package.Events.GetValueOrDefault(kind) is { } idle)
         {
-            // A change event selects its source pose without an invented completion
-            // barrier. Its IDLE may loop forever; a later event can replace it.
-            PlayIdle(_aiStack!, idle, "package-event");
+            // POCA and the next POBA can name the same clip at the same boundary.
+            // Both programs run. Preserve the live instance and its timed keys
+            // only if neither the script nor a later selection superseded it.
+            var live = _queuedIdleRequest ?? _currentIdleRequest;
+            if (changeIdle is null || !ReferenceEquals(changeIdle, live) ||
+                !FalloutIdleTransition.ContinuesPackageIdle(kind, changeIdle.Idle, idle,
+                    changeIdle.State, changeIdle.SequenceState, _idlePlayback?.Complete == true))
+                PlayIdle(_aiStack!, idle, "package-event");
+            if (kind == "POCA" && !_restoringIdleRequests)
+                _packageChangeIdle = _queuedIdleRequest ?? _currentIdleRequest;
         }
         GD.Print($"OPENNV_NATIVE_PACKAGE_EVENT reference={Appearance.Reference} package={package.Form} event={kind} owner=actor-procedure");
     }
@@ -505,6 +527,7 @@ internal partial class RuntimeNativeNpc
     {
         if (_aiStack is null || _questState is null) return;
         if (Combat?.Dead == true || _aiWorld?.IsDead(Appearance.Reference!.Value) == true) return;
+        if (_seatLeft) LeaveSeatBehind();
         if (NpcDialogueActive?.Invoke() == true) return;
         _aiPollRemaining -= delta;
         if (_furniturePendingSelection is not null && _sitting is 2 or 4 && _requestedSelection is null) return;
@@ -512,7 +535,8 @@ internal partial class RuntimeNativeNpc
         var scheduleTime = _aiClock?.ScheduleTime();
         if (scheduleTime is { } moment) scheduleTime = moment with { Hour = MathF.Floor(moment.Hour) };
         if (_requestedSelection is null && _furniturePendingSelection is null && _aiQuestRevision == _questState.ProgressRevision && _aiActivityRevision == Activity.Revision &&
-            _aiScheduleTime == scheduleTime && _aiPollRemaining > 0) return;
+            _aiScheduleTime == scheduleTime && _aiPollRemaining > 0 &&
+            _aiWorld?.ScriptPackageDone(Appearance.Reference!.Value, _packageEvents?.Active?.Form, _packageEvents?.Done == true) != true) return;
         _aiQuestRevision = _questState.ProgressRevision;
         _aiActivityRevision = Activity.Revision;
         _aiScheduleTime = scheduleTime;
@@ -522,45 +546,54 @@ internal partial class RuntimeNativeNpc
         var forced = acceptedSelection?.Forced == true;
         try
         {
-            var selection = ReconcileRestoredPackageSelection(acceptedSelection ?? SelectSourcePackage(), forced);
+            // Whoever found nothing to do where they stand is asked again: a dealer begins once there is somebody to deal to.
+            if (_sitting == 1 && _furnitureClip is { Standing: true } && !ReadFurnitureClip(1).Standing) StartFurnitureAnimation();
+            var candidate = acceptedSelection ?? (initializing ? SelectAtBinding() : SelectSourcePackage());
+            if (candidate is null)
+            {
+                BlockSelectionCapture("Actor package selection awaits a resident sight check.");
+                return;
+            }
+            var selection = ReconcileRestoredPackageSelection(candidate, forced);
             _requestedSelection = null;
             _furniturePendingSelection = null;
             if (_aiReferenceState is { } requestedState) requestedState.PendingPackageSelection = null;
             selected = selection.Record;
-            _selectedSourcePackage = selected?.FormKey; _sourceSelectionKnown = true;
+            _selectedSourcePackage = selected?.FormKey;
+            _sourceSelectionKnown = true;
             if (!forced && _aiError is not null && selected is not null && _failedPackage == selected.FormKey) return;
             // Same-cell continuation holds the actual healthy procedure and
             // consumed lifecycle. Explicit EVP and failed owners may retire it.
-            if (_aiError is null && _sandboxPackage is { ContinueIfPlayerNear: true } sandbox &&
-                selected?.FormKey != sandbox.Form && !forced &&
-                sandbox.RetainsSelection(Combat!.PackagePlayerInSameCell(), forced))
+            if (_aiError is null && !forced && selected?.FormKey != _aiPackage?.FormKey && StaysWhilePlayerIsNear)
             {
-                _selectedSourcePackage = sandbox.Form;
-                return;
-            }
-            if (_aiError is null && _followPackage is { ContinueIfPlayerNear: true } follow && selected?.FormKey != follow.Form &&
-                follow.RetainsSelection(Combat!.PackagePlayerInSameCell(), forced))
-            {
-                _selectedSourcePackage = follow.Form;
+                _selectedSourcePackage = _aiPackage!.FormKey;
                 return;
             }
             if (_aiReferenceState is not null) ClearBindingFailure();
             ClearSandboxAdmissionFailure();
             // A failed procedure cannot freeze a later eligible package. Event
             // errors retain their separate exactly-once failure latch.
-            _aiError = null; _failedPackage = null;
-            if (_aiPackage?.FormKey == selected?.FormKey) return;
+            _aiError = null;
+            _failedPackage = null;
+            if (_aiPackage?.FormKey == selected?.FormKey)
+            {
+                if (FollowsNobody) BeginFollow(selected!, false);
+                return;
+            }
             if (BeginSandboxMarkerPackageExit(selection with { Forced = forced })) return;
             if (_nativeMarkerTravel is { } markerTravel && _nativeMarkerTravelProgress is { } markerProgress &&
-                markerTravel.RetainsSelection(markerProgress.Complete,
-                    !forced && !markerProgress.Complete && !markerTravel.MustReach && markerTravel.ContinueIfPlayerNear && Combat!.PackagePlayerInSameCell(), forced) &&
+                markerTravel.RetainsSelection(markerProgress.Complete, near: false, forced) &&
                 selected?.FormKey != markerTravel.Form)
             {
                 _selectedSourcePackage = markerTravel.Form;
                 return;
             }
             if (!forced && _editorTravel is { MustComplete: true } && _editorTravelProgress?.Complete != true)
-                throw new NotSupportedException("Incomplete editor travel needs its must-complete package reevaluation owner.");
+            {
+                // Told to finish the way home first: nothing else is taken up before that.
+                _selectedSourcePackage = _editorTravel.Form;
+                return;
+            }
             if (_sitting is 2 or 4)
             {
                 _pendingPackage = selected;
@@ -586,6 +619,7 @@ internal partial class RuntimeNativeNpc
                     return;
                 }
                 CancelIdle();
+                _packageChangeIdle = null;
                 _packageEvents!.Change(null);
                 Combat?.RetirePackageMotionNavigation(_aiPackage.FormKey);
                 ClearSandboxMarker();
@@ -593,49 +627,107 @@ internal partial class RuntimeNativeNpc
                 _aiPackage = null;
                 _packageIdleSource = null;
                 _packageIdles = null;
-                _travelProgress?.Cancel();
+                BreakOffTravel();
                 ClearFurniture();
                 _findFurniture = null;
                 if (_aiReferenceState?.ProcedureCaptureBlocker == FindFurnitureCaptureBlocker)
                     _aiReferenceState.ProcedureCaptureBlocker = null;
                 ClearDialoguePackage();
                 ClearFollow();
-                _patrol = null; _patrolProgress = null;
-                _guardPackage = null; _guardProgress = null;
-                _sandboxPackage = null; _sandboxWander = null; _pendingCurrentLocationSandbox = null;
-                _sleepPackage = null; _sleepProgress = null; _sleepBeds = null; _pendingCurrentLocationSleep = null;
+                ClearPackagePortal();
+                _patrol = null;
+                _patrolProgress = null;
+                _guardPackage = null;
+                _guardProgress = null;
+                _sandboxPackage = null;
+                _sandboxWander = null;
+                _pendingCurrentLocationSandbox = null;
+                _sleepPackage = null;
+                _sleepProgress = null;
+                _sleepBeds = null;
+                _pendingCurrentLocationSleep = null;
                 CancelProcedureIdle("eat");
-                _eatPackage = null; _eatProgress = null; _pendingCurrentLocationEat = null;
+                _eatPackage = null;
+                _eatProgress = null;
+                _pendingCurrentLocationEat = null;
                 if (_aiReferenceState?.ProcedureCaptureBlocker?.StartsWith(FalloutSandboxPackage.CaptureBlockerPrefix, StringComparison.Ordinal) == true)
                     _aiReferenceState.ProcedureCaptureBlocker = null;
                 if ((_escortPackage is not null || _editorTravel is not null) && _aiWorld is { } escortWorld)
                     escortWorld.Get(Appearance.Reference!.Value).ProcedureCaptureBlocker = null;
-                _escortPackage = null; _escortProgress = null; _escortDestination = null; _escortStatus = null;
-                _editorTravel = null; _editorTravelProgress = null; _editorTravelDestination = null; _editorTravelStatus = null;
-                _nativeMarkerTravel = null; _nativeMarkerTravelProgress = null; _nativeMarkerTravelDestination = null; _nativeMarkerTravelRestored = false;
+                _escortPackage = null;
+                _escortProgress = null;
+                _escortDestination = null;
+                _escortStatus = null;
+                _editorTravel = null;
+                _editorTravelProgress = null;
+                _editorTravelDestination = null;
+                _editorTravelStatus = null;
+                _nativeMarkerTravel = null;
+                _nativeMarkerTravelProgress = null;
+                _nativeMarkerTravelDestination = null;
+                _nativeMarkerTravelRestored = false;
                 _pendingCurrentLocationTravel = null;
                 if (_aiReferenceState?.ProcedureCaptureBlocker == MarkerTravelCaptureBlocker)
                     _aiReferenceState.ProcedureCaptureBlocker = null;
             }
             if (selected is null) return;
             _packageIdleSource = selection.Declaration!;
-            _packageIdles = new(_packageIdleSource, _idleReplays,
-                idle => _idleConditions!.AllPass(idle, EvaluateAiCondition));
-            if (_packageIdleSource.Procedure == 0) { BeginFindFurniture(selected); return; }
-            if (_packageIdleSource.Procedure == 12) { BeginSandbox(selected, initializing); return; }
-            if (_packageIdleSource.Procedure is 1 or 7) { BeginFollow(selected, initializing); return; }
-            if (_packageIdleSource.Procedure == 2) { BeginEscort(selected, initializing); return; }
-            if (_packageIdleSource.Procedure == 4) { BeginSleep(selected, initializing); return; }
-            if (_packageIdleSource.Procedure == 3) { BeginEat(selected, initializing); return; }
-            if (_packageIdleSource.Procedure == 13) { BeginPatrol(selected); return; }
-            if (_packageIdleSource.Procedure == 14) { BeginGuard(selected, initializing); return; }
-            if (_packageIdleSource is { Procedure: 6, LocationType: 3 }) { BeginEditorTravel(selected, initializing); return; }
-            if (_packageIdleSource is { Procedure: 6, LocationType: 2 }) { BeginMarkerTravel(selected, initializing); return; }
-            if (_packageIdleSource is { Procedure: 6, LocationType: 0, LocationReference: { } marker })
+            _packageIdles = CreatePackageIdles(_packageIdleSource);
+            if (EndedUnseen(selected))
             {
-                if (_aiStack.GetEffective(_aiWorld!.Get(marker).Base).Signature == "FURN")
-                    BeginFurnitureTravel(selected, marker, initializing);
-                else BeginMarkerTravel(selected, initializing);
+                _aiPackage = selected;
+                return;
+            }
+            if (_packageIdleSource.Procedure == 0 && FalloutFindPackage.SeeksFurniture(_aiStack!, selected))
+            {
+                BeginFindFurniture(selected);
+                return;
+            }
+            if (_packageIdleSource.Sandboxes)
+            {
+                BeginSandbox(selected, initializing);
+                return;
+            }
+            if (_packageIdleSource.Procedure is 1 or 7)
+            {
+                BeginFollow(selected, initializing);
+                return;
+            }
+            if (_packageIdleSource.Procedure == 2)
+            {
+                BeginEscort(selected, initializing);
+                return;
+            }
+            if (_packageIdleSource.Procedure == 4)
+            {
+                BeginSleep(selected, initializing);
+                return;
+            }
+            if (_packageIdleSource.Procedure == 3)
+            {
+                BeginEat(selected, initializing);
+                return;
+            }
+            if (_packageIdleSource.Procedure == 13)
+            {
+                BeginPatrol(selected);
+                return;
+            }
+            if (_packageIdleSource.Procedure == 14)
+            {
+                BeginGuard(selected, initializing);
+                return;
+            }
+            if (_packageIdleSource is { Procedure: 6, LocationType: 3 or null })
+            {
+                BeginEditorTravel(selected, initializing);
+                return;
+            }
+            if (FalloutTravelPackage.Carries(_packageIdleSource.Procedure, creature: false))
+            {
+                var goal = FalloutPackageTravelGoal.Read(_aiStack!, _aiWorld!, Appearance.Reference!.Value, selected);
+                if (goal.Furniture is { } seat) BeginFurnitureTravel(selected, seat, initializing);
+                else BeginMarkerTravel(selected, initializing, goal);
                 return;
             }
             if (_packageIdleSource.Procedure == 15)
@@ -643,7 +735,7 @@ internal partial class RuntimeNativeNpc
                 FalloutPlacedReference? wait = null;
                 if (_packageIdleSource.LocationType is not null)
                 {
-                    if (_packageIdleSource.LocationType is not (0 or 2 or 3) || _packageIdleSource.LocationRadius != 0)
+                    if (!FalloutDialoguePackage.SupportsWait(_packageIdleSource))
                         throw new NotSupportedException($"PACK {selected.FormKey} requires its dialogue location owner.");
                     if (_packageIdleSource.LocationType == 0)
                         wait = _aiCell!.References.SingleOrDefault(value => value.FormKey == _packageIdleSource.LocationReference) ??
@@ -652,27 +744,7 @@ internal partial class RuntimeNativeNpc
                 BeginDialoguePackage(selected, wait, initializing);
                 return;
             }
-            var fields = selected.ReadSubrecords().ToArray();
-            var data = FalloutPackageData.Read(selected);
-            var location = fields.Single(field => field.Signature == "PLDT").Data;
-            if (location.Length != 12) throw new InvalidDataException("AI package has an invalid location extent.");
-            if (data.Procedure != 6 || BinaryPrimitives.ReadInt32LittleEndian(location.Span) != 0)
-                throw new NotSupportedException($"PACK {selected.FormKey} requires its travel/procedure owner.");
-            var target = selected.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(location.Span[4..]));
-            var reference = _aiCell!.References.SingleOrDefault(value => value.FormKey == target) ??
-                throw new NotSupportedException($"PACK {selected.FormKey} target {target} is outside the active cell.");
-            var furniture = _aiStack.GetEffective(reference.Base);
-            if (furniture.Signature != "FURN")
-            {
-                StartTravel(selected, reference, destinationRadiusGameUnits: _packageIdleSource.LocationRadius);
-                _aiPackage = selected;
-                _packageEvents!.Change(_packageIdleSource);
-                CompletePendingTravel();
-                return;
-            }
-            if (_packageIdleSource.LocationRadius != 0)
-                throw new NotSupportedException($"PACK {selected.FormKey} requires its furniture location-radius owner.");
-            BeginFurniturePackage(selected, reference, furniture, initializing);
+            throw new NotSupportedException($"PACK {selected.FormKey} procedure {_packageIdleSource.Procedure} has no owner for a person.");
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException or InvalidOperationException)
         {
@@ -685,13 +757,17 @@ internal partial class RuntimeNativeNpc
         }
         finally
         {
-            if (_requestedSelection is null && _aiError is null && _pendingPackage is null &&
+            _packageChangeIdle = null;
+            if (_sourceSelectionKnown && _requestedSelection is null && _aiError is null && _pendingPackage is null &&
                 _aiPackage?.FormKey == _selectedSourcePackage) ClearSelectionCapture();
         }
     }
 
     internal float EvaluateAiCondition(FalloutCondition condition) =>
         SharedConditions.Evaluate(condition, new(Appearance?.Reference, LinkedReference: _aiWorld is null ? null : _aiWorld.GetLinkedRef));
+
+    private bool AsksAbout(FalloutConditionQuery condition, FalloutFormKey? held) => FalloutFormList.Means(
+        _aiStack ?? throw new NotSupportedException("AI furniture query has no source owner."), condition.FormArgument1, held, _aiWorld?.FormLists);
 
     private int PackageSitting(FalloutFormKey subject)
     {
@@ -704,6 +780,7 @@ internal partial class RuntimeNativeNpc
     private float EvaluateOwnAiCondition(FalloutConditionQuery condition) => condition.Kind switch
     {
         Function.GetArmorRating => (Combat ?? throw new NotSupportedException("Armor rating has no live equipment owner.")).ScriptArmorRating,
+        Function.GetDetected => Combat?.Detects(condition.FormArgument1) == true ? 1 : 0,
         Function.IsSwimming => Activity.Swimming ? 1 : 0,
         Function.GetForceHitReaction => Activity.ForceHitReaction ? 1 : 0,
         Function.GetDialogueEmotion => _conversationTarget is null && !_responseIdleActive &&
@@ -718,14 +795,16 @@ internal partial class RuntimeNativeNpc
         Function.IsWeaponOut => WeaponDrawn ? 1 : 0,
         Function.GetKnockedState => (_aiWorld ?? throw new NotSupportedException("Knockdown query has no reference world."))
             .GetKnockedState(Appearance?.Reference ?? throw new NotSupportedException("Knockdown query has no placed actor.")),
-        Function.GetWeaponAnimType => Combat?.ScriptWeaponAnimationType ?? 0,
+        Function.GetWeaponAnimType => Combat?.ScriptWeaponAnimationType ?? FalloutWeaponPresentation.BareHands,
         Function.GetCurrentAIPackage => CurrentAiPackage,
         Function.GetCurrentAIProcedure => CurrentAiProcedure,
         Function.GetFurnitureMarkerID => _seat?.MarkerId ?? 0,
-        Function.IsCurrentFurnitureRef => _furnitureReference == condition.FormArgument1 ? 1 : 0,
-        Function.IsCurrentFurnitureObj => _seat?.Furniture == condition.FormArgument1 ? 1 : 0,
+        Function.IsCurrentFurnitureRef => AsksAbout(condition, CurrentFurniture) ? 1 : 0,
+        Function.IsCurrentFurnitureObj => AsksAbout(condition, _seat?.Furniture) ? 1 : 0,
         Function.GetEquipped => (Combat ?? throw new NotSupportedException("AI equipment has no live owner.")).PackageIsEquipped(condition.FormArgument1) ? 1 : 0,
-        Function.IsSneaking => Activity.Sneaking ? 1 : 0,
+        Function.IsWeaponInList => (Combat ?? throw new NotSupportedException("AI equipment has no live owner."))
+            .PackageWeaponInList(_aiStack ?? throw new NotSupportedException("Weapon list has no source owner."), condition.FormArgument1) ? 1 : 0,
+        Function.IsSneaking => Activity.Sneaking || Appearance.Reference is { } self && _aiWorld?.ForcedSneak(self) == true ? 1 : 0,
         Function.IsRunning => Activity.Running ? 1 : 0,
         Function.IsPC1stPerson => 0, // An NPC is never the player first-person camera owner.
         _ => throw new NotSupportedException($"AI condition {condition.Owner.FormKey}/{condition.Function} has no native owner."),

@@ -16,11 +16,18 @@ internal partial class RuntimeNativeReferencePresentation : Node
     private IReadOnlyList<FalloutPlacedReference> _references;
     private Func<FalloutPlacedReference, Node3D?> _materialize;
     private readonly Dictionary<FalloutFormKey, Node3D> _nodes = [];
-    private readonly Dictionary<FalloutFormKey, (FalloutPlacedReference Source, Node3D Node)> _warmNodes = [];
+    private readonly Dictionary<FalloutFormKey, WarmNode> _warmNodes = [];
+    private readonly Queue<FalloutFormKey> _leaving = [];
+    private Func<FalloutPlacedReference, bool>? _retainWarm;
+    private bool _retainPeople;
     private readonly Dictionary<FalloutFormKey, FalloutPlacedReference> _referencesByKey = [];
     private readonly HashSet<FalloutFormKey> _unresolvable = [];
     private readonly Dictionary<FalloutFormKey, bool> _enabled;
-    private long _publishedStateRevision = -1, _publishedAppearanceRevision = -1;
+    private long _publishedAppearanceRevision = -1;
+    // What may have come, gone or faded since it was last looked at; after a change of place that is everything.
+    private readonly HashSet<FalloutFormKey> _changed = [];
+    private bool _allChanged = true;
+    private readonly List<OpenNV.Runtime.World.Actors.RuntimeNativeNpc> _awaitingAppearance = [];
     private readonly Dictionary<FalloutFormKey, GeometryInstance3D[]> _fadeGeometry = [];
     private readonly Dictionary<FalloutFormKey, float> _publishedOpacity = [];
     private readonly FalloutReferenceFadeSettings _fadeSettings;
@@ -30,13 +37,25 @@ internal partial class RuntimeNativeReferencePresentation : Node
     internal Action<OpenNV.Runtime.World.Actors.RuntimeNativeNpc>? SynchronizeActorAppearance
     {
         get => _synchronizeActorAppearance;
-        set { _synchronizeActorAppearance = value; _publishedAppearanceRevision = -1; }
+        set
+        {
+            _synchronizeActorAppearance = value;
+            _publishedAppearanceRevision = -1;
+        }
     }
     internal string? Error { get; private set; }
     internal IEnumerable<OpenNV.Runtime.World.Actors.RuntimeNativeNpc> Actors => _nodes.Values.OfType<OpenNV.Runtime.World.Actors.RuntimeNativeNpc>();
     internal IReadOnlyDictionary<FalloutFormKey, Node3D> Nodes => _nodes;
     internal int WarmNodeCount => _warmNodes.Count;
-    internal bool HasPrepared(FalloutFormKey key) => _nodes.ContainsKey(key) || _warmNodes.ContainsKey(key) || _unresolvable.Contains(key);
+    internal bool HasPrepared(FalloutFormKey key) => _nodes.ContainsKey(key) || _unresolvable.Contains(key) ||
+        _warmNodes.TryGetValue(key, out var warm) && (_referencesByKey.ContainsKey(key) || Retains(warm));
+
+    /// <summary>A model whose thing is not here at the moment.</summary>
+    /// <param name="Active">It has only just left and can still be seen, heard and touched.</param>
+    private readonly record struct WarmNode(FalloutPlacedReference Source, Node3D Node, bool Active);
+
+    private bool Retains(WarmNode warm) =>
+        (_retainPeople || warm.Node is not CharacterBody3D) && _retainWarm?.Invoke(warm.Source) == true;
 
     internal async Task PrepareActorAudioTransferAsync(IReadOnlyList<Node> sourceProducers)
     {
@@ -45,7 +64,8 @@ internal partial class RuntimeNativeReferencePresentation : Node
                 OpenNV.Runtime.World.Actors.RuntimeNativeNpc or OpenNV.Runtime.World.Actors.RuntimeNativeCreature).ToHashSet();
         if (sourceReferences.Any(key => !_world.Get(key).AnimationSoundsCaptureReady))
         {
-            var tree = GetTree(); var previousPause = tree.Paused;
+            var tree = GetTree();
+            var previousPause = tree.Paused;
             try
             {
                 using var sounds = _world.PrepareSourceAudioTransfer(sourceReferences);
@@ -63,6 +83,12 @@ internal partial class RuntimeNativeReferencePresentation : Node
                     producers.Validate();
                 }
             }
+            // A sound that will not end, or somebody going out just then, is cut short; nobody is kept at the door for it.
+            catch (Exception error) when (error is FalloutFiniteSoundSaveDrainInvalidatedException or TimeoutException)
+            {
+                GD.PushWarning($"OPENNV_ACTOR_SOUND_CUT {error.Message}");
+                return;
+            }
             finally { tree.Paused = previousPause; }
         }
         foreach (var key in sourceReferences)
@@ -79,24 +105,37 @@ internal partial class RuntimeNativeReferencePresentation : Node
             .Select(value => (value.Key, Node: (CharacterBody3D)value.Node!, Resident: _nodes.ContainsKey(value.Key))).ToArray();
         // Warm actors also retain bindings, despite being outside this grid.
         foreach (var (key, node, _) in actors)
-        {
             if (!node.IsInsideTree() || node.IsQueuedForDeletion())
                 throw new InvalidOperationException($"Overlapping actor {key} has no live presentation to retire.");
-            _ = _world.Get(key).Capture();
-        }
         previous = actors.Where(value => value.Resident)
             .Select(value => (value.Key, value.Node.GlobalTransform, value.Node.Velocity)).ToArray();
-        foreach (var (key, node, _) in actors)
-        {
-            _nodes.Remove(key); _warmNodes.Remove(key);
-            UnbindObjectAnimation(key);
-            _fadeGeometry.Remove(key); _publishedOpacity.Remove(key);
-            // Free synchronously: QueueFree leaves source callbacks alive
-            // until the next frame, after the replacement factory has run.
-            RuntimeCoordinator.RetireNativeActorBindings(node);
-            NativeOwnedAnimationSoundPlayer.UnloadSourceLoops(node);
-            node.Free();
-        }
+        foreach (var (key, node, _) in actors) Forget(key, node);
+    }
+
+    private void Forget(FalloutFormKey key, Node3D node)
+    {
+        _nodes.Remove(key);
+        _warmNodes.Remove(key);
+        UnbindObjectAnimation(key);
+        _fadeGeometry.Remove(key);
+        _publishedOpacity.Remove(key);
+        // Free synchronously: QueueFree leaves source callbacks alive
+        // until the next frame, after the replacement factory has run.
+        RuntimeCoordinator.ReleaseNativeActorBindings(node);
+        NativeOwnedAnimationSoundPlayer.UnloadSourceLoops(node);
+        node.Free();
+    }
+
+    /// <summary>Makes something as large as a script says, whatever size its record gave it.</summary>
+    internal static void Resize(Node3D node, double scale) => node.Scale = Vector3.One * (float)Math.Clamp(scale, .01, 10);
+
+    /// <summary>Builds something anew from the state it is in now, where it stands.</summary>
+    internal void Redraw(FalloutFormKey key)
+    {
+        if (!_nodes.TryGetValue(key, out var node)) return;
+        var pose = node.GlobalTransform;
+        Forget(key, node);
+        if (Resolve(key) is { } fresh) fresh.GlobalTransform = pose;
     }
 
     internal void RestoreRetiredActors(IReadOnlyList<(FalloutFormKey Reference, Transform3D Pose, Vector3 Velocity)> previous)
@@ -122,114 +161,156 @@ internal partial class RuntimeNativeReferencePresentation : Node
         foreach (var sound in NodeTraversal.SelfAndDescendants<NativeOwnedAnimationSoundPlayer>(actor)) sound.RetirePlayback();
         GamebryoReferenceEnableRuntime.Apply(actor, false);
         UnbindObjectAnimation(key);
-        _nodes.Remove(key); _fadeGeometry.Remove(key); _publishedOpacity.Remove(key);
+        _nodes.Remove(key);
+        _fadeGeometry.Remove(key);
+        _publishedOpacity.Remove(key);
         actor.GetParent().RemoveChild(actor);
         actor.QueueFree();
     }
 
+    /// <summary>Makes these the things that are here. The models of those that left are put away, and may be kept for a quick return.</summary>
+    /// <param name="retainWarm">Whether a model is worth keeping although its thing has left.</param>
+    /// <param name="gradually">Leaves what can wait to <see cref="PutAway"/> and <see cref="Return"/>, because all at once would hold up a frame.</param>
     internal void SetResidency(IReadOnlyList<FalloutPlacedReference> references, Func<FalloutPlacedReference, Node3D?> materialize,
-        Func<FalloutPlacedReference, bool>? retainWarm = null, IDictionary<string, double>? timing = null)
+        Func<FalloutPlacedReference, bool>? retainWarm = null, IDictionary<string, double>? timing = null, bool gradually = false)
     {
-        var started = timing is null ? 0 : System.Diagnostics.Stopwatch.GetTimestamp();
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
         void Mark(string name)
         {
-            if (timing is null) return;
             var now = System.Diagnostics.Stopwatch.GetTimestamp();
-            timing.Add("reference-residency-" + name, System.Diagnostics.Stopwatch.GetElapsedTime(started, now).TotalMilliseconds);
+            timing?.Add("reference-residency-" + name, System.Diagnostics.Stopwatch.GetElapsedTime(started, now).TotalMilliseconds);
             started = now;
         }
+        // Whoever left before and is still about would be in the way of those who come now.
+        PutAway();
         var retained = references.Select(reference => reference.FormKey).ToHashSet();
         if (retained.Count != references.Count)
             throw new InvalidDataException("Resident presentation contains duplicate source references.");
         Mark("index");
-        // The retained index still describes the previous residency until the
-        // end of this transaction. Reuse it instead of rebuilding a second
-        // dictionary for every exterior-grid commit.
-        var previous = _referencesByKey;
-        double unbindMilliseconds = 0, soundMilliseconds = 0, disableMilliseconds = 0, retainMilliseconds = 0;
-        long StartPart() => timing is null ? 0 : System.Diagnostics.Stopwatch.GetTimestamp();
-        void FinishPart(ref double total, long partStarted)
-        {
-            if (timing is not null) total += System.Diagnostics.Stopwatch.GetElapsedTime(partStarted).TotalMilliseconds;
-        }
-        foreach (var key in _enabled.Keys.Where(key => !retained.Contains(key)).ToArray())
-        {
-            if (_nodes.Remove(key, out var node))
-            {
-                var partStarted = StartPart();
-                UnbindObjectAnimation(key);
-                FinishPart(ref unbindMilliseconds, partStarted);
-                // A warm model is only a construction cache. It has left the
-                // authoritative resident set, so attached loops unload exactly
-                // as they do when its model is freed. Finite voices stay hosted.
-                partStarted = StartPart();
-                NativeOwnedAnimationSoundPlayer.UnloadSourceLoops(node);
-                FinishPart(ref soundMilliseconds, partStarted);
-                partStarted = StartPart();
-                GamebryoReferenceEnableRuntime.Apply(node, false);
-                FinishPart(ref disableMilliseconds, partStarted);
-                partStarted = StartPart();
-                if (retainWarm?.Invoke(previous[key]) == true) _warmNodes.Add(key, (previous[key], node));
-                else
-                {
-                    RuntimeCoordinator.RetireNativeActorBindings(node);
-                    node.QueueFree();
-                }
-                FinishPart(ref retainMilliseconds, partStarted);
-            }
-            _enabled.Remove(key); _fadeGeometry.Remove(key); _publishedOpacity.Remove(key);
-        }
-        Mark("departing");
-        if (timing is not null)
-        {
-            timing.Add("reference-residency-departing-unbind", unbindMilliseconds);
-            timing.Add("reference-residency-departing-sound", soundMilliseconds);
-            timing.Add("reference-residency-departing-disable", disableMilliseconds);
-            timing.Add("reference-residency-departing-retain", retainMilliseconds);
-        }
-        double warmReentryMilliseconds = 0, warmEvictionMilliseconds = 0;
-        foreach (var (key, warm) in _warmNodes.ToArray())
-        {
-            if (retained.Contains(key))
-            {
-                var partStarted = StartPart();
-                _warmNodes.Remove(key);
-                Register(key, warm.Node);
-                FinishPart(ref warmReentryMilliseconds, partStarted);
-            }
-            else if (retainWarm?.Invoke(warm.Source) != true)
-            {
-                var partStarted = StartPart();
-                _warmNodes.Remove(key);
-                RuntimeCoordinator.RetireNativeActorBindings(warm.Node);
-                NativeOwnedAnimationSoundPlayer.UnloadSourceLoops(warm.Node);
-                warm.Node.QueueFree();
-                FinishPart(ref warmEvictionMilliseconds, partStarted);
-            }
-        }
-        Mark("warm");
-        if (timing is not null)
-        {
-            timing.Add("reference-residency-warm-reentry", warmReentryMilliseconds);
-            timing.Add("reference-residency-warm-eviction", warmEvictionMilliseconds);
-        }
+        foreach (var key in _enabled.Keys.Where(key => !retained.Contains(key)).ToArray()) Leave(key);
         foreach (var reference in references)
             if (!_enabled.ContainsKey(reference.FormKey))
                 _enabled.Add(reference.FormKey, _world.IsEnabled(reference.FormKey));
-        Mark("enable-state");
-        _references = references; _materialize = materialize;
+        _references = references;
+        _materialize = materialize;
+        _retainWarm = retainWarm;
+        _retainPeople = true;
         _referencesByKey.Clear();
         foreach (var reference in references) _referencesByKey[reference.FormKey] = reference;
         _unresolvable.Clear();
-        _publishedStateRevision = -1; _publishedAppearanceRevision = -1;
-        Mark("publish-index");
+        _allChanged = true;
+        foreach (var key in _warmNodes.Keys.Where(key => !retained.Contains(key))) _leaving.Enqueue(key);
+        Mark("exchange");
+        if (gradually) return;
+        PutAway();
+        foreach (var key in Returning.ToArray()) Return(key);
+        Mark("settle");
+    }
+
+    /// <summary>Keeps up with the few that came, left or were put elsewhere. All others stay as they are, and so does what is kept for a return.</summary>
+    internal void FollowResidency(FalloutResidencyChange change, Func<FalloutPlacedReference, Node3D?> materialize)
+    {
+        _references = change.Scene.References;
+        _materialize = materialize;
+        // People live on where nobody sees them, and a body that is kept for them would hold them back.
+        _retainPeople = false;
+        foreach (var (key, warm) in _warmNodes) if (warm.Node is CharacterBody3D) _leaving.Enqueue(key);
+        foreach (var key in change.Left)
+        {
+            Leave(key);
+            _referencesByKey.Remove(key);
+            Forget(key);
+        }
+        foreach (var (key, reference) in change.Placed)
+        {
+            _referencesByKey[key] = reference;
+            _enabled.TryAdd(key, _world.IsEnabled(key));
+            Return(key);
+        }
+        // What could not be put up where it was may be possible now.
+        _unresolvable.Clear();
+    }
+
+    /// <summary>Somebody or something is no longer here. The model stands idle until there is time to put it away.</summary>
+    private void Leave(FalloutFormKey key)
+    {
+        if (_nodes.Remove(key, out var node))
+        {
+            UnbindObjectAnimation(key);
+            _warmNodes.Add(key, new(_referencesByKey[key], node, Active: true));
+            // Somebody who is no longer here must not go on living for even one frame. Out of sight and at rest they are also out of
+            // everybody's way; the rest of what they had is taken apart when there is time, and theirs before that of things.
+            if (node is CharacterBody3D)
+            {
+                node.Visible = false;
+                node.ProcessMode = ProcessModeEnum.Disabled;
+                _leaving.Enqueue(key);
+            }
+        }
+        _enabled.Remove(key);
+        _fadeGeometry.Remove(key);
+        _publishedOpacity.Remove(key);
+    }
+
+    /// <summary>What is here again and whose model has been kept.</summary>
+    internal IEnumerable<FalloutFormKey> Returning => _warmNodes.Keys.Where(_referencesByKey.ContainsKey);
+
+    /// <summary>Puts a kept model back in its place, if there is one and its thing is here.</summary>
+    internal void Return(FalloutFormKey key)
+    {
+        if (!_referencesByKey.ContainsKey(key) || !_warmNodes.Remove(key, out var warm)) return;
+        Register(key, warm.Node);
+        Materialized?.Invoke(key, warm.Node);
+    }
+
+    /// <summary>Puts away what has left: all of it, or as much as there is time for but at least one.</summary>
+    internal void PutAway(TimeSpan? budget = null)
+    {
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        while (_leaving.TryDequeue(out var key))
+        {
+            if (!_referencesByKey.ContainsKey(key)) PutAway(key);
+            if (budget is { } limit && System.Diagnostics.Stopwatch.GetElapsedTime(started) >= limit) return;
+        }
+    }
+
+    private void PutAway(FalloutFormKey key)
+    {
+        if (!_warmNodes.TryGetValue(key, out var warm)) return;
+        if (warm.Active)
+        {
+            PutOut(warm.Node);
+            _warmNodes[key] = warm = warm with { Active = false };
+        }
+        if (!Retains(warm)) Forget(key);
+    }
+
+    /// <summary>Lets go of a kept model at once, as when its thing now stands elsewhere.</summary>
+    internal void Forget(FalloutFormKey key)
+    {
+        if (!_warmNodes.Remove(key, out var warm)) return;
+        if (warm.Active) PutOut(warm.Node);
+        RuntimeCoordinator.ReleaseNativeActorBindings(warm.Node);
+        // Freed here, where its time is counted, and not with all the others at the end of the frame.
+        warm.Node.Free();
+    }
+
+    // A warm model is only a construction cache. It has left the
+    // authoritative resident set, so attached loops unload exactly
+    // as they do when its model is freed. Finite voices stay hosted.
+    private static void PutOut(Node3D node)
+    {
+        NativeOwnedAnimationSoundPlayer.UnloadSourceLoops(node);
+        GamebryoReferenceEnableRuntime.Apply(node, false);
     }
 
     internal RuntimeNativeReferencePresentation(FalloutReferenceWorld world, IReadOnlyList<FalloutPlacedReference> references,
         Func<FalloutPlacedReference, Node3D?> materialize)
     {
         Name = "NativeReferencePresentation";
-        _world = world; _references = references; _materialize = materialize;
+        _world = world;
+        _references = references;
+        _materialize = materialize;
         foreach (var reference in references) _referencesByKey[reference.FormKey] = reference;
         _enabled = references.ToDictionary(reference => reference.FormKey, reference => world.IsEnabled(reference.FormKey));
         _fadeSettings = FalloutReferenceFadeSettings.Read(FalloutInstallationSettings.Read(
@@ -239,9 +320,10 @@ internal partial class RuntimeNativeReferencePresentation : Node
     internal void Register(FalloutFormKey key, Node3D node)
     {
         _unresolvable.Remove(key);
-        _publishedAppearanceRevision = -1;
+        if (node is OpenNV.Runtime.World.Actors.RuntimeNativeNpc arrived) _awaitingAppearance.Add(arrived);
         if (_nodes.ContainsKey(key)) throw new InvalidOperationException($"Reference {key} is already registered.");
         RefreshGeometry(key, node);
+        if (_world.ScriptFact(FalloutScriptFactKind.Scale, key) is { } sized) Resize(node, sized.Number);
         _nodes.Add(key, node);
         if (node is OpenNV.Runtime.World.Actors.RuntimeNativeNpc actor)
             actor.AppearanceChanged = () => RefreshGeometry(key, node);
@@ -250,6 +332,7 @@ internal partial class RuntimeNativeReferencePresentation : Node
         GamebryoReferenceEnableRuntime.Apply(node, _world.IsEnabled(key));
         ApplyImposterVisibility(key, node);
         PublishOpacity(key);
+        ShowSecuritronFace(key, node);
     }
 
     private void RefreshGeometry(FalloutFormKey key, Node3D node)
@@ -261,14 +344,13 @@ internal partial class RuntimeNativeReferencePresentation : Node
         PublishOpacity(key);
     }
 
-    internal Node3D? TryResolve(FalloutFormKey key) => _enabled.ContainsKey(key) ? Resolve(key) : null;
-
+    /// <summary>What stands in the world for something placed, or nothing for what has no model or is in a place that is not loaded.</summary>
     internal Node3D? Resolve(FalloutFormKey key)
     {
         if (_nodes.TryGetValue(key, out var node)) return node;
-        if (_unresolvable.Contains(key)) return null;
-        if (!_referencesByKey.TryGetValue(key, out var source))
-            throw new NotSupportedException($"Reference {key} is outside this resident presentation.");
+        if (_unresolvable.Contains(key) || !_referencesByKey.TryGetValue(key, out var source)) return null;
+        Return(key);
+        if (_nodes.TryGetValue(key, out node)) return node;
         node = _materialize(source);
         if (node is null)
         {
@@ -285,17 +367,16 @@ internal partial class RuntimeNativeReferencePresentation : Node
         var key = effect.Target ?? throw new InvalidDataException("Reference presentation effect has no target.");
         if (effect.Kind == FalloutReferenceEffectKind.Texture)
         {
-            var node = Resolve(key) ?? throw new NotSupportedException($"Texture target {key} has no loaded model.");
+            // Seen by nobody; what it looks like is read again when it is put up.
+            if (Resolve(key) is not { } node) return;
             SwapTexture(node, effect.NodeName ?? throw new InvalidDataException("Texture node is absent."),
                 effect.TexturePath ?? throw new InvalidDataException("Texture path is absent."));
             return;
         }
         if (effect.Kind == FalloutReferenceEffectKind.DoorOpenState)
         {
-            var node = Resolve(key) ?? throw new NotSupportedException($"Door state target {key} has no loaded source model.");
-            var motion = node.GetChildren().OfType<RuntimeNativeDoorMotion>().SingleOrDefault() ??
-                throw new NotSupportedException($"Reference {key} has no source Open/Close motion owner.");
-            motion.SetOpen(effect.Enable);
+            if (Resolve(key)?.GetChildren().OfType<RuntimeNativeDoorMotion>().SingleOrDefault() is { } motion) motion.SetOpen(effect.Enable);
+            else if (!_world.SwingUnseen(key, effect.Enable)) _world.Get(key).DoorOpen = effect.Enable; // It moves in other ways, but not to open.
             return;
         }
         if (effect.Kind != FalloutReferenceEffectKind.ReferenceEnable) throw new NotSupportedException("Reference presentation effect is unbound.");
@@ -317,44 +398,56 @@ internal partial class RuntimeNativeReferencePresentation : Node
             });
             Synchronize();
         }
-        catch (Exception error) { Error = error.Message; throw; }
+        catch (Exception error)
+        {
+            Error = error.Message;
+            throw;
+        }
     }
 
     private void Synchronize()
     {
-        foreach (var node in _doorNodes.Values)
-        {
-            var children = node.GetChildren();
-            using var childrenOwner = (Godot.Collections.Array)children;
-            foreach (var motion in children.OfType<RuntimeNativeDoorMotion>()) motion.Synchronize();
-        }
+        foreach (var motion in _doorMotions.Values) motion.Synchronize();
         var appearanceRevision = _world.AppearanceRevision;
         if (_publishedAppearanceRevision != appearanceRevision)
         {
             foreach (var actor in Actors) SynchronizeActorAppearance?.Invoke(actor);
             _publishedAppearanceRevision = appearanceRevision;
+            _awaitingAppearance.Clear();
         }
-        var stateRevision = _world.PresentationRevision;
-        if (_publishedStateRevision == stateRevision) return;
-        foreach (var reference in _references)
+        else if (_awaitingAppearance.Count != 0)
         {
-            var enabled = _world.IsEnabled(reference.FormKey);
-            if (_enabled[reference.FormKey] == enabled) { PublishOpacity(reference.FormKey); continue; }
-            if (!_nodes.TryGetValue(reference.FormKey, out var node))
-            {
-                if (!enabled) { _enabled[reference.FormKey] = false; continue; }
-                node = Resolve(reference.FormKey);
-            }
-            if (node is not null)
+            // Only the arrivals need it: nobody else's clothes have changed.
+            var arrivals = _awaitingAppearance.ToArray();
+            _awaitingAppearance.Clear();
+            foreach (var arrival in arrivals)
+                if (IsInstanceValid(arrival) && !arrival.IsQueuedForDeletion()) SynchronizeActorAppearance?.Invoke(arrival);
+        }
+        if (!_allChanged && _changed.Count == 0) return;
+        var changed = _allChanged ? _references.Select(reference => reference.FormKey) : _changed.SelectMany(_world.WithDependants).Distinct().Where(_referencesByKey.ContainsKey);
+        // Putting something up can change others; those are looked at in the next frame.
+        var now = changed.ToArray();
+        _allChanged = false;
+        _changed.Clear();
+        foreach (var key in now) Synchronize(key);
+    }
+
+    private void Synchronize(FalloutFormKey key)
+    {
+        var enabled = _world.IsEnabled(key);
+        if (_enabled[key] != enabled)
+        {
+            if ((_nodes.GetValueOrDefault(key) ?? (enabled ? Resolve(key) : null)) is { } node)
             {
                 GamebryoReferenceEnableRuntime.Apply(node, enabled);
-                ApplyImposterVisibility(reference.FormKey, node);
+                ApplyImposterVisibility(key, node);
             }
-            _enabled[reference.FormKey] = enabled;
-            PublishOpacity(reference.FormKey);
+            _enabled[key] = enabled;
         }
-        _publishedStateRevision = stateRevision;
+        PublishOpacity(key);
     }
+
+    private void Changed(FalloutFormKey key) => _changed.Add(key);
 
     private void PublishOpacity(FalloutFormKey key)
     {
@@ -363,6 +456,31 @@ internal partial class RuntimeNativeReferencePresentation : Node
         if (_publishedOpacity.TryGetValue(key, out var previous) && previous == opacity) return;
         RuntimeNativeReferenceOpacity.Publish(geometry, opacity);
         _publishedOpacity[key] = opacity;
+    }
+
+    private Texture2D ReplacementTexture(string path)
+    {
+        var logical = "textures/" + path.Replace('\\', '/') + ".dds";
+        if (_textures.TryGetValue(logical, out var ready)) return ready;
+        var content = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Owned resources are absent.");
+        if (!content.TryRead(logical, null, out var payload, out var source)) throw new FileNotFoundException($"Texture replacement {logical} is absent.");
+        var texture = NativeDdsTexture.Load(payload, source);
+        texture.SetMeta("opennv_source_texture", source);
+        texture.SetMeta("opennv_logical_texture", logical);
+        _textures.Add(logical, texture);
+        return texture;
+    }
+
+    private static void ShowPicture(ShaderMaterial material, Texture2D picture)
+    {
+        var (name, used) = material.ResourceName switch
+        {
+            NativeNifLightingMaterial.ResourceIdentity => ("base_map", "use_base_map"),
+            NativeNifEffectMaterial.ResourceIdentity => ("source_texture", "source_has_texture"),
+            _ => throw new NotSupportedException($"Texture material {material.ResourceName} has no diffuse owner.")
+        };
+        material.SetShaderParameter(name, picture);
+        material.SetShaderParameter(used, true);
     }
 
     private void SwapTexture(Node3D reference, string name, string path)
@@ -374,15 +492,7 @@ internal partial class RuntimeNativeReferencePresentation : Node
         if (meshes.Length == 0) throw new NotSupportedException($"Texture node {name} has no native geometry binding.");
         if (reference.FindChildren("*", "", true, false).OfType<RuntimeNifControllerPlayer>().Any())
             throw new NotSupportedException("Texture replacement on controller-owned materials requires shared mutation binding.");
-        var logical = "textures/" + path.Replace('\\', '/') + ".dds";
-        if (!_textures.TryGetValue(logical, out var texture))
-        {
-            var content = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Owned resources are absent.");
-            if (!content.TryRead(logical, null, out var payload, out var source)) throw new FileNotFoundException($"Texture replacement {logical} is absent.");
-            texture = NativeDdsTexture.Load(payload, source);
-            texture.SetMeta("opennv_source_texture", source); texture.SetMeta("opennv_logical_texture", logical);
-            _textures.Add(logical, texture);
-        }
+        var texture = ReplacementTexture(path);
         var changes = new List<(MeshInstance3D Mesh, int Surface, Material Material)>();
         foreach (var mesh in meshes)
         {
@@ -390,15 +500,8 @@ internal partial class RuntimeNativeReferencePresentation : Node
             {
                 var original = mesh.GetActiveMaterial(surface) ?? throw new InvalidDataException("Texture node has no source material.");
                 var material = (Material)original.Duplicate();
-                switch (material)
-                {
-                    case StandardMaterial3D standard: standard.AlbedoTexture = texture; break;
-                    case ShaderMaterial shader when shader.ResourceName == NativeNifLightingMaterial.ResourceIdentity:
-                        shader.SetShaderParameter("base_map", texture); shader.SetShaderParameter("use_base_map", true); break;
-                    case ShaderMaterial shader when shader.ResourceName == NativeNifEffectMaterial.ResourceIdentity:
-                        shader.SetShaderParameter("source_texture", texture); shader.SetShaderParameter("source_has_texture", true); break;
-                    default: throw new NotSupportedException($"Texture material {material.ResourceName} has no diffuse owner.");
-                }
+                if (material is StandardMaterial3D standard) standard.AlbedoTexture = texture;
+                else ShowPicture(material as ShaderMaterial ?? throw new NotSupportedException($"Texture material {material.ResourceName} has no diffuse owner."), texture);
                 changes.Add((mesh, surface, material));
             }
         }

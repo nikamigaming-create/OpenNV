@@ -35,7 +35,8 @@ internal static class ReputationConditionContracts
             var dialogue = new FalloutDialogueConditions(records, new(records), new("Repu.esm", 0x30), identity,
                 Query, listener: new("Repu.esm", 0x31), listenerIdentity: identity);
             Check(dialogue.Evaluate(condition) == 0, "Fresh condition did not use initialized zero.");
-            world.SetReputation(form, 1, 5.25); world.SetReputation(form, 0, 8.5);
+            world.SetReputation(form, 1, 5.25);
+            world.SetReputation(form, 0, 8.5);
             foreach (var selector in new uint[] { 0, 1, 2, uint.MaxValue })
                 foreach (var runOn in new uint[] { 0, 1, 2 })
                     Check(dialogue.Evaluate(condition with { Argument2 = selector, RunOn = runOn, Reference = 0x01000030 }) ==
@@ -58,9 +59,9 @@ internal static class ReputationConditionContracts
             Reject(() => dialogue.Evaluate(condition with { Argument1 = 0x01000002 }));
             Check(dialogue.Evaluate(condition with { RunOn = 2, Reference = 0 }) == -2,
                 "Subject-independent query rejected source-permitted null explicit context.");
-            Reject(() => dialogue.Evaluate(condition with { RunOn = 2, Reference = 0x0100ffff }));
-            Reject(() => dialogue.Evaluate(condition with { RunOn = 2, Reference = 0x01000002 }));
-            Reject(() => dialogue.Evaluate(condition with { RunOn = 3 }));
+            ConditionOfNobody.NotTrue(() => dialogue.Evaluate(condition with { RunOn = 2, Reference = 0x0100ffff }));
+            ConditionOfNobody.NotTrue(() => dialogue.Evaluate(condition with { RunOn = 2, Reference = 0x01000002 }));
+            ConditionOfNobody.NotTrue(() => dialogue.Evaluate(condition with { RunOn = 3 }));
             Reject(() => new FalloutDialogueConditions(records, new(records), new("Repu.esm", 0x30), identity).Evaluate(condition));
             Reject(() => FalloutCondition.AllPass([condition with { Flags = 4 }], Query));
             Check(world.EvaluateReputationCondition(condition with { Function = 576 }) is null &&
@@ -98,7 +99,8 @@ internal static class ReputationConditionContracts
             var condition = FalloutCondition.Read(records.GetEffective(new("Query.esp", 0x10))).Single();
             float Query(FalloutCondition value) => world.EvaluateReputationCondition(value) ?? throw new NotSupportedException("Unowned query.");
             Check(Query(condition) == 0, "Fresh percentage invented nonzero reputation.");
-            world.SetReputation(Form(1), 1, 125); world.SetReputation(Form(1), 0, -20);
+            world.SetReputation(Form(1), 1, 125);
+            world.SetReputation(Form(1), 0, -20);
             foreach (var runOn in new uint[] { 0, 1, 2 })
                 foreach (var selector in new uint[] { 0, 1, 2, uint.MaxValue })
                     Check(Query(condition with { RunOn = runOn, Argument2 = selector }) == (selector == 1 ? 12.5f : -2f),
@@ -116,7 +118,7 @@ internal static class ReputationConditionContracts
             Reject(() => Query(condition with { Argument1 = 0x01000004 }));
             Reject(() => Query(condition with { Argument1 = 0x01000005 }));
             Reject(() => Query(condition with { Argument1 = 0x01000006 }));
-            Reject(() => Query(condition with { RunOn = 3 }));
+            ConditionOfNobody.NotTrue(() => Query(condition with { RunOn = 3 }));
             Reject(() => Query(condition with { RunOn = 2, Reference = 0x0100ffff }));
             Reject(() => FalloutCondition.AllPass([condition with { Flags = 4 }], Query));
             Check(JsonSerializer.Serialize(world.CaptureReputations()) == before, "Percentage refusal mutated reputation.");
@@ -158,7 +160,10 @@ internal static class ReputationConditionContracts
             var condition = FalloutCondition.Read(records.GetEffective(new("Query.esp", 0x10))).Single();
             float Query(FalloutCondition value) => world.EvaluateReputationCondition(value) ?? throw new NotSupportedException("Unowned query.");
             void Axes(float positive, float negative)
-            { world.SetReputation(form, 1, positive * 4); world.SetReputation(form, 0, negative * 4); }
+            {
+                world.SetReputation(form, 1, positive * 4);
+                world.SetReputation(form, 0, negative * 4);
+            }
             // Independent literal oracle reduced from the qualified numeric decision contract.
             int[][] tables = [
                 [1,0,0,0, 0,3,0,0, 0,0,4,2, 0,0,2,5],
@@ -180,11 +185,15 @@ internal static class ReputationConditionContracts
             foreach (var (ratio, expected) in new (float, int)[] {
                 (MathF.BitDecrement(.25f),1),(.25f,4),(MathF.BitDecrement(.5f),4),(.5f,5),
                 (MathF.BitDecrement(.75f),5),(.75f,6) })
-            { Axes(ratio, 0); Check(Query(condition with { Argument2 = 1 }) == expected, "Threshold inclusivity or float boundary changed."); }
+            {
+                Axes(ratio, 0);
+                Check(Query(condition with { Argument2 = 1 }) == expected, "Threshold inclusivity or float boundary changed.");
+            }
             Check(records.NumericSettings.Set("fReputationThresholdOne", .75) &&
                 records.NumericSettings.Set("fReputationThresholdTwo", .25) &&
                 records.NumericSettings.Set("fReputationThresholdThree", .5), "Live threshold setting was not admitted.");
-            Axes(.6f, 0); var revision = records.NumericSettings.Revision;
+            Axes(.6f, 0);
+            var revision = records.NumericSettings.Revision;
             Check(Query(condition with { Argument2 = 1 }) == 6 && records.NumericSettings.Revision == revision,
                 "Thresholds were sorted, cached or mutated while queried.");
             records.NumericSettings.Set("fReputationThresholdOne", -.1);
@@ -195,7 +204,8 @@ internal static class ReputationConditionContracts
             records.NumericSettings.Set("fReputationThresholdOne", .5);
             records.NumericSettings.Set("fReputationThresholdTwo", .5);
             records.NumericSettings.Set("fReputationThresholdThree", .5);
-            Axes(.5f, 0); Check(Query(condition with { Argument2 = 1 }) == 6, "Equal thresholds acquired an invented ordering refusal.");
+            Axes(.5f, 0);
+            Check(Query(condition with { Argument2 = 1 }) == 6, "Equal thresholds acquired an invented ordering refusal.");
             records.NumericSettings.Set("fReputationThresholdOne", .25);
             records.NumericSettings.Set("fReputationThresholdThree", .75);
             Axes(.875f, .375f);
@@ -203,13 +213,14 @@ internal static class ReputationConditionContracts
             using var cold = new FalloutReferenceWorld(records);
             cold.RestoreReputations(JsonSerializer.Deserialize<FalloutReputationsSnapshot>(capture));
             Check(cold.EvaluateReputationCondition(condition with { Argument2 = 1 }) == 3, "Cold threshold changed its source inputs.");
-            cold.RestoreReputations(null); cold.SetReputation(form, 1, 0);
+            cold.RestoreReputations(null);
+            cold.SetReputation(form, 1, 0);
             Reject(() => cold.EvaluateReputationCondition(condition with { Argument2 = 1 }));
             cold.SetReputation(form, 0, 0);
             Check(cold.EvaluateReputationCondition(condition with { Argument2 = uint.MaxValue }) == 1,
                 "Both-zero result was not applied before selector dispatch.");
             Reject(() => Query(condition with { Argument1 = 0x01000002 }));
-            Reject(() => Query(condition with { RunOn = 3 }));
+            ConditionOfNobody.NotTrue(() => Query(condition with { RunOn = 3 }));
             Reject(() => Query(condition with { RunOn = 2, Reference = 0x0100ffff }));
             Reject(() => FalloutCondition.AllPass([condition with { Flags = 4 }], Query));
             Console.WriteLine("OPENNV_REPUTATION_THRESHOLD_PASS matrix48=true rawLowByte=true bothAxesRequired=true sourceOrder=true boundaries=true " +
@@ -227,35 +238,51 @@ internal static class ReputationConditionContracts
 
     private static byte[] Condition(uint selector, byte comparison, float value = 0, ushort function = 573)
     {
-        var bytes = new byte[28]; bytes[0] = (byte)(comparison << 5);
+        var bytes = new byte[28];
+        bytes[0] = (byte)(comparison << 5);
         BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(4), value);
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(8), function);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), 0x01000001);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(16), selector); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(16), selector);
+        return bytes;
     }
     private static byte[] Header(params string[] masters) => Record("TES4", 0,
         Join(new[] { Field("HEDR", new byte[12]) }.Concat(masters.Select(name => Join(Field("MAST", Text(name)), Field("DATA", new byte[8])))).ToArray()));
     private static byte[] Group(uint cell, params byte[][] records)
     {
-        var data = Join(records); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
+        var data = Join(records);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)bytes.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), cell);
-        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(12), 6); data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(12), 6);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Field(string signature, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
-    private static void Check(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Check(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }

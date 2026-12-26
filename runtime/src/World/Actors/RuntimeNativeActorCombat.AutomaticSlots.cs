@@ -7,8 +7,7 @@ internal sealed partial class RuntimeNativeActorCombat
 {
     internal void RequireAutomaticIdleSlot(byte slot)
     {
-        if (slot == 0 || slot > 7 || slot == 1 &&
-            (_packageMovementLayer is not null || _packageOutgoingLayers.Any(value => value.Slot == 1)))
+        if (slot == 0 || slot > 7) // a walk already in slot 1 goes on beneath it
             throw new NotSupportedException($"Automatic creature IDLE slot {slot} requires its active source-slot replacement owner.");
         // Creature package presentation owns slots 0/1; event, script and combat
         // admission have already excluded their other active sequence owners.

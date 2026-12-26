@@ -13,6 +13,7 @@ internal sealed partial class FalloutReferenceWorld
     private FalloutPlayerRegionMembership? _playerRegions;
     private bool _regionPublicationPending;
     internal bool RegionPublicationPending => _regionPublicationPending;
+    internal FalloutFormKey? EnteredExteriorCell => _playerRegions is { EntryPosition: not null } entry ? entry.Cell : null;
     // CELL attachment is gameplay state; missing 3D is a separate presentation
     // divergence. Only the real resident VM/reference binding owner can finish
     // this receipt, even when a selected model cannot yet be constructed.
@@ -81,11 +82,15 @@ internal sealed partial class FalloutReferenceWorld
                 placement.Validate();
                 instance.Placement = placement;
                 instance.RegionCellAttached = true;
-                instance.PlacementRevision = ++PlacementRevision;
+                MarkMoved(instance);
             }
             return entry;
         }
-        catch { entry.Dispose(); throw; }
+        catch
+        {
+            entry.Dispose();
+            throw;
+        }
     }
 
     internal sealed class RegionCellEntry : IDisposable
@@ -115,7 +120,7 @@ internal sealed partial class FalloutReferenceWorld
                 instance.Placement = placement;
                 instance.RegionCellAttached = attached;
                 instance.RegionImposterRole = role;
-                instance.PlacementRevision = ++_world.PlacementRevision;
+                _world.MarkMoved(instance);
             }
         }
     }

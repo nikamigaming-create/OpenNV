@@ -97,8 +97,9 @@ internal sealed class FalloutScriptExecutionBudget(int maximum = 100_000)
 // Unsupported expressions/commands stop the caller and retain its executed prefix.
 internal sealed partial class FalloutGameModeProgram
 {
-    internal const int ParserVersion = 11;
+    internal const int ParserVersion = 12;
     private readonly IReadOnlyList<string[]> _lines;
+    private readonly string[] _keywords;
     private readonly IReadOnlyList<string>[] _expressionTokens;
     private readonly IReadOnlySet<int> _baselineEndIf;
     private int _startLine = 0;
@@ -113,6 +114,7 @@ internal sealed partial class FalloutGameModeProgram
     private FalloutGameModeProgram(IReadOnlyList<string[]> lines, IReadOnlySet<int>? baselineEndIf = null)
     {
         _lines = lines;
+        _keywords = [.. lines.Select(tokens => tokens[0].ToLowerInvariant())];
         _expressionTokens = new IReadOnlyList<string>[lines.Count];
         var baseline = new HashSet<int>();
         var ifDepth = 0;
@@ -120,7 +122,7 @@ internal sealed partial class FalloutGameModeProgram
         for (var index = 0; index < lines.Count; ++index)
         {
             var tokens = lines[index];
-            var offset = tokens[0].ToLowerInvariant() switch
+            var offset = _keywords[index] switch
             {
                 "if" or "elseif" => tokens.Length > 1 && tokens[1].Equals("eval", StringComparison.OrdinalIgnoreCase) ? 2 : 1,
                 "set" => Math.Min(3, tokens.Length),
@@ -130,14 +132,14 @@ internal sealed partial class FalloutGameModeProgram
             // These views stay inside expression readers. A command host still
             // receives its own fresh argument array on every dispatch below.
             _expressionTokens[index] = offset == 0 ? tokens : new ArraySegment<string>(tokens, offset, tokens.Length - offset);
-            if (lines[index][0].Equals("if", StringComparison.OrdinalIgnoreCase)) ++ifDepth;
-            if (lines[index][0].Equals("endif", StringComparison.OrdinalIgnoreCase))
+            if (_keywords[index] == "if") ++ifDepth;
+            if (_keywords[index] == "endif")
             {
                 if (ifDepth == 0) baseline.Add(index);
                 else --ifDepth;
             }
-            if (lines[index][0].Equals("while", StringComparison.OrdinalIgnoreCase)) loops.Push(index);
-            if (lines[index][0].Equals("loop", StringComparison.OrdinalIgnoreCase)) _loopEnds.Add(loops.Pop(), index);
+            if (_keywords[index] == "while") loops.Push(index);
+            if (_keywords[index] == "loop") _loopEnds.Add(loops.Pop(), index);
         }
         _baselineEndIf = baselineEndIf ?? baseline;
     }
@@ -160,7 +162,7 @@ internal sealed partial class FalloutGameModeProgram
     internal static IReadOnlyList<FalloutScriptEventProgram> ReadEvents(string source) => ReadEventsCore(source, legacyElseIfGuard: false);
 
     private static IReadOnlyList<FalloutScriptEventProgram> ReadEventsCore(string source, bool legacyElseIfGuard,
-        bool legacyBaselineEndIfGuard = false)
+        bool legacyBaselineEndIfGuard = false, bool legacyBranchGuard = false)
     {
         var events = new List<FalloutScriptEventProgram>();
         List<string[]>? lines = null;
@@ -172,7 +174,8 @@ internal sealed partial class FalloutGameModeProgram
         {
             ++lineNumber;
             var line = StripComment(raw).Trim();
-            if (line.Length == 0) continue;
+            // The original passes over a line of dashes, colons or other marks that somebody left as a heading.
+            if (line.Length == 0 || SlippedRemark(line) || lines is not null && !char.IsAsciiLetterOrDigit(line[0]) && line[0] is not ('_' or '.' or '(' or '"' or '$')) continue;
             string[] tokens;
             try { tokens = Tokens(line); }
             catch (NotSupportedException error) { throw new NotSupportedException($"Script line {lineNumber}: {error.Message}", error); }
@@ -218,10 +221,19 @@ internal sealed partial class FalloutGameModeProgram
                     (!nesting.TryPop(out var parent) || parent.Kind != (command == "endif" ? "if" : "while")))
                     throw new InvalidDataException("Unmatched script branch or loop end.");
             }
-            if (command is "else" or "elseif")
+            if (command is "else" or "elseif" && nesting.Count == 0 && !legacyBranchGuard)
             {
-                if (!nesting.TryPop(out var parent) || parent.Kind != "if" || parent.Else && (command == "else" || legacyElseIfGuard))
+                // Shipped scripts close a choice one line early and go on with
+                // it. Nothing is chosen at that depth, so the rest stands alone.
+                tokens = command == "elseif" ? ["if", .. tokens[1..]] : ["if", "1"];
+                nesting.Push(("if", command == "else"));
+            }
+            else if (command is "else" or "elseif")
+            {
+                if (!nesting.TryPop(out var parent) || parent.Kind != "if" || parent.Else && (legacyElseIfGuard || legacyBranchGuard && command == "else"))
                     throw new InvalidDataException("Unmatched or repeated script branch.");
+                // A choice with several Elses: the first one has it, and nothing ever reaches the others.
+                if (parent.Else && command == "else") tokens = ["elseif", "0"];
                 // Else keeps its original line tokens for source identity,
                 // but its trailing text has no condition semantics.
                 nesting.Push(("if", parent.Else || command == "else"));
@@ -311,7 +323,7 @@ internal sealed partial class FalloutGameModeProgram
             budget.Spend();
             var tokens = _lines[line];
             if (active) LastStatement = line;
-            switch (tokens[0].ToLowerInvariant())
+            switch (_keywords[line])
             {
                 case "if":
                     var result = active && Condition(tokens, _expressionTokens[line]);
@@ -343,11 +355,13 @@ internal sealed partial class FalloutGameModeProgram
                         line = _loopEnds[line];
                     else loops.Push((line, _loopEnds[line], branches.Count));
                     break;
-                case "loop": line = loops.Pop().Start - 1; break;
+                case "loop":
+                    line = loops.Pop().Start - 1;
+                    break;
                 case "break" or "continue" when active:
                     var loop = loops.Pop();
                     while (branches.Count > loop.Branches) branches.Pop();
-                    line = tokens[0].Equals("break", StringComparison.OrdinalIgnoreCase) ? loop.End : loop.Start - 1;
+                    line = _keywords[line] == "break" ? loop.End : loop.Start - 1;
                     break;
                 case "set" when active:
                     if (tokens.Length < 4 || !tokens[2].Equals("to", StringComparison.OrdinalIgnoreCase))
@@ -379,6 +393,8 @@ internal sealed partial class FalloutGameModeProgram
         Func<string, FalloutScriptFunction?>? function = null)
     {
         var at = 0;
+        // Whether what was just read is a whole number written out, or worked out of nothing but such numbers.
+        var whole = false;
         double Read(int precedence, bool execute)
         {
             if (at >= tokens.Count) throw new InvalidDataException("Missing script expression operand.");
@@ -394,7 +410,8 @@ internal sealed partial class FalloutGameModeProgram
                 left = Read(7, execute);
                 left = token == "-" ? -left : token == "!" ? left == 0 ? 1 : 0 : left;
             }
-            else if (!double.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out left))
+            else if (double.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out left)) whole = token.AsSpan().IndexOfAny('.', 'e', 'E') < 0;
+            else
             {
                 if (function?.Invoke(token) is { } command)
                 {
@@ -413,19 +430,24 @@ internal sealed partial class FalloutGameModeProgram
                     left = execute ? command.Invoke(arguments) : 0;
                 }
                 else left = execute ? variable(token) : 0;
+                whole = false;
             }
             if (execute && !double.IsFinite(left)) throw new InvalidDataException("Script operand is non-finite.");
             while (at < tokens.Count && Priority(tokens[at]) is var priority && priority > precedence)
             {
                 var op = tokens[at++];
+                var first = whole;
                 var right = Read(priority, execute && !(op == "&&" && left == 0 || op == "||" && left != 0));
+                whole &= first;
                 if (!execute) continue;
                 left = op switch
                 {
                     "+" => left + right,
                     "-" => left - right,
                     "*" => left * right,
-                    "/" when right != 0 => left / right,
+                    // The game's own arithmetic: 7 / 2 is 3, 7.0 / 2 is 3.5.
+                    "/" when right != 0 => whole ? Math.Truncate(left / right) : left / right,
+                    "/" => throw new FalloutScriptNoReferenceException("divisor"),
                     "==" => left == right ? 1 : 0,
                     "!=" => left != right ? 1 : 0,
                     ">" => left > right ? 1 : 0,
@@ -447,19 +469,28 @@ internal sealed partial class FalloutGameModeProgram
     private static int Priority(string op) => op switch
     { "||" => 1, "&&" => 2, "==" or "!=" => 3, "<" or ">" or "<=" or ">=" => 4, "+" or "-" => 5, "*" or "/" => 6, _ => 0 };
 
+    private static readonly System.Buffers.SearchValues<char> NameLetters = System.Buffers.SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_");
+
+    // A line that opens with a lone colon is a remark whose semicolon slipped (BettyScript); the compiler left it out as well.
+    private static bool SlippedRemark(string line) => line.AsSpan().TrimStart() is [':', not ':' and not '=', ..];
+
     internal static string[] Tokens(string line)
     {
-        var matches = Regex.Matches(line, "\"[^\"]*\"|(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?(?![A-Za-z0-9_.])|[A-Za-z_][A-Za-z0-9_.]*|[0-9]+[A-Za-z_][A-Za-z0-9_.]*|==|!=|>=|<=|&&|\\|\\||<<|>>|:=|[+*/%&|-]=|[\\[\\]{}$=()+*/%!<>&|-]|\\.", RegexOptions.CultureInvariant);
+        if (SlippedRemark(line)) return [];
+        var matches = Regex.Matches(line, "\"[^\"]*\"|(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?(?![A-Za-z0-9_.])|[A-Za-z_][A-Za-z0-9_.]*|[0-9]+[A-Za-z_][A-Za-z0-9_.]*|==|!=|>=|<=|&&|\\|\\||<<|>>|::|:=|[+*/%&|-]=|[\\[\\]{}$=()+*/%!<>&|-]|\\.", RegexOptions.CultureInvariant);
         var at = 0;
         foreach (Match match in matches)
         {
             if (!Separators(line.AsSpan(at, match.Index - at))) throw new NotSupportedException("Script contains an unbound token.");
             at = match.Index + match.Length;
         }
-        if (!Separators(line.AsSpan(at))) throw new NotSupportedException("Script contains an unbound token.");
+        // A colon left at the end of a line says nothing.
+        if (!Separators(line.AsSpan(at).TrimEnd().TrimEnd(':'))) throw new NotSupportedException("Script contains an unbound token.");
         var tokens = new List<string>();
+        var quotedName = false;
         foreach (Match match in matches)
         {
+            if (NumberedName(tokens, match)) continue;
             // Preserve compiled qualified names such as Quest.local and
             // PlayerRef.GetAV. Only a separate postfix dot starts a method
             // chain on an expression result.
@@ -472,9 +503,45 @@ internal sealed partial class FalloutGameModeProgram
                     tokens.Add(part);
                 }
             }
+            // `Somebody. PlayIdle` with a space after the dot is one name.
+            else if (tokens.LastOrDefault() is { Length: > 1 } before && before[^1] == '.' && char.IsAsciiLetter(before[0]) && char.IsAsciiLetter(match.Value[0]))
+                tokens[^1] = before + match.Value;
             else tokens.Add(match.Value);
         }
+        // A dot with nobody before it means the one whose script this is.
+        if (tokens.Count > 1 && tokens[0] == ".") tokens.RemoveAt(0);
+        // `Somebody.set own to 5` sets the script's own variable.
+        if (tokens.Count > 0 && tokens[0].EndsWith(".set", StringComparison.OrdinalIgnoreCase)) tokens[0] = "set";
         return tokens.ToArray();
+
+        // `"10F57E".Activate` tells a form by the number the editor shows for it, which is a name like any other once it is written in full.
+        bool NumberedName(List<string> before, Match match)
+        {
+            if (before.Count == 0 || match.Index == 0) return false;
+            var last = before[^1];
+            if (match.Value == "." && line[match.Index - 1] == '"' && last.Length is >= 6 and <= 10 && last[0] == '"' &&
+                uint.TryParse(last.AsSpan(1, last.Length - 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var number))
+            {
+                before[^1] = number.ToString("X8", CultureInfo.InvariantCulture) + ".";
+                return true;
+            }
+            // A name that begins with a digit is put in quotes: `"1EKeithREF".Disable`.
+            if (match.Value == "." && line[match.Index - 1] == '"' && last.Length > 3 && last[0] == '"' && char.IsAsciiDigit(last[1]) && last.AsSpan(1, last.Length - 2).IndexOfAnyExcept(NameLetters) < 0)
+            {
+                before[^1] = last[1..^1] + ".";
+                quotedName = true;
+                return true;
+            }
+            if (quotedName && last[^1] == '.' && char.IsAsciiLetter(match.Value[0]))
+            {
+                before[^1] = last + match.Value;
+                quotedName = false;
+                return true;
+            }
+            if (last.Length != 9 || last[^1] != '.' || !char.IsAsciiLetter(match.Value[0])) return false;
+            before[^1] = last + match.Value;
+            return true;
+        }
 
         // Source command arguments permit optional commas. Quoted strings are
         // complete tokens above, so their commas remain part of the argument.
@@ -539,9 +606,9 @@ internal sealed partial class FalloutGameModeProgram
     // migration, and current-version saves must contain every admitted owner.
     internal static bool WasRejectedByParser(string source, int version)
     {
-        if (version < 11)
+        if (version < 12)
         {
-            try { _ = ReadEventsCore(source, legacyElseIfGuard: version < 10, legacyBaselineEndIfGuard: true); }
+            try { _ = ReadEventsCore(source, legacyElseIfGuard: version < 10, legacyBaselineEndIfGuard: version < 11, legacyBranchGuard: true); }
             catch (InvalidDataException)
             {
                 // Only a prior structural rejection of source valid today can
@@ -583,7 +650,12 @@ internal sealed partial class FalloutGameModeProgram
         var comment = false;
         foreach (var character in source)
         {
-            if (character is '\r' or '\n') { quoted = false; comment = false; continue; }
+            if (character is '\r' or '\n')
+            {
+                quoted = false;
+                comment = false;
+                continue;
+            }
             if (comment) continue;
             if (character == '"') quoted = !quoted;
             else if (!quoted && character == ';') comment = true;

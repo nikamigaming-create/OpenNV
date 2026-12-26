@@ -27,7 +27,9 @@ public partial class NativeActorPerformanceAudit
             throw new InvalidDataException("Owned finite voice lacks its independent actual source/native lifetime.");
         // Consume no additional source script, hit, package choice or KF key.
         // Retire the original model first, then let its actual audio complete.
-        actor.GetParent().RemoveChild(actor); actor.Free(); world.UnloadCell(cell.Cell.FormKey);
+        actor.GetParent().RemoveChild(actor);
+        actor.Free();
+        world.UnloadCell(cell.Cell.FormKey);
         if (!GodotObject.IsInstanceValid(voice) || !voice.IsInsideTree() ||
             voice is AudioStreamPlayer3D positioned && positioned.GlobalPosition != position ||
             events.Events.Last().End != FalloutAnimationSoundEnd.Active || sounds.CanCaptureSilent || completed != 0)

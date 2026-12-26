@@ -31,7 +31,8 @@ public partial class NativeRenderedMenuAudit
             var pipBoy = tree.TileColor(new XElement("text", new XElement("systemcolor", "entity_Pipboy")));
             if (pipBoy != IndependentColor(settings, "Pipboy", "uPipboyColor"))
                 throw new InvalidDataException("Pip-Boy color differs from its independent owned components/override.");
-            var font = tree.Font(speaker); atlas = font.Atlas;
+            var font = tree.Font(speaker);
+            atlas = font.Atlas;
             view = new()
             {
                 Size = new(640, 128),
@@ -46,7 +47,8 @@ public partial class NativeRenderedMenuAudit
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             using var pixels = view.GetTexture().GetImage();
             if (pixels.IsEmpty()) throw new InvalidDataException("Owned font color check has no actual native viewport pixels.");
-            var colored = 0; var peak = new Color(0, 0, 0, 1);
+            var colored = 0;
+            var peak = new Color(0, 0, 0, 1);
             for (var y = 0; y < pixels.GetHeight(); ++y)
                 for (var x = 0; x < pixels.GetWidth(); ++x)
                 {
@@ -79,7 +81,12 @@ public partial class NativeRenderedMenuAudit
                 retailPixelParity = false,
             }));
         }
-        finally { view?.Free(); atlas?.Dispose(); RuntimeLiveContentSource.Clear(); }
+        finally
+        {
+            view?.Free();
+            atlas?.Dispose();
+            RuntimeLiveContentSource.Clear();
+        }
     }
 
     private static Color IndependentColor(FalloutInstallationSettings settings, string component, string packedName)

@@ -24,8 +24,7 @@ internal sealed partial class FalloutReferenceWorld
         // members of its faction; this is independent of faction hostility.
         var ownership = Ownership(reference);
         if (ownership.Owner is not { } owner) return true;
-        if (records.GetEffective(owner).Signature != "FACT")
-            throw new NotSupportedException("Placed mine non-faction ownership requires its native trigger eligibility owner.");
+        if (records.GetEffective(owner).Signature != "FACT") return ActorBase(actor) != owner; // whoever laid it knows where it is
         return !ActorFactions(actor).TryGetValue(owner, out var rank) || rank < 0;
     }
 
@@ -55,7 +54,6 @@ internal sealed partial class FalloutReferenceWorld
             mine.Phase == FalloutMinePhase.Detonated || mine.Error is not null)
             throw new InvalidOperationException("Mine is not available for pickup.");
         var weapon = source.PickupWeapon(records);
-        RequirePlayerItemAcquisition(records, records.GetEffective(weapon), records.RuntimeFormKey(0x14));
         var ownership = Ownership(reference);
         var variant = new FalloutItemVariant(1, Owner: ownership.Owner,
             Global: ownership.Global, FactionRank: ownership.FactionRank);
@@ -66,7 +64,10 @@ internal sealed partial class FalloutReferenceWorld
                 throw new InvalidOperationException("Mine changed during pickup.");
             instance.Taken = true;
             changed = true;
-        }, () => { if (changed) instance.Taken = false; });
-        player.AddWithPreparedOwner(records, weapon, 1, level, false, lease, globals, variant);
+        }, () =>
+        {
+            if (changed) instance.Taken = false;
+        });
+        player.AddWithPreparedOwner(records, weapon, 1, level, false, lease, globals, variant, told: records.RuntimeFormKey(0x14));
     }
 }

@@ -14,7 +14,9 @@ internal sealed record FalloutPackageAnimationLayer(string Resource, string Sha2
     internal void Validate()
     {
         FalloutActorAnimationState.Validate(new(Resource, Sha256, Seconds, StartPending));
-        EaseIn?.Validate(); Snapshot?.Validate(); EaseFrom?.Validate();
+        EaseIn?.Validate();
+        Snapshot?.Validate();
+        EaseFrom?.Validate();
         if (AccumulationTime is { } accumulation && !float.IsFinite(accumulation))
             throw new InvalidDataException("Package accumulation phase is not finite.");
         if ((EaseIn is null) != (EaseFrom is null) || EaseIn is not null && Snapshot is not null || Snapshot is not null &&
@@ -29,7 +31,9 @@ internal sealed record FalloutPackageAnimationFade(FalloutPackageAnimationLayer 
 {
     internal void Validate()
     {
-        Layer.Validate(); EaseOut.Validate(); Incoming?.Validate();
+        Layer.Validate();
+        EaseOut.Validate();
+        Incoming?.Validate();
         if (Slot > 1 || Layer.EaseIn is not null || Layer.Snapshot is not null || HoldPhase && (Layer.Seconds != 0 || !Layer.StartPending))
             throw new InvalidDataException("Outgoing package layer retains a selected-slot transition.");
     }
@@ -41,7 +45,8 @@ internal sealed record FalloutActorPackageAnimationLayers(FalloutPackageAnimatio
 {
     internal void Validate()
     {
-        Idle.Validate(); Movement?.Validate();
+        Idle.Validate();
+        Movement?.Validate();
         if (Idle.Snapshot is { Phase.Slot.Index: not 0 } || Movement?.Snapshot is { Phase.Slot.Index: not 1 } || Outgoing is null)
             throw new InvalidDataException("Package base idle has an invalid transition owner.");
         if (!OwnsIdleClock && (Movement is not null || Outgoing.Count != 0 || Idle.EaseIn is not null || Idle.Snapshot is not null))

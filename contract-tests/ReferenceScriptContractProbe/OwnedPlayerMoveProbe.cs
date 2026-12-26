@@ -44,7 +44,8 @@ internal static class OwnedPlayerMoveProbe
         using var cold = new FalloutReferenceWorld(records);
         cold.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!);
         if (cold.PlayerMoves.Pending) throw new InvalidDataException("Cold owner retained startup movement.");
-        var coldQuests = new FalloutQuestState(records); coldQuests.Restore(quests.Capture());
+        var coldQuests = new FalloutQuestState(records);
+        coldQuests.Restore(quests.Capture());
         var coldScripts = new FalloutQuestScripts(records, coldQuests, claimed, new FalloutPlayerInventory(), globals,
             defaultProcessingDelay: defaultDelay, references: cold);
         coldScripts.Restore(JsonSerializer.Deserialize<FalloutQuestScriptsSnapshot>(JsonSerializer.Serialize(scripts.Capture(choice)))!);
@@ -53,11 +54,20 @@ internal static class OwnedPlayerMoveProbe
             throw new InvalidDataException("Cold startup lost its source choice/prefix or retained a transient menu frame.");
         Console.WriteLine(JsonSerializer.Serialize(new
         {
-            schema = "opennv-owned-player-move-audit/v1", source = quest.FormKey, script = script.FormKey,
-            winner = quest.Plugin.Name, setup.ActivePlugins, move, destination,
-            followingStatements = "executed-through-shared-quest-and-reference-owners", startup = bootstrap.State,
-            menuScheduling = "shared-quest-clock-with-owned-default-and-authored-delay", campaignChoice = new { choice.Form, buttons = choice.Buttons.Count },
-            prefixNotRepeated = true, cold = true, recording = false,
+            schema = "opennv-owned-player-move-audit/v1",
+            source = quest.FormKey,
+            script = script.FormKey,
+            winner = quest.Plugin.Name,
+            setup.ActivePlugins,
+            move,
+            destination,
+            followingStatements = "executed-through-shared-quest-and-reference-owners",
+            startup = bootstrap.State,
+            menuScheduling = "shared-quest-clock-with-owned-default-and-authored-delay",
+            campaignChoice = new { choice.Form, buttons = choice.Buttons.Count },
+            prefixNotRepeated = true,
+            cold = true,
+            recording = false,
             boundary = "explicit-owned-MenuMode-fixture; ordinary-campaign-start-travel-and-presentation-unverified"
         }));
     }

@@ -1,0 +1,1497 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/films.film/v1.0",
+ "description": "One film as it is staged in 3D, from the first to the last moment. Nothing in it depends on how OpenNV builds the scene: whoever puts up the nodes and moves them along their tracks sees the film.",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/films.film/v1.0"
+  },
+  "Id": {
+   "type": "string"
+  },
+  "StartedBy": {
+   "description": "What makes the game show the film, in words.",
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "Seconds": {
+   "description": "How long it is. The original\u0027s sound goes on for exactly as long.",
+   "type": "number"
+  },
+  "Samples": {
+   "description": "The seconds that all tracks count by. The Keys of a track are numbers of these samples, and each has a row in Values. Between two keys the value goes evenly from one to the other, unless Steps says that it stays until the next key. Before the first and after the last key it does not change.",
+   "type": "object",
+   "properties": {
+    "File": {
+     "type": "string"
+    },
+    "Offset": {
+     "type": "integer"
+    },
+    "Count": {
+     "type": "integer"
+    },
+    "Type": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "File",
+    "Offset",
+    "Count",
+    "Type"
+   ],
+   "additionalProperties": false
+  },
+  "Cuts": {
+   "description": "The seconds at which something jumps instead of moving: the camera to another place, or what a screen in it shows. Each falls on a sample, with one right before it.",
+   "type": "array",
+   "items": {
+    "type": "number"
+   }
+  },
+  "Original": {
+   "description": "What of the original film goes with the scene. All paths are those inside the player\u0027s own game.",
+   "type": "object",
+   "properties": {
+    "File": {
+     "description": "The film itself, whose sound is heard.",
+     "type": "string"
+    },
+    "Subtitles": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "default": null
+    },
+    "Fades": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "default": null
+    },
+    "Music": {
+     "description": "Heard in place of the film\u0027s sound, which such a film does not have.",
+     "type": [
+      "string",
+      "null"
+     ],
+     "default": null
+    }
+   },
+   "required": [
+    "File"
+   ],
+   "additionalProperties": false
+  },
+  "Bounds": {
+   "description": "How far a track may lie beside what was seen, at every sample.",
+   "type": "object",
+   "properties": {
+    "Metres": {
+     "type": "number"
+    },
+    "Turn": {
+     "description": "For the four numbers of a turn. Half of that is the angle in radians.",
+     "type": "number"
+    },
+    "Share": {
+     "description": "For everything that has no unit: colours, strengths, sizes, shares of a face.",
+     "type": "number"
+    }
+   },
+   "required": [
+    "Metres",
+    "Turn",
+    "Share"
+   ],
+   "additionalProperties": false
+  },
+  "Nodes": {
+   "type": "array",
+   "items": {
+    "description": "Something in the scene. Its place is told within its parent: first it is sized, then turned, then moved.",
+    "type": "object",
+    "properties": {
+     "Name": {
+      "type": "string"
+     },
+     "At": {
+      "type": "object",
+      "properties": {
+       "Keys": {
+        "type": "object",
+        "properties": {
+         "File": {
+          "type": "string"
+         },
+         "Offset": {
+          "type": "integer"
+         },
+         "Count": {
+          "type": "integer"
+         },
+         "Type": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "File",
+         "Offset",
+         "Count",
+         "Type"
+        ],
+        "additionalProperties": false
+       },
+       "Values": {
+        "type": "object",
+        "properties": {
+         "File": {
+          "type": "string"
+         },
+         "Offset": {
+          "type": "integer"
+         },
+         "Count": {
+          "type": "integer"
+         },
+         "Type": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "File",
+         "Offset",
+         "Count",
+         "Type"
+        ],
+        "additionalProperties": false
+       },
+       "Steps": {
+        "type": "boolean",
+        "default": false
+       }
+      },
+      "required": [
+       "Keys",
+       "Values"
+      ],
+      "additionalProperties": false
+     },
+     "Turn": {
+      "type": "object",
+      "properties": {
+       "Keys": {
+        "$ref": "#/properties/Nodes/items/properties/At/properties/Keys"
+       },
+       "Values": {
+        "$ref": "#/properties/Nodes/items/properties/At/properties/Values"
+       },
+       "Steps": {
+        "type": "boolean",
+        "default": false
+       }
+      },
+      "required": [
+       "Keys",
+       "Values"
+      ],
+      "additionalProperties": false
+     },
+     "Size": {
+      "type": "object",
+      "properties": {
+       "Keys": {
+        "$ref": "#/properties/Nodes/items/properties/At/properties/Keys"
+       },
+       "Values": {
+        "$ref": "#/properties/Nodes/items/properties/At/properties/Values"
+       },
+       "Steps": {
+        "type": "boolean",
+        "default": false
+       }
+      },
+      "required": [
+       "Keys",
+       "Values"
+      ],
+      "additionalProperties": false
+     },
+     "Parent": {
+      "description": "The number of another node, or nothing for the scene itself.",
+      "type": [
+       "integer",
+       "null"
+      ],
+      "default": null
+     },
+     "View": {
+      "description": "The number of the view in whose world it stands, for nodes without a parent. The film\u0027s own world has none.",
+      "type": [
+       "integer",
+       "null"
+      ],
+      "default": null
+     },
+     "Bone": {
+      "description": "The bone of the parent\u0027s body that it hangs on.",
+      "type": [
+       "integer",
+       "null"
+      ],
+      "default": null
+     },
+     "Seen": {
+      "description": "1 while it is shown. What hangs on something that is not shown is not shown either.",
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Keys": {
+        "$ref": "#/properties/Nodes/items/properties/At/properties/Keys"
+       },
+       "Values": {
+        "$ref": "#/properties/Nodes/items/properties/At/properties/Values"
+       },
+       "Steps": {
+        "type": "boolean",
+        "default": false
+       }
+      },
+      "required": [
+       "Keys",
+       "Values"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Shape": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "default": null
+     },
+     "Body": {
+      "description": "The bones of a body.",
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Bones": {
+        "type": "array",
+        "items": {
+         "description": "A bone within its parent, or within the body where it has none. Tracks that are not there stay at 0, at no turn and at the size 1.",
+         "type": "object",
+         "properties": {
+          "Name": {
+           "type": "string"
+          },
+          "Parent": {
+           "type": [
+            "integer",
+            "null"
+           ],
+           "default": null
+          },
+          "At": {
+           "type": [
+            "object",
+            "null"
+           ],
+           "properties": {
+            "Keys": {
+             "$ref": "#/properties/Nodes/items/properties/At/properties/Keys"
+            },
+            "Values": {
+             "$ref": "#/properties/Nodes/items/properties/At/properties/Values"
+            },
+            "Steps": {
+             "type": "boolean",
+             "default": false
+            }
+           },
+           "required": [
+            "Keys",
+            "Values"
+           ],
+           "additionalProperties": false,
+           "default": null
+          },
+          "Turn": {
+           "type": [
+            "object",
+            "null"
+           ],
+           "properties": {
+            "Keys": {
+             "$ref": "#/properties/Nodes/items/properties/At/properties/Keys"
+            },
+            "Values": {
+             "$ref": "#/properties/Nodes/items/properties/At/properties/Values"
+            },
+            "Steps": {
+             "type": "boolean",
+             "default": false
+            }
+           },
+           "required": [
+            "Keys",
+            "Values"
+           ],
+           "additionalProperties": false,
+           "default": null
+          },
+          "Size": {
+           "type": [
+            "object",
+            "null"
+           ],
+           "properties": {
+            "Keys": {
+             "$ref": "#/properties/Nodes/items/properties/At/properties/Keys"
+            },
+            "Values": {
+             "$ref": "#/properties/Nodes/items/properties/At/properties/Values"
+            },
+            "Steps": {
+             "type": "boolean",
+             "default": false
+            }
+           },
+           "required": [
+            "Keys",
+            "Values"
+           ],
+           "additionalProperties": false,
+           "default": null
+          }
+         },
+         "required": [
+          "Name"
+         ],
+         "additionalProperties": false
+        }
+       }
+      },
+      "required": [
+       "Bones"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Skin": {
+      "description": "The shape of this node bends with the bones of a body. The Bones of its pieces are rows of this list: a corner goes to body x bone (in the body) x Rests x corner, by the shares that its bones have in it.",
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Body": {
+        "description": "The number of the node with the body.",
+        "type": "integer"
+       },
+       "Bones": {
+        "description": "Numbers of bones.",
+        "type": "array",
+        "items": {
+         "type": "integer"
+        }
+       },
+       "Rests": {
+        "description": "For each of them the place that takes a corner to the bone, as in the scene\u0027s Places.",
+        "type": "object",
+        "properties": {
+         "File": {
+          "type": "string"
+         },
+         "Offset": {
+          "type": "integer"
+         },
+         "Count": {
+          "type": "integer"
+         },
+         "Type": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "File",
+         "Offset",
+         "Count",
+         "Type"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "required": [
+       "Body",
+       "Bones",
+       "Rests"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Face": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "description": "One of the ways a face can be drawn. Weight says how far, and Moves how far each corner goes at a weight of 1.",
+       "type": "object",
+       "properties": {
+        "Name": {
+         "type": "string"
+        },
+        "Weight": {
+         "type": "object",
+         "properties": {
+          "Keys": {
+           "$ref": "#/properties/Nodes/items/properties/At/properties/Keys"
+          },
+          "Values": {
+           "$ref": "#/properties/Nodes/items/properties/At/properties/Values"
+          },
+          "Steps": {
+           "type": "boolean",
+           "default": false
+          }
+         },
+         "required": [
+          "Keys",
+          "Values"
+         ],
+         "additionalProperties": false
+        },
+        "Moves": {
+         "description": "One list for each layer of the node\u0027s shape.",
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "File": {
+            "type": "string"
+           },
+           "Offset": {
+            "type": "integer"
+           },
+           "Count": {
+            "type": "integer"
+           },
+           "Type": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "File",
+           "Offset",
+           "Count",
+           "Type"
+          ],
+          "additionalProperties": false
+         }
+        }
+       },
+       "required": [
+        "Name",
+        "Weight",
+        "Moves"
+       ],
+       "additionalProperties": false
+      },
+      "default": null
+     },
+     "Light": {
+      "description": "A lamp or the sun at the place of its node. The words are those of a map\u0027s lights.",
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Kind": {
+        "type": "string"
+       },
+       "Shadows": {
+        "type": "boolean"
+       },
+       "Colour": {
+        "type": "object",
+        "properties": {
+         "Keys": {
+          "$ref": "#/properties/Nodes/items/properties/At/properties/Keys"
+         },
+         "Values": {
+          "$ref": "#/properties/Nodes/items/properties/At/properties/Values"
+         },
+         "Steps": {
+          "type": "boolean",
+          "default": false
+         }
+        },
+        "required": [
+         "Keys",
+         "Values"
+        ],
+        "additionalProperties": false
+       },
+       "Energy": {
+        "type": "object",
+        "properties": {
+         "Keys": {
+          "$ref": "#/properties/Nodes/items/properties/At/properties/Keys"
+         },
+         "Values": {
+          "$ref": "#/properties/Nodes/items/properties/At/properties/Values"
+         },
+         "Steps": {
+          "type": "boolean",
+          "default": false
+         }
+        },
+        "required": [
+         "Keys",
+         "Values"
+        ],
+        "additionalProperties": false
+       },
+       "Range": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "Keys": {
+          "$ref": "#/properties/Nodes/items/properties/At/properties/Keys"
+         },
+         "Values": {
+          "$ref": "#/properties/Nodes/items/properties/At/properties/Values"
+         },
+         "Steps": {
+          "type": "boolean",
+          "default": false
+         }
+        },
+        "required": [
+         "Keys",
+         "Values"
+        ],
+        "additionalProperties": false,
+        "default": null
+       },
+       "Fade": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "default": null
+       },
+       "Angle": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "default": null
+       }
+      },
+      "required": [
+       "Kind",
+       "Shadows",
+       "Colour",
+       "Energy"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Camera": {
+      "description": "The eye. It looks along the -Z of its node.",
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Angle": {
+        "description": "From the lower to the upper edge of the picture.",
+        "type": "object",
+        "properties": {
+         "Keys": {
+          "$ref": "#/properties/Nodes/items/properties/At/properties/Keys"
+         },
+         "Values": {
+          "$ref": "#/properties/Nodes/items/properties/At/properties/Values"
+         },
+         "Steps": {
+          "type": "boolean",
+          "default": false
+         }
+        },
+        "required": [
+         "Keys",
+         "Values"
+        ],
+        "additionalProperties": false
+       },
+       "Near": {
+        "type": "number"
+       },
+       "Far": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "Angle",
+       "Near",
+       "Far"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Effect": {
+      "description": "Many small things that come and go. Words says how, and Values with which numbers.",
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Words": {
+        "type": "string"
+       },
+       "Values": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "array",
+         "items": {
+          "type": "number"
+         }
+        }
+       },
+       "On": {
+        "description": "1 from when they begin.",
+        "type": "object",
+        "properties": {
+         "Keys": {
+          "$ref": "#/properties/Nodes/items/properties/At/properties/Keys"
+         },
+         "Values": {
+          "$ref": "#/properties/Nodes/items/properties/At/properties/Values"
+         },
+         "Steps": {
+          "type": "boolean",
+          "default": false
+         }
+        },
+        "required": [
+         "Keys",
+         "Values"
+        ],
+        "additionalProperties": false
+       },
+       "Shape": {
+        "description": "What each of them looks like.",
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       }
+      },
+      "required": [
+       "Words",
+       "Values",
+       "On"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Plays": {
+      "description": "Who it is: a person of the game, \u0022player\u0022 for the player\u0027s own character, or our name for an extra.",
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     }
+    },
+    "required": [
+     "Name",
+     "At",
+     "Turn",
+     "Size"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Airs": {
+   "type": "array",
+   "items": {
+    "description": "What fills the space, as named rows of numbers over time.",
+    "type": "object",
+    "properties": {
+     "Values": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "object",
+       "properties": {
+        "Keys": {
+         "$ref": "#/properties/Nodes/items/properties/At/properties/Keys"
+        },
+        "Values": {
+         "$ref": "#/properties/Nodes/items/properties/At/properties/Values"
+        },
+        "Steps": {
+         "type": "boolean",
+         "default": false
+        }
+       },
+       "required": [
+        "Keys",
+        "Values"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "Values"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Surfaces": {
+   "type": "array",
+   "items": {
+    "description": "A surface of the scene that changes while the film goes on. Each named value replaces the one the surface has. For one that is a picture it is the number of the scene\u0027s picture, or -1 for none; yes and no are 1 and 0.",
+    "type": "object",
+    "properties": {
+     "Surface": {
+      "type": "integer"
+     },
+     "Values": {
+      "type": "object",
+      "additionalProperties": {
+       "$ref": "#/properties/Airs/items/properties/Values/additionalProperties"
+      }
+     }
+    },
+    "required": [
+     "Surface",
+     "Values"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Scene": {
+   "description": "Everything that a document shows. Things name a shape and a row of Places. A row of Places holds the ends of the three axes and then the middle, twelve numbers in all. Shapes are lists of layers; layers name pieces and surfaces, surfaces name pictures.",
+   "type": "object",
+   "properties": {
+    "Pictures": {
+     "type": "array",
+     "items": {
+      "description": "One picture. Either Owned is its path inside the player\u0027s New Vegas data, or File is a copy beside the document. With neither it is what a film sees of another world, which the film\u0027s Views tell.",
+      "type": "object",
+      "properties": {
+       "Width": {
+        "type": "integer"
+       },
+       "Height": {
+        "type": "integer"
+       },
+       "Owned": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "File": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Asset": {
+        "description": "Where in runtime/assets the picture comes from, when it is one of ours.",
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       }
+      },
+      "required": [
+       "Width",
+       "Height"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "Surfaces": {
+     "type": "array",
+     "items": {
+      "description": "What a piece is made of. The named values are what any engine can use at once; Values holds everything its kind goes by.",
+      "type": "object",
+      "properties": {
+       "Kind": {
+        "type": "string"
+       },
+       "Sides": {
+        "description": "\u0022front\u0022, \u0022back\u0022 or \u0022both\u0022: which side of a triangle is drawn. Seen from the front its corners run clockwise.",
+        "type": "string"
+       },
+       "Blend": {
+        "description": "\u0022solid\u0022, \u0022cut\u0022 for solid with holes, \u0022mix\u0022 for see-through, \u0022add\u0022 for light that is added to what lies behind, \u0022multiply\u0022.",
+        "type": "string"
+       },
+       "Unlit": {
+        "type": "boolean"
+       },
+       "Values": {
+        "type": "object"
+       },
+       "Name": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Cut": {
+        "description": "How solid a place has to be in its picture for anything to be there.",
+        "type": [
+         "number",
+         "null"
+        ],
+        "default": null
+       },
+       "Colour": {
+        "description": "The number of the picture that gives the colour, as Bumps gives the relief and Glow the light of its own.",
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       },
+       "Bumps": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       },
+       "Glow": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       },
+       "Tint": {
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "number"
+        },
+        "default": null
+       },
+       "Roughness": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "default": null
+       },
+       "Metallic": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "default": null
+       }
+      },
+      "required": [
+       "Kind",
+       "Sides",
+       "Blend",
+       "Unlit",
+       "Values"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "Pieces": {
+     "type": "array",
+     "items": {
+      "description": "Triangles that are all made of one thing. Three numbers of Order are one triangle, clockwise as it is seen from its front. 32767 in Normals and 255 in Tones and Shares stand for one. Bones and Shares hold four for each corner, or eight.",
+      "type": "object",
+      "properties": {
+       "Points": {
+        "type": "object",
+        "properties": {
+         "File": {
+          "type": "string"
+         },
+         "Offset": {
+          "type": "integer"
+         },
+         "Count": {
+          "type": "integer"
+         },
+         "Type": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "File",
+         "Offset",
+         "Count",
+         "Type"
+        ],
+        "additionalProperties": false
+       },
+       "Order": {
+        "type": "object",
+        "properties": {
+         "File": {
+          "type": "string"
+         },
+         "Offset": {
+          "type": "integer"
+         },
+         "Count": {
+          "type": "integer"
+         },
+         "Type": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "File",
+         "Offset",
+         "Count",
+         "Type"
+        ],
+        "additionalProperties": false
+       },
+       "Low": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        }
+       },
+       "High": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        }
+       },
+       "Normals": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "File": {
+          "type": "string"
+         },
+         "Offset": {
+          "type": "integer"
+         },
+         "Count": {
+          "type": "integer"
+         },
+         "Type": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "File",
+         "Offset",
+         "Count",
+         "Type"
+        ],
+        "additionalProperties": false,
+        "default": null
+       },
+       "Uvs": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "File": {
+          "type": "string"
+         },
+         "Offset": {
+          "type": "integer"
+         },
+         "Count": {
+          "type": "integer"
+         },
+         "Type": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "File",
+         "Offset",
+         "Count",
+         "Type"
+        ],
+        "additionalProperties": false,
+        "default": null
+       },
+       "Uvs2": {
+        "description": "What the surface asks for besides: how far the corners of a card of leaves stand off from its middle.",
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "File": {
+          "type": "string"
+         },
+         "Offset": {
+          "type": "integer"
+         },
+         "Count": {
+          "type": "integer"
+         },
+         "Type": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "File",
+         "Offset",
+         "Count",
+         "Type"
+        ],
+        "additionalProperties": false,
+        "default": null
+       },
+       "Tones": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "File": {
+          "type": "string"
+         },
+         "Offset": {
+          "type": "integer"
+         },
+         "Count": {
+          "type": "integer"
+         },
+         "Type": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "File",
+         "Offset",
+         "Count",
+         "Type"
+        ],
+        "additionalProperties": false,
+        "default": null
+       },
+       "Bones": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "File": {
+          "type": "string"
+         },
+         "Offset": {
+          "type": "integer"
+         },
+         "Count": {
+          "type": "integer"
+         },
+         "Type": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "File",
+         "Offset",
+         "Count",
+         "Type"
+        ],
+        "additionalProperties": false,
+        "default": null
+       },
+       "Shares": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "File": {
+          "type": "string"
+         },
+         "Offset": {
+          "type": "integer"
+         },
+         "Count": {
+          "type": "integer"
+         },
+         "Type": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "File",
+         "Offset",
+         "Count",
+         "Type"
+        ],
+        "additionalProperties": false,
+        "default": null
+       }
+      },
+      "required": [
+       "Points",
+       "Order",
+       "Low",
+       "High"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "Shapes": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "description": "A piece and what it is made of. It stands in Count places, which are rows of the scene\u0027s Places from the row Place on, within the shape. Where Tones is given, it is the first of as many rows of the scene\u0027s Tones: four numbers for each place that the surface asks for.",
+       "type": "object",
+       "properties": {
+        "Piece": {
+         "type": "integer"
+        },
+        "Place": {
+         "type": "integer"
+        },
+        "Surface": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "default": null
+        },
+        "Count": {
+         "type": "integer",
+         "default": 1
+        },
+        "Tones": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "default": null
+        }
+       },
+       "required": [
+        "Piece",
+        "Place"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "Places": {
+     "type": "object",
+     "properties": {
+      "File": {
+       "type": "string"
+      },
+      "Offset": {
+       "type": "integer"
+      },
+      "Count": {
+       "type": "integer"
+      },
+      "Type": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "File",
+      "Offset",
+      "Count",
+      "Type"
+     ],
+     "additionalProperties": false
+    },
+    "Tones": {
+     "type": "object",
+     "properties": {
+      "File": {
+       "type": "string"
+      },
+      "Offset": {
+       "type": "integer"
+      },
+      "Count": {
+       "type": "integer"
+      },
+      "Type": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "File",
+      "Offset",
+      "Count",
+      "Type"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "Pictures",
+    "Surfaces",
+    "Pieces",
+    "Shapes",
+    "Places",
+    "Tones"
+   ],
+   "additionalProperties": false
+  },
+  "Air": {
+   "description": "Which of the Airs there is.",
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "Keys": {
+     "$ref": "#/properties/Nodes/items/properties/At/properties/Keys"
+    },
+    "Values": {
+     "$ref": "#/properties/Nodes/items/properties/At/properties/Values"
+    },
+    "Steps": {
+     "type": "boolean",
+     "default": false
+    }
+   },
+   "required": [
+    "Keys",
+    "Values"
+   ],
+   "additionalProperties": false,
+   "default": null
+  },
+  "Shade": {
+   "description": "Red, green and blue that lie over the finished picture, and how solid they are.",
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "Keys": {
+     "$ref": "#/properties/Nodes/items/properties/At/properties/Keys"
+    },
+    "Values": {
+     "$ref": "#/properties/Nodes/items/properties/At/properties/Values"
+    },
+    "Steps": {
+     "type": "boolean",
+     "default": false
+    }
+   },
+   "required": [
+    "Keys",
+    "Values"
+   ],
+   "additionalProperties": false,
+   "default": null
+  },
+  "Melt": {
+   "description": "How solid the last picture before the cut still lies over the new one.",
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "Keys": {
+     "$ref": "#/properties/Nodes/items/properties/At/properties/Keys"
+    },
+    "Values": {
+     "$ref": "#/properties/Nodes/items/properties/At/properties/Values"
+    },
+    "Steps": {
+     "type": "boolean",
+     "default": false
+    }
+   },
+   "required": [
+    "Keys",
+    "Values"
+   ],
+   "additionalProperties": false,
+   "default": null
+  },
+  "Views": {
+   "type": [
+    "array",
+    "null"
+   ],
+   "items": {
+    "description": "Another world, with nodes, light and air of its own, that the camera in it takes a picture of.",
+    "type": "object",
+    "properties": {
+     "Picture": {
+      "description": "The number of the scene\u0027s picture that shows it, as it is at that moment. Surfaces may use it like any other.",
+      "type": "integer"
+     },
+     "Air": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Keys": {
+        "$ref": "#/properties/Nodes/items/properties/At/properties/Keys"
+       },
+       "Values": {
+        "$ref": "#/properties/Nodes/items/properties/At/properties/Values"
+       },
+       "Steps": {
+        "type": "boolean",
+        "default": false
+       }
+      },
+      "required": [
+       "Keys",
+       "Values"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Over": {
+      "description": "How solid it lies over the whole picture of the film.",
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Keys": {
+        "$ref": "#/properties/Nodes/items/properties/At/properties/Keys"
+       },
+       "Values": {
+        "$ref": "#/properties/Nodes/items/properties/At/properties/Values"
+       },
+       "Steps": {
+        "type": "boolean",
+        "default": false
+       }
+      },
+      "required": [
+       "Keys",
+       "Values"
+      ],
+      "additionalProperties": false,
+      "default": null
+     }
+    },
+    "required": [
+     "Picture"
+    ],
+    "additionalProperties": false
+   },
+   "default": null
+  },
+  "Land": {
+   "description": "The film is played on the open land that world/land holds.",
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "At": {
+     "description": "Where the point 0, 0 of the land lies in the scene.",
+     "type": "object",
+     "properties": {
+      "Keys": {
+       "$ref": "#/properties/Nodes/items/properties/At/properties/Keys"
+      },
+      "Values": {
+       "$ref": "#/properties/Nodes/items/properties/At/properties/Values"
+      },
+      "Steps": {
+       "type": "boolean",
+       "default": false
+      }
+     },
+     "required": [
+      "Keys",
+      "Values"
+     ],
+     "additionalProperties": false
+    },
+    "Seen": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "properties": {
+      "Keys": {
+       "$ref": "#/properties/Nodes/items/properties/At/properties/Keys"
+      },
+      "Values": {
+       "$ref": "#/properties/Nodes/items/properties/At/properties/Values"
+      },
+      "Steps": {
+       "type": "boolean",
+       "default": false
+      }
+     },
+     "required": [
+      "Keys",
+      "Values"
+     ],
+     "additionalProperties": false,
+     "default": null
+    }
+   },
+   "required": [
+    "At"
+   ],
+   "additionalProperties": false,
+   "default": null
+  }
+ },
+ "required": [
+  "Schema",
+  "Id",
+  "StartedBy",
+  "Seconds",
+  "Samples",
+  "Cuts",
+  "Original",
+  "Bounds",
+  "Nodes",
+  "Airs",
+  "Surfaces",
+  "Scene"
+ ],
+ "additionalProperties": false
+}

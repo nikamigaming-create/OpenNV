@@ -12,12 +12,17 @@ internal sealed partial class FalloutReferenceWorld
 
     internal void BindPlayerAppearance(Func<FalloutActorAppearanceState> read) => _playerAppearance = read;
 
+    private readonly Dictionary<FalloutFormKey, (FalloutPluginRecord Source, FalloutActorTemplateSelection? Selection, FalloutPluginRecord Traits)> _appearanceSources = [];
+
     private (FalloutPluginRecord Base, FalloutPluginRecord Traits) NpcAppearanceSource(FalloutFormKey reference)
     {
         var source = records.GetEffective(ActorBase(reference));
         if (source.Signature != "NPC_") throw new InvalidDataException("Race changes require an NPC actor.");
         var selection = reference == records.RuntimeFormKey(0x14) ? null : Actor(reference).Templates;
-        return (source, FalloutActorTemplateOwner.Resolve(records, source, 1, selection));
+        if (_appearanceSources.TryGetValue(reference, out var known) && known.Source == source && Equals(known.Selection, selection)) return (source, known.Traits);
+        var traits = FalloutActorTemplateOwner.Resolve(records, source, 1, selection);
+        _appearanceSources[reference] = (source, selection, traits);
+        return (source, traits);
     }
 
     internal FalloutActorAppearanceState? ActorAppearanceOverride(FalloutFormKey reference)
@@ -53,8 +58,10 @@ internal sealed partial class FalloutReferenceWorld
     {
         _ = NpcAppearanceSource(target);
         _ = NpcAppearanceSource(source);
-        var before = ActorRace(target); var from = ActorRace(source);
-        _ = RequireRace(before); _ = RequireRace(from);
+        var before = ActorRace(target);
+        var from = ActorRace(source);
+        _ = RequireRace(before);
+        _ = RequireRace(from);
         if (before == from) return false;
         var (_, age) = YoungestRace(before);
         var (race, _) = YoungestRace(from);
@@ -73,12 +80,14 @@ internal sealed partial class FalloutReferenceWorld
 
     private (FalloutFormKey Race, int Age) YoungestRace(FalloutFormKey race)
     {
-        var visited = new HashSet<FalloutFormKey>(); var age = 0;
+        var visited = new HashSet<FalloutFormKey>();
+        var age = 0;
         while (true)
         {
             if (!visited.Add(race)) throw new InvalidDataException("Race younger-family links contain a cycle.");
             if (RaceLink(RequireRace(race), "YNAM") is not { } younger) return (race, age);
-            race = younger; age++;
+            race = younger;
+            age++;
         }
     }
 

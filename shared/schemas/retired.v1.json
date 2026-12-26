@@ -1,0 +1,34 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/retired/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/retired/v1.0"
+  },
+  "Identities": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Identity": {
+      "type": "string"
+     },
+     "Reason": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "Identity",
+     "Reason"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "Identities"
+ ],
+ "additionalProperties": false
+}

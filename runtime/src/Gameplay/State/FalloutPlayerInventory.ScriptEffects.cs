@@ -26,10 +26,8 @@ internal sealed partial class FalloutPlayerInventory
         var previous = (selected.Extra.Condition ?? 1) * source.ConditionHealth;
         var delta = desired - previous;
         if (!float.IsFinite(delta)) throw new InvalidDataException("Weapon condition delta is not finite.");
-        if (delta < 0)
-            throw new NotSupportedException("Decreasing weapon percentage requires its actor weapon-damage publication owner.");
         if (delta == 0) return;
-        var health = Math.Min(desired, source.ConditionHealth - 1);
+        var health = Math.Clamp(desired, 0, delta < 0 ? source.ConditionHealth : source.ConditionHealth - 1);
         if (health < 0 || health > source.ConditionHealth)
             throw new InvalidDataException("Weapon percentage repair exceeds its native health storage.");
         var condition = health / source.ConditionHealth;

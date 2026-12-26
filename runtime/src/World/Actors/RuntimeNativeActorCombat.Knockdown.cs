@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Content.Definitions;
@@ -28,12 +28,20 @@ internal sealed partial class RuntimeNativeActorCombat
             FalloutExplosionKnockdown.ShouldFall(_records, explosion, hit.HealthDamage, hit.HealthBefore,
                 _world.Health(_state.Reference).Base, agility, _state.HitReactionRandom.NextUnitFloat))
         {
-            PrepareRecovery();
-            PrepareDeath(); _state.KnockedDown = true; BeginKnockdown();
+            FallDown();
             GD.Print($"OPENNV_ACTOR_KNOCKDOWN reference={_state.Reference} explosion={explosion.Form}");
         }
         if (push && _ragdoll is { Active: true })
             _ragdoll.ApplyBlast(center, explosion.Force * _skeleton.UnitsToMetres);
+    }
+
+    private void FallDown()
+    {
+        if (Dead || _state.Unconscious || _state.KnockedDown || !FalloutActorKnockdownSource.Allows(_records, _state.Base, _state.Templates)) return;
+        PrepareRecovery();
+        PrepareDeath();
+        _state.KnockedDown = true;
+        BeginKnockdown();
     }
 
     private void PrepareRecovery()
@@ -66,6 +74,9 @@ internal sealed partial class RuntimeNativeActorCombat
         if (_state.EssentialKnockout is not { } state) return false;
         try
         {
+            // Whoever is knocked out is out of the fight from that moment.
+            _state.EndInvestigation();
+            if (_state.Engagement is not null || _state.AggroWarning is not null) StopCombat();
             if (!_state.KnockedDown || _state.HitReaction is not null && !state.RecoveryRequested)
             {
                 PrepareRecovery();
@@ -81,15 +92,21 @@ internal sealed partial class RuntimeNativeActorCombat
             }
             return false;
         }
-        catch (Exception error) { ReportHitReactionError(error); return true; }
+        catch (Exception error)
+        {
+            ReportHitReactionError(error);
+            return true;
+        }
     }
 
     private void BeginKnockdown()
     {
         RetireDisplacedPursuit();
-        _state.HitReaction = null; _hitReactionClip = null;
+        _state.HitReaction = null;
+        _hitReactionClip = null;
         if (_state.Engagement is { } engagement) _state.Engagement = engagement.Transition("pursue");
-        StopPackageMotion(); Activity.SetMovement(false, false);
+        StopPackageMotion();
+        Activity.SetMovement(false, false);
         foreach (var collider in _actor.FindChildren("*", "CollisionObject3D", true, false).OfType<CollisionObject3D>()
             .Prepend((CollisionObject3D)_actor))
         {
@@ -118,13 +135,13 @@ internal sealed partial class RuntimeNativeActorCombat
                 clip = new(source.AnimationPath, _content, _skeleton, _enemyObject, false);
                 if (clip.Animation.Sequence.CycleType != 2) throw new NotSupportedException("Knockdown recovery must have a finite source KF.");
             }
-            var excluded = new Godot.Collections.Array<Rid>();
-            foreach (var rid in CollisionRids) excluded.Add(rid);
-            using var ray = PhysicsRayQueryParameters3D.Create(torso.Origin + Vector3.Up * .05f,
-                torso.Origin + Vector3.Down * (256 * _skeleton.UnitsToMetres), _mask, excluded);
+            using var ray = NativeRays.Between(torso.Origin + Vector3.Up * .05f,
+                torso.Origin + Vector3.Down * (256 * _skeleton.UnitsToMetres), _mask, CollisionRids);
             using var floor = _actor.GetWorld3D().DirectSpaceState.IntersectRay(ray);
             if (!floor.TryGetValue("position", out var position)) return true;
-            _ragdoll.EndLivingSimulation(); _ragdoll.Free(); _ragdoll = null;
+            _ragdoll.EndLivingSimulation();
+            _ragdoll.Free();
+            _ragdoll = null;
             _actor.GlobalPosition = position.AsVector3();
             foreach (var (collider, filter) in _knockdownFilters)
                 if (IsInstanceValid(collider)) GamebryoReferenceEnableRuntime.SetCollisionFilter(collider, filter.Layer, filter.Mask);
@@ -146,8 +163,9 @@ internal sealed partial class RuntimeNativeActorCombat
             _hitReactionClip = clip;
             if (_state.EssentialKnockout is { } essential)
                 _state.EssentialKnockout = essential with { Unconscious = false };
-            var p = _actor.GlobalPosition; var q = _actor.GlobalBasis.Orthonormalized().GetRotationQuaternion();
-            _state.HitReaction = new(selected.FormKey, Convert.ToHexString(SHA256.HashData(selected.ReadData())), 0,
+            var p = _actor.GlobalPosition;
+            var q = _actor.GlobalBasis.Orthonormalized().GetRotationQuaternion();
+            _state.HitReaction = new(selected.FormKey, selected.ReadDataHash(), 0,
                 new(clip.Path, clip.Hash, 0, true), [p.X, p.Y, p.Z], [q.X, q.Y, q.Z, q.W]);
             if (_state.FatigueKnockout is not null)
                 _state.FatigueKnockout = new(FalloutFatigueKnockoutPhase.GettingUp);

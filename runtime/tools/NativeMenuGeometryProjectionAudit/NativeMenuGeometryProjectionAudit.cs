@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Presentation.Ui;
 
@@ -14,7 +15,11 @@ public partial class NativeMenuGeometryProjectionAudit : Node
             await Exercise();
             GD.Print("OPENNV_NATIVE_MENU_GEOMETRY_PROJECTION_PASS actualCamera=true actualTexture=true offscreenRefused=true boundOnlyRefused=true partialClip=true nearFar=true reflectedCull=true displayedTransform=true callerCanvas=true parentClip=true selectedDepth=true sourceUnchanged=true detachedRefused=true recording=false pixels=unverified ownedMenuFraming=unverified");
         }
-        catch (Exception error) { exit = 1; GD.PushError(error.ToString()); }
+        catch (Exception error)
+        {
+            exit = 1;
+            GD.PushError(error.ToString());
+        }
         GetTree().Quit(exit);
     }
 
@@ -39,7 +44,11 @@ public partial class NativeMenuGeometryProjectionAudit : Node
         ViewportTexture? texture = null;
         try
         {
-            AddChild(canvas); canvas.AddChild(panel); panel.AddChild(owner); owner.AddChild(view); view.AddChild(camera);
+            AddChild(canvas);
+            canvas.AddChild(panel);
+            panel.AddChild(owner);
+            owner.AddChild(view);
+            view.AddChild(camera);
             texture = view.GetTexture();
             var pixels = new TextureRect
             {
@@ -61,7 +70,8 @@ public partial class NativeMenuGeometryProjectionAudit : Node
                 bool indexed = true, float? firstDepth = null)
             {
                 Vector3[] vertices = [camera.ProjectPosition(a, firstDepth ?? depth), camera.ProjectPosition(b, depth), camera.ProjectPosition(c, depth)];
-                var mesh = new ArrayMesh(); resources.Add(mesh);
+                var mesh = new ArrayMesh();
+                resources.Add(mesh);
                 using var arrays = new Godot.Collections.Array();
                 if (arrays.Resize((int)Mesh.ArrayType.Max) != Error.Ok) throw new InvalidOperationException("Authored triangle arrays could not be allocated.");
                 using var vertexValue = Variant.From(vertices);
@@ -71,10 +81,11 @@ public partial class NativeMenuGeometryProjectionAudit : Node
                     using var indexValue = Variant.From(new[] { 0, 1, 2 });
                     arrays[(int)Mesh.ArrayType.Index] = indexValue;
                 }
-                mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+                mesh.AddTriangles(arrays);
                 mesh.SurfaceSetMaterial(0, material);
                 var instance = new MeshInstance3D { Name = name, Mesh = mesh };
-                view.AddChild(instance); return instance;
+                view.AddChild(instance);
+                return instance;
             }
             static KeyValuePair<string, MeshInstance3D>[] Select(params MeshInstance3D[] targets) =>
                 targets.Select(target => new KeyValuePair<string, MeshInstance3D>(target.Name.ToString(), target)).ToArray();
@@ -160,7 +171,10 @@ public partial class NativeMenuGeometryProjectionAudit : Node
             !GodotObject.IsInstanceValid(view) && !GodotObject.IsInstanceValid(camera), "Owned projection fixture nodes were not retired.");
     }
 
-    private static void Check(bool value, string failure) { if (!value) throw new InvalidOperationException(failure); }
+    private static void Check(bool value, string failure)
+    {
+        if (!value) throw new InvalidOperationException(failure);
+    }
     private static void Reject<T>(Action operation) where T : Exception
     {
         try { operation(); } catch (Exception error) when (error is T) { return; }

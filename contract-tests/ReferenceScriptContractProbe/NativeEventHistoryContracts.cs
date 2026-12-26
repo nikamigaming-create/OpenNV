@@ -28,12 +28,14 @@ internal static class NativeEventHistoryContracts
         Require(events.PartialLanes.Count() == 2 && events.CanCapture,
             "Completed partial audio erased its divergence or remained an unfinished voice.");
         var faults = state.HitReactionFaults;
-        var attempt = faults.BeginAttempt(); var random = state.HitReactionRandom.State;
+        var attempt = faults.BeginAttempt();
+        var random = state.HitReactionRandom.State;
         var binding = FalloutHitReactionFaults.Source(records.GetEffective(idle));
         faults.Record(new(attempt, 0, 0, binding, 0, 143, "Synthetic current procedure is unbound.",
             random, random, [binding], []), records);
         var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
-        using var cold = new FalloutReferenceWorld(records); cold.Restore(saved);
+        using var cold = new FalloutReferenceWorld(records);
+        cold.Restore(saved);
         Require(JsonSerializer.Serialize(cold.Capture()) == JsonSerializer.Serialize(saved) &&
             cold.Get(caller).CurrentHitReactionError == "Synthetic current procedure is unbound." &&
             cold.Get(caller).SoundRandom.State == state.SoundRandom.State && cold.Get(caller).HitReactionRandom.State == random,
@@ -64,12 +66,14 @@ internal static class NativeEventHistoryContracts
         Require(JsonSerializer.Serialize(cold.Capture()) == before, "Invalid failed read partially replaced source history.");
         var cancelled = new FalloutAnimationSoundEvents(caller);
         var cancelGeneration = cancelled.Begin(records, selected, "Sound: FixturePartial", true, [source.LogicalPath]);
-        cancelled.BindMedia(cancelGeneration, new string('a', 64)); cancelled.Cancel(cancelGeneration, "Emitter retired.");
+        cancelled.BindMedia(cancelGeneration, new string('a', 64));
+        cancelled.Cancel(cancelGeneration, "Emitter retired.");
         Reject(() => cancelled.Capture());
         Reject(() => cancelled.Complete(cancelGeneration, FalloutAnimationSoundEnd.NativeFinished));
         var stoppedVoice = new FalloutAnimationSoundEvents(caller);
         var stopGeneration = stoppedVoice.Begin(records, selected, "Sound: FixturePartial", true, [source.LogicalPath]);
-        stoppedVoice.BindMedia(stopGeneration, new string('a', 64)); stoppedVoice.Complete(stopGeneration, FalloutAnimationSoundEnd.SourceStopped);
+        stoppedVoice.BindMedia(stopGeneration, new string('a', 64));
+        stoppedVoice.Complete(stopGeneration, FalloutAnimationSoundEnd.SourceStopped);
         Require(stoppedVoice.Capture().Events[0].End == FalloutAnimationSoundEnd.SourceStopped, "Authored stop lost its distinct source receipt.");
         var boundedHistory = new FalloutAnimationSoundEvents(caller);
         var oldestFault = boundedHistory.Begin(records, selected, "Sound: oldest-fault", true, [source.LogicalPath]);
@@ -80,7 +84,8 @@ internal static class NativeEventHistoryContracts
             boundedHistory.BindMedia(completed, new string('a', 64));
             boundedHistory.Complete(completed, FalloutAnimationSoundEnd.NativeFinished);
         }
-        var fullHistory = boundedHistory.Capture(); var fullHistoryJson = JsonSerializer.Serialize(fullHistory);
+        var fullHistory = boundedHistory.Capture();
+        var fullHistoryJson = JsonSerializer.Serialize(fullHistory);
         var diagnosticTail = boundedHistory.RecentDiagnosticEvents;
         Require(diagnosticTail.Count == FalloutAnimationSoundEvents.DiagnosticEventLimit &&
             diagnosticTail[0].Generation == 7 && diagnosticTail[^1].Generation == boundedHistory.EventCount &&
@@ -88,11 +93,14 @@ internal static class NativeEventHistoryContracts
             fullHistory.Events[0].End == FalloutAnimationSoundEnd.Faulted && fullHistory.Faults!.Count == 1 &&
             fullHistoryJson == JsonSerializer.Serialize(boundedHistory.Capture()),
             "Bounded diagnostic tail erased/reordered authoritative history, old faults or source random receipts.");
-        var coldHistory = new FalloutAnimationSoundEvents(caller); coldHistory.Restore(fullHistory, records);
+        var coldHistory = new FalloutAnimationSoundEvents(caller);
+        coldHistory.Restore(fullHistory, records);
         Require(JsonSerializer.Serialize(coldHistory.Capture()) == fullHistoryJson &&
             coldHistory.RecentDiagnosticEvents.Select(entry => entry.Generation).SequenceEqual(diagnosticTail.Select(entry => entry.Generation)),
             "Diagnostic history tail changed cold authoritative continuation or its observed recent generations.");
-        var failed = new FalloutAnimationSoundEvents(caller); failed.Fail(null, "Missing source emitter."); Reject(() => failed.Capture());
+        var failed = new FalloutAnimationSoundEvents(caller);
+        failed.Fail(null, "Missing source emitter.");
+        Reject(() => failed.Capture());
         var ownedPcm = new FalloutAnimationSoundEvents(caller);
         var pcmGeneration = ownedPcm.Begin(records, selected, "Sound: FixturePartial", true, [source.LogicalPath]);
         ownedPcm.BindMedia(pcmGeneration, new string('a', 64));
@@ -100,16 +108,23 @@ internal static class NativeEventHistoryContracts
         var playback = new FalloutAnimationSoundPlaybackSnapshot(samples, "OriginalEmitter", true);
         ownedPcm.BindPlayback(pcmGeneration, () => playback);
         var activePcm = JsonSerializer.Deserialize<FalloutAnimationSoundEventsSnapshot>(JsonSerializer.Serialize(ownedPcm.Capture()))!;
-        var coldPcm = new FalloutAnimationSoundEvents(caller); coldPcm.Restore(activePcm, records);
+        var coldPcm = new FalloutAnimationSoundEvents(caller);
+        coldPcm.Restore(activePcm, records);
         Require(!coldPcm.CanCapture && coldPcm.PendingNativeCompletion.Count() == 1,
             "Saved PCM data was mistaken for a rebuilt native playback owner.");
         coldPcm.BindPlayback(pcmGeneration, () => playback);
         Require(JsonSerializer.Serialize(coldPcm.Capture()) == JsonSerializer.Serialize(activePcm),
             "Cold PCM ownership changed its fractional source clock or selected history.");
-        Reject(() => (activePcm with { Events = [activePcm.Events[0] with
-            { Playback = playback with { EmitterPath = "../DifferentEmitter" } }] }).Validate());
-        Reject(() => (activePcm with { Events = [activePcm.Events[0] with
-            { Playback = playback with { Samples = samples with { Position = double.NaN } } }] }).Validate());
+        Reject(() => (activePcm with
+        {
+            Events = [activePcm.Events[0] with
+            { Playback = playback with { EmitterPath = "../DifferentEmitter" } }]
+        }).Validate());
+        Reject(() => (activePcm with
+        {
+            Events = [activePcm.Events[0] with
+            { Playback = playback with { Samples = samples with { Position = double.NaN } } }]
+        }).Validate());
         Require(ownedPcm.ActiveEvents.Single().Generation == pcmGeneration && ownedPcm.HasPlaybackBinding(pcmGeneration),
             "Live ledger index lost its actual active playback generation.");
         ownedPcm.Complete(pcmGeneration, FalloutAnimationSoundEnd.NativeFinished);
@@ -121,15 +136,21 @@ internal static class NativeEventHistoryContracts
             boundedHistory.OwnedLanes.All(boundedHistory.OwnsLane) && !boundedHistory.OwnsLane("unowned-lane") &&
             !boundedHistory.ActiveEvents.Any() && boundedHistory.CanCapture && !boundedHistory.CanAwaitNativeCompletion,
             "Derived live/lane indexes changed full-history ownership or its original lane order.");
-        var orderedLive = new FalloutAnimationSoundEvents(caller); var observedOrder = new List<long>();
+        var orderedLive = new FalloutAnimationSoundEvents(caller);
+        var observedOrder = new List<long>();
         long StartIndexedVoice()
         {
             var id = orderedLive.Begin(records, selected, "Sound: ordered-live", true, [source.LogicalPath]);
             orderedLive.BindMedia(id, new string('a', 64));
-            orderedLive.BindPlayback(id, () => { observedOrder.Add(id); return playback; });
+            orderedLive.BindPlayback(id, () =>
+            {
+                observedOrder.Add(id);
+                return playback;
+            });
             return id;
         }
-        var firstIndexed = StartIndexedVoice(); var secondIndexed = StartIndexedVoice();
+        var firstIndexed = StartIndexedVoice();
+        var secondIndexed = StartIndexedVoice();
         orderedLive.Complete(firstIndexed, FalloutAnimationSoundEnd.NativeFinished);
         var thirdIndexed = StartIndexedVoice();
         Require(orderedLive.CanCapture && observedOrder.SequenceEqual([secondIndexed, thirdIndexed]) &&
@@ -146,7 +167,8 @@ internal static class NativeEventHistoryContracts
         var faultGeneration = sourceFault.Begin(records, selected, "Sound: FixturePartial", true, [source.LogicalPath]);
         sourceFault.Fail(faultGeneration, "Original decoder failed.", "Sound: FixturePartial");
         var failedSnapshot = sourceFault.Capture();
-        var coldFault = new FalloutAnimationSoundEvents(caller); coldFault.Restore(failedSnapshot, records);
+        var coldFault = new FalloutAnimationSoundEvents(caller);
+        coldFault.Restore(failedSnapshot, records);
         Require(coldFault.CanCapture && coldFault.OwnedLanes.Contains("Sound: FixturePartial:Original decoder failed.") &&
             JsonSerializer.Serialize(coldFault.Capture()) == JsonSerializer.Serialize(failedSnapshot),
             "A consumed source failure was erased or replayed while restoring.");
@@ -163,5 +185,8 @@ internal static class NativeEventHistoryContracts
         catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }
         throw new InvalidDataException("Unowned or malformed native history was admitted.");
     }
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
 }

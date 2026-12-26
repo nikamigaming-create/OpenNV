@@ -1,0 +1,13 @@
+{
+  "Schema": "opennv-classic-town-walls/v1",
+  "Walls": [
+    { "Pattern": "^(jas1|jbs1|jbs3|jad|jdd100[45]|cni(1000|200[01247]|201[2-8]|202[34]))", "Build": "sheet", "Height": 2.75, "Framed": true },
+    { "Pattern": "^jaw", "Build": "sheet", "Height": 2.75, "Framed": true, "Grille": true },
+    { "Pattern": "^(jcs1|jds1|jcd|jdd|cni|cnx|corn|corx)", "Build": "sheet", "Height": 2.75 },
+    { "Pattern": "^(jcs2|jds2|jbs2)", "Build": "boards", "Height": 2.75, "Tint": [1.0, 0.82, 0.7] },
+    { "Pattern": "^(jas2|jcs3|jds3|jcw)", "Build": "panels", "Height": 2.75 },
+    { "Pattern": "^ware", "Build": "sheet", "Height": 3.0, "Tint": [0.72, 0.62, 0.6] },
+    { "Pattern": "^minedor", "Build": "sheet", "Height": 2.75, "Tint": [0.95, 0.8, 0.7] },
+    { "Pattern": "^tfenc", "Build": "sheet" }
+  ]
+}

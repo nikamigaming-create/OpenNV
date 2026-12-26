@@ -14,6 +14,7 @@ internal partial class RuntimeNativePlayer
     {
         if (_automaticReloadAfterDischarge is not { } request) return;
         _automaticReloadAfterDischarge = null;
+        if (GunActive) return;
         try
         {
             if (_weaponActionError is not null || _firePreparationError is not null)
@@ -30,7 +31,9 @@ internal partial class RuntimeNativePlayer
                 var insertion = PrepareIncrementalReload(weapon);
                 CancelWeaponAction();
                 PublishIncrementalReloadClip(insertion, weapon, opening: true);
-                _incrementalReload = insertion; _weaponActionShotsAtStart = _shotsFired; _aiming = false;
+                _incrementalReload = insertion;
+                _weaponActionShotsAtStart = _shotsFired;
+                _aiming = false;
                 GD.Print($"OPENNV_WEAPON_AUTO_RELOAD weapon={weapon.Form} group={weapon.ReloadGroup} incremental=true");
                 return;
             }
@@ -42,11 +45,19 @@ internal partial class RuntimeNativePlayer
             // publication. The committed discharge is never rolled back.
             _weaponHandling.CompleteReload(weapon);
             CancelWeaponAction();
-            _weaponAction = group; _weaponActionClip = clip; _weaponActionKeys = timeline;
-            _weaponActionSeconds = 0; _weaponActionHitCount = 0; _weaponActionVariant = null;
-            _weaponActionShotsAtStart = _shotsFired; _weaponActionReloadMaterialized = true;
-            _weaponActionStartPending = true; _weaponActionLooping = false; _aiming = false;
-            _firstPerson.SetAction(group, 0); _thirdPerson?.SetAction(group, 0);
+            _weaponAction = group;
+            _weaponActionClip = clip;
+            _weaponActionKeys = timeline;
+            _weaponActionSeconds = 0;
+            _weaponActionHitCount = 0;
+            _weaponActionVariant = null;
+            _weaponActionShotsAtStart = _shotsFired;
+            _weaponActionReloadMaterialized = true;
+            _weaponActionStartPending = true;
+            _weaponActionLooping = false;
+            _aiming = false;
+            _firstPerson.SetAction(group, 0);
+            _thirdPerson?.SetAction(group, 0);
             GD.Print($"OPENNV_WEAPON_AUTO_RELOAD weapon={weapon.Form} group={group}");
         }
         catch (Exception error)

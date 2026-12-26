@@ -10,8 +10,10 @@ internal static partial class QuestStateQueryContracts
             {
                 var body = "set prefix to prefix + 1\n" + receiver + "AddNote CollectedNote\nset result to GetHasNote CollectedNote\nset suffix to suffix + 1";
                 using var live = new Fixture(body, shared, allowNoteEffects: true);
-                live.Tick(); live.Expect(1, 1);
-                live.Tick(); live.Expect(1, 2);
+                live.Tick();
+                live.Expect(1, 1);
+                live.Tick();
+                live.Expect(1, 2);
                 Require(live.World.PlayerNotes.Notes.Count == 1 && live.Inventory.Items.Count == 0 &&
                     live.Inventory.Notifications.Capture().Pending.Count == 1, "Receiver redirected acquisition or replayed duplicate feedback.");
                 using var cold = new Fixture(body, shared, initialize: false, allowNoteEffects: true);
@@ -19,13 +21,14 @@ internal static partial class QuestStateQueryContracts
                 cold.Quests.Restore(RoundTrip(live.Quests.Capture().ToArray()));
                 cold.Scripts.Restore(RoundTrip(live.Scripts.Capture()));
                 var notice = JsonSerializer.Serialize(cold.Inventory.Notifications.Capture());
-                cold.Tick(); cold.Expect(1, 3);
+                cold.Tick();
+                cold.Expect(1, 3);
                 Require(cold.World.PlayerNotes.Notes.Count == 1 && JsonSerializer.Serialize(cold.Inventory.Notifications.Capture()) == notice,
                     "Cold duplicate acquisition changed membership or emitted feedback.");
             }
             foreach (var request in new[] { "MissingReceiver.AddNote CollectedNote", "BadGlobal.AddNote CollectedNote",
                 "CollectedNote.AddNote CollectedNote", "player.AddNote BadGlobal", "player.AddNote MissingNote", "player.extra.AddNote CollectedNote",
-                "player.AddNote", "player.AddNote CollectedNote CollectedNote" })
+                "player.AddNote" })
                 Failed(request, bindPlayer: true, bindNote: true);
             Failed("player.AddNote CollectedNote", bindPlayer: false, bindNote: true);
             Failed("player.AddNote CollectedNote", bindPlayer: true, bindNote: false);

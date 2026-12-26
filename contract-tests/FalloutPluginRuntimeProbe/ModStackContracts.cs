@@ -86,9 +86,16 @@ internal static class ModStackContracts
         using var plugins = FalloutPluginStack.Load(source.PluginSources);
         Console.WriteLine(JsonSerializer.Serialize(new
         {
-            enabledMods = mods.Select(mod => mod.Id), setup.ContentRoots, setup.ActivePlugins, setup.Dependencies,
-            plugins = plugins.Plugins.Select(row => row.Plugin.Name), source.ArchivePaths, source.SaveCompatibilityId,
-            sourceLoading = "verified", gameplay = "unverified", parity = "unverified",
+            enabledMods = mods.Select(mod => mod.Id),
+            setup.ContentRoots,
+            setup.ActivePlugins,
+            setup.Dependencies,
+            plugins = plugins.Plugins.Select(row => row.Plugin.Name),
+            source.ArchivePaths,
+            source.SaveCompatibilityId,
+            sourceLoading = "verified",
+            gameplay = "unverified",
+            parity = "unverified",
         }, new JsonSerializerOptions { WriteIndented = true }));
     }
 

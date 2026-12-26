@@ -42,7 +42,8 @@ internal partial class RuntimeNativeNpc
             _blink?.Capture(), CapturePackageIdleState(),
             _dialogueTargetDestination is { } target ? [target.Authored.X, target.Authored.Y, target.Authored.Z] : null,
             _dialogueTargetDestination is { } floor ? [floor.Floor.X, floor.Floor.Y, floor.Floor.Z] : null);
-        saved.Validate(); return saved;
+        saved.Validate();
+        return saved;
     }
 
     private void RestoreDialogueContinuation(FalloutActorDialogueContinuation saved)
@@ -50,14 +51,18 @@ internal partial class RuntimeNativeNpc
         saved.Validate(_aiStack!, _aiReferenceState!);
         _aiPackage = _aiStack!.GetEffective(saved.Assignment.Package);
         _packageIdleSource = FalloutScriptPackage.Read(_aiPackage);
-        _packageIdles = new(_packageIdleSource, _idleReplays, idle => _idleConditions!.AllPass(idle, EvaluateAiCondition));
+        _packageIdles = CreatePackageIdles(_packageIdleSource);
         RestorePackageIdleState(saved.IdleState);
-        _dialoguePackage = FalloutDialoguePackage.Read(_aiPackage); _dialoguePackageRequested = false;
-        _dialogueWaitReached = saved.WaitReached; _dialogueNativeMovement = saved.NativeMovement; _dialogueWaitPositionPending = false;
+        _dialoguePackage = FalloutDialoguePackage.Read(_aiPackage);
+        _dialoguePackageRequested = false;
+        _dialogueWaitReached = saved.WaitReached;
+        _dialogueNativeMovement = saved.NativeMovement;
+        _dialogueWaitPositionPending = false;
         _dialogueWaitPosition = new(saved.WaitPosition[0], saved.WaitPosition[1], saved.WaitPosition[2]);
         _dialogueTargetDestination = saved.TargetPosition is { } target && saved.TargetFloor is { } floor ?
             (new Vector3(target[0], target[1], target[2]), new Vector3(floor[0], floor[1], floor[2])) : null;
-        _selectedSourcePackage = saved.Assignment.Package; _sourceSelectionKnown = true;
+        _selectedSourcePackage = saved.Assignment.Package;
+        _sourceSelectionKnown = true;
         if (_packageEvents!.Active is null) saved.Assignment.Bind(_aiStack, _packageEvents);
         else if (_packageEvents.Active.Form != saved.Assignment.Package || _packageEvents.Done)
             throw new InvalidDataException("Saved dialogue wait disagrees with its restored lifecycle.");
@@ -65,8 +70,10 @@ internal partial class RuntimeNativeNpc
         _aiRandom.Restore(saved.RandomState);
         if (saved.Blink is { } blink) (_blink ?? throw new InvalidDataException("Saved dialogue has no source face owner.")).Restore(blink);
         else if (_blink is not null) throw new InvalidDataException("Saved dialogue is missing its source blink queue.");
-        _aiQuestRevision = _questState!.ProgressRevision; _aiActivityRevision = Activity.Revision;
-        _aiPollRemaining = saved.PollRemaining; _aiScheduleTime = saved.ScheduleTime;
+        _aiQuestRevision = _questState!.ProgressRevision;
+        _aiActivityRevision = Activity.Revision;
+        _aiPollRemaining = saved.PollRemaining;
+        _aiScheduleTime = saved.ScheduleTime;
         Transform = ReadFurniturePose(saved.Pose);
     }
 

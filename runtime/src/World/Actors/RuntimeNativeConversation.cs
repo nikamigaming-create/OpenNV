@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.Campaigns.Classic.Native;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Presentation.Ui;
 using OpenNV.Runtime.SceneGraph;
@@ -10,8 +11,8 @@ internal partial class RuntimeNativeConversation : Node
 {
     private FalloutConversation _conversation = null!;
     internal bool Active => _pending.Count != 0 || _conversation.Phase != "closed";
-    internal string? ExecutionFault => Error ?? _conversation?.Error;
-    internal FalloutFormKey? PresentedSpeaker => _menu is not null && Error is null &&
+    internal string? ExecutionFault => _conversation?.Error;
+    internal FalloutFormKey? PresentedSpeaker => (_menu is not null || _hexDialog is not null) &&
         _conversation.Error is null && _conversation.Phase != "closed" ? _speaker : null;
     internal FalloutFormKey? PendingSpeaker => _pending.TryPeek(out var request) ? request.Speaker : null;
     private RuntimeNativeSpeech _speech = null!;
@@ -48,9 +49,37 @@ internal partial class RuntimeNativeConversation : Node
     private FalloutQuestState _quests = null!;
     private CanvasLayer? _layer;
     private NativeOwnedDialogueMenu? _menu;
+    private ClassicConversationScreen? _hexDialog;
+    private string _lastLine = "";
     private readonly Queue<(FalloutFormKey Speaker, FalloutFormKey? Topic, Action? Completed)> _pending = [];
     private Action? _completed;
-    internal string? Error { get; private set; }
+    private string? _lastFailure;
+    private int _failures;
+    /// <summary>Joins a conversation to the player's skill with words.</summary>
+    internal Action<FalloutConversation, Func<FalloutFormKey>>? Prepared { get; set; }
+    /// <summary>Says the first line that has these words in it, or cuts short what is being said, for tools.</summary>
+    internal string Pick(string words)
+    {
+        if (_conversation.Phase == "speaking")
+        {
+            _speech.SkipResponse();
+            return "hurried";
+        }
+        if (_conversation.Choices.FirstOrDefault(choice => choice.Text.Contains(words, StringComparison.OrdinalIgnoreCase)) is not { Text: not null } found) return "no such line: " + Offered;
+        Guard(() => StartAnswer(found));
+        return "said " + found.Text;
+    }
+
+    /// <summary>The talk as it stands and the choice of one line of it, for tools.</summary>
+    internal (string Phase, FalloutFormKey Speaker, FalloutFormKey? Line, IReadOnlyList<FalloutConversationChoice> Choices, string? Error) Stands =>
+        (_conversation.Phase, _speaker, _conversation.Info?.Record.FormKey, _conversation.Choices, _conversation.Error ?? _lastFailure);
+    internal bool Pending => _pending.Count != 0;
+    internal bool Leads(FalloutFormKey topic) => !_conversation.IsGoodbye(topic);
+    internal void Hurry() => _speech.SkipResponse();
+    internal void Pick(FalloutConversationChoice choice) => Guard(() => StartAnswer(choice));
+
+    /// <summary>What can be said now, for tools.</summary>
+    internal string Offered => $"{_conversation.Phase} says={_conversation.Response?.Text} choices=" + string.Join(" / ", _conversation.Choices.Select(choice => choice.Text));
     internal object State => new
     {
         phase = _conversation.Phase,
@@ -62,7 +91,9 @@ internal partial class RuntimeNativeConversation : Node
         choices = _conversation.Choices,
         camera = _player.DialogueViewState,
         pending = _pending.Count,
-        error = Error ?? _conversation.Error
+        failures = _failures,
+        lastFailure = _lastFailure,
+        error = _conversation.Error
     };
 
     internal void Configure(FalloutPluginStack records, FalloutQuestState quests, RuntimeNativePlayer player, RuntimeNativeSpeech speech,
@@ -84,8 +115,13 @@ internal partial class RuntimeNativeConversation : Node
         HashSet<FalloutFormKey>? addedTopics = null, Func<FalloutFormKey, int>? sleeping = null,
         FalloutReferenceWorld? world = null)
     {
-        _records = records; _quests = quests; _player = player; _speech = speech; _runtimeConditions = evaluate;
-        _world = world; _conditionRandom = dialogueRandom;
+        _records = records;
+        _quests = quests;
+        _player = player;
+        _speech = speech;
+        _runtimeConditions = evaluate;
+        _world = world;
+        _conditionRandom = dialogueRandom;
         // Publish focus after the ordinary player camera and animated actors.
         ProcessPriority = 100;
         _resolveRunOnCell = resolveRunOnCell;
@@ -107,25 +143,40 @@ internal partial class RuntimeNativeConversation : Node
         _deadCount = deadCount;
         _isDead = isDead;
         _conversation = new(records, quests, condition => _conditions!.Evaluate(condition), (info, begin) => results(info, _dialogueSubject, begin), saidInfos, dialogueRandom, addedTopics);
+        Prepared?.Invoke(_conversation, () => _speaker);
     }
 
     internal void Request(FalloutFormKey speaker, FalloutFormKey target, FalloutFormKey? topic, Action? completed = null)
     {
         if (_records.RuntimeFormId(target) != 0x14) throw new NotSupportedException("NPC-to-NPC conversation travel is unbound.");
-        if (Error is not null) throw new InvalidOperationException(Error);
-        if (_pending.Count != 0 || _conversation.Phase != "closed") throw new NotSupportedException("Competing conversation requests require arbitration.");
+        // One talk at a time; whoever else wants a word waits until it is over.
+        if (completed is null && _pending.Any(row => row.Speaker == speaker && row.Topic == topic)) return;
         _pending.Enqueue((speaker, topic, completed));
     }
 
     public override void _Process(double delta)
     {
-        if (Error is not null) return;
         try
         {
-            if (_speech.Error is { } error && (_conversation.Phase != "closed" || _pending.Count != 0)) throw new InvalidOperationException(error);
-            if (_releaseView is not null) _player.PublishDialogueView();
-            if (_pending.Count == 0 || _speech.IsDialogueBusy(_pending.Peek().Speaker)) return;
-            var request = _pending.Dequeue(); _speaker = request.Speaker; _completed = request.Completed;
+            if (_speech.Error is { } error && (_conversation.Phase != "closed" || _pending.Count != 0))
+            {
+                // Without a voice to say it nobody can talk. Whoever waits for a word is told that it is over.
+                if (_conversation.Phase == "closed")
+                {
+                    var refused = _pending.Dequeue();
+                    _speaker = refused.Speaker;
+                    _completed = refused.Completed;
+                }
+                throw new InvalidOperationException(error);
+            }
+            if (_releaseView is not null) _player.PublishDialogueView(delta);
+            if (_pending.Count == 0 || _conversation.Phase != "closed" || _layer is not null || _speech.IsDialogueBusy(_pending.Peek().Speaker)) return;
+            var request = _pending.Dequeue();
+            _speaker = request.Speaker;
+            _completed = request.Completed;
+            _lastFailure = null;
+            // Nothing of a talk happens with somebody who is not there.
+            _facingSpeaker = _speech.ResolveSpeaker(_speaker);
             var actor = _records.GetEffective(_speaker);
             var npc = _records.GetEffective(FalloutDialogueTopic.RequiredForm(actor, "NAME"));
             _dialogueSubject = _speech.DialogueSubject(_speaker);
@@ -141,18 +192,31 @@ internal partial class RuntimeNativeConversation : Node
                 world: _world, randomPercent: _conditionRandom is null ? null : () => _conditionRandom(100));
             _speakerName = _world is null ? FalloutRecordDisplayName.ReadActor(_records, npc) : _world.ActorDisplayName(_speaker);
             _speech.BeginPlayerDialogue(_speaker);
-            _layer = new CanvasLayer { Layer = 95 }; AddChild(_layer);
-            _menu = new(() => _speech.SkipResponse(), Fail); _layer.AddChild(_menu);
-            _player.SetModalInput(true); Input.MouseMode = Input.MouseModeEnum.Visible;
+            _layer = new CanvasLayer { Layer = 95 };
+            AddChild(_layer);
+            _lastLine = "";
+            if (_player.HexWorldView && RuntimeLiveContentSource.Current is { } source &&
+                NativeTacticalLettering.For(source) is { Font: { } font, Dialogue: { } panel })
+            {
+                _hexDialog = new ClassicConversationScreen();
+                _layer.AddChild(_hexDialog);
+                _hexDialog.Configure(panel, font, false, new Color(source.Game == RuntimeLiveContentSource.FalloutNewVegasGame ? "ffc36a" : "99f585"));
+            }
+            else
+            {
+                _menu = new(SkipPlaying, Fail);
+                _layer.AddChild(_menu);
+            }
+            _player.SetModalInput(true);
+            Input.MouseMode = Input.MouseModeEnum.Visible;
             _conversation.Start(identity.Actor, request.Topic ?? FalloutDialogueTopic.Find(_records, "DIAL", "GREETING").FormKey);
             _recordTalkedToPlayer?.Invoke(_dialogueSubject);
-            _facingSpeaker = _speech.ResolveSpeaker(_speaker);
             var turnSpeed = FalloutGameSettingFloats.Read(_records, "fCharacterDefaultTurningSpeed");
             if (_facingSpeaker is RuntimeNativeNpc facingNpc)
-                facingNpc.BeginConversationFacing(() => _player.Camera.GlobalPosition, turnSpeed);
+                facingNpc.BeginConversationFacing(() => _player.ConversationLookPoint, turnSpeed);
             else if (_facingSpeaker is RuntimeNativeCreature facingCreature)
-                facingCreature.BeginConversationFacing(() => _player.Camera.GlobalPosition, turnSpeed);
-            _releaseView = _player.AcquireDialogueView(SpeakerFocusPoint);
+                facingCreature.BeginConversationFacing(() => _player.ConversationLookPoint, turnSpeed);
+            _releaseView = _player.AcquireDialogueView(SpeakerFocusPoint, turnSpeed);
             Present();
         }
         catch (Exception error) { Fail(error); }
@@ -163,21 +227,65 @@ internal partial class RuntimeNativeConversation : Node
         if (_conversation.Phase == "closed")
         {
             ReleaseFacing();
-            _layer?.QueueFree(); _layer = null; _menu = null;
+            _layer?.QueueFree();
+            _layer = null;
+            _menu = null;
+            _hexDialog = null;
             _player.SetModalInput(false);
-            Input.MouseMode = _player.ModalInput ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
-            var completed = _completed; _completed = null; completed?.Invoke();
+            Input.MouseMode = _player.ModalInput || _player.HexWorldView ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
+            var completed = _completed;
+            _completed = null;
+            completed?.Invoke();
             return;
         }
-        _menu!.Show(_speakerName, _conversation, topic => Guard(() => { _conversation.Choose(topic); Present(); }));
+        if (_hexDialog is not null) PresentHex(_hexDialog);
+        else _menu!.Show(_speakerName, _conversation, topic => Guard(() => StartAnswer(_conversation.Choices.Single(c => c.Topic == topic))));
         if (_conversation.Phase == "speaking")
             _speech.StartResponse(_speaker, _conversation.Info!, _conversation.ResponseIndex,
-                () => Guard(() => { _conversation.CompleteResponse(); Present(); }), _dialogueSubject, _identity);
+                () => Guard(() =>
+                {
+                    _conversation.CompleteResponse();
+                    Present();
+                }), _dialogueSubject, _identity);
     }
+    private void PresentHex(ClassicConversationScreen panel)
+    {
+        bool speaking = _conversation.Phase == "speaking";
+        if (_conversation.Response is { } response) _lastLine = response.Text;
+        var choices = _conversation.Choices.ToArray();
+        var lines = speaking ? ["Continue"] : choices.Select(choice => choice.Text).ToArray();
+        panel.SetMeta("opennv_reply_count", speaking ? 0 : choices.Length);
+        panel.SetMeta("opennv_source_choice_menu", _conversation.Info?.Record.FormKey.ToString() ?? _conversation.Phase);
+        panel.SetMeta("opennv_topics", choices.Select(choice => $"{choice.Topic}/{choice.Info}").ToArray());
+        GD.Print($"OPENNV_TALK_PANEL speaker={_speaker} info={_conversation.Info?.Record.FormKey} " +
+            $"phase={_conversation.Phase} replies={choices.Length} hex={_player.HexWorldView}");
+        bool submitted = false;
+        void Select(int index)
+        {
+            if (submitted || _hexDialog != panel) return;
+            submitted = true;
+            Guard(() =>
+            {
+                if (speaking)
+                {
+                    _speech.SkipResponse();
+                    return;
+                }
+                StartAnswer(choices[index]);
+            });
+        }
+        panel.Used = speaking ? new HashSet<int>() : Enumerable.Range(0, choices.Length).Where(index => choices[index].Used).ToHashSet();
+        panel.Display(_speakerName, _lastLine, lines, speaking ? "Speaking" : "Reply", Select,
+            speaking ? () => Select(0) : null);
+    }
+
     private void Guard(Action action) { try { action(); } catch (Exception error) { Fail(error); } }
     private void ReleaseFacing()
     {
-        var releaseView = _releaseView; _releaseView = null; releaseView?.Invoke();
+        CancelAnswer();
+        var releaseView = _releaseView;
+        _releaseView = null;
+        releaseView?.Invoke();
         _speech.EndPlayerDialogue(_speaker);
         if (IsInstanceValid(_facingSpeaker))
         {
@@ -187,14 +295,15 @@ internal partial class RuntimeNativeConversation : Node
         _facingSpeaker = null;
     }
 
+    private Vector3? _lastFocus;
     private Vector3 SpeakerFocusPoint()
     {
         if (!IsInstanceValid(_facingSpeaker) || !_facingSpeaker!.IsInsideTree() || _facingSpeaker.IsQueuedForDeletion())
-            throw new NotSupportedException("Dialogue speaker lost its resident camera target.");
+            return _lastFocus ?? _player.ConversationLookPoint + _player.GlobalBasis * Vector3.Forward; // gone from sight; the talk goes on where they stood
         if (_facingSpeaker is RuntimeNativeNpc npc)
-            return npc.HeadTargetPoint ?? throw new NotSupportedException("Dialogue NPC has no source head target.");
+            return (_lastFocus = npc.HeadTargetPoint) ?? throw new NotSupportedException("Dialogue NPC has no source head target.");
         if (_facingSpeaker is RuntimeNativeCreature creature)
-            return creature.Combat?.DialogueTargetPoint ?? throw new NotSupportedException("Dialogue creature has no source body-part target.");
+            return (_lastFocus = creature.Combat?.DialogueTargetPoint) ?? throw new NotSupportedException("Dialogue creature has no source body-part target.");
         // Talking activators have no humanoid head. Focus their actual visible
         // source geometry, without inventing an actor or an offset anchor.
         Aabb? bounds = null;
@@ -208,12 +317,30 @@ internal partial class RuntimeNativeConversation : Node
     public override void _ExitTree() => ReleaseFacing();
     private void Fail(Exception error)
     {
-        if (Error is not null) return;
-        Error = error.Message;
+        // It costs this one talk. The controls go back to the player, whoever waited for its end goes on, and the next one may begin.
+        if (error is FalloutNothingToSayException or RuntimeNativeSpeech.SpeakerAwayException) GD.Print($"OPENNV_NATIVE_CONVERSATION_SILENT speaker={_speaker}: {error.Message}");
+        else
+        {
+            ++_failures;
+            _lastFailure = error.Message;
+            GD.PushError($"OPENNV_NATIVE_CONVERSATION_DIVERGENCE speaker={_speaker}: {error}");
+        }
+        var open = _layer is not null;
+        _conversation.Abandon();
+        _speech.AbandonResponse();
         ReleaseFacing();
-        _layer?.QueueFree(); _layer = null; _menu = null;
-        _player.SetModalInput(false);
-        Input.MouseMode = _player.ModalInput ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
-        GD.PushError($"OPENNV_NATIVE_CONVERSATION_DIVERGENCE speaker={_speaker}: {error}");
+        _layer?.QueueFree();
+        _layer = null;
+        _menu = null;
+        _hexDialog = null;
+        if (open)
+        {
+            _player.SetModalInput(false);
+            Input.MouseMode = _player.ModalInput || _player.HexWorldView ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
+        }
+        var completed = _completed;
+        _completed = null;
+        try { completed?.Invoke(); }
+        catch (Exception problem) { GD.PushError($"OPENNV_NATIVE_CONVERSATION_DIVERGENCE speaker={_speaker} at its end: {problem}"); }
     }
 }

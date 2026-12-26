@@ -8,8 +8,10 @@ internal static class AllLedgerFiniteSoundWaitContracts
     internal static void Run(FalloutPluginStack records)
     {
         using var world = new FalloutReferenceWorld(records);
-        var cell = FalloutCellSceneReader.Read(records, new("Pose.esm", 0x800)); world.LoadCell(cell);
-        var actor = world.Get(new("Pose.esm", 0x900)); var nonactor = world.Get(new("Pose.esm", 0x901));
+        var cell = FalloutCellSceneReader.Read(records, new("Pose.esm", 0x800));
+        world.LoadCell(cell);
+        var actor = world.Get(new("Pose.esm", 0x900));
+        var nonactor = world.Get(new("Pose.esm", 0x901));
         var sound = new FalloutFormKey("Pose.esm", 0x68);
         var source = FalloutSoundRecordReader.Read(records, sound);
         FalloutFiniteSoundVoice Begin(FalloutReferenceInstance state, ulong native)
@@ -20,9 +22,11 @@ internal static class AllLedgerFiniteSoundWaitContracts
             var entry = state.AnimationSoundEvents.Events.Last();
             return new(native, state.Reference, generation, sound, entry.SoundSha256, entry.Path!, entry.MediaSha256!);
         }
-        var first = Begin(actor, 81); var second = Begin(nonactor, 82);
+        var first = Begin(actor, 81);
+        var second = Begin(nonactor, 82);
         Require(world.HasPendingAnimationSoundCapture, "Current unsettled ledgers did not block Boolean audio admission.");
-        var firstRandom = actor.SoundRandom.State; var secondRandom = nonactor.SoundRandom.State;
+        var firstRandom = actor.SoundRandom.State;
+        var secondRandom = nonactor.SoundRandom.State;
         Require(world.PendingAnimationSoundFiniteVoiceWait() is null, "A source ledger invented a missing native voice.");
         Require(world.AnimationSoundSaveBlocker == "animation-sound-continuation", "Missing native audio admitted the automatic writer.");
         using var actorVoice = records.SoundVoices.Register(sound, actor.Reference, "synthetic-actor-finite", () => true, () => { },
@@ -32,7 +36,8 @@ internal static class AllLedgerFiniteSoundWaitContracts
         var eligible = true;
         using var nonactorVoice = records.SoundVoices.Register(sound, null, "synthetic-positional-nonactor-finite", () => true, () => { },
             sourceReference: nonactor.Reference, finiteWait: () => eligible ? second : null);
-        var concurrent = Begin(nonactor, 83); secondRandom = nonactor.SoundRandom.State;
+        var concurrent = Begin(nonactor, 83);
+        secondRandom = nonactor.SoundRandom.State;
         using var concurrentVoice = records.SoundVoices.Register(sound, nonactor.Reference, "synthetic-second-owner-same-ref", () => true, () => { },
             sourceReference: nonactor.Reference, finiteWait: () => concurrent);
         var expected = new[] { first, second, concurrent };
@@ -48,14 +53,17 @@ internal static class AllLedgerFiniteSoundWaitContracts
         Require(world.PendingAnimationSoundFiniteVoiceWait() is null, "A source loop or missing finite native producer was admitted to wait.");
         Require(world.AnimationSoundSaveBlocker == "animation-sound-continuation", "Retiring a native wait owner waived its source capture refusal.");
         eligible = true;
-        actor.AnimationSoundEvents.Complete(first.Generation, FalloutAnimationSoundEnd.NativeFinished); actorVoice.Dispose();
+        actor.AnimationSoundEvents.Complete(first.Generation, FalloutAnimationSoundEnd.NativeFinished);
+        actorVoice.Dispose();
         Require(world.HasPendingAnimationSoundCapture, "A settled audio witness hid another current reference's blocker.");
         Require(world.PendingAnimationSoundFiniteVoiceWait()?.SequenceEqual([second, concurrent]) == true,
             "One native completion silently admitted another still-active nonactor.");
-        nonactor.AnimationSoundEvents.Complete(second.Generation, FalloutAnimationSoundEnd.NativeFinished); nonactorVoice.Dispose();
+        nonactor.AnimationSoundEvents.Complete(second.Generation, FalloutAnimationSoundEnd.NativeFinished);
+        nonactorVoice.Dispose();
         Require(world.PendingAnimationSoundFiniteVoiceWait()?.SequenceEqual([concurrent]) == true,
             "Completing one sound owner waived another generation on the same reference.");
-        nonactor.AnimationSoundEvents.Complete(concurrent.Generation, FalloutAnimationSoundEnd.NativeFinished); concurrentVoice.Dispose();
+        nonactor.AnimationSoundEvents.Complete(concurrent.Generation, FalloutAnimationSoundEnd.NativeFinished);
+        concurrentVoice.Dispose();
         Require(!world.HasPendingAnimationSoundCapture, "Audio admission retained an old refusal after actual completion.");
         var snapshot = JsonSerializer.Serialize(world.Capture());
         using var cold = new FalloutReferenceWorld(records);
@@ -98,5 +106,8 @@ internal static class AllLedgerFiniteSoundWaitContracts
         catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }
         throw new InvalidDataException("Unsettled source sound entered a complete checkpoint.");
     }
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
 }

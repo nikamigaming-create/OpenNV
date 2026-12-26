@@ -13,7 +13,9 @@ internal static class ActorInventory
         }
         var actors = stack.EffectiveRecords("NPC_").Select(record => new
         {
-            record, name = Text(record, "FULL"), editorId = Text(record, "EDID"),
+            record,
+            name = Text(record, "FULL"),
+            editorId = Text(record, "EDID"),
         }).Where(actor => selectors.Any(selector => actor.name.Contains(selector, StringComparison.OrdinalIgnoreCase) ||
             actor.editorId.Contains(selector, StringComparison.OrdinalIgnoreCase))).ToDictionary(actor => actor.record.FormKey);
         var rows = new List<object>();
@@ -29,11 +31,21 @@ internal static class ActorInventory
             {
                 var appearance = FalloutNpcAppearanceResolver.Resolve(stack, npc, reference.FormKey);
                 blockers = appearance.Blockers.ToArray();
-                resolvedAppearance = new { appearance.Race, appearance.Eyes, appearance.SkeletonPath, appearance.Female,
-                    appearance.Models, appearance.RaceParts, appearance.Armor };
+                resolvedAppearance = new
+                {
+                    appearance.Race,
+                    appearance.Eyes,
+                    appearance.SkeletonPath,
+                    appearance.Female,
+                    appearance.Models,
+                    appearance.RaceParts,
+                    appearance.Armor
+                };
                 inventory = appearance.Inventory.Select(item => (object)new
                 {
-                    form = item.Item.ToString(), item.Signature, item.Count,
+                    form = item.Item.ToString(),
+                    item.Signature,
+                    item.Count,
                     name = Text(stack.GetEffective(item.Item), "FULL"),
                 }).ToArray();
             }
@@ -43,16 +55,24 @@ internal static class ActorInventory
             }
             rows.Add(new
             {
-                actor.name, actor.editorId, reference = reference.FormKey.ToString(), npc = npc.ToString(),
-                cell = cell?.ToString(), cellEditorId = cell is { } key ? Text(stack.GetEffective(key), "EDID") : null,
-                reference.Flags, initiallyDisabled = (reference.Flags & 0x800) != 0,
+                actor.name,
+                actor.editorId,
+                reference = reference.FormKey.ToString(),
+                npc = npc.ToString(),
+                cell = cell?.ToString(),
+                cellEditorId = cell is { } key ? Text(stack.GetEffective(key), "EDID") : null,
+                reference.Flags,
+                initiallyDisabled = (reference.Flags & 0x800) != 0,
                 referenceSha256 = Convert.ToHexString(SHA256.HashData(reference.ReadData())),
-                appearanceBlockers = blockers, inventory, resolvedAppearance,
+                appearanceBlockers = blockers,
+                inventory,
+                resolvedAppearance,
             });
         }
         Console.WriteLine(JsonSerializer.Serialize(new
         {
-            schema = "opennv-development-actor-inventory/v1", rows,
+            schema = "opennv-development-actor-inventory/v1",
+            rows,
             limitation = "Winning source references and appearance resolution only; placement, equipment, animation and final rendering remain unverified.",
         }, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true }));
         return rows.Count == 0 ? 1 : 0;

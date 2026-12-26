@@ -20,6 +20,7 @@ public partial class RuntimeCoordinator
         }
         string? Label(FalloutFormKey key)
         {
+            if (_nativeReferences!.CellDisplayName(key) is { } lent) return lent;
             var full = records.GetEffective(key).ReadSubrecords().SingleOrDefault(field => field.Signature == "FULL").Data;
             return full.IsEmpty ? null : FalloutDialogueTopic.Text(full.Span);
         }

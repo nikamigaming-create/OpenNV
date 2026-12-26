@@ -47,7 +47,7 @@ internal sealed partial class FalloutPlayerInventory
     // unload a clip, but can never leave more reserved rounds than exist.
     private void NormalizeMagazineAmmunition()
     {
-        var available = Items.Where(item => item.RecordType == "AMMO").ToDictionary(item => item.FormKey, item => item.Count);
+        var available = Items.Where(item => FalloutWeaponPresentation.CanLoad(item.RecordType)).ToDictionary(item => item.FormKey, item => item.Count);
         foreach (var item in Items.Where(item => item.RecordType == "WEAP" && item.Variants is not null))
         {
             var changed = false;
@@ -59,7 +59,11 @@ internal sealed partial class FalloutPlayerInventory
                 changed |= rounds != magazine.Loaded;
                 return extra with { Magazine = magazine with { Loaded = rounds } };
             }).ToArray();
-            if (changed) { _items[item.FormKey] = item with { Variants = variants }; ++Revision; }
+            if (changed)
+            {
+                _items[item.FormKey] = item with { Variants = variants };
+                ++Revision;
+            }
         }
     }
 
@@ -70,7 +74,7 @@ internal sealed partial class FalloutPlayerInventory
         {
             var loaded = group.Sum(extra => extra.Magazine!.Loaded);
             if (loaded == 0) continue;
-            if (Item(group.Key) is not { RecordType: "AMMO" } ammo || loaded > ammo.Count)
+            if (Item(group.Key) is not { } ammo || !FalloutWeaponPresentation.CanLoad(ammo.RecordType) || loaded > ammo.Count)
                 throw new InvalidDataException("Loaded weapon rounds exceed the authoritative inventory ammunition total.");
         }
     }

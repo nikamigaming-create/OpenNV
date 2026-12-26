@@ -15,7 +15,7 @@ internal partial class RuntimeNativeNpc
     private FalloutTravelProgress? _nativeMarkerTravelProgress;
     private Vector3? _nativeMarkerTravelDestination;
     private bool _nativeMarkerTravelRestored;
-    private (FalloutPluginRecord Package, bool Initializing)? _pendingCurrentLocationTravel;
+    private (FalloutPluginRecord Package, bool Initializing, FalloutPackageTravelGoal? Goal)? _pendingCurrentLocationTravel;
     private bool _travelActive => _travelProgress?.Active == true || _nativeMarkerTravelProgress is { Complete: false } ||
         _pendingCurrentLocationTravel is not null;
     private Transform3D _travelDestination;
@@ -64,10 +64,14 @@ internal partial class RuntimeNativeNpc
         unbound = new[] { "dynamic-obstacle-avoidance", "turn-blending", "retail-path-costs" },
     };
 
-    internal void RequireTravelCombatContinuation()
+    /// <summary>Where a journey goes on to that no fight interrupts, and whether a door stands there.</summary>
+    internal (Vector3 To, float Radius, bool Door)? RoadInCombat()
     {
-        _nativeMarkerTravel?.RequireCombatContinuation(
-            _aiReferenceState?.Engagement is not null, _nativeMarkerTravelProgress?.Complete == true);
+        if (_aiError is not null || _nativeMarkerTravel is not { ContinueCombat: true, Sleep: null, Eat: null } || _nativeMarkerTravelProgress is not { Complete: false } progress || _navigation is null) return null;
+        var location = progress.PortalDoor is { } portal ? _aiWorld!.Placement(portal).Position : progress.Location;
+        var authored = GetParent<Node3D>().ToGlobal(new Vector3(location[0], location[2], -location[1]) * Skeleton.UnitsToMetres);
+        var destination = _nativeMarkerTravelDestination ??= Combat!.ProjectPackageDestination(authored);
+        return (destination, MarkerTravelRadius(progress), progress.PortalDoor is not null);
     }
 
     private void StartTravel(FalloutPluginRecord package, FalloutPlacedReference target, Transform3D? furnitureApproach = null,
@@ -84,8 +88,6 @@ internal partial class RuntimeNativeNpc
     {
         var world = _aiWorld ?? throw new NotSupportedException("Marker Travel has no shared reference owner.");
         var source = goal ?? FalloutPackageTravelGoal.Read(_aiStack!, world, Appearance.Reference!.Value, package);
-        if (source.Sleep is null && source.Eat is null && source.LocationType is not (0 or 2 or 3))
-            throw new NotSupportedException("Native Travel requires its reference, current-location or editor-location owner.");
         var actor = Appearance.Reference!.Value;
         var state = world.Get(actor);
         var retainedMotion = state.PackageMotion is { } motion && motion.Package == package.FormKey ? motion : null;
@@ -93,8 +95,8 @@ internal partial class RuntimeNativeNpc
         var retainedAssignment = state.PackageAssignment is { } assignment && assignment.Package == package.FormKey
             ? assignment : null;
         if (initializing && retainedAssignment is { Done: false } && restored is null)
-            throw new NotSupportedException("Saved active marker Travel lacks its native route cursor and source animation continuation.");
-        if (restored is not null && retainedAssignment is not null && restored.Complete != retainedAssignment.Done)
+            initializing = false; // caught between deciding to go and going: they set out now
+        if (source.EndsOnArrival && restored is not null && retainedAssignment is not null && restored.Complete != retainedAssignment.Done)
             throw new InvalidDataException("Saved marker Travel arrival differs from its package event lifecycle.");
         var completedFromLifecycle = initializing && restored is null && retainedAssignment is { Done: true } &&
             _packageEvents is { Done: true, Active: { Form: var activeForm } } && activeForm == package.FormKey;
@@ -106,7 +108,7 @@ internal partial class RuntimeNativeNpc
             // The combat child's Ready restores the saved global pose after
             // attachment. Capture this new package's anchor only afterward,
             // when the actual parent coordinate frame is also available.
-            _pendingCurrentLocationTravel = (package, initializing);
+            _pendingCurrentLocationTravel = (package, initializing, goal);
             _aiPackage = package;
             state.ProcedureCaptureBlocker = MarkerTravelCaptureBlocker;
             return;
@@ -120,6 +122,13 @@ internal partial class RuntimeNativeNpc
             currentLocation = [position.X, -position.Z, position.Y];
         }
         var progress = restored ?? source.Start(_aiStack!, world, actor, currentLocation);
+        if (restored is null && (goal is null || goal.Post) && !completedFromLifecycle && IsInsideTree() && !world.TravelPrepared(actor, progress.Cell))
+        {
+            _pendingCurrentLocationTravel = (package, initializing, goal);
+            _aiPackage = package;
+            state.ProcedureCaptureBlocker = MarkerTravelCaptureBlocker;
+            return;
+        }
         if (completedFromLifecycle)
         {
             if (retainedMotion is null)
@@ -158,10 +167,11 @@ internal partial class RuntimeNativeNpc
         _nativeMarkerTravelDestination = null;
         _nativeMarkerTravelRestored = restored is not null;
         _markerPortalRequested = false;
+        _markerPortalRefusedFor = 0;
         _markerPortalRetirementWait = null;
         MarkerPortalTransferred = false;
         _aiPackage = package;
-        _travelProgress?.Cancel();
+        BreakOffTravel();
         if (_packageEvents!.Active is null)
         {
             if ((retainedAssignment is not null && retainedMotion is not null) || restored is not null)
@@ -191,7 +201,8 @@ internal partial class RuntimeNativeNpc
             if (_pendingCurrentLocationTravel is { } pending)
             {
                 _pendingCurrentLocationTravel = null;
-                BeginMarkerTravel(pending.Package, pending.Initializing);
+                BeginMarkerTravel(pending.Package, pending.Initializing, pending.Goal);
+                if (_pendingCurrentLocationTravel is not null) return;
             }
             var source = _nativeMarkerTravel ?? throw new InvalidOperationException("Current-location Travel did not acquire its native start anchor.");
             var progress = _nativeMarkerTravelProgress!;
@@ -202,11 +213,30 @@ internal partial class RuntimeNativeNpc
                 EnterFurnitureTravelRegion(furniture);
                 return;
             }
+            if (source.Post && progress.PortalDoor is null)
+            {
+                EnterGuardRegion();
+                return;
+            }
+            if (!progress.Complete && progress.PortalDoor is null && source.ActorDestination is { } target)
+            {
+                // Travel uses the current center of the other actor's radius,
+                // with no activation, interaction or indefinite Follow behavior.
+                var live = _aiWorld!.SpatialPlacement(target, null, Skeleton.UnitsToMetres);
+                if (live.Cell != progress.Cell)
+                {
+                    if (!_aiWorld.SameTravelRegion(live.Cell, progress.Cell)) throw new NotSupportedException("Moving Travel destination left its current route region.");
+                    progress = progress with { Cell = live.Cell };
+                }
+                if (!progress.Location.SequenceEqual(live.Position))
+                {
+                    progress = progress with { Location = live.Position, RouteTarget = null };
+                    _nativeMarkerTravelDestination = null;
+                }
+            }
             var location = progress.PortalDoor is { } portal ? _aiWorld!.Placement(portal).Position : progress.Location;
             var authored = GetParent<Node3D>().ToGlobal(new Vector3(location[0], location[2], -location[1]) * Skeleton.UnitsToMetres);
-            var destination = _nativeMarkerTravelDestination ??= progress.PortalDoor is { } destinationDoor
-                ? Combat.ProjectPackagePortalDestination(authored, destinationDoor, _navigation!)
-                : Combat.ProjectPackageDestination(authored);
+            var destination = _nativeMarkerTravelDestination ??= Combat.ProjectPackageDestination(authored);
             if (progress.RouteTarget is { } retainedTarget)
             {
                 var retained = new Vector3(retainedTarget[0], retainedTarget[1], retainedTarget[2]);
@@ -237,7 +267,7 @@ internal partial class RuntimeNativeNpc
                     Combat.CompleteTravelWithHeading(_aiPackage!, progress, destination, heading, source.Sneaking);
                 else Combat.SetTravelProgress(progress);
                 _nativeMarkerTravelProgress = Combat.PackageMotion!.Travel!;
-                _packageEvents!.Complete();
+                if (source.EndsOnArrival) _packageEvents!.Complete();
             }
             // Until this leg publishes a route, retained motion still owns
             // the preceding committed portal receipt. Reading it back here
@@ -259,7 +289,8 @@ internal partial class RuntimeNativeNpc
                 // does not complete Travel or bypass the blocking collision.
                 // Keep publishing the ordinary idle clock while finite source
                 // audio retires. No event or placement is admitted early.
-                if (PortalPlaybackReady())
+                if (_markerPortalRefusedFor > 0) _markerPortalRefusedFor -= delta;
+                else if (PortalPlaybackReady())
                 {
                     _markerPortalRequested = Combat.RequestPackagePortal(door);
                     if (_markerPortalRequested) state.ProcedureCaptureBlocker = PendingMarkerPortalCaptureBlocker;
@@ -273,13 +304,16 @@ internal partial class RuntimeNativeNpc
                 // shared snapshot after the source completion event is consumed.
                 Combat.AdvancePackageMotion(_aiPackage!, GlobalPosition, 0, source.Running, 0, source.WeaponDrawn, requireArrivalHeight: true, sneaking: source.Sneaking);
                 Combat.SetTravelProgress(progress);
+                if (!source.EndsOnArrival && _packageEvents!.Done != true && Combat.AdvanceDeed(_aiPackage!, source.Movement, delta)) _packageEvents.Complete();
             }
             if (completedNow) GD.Print($"OPENNV_NATIVE_MARKER_TRAVEL_ARRIVAL reference={Appearance.Reference} package={source.Form} " +
                 $"position={GlobalPosition} routeCursor={progress.RouteCursor} arrivalReplayed=false");
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or IOException)
         {
-            Combat.StopPackageMotion(); _aiError = error.Message; _failedPackage = _aiPackage?.FormKey;
+            Combat.StopPackageMotion();
+            _aiError = error.Message;
+            _failedPackage = _aiPackage?.FormKey;
             BlockSelectionCapture($"Marker Travel continuation is unbound: {error.Message}");
             GD.PushError($"OPENNV_NATIVE_MARKER_TRAVEL_DIVERGENCE reference={Appearance.Reference}: {_aiError}");
         }
@@ -363,7 +397,8 @@ internal partial class RuntimeNativeNpc
             var sampler = new FalloutNifAnimationSampler(nif, channel.Interpolator);
             var start = sampler.Sample(sequence.StartTime);
             var end = sampler.Sample(sequence.StopTime);
-            RequireTranslationOnlyRoot(start); RequireTranslationOnlyRoot(end);
+            RequireTranslationOnlyRoot(start);
+            RequireTranslationOnlyRoot(end);
             _travelRootStart = start.Translation!.Value.Y;
             _travelCycleDistance = end.Translation!.Value.Y - _travelRootStart;
             if (_travelCycleDistance <= 0 || start.Translation.Value.X != end.Translation.Value.X || start.Translation.Value.Z != end.Translation.Value.Z)
@@ -383,7 +418,11 @@ internal partial class RuntimeNativeNpc
         if (publishPose) Skeleton.Node.SetBonePose(Skeleton.BoneIndex(sequence.TargetName), Transform3D.Identity);
         _baseAnimationSeconds = sequence.StartTime;
         _baseElapsedSeconds = 0;
-        if (moving && continuation is null) { _travelPublishedDistance = 0; _travelPublishedSeconds = 0; }
+        if (moving && continuation is null)
+        {
+            _travelPublishedDistance = 0;
+            _travelPublishedSeconds = 0;
+        }
         BindBaseClock(nif, path, ambient: !moving, continuation, publishPose);
         _baseLocomotionMoving = moving;
         if (publishPose)
@@ -414,6 +453,13 @@ internal partial class RuntimeNativeNpc
             }
         }
         if (!_travelActive) Transform = _travelDestination;
+    }
+
+    // Whoever is told something else in mid-stride comes to a stand first: the next walk grows out of standing, never out of a walk.
+    private void BreakOffTravel()
+    {
+        _travelProgress?.Cancel();
+        if (_baseLocomotionMoving) PlayLocomotion(moving: false, publishPose: false);
     }
 
     private void CompletePendingTravel()

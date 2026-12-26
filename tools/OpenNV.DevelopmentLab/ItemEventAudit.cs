@@ -11,13 +11,18 @@ internal static class ItemEventAudit
         var items = records.EffectiveRecords().Where(record => FalloutReferenceWorld.IsInventoryItem(record.Signature)).ToArray();
         var scripts = new Dictionary<FalloutFormKey, (FalloutPluginRecord Record, int Items)>();
         var failures = new List<object>();
-        var noScript = 0; var attachmentFailures = 0;
+        var noScript = 0;
+        var attachmentFailures = 0;
         foreach (var item in items)
         {
             try
             {
                 var script = FalloutScriptLocals.AttachedScript(records, item);
-                if (script is null) { ++noScript; continue; }
+                if (script is null)
+                {
+                    ++noScript;
+                    continue;
+                }
                 if (scripts.TryGetValue(script.FormKey, out var existing))
                     scripts[script.FormKey] = (existing.Record, checked(existing.Items + 1));
                 else scripts.Add(script.FormKey, (script, 1));
@@ -31,14 +36,22 @@ internal static class ItemEventAudit
         var eventCounts = new Dictionary<string, (int Scripts, int Items)>(StringComparer.OrdinalIgnoreCase);
         var addCommands = new Dictionary<string, (int Scripts, int Items)>(StringComparer.OrdinalIgnoreCase);
         var addFilters = new Dictionary<string, (int Scripts, int Items)>(StringComparer.OrdinalIgnoreCase);
-        var addScriptsWithLocals = 0; var addItemsWithLocals = 0; var localInspectionFailures = 0;
-        var parsed = 0; var sourceAbsent = 0; var sourceFailed = 0;
+        var addScriptsWithLocals = 0;
+        var addItemsWithLocals = 0;
+        var localInspectionFailures = 0;
+        var parsed = 0;
+        var sourceAbsent = 0;
+        var sourceFailed = 0;
         foreach (var (key, entry) in scripts)
         {
             try
             {
                 var fields = entry.Record.ReadSubrecords().Where(field => field.Signature == "SCTX").ToArray();
-                if (fields.Length == 0) { ++sourceAbsent; continue; }
+                if (fields.Length == 0)
+                {
+                    ++sourceAbsent;
+                    continue;
+                }
                 if (fields.Length != 1) throw new InvalidDataException("Script has ambiguous source bodies.");
                 var events = FalloutGameModeProgram.ReadEvents(FalloutDialogueTopic.ScriptText(fields[0].Data.Span));
                 ++parsed;
@@ -63,7 +76,10 @@ internal static class ItemEventAudit
                     try
                     {
                         if (FalloutScriptLocals.ReadDeclarations(entry.Record).Count > 0)
-                        { ++addScriptsWithLocals; addItemsWithLocals = checked(addItemsWithLocals + entry.Items); }
+                        {
+                            ++addScriptsWithLocals;
+                            addItemsWithLocals = checked(addItemsWithLocals + entry.Items);
+                        }
                     }
                     catch (Exception error) when (error is InvalidDataException or NotSupportedException or FormatException)
                     {
@@ -83,17 +99,28 @@ internal static class ItemEventAudit
             throw new InvalidDataException("Item event inventory does not account for its source denominator.");
         Console.WriteLine(JsonSerializer.Serialize(new
         {
-            schema = "opennv-item-event-audit/v1", itemDenominator = items.Length, noScript,
-            scriptedItems = scripts.Values.Sum(value => value.Items), attachmentFailures, distinctScripts = scripts.Count,
-            parsedScripts = parsed, sourceAbsent, sourceFailed, failures,
+            schema = "opennv-item-event-audit/v1",
+            itemDenominator = items.Length,
+            noScript,
+            scriptedItems = scripts.Values.Sum(value => value.Items),
+            attachmentFailures,
+            distinctScripts = scripts.Count,
+            parsedScripts = parsed,
+            sourceAbsent,
+            sourceFailed,
+            failures,
             events = eventCounts.OrderByDescending(pair => pair.Value.Items).Select(pair =>
                 new { name = pair.Key, scripts = pair.Value.Scripts, items = pair.Value.Items }),
-            onAdd = new { scriptsWithLocals = addScriptsWithLocals, itemsWithLocals = addItemsWithLocals,
+            onAdd = new
+            {
+                scriptsWithLocals = addScriptsWithLocals,
+                itemsWithLocals = addItemsWithLocals,
                 localInspectionFailures,
                 filters = addFilters.OrderByDescending(pair => pair.Value.Items).Select(pair =>
                     new { filter = pair.Key, scripts = pair.Value.Scripts, items = pair.Value.Items }),
                 commands = addCommands.OrderByDescending(pair => pair.Value.Items).Select(pair =>
-                    new { name = pair.Key, scripts = pair.Value.Scripts, items = pair.Value.Items }) },
+                    new { name = pair.Key, scripts = pair.Value.Scripts, items = pair.Value.Items })
+            },
             boundary = "Winning item definitions and attached source event declarations only. Compiled-only bodies, actual event delivery, inventory instances, effects, persistence and retail behavior are unverified."
         }));
         return failures.Count == 0 && sourceAbsent == 0 ? 0 : 1;

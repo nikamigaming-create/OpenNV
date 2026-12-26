@@ -90,8 +90,10 @@ internal sealed partial class RuntimeLiveHarness
             using var available = xr.GetAvailableDisplayRefreshRates();
             var rates = available.Select(rate => rate.AsDouble()).Where(rate => double.IsFinite(rate) && rate > 0).ToArray();
             var refresh = xr.DisplayRefreshRate;
-            var target = xr.GetRenderTargetSize(); var recommended = xr.GetRecommendedTargetSize();
-            var multiplier = xr.RenderTargetSizeMultiplier; var views = checked((int)xr.GetViewCount());
+            var target = xr.GetRenderTargetSize();
+            var recommended = xr.GetRecommendedTargetSize();
+            var multiplier = xr.RenderTargetSizeMultiplier;
+            var views = checked((int)xr.GetViewCount());
             return sample with
             {
                 SessionState = xr.GetSessionState().ToString(),

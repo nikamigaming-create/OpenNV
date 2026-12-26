@@ -47,7 +47,7 @@ internal sealed partial class RuntimeNifParticleSystem
             source.Life,
             source.LifeVariation,
             variationOwner = source.SpeedVariation == 0 && source.DirectionVariation == 0 && source.LifeVariation == 0
-                ? "no-variation" : "unowned",
+                ? "no-variation" : "share-of-parent;retail-equation-unverified",
         }).ToArray(),
         engineBirthTimeAndOrdering = "unverified",
         retailIdentityAndRandomSequence = "unverified",
@@ -72,7 +72,6 @@ internal sealed partial class RuntimeNifParticleSystem
             if (file.ReadObject(index) is not FalloutNifParticleSpawn source)
                 throw new InvalidDataException($"Particle {declaringOwner} does not reference a spawn modifier.");
             Register(source);
-            if (required) FalloutNifParticleSpawnRules.RequireExecutionOwner(source);
         }
         void Register(FalloutNifParticleSpawn source)
         {
@@ -120,7 +119,14 @@ internal sealed partial class RuntimeNifParticleSystem
             child.Generation = checked((ushort)(parent.Generation + 1));
             child.SourceBirth = source.Block.Index;
             child.Age = 0;
-            child.Life = source.Life;
+            child.Life = FalloutNifParticleSpawnRules.Life(source, parent.Life, Centered());
+            if (source.SpeedVariation != 0 || source.DirectionVariation != 0)
+            {
+                var stray = RandomDirection();
+                var heading = FalloutNifParticleSpawnRules.Heading(source, new(parent.Velocity.X, parent.Velocity.Y, parent.Velocity.Z),
+                    new(stray.X, stray.Y, stray.Z), Centered() * 2);
+                child.Velocity = new(heading.X, heading.Y, heading.Z);
+            }
             child.MotionSeconds = motionSeconds;
             AppendParticle(child, true, declaringOwner, cause);
             collisionWork?.Enqueue(_particles[ActiveCount - 1].Identity);
@@ -169,7 +175,8 @@ internal sealed partial class RuntimeNifParticleSystem
     {
         if (_particleIndices.Count != 0) throw new InvalidOperationException("Completed particle reset has live identity capabilities.");
         foreach (var source in _spawnOwners.Values) _active[source.Name] = source.Active;
-        _collisionWork.Clear(); _nextParticleIdentity = _stepOrdinal = 0;
+        _collisionWork.Clear();
+        _nextParticleIdentity = _stepOrdinal = 0;
         PrimaryBirthCount = SpawnBirthCount = SpawnAttempts = SpawnCapacityRefusals = EmitterCapacityRefusals = 0;
         LifecycleEventsWithoutSink = 0;
     }
@@ -185,8 +192,7 @@ internal sealed partial class RuntimeNifParticleSystem
         EmitterCapacityRefusals = checked(EmitterCapacityRefusals + count - available);
         for (var birth = 0; birth < available; birth++)
         {
-            Emit(modifier);
-            _particles[ActiveCount - 1].MotionSeconds = delta;
+            if (Emit(modifier)) _particles[ActiveCount - 1].MotionSeconds = delta;
         }
     }
 }

@@ -11,7 +11,8 @@ internal static class TagSkillMenuContracts
         Directory.CreateDirectory(directory);
         try
         {
-            var basePath = Path.Combine(directory, "Base.esm"); var patchPath = Path.Combine(directory, "Patch.esp");
+            var basePath = Path.Combine(directory, "Base.esm");
+            var patchPath = Path.Combine(directory, "Patch.esp");
             File.WriteAllBytes(basePath, Join(Header(), Skill(1, "First", "A skill", "Base description", "base.dds"),
                 Skill(2, "Second", "B skill", "Second description", "second.dds"), Skill(3, "Third", "C skill", "Third description", null),
                 Record("GMST", 4, Field("EDID", Text("fAVDTagSkillBonus")), Field("DATA", BitConverter.GetBytes(17.25f))),
@@ -45,8 +46,10 @@ internal static class TagSkillMenuContracts
             records.NumericSettings.Set("fAVDTagSkillBonus", 9);
             draft.Toggle(second);
             Check(draft.Value(second) == 29, "Tag draft ignored a live numeric-setting mutation.");
-            live[2] = float.NaN; Reject(() => draft.Value(second));
-            live[2] = -5; Check(draft.Value(second) == 4, "Tag display changed the source clamp order.");
+            live[2] = float.NaN;
+            Reject(() => draft.Value(second));
+            live[2] = -5;
+            Check(draft.Value(second) == 4, "Tag display changed the source clamp order.");
             Reject(() => draft.Toggle(first with { EditorId = "Foreign" }));
             Reject(() => new FalloutTagSkillMenuSelection(records, contract, [first, first], _ => 0));
             var reducing = new FalloutTagSkillMenuSelection(records, contract, [first, second, third], _ => 0);
@@ -81,31 +84,74 @@ internal static class TagSkillMenuContracts
     private static void Declarations()
     {
         var code = new byte[256];
-        code[0] = 0x68; UInt(code, 1, 0x1001);
-        new byte[] { 0x6a, 1, 0x51, 0xd9, 0x05 }.CopyTo(code, 12); UInt(code, 17, 0x1002);
-        new byte[] { 0xd9, 0x1c, 0x24, 0x68 }.CopyTo(code, 21); UInt(code, 25, 4002);
+        code[0] = 0x68;
+        UInt(code, 1, 0x1001);
+        new byte[] { 0x6a, 1, 0x51, 0xd9, 0x05 }.CopyTo(code, 12);
+        UInt(code, 17, 0x1002);
+        new byte[] { 0xd9, 0x1c, 0x24, 0x68 }.CopyTo(code, 21);
+        UInt(code, 25, 4002);
         new byte[] { 0x8b, 0x55, 0xf0, 0x8b, 0x4a, 0x34 }.CopyTo(code, 29);
-        code[80] = 0xb9; UInt(code, 81, 0x2001); code[85] = 0xe8;
-        code[112] = 0xb9; UInt(code, 113, 0x2002); code[117] = 0xe8;
-        new byte[] { 0x83, 0xbd, 0x80, 0xff, 0xff, 0xff, 1, 0x74, 0x19, 0x68 }.CopyTo(code, 150); UInt(code, 160, 0x1003);
+        code[80] = 0xb9;
+        UInt(code, 81, 0x2001);
+        code[85] = 0xe8;
+        code[112] = 0xb9;
+        UInt(code, 113, 0x2002);
+        code[117] = 0xe8;
+        new byte[] { 0x83, 0xbd, 0x80, 0xff, 0xff, 0xff, 1, 0x74, 0x19, 0x68 }.CopyTo(code, 150);
+        UInt(code, 160, 0x1003);
         var settings = new Dictionary<uint, string> { [0x2001] = "sSkillsTitle", [0x2002] = "sSkillsCount" };
         string? Literal(uint address) => address switch { 0x1001 => "CGM_SelectItemTemplate", 0x1003 => "plural", _ => null };
         var scalar = 137.5f;
         FalloutTagMenuDeclarations Read(byte[] bytes) => FalloutExecutableStringTable.ReadTagMenuDeclarations(bytes, Literal, settings, address =>
             address == 0x1002 ? scalar : throw new InvalidDataException("Foreign scalar."));
         Check(Read(code) == new FalloutTagMenuDeclarations(137.5f, "plural"), "Tag declaration reader fitted source placement or plural text.");
-        scalar = 267; Check(Read(code).ListY == 267, "Tag placement ignored source scalar changes.");
-        var malformed = (byte[])code.Clone(); UInt(malformed, 25, 4001); Reject(() => Read(malformed));
-        malformed = (byte[])code.Clone(); malformed[150] = 0; Reject(() => Read(malformed));
-        malformed = (byte[])code.Clone(); code.AsSpan(0, 36).CopyTo(malformed.AsSpan(40)); Reject(() => Read(malformed));
-        scalar = float.NaN; Reject(() => Read(code));
+        scalar = 267;
+        Check(Read(code).ListY == 267, "Tag placement ignored source scalar changes.");
+        var malformed = (byte[])code.Clone();
+        UInt(malformed, 25, 4001);
+        Reject(() => Read(malformed));
+        malformed = (byte[])code.Clone();
+        malformed[150] = 0;
+        Reject(() => Read(malformed));
+        malformed = (byte[])code.Clone();
+        code.AsSpan(0, 36).CopyTo(malformed.AsSpan(40));
+        Reject(() => Read(malformed));
+        scalar = float.NaN;
+        Reject(() => Read(code));
+        var direct = new byte[212];
+        new byte[] { 0xc7, 0x43, 0x18 }.CopyTo(direct, 0);
+        UInt(direct, 3, 0x1001);
+        new byte[] { 0x6a, 1, 0x51, 0x8b, 0x4b, 0x14, 0xc7, 4, 0x24 }.CopyTo(direct, 16);
+        BinaryPrimitives.WriteSingleLittleEndian(direct.AsSpan(25), 44.25f);
+        direct[29] = 0x68;
+        UInt(direct, 30, 4002);
+        direct[34] = 0xe8;
+        direct[92] = 0xa1;
+        UInt(direct, 93, 0x2005);
+        direct[106] = 0xa1;
+        UInt(direct, 107, 0x2006);
+        new byte[] { 0x83, 0xfb, 1, 0x74, 0x0a, 0x68 }.CopyTo(direct, 141);
+        UInt(direct, 147, 0x1003);
+        Check(Read(direct) == new FalloutTagMenuDeclarations(44.25f, "plural"), "Inline tag list Y or direct settings missing.");
+        foreach (int offset in new[] { 20, 30, 34, 92, 107, 143, 144, 146 })
+        {
+            malformed = (byte[])direct.Clone();
+            malformed[offset] = 0;
+            Reject(() => Read(malformed));
+        }
+        malformed = (byte[])direct.Clone();
+        direct.AsSpan(0, 40).CopyTo(malformed.AsSpan(46));
+        Reject(() => Read(malformed));
+        BinaryPrimitives.WriteSingleLittleEndian(direct.AsSpan(25), float.PositiveInfinity);
+        Reject(() => Read(direct));
         scalar = 137;
         Reject(() => FalloutExecutableStringTable.ReadTagMenuDeclarations(code, Literal,
             new Dictionary<uint, string> { [0x2001] = "sSkillsTitle" }, _ => scalar));
     }
     private static byte[] Header(string? master = null)
     {
-        var data = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(data, 1.34f);
+        var data = new byte[12];
+        BinaryPrimitives.WriteSingleLittleEndian(data, 1.34f);
         return master is null ? Record("TES4", 0, Field("HEDR", data)) :
             Record("TES4", 0, Field("HEDR", data), Field("MAST", Text(master)), Field("DATA", new byte[8]));
     }
@@ -117,15 +163,26 @@ internal static class TagSkillMenuContracts
     private static void UInt(byte[] bytes, int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset), value);
     private static byte[] Field(string signature, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        UInt(bytes, 4, (uint)data.Length); UInt(bytes, 12, id); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        UInt(bytes, 4, (uint)data.Length);
+        UInt(bytes, 12, id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
-    private static void Check(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void Check(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }

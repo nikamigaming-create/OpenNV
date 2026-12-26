@@ -6,7 +6,8 @@ internal static partial class QuestGraphAuditContracts
 {
     private static void StrictBsaCompressedFraming(string directory)
     {
-        var root = Path.Combine(directory, "strict-bsa-inputs"); Directory.CreateDirectory(root);
+        var root = Path.Combine(directory, "strict-bsa-inputs");
+        Directory.CreateDirectory(root);
         var positives = new[]
         {
             new CompressionFrameCase("fixed-empty", [3, 0], [], 1),
@@ -56,9 +57,12 @@ internal static partial class QuestGraphAuditContracts
             }
             Require(hash.SequenceEqual(SHA256.HashData(File.ReadAllBytes(path))), "Declared-empty BSA admission mutated source bytes.");
         }
-        var nonFinal = emptyFrame.ToArray(); nonFinal[2] &= 0xfe;
-        var badAdler = emptyFrame.ToArray(); badAdler[^1] ^= 1;
-        var invalidWindow = emptyFrame.ToArray(); invalidWindow[0] = 0x88;
+        var nonFinal = emptyFrame.ToArray();
+        nonFinal[2] &= 0xfe;
+        var badAdler = emptyFrame.ToArray();
+        badAdler[^1] ^= 1;
+        var invalidWindow = emptyFrame.ToArray();
+        invalidWindow[0] = 0x88;
         invalidWindow[1] = (byte)((31 - (invalidWindow[0] << 8) % 31) % 31);
         var negatives = new Dictionary<string, byte[]>(StringComparer.Ordinal)
         {
@@ -78,7 +82,8 @@ internal static partial class QuestGraphAuditContracts
         };
         foreach (var (name, payload) in negatives)
         {
-            var path = Path.Combine(root, name + ".bsa"); WriteCompressionBsa(path, payload, archiveDefaultCompressed: false);
+            var path = Path.Combine(root, name + ".bsa");
+            WriteCompressionBsa(path, payload, archiveDefaultCompressed: false);
             var hash = SHA256.HashData(File.ReadAllBytes(path));
             using (var archive = new FalloutBsaArchive(path))
             {
@@ -108,13 +113,24 @@ internal static partial class QuestGraphAuditContracts
             payload = Join([(byte)embedded.Length], embedded, content);
         }
         using var writer = new BinaryWriter(File.Create(path));
-        writer.Write(0x00415342u); writer.Write(104u); writer.Write(36u);
+        writer.Write(0x00415342u);
+        writer.Write(104u);
+        writer.Write(36u);
         writer.Write((archiveDefaultCompressed ? 7u : 3u) | (embeddedNames ? 0x100u : 0u));
-        writer.Write(1u); writer.Write(1u); writer.Write((uint)folder.Length); writer.Write((uint)name.Length); writer.Write(0u);
-        writer.Write(0ul); writer.Write(1u); writer.Write((uint)(52 + name.Length));
-        writer.Write((byte)folder.Length); writer.Write(folder);
-        writer.Write(0ul); writer.Write((uint)payload.Length | (archiveDefaultCompressed != memberCompressed ? 0x40000000u : 0u));
+        writer.Write(1u);
+        writer.Write(1u);
+        writer.Write((uint)folder.Length);
+        writer.Write((uint)name.Length);
+        writer.Write(0u);
+        writer.Write(0ul);
+        writer.Write(1u);
+        writer.Write((uint)(52 + name.Length));
+        writer.Write((byte)folder.Length);
+        writer.Write(folder);
+        writer.Write(0ul);
+        writer.Write((uint)payload.Length | (archiveDefaultCompressed != memberCompressed ? 0x40000000u : 0u));
         writer.Write((uint)(52 + 1 + folder.Length + 16 + name.Length));
-        writer.Write(name); writer.Write(payload);
+        writer.Write(name);
+        writer.Write(payload);
     }
 }

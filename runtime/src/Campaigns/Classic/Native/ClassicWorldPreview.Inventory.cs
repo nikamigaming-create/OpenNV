@@ -13,11 +13,11 @@ internal sealed partial class ClassicWorldPreview
         if (placed.Prototype.ObjectType == 1)
         {
             var actorPath = art.Critter(placed.Fid, placed.Frame).Path;
-            return _assets?.Creature(actorPath, art, placed, Policy);
+            return _assets?.Creature(actorPath, art, placed, Policy, player.Catalog.People.Who(player.Level, placed));
         }
         var path = Fallout1NativePrototypeReader.ResolveArt(player.Catalog, placed.Fid);
         var decoded = art.Frame(path, placed.Rotation, placed.Frame);
-        return _authored?.Prop(path, decoded.Texture, decoded.Frame, Policy.PixelsPerMeter, _assets, placed.Rotation)
+        return _authored?.Prop(path, art, decoded.Frame, Policy.PixelsPerMeter, _assets, placed.Rotation)
             ?? _assets?.Prop(path, decoded.Frame, Policy.PixelsPerMeter, placed.Rotation, placed.Pid, player.Choice.Campaign);
     }
 

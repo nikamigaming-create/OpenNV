@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Buffers.Binary;
 using System.Diagnostics;
 using Godot;
@@ -28,7 +29,7 @@ internal sealed class RuntimeAudioTrace : IDisposable
                 var effect = new AudioEffectCapture { BufferLength = bufferSeconds };
                 _buses.Add((AudioServer.GetBusName(index).ToString(), effect));
                 _samples.Add(new MemoryStream());
-                AudioServer.AddBusEffect(index, effect);
+                AudioServer.AddBusEffect(index, NativeHold.Keep(effect));
             }
             // The decoder/resource snapshot can occupy the main thread for
             // seconds. Audio has its own clock and must continue draining.
@@ -46,7 +47,11 @@ internal sealed class RuntimeAudioTrace : IDisposable
                 catch (Exception error) { _pumpFailure = error; }
             });
         }
-        catch { Dispose(); throw; }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
     internal bool HasInterval => Stopwatch.GetElapsedTime(_begin).TotalSeconds >= .25;

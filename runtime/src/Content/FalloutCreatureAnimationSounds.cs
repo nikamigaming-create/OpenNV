@@ -53,7 +53,8 @@ internal static class FalloutCreatureAnimationSounds
                 throw new NotSupportedException($"CREA {record.FormKey} combines local and inherited sound declarations.");
             record = records.GetEffective(next.Value);
         }
-        var start = -1; var end = fields.Length;
+        var start = -1;
+        var end = fields.Length;
         for (var index = 0; index < fields.Length; ++index)
         {
             if (fields[index].Signature != "CSDT") continue;

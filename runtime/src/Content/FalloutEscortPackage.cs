@@ -8,6 +8,15 @@ internal enum FalloutEscortAction { ApproachTarget, Lead, WaitForTarget, Complet
 internal sealed record FalloutEscortPackage(FalloutFormKey Form, FalloutFormKey Target,
     FalloutFormKey Destination, int DestinationRadius, uint Distance, uint Flags)
 {
+    internal int TargetKind { get; init; }
+    internal int DestinationKind { get; init; }
+    internal FalloutEscortPackage Settle(World.Cells.FalloutReferenceWorld world, FalloutFormKey actor) => this with
+    {
+        Target = TargetKind == 1 ? world.PackagePlace(actor, 4, Target)!.Value : Target,
+        TargetKind = 0,
+        Destination = DestinationKind == 0 ? Destination : world.PackagePlace(actor, DestinationKind, Destination) ?? actor,
+        DestinationKind = 0
+    };
     internal bool Running => (Flags & 0x2000) != 0;
     internal bool WeaponDrawn => (Flags & 0x800000) != 0;
 
@@ -24,21 +33,17 @@ internal sealed record FalloutEscortPackage(FalloutFormKey Form, FalloutFormKey 
         var data = FalloutPackageData.Read(record);
         if (data.Procedure != 2) throw new InvalidDataException("Package procedure is not Escort.");
         var flags = data.Flags;
-        const uint supportedFlags = 0x2 | 0x1000 | 0x2000 | 0x400000 | 0x800000 | 0x1000000;
-        if ((flags & ~supportedFlags) != 0 || data.BehaviorFlags != 0 || data.SpecificFlags is not (null or 0))
-            throw new NotSupportedException("Escort package needs its additional behavior or search-flag owner.");
-        if (fields.Any(field => field.Signature is "PLD2" or "PTD2"))
-            throw new NotSupportedException("Escort search location or additional targets require their owner.");
+        const uint owned = 2 | 4 | 0x400 | 0x1000 | 0x2000 | 0x800000 | 0x01000000;
+        FalloutPackageParts.Manners(record, data, owned, 0, "PLD2", "PTD2");
         var location = Required("PLDT", 12).Span;
-        var target = Required("PTDT", 16).Span;
-        if (BinaryPrimitives.ReadInt32LittleEndian(location) != 0 || BinaryPrimitives.ReadInt32LittleEndian(target) != 0)
-            throw new NotSupportedException("Escort requires its non-reference destination or target-selection owner.");
+        var target = FalloutPackageTarget.Read(record);
+        var place = FalloutPackageLocation.Read(record)!;
+        if (target is not { Type: 0 or 1, Form: { } charge }) throw new NotSupportedException("Escort needs somebody to take along.");
         var radius = BinaryPrimitives.ReadInt32LittleEndian(location[8..]);
         if (radius < 0) throw new InvalidDataException("Escort destination radius is negative.");
-        FalloutFormKey Reference(ReadOnlySpan<byte> value) => record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(value)) ??
-            throw new InvalidDataException("Escort declares a null reference.");
-        return new(record.FormKey, Reference(target[4..]), Reference(location[4..]), radius,
-            BinaryPrimitives.ReadUInt32LittleEndian(Required("PKE2", 4).Span), flags);
+        return new(record.FormKey, charge, place.Form ?? default, radius,
+            BinaryPrimitives.ReadUInt32LittleEndian(Required("PKE2", 4).Span), flags)
+        { TargetKind = target.Type, DestinationKind = place.Type };
     }
 
     internal (FalloutEscortProgress Progress, FalloutEscortAction Action) Advance(FalloutEscortProgress progress,

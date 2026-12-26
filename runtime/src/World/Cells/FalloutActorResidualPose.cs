@@ -10,15 +10,16 @@ internal sealed record FalloutActorResidualBonePose(int Index, string Name,
         (Rotation is null ? FalloutNifTransformComponents.None : FalloutNifTransformComponents.Rotation) |
         (Scale is null ? FalloutNifTransformComponents.None : FalloutNifTransformComponents.Scale);
 
+    // A part may be drawn at no size at all: a gecko's tongue is, until it licks.
     internal void Validate()
     {
         static bool Invalid(IReadOnlyList<float>? values, int extent) => values is not null &&
             (values.Count != extent || values.Any(value => !float.IsFinite(value)));
         if (Index < 0 || string.IsNullOrWhiteSpace(Name) || Components == FalloutNifTransformComponents.None ||
             Invalid(Position, 3) || Invalid(Rotation, 4) || Invalid(Scale, 3) ||
-            Rotation is not null && Math.Abs(Rotation.Sum(value => value * value) - 1) > .001f ||
-            Scale?.Any(value => value <= 0) == true)
-            throw new InvalidDataException("Saved residual bone components are invalid.");
+            Rotation is not null && Math.Abs(Rotation.Sum(value => value * value) - 1) > .001f)
+            throw new InvalidDataException($"Saved residual bone components are invalid: {Index} {Name} position={Told(Position)} rotation={Told(Rotation)} scale={Told(Scale)}.");
+        static string Told(IReadOnlyList<float>? values) => values is null ? "none" : string.Join('/', values);
     }
 
     internal FalloutActorResidualBonePose Copy() => this with
@@ -34,12 +35,14 @@ internal sealed record FalloutActorResidualPose(string SkeletonResource, string 
     {
         if (string.IsNullOrWhiteSpace(SkeletonResource) || !FalloutActorFurnitureContinuation.ValidHash(SkeletonSha256) ||
             Bones is null) throw new InvalidDataException("Saved residual pose has no source skeleton.");
-        var previous = -1; var names = new HashSet<string>(StringComparer.Ordinal);
+        var previous = -1;
+        var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (var bone in Bones)
         {
             if (bone is null || bone.Index <= previous || !names.Add(bone.Name))
                 throw new InvalidDataException("Saved residual bones are duplicated or unordered.");
-            bone.Validate(); previous = bone.Index;
+            bone.Validate();
+            previous = bone.Index;
         }
     }
 

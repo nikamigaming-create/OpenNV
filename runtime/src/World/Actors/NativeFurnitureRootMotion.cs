@@ -1,10 +1,23 @@
 using Godot;
+using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Formats.Gamebryo;
 
 namespace OpenNV.Runtime.World.Actors;
 
 /// <summary>Transfers authored furniture accumulation through the marker's approach frame.</summary>
 internal sealed record NativeFurnitureRootMotion(Transform3D Anchor, Vector3 ReferenceRoot)
 {
+    internal static Transform3D Occupied(FalloutFormKey reference, Transform3D placement,
+        FalloutFurnitureSeat seat, float units, Vector3 scale)
+    {
+        var offset = seat.Marker.Offset;
+        return GamebryoPackagePlacement.FromFurnitureMarker(reference.ToString(), placement,
+            GamebryoCoordinate.ConvertVector(new(offset.X, offset.Y, offset.Z)) * units,
+            new Quaternion(Vector3.Up, -seat.Marker.Orientation / 1000f),
+            GamebryoCoordinate.ConvertVector(new(seat.PlacementOffset[0], seat.PlacementOffset[1], seat.PlacementOffset[2])) * units,
+            new Quaternion(Vector3.Up, -seat.HeadingDelta), scale).SourceTransform;
+    }
+
     internal static NativeFurnitureRootMotion Enter(Transform3D occupied, float headingDelta, Vector3 terminalRoot)
         => Create(occupied, headingDelta, terminalRoot);
 

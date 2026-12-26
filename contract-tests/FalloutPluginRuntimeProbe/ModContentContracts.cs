@@ -1,5 +1,6 @@
 using System.Text;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Presentation.Ui;
 
 internal static class ModContentContracts
 {
@@ -77,21 +78,25 @@ internal static class ModContentContracts
     {
         var path = Path.Combine(root, "root.bsa");
         foreach (var folder in new[] { Array.Empty<byte>(), new byte[] { 0 } })
-        foreach (var payload in new[] { "", "data" })
-        {
-            WriteArchive(path, payload, folder);
-            foreach (var offset in new[] { false, true })
+            foreach (var payload in new[] { "", "data" })
             {
-                using var archive = new FalloutBsaArchive(path, offset);
-                Require(archive.MemberPaths.SequenceEqual(["shared.dds"]) &&
-                    Encoding.UTF8.GetString(archive.Read("SHARED.DDS")) == payload, "Root BSA member extent changed.");
+                WriteArchive(path, payload, folder);
+                foreach (var offset in new[] { false, true })
+                {
+                    using var archive = new FalloutBsaArchive(path, offset);
+                    Require(archive.MemberPaths.SequenceEqual(["shared.dds"]) &&
+                        Encoding.UTF8.GetString(archive.Read("SHARED.DDS")) == payload, "Root BSA member extent changed.");
+                }
             }
-        }
         WriteArchive(path, "", [65]);
         Reject(() => new FalloutBsaArchive(path).Dispose());
         Reject(() => new FalloutBsaArchive(path, true).Dispose());
         WriteArchive(path, "", []);
-        using (var file = File.OpenWrite(path)) { file.Position = 24; file.WriteByte(2); }
+        using (var file = File.OpenWrite(path))
+        {
+            file.Position = 24;
+            file.WriteByte(2);
+        }
         Reject(() => new FalloutBsaArchive(path).Dispose());
     }
 
@@ -116,6 +121,23 @@ internal static class ModContentContracts
         ModInstallationContracts.WritePlugin(low, "Additional.esp", "FalloutNV.esm");
         File.WriteAllText(Path.Combine(low, "Textures", "shared.dds"), "low");
         File.WriteAllText(Path.Combine(high, "Textures", "shared.dds"), "high");
+        var storeFile = Path.Combine(root, "portable-launcher.json");
+        var saveRoot = Path.Combine(root, "portable-saves");
+        var launcher = GodotLauncherProfileStore.Open(storeFile, saveRoot);
+        var vanilla = launcher.Save("newvegas", game);
+        launcher.SetMo2Profile("newvegas", profile + Path.DirectorySeparatorChar);
+        var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
+            Encoding.UTF8.GetBytes(profile.ToUpperInvariant())));
+        var save = Path.Combine(saveRoot, "newvegas", "mo2", hash, "courier-v1.json");
+        launcher = GodotLauncherProfileStore.Open(storeFile, saveRoot);
+        Require(launcher.TryGet("newvegas", out var connected) && connected.Mo2Profile == profile &&
+            launcher.LaunchSavePath("newvegas") == save && launcher.ModStack("newvegas") is null,
+            "Portable selection and direct-launch save namespace did not survive restart.");
+        try { launcher.SetEnabledMods("newvegas", ["ttw"]); }
+        catch (InvalidOperationException) { }
+        Require(launcher.EnabledMods("newvegas").Count == 0, "Two simultaneous mod order owners were permitted.");
+        launcher.SetMo2Profile("newvegas", null);
+        Require(launcher.LaunchSavePath("newvegas") == vanilla.SavePath, "Disconnect replaced the standalone save.");
         var selection = FalloutMo2Profile.Read(profile);
         const string campaign = RuntimeLiveContentSource.FalloutNewVegasGame;
         using (var source = selection.Open(game, campaign))
@@ -138,6 +160,8 @@ internal static class ModContentContracts
             Reject(() => FalloutMo2Profile.Read(profile));
             File.WriteAllText(Path.Combine(profile, "modlist.txt"), "+../outside\n");
             Reject(() => FalloutMo2Profile.Read(profile));
+            Reject(() => launcher.SetMo2Profile("newvegas", profile));
+            Require(launcher.LaunchSavePath("newvegas") == vanilla.SavePath, "An invalid profile displaced the standalone save.");
         }
         finally { RuntimeLiveContentSource.Clear(); }
         Console.WriteLine("OPENNV_PORTABLE_PROFILE_PASS order=true overwrite=true settings=true missingMasterRefused=true");
@@ -156,12 +180,25 @@ internal static class ModContentContracts
         var name = Encoding.ASCII.GetBytes("shared.dds\0");
         var payload = Encoding.UTF8.GetBytes(value);
         using var writer = new BinaryWriter(File.Create(path));
-        writer.Write(0x00415342u); writer.Write(104u); writer.Write(36u); writer.Write(3u);
-        writer.Write(1u); writer.Write(1u); writer.Write((uint)Math.Max(1, folder.Length)); writer.Write((uint)name.Length); writer.Write(2u);
-        writer.Write(0ul); writer.Write(1u); writer.Write((uint)(52 + name.Length));
-        writer.Write((byte)folder.Length); writer.Write(folder);
-        writer.Write(0ul); writer.Write((uint)payload.Length); writer.Write((uint)(52 + 1 + folder.Length + 16 + name.Length));
-        writer.Write(name); writer.Write(payload);
+        writer.Write(0x00415342u);
+        writer.Write(104u);
+        writer.Write(36u);
+        writer.Write(3u);
+        writer.Write(1u);
+        writer.Write(1u);
+        writer.Write((uint)Math.Max(1, folder.Length));
+        writer.Write((uint)name.Length);
+        writer.Write(2u);
+        writer.Write(0ul);
+        writer.Write(1u);
+        writer.Write((uint)(52 + name.Length));
+        writer.Write((byte)folder.Length);
+        writer.Write(folder);
+        writer.Write(0ul);
+        writer.Write((uint)payload.Length);
+        writer.Write((uint)(52 + 1 + folder.Length + 16 + name.Length));
+        writer.Write(name);
+        writer.Write(payload);
     }
 
     private static void Require(bool passed, string message)

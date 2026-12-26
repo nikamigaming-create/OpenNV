@@ -59,7 +59,11 @@ if (args is ["--programs", var ownedRoot])
         var samples = new List<Vector2>();
         var input = new Vector4(0.3f, 0.4f, 0.7f, 1);
         var output = programs.Blur[extent - 1].Evaluate(new(0.5f, 0.5f), constants,
-            (_, coordinate) => { samples.Add(coordinate); return input; });
+            (_, coordinate) =>
+            {
+                samples.Add(coordinate);
+                return input;
+            });
         Require(Vector4.Distance(output, input) < 0.000001f && samples.Count == 2 * extent + 1,
             "Source blur program lost normalization or its selected tap count.");
         Require(samples.All(sample => sample.X == 0.5f) &&
@@ -69,7 +73,8 @@ if (args is ["--programs", var ownedRoot])
     var visionSamples = new List<(int Sampler, Vector2 Coordinate)>();
     var vision = programs.DoubleVision.Evaluate(new(0.95f, 0.5f), new Dictionary<int, Vector4>
     {
-        [0] = Vector4.Zero, [1] = new(0.1f, 0.2f, 1, 1),
+        [0] = Vector4.Zero,
+        [1] = new(0.1f, 0.2f, 1, 1),
     }, (sampler, coordinate) =>
     {
         visionSamples.Add((sampler, coordinate));
@@ -190,14 +195,18 @@ try
     using (var plugin = FalloutPlugin.Open(path)) modifier = FalloutImageSpaceModifierReader.Read(plugin.Records.Single(record => record.Signature == "IMAD"));
     var sunlightModifier = modifier with
     {
-        Animated = true, Duration = 2,
+        Animated = true,
+        Duration = 2,
         Multiply = Enumerable.Range(0, 21).Select(index => index == 11
             ? new FalloutImageFloatKey[] { new(0, 2), new(1, 4) } : []).ToArray(),
         Add = Enumerable.Range(0, 21).Select(_ => Array.Empty<FalloutImageFloatKey>()).ToArray(),
-        Effects = new Dictionary<string, FalloutImageFloatKey[]>(), Tint = [], Fade = []
+        Effects = new Dictionary<string, FalloutImageFloatKey[]>(),
+        Tint = [],
+        Fade = []
     };
     var sunlightState = new FalloutImageSpaceState();
-    sunlightState.Apply(sunlightModifier); sunlightState.Advance(1);
+    sunlightState.Apply(sunlightModifier);
+    sunlightState.Advance(1);
     var sunlightFrame = sunlightState.Compose(classic, sunlightOwned: true);
     Require(MathF.Abs(sunlightFrame.SunlightDimmer - classic.RawTraits[11] * 3) < .000001f &&
         !sunlightFrame.UnboundChannels.Any(value => value.EndsWith("/11IAD", StringComparison.Ordinal)) &&
@@ -224,9 +233,16 @@ try
         !skyFrame.UnboundChannels.Any(value => value.EndsWith("/8IAD", StringComparison.Ordinal)) &&
         skyState.Compose(classic, weather: skyWeather).UnboundChannels.Any(value => value.EndsWith("/8IAD", StringComparison.Ordinal)),
         "Weather sky scale was duplicated across slots or hid a missing sky consumer.");
-    skyState.Apply(skyModifier with { Animated = true }); skyState.Advance(1);
+    skyState.Apply(skyModifier with { Animated = true });
+    skyState.Advance(1);
     Require(MathF.Abs(skyState.Compose(classic, skyOwned: true).SkyScale - classic.RawTraits[8] * .865f) < .000001f,
         "Sky scale lost the independent animated modifier clock.");
+    var bright = classic with { RawTraits = [.5f, 3, .. classic.RawTraits[2..5], .9f, 1.5f, .25f, .. classic.RawTraits[8..]] };
+    var hazy = skyModifier with { Multiply = Enumerable.Range(0, 21).Select(index => index is 6 or 7 ? new FalloutImageFloatKey[] { new(0, 2) } : []).ToArray() };
+    var eyeFrame = new FalloutImageSpaceState().Compose(bright, weather: [new(0, hazy, .5f), new(1, null, .5f)]);
+    Require(eyeFrame.Eye == new FalloutEyeResponse(.5f, 3, .9f, 2.25f, .375f) && eyeFrame.UnboundChannels.Count == 0 &&
+        eyeFrame.Eye.Kept(0) == 1 && MathF.Abs(eyeFrame.Eye.Kept(2) - .25f) < .000001f,
+        "A place's own glow and eye adaptation, or what the weather makes of them, did not reach the picture.");
     var gradingBase = classic with { Cinematic = new Vector4(1, .25f, 2, 1) };
     var gradingModifier = modifier with
     {
@@ -243,7 +259,9 @@ try
             19 => new FalloutImageFloatKey[] { new(0, .25f) },
             _ => [],
         }).ToArray(),
-        Effects = new Dictionary<string, FalloutImageFloatKey[]>(), Tint = [], Fade = [],
+        Effects = new Dictionary<string, FalloutImageFloatKey[]>(),
+        Tint = [],
+        Fade = [],
     };
     var gradingState = new FalloutImageSpaceState();
     var gradingWeather = new[] { new FalloutWeatherImageModifier(4, gradingModifier, .3f),
@@ -270,18 +288,23 @@ try
     });
     Require(capture.BlurRadius == 6 && capture.Active.Count == 3 && state.Active.Count == 2 && state.Compose(classic).BlurRadius == 4,
         "Temporary menu composition mutated the saved gameplay modifier owner.");
-    state.Apply(blurModifier with { Form = new("Synthetic.esm", 0x883),
-        Effects = new Dictionary<string, FalloutImageFloatKey[]> { ["BNAM"] = [new(0, 3)] } });
+    state.Apply(blurModifier with
+    {
+        Form = new("Synthetic.esm", 0x883),
+        Effects = new Dictionary<string, FalloutImageFloatKey[]> { ["BNAM"] = [new(0, 3)] }
+    });
     Require(state.Compose(classic).BlurRadius == 4 && !state.Compose(classic).UnboundChannels.Any(value => value.EndsWith("/BNAM", StringComparison.Ordinal)),
         "Active blur modifiers summed instead of selecting the strongest source request.");
     state.Advance(1);
     Require(state.Compose(classic).BlurRadius == 3, "Animated blur did not yield to the stronger current modifier.");
-    state.Remove(new("Synthetic.esm", 0x882)); state.Remove(new("Synthetic.esm", 0x883));
+    state.Remove(new("Synthetic.esm", 0x882));
+    state.Remove(new("Synthetic.esm", 0x883));
     state.Apply(blurModifier with { Effects = new Dictionary<string, FalloutImageFloatKey[]> { ["VNAM"] = [new(0, 0.2f)] } });
     Require(state.Compose(classic).UnboundChannels.Any(value => value.EndsWith("/VNAM", StringComparison.Ordinal)),
         "Missing authoritative game time silently invented a double-vision phase.");
     var phase = new FalloutDoubleVisionPhase(3600, Math.Tau, "synthetic");
-    var east = state.Compose(classic, 0, phase); var north = state.Compose(classic, 0.25f, phase);
+    var east = state.Compose(classic, 0, phase);
+    var north = state.Compose(classic, 0.25f, phase);
     Require(east.DoubleVisionOffset == new Vector2(0.2f, 0) &&
         Vector2.Distance(north.DoubleVisionOffset, new(0, 0.2f)) < 0.000001f &&
         !north.UnboundChannels.Any(value => value.EndsWith("/VNAM", StringComparison.Ordinal)),
@@ -343,14 +366,24 @@ if (args is [var dataRoot, var cellHex, .. var modifierIds])
     var unknown = 0;
     foreach (var record in stack.EffectiveRecords("IMAD"))
     {
-        try { _ = FalloutImageSpaceModifierReader.Read(record); admitted++; }
+        try
+        {
+            _ = FalloutImageSpaceModifierReader.Read(record);
+            admitted++;
+        }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException)
-        { unknown++; Console.WriteLine($"OPENNV_OWNED_IMAD_DIVERGENCE source={record.FormKey} error={error.Message}"); }
+        {
+            unknown++;
+            Console.WriteLine($"OPENNV_OWNED_IMAD_DIVERGENCE source={record.FormKey} error={error.Message}");
+        }
     }
     Console.WriteLine($"OPENNV_OWNED_IMAD_AUDIT decoded={admitted} unsupported={unknown} visualParity=unverified");
 }
 
-static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+static void Require(bool value, string message)
+{
+    if (!value) throw new InvalidOperationException(message);
+}
 static void Expect<T>(Action action) where T : Exception
 {
     try { action(); } catch (T) { return; }

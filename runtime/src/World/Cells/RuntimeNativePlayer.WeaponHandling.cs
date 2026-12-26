@@ -22,6 +22,7 @@ internal partial class RuntimeNativePlayer
     private int? _weaponActionVariant;
     private bool _reloadPressed, _holdHandled;
     private bool _weaponTriggerHeld, _automaticFireStopped;
+    private float _throwSpeed = 1;
     private readonly SortedSet<string> _weaponUnboundEvents = new(StringComparer.Ordinal);
     internal FalloutWeaponHandlingSnapshot? CaptureWeaponHandling() => _weaponHandling?.Capture();
     internal bool WeaponDrawn => (_weaponHandling ??
@@ -37,14 +38,16 @@ internal partial class RuntimeNativePlayer
             if (weapons.Length != 1) throw new NotSupportedException("HUD has multiple equipped weapons.");
             var item = _presentationInventory.Item(weapons[0]) ??
                 throw new InvalidOperationException("HUD equipped weapon has no persistent inventory instance.");
-            return new(weapons[0], FalloutWeaponCondition.SelectedCondition(item));
+            return new(weapons[0], FalloutWeaponCondition.SelectedCondition(item)) { Mods = _presentationInventory.WeaponModMask(weapons[0]) };
         }
     }
-    internal NativeHudAmmo? AmmunitionHud
+    internal NativeHudAmmo? AmmunitionHud => _weaponHandling is { Drawn: true } ? CarriedAmmunition : null;
+    /// <summary>The rounds in the weapon and in the bag, whether it is drawn or not.</summary>
+    internal NativeHudAmmo? CarriedAmmunition
     {
         get
         {
-            if (_weaponHandling is not { Drawn: true } || _firstPerson?.Weapon is not { ClipSize: > 0, AmmoUse: > 0 } weapon ||
+            if (_weaponHandling is null || _firstPerson?.Weapon is not { ClipSize: > 0, AmmoUse: > 0 } weapon ||
                 !weapon.HasAmmunitionSource) return null;
             var ammo = _weaponHandling.Ammunition(weapon);
             var loaded = _weaponHandling.Loaded(weapon.Form);
@@ -52,6 +55,19 @@ internal partial class RuntimeNativePlayer
                 ammo is { } form ? Math.Max(0, (_presentationInventory!.Item(form)?.Count ?? 0) - _presentationInventory.LoadedInventoryRounds(form)) : 0);
         }
     }
+    /// <summary>The short name of the ammunition in use, where it is a special kind.</summary>
+    internal string? AmmunitionKind
+    {
+        get
+        {
+            if (AmmunitionHud is null || _weaponHandling!.Ammunition(_firstPerson!.Weapon!) is not { } ammo) return null;
+            if (_ammunitionKind.Ammunition == ammo) return _ammunitionKind.Name;
+            var name = _presentationRecords!.GetEffective(ammo).ReadSubrecords().FirstOrDefault(part => part.Signature == "QNAM").Data;
+            _ammunitionKind = (ammo, name.Length > 1 ? FalloutDialogueTopic.Text(name.Span) : null);
+            return _ammunitionKind.Name;
+        }
+    }
+    private (FalloutFormKey? Ammunition, string? Name) _ammunitionKind;
     internal string? WeaponActionNotice => _weaponActionError is null ? null :
         _weaponActionError.StartsWith("Firing", StringComparison.Ordinal) ? "Firing is not implemented yet." : "Weapon action unavailable.";
     internal object WeaponHandlingState => new
@@ -91,7 +107,12 @@ internal partial class RuntimeNativePlayer
         var bindings = _configuration.Player.DesktopInput;
         if (input.IsActionPressed(bindings.Reload.Action, allowEcho: false) || input.IsActionReleased(bindings.Reload.Action))
         {
-            if (input.IsActionPressed(bindings.Reload.Action, allowEcho: false)) { _reloadPressed = true; _holdHandled = false; _reloadHeld = 0; }
+            if (input.IsActionPressed(bindings.Reload.Action, allowEcho: false))
+            {
+                _reloadPressed = true;
+                _holdHandled = false;
+                _reloadHeld = 0;
+            }
             else
             {
                 _reloadPressed = false;
@@ -105,19 +126,34 @@ internal partial class RuntimeNativePlayer
         }
         if (input.IsActionPressed(bindings.Fire.Action, allowEcho: false) || input.IsActionReleased(bindings.Fire.Action))
         {
-            var pressed = input.IsActionPressed(bindings.Fire.Action, allowEcho: false);
-            if (pressed == _weaponTriggerHeld) return true;
-            _weaponTriggerHeld = pressed;
-            _automaticFireStopped = false;
-            if (pressed)
-            {
-                if (InterruptIncrementalReloadForFire(_firstPerson.Weapon)) return true;
-                if (!_weaponHandling.Drawn) RequestWeaponAction("equip");
-                else RequestWeaponFire();
-            }
+            SetWeaponTrigger(input.IsActionPressed(bindings.Fire.Action, allowEcho: false));
             return true;
         }
         return false;
+    }
+
+    private void SetWeaponTrigger(bool pressed)
+    {
+        if (pressed == _weaponTriggerHeld) return;
+        if (pressed && (FatigueKnockoutActive || !SourceControls.Fighting ||
+            !GetMeta("opennv_source_fighting_enabled", true).AsBool() || _firstPerson?.Weapon is null || _weaponHandling is null))
+            return;
+        if (pressed && GunRefuses()) return;
+        _weaponTriggerHeld = pressed;
+        _automaticFireStopped = false;
+        if (!pressed && _heavyHeld >= 0)
+        {
+            _heavyHeld = -1;
+            if (_weaponHandling?.Drawn == true) RequestWeaponFire();
+            return;
+        }
+        if (!pressed || InterruptIncrementalReloadForFire(_firstPerson!.Weapon!)) return;
+        if (!_weaponHandling!.Drawn) RequestWeaponAction("equip");
+        else if (HoldsBlow(_firstPerson!.Weapon!))
+        {
+            if (_weaponAction is null) _heavyHeld = 0;
+        }
+        else RequestWeaponFire();
     }
 
     private void RequestWeaponAction(string group)
@@ -153,19 +189,29 @@ internal partial class RuntimeNativePlayer
             _thirdPerson?.PrepareAction(group, variant);
             _weaponActionKeys = ActionTimeline(clip, weapon, attack);
             _weaponActionHitCount = attack ? _weaponActionKeys.Discharges : 0;
-            _weaponAction = group; _weaponActionClip = clip; _weaponActionSeconds = 0;
+            _weaponAction = group;
+            _weaponActionClip = clip;
+            _weaponActionSeconds = 0;
             _weaponActionShotsAtStart = _shotsFired;
             _weaponActionVariant = variant;
-            _firstPerson.SetAction(group, 0, variant); _thirdPerson?.SetAction(group, 0, variant);
-            _weaponActionStartPending = true; _weaponActionLooping = false;
+            _firstPerson.SetAction(group, 0, variant);
+            _thirdPerson?.SetAction(group, 0, variant);
+            _weaponActionStartPending = true;
+            _weaponActionLooping = false;
             if (!attack) _aiming = false;
             if (group == "equip")
             {
-                _weaponHandling!.SetDrawn(true); _firstPerson.SetDrawn(true); _thirdPerson?.SetDrawn(true);
+                _weaponHandling!.SetDrawn(true);
+                _firstPerson.SetDrawn(true);
+                _thirdPerson?.SetDrawn(true);
             }
             GD.Print($"OPENNV_WEAPON_ACTION_BEGIN weapon={weapon.Form} group={group}");
         }
-        catch (Exception error) { _weaponActionError = error.Message; GD.PushError("OPENNV_WEAPON_ACTION_UNBOUND " + error.Message); }
+        catch (Exception error)
+        {
+            _weaponActionError = error.Message;
+            GD.PushError("OPENNV_WEAPON_ACTION_UNBOUND " + error.Message);
+        }
     }
 
     internal static FalloutWeaponAnimationTimeline ActionTimeline(RuntimeNativeNifAnimation clip, FalloutWeaponPresentation weapon, bool attack)
@@ -202,6 +248,14 @@ internal partial class RuntimeNativePlayer
             _holdHandled = true;
             RequestWeaponAction(_weaponHandling!.Drawn ? "unequip" : "equip");
         }
+        try { AdvanceMelee(delta); }
+        catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException)
+        {
+            _heavyHeld = -1;
+            _guard = _guardHit = -1;
+            _aiming = false;
+            GD.PushError("OPENNV_MELEE_UNBOUND " + error.Message);
+        }
         if (_weaponAction is null || _weaponActionClip is null) return;
         try
         {
@@ -219,12 +273,16 @@ internal partial class RuntimeNativePlayer
                 if (!float.IsFinite(weapon.AttackShotsPerSecond) || weapon.AttackShotsPerSecond <= 0 ||
                     !float.IsFinite(automaticSequence.Frequency) || automaticSequence.Frequency <= 0 || duration <= 0 || _weaponActionHitCount <= 0)
                     throw new InvalidDataException("Automatic weapon cadence is invalid.");
-                _weaponActionSeconds += delta * _weaponActionKeys!.Period * weapon.AttackShotsPerSecond / _weaponActionKeys.Discharges;
+                _weaponActionSeconds += delta * _weaponActionKeys!.Period * weapon.AttackShotsPerSecond / _weaponActionKeys.Discharges * PerkValue(FalloutPerkPoint.AttackSpeed, 1, weapon.Form);
             }
-            else _weaponActionSeconds += delta * weapon.AnimationMultiplier * (attack ? weapon.AttackMultiplier :
-                _weaponAction.StartsWith("reload", StringComparison.Ordinal) ? PlayerReloadSpeed() : 1);
+            // The weapon's own pace is for its blows and its loading. Drawing it takes as long as drawing any other: one device has a hundredth there.
+            else _weaponActionSeconds += delta * (_weaponAction is "equip" or "unequip" ? 1 : weapon.AnimationMultiplier) * (attack ? weapon.AttackMultiplier * PerkValue(FalloutPerkPoint.AttackSpeed, 1, weapon.Form) :
+                _weaponAction.StartsWith("reload", StringComparison.Ordinal) ? PlayerReloadSpeed() : PerkValue(FalloutPerkPoint.EquipSpeed, 1, weapon.Form));
             if (attack && weapon.IsThrownWeapon && _weaponTriggerHeld && _weaponActionKeys!.Hold is { } hold && previous <= hold)
                 _weaponActionSeconds = Math.Min(_weaponActionSeconds, hold);
+            // How far the arm went back before the trigger was let go says how hard it throws.
+            if (attack && _weaponActionStartPending) _throwSpeed = weapon.IsThrownWeapon && _weaponActionKeys!.Hold is { } first ? FalloutHitRules.Throw(0, first) : 1;
+            if (attack && weapon.IsThrownWeapon && _weaponTriggerHeld && _weaponActionKeys!.Hold is { } windUp) _throwSpeed = FalloutHitRules.Throw(_weaponActionSeconds, windUp);
             foreach (var key in _weaponActionKeys!.Crossed(previous, _weaponActionSeconds, _weaponActionStartPending, looping))
                 foreach (var text in key.Text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Select(value => value.Trim()))
                 {
@@ -254,7 +312,9 @@ internal partial class RuntimeNativePlayer
                 if (_weaponAction.StartsWith("reload", StringComparison.Ordinal) && !_weaponActionReloadMaterialized) _weaponHandling!.CompleteReload(weapon);
                 else if (_weaponAction == "unequip")
                 {
-                    _thirdPerson?.SetDrawn(false); _firstPerson.SetDrawn(false); _weaponHandling!.SetDrawn(false);
+                    _thirdPerson?.SetDrawn(false);
+                    _firstPerson.SetDrawn(false);
+                    _weaponHandling!.SetDrawn(false);
                 }
                 var continueAutomaticFire = weapon.Automatic && _weaponTriggerHeld && !_automaticFireStopped &&
                     CanContinueAutomaticFire(weapon) && _weaponAction != "unequip";
@@ -274,16 +334,25 @@ internal partial class RuntimeNativePlayer
         }
         catch (Exception error)
         {
-            CancelWeaponAction(); _weaponActionError = error.Message; GD.PushError("OPENNV_WEAPON_ACTION_UNBOUND " + error.Message);
+            CancelWeaponAction();
+            _weaponActionError = error.Message;
+            GD.PushError("OPENNV_WEAPON_ACTION_UNBOUND " + error.Message);
         }
     }
 
     private void CancelWeaponAction()
     {
-        _incrementalReload = null; _weaponActionReloadMaterialized = false;
-        _weaponAction = null; _weaponActionClip = null; _weaponActionKeys = null; _weaponActionSeconds = 0; _weaponActionHitCount = 0;
-        _weaponActionVariant = null; _weaponActionShotsAtStart = _shotsFired;
-        _firstPerson?.SetAction(null, 0); _thirdPerson?.SetAction(null, 0);
+        _incrementalReload = null;
+        _weaponActionReloadMaterialized = false;
+        _weaponAction = null;
+        _weaponActionClip = null;
+        _weaponActionKeys = null;
+        _weaponActionSeconds = 0;
+        _weaponActionHitCount = 0;
+        _weaponActionVariant = null;
+        _weaponActionShotsAtStart = _shotsFired;
+        _firstPerson?.SetAction(null, 0);
+        _thirdPerson?.SetAction(null, 0);
     }
 
     internal void BindWeaponSoundOwner(Func<NativeOwnedAnimationSoundPlayer> owner)

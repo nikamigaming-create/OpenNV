@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Godot;
 
 namespace OpenNV.Runtime.Content;
@@ -30,8 +29,13 @@ internal sealed class NativeOwnedFiniteSoundSaveDrain : IFalloutFiniteSoundSaveD
         if (!GodotObject.IsInstanceValid(node) || !node.IsInsideTree() ||
             !bound() || events.Identity != voice.Reference || !events.CanAwaitNativeCompletion)
             throw new NotSupportedException("Save preparation lacks its already proven finite native owner.");
-        _records = records; _events = events; Voice = voice; _node = node; _completion = completion;
-        _bound = bound; _release = release;
+        _records = records;
+        _events = events;
+        Voice = voice;
+        _node = node;
+        _completion = completion;
+        _bound = bound;
+        _release = release;
         _entry = events.Events.Single(entry => entry.Generation == voice.Generation);
         if (_entry is not { End: FalloutAnimationSoundEnd.Active, Error: null } ||
             _entry.Sound != voice.Sound || _entry.SoundSha256 != voice.SoundSha256 ||
@@ -43,7 +47,9 @@ internal sealed class NativeOwnedFiniteSoundSaveDrain : IFalloutFiniteSoundSaveD
         _streamId = _stream.GetInstanceId();
         _playbackId = Playback(node)?.GetInstanceId() ??
             throw new NotSupportedException("Finite save preparation has no original native playback.");
-        _processMode = node.ProcessMode; _streamPaused = Paused(node); _preparedPaused = node.GetTree().Paused;
+        _processMode = node.ProcessMode;
+        _streamPaused = Paused(node);
+        _preparedPaused = node.GetTree().Paused;
         Node? owner = node;
         while (owner is not null && owner.ProcessMode == Node.ProcessModeEnum.Inherit) owner = owner.GetParent();
         if (owner?.ProcessMode == Node.ProcessModeEnum.Disabled)
@@ -91,7 +97,7 @@ internal sealed class NativeOwnedFiniteSoundSaveDrain : IFalloutFiniteSoundSaveD
             throw new FalloutFiniteSoundSaveDrainInvalidatedException("A source producer emitted another generation while saving.");
         var source = _records.GetEffective(Voice.Sound);
         if (source.Signature != "SOUN" ||
-            !Convert.ToHexString(SHA256.HashData(source.ReadData())).Equals(Voice.SoundSha256, StringComparison.OrdinalIgnoreCase) ||
+            !source.ReadDataHash().Equals(Voice.SoundSha256, StringComparison.OrdinalIgnoreCase) ||
             FalloutSoundLoop.Read(FalloutSoundRecordReader.Read(source)).Mode != FalloutSoundLoopMode.None ||
             validateMedia && (!GodotObject.IsInstanceValid(_stream) || _stream.GetInstanceId() != _streamId ||
                 !double.IsFinite(_stream.GetLength()) || _stream.GetLength() <= 0 ||

@@ -1,156 +1,40 @@
 {
   "Schema": "opennv-classic-owned-creatures/v1",
   "Bindings": [
-    {
-      "ArtBase": "masrat",
-      "SourceGame": "fallout-new-vegas",
-      "Skeleton": "meshes/creatures/nvgiantrat/skeleton.nif",
-      "Model": "meshes/creatures/nvgiantrat/nvgiantrat.nif",
-      "ForwardYawDegrees": 180,
-      "Animations": {
-        "idle": "meshes/creatures/nvgiantrat/mtidle.kf",
-        "move": "meshes/creatures/nvgiantrat/locomotion/mtforward.kf",
-        "turn": "meshes/creatures/nvgiantrat/mtturnleft.kf",
-        "attack": "meshes/creatures/nvgiantrat/h2hattackleft.kf",
-        "hit": "meshes/creatures/nvgiantrat/idleanims/hitreaction_torso.kf"
-      },
-      "SourceAnimations": {
-        "0": "idle",
-        "1": "move",
-        "14": "hit",
-        "16": "attack"
-      }
-    },
-    {
-      "ArtBase": "maantt",
-      "SourceGame": "fallout-new-vegas",
-      "Skeleton": "meshes/creatures/giantant/skeleton.nif",
-      "Model": "meshes/creatures/giantant/giantant.nif",
-      "ForwardYawDegrees": 180,
-      "Animations": {
-        "idle": "meshes/creatures/giantant/mtidle.kf",
-        "move": "meshes/creatures/giantant/locomotion/mtforward.kf"
-      },
-      "SourceAnimations": {
-        "0": "idle",
-        "1": "move"
-      }
-    },
-    {
-      "ArtBase": "maddog",
-      "SourceGame": "fallout-new-vegas",
-      "Skeleton": "meshes/creatures/dog/skeleton.nif",
-      "Model": "meshes/creatures/dog/dogskin.nif",
-      "ForwardYawDegrees": 180,
-      "Animations": {
-        "idle": "meshes/creatures/dog/mtidle.kf",
-        "move": "meshes/creatures/dog/locomotion/mtforward.kf"
-      },
-      "SourceAnimations": {
-        "0": "idle",
-        "1": "move"
-      }
-    },
-    {
-      "ArtBase": "mabrom",
-      "SourceGame": "fallout-new-vegas",
-      "Skeleton": "meshes/creatures/brahmin/skeleton.nif",
-      "Model": "meshes/creatures/brahmin/brahmin.nif",
-      "ForwardYawDegrees": 180,
-      "Animations": {
-        "idle": "meshes/creatures/brahmin/mtidle.kf",
-        "move": "meshes/creatures/brahmin/locomotion/mtforward.kf"
-      },
-      "SourceAnimations": {
-        "0": "idle",
-        "1": "move"
-      }
-    },
-    {
-      "ArtBase": "mascrp",
-      "SourceGame": "fallout-new-vegas",
-      "Skeleton": "meshes/creatures/radscorpion/skeleton.nif",
-      "Model": "meshes/creatures/radscorpion/radscorpion.nif",
-      "ForwardYawDegrees": 180,
-      "Animations": {
-        "idle": "meshes/creatures/radscorpion/mtidle.kf",
-        "move": "meshes/creatures/radscorpion/locomotion/mtforward.kf"
-      },
-      "SourceAnimations": {
-        "0": "idle",
-        "1": "move"
-      }
-    },
-    {
-      "ArtBase": "mascp2",
-      "SourceGame": "fallout-new-vegas",
-      "Skeleton": "meshes/creatures/radscorpion/skeleton.nif",
-      "Model": "meshes/creatures/radscorpion/radscorpion.nif",
-      "ForwardYawDegrees": 180,
-      "Animations": {
-        "idle": "meshes/creatures/radscorpion/mtidle.kf",
-        "move": "meshes/creatures/radscorpion/locomotion/mtforward.kf"
-      },
-      "SourceAnimations": {
-        "0": "idle",
-        "1": "move"
-      }
-    },
-    {
-      "ArtBase": "madeth",
-      "SourceGame": "fallout-new-vegas",
-      "Skeleton": "meshes/creatures/deathclaw/skeleton.nif",
-      "Model": "meshes/creatures/deathclaw/deathclaw.nif",
-      "ForwardYawDegrees": 180,
-      "Animations": {
-        "idle": "meshes/creatures/deathclaw/mtidle.kf"
-      },
-      "SourceAnimations": {
-        "0": "idle"
-      }
-    },
-    {
-      "ArtBase": "maclaw",
-      "SourceGame": "fallout-new-vegas",
-      "Skeleton": "meshes/creatures/deathclaw/skeleton.nif",
-      "Model": "meshes/creatures/deathclaw/deathclaw.nif",
-      "ForwardYawDegrees": 180,
-      "Animations": {
-        "idle": "meshes/creatures/deathclaw/mtidle.kf"
-      },
-      "SourceAnimations": {
-        "0": "idle"
-      }
-    },
-    {
-      "ArtBase": "mamtnt",
-      "SourceGame": "fallout-new-vegas",
-      "Skeleton": "meshes/creatures/smspinebreaker/skeleton.nif",
-      "Model": "meshes/creatures/smspinebreaker/smspinebreakerlight.nif",
-      "ForwardYawDegrees": 180,
-      "Animations": {
-        "idle": "meshes/creatures/smspinebreaker/mtidle.kf",
-        "move": "meshes/creatures/smspinebreaker/locomotion/mtforward.kf"
-      },
-      "SourceAnimations": {
-        "0": "idle",
-        "1": "move"
-      }
-    },
-    {
-      "ArtBase": "mamtn2",
-      "SourceGame": "fallout-new-vegas",
-      "Skeleton": "meshes/creatures/smspinebreaker/skeleton.nif",
-      "Model": "meshes/creatures/smspinebreaker/smspinebreakerheavy.nif",
-      "ForwardYawDegrees": 180,
-      "Animations": {
-        "idle": "meshes/creatures/smspinebreaker/mtidle.kf",
-        "move": "meshes/creatures/smspinebreaker/locomotion/mtforward.kf"
-      },
-      "SourceAnimations": {
-        "0": "idle",
-        "1": "move"
-      }
-    }
+    {"ArtBase": "masrat", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/nvgiantrat/skeleton.nif", "Model": "meshes/creatures/nvgiantrat/nvgiantrat.nif", "Animations": {"idle": "meshes/creatures/nvgiantrat/mtidle.kf", "move": "meshes/creatures/nvgiantrat/locomotion/mtforward.kf", "turn": "meshes/creatures/nvgiantrat/mtturnleft.kf", "attack": "meshes/creatures/nvgiantrat/h2hattackleft.kf", "hit": "meshes/creatures/nvgiantrat/idleanims/hitreaction_torso.kf", "run": "meshes/creatures/nvgiantrat/locomotion/mtfastforward.kf", "browse": "meshes/creatures/nvgiantrat/idleanims/mt_sniffing.kf", "liesLeft": "meshes/creatures/nvgiantrat/idleanims/getupleft.kf", "liesRight": "meshes/creatures/nvgiantrat/idleanims/getupright.kf", "habit1": "meshes/creatures/nvgiantrat/idleanims/mt_yawn.kf", "habit2": "meshes/creatures/nvgiantrat/idleanims/mt_scratching.kf", "habit3": "meshes/creatures/nvgiantrat/idleanims/combatidle_pawground.kf"}, "SourceAnimations": {"0": "idle", "1": "move", "14": "hit", "15": "hit", "16": "attack", "17": "attack", "18": "attack", "19": "run", "10": "browse", "100": "liesLeft", "101": "liesRight", "110": "habit1", "111": "habit2", "112": "habit3"}},
+    {"ArtBase": "maantt", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/giantant/skeleton.nif", "Model": "meshes/creatures/giantant/giantant.nif", "Animations": {"idle": "meshes/creatures/giantant/mtidle.kf", "move": "meshes/creatures/giantant/locomotion/mtforward.kf", "hit": "meshes/creatures/giantant/idleanims/mtspecialidle_hithead.kf", "attack": "meshes/creatures/giantant/h2hattackleft.kf", "run": "meshes/creatures/giantant/locomotion/mtfastforward.kf", "browse": "meshes/creatures/giantant/idleanims/mtspecialidle_antenna.kf", "habit1": "meshes/creatures/giantant/idleanims/mtspecialidle_headleft.kf", "habit2": "meshes/creatures/giantant/idleanims/mtspecialidle_headright.kf", "habit3": "meshes/creatures/giantant/idleanims/mtspecialidle_headwav.kf", "habit4": "meshes/creatures/giantant/idleanims/specialidle_alert.kf", "falls": "meshes/creatures/giantant/idleanims/mtspecialidle_knockdownfaceleft.kf"}, "SourceAnimations": {"0": "idle", "1": "move", "14": "hit", "15": "hit", "16": "attack", "17": "attack", "18": "attack", "19": "run", "10": "browse", "110": "habit1", "111": "habit2", "112": "habit3", "113": "habit4", "102": "falls"}},
+    {"ArtBase": "maddog", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/dog/skeleton.nif", "Model": "meshes/creatures/dog/dogskin.nif", "Animations": {"idle": "meshes/creatures/dog/mtidle.kf", "move": "meshes/creatures/dog/locomotion/mtforward.kf", "hit": "meshes/creatures/dog/idleanims/mtspecialidle_hithead.kf", "attack": "meshes/creatures/dog/h2hattackleft.kf", "run": "meshes/creatures/dog/locomotion/mtfastforward.kf", "browse": "meshes/creatures/dog/idleanims/specialidle_sniff.kf", "liesLeft": "meshes/creatures/dog/idleanims/mtspecialidle_getupleft.kf", "liesRight": "meshes/creatures/dog/idleanims/mtspecialidle_getupright.kf", "habit1": "meshes/creatures/dog/idleanims/mtspecialidle_lookleft.kf", "habit2": "meshes/creatures/dog/idleanims/mtspecialidle_lookright.kf", "habit3": "meshes/creatures/dog/idleanims/specialidle_scratch.kf", "habit4": "meshes/creatures/dog/idleanims/specialidle_aroo.kf", "habit5": "meshes/creatures/dog/idleanims/specialidle_toungehang.kf"}, "SourceAnimations": {"0": "idle", "1": "move", "14": "hit", "15": "hit", "16": "attack", "17": "attack", "18": "attack", "19": "run", "10": "browse", "100": "liesLeft", "101": "liesRight", "110": "habit1", "111": "habit2", "112": "habit3", "113": "habit4", "114": "habit5"}, "Speech": {"Heads": ["Bip01 Head"], "Jaws": [{"Bone": "Bip01 Head1 Jaw", "Open": [0, 0, -30]}]}},
+    {"ArtBase": "mabrom", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/brahmin/skeleton.nif", "Model": "meshes/creatures/brahmin/brahmin.nif", "Animations": {"idle": "meshes/creatures/brahmin/mtidle.kf", "move": "meshes/creatures/brahmin/locomotion/mtforward.kf", "hit": "meshes/creatures/brahmin/idleanims/mtspecialidle_hitleft.kf", "attack": "meshes/creatures/brahmin/h2hattackleft.kf", "run": "meshes/creatures/brahmin/mtfastforward.kf", "browse": "meshes/creatures/brahmin/idleanims/mtspecialidle_lgraze.kf", "liesLeft": "meshes/creatures/brahmin/idleanims/mtspecialidle_getupleft.kf", "liesRight": "meshes/creatures/brahmin/idleanims/mtspecialidle_getupright.kf", "habit1": "meshes/creatures/brahmin/idleanims/mtspecialidle_rgraze.kf", "habit2": "meshes/creatures/brahmin/idleanims/mtspecialidle_lmoo.kf", "habit3": "meshes/creatures/brahmin/idleanims/mtspecialidle_rmoo.kf", "habit4": "meshes/creatures/brahmin/idleanims/mtspecialidle_ltail.kf", "habit5": "meshes/creatures/brahmin/idleanims/mtspecialidle_rtail.kf"}, "SequenceNames": {"move": "Forward"}, "SourceAnimations": {"0": "idle", "1": "move", "14": "hit", "15": "hit", "16": "attack", "17": "attack", "18": "attack", "19": "run", "10": "browse", "100": "liesLeft", "101": "liesRight", "110": "habit1", "111": "habit2", "112": "habit3", "113": "habit4", "114": "habit5"}, "Speech": {"Heads": ["Bip01 HeadL", "Bip01 HeadR"], "Jaws": [{"Bone": "Bip01 HeadLJaw", "Open": [0, 0, -25]}, {"Bone": "Bip01 HeadRJaw", "Open": [0, 0, -25]}]}},
+    {"ArtBase": "mascrp", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/radscorpion/skeleton.nif", "Model": "meshes/creatures/radscorpion/radscorpion.nif", "Animations": {"idle": "meshes/creatures/radscorpion/mtidle.kf", "move": "meshes/creatures/radscorpion/locomotion/mtforward.kf", "hit": "meshes/creatures/radscorpion/idleanims/specialidle_hitleftarm.kf", "attack": "meshes/creatures/radscorpion/h2hattackleft_mid.kf", "run": "meshes/creatures/radscorpion/locomotion/mtfastforward.kf", "habit1": "meshes/creatures/radscorpion/idleanims/specialidle_intimidatedance.kf", "habit2": "meshes/creatures/radscorpion/idleanims/specialidle_hintimidatestinger.kf", "falls": "meshes/creatures/radscorpion/idleanims/mtspecialidle_knockdownfaceleft.kf"}, "SourceAnimations": {"0": "idle", "1": "move", "14": "hit", "15": "hit", "16": "attack", "17": "attack", "18": "attack", "19": "run", "110": "habit1", "111": "habit2", "102": "falls"}},
+    {"ArtBase": "mascp2", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/radscorpion/skeleton.nif", "Model": "meshes/creatures/radscorpion/radscorpion.nif", "Animations": {"idle": "meshes/creatures/radscorpion/mtidle.kf", "move": "meshes/creatures/radscorpion/locomotion/mtforward.kf", "hit": "meshes/creatures/radscorpion/idleanims/specialidle_hitleftarm.kf", "attack": "meshes/creatures/radscorpion/h2hattackleft_mid.kf", "run": "meshes/creatures/radscorpion/locomotion/mtfastforward.kf", "habit1": "meshes/creatures/radscorpion/idleanims/specialidle_intimidatedance.kf", "habit2": "meshes/creatures/radscorpion/idleanims/specialidle_hintimidatestinger.kf", "falls": "meshes/creatures/radscorpion/idleanims/mtspecialidle_knockdownfaceleft.kf"}, "SourceAnimations": {"0": "idle", "1": "move", "14": "hit", "15": "hit", "16": "attack", "17": "attack", "18": "attack", "19": "run", "110": "habit1", "111": "habit2", "102": "falls"}},
+    {"ArtBase": "madeth", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/deathclaw/skeleton.nif", "Model": "meshes/creatures/deathclaw/deathclaw.nif", "Animations": {"idle": "meshes/creatures/deathclaw/mtidle.kf", "hit": "meshes/creatures/deathclaw/idleanims/specialidle_hittorso.kf", "attack": "meshes/creatures/deathclaw/h2hattackleft_a.kf", "move": "meshes/creatures/deathclaw/locomotion/mtfoward.kf", "run": "meshes/creatures/deathclaw/locomotion/mtfastforward.kf", "browse": "meshes/creatures/deathclaw/idleanims/specialidle_clawscrape.kf"}, "SourceAnimations": {"0": "idle", "1": "move", "14": "hit", "15": "hit", "16": "attack", "17": "attack", "18": "attack", "19": "run", "10": "browse"}, "Speech": {"Heads": ["Bip01 Head"], "Jaws": [{"Bone": "Bip01 Ponytail3", "Open": [0, 0, -30]}]}},
+    {"ArtBase": "maclaw", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/deathclaw/skeleton.nif", "Model": "meshes/creatures/deathclaw/deathclaw.nif", "Animations": {"idle": "meshes/creatures/deathclaw/mtidle.kf", "hit": "meshes/creatures/deathclaw/idleanims/specialidle_hittorso.kf", "attack": "meshes/creatures/deathclaw/h2hattackleft_a.kf", "move": "meshes/creatures/deathclaw/locomotion/mtfoward.kf", "run": "meshes/creatures/deathclaw/locomotion/mtfastforward.kf", "browse": "meshes/creatures/deathclaw/idleanims/specialidle_clawscrape.kf", "liesLeft": "meshes/creatures/deathclaw/idleanims/specialidle_getupfacedown.kf", "liesRight": "meshes/creatures/deathclaw/idleanims/specialidle_getupfaceup.kf", "habit1": "meshes/creatures/deathclaw/idleanims/specialidle_teethpick.kf"}, "SourceAnimations": {"0": "idle", "1": "move", "14": "hit", "15": "hit", "16": "attack", "17": "attack", "18": "attack", "19": "run", "10": "browse", "100": "liesLeft", "101": "liesRight", "110": "habit1"}, "Speech": {"Heads": ["Bip01 Head"], "Jaws": [{"Bone": "Bip01 Ponytail3", "Open": [0, 0, -30]}]}},
+    {"ArtBase": "mamtnt", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/smspinebreaker/skeleton.nif", "Model": "meshes/creatures/smspinebreaker/smspinebreakerbare.nif", "Animations": {"idle": "meshes/creatures/smspinebreaker/mtidle.kf", "move": "meshes/creatures/smspinebreaker/locomotion/mtforward.kf", "attack": "meshes/creatures/smspinebreaker/2hmattackleft_a.kf", "hit": "meshes/creatures/smspinebreaker/idleanims/specialidle_hittorso.kf"}, "SourceAnimations": {"0": "idle", "1": "move", "16": "attack", "17": "attack", "18": "attack", "14": "hit", "15": "hit"}, "Parts": ["meshes/creatures/smspinebreaker/nv_sm_v1_1_base.nif"], "Held": {"1": ["meshes/creatures/smspinebreaker/2hmaim.kf", "meshes/creatures/smspinebreaker/2hmattackright_a.kf"], "2": ["meshes/creatures/smspinebreaker/2hmaim.kf", "meshes/creatures/smspinebreaker/2hmattackright_a.kf"], "3": ["meshes/creatures/smspinebreaker/2hmaim.kf", "meshes/creatures/smspinebreaker/2hmattackright_a.kf"], "4": ["meshes/creatures/smspinebreaker/2hmaim.kf", "meshes/creatures/smspinebreaker/2hmattackright_a.kf"], "5": ["meshes/creatures/smspinebreaker/2haaim.kf", "meshes/creatures/smspinebreaker/2haattackloop.kf"], "6": ["meshes/creatures/smspinebreaker/2haaim.kf", "meshes/creatures/smspinebreaker/2haattackloop.kf"], "7": ["meshes/creatures/smspinebreaker/2hraim.kf", "meshes/creatures/smspinebreaker/2hrattack3.kf"], "8": ["meshes/creatures/smspinebreaker/2hhaim.kf", "meshes/creatures/smspinebreaker/2hhattackloop.kf"], "9": ["meshes/creatures/smspinebreaker/2hhaim.kf", "meshes/creatures/smspinebreaker/2hhattackloop.kf"], "10": ["meshes/creatures/smspinebreaker/2hlaim.kf", "meshes/creatures/smspinebreaker/2hlattackright.kf"]}, "Speech": {"Heads": ["Bip01 Head"], "Jaws": [{"Bone": "Bip01 Ponytail1", "Open": [0, 0, -20]}]}},
+    {"ArtBase": "mamtn2", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/smspinebreaker/skeleton.nif", "Model": "meshes/creatures/smspinebreaker/smspinebreakerheavy.nif", "Animations": {"idle": "meshes/creatures/smspinebreaker/mtidle.kf", "move": "meshes/creatures/smspinebreaker/locomotion/mtforward.kf", "attack": "meshes/creatures/smspinebreaker/2hmattackleft_a.kf", "hit": "meshes/creatures/smspinebreaker/idleanims/specialidle_hittorso.kf"}, "SourceAnimations": {"0": "idle", "1": "move", "16": "attack", "17": "attack", "18": "attack", "14": "hit", "15": "hit"}, "Parts": ["meshes/creatures/smspinebreaker/nv_sm_v2_3_base.nif"], "Held": {"1": ["meshes/creatures/smspinebreaker/2hmaim.kf", "meshes/creatures/smspinebreaker/2hmattackright_a.kf"], "2": ["meshes/creatures/smspinebreaker/2hmaim.kf", "meshes/creatures/smspinebreaker/2hmattackright_a.kf"], "3": ["meshes/creatures/smspinebreaker/2hmaim.kf", "meshes/creatures/smspinebreaker/2hmattackright_a.kf"], "4": ["meshes/creatures/smspinebreaker/2hmaim.kf", "meshes/creatures/smspinebreaker/2hmattackright_a.kf"], "5": ["meshes/creatures/smspinebreaker/2haaim.kf", "meshes/creatures/smspinebreaker/2haattackloop.kf"], "6": ["meshes/creatures/smspinebreaker/2haaim.kf", "meshes/creatures/smspinebreaker/2haattackloop.kf"], "7": ["meshes/creatures/smspinebreaker/2hraim.kf", "meshes/creatures/smspinebreaker/2hrattack3.kf"], "8": ["meshes/creatures/smspinebreaker/2hhaim.kf", "meshes/creatures/smspinebreaker/2hhattackloop.kf"], "9": ["meshes/creatures/smspinebreaker/2hhaim.kf", "meshes/creatures/smspinebreaker/2hhattackloop.kf"], "10": ["meshes/creatures/smspinebreaker/2hlaim.kf", "meshes/creatures/smspinebreaker/2hlattackright.kf"]}, "Speech": {"Heads": ["Bip01 Head"], "Jaws": [{"Bone": "Bip01 Ponytail1", "Open": [0, 0, -20]}]}},
+    {"ArtBase": "naglow", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/ghoul/skeleton.nif", "Model": "meshes/creatures/ghoul/glowingone.nif", "Animations": {"idle": "meshes/creatures/ghoul/mtidle.kf", "move": "meshes/creatures/ghoul/locomotion/mtforward.kf", "hit": "meshes/creatures/ghoul/idleanims/specialidle_hitarmleft.kf", "attack": "meshes/creatures/ghoul/h2hattackleft.kf"}, "SourceAnimations": {"0": "idle", "1": "move", "14": "hit", "15": "hit", "16": "attack", "17": "attack", "18": "attack"}, "Speech": {"Heads": ["Bip01 Head"], "Jaws": [{"Bone": "Bip01 Head2", "Open": [0, 0, -30]}]}},
+    {"ArtBase": "mamurt", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/molerat/skeleton.nif", "Model": "meshes/creatures/molerat/molerat.nif", "Animations": {"idle": "meshes/creatures/molerat/mtidle.kf", "move": "meshes/creatures/molerat/locomotion/mtforward.kf", "attack": "meshes/creatures/molerat/h2hattackleft.kf", "hit": "meshes/creatures/molerat/idleanims/hitreaction_torso.kf", "run": "meshes/creatures/molerat/locomotion/mtfastforward.kf", "browse": "meshes/creatures/molerat/idleanims/mt_sniffing.kf", "liesLeft": "meshes/creatures/molerat/idleanims/getupleft.kf", "liesRight": "meshes/creatures/molerat/idleanims/getupright.kf", "habit1": "meshes/creatures/molerat/idleanims/mt_yawn.kf", "habit2": "meshes/creatures/molerat/idleanims/mt_scratching.kf", "habit3": "meshes/creatures/molerat/idleanims/combatidle_pawground.kf"}, "SourceAnimations": {"0": "idle", "1": "move", "14": "hit", "15": "hit", "16": "attack", "17": "attack", "18": "attack", "19": "run", "10": "browse", "100": "liesLeft", "101": "liesRight", "110": "habit1", "111": "habit2", "112": "habit3"}, "Speech": {"Heads": ["Bip01 Head"], "Jaws": [{"Bone": "Bip01_Jaw", "Open": [0, 0, 40]}]}},
+    {"ArtBase": "mamrat", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/molerat/skeleton.nif", "Model": "meshes/creatures/molerat/molerat.nif", "Animations": {"idle": "meshes/creatures/molerat/mtidle.kf", "move": "meshes/creatures/molerat/locomotion/mtforward.kf", "attack": "meshes/creatures/molerat/h2hattackleft.kf", "hit": "meshes/creatures/molerat/idleanims/hitreaction_torso.kf", "run": "meshes/creatures/molerat/locomotion/mtfastforward.kf", "browse": "meshes/creatures/molerat/idleanims/mt_sniffing.kf", "liesLeft": "meshes/creatures/molerat/idleanims/getupleft.kf", "liesRight": "meshes/creatures/molerat/idleanims/getupright.kf", "habit1": "meshes/creatures/molerat/idleanims/mt_yawn.kf", "habit2": "meshes/creatures/molerat/idleanims/mt_scratching.kf", "habit3": "meshes/creatures/molerat/idleanims/combatidle_pawground.kf"}, "SourceAnimations": {"0": "idle", "1": "move", "14": "hit", "15": "hit", "16": "attack", "17": "attack", "18": "attack", "19": "run", "10": "browse", "100": "liesLeft", "101": "liesRight", "110": "habit1", "111": "habit2", "112": "habit3"}, "Speech": {"Heads": ["Bip01 Head"], "Jaws": [{"Bone": "Bip01_Jaw", "Open": [0, 0, 40]}]}},
+    {"ArtBase": "mabran", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/molerat/skeleton.nif", "Model": "meshes/creatures/molerat/molerat.nif", "Animations": {"idle": "meshes/creatures/molerat/mtidle.kf", "move": "meshes/creatures/molerat/locomotion/mtforward.kf", "attack": "meshes/creatures/molerat/h2hattackleft.kf", "hit": "meshes/creatures/molerat/idleanims/hitreaction_torso.kf", "run": "meshes/creatures/molerat/locomotion/mtfastforward.kf", "browse": "meshes/creatures/molerat/idleanims/mt_sniffing.kf", "liesLeft": "meshes/creatures/molerat/idleanims/getupleft.kf", "liesRight": "meshes/creatures/molerat/idleanims/getupright.kf", "habit1": "meshes/creatures/molerat/idleanims/mt_yawn.kf", "habit2": "meshes/creatures/molerat/idleanims/mt_scratching.kf", "habit3": "meshes/creatures/molerat/idleanims/combatidle_pawground.kf"}, "SourceAnimations": {"0": "idle", "1": "move", "14": "hit", "15": "hit", "16": "attack", "17": "attack", "18": "attack", "19": "run", "10": "browse", "100": "liesLeft", "101": "liesRight", "110": "habit1", "111": "habit2", "112": "habit3"}, "Speech": {"Heads": ["Bip01 Head"], "Jaws": [{"Bone": "Bip01_Jaw", "Open": [0, 0, 40]}]}},
+    {"ArtBase": "marobt", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/sentrybot/skeleton.nif", "Model": "meshes/creatures/sentrybot/sentrybotrhq.nif", "Animations": {"idle": "meshes/creatures/sentrybot/mtidle.kf", "move": "meshes/creatures/sentrybot/locomotion/mtforward.kf", "hit": "meshes/creatures/sentrybot/idleanims/specialidle_hittorso.kf"}, "SourceAnimations": {"0": "idle", "1": "move", "14": "hit", "15": "hit"}},
+    {"ArtBase": "magcko", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/nvgecko/skeleton.nif", "Model": "meshes/creatures/nvgecko/nvgecko.nif", "Animations": {"idle": "meshes/creatures/nvgecko/mtidle.kf", "move": "meshes/creatures/nvgecko/locomotion/mtforward.kf", "attack": "meshes/creatures/nvgecko/h2hattackleft.kf", "hit": "meshes/creatures/nvgecko/idleanims/hitreaction_torso.kf", "run": "meshes/creatures/nvgecko/locomotion/mtfastforward.kf", "browse": "meshes/creatures/nvgecko/idleanims/mt_specialidle_scratching.kf", "liesLeft": "meshes/creatures/nvgecko/idleanims/getup.kf", "habit1": "meshes/creatures/nvgecko/idleanims/mt_specialidle_eyelickleft.kf", "habit2": "meshes/creatures/nvgecko/idleanims/mt_specialidle_eyelickright.kf", "habit3": "meshes/creatures/nvgecko/idleanims/combatidle_hiss.kf"}, "SourceAnimations": {"0": "idle", "1": "move", "14": "hit", "15": "hit", "16": "attack", "17": "attack", "18": "attack", "19": "run", "10": "browse", "100": "liesLeft", "110": "habit1", "111": "habit2", "112": "habit3"}},
+    {"ArtBase": "magko2", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/nvgecko/skeleton.nif", "Model": "meshes/creatures/nvgecko/nvgoldengecko.nif", "Animations": {"idle": "meshes/creatures/nvgecko/mtidle.kf", "move": "meshes/creatures/nvgecko/locomotion/mtforward.kf", "attack": "meshes/creatures/nvgecko/h2hattackleft.kf", "hit": "meshes/creatures/nvgecko/idleanims/hitreaction_torso.kf", "run": "meshes/creatures/nvgecko/locomotion/mtfastforward.kf", "browse": "meshes/creatures/nvgecko/idleanims/mt_specialidle_scratching.kf", "liesLeft": "meshes/creatures/nvgecko/idleanims/getup.kf", "habit1": "meshes/creatures/nvgecko/idleanims/mt_specialidle_eyelickleft.kf", "habit2": "meshes/creatures/nvgecko/idleanims/mt_specialidle_eyelickright.kf", "habit3": "meshes/creatures/nvgecko/idleanims/combatidle_hiss.kf"}, "SourceAnimations": {"0": "idle", "1": "move", "14": "hit", "15": "hit", "16": "attack", "17": "attack", "18": "attack", "19": "run", "10": "browse", "100": "liesLeft", "110": "habit1", "111": "habit2", "112": "habit3"}},
+    {"ArtBase": "mafire", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/nvgecko/skeleton.nif", "Model": "meshes/creatures/nvgecko/nvfiregecko.nif", "Animations": {"idle": "meshes/creatures/nvgecko/mtidle.kf", "move": "meshes/creatures/nvgecko/locomotion/mtforward.kf", "attack": "meshes/creatures/nvgecko/h2hattackleft.kf", "hit": "meshes/creatures/nvgecko/idleanims/hitreaction_torso.kf", "run": "meshes/creatures/nvgecko/locomotion/mtfastforward.kf", "browse": "meshes/creatures/nvgecko/idleanims/mt_specialidle_scratching.kf", "liesLeft": "meshes/creatures/nvgecko/idleanims/getup.kf", "habit1": "meshes/creatures/nvgecko/idleanims/mt_specialidle_eyelickleft.kf", "habit2": "meshes/creatures/nvgecko/idleanims/mt_specialidle_eyelickright.kf", "habit3": "meshes/creatures/nvgecko/idleanims/combatidle_hiss.kf"}, "SourceAnimations": {"0": "idle", "1": "move", "14": "hit", "15": "hit", "16": "attack", "17": "attack", "18": "attack", "19": "run", "10": "browse", "100": "liesLeft", "110": "habit1", "111": "habit2", "112": "habit3"}},
+    {"ArtBase": "maplnt", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/nvsporeplant/skeleton.nif", "Model": "meshes/creatures/nvsporeplant/nvsporeplant.nif", "Animations": {"idle": "meshes/creatures/nvsporeplant/mtidle.kf", "attack": "meshes/creatures/nvsporeplant/h2hattackright.kf"}, "SourceAnimations": {"0": "idle", "16": "attack", "17": "attack", "18": "attack"}, "Speech": {"Heads": ["Bip01 Neck04"], "Jaws": [{"Bone": "Bip01 JawD01", "Open": [-22, 0, 0]}, {"Bone": "Bip01 JawU01", "Open": [22, 0, 0]}], "Rooted": true}},
+    {"ArtBase": "macybr", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/dog/skeleton.nif", "Model": "meshes/creatures/dog/cyberdogpolice.nif", "Animations": {"idle": "meshes/creatures/dog/mtidle.kf", "move": "meshes/creatures/dog/locomotion/mtforward.kf", "hit": "meshes/creatures/dog/idleanims/mtspecialidle_hithead.kf", "attack": "meshes/creatures/dog/h2hattackleft.kf", "run": "meshes/creatures/dog/locomotion/mtfastforward.kf", "browse": "meshes/creatures/dog/idleanims/specialidle_sniff.kf"}, "SourceAnimations": {"0": "idle", "1": "move", "14": "hit", "15": "hit", "16": "attack", "17": "attack", "18": "attack", "19": "run", "10": "browse"}, "Speech": {"Heads": ["Bip01 Head"], "Jaws": [{"Bone": "Bip01 Head1 Jaw", "Open": [0, 0, -30]}]}},
+    {"ArtBase": "mathng", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/centaur/skeleton.nif", "Model": "meshes/creatures/centaur/centaur.nif", "Animations": {"idle": "meshes/creatures/centaur/mtidle.kf", "move": "meshes/creatures/centaur/locomotion/mtforward.kf", "hit": "meshes/creatures/centaur/idleanims/specialidle_hittorso.kf", "attack": "meshes/creatures/centaur/h2hattackleft.kf", "run": "meshes/creatures/centaur/locomotion/mtfastforward.kf", "browse": "meshes/creatures/centaur/idleanims/specialidle_scan.kf", "liesLeft": "meshes/creatures/centaur/idleanims/specialidle_ getupleft.kf", "liesRight": "meshes/creatures/centaur/idleanims/specialidle_ getupright.kf"}, "SourceAnimations": {"0": "idle", "1": "move", "14": "hit", "15": "hit", "16": "attack", "17": "attack", "18": "attack", "19": "run", "10": "browse", "100": "liesLeft", "101": "liesRight"}},
+    {"ArtBase": "maclw2", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/deathclaw/skeleton.nif", "Model": "meshes/creatures/deathclaw/deathclaw_baby.nif", "Animations": {"idle": "meshes/creatures/deathclaw/mtidle.kf", "hit": "meshes/creatures/deathclaw/idleanims/specialidle_hittorso.kf", "attack": "meshes/creatures/deathclaw/h2hattackleft_a.kf", "move": "meshes/creatures/deathclaw/locomotion/mtfoward.kf", "run": "meshes/creatures/deathclaw/locomotion/mtfastforward.kf", "browse": "meshes/creatures/deathclaw/idleanims/specialidle_clawscrape.kf", "liesLeft": "meshes/creatures/deathclaw/idleanims/specialidle_getupfacedown.kf", "liesRight": "meshes/creatures/deathclaw/idleanims/specialidle_getupfaceup.kf", "habit1": "meshes/creatures/deathclaw/idleanims/specialidle_teethpick.kf"}, "SourceAnimations": {"0": "idle", "1": "move", "14": "hit", "15": "hit", "16": "attack", "17": "attack", "18": "attack", "19": "run", "10": "browse", "100": "liesLeft", "101": "liesRight", "110": "habit1"}, "Speech": {"Heads": ["Bip01 Head"], "Jaws": [{"Bone": "Bip01 Ponytail3", "Open": [0, 0, -30]}]}},
+    {"ArtBase": "malieu", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/smspinebreaker/skeleton.nif", "Model": "meshes/creatures/smspinebreaker/smcaptain.nif", "Animations": {"idle": "meshes/creatures/smspinebreaker/mtidle.kf", "move": "meshes/creatures/smspinebreaker/locomotion/mtforward.kf", "attack": "meshes/creatures/smspinebreaker/2hmattackleft_a.kf", "hit": "meshes/creatures/smspinebreaker/idleanims/specialidle_hittorso.kf"}, "SourceAnimations": {"0": "idle", "1": "move", "16": "attack", "17": "attack", "18": "attack", "14": "hit", "15": "hit"}, "Parts": ["meshes/creatures/smspinebreaker/nv_sm_v2_base.nif"], "Held": {"1": ["meshes/creatures/smspinebreaker/2hmaim.kf", "meshes/creatures/smspinebreaker/2hmattackright_a.kf"], "2": ["meshes/creatures/smspinebreaker/2hmaim.kf", "meshes/creatures/smspinebreaker/2hmattackright_a.kf"], "3": ["meshes/creatures/smspinebreaker/2hmaim.kf", "meshes/creatures/smspinebreaker/2hmattackright_a.kf"], "4": ["meshes/creatures/smspinebreaker/2hmaim.kf", "meshes/creatures/smspinebreaker/2hmattackright_a.kf"], "5": ["meshes/creatures/smspinebreaker/2haaim.kf", "meshes/creatures/smspinebreaker/2haattackloop.kf"], "6": ["meshes/creatures/smspinebreaker/2haaim.kf", "meshes/creatures/smspinebreaker/2haattackloop.kf"], "7": ["meshes/creatures/smspinebreaker/2hraim.kf", "meshes/creatures/smspinebreaker/2hrattack3.kf"], "8": ["meshes/creatures/smspinebreaker/2hhaim.kf", "meshes/creatures/smspinebreaker/2hhattackloop.kf"], "9": ["meshes/creatures/smspinebreaker/2hhaim.kf", "meshes/creatures/smspinebreaker/2hhattackloop.kf"], "10": ["meshes/creatures/smspinebreaker/2hlaim.kf", "meshes/creatures/smspinebreaker/2hlattackright.kf"]}, "Speech": {"Heads": ["Bip01 Head"], "Jaws": [{"Bone": "Bip01 Ponytail1", "Open": [0, 0, -20]}]}},
+    {"ArtBase": "mafeye", "SourceGame": "opennv", "Skeleton": "", "Model": "own:jaw_robot", "Animations": {}, "SourceAnimations": {}},
+    {"ArtBase": "marobo", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/robobrain/skeleton.nif", "Model": "meshes/creatures/robobrain/robobrian.nif", "Animations": {"idle": "meshes/creatures/robobrain/mtidle.kf", "attack": "meshes/creatures/robobrain/1hpattackright.kf", "move": "meshes/creatures/robobrain/locomotion/mtforward.kf", "hit": "meshes/creatures/robobrain/idleanims/specialidle_hitleftarm.kf"}, "SourceAnimations": {"0": "idle", "1": "move", "14": "hit", "15": "hit", "16": "attack", "17": "attack", "18": "attack"}, "Parts": ["meshes/creatures/robobrain/brain.nif", "meshes/creatures/robobrain/braintalk.nif", "meshes/creatures/robobrain/lefttrack.nif", "meshes/creatures/robobrain/righttrack.nif"], "Speech": {"Heads": ["Bip01 Head"]}},
+    {"ArtBase": "mahand", "SourceGame": "opennv", "Skeleton": "", "Model": "own:mister_handy", "Animations": {}, "SourceAnimations": {}, "Speech": {"Heads": ["eye"]}},
+    {"ArtBase": "mabos2", "SourceGame": "opennv", "Skeleton": "", "Model": "own:horrigan_torso", "Animations": {}, "SourceAnimations": {}},
+    {"ArtBase": "mamant", "SourceGame": "fallout-new-vegas", "Skeleton": "meshes/creatures/nvmantis/skeleton.nif", "Model": "meshes/creatures/nvmantis/nvmantis.nif", "Animations": {"idle": "meshes/creatures/nvmantis/mtidle.kf", "attack": "meshes/creatures/nvmantis/h2hattackright.kf", "move": "meshes/creatures/nvmantis/locomotion/mtforward.kf", "hit": "meshes/creatures/nvmantis/idleanims/specialidle_hittorso.kf", "run": "meshes/creatures/nvmantis/locomotion/mtfastforward.kf", "browse": "meshes/creatures/nvmantis/idleanims/specialidle_cleanweapon.kf", "liesLeft": "meshes/creatures/nvmantis/idleanims/specialidle_getup.kf", "habit1": "meshes/creatures/nvmantis/idleanims/specialidle_lookleft.kf", "habit2": "meshes/creatures/nvmantis/idleanims/specialidle_lookright.kf", "habit3": "meshes/creatures/nvmantis/idleanims/specialidle_alert.kf"}, "SourceAnimations": {"0": "idle", "1": "move", "14": "hit", "15": "hit", "16": "attack", "17": "attack", "18": "attack", "19": "run", "10": "browse", "100": "liesLeft", "110": "habit1", "111": "habit2", "112": "habit3"}, "Parts": []},
+    {"ArtBase": "malien", "SourceGame": "opennv", "Skeleton": "", "Model": "own:wanamingo", "Animations": {}, "SourceAnimations": {}},
+    {"ArtBase": "maquen", "SourceGame": "opennv", "Skeleton": "", "Model": "own:wanamingo_mother", "Animations": {}, "SourceAnimations": {}},
+    {"ArtBase": "masphn", "SourceGame": "opennv", "Skeleton": "", "Model": "own:floater", "Animations": {}, "SourceAnimations": {}},
+    {"ArtBase": "magun2", "SourceGame": "opennv", "Skeleton": "", "Model": "own:drum_turret", "Animations": {}, "SourceAnimations": {}},
+    {"ArtBase": "magunn", "SourceGame": "opennv", "Skeleton": "", "Model": "own:post_turret", "Animations": {}, "SourceAnimations": {}},
+    {"ArtBase": "marobe", "SourceGame": "opennv", "Skeleton": "", "Model": "own:pilgrim", "Animations": {}, "SourceAnimations": {}, "Speech": {"Heads": ["head"]}},
+    {"ArtBase": "madegg", "SourceGame": "opennv", "Skeleton": "", "Model": "own:claw_egg", "Animations": {}, "SourceAnimations": {}}
   ]
 }

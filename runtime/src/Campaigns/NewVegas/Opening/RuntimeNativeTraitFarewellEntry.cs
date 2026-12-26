@@ -16,7 +16,8 @@ internal partial class RuntimeNativeTraitEntry : CanvasLayer
     internal void Configure(FalloutPluginStack records, FalloutNativeTraitFarewellContract contract,
         IReadOnlyList<FalloutNativeTraitIdentity> current)
     {
-        Name = "NativeTraitEntry"; Layer = 120;
+        Name = "NativeTraitEntry";
+        Layer = 120;
         ProcessMode = ProcessModeEnum.Always;
         _menu = new(records, contract, current, selection => Accepted?.Invoke(selection), error => Failed?.Invoke(error));
         AddChild(_menu);

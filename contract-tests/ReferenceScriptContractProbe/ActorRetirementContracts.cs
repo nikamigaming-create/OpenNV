@@ -18,8 +18,11 @@ internal static class ActorRetirementContracts
         internal readonly FalloutActorPackageBindingFailure Binding;
         internal Fixture(FalloutPluginStack records, bool selection = true, int voices = 1, uint soundId = 0x68)
         {
-            World = new(records); World.LoadCell(FalloutCellSceneReader.Read(records, Key(0x800))); State = World.Get(Key(0x900));
-            State.Animation.Change("meshes/fixture/mtidle.kf", new string('a', 64)); State.Animation.Advance(8.125);
+            World = new(records);
+            World.LoadCell(FalloutCellSceneReader.Read(records, Key(0x800)));
+            State = World.Get(Key(0x900));
+            State.Animation.Change("meshes/fixture/mtidle.kf", new string('a', 64));
+            State.Animation.Advance(8.125);
             var retirement = new FalloutPackageRetirement(0, null, null, null);
             Selection = new(Key(0x25), FalloutActorFurnitureContinuation.RecordHash(records.GetEffective(Key(0x25))), 0,
                 "Original stopped source predicate.", (float[])Pose.Clone(), 17, 2.125, new(4, 10, 2, 7.5f), true, retirement, null);
@@ -45,7 +48,8 @@ internal static class ActorRetirementContracts
                 State.AnimationSoundEvents.BindMedia(generation, new string('b', 64));
                 var entry = State.AnimationSoundEvents.Events.Last();
                 var proof = new FalloutFiniteSoundVoice(73, State.Reference, generation, source.FormKey,
-                    entry.SoundSha256, entry.Path!, entry.MediaSha256!); Voices.Add(proof);
+                    entry.SoundSha256, entry.Path!, entry.MediaSha256!);
+                Voices.Add(proof);
                 Bindings.Add(records.SoundVoices.Register(source.FormKey, State.Reference, "synthetic-retirement-finite",
                     () => State.AnimationSoundEvents.Events.Single(value => value.Generation == generation).End == FalloutAnimationSoundEnd.Active,
                     () => State.AnimationSoundEvents.Complete(generation, FalloutAnimationSoundEnd.SourceStopped),
@@ -61,7 +65,11 @@ internal static class ActorRetirementContracts
             State.AnimationSoundEvents.Complete(Voices[index].Generation, FalloutAnimationSoundEnd.NativeFinished);
             Bindings[index].Dispose();
         }
-        public void Dispose() { foreach (var binding in Bindings) binding.Dispose(); World.Dispose(); }
+        public void Dispose()
+        {
+            foreach (var binding in Bindings) binding.Dispose();
+            World.Dispose();
+        }
     }
 
     internal static void Corpse(FalloutPluginStack records)
@@ -77,24 +85,31 @@ internal static class ActorRetirementContracts
             new("meshes/fixture/skeleton.nif", new string('c', 64),
                 [new(1, "Weapon", [.125f, -.25f, .5f], [0, 0, 0, 1], [1, 1, 1])]), [],
             RouteRetirement: new(true, "Retained pre-death route failure.", null, 3));
-        var nativeReads = 0; var retired = false;
+        var nativeReads = 0;
+        var retired = false;
         state.CaptureRagdoll = () =>
         {
             if (retired) throw new InvalidDataException("Retired ragdoll was reread.");
-            nativeReads++; return ragdoll;
+            nativeReads++;
+            return ragdoll;
         };
         state.CaptureCorpseEquipment = () => throw new InvalidDataException("Ordinary capture must not bypass a live sound.");
         state.CaptureCorpseEquipmentForFiniteWait = () =>
         {
             if (retired) throw new InvalidDataException("Retired equipment was reread.");
-            nativeReads++; return equipment.Copy();
+            nativeReads++;
+            return equipment.Copy();
         };
         state.CanCaptureCorpseEquipment = allowFinite => allowFinite;
         var candidate = fixture.Prepare(records, selection: false);
         state.Ragdoll = ragdoll;
         state.CorpseEquipment = equipment.Copy();
-        state.CaptureRagdoll = null; state.CaptureCorpseEquipment = null; state.CaptureCorpseEquipmentForFiniteWait = null; state.CanCaptureCorpseEquipment = null;
-        retired = true; candidate.Bind();
+        state.CaptureRagdoll = null;
+        state.CaptureCorpseEquipment = null;
+        state.CaptureCorpseEquipmentForFiniteWait = null;
+        state.CanCaptureCorpseEquipment = null;
+        retired = true;
+        candidate.Bind();
         Require(fixture.World.PendingProcedureFiniteVoiceWait()?.Count == 1 && fixture.World.PendingProcedureCaptureCount == 1,
             "Retired corpse waived a genuine still-active finite generation.");
         Reject(() => fixture.World.Capture());
@@ -131,16 +146,23 @@ internal static class ActorRetirementContracts
         foreach (var selection in new[] { true, false })
         {
             using var fixture = new Fixture(records, selection, voices: 2);
-            var state = fixture.State; var before = JsonSerializer.Serialize(selection ? (object)state.SelectionFailure! : state.PackageBindingFailure!);
-            var sourceRandom = state.SoundRandom.State; var oldNativeReads = 0; var disposed = false;
+            var state = fixture.State;
+            var before = JsonSerializer.Serialize(selection ? (object)state.SelectionFailure! : state.PackageBindingFailure!);
+            var sourceRandom = state.SoundRandom.State;
+            var oldNativeReads = 0;
+            var disposed = false;
             state.CaptureEngagement = () =>
             {
                 if (disposed) throw new InvalidOperationException("Disposed model was read.");
-                oldNativeReads++; return null;
+                oldNativeReads++;
+                return null;
             };
             var candidate = fixture.Prepare(records, selection);
-            state.CaptureEngagement = null; disposed = true; candidate.Bind();
-            fixture.Selection.Pose[9] = 900; fixture.Binding.Position[0] = 900;
+            state.CaptureEngagement = null;
+            disposed = true;
+            candidate.Bind();
+            fixture.Selection.Pose[9] = 900;
+            fixture.Binding.Position[0] = 900;
             state.TalkedToPlayer = true;
             Require(fixture.World.PendingProcedureCaptureCount == 1 && fixture.World.PendingProcedureFiniteVoiceWait()?.Count == 2,
                 "A retired finite wait admitted capture or lost exact native generations.");
@@ -160,7 +182,8 @@ internal static class ActorRetirementContracts
             Require(oldNativeReads == 1 && actor.TalkedToPlayer && state.SoundRandom.State == sourceRandom &&
                 (selection ? actor.SelectionFailure!.Pose[9] == 4 : actor.PackageBindingFailure!.Position[0] == 4),
                 "Retired commit reread a disposed model, aliased a mutable copy or rewrote unrelated source state/RNG.");
-            using var cold = new FalloutReferenceWorld(records); cold.Restore(saved);
+            using var cold = new FalloutReferenceWorld(records);
+            cold.Restore(saved);
             Require(cold.Get(state.Reference).StoppedRetirement is null && cold.Get(state.Reference).PendingPackageBindingFiniteVoices is null &&
                 JsonSerializer.Serialize(cold.Capture()) == JsonSerializer.Serialize(saved) && records.SoundVoices.ActiveVoices == 0,
                 "Cold retirement replayed playback/cursors or persisted a transient native lease.");
@@ -170,7 +193,8 @@ internal static class ActorRetirementContracts
 
         foreach (var end in new[] { FalloutAnimationSoundEnd.Cancelled, FalloutAnimationSoundEnd.SourceStopped, FalloutAnimationSoundEnd.Faulted })
         {
-            using var fixture = new Fixture(records); fixture.Prepare(records).Bind();
+            using var fixture = new Fixture(records);
+            fixture.Prepare(records).Bind();
             var id = fixture.Voices[0].Generation;
             if (end == FalloutAnimationSoundEnd.Cancelled) fixture.State.AnimationSoundEvents.Cancel(id, "Real retirement cancellation.");
             else if (end == FalloutAnimationSoundEnd.Faulted) fixture.State.AnimationSoundEvents.Fail(id, "Real source error.");
@@ -182,7 +206,9 @@ internal static class ActorRetirementContracts
         }
         using (var fixture = new Fixture(records))
         {
-            fixture.Prepare(records).Bind(); fixture.State.AnimationSoundEvents.Fail(null, "Opaque source emitter fault."); fixture.Finish();
+            fixture.Prepare(records).Bind();
+            fixture.State.AnimationSoundEvents.Fail(null, "Opaque source emitter fault.");
+            fixture.Finish();
             Require(fixture.World.PendingProcedureCaptureCount == 1, "Opaque source failure disappeared behind finite completion.");
             Reject(() => fixture.World.Capture());
         }
@@ -199,7 +225,10 @@ internal static class ActorRetirementContracts
             state => state.CaptureEngagement = () => throw new InvalidOperationException("New model callback must not be invoked."),
         })
         {
-            using var fixture = new Fixture(records); fixture.Prepare(records).Bind(); mutation(fixture.State); fixture.Finish();
+            using var fixture = new Fixture(records);
+            fixture.Prepare(records).Bind();
+            mutation(fixture.State);
+            fixture.Finish();
             Require(fixture.World.PendingProcedureCaptureCount == 1, "A changed state/native binding admitted the retired copy.");
             Reject(() => fixture.World.Capture());
         }
@@ -234,7 +263,8 @@ internal static class ActorRetirementContracts
         }
         using (var fixture = new Fixture(records))
         {
-            fixture.Prepare(records).Bind(); fixture.Finish();
+            fixture.Prepare(records).Bind();
+            fixture.Finish();
             var source = FalloutSoundRecordReader.Read(records, Key(0x68));
             var selected = FalloutAnimationSound.Select(source, [source.LogicalPath], fixture.State.SoundRandom, true, true);
             fixture.State.AnimationSoundEvents.Begin(records, selected, "Sound: NewSourceGeneration", true, [source.LogicalPath]);
@@ -244,7 +274,10 @@ internal static class ActorRetirementContracts
         Console.WriteLine("OPENNV_ACTOR_FINITE_RETIREMENT_CONTRACT_PASS nonaudioImmutable=true exactAllGenerations=true nativeFinishedOnly=true activeRefused=true noDisposedRead=true bindingReplacementRefused=true independentOwnersRefused=true coldNoLeaseOrReplay=true sourceFaultPreserved=true parity=unverified");
     }
 
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }

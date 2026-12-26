@@ -33,7 +33,7 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer
         if (bone is not null) _events!.RequireEnabledSourceEmitter();
         else if (RuntimeNativeNifSoundEmitters.HasAnonymousPath(path))
             throw new NotSupportedException("Anonymous source sound emitter has no typed continuation identity.");
-        return new(voice.Pcm.Capture(), path, voice.FollowEmitter, bone, voice.SourceScene?.Identity);
+        return new(voice.Pcm.Capture(), path, voice.FollowEmitter, bone, voice.SourceScene?.Identity, voice.PlayerCamera);
     }
 
     public override void _Ready()
@@ -50,7 +50,11 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer
     private void RestoreOwnedPcm()
     {
         try { RestorePcmVoices(); }
-        catch (Exception error) { _pcmRestoreFailure = error; GD.PushError($"OPENNV_PCM_RESTORE_FAILED {error}"); }
+        catch (Exception error)
+        {
+            _pcmRestoreFailure = error;
+            GD.PushError($"OPENNV_PCM_RESTORE_FAILED {error}");
+        }
     }
 
     private void RestorePcmVoices()
@@ -89,7 +93,7 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer
             else if (saved.SourceScene is not null)
                 throw new NotSupportedException("PCM source-scene continuation has no matching presentation owner.");
             sourceScene?.RequirePublishedPose?.Invoke();
-            var selected = FalloutAnimationSound.Select(source, entry.Variants, new(entry.RandomBefore), true, entry.StereoOutput);
+            var selected = FalloutAnimationSound.Select(source, entry.Variants, new(entry.RandomBefore), true, entry.StereoOutput, supportsRadiusLoop: true);
             var sourceRoot = sourceScene?.Root ?? _actor;
             Node3D emitter;
             if (saved.SourceBone is { } bone)
@@ -107,28 +111,16 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer
             }
             if (!_streams.TryGetValue(entry.Path!, out var media))
             {
-                media = NativeOwnedMediaLoader.LoadAudio(entry.Path!); _streams.Add(entry.Path!, media);
+                media = NativeOwnedMediaLoader.LoadAudio(entry.Path!);
+                _streams.Add(entry.Path!, media);
             }
             var pcm = new NativeOwnedPcmStream(media, saved.Samples.Loop, saved.Samples);
-            Node node;
-            if (source.IsTwoDimensional)
-                node = new AudioStreamPlayer { Stream = pcm.Stream, PitchScale = selected.PitchScale, VolumeDb = selected.GainDb };
-            else
-            {
-                var spatial = new AudioStreamPlayer3D
-                {
-                    Stream = pcm.Stream,
-                    PitchScale = selected.PitchScale,
-                    AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.Disabled,
-                    MaxDistance = source.MaximumDistanceGameUnits * _unitsToMetres,
-                    AreaMask = 0
-                };
-                node = spatial; _spatial.Add(spatial, selected);
-            }
+            var node = CreateOutput(pcm.Stream, selected);
             if (sourceScene is not null) _emitterScenes[emitter] = sourceScene;
             TrackVoice(node, emitter, saved.Samples.Loop, entry.Sound, null, entry.Generation, saved.FollowEmitter, pcm);
+            _voices[node].PlayerCamera = saved.PlayerCamera;
             _voices[node].Releasing = saved.Samples.Releasing;
-            if (node is AudioStreamPlayer3D positioned) ApplyListener(positioned, selected);
+            if (!source.IsTwoDimensional) ApplyListener(node, selected);
             PlayVoice(node);
         }
     }

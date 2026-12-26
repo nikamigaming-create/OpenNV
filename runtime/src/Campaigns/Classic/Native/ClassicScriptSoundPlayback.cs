@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -17,11 +18,12 @@ internal sealed partial class ClassicScriptSoundPlayback : Node
         if (_owner is null) return;
         foreach (var request in _owner.TakePending())
         {
-            AudioStreamWav? stream = null; AudioStreamPlayer? player = null;
+            AudioStreamWav? stream = null;
+            AudioStreamPlayer? player = null;
             try
             {
-                stream = new AudioStreamWav
-                { Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = 22050, Stereo = false, Data = request.Pcm.Bytes };
+                stream = NativeHold.Keep(new AudioStreamWav
+                { Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = 22050, Stereo = false, Data = request.Pcm.Bytes });
                 player = new AudioStreamPlayer { Stream = stream, VolumeDb = request.Decibels };
                 AddChild(player);
                 _voices.Add(request.Id, new(player, stream));
@@ -32,7 +34,12 @@ internal sealed partial class ClassicScriptSoundPlayback : Node
             catch (Exception error)
             {
                 if (_voices.ContainsKey(request.Id)) Retire(request.Id);
-                else { player?.Free(); stream?.Dispose(); _owner.Retire(request.Id); }
+                else
+                {
+                    player?.Free();
+                    stream?.Dispose();
+                    _owner.Retire(request.Id);
+                }
                 Failed?.Invoke($"Script sound {request.Pcm.Path}: {error.Message}");
             }
         }
@@ -41,7 +48,12 @@ internal sealed partial class ClassicScriptSoundPlayback : Node
     private void Retire(long id)
     {
         if (_voices.Remove(id, out var voice))
-        { voice.Player.Stop(); voice.Player.Stream = null; voice.Player.QueueFree(); voice.Stream.Dispose(); }
+        {
+            voice.Player.Stop();
+            voice.Player.Stream = null;
+            voice.Player.QueueFree();
+            voice.Stream.Dispose();
+        }
         _owner.Retire(id);
     }
     public override void _ExitTree()

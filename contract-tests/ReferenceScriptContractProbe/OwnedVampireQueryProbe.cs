@@ -9,8 +9,13 @@ internal static class OwnedVampireQueryProbe
         using var records = FalloutPluginStack.Load(content.PluginSources);
         var executable = Path.Combine(game, "FalloutNV.exe");
         var before = SHA256.HashData(File.ReadAllBytes(executable));
-        var queries = new FalloutActorQueries(); var reads = 0;
-        using var binding = queries.BindVampire(() => { reads++; return FalloutExecutableStringTable.ReadVampireQueryDeclaration(executable); });
+        var queries = new FalloutActorQueries();
+        var reads = 0;
+        using var binding = queries.BindVampire(() =>
+        {
+            reads++;
+            return FalloutExecutableStringTable.ReadVampireQueryDeclaration(executable);
+        });
         var actor = FalloutDialogueTopic.Find(records, "ACHR", actorId);
         var identity = FalloutDialogueSpeaker.Read(records, FalloutDialogueTopic.RequiredForm(actor, "NAME"));
         var topic = FalloutDialogueTopic.Read(records, topicId);

@@ -5,9 +5,9 @@ namespace OpenNV.Runtime.World.Actors;
 
 internal sealed partial class NativeActorWeaponAttachment
 {
-    internal static FalloutInventoryChangeLease PrepareRetirement(IReadOnlyList<NativeActorWeaponAttachment> attachments)
+    internal static FalloutInventoryChangeLease PrepareRetirement(IReadOnlyList<NativeActorWeaponAttachment> attachments, bool settled = true)
     {
-        foreach (var attachment in attachments) attachment.RequirePersistenceBoundary();
+        if (settled) foreach (var attachment in attachments) attachment.RequirePersistenceBoundary();
         var roots = attachments.SelectMany(attachment => new[] { attachment.Attachment }.Concat(attachment._bodyAttachments)).Select(root =>
         {
             var parent = root.GetParent() ?? throw new NotSupportedException("Presented equipment has no native attachment parent.");

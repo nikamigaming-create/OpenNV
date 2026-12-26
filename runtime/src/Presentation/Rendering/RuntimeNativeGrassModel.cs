@@ -1,6 +1,7 @@
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Rendering;
 
@@ -42,8 +43,8 @@ internal sealed class RuntimeNativeGrassModel(ArrayMesh mesh, Texture2D texture,
         var path = tallGrass.FileName.Replace('\\', '/');
         if (!source.TryRead(path, null, out var textureBytes, out var textureSource))
             throw new FileNotFoundException("Source grass diffuse texture is missing.", path);
-        var texture = NativeDdsTexture.LoadCached(source, textureBytes, textureSource, logicalPath: path);
-        var mesh = new ArrayMesh();
+        var texture = NativeDdsTexture.LoadCached(source, textureBytes, textureSource, logicalPath: path, holes: true);
+        var mesh = NativeHold.Keep(new ArrayMesh());
         try
         {
             using var arrays = new Godot.Collections.Array();
@@ -58,11 +59,15 @@ internal sealed class RuntimeNativeGrassModel(ArrayMesh mesh, Texture2D texture,
             arrays[(int)Godot.Mesh.ArrayType.Color] = data.Colors.Select(c => new Color(c.R, c.G, c.B, c.A)).ToArray();
             arrays[(int)Godot.Mesh.ArrayType.TexUV] = data.TextureCoordinates[0].Select(p => new Vector2(p.U, p.V)).ToArray();
             arrays[(int)Godot.Mesh.ArrayType.Index] = FalloutNifTriangleWinding.ToGodotIndices(data.Triangles);
-            mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
+            mesh.AddTriangles(arrays);
             var radius = data.Vertices.Max(p => new Vector3(p.X, p.Y, p.Z).Length());
             return new(mesh, texture, alpha.Threshold / 255f, radius, data.Colors.Max(c => c.A * c.A), data.Normals.Length != 0);
         }
-        catch { mesh.Dispose(); throw; }
+        catch
+        {
+            mesh.Dispose();
+            throw;
+        }
     }
 
     public void Dispose() => Mesh.Dispose(); // Shared DDS cache/materials retain their own texture ownership.

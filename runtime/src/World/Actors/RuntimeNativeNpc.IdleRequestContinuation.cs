@@ -30,7 +30,9 @@ internal partial class RuntimeNativeNpc
         return new(Appearance.SkeletonPath, Skeleton.Source.Sha256,
             Enumerable.Range(0, node.GetBoneCount()).Select(index =>
             {
-                var p = node.GetBonePosePosition(index); var q = node.GetBonePoseRotation(index); var s = node.GetBonePoseScale(index);
+                var p = node.GetBonePosePosition(index);
+                var q = node.GetBonePoseRotation(index);
+                var s = node.GetBonePoseScale(index);
                 return new FalloutActorResidualBonePose(index, node.GetBoneName(index).ToString(),
                     [p.X, p.Y, p.Z], [q.X, q.Y, q.Z, q.W], [s.X, s.Y, s.Z]);
             }).ToArray());
@@ -43,7 +45,9 @@ internal partial class RuntimeNativeNpc
                 (Skeleton.Node.GetBoneName(index).ToString(), FalloutNifTransformComponents.None)).ToArray());
         foreach (var bone in pose.Bones)
         {
-            var p = bone.Position!; var q = bone.Rotation!; var s = bone.Scale!;
+            var p = bone.Position!;
+            var q = bone.Rotation!;
+            var s = bone.Scale!;
             Skeleton.Node.SetBonePosePosition(bone.Index, new(p[0], p[1], p[2]));
             Skeleton.Node.SetBonePoseRotation(bone.Index, new(q[0], q[1], q[2], q[3]));
             Skeleton.Node.SetBonePoseScale(bone.Index, new(s[0], s[1], s[2]));
@@ -59,9 +63,16 @@ internal partial class RuntimeNativeNpc
             IReadOnlyList<FalloutActorIdleObjectBinding>? bindings) => new(request.Idle,
                 FalloutActorFurnitureContinuation.RecordHash(request.Stack.GetEffective(request.Idle)), request.Resource!, request.Sha256!,
                 clock.Capture(), revision, pose.Copy(), bindings?.ToArray());
-        FalloutActorIdleRequestSnapshot Pending(IdleRequest request) => new(request.Idle,
-            FalloutActorFurnitureContinuation.RecordHash(request.Stack.GetEffective(request.Idle)), request.Owner, request.State,
-            request.SequenceState, request.Resource, request.Sha256, Procedure: request.Procedure);
+        FalloutActorIdleRequestSnapshot Pending(IdleRequest request, bool retiring = false)
+        {
+            var collection = retiring || request.State == 3 ? null : request.Collection;
+            var source = collection is null ? null : request.Stack.GetEffective(collection.Source.Form);
+            return new(request.Idle,
+                FalloutActorFurnitureContinuation.RecordHash(request.Stack.GetEffective(request.Idle)), request.Owner, request.State,
+                request.SequenceState, request.Resource, request.Sha256, Procedure: request.Procedure,
+                Selection: source is null ? null : new(source.FormKey, FalloutActorFurnitureContinuation.RecordHash(source),
+                    collection!.Capture(), [], null), SelectionSignature: source?.Signature);
+        }
         var current = _currentIdleRequest is { } active ? Pending(active) : null;
         if (current is { State: 2, Procedure: null })
         {
@@ -76,7 +87,7 @@ internal partial class RuntimeNativeNpc
                     counterpart.Request.Resource!, counterpart.Request.Sha256!)
             };
         }
-        var outgoing = _outgoingIdles.Select(owner => Pending(owner.Request) with
+        var outgoing = _outgoingIdles.Select(owner => Pending(owner.Request, retiring: true) with
         {
             Animation = Animation(owner.Request, owner.Clock, owner.Revision, owner.Bindings),
             Ease = owner.Deactivation.Capture(),
@@ -107,6 +118,28 @@ internal partial class RuntimeNativeNpc
         return FalloutIdleGroupTextKeys.Read(sequence.Name, keys).Blend;
     }
 
+    private FalloutIdleCollectionPlayback CreatePackageIdles(FalloutScriptPackage package) =>
+        new(package, _idleReplays, idle => _idleConditions!.AllPass(idle, EvaluateAiCondition),
+            package.Idles.Count > 1 ? Combat!.PackageRandom : null);
+
+    private FalloutIdleCollectionPlayback? ResumeIdleSelection(FalloutActorIdleRequestSnapshot request)
+    {
+        if (request.Owner != "package-idle") return null;
+        var collection = _packageIdles;
+        if (request.Selection is { } saved && collection?.Source.Form != saved.Source)
+        {
+            // A patrol marker can own this selection before patrol motion is
+            // restored, and a retiring pose can outlive its original package.
+            var source = _aiStack!.GetEffective(saved.Source);
+            collection = source.Signature == "PACK" ? CreatePackageIdles(FalloutScriptPackage.Read(source))
+                : new(FalloutIdleCollection.ReadSource(source), _idleReplays,
+                    idle => _idleConditions!.AllPass(idle, EvaluateAiCondition), Combat!.PackageRandom);
+        }
+        if (collection is null) throw new InvalidDataException("Saved package idle lost its selecting package.");
+        collection.ResumeSelection(request.Idle, request.Selection?.Collection);
+        return collection;
+    }
+
     private void RestoreIdleRequestContinuation(FalloutActorIdleRequestsSnapshot saved)
     {
         saved.Validate(_aiStack);
@@ -123,9 +156,16 @@ internal partial class RuntimeNativeNpc
             _currentIdleRequest!.EaseOut();
             _outgoingIdles.Add(new(_currentIdleRequest, _animation, _idlePlayback!, _idleData!, _idleRevision,
                 _animationObjects.ToArray(), _idleObjectBindings, fade, outgoing.TransitionOther));
-            _animationObjects.Clear(); _idleObjectBindings = [];
-            _animation = null; _idlePlayback = null; _idleData = null; _idleForm = null; _idleOwner = null;
-            _currentIdleRequest = null; _idleAnimationResource = null; _idleAnimationSha256 = null;
+            _animationObjects.Clear();
+            _idleObjectBindings = [];
+            _animation = null;
+            _idlePlayback = null;
+            _idleData = null;
+            _idleForm = null;
+            _idleOwner = null;
+            _currentIdleRequest = null;
+            _idleAnimationResource = null;
+            _idleAnimationSha256 = null;
         }
         if (saved.Current is { State: 2, Procedure: not null } procedure)
         {
@@ -138,19 +178,24 @@ internal partial class RuntimeNativeNpc
         }
         else if (saved.Current is { State: 2 } current)
         {
-            PlayIdle(_aiStack!, current.Idle, current.Owner, current.Animation, restoreCompletePose: true);
+            PlayIdle(_aiStack!, current.Idle, current.Owner, current.Animation, restoreCompletePose: true,
+                selectedBy: ResumeIdleSelection(current));
             if (current.Ease is { } phase)
             {
                 var incoming = FalloutIdleGroupTextKeys.Read(_animation!.Sequence.Name, _animation.TextKeys).Blend;
                 if (current.SequenceState == 3)
                 {
-                    _currentIdleEaseOut = new(incoming, saved.Settings); _currentIdleEaseOut.Restore(phase); _currentIdleRequest!.EaseOut();
+                    _currentIdleEaseOut = new(incoming, saved.Settings);
+                    _currentIdleEaseOut.Restore(phase);
+                    _currentIdleRequest!.EaseOut();
                 }
                 else
                 {
                     var previous = ReadIdleTransitionMetadata(current.TransitionOther ??
                         throw new InvalidDataException("Incoming ease lost its outgoing source."));
-                    _idleEaseIn = new(previous, saved.Settings, incoming); _idleEaseIn.Restore(phase); _currentIdleRequest!.EaseIn();
+                    _idleEaseIn = new(previous, saved.Settings, incoming);
+                    _idleEaseIn.Restore(phase);
+                    _currentIdleRequest!.EaseIn();
                 }
             }
             if (current.SnapshotBlend is { } snapshot) RestoreIdleSnapshot(snapshot);
@@ -165,7 +210,8 @@ internal partial class RuntimeNativeNpc
             _currentIdleRequest = new(_aiStack!, terminal.Idle, terminal.Owner) { Procedure = terminal.Procedure };
             _currentIdleRequest.RestoreTerminal(sequence, terminal.Resource!, source.Sha256);
         }
-        if (saved.Queued is { } queued) _queuedIdleRequest = new(_aiStack!, queued.Idle, queued.Owner);
+        if (saved.Queued is { } queued) _queuedIdleRequest = new(_aiStack!, queued.Idle, queued.Owner)
+        { Collection = ResumeIdleSelection(queued) };
         _idleRetirementPending = saved.RetirementPending;
         RestoreCompleteIdlePose(saved.Pose);
     }

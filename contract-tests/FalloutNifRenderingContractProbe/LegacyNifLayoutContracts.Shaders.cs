@@ -9,7 +9,12 @@ internal static partial class LegacyNifLayoutContracts
         {
             (string, byte[])[] blocks = [("BSShaderPPLightingProperty", Lighting(version)),
                 ("NiMaterialProperty", Material(version)),
-                ("NiBinaryExtraData", Bytes(w => { w.Write(0); w.Write(3U); w.Write(new byte[] { 4, 5, 6 }); }))];
+                ("NiBinaryExtraData", Bytes(w =>
+                {
+                    w.Write(0);
+                    w.Write(3U);
+                    w.Write(new byte[] { 4, 5, 6 });
+                }))];
             var bytes = File(version, blocks);
             var originalHash = SHA256.HashData(bytes);
             var ranges = new List<FalloutNifReadRange>();
@@ -35,11 +40,12 @@ internal static partial class LegacyNifLayoutContracts
                 sibling.EmissiveMultiple == (version > 21 ? 2.5f : 1) &&
                 ReferenceEquals(nif.ReadObject(0), shader),
                 "A shader field gate changed a sibling declaration or immutable reuse.");
-            Reject(() => nif.ReadObject(2));
+            Require(nif.ReadObject(2).Block.TypeName == "NiBinaryExtraData", "Tool data beside a shader was refused.");
             Require(originalHash.SequenceEqual(SHA256.HashData(bytes)), "NIF reader changed original source bytes.");
             foreach (var malformed in new[] { blocks[0].Item2[..^1], blocks[0].Item2.Concat(new byte[] { 0 }).ToArray() })
             {
-                var changed = blocks.ToArray(); changed[0] = ("BSShaderPPLightingProperty", malformed);
+                var changed = blocks.ToArray();
+                changed[0] = ("BSShaderPPLightingProperty", malformed);
                 Reject(() => FalloutNifFile.Read(File(version, changed)).ReadObject(0));
             }
             var wrongGate = blocks.ToArray();
@@ -51,14 +57,28 @@ internal static partial class LegacyNifLayoutContracts
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(laterFamily.AsSpan(userOffset), 12);
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(laterFamily.AsSpan(userOffset + 8), 83);
         Reject(() => FalloutNifFile.Read(laterFamily));
-        Console.WriteLine("OPENNV_NIF_SHADER_LAYOUT_CONTRACT_PASS streams=14,21,26,30,31,32,33,34 refractionGate=true parallaxGate=true exactExtents=true sourceImmutable=true unknownBinaryBlockRefused=true laterFamilyRefused=true");
+        Console.WriteLine("OPENNV_NIF_SHADER_LAYOUT_CONTRACT_PASS streams=14,21,26,30,31,32,33,34 refractionGate=true parallaxGate=true exactExtents=true sourceImmutable=true binaryExtraDataRead=true laterFamilyRefused=true");
     }
 
     private static byte[] Lighting(uint version) => Bytes(w =>
     {
-        Net(w); w.Write((ushort)1); w.Write(1U); w.Write(0x82000000U); w.Write(1U);
-        w.Write(.5f); w.Write(3U); w.Write(-1);
-        if (version > 14) { w.Write(.25f); w.Write(17); }
-        if (version > 24) { w.Write(7f); w.Write(.125f); }
+        Net(w);
+        w.Write((ushort)1);
+        w.Write(1U);
+        w.Write(0x82000000U);
+        w.Write(1U);
+        w.Write(.5f);
+        w.Write(3U);
+        w.Write(-1);
+        if (version > 14)
+        {
+            w.Write(.25f);
+            w.Write(17);
+        }
+        if (version > 24)
+        {
+            w.Write(7f);
+            w.Write(.125f);
+        }
     });
 }

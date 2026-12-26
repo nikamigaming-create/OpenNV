@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using Godot;
@@ -9,13 +10,13 @@ public partial class NativeNifInstanceAudit
     {
         var refused = new List<(byte[] Bytes, string Error)>
         {
-            (SceneLifetimeSharedSkin(), "shared by multiple skin instances"),
             (SceneLifetimeHinges(missingEndpoint: true), "no independent pair of model bodies"),
             (SceneLifetimeSkin(explicitWeights: false, invalidPartitionWeights: true), "non-normalized weights"),
         };
         foreach (var type in new[] { "BSRangeNode", "BSBlastNode", "BSDamageStage" })
             refused.Add((SceneLifetimeRange(type, inverted: true), "damage range is inverted"));
         foreach (var (bytes, error) in refused) RequireSceneLifetimeRefusal(bytes, error);
+        RequireSharedBoneSkins();
         foreach (var explicitWeights in new[] { true, false }) RequireIndependentSceneLifetimeSkins(explicitWeights);
         await ExerciseIndependentSceneLifetimeHinges();
         await SettleCollisionLifetimeResources();
@@ -30,7 +31,7 @@ public partial class NativeNifInstanceAudit
         if (Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount) != before ||
             Performance.GetMonitor(Performance.Monitor.ObjectResourceCount) != resources)
             throw new InvalidDataException("Released scene construction proofs retained native nodes or resources.");
-        GD.Print("OPENNV_NIF_SCENE_CONSTRUCTION_LIFETIME_PASS discoveryRefusal=true invertedRange=true " +
+        GD.Print("OPENNV_NIF_SCENE_CONSTRUCTION_LIFETIME_PASS sharedBone=true invertedRange=true " +
             "rangeKinds=3 lateMissingHingeEndpoint=true configuredHinge=true independentSkin=true hardwareWeights=true malformedWeightsRefused=true independentJoint=true " +
             "liveSibling=unchanged sourceBytes=unchanged orphanNodes=unchanged nativeResourceGrowth=0 " +
             "configureException=untriggered");
@@ -41,15 +42,18 @@ public partial class NativeNifInstanceAudit
         var sibling = RuntimeNativeNifMeshBuilder.Build(FalloutNifFile.Read(GeometryCollisionLifetimeFixture(false)), .1f);
         try
         {
-            sibling.Root.Position = new(4, 0, 0); AddChild(sibling.Root);
+            sibling.Root.Position = new(4, 0, 0);
+            AddChild(sibling.Root);
             var mesh = sibling.Root.FindChildren("*", "", true, false).OfType<MeshInstance3D>().Single();
             var body = mesh.GetChildren().OfType<PhysicsBody3D>().Single();
             var shape = body.GetChildren().OfType<CollisionShape3D>().First().Shape;
-            var meshRid = mesh.Mesh.GetRid(); var bodyRid = body.GetRid(); var shapeRid = shape.GetRid();
+            var meshRid = mesh.Mesh.GetRid();
+            var bodyRid = body.GetRid();
+            var shapeRid = shape.GetRid();
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             var liveResources = Performance.GetMonitor(Performance.Monitor.ObjectResourceCount);
-            using var ray = PhysicsRayQueryParameters3D.Create(new(4, 3, 0), new(4, -3, 0), 1);
+            using var ray = NativeRays.Between(new(4, 3, 0), new(4, -3, 0), 1);
             foreach (var (bytes, error) in refused)
             {
                 RequireSceneLifetimeRefusal(bytes, error);
@@ -64,15 +68,27 @@ public partial class NativeNifInstanceAudit
         finally { sibling.Root.Free(); }
     }
 
+    /// <summary>Two skins may hang on one bone: both are drawn, and both follow it.</summary>
+    private static void RequireSharedBoneSkins()
+    {
+        var source = FalloutNifFile.Read(SceneLifetimeSharedSkin());
+        if (source.ReadGeometry(2).SkinInstance != 4 || source.ReadGeometry(7).SkinInstance != 8 ||
+            source.ReadObject(4) is not FalloutNifSkinInstance first || source.ReadObject(8) is not FalloutNifSkinInstance second ||
+            first.Bones.Length != 1 || !first.Bones.SequenceEqual(second.Bones))
+            throw new InvalidDataException("Scene discovery fixture does not declare distinct skins sharing one source bone.");
+        var scene = RuntimeNativeNifMeshBuilder.Build(source, .1f);
+        try
+        {
+            if (scene.Root.FindChildren("*", "", true, false).OfType<MeshInstance3D>().Count(mesh => mesh.Mesh is not null) != 2)
+                throw new InvalidDataException("Skins sharing one bone were not both drawn.");
+        }
+        finally { scene.Root.Free(); }
+    }
+
     private static void RequireSceneLifetimeRefusal(byte[] bytes, string expected)
     {
         var hash = Convert.ToHexString(SHA256.HashData(bytes));
         var source = FalloutNifFile.Read(bytes);
-        if (expected == "shared by multiple skin instances" &&
-            (source.ReadGeometry(2).SkinInstance != 4 || source.ReadGeometry(7).SkinInstance != 8 ||
-                source.ReadObject(4) is not FalloutNifSkinInstance first || source.ReadObject(8) is not FalloutNifSkinInstance second ||
-                first.Bones.Length != 1 || !first.Bones.SequenceEqual(second.Bones)))
-            throw new InvalidDataException("Scene discovery fixture does not declare distinct skins sharing one source bone.");
         if (expected == "damage range is inverted" && source.ReadNode(6).Range is not { Minimum: 3, Maximum: 1, Current: 2 })
             throw new InvalidDataException("Range refusal fixture did not retain its source range bytes.");
         if (expected == "no independent pair of model bodies" &&
@@ -102,7 +118,8 @@ public partial class NativeNifInstanceAudit
         RuntimeNativeNifScene? first = null, second = null;
         try
         {
-            first = RuntimeNativeNifMeshBuilder.Build(source, .1f); second = RuntimeNativeNifMeshBuilder.Build(source, .1f);
+            first = RuntimeNativeNifMeshBuilder.Build(source, .1f);
+            second = RuntimeNativeNifMeshBuilder.Build(source, .1f);
             var firstMesh = first.Root.FindChildren("*", "", true, false).OfType<MeshInstance3D>().Single();
             var secondMesh = second.Root.FindChildren("*", "", true, false).OfType<MeshInstance3D>().Single();
             if (first.Surfaces != 1 || second.Surfaces != 1 || firstMesh.Skin is null || secondMesh.Skin is null ||
@@ -115,11 +132,16 @@ public partial class NativeNifInstanceAudit
                     !arrays[(int)Mesh.ArrayType.Weights].AsFloat32Array().SequenceEqual(binding.Weights))
                     throw new InvalidDataException("Native skin lifetime proof lost its reader-backed vertex influences.");
             }
-            first.Root.Free(); first = null;
+            first.Root.Free();
+            first = null;
             if (!GodotObject.IsInstanceValid(secondMesh) || secondMesh.Skin.GetBindCount() != 1 || secondMesh.Mesh.GetSurfaceCount() != 1)
                 throw new InvalidDataException("Releasing one skin scene retired its independent sibling resources.");
         }
-        finally { first?.Root.Free(); second?.Root.Free(); }
+        finally
+        {
+            first?.Root.Free();
+            second?.Root.Free();
+        }
         if (Convert.ToHexString(SHA256.HashData(bytes)) != hash)
             throw new InvalidDataException("Successful skin construction changed its original source bytes.");
     }
@@ -132,9 +154,12 @@ public partial class NativeNifInstanceAudit
         RuntimeNativeNifScene? first = null, second = null;
         try
         {
-            first = RuntimeNativeNifMeshBuilder.Build(source, .1f); second = RuntimeNativeNifMeshBuilder.Build(source, .1f);
-            first.Root.Position = new(-4, 0, 0); second.Root.Position = new(4, 0, 0);
-            AddChild(first.Root); AddChild(second.Root);
+            first = RuntimeNativeNifMeshBuilder.Build(source, .1f);
+            second = RuntimeNativeNifMeshBuilder.Build(source, .1f);
+            first.Root.Position = new(-4, 0, 0);
+            second.Root.Position = new(4, 0, 0);
+            AddChild(first.Root);
+            AddChild(second.Root);
             var joint = first.Root.GetChildren().OfType<RuntimeNifHingeJoint>().Single();
             var other = second.Root.GetChildren().OfType<RuntimeNifHingeJoint>().Single();
             var bodies = first.Root.FindChildren("*", "", true, false).OfType<PhysicsBody3D>().ToArray();
@@ -146,14 +171,20 @@ public partial class NativeNifInstanceAudit
             if (joint.Bound || !other.Bound) throw new InvalidDataException("Detaching one hinge changed the independent sibling joint.");
             AddChild(first.Root);
             if (!joint.Bound) throw new InvalidDataException("A reentered source model failed to restore its owned native joint.");
-            first.Root.Free(); first = null;
+            first.Root.Free();
+            first = null;
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             if (joint.Bound || !other.Bound || siblings.Any(body => !GodotObject.IsInstanceValid(body)))
                 throw new InvalidDataException("Releasing one hinge retained its joint or retired its independent sibling.");
-            second.Root.Free(); second = null;
+            second.Root.Free();
+            second = null;
             if (other.Bound) throw new InvalidDataException("Released source model retained its native hinge RID.");
         }
-        finally { first?.Root.Free(); second?.Root.Free(); }
+        finally
+        {
+            first?.Root.Free();
+            second?.Root.Free();
+        }
         if (Convert.ToHexString(SHA256.HashData(bytes)) != hash)
             throw new InvalidDataException("Native hinge construction changed its original source bytes.");
     }
@@ -162,12 +193,14 @@ public partial class NativeNifInstanceAudit
     {
         var bytes = ActorSkinFixture("LifetimeSkin", true);
         var ranges = new List<FalloutNifReadRange>();
-        var source = FalloutNifFile.Read(bytes, ranges.Add); var geometry = source.ReadGeometry(2);
+        var source = FalloutNifFile.Read(bytes, ranges.Add);
+        var geometry = source.ReadGeometry(2);
         var skin = ranges.Single(range => range.Owner == "NIF block 2 (NiTriShape)" && range.Field == "skin instance");
         var blocks = source.Blocks.Select(block => (Type: block.TypeName, Bytes: bytes.AsSpan(block.Offset, block.Size).ToArray())).ToList();
         var duplicate = (byte[])blocks[2].Bytes.Clone();
         BinaryPrimitives.WriteInt32LittleEndian(duplicate.AsSpan(skin.Offset - geometry.Block.Offset, sizeof(int)), 8);
-        blocks.Add(("NiTriShape", duplicate)); blocks.Add(("NiSkinInstance", (byte[])blocks[4].Bytes.Clone()));
+        blocks.Add(("NiTriShape", duplicate));
+        blocks.Add(("NiSkinInstance", (byte[])blocks[4].Bytes.Clone()));
         blocks[0] = ("NiNode", SceneLifetimeNode(0, -1, [1, 2, 7]));
         return CollisionLifetimeFile(blocks, source.Strings);
     }
@@ -185,9 +218,13 @@ public partial class NativeNifInstanceAudit
                 range.Field == "skin partition 0 vertex 0 weight 0");
             BinaryPrimitives.WriteSingleLittleEndian(blocks[6].Bytes.AsSpan(weight.Offset - source.Blocks[6].Offset), .5f);
         }
-        var visualBytes = SurfaceFixture(0x80000100); var ranges = new List<FalloutNifReadRange>();
-        var visual = FalloutNifFile.Read(visualBytes, ranges.Add); _ = visual.ReadGeometry(1); _ = visual.ReadObject(3);
-        var geometry = visual.Blocks[1]; var shader = visual.Blocks[3];
+        var visualBytes = SurfaceFixture(0x80000100);
+        var ranges = new List<FalloutNifReadRange>();
+        var visual = FalloutNifFile.Read(visualBytes, ranges.Add);
+        _ = visual.ReadGeometry(1);
+        _ = visual.ReadObject(3);
+        var geometry = visual.Blocks[1];
+        var shader = visual.Blocks[3];
         var geometryBytes = visualBytes.AsSpan(geometry.Offset, geometry.Size).ToArray();
         var shaderBytes = visualBytes.AsSpan(shader.Offset, shader.Size).ToArray();
         foreach (var (field, value) in new (string Field, int Value)[]
@@ -205,17 +242,32 @@ public partial class NativeNifInstanceAudit
         blocks[3] = ("NiTriShapeData", visualBytes.AsSpan(visual.Blocks[2].Offset, visual.Blocks[2].Size).ToArray());
         blocks[4] = ("BSDismemberSkinInstance", Bytes(writer =>
         {
-            writer.Write(blocks[4].Bytes); writer.Write(1); writer.Write((ushort)0x101); writer.Write((ushort)1);
+            writer.Write(blocks[4].Bytes);
+            writer.Write(1);
+            writer.Write((ushort)0x101);
+            writer.Write((ushort)1);
         }));
         blocks[5] = ("NiSkinData", Bytes(writer =>
         {
             static void Identity(BinaryWriter output)
-            { foreach (var value in new float[] { 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 }) output.Write(value); }
-            Identity(writer); writer.Write(1); writer.Write(explicitWeights); Identity(writer);
-            writer.Write(0f); writer.Write(0f); writer.Write(0f); writer.Write(2f);
+            {
+                foreach (var value in new float[] { 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 }) output.Write(value);
+            }
+            Identity(writer);
+            writer.Write(1);
+            writer.Write(explicitWeights);
+            Identity(writer);
+            writer.Write(0f);
+            writer.Write(0f);
+            writer.Write(0f);
+            writer.Write(2f);
             writer.Write(explicitWeights ? (ushort)3 : (ushort)0);
             if (explicitWeights)
-                for (ushort vertex = 0; vertex < 3; vertex++) { writer.Write(vertex); writer.Write(1f); }
+                for (ushort vertex = 0; vertex < 3; vertex++)
+                {
+                    writer.Write(vertex);
+                    writer.Write(1f);
+                }
         }));
         blocks.Add((shader.TypeName, shaderBytes));
         foreach (var index in new[] { 4, 5 })
@@ -225,7 +277,8 @@ public partial class NativeNifInstanceAudit
 
     private static byte[] SceneLifetimeRange(string type, bool inverted)
     {
-        var bytes = CollisionLifetimeFixture(false); var source = FalloutNifFile.Read(bytes);
+        var bytes = CollisionLifetimeFixture(false);
+        var source = FalloutNifFile.Read(bytes);
         var blocks = source.Blocks.Select(block => (Type: block.TypeName, Bytes: bytes.AsSpan(block.Offset, block.Size).ToArray())).ToList();
         blocks[0] = ("NiNode", SceneLifetimeNode(0, 1, [6]));
         blocks.Add((type, [.. SceneLifetimeNode(1, -1, []), .. new byte[] { inverted ? (byte)3 : (byte)0, inverted ? (byte)1 : (byte)3, 2 }]));
@@ -234,8 +287,10 @@ public partial class NativeNifInstanceAudit
 
     private static byte[] SceneLifetimeHinges(bool missingEndpoint = false)
     {
-        var bytes = CollisionLifetimeFixture(true); var ranges = new List<FalloutNifReadRange>();
-        var source = FalloutNifFile.Read(bytes, ranges.Add); _ = source.ReadObject(2);
+        var bytes = CollisionLifetimeFixture(true);
+        var ranges = new List<FalloutNifReadRange>();
+        var source = FalloutNifFile.Read(bytes, ranges.Add);
+        _ = source.ReadObject(2);
         var body = source.Blocks[2];
         var shape = ranges.Single(range => range.Owner == "NIF block 2 (bhkRigidBody)" && range.Field == "rigid-body shape");
         var count = ranges.Single(range => range.Owner == "NIF block 2 (bhkRigidBody)" && range.Field == "rigid-body constraints count");
@@ -243,15 +298,32 @@ public partial class NativeNifInstanceAudit
         {
             var prefix = bytes.AsSpan(body.Offset, count.Offset - body.Offset).ToArray();
             BinaryPrimitives.WriteInt32LittleEndian(prefix.AsSpan(shape.Offset - body.Offset, sizeof(int)), shapeIndex);
-            return Bytes(writer => { writer.Write(prefix); writer.Write(constraints.Length); foreach (var index in constraints) writer.Write(index); writer.Write(0U); });
+            return Bytes(writer =>
+            {
+                writer.Write(prefix);
+                writer.Write(constraints.Length);
+                foreach (var index in constraints) writer.Write(index);
+                writer.Write(0U);
+            });
         }
-        byte[] Attachment(int target, int bodyIndex) => Bytes(writer => { writer.Write(target); writer.Write((ushort)1); writer.Write(bodyIndex); });
+        byte[] Attachment(int target, int bodyIndex) => Bytes(writer =>
+        {
+            writer.Write(target);
+            writer.Write((ushort)1);
+            writer.Write(bodyIndex);
+        });
         byte[] Hinge(int second) => Bytes(writer =>
         {
-            writer.Write(2U); writer.Write(3); writer.Write(second); writer.Write(1U);
+            writer.Write(2U);
+            writer.Write(3);
+            writer.Write(second);
+            writer.Write(1U);
             for (var endpoint = 0; endpoint < 2; endpoint++)
                 foreach (var vector in new float[][] { [0, 0, 1], [1, 0, 0], [0, 1, 0], [0, 0, 0] })
-                { foreach (var component in vector) writer.Write(component); writer.Write(0U); }
+                {
+                    foreach (var component in vector) writer.Write(component);
+                    writer.Write(0U);
+                }
         });
         var sphere = bytes.AsSpan(source.Blocks[4].Offset, source.Blocks[4].Size).ToArray();
         var blocks = new List<(string Type, byte[] Bytes)>
@@ -268,9 +340,15 @@ public partial class NativeNifInstanceAudit
 
     private static byte[] SceneLifetimeNode(int name, int collision, int[] children) => Bytes(writer =>
     {
-        writer.Write(name); writer.Write(0); writer.Write(-1); writer.Write(14U);
+        writer.Write(name);
+        writer.Write(0);
+        writer.Write(-1);
+        writer.Write(14U);
         foreach (var value in new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1 }) writer.Write(value);
-        writer.Write(0); writer.Write(collision); writer.Write(children.Length);
-        foreach (var child in children) writer.Write(child); writer.Write(0);
+        writer.Write(0);
+        writer.Write(collision);
+        writer.Write(children.Length);
+        foreach (var child in children) writer.Write(child);
+        writer.Write(0);
     });
 }

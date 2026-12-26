@@ -19,6 +19,13 @@ try
         });
     var firstId = Guid.ParseExact("ad0f9bcc168b41aa834fc6f9d2cc415e", "N");
     var first = catalog.Create(firstId, () => Write(17, "Vault Dweller"));
+    var pages = Enumerable.Range(0, 7).Select(index => first with { Id = index.ToString() }).ToArray();
+    var next = RuntimeSaveSlotCatalog.Page(pages, 1, 4, "2");
+    var last = RuntimeSaveSlotCatalog.Page(pages, 7, 3, "1");
+    if (next.Selected != "4" || next.Visible.Length != 3 ||
+        RuntimeSaveSlotCatalog.Page(pages, 1, 4, "6").Selected != "6" ||
+        last.Index != 2 || last.Selected != "6" || RuntimeSaveSlotCatalog.Page([], 1, 4, "2").Selected is not null)
+        throw new InvalidOperationException("Save page selected a hidden slot or lost its visible selection.");
     if (first.Id != firstId.ToString("N") || first.CharacterName != "Vault Dweller" ||
         first.HitPoints != 17 || first.Schema != expectedSchema)
         throw new InvalidOperationException("Slot metadata was not derived from the authoritative envelope.");
@@ -56,15 +63,31 @@ try
     var before = File.ReadAllBytes(canonical);
     var slotBefore = File.ReadAllBytes(first.Path);
     var duplicateCalled = false;
-    try { catalog.Create(firstId, () => { duplicateCalled = true; Write(1, "Duplicate"); }); throw new Exception("Duplicate checkpoint ID accepted."); }
+    try
+    {
+        catalog.Create(firstId, () =>
+        {
+            duplicateCalled = true;
+            Write(1, "Duplicate");
+        });
+        throw new Exception("Duplicate checkpoint ID accepted.");
+    }
     catch (InvalidOperationException error) when (error.Message == "Save-slot identity already exists.") { }
     if (duplicateCalled || !File.ReadAllBytes(canonical).SequenceEqual(before) || !File.ReadAllBytes(first.Path).SequenceEqual(slotBefore))
         throw new Exception("Rejected duplicate checkpoint changed the current or retained save.");
     if (catalog.ReadSlot(first.Id) != catalog.ReadSlots(false, (_, _) => { }).Single(slot => slot.Id == first.Id))
         throw new Exception("Direct checkpoint lookup lost source-derived metadata or depended on unrelated malformed slots.");
-    try { catalog.ReadSlot("../authoritative"); throw new Exception("Unsafe checkpoint lookup accepted."); }
+    try
+    {
+        catalog.ReadSlot("../authoritative");
+        throw new Exception("Unsafe checkpoint lookup accepted.");
+    }
     catch (InvalidOperationException) { }
-    try { catalog.Activate("../authoritative"); throw new Exception("Unsafe slot ID accepted."); }
+    try
+    {
+        catalog.Activate("../authoritative");
+        throw new Exception("Unsafe slot ID accepted.");
+    }
     catch (InvalidOperationException) { }
     if (!File.ReadAllBytes(canonical).SequenceEqual(before)) throw new Exception("Rejected load changed Continue.");
 
@@ -78,11 +101,19 @@ try
     }
     if (!File.ReadAllBytes(canonical).SequenceEqual(oldContinue) || File.GetLastWriteTimeUtc(canonical) != oldTimestamp)
         throw new Exception("Rejected world load did not restore the original Continue and timestamp.");
-    using (var activation = catalog.BeginActivation(first.Id)) { activation.RequireSelected(canonical); activation.Commit(); }
+    using (var activation = catalog.BeginActivation(first.Id))
+    {
+        activation.RequireSelected(canonical);
+        activation.Commit();
+    }
     if (!File.ReadAllBytes(canonical).SequenceEqual(slotBefore)) throw new Exception("Accepted world load was rolled back.");
     var damaged = "{incomplete-continue"u8.ToArray();
     File.WriteAllBytes(canonical, damaged);
-    using (var activation = catalog.BeginActivation(first.Id)) { activation.RequireSelected(canonical); activation.Commit(); }
+    using (var activation = catalog.BeginActivation(first.Id))
+    {
+        activation.RequireSelected(canonical);
+        activation.Commit();
+    }
     if (!File.ReadAllBytes(canonical).SequenceEqual(slotBefore) ||
         !Directory.EnumerateFiles(canonical + RuntimeSaveSlotCatalog.SlotDirectorySuffix, "*.rejected")
             .Any(path => File.ReadAllBytes(path).SequenceEqual(damaged)))
@@ -90,16 +121,28 @@ try
     using (var activation = catalog.BeginActivation(first.Id))
     {
         Write(11, "Newer concurrent Continue");
-        try { activation.RequireSelected(canonical); throw new Exception("Changed selected save accepted."); }
+        try
+        {
+            activation.RequireSelected(canonical);
+            throw new Exception("Changed selected save accepted.");
+        }
         catch (InvalidDataException) { }
-        try { activation.Dispose(); throw new Exception("Concurrent Continue was overwritten during rollback."); }
+        try
+        {
+            activation.Dispose();
+            throw new Exception("Concurrent Continue was overwritten during rollback.");
+        }
         catch (IOException) { }
         activation.Commit();
     }
     using (var current = JsonDocument.Parse(File.ReadAllBytes(canonical)))
         if (current.RootElement.GetProperty("playerHitPoints").GetInt32() != 11) throw new Exception("Rejected load lost a newer save.");
     var emptyCalled = false;
-    try { catalog.Create(Guid.Empty, () => emptyCalled = true); throw new Exception("Empty checkpoint ID accepted."); }
+    try
+    {
+        catalog.Create(Guid.Empty, () => emptyCalled = true);
+        throw new Exception("Empty checkpoint ID accepted.");
+    }
     catch (ArgumentException) { }
     if (emptyCalled) throw new Exception("Rejected empty checkpoint called its writer.");
 
@@ -109,8 +152,13 @@ try
             throw new InvalidDataException("Native schema differs.");
     });
     var nativeSlot = native.Create(() => File.WriteAllText(Path.Combine(directory, "native.json"),
-        JsonSerializer.Serialize(new { Schema = "opennv-native-fnv-campaign-save/v18", PlayerName = "Courier",
-            ActiveCell = new { OwnerPlugin = "Source.esm", ObjectId = 0x123u }, Vitals = new { HitPoints = 32.5 } })));
+        JsonSerializer.Serialize(new
+        {
+            Schema = "opennv-native-fnv-campaign-save/v18",
+            PlayerName = "Courier",
+            ActiveCell = new { OwnerPlugin = "Source.esm", ObjectId = 0x123u },
+            Vitals = new { HitPoints = 32.5 }
+        })));
     if (nativeSlot.CharacterName != "Courier" || nativeSlot.MapName != "Source.esm:000123" || nativeSlot.HitPoints != 33 ||
         native.ReadSlots(true).Count != 2)
         throw new InvalidOperationException("Native metadata/current save did not survive the catalog.");

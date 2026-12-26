@@ -24,7 +24,11 @@ public partial class NativePipBoyAudit : Node
                 await ExerciseNativePointerCancellation();
             }
         }
-        catch (Exception error) { GD.PushError(error.ToString()); exitCode = 1; }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            exitCode = 1;
+        }
         try
         {
             RuntimeLiveContentSource.Clear();
@@ -33,10 +37,15 @@ public partial class NativePipBoyAudit : Node
             // Godot's native object registry is still alive.
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            GC.Collect(); GC.WaitForPendingFinalizers();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
-        catch (Exception error) { GD.PushError("OPENNV_PIPBOY_AUDIT_CLEANUP_FAILED " + error); exitCode = 1; }
+        catch (Exception error)
+        {
+            GD.PushError("OPENNV_PIPBOY_AUDIT_CLEANUP_FAILED " + error);
+            exitCode = 1;
+        }
         if (exitCode == 0)
             GD.Print(catalogOnly ? "OPENNV_RADIO_CATALOG_COMPLETE playback=unverified" :
                 inputOnly ? "OPENNV_NATIVE_PIPBOY_INPUT_LIFETIME_AUDIT_PASS cleanup=complete recording=off" :
@@ -58,8 +67,9 @@ public partial class NativePipBoyAudit : Node
             if (stretched.Source.Size != new Vector2(128, 64) || NativeUiImage.Sample(new(0, 0, 1, 1), new(0, 0, 1, 1), 0, Vector2.Zero) is not null)
                 throw new InvalidOperationException("Explicit UI stretch/hide semantics failed.");
             var args = OS.GetCmdlineUserArgs();
-            if (args.Length != 2) throw new ArgumentException("Expected owned Data and a native campaign checkpoint.");
-            RuntimeLiveContentSource.Configure(args[0], RuntimeLiveContentSource.FalloutNewVegasGame);
+            if (args.Length is < 2 or > 3 || args.Length == 3 && args[2] is not (RuntimeLiveContentSource.Fallout3Game or RuntimeLiveContentSource.FalloutNewVegasGame))
+                throw new ArgumentException("Expected owned Data, a native campaign checkpoint and an optional game.");
+            RuntimeLiveContentSource.Configure(args[0], args.Length == 3 ? args[2] : RuntimeLiveContentSource.FalloutNewVegasGame);
             var content = RuntimeLiveContentSource.Current!;
             var badgeImage = new XElement("image", new XAttribute("name", "badge"));
             var badgeNumber = new XElement("text", new XAttribute("name", "requirement"));
@@ -106,8 +116,10 @@ public partial class NativePipBoyAudit : Node
             var items = FalloutCampaignInventoryResolver.Resolve(records, saved.Inventory.Select(item =>
                 new FalloutCampaignInventoryRequest(item.RuntimeFormId, item.EditorId, item.RecordType, item.Count)).ToArray(), null);
             inventory.Restore(items, saved.EquippedRuntimeFormIds.ToArray(), saved.InventoryRandomState);
-            var quests = new FalloutQuestState(records); quests.Restore(saved.Quests!);
-            var state = new FalloutPipBoyState(records, inventory); state.SetOpen(true);
+            var quests = new FalloutQuestState(records);
+            quests.Restore(saved.Quests!);
+            var state = new FalloutPipBoyState(records, inventory);
+            state.SetOpen(true);
             var values = saved.PlayerActorValues is { } valueSnapshot ? new FalloutPlayerActorValues(records, valueSnapshot) :
                 new FalloutPlayerActorValues(records, legacy: saved.Special);
             var globals = FalloutGlobalState.Read(records);
@@ -124,7 +136,7 @@ public partial class NativePipBoyAudit : Node
             var mapSource = FalloutPipBoyMapSource.Resolve(records, references, saved.ActiveCell,
                 new(saved.PlayerPosition[0] / .0142875f, -saved.PlayerPosition[2] / .0142875f, saved.PlayerPosition[1] / .0142875f));
             menu = new NativeOwnedPipBoyMenu(records, state, inventory, quests, references, () => saved.Vitals!, () => saved.Special,
-                saved.PlayerName, FalloutNativeTagSkillResolver.Resolve(records, FalloutOpeningPlayerControlResolver.Resolve(records, ["VCG00", "VCG01"])).Skills, saved.TagSkills, saved.Traits,
+                saved.PlayerName, FalloutNativeTagSkillResolver.ResolveSkills(records), saved.TagSkills, saved.Traits,
                 mapSource.World, new(mapSource.Position.X, mapSource.Position.Y, mapSource.Position.Z), 0, actorValue: skillsOwner.Value)
             {
                 InventoryHardcore = () => saved.Scripts?.Session?.Hardcore ?? false,
@@ -147,7 +159,11 @@ public partial class NativePipBoyAudit : Node
             {
                 menu.Select(page, index);
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                if (menu.Error is { } error) { failures.Add($"{page}/{index}: {error}"); continue; }
+                if (menu.Error is { } error)
+                {
+                    failures.Add($"{page}/{index}: {error}");
+                    continue;
+                }
                 var children = menu.GetChildren();
                 var buttons = children.OfType<BaseButton>().Where(button => button.Visible).ToArray();
                 if (buttons.Any(button => button.Size.X <= 0 || button.Size.Y <= 0)) failures.Add($"{page}/{index}: empty button target");

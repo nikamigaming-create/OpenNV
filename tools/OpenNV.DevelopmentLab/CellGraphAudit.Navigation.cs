@@ -14,7 +14,9 @@ internal static partial class CellGraphAudit
             schema = "opennv-owned-cell-navigation/v1",
             navmeshes = meshes.Select(mesh => new
             {
-                formId = mesh.Form.ToString(), cellFormId = mesh.Cell.ToString(), version = mesh.Version,
+                formId = mesh.Form.ToString(),
+                cellFormId = mesh.Cell.ToString(),
+                version = mesh.Version,
                 verticesGameUnits = mesh.Vertices.Select(value => new[] { value.X, value.Y, value.Z }),
                 triangles = mesh.Triangles.Select(value => new { vertexIndices = value.Vertices, adjacentTriangles = value.Edges, flags = value.Flags }),
                 externalConnections = mesh.Edges.Select(value => new { navmeshFormId = value.Mesh.ToString(), triangleIndex = value.Triangle })

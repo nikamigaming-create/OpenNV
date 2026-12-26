@@ -1,18 +1,83 @@
 {
   "Schema": "opennv-classic-owned-world/v1",
   "CaveWallPattern": "^ca[0-9]+\\.frm$",
-  "VaultWallPattern": "^(?:va|vb|vcn|vt|vtx|ve|dv|mmb)[0-9]+\\.frm$",
-  "VaultFramePattern": "^(?:vd[0-9]+|velvdr[0-9]+)\\.frm$",
+  "VaultWallPattern": "^(?:va|vb|vcn|vt|vtx|ve)[0-9]+\\.frm$",
+  "VaultFramePattern": "^(?:vd[0-9]+|velvdr[0-9]+|v13secr3)\\.frm$",
   "RockPattern": "^rock[0-9]+\\.frm$",
   "StalagmitePattern": "^cstalag[0-9]+\\.frm$",
   "RockModel": "meshes/dungeons/caves/rocks/rockcave01.nif",
   "StalagmiteModel": "meshes/dungeons/caves/rocks/cavestalagmite05.nif",
   "GroundSinkFraction": 0.08,
+  "WallFinishes": [
+    {"Pattern": "^(ylf|yar)", "Albedo": "textures/architecture/wasteland/ghtarp.dds", "Normal": "textures/architecture/wasteland/ghtarp_n.dds", "RepeatMeters": 1.9, "Weight": 0.5, "Relief": 0.9},
+    {"Pattern": "^ybk", "Albedo": "textures/architecture/wasteland/ghtarp.dds", "Normal": "textures/architecture/wasteland/ghtarp_n.dds", "RepeatMeters": 1.9, "Weight": 0.35, "Relief": 0.8},
+    {"Pattern": "^(jas|jds|jbs|jdd|jad|jcd|jaw|cni|cnx|corn|pbc|pac|paf)", "Albedo": "textures/architecture/urban/farmwood01.dds", "Normal": "textures/architecture/urban/farmwood01_n.dds", "RepeatMeters": 1.4, "Weight": 0.42, "Relief": 1},
+    {"Pattern": "^(jcs|jcw|ware)", "Albedo": "textures/dungeons/industrial/metalbasecorrugated.dds", "Normal": "textures/dungeons/industrial/metalbasecorrugated_n.dds", "RepeatMeters": 1.7, "Weight": 0.35, "Relief": 1},
+    {"Pattern": "^temple", "Albedo": "textures/architecture/urban/stonebldg01.dds", "Normal": "textures/architecture/urban/stonebldg01_n.dds", "RepeatMeters": 2.3, "Weight": 0.35, "Relief": 1},
+    {"Pattern": "^(adb|adw)", "Albedo": "textures/architecture/suburban/crackedplaster01.dds", "Normal": "textures/architecture/suburban/crackedplaster01_n.dds", "RepeatMeters": 2.2, "Weight": 0.55, "Relief": 1, "Tone": [0.36, 0.27, 0.19], "Even": 0.78},
+    {"Pattern": "^(cath|stb)", "Albedo": "textures/architecture/urban/stonebldg01.dds", "Normal": "textures/architecture/urban/stonebldg01_n.dds", "RepeatMeters": 2.4, "Weight": 0.35, "Relief": 1},
+    {"Pattern": "^(enclav|ship|mmb|st[0-9]|encdor|black)", "Albedo": "textures/dungeons/industrial/metalpanelbase01.dds", "Normal": "textures/dungeons/industrial/metalpanelbase01_n.dds", "RepeatMeters": 2.2, "Weight": 0.28, "Relief": 0.8},
+    {"Pattern": "^(dv|va|vb)", "Albedo": "textures/dungeons/vault/vconcrete01.dds", "Normal": "textures/dungeons/vault/vconcrete01_n.dds", "RepeatMeters": 2.2, "Weight": 0.35, "Relief": 0.9},
+    {"Pattern": "^nec", "Albedo": "textures/dungeons/vault/vconcrete01.dds", "Normal": "textures/dungeons/vault/vconcrete01_n.dds", "RepeatMeters": 2.4, "Weight": 0.36, "Relief": 1},
+    {"Pattern": ".", "Albedo": "textures/architecture/wasteland/concreteslab01.dds", "Normal": "textures/architecture/wasteland/concreteslab01_n.dds", "RepeatMeters": 2.4, "Weight": 0.2, "Relief": 0.8}
+  ],
+  "RoofFinishes": [
+    {"Pattern": "^(cav|cavrof|edg)", "Albedo": "textures/landscape/rockcanyon01.dds", "Normal": "textures/landscape/rockcanyon01_n.dds", "RepeatMeters": 2.4, "Weight": 0.6, "Relief": 1, "Canvas": false},
+    {"Pattern": "^(wroof|crbm)", "Carries": "homes", "Albedo": "textures/architecture/urban/farmwood01.dds", "Normal": "textures/architecture/urban/farmwood01_n.dds", "RepeatMeters": 2.2, "Weight": 0.6, "Relief": 0.9, "Canvas": false},
+    {"Pattern": "^stlflr", "Carries": "works", "Albedo": "textures/dungeons/industrial/metalbasecorrugated.dds", "Normal": "textures/dungeons/industrial/metalbasecorrugated_n.dds", "RepeatMeters": 3.6, "Weight": 0.96, "Relief": 1, "Canvas": false},
+    {"Pattern": "^(grt|chur|roofcnr)", "Carries": "works", "Albedo": "textures/dungeons/industrial/metalpanelbase01.dds", "Normal": "textures/dungeons/industrial/metalpanelbase01_n.dds", "RepeatMeters": 2.2, "Weight": 0.6, "Relief": 0.8, "Canvas": false, "Parapet": 0.55, "Rim": [0.36, 0.33, 0.29]},
+    {"Pattern": "^(arrf|yrf)", "Albedo": "textures/architecture/wasteland/ghtarp.dds", "Normal": "textures/architecture/wasteland/ghtarp_n.dds", "RepeatMeters": 1.9, "Weight": 0.6, "Relief": 0.9, "Canvas": true},
+    {"Pattern": "^mbrf", "Albedo": "textures/architecture/wasteland/ghtarp.dds", "Normal": "textures/architecture/wasteland/ghtarp_n.dds", "RepeatMeters": 1.9, "Weight": 0.6, "Relief": 0.8, "Canvas": true},
+    {"Pattern": "^adb", "Albedo": "textures/landscape/dirtwasteland01.dds", "Normal": "textures/landscape/dirtwasteland01_n.dds", "RepeatMeters": 2.2, "Weight": 0.82, "Relief": 1, "Canvas": false,
+      "Parapet": 0.34, "Rim": [0.36, 0.27, 0.19], "RimAlbedo": "textures/architecture/suburban/crackedplaster01.dds"},
+    {"Pattern": "^tp", "Carries": "homes", "Albedo": "textures/nvdlc01/architecture/townsquare/nvdlc01_tskitroof.dds", "Normal": "textures/nvdlc01/architecture/townsquare/nvdlc01_tskitroof_n.dds", "RepeatMeters": 3.4, "Weight": 0.78, "Relief": 1, "Canvas": false},
+    {"Pattern": "^nav", "Albedo": "textures/dungeons/industrial/metalbasecorrugated.dds", "Normal": "textures/dungeons/industrial/metalbasecorrugated_n.dds", "RepeatMeters": 3.6, "Weight": 0.3, "Relief": 1, "Canvas": false, "Vault": {"Columns": [0.4, 13.9], "Rows": [5.2, 18.7], "Profile": [[0, 2.1], [0.2, 2.9], [0.35, 3.28], [0.5, 3.25], [0.65, 2.8], [0.8, 1.95], [0.9, 1.1], [1, 0]], "Vents": [[0.17, 7.2], [0.17, 10.4], [0.17, 13.6], [0.17, 16.8]]}},
+    {"Pattern": "^grof", "Carries": "works", "Albedo": "textures/architecture/strip/nv_stripmrplatform/roof.dds", "Normal": "textures/architecture/strip/nv_stripmrplatform/roof_n.dds", "RepeatMeters": 2.4, "Weight": 0.55, "Relief": 0.9, "Canvas": false, "Parapet": 1.15, "Tone": [0.2, 0.165, 0.13], "Rim": [0.4, 0.365, 0.31]},
+    {"Pattern": "^(tp|fom|tank|plk|ruf|grof|jrt|crtp|casa|casb|salbr|levl)", "Carries": "homes", "Albedo": "textures/dungeons/industrial/metalbasecorrugated.dds", "Normal": "textures/dungeons/industrial/metalbasecorrugated_n.dds", "RepeatMeters": 3.6, "Weight": 0.8, "Relief": 1, "Canvas": false},
+    {"Pattern": "^(vrof|plt|stop|enfl)", "Carries": "works", "Albedo": "textures/architecture/strip/nv_stripmrplatform/roof.dds", "Normal": "textures/architecture/strip/nv_stripmrplatform/roof_n.dds", "RepeatMeters": 2.2, "Weight": 0.62, "Relief": 0.8, "Canvas": false},
+    {"Pattern": "^bld", "Carries": "works", "Albedo": "textures/architecture/strip/nv_stripmrplatform/roof.dds", "Normal": "textures/architecture/strip/nv_stripmrplatform/roof_n.dds", "RepeatMeters": 2.4, "Weight": 0.9, "Relief": 0.9, "Canvas": false, "Parapet": 0.9, "Tone": [0.2, 0.18, 0.16], "Rim": [0.42, 0.39, 0.35], "Whole": true},
+    {"Pattern": ".", "Carries": "works", "Albedo": "textures/architecture/strip/nv_stripmrplatform/roof.dds", "Normal": "textures/architecture/strip/nv_stripmrplatform/roof_n.dds", "RepeatMeters": 2.4, "Weight": 0.62, "Relief": 0.9, "Canvas": false}
+  ],
+  "Gorge": {
+    "PaintedFloor": "^brd[ab][0-9]+\\.frm$",
+    "DeepFloor": "^road02\\.frm$",
+    "Depth": 27,
+    "Rock": "textures/landscape/rockcanyon01nv.dds",
+    "RockNormal": "textures/landscape/rockcanyon01_n.dds",
+    "Bed": "textures/landscape/dirtpebblescanyon01.dds",
+    "BedNormal": "textures/landscape/dirtpebblescanyon01_n.dds",
+    "Bridge": "res://assets/classic/arroyo/rope_bridge.glb",
+    "BridgeWood": "textures/architecture/urban/farmwood01.dds",
+    "BridgeRope": "textures/architecture/thefort/nv_crucifix-rope.dds",
+    "BridgeSag": 0.55,
+    "Boulders": [
+      "meshes/landscape/rocks/boulder/nvboulder01.nif",
+      "meshes/landscape/rocks/boulder/nvbouldersm.nif",
+      "meshes/landscape/nv_rocks/nvn_rockcanyon03.nif",
+      "meshes/landscape/nv_rocks/nvn_rockcanyon07.nif"
+    ]
+  },
+  "Joinery": {
+    "Albedo": "textures/architecture/urban/farmwood01.dds",
+    "Normal": "textures/architecture/urban/farmwood01_n.dds",
+    "Tint": "ad9378",
+    "RepeatMeters": 1.43,
+    "Roughness": 0.76,
+    "NormalScale": 0.47
+  },
+  "RoofLining": {
+    "Albedo": "textures/dungeons/nv_craftsmanhomesinterior/nvcraftsmanhomes_interiorfloor.dds",
+    "Normal": "textures/dungeons/nv_craftsmanhomesinterior/nvcraftsmanhomes_interiorfloor_n.dds",
+    "Tint": "b09a80",
+    "RepeatMeters": 2.6,
+    "Roughness": 1,
+    "NormalScale": 0.35
+  },
   "CaveWall": {
     "Albedo": "textures/dungeons/caves/caverockwall03.dds",
     "Normal": "textures/dungeons/caves/caverockwall03_n.dds",
-    "Tint": "b8b09e",
-    "RepeatMeters": 1.85,
+    "Tint": "d2e2ff",
+    "RepeatMeters": 2.65,
     "Roughness": 0.96,
     "NormalScale": 0.96
   },
@@ -35,20 +100,1518 @@
   "WallShape": {
     "SmoothPasses": 5,
     "SmoothStrength": 0.24,
-    "Layers": 7,
-    "BulgeMeters": 0.14,
-    "HeightNoiseMeters": 0.12,
+    "Layers": 14,
+    "BulgeMeters": 0.225,
+    "HeightNoiseMeters": 0.32,
     "NoiseWavelength": 3.2
   },
   "Props": [
+    {
+      "ArtPattern": "^chip\\.frm$",
+      "Pids": [
+        55
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:water_chip"
+    },
+    {
+      "ArtPattern": "^chip\\.frm$",
+      "Pids": [
+        422
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:excavator_chip"
+    },
+    {
+      "ArtPattern": "^geiger\\.frm$",
+      "Pids": [
+        52,
+        207
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:geiger_counter"
+    },
+    {
+      "ArtPattern": "^elecpic\\.frm$",
+      "Pids": [
+        77,
+        411
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:electronic_lockpick"
+    },
+    {
+      "ArtPattern": "^motor\\.frm$",
+      "Pids": [
+        89,
+        364,
+        488
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:electric_motor"
+    },
+    {
+      "ArtPattern": "^bcasefl\\.frm$",
+      "Pids": [
+        72,
+        335,
+        336
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:leather_briefcase"
+    },
+    {
+      "ArtPattern": "^trophy\\.frm$",
+      "Pids": [
+        112,
+        275
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:trophy_cup"
+    },
+    {
+      "ArtPattern": "^thand\\.frm$",
+      "Pids": [
+        114
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:cyber_hand"
+    },
+    {
+      "ArtPattern": "^scorptal\\.frm$",
+      "Pids": [
+        92
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:scorpion_tail"
+    },
+    {
+      "ArtPattern": "^radslimb\\.frm$",
+      "Pids": [
+        285
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:scorpion_pincers"
+    },
+    {
+      "ArtPattern": "^suprtool\\.frm$",
+      "Pids": [
+        308
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:tool_kit"
+    },
+    {
+      "ArtPattern": "^tanks\\.frm$",
+      "Pids": [
+        382
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:fuel_tank"
+    },
+    {
+      "ArtPattern": "^rock\\.frm$",
+      "Pids": [
+        424
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:monument_chunk"
+    },
     {
       "ArtPattern": "^knife\\.frm$",
       "Pids": [
         4
       ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
       "FitSourceArt": false,
-      "Model": "meshes/weapons/1handmelee/combatknife.nif",
+      "Exact": true,
+      "Model": "own:knife",
       "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^club\\.frm$",
+      "Pids": [
+        5
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:police_baton",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^sledge\\.frm$",
+      "Pids": [
+        6
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:sledgehammer",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^spear\\.frm$",
+      "Pids": [
+        7
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:spear",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^pistol\\.frm$",
+      "Pids": [
+        8
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:pistol_10mm",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^uzi\\.frm$",
+      "Pids": [
+        9
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:smg_10mm",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^rifle\\.frm$",
+      "Pids": [
+        10
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:hunting_rifle",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^flamethr\\.frm$",
+      "Pids": [
+        11
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:flamer",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^minigun\\.frm$",
+      "Pids": [
+        12
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:minigun",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^rlaunch\\.frm$",
+      "Pids": [
+        13
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:rocket_launcher",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^flamethr\\.frm$",
+      "Pids": [
+        15
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:plasma_rifle",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^pistol\\.frm$",
+      "Pids": [
+        16
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:laser_pistol",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^pistol\\.frm$",
+      "Pids": [
+        18
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:desert_eagle",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^rock\\.frm$",
+      "Pids": [
+        19
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:rock"
+    },
+    {
+      "ArtPattern": "^club\\.frm$",
+      "Pids": [
+        20
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:crowbar",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^wepnbox\\.frm$",
+      "Pids": [
+        21
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:brass_knuckles",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^uzi\\.frm$",
+      "Pids": [
+        22
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:pistol_14mm",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^rifle\\.frm$",
+      "Pids": [
+        23
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:assault_rifle",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^pistol\\.frm$",
+      "Pids": [
+        24
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:plasma_pistol",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^gernade\\.frm$",
+      "Pids": [
+        25
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:grenade_frag"
+    },
+    {
+      "ArtPattern": "^gernade\\.frm$",
+      "Pids": [
+        26
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:grenade_plasma"
+    },
+    {
+      "ArtPattern": "^gernade\\.frm$",
+      "Pids": [
+        27
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:grenade_pulse"
+    },
+    {
+      "ArtPattern": "^minigun\\.frm$",
+      "Pids": [
+        28
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:gatling_laser",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^knife\\.frm$",
+      "Pids": [
+        45
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:throwing_knife",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^flare\\.frm$",
+      "Pids": [
+        79
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:flare",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^rifle\\.frm$",
+      "Pids": [
+        94
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:shotgun",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^sledge\\.frm$",
+      "Pids": [
+        115
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:super_sledge",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^knife\\.frm$",
+      "Pids": [
+        116
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:ripper",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^flamethr\\.frm$",
+      "Pids": [
+        118
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:laser_rifle",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^pistol\\.frm$",
+      "Pids": [
+        120
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:alien_blaster",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^pistol\\.frm$",
+      "Pids": [
+        122
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:mauser",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^rifle\\.frm$",
+      "Pids": [
+        143
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:sniper_rifle",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^beer\\.frm$",
+      "Pids": [
+        159
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:molotov"
+    },
+    {
+      "ArtPattern": "^club\\.frm$",
+      "Pids": [
+        160
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:cattle_prod",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^rifle\\.frm$",
+      "Pids": [
+        161
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:red_ryder",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^rifle\\.frm$",
+      "Pids": [
+        162
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:red_ryder_le",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^flare\\.frm$",
+      "Pids": [
+        205
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:flare_lit",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^flamethr\\.frm$",
+      "Pids": [
+        233
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:turbo_plasma_rifle",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^wepnbox\\.frm$",
+      "Pids": [
+        234
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:spiked_knuckles",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^thand\\.frm$",
+      "Pids": [
+        235
+      ],
+      "Campaigns": [
+        "fallout-1"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:power_fist"
+    },
+    {
+      "ArtPattern": "^wepnbox\\.frm$",
+      "Pids": [
+        235
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:power_fist"
+    },
+    {
+      "ArtPattern": "^knife\\.frm$",
+      "Pids": [
+        236
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:combat_knife",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^uzi\\.frm$",
+      "Pids": [
+        241
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:pistol_223",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^rifle\\.frm$",
+      "Pids": [
+        242
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:combat_shotgun",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^rifle\\.frm$",
+      "Pids": [
+        261
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:jonnys_bb_gun",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^rifle\\.frm$",
+      "Pids": [
+        268
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:hk_caws",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^spear\\.frm$",
+      "Pids": [
+        280
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:sharpened_spear",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^rifle\\.frm$",
+      "Pids": [
+        283
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:tommy_gun",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^rifle\\.frm$",
+      "Pids": [
+        287
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:hunting_rifle_scoped",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^wepnbox\\.frm$",
+      "Pids": [
+        292
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:boxing_gloves"
+    },
+    {
+      "ArtPattern": "^wepnbox\\.frm$",
+      "Pids": [
+        293
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:plated_boxing_gloves"
+    },
+    {
+      "ArtPattern": "^uzi\\.frm$",
+      "Pids": [
+        296
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:p90c",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^rifle\\.frm$",
+      "Pids": [
+        299
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:pipe_rifle",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^pistol\\.frm$",
+      "Pids": [
+        300
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:zip_gun",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^pistol\\.frm$",
+      "Pids": [
+        313
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:magnum_44",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^knife\\.frm$",
+      "Pids": [
+        319
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:switchblade",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^spear\\.frm$",
+      "Pids": [
+        320
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:sharpened_pole",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^uzi\\.frm$",
+      "Pids": [
+        332
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:grease_gun",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^flamethr\\.frm$",
+      "Pids": [
+        350
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:bozar",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^rifle\\.frm$",
+      "Pids": [
+        351
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:fn_fal",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^uzi\\.frm$",
+      "Pids": [
+        352
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:g11",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^rifle\\.frm$",
+      "Pids": [
+        353
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:xl70e3",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^rifle\\.frm$",
+      "Pids": [
+        354
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:jackhammer",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^flamethr\\.frm$",
+      "Pids": [
+        355
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:light_support_weapon",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^plntspik\\.frm$",
+      "Pids": [
+        365
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:plant_spike",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^knife\\.frm$",
+      "Pids": [
+        383
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:shiv",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^club\\.frm$",
+      "Pids": [
+        384
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:wrench",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^rifle\\.frm$",
+      "Pids": [
+        385
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:sawed_off",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^club\\.frm$",
+      "Pids": [
+        386
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:louisville_slugger",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^flamethr\\.frm$",
+      "Pids": [
+        387
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:m60",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^pistol\\.frm$",
+      "Pids": [
+        388
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:needler_pistol",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^minigun\\.frm$",
+      "Pids": [
+        389
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:avenger_minigun",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^pistol\\.frm$",
+      "Pids": [
+        390
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:solar_scorcher",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^uzi\\.frm$",
+      "Pids": [
+        391
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:g11e",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^rifle\\.frm$",
+      "Pids": [
+        392
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:m72_gauss_rifle",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^pistol\\.frm$",
+      "Pids": [
+        393
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:phazer",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^pistol\\.frm$",
+      "Pids": [
+        394
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:gauss_pistol",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^minigun\\.frm$",
+      "Pids": [
+        395
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:vindicator_minigun",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^pistol\\.frm$",
+      "Pids": [
+        396
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:pulse_pistol",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^flamethr\\.frm$",
+      "Pids": [
+        397
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:pulse_rifle",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^pistol\\.frm$",
+      "Pids": [
+        398
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:magnum_44_speed",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^club\\.frm$",
+      "Pids": [
+        399
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:super_cattle_prod",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^flamethr\\.frm$",
+      "Pids": [
+        400
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:improved_flamer",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^flamethr\\.frm$",
+      "Pids": [
+        401
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:laser_rifle_ext",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^pistol\\.frm$",
+      "Pids": [
+        402
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:magneto_laser_pistol",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^rifle\\.frm$",
+      "Pids": [
+        403
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:fn_fal_night",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^pistol\\.frm$",
+      "Pids": [
+        404
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:desert_eagle_ext",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^rifle\\.frm$",
+      "Pids": [
+        405
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:assault_rifle_ext",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^pistol\\.frm$",
+      "Pids": [
+        406
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:plasma_pistol_ext",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^wepnbox\\.frm$",
+      "Pids": [
+        407
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:mega_power_fist"
+    },
+    {
+      "ArtPattern": "^gernade\\.frm$",
+      "Pids": [
+        421
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:holy_grenade"
+    },
+    {
+      "ArtPattern": "^rock2\\.frm$",
+      "Pids": [
+        423
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:gold_nugget"
+    },
+    {
+      "ArtPattern": "^rock2\\.frm$",
+      "Pids": [
+        426
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:uranium_ore"
+    },
+    {
+      "ArtPattern": "^rock2\\.frm$",
+      "Pids": [
+        486
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:uranium_ore"
+    },
+    {
+      "ArtPattern": "^wepnbox\\.frm$",
+      "Pids": [
+        496
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:boxing_gloves"
+    },
+    {
+      "ArtPattern": "^wepnbox\\.frm$",
+      "Pids": [
+        497
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:plated_boxing_gloves"
+    },
+    {
+      "ArtPattern": "^rifle\\.frm$",
+      "Pids": [
+        500
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:fn_fal",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^knife\\.frm$",
+      "Pids": [
+        517
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:little_jesus",
+      "PitchDegrees": 90
+    },
+    {
+      "ArtPattern": "^knife\\.frm$",
+      "Pids": [
+        522
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:wakizashi",
+      "PitchDegrees": 90
+    },
+    {"ArtPattern": "^tree1[0-9]\\.frm$", "Model": "meshes/landscape/trees/nvficus02.nif", "Vegetation": true},
+    {"ArtPattern": "^tre1000\\.frm$", "Model": "meshes/landscape/trees/treedead01.nif", "Vegetation": true},
+    {"ArtPattern": "^strlit[1-6]\\.frm$", "Model": "meshes/architecture/urban/streetdressing/streetlight01.nif"},
+    {"ArtPattern": "^junklit1\\.frm$", "Model": "meshes/architecture/urban/streetdressing/streetlight01.nif"},
+    {"ArtPattern": "^rug1\\.frm$", "Model": "meshes/clutter/nvkhanrugs/nvkhanrug01.nif"},
+    {"ArtPattern": "^rug2\\.frm$", "Model": "meshes/clutter/nvkhanrugs/nvkhanrug02.nif"},
+    {"ArtPattern": "^rug3\\.frm$", "Model": "meshes/clutter/nvkhanrugs/nvkhanrug03.nif"},
+    {"ArtPattern": "^cac1000\\.frm$", "Model": "meshes/trees/prickly_pear_cactus/nv_pricklypearcactus03.nif", "Vegetation": true},
+    {"ArtPattern": "^cac2000\\.frm$", "Model": "meshes/trees/barrel_cactus/nv_barrelcactus01.nif"},
+    {"ArtPattern": "^tirs00[1-9]\\.frm$", "Model": "meshes/clutter/junk/tirestatic01.nif"},
+    {"ArtPattern": "^bigshlf[24]\\.frm$", "Model": "meshes/furniture/shelveswooden01.nif", "YawDegrees": -90},
+    {"ArtPattern": "^bigshlf1\\.frm$", "Model": "meshes/furniture/shelveswooden01.nif"},
+    {"ArtPattern": "^bigshlf3\\.frm$", "Model": "meshes/furniture/shelvesmetal01.nif"},
+    {"ArtPattern": "^tum1000\\.frm$", "Model": "meshes/clutter/tumbleweednv.nif"},
+    {
+      "ArtPattern": "^doorcomp\\.frm$",
+      "Model": "meshes/dungeons/vault/accessories/controlpanelvault01.nif"
+    },
+    {
+      "ArtPattern": "^firpit0[12]\\.frm$",
+      "Model": "meshes/clutter/camps/campfire01.nif",
+      "AnimatedOverlay": true
     },
     {
       "ArtPattern": "^ammo\\.frm$",
@@ -60,37 +1623,10 @@
       "Model": "meshes/ammo/10mmammo.nif"
     },
     {
-      "ArtPattern": "^pistol\\.frm$",
-      "Pids": [
-        8
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handpistol/10mmpistol.nif",
-      "PitchDegrees": 90
-    },
-    {
-      "ArtPattern": "^uzi\\.frm$",
-      "Pids": [
-        9
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handpistol/10mmsubmachinegun.nif",
-      "PitchDegrees": 90
-    },
-    {
-      "ArtPattern": "^spear\\.frm$",
-      "Pids": [
-        7
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handgrenadethrow/spear.nif",
-      "PitchDegrees": 0
-    },
-    {
       "ArtPattern": "^v13bones\\.frm$",
       "Model": "meshes/clutter/skeleton/skeletonwholebodyclothed.nif",
       "PitchDegrees": 90,
-      "YawDegrees": 150,
+      "YawDegrees": -150,
       "Palette": [
         {
           "TexturePattern": "^textures/clutter/skeleton/outfitmale\\.dds$",
@@ -133,7 +1669,7 @@
     {
       "ArtPattern": "^toilet2\\.frm$",
       "Model": "meshes/clutter/bathroom/toilet01.nif",
-      "YawDegrees": 120
+      "YawDegrees": -120
     },
     {
       "ArtPattern": "^sink1\\.frm$",
@@ -142,19 +1678,139 @@
     {
       "ArtPattern": "^sink2\\.frm$",
       "Model": "meshes/clutter/bathroom/sink01.nif",
-      "YawDegrees": 120
+      "YawDegrees": -120
+    },
+    {
+      "ArtPattern": "^corn1\\.frm$",
+      "Model": "meshes/landscape/plants/maize_healthy01.nif",
+      "Vegetation": true,
+      "Dye": [0.92, 0.56, 0.5],
+      "YawDegrees": -5
+    },
+    {
+      "ArtPattern": "^corn2\\.frm$",
+      "Model": "meshes/landscape/plants/maize_healthy01.nif",
+      "Vegetation": true,
+      "Dye": [0.92, 0.56, 0.5],
+      "YawDegrees": -55
+    },
+    {
+      "ArtPattern": "^corn3\\.frm$",
+      "Model": "meshes/landscape/plants/maize_healthy01.nif",
+      "Vegetation": true,
+      "Dye": [0.92, 0.56, 0.5],
+      "YawDegrees": -113
+    },
+    {
+      "ArtPattern": "^corn4\\.frm$",
+      "Model": "meshes/landscape/plants/maize_healthyp_group1.nif",
+      "Vegetation": true,
+      "Dye": [0.92, 0.56, 0.5],
+      "YawDegrees": -4
+    },
+    {
+      "ArtPattern": "^corn5\\.frm$",
+      "Model": "meshes/landscape/plants/maize_healthyp_group1.nif",
+      "Vegetation": true,
+      "Dye": [0.92, 0.56, 0.5],
+      "YawDegrees": -30
+    },
+    {
+      "ArtPattern": "^corn6\\.frm$",
+      "Model": "meshes/landscape/plants/maize_withered.nif",
+      "Vegetation": true,
+      "Dye": [0.86, 0.42, 0.2],
+      "YawDegrees": -37
+    },
+    {
+      "ArtPattern": "^corn7\\.frm$",
+      "Model": "meshes/landscape/plants/maize_healthy01.nif",
+      "Vegetation": true,
+      "Dye": [0.92, 0.56, 0.5],
+      "YawDegrees": -113
+    },
+    {
+      "ArtPattern": "^corn8\\.frm$",
+      "Model": "meshes/landscape/plants/maize_healthyp.nif",
+      "Vegetation": true,
+      "Dye": [0.92, 0.56, 0.5],
+      "YawDegrees": -71
+    },
+    {
+      "ArtPattern": "^corn9\\.frm$",
+      "Model": "meshes/landscape/plants/maize_healthy01.nif",
+      "Vegetation": true,
+      "Dye": [0.92, 0.56, 0.5],
+      "YawDegrees": 9
+    },
+    {
+      "ArtPattern": "^tree1\\.frm$",
+      "Model": "meshes/landscape/trees/nvsassafrasdead03.nif",
+      "Vegetation": true,
+      "YawDegrees": -33
+    },
+    {
+      "ArtPattern": "^tree2\\.frm$",
+      "Model": "meshes/landscape/trees/nvsassafrasdead02.nif",
+      "Vegetation": true,
+      "YawDegrees": -78
+    },
+    {
+      "ArtPattern": "^tree3\\.frm$",
+      "Model": "meshes/landscape/trees/nvsassafrasdead01.nif",
+      "Vegetation": true,
+      "YawDegrees": -121
+    },
+    {
+      "ArtPattern": "^tree4\\.frm$",
+      "Model": "meshes/landscape/trees/nvficusdead01.nif",
+      "Vegetation": true,
+      "YawDegrees": 0
+    },
+    {
+      "ArtPattern": "^tree5\\.frm$",
+      "Model": "meshes/landscape/trees/nvficusdead02.nif",
+      "Vegetation": true,
+      "YawDegrees": -83
+    },
+    {
+      "ArtPattern": "^tree6\\.frm$",
+      "Model": "meshes/landscape/trees/nvficusdead01.nif",
+      "Vegetation": true,
+      "YawDegrees": -145
+    },
+    {
+      "ArtPattern": "^bush1\\.frm$",
+      "Model": "meshes/landscape/plants/nvsagebrush.nif",
+      "Vegetation": true,
+      "YawDegrees": -67
+    },
+    {
+      "ArtPattern": "^bush2\\.frm$",
+      "Model": "meshes/landscape/plants/nvsagebrush.nif",
+      "Vegetation": true,
+      "YawDegrees": -125
+    },
+    {
+      "ArtPattern": "^bush3\\.frm$",
+      "Model": "meshes/landscape/plants/nvsagebrush.nif",
+      "Vegetation": true,
+      "YawDegrees": -241
     },
     {
       "ArtPattern": "^tree7\\.frm$",
-      "Model": "meshes/landscape/trees/treedead03.nif"
+      "Model": "meshes/landscape/trees/nvgreybirch01.nif",
+      "Vegetation": true
     },
     {
       "ArtPattern": "^tree8\\.frm$",
-      "Model": "meshes/landscape/trees/treedead04.nif"
+      "Model": "meshes/landscape/trees/nvgreybirch02.nif",
+      "Vegetation": true
     },
     {
       "ArtPattern": "^tree9\\.frm$",
-      "Model": "meshes/landscape/trees/treedead02.nif"
+      "Model": "meshes/landscape/trees/nvsassafras01.nif",
+      "Vegetation": true
     },
     {
       "ArtPattern": "^(?:ltharmor\\.frm)$",
@@ -200,259 +1856,6 @@
       ],
       "FitSourceArt": false,
       "Model": "meshes/armor/combatarmor/m/go.nif"
-    },
-    {
-      "ArtPattern": "^(?:knife\\.frm)$",
-      "Pids": [
-        236
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handmelee/combatknife.nif"
-    },
-    {
-      "ArtPattern": "^(?:knife\\.frm)$",
-      "Pids": [
-        45
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handgrenadethrow/throwingknife.nif"
-    },
-    {
-      "ArtPattern": "^(?:club\\.frm)$",
-      "Pids": [
-        5
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handmelee/baton.nif"
-    },
-    {
-      "ArtPattern": "^(?:sledge\\.frm)$",
-      "Pids": [
-        6
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handmelee/sledgehammer.nif"
-    },
-    {
-      "ArtPattern": "^(?:sledge\\.frm)$",
-      "Pids": [
-        115
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handmelee/supersledge.nif"
-    },
-    {
-      "ArtPattern": "^(?:knife\\.frm)$",
-      "Pids": [
-        116
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handmelee/ripper.nif"
-    },
-    {
-      "ArtPattern": "^(?:rifle\\.frm)$",
-      "Pids": [
-        10
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handrifle/huntingrifle.nif"
-    },
-    {
-      "ArtPattern": "^(?:flamethr\\.frm)$",
-      "Pids": [
-        11
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handhandle/flamergo.nif"
-    },
-    {
-      "ArtPattern": "^(?:minigun\\.frm)$",
-      "Pids": [
-        12
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handhandle/minigungo.nif"
-    },
-    {
-      "ArtPattern": "^(?:rlaunch\\.frm)$",
-      "Pids": [
-        13
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handlauncher/missilelauncher.nif"
-    },
-    {
-      "ArtPattern": "^(?:flamethr\\.frm)$",
-      "Pids": [
-        15
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handhandle/plasmacaster.nif"
-    },
-    {
-      "ArtPattern": "^(?:pistol\\.frm)$",
-      "Pids": [
-        16
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handpistol/laserpistol.nif"
-    },
-    {
-      "ArtPattern": "^(?:flamethr\\.frm)$",
-      "Pids": [
-        118
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handrifle/laserrifle.nif"
-    },
-    {
-      "ArtPattern": "^(?:pistol\\.frm)$",
-      "Pids": [
-        24
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handpistol/plasmadefender.nif"
-    },
-    {
-      "ArtPattern": "^(?:minigun\\.frm)$",
-      "Pids": [
-        28
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handhandle/gatlinglasergo.nif"
-    },
-    {
-      "ArtPattern": "^(?:rifle\\.frm)$",
-      "Pids": [
-        23
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handautomatic/assaultrifle.nif"
-    },
-    {
-      "ArtPattern": "^(?:wepnbox\\.frm)$",
-      "Pids": [
-        21
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/hand2hand/brassknucklesworldobject.nif"
-    },
-    {
-      "ArtPattern": "^(?:thand\\.frm)$",
-      "Pids": [
-        235
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/hand2hand/powerfistworldobject.nif"
-    },
-    {
-      "ArtPattern": "^(?:gernade\\.frm)$",
-      "Pids": [
-        25
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handgrenadethrow/grenadefrag.nif"
-    },
-    {
-      "ArtPattern": "^(?:gernade\\.frm)$",
-      "Pids": [
-        26
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handgrenadethrow/plasmagrenade.nif"
-    },
-    {
-      "ArtPattern": "^(?:gernade\\.frm)$",
-      "Pids": [
-        27
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handgrenadethrow/pulsegrenade.nif"
-    },
-    {
-      "ArtPattern": "^(?:pistol\\.frm)$",
-      "Pids": [
-        120
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handpistol/alienblaster.nif"
-    },
-    {
-      "ArtPattern": "^(?:pistol\\.frm)$",
-      "Pids": [
-        122
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handpistol/mauserpistol01.nif"
     },
     {
       "ArtPattern": "^(?:ammo\\.frm)$",
@@ -844,259 +2247,6 @@
       ],
       "FitSourceArt": false,
       "Model": "meshes/armor/advancedpowerarmor/adpowerarmorgo.nif"
-    },
-    {
-      "ArtPattern": "^(?:knife\\.frm)$",
-      "Pids": [
-        236
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handmelee/combatknife.nif"
-    },
-    {
-      "ArtPattern": "^(?:knife\\.frm)$",
-      "Pids": [
-        45
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handgrenadethrow/throwingknife.nif"
-    },
-    {
-      "ArtPattern": "^(?:club\\.frm)$",
-      "Pids": [
-        5
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handmelee/baton.nif"
-    },
-    {
-      "ArtPattern": "^(?:sledge\\.frm)$",
-      "Pids": [
-        6
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handmelee/sledgehammer.nif"
-    },
-    {
-      "ArtPattern": "^(?:sledge\\.frm)$",
-      "Pids": [
-        115
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handmelee/supersledge.nif"
-    },
-    {
-      "ArtPattern": "^(?:knife\\.frm)$",
-      "Pids": [
-        116
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handmelee/ripper.nif"
-    },
-    {
-      "ArtPattern": "^(?:rifle\\.frm)$",
-      "Pids": [
-        10
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handrifle/huntingrifle.nif"
-    },
-    {
-      "ArtPattern": "^(?:flamethr\\.frm)$",
-      "Pids": [
-        11
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handhandle/flamergo.nif"
-    },
-    {
-      "ArtPattern": "^(?:minigun\\.frm)$",
-      "Pids": [
-        12
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handhandle/minigungo.nif"
-    },
-    {
-      "ArtPattern": "^(?:rlaunch\\.frm)$",
-      "Pids": [
-        13
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handlauncher/missilelauncher.nif"
-    },
-    {
-      "ArtPattern": "^(?:flamethr\\.frm)$",
-      "Pids": [
-        15
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handhandle/plasmacaster.nif"
-    },
-    {
-      "ArtPattern": "^(?:pistol\\.frm)$",
-      "Pids": [
-        16
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handpistol/laserpistol.nif"
-    },
-    {
-      "ArtPattern": "^(?:flamethr\\.frm)$",
-      "Pids": [
-        118
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handrifle/laserrifle.nif"
-    },
-    {
-      "ArtPattern": "^(?:pistol\\.frm)$",
-      "Pids": [
-        24
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handpistol/plasmadefender.nif"
-    },
-    {
-      "ArtPattern": "^(?:minigun\\.frm)$",
-      "Pids": [
-        28
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handhandle/gatlinglasergo.nif"
-    },
-    {
-      "ArtPattern": "^(?:rifle\\.frm)$",
-      "Pids": [
-        23
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handautomatic/assaultrifle.nif"
-    },
-    {
-      "ArtPattern": "^(?:wepnbox\\.frm)$",
-      "Pids": [
-        21
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/hand2hand/brassknucklesworldobject.nif"
-    },
-    {
-      "ArtPattern": "^(?:wepnbox\\.frm)$",
-      "Pids": [
-        235
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/hand2hand/powerfistworldobject.nif"
-    },
-    {
-      "ArtPattern": "^(?:gernade\\.frm)$",
-      "Pids": [
-        25
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handgrenadethrow/grenadefrag.nif"
-    },
-    {
-      "ArtPattern": "^(?:gernade\\.frm)$",
-      "Pids": [
-        26
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handgrenadethrow/plasmagrenade.nif"
-    },
-    {
-      "ArtPattern": "^(?:gernade\\.frm)$",
-      "Pids": [
-        27
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handgrenadethrow/pulsegrenade.nif"
-    },
-    {
-      "ArtPattern": "^(?:pistol\\.frm)$",
-      "Pids": [
-        120
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handpistol/alienblaster.nif"
-    },
-    {
-      "ArtPattern": "^(?:pistol\\.frm)$",
-      "Pids": [
-        122
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handpistol/mauserpistol01.nif"
     },
     {
       "ArtPattern": "^(?:ammo\\.frm)$",
@@ -1565,50 +2715,6 @@
       "Model": "meshes/clutter/food/waterpurified01.nif"
     },
     {
-      "ArtPattern": "^(?:rifle\\.frm)$",
-      "Pids": [
-        143
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handrifle/sniperrifle.nif"
-    },
-    {
-      "ArtPattern": "^(?:club\\.frm)$",
-      "Pids": [
-        160
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handmelee/cattleprodgo.nif"
-    },
-    {
-      "ArtPattern": "^(?:rifle\\.frm)$",
-      "Pids": [
-        161
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handrifle/bbgun01.nif"
-    },
-    {
-      "ArtPattern": "^(?:rifle\\.frm)$",
-      "Pids": [
-        162
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handrifle/bbgununique.nif"
-    },
-    {
       "ArtPattern": "^(?:dynamite\\.frm)$",
       "Pids": [
         206
@@ -1629,17 +2735,6 @@
       ],
       "FitSourceArt": false,
       "Model": "meshes/weapons/1handminedrop/c4.nif"
-    },
-    {
-      "ArtPattern": "^(?:wepnbox\\.frm)$",
-      "Pids": [
-        234
-      ],
-      "Campaigns": [
-        "fallout-1"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/hand2hand/spikedknucklesworldobject.nif"
     },
     {
       "ArtPattern": "^(?:cmbtflx\\.frm)$",
@@ -1792,52 +2887,6 @@
       "Model": "meshes/clutter/food/waterpurified01.nif"
     },
     {
-      "ArtPattern": "^(?:rifle\\.frm)$",
-      "Pids": [
-        143
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handrifle/sniperrifle.nif"
-    },
-    {
-      "ArtPattern": "^(?:club\\.frm)$",
-      "Pids": [
-        160,
-        399
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handmelee/cattleprodgo.nif"
-    },
-    {
-      "ArtPattern": "^(?:rifle\\.frm)$",
-      "Pids": [
-        161,
-        261
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handrifle/bbgun01.nif"
-    },
-    {
-      "ArtPattern": "^(?:rifle\\.frm)$",
-      "Pids": [
-        162
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handrifle/bbgununique.nif"
-    },
-    {
       "ArtPattern": "^(?:dynamite\\.frm)$",
       "Pids": [
         206
@@ -1858,17 +2907,6 @@
       ],
       "FitSourceArt": false,
       "Model": "meshes/weapons/1handminedrop/c4.nif"
-    },
-    {
-      "ArtPattern": "^(?:wepnbox\\.frm)$",
-      "Pids": [
-        234
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/hand2hand/spikedknucklesworldobject.nif"
     },
     {
       "ArtPattern": "^(?:cmbtflx\\.frm)$",
@@ -1965,52 +3003,6 @@
       "Model": "meshes/clutter/hides/nvgeckohidegolden.nif"
     },
     {
-      "ArtPattern": "^(?:spear\\.frm)$",
-      "Pids": [
-        280
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handgrenadethrow/spear.nif"
-    },
-    {
-      "ArtPattern": "^(?:rifle\\.frm)$",
-      "Pids": [
-        287
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handrifle/huntingriflescope.nif"
-    },
-    {
-      "ArtPattern": "^(?:wepnbox\\.frm)$",
-      "Pids": [
-        292,
-        496
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/hand2hand/boxingglove_go.nif"
-    },
-    {
-      "ArtPattern": "^(?:wepnbox\\.frm)$",
-      "Pids": [
-        293,
-        497
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/hand2hand/boxinggold_go.nif"
-    },
-    {
       "ArtPattern": "^(?:smalbox2\\.frm)$",
       "Pids": [
         340
@@ -2020,17 +3012,6 @@
       ],
       "FitSourceArt": false,
       "Model": "meshes/clutter/office/officepapers01.nif"
-    },
-    {
-      "ArtPattern": "^(?:flamethr\\.frm)$",
-      "Pids": [
-        350
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/nvdlc05/weapons/2handautomatic/nvdlc05bozarmachinegun.nif"
     },
     {
       "ArtPattern": "^(?:geck\\.frm)$",
@@ -2064,50 +3045,6 @@
       ],
       "FitSourceArt": false,
       "Model": "meshes/armor/metalarmor/m/go.nif"
-    },
-    {
-      "ArtPattern": "^(?:rifle\\.frm)$",
-      "Pids": [
-        385
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handpistol/sawedoffshotgun.nif"
-    },
-    {
-      "ArtPattern": "^(?:minigun\\.frm)$",
-      "Pids": [
-        389
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handhandle/minigununiquego.nif"
-    },
-    {
-      "ArtPattern": "^(?:rifle\\.frm)$",
-      "Pids": [
-        392
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handrifle/gaussrifle.nif"
-    },
-    {
-      "ArtPattern": "^(?:flamethr\\.frm)$",
-      "Pids": [
-        400
-      ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/2handhandle/flamerexpandedtanksgo.nif"
     },
     {
       "ArtPattern": "^(?:bpack2\\.frm)$",
@@ -2198,20 +3135,221 @@
       ],
       "FitSourceArt": false,
       "Model": "meshes/clutter/liquorbottles/whiskeybottle02.nif"
-    },
+    }
+  ],
+  "IndustrialFinish": {
+    "Albedo": "textures/dungeons/vault/vmetal01.dds",
+    "Normal": "textures/dungeons/vault/vmetal01_n.dds",
+    "Tint": "cccccc",
+    "RepeatMeters": 1.64,
+    "Roughness": 0.57,
+    "NormalScale": 0.48
+  },
+  "OutdoorStone": {
+    "Albedo": "textures/landscape/rockcanyon01.dds",
+    "Normal": "textures/landscape/rockcanyon01_n.dds",
+    "Tint": "e4d1b3",
+    "RepeatMeters": 2.45,
+    "Roughness": 0.88,
+    "NormalScale": 0.75
+  },
+  "FloorAssemblies": [
     {
-      "ArtPattern": "^(?:knife\\.frm)$",
-      "Pids": [
-        517
+      "Model": "architecture/terrace.glb",
+      "Series": [
+        {
+          "Prefix": "TPLA",
+          "Count": 67
+        },
+        {
+          "Prefix": "TPLB",
+          "Count": 49
+        }
       ],
-      "Campaigns": [
-        "fallout-2"
-      ],
-      "FitSourceArt": false,
-      "Model": "meshes/weapons/1handmelee/switchblade.nif"
+      "PivotScreenX": 292,
+      "PivotScreenY": 4,
+      "Flights": [
+        {
+          "Left": -9.5,
+          "Right": 7.1,
+          "Back": -7.04,
+          "Front": 2.16,
+          "Height": 1.08
+        },
+        {
+          "Left": -7.45,
+          "Right": 3.49,
+          "Back": 2.159,
+          "Front": 5.04,
+          "Height": 1.08,
+          "Steps": 6,
+          "Tread": 0.48
+        },
+        {
+          "Left": -9.52,
+          "Right": -7.44,
+          "Back": 2.16,
+          "Front": 5.47,
+          "Height": 0.78
+        },
+        {
+          "Left": 3.48,
+          "Right": 6.48,
+          "Back": 2.16,
+          "Front": 5.47,
+          "Height": 0.78
+        }
+      ]
     }
   ],
   "GroundLayers": [
+    {"ArtPattern": "^carpet[0-9]+\\.frm$", "Surface": {"Albedo": "textures/dungeons/office/hotelcarpet.dds", "Normal": "textures/dungeons/office/hotelcarpet_n.dds", "Tint": "5e241c", "RepeatMeters": 3.4, "Roughness": 0.95, "NormalScale": 0.35}, "Enclosed": true, "CeilingHeight": 2.49, "CeilingSurface": {"Albedo": "textures/dungeons/vault/vpanels01.dds", "Normal": "textures/dungeons/vault/vpanels01_n.dds", "Tint": "9ba29d", "RepeatMeters": 3.46, "Roughness": 0.68, "NormalScale": 0.74}, "SourceMipBias": 2.7, "FinishWeight": 0.62, "Woven": true},
+    {"ArtPattern": "^(brn|mstrflr)[0-9]+\\.frm$", "Surface": {"Albedo": "textures/dungeons/vault/vconcrete01.dds", "Normal": "textures/dungeons/vault/vconcrete01_n.dds", "Tint": "a08c70", "RepeatMeters": 2.6, "Roughness": 0.86, "NormalScale": 0.7}, "SourceMipBias": 1.6, "GrainStrength": 0.55, "DustStrength": 0.05, "FinishWeight": 0.34, "Paved": true},
+    {"ArtPattern": "^towr[0-9]+\\.frm$", "Surface": {"Albedo": "textures/dungeons/vault/vconcrete01.dds", "Normal": "textures/dungeons/vault/vconcrete01_n.dds", "Tint": "8a5038", "RepeatMeters": 2.6, "Roughness": 0.8, "NormalScale": 0.6}, "SourceMipBias": 1.6, "GrainStrength": 0.55, "DustStrength": 0.05, "FinishWeight": 0.3, "Paved": true},
+    {"ArtPattern": "^cmt[0-9]+\\.frm$", "Surface": {"Albedo": "textures/dungeons/industrial/concretebasequad04.dds", "Normal": "textures/dungeons/industrial/concretebasequad04_n.dds", "Tint": "a89c8c", "RepeatMeters": 2.6, "Roughness": 0.8, "NormalScale": 0.7}, "SourceMipBias": 1.3, "GrainStrength": 0.5, "DustStrength": 0.05, "FinishWeight": 0.34, "Paved": true},
+    {"ArtPattern": "^gar[0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/groundlitterheavy01.dds", "Normal": "textures/landscape/groundlitterheavy01_n.dds", "Tint": "a08a74", "RepeatMeters": 2.2, "Roughness": 0.95, "NormalScale": 0.9}, "SourceMipBias": 1.6, "GrainStrength": 0.6, "DustStrength": 0.12, "FinishWeight": 0.4, "Paved": true},
+    {"ArtPattern": "^encl[0-9]+\\.frm$", "Surface": {"Albedo": "textures/dungeons/office/hotelcarpet.dds", "Normal": "textures/dungeons/office/hotelcarpet_n.dds", "Tint": "4c4a46", "RepeatMeters": 2.2, "Roughness": 0.95, "NormalScale": 0.35}, "SourceMipBias": 1.0, "FinishWeight": 0.3, "Woven": true},
+    {"ArtPattern": "^crbm[0-9]+\\.frm$", "Surface": {"Albedo": "textures/dungeons/nv_craftsmanhomesinterior/nvcraftsmanhomes_interiorfloor.dds", "Normal": "textures/dungeons/nv_craftsmanhomesinterior/nvcraftsmanhomes_interiorfloor_n.dds", "Tint": "a4917c", "RepeatMeters": 2.4, "Roughness": 0.82, "NormalScale": 0.6}, "SourceMipBias": 1.0, "GrainStrength": 0.5, "DustStrength": 0.05, "FinishWeight": 0.6, "Paved": true},
+    {"ArtPattern": "^shipflr[0-9]+\\.frm$", "Surface": {"Albedo": "textures/dungeons/vault/vfloor02.dds", "Normal": "textures/dungeons/vault/vfloor02_n.dds", "Tint": "8e8c86", "RepeatMeters": 2.9, "Roughness": 0.5, "NormalScale": 0.8}, "SourceMipBias": 1.6, "GrainStrength": 0.6, "DustStrength": 0.05, "FinishWeight": 0.42, "Metallic": 0.5},
+    {"ArtPattern": "^cabrik[0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/pavement.dds", "Normal": "textures/landscape/pavement_n.dds", "Tint": "5a5650", "RepeatMeters": 2.0, "Roughness": 0.75, "NormalScale": 0.7}, "SourceMipBias": 1.0, "GrainStrength": 0.45, "DustStrength": 0.03, "FinishWeight": 0.3, "Paved": true},
+    {"ArtPattern": "^grass[0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/grassgreensuburb01.dds", "Normal": "textures/landscape/grassgreensuburb01_n.dds", "Tint": "8a9a60", "RepeatMeters": 2.2, "Roughness": 0.95, "NormalScale": 0.7}, "SourceMipBias": 1.5, "GrainStrength": 0.6, "DustStrength": 0.08, "FinishWeight": 0.55, "Paved": true},
+    {"ArtPattern": "^brick[0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/asphaltwasteland02.dds", "Normal": "textures/landscape/asphaltwasteland02_n.dds", "Tint": "8c8880", "RepeatMeters": 3.6, "Roughness": 0.85, "NormalScale": 0.8}, "SourceMipBias": 1.9, "GrainStrength": 0.5, "DustStrength": 0.04, "FinishWeight": 0.55, "Paved": true},
+    {"ArtPattern": "^mnt[a-d][0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/rockcanyon01.dds", "Normal": "textures/landscape/rockcanyon01_n.dds", "Tint": "b59a80", "RepeatMeters": 2.4, "Roughness": 0.92, "NormalScale": 0.9}, "SourceMipBias": 1.1, "GrainStrength": 0.5, "DustStrength": 0.12, "GravelDensity": 0.35, "FinishWeight": 0.25, "Wild": true},
+    {"ArtPattern": "^(aft|brd[ab]|arfl)[0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/dirtpebblescanyon01.dds", "Normal": "textures/landscape/dirtpebblescanyon01_n.dds", "Tint": "cfae88", "RepeatMeters": 1.6, "Roughness": 0.96, "NormalScale": 0.6}, "SourceMipBias": 1.8, "FinishWeight": 0.72, "GrainStrength": 0.5, "DustStrength": 0.2, "GravelDensity": 0.4, "Paved": true},
+    {"ArtPattern": "^cavb[0-9]+\\.frm$", "Surface": {"Albedo": "textures/dungeons/caves/cavesmoothfloor01.dds", "Normal": "textures/dungeons/caves/cavesmoothfloor01_n.dds", "Tint": "d7d8db", "RepeatMeters": 2.2, "Roughness": 0.85, "NormalScale": 0.9}, "SourceMipBias": 1.2, "GrainStrength": 0.7, "DustStrength": 0.1, "GravelDensity": 0.3, "FinishWeight": 0.35, "Paved": true},
+    {"ArtPattern": "^slime[0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/dirtpebblescanyon01.dds", "Normal": "textures/landscape/dirtpebblescanyon01_n.dds", "Tint": "b8c0a0", "RepeatMeters": 1.6, "Roughness": 0.9, "NormalScale": 0.6}, "SourceMipBias": 1.0, "GrainStrength": 0.45, "DustStrength": 0.1, "Dampness": 0.5, "Paved": true},
+    {"ArtPattern": "^shore[0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/watergravelsandnv01.dds", "Normal": "textures/landscape/watergravelsandnv01_n.dds", "Tint": "c0aa88", "RepeatMeters": 2.2, "Roughness": 0.85, "NormalScale": 0.6}, "SourceMipBias": 2.4, "GrainStrength": 0.5, "DustStrength": 0.1, "FinishWeight": 0.3, "Dampness": 0.6, "Paved": true},
+    {"ArtPattern": "^(hol[abc]|head|ment|gek[ab]|mod[ab]?|crt[ab]|foot|saus|enfl|tp(?:0|10)|run_|seas|yrf|grof)[0-9]+\\.frm$", "Surface": {"Albedo": "textures/landscape/dirtpebblescanyon01.dds", "Normal": "textures/landscape/dirtpebblescanyon01_n.dds", "Tint": "d8d0c4", "RepeatMeters": 1.8, "Roughness": 0.93, "NormalScale": 0.6}, "SourceMipBias": 1.9, "GrainStrength": 0.4, "DustStrength": 0.08, "FinishWeight": 0.5, "Paved": true},
+    {
+      "ArtPattern": "^capb[0-9]+\\.frm$",
+      "Surface": {
+        "Albedo": "textures/dungeons/office/hotelcarpet.dds",
+        "Normal": "textures/dungeons/office/hotelcarpet_n.dds",
+        "Tint": "ac7358",
+        "RepeatMeters": 3.4,
+        "Roughness": 0.94,
+        "NormalScale": 0.31
+      },
+      "Enclosed": true,
+      "CeilingHeight": 2.49,
+      "CeilingSurface": {
+        "Albedo": "textures/dungeons/vault/vpanels01.dds",
+        "Normal": "textures/dungeons/vault/vpanels01_n.dds",
+        "Tint": "9ba29d",
+        "RepeatMeters": 3.46,
+        "Roughness": 0.68,
+        "NormalScale": 0.74
+      },
+      "SourceMipBias": 2.7,
+      "GrainStrength": 0.46,
+      "DustStrength": 0.05,
+      "FinishWeight": 0.58,
+      "Metallic": 0,
+      "Woven": true
+    },
+    {
+      "ArtPattern": "^(rst|plt)[0-9]+\\.frm$",
+      "Surface": {
+        "Albedo": "textures/dungeons/vault/vfloor02.dds",
+        "Normal": "textures/dungeons/vault/vfloor02_n.dds",
+        "Tint": "c6c2b3",
+        "RepeatMeters": 2.95,
+        "Roughness": 0.53,
+        "NormalScale": 0.74
+      },
+      "Enclosed": true,
+      "CeilingHeight": 2.49,
+      "CeilingSurface": {
+        "Albedo": "textures/dungeons/vault/vpanels01.dds",
+        "Normal": "textures/dungeons/vault/vpanels01_n.dds",
+        "Tint": "9ba29d",
+        "RepeatMeters": 3.46,
+        "Roughness": 0.68,
+        "NormalScale": 0.74
+      },
+      "SourceMipBias": 2.3,
+      "GrainStrength": 0.37,
+      "DustStrength": 0.05,
+      "FinishWeight": 0.69,
+      "Metallic": 0.37
+    },
+    {
+      "ArtPattern": "^(grt|stlflr)[0-9]+\\.frm$",
+      "Surface": {
+        "Albedo": "textures/dungeons/vault/vfloor03.dds",
+        "Normal": "textures/dungeons/vault/vfloor03_n.dds",
+        "Tint": "c6c2b3",
+        "RepeatMeters": 2.95,
+        "Roughness": 0.53,
+        "NormalScale": 0.74
+      },
+      "Enclosed": true,
+      "CeilingHeight": 2.49,
+      "CeilingSurface": {
+        "Albedo": "textures/dungeons/vault/vpanels01.dds",
+        "Normal": "textures/dungeons/vault/vpanels01_n.dds",
+        "Tint": "9ba29d",
+        "RepeatMeters": 3.46,
+        "Roughness": 0.68,
+        "NormalScale": 0.74
+      },
+      "SourceMipBias": 2.3,
+      "GrainStrength": 0.37,
+      "DustStrength": 0.05,
+      "FinishWeight": 0.75,
+      "Metallic": 0.37
+    },
+    {
+      "ArtPattern": "^tepflr[0-9]+\\.frm$",
+      "Surface": {
+        "Albedo": "textures/landscape/rockcanyon01.dds",
+        "Normal": "textures/landscape/rockcanyon01_n.dds",
+        "Tint": "b59780",
+        "RepeatMeters": 2.3,
+        "Roughness": 0.71,
+        "NormalScale": 0.94
+      },
+      "Enclosed": true,
+      "CeilingHeight": 2.9,
+      "Corbelled": true,
+      "SourceMipBias": 1.23,
+      "GravelDensity": 0.39,
+      "Dampness": 0.42,
+      "FinishWeight": 0.39,
+      "GrainStrength": 0.56
+    },
+    {
+      "ArtPattern": "^cav[0-9]+\\.frm$",
+      "Surface": {
+        "Albedo": "textures/dungeons/caves/cavesmoothfloor01.dds",
+        "Normal": "textures/dungeons/caves/cavesmoothfloor01_n.dds",
+        "Tint": "d7d8db",
+        "RepeatMeters": 2.2,
+        "Roughness": 0.8,
+        "NormalScale": 0.98
+      },
+      "Enclosed": true,
+      "GravelDensity": 0.42,
+      "Dampness": 0.96,
+      "SourceMipBias": 1.42,
+      "GrainStrength": 0.82,
+      "DustStrength": 0.11,
+      "FinishWeight": 0.54
+    },
+    {
+      "ArtPattern": "^tpl[ab][0-9]+\\.frm$",
+      "Surface": {
+        "Albedo": "textures/landscape/rockcanyon01.dds",
+        "Normal": "textures/landscape/rockcanyon01_n.dds",
+        "Tint": "ffffff",
+        "RepeatMeters": 2.65,
+        "Roughness": 0.92,
+        "NormalScale": 0.44
+      },
+      "SourceMipBias": 0.15,
+      "GrainStrength": 0.65,
+      "DustStrength": 0.1
+    },
     {
       "ArtPattern": "^edg[0-9s][0-9]+\\.frm$",
       "Surface": {
@@ -2222,9 +3360,59 @@
         "Roughness": 0.96,
         "NormalScale": 0.58
       },
-      "SourceMipBias": 0.3,
-      "GrainStrength": 0.7,
-      "DustStrength": 0.16
+      "Wild": true,
+      "GravelDensity": 0.61,
+      "SourceMipBias": 1.9, "FinishWeight": 0.5,
+      "GrainStrength": 0.49,
+      "DustStrength": 0.25
+    },
+    {
+      "ArtPattern": "^road[0-9]+\\.frm$",
+      "Surface": {
+        "Albedo": "textures/landscape/asphaltwasteland02.dds",
+        "Normal": "textures/landscape/asphaltwasteland02_n.dds",
+        "Tint": "aca694",
+        "RepeatMeters": 3.6,
+        "Roughness": 0.84,
+        "NormalScale": 0.74
+      },
+      "Paved": true,
+      "SourceMipBias": 1.9,
+      "GrainStrength": 0.53,
+      "DustStrength": 0.3,
+      "FinishWeight": 0.78
+    },
+    {
+      "ArtPattern": "^curb[0-9]+\\.frm$",
+      "Surface": {
+        "Albedo": "textures/landscape/pavement.dds",
+        "Normal": "textures/landscape/pavement_n.dds",
+        "Tint": "d4c5b4",
+        "RepeatMeters": 2.5,
+        "Roughness": 0.82,
+        "NormalScale": 0.53
+      },
+      "Paved": true,
+      "SourceMipBias": 0.84,
+      "GrainStrength": 0.34,
+      "DustStrength": 0.03,
+      "FinishWeight": 0.29
+    },
+    {
+      "ArtPattern": "^tp1(?:5[3-9]|6[0-7])\\.frm$",
+      "Surface": {
+        "Albedo": "textures/architecture/urban/farmwood01.dds",
+        "Normal": "textures/architecture/urban/farmwood01_n.dds",
+        "Tint": "926143",
+        "RepeatMeters": 2.44,
+        "Roughness": 0.78,
+        "NormalScale": 0.46
+      },
+      "Paved": true,
+      "SourceMipBias": 1.5,
+      "GrainStrength": 0.49,
+      "DustStrength": 0.03,
+      "FinishWeight": 0.66
     }
   ]
 }

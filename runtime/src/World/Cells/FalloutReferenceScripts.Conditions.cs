@@ -38,5 +38,7 @@ internal sealed partial class FalloutReferenceScripts
         WeaponAnimationType = host.Inventory is { } weaponTypes ? subject => weaponTypes.WeaponAnimationType(subject) : null,
         OpenState = host.GetOpenState,
         Vampire = world.ActorQueries.GetVampire,
+        PlayerPlacement = host.PlayerPlacement,
+        UnitsToMetres = host.UnitsToMetres ?? (() => 1),
     };
 }

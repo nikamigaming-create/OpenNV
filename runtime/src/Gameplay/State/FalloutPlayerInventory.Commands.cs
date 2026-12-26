@@ -20,29 +20,37 @@ internal sealed partial class FalloutPlayerInventory
             if (data.Length != 8) throw new InvalidDataException("Equipped armor has invalid biped slots.");
             return (BinaryPrimitives.ReadUInt32LittleEndian(data.Span) & mask) != 0;
         }).ToArray();
-        if (matches.Length > 1) throw new NotSupportedException("Multiple worn matches require source inventory-entry ordering.");
         return matches.Length == 0 ? null : matches[0];
     }
 
     internal void RemoveAll(FalloutPluginStack records, bool player, FalloutPlayerInventory? destination,
-        bool retainOwnership, bool notifyDestination)
+        bool retainOwnership, bool notifyDestination, Func<FalloutPluginRecord, bool>? only = null, FalloutFormKey? told = null)
     {
         if (ReferenceEquals(this, destination)) return;
-        var events = notifyDestination ? Items.Where(item => Removable(records, records.GetEffective(item.FormKey), player))
+        var events = notifyDestination ? Items.Where(item => Removable(records, records.GetEffective(item.FormKey), player) && only?.Invoke(records.GetEffective(item.FormKey)) != false)
             .Select(item => new FalloutHudEvent(FalloutHudEventKind.ItemAdded, item.FormKey, item.Count)).ToArray() : [];
         destination?.Notifications.RequirePublish(events);
         ApplyRemovalTransaction(destination, (source, target) =>
-            source.RemoveAllCore(records, player, target, retainOwnership));
+        {
+            var before = told is null ? [] : target!.RetainedScriptInstances().ToHashSet();
+            if (told is not null) source.PrepareInventoryScripts(records, Items.Select(item => item.FormKey).ToHashSet());
+            source.RemoveAllCore(records, player, target, retainOwnership, only);
+            if (told is { } receiver)
+                foreach (var (form, identity) in target!.RetainedScriptInstances().Where(value => !before.Contains(value)))
+                    target._items[form] = target.Item(form)! with
+                    { Variants = [.. target.Item(form)!.Variants!.Select(variant => variant.ScriptState?.Identity == identity ? variant with { ScriptState = variant.ScriptState.Admit(receiver, 1) } : variant)] };
+        });
         destination?.Notifications.Publish(events);
     }
 
-    private void RemoveAllCore(FalloutPluginStack records, bool player, FalloutPlayerInventory? destination, bool retainOwnership)
+    private void RemoveAllCore(FalloutPluginStack records, bool player, FalloutPlayerInventory? destination, bool retainOwnership,
+        Func<FalloutPluginRecord, bool>? only = null)
     {
         if (ReferenceEquals(this, destination)) return;
         // Prepare the whole transaction before publishing either inventory.
         var source = Copy();
         var target = destination?.Copy();
-        var removed = Items.Where(item => Removable(records, records.GetEffective(item.FormKey), player))
+        var removed = Items.Where(item => Removable(records, records.GetEffective(item.FormKey), player) && only?.Invoke(records.GetEffective(item.FormKey)) != false)
             .OrderBy(item => item.RecordType == "WEAP" ? 0 : 1).ToArray();
         foreach (var original in removed)
         {
@@ -86,7 +94,8 @@ internal sealed partial class FalloutPlayerInventory
         copy._scriptContainer = _scriptContainer;
         copy._scriptBaseCount = _scriptBaseCount;
         copy._scriptContainerIsActor = _scriptContainerIsActor;
-        copy._playerProcessEquipment = _playerProcessEquipment; copy._playerAmmoLists = _playerAmmoLists;
+        copy._playerProcessEquipment = _playerProcessEquipment;
+        copy._playerAmmoLists = _playerAmmoLists;
         return copy;
     }
 
@@ -95,11 +104,14 @@ internal sealed partial class FalloutPlayerInventory
         RequireNoChangeInProgress();
         var validated = new FalloutPlayerInventory();
         validated.Restore(snapshot.Inventory, snapshot.EquippedRuntimeFormIds.ToArray(), snapshot.InventoryRandomState);
-        _items.Clear(); foreach (var pair in validated._items) _items.Add(pair.Key, pair.Value);
-        _equipped.Clear(); _equipped.UnionWith(validated._equipped);
+        _items.Clear();
+        foreach (var pair in validated._items) _items.Add(pair.Key, pair.Value);
+        _equipped.Clear();
+        _equipped.UnionWith(validated._equipped);
         _random = validated._random;
         _scriptOrder = CopyScriptOrder(validated._scriptOrder);
         _scriptInitializations = validated._scriptInitializations.ToArray();
+        _partedScripts = validated._partedScripts;
         MarkScriptTraversalMutation();
         _traversal = null;
         ++Revision;

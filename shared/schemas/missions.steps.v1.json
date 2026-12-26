@@ -1,0 +1,48 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/missions.steps/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/missions.steps/v1.0"
+  },
+  "Conditions": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Name": {
+      "type": "string"
+     },
+     "With": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "Does": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "Name",
+     "With",
+     "Does"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Actions": {
+   "type": "array",
+   "items": {
+    "$ref": "#/properties/Conditions/items"
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "Conditions",
+  "Actions"
+ ],
+ "additionalProperties": false
+}

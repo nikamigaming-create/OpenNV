@@ -7,10 +7,12 @@ internal sealed record FalloutCreatureOutgoingIdle(string Owner, FalloutActorPac
 {
     internal void Validate(FalloutPluginStack? records = null)
     {
-        if (Owner is not ("script" or "ambient" or "eat") || Animation is null || Ease is null || Other is null ||
+        if (Owner is not ("script" or "ambient" or "eat" or "sandbox-marker") || Animation is null || Ease is null || Other is null ||
             AccumulationTime is { } time && !float.IsFinite(time))
             throw new InvalidDataException("Outgoing creature idle has no independent sequence/ease owner.");
-        Animation.Validate(allowCompleted: true); Ease.Validate(); Other.Validate();
+        Animation.Validate(allowCompleted: true);
+        Ease.Validate();
+        Other.Validate();
         if (Ease.DurationSeconds <= 0 || Ease.ElapsedSeconds >= Ease.DurationSeconds)
             throw new InvalidDataException("Outgoing creature idle already retired its execution slot.");
         if (records is not null)
@@ -35,7 +37,9 @@ internal sealed record FalloutCreatureIdleRequests(FalloutActorIdleRequestSnapsh
             Queued is { Owner: not ("script" or "eat") } || (IncomingEase is null) != (IncomingFrom is null) ||
             IncomingEase is not null && Outgoing.Count == 0)
             throw new InvalidDataException("Creature queued/current/outgoing request owners disagree.");
-        Queued?.Validate(records); IncomingEase?.Validate(); IncomingFrom?.Validate();
+        Queued?.Validate(records);
+        IncomingEase?.Validate();
+        IncomingFrom?.Validate();
         if (IncomingFrom is { } from)
         {
             if (!Outgoing.Any(value => value.Animation.Idle == from.Idle && value.Animation.IdleSha256.Equals(from.IdleSha256, StringComparison.OrdinalIgnoreCase) &&

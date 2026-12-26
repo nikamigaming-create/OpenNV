@@ -13,60 +13,87 @@ public partial class NativeLocomotionAudit : Node3D
             GD.Print($"OPENNV_NATIVE_NAVIGATION_OWNER_BUILD ownerBuild={typeof(NativeCapsuleNavigation).Module.ModuleVersionId} " +
                 "fixture=selected-by-arguments gameplay=separate parity=unverified");
             var arguments = OS.GetCmdlineUserArgs();
+            if (arguments is ["--owned-hex", var root, var campaign])
+            {
+                await CheckOwnedHex(root, campaign);
+                GetTree().Quit();
+                return;
+            }
             if (arguments is ["--airborne-contact"])
             {
-                await CheckAirborneContact(); GetTree().Quit(); return;
+                await CheckAirborneContact();
+                GetTree().Quit();
+                return;
             }
             if (arguments is ["--extended-detour"])
             {
-                await CheckExtendedDetour(); GetTree().Quit(); return;
+                await CheckExtendedDetour();
+                GetTree().Quit();
+                return;
             }
             if (arguments is ["--partial-floor"])
             {
-                await CheckNavigation(); GetTree().Quit(); return;
+                await CheckNavigation();
+                GetTree().Quit();
+                return;
             }
             if (arguments is ["--step-query-resources"])
             {
-                await CheckReusableStepQueries(); GetTree().Quit(); return;
+                await CheckReusableStepQueries();
+                GetTree().Quit();
+                return;
             }
             if (arguments.FirstOrDefault() == "--owned-wander")
             {
-                NativeOwnedWanderAudit.Run(arguments.Skip(1).ToArray()); GetTree().Quit(); return;
+                NativeOwnedWanderAudit.Run(arguments.Skip(1).ToArray());
+                GetTree().Quit();
+                return;
             }
             if (arguments is ["--navigation-contracts"])
             {
-                NativeNavigationContracts.Run(); GetTree().Quit(); return;
+                NativeNavigationContracts.Run();
+                GetTree().Quit();
+                return;
             }
             if (arguments is ["--navigation-scheduling"])
             {
-                await CheckNavigationScheduling(); GetTree().Quit(); return;
+                await CheckNavigationScheduling();
+                GetTree().Quit();
+                return;
             }
             if (arguments is ["--route-motion"])
             {
-                await CheckRouteAccumulation(); GetTree().Quit(); return;
+                await CheckRouteAccumulation();
+                GetTree().Quit();
+                return;
             }
             if (arguments is ["--player-arrival-regions"])
             {
                 NativeNavigationContracts.Run();
                 await CheckPlayerHalfSpacingRefinement();
                 await CheckNativeSourceArrivalRegion();
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (arguments is ["--terminal-arrival-regions"])
             {
                 NativeNavigationContracts.Run();
                 await CheckNativeTerminalArrivalRegion();
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (arguments is ["--prefix-arrival-regions"])
             {
                 NativeNavigationContracts.Run();
                 await CheckNativePrefixArrivalRegion();
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (arguments is ["--route-smoothing"])
             {
-                await CheckRouteSmoothing(); GetTree().Quit(); return;
+                await CheckRouteSmoothing();
+                GetTree().Quit();
+                return;
             }
             if (arguments.FirstOrDefault() == "--owned-contact")
             {
@@ -77,7 +104,8 @@ public partial class NativeLocomotionAudit : Node3D
             if (arguments.FirstOrDefault() is "--owned-step-query" or "--owned-step" or "--owned-route" or "--owned-floor-query" or "--owned-actor-route")
             {
                 await NativeOwnedNavigationAudit.Run(this, arguments);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (arguments.FirstOrDefault() == "--route-door-contact")
             {
@@ -94,7 +122,8 @@ public partial class NativeLocomotionAudit : Node3D
                 NativeNavigationContracts.Run();
                 await CheckOpenDoorFrameCorridor();
                 await CheckSupportedStepHeadroom();
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (arguments is ["--landing-contact"])
             {
@@ -102,7 +131,8 @@ public partial class NativeLocomotionAudit : Node3D
                 await CheckRoundedLandingContact();
                 await CheckUnsupportedLandingContact();
                 await CheckWalkableContactGapSupport();
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             NativeNavigationContracts.Run();
             await CheckReusableStepQueries();
@@ -136,7 +166,11 @@ public partial class NativeLocomotionAudit : Node3D
             GD.Print("OPENNV_NATIVE_LOCOMOTION_PASS curb=true tallWall=true lowCeiling=true airborne=true slopeAscentDescent=true steepSlopeRefused=true sourceStepHeightAndCameraParity=unverified");
             GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
     }
 
     private async Task CheckNavigation(bool lowCeiling = false)
@@ -155,7 +189,8 @@ public partial class NativeLocomotionAudit : Node3D
             !OpenNV.Runtime.RuntimeCoordinator.NativeBotPartialFloorEligible(Vector3.Zero, new(5, 0, 0), new(1, -.5f, 0)) ||
             OpenNV.Runtime.RuntimeCoordinator.NativeBotPartialFloorEligible(Vector3.Zero, new(5, 0, 0), new(2, -1, 0)))
             throw new InvalidOperationException("Partial-route floor selection lost wrong-floor refusal or genuine descending progress.");
-        var scene = new Node3D(); AddChild(scene);
+        var scene = new Node3D();
+        AddChild(scene);
         void Box(Vector3 position, Vector3 size)
         {
             var box = new StaticBody3D { Position = position };
@@ -173,7 +208,8 @@ public partial class NativeLocomotionAudit : Node3D
             for (var frame = 0; frame < 15; frame++)
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-                body.Velocity = Vector3.Down; body.MoveAndSlide();
+                body.Velocity = Vector3.Down;
+                body.MoveAndSlide();
             }
             var initial = body.GlobalTransform;
             using var placement = new NativeCapsulePlacementQuery(body);
@@ -227,7 +263,11 @@ public partial class NativeLocomotionAudit : Node3D
                     {
                         foreach (var result in NativeCapsuleNavigation.Search(body, body.GlobalPosition, direct.Goal, .4f, .64f,
                             _ => direct.Resident, targetRadius: .6f, corridor: [direct.Goal], directOnly: true))
-                            if (result is not null) { approach = result; break; }
+                            if (result is not null)
+                            {
+                                approach = result;
+                                break;
+                            }
                     }
                     catch (InvalidOperationException) { }
                     if ((approach is not null) != direct.Accepted || body.GlobalTransform != initial ||
@@ -238,7 +278,11 @@ public partial class NativeLocomotionAudit : Node3D
                 IReadOnlyList<Vector3>? frontier = null;
                 foreach (var result in NativeCapsuleNavigation.Search(body, body.GlobalPosition, target, .4f, .32f,
                     _ => true, 200, partialResult: () => partial = true))
-                    if (result is not null) { frontier = result; break; }
+                    if (result is not null)
+                    {
+                        frontier = result;
+                        break;
+                    }
                 if (!partial || frontier is null || frontier.Count == 0 || !regionPlacement.CanStand(frontier[^1]) ||
                     frontier[^1].DistanceTo(target) >= body.GlobalPosition.DistanceTo(target) - 1 ||
                     regionPlacement.CanStand(target) || body.GlobalTransform != initial)
@@ -259,7 +303,8 @@ public partial class NativeLocomotionAudit : Node3D
             foreach (var waypoint in path)
             {
                 var arrived = false;
-                var segment = waypoint - body.GlobalPosition; segment.Y = 0;
+                var segment = waypoint - body.GlobalPosition;
+                segment.Y = 0;
                 // A checked straight corridor can now be one long segment.
                 // Bound execution by its physical distance and speed instead
                 // of assuming every waypoint is a nearby lattice neighbour.
@@ -267,8 +312,13 @@ public partial class NativeLocomotionAudit : Node3D
                 for (var frame = 0; frame < maximumFrames; frame++)
                 {
                     await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-                    var delta = waypoint - body.GlobalPosition; delta.Y = 0;
-                    if (delta.Length() < .12f) { arrived = true; break; }
+                    var delta = waypoint - body.GlobalPosition;
+                    delta.Y = 0;
+                    if (delta.Length() < .12f)
+                    {
+                        arrived = true;
+                        break;
+                    }
                     body.Velocity = delta.Normalized() * 3 + Vector3.Down;
                     body.MoveAndSlide();
                 }
@@ -284,13 +334,18 @@ public partial class NativeLocomotionAudit : Node3D
             if (!refused) throw new InvalidOperationException("Navigation accepted unloaded collision.");
             GD.Print($"OPENNV_NATIVE_CAPSULE_ROUTE_PASS waypoints={path.Count} lowCeiling={lowCeiling} ordinaryPhysicsArrival=true bodyNotWarped=true stackedFloorRefused=true unloadedRefused=true");
         }
-        finally { scene.QueueFree(); await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
+        finally
+        {
+            scene.QueueFree();
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        }
     }
 
     private async Task Check(float height, bool ceiling, bool shouldClimb,
         float radius = .32f, float bodyHeight = 1.8f, float stride = .06f, bool standardHumanoid = false)
     {
-        var scene = new Node3D(); AddChild(scene);
+        var scene = new Node3D();
+        AddChild(scene);
         void Box(Vector3 position, Vector3 size)
         {
             var box = new StaticBody3D { Position = position };
@@ -325,19 +380,27 @@ public partial class NativeLocomotionAudit : Node3D
                 await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
                 body.Velocity = new(0, -.2f, -stride * 60);
                 if (NativeCharacterStep.TryStep(body, new(0, 0, -stride), .4f, out _, stepQueries))
-                { ++steps; body.Velocity = Vector3.Down * .01f; }
+                {
+                    ++steps;
+                    body.Velocity = Vector3.Down * .01f;
+                }
                 body.MoveAndSlide();
             }
             GD.Print($"OPENNV_NATIVE_LOCOMOTION_CASE height={height} ceiling={ceiling} radius={radius} bodyHeight={bodyHeight} stride={stride} standardHumanoid={standardHumanoid} steps={steps} position={body.Position}");
             if (shouldClimb ? steps == 0 || body.Position.Z > -3 || body.Position.Y < height - .02f : steps != 0 || body.Position.Z < -.9f)
                 throw new InvalidOperationException("Capsule step/obstruction traversal differs from the synthetic collision scene.");
         }
-        finally { scene.QueueFree(); await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
+        finally
+        {
+            scene.QueueFree();
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        }
     }
 
     private async Task CheckSlope(float degrees, bool shouldClimb, float lip = 0)
     {
-        var scene = new Node3D(); AddChild(scene);
+        var scene = new Node3D();
+        AddChild(scene);
         var height = lip + 3 * MathF.Tan(Mathf.DegToRad(degrees));
         void Box(Vector3 position, Vector3 size)
         {
@@ -348,8 +411,10 @@ public partial class NativeLocomotionAudit : Node3D
         Box(new(0, -.5f, -3), new(10, 1, 16));
         Box(new(0, height - .25f, -6), new(4, .5f, 4));
         var ramp = new StaticBody3D();
-        var a = new Vector3(-2, lip, -1); var b = new Vector3(2, lip, -1);
-        var c = new Vector3(-2, height, -4); var d = new Vector3(2, height, -4);
+        var a = new Vector3(-2, lip, -1);
+        var b = new Vector3(2, lip, -1);
+        var c = new Vector3(-2, height, -4);
+        var d = new Vector3(2, height, -4);
         ramp.AddChild(new CollisionShape3D
         {
             Shape = new ConcavePolygonShape3D { Data = [a, b, c, c, b, d], BackfaceCollision = true }
@@ -375,7 +440,8 @@ public partial class NativeLocomotionAudit : Node3D
                 for (var frame = 0; frame < 300 && body.Position.Z < .5f; frame++)
                 {
                     await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-                    body.Velocity = new(0, -.2f, 3); body.MoveAndSlide();
+                    body.Velocity = new(0, -.2f, 3);
+                    body.MoveAndSlide();
                 }
                 // The raised landing ends in a small drop. Let gravity settle
                 // the capsule before checking the destination's floor support.
@@ -383,13 +449,18 @@ public partial class NativeLocomotionAudit : Node3D
                 for (var frame = 0; frame < 30 && !body.IsOnFloor(); frame++)
                 {
                     await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-                    body.Velocity = new(0, body.Velocity.Y - gravity / 60, 0); body.MoveAndSlide();
+                    body.Velocity = new(0, body.Velocity.Y - gravity / 60, 0);
+                    body.MoveAndSlide();
                 }
                 if (body.Position.Z < .5f || Math.Abs(body.Position.Y) > .05f || !body.IsOnFloor())
                     throw new InvalidOperationException($"Walkable slope descent lost support: {body.Position}.");
             }
             GD.Print($"OPENNV_NATIVE_SLOPE_PASS degrees={degrees} lip={lip} climbed={shouldClimb} top={top} end={body.Position}");
         }
-        finally { scene.QueueFree(); await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
+        finally
+        {
+            scene.QueueFree();
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        }
     }
 }

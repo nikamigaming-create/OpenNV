@@ -16,7 +16,9 @@ internal readonly record struct FalloutNifSphereBound(Vector3 Center, float Radi
 
     internal FalloutNifSphereBound Transform(FalloutNifTransform transform)
     {
-        var r = transform.RotationRowMajor; var p = Center * transform.Scale; var t = transform.Translation;
+        var r = transform.RotationRowMajor;
+        var p = Center * transform.Scale;
+        var t = transform.Translation;
         return new(new Vector3(r[0] * p.X + r[1] * p.Y + r[2] * p.Z + t.X,
             r[3] * p.X + r[4] * p.Y + r[5] * p.Z + t.Y,
             r[6] * p.X + r[7] * p.Y + r[8] * p.Z + t.Z), Radius * Math.Abs(transform.Scale));
@@ -42,7 +44,7 @@ internal static class FalloutNifBounds
                     foreach (var child in node.Children.Where(child => child >= 0))
                         if (Visit(child) is { } next) bound = bound?.Merge(next) ?? next;
                     return bound?.Transform(node.Transform);
-                case FalloutNifAmbientLight or FalloutNifPointLight:
+                case FalloutNifAmbientLight or FalloutNifPointLight or FalloutNifCamera:
                     return null;
                 default:
                     throw new NotSupportedException($"NIF bound owner is unbound for {source.Blocks[index].TypeName}.");

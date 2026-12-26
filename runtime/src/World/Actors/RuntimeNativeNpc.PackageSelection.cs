@@ -14,12 +14,34 @@ internal partial class RuntimeNativeNpc
     private PackageSelection SelectSourcePackage()
     {
         _failedSelectionCondition = null;
-        var selected = FalloutAiPackages.Select(_aiStack!, Appearance.Npc, EvaluateSelectionCondition, _templates, _aiClock,
+        var selected = _aiWorld?.HandedPackage(Appearance.Reference!.Value, _packageEvents?.Active?.Form, _packageEvents?.Done == true) ??
+            FalloutAiPackages.Select(_aiStack!, Appearance.Npc, EvaluateSelectionCondition, _templates, _aiClock,
                 evaluateRunOn: true, eligible: package => _aiWorld?.PackageEligible(Appearance.Reference!.Value, package,
                     _aiClock, _packageEvents?.Active?.Form, _packageEvents?.Done == true) ??
                     throw new NotSupportedException("NPC package eligibility has no reference state owner."));
         if (_aiReferenceState is not null) _aiReferenceState.SelectionFailure = null;
         return new(selected, selected is null ? null : FalloutScriptPackage.Read(selected), Forced: false);
+    }
+
+    private PackageSelection? SelectAtBinding()
+    {
+        var random = _aiRandom.State;
+        try { return SelectSourcePackage(); }
+        catch (RuntimeNativeActorCombat.DetectionNotResidentException) when (!IsInsideTree() &&
+            _failedSelectionCondition?.Kind == OpenNV.Runtime.Content.Definitions.FalloutConditionFunction.GetDetected)
+        {
+            // A detached cell has no physics space for line of sight. Keep
+            // the validated save lifecycle through binding, then evaluate
+            // against the published body before its next package decision.
+            // The interrupted scan must not advance the random stream.
+            _aiRandom.Restore(random);
+            _failedSelectionCondition = null;
+            _aiPollRemaining = 0;
+            _aiQuestRevision = -1;
+            var retained = _packageEvents?.Active;
+            Godot.GD.Print($"OPENNV_NATIVE_DETECTION_DEFERRED reference={Appearance.Reference} retained={retained?.Form} reason=detached-cell");
+            return retained is null ? null : new(_aiStack!.GetEffective(retained.Form), retained, Forced: false);
+        }
     }
 
     internal void EvaluatePackages(bool reset)
@@ -34,11 +56,17 @@ internal partial class RuntimeNativeNpc
         // Retain the selected result so random predicates are not drawn twice.
         var selected = SelectSourcePackage();
         if (_aiReferenceState is not null) ClearBindingFailure();
-        if (reset) { _aiError = null; _packageIdleError = null; }
+        if (reset)
+        {
+            _aiError = null;
+            _packageIdleError = null;
+        }
         _requestedSelection = selected with { Forced = true };
         if (_aiReferenceState is { } state) state.PendingPackageSelection = null;
-        _selectedSourcePackage = selected.Record?.FormKey; _sourceSelectionKnown = true;
-        _aiQuestRevision = -1; _aiPollRemaining = 0;
+        _selectedSourcePackage = selected.Record?.FormKey;
+        _sourceSelectionKnown = true;
+        _aiQuestRevision = -1;
+        _aiPollRemaining = 0;
         BlockSelectionCapture(OpenNV.Runtime.World.Cells.FalloutActorPendingPackageSelection.CaptureBlocker);
     }
 

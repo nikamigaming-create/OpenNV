@@ -86,7 +86,22 @@ internal sealed class FalloutPlayerActorValues
         "ignorecrippledlimbs" => 72,
         _ => FalloutActorValueNames.TryParse(name, out var id) && FalloutActorAiData.Contains(id) ? (int)id : SpecialValue(name),
     };
-    internal static bool HasPool(int value) => value is >= 5 and <= 11 or 21 or 22 or 23 or 72 || FalloutActorAiData.Contains((FalloutActorValueId)value);
+    internal static bool HasPool(int value) => value is >= 5 and <= 11 or 15 or 21 or 22 or 23 or >= 62 and <= 72 || FalloutActorAiData.Contains((FalloutActorValueId)value);
+
+    /// <summary>Values made of others on the spot; what scripts add to them is kept here.</summary>
+    internal static bool IsMade(int value) => FalloutActorValue.IsMade(value);
+
+    internal float Added(int value) => _values.TryGetValue(value, out var added) ? added.Current : 0;
+
+    internal void ChangeMade(int actorValue, string operation, double argument, float now)
+    {
+        if (!IsMade(actorValue)) throw new NotSupportedException($"Player value {actorValue} is not made of others.");
+        (operation, argument) = FalloutActorValueCommands.Directed(operation, argument);
+        var kind = FalloutActorValueCommands.Operation(operation) ?? throw new NotSupportedException($"Player value command {operation} is unbound.");
+        // It has no level of its own to set: setting it is making up the difference.
+        Publish(actorValue, FalloutActorValueCommands.Apply(Value(actorValue), kind == FalloutActorValueOperation.SetBase ? FalloutActorValueOperation.ForceCurrent : kind,
+            (float)FalloutActorValueCommands.Argument(operation, argument), now));
+    }
 
     private FalloutActorValue Value(int actorValue)
     {
@@ -99,6 +114,12 @@ internal sealed class FalloutPlayerActorValues
         }
         if (_values.TryGetValue(actorValue, out var value)) return value;
         if (actorValue == 23) throw new NotSupportedException("Restored player Karma has no historical value receipt; source initialization cannot reconstruct past awards.");
+        // How fast one heals, and the ten values left for scripts, start at nothing.
+        if (actorValue is 15 or >= 62 and <= 71 || IsMade(actorValue))
+        {
+            _values.Add(actorValue, value = new(0));
+            return value;
+        }
         if (!FalloutActorAiData.Contains((FalloutActorValueId)actorValue))
             throw new NotSupportedException($"Player actor value {actorValue} has no base/formula pool owner.");
         _aiData ??= FalloutActorAiData.Read(_records, _source.Player);
@@ -165,6 +186,7 @@ internal sealed class FalloutPlayerActorValues
 
     internal void Change(string name, string operation, double argument)
     {
+        (operation, argument) = FalloutActorValueCommands.Directed(operation, argument);
         var value = (float)FalloutActorValueCommands.Argument(operation, argument);
         var actorValue = PoolValue(name);
         var kind = FalloutActorValueCommands.Operation(operation) ?? throw new NotSupportedException($"Player value command {operation} is unbound.");
@@ -178,7 +200,7 @@ internal sealed class FalloutPlayerActorValues
             : FalloutActorValueCommands.Apply(Value(actorValue), kind, value, current));
     }
 
-    internal Action PrepareTouchEnchantment(FalloutIngestible source, Func<FalloutCondition, float> condition, bool areaDelivered = false)
+    internal Action PrepareTouchEnchantment(FalloutIngestible source, Func<FalloutCondition, float> condition)
     {
         var before = new Dictionary<int, FalloutActorValue>();
         FalloutActorValue Read(int value)
@@ -187,7 +209,7 @@ internal sealed class FalloutPlayerActorValues
             before.TryAdd(value, pool);
             return pool;
         }
-        var after = FalloutInstantTouchEffects.Prepare(_records, source, Read, condition, ReadCurrent, areaDelivered);
+        var after = FalloutInstantTouchEffects.Prepare(_records, source, Read, condition, ReadCurrent);
         return () =>
         {
             if (before.Any(pair => Value(pair.Key) != pair.Value))
@@ -195,6 +217,15 @@ internal sealed class FalloutPlayerActorValues
             foreach (var (value, pool) in after) _values[value] = pool;
             if (after.Count != 0) Changed?.Invoke();
         };
+    }
+
+    /// <summary>Takes from a value for good, or gives back what was taken. Nothing goes above what it was whole.</summary>
+    internal void Harm(int actorValue, float amount)
+    {
+        if (!HasPool(actorValue)) throw new NotSupportedException($"Player value {actorValue} has no owner to change it.");
+        var value = Value(actorValue);
+        Publish(actorValue, amount < 0 && actorValue == 22 ? FalloutFatigue.Damage(_records, value, -amount, ReadCurrent(22))
+            : value with { Damage = amount < 0 ? value.Damage + amount : Math.Max(value.Damage, Math.Min(0, value.Damage + amount)) });
     }
 
     internal void AdvanceFatigue(double seconds)
@@ -330,7 +361,7 @@ internal sealed class FalloutPlayerActorValues
             snapshot.Values.ContainsKey(23) != (snapshot.KarmaSource is not null) ||
             snapshot.KarmaSource is { } karma && (snapshot.Schema is not (SnapshotSchema or BeforeFatigueSchema) || karma.Owner.ObjectId == 0 ||
                 string.IsNullOrWhiteSpace(karma.Winner) || !Hash(karma.Sha256) || snapshot.Values[23] is not { } karmaValue || karmaValue.Base != (float)karma.Initial) ||
-            snapshot.Values.Any(pair => (snapshot.Schema == SpecialOnlySchema ? pair.Key is < 5 or > 11 : !HasPool(pair.Key)) || pair.Value is null || !pair.Value.IsFinite ||
+            snapshot.Values.Any(pair => (snapshot.Schema == SpecialOnlySchema ? pair.Key is < 5 or > 11 : !HasPool(pair.Key) && !IsMade(pair.Key)) || pair.Value is null || !pair.Value.IsFinite ||
                 pair.Key != 22 && pair.Value.Base != MathF.Truncate(pair.Value.Base) || pair.Value.Base < int.MinValue || (double)pair.Value.Base > 2147483648d))
             throw new InvalidDataException("Saved player actor-value pools are invalid.");
         static bool Hash(string value) => value is { Length: 64 } && value.All(character => character is >= '0' and <= '9' or >= 'a' and <= 'f');

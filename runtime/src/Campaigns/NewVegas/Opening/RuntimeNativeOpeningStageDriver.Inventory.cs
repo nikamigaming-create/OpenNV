@@ -24,7 +24,11 @@ internal partial class RuntimeNativeOpeningStageDriver
                 _ => throw new NotSupportedException($"Weapon draw query for {reference} has no active actor owner."),
             }, consumeIngestible: (reference, item) =>
             {
-                if (reference == _pluginStack.RuntimeFormKey(0x14)) { UseAid(item); return; }
+                if (reference == _pluginStack.RuntimeFormKey(0x14))
+                {
+                    UseAid(item);
+                    return;
+                }
                 var combat = ReferencePresentation().Nodes.GetValueOrDefault(reference) switch
                 {
                     RuntimeNativeNpc actor => actor.Combat,

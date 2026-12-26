@@ -7,6 +7,26 @@ internal static class IdleTransitionContracts
     internal static void Run()
     {
         OrderedGroups();
+        var idle = new FalloutFormKey("Fixture.esm", 21);
+        var other = new FalloutFormKey("Fixture.esm", 22);
+        static bool Handoff(string kind, FalloutFormKey prior, FalloutFormKey next, int state = 2, int sequence = 1, bool done = false)
+            => FalloutIdleTransition.ContinuesPackageIdle(kind, prior, next, state, sequence, done);
+        Require(Handoff("POBA", idle, idle) && Handoff("POBA", idle, idle, 1, 0) &&
+            Handoff("POBA", idle, idle, 2, 5) && !Handoff("POBA", idle, other) &&
+            !Handoff("POCA", idle, idle) && !Handoff("POBA", idle, idle, 3, 0) &&
+            !Handoff("POBA", idle, idle, 2, 3) && !Handoff("POBA", idle, idle, done: true),
+            "Only the same live change idle can continue into a package begin.");
+        var walk = FalloutIdleGroupTextKeys.Read("Forward", [new(.25f, "m:L"), new(1.25f, "m:R")]);
+        var jog = FalloutIdleGroupTextKeys.Read("FastForward", [new(.5f, "M: r"), new(1.5f, "m: l")]);
+        var turn = FalloutIdleGroupTextKeys.Read("TurnRight", [new(.5f, "Enum: Right")]);
+        double IntoJog(double t) => walk.MovementPhase(t, 0, 1, 2, jog, 0, 2, 1);
+        Require(walk.Kind(0, 0) == FalloutIdleGroupKeyKind.TransitionMetadata &&
+            IntoJog(.25) == .75 && IntoJog(4.75) == 0 && IntoJog(1.25) == .25 && IntoJog(0) == .625 &&
+            turn.MovementPhase(.6, 0, 1, 1, jog, 0, 2, 1) == 0, "Locomotion markers lost wrap, timing or turn hand-off.");
+        Reject(() => walk.MovementPhase(.1, 0, 1, 2,
+            FalloutIdleGroupTextKeys.Read("FastForward", [new(.1f, "m:R")]), 0, 1, 1));
+        Reject(() => FalloutIdleGroupTextKeys.Read("Forward", [new(0, "m: ")]));
+        Reject(() => walk.CheckMovement(0, 1, .7));
         var admission = new FalloutIdleTransition.Admission(0x47, false, false, false, false, false);
         var metadata = new FalloutIdleTransition.Metadata(1, 0, 0);
         var settings = new FalloutIdleTransition.Settings(0, 1);
@@ -31,11 +51,13 @@ internal static class IdleTransitionContracts
 
         var clock = new FalloutIdleAnimationPlayback(0, 2, 1, 2, [(0, "start"), (.001f, "Enum: Auxiliary1"), (2, "end")], 0);
         var events = new List<FalloutIdleAnimationInterval>();
-        clock.DispatchHeldBoundary(events.Add); clock.DispatchHeldBoundary(events.Add);
+        clock.DispatchHeldBoundary(events.Add);
+        clock.DispatchHeldBoundary(events.Add);
         Require(events.Count == 1 && events[0] == new FalloutIdleAnimationInterval(0, 0, true) && clock.SourceSeconds == 0,
             "Held phase dispatched a positive-time key or repeated its start boundary.");
         var restoredClock = new FalloutIdleAnimationPlayback(0, 2, 1, 2, [(0, "start"), (2, "end")], 0);
-        restoredClock.Restore(clock.Capture()); restoredClock.DispatchHeldBoundary(events.Add);
+        restoredClock.Restore(clock.Capture());
+        restoredClock.DispatchHeldBoundary(events.Add);
         Require(events.Count == 1, "Cold held cursor replayed its consumed boundary.");
 
         FalloutNifTextKey[] keys = [new(0, "start"), new(.001f, "Enum: Auxiliary1"), new(.4f, "Attach"), new(1, "Blend:1"), new(2, "end")];
@@ -47,9 +69,24 @@ internal static class IdleTransitionContracts
             FalloutIdleGroupTextKeys.Read("SpecialIdle_Other", [new(0, "Attach"), new(1, "start")]).Kind(0, 0) == FalloutIdleGroupKeyKind.TimedAction,
             "Foreign-group or pre-start Attach was globally ignored.");
 
-        var creature = new FalloutFormKey("Fixture.esm", 1); var sound = new FalloutFormKey("Fixture.esm", 2);
+        var repeated = FalloutIdleGroupTextKeys.Read("SpecialIdle_Fixture",
+            [new(0, "Blend:5\r\nBlendIn:2"), new(.5f, "bLeNd: 5\nBlendOut:3"), new(1, "end")]);
+        Require(repeated.Blend == new FalloutIdleTransition.Metadata(5, 2, 3) &&
+            repeated.Kind(0, 0) == FalloutIdleGroupKeyKind.TransitionMetadata &&
+            repeated.Kind(1, 0) == FalloutIdleGroupKeyKind.TransitionMetadata,
+            "Repeated equivalent metadata shifted the compiled key indices or corrupted the blend.");
+        Reject(() => FalloutIdleGroupTextKeys.Read("SpecialIdle_Fixture", [new(0, "Blend:5"), new(.1f, "blend:4")]));
+        Reject(() => FalloutIdleGroupTextKeys.Read("SpecialIdle_Fixture", [new(0, "BlendIn:256")]));
+
+        var creature = new FalloutFormKey("Fixture.esm", 1);
+        var sound = new FalloutFormKey("Fixture.esm", 2);
         var draws = 0;
-        uint Draw(uint bound) { Require(bound == 100, "Sound gate changed the shared draw domain."); draws++; return 20; }
+        uint Draw(uint bound)
+        {
+            Require(bound == 100, "Sound gate changed the shared draw domain.");
+            draws++;
+            return 20;
+        }
         Require(new FalloutCreatureAnimationSounds.Declaration(creature, 14, null, 35).Select(Draw).Kind ==
             FalloutCreatureAnimationSounds.SelectionKind.DeclaredNull && draws == 0, "Null sound consumed process randomness.");
         Require(new FalloutCreatureAnimationSounds.Declaration(creature, 14, sound, 20).Select(Draw).Kind ==
@@ -74,20 +111,25 @@ internal static class IdleTransitionContracts
                 BitConverter.GetBytes(checked((ushort)bytes.Length)), bytes);
             static byte[] Record(string type, uint form, params byte[][] fields)
             {
-                var data = Join(fields); var header = new byte[24];
+                var data = Join(fields);
+                var header = new byte[24];
                 System.Text.Encoding.ASCII.GetBytes(type).CopyTo(header, 0);
-                BitConverter.GetBytes(data.Length).CopyTo(header, 4); BitConverter.GetBytes(form).CopyTo(header, 12);
+                BitConverter.GetBytes(data.Length).CopyTo(header, 4);
+                BitConverter.GetBytes(form).CopyTo(header, 12);
                 return Join(header, data);
             }
             static byte[] Idle(uint id, uint parent, uint previous, string model, bool chance, byte group = 7)
             {
-                var condition = new byte[28]; condition[0] = 0x80;
-                BitConverter.GetBytes(66f).CopyTo(condition, 4); BitConverter.GetBytes((ushort)77).CopyTo(condition, 8);
+                var condition = new byte[28];
+                condition[0] = 0x80;
+                BitConverter.GetBytes(66f).CopyTo(condition, 4);
+                BitConverter.GetBytes((ushort)77).CopyTo(condition, 8);
                 return Record("IDLE", id, Field("MODL", System.Text.Encoding.ASCII.GetBytes(model + "\0")),
                     Field("ANAM", Join(BitConverter.GetBytes(parent), BitConverter.GetBytes(previous))),
                     Field("DATA", [group, 0, 0, 0, 20, 0, 0, 0]), chance ? Field("CTDA", condition) : []);
             }
-            var header = new byte[12]; BitConverter.GetBytes(1.34f).CopyTo(header, 0);
+            var header = new byte[12];
+            BitConverter.GetBytes(1.34f).CopyTo(header, 0);
             File.WriteAllBytes(Path.Combine(folder, "Automatic.esm"), Join(Record("TES4", 0, Field("HEDR", header)),
                 Idle(13, 0, 0, "creatures/Any/IdleAnims/Manual.kf", false, 0x47),
                 Idle(10, 0, 0, "creatures/Any/IdleAnims", false),
@@ -106,12 +148,17 @@ internal static class IdleTransitionContracts
             state.Started(records.GetEffective(new("Automatic.esm", 11)), 20);
             state.Replay.Advance(5);
             var saved = JsonSerializer.Deserialize<FalloutAmbientIdleSnapshot>(JsonSerializer.Serialize(state.Capture()))!;
-            var cold = new FalloutAmbientIdleState(); cold.Restore(saved, records);
+            var cold = new FalloutAmbientIdleState();
+            cold.Restore(saved, records);
             Require(cold.WaitSeconds == 3 && !cold.Replay.CanSelect(new("Automatic.esm", 11)),
                 "Cold automatic countdown or actual replay identity was lost.");
             var tree = new FalloutAmbientIdleTree(records, "meshes/creatures/Any/skeleton.nif");
             var draws = 0;
-            var selected = tree.Select(_ => { draws++; return 10; }, cold.Replay.CanSelect);
+            var selected = tree.Select(_ =>
+            {
+                draws++;
+                return 10;
+            }, cold.Replay.CanSelect);
             Require(selected?.FormKey == new FalloutFormKey("Automatic.esm", 12) && draws == 2,
                 "Automatic source order, conditions-before-replay or chance draw count changed.");
             Require(new FalloutFurnitureIdleTree(records, "meshes/creatures/Any/skeleton.nif").SelectProcedure(10, _ => 10) is null &&
@@ -157,8 +204,10 @@ internal static class IdleTransitionContracts
             repeating.AdditionalLoops == 0 && events.Single() == new FalloutIdleAnimationInterval(.5f, .625f, true),
             "Signed repeat interval or its adjusted event endpoints were discarded.");
         var saved = JsonSerializer.Deserialize<FalloutIdleAnimationPlaybackSnapshot>(JsonSerializer.Serialize(repeating.Capture()))!;
-        var restored = Create(1); restored.Restore(saved);
-        repeating.Advance(.125); restored.Advance(.125);
+        var restored = Create(1);
+        restored.Restore(saved);
+        repeating.Advance(.125);
+        restored.Advance(.125);
         Require(repeating.Capture() == restored.Capture() && restored.Complete,
             "Cold group continuation changed a consumed repeat or marker cursor.");
         Reject(() => Create(1).Restore(saved with { GroupMarkerState = null }));
@@ -167,19 +216,23 @@ internal static class IdleTransitionContracts
             [(0, "start"), (2, "end")], 0, "SpecialIdle_Clamped");
         var clamped = Clamped();
         clamped.Advance(1.875);
-        events.Clear(); clamped.Advance(.25, events.Add);
+        events.Clear();
+        clamped.Advance(.25, events.Add);
         Require(clamped.Complete && clamped.Capture().SourceSeconds == 2.125 && clamped.SourceSeconds == 2 &&
             events.Single() == new FalloutIdleAnimationInterval(1.875f, 2, false),
             "Raw group overshoot leaked into pose/event samples or was lost from continuation.");
-        var coldClamped = Clamped(); coldClamped.Restore(clamped.Capture());
-        events.Clear(); coldClamped.Advance(.125, events.Add, processGroup: false);
+        var coldClamped = Clamped();
+        coldClamped.Restore(clamped.Capture());
+        events.Clear();
+        coldClamped.Advance(.125, events.Add, processGroup: false);
         clamped.Advance(.125, processGroup: false);
         Require(coldClamped.Capture() == clamped.Capture() && coldClamped.Capture().SourceSeconds == 2.25 &&
             events.Single() == new FalloutIdleAnimationInterval(2, 2, false),
             "Outgoing/cold clamped sampling reused raw time or replayed endpoint events.");
         var sought = new FalloutIdleAnimationPlayback(0, 2, 1, 2,
             [(0, "start"), (1.875f, "StartLoop"), (1.9f, "StartLoop"), (2, "end")], 1, "SpecialIdle_Seek");
-        events.Clear(); sought.Advance(.25, events.Add);
+        events.Clear();
+        sought.Advance(.25, events.Add);
         Require(sought.Capture().SourceSeconds == 2.125 && sought.SourceSeconds == 2 && !sought.Complete &&
             events.Single() == new FalloutIdleAnimationInterval(1.875f, 2, true),
             "A signed group seek failed to resolve its destination with the source clamp policy.");
@@ -189,7 +242,10 @@ internal static class IdleTransitionContracts
             "An ineligible easing sequence consumed group transitions.");
     }
 
-    private static void Require(bool value, string error) { if (!value) throw new InvalidOperationException(error); }
+    private static void Require(bool value, string error)
+    {
+        if (!value) throw new InvalidOperationException(error);
+    }
     private static void Reject(Action action)
     {
         try { action(); }

@@ -10,7 +10,13 @@ internal static class DdsMipContracts
             var bytes = new byte[128 + 5 * blockBytes];
             "DDS "u8.CopyTo(bytes);
             void UInt(int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset), value);
-            UInt(4, 124); UInt(8, 0xa1007); UInt(12, 8); UInt(16, 8); UInt(28, 2); UInt(76, 32); UInt(80, 4);
+            UInt(4, 124);
+            UInt(8, 0xa1007);
+            UInt(12, 8);
+            UInt(16, 8);
+            UInt(28, 2);
+            UInt(76, 32);
+            UInt(80, 4);
             System.Text.Encoding.ASCII.GetBytes(fourCc).CopyTo(bytes, 84);
             var before = bytes.ToArray();
             var chain = FalloutDdsMipChain.ReadPartial(bytes) ?? throw new InvalidOperationException("Partial DDS was rejected.");

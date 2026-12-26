@@ -14,6 +14,7 @@ internal partial class RuntimeNativeNpc
     {
         package = _editorTravel.Form.ToString(),
         progress = _editorTravelProgress,
+        noCombatAlert = _editorTravel.NoCombatAlert,
         status = _editorTravelStatus,
         projectedEndpoint = _editorTravelDestination is { } point ? new[] { point.X, point.Y, point.Z } : null,
         owner = "source-editor-location-native-capsule-and-kf",
@@ -29,7 +30,6 @@ internal partial class RuntimeNativeNpc
             ? world.Get(actor).PackageMotion : null;
         if (retained?.Travel is not null)
         {
-            RequireEditorPortalFlags(source);
             BeginMarkerTravel(package, initializing);
             return;
         }
@@ -42,26 +42,19 @@ internal partial class RuntimeNativeNpc
             // or route cursor. Never turn one into a fresh package start.
             if (restored is not null)
                 throw new NotSupportedException("Saved editor travel lacks its other-region portal continuation.");
-            RequireEditorPortalFlags(source);
             BeginMarkerTravel(package, initializing);
             return;
         }
-        _editorTravel = source; _editorTravelProgress = progress; _editorTravelDestination = null;
+        _editorTravel = source;
+        _editorTravelProgress = progress;
+        _editorTravelDestination = null;
         _editorTravelStatus = restored is null ? "pending-native-observation" : "restored";
-        _aiPackage = package; _travelProgress?.Cancel();
+        _aiPackage = package;
+        BreakOffTravel();
         world.Get(actor).ProcedureCaptureBlocker = restored is null
             ? "Editor travel has started but its native motion snapshot is not initialized." : null;
         if (restored is null) _packageEvents!.Change(_packageIdleSource);
         else _packageEvents!.Restore(_packageIdleSource!, restored.Complete);
-    }
-
-    private static void RequireEditorPortalFlags(FalloutEditorTravelPackage source)
-    {
-        // The existing editor owner does not assign the marker owner's
-        // retention semantics to flag 2. Preserve that boundary until the
-        // editor procedure's reevaluation behavior is established.
-        if ((source.Flags & 2) != 0)
-            throw new NotSupportedException("Editor travel flag 2 needs its cross-region reevaluation owner.");
     }
 
     private void AdvanceEditorTravel(double delta)
@@ -79,7 +72,8 @@ internal partial class RuntimeNativeNpc
                 progress.Complete ? 0 : radius, source.Running, delta, source.WeaponDrawn, requireArrivalHeight: true);
             var complete = reached && !progress.Complete;
             if (complete) progress = progress with { Complete = true };
-            _editorTravelProgress = progress; Combat.SetEditorTravelProgress(progress);
+            _editorTravelProgress = progress;
+            Combat.SetEditorTravelProgress(progress);
             _aiWorld!.Get(Appearance.Reference!.Value).ProcedureCaptureBlocker = null;
             _editorTravelStatus = progress.Complete ? "complete" : "travelling";
             // Publish arrival before source results can select a new package.
@@ -87,7 +81,9 @@ internal partial class RuntimeNativeNpc
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or IOException)
         {
-            Combat.StopPackageMotion(); _aiError = error.Message; _failedPackage = _aiPackage?.FormKey;
+            Combat.StopPackageMotion();
+            _aiError = error.Message;
+            _failedPackage = _aiPackage?.FormKey;
             GD.PushError($"OPENNV_NATIVE_EDITOR_TRAVEL_DIVERGENCE reference={Appearance.Reference}: {_aiError}");
         }
     }

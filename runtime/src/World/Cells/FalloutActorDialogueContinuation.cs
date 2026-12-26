@@ -29,7 +29,12 @@ internal sealed record FalloutActorDialogueContinuation(FalloutActorPackageAssig
             if (point is not { Length: 3 } || point.Any(value => !float.IsFinite(value)))
                 throw new InvalidDataException("Saved dialogue position is invalid.");
         }
-        Point(WaitPosition); if (TargetPosition is not null) { Point(TargetPosition); Point(TargetFloor!); }
+        Point(WaitPosition);
+        if (TargetPosition is not null)
+        {
+            Point(TargetPosition);
+            Point(TargetFloor!);
+        }
         Blink?.Validate();
     }
 
@@ -46,10 +51,8 @@ internal sealed record FalloutActorDialogueContinuation(FalloutActorPackageAssig
             throw new InvalidDataException("Saved dialogue wait differs from its winning source.");
         var source = FalloutScriptPackage.Read(package);
         var dialogue = FalloutDialoguePackage.Read(package);
-        if (NativeMovement != (source.LocationType is null or 2 or 3) || source.LocationType is not null &&
-            (source.LocationType is not (0 or 2 or 3) || source.LocationRadius != 0) ||
-            !WaitReached && (source.LocationType != 3 || actor.PackageMotion?.Package != source.Form) ||
-            dialogue.TriggerLocation is not null && records.RuntimeFormId(dialogue.Target) != 0x14 && dialogue.ControlsTargetMovement)
+        if (NativeMovement != (source.LocationType is null or 2 or 3) || !FalloutDialoguePackage.SupportsWait(source) ||
+            !WaitReached && (source.LocationType != 3 || actor.PackageMotion?.Package != source.Form))
             throw new InvalidDataException("Saved dialogue wait has no admitted source movement owner.");
         IdleState.Validate(records, Assignment.Package);
         if (Blink is not null && Blink.Settings != FalloutFaceBlinkSettings.Read(records))

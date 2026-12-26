@@ -38,7 +38,8 @@ internal sealed class HarnessWindow : Form
     private readonly Dictionary<string, long> _displayedFrames = new(StringComparer.Ordinal);
     private readonly Dictionary<string, LiveHarnessFrameMailbox> _frameMailboxes = new(StringComparer.Ordinal)
     {
-        ["retail"] = new(), ["opennv"] = new(),
+        ["retail"] = new(),
+        ["opennv"] = new(),
     };
     private readonly string _instance = Guid.NewGuid().ToString("N");
     private TaskCompletionSource _changed = NewSignal();
@@ -55,7 +56,11 @@ internal sealed class HarnessWindow : Form
     internal HarnessWindow(HarnessConfiguration configuration, bool background = false)
     {
         _configuration = configuration;
-        if (background) { Opacity = 0; ShowInTaskbar = false; }
+        if (background)
+        {
+            Opacity = 0;
+            ShowInTaskbar = false;
+        }
         Text = "OpenNV — LIVE RETAIL / GODOT DRIVE CONSOLE";
         BackColor = Color.FromArgb(18, 23, 31);
         ForeColor = Color.FromArgb(224, 231, 240);
@@ -86,7 +91,10 @@ internal sealed class HarnessWindow : Form
             var button = Button(label, () => { });
             button.MouseDown += (_, _) => UserKey(key, true);
             button.MouseUp += (_, _) => UserKey(key, false);
-            button.MouseCaptureChanged += (_, _) => { if (!button.Capture) UserKey(key, false); };
+            button.MouseCaptureChanged += (_, _) =>
+            {
+                if (!button.Capture) UserKey(key, false);
+            };
             controls.Controls.Add(button);
         }
         controls.Controls.Add(Button("Jump", () => UserTap("Space")));
@@ -120,7 +128,14 @@ internal sealed class HarnessWindow : Form
         layout.Controls.Add(commandRow, 0, 6);
         layout.SetColumnSpan(commandRow, 2);
         Controls.Add(layout);
-        _command.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; RunTextCommand(); } };
+        _command.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Enter)
+            {
+                e.SuppressKeyPress = true;
+                RunTextCommand();
+            }
+        };
         KeyDown += OnKeyDown;
         KeyUp += OnKeyUp;
         Deactivate += (_, _) => ReleaseUserKeys();
@@ -132,7 +147,14 @@ internal sealed class HarnessWindow : Form
             if (background) Hide();
             else Activate();
         };
-        FormClosing += (_, _) => { Stop("system"); _shutdown.Cancel(); _timer.Stop(); foreach (var watcher in _watchers) watcher.Dispose(); _recording?.Stop().GetAwaiter().GetResult(); };
+        FormClosing += (_, _) =>
+        {
+            Stop("system");
+            _shutdown.Cancel();
+            _timer.Stop();
+            foreach (var watcher in _watchers) watcher.Dispose();
+            _recording?.Stop().GetAwaiter().GetResult();
+        };
     }
 
     private void Start()
@@ -201,12 +223,24 @@ internal sealed class HarnessWindow : Form
         ObserveRetailLog();
     }
 
-    private void RefreshViews() { if (IsHandleCreated) { _retail.RefreshWindow(); _openNv.RefreshWindow(); } }
+    private void RefreshViews()
+    {
+        if (IsHandleCreated)
+        {
+            _retail.RefreshWindow();
+            _openNv.RefreshWindow();
+        }
+    }
     private string SelectedTarget => _target.SelectedItem!.ToString()!.ToLowerInvariant();
 
     private void RunTextCommand()
     {
-        try { using var json = JsonDocument.Parse(_command.Text); Execute(json.RootElement, "user"); _command.Clear(); }
+        try
+        {
+            using var json = JsonDocument.Parse(_command.Text);
+            Execute(json.RootElement, "user");
+            _command.Clear();
+        }
         catch (Exception exception) { Log("user", SelectedTarget, "error", exception.Message); }
     }
 
@@ -228,7 +262,10 @@ internal sealed class HarnessWindow : Form
         else if (!_userHeld.Remove(key, out target!)) return;
         RunUser(new { op = "key", target, key, pressed });
     }
-    private void ReleaseUserKeys() { foreach (var key in _userHeld.Keys.ToArray()) UserKey(key, false); }
+    private void ReleaseUserKeys()
+    {
+        foreach (var key in _userHeld.Keys.ToArray()) UserKey(key, false);
+    }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
@@ -247,7 +284,9 @@ internal sealed class HarnessWindow : Form
     }
     private static string? KeyName(Keys key) => key switch
     {
-        Keys.Return => "Enter", Keys.ShiftKey => "Shift", Keys.ControlKey => "Control",
+        Keys.Return => "Enter",
+        Keys.ShiftKey => "Shift",
+        Keys.ControlKey => "Control",
         >= Keys.D0 and <= Keys.D9 => ((int)key - (int)Keys.D0).ToString(System.Globalization.CultureInfo.InvariantCulture),
         _ => RetailKeys.ContainsKey(key.ToString()) ? key.ToString() : null,
     };
@@ -259,8 +298,18 @@ internal sealed class HarnessWindow : Form
         if (operation == "display")
         {
             var visible = command.GetProperty("visible").GetBoolean();
-            if (visible) { Opacity = 1; ShowInTaskbar = true; Show(); }
-            else { Stop(driver); Hide(); ShowInTaskbar = false; }
+            if (visible)
+            {
+                Opacity = 1;
+                ShowInTaskbar = true;
+                Show();
+            }
+            else
+            {
+                Stop(driver);
+                Hide();
+                ShowInTaskbar = false;
+            }
             Signal();
             return new { visible = Visible };
         }
@@ -303,8 +352,16 @@ internal sealed class HarnessWindow : Form
             return _recording.Status;
         }
         if (operation == "issue") return LogIssue(command, driver);
-        if (operation == "close") { BeginInvoke(Close); return new { closing = true }; }
-        if (operation == "stop") { Stop(driver); return Snapshot(); }
+        if (operation == "close")
+        {
+            BeginInvoke(Close);
+            return new { closing = true };
+        }
+        if (operation == "stop")
+        {
+            Stop(driver);
+            return Snapshot();
+        }
         if (driver == "agent" && Environment.TickCount64 < _humanUntil)
             throw new InvalidOperationException("User is driving; agent input is paused until the user releases controls.");
         if (driver == "user") _humanUntil = Environment.TickCount64 + 1500;
@@ -382,7 +439,9 @@ internal sealed class HarnessWindow : Form
                 if (target != "opennv") throw new ArgumentException("Observed pointer input currently requires an explicit OpenNV target.");
                 var pointer = new Dictionary<string, object?>
                 {
-                    ["op"] = "pointer", ["x"] = command.GetProperty("x").GetSingle(), ["y"] = command.GetProperty("y").GetSingle()
+                    ["op"] = "pointer",
+                    ["x"] = command.GetProperty("x").GetSingle(),
+                    ["y"] = command.GetProperty("y").GetSingle()
                 };
                 if (command.TryGetProperty("button", out var pointerButton)) pointer["button"] = pointerButton.GetString();
                 if (command.TryGetProperty("pressed", out var pointerPressed)) pointer["pressed"] = pointerPressed.GetBoolean();
@@ -577,7 +636,11 @@ internal sealed class HarnessWindow : Form
         if (_events.Count > 100) _events.RemoveAt(0);
         File.AppendAllText(Path.Combine(_configuration.Directory, "events.jsonl"), JsonSerializer.Serialize(entry, Program.Json) + "\n");
         _console.AppendText($"{DateTime.Now:HH:mm:ss.fff} {driver,-6} {target,-7} {kind,-8} {message}\n");
-        if (_console.TextLength > 100000) { _console.Select(0, 30000); _console.SelectedText = ""; }
+        if (_console.TextLength > 100000)
+        {
+            _console.Select(0, 30000);
+            _console.SelectedText = "";
+        }
         _console.SelectionStart = _console.TextLength;
         _console.ScrollToCaret();
         Signal(false);
@@ -594,16 +657,31 @@ internal sealed class HarnessWindow : Form
 
     private object Snapshot() => new
     {
-        session = _configuration.Session, instance = _instance, revision = _revision, driver = _lastDriver,
+        session = _configuration.Session,
+        instance = _instance,
+        revision = _revision,
+        driver = _lastDriver,
         comparisonVisible = Visible,
         recording = _recording?.Status,
         userHasControl = Environment.TickCount64 < _humanUntil,
-        retailWindow = _retail.Connected, openNvWindow = _openNv.Connected,
+        retailWindow = _retail.Connected,
+        openNvWindow = _openNv.Connected,
         presentation = new { retail = _retail.Presentation, opennv = _openNv.Presentation },
         states = _states.ToDictionary(pair => pair.Key, pair => pair.Value),
-        frames = _surfaces.ToDictionary(pair => pair.Key, pair => new { pair.Value.Sequence, pair.Value.Draw, pair.Value.Width, pair.Value.Height, pair.Value.Pitch, pair.Value.Format, pair.Value.Nanoseconds, bytes = pair.Value.Bytes.Length,
-            ageMilliseconds = FrameAge(pair.Value), stale = FrameAge(pair.Value) > 1000,
-            replacedPreviewFrames = _frameMailboxes[pair.Key].Replaced }),
+        frames = _surfaces.ToDictionary(pair => pair.Key, pair => new
+        {
+            pair.Value.Sequence,
+            pair.Value.Draw,
+            pair.Value.Width,
+            pair.Value.Height,
+            pair.Value.Pitch,
+            pair.Value.Format,
+            pair.Value.Nanoseconds,
+            bytes = pair.Value.Bytes.Length,
+            ageMilliseconds = FrameAge(pair.Value),
+            stale = FrameAge(pair.Value) > 1000,
+            replacedPreviewFrames = _frameMailboxes[pair.Key].Replaced
+        }),
         events = _events.TakeLast(12).ToArray(),
     };
 
@@ -639,7 +717,8 @@ internal sealed class HarnessWindow : Form
                 return $"engine {fps} FPS · {view.CompositorStatus}";
             if (_drawSamples.TryGetValue(target, out var samples) && samples.Count > 1)
             {
-                var first = samples.Peek(); var last = samples.Last();
+                var first = samples.Peek();
+                var last = samples.Last();
                 var seconds = (last.At - first.At) / (double)Stopwatch.Frequency;
                 if (seconds >= .5) return $"engine {(last.Draw - first.Draw) / seconds:0.0} draws/s · {view.CompositorStatus}";
             }
@@ -742,12 +821,16 @@ internal sealed class HarnessWindow : Form
         var observation = SaveObservation(directory, allowStale: true);
         var issue = new
         {
-            id, status, timestamp = DateTimeOffset.UtcNow, revision = _revision,
+            id,
+            status,
+            timestamp = DateTimeOffset.UtcNow,
+            revision = _revision,
             description = command.GetProperty("description").GetString(),
             expected = command.GetProperty("expected").GetString(),
             observed = command.GetProperty("observed").GetString(),
             owner = command.GetProperty("owner").GetString(),
-            evidence = directory, recording = _recording?.Status,
+            evidence = directory,
+            recording = _recording?.Status,
         };
         File.AppendAllText(Path.Combine(_configuration.Directory, "issues.jsonl"), JsonSerializer.Serialize(issue, Program.Json) + "\n");
         _recording?.Journal("issue", issue);
@@ -810,8 +893,16 @@ internal sealed class HarnessWindow : Form
         while (!_shutdown.IsCancellationRequested)
         {
             var pipe = new NamedPipeServerStream(Program.PipeName(_configuration.Session), PipeDirection.InOut, 8, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-            try { await pipe.WaitForConnectionAsync(_shutdown.Token); _ = HandleClient(pipe); }
-            catch (OperationCanceledException) { pipe.Dispose(); break; }
+            try
+            {
+                await pipe.WaitForConnectionAsync(_shutdown.Token);
+                _ = HandleClient(pipe);
+            }
+            catch (OperationCanceledException)
+            {
+                pipe.Dispose();
+                break;
+            }
         }
     }
 
@@ -840,12 +931,26 @@ internal sealed class HarnessWindow : Form
                     command = JsonSerializer.SerializeToElement(new { op = "state" }, Program.Json);
                 }
                 var response = new TaskCompletionSource<object>(TaskCreationOptions.RunContinuationsAsynchronously);
-                Post(() => { try { response.SetResult(new { ok = true, result = Execute(command, "agent") }); } catch (Exception exception) { response.SetResult(new { ok = false, error = exception.Message }); } });
+                Post(() =>
+                {
+                    try
+                    {
+                        response.SetResult(new { ok = true, result = Execute(command, "agent") });
+                    }
+                    catch (Exception exception)
+                    {
+                        response.SetResult(new { ok = false, error = exception.Message });
+                    }
+                });
                 await writer.WriteLineAsync(JsonSerializer.Serialize(await response.Task, Program.Json));
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                try { await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = false, error = exception.Message }, Program.Json)); } catch (IOException) { }
+                try
+                {
+                    await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = false, error = exception.Message }, Program.Json));
+                }
+                catch (IOException) { }
             }
         }
     }

@@ -52,7 +52,8 @@ internal static class ClassicItemTransferProbe
 
         var world = ClassicIntWorldObjectState.Empty with
         {
-            Objects = objects, Inventory = [new(100, 1, 2)],
+            Objects = objects,
+            Inventory = [new(100, 1, 2)],
             ItemInstances = new Dictionary<int, ClassicIntItemInstance> { [1] = Item(20), [2] = Item(9) },
         };
         var cold = ClassicIntWorldObjectState.Restore(JsonSerializer.SerializeToElement(world.Save()));

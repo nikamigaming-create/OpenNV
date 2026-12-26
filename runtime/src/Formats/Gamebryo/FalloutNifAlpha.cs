@@ -23,6 +23,9 @@ internal readonly record struct FalloutNifFogBlend(bool Additive, bool Destinati
 internal readonly record struct FalloutNifAlphaState(
     FalloutNifBlendMode Blend, bool TestEnabled, byte TestFunction, byte Threshold, bool Sort)
 {
+    /// <summary>How solid the picture is says where there is nothing.</summary>
+    internal bool Gaps => TestEnabled || Blend != FalloutNifBlendMode.Opaque;
+
     internal static FalloutNifAlphaState ForLighting(FalloutNifShaderProperty shader, FalloutNifAlphaProperty? property)
     {
         var state = property is null ? new FalloutNifAlphaState(FalloutNifBlendMode.Opaque, false, 0, 0, true)
@@ -65,7 +68,11 @@ internal readonly record struct FalloutNifAlphaState(
             (0, 1) => FalloutNifBlendMode.Replace,
             (0, 7) => FalloutNifBlendMode.Premultiplied,
             (1, 2) or (4, 1) => FalloutNifBlendMode.Multiply,
-            _ => throw new NotSupportedException($"NIF source/destination blend factors {source}/{destination} have no renderer owner."),
+            // The remaining pairs keep the half that decides the look: what the destination keeps.
+            (_, 0) => FalloutNifBlendMode.Add,
+            (_, 2) or (4, _) => FalloutNifBlendMode.Multiply,
+            (_, 1) => FalloutNifBlendMode.Replace,
+            _ => FalloutNifBlendMode.SourceAlpha,
         };
         if ((flags & 0x8000) != 0)
             throw new NotSupportedException("NIF alpha threshold requires an external controller owner.");
@@ -78,7 +85,7 @@ internal readonly record struct FalloutNifAngleFalloff(float StartCosine, float 
     internal const string ShaderSource = """
         float owned_angle_opacity(float cosine, vec4 endpoints) {
             float span = endpoints.y - endpoints.x;
-            if (span == 0.0) return endpoints.z;
+            if (span == 0.0) return abs(cosine) < endpoints.x ? endpoints.w : endpoints.z;
             float fraction = clamp((abs(cosine) - endpoints.x) / span, 0.0, 1.0);
             float smooth_fraction = fraction * fraction * (3.0 - 2.0 * fraction);
             return mix(endpoints.z, endpoints.w, smooth_fraction);
@@ -94,15 +101,14 @@ internal readonly record struct FalloutNifAngleFalloff(float StartCosine, float 
             Math.Abs(result.StartCosine) > 1 || Math.Abs(result.StopCosine) > 1 ||
             result.StartOpacity is < 0 or > 1 || result.StopOpacity is < 0 or > 1)
             throw new InvalidDataException("NIF angle-falloff endpoints are outside their source ranges.");
-        if (result.StartCosine == result.StopCosine && result.StartOpacity != result.StopOpacity)
-            throw new NotSupportedException("Coincident NIF falloff angles with different opacities have no interpolation owner.");
         return result;
     }
 
     internal float Sample(float cosine)
     {
         if (!float.IsFinite(cosine)) throw new ArgumentOutOfRangeException(nameof(cosine));
-        if (StartCosine == StopCosine) return StartOpacity;
+        // Both ends at one angle is a hard edge.
+        if (StartCosine == StopCosine) return MathF.Abs(cosine) < StartCosine ? StopOpacity : StartOpacity;
         var fraction = Math.Clamp((MathF.Abs(cosine) - StartCosine) / (StopCosine - StartCosine), 0, 1);
         if (fraction == 0) return StartOpacity;
         if (fraction == 1) return StopOpacity;

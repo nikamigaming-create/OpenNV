@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -21,7 +22,7 @@ internal sealed class ClassicSceneryPaintProjection
     private readonly Vector2 _size;
 
     internal ClassicSceneryPaintProjection(Node3D instance, Transform3D orientation, float pixelsPerMeter,
-        int width, int height, float depthTolerancePixels, ImageTexture? sharedDepth = null)
+        int width, int height, float depthTolerancePixels, ImageTexture? sharedDepth = null, Vector2? paintCenter = null)
     {
         var parts = new List<Part>();
         void Visit(Node3D node, Transform3D parent)
@@ -36,8 +37,10 @@ internal sealed class ClassicSceneryPaintProjection
         _screenX = ClassicSceneryPlacement.ScreenX;
         _screenY = ClassicSceneryPlacement.ScreenY(pixelsPerMeter);
         _size = new(width, height);
-        _center = ClassicSceneryPlacement.Project(instance, pixelsPerMeter, orientation).GetCenter();
-        View = orientation.Basis.Inverse() * _screenX.Cross(_screenY).Normalized();
+        // A multipart model uses the same qualified FRM rectangle for placement,
+        // UVs and the depth atlas. Cropping each part to its mesh bounds breaks seams.
+        _center = paintCenter ?? ClassicSceneryPlacement.Project(instance, pixelsPerMeter, orientation).GetCenter();
+        View = orientation.Basis.Inverse() * _screenY.Cross(_screenX).Normalized();
         DepthTolerance = depthTolerancePixels / Math.Min(_screenX.Length(), _screenY.Length());
         Depth = sharedDepth ?? BuildDepth(width, height);
     }
@@ -59,7 +62,7 @@ internal sealed class ClassicSceneryPaintProjection
     private ImageTexture BuildDepth(int width, int height)
     {
         var depth = Enumerable.Repeat(float.MinValue, checked(width * height)).ToArray();
-        var canonicalView = _screenX.Cross(_screenY).Normalized();
+        var canonicalView = _screenY.Cross(_screenX).Normalized();
         Vector3 Project(Vector3 point) => new(_screenX.Dot(point) - _center.X + width / 2f,
             _screenY.Dot(point) - _center.Y + height / 2f, canonicalView.Dot(point));
         foreach (var part in Parts)
@@ -83,7 +86,7 @@ internal sealed class ClassicSceneryPaintProjection
         for (var index = 0; index < depth.Length; index++)
             System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(index * sizeof(float)), depth[index]);
         using var image = Image.CreateFromData(width, height, false, Image.Format.Rf, bytes);
-        return ImageTexture.CreateFromImage(image);
+        return NativeHold.Keep(ImageTexture.CreateFromImage(image));
     }
 
     private static void Rasterize(Vector3 a, Vector3 b, Vector3 c, float[] depth, int width, int height)

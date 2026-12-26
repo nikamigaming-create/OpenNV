@@ -21,7 +21,9 @@ internal static class WeatherMotionProbe
             using (var records = FalloutPluginStack.Load([new("Weather.esm", basePath)]))
             {
                 var maximum = FalloutGameSettingFloats.Read(records, "fWeatherCloudSpeedMax");
-                var full = Read(1); var calm = Read(2); var light = Read(3);
+                var full = Read(1);
+                var calm = Read(2);
+                var light = Read(3);
                 Require(full.WindSpeed == 1 && MathF.Abs(full.CloudUvPerSecond[0] - .1f) < 1e-7 && full.CloudUvPerSecond[1] == 0,
                     "Full wind or a stopped cloud layer changed.");
                 Require(calm.CloudUvPerSecond.All(value => value == 0), "Calm weather still moved cloud textures.");
@@ -45,12 +47,28 @@ internal static class WeatherMotionProbe
         Console.WriteLine("OPENNV_WEATHER_MOTION_CONTRACT_PASS calm=true windScale=true layerScale=true winningOverrides=true invalidRefused=true");
     }
 
-    internal static void Owned(string root)
+    internal static void Owned(string root, string? game = null)
     {
-        RuntimeLiveContentSource.Configure(root, RuntimeLiveContentSource.FalloutNewVegasGame);
+        if (game is null) RuntimeLiveContentSource.Configure(root, RuntimeLiveContentSource.FalloutNewVegasGame);
+        else RuntimeLiveContentSource.Configure(root, game,
+            activePlugins: RuntimeLiveContentSource.ResolveVanillaPlugins(root), includeImplicitPlugins: false);
         using var content = RuntimeLiveContentSource.Current!;
         using var records = FalloutPluginStack.Load(content.PluginSources);
         var maximum = FalloutGameSettingFloats.Read(records, "fWeatherCloudSpeedMax");
+        var layouts = new List<int>();
+        foreach (var record in records.EffectiveRecords("WTHR"))
+        {
+            var lighting = FalloutWeatherLighting.Read(record);
+            var colors = record.ReadSubrecords().Single(field => field.Signature == "PNAM").Data;
+            for (var layer = 0; layer < 4; ++layer)
+                for (var time = 0; time < lighting.TimeSamples; ++time)
+                    Require(lighting.SampleCloud(colors.Span, new(time, time, 1, 0), layer)
+                        .All(channel => float.IsFinite(channel) && channel is >= 0 and <= 1),
+                        "An installed cloud color was outside the normalized source range.");
+            layouts.Add(lighting.TimeSamples);
+        }
+        Require(layouts.Count != 0, "A weather audit requires a nonempty winning weather set.");
+        Console.WriteLine($"OPENNV_OWNED_CLOUD_PALETTE_PASS game={game ?? content.StackId} four={layouts.Count(n => n == 4)} six={layouts.Count(n => n == 6)} layers=4");
         var weather = records.EffectiveRecords("WTHR").Select(record => new
         {
             form = record.FormKey.ToString(),
@@ -66,14 +84,18 @@ internal static class WeatherMotionProbe
         [.. Field("EDID", "fWeatherCloudSpeedMax\0"u8.ToArray()), .. Field("DATA", BitConverter.GetBytes(maximum))]);
     private static byte[] Record(string signature, uint id, byte[] data)
     {
-        var header = new byte[24]; Encoding.ASCII.GetBytes(signature).CopyTo(header, 0);
+        var header = new byte[24];
+        Encoding.ASCII.GetBytes(signature).CopyTo(header, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), (uint)data.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), id);
         return [.. header, .. data];
     }
     private static byte[] Field(string signature, byte[] data) =>
         [.. Encoding.ASCII.GetBytes(signature), .. BitConverter.GetBytes((ushort)data.Length), .. data];
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }

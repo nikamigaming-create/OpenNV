@@ -1,0 +1,83 @@
+{
+ "Schema": "opennv-shared/people.described/v1.0",
+ "People": [
+  {
+   "Id": "fallout-1/person/tandi",
+   "Script": "tandi",
+   "Who": "Tandi at sixteen, bored and brave",
+   "Female": true,
+   "Age": "young",
+   "Height": 0.96,
+   "Shoulders": 1,
+   "Waist": 0.94,
+   "Years": 17,
+   "Features": {
+    "SkinEven": 2,
+    "SkinLight": -3,
+    "EyesLarge": 3,
+    "LipsFull": 2
+   },
+   "Wears": [
+    "OutfitMemphisKid"
+   ],
+   "Voice": {
+    "Like": "button",
+    "Depth": "middling",
+    "Age": "in the teens",
+    "Pace": "brisk",
+    "Accent": "Western American",
+    "Manner": "bored, bold, teasing"
+   }
+  },
+  {
+   "Id": "fallout-1/person/killian",
+   "Script": "killian",
+   "Who": "Killian Darkwater, mayor and shopkeeper, sandy hair on end and a hard-worn face",
+   "Female": false,
+   "Age": "adult",
+   "Height": 1,
+   "Shoulders": 1.06,
+   "Waist": 1,
+   "Features": {
+    "JawWide": 2,
+    "Stubble": 4,
+    "CheekLines": 2,
+    "SkinLight": -2
+   },
+   "Wears": [
+    "OutfitRepublican02"
+   ],
+   "Voice": {
+    "Like": "flint",
+    "Depth": "low",
+    "Age": "grown",
+    "Pace": "brisk",
+    "Accent": "Western American",
+    "Manner": "dry, fair, unafraid"
+   }
+  },
+  {
+   "Id": "fallout-1/person/gizmo",
+   "Script": "gizmo",
+   "Who": "Gizmo, who owns the casino and hardly leaves his chair",
+   "Female": false,
+   "Age": "adult",
+   "Height": 1,
+   "Shoulders": 1,
+   "Waist": 1,
+   "Wears": [
+    "OutfitPrewarCasualwear"
+   ],
+   "Stance": "hands_on_desk",
+   "Sculpted": "models/creatures/gizmo.glb",
+   "Voice": {
+    "Like": "ash",
+    "Depth": "low",
+    "Age": "grown",
+    "Pace": "slow",
+    "Accent": "Western American",
+    "Manner": "wheezing, greedy, contemptuous"
+   }
+  }
+ ]
+}

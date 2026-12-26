@@ -40,7 +40,8 @@ internal static partial class InventoryQueryContracts
             using var records = FalloutPluginStack.Load(directory.FullName, ["Equipment.esm", "Other.esm", "EquipmentLists.esp"]);
             FalloutFormKey Key(uint id) => new("Equipment.esm", id);
             FalloutFormKey List(uint id) => new("EquipmentLists.esp", id);
-            var actor = Key(0x900); var playerKey = Key(0x14);
+            var actor = Key(0x900);
+            var playerKey = Key(0x14);
             using var world = new FalloutReferenceWorld(records);
             world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x800)));
             var player = new FalloutPlayerInventory(321);
@@ -117,8 +118,10 @@ internal static partial class InventoryQueryContracts
             Check(!commands.IsEquipped(actor, List(0x132)) && !commands.IsEquipped(playerKey, List(0x134)) &&
                 !commands.IsEquipped(playerKey, List(0x135)) && !commands.IsEquipped(playerKey, List(0x139)) &&
                 !commands.IsEquipped(playerKey, List(0x13a)), "Nested, cyclic or empty FLST recursively queried equipment.");
-            player.Equip(records, Key(2)); world.EquipItem(actor, Key(2), false, 1);
-            player.Equip(records, Key(10)); world.EquipItem(actor, Key(10), false, 1);
+            player.Equip(records, Key(2));
+            world.EquipItem(actor, Key(2), false, 1);
+            player.Equip(records, Key(10));
+            world.EquipItem(actor, Key(10), false, 1);
             Check(commands.IsWeaponInList(playerKey, List(0x13c)) && commands.IsWeaponInList(actor, List(0x13c)) &&
                 commands.IsWeaponInList(playerKey, List(0x13f)) && !commands.IsWeaponInList(playerKey, List(0x13e)) &&
                 !commands.IsWeaponInList(playerKey, List(0x140)) && !commands.IsWeaponInList(Key(0x901), List(0x13c)),
@@ -133,7 +136,11 @@ internal static partial class InventoryQueryContracts
             Check(commands.IsWeaponInList(playerKey, List(0x140)), "Weapon-list query ignored mutable list state.");
             var condition = new FalloutCondition(records.GetEffective(List(0x130)), 0, 0, 182, 0x02000130, 0, 0, 0);
             var visited = new List<FalloutFormKey>();
-            Check(FalloutEquippedItems.Any(records, List(0x130), item => { visited.Add(item); return item == Key(2); }) &&
+            Check(FalloutEquippedItems.Any(records, List(0x130), item =>
+            {
+                visited.Add(item);
+                return item == Key(2);
+            }) &&
                 visited.SequenceEqual([Key(2)]), "Equipment list lost source-master adjustment, direct filtering or first-match short circuit.");
             Check(commands.IsEquipped(playerKey, List(0x133)) && commands.IsEquipped(actor, List(0x133)),
                 "A successful first member evaluated its malformed tail.");
@@ -149,10 +156,12 @@ internal static partial class InventoryQueryContracts
                 weaponRuntime.Evaluate(weaponCondition with { Argument1 = 0 }, new(actor, playerKey)) == 0,
                 "Shared weapon-list condition lost declaring-master/null-list semantics.");
             var scripts = new FalloutReferenceScripts(records, world, quests, new((_, _) => false, _ => { }, Inventory: commands));
-            var quest = records.GetEffective(List(0x600)); var fields = quest.ReadSubrecords().ToArray();
+            var quest = records.GetEffective(List(0x600));
+            var fields = quest.ReadSubrecords().ToArray();
             foreach (var equipped in new uint[] { 2, 4 })
             {
-                player.Equip(records, Key(equipped)); world.EquipItem(actor, Key(equipped), false, 1);
+                player.Equip(records, Key(equipped));
+                world.EquipItem(actor, Key(equipped), false, 1);
                 var playerBefore = JsonSerializer.Serialize(player.Capture());
                 var worldBefore = JsonSerializer.Serialize(world.Capture());
                 Check(commands.IsEquipped(playerKey, List(0x130)) && commands.IsEquipped(actor, List(0x130)) &&
@@ -168,7 +177,8 @@ internal static partial class InventoryQueryContracts
                     "Resolved equipment queries mutated player or NPC state.");
                 if (equipped == 4) Reject(() => commands.IsEquipped(playerKey, List(0x133)));
             }
-            player.Equip(records, Key(11)); world.EquipItem(actor, Key(11), false, 1);
+            player.Equip(records, Key(11));
+            world.EquipItem(actor, Key(11), false, 1);
             Check(!commands.IsEquipped(playerKey, Key(10)) && !commands.IsEquipped(actor, Key(10)) &&
                 commands.IsEquipped(playerKey, List(0x13b)) && commands.IsEquipped(actor, List(0x13b)),
                 "Live armor switch retained stale appearance equipment.");
@@ -179,11 +189,14 @@ internal static partial class InventoryQueryContracts
             Check(!commands.IsEquipped(playerKey, List(0x130)) && !commands.IsEquipped(actor, List(0x130)) &&
                 FalloutInventoryConditions.Evaluate(records, player, _ => false, condition) == 0,
                 "Explicitly unequipped weapons remained worn.");
-            player.Unequip(records, Key(11), force: true); world.UnequipItem(actor, Key(11), 1);
+            player.Unequip(records, Key(11), force: true);
+            world.UnequipItem(actor, Key(11), 1);
             Check(!commands.IsEquipped(playerKey, List(0x13b)) && !commands.IsEquipped(actor, List(0x13b)),
                 "Explicitly unequipped armor remained worn.");
-            player.Equip(records, Key(2)); world.EquipItem(actor, Key(2), false, 1);
-            player.Equip(records, Key(10)); world.EquipItem(actor, Key(10), false, 1);
+            player.Equip(records, Key(2));
+            world.EquipItem(actor, Key(2), false, 1);
+            player.Equip(records, Key(10));
+            world.EquipItem(actor, Key(10), false, 1);
             var savedPlayer = JsonSerializer.Deserialize<FalloutOpeningInventoryGrant>(JsonSerializer.Serialize(player.Capture()))!;
             var coldPlayer = new FalloutPlayerInventory();
             coldPlayer.Restore(savedPlayer.Inventory, savedPlayer.EquippedRuntimeFormIds.ToArray(), savedPlayer.InventoryRandomState);
@@ -206,7 +219,8 @@ internal static partial class InventoryQueryContracts
 
     private static byte[] QueryArmor(uint id)
     {
-        var biped = new byte[8]; BinaryPrimitives.WriteUInt32LittleEndian(biped, 1);
+        var biped = new byte[8];
+        BinaryPrimitives.WriteUInt32LittleEndian(biped, 1);
         return Record("ARMO", id, Field("EDID", Text("EquipmentArmor" + id)), Field("DATA", new byte[12]), Field("BMDT", biped));
     }
 }

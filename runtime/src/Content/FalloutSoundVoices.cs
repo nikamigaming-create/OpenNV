@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 
 namespace OpenNV.Runtime.Content;
 
@@ -45,7 +44,8 @@ internal sealed class FalloutSoundVoices(FalloutPluginStack records)
         if (reference is { } attached) reference = ValidateReference(attached);
         if (sourceReference is { } origin) sourceReference = ValidateReference(origin);
         ArgumentException.ThrowIfNullOrWhiteSpace(owner);
-        ArgumentNullException.ThrowIfNull(playing); ArgumentNullException.ThrowIfNull(stop);
+        ArgumentNullException.ThrowIfNull(playing);
+        ArgumentNullException.ThrowIfNull(stop);
         var id = checked(++_nextId);
         _voices.Add(id, new(id, sound, reference, owner, playing, stop, retire, sourceReference, finiteWait, finiteWaitState, prepareSaveDrain, checkpointReady));
         if (sourceReference is { } sourceKey) _sourceRegistrations[sourceKey] = id;
@@ -84,7 +84,7 @@ internal sealed class FalloutSoundVoices(FalloutPluginStack records)
                 var source = records.GetEffective(lease.Voice.Sound);
                 if (lease.Voice.Reference != voice.SourceReference || lease.Voice.Sound != voice.Sound ||
                     voice.FiniteWait?.Invoke() != lease.Voice || source.Signature != "SOUN" ||
-                    !Convert.ToHexString(SHA256.HashData(source.ReadData())).Equals(lease.Voice.SoundSha256, StringComparison.OrdinalIgnoreCase) ||
+                    !source.ReadDataHash().Equals(lease.Voice.SoundSha256, StringComparison.OrdinalIgnoreCase) ||
                     FalloutSoundLoop.Read(FalloutSoundRecordReader.Read(source)).Mode != FalloutSoundLoopMode.None)
                     throw new InvalidDataException("Prepared native audio differs from its exact registered source voice.");
             }
@@ -151,7 +151,8 @@ internal sealed class FalloutSoundVoices(FalloutPluginStack records)
                 if (!_voices.ContainsKey(voice.Id)) continue;
                 voice.Stop();
                 _voices.Remove(voice.Id);
-                ++applied; ++_stopped;
+                ++applied;
+                ++_stopped;
             }
         }
         catch (Exception error)
@@ -181,7 +182,8 @@ internal sealed class FalloutSoundVoices(FalloutPluginStack records)
 
     internal void Retire()
     {
-        var voices = _voices.Values.ToArray(); _voices.Clear();
+        var voices = _voices.Values.ToArray();
+        _voices.Clear();
         foreach (var voice in voices) (voice.Retire ?? voice.Stop)();
         foreach (var retire in _retirementObservers.ToArray()) retire();
         _retirementObservers.Clear();
@@ -228,6 +230,11 @@ internal sealed class FalloutSoundVoices(FalloutPluginStack records)
     private sealed class Scope(Action release) : IDisposable
     {
         private Action? _release = release;
-        public void Dispose() { var release = _release; _release = null; release?.Invoke(); }
+        public void Dispose()
+        {
+            var release = _release;
+            _release = null;
+            release?.Invoke();
+        }
     }
 }

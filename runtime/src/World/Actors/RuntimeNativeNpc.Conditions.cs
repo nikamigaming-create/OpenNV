@@ -21,14 +21,7 @@ internal partial class RuntimeNativeNpc
         Sitting = PackageSitting,
         Native = (subject, condition) => subject == Appearance.Reference ? EvaluateOwnAiCondition(condition) :
             (_aiWorld ?? throw new NotSupportedException("AI has no other-subject process owner.")).QueryNativeCondition(subject, condition),
-        PlayerPlacement = ConditionPlayerPlacement,
+        PlayerPlacement = () => Combat?.PackagePlayerPlacement(),
         UnitsToMetres = () => Skeleton.UnitsToMetres,
     };
-
-    private FalloutReferencePlacement? ConditionPlayerPlacement()
-    {
-        if (Combat?.PackagePlayer is not { } player || Combat.PackagePlayerCell is not { } cell) return null;
-        var position = player.GlobalPosition / player.UnitsToMeters;
-        return new(cell, [position.X, -position.Z, position.Y], [0, 0, 0]);
-    }
 }

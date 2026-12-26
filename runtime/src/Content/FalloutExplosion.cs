@@ -87,21 +87,30 @@ internal sealed record FalloutExplosion(FalloutFormKey Form, float Force, float 
         }
     }
 
+    /// <summary>The blast as far as it can be carried out here, and in words what of it cannot.</summary>
+    internal (FalloutExplosion Blast, string? Left) Admitted()
+    {
+        try
+        {
+            (this with { PlacedImpactObject = null }).RequireRuntimeDamageOwner();
+            return (this with { PlacedImpactObject = null }, null);
+        }
+        catch (NotSupportedException error)
+        {
+            return (this with { PlacedImpactObject = null, ObjectEffect = null, TouchEnchantment = null, Flags = Flags & KnownFlags }, error.Message);
+        }
+    }
+
     // Health damage may run only when other source-owned explosion effects do
     // not need owners that are absent from the shared runtime yet.
     internal void RequireRuntimeDamageOwner()
     {
         if ((Flags & ~KnownFlags) != 0)
             throw new NotSupportedException($"Explosion {Form} flags 0x{Flags:x8} need their source effect owner.");
-        if (PlacedImpactObject is not null)
-            throw new NotSupportedException($"Explosion {Form} needs its persistent placed-object owner.");
         if (ObjectEffect is { } effect)
         {
-            if (Radius == 0)
-                throw new NotSupportedException($"Explosion {Form} requires its zero-radius direct enchantment contact owner.");
             if (TouchEnchantment is not { } enchantment || enchantment.Form != effect)
                 throw new NotSupportedException($"Explosion {Form} needs its declared object-effect delivery owner.");
-            OpenNV.Runtime.Gameplay.State.FalloutInstantTouchEffects.RequireSourceOwner(enchantment, areaDelivered: true, healthDelivered: true);
         }
     }
 }

@@ -12,7 +12,8 @@ public partial class NativeAuthoredRagdollAudit
 {
     private async Task ExerciseOwned(string game, string mod, string root, string[] references, string[] dependencies)
     {
-        var fixture = new Node3D(); AddChild(fixture);
+        var fixture = new Node3D();
+        AddChild(fixture);
         try
         {
             var setup = new FalloutModStackSelection([new(mod, root, dependencies)]).Resolve(game);
@@ -33,7 +34,8 @@ public partial class NativeAuthoredRagdollAudit
                 if (authored.BipedRotation is null || authored.BipedRotation.All(value => value == 0))
                     throw new InvalidDataException("Owned XRGB proof requires a nonzero authored accumulation rotation.");
                 using var world = new FalloutReferenceWorld(records);
-                var cell = FalloutCellSceneReader.Read(records, world.Placement(identity).Cell); world.LoadCell(cell);
+                var cell = FalloutCellSceneReader.Read(records, world.Placement(identity).Cell);
+                world.LoadCell(cell);
                 var placed = cell.References.Single(value => value.FormKey == identity);
                 var state = world.Get(identity);
                 var templates = world.InitializeActorTemplates(identity, 1, globals);
@@ -55,11 +57,18 @@ public partial class NativeAuthoredRagdollAudit
                         RuntimeNativeActorContacts.Configure(actor, actor.Skeleton, 2);
                         actor.Combat = RuntimeNativeActorCombat.Attach(actor, actor.Skeleton, actor.Appearance.SkeletonPath,
                             owner, owner.Get(identity), records, content, 2, 3);
-                        fixture.AddChild(actor); actor.SetProcess(false); actor.SetPhysicsProcess(false);
-                        actor.Combat.SetProcess(false); actor.Combat.SetPhysicsProcess(false);
+                        fixture.AddChild(actor);
+                        actor.SetProcess(false);
+                        actor.SetPhysicsProcess(false);
+                        actor.Combat.SetProcess(false);
+                        actor.Combat.SetPhysicsProcess(false);
                         return actor;
                     }
-                    catch { actor.Free(); throw; }
+                    catch
+                    {
+                        actor.Free();
+                        throw;
+                    }
                 }
                 var actor = Assemble(world);
                 try
@@ -81,7 +90,8 @@ public partial class NativeAuthoredRagdollAudit
                     await Deferred();
                     Require(actor.Combat!.Error is null && actor.Combat.Dead, "Owned source death presentation still failed: " + actor.Combat.Error);
                     var rig = actor.GetChildren().OfType<RuntimeNativeActorRagdoll>().Single();
-                    rig.SetProcess(false); rig.SetPhysicsProcess(false);
+                    rig.SetProcess(false);
+                    rig.SetPhysicsProcess(false);
                     var rigid = rig.GetChildren().OfType<RigidBody3D>().ToArray();
                     foreach (var body in rigid) body.Freeze = true;
                     Require(rig.Active && rigid.Length == authored.Bones.Count && rigid.All(body =>
@@ -108,14 +118,16 @@ public partial class NativeAuthoredRagdollAudit
                     var retired = state.Capture();
                     Require(JsonSerializer.Serialize(initial) == JsonSerializer.Serialize(retired), "Normal corpse retirement lost its state or failure receipts.");
                     using var coldWorld = new FalloutReferenceWorld(records);
-                    coldWorld.Restore([retired]); coldWorld.LoadCell(cell);
+                    coldWorld.Restore([retired]);
+                    coldWorld.LoadCell(cell);
                     var cold = Assemble(coldWorld);
                     try
                     {
                         await Deferred();
                         Require(cold.Combat!.Error is null, "Cold authored corpse still failed: " + cold.Combat.Error);
                         var coldRig = cold.GetChildren().OfType<RuntimeNativeActorRagdoll>().Single();
-                        coldRig.SetProcess(false); coldRig.SetPhysicsProcess(false);
+                        coldRig.SetProcess(false);
+                        coldRig.SetPhysicsProcess(false);
                         foreach (var body in coldRig.GetChildren().OfType<RigidBody3D>()) body.Freeze = true;
                         var restored = coldWorld.Get(identity).Capture();
                         Require(coldRig.Active && restored.Ragdoll is not null &&
@@ -137,10 +149,17 @@ public partial class NativeAuthoredRagdollAudit
                     }
                     finally { cold.Free(); }
                 }
-                finally { if (GodotObject.IsInstanceValid(actor)) actor.Free(); }
+                finally
+                {
+                    if (GodotObject.IsInstanceValid(actor)) actor.Free();
+                }
             }
         }
-        finally { fixture.Free(); RuntimeLiveContentSource.Clear(); }
+        finally
+        {
+            fixture.Free();
+            RuntimeLiveContentSource.Clear();
+        }
     }
 
     private static bool SameBodies(FalloutActorRagdollState first, FalloutActorRagdollState second) =>

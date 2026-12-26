@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Threading;
 using System.Globalization;
 using Godot;
@@ -11,89 +12,15 @@ internal static class RetailImageSpaceRenderer
         RetailImageSpaceConfiguration configuration, CaptureConfiguration capture,
         ColorTransferConfiguration outputTransfer)
     {
-        var cinematic = new Vector4(source.Cinematic.X, source.Cinematic.Y, source.Cinematic.Z, source.Cinematic.W);
-        var tint = new Vector4(source.Tint.X, source.Tint.Y, source.Tint.Z, source.Tint.W);
-        var effect = new RetailHdrCompositorEffect(source.TargetLuminance, 1, cinematic, tint, Vector4.Zero,
-            configuration, capture, outputTransfer, runtimeAdaptation: true,
-            FalloutImageSpacePrograms.Read(RuntimeLiveContentSource.Current ??
-                throw new InvalidOperationException("Owned image-space content is absent.")));
-        var compositor = new Compositor { CompositorEffects = new Godot.Collections.Array<CompositorEffect> { effect } };
-        return new Application(configuration.Schema, cinematic, tint, Vector4.Zero, 1, source.DnamSha256,
-            [], effect, compositor);
+        var effects = FalloutImageSpacePrograms.Read(RuntimeLiveContentSource.Current ??
+            throw new InvalidOperationException("Owned image-space content is absent."));
+        var frame = new FalloutImageSpaceState().Compose(source);
+        var effect = new RetailHdrCompositorEffect(frame, effects.Kernels, configuration, capture, outputTransfer, effects);
+        var compositor = new Compositor { CompositorEffects = NativeHold.Keep(new Godot.Collections.Array<CompositorEffect> { effect }) };
+        return new Application(frame, effect, compositor);
     }
 
-    internal static Application Apply(
-        WorldEnvironment environment,
-        RetailImageSpaceComposition.ComposedImageSpace imageSpace,
-        RetailImageSpaceConfiguration configuration,
-        CaptureConfiguration capture,
-        ColorTransferConfiguration outputTransfer,
-        bool runtimeAdaptation = false)
-    {
-        var application = Create(
-            imageSpace,
-            configuration,
-            capture,
-            outputTransfer,
-            runtimeAdaptation);
-        environment.Compositor = application.Compositor;
-        return application;
-    }
-
-    internal static Application Create(
-        RetailImageSpaceComposition.ComposedImageSpace imageSpace,
-        RetailImageSpaceConfiguration configuration,
-        CaptureConfiguration capture,
-        ColorTransferConfiguration outputTransfer,
-        bool runtimeAdaptation)
-    {
-        var indices = configuration.TraitIndices;
-        var cinematic = new Vector4(
-            imageSpace.Traits[indices.CinematicSaturation],
-            imageSpace.Traits[indices.CinematicContrastAverageLuminance],
-            imageSpace.Traits[indices.CinematicContrast],
-            imageSpace.Traits[indices.CinematicBrightness]);
-        var effect = new RetailHdrCompositorEffect(
-            imageSpace.Traits[indices.TargetLuminance],
-            imageSpace.MatchedAdaptationSum,
-            cinematic,
-            imageSpace.Tint,
-            imageSpace.Fade,
-            configuration,
-            capture,
-            outputTransfer,
-            runtimeAdaptation);
-        var compositor = new Compositor
-        {
-            CompositorEffects = new Godot.Collections.Array<CompositorEffect> { effect },
-        };
-        return new Application(
-            configuration.Schema,
-            cinematic,
-            imageSpace.Tint,
-            imageSpace.Fade,
-            imageSpace.MatchedAdaptationSum,
-            imageSpace.MatchedAdaptationSourceSha256,
-            imageSpace.AppliedModifiers,
-            effect,
-            compositor);
-    }
-
-    internal sealed record Application(
-        string Schema,
-        Vector4 Cinematic,
-        Vector4 Tint,
-        Vector4 Fade,
-        float MatchedAdaptationSum,
-        string MatchedAdaptationSourceSha256,
-        IReadOnlyList<RetailImageSpaceComposition.AppliedModifier> AppliedModifiers,
-        RetailHdrCompositorEffect Effect,
-        Compositor Compositor)
-    {
-        internal bool FinalCinematicStageResolved => Effect.Operational;
-
-        internal bool HdrAdaptationBrightPassBloomResolved => Effect.Operational;
-    }
+    internal sealed record Application(FalloutImageSpaceFrame Frame, RetailHdrCompositorEffect Effect, Compositor Compositor);
 }
 
 internal partial class RetailHdrCompositorEffect : CompositorEffect
@@ -131,15 +58,14 @@ internal partial class RetailHdrCompositorEffect : CompositorEffect
             vec4 cinematic;
             vec4 tint;
             vec4 fade;
-            vec4 hdr_state;
+            vec4 glow;
             vec4 image_effects;
             vec4 double_vision;
         } params;
 
-        __SOURCE_EFFECT_FUNCTIONS__
+        __BLUR_KERNELS__
 
-        const float blur_weights[__BLUR_WEIGHT_COUNT__] = float[](
-            __BLUR_WEIGHTS__);
+        __SOURCE_EFFECT_FUNCTIONS__
 
         vec4 sampled(sampler2D source, vec2 uv) {
             return textureLod(source, uv, 0.0);
@@ -180,40 +106,29 @@ internal partial class RetailHdrCompositorEffect : CompositorEffect
                 result = vec4(four_tap_downsample(uv, source_size), 0.0);
             } else if (pass == __ADAPTATION_PASS__) {
                 vec3 current_average = four_tap_downsample(uv, source_size);
-                vec3 previous_average = params.controls.y > 0.5
-                    ? current_average
-                    : sampled(source_one, uv).rgb;
-                float retained = pow(__ADAPTATION_RETENTION_BASE__, params.controls.z);
-                vec3 adapted = mix(current_average, previous_average, retained);
+                vec3 adapted = mix(current_average, sampled(source_one, uv).rgb, params.controls.y);
                 float magnitude = length(adapted);
                 float bounded_magnitude = max(magnitude, __MINIMUM_ADAPTATION_MAGNITUDE__);
-                float scale = min(bounded_magnitude, 1.0) / bounded_magnitude;
+                float scale = min(bounded_magnitude, params.controls.z) / bounded_magnitude;
                 result = vec4(adapted * scale, 0.0);
             } else if (pass == __VERTICAL_BLUR_PASS__) {
                 vec3 bright = vec3(0.0);
-                for (int index = 0; index < __BLUR_WEIGHT_COUNT__; ++index) {
-                    float offset = float(index - __BLUR_CENTER_INDEX__) / source_size.y;
+                for (int tap = 0; tap < owned_blur_taps; ++tap) {
+                    float offset = float(tap - owned_blur_taps / 2) / source_size.y;
                     vec3 value = sampled(source_zero, uv + vec2(0.0, offset)).rgb;
-                    bright += max(value - vec3(__BRIGHT_THRESHOLD__), vec3(0.0)) *
-                        __BRIGHT_SCALE__ * blur_weights[index];
+                    bright += max(value - vec3(params.glow.y), vec3(0.0)) *
+                        params.glow.z * owned_blur_weight(params.glow.x, tap);
                 }
-                // The matched retail frame already carries its temporal adaptation
-                // state in the alpha channel of the captured blurred-HDR input.
-                float adaptation_sum = params.hdr_state.y > 0.5
-                    ? max(dot(sampled(source_one, vec2(0.5)).rgb, vec3(1.0)), 0.0001)
-                    : params.hdr_state.x;
+                float adaptation_sum = max(dot(sampled(source_one, vec2(0.5)).rgb, vec3(1.0)), 0.0001);
                 result = vec4(bright, adaptation_sum);
             } else if (pass == __HORIZONTAL_BLUR_PASS__) {
                 vec3 blurred = vec3(0.0);
-                for (int index = 0; index < __BLUR_WEIGHT_COUNT__; ++index) {
-                    float offset = float(index - __BLUR_CENTER_INDEX__) / source_size.x;
+                for (int tap = 0; tap < owned_blur_taps; ++tap) {
+                    float offset = float(tap - owned_blur_taps / 2) / source_size.x;
                     blurred += sampled(source_zero, uv + vec2(offset, 0.0)).rgb *
-                        blur_weights[index];
+                        owned_blur_weight(params.glow.x, tap);
                 }
-                float adaptation_sum = sampled(
-                    source_zero,
-                    uv + vec2(float(__BLUR_CENTER_INDEX__) / source_size.x, 0.0)).a;
-                result = vec4(blurred, adaptation_sum);
+                result = vec4(blurred, sampled(source_zero, uv).a);
             } else if (pass == __HDR_COMBINE_PASS__) {
                 vec4 bloom = sampled(source_zero, uv);
                 vec4 scene = sampled(source_one, uv);
@@ -243,28 +158,20 @@ internal partial class RetailHdrCompositorEffect : CompositorEffect
     private static string BuildComputeShaderSource(
         RetailImageSpaceConfiguration configuration,
         ColorTransferConfiguration outputTransfer,
+        FalloutImageSpaceKernels kernels,
         FalloutImageSpacePrograms? effects)
     {
         var hdr = configuration.HdrBlend;
-        var blurCenterIndex = hdr.BlurWeights.Count / 2;
-        var blurWeights = string.Join(
-            ",\n            ",
-            hdr.BlurWeights.Select(Invariant));
         var luminanceWeights = string.Join(", ", configuration.LuminanceWeightsRgb.Select(Invariant));
         var source = ComputeShaderTemplate
             .Replace("__WORK_GROUP_SIDE__", hdr.WorkGroupSidePixels.ToString(CultureInfo.InvariantCulture))
-            .Replace("__BLUR_WEIGHT_COUNT__", hdr.BlurWeights.Count.ToString(CultureInfo.InvariantCulture))
-            .Replace("__BLUR_CENTER_INDEX__", blurCenterIndex.ToString(CultureInfo.InvariantCulture))
-            .Replace("__BLUR_WEIGHTS__", blurWeights)
+            .Replace("__BLUR_KERNELS__", kernels.ComputeFunctions())
             .Replace("__TRANSFER_LINEAR_SCALE__", Invariant(outputTransfer.LinearScale))
             .Replace("__TRANSFER_OFFSET__", Invariant(outputTransfer.Offset))
             .Replace("__TRANSFER_NORMALIZATION__", Invariant(outputTransfer.Normalization))
             .Replace("__TRANSFER_EXPONENT__", Invariant(outputTransfer.Exponent))
             .Replace("__TRANSFER_ENCODED_CUTOFF__", Invariant(outputTransfer.EncodedCutoff))
-            .Replace("__ADAPTATION_RETENTION_BASE__", Invariant(hdr.AdaptationRetentionBase))
             .Replace("__MINIMUM_ADAPTATION_MAGNITUDE__", Invariant(hdr.MinimumAdaptationMagnitude))
-            .Replace("__BRIGHT_THRESHOLD__", Invariant(hdr.BrightThreshold))
-            .Replace("__BRIGHT_SCALE__", Invariant(hdr.BrightScale))
             .Replace("__BLOOM_NORMALIZATION_SCALE__", Invariant(hdr.BloomNormalizationScale))
             .Replace("__LUMINANCE_WEIGHTS__", luminanceWeights)
             .Replace("__COPY_PASS__", CopyPass.ToString(CultureInfo.InvariantCulture))
@@ -300,9 +207,8 @@ internal partial class RetailHdrCompositorEffect : CompositorEffect
     private static string Invariant(float value) =>
         value.ToString("R", CultureInfo.InvariantCulture);
 
-    private readonly float _matchedAdaptationSum;
-    private sealed record FrameParameters(float TargetLuminance, Vector4 Cinematic, Vector4 Tint, Vector4 Fade,
-        float DeltaSeconds, float BlurRadius = 0, Vector2 DoubleVisionOffset = default);
+    private sealed record FrameParameters(float TargetLuminance, FalloutEyeResponse Eye, Vector4 Cinematic, Vector4 Tint, Vector4 Fade,
+        float DeltaSeconds, float BlurRadius, Vector2 DoubleVisionOffset);
     private FrameParameters _parameters;
     private FrameParameters _renderParameters;
     private sealed record MenuBackgroundRequest(long Serial, FrameParameters Parameters);
@@ -311,7 +217,6 @@ internal partial class RetailHdrCompositorEffect : CompositorEffect
     private readonly RetailHdrBlendConfiguration _hdr;
     private readonly CaptureConfiguration _capture;
     private readonly string _computeShaderSource;
-    private readonly bool _runtimeAdaptation;
     private readonly FalloutImageSpacePrograms? _sourceEffects;
     private readonly Dictionary<uint, bool> _writeAdaptationA = new();
     private readonly Dictionary<uint, Rid> _sceneCopies = new();
@@ -329,31 +234,18 @@ internal partial class RetailHdrCompositorEffect : CompositorEffect
     private int _released;
 
     internal RetailHdrCompositorEffect(
-        float targetLuminance,
-        float matchedAdaptationSum,
-        Vector4 cinematic,
-        Vector4 tint,
-        Vector4 fade,
+        FalloutImageSpaceFrame first,
+        FalloutImageSpaceKernels kernels,
         RetailImageSpaceConfiguration configuration,
         CaptureConfiguration capture,
         ColorTransferConfiguration outputTransfer,
-        bool runtimeAdaptation,
         FalloutImageSpacePrograms? sourceEffects = null)
     {
-        if (!float.IsFinite(matchedAdaptationSum) || matchedAdaptationSum <= 0.0f)
-            throw new InvalidOperationException(
-                "Matched retail HDR adaptation state is invalid.");
-        _matchedAdaptationSum = matchedAdaptationSum;
-        _parameters = new(targetLuminance, cinematic, tint, fade, configuration.HdrBlend.AdaptationDeltaSeconds);
-        _renderParameters = _parameters;
         _hdr = configuration.HdrBlend;
         _capture = capture;
-        _runtimeAdaptation = runtimeAdaptation;
         _sourceEffects = sourceEffects;
-        _computeShaderSource = BuildComputeShaderSource(
-            configuration,
-            outputTransfer,
-            sourceEffects);
+        _renderParameters = _parameters = Parameters(first, 0);
+        _computeShaderSource = BuildComputeShaderSource(configuration, outputTransfer, kernels, sourceEffects);
         Enabled = true;
         EffectCallbackType = EffectCallbackTypeEnum.PostTransparent;
         AccessResolvedColor = true;
@@ -385,7 +277,7 @@ internal partial class RetailHdrCompositorEffect : CompositorEffect
         if (frame.DoubleVisionOffset != System.Numerics.Vector2.Zero && _sourceEffects is null)
             throw new NotSupportedException("Owned double-vision program is absent.");
         static Vector4 Vector(System.Numerics.Vector4 value) => new(value.X, value.Y, value.Z, value.W);
-        return new(frame.TargetLuminance, Vector(frame.Cinematic),
+        return new(frame.TargetLuminance, frame.Eye, Vector(frame.Cinematic),
             Vector(frame.Tint), Vector(frame.Fade), deltaSeconds, frame.BlurRadius,
             new Vector2(frame.DoubleVisionOffset.X, frame.DoubleVisionOffset.Y));
     }
@@ -499,7 +391,9 @@ internal partial class RetailHdrCompositorEffect : CompositorEffect
             if (_pointSampler.IsValid) _renderingDevice.FreeRid(_pointSampler);
             if (_linearSampler.IsValid) _renderingDevice.FreeRid(_linearSampler);
             _pipeline = _shader = _pointSampler = _linearSampler = default;
-            _uniformSets.Clear(); _sceneCopies.Clear(); _postHdrScenes.Clear();
+            _uniformSets.Clear();
+            _sceneCopies.Clear();
+            _postHdrScenes.Clear();
             _lightingSubmissions.Clear();
         }));
     }
@@ -523,7 +417,7 @@ internal partial class RetailHdrCompositorEffect : CompositorEffect
             "OpenNV_RetailHdrImageSpace");
         if (!_shader.IsValid)
             throw new InvalidOperationException("RenderingDevice rejected the retail HDR shader.");
-        _pipeline = _renderingDevice.ComputePipelineCreate(_shader);
+        _pipeline = _renderingDevice.ComputePipelineCreate(_shader, NativeHold.Keep(new Godot.Collections.Array<RDPipelineSpecializationConstant>()));
         if (!_pipeline.IsValid)
             throw new InvalidOperationException("RenderingDevice rejected the retail HDR pipeline.");
         _pointSampler = _renderingDevice.SamplerCreate(Sampler(linear: false));
@@ -796,7 +690,7 @@ internal partial class RetailHdrCompositorEffect : CompositorEffect
             using var output = ImageUniform(2, destination);
             var uniforms = new Godot.Collections.Array<RDUniform> { first, second, output };
             using var uniformsOwner = (Godot.Collections.Array)uniforms;
-            uniformSet = UniformSetCacheRD.GetCache(_shader, 0, uniforms);
+            uniformSet = UniformSetCacheRD.GetCache(_shader, 0, NativeHold.Keep(uniforms));
             if (_uniformSets.Count > 128)
                 foreach (var obsolete in _uniformSets.Where(pair => !_renderingDevice!.UniformSetIsValid(pair.Value)).Select(pair => pair.Key).ToArray())
                     _uniformSets.Remove(obsolete);
@@ -827,8 +721,8 @@ internal partial class RetailHdrCompositorEffect : CompositorEffect
             (float)sourceSize.X,
             (float)sourceSize.Y,
             (float)pass,
-            initializeAdaptation ? 1.0f : 0.0f,
-            _renderParameters.DeltaSeconds,
+            initializeAdaptation ? 0.0f : _renderParameters.Eye.Kept(_renderParameters.DeltaSeconds),
+            _renderParameters.Eye.BrightestAverage,
             _renderParameters.TargetLuminance,
             _renderParameters.Cinematic.X,
             _renderParameters.Cinematic.Y,
@@ -842,9 +736,9 @@ internal partial class RetailHdrCompositorEffect : CompositorEffect
             _renderParameters.Fade.Y,
             _renderParameters.Fade.Z,
             _renderParameters.Fade.W,
-            _matchedAdaptationSum,
-            _runtimeAdaptation ? 1.0f : 0.0f,
-            0.0f,
+            _renderParameters.Eye.GlowRadius,
+            _renderParameters.Eye.GlowsAbove,
+            _renderParameters.Eye.GlowStrength,
             0.0f,
             _renderParameters.BlurRadius,
             (float)sourceSize.X,
@@ -869,7 +763,7 @@ internal partial class RetailHdrCompositorEffect : CompositorEffect
         };
         uniform.AddId(sampler);
         uniform.AddId(texture);
-        return uniform;
+        return NativeHold.Keep(uniform);
     }
 
     private static RDUniform ImageUniform(int binding, Rid texture)
@@ -880,10 +774,10 @@ internal partial class RetailHdrCompositorEffect : CompositorEffect
             Binding = binding,
         };
         uniform.AddId(texture);
-        return uniform;
+        return NativeHold.Keep(uniform);
     }
 
-    private static RDSamplerState Sampler(bool linear) => new()
+    private static RDSamplerState Sampler(bool linear) => NativeHold.Keep(new RDSamplerState()
     {
         MagFilter = linear
             ? RenderingDevice.SamplerFilter.Linear
@@ -897,7 +791,7 @@ internal partial class RetailHdrCompositorEffect : CompositorEffect
         RepeatW = RenderingDevice.SamplerRepeatMode.ClampToEdge,
         MinLod = 0.0f,
         MaxLod = 0.0f,
-    };
+    });
 
     private uint Groups(int pixels) =>
         (uint)((pixels + _hdr.WorkGroupSidePixels - 1) / _hdr.WorkGroupSidePixels);

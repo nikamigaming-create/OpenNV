@@ -14,7 +14,8 @@ public partial class NativeReferenceEventsAudit
             throw new InvalidDataException("Completion-edge fixture lacks its original finite native generations.");
         Require(expected.Length > 0 && expected.Length == voices.Count,
             "Completion-edge fixture lacks its original finite native generations.");
-        var requests = new RuntimeManualSaveRequests(); var session = Guid.NewGuid();
+        var requests = new RuntimeManualSaveRequests();
+        var session = Guid.NewGuid();
         requests.Request(session, compatibility, Engine.GetProcessFrames());
         if (voices.Any(voice => voice is AudioStreamPlayer3D))
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);

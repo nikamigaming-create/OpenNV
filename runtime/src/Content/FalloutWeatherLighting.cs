@@ -62,6 +62,10 @@ internal readonly record struct FalloutWeatherTimeWeights(int First, int Second,
 internal sealed record FalloutWeatherLighting(FalloutFormKey Form, byte[] SunlightRgba, string SourceSha256)
 {
     internal byte[] Colors { get; init; } = [];
+    /// <summary>Whether this is weather that the game counts as rain.</summary>
+    internal bool Rains { get; init; }
+    /// <summary>Pleasant 1, cloudy 2, rainy 4, snowy 8. Weather that names no kind goes with everything.</summary>
+    internal uint Kind { get; init; } = 15;
     internal int TimeSamples => SunlightRgba.Length / 4;
     internal static FalloutWeatherLighting Read(FalloutPluginRecord record)
     {
@@ -73,7 +77,11 @@ internal sealed record FalloutWeatherLighting(FalloutFormKey Form, byte[] Sunlig
         var stride = data.Length / 10;
         return new(record.FormKey, data.Slice(4 * stride, stride).ToArray(),
             Convert.ToHexString(SHA256.HashData(data.Span)).ToLowerInvariant())
-        { Colors = data.ToArray() };
+        {
+            Colors = data.ToArray(),
+            Kind = record.ReadSubrecords().FirstOrDefault(field => field.Signature == "DATA").Data is { Length: >= 12 } sort && (sort.Span[11] & 15) is var named and not 0 ? (uint)named : 15,
+            Rains = record.ReadSubrecords().FirstOrDefault(field => field.Signature == "DATA").Data is { Length: >= 12 } kind && (kind.Span[11] & 4) != 0
+        };
     }
 
     internal float[] Sample(FalloutWeatherTimeWeights weights)
@@ -87,13 +95,23 @@ internal sealed record FalloutWeatherLighting(FalloutFormKey Form, byte[] Sunlig
         return SampleColor(Colors.AsSpan(colorClass * stride, stride), weights);
     }
 
+    internal float[] SampleCloud(ReadOnlySpan<byte> colors, FalloutWeatherTimeWeights weights, int layer)
+    {
+        // PNAM uses the same time axis as this winning WTHR's NAM0.
+        // Both layouts can occur in one installation.
+        var stride = TimeSamples * 4;
+        if (layer is < 0 or > 3 || colors.Length != 4 * stride)
+            throw new InvalidDataException($"Weather {Form} has invalid PNAM length {colors.Length} or layer {layer} for {TimeSamples} samples.");
+        return SampleColor(colors.Slice(layer * stride, stride), weights);
+    }
+
     private static float[] SampleColor(ReadOnlySpan<byte> samples, FalloutWeatherTimeWeights weights)
     {
         if (samples.Length is not (16 or 24) || weights.First < 0 || weights.First >= samples.Length / 4 ||
             weights.Second < 0 || weights.Second >= samples.Length / 4 ||
             !float.IsFinite(weights.FirstWeight) || !float.IsFinite(weights.SecondWeight) ||
             weights.FirstWeight < 0 || weights.SecondWeight < 0)
-            throw new InvalidDataException("Weather sunlight samples or weights are invalid.");
+            throw new InvalidDataException("Weather color samples or weights are invalid.");
         var color = new float[3];
         for (var channel = 0; channel < color.Length; channel++)
         {

@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -51,7 +52,9 @@ internal sealed partial class RuntimeLiveHarness
                 var recordPath = command.GetProperty("path").GetString()!;
                 RequireTapePath(recordPath);
                 if (File.Exists(recordPath)) throw new IOException("Input recording never replaces an existing segment.");
-                _campaignBot.Stop(); _bot?.Stop(); ReleaseAll();
+                _campaignBot.Stop();
+                _bot?.Stop();
+                ReleaseAll();
                 // The shared owner must capture a complete reached state first.
                 // A pending procedure/result is not replaced by a partial tape.
                 var slot = (_saveCheckpoint ?? throw new NotSupportedException("Input recording has no campaign save owner."))(Guid.NewGuid());
@@ -59,11 +62,17 @@ internal sealed partial class RuntimeLiveHarness
                 _inputRecording = new(recordPath, new(RecordedInputTape.Schema, "opennv", binding));
                 _inputPlayback = null;
                 _inputReplayRequest = 0;
-                _inputTapePath = recordPath; _inputRecordingError = null; _inputStarted = Stopwatch.GetTimestamp();
+                _inputTapePath = recordPath;
+                _inputRecordingError = null;
+                _inputStarted = Stopwatch.GetTimestamp();
                 _lastCheckpoint = new { operation = "input.record.start", slot, owner = "shared-campaign-save", ordinaryInput = false };
-                PublishState(); return true;
+                PublishState();
+                return true;
             case "input.record.stop":
-                ReleaseAll(); FinishInputRecording(); PublishState(); return true;
+                ReleaseAll();
+                FinishInputRecording();
+                PublishState();
+                return true;
             case "input.replay.start":
                 if (_inputRecording is not null || _inputPlayback?.Active == true)
                     throw new InvalidOperationException("Input recording or playback already owns the input segment.");
@@ -80,16 +89,24 @@ internal sealed partial class RuntimeLiveHarness
                 // delivering any input. Retail measurements remain evidence.
                 var actualBinding = InputBinding(restored.Path);
                 var playback = new RecordedInputPlayback(tape, actualBinding, lateness);
-                _campaignBot.Stop(); _bot?.Stop(); ReleaseAll();
+                _campaignBot.Stop();
+                _bot?.Stop();
+                ReleaseAll();
                 BeginReplayDeliveryJournal(command, tape, actualBinding, request);
-                _inputPlayback = playback; _inputTapePath = replayPath; _inputStarted = Stopwatch.GetTimestamp();
+                _inputPlayback = playback;
+                _inputTapePath = replayPath;
+                _inputStarted = Stopwatch.GetTimestamp();
                 _inputReplayRequest = request;
                 _replayCheckpointPrepared = false;
-                PublishState(); return true;
+                PublishState();
+                return true;
             case "input.replay.stop":
-                _inputPlayback?.Stop("Playback explicitly stopped.", ReleaseAll); PublishState(); return true;
+                _inputPlayback?.Stop("Playback explicitly stopped.", ReleaseAll);
+                PublishState();
+                return true;
             case "input.state":
-                PublishState(); return true;
+                PublishState();
+                return true;
             default: return false;
         }
     }
@@ -114,7 +131,8 @@ internal sealed partial class RuntimeLiveHarness
     private void FinishInputRecording(string? error = null)
     {
         if (error is not null) _inputRecordingError = error;
-        var writer = _inputRecording; _inputRecording = null;
+        var writer = _inputRecording;
+        _inputRecording = null;
         if (writer is null) return;
         try { writer.Finish(InputMicroseconds, error); }
         finally { writer.Dispose(); }
@@ -131,8 +149,8 @@ internal sealed partial class RuntimeLiveHarness
         if (pressed && button is MouseButton.Left or MouseButton.Right or MouseButton.Middle)
             _heldPointerButtons[button] = position;
         else _heldPointerButtons.Remove(button);
-        PushHarnessInput(GetViewport(), new InputEventMouseButton
-        { Position = position, GlobalPosition = position, ButtonIndex = button, Pressed = pressed });
+        PushHarnessInput(GetViewport(), NativeHold.Keep(new InputEventMouseButton
+        { Position = position, GlobalPosition = position, ButtonIndex = button, Pressed = pressed }));
         RecordInput(JsonSerializer.SerializeToElement(new
         {
             op = "pointer",
@@ -154,13 +172,13 @@ internal sealed partial class RuntimeLiveHarness
         }
         else if (!_heldMouse.Remove(button)) return;
         if (!repeated)
-            ParseHarnessInput(new InputEventMouseButton
+            ParseHarnessInput(NativeHold.Keep(new InputEventMouseButton
             {
                 ButtonIndex = button,
                 Pressed = pressed,
                 Position = GetViewport().GetMousePosition(),
                 GlobalPosition = GetViewport().GetMousePosition(),
-            });
+            }));
         RecordInput(JsonSerializer.SerializeToElement(new
         {
             op = "mouse",
@@ -173,7 +191,7 @@ internal sealed partial class RuntimeLiveHarness
     private void DeliverLook(float dx, float dy)
     {
         var stateKey = _inputRecording is null ? null : _captureIdentity().StateKey;
-        ParseHarnessInput(new InputEventMouseMotion { Relative = new(dx, dy) });
+        ParseHarnessInput(NativeHold.Keep(new InputEventMouseMotion { Relative = new(dx, dy) }));
         RecordInput(JsonSerializer.SerializeToElement(new { op = "look", dx, dy }, Json), stateKey);
     }
 
@@ -289,7 +307,11 @@ internal sealed partial class RuntimeLiveHarness
 
     private void AdvanceInputPlayback()
     {
-        if (_inputPlayback?.Active != true) { FinishReplayDeliveryJournal(); return; }
+        if (_inputPlayback?.Active != true)
+        {
+            FinishReplayDeliveryJournal();
+            return;
+        }
         _deliveringReplay = true;
         try
         {

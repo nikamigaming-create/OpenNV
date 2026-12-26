@@ -25,7 +25,9 @@ internal static partial class EscortContracts
             Require(escort.Distance == 320 && escort.Target == new FalloutFormKey("Patch.esp", 0x15) &&
                 escort.Destination == new FalloutFormKey("Patch.esp", 0x30), "Escort lost winning override or adjusted reference identities.");
             Require(FalloutEscortPackage.Read(Source(2)).Distance == 0, "Zero authored distance was replaced with an invented default.");
-            foreach (var id in new uint[] { 3, 4, 5, 6, 7, 8 }) Reject(() => FalloutEscortPackage.Read(Source(id)));
+            Require(FalloutEscortPackage.Read(Source(7)).Distance == 200, "Leading somebody and locking up behind oneself excluded each other.");
+            foreach (var id in new uint[] { 4, 5, 6, 8 }) Reject(() => FalloutEscortPackage.Read(Source(id)));
+            Require(FalloutEscortPackage.Read(Source(3)).TargetKind == 1, "Escort of a kind of person lost what it looks for.");
             var initial = new FalloutEscortProgress(false, false);
             var acquire = escort.Advance(initial, 400, 800, 900, false);
             Require(acquire.Action == FalloutEscortAction.ApproachTarget && !acquire.Progress.TargetAcquired, "Escort began leading before reaching its target.");
@@ -52,16 +54,23 @@ internal static partial class EscortContracts
             var events = new List<string>();
             var declaration = FalloutScriptPackage.Read(source);
             var lifecycle = new FalloutPackageEvents((_, kind) => events.Add(kind));
-            lifecycle.Restore(declaration, false); lifecycle.Complete(); lifecycle.Complete();
+            lifecycle.Restore(declaration, false);
+            lifecycle.Complete();
+            lifecycle.Complete();
             Require(events.SequenceEqual(["POEA"]), "Cold active escort replayed its start or completion event.");
             events.Clear();
             var finished = new FalloutPackageEvents((_, kind) => events.Add(kind));
-            finished.Restore(declaration, true); finished.Complete();
+            finished.Restore(declaration, true);
+            finished.Complete();
             Require(events.Count == 0, "Cold completed escort replayed a consumed package event.");
             FalloutPackageEvents reentrant = null!;
             var next = FalloutScriptPackage.Read(Source(2));
-            reentrant = new((_, kind) => { if (kind == "POEA") reentrant.Change(next); });
-            reentrant.Change(declaration); reentrant.Complete();
+            reentrant = new((_, kind) =>
+            {
+                if (kind == "POEA") reentrant.Change(next);
+            });
+            reentrant.Change(declaration);
+            reentrant.Complete();
             Require(reentrant.Active == next && !reentrant.Done, "A completion result incorrectly completed its newly selected package.");
             Reject(() => (restored with { Escort = new(false, true) }).Validate());
             Reject(() => escort.Advance(initial, float.NaN, 0, 0, false));
@@ -73,35 +82,53 @@ internal static partial class EscortContracts
 
     private static byte[] Header(string? master = null)
     {
-        var data = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(data, 1.34f);
+        var data = new byte[12];
+        BinaryPrimitives.WriteSingleLittleEndian(data, 1.34f);
         return Record("TES4", 0, Field("HEDR", data), master is null ? [] : Field("MAST", Encoding.ASCII.GetBytes(master + '\0')),
             master is null ? [] : Field("DATA", new byte[8]));
     }
     private static byte[] Package(uint id, uint distance, int targetType = 0, int radius = 0, bool duplicate = false,
         uint target = 0x14, uint destination = 0x30, uint flags = 0x401002, int distanceSize = 4)
     {
-        var data = new byte[12]; data[4] = 2; data[5] = 0xcd; data[11] = 0xa5; BinaryPrimitives.WriteUInt32LittleEndian(data, flags);
-        var location = new byte[12]; BinaryPrimitives.WriteUInt32LittleEndian(location.AsSpan(4), destination);
+        var data = new byte[12];
+        data[4] = 2;
+        data[5] = 0xcd;
+        data[11] = 0xa5;
+        BinaryPrimitives.WriteUInt32LittleEndian(data, flags);
+        var location = new byte[12];
+        BinaryPrimitives.WriteUInt32LittleEndian(location.AsSpan(4), destination);
         BinaryPrimitives.WriteInt32LittleEndian(location.AsSpan(8), radius);
-        var targets = new byte[16]; BinaryPrimitives.WriteInt32LittleEndian(targets, targetType);
+        var targets = new byte[16];
+        BinaryPrimitives.WriteInt32LittleEndian(targets, targetType);
         BinaryPrimitives.WriteUInt32LittleEndian(targets.AsSpan(4), target);
-        var spacing = new byte[distanceSize]; BinaryPrimitives.WriteUInt32LittleEndian(spacing, distance);
+        var spacing = new byte[distanceSize];
+        BinaryPrimitives.WriteUInt32LittleEndian(spacing, distance);
         return Record("PACK", id, Field("EDID", Encoding.ASCII.GetBytes("SourceEscort\0")), Field("PKDT", data),
             Field("PLDT", location), Field("PTDT", targets), Field("PKE2", spacing), duplicate ? Field("PKE2", spacing) : []);
     }
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }

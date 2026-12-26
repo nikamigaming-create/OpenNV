@@ -30,7 +30,8 @@ internal static partial class FurnitureContracts
                 Record("DOBJ", 0x742, Field("DATA", CreatureFoodDefaults(0x740))),
                 Record("FLST", 0x740, Field("LNAM", BitConverter.GetBytes(0x715u)), Field("LNAM", BitConverter.GetBytes(0x716u))),
                 Record("CELL", 0x800, Field("DATA", [1])), References()));
-            var sittingCondition = new byte[28]; BinaryPrimitives.WriteUInt16LittleEndian(sittingCondition.AsSpan(8), 159);
+            var sittingCondition = new byte[28];
+            BinaryPrimitives.WriteUInt16LittleEndian(sittingCondition.AsSpan(8), 159);
             File.WriteAllBytes(Path.Combine(directory, "Find.esp"), Join(Header("Seats.esm"),
                 Record("PGRE", 0x01000920, Field("NAME", BitConverter.GetBytes(0x718u)), Field("DATA", new byte[24]),
                     Field("XLKR", BitConverter.GetBytes(0x921u))),
@@ -38,11 +39,16 @@ internal static partial class FurnitureContracts
                     Field("XLKR", new byte[3])),
                 Record("PMIS", 0x01000922, Field("NAME", BitConverter.GetBytes(0x719u)), Field("DATA", new byte[24]),
                     Field("XLKR", BitConverter.GetBytes(0x01000400u))),
+                Package(0x01000431, 0, 0x901, noLocation: true, specific: 0x2b),
+                Package(0x01000432, 1, 0x710, noLocation: true),
+                Package(0x01000433, 0, 0x900, noLocation: true),
+                Package(0x01000434, 0, 0x901, noLocation: true, specific: 0x200),
                 Package(0x01000400, 2, 11), Package(0x01000401, 0, 0x901), Package(0x01000402, 1, 0x710),
                 Package(0x01000403, 2, 12), Package(0x01000404, 2, 11, count: 1), Package(0x01000405, 2, 11, flags: 0x9006),
                 SleepFixture(0x01000406, 1, 0x800), SleepFixture(0x01000407, 0, 0x905, 5),
                 SleepFixture(0x01000408, 2, 0, 5), SleepFixture(0x01000409, 3, 0, 5),
                 SleepFixture(0x0100040a, 4, 0), SleepFixture(0x0100040b, 1, 0x800, flags: 0x40000000),
+                EatFixture(0x010004a0, flags: 0x1002, behavior: 0xcc31), EatFixture(0x010004a1, behavior: 0xcc31),
                 EatFixture(0x0100040c), EatFixture(0x0100040d, foodType: 1, food: 0x715),
                 EatFixture(0x0100040e, foodType: 0, food: 0x901), EatFixture(0x0100040f, count: 1),
                 EatFixture(0x01000410, location: 4), SleepFixture(0x01000411, 1, 0x800, flags: 0x88),
@@ -58,6 +64,9 @@ internal static partial class FurnitureContracts
             using var records = FalloutPluginStack.Load(directory, ["Seats.esm", "Find.esp"]);
             using var world = new FalloutReferenceWorld(records);
             FalloutFormKey Key(uint id) => new("Seats.esm", id);
+            Require(FalloutFormList.Means(records, Key(0x740), Key(0x716)) && FalloutFormList.Means(records, Key(0x716), Key(0x716)) &&
+                !FalloutFormList.Means(records, Key(0x716), Key(0x715)) && !FalloutFormList.Means(records, Key(0x740), Key(0x714)) && !FalloutFormList.Means(records, Key(0x740), null),
+                "A question about a list of furniture missed what stands in it, or took in something else.");
             var permitted = records.GetEffective(Key(0x714));
             var physicalSeats = FalloutFurnitureSource.ReadSeats(records, permitted, FurnitureMarkers(1));
             Require(physicalSeats.Count == 1 && physicalSeats[0].Index == 0 && physicalSeats[0].MarkerId == 14 &&
@@ -65,13 +74,17 @@ internal static partial class FurnitureContracts
                 "Unused furniture permission bits invented seats or confused physical ordinals with marker type/settings.");
             Require(FalloutFurnitureSource.ReadSeats(records, permitted, FurnitureMarkers(33)).Select(seat => seat.Index).SequenceEqual([0, 1]),
                 "Furniture positions outside the lower thirty mask bits wrapped into an enabled ordinal.");
-            Reject(() => FalloutFurnitureSource.ReadSeats(records, permitted, FurnitureMarkers(0)));
-            var cell = FalloutCellSceneReader.Read(records, Key(0x800)); world.LoadCell(cell);
+            Require(FalloutFurnitureSource.ReadSeats(records, permitted, FurnitureMarkers(0)).Count == 0, "Furniture without places invented one.");
+            var cell = FalloutCellSceneReader.Read(records, Key(0x800));
+            world.LoadCell(cell);
             SleepContracts(records, cell);
             EatContracts(records, cell);
             LinkedSandboxContracts();
             var source = FalloutFindFurniturePackage.Read(records.GetEffective(new("Find.esp", 0x400)));
-            var actor = Key(0x900); var chair = Key(0x901); var otherActor = Key(0x90a); var player = Key(0x14);
+            var actor = Key(0x900);
+            var chair = Key(0x901);
+            var otherActor = Key(0x90a);
+            var player = Key(0x14);
             var sandbox = new FalloutSandboxPackage(new("Find.esp", 0x400), 0, 0, Key(0x905), 5, new(31));
             var wanderOnly = world.SandboxCandidateSources(actor, sandbox, 1, null, .0142875f);
             Require(wanderOnly.Count == 1 && wanderOnly[0].Activity == FalloutSandboxActivity.Wander,
@@ -84,12 +97,25 @@ internal static partial class FurnitureContracts
             Require(Candidates(source).SequenceEqual(new uint[] { 0x901, 0x903, 0x909 }), "Find selected disabled furniture.");
             world.SetPlacement(chair, new(Key(0x800), [20, 0, 0], [0, 0, 0]));
             Require(!Candidates(source).Contains(0x901u), "Find ignored an authoritative moved chair.");
+            var direct = FalloutFindFurniturePackage.Read(records.GetEffective(new("Find.esp", 0x431)));
+            Require(direct.Location == chair && direct.Radius == 0 && Candidates(direct).SequenceEqual(new uint[] { 0x901 }),
+                "Direct Find lost the moved chair or widened to nearby candidates.");
+            world.Get(chair).Enabled = false;
+            Require(Candidates(direct).Length == 0, "Direct Find admitted a disabled reference.");
+            world.Get(chair).Enabled = true;
+            Require(FalloutFindFurniturePackage.Read(records.GetEffective(new("Find.esp", 0x432))).Form.ObjectId == 0x432, "Find of a kind with no place to look in was refused.");
+            Reject(() => Candidates(FalloutFindFurniturePackage.Read(records.GetEffective(new("Find.esp", 0x433)))));
+            Reject(() => FalloutFindFurniturePackage.Read(records.GetEffective(new("Find.esp", 0x434))));
             world.SetPlacement(chair, new(Key(0x800), [1, 0, 0], [0, 0, 0]));
             Require(Candidates(FalloutFindFurniturePackage.Read(records.GetEffective(new("Find.esp", 0x401)))).SequenceEqual(new uint[] { 0x901 }), "Find explicit target lost its adjusted reference.");
             Require(Candidates(FalloutFindFurniturePackage.Read(records.GetEffective(new("Find.esp", 0x402)))).SequenceEqual(Candidates(source)), "Find base target lost its source identity.");
-            foreach (var id in new uint[] { 0x403, 0x404, 0x405 }) Reject(() => FalloutFindFurniturePackage.Read(records.GetEffective(new("Find.esp", id))));
+            foreach (var id in new uint[] { 0x403, 0x404 }) Reject(() => FalloutFindFurniturePackage.Read(records.GetEffective(new("Find.esp", id))));
             Require(world.ReserveFurnitureSeat(chair, 0, actor) && world.ReserveFurnitureSeat(chair, 0, actor) &&
                 !world.ReserveFurnitureSeat(chair, 0, otherActor) && !world.ReserveFurnitureSeat(chair, 0, player), "Source seat reservation allowed competing actors.");
+            Require(!world.CanReserveFurnitureSeat(chair, 0, player) && world.CanReserveFurnitureSeat(chair, 1, player) &&
+                !world.OwnsFurnitureSeat(chair, 1, player) && world.ReserveFurnitureSeat(chair, 1, player) &&
+                world.OwnsFurnitureSeat(chair, 0, actor), "A shared bench lost marker exclusivity or a seat probe reserved the next marker.");
+            world.ReleaseFurnitureSeat(chair, 1, player);
             world.ReleaseFurnitureSeat(chair, 0, otherActor);
             Require(!world.ReserveFurnitureSeat(chair, 0, player), "Another actor released the source reservation.");
             world.ReleaseFurnitureSeat(chair, 0, actor);
@@ -228,13 +254,15 @@ internal static partial class FurnitureContracts
                 FalloutGameModeProgram.Read($"begin GameMode\nif {expression}\nActivate\nendif\nend"), 0);
             Require(effects == 1, "Reference history/link query lost its caller or typed linked result.");
         }
-        world.Get(actor).TalkedToPlayer = false; world.Get(otherActor).TalkedToPlayer = true;
+        world.Get(actor).TalkedToPlayer = false;
+        world.Get(otherActor).TalkedToPlayer = true;
         Query(actor, "GetTalkedToPC == 0 && SeatActor.GetTalkedToPC == 0 && ( GetSelf ).GetTalkedToPC == 0");
         Query(actor, "GetLinkedRef == OtherActor && ( GetLinkedRef ).GetTalkedToPC == 1");
         Query(chair, "GetLinkedRef == 0");
         world.Get(actor).TalkedToPlayer = true;
         Query(actor, "GetTalkedToPC == 1");
-        using var cold = new FalloutReferenceWorld(records); cold.Restore(world.Capture());
+        using var cold = new FalloutReferenceWorld(records);
+        cold.Restore(world.Capture());
         Require(cold.GetTalkedToPlayer(actor) && cold.GetLinkedRef(actor) == otherActor,
             "Cold reference queries lost authoritative history or source links.");
         Reject(() => world.GetTalkedToPlayer(chair));
@@ -244,7 +272,8 @@ internal static partial class FurnitureContracts
     private static void SittingContracts(FalloutPluginStack records, FalloutReferenceWorld world,
         FalloutFormKey actor, FalloutFormKey chair, FalloutFormKey player)
     {
-        var state = 0; var playerState = 0;
+        var state = 0;
+        var playerState = 0;
         world.Get(actor).QuerySitting = () => state;
         var script = records.GetEffective(new("Find.esp", 0x500));
         var effects = 0;
@@ -265,9 +294,11 @@ internal static partial class FurnitureContracts
             Query($"( GetSelf ).GetSitting == {state}", true);
             Query("player.GetSitting == 3", false);
         }
-        state = 3; playerState = 3;
+        state = 3;
+        playerState = 3;
         Query("player.GetSitting == 3 && GetSitting == 3", true);
-        state = 4; Query("GetSitting == 3", false);
+        state = 4;
+        Query("GetSitting == 3", false);
         var condition = FalloutCondition.Read(records.GetEffective(new("Find.esp", 0x501))).Single();
         int Sitting(FalloutFormKey reference) => reference == player ? playerState : world.GetSitting(reference);
         var identity = new FalloutDialogueSpeaker(new("Seats.esm", 0x700), new("Seats.esm", 0x700),
@@ -275,11 +306,13 @@ internal static partial class FurnitureContracts
         var conditions = new FalloutDialogueConditions(records, new(records), actor, identity, sitting: Sitting);
         Require(conditions.Evaluate(condition) == 4 && conditions.Evaluate(condition with { RunOn = 1 }) == 3 &&
             conditions.Evaluate(condition with { RunOn = 2, Reference = 0x900 }) == 4, "Dialogue GetSitting lost self, player or declaring-master scope.");
-        Reject(() => conditions.Evaluate(condition with { RunOn = 3 }));
-        Reject(() => conditions.Evaluate(condition with { RunOn = 2, Reference = 0x901 }));
+        ConditionOfNobody.NotTrue(() => conditions.Evaluate(condition with { RunOn = 3 }));
+        ConditionOfNobody.NotTrue(() => conditions.Evaluate(condition with { RunOn = 2, Reference = 0x901 }));
         Reject(() => world.GetSitting(chair, _ => 3));
-        state = 5; Reject(() => world.GetSitting(actor));
-        world.Get(actor).QuerySitting = null; Reject(() => world.GetSitting(actor)); Reject(() => world.GetSitting(player));
+        state = 5;
+        Reject(() => world.GetSitting(actor));
+        world.Get(actor).QuerySitting = null;
+        Require(world.GetSitting(actor) == 0 && world.GetSitting(player) == 0, "Somebody out of sight sits.");
         Console.WriteLine("OPENNV_GET_SITTING_CONTRACT_PASS self=true explicit=true postfix=true player=true sourceMasters=true phases=true live=true missingOwnerRefused=true invalidActorRefused=true");
     }
 
@@ -291,7 +324,8 @@ internal static partial class FurnitureContracts
             linked is { } link ? Field("XLKR", BitConverter.GetBytes(link)) : []);
         byte[] Door(uint id, uint target)
         {
-            var teleport = new byte[32]; BitConverter.GetBytes(target).CopyTo(teleport, 0);
+            var teleport = new byte[32];
+            BitConverter.GetBytes(target).CopyTo(teleport, 0);
             return Record("REFR", id, Field("NAME", BitConverter.GetBytes(0x717u)),
                 Field("DATA", new byte[24]), Field("XTEL", teleport));
         }
@@ -300,62 +334,102 @@ internal static partial class FurnitureContracts
             Ref("REFR", 0x901, 0x710, 1), Ref("REFR", 0x902, 0x710, 5), Ref("REFR", 0x903, 0x710, 3, 0x700),
             Ref("REFR", 0x904, 0x710, 4, 0x701), Ref("REFR", 0x905, 0x3b, 0), Ref("REFR", 0x907, 0x710, 6),
             Ref("REFR", 0x908, 0x711, 1), Ref("REFR", 0x909, 0x710, 2, 0x730), Ref("REFR", 0x90b, 0x713, 1));
-        var group = new byte[24 + body.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+        var group = new byte[24 + body.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x800); BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
-        body.CopyTo(group, 24); return group;
+        BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x800);
+        BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
+        body.CopyTo(group, 24);
+        return group;
     }
 
     private static FalloutNifFile FurnitureMarkers(int count)
     {
         using var bytes = new MemoryStream();
         using var writer = new BinaryWriter(bytes, Encoding.UTF8, leaveOpen: true);
-        void Sized(string value) { var text = Encoding.UTF8.GetBytes(value); writer.Write(text.Length); writer.Write(text); }
+        void Sized(string value)
+        {
+            var text = Encoding.UTF8.GetBytes(value);
+            writer.Write(text.Length);
+            writer.Write(text);
+        }
         writer.Write(Encoding.ASCII.GetBytes("Gamebryo File Format, Version 20.2.0.7\n"));
-        writer.Write(FalloutNifFile.Version); writer.Write((byte)1); writer.Write(FalloutNifFile.UserVersion);
-        writer.Write(1); writer.Write(34u); writer.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
-        writer.Write((ushort)1); Sized("BSFurnitureMarker"); writer.Write((ushort)0); writer.Write(8 + count * 16);
-        writer.Write(1); writer.Write(3); Sized("FRN"); writer.Write(0);
-        writer.Write(0); writer.Write(count);
+        writer.Write(FalloutNifFile.Version);
+        writer.Write((byte)1);
+        writer.Write(FalloutNifFile.UserVersion);
+        writer.Write(1);
+        writer.Write(34u);
+        writer.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
+        writer.Write((ushort)1);
+        Sized("BSFurnitureMarker");
+        writer.Write((ushort)0);
+        writer.Write(8 + count * 16);
+        writer.Write(1);
+        writer.Write(3);
+        Sized("FRN");
+        writer.Write(0);
+        writer.Write(0);
+        writer.Write(count);
         for (var index = 0; index < count; ++index)
         {
-            writer.Write((float)index); writer.Write(2f); writer.Write(3f);
-            writer.Write((ushort)0); writer.Write((byte)14); writer.Write((byte)14);
+            writer.Write((float)index);
+            writer.Write(2f);
+            writer.Write(3f);
+            writer.Write((ushort)0);
+            writer.Write((byte)14);
+            writer.Write((byte)14);
         }
-        writer.Write(1); writer.Write(0); writer.Flush();
+        writer.Write(1);
+        writer.Write(0);
+        writer.Flush();
         return FalloutNifFile.Read(bytes.ToArray());
     }
 
-    private static byte[] Package(uint id, int targetType, uint target, int count = 0, uint flags = 0x1006)
+    private static byte[] Package(uint id, int targetType, uint target, int count = 0, uint flags = 0x1006,
+        bool noLocation = false, ushort specific = 0)
     {
-        var data = new byte[12]; BinaryPrimitives.WriteUInt32LittleEndian(data, flags);
+        var data = new byte[12];
+        BinaryPrimitives.WriteUInt32LittleEndian(data, flags);
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(6), 0x31);
+        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(8), specific);
         return Record("PACK", id, Field("EDID", Text("Find" + id)), Field("PKDT", data),
-            Field("PLDT", Join(BitConverter.GetBytes(0), BitConverter.GetBytes(0x905u), BitConverter.GetBytes(5))),
+            noLocation ? [] : Field("PLDT", Join(BitConverter.GetBytes(0), BitConverter.GetBytes(0x905u), BitConverter.GetBytes(5))),
             Field("PTDT", Join(BitConverter.GetBytes(targetType), BitConverter.GetBytes(target), BitConverter.GetBytes(count), new byte[4])));
     }
     private static byte[] Header(string? master = null) => Record("TES4", 0, Field("HEDR", new byte[12]),
         master is null ? [] : Join(Field("MAST", Text(master)), Field("DATA", new byte[8])));
     private static byte[] ProjectileBase(uint id, byte type)
     {
-        var data = new byte[84]; data[2] = type;
-        BitConverter.GetBytes(400f).CopyTo(data, 8); BitConverter.GetBytes(1000f).CopyTo(data, 12);
+        var data = new byte[84];
+        data[2] = type;
+        BitConverter.GetBytes(400f).CopyTo(data, 8);
+        BitConverter.GetBytes(1000f).CopyTo(data, 12);
         return Record("PROJ", id, Field("DATA", data));
     }
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
     private static byte[] Field(string name, byte[] data)
     {
-        var result = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(result, 6); return result;
+        var result = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(result, 6);
+        return result;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var body = Join(fields); var result = new byte[24 + body.Length]; Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)body.Length); BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id);
-        body.CopyTo(result, 24); return result;
+        var body = Join(fields);
+        var result = new byte[24 + body.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)body.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id);
+        body.CopyTo(result, 24);
+        return result;
     }
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }

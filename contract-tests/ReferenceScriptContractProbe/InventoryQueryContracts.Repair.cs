@@ -14,14 +14,17 @@ internal static partial class InventoryQueryContracts
             byte[] RepairWeapon(uint id, uint type = 3, uint skill = 41, byte flags = 0, bool target = false, uint repairList = 0x210)
             {
                 var data = new byte[204];
-                BinaryPrimitives.WriteUInt32LittleEndian(data, type); data[12] = flags;
+                BinaryPrimitives.WriteUInt32LittleEndian(data, type);
+                data[12] = flags;
                 BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(104), skill);
                 return Record("WEAP", id, Field("EDID", Text("RepairWeapon" + id)), Field("DATA", new byte[15]),
                     Field("DNAM", data), Field("REPL", U32(target ? repairList : 0)));
             }
             byte[] RepairArmor(uint id, byte flags, uint equip)
             {
-                var data = new byte[8]; data[0] = 1; data[4] = flags;
+                var data = new byte[8];
+                data[0] = 1;
+                data[4] = flags;
                 return Record("ARMO", id, Field("EDID", Text("RepairArmor" + id)), Field("DATA", new byte[12]),
                     Field("BMDT", data), Field("ETYP", U32(equip)));
             }
@@ -59,7 +62,8 @@ internal static partial class InventoryQueryContracts
             Check(inventory.RepairMaterials(records, Key(0x200), 0, juryRigging: () => false).Count == 0 &&
                 inventory.RepairMaterials(records, Key(0x200), 0, juryRigging: () => true).Single().Extra.Count == 2,
                 "Repair donor instance list did not use the current source perk result.");
-            var before = JsonSerializer.Serialize(inventory.Capture()); var revision = inventory.Revision;
+            var before = JsonSerializer.Serialize(inventory.Capture());
+            var revision = inventory.Revision;
             inventory.PrepareChange = (_, _) => new(() => throw new InvalidOperationException("fixture repair refusal"), () => { });
             Reject(() => inventory.Repair(records, Key(0x200), 0, Key(0x202), 0, 50, revision, juryRigging: () => true));
             Check(inventory.Revision == revision && JsonSerializer.Serialize(inventory.Capture()) == before,
@@ -79,7 +83,8 @@ internal static partial class InventoryQueryContracts
                 "Repair consumed a worn/modified same-base donor or rejected a modified target's ordinary donor.");
             Reject(() => donors.Repair(records, Key(0x200), 1, Key(0x200), 2, 50, donors.Revision, juryRigging: () => false));
             Check(JsonSerializer.Serialize(donors.Capture()) == donorBefore, "Refused modified donor repair mutated equipment or inventory.");
-            var saved = inventory.Capture(); var cold = new FalloutPlayerInventory();
+            var saved = inventory.Capture();
+            var cold = new FalloutPlayerInventory();
             cold.Restore(saved.Inventory, saved.EquippedRuntimeFormIds.ToArray(), saved.InventoryRandomState);
             Check(JsonSerializer.Serialize(cold.Capture()) == JsonSerializer.Serialize(saved), "Repair condition/instance state did not survive cold restore.");
         }

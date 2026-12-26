@@ -162,10 +162,15 @@ internal sealed class FalloutInstallationSettings
         {
             var line = raw.Trim();
             if (line.Length == 0 || line.StartsWith(';') || line.StartsWith('#')) continue;
-            if (line.StartsWith('[') && line.EndsWith(']')) { section = line[1..^1]; continue; }
+            if (line.StartsWith('[') && line.EndsWith(']'))
+            {
+                section = line[1..^1];
+                continue;
+            }
             var separator = line.IndexOf('=');
             if (separator <= 0) continue;
-            var key = line[..separator].Trim(); var value = line[(separator + 1)..].Trim();
+            var key = line[..separator].Trim();
+            var value = line[(separator + 1)..].Trim();
             _values[section + "/" + key] = value;
             rows[section + "/" + key] = new(section, key, value);
         }

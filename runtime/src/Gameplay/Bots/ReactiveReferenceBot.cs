@@ -77,6 +77,8 @@ internal sealed partial class ReactiveReferenceBot
     private RouteRequest? _request;
     private string? _routeDoor, _resumeMode;
     internal BotCampaignSkill CampaignSkill => new(_reference is not null, _phase, _error, _failureKind);
+    /// <summary>What it is about, and what it waits for when it stands still.</summary>
+    internal string Doing => _reference is null ? "" : _controlWaitReason is { } reason && _phase == "waiting-for-player-control" ? $"{_phase}: {reason}" : _phase;
     internal object State => new
     {
         phase = _phase,
@@ -155,8 +157,13 @@ internal sealed partial class ReactiveReferenceBot
         Func<Vector3, Vector3, Vector3, float, float, BotNavigationRoute?>? approachRoute = null, Action? cancelRoute = null,
         VerifiedBotSkillLibrary? skills = null, Action? persistSkills = null, Func<BotPlanningProgress?>? planningProgress = null)
     {
-        _observe = observe; _route = route; _input = input; _approachRoute = approachRoute; _cancelRoute = cancelRoute;
-        _combatSkills = skills ?? new(); _persistSkills = persistSkills;
+        _observe = observe;
+        _route = route;
+        _input = input;
+        _approachRoute = approachRoute;
+        _cancelRoute = cancelRoute;
+        _combatSkills = skills ?? new();
+        _persistSkills = persistSkills;
         _planningProgress = planningProgress;
     }
 
@@ -167,21 +174,47 @@ internal sealed partial class ReactiveReferenceBot
         if ((mode != "combat" && string.IsNullOrWhiteSpace(reference)) || mode is not ("interact" or "approach" or "follow" or "travel" or "combat" or "shoot") ||
             !float.IsFinite(distance) || distance is < .5f or > 20)
             throw new ArgumentException("Bot goal requires interact/approach/follow/travel/shoot with a source reference, or combat with an optional source threat; distance is 0.5-20 metres.");
-        Stop(); _goalReference = string.IsNullOrWhiteSpace(reference) ? null : reference;
-        _reference = _goalReference ?? CombatObservationIdentity; _mode = mode;
-        _distance = _approachDistance = distance; _phase = "observing";
-        _combat = null; _combatFeedbackPublished = false; _combatCount = 0; _combatRetryPosition = null; _phaseBeforeCombat = null;
-        _combatTakeover = combatTakeover; _pauseAfter = pauseAfter; _combatObservation = null; _failureKind = null;
-        _minimumCombatHitPoints = minimumCombatHitPoints; _maximumCombatSimulationSeconds = maximumCombatSimulationSeconds;
-        _combatSimulationSeconds = 0; _combatPolicySample = _combatPhysicsSample = -1; _combatPolicyStop = null;
-        _combatSessionBinding = null; _combatSessionScene = null; _terminalInputReleased = false;
+        Stop();
+        _goalReference = string.IsNullOrWhiteSpace(reference) ? null : reference;
+        _reference = _goalReference ?? CombatObservationIdentity;
+        _mode = mode;
+        _distance = _approachDistance = distance;
+        _phase = "observing";
+        _combat = null;
+        _combatFeedbackPublished = false;
+        _combatCount = 0;
+        _combatRetryPosition = null;
+        _phaseBeforeCombat = null;
+        _combatTakeover = combatTakeover;
+        _pauseAfter = pauseAfter;
+        _combatObservation = null;
+        _failureKind = null;
+        _minimumCombatHitPoints = minimumCombatHitPoints;
+        _maximumCombatSimulationSeconds = maximumCombatSimulationSeconds;
+        _combatSimulationSeconds = 0;
+        _combatPolicySample = _combatPhysicsSample = -1;
+        _combatPolicyStop = null;
+        _combatSessionBinding = null;
+        _combatSessionScene = null;
+        _terminalInputReleased = false;
         _elapsed = _stalled = _waiting = _endpointAiming = 0;
-        _goalNoClosingSeconds = 0; _bestGoalDistance = float.PositiveInfinity; _goalProgressReference = null;
-        _lastPlanningProgress = null; _planningIdleSeconds = 0;
-        _replans = _obstructionReplans = _endpointReplans = _movingTargetReplans = 0; _error = null;
-        _navigation = null; _observation = null; _projectionRadius = 2; _progressWaypoint = -1;
-        _motionPosition = null; _motionlessSeconds = 0;
-        _controlWaitSeconds = 0; _controlWaitReason = null; _progress = null; _progressRevisionBefore = 0;
+        _goalNoClosingSeconds = 0;
+        _bestGoalDistance = float.PositiveInfinity;
+        _goalProgressReference = null;
+        _lastPlanningProgress = null;
+        _planningIdleSeconds = 0;
+        _replans = _obstructionReplans = _endpointReplans = _movingTargetReplans = 0;
+        _error = null;
+        _navigation = null;
+        _observation = null;
+        _projectionRadius = 2;
+        _progressWaypoint = -1;
+        _motionPosition = null;
+        _motionlessSeconds = 0;
+        _controlWaitSeconds = 0;
+        _controlWaitReason = null;
+        _progress = null;
+        _progressRevisionBefore = 0;
     }
 
     internal void Stop(bool pauseAfter = false)
@@ -190,15 +223,25 @@ internal sealed partial class ReactiveReferenceBot
         {
             try { _combatObservation = _observe(CombatObservationIdentity).Combat; }
             catch (Exception error) when (error is InvalidOperationException or IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or KeyNotFoundException or System.Text.Json.JsonException)
-            { _combatObservation = null; _error = "Stop protection observation failed: " + error.Message; }
+            {
+                _combatObservation = null;
+                _error = "Stop protection observation failed: " + error.Message;
+            }
         }
         _combat?.Cancel("Ordinary bot input yielded or stopped.");
-        try { if (_reference is not null || pauseAfter) ReleaseBotControls(pauseAfter); }
+        try
+        {
+            if (_reference is not null || pauseAfter) ReleaseBotControls(pauseAfter);
+        }
         finally
         {
             _routeDoor = _resumeMode = null;
-            _reference = null; _path = null; _scene = null;
-            _interactionBefore = null; _steering.Reset(); _phase = "stopped";
+            _reference = null;
+            _path = null;
+            _scene = null;
+            _interactionBefore = null;
+            _steering.Reset();
+            _phase = "stopped";
             CancelRoute();
         }
         PublishCombatFeedback();
@@ -219,18 +262,28 @@ internal sealed partial class ReactiveReferenceBot
             _observation = state;
             var progress = new GameplayProgress(state.Scene, state.ProgressRevision, state.ActiveMenus, state.ControlMask,
                 state.MovementEnabled, state.LookingEnabled, state.ModalInput);
-            if (_progress != progress || state.SpeechActive) { _progress = progress; _controlWaitSeconds = 0; }
+            if (_progress != progress || state.SpeechActive)
+            {
+                _progress = progress;
+                _controlWaitSeconds = 0;
+            }
             // A real interaction may open a paused menu. Observe its outcome
             // before suspending clocks, without treating a delivery as success.
             if (_phase == "awaiting-interaction" && (state.InteractionState != _interactionBefore || state.ProgressRevision != _progressRevisionBefore))
-            { Complete("interaction-observed"); return; }
+            {
+                Complete("interaction-observed");
+                return;
+            }
             if (state.Paused || state.Loading)
             {
-                CancelRoute(); _path = null;
-                _input(default, false); _steering.Reset();
+                CancelRoute();
+                _path = null;
+                _input(default, false);
+                _steering.Reset();
                 if (_phase is not ("awaiting-interaction" or "awaiting-route-door"))
                     _phase = state.Loading ? "loading" : "paused";
-                _motionPosition = state.Position; _motionlessSeconds = 0;
+                _motionPosition = state.Position;
+                _motionlessSeconds = 0;
                 return;
             }
             _elapsed += seconds;
@@ -269,14 +322,19 @@ internal sealed partial class ReactiveReferenceBot
                 if (door.Error is not null) throw new InvalidOperationException(door.Error);
                 if (door.Open && !door.Moving && !door.Pending)
                 {
-                    _reference = _goalReference; _mode = _resumeMode!;
-                    _routeDoor = _resumeMode = null; _approachDistance = _distance;
-                    _projectionRadius = 2; _endpointReplans = _obstructionReplans = 0;
-                    Replan("replanning-after-door"); return;
+                    _reference = _goalReference;
+                    _mode = _resumeMode!;
+                    _routeDoor = _resumeMode = null;
+                    _approachDistance = _distance;
+                    _projectionRadius = 2;
+                    _endpointReplans = _obstructionReplans = 0;
+                    Replan("replanning-after-door");
+                    return;
                 }
                 if (_phase == "awaiting-route-door" || door.Moving || door.Pending)
                 {
-                    _input(default, false); _waiting += seconds;
+                    _input(default, false);
+                    _waiting += seconds;
                     if (_waiting > 8) throw new InvalidOperationException("Ordinary route-door activation did not produce a settled open source door.");
                     return;
                 }
@@ -286,12 +344,19 @@ internal sealed partial class ReactiveReferenceBot
                 _input(default, false);
                 Log?.Invoke($"OPENNV_DEBUG_AWAITING ref={_reference} waiting={_waiting:F2} statePR={state.ProgressRevision} beforePR={_progressRevisionBefore} stateIS={state.InteractionState} beforeIS={_interactionBefore} speechActive={state.SpeechActive} pending={state.InteractionPending}");
                 if (state.InteractionState != _interactionBefore || state.ProgressRevision != _progressRevisionBefore)
-                { Complete("interaction-observed"); return; }
+                {
+                    Complete("interaction-observed");
+                    return;
+                }
                 // The exact activation-owned furniture reservation can still
                 // be approaching its source entry marker. Keep the global goal
                 // clock running, but do not time out this living owner as a
                 // no-op. Losing the reservation starts a fresh response bound.
-                if (state.InteractionPending || state.SpeechActive) { _waiting = 0; return; }
+                if (state.InteractionPending || state.SpeechActive)
+                {
+                    _waiting = 0;
+                    return;
+                }
                 _waiting += seconds;
                 if (_waiting > 3) throw new InvalidOperationException("Activation had no observed gameplay response.");
                 return;
@@ -300,7 +365,9 @@ internal sealed partial class ReactiveReferenceBot
             {
                 if (state.FurniturePhase == 3 && _phase != "exiting-furniture")
                 {
-                    CancelRoute(); _path = null; _steering.Reset();
+                    CancelRoute();
+                    _path = null;
+                    _steering.Reset();
                     _input(default, true);
                     _phase = "exiting-furniture";
                     _waiting = 0;
@@ -320,21 +387,34 @@ internal sealed partial class ReactiveReferenceBot
             if (state.ModalInput || !state.MovementEnabled || !state.LookingEnabled ||
                 !(state.Resident || _mode == "travel" && state.TravelReady))
             {
-                CancelRoute(); _path = null;
-                _input(default, false); _steering.Reset();
+                CancelRoute();
+                _path = null;
+                _input(default, false);
+                _steering.Reset();
                 _controlWaitReason = state.ModalInput ? "modal input is held" : !state.MovementEnabled ? "source movement is disabled" :
                     !state.LookingEnabled ? "source looking is disabled" : "the source target or collision is not resident";
                 _phase = "waiting-for-player-control";
                 _controlWaitSeconds += seconds;
                 if (_controlWaitSeconds > ControlWaitLimitSeconds)
                     throw new InvalidOperationException($"No quest, objective, menu, scene or control progress for {ControlWaitLimitSeconds} seconds while {_controlWaitReason}.");
-                _motionPosition = state.Position; _motionlessSeconds = 0; return;
+                _motionPosition = state.Position;
+                _motionlessSeconds = 0;
+                return;
             }
-            _controlWaitSeconds = 0; _controlWaitReason = null;
+            _controlWaitSeconds = 0;
+            _controlWaitReason = null;
             if (_scene != state.Scene)
-            { CancelRoute(); _scene = state.Scene; _path = null; _stalled = _endpointAiming = 0; _projectionRadius = 2; _endpointReplans = 0; }
+            {
+                CancelRoute();
+                _scene = state.Scene;
+                _path = null;
+                _stalled = _endpointAiming = 0;
+                _projectionRadius = 2;
+                _endpointReplans = 0;
+            }
 
-            var offset = state.Target - state.Position; offset.Y = 0;
+            var offset = state.Target - state.Position;
+            offset.Y = 0;
             // Route waypoints have a 20 cm arrival radius. Use that same
             // tolerance at the requested standoff instead of stopping just
             // short and subsequently declaring the completed route blocked.
@@ -342,7 +422,9 @@ internal sealed partial class ReactiveReferenceBot
                 (_phase == "following-at-distance" ? .3f : Math.Min(.2f, _approachDistance * .25f));
             if (near && !state.Resident)
             {
-                _input(default, false); _steering.Reset(); _phase = "waiting-for-target-residency";
+                _input(default, false);
+                _steering.Reset();
+                _phase = "waiting-for-target-residency";
                 _waiting += seconds;
                 if (_waiting > 15) throw new InvalidOperationException("Destination reached but source reference presentation was not admitted.");
                 return;
@@ -357,7 +439,8 @@ internal sealed partial class ReactiveReferenceBot
                 if (state.SpeechActive)
                 {
                     CancelRoute();
-                    _input(default, false); _steering.Reset();
+                    _input(default, false);
+                    _steering.Reset();
                     _phase = "waiting-for-speech";
                     return;
                 }
@@ -365,7 +448,8 @@ internal sealed partial class ReactiveReferenceBot
                 _interactionBefore = state.InteractionState;
                 _progressRevisionBefore = state.ProgressRevision;
                 _phase = _routeDoor is null ? "awaiting-interaction" : "awaiting-route-door";
-                _waiting = 0; _input(default, true);
+                _waiting = 0;
+                _input(default, true);
                 return;
             }
             if (move)
@@ -375,7 +459,12 @@ internal sealed partial class ReactiveReferenceBot
                 // observed final arrival still checks the live reference below.
                 var movingTarget = _mode is "approach" or "follow" or "shoot" or "travel" or "interact";
                 if (_path is not null && !movingTarget && Vector3.Distance(state.Target, _plannedTarget) > .4f)
-                { CancelRoute(); _path = null; _projectionRadius = 2; _endpointReplans = 0; }
+                {
+                    CancelRoute();
+                    _path = null;
+                    _projectionRadius = 2;
+                    _endpointReplans = 0;
+                }
                 if (_path is null)
                 {
                     if (_request is { } pending && (Vector3.Distance(pending.Start, state.Position) > .2f ||
@@ -388,8 +477,12 @@ internal sealed partial class ReactiveReferenceBot
                         : _route(request.Start, destination, _projectionRadius);
                     if (navigation is null)
                     {
-                        _input(default, false); _steering.Reset(); _phase = "planning";
-                        _motionPosition = state.Position; _motionlessSeconds = _stalled = 0; return;
+                        _input(default, false);
+                        _steering.Reset();
+                        _phase = "planning";
+                        _motionPosition = state.Position;
+                        _motionlessSeconds = _stalled = 0;
+                        return;
                     }
                     if (navigation.Waypoints.Count == 0) throw new InvalidOperationException("Navigation returned no route.");
                     if (!Finite(navigation.RequestedEndpoint) || !Finite(navigation.ProjectedEndpoint) || navigation.Waypoints.Any(point => !Finite(point)))
@@ -401,18 +494,28 @@ internal sealed partial class ReactiveReferenceBot
                     {
                         if (_routeDoor is not null || requiredDoor == _reference)
                             throw new InvalidOperationException("Route door has no executable ordinary activation approach.");
-                        _routeDoor = requiredDoor; _resumeMode = _mode; _reference = requiredDoor; _mode = "interact";
-                        _approachDistance = 2; _projectionRadius = 2; _waiting = 0;
-                        Replan("approaching-route-door"); return;
+                        _routeDoor = requiredDoor;
+                        _resumeMode = _mode;
+                        _reference = requiredDoor;
+                        _mode = "interact";
+                        _approachDistance = 2;
+                        _projectionRadius = 2;
+                        _waiting = 0;
+                        Replan("approaching-route-door");
+                        return;
                     }
-                    _navigation = navigation; _path = navigation.Waypoints;
-                    _plannedTarget = request.Target; _waypoint = 0; _replans++;
+                    _navigation = navigation;
+                    _path = navigation.Waypoints;
+                    _plannedTarget = request.Target;
+                    _waypoint = 0;
+                    _replans++;
                     _segmentStart = state.Position;
                     _segmentStartDistance = FlatDistance(state.Position, _path[^1]);
                     // A short segment must close most of its own distance;
                     // a fixed 20 cm tolerance can consume it before any input.
                     _arrivalRadius = Math.Clamp(_segmentStartDistance * .25f, _mode == "follow" ? .2f : .02f, .2f);
-                    _progressWaypoint = -1; _endpointAiming = 0;
+                    _progressWaypoint = -1;
+                    _endpointAiming = 0;
                 }
                 // A waypoint on another floor is not observed movement. Match
                 // the native source-height admission used by route planning.
@@ -423,7 +526,10 @@ internal sealed partial class ReactiveReferenceBot
                     if (!_navigation!.ReachesProjectedEndpoint)
                     {
                         if (_segmentStartDistance <= _arrivalRadius)
-                        { ReplanObstruction("segment already inside its arrival radius without closing the route"); return; }
+                        {
+                            ReplanObstruction("segment already inside its arrival radius without closing the route");
+                            return;
+                        }
                         // Only the next segment is capsule-verified. Replan
                         // from observed arrival before entering that corridor.
                         // An actual completed segment is progress; failures at
@@ -453,7 +559,9 @@ internal sealed partial class ReactiveReferenceBot
                         }
                         else if (++_obstructionReplans > 3)
                             throw new InvalidOperationException("Moving target replans made no capsule closing progress.");
-                        _movingTargetReplans++; _endpointReplans = 0; _projectionRadius = 2;
+                        _movingTargetReplans++;
+                        _endpointReplans = 0;
+                        _projectionRadius = 2;
                         Replan("replanning-moving-target");
                         return;
                     }
@@ -469,7 +577,11 @@ internal sealed partial class ReactiveReferenceBot
                         return;
                     }
                 }
-                else { aim = _path[_waypoint]; aim.Y = state.Camera.Y - .08f; }
+                else
+                {
+                    aim = _path[_waypoint];
+                    aim.Y = state.Camera.Y - .08f;
+                }
             }
             else if (_mode == "interact")
             {
@@ -486,7 +598,9 @@ internal sealed partial class ReactiveReferenceBot
             {
                 // Following at distance is an observed arrival. Resume from
                 // the next live target position instead of an old route end.
-                CancelRoute(); _path = null; _projectionRadius = 2;
+                CancelRoute();
+                _path = null;
+                _projectionRadius = 2;
                 _endpointReplans = _obstructionReplans = 0;
             }
             // Route waypoints and closing progress belong to the player root.
@@ -501,15 +615,26 @@ internal sealed partial class ReactiveReferenceBot
                 var remaining = FlatDistance(state.Position, _path![_waypoint]);
                 var closingTolerance = Math.Clamp(_arrivalRadius * .01f, .0005f, .002f);
                 if (_progressWaypoint != _waypoint || remaining < _bestWaypointDistance - closingTolerance)
-                { _progressWaypoint = _waypoint; _bestWaypointDistance = remaining; _stalled = 0; }
+                {
+                    _progressWaypoint = _waypoint;
+                    _bestWaypointDistance = remaining;
+                    _stalled = 0;
+                }
                 else _stalled += seconds;
                 // Moving targets may invalidate waypoints more frequently than
                 // the stall interval. Keep a motion observation across replans.
                 if (_motionPosition is not { } previous || Vector3.Distance(previous, state.Position) > .001f)
-                { _motionPosition = state.Position; _motionlessSeconds = 0; }
+                {
+                    _motionPosition = state.Position;
+                    _motionlessSeconds = 0;
+                }
                 else _motionlessSeconds += seconds;
             }
-            else { _stalled = _motionlessSeconds = 0; _motionPosition = state.Position; }
+            else
+            {
+                _stalled = _motionlessSeconds = 0;
+                _motionPosition = state.Position;
+            }
             if (_stalled > .7f || _motionlessSeconds > .7f)
             {
                 ReplanObstruction(state.Blocker ?? "no capsule closing progress");
@@ -525,7 +650,8 @@ internal sealed partial class ReactiveReferenceBot
                 if (state.SpeechActive)
                 {
                     CancelRoute();
-                    _input(default, false); _steering.Reset();
+                    _input(default, false);
+                    _steering.Reset();
                     _phase = "waiting-for-speech";
                     return;
                 }
@@ -609,9 +735,13 @@ internal sealed partial class ReactiveReferenceBot
 
     internal void Fail(string error, string kind = "bot-policy")
     {
-        _error = error; _failureKind = kind;
+        _error = error;
+        _failureKind = kind;
         _combat?.Abort(kind, error);
-        _reference = null; _path = null; _steering.Reset(); _phase = "blocked";
+        _reference = null;
+        _path = null;
+        _steering.Reset();
+        _phase = "blocked";
         try { ReleaseTerminalInput(_pauseAfter && (_combat is not null || _mode == "combat")); }
         catch (Exception release) when (release is IOException or InvalidOperationException or NotSupportedException or System.Text.Json.JsonException)
         { _error += "; input release failed (device lease expires): " + release.Message; }
@@ -623,10 +753,29 @@ internal sealed partial class ReactiveReferenceBot
         { _error += "; route cancellation failed: " + cancellation.Message; }
     }
 
-    private void CancelRoute() { _request = null; _cancelRoute?.Invoke(); }
-    private void Complete(string phase) { CancelRoute(); ReleaseTerminalInput(_pauseAfter); _reference = null; _path = null; _steering.Reset(); _phase = phase; }
+    private void CancelRoute()
+    {
+        _request = null;
+        _cancelRoute?.Invoke();
+    }
+    private void Complete(string phase)
+    {
+        CancelRoute();
+        ReleaseTerminalInput(_pauseAfter);
+        _reference = null;
+        _path = null;
+        _steering.Reset();
+        _phase = phase;
+    }
     private void Replan(string phase)
-    { CancelRoute(); _path = null; _input(default, false); _steering.Reset(); _stalled = _endpointAiming = 0; _phase = phase; }
+    {
+        CancelRoute();
+        _path = null;
+        _input(default, false);
+        _steering.Reset();
+        _stalled = _endpointAiming = 0;
+        _phase = phase;
+    }
     private void ReplanEndpoint(bool closer)
     {
         if (++_endpointReplans > 3)

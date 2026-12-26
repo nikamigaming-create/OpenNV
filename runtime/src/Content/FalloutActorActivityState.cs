@@ -35,8 +35,9 @@ internal sealed class FalloutActorActivityState
     {
         if (PlantedExplosive)
             throw new NotSupportedException("Active planted-explosive notification requires its projectile continuation owner.");
-        if (Swimming || ForceHitReaction)
-            throw new NotSupportedException("Active swimming/forced-hit process requires its exact continuation owner.");
+        // Whether somebody swims is seen again from the water around them, so it is not kept.
+        if (ForceHitReaction)
+            throw new NotSupportedException("Active forced-hit process requires its exact continuation owner.");
         return new(Alerted, Attacked, WeaponDrawn, Running, Sneaking, InCombat, Revision);
     }
 
@@ -53,13 +54,15 @@ internal sealed class FalloutActorActivityState
     internal void SetSwimming(bool value)
     {
         if (Swimming == value) return;
-        Swimming = value; _revision++;
+        Swimming = value;
+        _revision++;
     }
 
     internal void SetForceHitReaction(bool value)
     {
         if (ForceHitReaction == value) return;
-        ForceHitReaction = value; _revision++;
+        ForceHitReaction = value;
+        _revision++;
     }
 
     internal void RetirePlantedExplosive()
@@ -71,16 +74,20 @@ internal sealed class FalloutActorActivityState
 
     internal void Restore(FalloutActorActivitySnapshot snapshot)
     {
-        if (Swimming || ForceHitReaction)
-            throw new NotSupportedException("Active swimming/forced-hit process must retire before activity restoration.");
+        if (ForceHitReaction)
+            throw new NotSupportedException("Active forced-hit process must retire before activity restoration.");
         snapshot.Validate();
         if (PlantedExplosive)
             throw new NotSupportedException("An active planted projectile must retire before restoring actor activity.");
         if (_readAlerted is not null && Alerted != snapshot.Alerted)
             throw new InvalidDataException("Saved actor activity differs from its shared alert owner.");
         var revision = checked(snapshot.Revision - (_alertRevision?.Invoke() ?? 0));
-        _alerted = snapshot.Alerted; Attacked = snapshot.Attacked; WeaponDrawn = snapshot.WeaponDrawn;
-        Running = snapshot.Running; Sneaking = snapshot.Sneaking; InCombat = snapshot.InCombat;
+        _alerted = snapshot.Alerted;
+        Attacked = snapshot.Attacked;
+        WeaponDrawn = snapshot.WeaponDrawn;
+        Running = snapshot.Running;
+        Sneaking = snapshot.Sneaking;
+        InCombat = snapshot.InCombat;
         // The world owns its own alert generation. Preserve the observed total
         // without writing that owner or replaying any activity transition.
         _revision = revision;

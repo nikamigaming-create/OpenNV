@@ -59,8 +59,11 @@ public partial class NativeNifInstanceAudit
         {
             var transform = new Transform3D(new Basis(new Quaternion(Vector3.Up, index * .37f)) *
                 Basis.FromScale(new Vector3(1 + index, .25f, 2)), new Vector3(-index, 2, 4));
-            var color = new Color(.25f, .5f, 1, .75f); var atlas = new Color(.25f, .75f, 0, 1);
-            scalar.SetInstanceTransform(index, transform); scalar.SetInstanceColor(index, color); scalar.SetInstanceCustomData(index, atlas);
+            var color = new Color(.25f, .5f, 1, .75f);
+            var atlas = new Color(.25f, .75f, 0, 1);
+            scalar.SetInstanceTransform(index, transform);
+            scalar.SetInstanceColor(index, color);
+            scalar.SetInstanceCustomData(index, atlas);
             NativeParticleDrawBuffer.Write(buffer.AsSpan(index * NativeParticleDrawBuffer.Stride), transform, color, atlas);
         }
         bulk.Buffer = buffer;
@@ -120,8 +123,10 @@ public partial class NativeNifInstanceAudit
         try
         {
             if (camera is not null) AddChild(camera);
-            AddChild(first); AddChild(second);
-            first.ProcessMode = ProcessModeEnum.Disabled; second.ProcessMode = ProcessModeEnum.Disabled;
+            AddChild(first);
+            AddChild(second);
+            first.ProcessMode = ProcessModeEnum.Disabled;
+            second.ProcessMode = ProcessModeEnum.Disabled;
             var particles = first.FindChildren("*", "", true, false).OfType<RuntimeNifParticleSystem>().ToArray();
             var clocks = first.FindChildren("*", "", true, false).OfType<RuntimeNifControllerPlayer>().ToArray();
             var draws = first.FindChildren("*", "", true, false).OfType<MultiMeshInstance3D>().ToArray();
@@ -179,7 +184,13 @@ public partial class NativeNifInstanceAudit
             }
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
-        finally { camera?.Free(); first.Free(); second.Free(); prototype.Scene.Root.Free(); }
+        finally
+        {
+            camera?.Free();
+            first.Free();
+            second.Free();
+            prototype.Scene.Root.Free();
+        }
     }
 
     private static int CheckParticleBounds(MultiMesh draw)

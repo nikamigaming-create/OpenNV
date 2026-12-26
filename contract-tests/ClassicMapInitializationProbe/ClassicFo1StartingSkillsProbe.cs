@@ -13,7 +13,9 @@ internal static class ClassicFo1StartingSkillsProbe
         var odd = profile with { Special = [5, 6, 5, 4, 5, 5, 10] };
         if (ClassicFo1StartingSkills.Resolve(odd, 721, ClassicSkillDifficulty.Normal)[7] != 20)
             throw new InvalidOperationException("FO1 two-stat skill did not truncate its average.");
-        var bonuses = new int[18]; bonuses[0] = 11; bonuses[13] = 11;
+        var bonuses = new int[18];
+        bonuses[0] = 11;
+        bonuses[13] = 11;
         skills = ClassicFo1StartingSkills.Resolve(profile with { SkillBonuses = bonuses }, 721, ClassicSkillDifficulty.Normal);
         if (skills[0] != 82 || skills[13] != 36) throw new InvalidOperationException("FO1 tag did not double source skill bonuses.");
         bonuses[0] = 1000;
@@ -48,7 +50,7 @@ internal static class ClassicFo1StartingSkillsProbe
         foreach (var (handle, skill, expected, failure) in new (int, int, int, string?)[]
         {
             (0, 9, 0, null), (98, 9, 0, null), (99, 9, 45, null), (99, 18, -5, null),
-            (99, -1, -5, null), (99, 8, 0, "missing-effective-skill-owner"), (97, 9, 0, "missing-world-object"),
+            (99, -1, -5, null), (99, 8, 0, "missing-effective-skill-owner"), (97, 9, 0, null),
         })
         {
             ClassicIntInstruction[] code = [new(0, 0xc001, handle), new(6, 0xc001, skill), new(12, 0x80aa, null), new(14, 0x801c, null)];

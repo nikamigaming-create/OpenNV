@@ -11,36 +11,47 @@ public partial class NativeReferenceEventsAudit
     private void DisabledSpeech(FalloutPluginStack records)
     {
         using var world = new FalloutReferenceWorld(records);
-        var cell = FalloutCellSceneReader.Read(records, Key(0x800)); world.LoadCell(cell);
-        var topic = Key(0x740); var parent = Key(0x940); var child = Key(0x941); var opposite = Key(0x942);
-        var enabled = Key(0x943); var player = Key(0x14);
+        var cell = FalloutCellSceneReader.Read(records, Key(0x800));
+        world.LoadCell(cell);
+        var topic = Key(0x740);
+        var parent = Key(0x940);
+        var child = Key(0x941);
+        var opposite = Key(0x942);
+        var enabled = Key(0x943);
+        var player = Key(0x14);
         var configuration = RuntimeConfiguration.Load();
         var reported = new List<string>();
-        RuntimeNativeSpeech Create(FalloutReferenceWorld state)
+        RuntimeNativeSpeech Create(FalloutReferenceWorld state, Action<FalloutSpeechCompletionReceipt>? completed = null)
         {
             var speech = new RuntimeNativeSpeech();
             speech.ReportDivergence = reported.Add;
             speech.Configure(records, configuration.ActorCompiler.FaceGenAnimation.Lip, _ => 0, references: state);
-            speech.SayToCompleted += _ => throw new InvalidDataException("Disabled speech invented SayToDone.");
+            speech.SayToCompleted += completed ?? (_ => throw new InvalidDataException("Disabled speech invented SayToDone."));
             speech.InfoCompleted += _ => throw new InvalidDataException("Disabled speech invented INFO completion.");
             speech.PrepareSubtitle = _ => throw new InvalidDataException("Disabled speech invented subtitles.");
             speech.ExecuteResults = (_, _, _) => throw new InvalidDataException("Disabled speech invented results.");
-            AddChild(speech); speech.SetProcess(false);
+            AddChild(speech);
+            speech.SetProcess(false);
             return speech;
         }
         void RequireMissing(FalloutFormKey speaker, FalloutFormKey listener)
         {
-            // Each retained startup-failure probe needs its own speech process.
-            // Keep the primary world's healthy owner and counters intact, and
-            // copy applied AND queued enable state into an independent world.
+            // Somebody who should be there and is not says nothing and is reported, and nobody else loses their voice over it.
+            // An independent world, with applied and queued enable state, keeps the primary owner's counters intact.
             using var isolated = new FalloutReferenceWorld(records);
             isolated.Restore(world.Capture());
-            var speech = Create(isolated);
+            var done = new List<FalloutSpeechCompletionReceipt>();
+            var speech = Create(isolated, done.Add);
             try
             {
-                try { speech.SayTo(speaker, listener, topic); throw new InvalidOperationException("Missing enabled actor was accepted."); }
-                catch (NotSupportedException error) when (error.Message.Contains("resident runtime actors", StringComparison.Ordinal)) { }
-                Require(speech.Error is not null, "Missing enabled actor lost its retained fault.");
+                var known = reported.Count;
+                speech.SetProcess(true);
+                speech.SayTo(speaker, listener, topic);
+                speech._Process(1);
+                Require(reported.Count == known + 1 && reported[^1].Contains("resident runtime actors", StringComparison.Ordinal), "A missing speaker went unreported.");
+                Require(speech.Error is null && !speech.Active && speech.Subtitle is null && !speech.IsTalking(speaker) &&
+                    JsonSerializer.SerializeToElement(speech.State).GetProperty("said").GetArrayLength() == 0, $"A missing speaker spoke, or silenced everybody: {speech.Error}");
+                Require(done.Count == 1, "Whoever waited for a missing speaker waits for good, or was told more than once.");
             }
             finally { speech.Free(); }
         }
@@ -74,7 +85,8 @@ public partial class NativeReferenceEventsAudit
             var cold = Create(restored);
             try
             {
-                cold.SayTo(child, player, topic); cold._Process(1);
+                cold.SayTo(child, player, topic);
+                cold._Process(1);
                 Require(cold.Error is null && !cold.Active &&
                     JsonSerializer.SerializeToElement(cold.State).GetProperty("disabledCommands").GetInt64() == 1,
                     "Cold disabled-parent speech differed from applied state.");
@@ -91,7 +103,9 @@ public partial class NativeReferenceEventsAudit
     {
         byte[] Actor(uint id, uint flags = 0, uint? parent = null, bool opposite = false)
         {
-            var link = new byte[8]; BinaryPrimitives.WriteUInt32LittleEndian(link, parent ?? 0); link[4] = opposite ? (byte)1 : (byte)0;
+            var link = new byte[8];
+            BinaryPrimitives.WriteUInt32LittleEndian(link, parent ?? 0);
+            link[4] = opposite ? (byte)1 : (byte)0;
             var bytes = Record("ACRE", id, Field("NAME", BitConverter.GetBytes(0x701u)), Field("DATA", new byte[24]),
                 parent is not null ? Field("XESP", link) : []);
             BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), flags);

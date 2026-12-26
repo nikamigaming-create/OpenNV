@@ -7,7 +7,8 @@ internal static partial class CellGraphAudit
     internal static CollisionMath ReadPlacedCollision(FalloutNifFile source, float units)
     {
         if (!float.IsFinite(units) || units <= 0) throw new ArgumentException("Collision source units must be finite and positive.");
-        var row = new ResourceRow(); var triangles = new List<Triangle>();
+        var row = new ResourceRow();
+        var triangles = new List<Triangle>();
         if (source.Roots.Count != 1)
             row.Failures.Add(new { lane = "placed-root-admission", error = "Placed multi-root NIF ownership is unbound." });
         else
@@ -55,12 +56,23 @@ internal static partial class CellGraphAudit
                 }
                 catch (ConvexListProjectionBoundary error)
                 {
-                    row.Failures.Add(new { lane = "collision-floor-projection", block = error.Shape, type = "bhkConvexListShape",
-                        nativeImplementationOwner = "NativeNifCollisionBuilder.BuildConvexList", nativeAdmission = "unverified",
-                        sourceOperation = "ordered-independent-convex-leaf-union", declarations = error.Declarations,
-                        mathProjection = "uninspected", error = error.Message });
+                    row.Failures.Add(new
+                    {
+                        lane = "collision-floor-projection",
+                        block = error.Shape,
+                        type = "bhkConvexListShape",
+                        nativeImplementationOwner = "NativeNifCollisionBuilder.BuildConvexList",
+                        nativeAdmission = "unverified",
+                        sourceOperation = "ordered-independent-convex-leaf-union",
+                        declarations = error.Declarations,
+                        mathProjection = "uninspected",
+                        error = error.Message
+                    });
                 }
-                catch (Exception error) { row.Failures.Add(new { lane = "source-collision-admission", block = index, error = error.InnerException?.Message ?? error.Message }); }
+                catch (Exception error)
+                {
+                    row.Failures.Add(new { lane = "source-collision-admission", block = index, error = error.InnerException?.Message ?? error.Message });
+                }
             }
             if (obj is FalloutNifNode owner)
                 foreach (var child in owner.Children.Where(child => child != -1)) WalkVisual(source, child, pose, units, triangles, row, active);
@@ -76,7 +88,9 @@ internal static partial class CellGraphAudit
         {
             switch (source.ReadObject(index))
             {
-                case FalloutNifMoppShape mopp: WalkShape(source, mopp.Child, pose, units, mass, triangles, row, active); break;
+                case FalloutNifMoppShape mopp:
+                    WalkShape(source, mopp.Child, pose, units, mass, triangles, row, active);
+                    break;
                 case FalloutNifListShape list:
                     foreach (var child in list.Children) WalkShape(source, child, pose, units, mass, triangles, row, active);
                     break;
@@ -84,7 +98,8 @@ internal static partial class CellGraphAudit
                     throw new ConvexListProjectionBoundary(index, ConvexListDeclarationContext(source, convexList));
                 case FalloutNifConvexTransformShape transform:
                     var matrix = NativeNifCollisionBuilder.MatrixTransform(transform, units);
-                    WalkShape(source, transform.Child, pose * matrix, units, mass, triangles, row, active); break;
+                    WalkShape(source, transform.Child, pose * matrix, units, mass, triangles, row, active);
+                    break;
                 case FalloutNifPackedShape packed:
                     if (mass != 0) throw new NotSupportedException("Non-static packed collision is rejected by the runtime.");
                     if (source.ReadObject(packed.Data) is not FalloutNifPackedData data) throw new InvalidDataException("Packed shape has no packed data.");
@@ -93,7 +108,9 @@ internal static partial class CellGraphAudit
                     var vertices = data.Vertices.Select(vertex => pose * (GamebryoCoordinate.ConvertVector(new(vertex.X * packed.Scale.X,
                         vertex.Y * packed.Scale.Y, vertex.Z * packed.Scale.Z)) * (7 * units))).ToArray();
                     foreach (var triangle in data.Triangles) triangles.Add(new(vertices[triangle.A], vertices[triangle.B], vertices[triangle.C], index, ""));
-                    row.CollisionTriangles += data.Triangles.Length; row.CollisionShapes++; break;
+                    row.CollisionTriangles += data.Triangles.Length;
+                    row.CollisionShapes++;
+                    break;
                 case FalloutNifBoxShape box:
                     if (box.Dimensions.X <= 0 || box.Dimensions.Y <= 0 || box.Dimensions.Z <= 0) throw new InvalidDataException("Box dimensions are invalid.");
                     var size = GamebryoCoordinate.ConvertVector(new(box.Dimensions.X, box.Dimensions.Y, box.Dimensions.Z)).Abs() * (7 * units);
@@ -101,15 +118,21 @@ internal static partial class CellGraphAudit
                         (corner & 2) == 0 ? -size.Y : size.Y, (corner & 4) == 0 ? -size.Z : size.Z)).ToArray();
                     int[] faces = [0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3];
                     for (var i = 0; i < faces.Length; i += 3) triangles.Add(new(points[faces[i]], points[faces[i + 1]], points[faces[i + 2]], index, ""));
-                    row.CollisionShapes++; break;
+                    row.CollisionShapes++;
+                    break;
                 case FalloutNifConvexVerticesShape convex:
                     if (convex.Vertices.Length < 4 || convex.Vertices.Any(vertex => vertex.W != 0)) throw new InvalidDataException("Convex vertices violate the native owner contract.");
-                    row.CollisionShapes++; break;
+                    row.CollisionShapes++;
+                    break;
                 case FalloutNifSphereShape sphere:
-                    if (sphere.Radius <= 0) throw new InvalidDataException("Sphere radius is invalid."); row.CollisionShapes++; break;
+                    if (sphere.Radius <= 0) throw new InvalidDataException("Sphere radius is invalid.");
+                    row.CollisionShapes++;
+                    break;
                 case FalloutNifCapsuleShape capsule:
                     if (capsule.FirstRadius <= 0 || MathF.Abs(capsule.FirstRadius - capsule.SecondRadius) > float.Epsilon)
-                        throw new NotSupportedException("Capsule radii violate the native owner contract."); row.CollisionShapes++; break;
+                        throw new NotSupportedException("Capsule radii violate the native owner contract.");
+                    row.CollisionShapes++;
+                    break;
                 default: throw new NotSupportedException("Collision shape has no native owner: " + source.Blocks[index].TypeName);
             }
         }
@@ -141,7 +164,9 @@ internal static partial class CellGraphAudit
     }
     private static float[] NavigationFloor(IReadOnlyList<FalloutNavigationMesh> meshes, float x, float y) => meshes.SelectMany(mesh => mesh.Triangles.Select(triangle =>
     {
-        var a = mesh.Vertices[triangle.Vertices[0]]; var b = mesh.Vertices[triangle.Vertices[1]]; var c = mesh.Vertices[triangle.Vertices[2]];
+        var a = mesh.Vertices[triangle.Vertices[0]];
+        var b = mesh.Vertices[triangle.Vertices[1]];
+        var c = mesh.Vertices[triangle.Vertices[2]];
         return Height(a.X, a.Y, a.Z, b.X, b.Y, b.Z, c.X, c.Y, c.Z, x, y);
     })).Where(height => height is not null).Select(height => height!.Value).Distinct().Order().ToArray();
 }

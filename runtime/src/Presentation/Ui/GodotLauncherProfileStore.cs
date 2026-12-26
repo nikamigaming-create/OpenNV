@@ -13,7 +13,8 @@ internal sealed record GodotLauncherProfile(
     string? BaseInstallRoot = null,
     IReadOnlyList<string>? DependencyRoots = null,
     IReadOnlyList<string>? EnabledMods = null,
-    bool AutomaticModOrder = true);
+    bool AutomaticModOrder = true,
+    string? Mo2Profile = null);
 
 /// <summary>
 /// Stores only user-selected installation roots and OpenNV save locations.
@@ -92,7 +93,8 @@ internal sealed class GodotLauncherProfileStore
             baseInstallRoot is null ? null : Path.GetFullPath(baseInstallRoot),
             dependencyRoots?.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
             previous?.EnabledMods,
-            previous?.AutomaticModOrder ?? true);
+            previous?.AutomaticModOrder ?? true,
+            previous?.Mo2Profile);
         _profiles[campaignId] = profile;
         try { Persist(); }
         catch
@@ -115,7 +117,11 @@ internal sealed class GodotLauncherProfileStore
         var previous = SelectedGame;
         SelectedGame = campaignId;
         try { Persist(); }
-        catch { SelectedGame = previous; throw; }
+        catch
+        {
+            SelectedGame = previous;
+            throw;
+        }
     }
 
     internal bool AutomaticModOrder(string campaignId) => _profiles.GetValueOrDefault(campaignId)?.AutomaticModOrder ?? true;
@@ -129,7 +135,11 @@ internal sealed class GodotLauncherProfileStore
             ids = FalloutModLoadOrder.OrderMods(stack.Mods).Select(mod => mod.Id).ToArray();
         _profiles[campaignId] = previous with { AutomaticModOrder = automatic, EnabledMods = ids };
         try { Persist(); }
-        catch { _profiles[campaignId] = previous; throw; }
+        catch
+        {
+            _profiles[campaignId] = previous;
+            throw;
+        }
     }
 
     internal void SetEnabledMods(string campaignId, IReadOnlyList<string> ids)
@@ -137,12 +147,38 @@ internal sealed class GodotLauncherProfileStore
         if (campaignId != "newvegas") throw new ArgumentException("These mods require New Vegas.");
         if (!_profiles.TryGetValue(campaignId, out var previous))
             throw new InvalidOperationException("Choose your New Vegas game folder first.");
+        if (ids.Count != 0 && previous.Mo2Profile is not null)
+            throw new InvalidOperationException("Disconnect the Mod Organizer profile before enabling individual mods.");
         foreach (var id in ids) _ = FalloutModCatalog.Get(id);
         if (ids.Distinct(StringComparer.OrdinalIgnoreCase).Count() != ids.Count)
             throw new ArgumentException("A mod can only be enabled once.");
         _profiles[campaignId] = previous with { EnabledMods = ids.ToArray() };
         try { Persist(); }
-        catch { _profiles[campaignId] = previous; throw; }
+        catch
+        {
+            _profiles[campaignId] = previous;
+            throw;
+        }
+    }
+
+    internal void SetMo2Profile(string campaignId, string? directory)
+    {
+        if (campaignId is not ("newvegas" or "fallout3") || !_profiles.TryGetValue(campaignId, out var previous))
+            throw new InvalidOperationException("Choose your Fallout 3 or New Vegas installation first.");
+        if (directory is not null)
+        {
+            if (previous.EnabledMods?.Count > 0)
+                throw new InvalidOperationException("Disable individual mods before connecting a Mod Organizer profile.");
+            directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
+            _ = FalloutMo2Profile.Read(directory);
+        }
+        _profiles[campaignId] = previous with { Mo2Profile = directory };
+        try { Persist(); }
+        catch
+        {
+            _profiles[campaignId] = previous;
+            throw;
+        }
     }
 
     internal FalloutModStackSelection? ModStack(string campaignId)
@@ -161,6 +197,12 @@ internal sealed class GodotLauncherProfileStore
 
     internal string LaunchSavePath(string campaignId)
     {
+        // Match Start-OpenNV.ps1 -Mo2Profile so both entry points resume the same session.
+        if (_profiles[campaignId].Mo2Profile is { } directory)
+        {
+            var digest = SHA256.HashData(Encoding.UTF8.GetBytes(directory.ToUpperInvariant()));
+            return Path.Combine(_saveRoot, campaignId, "mo2", Convert.ToHexStringLower(digest), SaveFileName(campaignId));
+        }
         var stack = ModStack(campaignId);
         if (stack is null) return _profiles[campaignId].SavePath;
         var identity = JsonSerializer.Serialize(stack.AutomaticOrder ? FalloutModLoadOrder.OrderMods(stack.Mods) : stack.Mods);
@@ -221,6 +263,8 @@ internal sealed class GodotLauncherProfileStore
                     profile.BaseInstallRoot is { } baseRoot && !Path.IsPathFullyQualified(baseRoot) ||
                     profile.DependencyRoots?.Any(path => !Path.IsPathFullyQualified(path ?? string.Empty)) == true)
                     continue;
+                if (profile.Mo2Profile is { } portable && (property.Name is not ("newvegas" or "fallout3") ||
+                    !Path.IsPathFullyQualified(portable) || profile.EnabledMods?.Count > 0)) continue;
                 if (profile.EnabledMods is { } enabled && (property.Name != "newvegas" ||
                     enabled.Distinct(StringComparer.OrdinalIgnoreCase).Count() != enabled.Count ||
                     enabled.Any(id => !FalloutModInstallation.IsMod(id)))) continue;

@@ -20,7 +20,11 @@ internal partial class RuntimeNativeReferenceEvents
                 continue; // Keep the due receipt; unloading never fabricates delivery.
             }
             if (binding.PendingActivation is not null || _dispatchingActivationRelays.Contains(reference)) continue;
-            if (!_world.CanActivate(reference)) { _world.ConsumeActivationRelay(delivery); continue; }
+            if (!_world.CanActivate(reference))
+            {
+                _world.ConsumeActivationRelay(delivery);
+                continue;
+            }
             binding.PendingActivation = delivery.Child.ActionReference;
             binding.PendingRelay = delivery;
             binding.PendingPlayerInput = false;

@@ -67,7 +67,8 @@ internal static class FaceGeometryContracts
             Require(world.ActorFace(Key(0x900)).SymmetricGeometry.SequenceEqual(face.SymmetricGeometry),
                 "A captured face array changed authoritative state.");
             using var cold = new FalloutReferenceWorld(records, faceControls: controls);
-            cold.Restore(world.Capture()); cold.RestoreActorOverrides(saved);
+            cold.Restore(world.Capture());
+            cold.RestoreActorOverrides(saved);
             saved[0].FaceGeometry!.AsymmetricGeometry[0] ^= 0xff;
             Require(cold.ActorFace(Key(0x900)).AsymmetricGeometry.SequenceEqual(face.AsymmetricGeometry),
                 "An admitted save array remained mutable through its caller.");
@@ -81,7 +82,8 @@ internal static class FaceGeometryContracts
                 Reject(() => cold.RestoreActorOverrides([saved[0] with { FaceGeometry = invalid }]));
             Reject(() => cold.RestoreActorOverrides([saved[0], saved[0]]));
             Require(cold.ActorFace(Key(0x900)).SymmetricGeometry.SequenceEqual(face.SymmetricGeometry), "Rejected save partially committed a face.");
-            var revision = cold.AppearanceRevision; cold.RestoreActorOverrides([]);
+            var revision = cold.AppearanceRevision;
+            cold.RestoreActorOverrides([]);
             Require(cold.AppearanceRevision > revision && cold.ActorAppearanceOverride(Key(0x900)) is null &&
                 cold.ActorFace(Key(0x900)).SymmetricGeometry.SequenceEqual(Floats(50, 20, 8, 10)), "Face removal lost source restoration/invalidation.");
             using var zero = new FalloutReferenceWorld(records, faceControls: controls);
@@ -100,7 +102,8 @@ internal static class FaceGeometryContracts
             Reject(() => world.MatchFaceGeometry(records.RuntimeFormKey(0x14), Key(0x900), 50));
             Reject(() => world.MatchFaceGeometry(Key(0x903), records.RuntimeFormKey(0x14), 50));
             player = player with { FaceGen = player.FaceGen! with { SymmetricGeometry = Floats(50, float.PositiveInfinity) } };
-            var before = world.Get(Key(0x900)).Read(1); var after = world.Get(Key(0x900)).Read(2);
+            var before = world.Get(Key(0x900)).Read(1);
+            var after = world.Get(Key(0x900)).Read(2);
             var stateBefore = JsonSerializer.Serialize(world.CaptureActorOverrides());
             result = scripts.Dispatch(Key(0x900), "GameMode");
             Require(result.Error is not null && world.Get(Key(0x900)).Read(1) == before + 1 && world.Get(Key(0x900)).Read(2) == after &&
@@ -139,8 +142,11 @@ internal static class FaceGeometryContracts
 
     private static byte[] Controls()
     {
-        using var buffer = new MemoryStream(); using var writer = new BinaryWriter(buffer);
-        writer.Write("FRCTL001"u8); writer.Write(1U); writer.Write(2U);
+        using var buffer = new MemoryStream();
+        using var writer = new BinaryWriter(buffer);
+        writer.Write("FRCTL001"u8);
+        writer.Write(1U);
+        writer.Write(2U);
         foreach (var count in new[] { 50, 30, 50, 0 }) writer.Write(count);
         for (var group = 0; group < 4; group++) writer.Write(0);
         for (var population = 0; population < 5; population++)
@@ -161,29 +167,74 @@ internal static class FaceGeometryContracts
         for (var index = 0; index < values.Length; index++) BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(index * 4), values[index]);
         return bytes;
     }
-    private static byte[] Header() { var bytes = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(bytes, 1.34f); return Record("TES4", 0, Field("HEDR", bytes)); }
+    private static byte[] Header()
+    {
+        var bytes = new byte[12];
+        BinaryPrimitives.WriteSingleLittleEndian(bytes, 1.34f);
+        return Record("TES4", 0, Field("HEDR", bytes));
+    }
     private static byte[] Race(uint id) => Record("RACE", id, Field("MNAM", []), Field("FGGS", Floats(50, 1, 3, 5)),
         Field("FGGA", Floats(30, 3)), Field("FGTS", Floats(50, 77)), Field("FNAM", []), Field("FGGS", Floats(50, 100)),
         Field("FGGA", Floats(30, 100)), Field("FGTS", Floats(50, 100)));
     private static byte[] Npc(uint id, uint race, string name, uint flags, byte[] geometry, byte[] asymmetry, uint script = 0)
     {
-        var config = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(config, flags);
+        var config = new byte[24];
+        BinaryPrimitives.WriteUInt32LittleEndian(config, flags);
         return Record("NPC_", id, Field("ACBS", config), Field("RNAM", BitConverter.GetBytes(race)), Field("FULL", Text(name)),
             Field("FGGS", geometry), Field("FGGA", asymmetry), Field("FGTS", Floats(50, 71)), script == 0 ? [] : Field("SCRI", BitConverter.GetBytes(script)));
     }
     private static byte[] Reference(uint id, uint npc) => Record("ACHR", id, Field("NAME", BitConverter.GetBytes(npc)), Field("DATA", new byte[24]));
     private static byte[] Script()
     {
-        var header = new byte[20]; BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), 2); header[16] = 1;
-        byte[] Local(uint index, string name) { var bytes = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(bytes, index); return Join(Field("SLSD", bytes), Field("SCVR", Text(name))); }
+        var header = new byte[20];
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), 2);
+        header[16] = 1;
+        byte[] Local(uint index, string name)
+        {
+            var bytes = new byte[24];
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes, index);
+            return Join(Field("SLSD", bytes), Field("SCVR", Text(name)));
+        }
         return Record("SCPT", 0x500, Field("SCHR", header), Local(1, "before"), Local(2, "after"), Field("SCRO", BitConverter.GetBytes(0x14u)),
             Field("SCTX", Text("begin GameMode\nset before to before + 1\nMatchFaceGeometry player 50.9\nset after to after + 1\nend")));
     }
-    private static byte[] Group(uint cell, byte[] data) { var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0); BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)bytes.Length); BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), cell); BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), 6); data.CopyTo(bytes, 24); return bytes; }
-    private static byte[] Record(string name, uint id, params byte[][] fields) { var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0); BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length); BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24); return bytes; }
-    private static byte[] Field(string name, byte[] data) { var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0); BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), (ushort)data.Length); data.CopyTo(bytes, 6); return bytes; }
+    private static byte[] Group(uint cell, byte[] data)
+    {
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)bytes.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), cell);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), 6);
+        data.CopyTo(bytes, 24);
+        return bytes;
+    }
+    private static byte[] Record(string name, uint id, params byte[][] fields)
+    {
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
+    }
+    private static byte[] Field(string name, byte[] data)
+    {
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), (ushort)data.Length);
+        data.CopyTo(bytes, 6);
+        return bytes;
+    }
     private static byte[] Text(string value) => Encoding.Latin1.GetBytes(value + "\0");
     private static byte[] Join(params byte[][] fields) => fields.SelectMany(field => field).ToArray();
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
-    private static void Reject(Action action) { try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException) { return; } throw new InvalidDataException("Invalid face state was admitted."); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
+    private static void Reject(Action action)
+    {
+        try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException) { return; }
+        throw new InvalidDataException("Invalid face state was admitted.");
+    }
 }

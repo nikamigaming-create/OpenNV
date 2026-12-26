@@ -33,6 +33,9 @@ internal sealed record FalloutDialogueSpeaker(FalloutFormKey Actor, FalloutFormK
     {
         var record = records.GetEffective(actor);
         var traits = record.Signature == "TACT" ? record : FalloutActorTemplateOwner.Resolve(records, record, 1, selection);
+        // A radio station need not have a voice of its own: each of its lines names who speaks it.
+        if (record.Signature == "TACT" && !record.ReadSubrecords().Any(field => field.Signature == "VNAM"))
+            return new(actor, traits.FormKey, actor, "", null, false, selection) { RecordType = "TACT" };
         var voice = records.GetEffective(FalloutDialogueTopic.RequiredForm(traits, record.Signature == "TACT" ? "VNAM" : "VTCK"));
         if (voice.Signature != "VTYP") throw new InvalidDataException($"Actor {actor} voice is not VTYP.");
         var name = FalloutDialogueTopic.Text(voice.ReadSubrecords().Single(field => field.Signature == "EDID").Data.Span);
@@ -50,7 +53,11 @@ internal sealed record FalloutDialogueSpeaker(FalloutFormKey Actor, FalloutFormK
     {
         var record = records.GetEffective(actor);
         if (record.Signature == "NPC_") return true;
-        if (record.Signature == "TACT") { _ = Read(records, actor); return true; }
+        if (record.Signature == "TACT")
+        {
+            _ = Read(records, actor);
+            return true;
+        }
         if (record.Signature != "CREA") return false;
         var owner = FalloutActorTemplateOwner.Resolve(records, record, 128, selection);
         var data = owner.ReadSubrecords().Single(field => field.Signature == "ACBS").Data;
@@ -68,7 +75,6 @@ internal sealed record FalloutDialogueVoiceBinding(FalloutFormKey Actor, Fallout
 internal sealed class FalloutDialogueVoiceIndex
 {
     private readonly Dictionary<string, List<string>> _voices = new(StringComparer.OrdinalIgnoreCase);
-    private readonly HashSet<string> _lips = new(StringComparer.OrdinalIgnoreCase);
 
     internal FalloutDialogueVoiceIndex(IEnumerable<string> paths)
     {
@@ -79,7 +85,7 @@ internal sealed class FalloutDialogueVoiceIndex
             var extension = Path.GetExtension(canonical).ToLowerInvariant();
             if (parts.Length != 5 || !parts[0].Equals("sound", StringComparison.OrdinalIgnoreCase) ||
                 !parts[1].Equals("voice", StringComparison.OrdinalIgnoreCase) ||
-                extension is not (".ogg" or ".wav" or ".mp3" or ".lip")) continue;
+                extension is not (".ogg" or ".wav" or ".mp3")) continue;
             var stem = Path.GetFileNameWithoutExtension(canonical);
             var responseAt = stem.LastIndexOf('_');
             var identityAt = responseAt < 1 ? -1 : stem.LastIndexOf('_', responseAt - 1);
@@ -87,7 +93,6 @@ internal sealed class FalloutDialogueVoiceIndex
                 !uint.TryParse(stem.AsSpan(identityAt + 1, 8), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var id) ||
                 id > 0xffffff || !byte.TryParse(stem.AsSpan(responseAt + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var response)) continue;
             var key = Key(parts[2], parts[3], id, response);
-            if (extension == ".lip") { _lips.Add(key); continue; }
             if (!_voices.TryGetValue(key, out var entries)) _voices.Add(key, entries = []);
             entries.Add(canonical);
         }
@@ -96,18 +101,9 @@ internal sealed class FalloutDialogueVoiceIndex
     internal FalloutDialogueVoiceBinding Resolve(FalloutDialogueSpeaker speaker, FalloutDialogueInfo info, int responseIndex)
         => Find(speaker, info, responseIndex) ?? throw MissingVoice(speaker, info, responseIndex, 0);
 
-    // Only absence of both media lanes admits the native text-duration owner.
-    // An audio-less LIP needs its own duration/setting path, not text timing.
+    // Without a recording the words are read for as long as their text says. Lips without a voice move for nobody.
     internal FalloutDialogueVoiceBinding? ResolveOrUnrecorded(FalloutDialogueSpeaker speaker,
-        FalloutDialogueInfo info, int responseIndex)
-    {
-        var binding = Find(speaker, info, responseIndex);
-        if (binding is not null) return binding;
-        var response = info.Responses[responseIndex];
-        if (_lips.Contains(Key(info.Record.FormKey.OwnerPlugin, speaker.VoiceName, info.Record.FormKey.ObjectId, response.Number)))
-            throw new NotSupportedException($"INFO {info.Record.FormKey}/{response.Number} has LIP without audio; its LIP-duration speech owner is unbound.");
-        return null;
-    }
+        FalloutDialogueInfo info, int responseIndex) => Find(speaker, info, responseIndex);
 
     private FalloutDialogueVoiceBinding? Find(FalloutDialogueSpeaker speaker, FalloutDialogueInfo info, int responseIndex)
     {

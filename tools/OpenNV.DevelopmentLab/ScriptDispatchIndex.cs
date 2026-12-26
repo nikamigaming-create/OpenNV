@@ -72,13 +72,19 @@ internal static class ScriptDispatchIndex
                         {
                             if (equality.Left is IdentifierNameSyntax identifier && identifier.Identifier.ValueText == "operation" &&
                                 equality.Right is LiteralExpressionSyntax literal && literal.IsKind(SyntaxKind.StringLiteralExpression))
-                            { Add(literal.Token.ValueText, conditional, conditional.Condition.ToString(), "if-equality"); found = true; }
+                            {
+                                Add(literal.Token.ValueText, conditional, conditional.Condition.ToString(), "if-equality");
+                                found = true;
+                            }
                         }
                         foreach (var pattern in conditional.Condition.DescendantNodesAndSelf().OfType<IsPatternExpressionSyntax>()
                                      .Where(value => value.Expression is IdentifierNameSyntax id && id.Identifier.ValueText == "operation"))
                             foreach (var literal in pattern.Pattern.DescendantNodesAndSelf().OfType<LiteralExpressionSyntax>()
                                          .Where(value => value.IsKind(SyntaxKind.StringLiteralExpression)))
-                            { Add(literal.Token.ValueText, conditional, conditional.Condition.ToString(), "if-pattern"); found = true; }
+                            {
+                                Add(literal.Token.ValueText, conditional, conditional.Condition.ToString(), "if-pattern");
+                                found = true;
+                            }
                         if (!found && conditional.Condition.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>()
                                 .Any(id => id.Identifier.ValueText == "operation"))
                             dynamic.Add(SiteFor(conditional, conditional.Condition.ToString(), "nonliteral-guard"));

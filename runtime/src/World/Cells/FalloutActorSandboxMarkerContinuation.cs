@@ -19,7 +19,9 @@ internal sealed record FalloutActorSandboxMarkerContinuation(FalloutActorPackage
 
     internal void Validate()
     {
-        Assignment.Validate(); Activity.Validate(); Blink?.Validate();
+        Assignment.Validate();
+        Activity.Validate();
+        Blink?.Validate();
         if (!FalloutActorFurnitureContinuation.ValidKey(Package) || !FalloutActorFurnitureContinuation.ValidKey(Marker) ||
             !FalloutActorFurnitureContinuation.ValidKey(Source) || !FalloutActorFurnitureContinuation.ValidHash(PackageSha256) ||
             !FalloutActorFurnitureContinuation.ValidHash(SourceSha256) || !Enum.IsDefined(Phase) ||
@@ -36,18 +38,43 @@ internal sealed record FalloutActorSandboxMarkerContinuation(FalloutActorPackage
             throw new InvalidDataException("Saved Sandbox marker has invalid source, physical or selection state.");
     }
 
-    internal void Validate(FalloutPluginStack records, FalloutReferenceWorld world, FalloutReferenceInstance actor)
+    internal void Validate(FalloutPluginStack records, FalloutReferenceWorld world, FalloutReferenceInstance actor, bool live = false)
+    {
+        // A restoring native owner has registered its callbacks before its
+        // own event lifecycle is rebound. Only relocation uses a live clock.
+        ValidateParent(records, world, actor, live);
+        if (actor.PackageMotion is not { Sandbox: { Activity: FalloutSandboxActivity.IdleMarker } activity } motion ||
+            motion.Package != Package || activity.Target != Marker)
+            throw new InvalidDataException($"Saved Sandbox marker for {actor.Reference} has no matching approach.");
+    }
+
+    // A previous writer detached the route on MoveTo but could save the
+    // disabled actor with its old approach reservation. A foreign CELL,
+    // no motion and no issued request distinguish this from a live claim.
+    internal bool DetachedOnLoad(FalloutPluginStack records, FalloutReferenceWorld world, FalloutReferenceInstance actor)
+    {
+        var marker = world.Get(Marker);
+        if (Phase != FalloutSandboxMarkerPhase.Approach || actor.Enabled || actor.PackageMotion is not null ||
+            actor.Placement is not { } target || target.Cell == actor.Cell || actor.IdleRequests is not null ||
+            actor.DeletePending || actor.Deleted || actor.Taken || actor.Injury?.Dead == true ||
+            target.Cell == (marker.Placement?.Cell ?? marker.Cell)) return false;
+        ValidateParent(records, world, actor);
+        return true;
+    }
+
+    private void ValidateParent(FalloutPluginStack records, FalloutReferenceWorld world, FalloutReferenceInstance actor, bool live = false)
     {
         Validate();
         var package = records.GetEffective(Package);
         var marker = world.Get(Marker);
         var source = records.GetEffective(Source);
-        if (records.GetEffective(actor.Base).Signature != "NPC_" || package.Signature != "PACK" || source.Signature != "IDLM" ||
+        var kind = records.GetEffective(actor.Base).Signature;
+        if (kind is not ("NPC_" or "CREA") || package.Signature != "PACK" || source.Signature != "IDLM" ||
             !FalloutActorFurnitureContinuation.RecordHash(package).Equals(PackageSha256, StringComparison.OrdinalIgnoreCase) ||
             !FalloutActorFurnitureContinuation.RecordHash(source).Equals(SourceSha256, StringComparison.OrdinalIgnoreCase) || marker.Base != Source ||
-            actor.PackageMotion is not { Sandbox: { Activity: FalloutSandboxActivity.IdleMarker } activity } motion ||
-            motion.Package != Package || activity.Target != Marker || actor.PackageAssignment is not { Done: false } assignment || assignment.Package != Package)
-            throw new InvalidDataException("Saved Sandbox marker disagrees with its source or parent package.");
+            (live ? actor.CurrentAssignment : actor.PackageAssignment) is not { Done: false } assignment || assignment.Package != Package ||
+            !string.Equals(assignment.Sha256, PackageSha256, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException($"Saved Sandbox marker for {actor.Reference} disagrees with its source or parent package.");
         _ = FalloutSandboxPackage.Read(package);
         if (LastPackage is { } previous && !FalloutActorFurnitureContinuation.RecordHash(records.GetEffective(previous))
             .Equals(LastPackageSha256, StringComparison.OrdinalIgnoreCase))
@@ -57,7 +84,17 @@ internal sealed record FalloutActorSandboxMarkerContinuation(FalloutActorPackage
         if (NativePhase == 3 && (actor.SandboxIdleSelection?.SelectedIdle is not { } selectedIdle ||
             records.GetEffective(selectedIdle).Signature != "IDLE"))
             throw new InvalidDataException("Active Sandbox marker has no retained source IDLE selection.");
-        if (Phase == FalloutSandboxMarkerPhase.Playback && actor.IdleRequests is null)
+        if (kind == "CREA")
+        {
+            if (Blink is not null || PendingSelectionAccepted || Phase == FalloutSandboxMarkerPhase.Retiring ||
+                SelectedPackage != Package || RandomState != actor.SoundRandom.State ||
+                Phase == FalloutSandboxMarkerPhase.Playback &&
+                (actor.CreatureScriptIdle is not { Owner: "sandbox-marker" } request ||
+                 actor.SandboxIdleSelection?.SelectedIdle != request.Animation.Idle ||
+                 !FalloutIdleCollection.Read(source).Idles.Contains(request.Animation.Idle)))
+                throw new InvalidDataException("Creature IDLM continuation disagrees with its approach or issued source clip.");
+        }
+        else if (Phase == FalloutSandboxMarkerPhase.Playback && actor.IdleRequests is null)
             throw new InvalidDataException("Sandbox marker playback has no retained source request owner.");
     }
 

@@ -118,6 +118,7 @@ internal sealed partial class FalloutPluginStack : IDisposable
         PerkParameters = new(this);
         QuestObjects = new(this);
         NumericSettings = new(this, ownedSource);
+        Difficulty = new(this);
         _iniSettings = new(() => (installationSettings ?? (ownedSource is { } content
             ? FalloutInstallationSettings.Read(content)
             : throw new NotSupportedException("Numeric INI settings have no bound owned source."))).NumericIni);
@@ -126,12 +127,18 @@ internal sealed partial class FalloutPluginStack : IDisposable
 
     internal IReadOnlyList<FalloutPluginContext> Plugins => _plugins;
     internal RuntimeLiveContentSource? OwnedSource { get; }
+    // TTW mounts both games' records, but its executable and base master
+    // still select the New Vegas rules.
+    internal bool IsStandaloneFallout3 => OwnedSource is { } source
+        ? source.Game == RuntimeLiveContentSource.Fallout3Game
+        : Plugins[0].Plugin.Name.Equals("Fallout3.esm", StringComparison.OrdinalIgnoreCase);
     internal bool IsPluginLoaded(string name) => _loadOrderIndices.ContainsKey(name);
     internal int WinnerRecordCount => _winners.Count;
     internal int EffectiveRecordCount => _effectiveRecordCount;
     internal FalloutPerkParameters PerkParameters { get; }
     internal FalloutQuestObjectFlags QuestObjects { get; }
     internal FalloutNumericGameSettings NumericSettings { get; }
+    internal Gameplay.State.FalloutDifficulty Difficulty { get; }
     private readonly Lazy<FalloutNumericIniSettings> _iniSettings;
     internal FalloutNumericIniSettings IniSettings => _iniSettings.Value;
 
@@ -317,7 +324,7 @@ internal sealed partial class FalloutPluginStack : IDisposable
     }
 
     internal bool TryGetWinner(FalloutFormKey key, out FalloutPluginRecord record) =>
-        _winners.TryGetValue(key, out record!);
+        IsPlaced(key) ? TryPlaced(key, out record) : _winners.TryGetValue(key, out record!);
 
     internal IReadOnlyList<FalloutPluginRecord> EffectiveRecords(string signature)
     {
@@ -413,38 +420,59 @@ internal sealed partial class FalloutPluginStack : IDisposable
 
     internal long CountEmbeddedQuestScripts(CancellationToken cancellation = default)
     {
-        lock (_sourceIndexGate)
+        // This source-only scalar is shared by independently owned menu and
+        // restored script clocks. Reuse never outlives the original files.
+        long? Known()
         {
-            // This source-only scalar is shared by independently owned menu and
-            // restored script clocks. Reuse never outlives the original files.
-            ValidateIndexSources(cancellation);
-            if ((_sharedSource?.EmbeddedQuestScripts ?? _embeddedQuestScripts) is { } cached) return cached;
-            var count = 0L;
-            foreach (var record in EffectiveRecords())
+            lock (_sourceIndexGate)
             {
-                cancellation.ThrowIfCancellationRequested();
-                if (record.Signature != "SCPT")
-                    foreach (var header in record.ReadSubrecords().Where(field => field.Signature == "SCHR"))
-                        if (IsQuestScriptHeader(header.Data.Span)) count = checked(count + 1);
+                ValidateIndexSources(cancellation);
+                return _sharedSource?.EmbeddedQuestScripts ?? _embeddedQuestScripts;
             }
+        }
+        if (Known() is { } cached) return cached;
+        // Nobody else who wants an index waits while the records are looked through.
+        lock (_embeddedQuestScriptTurn)
+        {
+            if (Known() is { } made) return made;
+            var count = EffectiveRecords().Across(record => record.Signature == "SCPT" || !record.MayHold("SCHR") ? 0L :
+                record.ReadSubrecords().LongCount(field => field.Signature == "SCHR" && IsQuestScriptHeader(field.Data.Span)), cancellation).Sum();
             cancellation.ThrowIfCancellationRequested();
-            if (_sharedSource is { } backing) backing.EmbeddedQuestScripts = count;
-            else _embeddedQuestScripts = count;
+            lock (_sourceIndexGate)
+            {
+                ValidateIndexSources(cancellation);
+                if (_sharedSource is { } backing) backing.EmbeddedQuestScripts = count;
+                else _embeddedQuestScripts = count;
+            }
             return count;
         }
     }
+    private readonly object _embeddedQuestScriptTurn = new();
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, System.Collections.Concurrent.ConcurrentDictionary<(Type, FalloutFormKey?), object>> IndexTurns = [];
 
     internal T ReadSourceIndex<T>(Func<FalloutPluginStack, CancellationToken, T> prepare,
         CancellationToken cancellation = default, FalloutFormKey? scope = null) where T : class, IFalloutSourceIndex
     {
+        var key = (typeof(T), scope);
+        object turn;
         lock (_sourceIndexGate)
         {
             ValidateIndexSources(cancellation);
-            var key = (typeof(T), scope);
             if (_sourceIndexes.TryGetValue(key, out var cached)) return (T)cached;
+            turn = IndexTurns.GetOrCreateValue(_sourceIndexes).GetOrAdd(key, _ => new());
+        }
+        // One thread makes an index, the others wait for that one alone: reading a large one never holds up the rest.
+        lock (turn)
+        {
+            lock (_sourceIndexGate) if (_sourceIndexes.TryGetValue(key, out var cached)) return (T)cached;
             var complete = prepare(this, cancellation) ?? throw new InvalidDataException("Source index preparation returned no declarations.");
             cancellation.ThrowIfCancellationRequested();
-            _sourceIndexes.Add(key, complete);
+            lock (_sourceIndexGate)
+            {
+                ValidateIndexSources(cancellation);
+                _sourceIndexes.TryAdd(key, complete);
+            }
             return complete;
         }
     }
@@ -479,25 +507,31 @@ internal sealed partial class FalloutPluginStack : IDisposable
 
     internal bool TryGetEffective(FalloutFormKey key, out FalloutPluginRecord record)
     {
+        if (IsPlaced(key)) return TryPlaced(key, out record);
         if (_winners.TryGetValue(key, out record!) && !record.IsDeleted)
+        {
+            record = AsChanged(key, record);
             return true;
+        }
         record = null!;
         return false;
     }
 
     internal FalloutPluginRecord GetEffective(FalloutFormKey key)
     {
+        if (IsPlaced(key) && TryPlaced(key, out var placed)) return placed;
         if (!_winners.TryGetValue(key, out var winner))
             throw new KeyNotFoundException($"No record exists for {key}.");
         if (winner.IsDeleted)
             throw new KeyNotFoundException($"The winning record for {key} is deleted by {winner.Plugin.Name}.");
-        return winner;
+        return AsChanged(key, winner);
     }
 
     internal uint RuntimeFormId(FalloutFormKey key)
     {
         if (string.IsNullOrWhiteSpace(key.OwnerPlugin) || key.ObjectId > FalloutFormKey.ObjectIdMask)
             throw new FalloutPluginFormatException($"Invalid FormKey object ID: {key}");
+        if (IsPlaced(key)) return 0xff000000 | key.ObjectId;
         if (!_loadOrderIndices.TryGetValue(key.OwnerPlugin, out var index))
             throw new KeyNotFoundException($"FormKey owner is outside the loaded stack: {key.OwnerPlugin}");
         return ((uint)index << FalloutFormKey.ObjectIdBits) | key.ObjectId;
@@ -507,6 +541,7 @@ internal sealed partial class FalloutPluginStack : IDisposable
     {
         var loadOrderIndex = runtimeFormId >> FalloutFormKey.ObjectIdBits;
         var objectId = runtimeFormId & FalloutFormKey.ObjectIdMask;
+        if (HasPlaced(runtimeFormId)) return new(PlacedOwner, objectId);
         if (loadOrderIndex >= _plugins.Count)
             throw new KeyNotFoundException(
                 $"Runtime FormID {runtimeFormId:x8} uses inactive load-order index {loadOrderIndex}.");
@@ -578,4 +613,38 @@ internal sealed partial class FalloutPluginStack : IDisposable
         ? StringComparer.OrdinalIgnoreCase
         : StringComparer.Ordinal;
 
+}
+
+internal static class FalloutPluginRecordsAcross
+{
+    /// <summary>Reads one thing out of each of many records, over all processors, and gives the answers in the records' own order. What a
+    /// record is wrong about is thrown as it would be if they were read one after another.</summary>
+    internal static T[] Across<T>(this IReadOnlyList<FalloutPluginRecord> records, Func<FalloutPluginRecord, T> read, CancellationToken cancellation = default)
+    {
+        var found = new T[records.Count];
+        // A handful is read quicker than the others could be set to work.
+        if (records.Count < 256)
+        {
+            for (var index = 0; index < found.Length; index++)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                found[index] = read(records[index]);
+            }
+            return found;
+        }
+        try
+        {
+            Parallel.ForEach(System.Collections.Concurrent.Partitioner.Create(0, Math.Max(1, records.Count)), new ParallelOptions { CancellationToken = cancellation },
+                range =>
+                {
+                    for (var index = range.Item1; index < Math.Min(range.Item2, records.Count); index++)
+                    {
+                        cancellation.ThrowIfCancellationRequested();
+                        found[index] = read(records[index]);
+                    }
+                });
+        }
+        catch (AggregateException many) { System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(many.Flatten().InnerExceptions[0]); }
+        return found;
+    }
 }

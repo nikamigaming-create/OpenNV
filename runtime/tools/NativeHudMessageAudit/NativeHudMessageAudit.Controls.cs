@@ -59,7 +59,11 @@ public partial class NativeHudMessageAudit
                 "The retained notice advanced through more than its single gameplay presenter.");
             var settings = FalloutInstallationSettings.Read(_source);
             controls = new FalloutInputControls(name => settings.Contains("Controls", name) ? settings.Require("Controls", name) : null,
-                defaults: name => { var value = settings.ControlDefault(name); return new(value.Keyboard, value.Mouse); });
+                defaults: name =>
+                {
+                    var value = settings.ControlDefault(name);
+                    return new(value.Keyboard, value.Mouse);
+                });
             AddChild(new RuntimeNativeInputControls(controls, RuntimeConfiguration.Load().Player.DesktopInput, _ => false));
             _queue.Publish([new(FalloutHudEventKind.Message, movement.Form, 0)]);
             var started = Time.GetTicksMsec();
@@ -79,7 +83,8 @@ public partial class NativeHudMessageAudit
             var firstText = Text();
             Require(_hud.Error is null && !firstText.Contains("sUActn", StringComparison.OrdinalIgnoreCase) && firstText.Contains("[" + Forward() + "]", StringComparison.Ordinal),
                 "Late input binding did not render the actual native mapped key label.");
-            ordinal = _queue.Current!.Ordinal; elapsed = _queue.Elapsed;
+            ordinal = _queue.Current!.Ordinal;
+            elapsed = _queue.Elapsed;
             controls.Set(0, controls.Get(0) == 17 ? 18u : 17u);
             for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_hud.Error is null && Text() != firstText && Text().Contains("[" + Forward() + "]", StringComparison.Ordinal) &&
@@ -90,7 +95,11 @@ public partial class NativeHudMessageAudit
                 "bootstrapRetired=true oneAdvancingOwner=true hiddenRetained=true ordinalAndElapsedRetained=true sourceUnchanged=true glyphParity=unverified");
             GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
     }
 
     private static void Require(bool condition, string error)

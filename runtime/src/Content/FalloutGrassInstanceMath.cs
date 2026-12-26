@@ -4,7 +4,7 @@ namespace OpenNV.Runtime.Content;
 
 // Source-space placement and appearance math.
 // Inputs are owned GRAS fields, qualified LAND samples and authoritative scene state.
-// No retail observation is a gameplay input. No per-cell placement seed is introduced.
+// No retail observation is a gameplay input.
 internal static class FalloutGrassInstanceMath
 {
     internal readonly record struct Appearance(Vector4 Packed, uint PositionSeed);

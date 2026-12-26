@@ -8,7 +8,7 @@ internal sealed class FalloutDialogueTopicCache(FalloutPluginStack records)
     internal FalloutDialogueTopic Read(FalloutFormKey form)
     {
         if (!_topics.TryGetValue(form, out var topic))
-            _topics.Add(form, topic = FalloutDialogueTopic.Read(records, form));
+            _topics.Add(form, topic = FalloutDialogueTopic.ForSelection(records, form));
         return topic;
     }
 }

@@ -10,8 +10,14 @@ public partial class NativeNifInstanceAudit
         var order = new List<int>();
         var first = new NativeEnableAuditLifecycle();
         var second = new NativeEnableAuditLifecycle { Callback = () => order.Add(2) };
-        first.Callback = () => { order.Add(1); first.RemoveChild(second); };
-        root.AddChild(collision); root.AddChild(first); first.AddChild(second);
+        first.Callback = () =>
+        {
+            order.Add(1);
+            first.RemoveChild(second);
+        };
+        root.AddChild(collision);
+        root.AddChild(first);
+        first.AddChild(second);
         AddChild(root);
         try
         {
@@ -24,7 +30,11 @@ public partial class NativeNifInstanceAudit
                 throw new InvalidDataException("Re-enable lost the body's intended collision filters.");
             first.AddChild(second);
             order.Clear();
-            first.Callback = () => { order.Add(1); throw new InvalidOperationException("source retirement failed"); };
+            first.Callback = () =>
+            {
+                order.Add(1);
+                throw new InvalidOperationException("source retirement failed");
+            };
             try
             {
                 GamebryoReferenceEnableRuntime.Apply(root, false);

@@ -168,6 +168,8 @@ internal sealed class Fo2NativeOwnedSource : IFalloutClassicOwnedSource
     }
 
     public string ProfileId { get; }
+    internal string? InstallRoot { get; private init; }
+    public string? InstallFolder => InstallRoot;
     internal IReadOnlyList<Fo2Dat2Archive> Archives => _precedence;
 
     internal static Fo2NativeOwnedSource Load(string profilePath)
@@ -231,19 +233,31 @@ internal sealed class Fo2NativeOwnedSource : IFalloutClassicOwnedSource
         var result = new Fo2NativeOwnedSource(profileId, new[]
         {
             archives["patch000.dat"], archives["critter.dat"], archives["master.dat"],
-        });
+        })
+        { InstallRoot = installRoot };
         var dataRoot = Path.Combine(installRoot, "data");
-        if (Directory.Exists(dataRoot))
-            result._loose = Directory.EnumerateFiles(dataRoot, "*", SearchOption.AllDirectories)
-                .ToDictionary(path => Fo2Dat2Archive.CanonicalPath(Path.GetRelativePath(dataRoot, path)), path => path,
-                    StringComparer.OrdinalIgnoreCase);
+        // The installer puts the music beside the data folder. A file inside that folder still comes first.
+        result._loose = LooseFiles(dataRoot, dataRoot)
+            .Concat(LooseFiles(Path.Combine(installRoot, "sound", "music"), installRoot))
+            .DistinctBy(file => file.Logical, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(file => file.Logical, file => file.Path, StringComparer.OrdinalIgnoreCase);
         return result;
     }
+
+    private static IEnumerable<(string Logical, string Path)> LooseFiles(string folder, string root) =>
+        Directory.Exists(folder)
+            ? Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+                .Select(path => (Fo2Dat2Archive.CanonicalPath(Path.GetRelativePath(root, path)), path))
+            : [];
 
     public byte[] Read(string logicalPath, out int archiveIndex)
     {
         var canonical = Fo2Dat2Archive.CanonicalPath(logicalPath);
-        if (_loose.TryGetValue(canonical, out var loose)) { archiveIndex = -1; return File.ReadAllBytes(loose); }
+        if (_loose.TryGetValue(canonical, out var loose))
+        {
+            archiveIndex = -1;
+            return File.ReadAllBytes(loose);
+        }
         for (var index = 0; index < _precedence.Count; ++index)
             if (_precedence[index].Contains(canonical))
             {

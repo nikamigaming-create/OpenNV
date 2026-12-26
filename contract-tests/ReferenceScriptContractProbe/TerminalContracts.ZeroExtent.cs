@@ -49,7 +49,11 @@ internal static partial class TerminalContracts
             }
             var menu = new FalloutTerminalMenu(records, A(0x90), Admit,
                 (_, _) => throw new InvalidDataException("Empty fixture has no condition."),
-                selection => { ++calls; scripts.ExecuteTerminalResult(selection); });
+                selection =>
+                {
+                    ++calls;
+                    scripts.ExecuteTerminalResult(selection);
+                });
             var generation = menu.Generation;
             var before = JsonSerializer.Serialize(world.Capture());
             var selected = menu.Select(0, generation);
@@ -78,7 +82,11 @@ internal static partial class TerminalContracts
                 cold.Capture().Count > 0 && worldJson == JsonSerializer.Serialize(cold.Capture()),
                 "Cold closed-result restoration replayed commands or changed the consumed receipt.");
             var sibling = new FalloutTerminalMenu(records, A(0x90), Admit, (_, _) => 1,
-                selection => { ++calls; scripts.ExecuteTerminalResult(selection); });
+                selection =>
+                {
+                    ++calls;
+                    scripts.ExecuteTerminalResult(selection);
+                });
             sibling.Select(1, sibling.Generation);
             Require(calls == 2 && effects.Count == 1 && effects[0] is { Kind: FalloutReferenceEffectKind.DefaultActivate } &&
                 effects[0].Source == A(0x90), "Nonempty sibling did not execute with the actual placed caller.");

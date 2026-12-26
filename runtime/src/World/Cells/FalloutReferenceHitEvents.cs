@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Gameplay.State;
 
 namespace OpenNV.Runtime.World.Cells;
 
@@ -12,6 +13,8 @@ internal sealed class FalloutReferenceHitEvents(FalloutPluginStack records)
 {
     private readonly Dictionary<FalloutFormKey, Dictionary<FalloutReferenceHit, long>> _pending = [];
     private long _revision, _epoch;
+    /// <summary>Hears of every blow once it has been marked.</summary>
+    internal Action<FalloutFormKey, FalloutReferenceHit>? Marked { get; init; }
     internal int PendingCount => _pending.Values.Sum(marks => marks.Count);
     internal IReadOnlyList<FalloutFormKey> PendingReferences => _pending.Keys.ToArray();
     internal bool HasPending(FalloutFormKey reference) => _pending.ContainsKey(reference);
@@ -29,6 +32,7 @@ internal sealed class FalloutReferenceHitEvents(FalloutPluginStack records)
         if (!_pending.TryGetValue(reference, out var marks)) _pending.Add(reference, marks = []);
         marks[new(attacker, weapon, kind)] = revision;
         _revision = revision;
+        Marked?.Invoke(reference, new(attacker, weapon, kind));
     }
 
     internal FalloutReferenceHitEventBatch SnapshotPending(FalloutFormKey reference)
@@ -46,9 +50,35 @@ internal sealed class FalloutReferenceHitEvents(FalloutPluginStack records)
             var weapons = marks.Keys.Where(mark => mark.Weapon is not null &&
                 (!activator || mark.Kind == FalloutReferenceHitKind.Projectile))
                 .Select(mark => mark.Weapon!.Value).ToFrozenSet();
-            if (weapons.Count != 0) events.Add(new("OnHitWith", HitWeapons: weapons));
+            if (weapons.Count != 0)
+            {
+                events.Add(new("OnHitWith", HitWeapons: weapons));
+                // Fire from a flamer sets off what waits for that very effect, such as gas.
+                var effects = weapons.SelectMany(Effects).ToFrozenSet();
+                if (effects.Count != 0) events.Add(new("OnMagicEffectHit", MagicEffects: effects));
+            }
         }
         return new(this, _epoch, reference, marks, events.AsReadOnly());
+    }
+
+    private readonly Dictionary<FalloutFormKey, FalloutFormKey[]> _weaponEffects = [];
+    private long _effectsRead;
+    private FalloutFormKey[] Effects(FalloutFormKey weapon)
+    {
+        if (_effectsRead != records.ChangeRevision)
+        {
+            _weaponEffects.Clear();
+            _effectsRead = records.ChangeRevision;
+        }
+        if (_weaponEffects.TryGetValue(weapon, out var known)) return known;
+        FalloutFormKey[] effects = [];
+        try { effects = [.. FalloutWeaponTouchEffects.Read(records, weapon)?.Effects.Select(effect => effect.Form) ?? []]; }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException)
+        {
+            Console.WriteLine($"OPENNV_WEAPON_EFFECT_UNREAD weapon={weapon} reason={error.Message}");
+        }
+        _weaponEffects.Add(weapon, effects);
+        return effects;
     }
 
     internal void Consume(FalloutReferenceHitEventBatch batch)
@@ -60,7 +90,12 @@ internal sealed class FalloutReferenceHitEvents(FalloutPluginStack records)
         if (marks.Count == 0) _pending.Remove(batch.Reference);
     }
 
-    internal void Clear() { var epoch = checked(_epoch + 1); _pending.Clear(); _epoch = epoch; }
+    internal void Clear()
+    {
+        var epoch = checked(_epoch + 1);
+        _pending.Clear();
+        _epoch = epoch;
+    }
 
     internal static void RequireReference(FalloutPluginStack records, FalloutFormKey reference)
     {

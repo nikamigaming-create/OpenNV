@@ -6,6 +6,8 @@ namespace OpenNV.Runtime.Presentation.Ui;
 
 internal partial class NativeOwnedDialogueMenu : Control
 {
+    // The games keep this strength for whatever cannot be used; how far they dim a choice that was used is not written down.
+    private const int UsedAlpha = 128;
     private readonly NativeOwnedMenuTree _tiles;
     private readonly XElement _speaker, _response, _list, _scrollbar, _template;
     private readonly List<(XElement Tile, NativeBitmapMenuButton Button)> _choices = [];
@@ -22,20 +24,31 @@ internal partial class NativeOwnedDialogueMenu : Control
 
     internal NativeOwnedDialogueMenu(Action skip, Action<Exception> failed)
     {
-        Name = "OwnedDialogue"; _failed = failed;
+        Name = "OwnedDialogue";
+        _failed = failed;
         var menu = FalloutMenuXml.Expand(FalloutMenuXml.Read("menus/dialog/dialog_menu.xml")).Elements("menu").Single();
         _tiles = new(menu);
         XElement Named(string name) => menu.DescendantsAndSelf().Single(element => (string?)element.Attribute("name") == name);
-        _speaker = Named("DM_SpeakerNameLabel"); _response = Named("DM_SpeakerText"); _list = Named("DM_TopicList");
+        _speaker = Named("DM_SpeakerNameLabel");
+        _response = Named("DM_SpeakerText");
+        _list = Named("DM_TopicList");
         _scrollbar = _list.Elements().Single(element => (string?)element.Attribute("name") == "lb_scrollbar");
         _template = new(Named("DM_TopicTemplate").Elements().Single());
         menu.Elements("template").Remove();
-        _tiles.Bind(menu, "_DialogVisible", 1); _tiles.Bind(menu, "_ShowSubtitles", 1);
+        _tiles.Bind(menu, "_DialogVisible", 1);
+        _tiles.Bind(menu, "_ShowSubtitles", 1);
         _tiles.Bind(_scrollbar, "_current_value", 0);
         _tiles.Bind(_list, "_scrollbar_vis", 0);
         _skip = new Button { Flat = true, MouseFilter = MouseFilterEnum.Stop, FocusMode = FocusModeEnum.None };
         _skip.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        _skip.Pressed += () => { if (!_submitted) { _submitted = true; skip(); } };
+        _skip.Pressed += () =>
+        {
+            if (!_submitted)
+            {
+                _submitted = true;
+                skip();
+            }
+        };
         AddChild(_skip);
         SetMeta("opennv_ui_source", "menus/dialog/dialog_menu.xml");
     }
@@ -57,6 +70,18 @@ internal partial class NativeOwnedDialogueMenu : Control
         _tiles.Text[_response] = conversation.Response?.Text ?? "";
         _skip.Visible = speaking;
         Visible = true;
+        Layout();
+    }
+
+    internal void ShowReply(string speaker, string words)
+    {
+        _conversationChoices = [];
+        _visibleChoiceCount = _offset = _selectedChoiceIndex = 0;
+        _submitted = false;
+        _tiles.Text[_speaker] = speaker;
+        _tiles.Text[_response] = words;
+        _tiles.Bind(_tiles.Root, "_ShowingText", 1);
+        _skip.Visible = true;
         Layout();
     }
 
@@ -103,7 +128,7 @@ internal partial class NativeOwnedDialogueMenu : Control
             tile.SetAttributeValue("name", $"Topic_{index}");
             _list.Add(tile);
             _tiles.Bind(tile, "listindex", index);
-            _tiles.Bind(tile, "_line_alpha", 255);
+            _tiles.Bind(tile, "_line_alpha", choice.Used ? UsedAlpha : 255);
             var text = tile.Elements("text").Single();
             _tiles.Text[text] = choice.Text;
             var rowHeight = _tiles.Number(text, "height") + _tiles.Number(tile, "_VerticalSpacing");
@@ -137,8 +162,16 @@ internal partial class NativeOwnedDialogueMenu : Control
                 _submitted = true;
                 (_choose ?? throw new InvalidOperationException("Dialogue choice owner is absent."))(choice.Topic);
             };
-            button.MouseEntered += () => { _selectedChoiceIndex = index; Select(tile); };
-            button.FocusEntered += () => { _selectedChoiceIndex = index; Select(tile); };
+            button.MouseEntered += () =>
+            {
+                _selectedChoiceIndex = index;
+                Select(tile);
+            };
+            button.FocusEntered += () =>
+            {
+                _selectedChoiceIndex = index;
+                Select(tile);
+            };
             AddChild(button);
             _choices.Add((tile, button));
             y += rowHeight;
@@ -224,7 +257,12 @@ internal partial class NativeOwnedDialogueMenu : Control
         }
     }
 
-    private void Fail(Exception error) { _faulted = true; _submitted = true; _failed(error); }
+    private void Fail(Exception error)
+    {
+        _faulted = true;
+        _submitted = true;
+        _failed(error);
+    }
     public override void _Draw()
     {
         if (_faulted) return;

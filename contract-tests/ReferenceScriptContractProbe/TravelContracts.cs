@@ -82,10 +82,8 @@ internal static class TravelContracts
             wellTravel.Flags == 0x0c803004 && wellTravel.Running && wellTravel.WeaponDrawn &&
             wellTravel.ContinueCombat && wellTravel.NoCombatAlert,
             "Owned well Travel lost its reference, movement or combat-policy declarations.");
-        wellTravel.RequireCombatContinuation(engaged: false, complete: false);
-        Reject(() => wellTravel.RequireCombatContinuation(engaged: true, complete: false));
         Require(wellHash == Hash(wellPackage.ReadData()), "Owned well Travel audit changed its read-only source.");
-        Console.WriteLine($"OPENNV_OWNED_TRAVEL_COMBAT_POLICY_PASS package={wellPackage.FormKey} sourceSha256={wellHash} ordinaryTravel=true concurrentCombatExplicitlyRefused=true sourceUnchanged=true");
+        Console.WriteLine($"OPENNV_OWNED_TRAVEL_COMBAT_POLICY_PASS package={wellPackage.FormKey} sourceSha256={wellHash} ordinaryTravel=true continuesInCombat=true sourceUnchanged=true");
         var sneakPackage = records.GetEffective(new("FalloutNV.esm", 0x10a217));
         var sneakHash = Hash(sneakPackage.ReadData());
         var sneak = FalloutTravelPackage.Read(sneakPackage, ownsIdleCollection: true);
@@ -156,8 +154,18 @@ internal static class TravelContracts
                 Package(0x40e, 0, 0x0c021204, radius: 0), Package(0x40f, 0, 0x1200, radius: 0),
                 Package(0x410, 0, 0x2004, target: 0x907),
                 Package(0x411, 3, 0),
+                Package(0x416, 3, 0x08001000, radius: 0),
+                Package(0x417, 3, 0x04001000, radius: 0),
+                Package(0x418, 0, 0x0c003004, radius: 150, target: 0x903),
+                Package(0x419, 0, 0x0c003004, radius: 0, target: 0x903),
+                Package(0x414, 0, 0x1000, radius: 250, target: 0x900),
+                Package(0x415, 0, 0x1000, radius: 0, target: 0x900),
                 AccompanyPackage(), AccompanyPackage(0x412, 7, 0x908), AccompanyPackage(0x413, 1, 0x908),
                 GuardPackage(0x404, 0, 0x14001000, 180, 240), GuardPackage(0x405, 3, 0x10001000, 0, 0),
+                GuardPackage(0x41a, 0, 0x1c801000, 0, 500, 4, 0x903),
+                GuardPackage(0x41b, 0, 0x14801000, 0, 1, 4, 0x903),
+                GuardPackage(0x41c, 0, 0x14801000, 0, 500, 8, 0x903),
+                GuardPackage(0x41d, 0, 0x14801000, 0, 500, 4, 0x900),
                 Record("IDLE", 0x500, Field("MODL", Text("actor/event.kf")), Field("DATA", [0x54, 0, 0, 0, 0, 0]))));
             File.WriteAllBytes(Path.Combine(directory, "Patch.esp"), Join(Header("Base.esm"), Package(0x400, 0, 0x1404, radius: 3, legacy: true)));
             CheckNavigationSources(directory);
@@ -165,7 +173,44 @@ internal static class TravelContracts
             using var world = new FalloutReferenceWorld(records);
             CheckDoorAssociations(records);
             FalloutFormKey Key(uint id) => new("Base.esm", id);
-            var actor = Key(0x900); var npcActor = Key(0x901); var marker = Key(0x902); var record = records.GetEffective(Key(0x400));
+            var actor = Key(0x900);
+            var npcActor = Key(0x901);
+            var marker = Key(0x902);
+            var record = records.GetEffective(Key(0x400));
+            var approachDoor = FalloutPackageTravelGoal.Read(records, world, npcActor, records.GetEffective(Key(0x418)));
+            var doorStart = approachDoor.Start(records, world, npcActor);
+            var targetDoor = world.Placement(Key(0x903));
+            Require(approachDoor.Radius == 150 && doorStart.Cell == targetDoor.Cell &&
+                doorStart.Location.SequenceEqual(targetDoor.Position) && doorStart.PortalDoor is null && !doorStart.Complete,
+                "Door radius Travel left the source cell or implicitly activated its target.");
+            Reject(() => approachDoor.Validate(records, world, npcActor, doorStart));
+            var pendingDoor = doorStart with
+            {
+                RoutePending = true,
+                RouteTarget = (float[])targetDoor.Position.Clone(),
+                RouteWaypoints = [],
+                NavigationSha256 = FalloutNavigationSources.Cell(records, targetDoor.Cell).SourceSha256
+            };
+            approachDoor.Validate(records, world, npcActor, pendingDoor);
+            Reject(() => approachDoor.Validate(records, world, npcActor, pendingDoor with { Cell = Key(0x801) }));
+            Require(FalloutPackageTravelGoal.Read(records, world, npcActor, records.GetEffective(Key(0x419))).Start(records, world, npcActor) is
+            { PortalDoor: null, Complete: false } atDoor && atDoor.Cell == targetDoor.Cell,
+                "Travel right up to a door went through it.");
+            Console.WriteLine("OPENNV_TRAVEL_DOOR_RADIUS_PASS sameCell=true portal=false exactContact=true");
+            var movingGoal = FalloutPackageTravelGoal.Read(records, world, npcActor, records.GetEffective(Key(0x414)));
+            var bodyPosition = new float[] { 11, 12, 13 };
+            world.Get(actor).QuerySpatialPlacement = () => new(Key(0x800), bodyPosition, [0, 0, 0]);
+            var initialAnchor = movingGoal.Start(records, world, npcActor);
+            bodyPosition[0] = 27;
+            Require(movingGoal.ActorDestination == actor && movingGoal.Radius == 250 && initialAnchor.ActorAnchor == actor &&
+                initialAnchor.Location.SequenceEqual([11f, 12f, 13f]) &&
+                movingGoal.Start(records, world, npcActor).Location.SequenceEqual([27f, 12f, 13f]),
+                "Actor Travel mistook a live radius for a fixed editor marker or aliased the actor's current location.");
+            Reject(() => movingGoal.Validate(records, world, npcActor, initialAnchor with { ActorAnchor = marker }));
+            Require(FalloutPackageTravelGoal.Read(records, world, npcActor, records.GetEffective(Key(0x415))) is { Radius: 128 } standing && standing.ActorDestination == Key(0x900),
+                "Travel right up to somebody does not end at the distance people talk.");
+            Reject(() => FalloutPackageTravelGoal.Read(records, world, actor, records.GetEffective(Key(0x414))));
+            world.Get(actor).QuerySpatialPlacement = null;
             var guard = FalloutGuardPackage.Read(records.GetEffective(Key(0x404)));
             Require(guard.Reference == marker && guard.Target == marker && guard.Radius == 180 && guard.TargetRadius == 240 &&
                 !guard.WarnAndAttack && guard.ContinueCombat && !guard.Running,
@@ -174,8 +219,22 @@ internal static class TravelContracts
             guard.Validate(records, world, actor, guardStart);
             Require(guardStart.Location.SequenceEqual([10f, 20f, 30f]) && !guardStart.Complete,
                 "Guard did not begin its source marker approach independently of wander radius.");
-            Reject(guard.RequireStationaryBehavior);
-            FalloutGuardPackage.Read(records.GetEffective(Key(0x405))).RequireStationaryBehavior();
+            var post = FalloutGuardPackage.Read(records.GetEffective(Key(0x41a)));
+            var posted = post.Start(records, world, actor);
+            post.Validate(records, world, actor, posted with { Complete = true });
+            Require(post.RemainNearReference && post.WeaponDrawn && post.NoCombatAlert && post.ContinueCombat &&
+                post.Target == Key(0x903) && post.CombatRadius(384, 1.5f) == 384 && guard.CombatRadius(90, 1.5f) == 270,
+                "Stationary Guard did not confine combat by its source radius and game settings.");
+            Require(FalloutGuardPackage.PursuitFraction(3, 0, 4, 0, 5) == .5f &&
+                FalloutGuardPackage.PursuitFraction(3, 0, 0, 8, 5) == .5f &&
+                FalloutGuardPackage.PursuitFraction(5, 0, 0, 1, 5) == 0 &&
+                FalloutGuardPackage.PursuitFraction(6, 0, 1, 0, 5) == 0 &&
+                FalloutGuardPackage.PursuitFraction(6, 0, -1, 0, 5) == 1,
+                "Guard pursuit overshot its boundary or trapped an outside actor.");
+            Reject(() => post.CombatRadius(float.NaN, 1.5f));
+            Reject(() => FalloutGuardPackage.Read(records.GetEffective(Key(0x41b))).Start(records, world, actor));
+            Reject(() => FalloutGuardPackage.Read(records.GetEffective(Key(0x41c))));
+            Require(FalloutGuardPackage.Read(records.GetEffective(Key(0x41d))) is { Target: { } guarded } && guarded == Key(0x900), "Guard of an actor lost its charge.");
             var guardMotion = new FalloutActorPackageMotion(guard.Form, Hash(records.GetEffective(guard.Form).ReadData()),
                 "meshes/actor/mtforward.kf", new string('a', 64), 1.25, false, [1, 2, 3], [0, 0, 0, 1], Guard: guardStart);
             world.Get(actor).PackageMotion = guardMotion;
@@ -195,46 +254,6 @@ internal static class TravelContracts
                 Require(invalidGuard.Capture().Count == 0, "Invalid Guard location partially mutated cold state.");
             }
             world.Get(actor).PackageMotion = null;
-            var combatBoundary = new FalloutFollowCombatBoundary();
-            var peacefulFollower = new FalloutFollowPackage(Key(0x800), actor, 512, 0);
-            var defensiveFollower = peacefulFollower with { Flags = 0x04400000 };
-            var followerState = world.Get(actor);
-            combatBoundary.Require(peacefulFollower, followerState, "unused peaceful decision");
-            Require(combatBoundary.Error is null && followerState.ProcedureCaptureBlocker is null,
-                "Peaceful Follow invented a combat refusal during source admission.");
-            Reject(() => combatBoundary.Require(defensiveFollower, followerState, "visible eligible threat"));
-            var firstCombatRefusal = combatBoundary.Error ?? throw new InvalidOperationException("Reached Follow policy lost its refusal.");
-            Require(followerState.ProcedureCaptureBlocker == firstCombatRefusal,
-                "Reached Follow combat policy did not retain an owned capture refusal.");
-            try
-            {
-                _ = followerState.Capture();
-                throw new InvalidOperationException("Unowned Follow combat was admitted into a save.");
-            }
-            catch (NotSupportedException error) when (error.Message.Contains(firstCombatRefusal, StringComparison.Ordinal)) { }
-            Reject(() => combatBoundary.Require(defensiveFollower, followerState, "later assistance event"));
-            Require(combatBoundary.Error == firstCombatRefusal && combatBoundary.Retire(Key(0x801), followerState) is null &&
-                followerState.ProcedureCaptureBlocker == firstCombatRefusal,
-                "Repeated Follow proposals or a foreign retirement replaced the actual refusal owner.");
-            followerState.ProcedureCaptureBlocker = "independent source procedure refusal";
-            Require(combatBoundary.Retire(defensiveFollower.Form, followerState) == firstCombatRefusal &&
-                combatBoundary.Error is null && followerState.ProcedureCaptureBlocker == "independent source procedure refusal",
-                "Follow retirement cleared another source procedure's refusal.");
-            followerState.ProcedureCaptureBlocker = null;
-            Reject(() => combatBoundary.Require(defensiveFollower, followerState, "actual engagement"));
-            Require(combatBoundary.Retire(defensiveFollower.Form, followerState) is not null &&
-                followerState.ProcedureCaptureBlocker is null,
-                "A replaced Follow left its owned combat capture refusal behind.");
-            combatBoundary.Require(peacefulFollower, followerState, "replacement peaceful decision");
-            var concurrentFollower = peacefulFollower with { Flags = 0x04000000 };
-            combatBoundary.Require(concurrentFollower, followerState, "ordinary eligibility");
-            Require(combatBoundary.Error is null, "Continue During Combat incorrectly blocked ordinary Follow eligibility.");
-            Reject(() => combatBoundary.RequireContinuation(concurrentFollower, followerState, "actual engagement"));
-            Require(combatBoundary.Retire(concurrentFollower.Form, followerState) is not null &&
-                followerState.ProcedureCaptureBlocker is null, "Concurrent Follow refusal did not retire with its source package.");
-            combatBoundary.RequireContinuation(concurrentFollower with { Accompany = true }, followerState, "Accompany engagement");
-            Require(combatBoundary.Error is null, "Accompany inherited Follow's unsupported concurrent-movement flag policy.");
-            Console.WriteLine("OPENNV_FOLLOW_COMBAT_BOUNDARY_CONTRACT_PASS peacefulAdmission=true reachedRefusal=true captureBlocked=true firstFaultRetained=true matchingRetirement=true foreignBlockerPreserved=true");
             var travel = FalloutTravelPackage.Read(record);
             Require(travel.Reference == marker && travel.Radius == 3 && travel.MustReach && travel.OncePerDay && !travel.Running,
                 "Travel lost winning fields, adjusted marker or movement flags.");
@@ -249,21 +268,22 @@ internal static class TravelContracts
                     "Editor Travel did not retain the shared head-tracking selector.");
             }
             Require(FalloutScriptPackage.Read(record).HeadTrackingEnabled, "Ordinary Travel disabled head tracking without its source flag.");
+            var holdPosition = FalloutEditorTravelPackage.Read(records.GetEffective(Key(0x416)));
+            Require(holdPosition.NoCombatAlert && !holdPosition.Running && !holdPosition.WeaponDrawn &&
+                holdPosition.Start(world, actor).Location.SequenceEqual(world.EditorPlacement(actor).Position),
+                "Editor Travel with suppressed search lost its placed destination.");
+            Reject(() => FalloutEditorTravelPackage.Read(records.GetEffective(Key(0x417))));
             var hiddenWeaponTravel = records.GetEffective(Key(0x40a));
             Require(!FalloutScriptPackage.Read(hiddenWeaponTravel).WeaponsVisible &&
                 FalloutScriptPackage.Read(record).WeaponsVisible && FalloutTravelPackage.Read(hiddenWeaponTravel) is { Running: true, OncePerDay: true, MustReach: true },
                 "Weapon visibility selector was rejected, conflated with inventory or lost independent Travel flags.");
-            Reject(() => FalloutTravelPackage.Read(records.GetEffective(Key(0x402))));
+            Require(FalloutTravelPackage.Read(records.GetEffective(Key(0x402))).Flags == 0x140c, "Travel that locks a door as it begins was refused.");
             var combatTravel = FalloutTravelPackage.Read(records.GetEffective(Key(0x40c)));
             Require(combatTravel.ContinueCombat && combatTravel.NoCombatAlert && combatTravel.WeaponDrawn && combatTravel.Running,
                 "Travel conflated independent combat, weapon and movement flags.");
-            combatTravel.RequireCombatContinuation(engaged: false, complete: false);
-            combatTravel.RequireCombatContinuation(engaged: true, complete: true);
-            travel.RequireCombatContinuation(engaged: true, complete: false);
-            Reject(() => combatTravel.RequireCombatContinuation(engaged: true, complete: false));
             var currentLocation = FalloutTravelPackage.Read(records.GetEffective(Key(0x403)));
             Require(currentLocation.LocationType == 2, "Current-location Travel lost its source selector.");
-            Reject(() => currentLocation.Start(records, world, npcActor));
+            Require(currentLocation.Start(records, world, npcActor).Location.SequenceEqual(world.Placement(npcActor).Position), "Somebody not seen setting out does not set out from where they are.");
             Reject(() => FalloutTravelPackage.Read(records.GetEffective(Key(0x406))));
             var idleTravel = FalloutTravelPackage.Read(records.GetEffective(Key(0x406)), ownsIdleCollection: true);
             Require(idleTravel.Reference == marker && idleTravel.MustReach,
@@ -381,7 +401,8 @@ internal static class TravelContracts
             world.MarkPackageStart(actor, record, clock);
             Require(world.PackageEligible(actor, record, clock, record.FormKey, false), "Once-per-day interrupted its current unfinished run.");
             Require(!world.PackageEligible(actor, record, clock, record.FormKey, true), "Once-per-day restarted after completion.");
-            globals.Set(Key(0x39), 5.1f); globals.Set(Key(0x38), 2);
+            globals.Set(Key(0x39), 5.1f);
+            globals.Set(Key(0x38), 2);
             Require(!world.PackageEligible(actor, record, clock, null, false), "Midnight restarted a once-per-day package early.");
             globals.Set(Key(0x39), 5.95f);
             Require(world.PackageEligible(actor, record, clock, null, false), "A full source day failed to release package selection.");
@@ -398,7 +419,8 @@ internal static class TravelContracts
             world.Get(actor).PackageIdle = new(record.FormKey, Hash(record.ReadData()), "POEA", idle.FormKey, Hash(idle.ReadData()),
                 "meshes/actor/event.kf", new string('b', 64), idleClock.Capture());
             var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
-            using var cold = new FalloutReferenceWorld(records); cold.Restore(saved);
+            using var cold = new FalloutReferenceWorld(records);
+            cold.Restore(saved);
             var retained = cold.Get(actor);
             Require(retained.PackageMotion!.Travel!.Complete && retained.PackageStarts.Count == 1 && retained.PackageIdle!.Clock.SourceSeconds == .5,
                 "Cold Travel lost arrival, start time or the event idle phase.");
@@ -430,8 +452,10 @@ internal static class TravelContracts
         }
         finally
         {
-            File.Delete(Path.Combine(directory, "Base.esm")); File.Delete(Path.Combine(directory, "Patch.esp"));
-            File.Delete(Path.Combine(directory, "Malformed.esm")); File.Delete(Path.Combine(directory, "Worlds.esm"));
+            File.Delete(Path.Combine(directory, "Base.esm"));
+            File.Delete(Path.Combine(directory, "Patch.esp"));
+            File.Delete(Path.Combine(directory, "Malformed.esm"));
+            File.Delete(Path.Combine(directory, "Worlds.esm"));
             Directory.Delete(directory);
         }
     }
@@ -477,7 +501,7 @@ internal static class TravelContracts
             "Travel admitted a completion while its ContinueIfPCNear condition held.");
         using var world = new FalloutReferenceWorld(records);
         var actor = Key(0x901);
-        Reject(() => nearOnly.Validate(records, world, Key(0x900), nearOnly.Start(records, world, Key(0x900))));
+        nearOnly.Validate(records, world, Key(0x900), nearOnly.Start(records, world, Key(0x900)));
         Require(world.InSameCell(actor, records.RuntimeFormKey(0x14), new(Key(0x800), [100000, 100000, 0], [0, 0, 0]), .01524f) &&
             !world.InSameCell(actor, records.RuntimeFormKey(0x14), new(Key(0x801), [0, 0, 0], [0, 0, 0]), .01524f),
             "ContinueIfPCNear substituted distance for actual cell membership.");
@@ -527,7 +551,9 @@ internal static class TravelContracts
         FalloutFormKey Key(uint id) => new("Base.esm", id);
         using var world = new FalloutReferenceWorld(records);
         world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x800)));
-        var actor = Key(actorId); var door = Key(0x903); var package = records.GetEffective(Key(packageId));
+        var actor = Key(actorId);
+        var door = Key(0x903);
+        var package = records.GetEffective(Key(packageId));
         Require(!world.CanNpcOpenDoor(door, actor), "Creature opened a locked door without ownership.");
         world.UnlockReference(door);
         Require(world.CanNpcOpenDoor(door, actor) && !world.CanNpcOpenDoor(door, Key(0x906)),
@@ -579,7 +605,9 @@ internal static class TravelContracts
         FalloutFormKey Key(uint id) => new("Base.esm", id);
         using var world = new FalloutReferenceWorld(records);
         world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x800)));
-        var actor = Key(0x900); var door = Key(0x903); var marker = Key(0x902);
+        var actor = Key(0x900);
+        var door = Key(0x903);
+        var marker = Key(0x902);
         world.UnlockReference(door);
         world.SetPlacement(marker, new(Key(0x801), [70, 80, 90], [0, 0, 0]));
         var source = FalloutTravelPackage.Read(package);
@@ -622,9 +650,11 @@ internal static class TravelContracts
 
     private static byte[] AccompanyPackage(uint id = 0x40d, byte procedure = 7, uint targetId = 0x901)
     {
-        var data = new byte[12]; data[4] = procedure;
+        var data = new byte[12];
+        data[4] = procedure;
         BinaryPrimitives.WriteUInt32LittleEndian(data, procedure == 7 ? 0x04501000u : 0u);
-        var target = new byte[16]; BinaryPrimitives.WriteUInt32LittleEndian(target.AsSpan(4), targetId);
+        var target = new byte[16];
+        BinaryPrimitives.WriteUInt32LittleEndian(target.AsSpan(4), targetId);
         BinaryPrimitives.WriteInt32LittleEndian(target.AsSpan(8), 128);
         return Record("PACK", id, Field("EDID", Text("AccompanyPortalFixture")), Field("PKDT", data), Field("PTDT", target));
     }
@@ -633,9 +663,11 @@ internal static class TravelContracts
     {
         FalloutFormKey Key(uint id) => new("Base.esm", id);
         using var world = new FalloutReferenceWorld(records);
-        var actor = Key(0x901); var marker = Key(0x902); var door = Key(0x903);
+        var actor = Key(0x901);
+        var marker = Key(0x902);
+        var door = Key(0x903);
         world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x800)));
-        Reject(() => world.CurrentPackage(actor));
+        Require(world.CurrentPackage(actor) is null, "Somebody never given a routine was said to be in one.");
         Reject(() => world.TravelPortal(actor, Key(0x801)));
         world.UnlockReference(door);
         world.SetPlacement(marker, new(Key(0x801), [70, 80, 90], [0, 0, 0]));
@@ -680,14 +712,14 @@ internal static class TravelContracts
         state.QueryCurrentPackage = null;
         var handoffAssignment = state.PackageAssignment!;
         state.PackageAssignment = handoffAssignment with { Done = true };
-        Reject(() => world.CurrentPackage(actor));
+        Require(world.CurrentPackage(actor) is null, "Somebody whose routine has ended was said to be in it still.");
         state.PackageAssignment = handoffAssignment with { Sha256 = new string('0', 64) };
         Reject(() => world.CurrentPackage(actor));
         state.PackageAssignment = handoffAssignment;
         state.PackageMotion = template with { Travel = receipt with { PortalArrival = new(door, door) } };
         Reject(() => world.CurrentPackage(actor));
         state.PackageMotion = template with { Travel = progress };
-        Reject(() => world.CurrentPackage(actor));
+        Require(world.CurrentPackage(actor) == package.FormKey, "Somebody without a live owner was not said to be in the routine last given.");
         state.PackageMotion = template with { Travel = receipt };
         var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
         using (var cold = new FalloutReferenceWorld(records))
@@ -716,7 +748,8 @@ internal static class TravelContracts
         FalloutFormKey Key(uint id) => new("Base.esm", id);
         using var world = new FalloutReferenceWorld(records);
         world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x800)));
-        var actor = Key(0x908); var door = Key(0x903);
+        var actor = Key(0x908);
+        var door = Key(0x903);
         var package = records.GetEffective(Key(0x411));
         var source = FalloutTravelPackage.Read(package, ownsIdleCollection: true);
         Require(source.LocationType == 3, "Editor portal fixture lost its source location type.");
@@ -724,9 +757,12 @@ internal static class TravelContracts
         world.UnlockReference(door);
         var progress = source.Start(records, world, actor) with
         {
-            RouteCell = Key(0x800), PortalDoor = door,
+            RouteCell = Key(0x800),
+            PortalDoor = door,
             NavigationSha256 = world.TravelNavigation(Key(0x800)).SourceSha256,
-            RouteTarget = [4, 5, 6], RouteWaypoints = [[4, 5, 6]], RouteCursor = 0
+            RouteTarget = [4, 5, 6],
+            RouteWaypoints = [[4, 5, 6]],
+            RouteCursor = 0
         };
         Require(progress.Cell == Key(0x801) && world.TravelPortal(actor, progress.Cell) == door,
             "Editor location did not retain its authored region and directed portal.");
@@ -827,7 +863,7 @@ internal static class TravelContracts
             { PackageStartLocation = new(Key(0x800), [float.NaN, 0, 0]) } : value).ToArray()));
             Require(invalid.InstanceCount == 0, "Invalid actor package-start location partially restored the world.");
         }
-        Reject(() => source.Start(records, world, Key(0x900), [1, 2, 3]));
+        Require(source.Start(records, world, Key(0x900), [1, 2, 3]) is { Complete: false }, "A creature may not set out from where it stands.");
         Reject(() => source.Validate(records, world, actor, progress with { NavigationSha256 = new string('0', 64) }));
         var invalidRoute = saved.Select(value => value.Reference == actor ? value with
         {
@@ -842,7 +878,11 @@ internal static class TravelContracts
         using (var cancellation = new CancellationTokenSource())
         {
             cancellation.Cancel();
-            try { FalloutNavigationSources.PrepareSavedTravel(records, [], cancellation.Token); throw new InvalidDataException("Empty cancelled navigation preparation completed."); }
+            try
+            {
+                FalloutNavigationSources.PrepareSavedTravel(records, [], cancellation.Token);
+                throw new InvalidDataException("Empty cancelled navigation preparation completed.");
+            }
             catch (OperationCanceledException) { }
         }
         Console.WriteLine("OPENNV_CURRENT_LOCATION_TRAVEL_CONTRACT_PASS startPoseLatched=true weaponDrawn=true coldAnchorPreserved=true completedLifecyclePreserved=true unsupportedCreatureRefused=true");
@@ -860,12 +900,6 @@ internal static class TravelContracts
             graph.DoorAssociationErrors[0].Contains("Base.esm:000904", StringComparison.OrdinalIgnoreCase),
             "Auxiliary door divergence discarded valid geometry or lost exact source identities.");
         graph.RequireDoorAssociations(Key(0x903));
-        var floor = graph.FindNearestPoint(new Godot.Vector3(20, 20, 0));
-        Require(graph.ContainsDoorFloor(Key(0x903), floor, .001f) &&
-            !graph.ContainsDoorFloor(Key(0x999), floor, .001f) &&
-            !graph.ContainsDoorFloor(Key(0x903), floor + Godot.Vector3.Up * 1000, .001f),
-            "Door floor admission lost actual association identity or admitted unrelated geometry.");
-        Reject(() => graph.ContainsDoorFloor(Key(0x904), floor, .001f));
         Reject(() => graph.RequireDoorAssociations(Key(0x904)));
         var route = graph.FindPath(new Godot.Vector3(10, 10, 0), new Godot.Vector3(20, 20, 0));
         Require(route.Count == 1 && route[0].DistanceTo(new Godot.Vector3(20, 20, 0)) < .001f,
@@ -899,7 +933,11 @@ internal static class TravelContracts
             using (var cancelled = new CancellationTokenSource())
             {
                 cancelled.Cancel();
-                try { records.TryReadSourceIndex<FalloutNavigationSourceIndex>(out _, cancelled.Token, Key(0x800)); throw new InvalidDataException("Cancelled source lookup returned a graph."); }
+                try
+                {
+                    records.TryReadSourceIndex<FalloutNavigationSourceIndex>(out _, cancelled.Token, Key(0x800));
+                    throw new InvalidDataException("Cancelled source lookup returned a graph.");
+                }
                 catch (OperationCanceledException) { }
             }
             Require(ReferenceEquals(first.TravelNavigation(Key(0x800)), prepared) &&
@@ -914,15 +952,23 @@ internal static class TravelContracts
                 shared.DoorAssociationErrors.SequenceEqual(direct.DoorAssociationErrors),
                 "Source graph reuse lost canonical bytes or retained door divergence.");
             first.Dispose();
-            try { first.TravelNavigation(Key(0x800)); throw new InvalidDataException("Disposed world retained a route query owner."); }
+            try
+            {
+                first.TravelNavigation(Key(0x800));
+                throw new InvalidDataException("Disposed world retained a route query owner.");
+            }
             catch (ObjectDisposedException) { }
         }
         byte[] Group(uint label, params byte[][] children)
         {
-            var body = Join(children); var group = new byte[24 + body.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+            var body = Join(children);
+            var group = new byte[24 + body.Length];
+            Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
             BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length);
-            BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), label); BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 1);
-            body.CopyTo(group, 24); return group;
+            BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), label);
+            BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 1);
+            body.CopyTo(group, 24);
+            return group;
         }
         File.WriteAllBytes(Path.Combine(directory, "Worlds.esm"), Join(Header(), Record("WRLD", 0x100),
             Group(0x100, Record("CELL", 0x810, Field("DATA", [2]), Field("XCLC", new byte[8])),
@@ -933,7 +979,8 @@ internal static class TravelContracts
             NavigationMesh(0x610, 0x810), NavigationMesh(0x611, 0x811)));
         using (var records = FalloutPluginStack.Load(directory, ["Worlds.esm"]))
         {
-            var a = new FalloutFormKey("Worlds.esm", 0x810); var b = new FalloutFormKey("Worlds.esm", 0x811);
+            var a = new FalloutFormKey("Worlds.esm", 0x810);
+            var b = new FalloutFormKey("Worlds.esm", 0x811);
             using var world = new FalloutReferenceWorld(records);
             Require(world.SameTravelRegion(a, b) && world.SameTravelRegion(a, a) &&
                 world.SameTravelRegion(a, new("WORLDS.ESM", 0x811)) &&
@@ -966,10 +1013,13 @@ internal static class TravelContracts
                 Field("XLOC", new byte[20]),
                 Field("DATA", new float[] { 20, 30, 40, 0, 0, 0 }.SelectMany(BitConverter.GetBytes).ToArray()),
                 Field("XTEL", Join(BitConverter.GetBytes(0x904u), new float[] { 40, 50, 60, 0, 0, 0 }.SelectMany(BitConverter.GetBytes).ToArray(), new byte[4]))));
-        var group = new byte[24 + body.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+        var group = new byte[24 + body.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x800); BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
-        body.CopyTo(group, 24); return group;
+        BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x800);
+        BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
+        body.CopyTo(group, 24);
+        return group;
     }
     private static byte[] PortalDestination()
     {
@@ -977,10 +1027,13 @@ internal static class TravelContracts
             Field("DATA", new float[] { 1, 2, 3, 0, 0, 0 }.SelectMany(BitConverter.GetBytes).ToArray())),
             Record("ACHR", 0x908, Field("NAME", BitConverter.GetBytes(0x702u)),
             Field("DATA", new float[] { 8, 9, 10, 0, 0, 0 }.SelectMany(BitConverter.GetBytes).ToArray())));
-        var group = new byte[24 + body.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+        var group = new byte[24 + body.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x801); BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
-        body.CopyTo(group, 24); return group;
+        BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x801);
+        BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
+        body.CopyTo(group, 24);
+        return group;
     }
     private static byte[] NavigationMesh(uint id, uint cell, (uint Door, ushort Triangle, ushort Unused)[]? doors = null)
     {
@@ -1012,9 +1065,12 @@ internal static class TravelContracts
     }
     private static byte[] Package(uint id, int locationType, uint flags, int radius = 1, ushort behavior = 0, bool idle = false, bool legacy = false, uint target = 0x902)
     {
-        var data = new byte[legacy ? 8 : 12]; BinaryPrimitives.WriteUInt32LittleEndian(data, flags); data[4] = 6;
+        var data = new byte[legacy ? 8 : 12];
+        BinaryPrimitives.WriteUInt32LittleEndian(data, flags);
+        data[4] = 6;
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(6), behavior);
-        var location = new byte[12]; BinaryPrimitives.WriteInt32LittleEndian(location, locationType);
+        var location = new byte[12];
+        BinaryPrimitives.WriteInt32LittleEndian(location, locationType);
         BinaryPrimitives.WriteUInt32LittleEndian(location.AsSpan(4), locationType == 0 ? target : 0);
         BinaryPrimitives.WriteInt32LittleEndian(location.AsSpan(8), radius);
         return Record("PACK", id, Field("EDID", Text("Travel" + id)), Field("PKDT", data), Field("PLDT", location),
@@ -1022,30 +1078,46 @@ internal static class TravelContracts
             idle ? Join(Field("IDLC", [1]), Field("IDLA", BitConverter.GetBytes(0x500u))) : [],
             Field("POEA", []), Field("INAM", BitConverter.GetBytes(0x500u)));
     }
-    private static byte[] GuardPackage(uint id, int locationType, uint flags, int radius, int targetRadius)
+    private static byte[] GuardPackage(uint id, int locationType, uint flags, int radius, int targetRadius,
+        ushort specific = 0, uint targetReference = 0x902)
     {
-        var data = new byte[12]; BinaryPrimitives.WriteUInt32LittleEndian(data, flags); data[4] = 14;
-        var location = new byte[12]; BinaryPrimitives.WriteInt32LittleEndian(location, locationType);
+        var data = new byte[12];
+        BinaryPrimitives.WriteUInt32LittleEndian(data, flags);
+        data[4] = 14;
+        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(8), specific);
+        var location = new byte[12];
+        BinaryPrimitives.WriteInt32LittleEndian(location, locationType);
         BinaryPrimitives.WriteUInt32LittleEndian(location.AsSpan(4), locationType == 0 ? 0x902u : 0);
         BinaryPrimitives.WriteInt32LittleEndian(location.AsSpan(8), radius);
-        var target = new byte[16]; BinaryPrimitives.WriteUInt32LittleEndian(target.AsSpan(4), 0x902u);
+        var target = new byte[16];
+        BinaryPrimitives.WriteUInt32LittleEndian(target.AsSpan(4), targetReference);
         BinaryPrimitives.WriteInt32LittleEndian(target.AsSpan(8), targetRadius);
         return Record("PACK", id, Field("EDID", Text("Guard" + id)), Field("PKDT", data), Field("PLDT", location), Field("PTDT", target));
     }
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
     private static byte[] Field(string name, byte[] data)
     {
-        var result = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(result, 6); return result;
+        var result = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(result, 6);
+        return result;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var body = Join(fields); var result = new byte[24 + body.Length]; Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)body.Length); BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id);
-        body.CopyTo(result, 24); return result;
+        var body = Join(fields);
+        var result = new byte[24 + body.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)body.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id);
+        body.CopyTo(result, 24);
+        return result;
     }
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }

@@ -2,6 +2,7 @@ using System.Text.Json;
 using Godot;
 using OpenNV.Runtime;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Presentation.Rendering;
 using OpenNV.Runtime.World.Actors;
 using OpenNV.Runtime.World.Cells;
 
@@ -11,27 +12,16 @@ internal static partial class NativeNavigationContracts
     {
         var marker = new Vector3(0, 3, 0);
         var floor = new Vector3(.05f, 0, .05f);
-        if (RuntimeNativeActorCombat.ProjectPackageDestination(marker, [floor], .3f) != floor)
+        if (RuntimeNativeActorCombat.ProjectPackageDestination(marker, [floor]) != floor)
             throw new InvalidOperationException("Elevated package marker rejected its nearby source floor.");
-        foreach (var route in new Vector3[][] { [], [new(3, 0, 0)], [new(0, 6, 0)] })
-        {
-            try { RuntimeNativeActorCombat.ProjectPackageDestination(marker, route, .3f); }
-            catch (NotSupportedException) { continue; }
-            throw new InvalidOperationException("Package projection admitted an absent, distant or overhead floor.");
-        }
-        var portalFloor = floor + Vector3.Right * 10;
-        var visits = 0;
-        bool AuthoredDoorFloor(Vector3 point) { visits++; return point == portalFloor; }
-        if (RuntimeNativeActorCombat.ProjectPackageDestination(marker, [portalFloor], .3f, AuthoredDoorFloor) != portalFloor || visits != 1)
-            throw new InvalidOperationException("An authored portal floor retained the generic marker-radius restriction.");
-        try
-        {
-            RuntimeNativeActorCombat.ProjectPackageDestination(marker, [], .3f, AuthoredDoorFloor);
-            throw new InvalidOperationException("A portal association invented an absent floor.");
-        }
-        catch (NotSupportedException) { }
-        if (visits != 1) throw new InvalidOperationException("Absent floor invoked portal membership without an actual endpoint.");
-        Console.WriteLine("OPENNV_PACKAGE_MARKER_FLOOR_PASS elevated=true lateralAndOverheadRefused=true missingRefused=true");
+        // Where the floor ends short of the spot, one stops at its edge. No floor at all is refused.
+        if (RuntimeNativeActorCombat.ProjectPackageDestination(marker, [new(3, 0, 0)]) != new Vector3(3, 0, 0))
+            throw new InvalidOperationException("Package projection did not stop at the edge of the floor.");
+        var absent = false;
+        try { RuntimeNativeActorCombat.ProjectPackageDestination(marker, []); }
+        catch (NotSupportedException) { absent = true; }
+        if (!absent) throw new InvalidOperationException("Package projection admitted an absent floor.");
+        Console.WriteLine("OPENNV_PACKAGE_MARKER_FLOOR_PASS elevated=true edgeStops=true missingRefused=true");
     }
 
     private static void CheckReferenceApproachRegionFallback()
@@ -44,7 +34,9 @@ internal static partial class NativeNavigationContracts
                            {"vertexIndices":[1,3,2],"adjacentTriangles":[-1,-1,0],"flags":0}],"externalConnections":[]}]}
             """);
         var graph = CellNavigationGraph.Load(data.RootElement, new HashSet<string> { "cell" });
-        var start = new Vector3(0, 0, 3); var endpoint = new Vector3(5, 0, 0); var reference = new Vector3(7, 0, 0);
+        var start = new Vector3(0, 0, 3);
+        var endpoint = new Vector3(5, 0, 0);
+        var reference = new Vector3(7, 0, 0);
         var route = RuntimeCoordinator.FindNativeBotSourceRegion(graph, start, endpoint, reference, 2, 4);
         if (!route.ReferenceRegion || route.Path[^1].DistanceTo(endpoint) <= 2 ||
             !graph.ArrivalRegion(start, reference, route.Path[^1], 4, .01f, .6f)(route.Path[^1]))
@@ -128,7 +120,8 @@ internal static partial class NativeNavigationContracts
         try { _ = detourGraph.FindPath(new(0, 6, 0), new(0, -6, 0), _ => false); }
         catch (InvalidOperationException) { sealedRoute = true; }
         if (!sealedRoute) throw new InvalidOperationException("A* fabricated a route through rejected source portals.");
-        var internalStart = new Vector3(0, 6, 0); var internalEnd = new Vector3(0, -6, 0);
+        var internalStart = new Vector3(0, 6, 0);
+        var internalEnd = new Vector3(0, -6, 0);
         var isolated = new Vector3(31, 31, 0);
         Parallel.For(0, 64, _ =>
         {
@@ -206,7 +199,8 @@ internal static partial class NativeNavigationContracts
         var directedPath = directedGraph.FindPath(new(1, 1, 0), new(9, 9, 0));
         if (directedPath.Count != 2 || directedPath[0] != new Vector3(5, 5, 0))
             throw new InvalidOperationException("A directed external link lost its authored source edge.");
-        var adjacentStart = new Vector3(1, 1, 0); var adjacentEnd = new Vector3(9, 9, 0);
+        var adjacentStart = new Vector3(1, 1, 0);
+        var adjacentEnd = new Vector3(9, 9, 0);
         for (var index = 0; index < 128; index++)
             if (directedGraph.FindReachablePoint(adjacentStart, adjacentEnd) != adjacentEnd)
                 throw new InvalidOperationException("Direct source-neighbor query lost its authored external edge.");
@@ -261,6 +255,15 @@ internal static partial class NativeNavigationContracts
             FalloutExteriorStreamTarget.Predict(-1, -1, 0, 0, units) != (-1, -1) ||
             FalloutExteriorStreamTarget.Predict(-1, -1, -1000, 1000, units) != (-2, 0))
             throw new InvalidOperationException("Exterior demand lost early loading, negative-grid ownership or bounded lookahead.");
+        var pace = new LoadingPace();
+        for (var picture = 0; picture < 100; picture++) pace.Picture(20);
+        var steady = pace.Share;
+        pace.Picture(100);
+        pace.Picture(100);
+        var stalled = pace.Share;
+        for (var picture = 0; picture < 16; picture++) pace.Picture(20);
+        if (steady != 1 || stalled != .25 || pace.Share != 1)
+            throw new InvalidOperationException("Loading did not back off from late pictures and come back afterwards.");
         Console.WriteLine("OPENNV_WORLD_NAVIGATION_CONTRACT_PASS sourceEdgeFlags=true distantProjection=true boundedPrefetch=true");
     }
 
@@ -294,7 +297,8 @@ internal static partial class NativeNavigationContracts
             throw new InvalidOperationException("Door-state admission treated a settled open frame as a closed leaf.");
         var contact = new NativeNavigationContact(31, 2, Vector3.One, Vector3.Left, Vector3.Zero, Vector3.Right);
         var probe = new NativeNavigationProbe(contact, _ => source);
-        probe.Reject("step-headroom", Vector3.Zero, Vector3.Right, contact); probe.RejectGuide();
+        probe.Reject("step-headroom", Vector3.Zero, Vector3.Right, contact);
+        probe.RejectGuide();
         probe.Reject("root-floor-missing", Vector3.Back, Vector3.Forward, null);
         if (probe.GuideRejection?.Contact?.Reference != source || probe.GuideRejection.Contact.Shape != 2 ||
             probe.LastRejection?.Reason != "root-floor-missing" || probe.LastRejection.Contact is not null ||
@@ -302,12 +306,14 @@ internal static partial class NativeNavigationContracts
             throw new InvalidOperationException("A subsequent floor-only rejection erased the exact source-guided contact.");
         var downwardContact = contact with { From = Vector3.Up, Desired = Vector3.Down, Travel = Vector3.Down * .2f };
         probe.ObserveDownward(new(Vector3.Up, Vector3.Down, Vector3.Down * .2f, true, [downwardContact]));
-        probe.Reject("landing-slope", Vector3.Zero, Vector3.Right, downwardContact); probe.RejectGuide();
+        probe.Reject("landing-slope", Vector3.Zero, Vector3.Right, downwardContact);
+        probe.RejectGuide();
         var rootFloor = contact with { Point = Vector3.Zero, Normal = Vector3.Up, From = Vector3.Up, Desired = Vector3.Down };
         probe.BeginEdge();
         probe.ObserveDownward(new(Vector3.Up, Vector3.Down, Vector3.Down * .2f, true, [downwardContact]));
         probe.ObserveReconciledLanding(rootFloor);
-        probe.BeginEdge(); probe.Reject("destination-not-resident", Vector3.Back, Vector3.Forward, null);
+        probe.BeginEdge();
+        probe.Reject("destination-not-resident", Vector3.Back, Vector3.Forward, null);
         if (probe.LastDownwardSweep is not null || probe.GuideDownwardSweep is not { Contacts.Count: 1 } sweep ||
             sweep.Contacts[0].Reference != source || sweep.Travel != Vector3.Down * .2f ||
             sweep.Contacts[0].Travel != sweep.Travel || probe.GuideRejection?.Contact?.Travel != sweep.Travel ||

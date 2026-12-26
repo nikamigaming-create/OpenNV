@@ -21,7 +21,7 @@ internal sealed partial class RuntimeLiveContentSource : IDisposable
         new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, string> _archiveResources =
         new(StringComparer.OrdinalIgnoreCase);
-    private readonly SourcePayloadCache _payloads = new(512L * 1024 * 1024);
+    private readonly SourcePayloadCache _payloads = new((Environment.GetEnvironmentVariable("OPENNV_BLIND") == "1" ? 64L : 512L) * 1024 * 1024); // a check that plays without a screen keeps little
     private readonly object _retirementGate = new();
     private readonly List<Action> _retirement = [];
     private bool _retired;
@@ -152,7 +152,11 @@ internal sealed partial class RuntimeLiveContentSource : IDisposable
         if (!ReferenceEquals(previous, selected))
         {
             try { previous?.Dispose(); }
-            catch { selected.Dispose(); throw; }
+            catch
+            {
+                selected.Dispose();
+                throw;
+            }
         }
         Current = selected;
     }
@@ -291,12 +295,18 @@ internal sealed partial class RuntimeLiveContentSource : IDisposable
         return false;
     }
 
+    private string[]? _archivedNames;
+
     internal IReadOnlyList<string> ResourcePathsUnder(string logicalDirectory)
     {
         var prefix = FalloutBsaArchive.CanonicalPath(logicalDirectory).TrimEnd('\\') + "\\";
         ArchiveWarmup.GetAwaiter().GetResult();
-        var paths = _archiveWinners.Keys.Where(path => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Everything is archived under its name in order, so what lies in one folder lies side by side.
+        var sorted = _archivedNames ??= [.. _archiveWinners.Keys.Order(StringComparer.OrdinalIgnoreCase)];
+        var from = Array.BinarySearch(sorted, prefix, StringComparer.OrdinalIgnoreCase);
+        if (from < 0) from = ~from;
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (; from < sorted.Length && sorted[from].StartsWith(prefix, StringComparison.OrdinalIgnoreCase); from++) paths.Add(sorted[from]);
         paths.UnionWith(_layers.ResourcePathsUnder(logicalDirectory));
         return paths.Order(StringComparer.OrdinalIgnoreCase).ToArray();
     }
@@ -365,7 +375,8 @@ internal sealed partial class RuntimeLiveContentSource : IDisposable
         lock (_retirementGate)
         {
             _retired = true;
-            retirement = [.. _retirement]; _retirement.Clear();
+            retirement = [.. _retirement];
+            _retirement.Clear();
         }
         List<Exception> errors = [];
         foreach (var release in retirement)
@@ -528,7 +539,11 @@ internal sealed partial class RuntimeLiveContentSource : IDisposable
             foreach (var raw in File.ReadLines(iniPath))
             {
                 var line = raw.Trim();
-                if (line.StartsWith('[') && line.EndsWith(']')) { section = line[1..^1].Trim(); continue; }
+                if (line.StartsWith('[') && line.EndsWith(']'))
+                {
+                    section = line[1..^1].Trim();
+                    continue;
+                }
                 var split = line.IndexOf('=');
                 if (!section.Equals("Archive", StringComparison.OrdinalIgnoreCase) || split <= 0 ||
                     !line[..split].Trim().StartsWith("sArchiveList", StringComparison.OrdinalIgnoreCase))
@@ -597,7 +612,13 @@ internal sealed partial class RuntimeLiveContentSource : IDisposable
         private readonly Dictionary<string, LinkedListNode<(string Key, SourcePayload Payload)>> _entries = new(StringComparer.OrdinalIgnoreCase);
         private readonly LinkedList<(string Key, SourcePayload Payload)> _lru = [];
         private long _bytes, _hits, _misses;
-        internal object State { get { lock (_gate) return new { bytes = _bytes, budgetBytes, entries = _entries.Count, hits = _hits, misses = _misses }; } }
+        internal object State
+        {
+            get
+            {
+                lock (_gate) return new { bytes = _bytes, budgetBytes, entries = _entries.Count, hits = _hits, misses = _misses };
+            }
+        }
         internal long Bytes { get { lock (_gate) return _bytes; } }
 
         internal byte[] GetOrAdd(string key, Func<string, byte[]> read)
@@ -610,7 +631,10 @@ internal sealed partial class RuntimeLiveContentSource : IDisposable
             {
                 if (_entries.TryGetValue(key, out var hit))
                 {
-                    _lru.Remove(hit); _lru.AddLast(hit); ++_hits; return hit.Value.Payload;
+                    _lru.Remove(hit);
+                    _lru.AddLast(hit);
+                    ++_hits;
+                    return hit.Value.Payload;
                 }
                 ++_misses;
             }
@@ -621,14 +645,25 @@ internal sealed partial class RuntimeLiveContentSource : IDisposable
                 if (payload.Data.LongLength > budgetBytes) return payload;
                 while (_bytes + payload.Data.LongLength > budgetBytes && _lru.First is { } oldest)
                 {
-                    _entries.Remove(oldest.Value.Key); _bytes -= oldest.Value.Payload.Data.LongLength; _lru.RemoveFirst();
+                    _entries.Remove(oldest.Value.Key);
+                    _bytes -= oldest.Value.Payload.Data.LongLength;
+                    _lru.RemoveFirst();
                 }
-                _entries.Add(key, _lru.AddLast((key, payload))); _bytes += payload.Data.LongLength;
+                _entries.Add(key, _lru.AddLast((key, payload)));
+                _bytes += payload.Data.LongLength;
                 return payload;
             }
         }
 
-        internal void Clear() { lock (_gate) { _entries.Clear(); _lru.Clear(); _bytes = 0; } }
+        internal void Clear()
+        {
+            lock (_gate)
+            {
+                _entries.Clear();
+                _lru.Clear();
+                _bytes = 0;
+            }
+        }
     }
 
 }

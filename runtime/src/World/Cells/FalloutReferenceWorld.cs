@@ -55,7 +55,9 @@ internal sealed record FalloutReferenceSnapshot(FalloutFormKey Reference, Fallou
     FalloutActorLastIdleRequest? LastIdleRequest = null, bool ReferenceEssential = false, FalloutActorEssentialKnockout? EssentialKnockout = null,
     FalloutHitKnockback? HitKnockback = null, FalloutAmbientIdleSnapshot? AmbientIdle = null,
     bool RegionCellAttached = false, bool RegionImposterRole = false, FalloutSandboxRescanSnapshot? SandboxRescan = null,
-    FalloutFatigueKnockout? FatigueKnockout = null, FalloutMineState? Mine = null, bool Ghost = false)
+    FalloutFatigueKnockout? FatigueKnockout = null, FalloutMineState? Mine = null, bool Ghost = false,
+    FalloutFormKey? NpcRadioStation = null, FalloutFormKey? ScriptPackage = null, bool ScriptPackageOver = false,
+    FalloutInvestigation? Investigation = null, FalloutActorJourney? Journey = null)
 {
     internal static void Validate(IReadOnlyList<FalloutReferenceSnapshot> snapshots)
     {
@@ -68,6 +70,8 @@ internal sealed record FalloutReferenceSnapshot(FalloutFormKey Reference, Fallou
                 !ValidKey(snapshot.Cell) || !ValidKey(snapshot.Base) || snapshot.Variables is null ||
                 snapshot.Variables.Values.Any(value => !double.IsFinite(value)) ||
                 snapshot.RegionCellAttached && snapshot.Placement is null ||
+                snapshot.NpcRadioStation is { } radio && !ValidKey(radio) ||
+                (snapshot.ScriptPackage is { } handed ? !ValidKey(handed) : snapshot.ScriptPackageOver) ||
                 snapshot.Deleted && snapshot.DeletePending || snapshot.DeathCount is < 0 ||
                 snapshot.ObjectHealthPresent == true && snapshot.Destruction is null ||
                 !float.IsFinite(snapshot.Opacity) || snapshot.Opacity is < 0 or > 1 ||
@@ -124,6 +128,9 @@ internal sealed record FalloutReferenceSnapshot(FalloutFormKey Reference, Fallou
             if (snapshot.Engagement?.Target == snapshot.Reference)
                 throw new InvalidDataException("Saved actor combat target cannot be the actor itself.");
             snapshot.AggroWarning?.Validate();
+            snapshot.Investigation?.Validate();
+            if (snapshot.Investigation is { } heard && (snapshot.Engagement is not null || snapshot.AggroWarning is not null || heard.Maker == snapshot.Reference))
+                throw new InvalidDataException("Actor cannot look for a noise during a fight or a warning.");
             snapshot.ProjectileLaunch?.Validate();
             if (snapshot.AggroWarning is { } warning && (snapshot.Engagement is not null || warning.Target == snapshot.Reference))
                 throw new InvalidDataException("Actor cannot warn and engage in combat simultaneously.");
@@ -153,11 +160,16 @@ internal sealed record FalloutReferenceSnapshot(FalloutFormKey Reference, Fallou
             snapshot.SandboxMotionFailure?.Validate();
             snapshot.AmbientIdle?.Validate();
             snapshot.CreatureScriptIdle?.Validate();
-            if (snapshot.CreatureScriptIdle is { } scriptIdle && (scriptIdle.Owner is not ("script" or "ambient" or "eat") ||
+            if (snapshot.CreatureScriptIdle is { } scriptIdle && (scriptIdle.Owner is not ("script" or "ambient" or "eat" or "sandbox-marker") ||
                 scriptIdle.Transition is null && scriptIdle.ScriptPhase is null ||
                 snapshot.Animation is null || snapshot.SoundRandomState is null || snapshot.PackageIdle is not null ||
                 scriptIdle.Owner == "script" && (snapshot.Engagement is not null || snapshot.Ragdoll is not null) || snapshot.Injury?.Dead == true))
                 throw new InvalidDataException("Creature script idle has conflicting or missing continuation owners.");
+            if (snapshot.CreatureScriptIdle is { Owner: "sandbox-marker" } playing &&
+                (snapshot.SandboxMarker is not { Phase: FalloutSandboxMarkerPhase.Playback } marker ||
+                 snapshot.PackageMotion?.Sandbox?.Target != marker.Marker ||
+                 snapshot.SandboxIdleSelection?.SelectedIdle != playing.Animation.Idle))
+                throw new InvalidDataException("Creature marker clip does not belong to a selected and reserved IDLM.");
             if (snapshot.CreatureScriptIdle is { Owner: "eat" } &&
                 (snapshot.PackageMotion is not { EatPackage.Creature: { Arrived: true, UsedItem: not null } } eatMotion ||
                  snapshot.PackageAssignment is not { Done: false } eatAssignment || eatAssignment.Package != eatMotion.Package))
@@ -248,7 +260,7 @@ internal sealed partial class FalloutReferenceInstance
     internal bool HasRestoredSnapshot { get; set; }
     internal bool MayInitializeLaunchProcess(bool hasNativeOwner) => !hasNativeOwner && ProjectileLaunch is null &&
         (!HasRestoredSnapshot || Animation.Resource.Length == 0 && PackageAssignment is null && PackageMotion is null &&
-            Engagement is null && AggroWarning is null && SandboxAdmissionFailure is null && InterruptedSandboxAdmission is null && SandboxMotionFailure is null &&
+            Engagement is null && AggroWarning is null && Investigation is null && SandboxAdmissionFailure is null && InterruptedSandboxAdmission is null && SandboxMotionFailure is null &&
             PendingSandboxStart is null);
     internal FalloutFormKey Reference { get; }
     internal FalloutFormKey Cell { get; }
@@ -268,6 +280,7 @@ internal sealed partial class FalloutReferenceInstance
     internal FalloutSandboxIdleSelectionSnapshot? SandboxIdleSelection { get; set; }
     internal Func<bool>? CanCaptureSandboxMarker { get; set; }
     internal Func<FalloutActorSandboxMarkerContinuation?>? CaptureSandboxMarker { get; set; }
+    internal Action? RetireMarkerApproach { get; set; }
     internal bool SandboxMarkerCaptureReady => CanCaptureSandboxMarker?.Invoke() ?? SandboxMarker is not null;
     internal Dictionary<uint, double> Variables { get; }
     internal string? ScriptError { get; set; }
@@ -285,19 +298,34 @@ internal sealed partial class FalloutReferenceInstance
     internal bool Enabled
     {
         get => _enabled;
-        set { if (_enabled == value) return; _enabled = value; _stateChanged?.Invoke(this, true); }
+        set
+        {
+            if (_enabled == value) return;
+            _enabled = value;
+            _stateChanged?.Invoke(this, true);
+        }
     }
     private FalloutReferenceEnableRequest? _enableRequest;
     internal FalloutReferenceEnableRequest? EnableRequest
     {
         get => _enableRequest;
-        set { if (_enableRequest == value) return; _enableRequest = value; _stateChanged?.Invoke(this, false); }
+        set
+        {
+            if (_enableRequest == value) return;
+            _enableRequest = value;
+            _stateChanged?.Invoke(this, false);
+        }
     }
     private float _opacity = 1;
     internal float Opacity
     {
         get => _opacity;
-        set { if (_opacity == value) return; _opacity = value; _stateChanged?.Invoke(this, true); }
+        set
+        {
+            if (_opacity == value) return;
+            _opacity = value;
+            _stateChanged?.Invoke(this, true);
+        }
     }
     internal bool NoFade { get; set; }
     internal bool Destroyed { get; set; }
@@ -308,12 +336,22 @@ internal sealed partial class FalloutReferenceInstance
     internal bool Deleted
     {
         get => _deleted;
-        set { if (_deleted == value) return; _deleted = value; _stateChanged?.Invoke(this, true); }
+        set
+        {
+            if (_deleted == value) return;
+            _deleted = value;
+            _stateChanged?.Invoke(this, true);
+        }
     }
     internal bool Taken
     {
         get => _taken;
-        set { if (_taken == value) return; _taken = value; _stateChanged?.Invoke(this, true); }
+        set
+        {
+            if (_taken == value) return;
+            _taken = value;
+            _stateChanged?.Invoke(this, true);
+        }
     }
     internal bool DoorOpen { get; set; }
     internal FalloutActorProjectileLaunch? ProjectileLaunch { get; set; }
@@ -323,7 +361,12 @@ internal sealed partial class FalloutReferenceInstance
     internal FalloutActivationRelaySnapshot? ActivationRelay
     {
         get => _activationRelay;
-        set { if (_activationRelay == value) return; _activationRelay = value; _stateChanged?.Invoke(this, false); }
+        set
+        {
+            if (_activationRelay == value) return;
+            _activationRelay = value;
+            _stateChanged?.Invoke(this, false);
+        }
     }
     internal bool Unlocked { get; set; }
     internal FalloutReferenceLockState? LockState { get; set; }
@@ -341,6 +384,12 @@ internal sealed partial class FalloutReferenceInstance
     internal FalloutActorEssentialKnockout? EssentialKnockout { get; set; }
     internal bool TalkedToPlayer { get; set; }
     internal bool? BroadcastState { get; set; }
+    internal FalloutFormKey? NpcRadioStation { get; set; }
+    /// <summary>The one routine a script handed to somebody. It goes before all of their own until it is done, taken back or replaced.</summary>
+    internal FalloutFormKey? ScriptPackage { get; set; }
+    internal bool ScriptPackageOver { get; set; }
+    /// <summary>The way they are on while nobody sees them.</summary>
+    internal FalloutActorJourney? Journey { get; set; }
     internal FalloutFormKey? TalkingActivatorActor { get; set; }
     internal FalloutActorPackageMotion? PackageMotion { get; set; }
     internal void ObserveInitialSandboxMotion(FalloutFormKey package)
@@ -354,6 +403,10 @@ internal sealed partial class FalloutReferenceInstance
     internal FalloutActorPackageAssignment? PackageAssignment { get; set; }
     internal FalloutActorDeferredPackageContinuation? DeferredPackageContinuation { get; set; }
     internal Func<FalloutActorPackageAssignment?>? CapturePackageAssignment { get; set; }
+    // A resident actor can retire the assignment retained at cell entry.
+    // An explicit null from that live owner means no active assignment.
+    internal FalloutActorPackageAssignment? CurrentAssignment =>
+        CapturePackageAssignment is { } capture ? capture() : PackageAssignment;
     internal FalloutActorPackageBindingFailure? PackageBindingFailure { get; set; }
     internal FalloutActorSandboxAdmissionFailure? SandboxAdmissionFailure { get; set; }
     internal FalloutActorSandboxAdmissionFailure? InterruptedSandboxAdmission { get; set; }
@@ -411,6 +464,8 @@ internal sealed partial class FalloutReferenceInstance
     internal bool SelectionFailureCaptureReady => CanCaptureSelectionFailure?.Invoke() ??
         SelectionFailure is { } failure && ProcedureCaptureBlocker == failure.Error;
     internal Func<bool>? CanCaptureFurniture { get; set; }
+    /// <summary>Tells whoever sits in sight that they were put elsewhere.</summary>
+    internal Action? LeaveSeat { get; set; }
     internal Func<FalloutActorFurnitureContinuation?>? CaptureFurniture { get; set; }
     internal bool FurnitureCaptureReady => CanCaptureFurniture?.Invoke() ??
         FurnitureContinuation is not null && ProcedureCaptureBlocker == FalloutActorFurnitureContinuation.CaptureBlocker;
@@ -461,8 +516,16 @@ internal sealed partial class FalloutReferenceInstance
     internal int DeathCount { get; set; }
     internal FalloutActorRagdollState? Ragdoll { get; set; }
     internal Func<FalloutActorRagdollState>? CaptureRagdoll { get; set; }
-    internal FalloutActorEngagement? Engagement { get; set; }
     internal FalloutAggroRadiusWarning? AggroWarning { get; set; }
+    internal FalloutInvestigation? Investigation { get; set; }
+    internal Action? StopLooking { get; set; }
+    /// <summary>Whoever went to look for a noise lets it be and goes back to what they did.</summary>
+    internal void EndInvestigation()
+    {
+        if (Investigation is null) return;
+        Investigation = null;
+        StopLooking?.Invoke();
+    }
     internal Action? StopCombat { get; set; }
     internal Func<FalloutActorEngagement?>? CaptureEngagement { get; set; }
     internal FalloutActorCorpseEquipment? CorpseEquipment { get; set; }
@@ -513,11 +576,11 @@ internal sealed partial class FalloutReferenceInstance
         NoFade = (reference.Flags & 0x08000000) != 0;
         DoorOpen = FalloutReferenceActionFlags.InitialOpen(reference);
         EnableParent = FalloutReferenceEnableParent.Read(reference);
-        Variables = script?.Locals.Values.ToDictionary(index => index, _ => 0d) ?? [];
+        Variables = script?.Locals.Values.Distinct().ToDictionary(index => index, _ => 0d) ?? [];
     }
 
     internal double Read(uint index) => Variables.TryGetValue(index, out var value) ? value :
-        throw new NotSupportedException($"Reference {Reference} has no declared variable {index}.");
+        throw new FalloutConditionOfNobodyException($"Reference {Reference} has no declared variable {index}.");
 
     internal Func<FalloutFormKey?>? QueryCurrentPackage { get; set; }
     internal Func<int>? QuerySitting { get; set; }
@@ -536,8 +599,9 @@ internal sealed partial class FalloutReferenceInstance
         if (Script?.Record.FormKey == script?.Record.FormKey) return;
         if (Variables.Values.Any(value => value != 0) || ScriptError is not null)
             throw new InvalidDataException("Cannot replace an actor script after its execution has started.");
-        Script = script; Variables.Clear();
-        foreach (var index in script?.Locals.Values ?? []) Variables.Add(index, 0);
+        Script = script;
+        Variables.Clear();
+        foreach (var index in script?.Locals.Values.Distinct() ?? []) Variables.Add(index, 0);
     }
 
     internal FalloutReferenceSnapshot Capture() => CaptureCore(null, null, false);
@@ -570,6 +634,10 @@ internal sealed partial class FalloutReferenceInstance
         if (!IdleRequestsCaptureReady)
             throw new NotSupportedException($"Reference {Reference} cannot save its idle requests: active source bindings or objects are unowned.");
         var hitReactionFaults = _hitReactionFaults?.Capture();
+        var marker = CaptureSandboxMarker is { } captureMarker ? captureMarker() : SandboxMarker?.Copy();
+        if (marker is not null && (PackageMotion?.Package != marker.Package || PackageMotion.Sandbox?.Target != marker.Marker ||
+            PackageMotion.Sandbox.Activity != FalloutSandboxActivity.IdleMarker || CurrentAssignment != marker.Assignment))
+            throw new NotSupportedException($"Reference {Reference} cannot save a marker detached from its route.");
         if (!CreatureScriptIdleCaptureReady)
             throw new NotSupportedException($"Reference {Reference} cannot save its active creature script idle.");
         var failureReady = bindingOverride is not null || PackageBindingFailureCaptureReady;
@@ -588,7 +656,7 @@ internal sealed partial class FalloutReferenceInstance
             TalkedToPlayer, PackageMotion?.Copy(), HitReaction?.Copy(), _hitReactionRandom?.State, KnockedDown, Destruction,
             CaptureObjectAnimations?.Invoke() ?? ObjectAnimations, DoorMotion, LockState, OwnershipOverride,
             PackageStarts.Count == 0 ? null : PackageStarts.ToArray(), PackageIdle, TalkingActivatorActor,
-            CapturePackageAssignment is { } captureAssignment ? captureAssignment() : PackageAssignment, bindingFailure, BroadcastState,
+            CurrentAssignment, bindingFailure, BroadcastState,
             FurnitureContinuation: CaptureFurniture is { } captureFurniture ? captureFurniture() : FurnitureContinuation?.Copy(),
             SelectionFailure: selectionOverride?.Copy() ?? (selectionReady ? CaptureSelectionFailure is { } captureSelection
                 ? captureSelection() : SelectionFailure?.Copy() : null),
@@ -618,17 +686,18 @@ internal sealed partial class FalloutReferenceInstance
             PackageStartLocation: PackageStartLocation?.Copy(), SandboxDailyWindow: SandboxDailyWindow, SandboxRescan: SandboxRescan?.Capture(),
             IdleMarkerUsedMask: IdleMarkerUsedMask == 0 ? null : IdleMarkerUsedMask,
             IdleRequests: CaptureIdleRequests is { } captureIdles ? captureIdles() : IdleRequests?.Copy(),
-            SandboxMarker: CaptureSandboxMarker is { } captureMarker ? captureMarker() : SandboxMarker?.Copy(),
+            SandboxMarker: marker,
             SandboxIdleSelection: SandboxIdleSelection, LastIdleRequest: LastIdleRequest, ReferenceEssential: ReferenceEssential, EssentialKnockout: EssentialKnockout,
             HitKnockback: HitKnockback, AmbientIdle: AmbientIdle?.Capture(),
-            RegionCellAttached: RegionCellAttached, RegionImposterRole: RegionImposterRole, FatigueKnockout: FatigueKnockout, Mine: Mine, Ghost: Ghost);
+            RegionCellAttached: RegionCellAttached, RegionImposterRole: RegionImposterRole, FatigueKnockout: FatigueKnockout, Mine: Mine, Ghost: Ghost, NpcRadioStation: NpcRadioStation,
+            ScriptPackage: ScriptPackage, ScriptPackageOver: ScriptPackageOver, Investigation: Investigation, Journey: Journey?.Copy());
     }
 }
 
 internal sealed class FalloutReferenceScriptDefinition(FalloutPluginRecord record)
 {
     internal FalloutPluginRecord Record { get; } = record;
-    internal string Sha256 { get; } = Convert.ToHexString(SHA256.HashData(record.ReadData())).ToLowerInvariant();
+    internal string Sha256 { get; } = record.ReadDataHash().ToLowerInvariant();
     internal IReadOnlyDictionary<string, uint> Locals { get; } = FalloutScriptLocals.Read(record);
     internal IReadOnlyDictionary<string, FalloutScriptLocalDeclaration> Declarations { get; } =
         FalloutScriptLocals.ReadDeclarations(record);
@@ -673,7 +742,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
     internal FalloutReferencePackageEvents PackageEvents => _packageEvents ??= new(records);
     internal int PendingPackageEventCount => _packageEvents?.PendingCount ?? 0;
     private FalloutReferenceHitEvents? _hitEvents;
-    internal FalloutReferenceHitEvents HitEvents => _hitEvents ??= new(records);
+    internal FalloutReferenceHitEvents HitEvents => _hitEvents ??= new(records) { Marked = HitMarked };
     internal int PendingHitEventCount => _hitEvents?.PendingCount ?? 0;
     private FalloutScriptSounds? _sounds;
     internal FalloutScriptSounds Sounds => _sounds ??= new(records, Menus);
@@ -684,9 +753,12 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
     private FalloutScreenBlood? _screenBlood;
     internal FalloutScreenBlood ScreenBlood => _screenBlood ??= new(records);
     private readonly Dictionary<FalloutFormKey, FalloutReferenceInstance> _instances = [];
+    // People and creatures among them: what advances every frame asks these and not every rock in the land.
+    private readonly List<FalloutReferenceInstance> _actorInstances = [];
+    private readonly Dictionary<FalloutFormKey, List<FalloutReferenceInstance>> _actorsByBase = [];
     private readonly Dictionary<FalloutFormKey, FalloutReferenceScriptDefinition> _definitions = [];
     private readonly Dictionary<FalloutFormKey, FalloutReferenceScriptDefinition?> _baseScriptDefinitions = [];
-    private readonly Dictionary<FalloutFormKey, IReadOnlyList<FalloutReferenceInstance>> _residentCells = [];
+    private readonly Dictionary<FalloutFormKey, HashSet<FalloutReferenceInstance>> _residentCells = [];
     private readonly Dictionary<FalloutFormKey, int> _residentReferences = [];
     private FalloutReferenceInstance[]? _residentSnapshot;
     private bool _disposed;
@@ -709,7 +781,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
             throw new InvalidOperationException($"Reference {reference} has no retained world instance.");
     }
     internal bool CanActivate(FalloutFormKey reference) => IsEnabled(reference) && Get(reference).Templates?.Absent != true &&
-        Get(reference) is { Destroyed: false, DeletePending: false, Deleted: false };
+        Get(reference) is { Destroyed: false, DeletePending: false, Deleted: false } && ScriptFact(FalloutScriptFactKind.InteractionDisabled, reference) is not { Number: not 0 };
 
     internal double ReadVariable(FalloutQuestState quests, FalloutFormKey owner, uint index) =>
         records.GetEffective(owner).Signature == "QUST" ? quests.Variable(owner, index) : Get(owner).Read(index);
@@ -738,45 +810,83 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
         }
     }
 
-    internal IReadOnlyList<FalloutReferenceInstance> LoadCell(FalloutCellScene scene)
+    internal IReadOnlyCollection<FalloutReferenceInstance> LoadCell(FalloutCellScene scene)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_residentCells.ContainsKey(scene.Cell.FormKey))
             throw new InvalidOperationException($"Cell {scene.Cell.FormKey} is already resident.");
-        var instances = scene.References.Select(reference => Get(reference.FormKey)).ToArray();
-        foreach (var instance in instances.Where(instance => instance.DeletePending && !_residentReferences.ContainsKey(instance.Reference)))
-        { instance.Deleted = true; instance.DeletePending = false; }
-        // Exterior residency includes persistent references whose source parent
-        // is the world cell. Source ancestry remains unchanged in every instance.
-        if (instances.Where((instance, index) => instance.Cell != scene.References[index].Cell).Any() ||
-            instances.Select(instance => instance.Reference).Distinct().Count() != instances.Length)
-            throw new InvalidDataException("Resident cell has conflicting reference ownership.");
-        _residentSnapshot = null;
-        _residentCells.Add(scene.Cell.FormKey, instances);
+        return TakePlace(scene, []);
+    }
+
+    /// <summary>Goes from one loaded place to another that has much in common with it, as neighbouring squares of land have.
+    /// Whatever is in both stays loaded throughout and is not touched.</summary>
+    internal void ExchangeCell(FalloutFormKey previous, FalloutCellScene scene)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_residentCells.ContainsKey(scene.Cell.FormKey))
+            throw new InvalidOperationException($"Cell {scene.Cell.FormKey} is already resident.");
+        if (!_residentCells.TryGetValue(previous, out var leaving)) throw new InvalidOperationException($"Cell {previous} is not resident.");
+        TakePlace(scene, leaving);
+        // Whoever is in both places has been taken out of the first by now.
+        UnloadCell(previous);
+    }
+
+    /// <param name="here">Those who are loaded already. They are taken over into the new place, and out of this set.</param>
+    private HashSet<FalloutReferenceInstance> TakePlace(FalloutCellScene scene, HashSet<FalloutReferenceInstance> here)
+    {
+        var residents = Residents(scene);
+        _residentCells.Add(scene.Cell.FormKey, residents);
         _placementSourceCells.TryAdd(scene.Cell.FormKey, scene);
         foreach (var reference in scene.References)
+        {
+            var instance = Get(reference.FormKey);
+            if (here.Remove(instance)) continue;
             _placementSourceReferences.TryAdd(reference.FormKey, reference);
-        foreach (var instance in instances)
-            _residentReferences[instance.Reference] = _residentReferences.GetValueOrDefault(instance.Reference) + 1;
-        _residentSnapshot = null;
-        return instances;
+            if (instance.DeletePending && !IsResident(instance.Reference))
+            {
+                instance.Deleted = true;
+                instance.DeletePending = false;
+            }
+            Admit(instance.Reference);
+        }
+        return residents;
     }
 
     internal void UnloadCell(FalloutFormKey cell)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (!_residentCells.Remove(cell, out var instances)) throw new InvalidOperationException($"Cell {cell} is not resident.");
-        _residentSnapshot = null;
-        foreach (var instance in instances)
-        {
-            var remaining = _residentReferences[instance.Reference] - 1;
-            if (remaining > 0) { _residentReferences[instance.Reference] = remaining; continue; }
-            _residentReferences.Remove(instance.Reference);
-            RetireOutgoingWeaponTarget(instance.Reference);
-            if (instance.DeletePending) { instance.Deleted = true; instance.DeletePending = false; }
-        }
-        _residentSnapshot = null;
+        if (!_residentCells.Remove(cell, out var residents)) throw new InvalidOperationException($"Cell {cell} is not resident.");
+        foreach (var instance in residents) if (Release(instance.Reference)) RetireOutgoingWeaponTarget(instance.Reference);
     }
+
+    /// <summary>Whether play has already touched this reference; asking does not bring it to life.</summary>
+    private void Enlist(FalloutReferenceInstance instance)
+    {
+        _instances.Add(instance.Reference, instance);
+        if (instance.NpcRadioStation is not null) _radioCarriers.Add(instance);
+        if (instance.EnableParent is { } parent)
+        {
+            if (!_enableChildren.TryGetValue(parent.Reference, out var children)) _enableChildren.Add(parent.Reference, children = []);
+            children.Add(instance);
+        }
+        if (instance.Placement is not null) _movable.Add(instance);
+        if (records.GetEffective(instance.Reference).Signature is not ("ACHR" or "ACRE")) return;
+        _movable.Add(instance);
+        _actorInstances.Add(instance);
+        if (!_actorsByBase.TryGetValue(instance.Base, out var alike)) _actorsByBase.Add(instance.Base, alike = []);
+        alike.Add(instance);
+    }
+
+    private void Strike(FalloutReferenceInstance instance)
+    {
+        _instances.Remove(instance.Reference);
+        _radioCarriers.Remove(instance);
+        _movable.Remove(instance);
+        if (instance.EnableParent is { } parent) _enableChildren[parent.Reference].Remove(instance);
+        if (_actorInstances.Remove(instance)) _actorsByBase[instance.Base].Remove(instance);
+    }
+
+    internal bool Holds(FalloutFormKey key) => _instances.ContainsKey(key);
 
     internal FalloutReferenceInstance Get(FalloutFormKey key)
     {
@@ -785,7 +895,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
         return CreateInstance(key);
     }
 
-    private FalloutReferenceInstance CreateInstance(FalloutFormKey key)
+    private FalloutReferenceInstance CreateInstance(FalloutFormKey key, long? order = null)
     {
         var record = records.GetEffective(key);
         var baseKey = FalloutDialogueTopic.RequiredForm(record, "NAME");
@@ -810,8 +920,8 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
         if (record.Signature is "ACHR" or "ACRE" && records.GetEffective(baseKey).Signature is "NPC_" or "CREA")
             instance.LastIdleRequest = FalloutActorLastIdleRequest.NeverCreated;
         instance.TerminalHackState = InitialTerminalHackState(instance);
-        _instances.Add(key, instance);
-        instance.BindStateChanges(_instances.Count, TrackReferenceWork);
+        Enlist(instance);
+        instance.BindStateChanges(order ?? _instances.Count, TrackReferenceWork);
         return instance;
     }
 
@@ -833,7 +943,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
     private void BindTemplateScript(FalloutReferenceInstance instance)
     {
         if (instance.Templates is null || instance.Templates.Absent) return;
-        var owner = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(instance.Base), 512, instance.Templates);
+        var owner = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(instance.Base), 512, Settled(instance));
         var script = FalloutScriptLocals.AttachedScript(records, owner);
         FalloutReferenceScriptDefinition? definition = null;
         if (script is not null && !_definitions.TryGetValue(script.FormKey, out definition))
@@ -861,7 +971,15 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
         reference = instance.Reference.ToString(),
         assignment = instance.PackageAssignment?.Package.ToString(),
         motion = instance.PackageMotion?.Package.ToString(),
-        blocker = !idleReady ? "Idle request/sequence continuation." : instance.ProcedureCaptureBlocker,
+        blocker = !idleReady ? "Idle request/sequence continuation." :
+            !instance.CreatureScriptIdleCaptureReady ? "Creature idle continuation." : instance.ProcedureCaptureBlocker,
+        creatureIdle = instance.CreatureScriptIdle is { } idle ? new
+        {
+            source = idle.Animation.Idle.ToString(),
+            owner = idle.Owner,
+            phase = idle.ScriptPhase,
+            error = instance.ScriptError,
+        } : null,
         bindingCapture = instance.PackageBindingCaptureDiagnostic,
         selectionCapture = instance.SelectionCaptureDiagnostic,
         stoppedRetirement = instance.StoppedRetirement?.State,
@@ -983,9 +1101,11 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
         validated.LeveledItems.Restore(LeveledItems.Capture());
         if (_formLists is not null) validated.FormLists.Restore(_formLists.Capture());
         if (_actorBaseFlags is not null) validated.ActorBaseFlags.Restore(_actorBaseFlags.Capture());
+        // Bringing one back may already look at another that comes later, so it is the list that must not name anybody twice.
+        var named = new HashSet<FalloutFormKey>();
         foreach (var snapshot in snapshots)
         {
-            if (snapshot is null || validated._instances.ContainsKey(snapshot.Reference))
+            if (snapshot is null || !named.Add(snapshot.Reference))
                 throw new InvalidDataException("Saved reference is absent or duplicated.");
             var instance = validated.Get(snapshot.Reference);
             instance.HasRestoredSnapshot = true;
@@ -1078,6 +1198,13 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
                 if (records.GetEffective(placement.Cell).Signature != "CELL") throw new InvalidDataException("Saved placement has no winning CELL.");
                 instance.Placement = placement.Copy();
             }
+            if (snapshot.ScriptPackage is { } handed) validated.RestoreScriptPackage(snapshot.Reference, handed, snapshot.ScriptPackageOver);
+            if (snapshot.Journey is { } journey)
+            {
+                _ = validated.Actor(snapshot.Reference);
+                journey.Validate(records);
+                instance.Journey = journey.Copy();
+            }
             if (snapshot.PackageStartLocation is { } packageStart)
                 validated.SetActorPackageStartLocation(snapshot.Reference, packageStart);
             // Effective access metadata belongs to the restored location, not
@@ -1086,6 +1213,8 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
             validated.RestoreTerminalHackState(instance, snapshot);
             if (snapshot.BroadcastState is { } broadcast)
                 validated.SetBroadcastState(snapshot.Reference, broadcast ? 1 : 0);
+            if (snapshot.NpcRadioStation is { } station)
+                validated.SetNpcRadio(snapshot.Reference, true, station);
             var talkingActivator = snapshot.TalkedToPlayer && records.GetEffective(instance.Base).Signature == "TACT";
             if (talkingActivator) _ = FalloutDialogueSpeaker.Read(records, instance.Base);
             if (snapshot.Restrained || snapshot.PlayerTeammate || snapshot.ReferenceEssential || snapshot.Ghost || snapshot.EssentialKnockout is not null || snapshot.FatigueKnockout is not null || snapshot.TalkedToPlayer && !talkingActivator || snapshot.PackageMotion is not null ||
@@ -1125,11 +1254,15 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
                 if (!stale)
                 {
                     var package = records.GetEffective(motion.Package);
-                    if (package.Signature != "PACK" || !Convert.ToHexString(SHA256.HashData(package.ReadData()))
+                    if (package.Signature != "PACK" || !package.ReadDataHash()
                         .Equals(motion.PackageSha256, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException("Saved package motion differs from the winning package.");
                     if (motion.Patrol is { } patrol) FalloutPatrolRoute.Read(records, package, snapshot.Reference).Validate(patrol);
-                    if (motion.Escort is { } escort) { _ = FalloutEscortPackage.Read(package); escort.Validate(); }
+                    if (motion.Escort is { } escort)
+                    {
+                        _ = FalloutEscortPackage.Read(package);
+                        escort.Validate();
+                    }
                     if (motion.Sandbox is not null)
                         FalloutSandboxPackage.Read(package).RequireRetainedStart(records, instance);
                     if (motion.EditorTravel is { } editorTravel)
@@ -1219,7 +1352,8 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
             {
                 if (records.GetEffective(instance.Base).Signature is not ("CREA" or "NPC_"))
                     throw new InvalidDataException("Automatic idle state belongs to a non-actor reference.");
-                instance.AmbientIdle = new(); instance.AmbientIdle.Restore(ambient, records);
+                instance.AmbientIdle = new();
+                instance.AmbientIdle.Restore(ambient, records);
             }
             if (snapshot.Animation is { } animation) instance.Animation.Restore(animation);
             if (snapshot.CreatureScriptIdle is { } scriptIdle)
@@ -1244,7 +1378,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
                 {
                     var basis = records.GetEffective(instance.Base);
                     var sourceOwner = basis.Signature is "NPC_" or "CREA"
-                        ? FalloutActorTemplateOwner.Resolve(records, basis, 256, instance.Templates) : basis;
+                        ? FalloutActorTemplateOwner.Resolve(records, basis, 256, Settled(instance)) : basis;
                     if (traversal.SourceOwner != sourceOwner.FormKey)
                         throw new InvalidDataException("Saved inventory traversal belongs to another source container.");
                 }
@@ -1280,13 +1414,14 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
             {
                 _ = validated.Actor(snapshot.Reference);
                 var basis = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(instance.Base),
-                    (ushort)OpenNV.Runtime.Content.Definitions.FalloutActorTemplateGroup.BaseData, instance.Templates);
+                    (ushort)OpenNV.Runtime.Content.Definitions.FalloutActorTemplateGroup.BaseData, Settled(instance));
                 if (snapshot.Injury?.Dead == true || FalloutHitKnockback.NotPushable(basis))
                     throw new InvalidDataException("A dead or non-pushable actor has saved hit knockback.");
             }
             instance.HitKnockback = snapshot.HitKnockback;
-            instance.Engagement = snapshot.Engagement;
+            instance.RestoreEngagement(snapshot.Engagement);
             instance.GrabEvents = snapshot.GrabEvents;
+            if (snapshot.GrabEvents is { HasPending: true }) validated._pendingGrabs.Add(snapshot.Reference);
             if (snapshot.AggroWarning is { } warning)
             {
                 _ = validated.Actor(snapshot.Reference);
@@ -1294,6 +1429,11 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
                 if (FalloutActorThreat.Read(records, instance.Base, instance.Templates) is not { RadiusBehavior: true, Radius: > 0 })
                     throw new InvalidDataException("Saved aggro warning has no source radius behavior.");
                 instance.AggroWarning = warning;
+            }
+            if (snapshot.Investigation is { } heard)
+            {
+                _ = validated.Actor(snapshot.Reference);
+                instance.Investigation = heard;
             }
             if (snapshot.CorpseEquipment is { } equipment)
             {
@@ -1307,7 +1447,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
             if (snapshot.HitReaction is { } reaction)
             {
                 var idle = records.GetEffective(reaction.Idle);
-                if (idle.Signature != "IDLE" || !Convert.ToHexString(SHA256.HashData(idle.ReadData()))
+                if (idle.Signature != "IDLE" || !idle.ReadDataHash()
                     .Equals(reaction.IdleSha256, StringComparison.OrdinalIgnoreCase) ||
                     !validated.BodyParts(snapshot.Reference).Parts.Any(part => part.Type == reaction.Part))
                     throw new InvalidDataException("Saved hit reaction differs from its source idle or anatomy.");
@@ -1318,7 +1458,8 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
             if (snapshot.HeadTracking is { } headTracking)
             {
                 FalloutActorHeadTrackingSource.Validate(records, snapshot.Reference, headTracking);
-                instance.HeadTracking = headTracking.Copy(); instance.HeadTrackingRequired = true;
+                instance.HeadTracking = headTracking.Copy();
+                instance.HeadTrackingRequired = true;
             }
             if (instance.EnableRequest is not null && instance.EnableParent is not null)
                 throw new InvalidDataException("Saved child reference has an independent enable request.");
@@ -1380,22 +1521,41 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
             {
                 var actor = validated.Get(snapshot.Reference);
                 furniture.Validate(records, validated, actor);
-                actor.FurnitureContinuation = furniture.Copy();
-                actor.ProcedureCaptureBlocker = FalloutActorFurnitureContinuation.CaptureBlocker;
-                if (furniture.Furniture is { } seatReference &&
-                    !validated._furnitureSeats.TryAdd((seatReference, furniture.Seat!.Index), snapshot.Reference))
-                    throw new InvalidDataException("Saved furniture reservation is shared by competing actors.");
+                // Whoever was switched off in their seat has left it, and somebody else may sit there by now.
+                if (!validated.IsEnabled(snapshot.Reference)) validated.BeginAnew(snapshot.Reference);
+                else
+                {
+                    actor.FurnitureContinuation = furniture.Copy();
+                    actor.ProcedureCaptureBlocker = FalloutActorFurnitureContinuation.CaptureBlocker;
+                    if (furniture.Furniture is { } seatReference &&
+                        !validated._furnitureSeats.TryAdd((seatReference, furniture.Seat!.Index), snapshot.Reference))
+                        throw new InvalidDataException("Saved furniture reservation is shared by competing actors.");
+                }
             }
-            if (snapshot.SandboxMarker is { } marker)
+            if (snapshot.SandboxMarker is { } marker &&
+                !marker.DetachedOnLoad(records, validated, validated.Get(snapshot.Reference)))
             {
                 var actor = validated.Get(snapshot.Reference);
                 marker.Validate(records, validated, actor);
-                actor.SandboxMarker = marker.Copy();
-                actor.ProcedureCaptureBlocker = FalloutActorSandboxMarkerContinuation.CaptureBlocker;
-                validated.RestoreIdleMarkerReservation(marker.Marker, snapshot.Reference);
+                // The same goes for whoever stood at a spot, and for a spot that is there no longer.
+                if (!validated.IsEnabled(snapshot.Reference) || !validated.IsEnabled(marker.Marker)) validated.BeginAnew(snapshot.Reference);
+                else
+                {
+                    actor.SandboxMarker = marker.Copy();
+                    actor.ProcedureCaptureBlocker = FalloutActorSandboxMarkerContinuation.CaptureBlocker;
+                    validated.RestoreIdleMarkerReservation(marker.Marker, snapshot.Reference);
+                }
             }
             if (snapshot.PackageMotion is { } staleMotion && snapshot.PackageAssignment is { } assignment &&
                 assignment.Package != staleMotion.Package) continue;
+            // Somebody moved to another world while on their way has no use for the old way. They set out anew from where they are.
+            if (snapshot.PackageMotion?.Travel is { RouteCell: { } wayCell, PortalArrival: null } &&
+                validated.TravelRegion(wayCell) != validated.TravelRegion(validated.Placement(snapshot.Reference).Cell))
+            {
+                validated.BeginAnew(snapshot.Reference);
+                Console.WriteLine($"OPENNV_SAVED_WAY_DIVERGENCE reference={snapshot.Reference} the route lies in another world than the person");
+                continue;
+            }
             if (snapshot.PackageMotion?.Travel is { } travel)
             {
                 if (records.GetEffective(validated.Get(snapshot.Reference).Base).Signature == "NPC_")
@@ -1462,11 +1622,12 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
             instance.BindReferenceEnableQuery(() => IsEnabled(key));
             if (instance.SandboxRescan is { } rescan)
                 instance.SandboxRescan = new(rescan.Capture(), _sandboxProcessClock);
-            _instances.Add(key, instance);
+            Enlist(instance);
             instance.BindStateChanges(_instances.Count, TrackReferenceWork);
             BindInventoryRemoval(instance);
         }
         foreach (var (key, definition) in validated._definitions) _definitions.Add(key, definition);
+        _pendingGrabs.UnionWith(validated._pendingGrabs);
         foreach (var (seat, actor) in validated._furnitureSeats) _furnitureSeats.Add(seat, actor);
         foreach (var (marker, actor) in validated._idleMarkerReservations) _idleMarkerReservations.Add(marker, actor);
     }
@@ -1495,7 +1656,12 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
         _droppedCaptures.Clear();
         _droppedItems.Clear();
         _instances.Clear();
+        _movable.Clear();
+        _radioCarriers.Clear();
+        _actorInstances.Clear();
+        _actorsByBase.Clear();
         _enableWork.Clear();
+        _enableChildren.Clear();
         _activationWork.Clear();
         _definitions.Clear();
         _baseScriptDefinitions.Clear();

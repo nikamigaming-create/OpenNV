@@ -14,14 +14,20 @@ internal static class VampireQueryContracts
         Reject(() => Read(code[..100]));
         foreach (var offset in new[] { 6, 64 + 7, 64 + 15, 64 + 53, 64 + 87, 224 + 8 })
         {
-            var changed = code.ToArray(); changed[offset] ^= 1; Reject(() => Read(changed));
+            var changed = code.ToArray();
+            changed[offset] ^= 1;
+            Reject(() => Read(changed));
         }
-        var external = code.ToArray(); BinaryPrimitives.WriteInt32LittleEndian(external.AsSpan(16), int.MaxValue); Reject(() => Read(external));
+        var external = code.ToArray();
+        BinaryPrimitives.WriteInt32LittleEndian(external.AsSpan(16), int.MaxValue);
+        Reject(() => Read(external));
         var directory = Path.Combine(Path.GetTempPath(), "opennv-vampire-query-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         try
         {
-            var header = new byte[20]; BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), 2); header[16] = 1;
+            var header = new byte[20];
+            BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), 2);
+            header[16] = 1;
             const string source = "short done\nshort result\nbegin GameMode\nif done == 0\n" +
                 "set result to GetVampire + player.GetVampire\nset done to 1\nendif\nend";
             File.WriteAllBytes(Path.Combine(directory, "Queries.esm"), Join(Record("TES4", 0),
@@ -37,7 +43,11 @@ internal static class VampireQueryContracts
             var scripts = new FalloutQuestScripts(records, quests, new HashSet<FalloutFormKey>(), new(), defaultProcessingDelay: 0, references: world);
             Check(ReferenceEquals(scripts.ActorQueries, world.ActorQueries), "Script query owners diverged.");
             var reads = 0;
-            var binding = world.ActorQueries.BindVampire(() => { reads++; return declaration; });
+            var binding = world.ActorQueries.BindVampire(() =>
+            {
+                reads++;
+                return declaration;
+            });
             using (binding)
             {
                 Check(reads == 0, "Binding eagerly read the owned executable.");
@@ -57,11 +67,11 @@ internal static class VampireQueryContracts
                 Check(FalloutCondition.AllPass([condition], conditions.Evaluate, true) &&
                     !FalloutCondition.AllPass([condition with { Comparison = 1 }], conditions.Evaluate, true),
                     "Vampire query skipped authored comparison semantics.");
-                Reject(() => conditions.Evaluate(condition with { RunOn = 3 }));
-                Reject(() => Execute("set done to 6\nset result to player.GetVampire 1\nset done to 99"));
+                ConditionOfNobody.NotTrue(() => conditions.Evaluate(condition with { RunOn = 3 }));
+                Reject(() => Execute("set done to 6\nset result to player.GetVampire *\nset done to 99"));
                 Check(quests.Variable(Key(0x600), 1) == 6, "Invalid query ran its script suffix or discarded the prefix.");
                 binding.Dispose();
-                Reject(() => Execute("set done to 7\nset result to GetVampire\nset done to 99"));
+                Reject(() => Execute("set done to 7\nset result to player.GetVampire\nset done to 99"));
                 Check(quests.Variable(Key(0x600), 1) == 7, "Missing query declaration hid failure or ran its suffix.");
                 Reject(() => conditions.Evaluate(condition));
             }
@@ -86,13 +96,17 @@ internal static class VampireQueryContracts
         new byte[] { 0x64, 0x8b, 0x15 }.CopyTo(query[67..]);
         new byte[] { 0x8b, 4, 0x8a, 0x0f, 0xb6, 0x88 }.CopyTo(query[74..]);
         new byte[] { 0x85, 0xc9, 0x74, 24, 0x8b, 0x55, 0x14, 0x83, 0xec, 8, 0xdd, 2, 0xdd, 0x1c, 0x24, 0x68 }.CopyTo(query[84..]);
-        query[104] = 0xe8; BinaryPrimitives.WriteInt32LittleEndian(query[105..], 248 - (64 + 109));
+        query[104] = 0xe8;
+        BinaryPrimitives.WriteInt32LittleEndian(query[105..], 248 - (64 + 109));
         new byte[] { 0x83, 0xc4, 12, 0xb0, 1, 0x5d, 0xc3 }.CopyTo(query[109..]);
         new byte[] { 0x55, 0x8b, 0xec, 0x51, 0x89, 0x4d, 0xfc, 0x32, 0xc0, 0x8b, 0xe5, 0x5d, 0xc3 }.CopyTo(code, 224);
         code[248] = 0xc3;
         return code;
     }
-    private static void Check(bool pass, string message) { if (!pass) throw new InvalidDataException(message); }
+    private static void Check(bool pass, string message)
+    {
+        if (!pass) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }
@@ -103,18 +117,26 @@ internal static class VampireQueryContracts
     private static byte[] Join(params byte[][] fields) => fields.SelectMany(field => field).ToArray();
     private static byte[] Local(uint index, string name)
     {
-        var data = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(data, index);
+        var data = new byte[24];
+        BinaryPrimitives.WriteUInt32LittleEndian(data, index);
         return Join(Field("SLSD", data), Field("SCVR", Text(name)));
     }
     private static byte[] Field(string name, byte[] data)
     {
-        var result = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(result, 6); return result;
+        var result = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(result, 6);
+        return result;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var result = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
+        var data = Join(fields);
+        var result = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), checked((uint)data.Length));
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id); data.CopyTo(result, 24); return result;
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id);
+        data.CopyTo(result, 24);
+        return result;
     }
 }

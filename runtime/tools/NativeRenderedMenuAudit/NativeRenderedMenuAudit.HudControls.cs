@@ -88,6 +88,10 @@ public partial class NativeRenderedMenuAudit
             if (Painted(await Pixels())) throw new InvalidDataException("Disabled movement and rollover retained HUD pixels.");
             GD.Print("OPENNV_NATIVE_HUD_CONTROLS_PASS ownedXmlFontAtlas=true failedTargetIsolated=true failedTargetVitalsUpdate=true validTargetRecovers=true movementHidesHpApReticle=true unavailableActivationHidden=true rolloverIndependent=true unrelatedControlsPreserved=true enabledPixelsRestored=true recording=false retainedFrames=0 fixture=true parity=unverified");
         }
-        finally { view?.Free(); RuntimeLiveContentSource.Clear(); }
+        finally
+        {
+            view?.Free();
+            RuntimeLiveContentSource.Clear();
+        }
     }
 }

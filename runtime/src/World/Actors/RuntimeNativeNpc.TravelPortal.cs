@@ -11,18 +11,19 @@ internal partial class RuntimeNativeNpc : INativeActorPortal
 {
     CharacterBody3D INativeActorPortal.PortalBody => this;
     RuntimeNativeActorCombat INativeActorPortal.PortalCombat => Combat!;
-    bool INativeActorPortal.PortalTransferred => MarkerPortalTransferred || _followPortal?.Transferred == true;
-    bool INativeActorPortal.WantsPortal(FalloutFormKey door) => _followPackage is not null ? _followPortal?.Wants(door) == true : WantsTravelPortal(door);
+    bool INativeActorPortal.PortalTransferred => MarkerPortalTransferred || _packagePortal?.Transferred == true;
+    bool INativeActorPortal.WantsPortal(FalloutFormKey door) => _packagePortal is { } portal ? portal.Wants(door) : WantsTravelPortal(door);
     void INativeActorPortal.CommitPortal(FalloutFormKey door)
     {
-        if (_followPackage is not null) FollowPortal.Commit(door); else CommitTravelPortal(door);
+        if (_packagePortal is { } portal) portal.Commit(door); else CommitTravelPortal(door);
     }
     void INativeActorPortal.FinishPortalAttempt(FalloutFormKey door, string? error)
     {
-        if (_followPackage is not null) _followPortal?.Finish(door, error); else FinishTravelPortalAttempt(door, error);
+        if (_packagePortal is { } portal) portal.Finish(door, error); else FinishTravelPortalAttempt(door, error);
     }
     void INativeActorPortal.RetirePortalBindings() => RetireSourceBindings();
     private bool _markerPortalRequested;
+    private double _markerPortalRefusedFor;
     private string? _markerPortalRetirementWait;
     private const string PendingMarkerPortalCaptureBlocker = "Travel portal activation is pending its source event result.";
     internal bool MarkerPortalTransferred { get; private set; }
@@ -125,7 +126,16 @@ internal partial class RuntimeNativeNpc : INativeActorPortal
     internal void FinishTravelPortalAttempt(FalloutFormKey door, string? error)
     {
         if (MarkerPortalTransferred || !_markerPortalRequested || _nativeMarkerTravelProgress?.PortalDoor != door) return;
-        _aiError = error ?? "Source door activation did not commit the NPC's pending Travel transition.";
+        if (error is null)
+        {
+            // The door's own script did not let them through. They stay by it and try again later.
+            _markerPortalRequested = false;
+            _markerPortalRefusedFor = NativeActorPackagePortal.RefusedDoorSeconds;
+            if (_aiReferenceState is { } state && state.ProcedureCaptureBlocker == PendingMarkerPortalCaptureBlocker) state.ProcedureCaptureBlocker = MarkerTravelCaptureBlocker;
+            GD.Print($"OPENNV_NATIVE_DOOR_REFUSED actor={Appearance.Reference} door={door}");
+            return;
+        }
+        _aiError = error;
         _failedPackage = _aiPackage?.FormKey;
         BlockSelectionCapture(_aiError);
         GD.PushError($"OPENNV_NATIVE_NPC_PORTAL_DIVERGENCE actor={Appearance.Reference} door={door}: {_aiError}");

@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using System.Security.Cryptography;
 using Godot;
 using OpenNV.Runtime.Formats.Gamebryo;
 
@@ -34,9 +33,14 @@ internal sealed partial class NativeOwnedFiniteSoundHost : Node3D
         internal Attachment(NativeOwnedFiniteSoundHost host, Node voice, Node3D emitter, Action cancel, Action update, bool followEmitter, NativeOwnedSoundSourceScene? sourceScene)
         {
             _sourceScene = sourceScene;
-            _host = host; Voice = voice; _emitter = followEmitter ? emitter : null; _cancel = cancel; _update = update;
+            _host = host;
+            Voice = voice;
+            _emitter = followEmitter ? emitter : null;
+            _cancel = cancel;
+            _update = update;
             FollowEmitter = followEmitter;
-            EmitterNativeOwner = emitter.GetInstanceId(); EmitterPath = emitter.GetPath().ToString();
+            EmitterNativeOwner = emitter.GetInstanceId();
+            EmitterPath = emitter.GetPath().ToString();
             RuntimeNativeNifSoundEmitters.Refresh(emitter);
             LastRealPosition = _sourceScene?.Position(emitter) ?? emitter.GlobalPosition;
             if (followEmitter) emitter.TreeExiting += RetireEmitter;
@@ -105,7 +109,7 @@ internal sealed partial class NativeOwnedFiniteSoundHost : Node3D
             throw new NotSupportedException("Finite sound lifetime lacks its matching actual source emitter, media or finite generation.");
         var source = records.GetEffective(entry.Sound);
         if (source.Signature != "SOUN" ||
-            !Convert.ToHexString(SHA256.HashData(source.ReadData())).Equals(entry.SoundSha256, StringComparison.OrdinalIgnoreCase) ||
+            !source.ReadDataHash().Equals(entry.SoundSha256, StringComparison.OrdinalIgnoreCase) ||
             FalloutSoundLoop.Read(FalloutSoundRecordReader.Read(source)).Mode != FalloutSoundLoopMode.None)
             throw new InvalidDataException("Finite sound lifetime differs from its winning source sound.");
         sourceScene?.RequireEmitter(emitter);
@@ -130,17 +134,24 @@ internal sealed partial class NativeOwnedFiniteSoundHost : Node3D
                 throw new NotSupportedException("Finite source audio scene owner is not ready.");
             }
             host._graphRetirement = records.SoundVoices.BindRetirement(host.RetireGraph);
-            Hosts.Remove(records); Hosts.Add(records, host);
+            Hosts.Remove(records);
+            Hosts.Add(records, host);
         }
         if (host._retiring || !host.IsInsideTree() || host.GetViewport() != viewport)
             throw new NotSupportedException("Finite sound has no current source-graph audio lifetime.");
         var attachment = new Attachment(host, voice, emitter, cancel, update, followEmitter, sourceScene);
         try
         {
-            host.AddChild(voice); host._attachments.Add(attachment); attachment.PublishPosition();
+            host.AddChild(voice);
+            host._attachments.Add(attachment);
+            attachment.PublishPosition();
             return attachment;
         }
-        catch { attachment.Dispose(); throw; }
+        catch
+        {
+            attachment.Dispose();
+            throw;
+        }
     }
 
     public override void _Process(double delta)
@@ -160,6 +171,7 @@ internal sealed partial class NativeOwnedFiniteSoundHost : Node3D
     {
         _retiring = true;
         foreach (var attachment in _attachments.ToArray()) attachment.Cancel();
-        _graphRetirement?.Dispose(); _graphRetirement = null;
+        _graphRetirement?.Dispose();
+        _graphRetirement = null;
     }
 }

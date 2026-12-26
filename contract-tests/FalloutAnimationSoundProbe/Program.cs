@@ -8,6 +8,13 @@ var source = new FalloutSoundRecord(new("Synthetic.esm", 0x123), "AuthoredNoise"
 Require(FalloutAnimationSound.EditorId(" sound: AuthoredNoise ") == "AuthoredNoise" &&
     FalloutAnimationSound.EditorId("StartLoop") is null, "Source sound text keys were not parsed independently of phase markers.");
 Reject(() => FalloutAnimationSound.EditorId("Sound: "));
+Require(FalloutAnimationSound.RepeatedEvent("OwnedKey", ["Sound: OwnedKey"]) == "Sound: OwnedKey" &&
+    FalloutAnimationSound.RepeatedEvent("OwnedKey", ["Sound: Other", "Sound: OwnedKey"]) == "Sound: OwnedKey" &&
+    FalloutAnimationSound.RepeatedEvent("Different", ["Sound: OwnedKey"]) == "Different" &&
+    FalloutAnimationSound.RepeatedEvent("OwnedKey", ["Sound: OwnedKey Arm"]) == "OwnedKey" &&
+    FalloutAnimationSound.RepeatedEvent("OwnedKey", []) == "OwnedKey" &&
+    FalloutAnimationSound.RepeatedEvent("OwnedKey", ["start", "Sound: OwnedKey"]) == "OwnedKey",
+    "A repeated cue lost its matching source declaration or confused a different or missing key.");
 var variants = FalloutAnimationSound.Variants(source, new[] { "sound/fx/variants/b.wav", "sound/fx/variants/a.wav",
     "sound/fx/variants/A.wav", "sound/fx/variants/nested/skip.wav", "sound/fx/variants/skip.dds", "sound/fx/other/c.wav" });
 Require(variants.SequenceEqual(new[] { "sound\\fx\\variants\\a.wav", "sound\\fx\\variants\\b.wav" }), "Winning immediate-directory variants were not canonical and stable.");
@@ -43,8 +50,22 @@ var noRoll = first.State; var fixedSelection = FalloutAnimationSound.Select(fixe
 Require(first.State == noRoll && fixedSelection.PitchScale == .95f, "Fixed-pitch exact variants consumed random state.");
 Require(FalloutAnimationSound.Select(source with { Flags = FalloutSoundFlags.MuteWhenSubmerged, ReverbAttenuation = 80 }, variants, first)
     .Unbound.SequenceEqual(new[] { "source-environment-reverb-send", "authoritative-listener-submersion" }), "Unsupported wet/submerged lanes were hidden.");
+var ambient = source with { Flags = FalloutSoundFlags.Radius2D | FalloutSoundFlags.Loop };
+Reject(() => FalloutAnimationSound.Select(ambient, variants, first, ownsLoopStop: true));
+Reject(() => FalloutAnimationSound.Select(ambient, variants, first, supportsRadiusLoop: true));
+var radius = FalloutAnimationSound.Select(ambient, variants, first, ownsLoopStop: true, supportsRadiusLoop: true);
+Require(radius is { Play: true, Source: { HasStereoRadius: true, IsTwoDimensional: false } } &&
+    radius.Source.AttenuationDbAtDistanceGameUnits(10) == 0 &&
+    MathF.Abs(radius.Source.AttenuationDbAtDistanceGameUnits(205) + 13.9794f) < .001f &&
+    float.IsNegativeInfinity(radius.Source.AttenuationDbAtDistanceGameUnits(400)),
+    "The placed stereo loop lost the original distance curve or acquired ordinary 2D routing.");
+Reject(() => FalloutAnimationSound.Select(ambient with { Flags = ambient.Flags | FalloutSoundFlags.TwoDimensional },
+    variants, first, ownsLoopStop: true, supportsRadiusLoop: true));
 Reject(() => FalloutAnimationSound.Select(source with { Flags = FalloutSoundFlags.Loop }, variants, first));
-Reject(() => FalloutAnimationSound.Select(source with { Flags = FalloutSoundFlags.PlayAtRandom }, variants, first));
+Require(FalloutAnimationSound.Select(source with { Flags = FalloutSoundFlags.PlayAtRandom | FalloutSoundFlags.RandomLocation }, variants, first).Play,
+    "A sound asked for by name waited for the world to choose its moment.");
+Require(FalloutAnimationSound.Select(source with { Flags = FalloutSoundFlags.Radius2D }, variants, first).Unbound.Contains("source-radius-of-a-single-sound"),
+    "A single sound's missing radius was hidden.");
 var envelope = source with { Flags = FalloutSoundFlags.EnvelopeFast, LoopStartSample = 1200, LoopEndSample = 4800 };
 Reject(() => FalloutAnimationSound.Select(envelope, variants, first));
 Require(FalloutAnimationSound.Select(envelope, variants, first, ownsLoopStop: true).Play &&
@@ -94,5 +115,12 @@ phase.Advance(100, Cross);
 Require(events.SequenceEqual(new[] { "NPCIdleSmokingIn", "NPCIdleSmokingOut", "NPCIdleSmokingIn", "NPCIdleSmokingOut" }),
     "Intro/repeat/outro traversal duplicated, omitted or reordered source sound events.");
 Console.WriteLine($"OPENNV_ANIMATION_SOUND_OWNED_PASS source={identity} orderedEvents={events.Count} originalWav=true ownedOggDirectoryVariants={ownedOggVariants.Count} sourceVariance=true reverb=unbound submersion=unbound visualSmoke=unproven");
-static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
-static void Reject(Action action) { try { action(); } catch (NotSupportedException) { return; } throw new InvalidDataException("Unsupported event behavior did not fail closed."); }
+static void Require(bool value, string message)
+{
+    if (!value) throw new InvalidDataException(message);
+}
+static void Reject(Action action)
+{
+    try { action(); } catch (NotSupportedException) { return; }
+    throw new InvalidDataException("Unsupported event behavior did not fail closed.");
+}

@@ -21,7 +21,10 @@ internal static partial class Catalog
                     foreach (var member in archive.MemberPaths) paths.Add(Canonical(member));
                 }
                 catch (Exception error) when (SourceError(error))
-                { _discoveryComplete = false; _failures.Add(Failure("archive-discovery", path, error)); }
+                {
+                    _discoveryComplete = false;
+                    _failures.Add(Failure("archive-discovery", path, error));
+                }
             }
             foreach (var root in content.ContentRoots)
             {
@@ -33,7 +36,10 @@ internal static partial class Catalog
                         foreach (var path in layer.ResourcePathsUnder(Path.GetFileName(directoryPath))) paths.Add(Canonical(path));
                 }
                 catch (Exception error) when (SourceError(error))
-                { _discoveryComplete = false; _failures.Add(Failure("loose-discovery", root, error)); }
+                {
+                    _discoveryComplete = false;
+                    _failures.Add(Failure("loose-discovery", root, error));
+                }
             }
             return paths.Where(path => path.EndsWith(".nif", StringComparison.Ordinal) || path.EndsWith(".kf", StringComparison.Ordinal))
                 .Order(StringComparer.Ordinal).ToArray();
@@ -54,7 +60,9 @@ internal static partial class Catalog
             {
                 if (!content.TryRead(path, null, out var bytes, out var source))
                     throw new FileNotFoundException("Declared owned resource is absent.", path);
-                identity = source; length = bytes.Length; hash = Hash(bytes);
+                identity = source;
+                length = bytes.Length;
+                hash = Hash(bytes);
                 var nif = FalloutNifFile.Read(bytes);
                 roots = nif.Roots;
                 var decoded = new List<FalloutNifObject>();
@@ -108,7 +116,8 @@ internal static partial class Catalog
             var row = new CatalogResource(path, path.EndsWith(".kf", StringComparison.Ordinal) ? "external-animation" : "model",
                 identity, hash, length, failures.Count == 0 ? "decoded" : "failed-or-partial", bindingHash,
                 nodes, sequences, controllers, failures, roots);
-            _resources.Add(path, row); _failures.AddRange(failures);
+            _resources.Add(path, row);
+            _failures.AddRange(failures);
             if (_resources.Count % 500 == 0) progress?.Invoke($"Catalog resources {_resources.Count}; explicit failures {_failures.Count}.");
             return row;
         }

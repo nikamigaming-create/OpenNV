@@ -6,7 +6,7 @@ namespace OpenNV.Runtime.World.Cells;
 
 internal sealed record FalloutActorInjury(bool Dead, FalloutFormKey? Killer,
     IReadOnlyDictionary<byte, float> LimbDamage, bool DeathInventoryGranted = false, IReadOnlyList<byte>? SeveredParts = null,
-    bool DeathEventPending = false, double DeathEventElapsed = 0);
+    bool DeathEventPending = false, double DeathEventElapsed = 0, byte? LastPart = null, IReadOnlyList<byte>? BurstParts = null);
 
 internal sealed record FalloutActorHit(FalloutFormKey Reference, byte Part, float HealthBefore, float HealthAfter,
     float HealthDamage, float LimbDamage, bool Died, bool Dead, uint ImpactMaterial);
@@ -20,7 +20,7 @@ internal sealed partial class FalloutReferenceWorld
     {
         var actor = Actor(reference);
         if (!_healthSources.TryGetValue(actor.Reference, out var source))
-            _healthSources.Add(actor.Reference, source = FalloutActorHealthSource.Read(records, actor.Base, actor.Templates));
+            _healthSources.Add(actor.Reference, source = FalloutActorHealthSource.Read(records, actor.Base, actor.Templates, PlayerLevelFor(actor)));
         return source;
     }
 
@@ -67,20 +67,24 @@ internal sealed partial class FalloutReferenceWorld
     {
         if (records.GetEffective(actorBase).Signature is not ("NPC_" or "CREA"))
             throw new InvalidDataException("GetDeadCount requires an actor base, not a placed reference.");
-        return _instances.Values.Where(actor => actor.Base == actorBase).Aggregate(0,
-            (count, actor) => checked(count + actor.DeathCount));
+        return _actorsByBase.TryGetValue(actorBase, out var alike) ? alike.Sum(actor => actor.DeathCount) : 0;
     }
 
     internal bool PlayerInCombat() => ResidentInstances.Any(actor =>
         actor.Engagement is { } engagement && engagement.Target == _enginePlayer &&
         IsEnabled(actor.Reference) && actor.Injury?.Dead != true);
 
-    internal bool HasSelectedCombatTarget(FalloutFormKey reference, FalloutFormKey target)
+    /// <summary>Whether somebody around is looking for what they heard or lost sight of.</summary>
+    internal bool PlayerHunted() => ResidentInstances.Any(actor => actor.Investigation is not null && IsEnabled(actor.Reference) && actor.Injury?.Dead != true);
+
+    internal FalloutFormKey? SelectedCombatTarget(FalloutFormKey reference)
     {
         var actor = Actor(reference);
-        return IsEnabled(reference) && actor.Injury?.Dead != true &&
-            actor.Engagement is { } engagement && engagement.Target == target;
+        return IsEnabled(reference) && actor.Injury?.Dead != true ? actor.Engagement?.Target : null;
     }
+
+    internal bool HasSelectedCombatTarget(FalloutFormKey reference, FalloutFormKey target) =>
+        SelectedCombatTarget(reference) == target;
 
     internal bool IsInCombat(FalloutFormKey reference, Func<bool>? playerCombat = null)
     {
@@ -100,7 +104,7 @@ internal sealed partial class FalloutReferenceWorld
     // The hit resolver supplies damage after weapon/armor rules. Reference state
     // owns modifier pools and the death transition, never the rendered actor.
     internal FalloutActorHit DamageActor(FalloutFormKey reference, FalloutFormKey attacker, byte partType,
-        float damage, float limbMultiplier, int level, FalloutGlobalState? globals = null, bool healthOnly = false)
+        float damage, float limbMultiplier, int level, FalloutGlobalState? globals = null, bool healthOnly = false, bool wholeBody = false)
     {
         if (!float.IsFinite(damage) || damage < 0 || !float.IsFinite(limbMultiplier) || limbMultiplier < 0)
             throw new ArgumentOutOfRangeException(nameof(damage));
@@ -115,10 +119,12 @@ internal sealed partial class FalloutReferenceWorld
         var limbDamage = invulnerable || healthOnly ? 0 : damage * limbMultiplier;
         var changed = health with { Damage = health.Damage - healthDamage };
         var limbs = new Dictionary<byte, float>(injury.LimbDamage);
-        if (!healthOnly) limbs[partType] = limbs.GetValueOrDefault(partType) + limbDamage;
-        if (!changed.IsFinite || !float.IsFinite(limbs.GetValueOrDefault(partType))) throw new InvalidDataException("Actor damage exceeds finite storage.");
+        // A blast that takes the whole body hurts its parts by the share that each has in what was lost.
+        if (wholeBody) foreach (var (type, share) in FalloutHitRules.BlastShares(BodyParts(reference))) limbs[type] = limbs.GetValueOrDefault(type) + limbDamage * share;
+        else if (!healthOnly) limbs[partType] = limbs.GetValueOrDefault(partType) + limbDamage;
+        if (!changed.IsFinite || limbs.Values.Any(value => !float.IsFinite(value))) throw new InvalidDataException("Actor damage exceeds finite storage.");
         var died = !injury.Dead && changed.Current <= 0;
-        injury = injury with { LimbDamage = limbs };
+        injury = injury with { LimbDamage = limbs, LastPart = partType };
         if (died && EssentialProtection(reference))
         {
             changed = EssentialSuppressedDeath(actor, changed, ref injury);
@@ -129,6 +135,9 @@ internal sealed partial class FalloutReferenceWorld
         actor.Injury = injury;
         return new(reference, partType, health.Current, changed.Current, healthDamage, limbDamage, died, actor.Injury.Dead, source.ImpactMaterial);
     }
+
+    /// <summary>What the perks of whoever killed somebody leave on the body besides what was there.</summary>
+    internal Func<FalloutFormKey, FalloutFormKey, IEnumerable<FalloutFormKey>>? LeftOnTheDead { get; set; }
 
     internal bool KillActor(FalloutFormKey reference, FalloutFormKey? killer, int level, FalloutGlobalState? globals = null)
     {
@@ -153,6 +162,38 @@ internal sealed partial class FalloutReferenceWorld
         injury = BeginActorDeath(actor, source, injury, killer, level, globals);
         actor.ActorValues["health"] = changed;
         actor.Injury = injury;
+        Slain?.Invoke(reference, killer);
+        return true;
+    }
+
+    /// <summary>Takes a limb off a body whose build lets it come off.</summary>
+    internal void Sever(FalloutFormKey reference, byte limb)
+    {
+        var actor = Actor(reference);
+        if (actor.Injury is not { Dead: true } injury || actor.CaptureRagdoll is not null) return;
+        if (injury.SeveredParts?.Contains(limb) == true || !BodyParts(reference).Parts.Any(part => part.Type == limb && (part.Flags & 1) != 0)) return;
+        actor.Injury = injury with { SeveredParts = [.. injury.SeveredParts ?? [], limb] };
+    }
+
+    /// <summary>Brings somebody back whole, where they lie. False when they were alive all along.</summary>
+    internal bool Resurrect(FalloutFormKey reference)
+    {
+        var actor = Actor(reference);
+        if (actor.Injury?.Dead != true) return false;
+        actor.CaptureRagdoll = null;
+        actor.Ragdoll = null;
+        actor.Engagement = null;
+        actor.AggroWarning = null;
+        actor.Investigation = null;
+        actor.EssentialKnockout = null;
+        actor.FatigueKnockout = null;
+        actor.HitReaction = null;
+        actor.HitKnockback = null;
+        actor.KnockedDown = false;
+        actor.CorpseEquipment = null;
+        actor.ActorValues["health"] = Health(reference) with { Damage = 0 };
+        actor.Injury = new(false, null, new Dictionary<byte, float>());
+        MarkMoved(actor);
         return true;
     }
 
@@ -164,13 +205,15 @@ internal sealed partial class FalloutReferenceWorld
         // and uses the same retained leveled-list stream as weapon deaths.
         if (!injury.DeathInventoryGranted && source.DeathItem is { } item)
             Inventory(actor.Reference, level, globals).Contents.Add(records, item, 1, level, true, globals);
+        if (!injury.DeathInventoryGranted && killer is { } by)
+            foreach (var list in LeftOnTheDead?.Invoke(by, actor.Reference) ?? []) Inventory(actor.Reference, level, globals).Contents.Add(records, list, 1, level, true, globals);
         actor.DeathCount = deathCount;
         actor.EssentialKnockout = null;
         actor.KnockedDown = false;
         actor.FatigueKnockout = null;
         actor.HitReaction = null;
         actor.HitKnockback = null;
-        if (actor.CreatureScriptIdle?.Owner == "ambient") actor.CreatureScriptIdle = null;
+        if (actor.CreatureScriptIdle?.Owner is "ambient" or "sandbox-marker") actor.CreatureScriptIdle = null;
         return injury with
         {
             Dead = true,
@@ -208,7 +251,18 @@ internal sealed partial class FalloutReferenceWorld
         if (injury.SeveredParts is { } severed && (!injury.Dead && severed.Count != 0 ||
             severed.Distinct().Count() != severed.Count || severed.Any(type => !body.Parts.Any(part => part.Type == type && (part.Flags & 1) != 0))))
             throw new InvalidDataException("Saved severed limb is invalid for its source body.");
+        if (injury.BurstParts is { } burst && (!injury.Dead && burst.Count != 0 || burst.Distinct().Count() != burst.Count ||
+            burst.Any(type => !body.Parts.Any(part => part.Type == type && (part.Flags & 8) != 0))))
+            throw new InvalidDataException("Saved burst limb is invalid for its source body.");
         actor.Injury = injury with { LimbDamage = new Dictionary<byte, float>(injury.LimbDamage), SeveredParts = injury.SeveredParts?.ToArray() };
+    }
+
+    internal void BurstLimb(FalloutFormKey reference, byte type)
+    {
+        var actor = Actor(reference);
+        if (actor.Injury is not { Dead: true } injury) throw new InvalidOperationException("Only the dead burst.");
+        if (!BodyParts(reference).Parts.Any(part => part.Type == type && (part.Flags & 8) != 0)) throw new NotSupportedException("The source body part does not burst.");
+        actor.Injury = injury with { BurstParts = (injury.BurstParts ?? []).Append(type).Distinct().Order().ToArray() };
     }
 
     internal void SeverLimb(FalloutFormKey reference, byte type)

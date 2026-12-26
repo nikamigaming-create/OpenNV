@@ -53,7 +53,6 @@ internal static class RuntimeNativeActorContacts
                 }
                 finally { built.Body.Free(); }
             }
-            if (created.Count == 0) throw new NotSupportedException("Actor skeleton has no authored contact shapes.");
             foreach (var attachment in created) skeleton.Node.AddChild(attachment);
             actor.SetMeta("opennv_actor_contacts", "posed-owned-havok-query-shapes; controller-filter-and-ragdoll-dynamics-unverified");
             return contacts;

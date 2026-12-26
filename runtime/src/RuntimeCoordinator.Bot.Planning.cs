@@ -137,7 +137,9 @@ public partial class RuntimeCoordinator
         try
         {
             if (!NativeCapsuleNavigation.Advance(current.Search!, out var path)) return null;
-            current.Search!.Dispose(); current.Work = NativeCapsuleNavigation.Work(current.Search); current.Search = null;
+            current.Search!.Dispose();
+            current.Work = NativeCapsuleNavigation.Work(current.Search);
+            current.Search = null;
             GD.Print($"OPENNV_BOT_CAPSULE_ROUTE source={current.Identity} requested={current.End} projected={current.WorldPath[^1]} projectionRadius={current.Projection} accepted={path![^1]} " +
                 $"scope={Scope(current)} target={current.LocalTarget} sourceSha256={_botNavigation!.SourceSha256} " +
                 $"spacing={current.Spacing} arrivalRadius={current.ArrivalRadius} sourceExclusions=0 " +
@@ -149,7 +151,9 @@ public partial class RuntimeCoordinator
         }
         catch (InvalidOperationException error)
         {
-            current.Search?.Dispose(); current.Work = NativeCapsuleNavigation.Work(current.Search) ?? current.Work; current.Search = null;
+            current.Search?.Dispose();
+            current.Work = NativeCapsuleNavigation.Work(current.Search) ?? current.Work;
+            current.Search = null;
             GD.Print($"OPENNV_BOT_CAPSULE_REJECT ownerBuild={typeof(NativeCapsuleNavigation).Module.ModuleVersionId} " +
                 $"source={current.Identity} sourceSha256={_botNavigation!.SourceSha256} start={current.Start} " +
                 $"requested={current.End} projected={current.WorldPath[^1]} projectionRadius={current.Projection} referenceTarget={current.Target} " +
@@ -175,7 +179,8 @@ public partial class RuntimeCoordinator
                 // long refinement. Native collision admission is unchanged;
                 // an absent alternate still takes the original fallback.
                 if (current.RetainedPrefix && TryAlternateNativeBotCorridor(current, Native(start))) return null;
-                current.CoarseError = error.Message; current.Spacing = current.RefinedSpacing;
+                current.CoarseError = error.Message;
+                current.Spacing = current.RefinedSpacing;
                 var corridorRadius = current.ArrivalRadius > 0 ? current.ArrivalRadius :
                     (!current.Intent!.ReferenceApproach && current.Intent.Projection is null ? 0.45f : 0f);
                 var refinedArrival = current.Arrival;
@@ -309,7 +314,8 @@ public partial class RuntimeCoordinator
         {
             var retained = partial.Request;
             request.SourcePath = retained.SourcePath;
-            request.RegionTarget = retained.RegionTarget; request.RegionRadius = retained.RegionRadius;
+            request.RegionTarget = retained.RegionTarget;
+            request.RegionRadius = retained.RegionRadius;
             request.WorldPath = retained.WorldPath;
             request.PrefixArrival = retained.PrefixArrival;
             request.PrefixLength = retained.PrefixLength;
@@ -353,7 +359,9 @@ public partial class RuntimeCoordinator
                 projection: request.RegionRadius > 0 ? new(Native(request.RegionTarget), request.WorldPath[^1], request.RegionRadius) : null);
         }
         request.Intent = intent;
-        request.LocalTarget = intent.Target; request.Resume = intent.Resume; request.ArrivalRadius = intent.ArrivalRadius;
+        request.LocalTarget = intent.Target;
+        request.Resume = intent.Resume;
+        request.ArrivalRadius = intent.ArrivalRadius;
         IReadOnlyList<Vector3> corridor = intent.ReferenceApproach ? [intent.Target] : intent.Corridor;
         request.Probe = new(NativeCapsuleNavigation.FirstCorridorContact(request.Player, origin, corridor), request.Events.CollisionReference);
         request.StandardSpacing = Math.Max(.3f, request.Player.PhysicalRadius);
@@ -474,13 +482,21 @@ public partial class RuntimeCoordinator
                     .01f / units, NativeCapsuleNavigation.SourceHeightTolerance / units);
                 return point => source(new Vector3(point.X, -point.Z, point.Y) / units);
             };
-            request.PrefixLength = 8; request.ExtendedPrefix = false; request.PartialFloorStart = null;
-            request.PartialRoute = false; request.RetainedPrefix = false; _botPartialContinuation = null;
+            request.PrefixLength = 8;
+            request.ExtendedPrefix = false;
+            request.PartialFloorStart = null;
+            request.PartialRoute = false;
+            request.RetainedPrefix = false;
+            _botPartialContinuation = null;
             var intent = NativeCapsuleNavigation.Intent(origin, request.WorldPath, Native(request.Target), request.Distance,
                 length: request.PrefixLength,
                 projection: request.RegionRadius > 0 ? new(Native(request.RegionTarget), request.WorldPath[^1], request.RegionRadius) : null);
-            request.Intent = intent; request.LocalTarget = intent.Target; request.Resume = intent.Resume;
-            request.ArrivalRadius = intent.ArrivalRadius; request.Arrival = null; request.ProjectionFloor = null;
+            request.Intent = intent;
+            request.LocalTarget = intent.Target;
+            request.Resume = intent.Resume;
+            request.ArrivalRadius = intent.ArrivalRadius;
+            request.Arrival = null;
+            request.ProjectionFloor = null;
             if (intent.Projection is not null)
             {
                 Vector3 Source(NumericVector p) => new Vector3(p.X, -p.Z, p.Y) / units;
@@ -495,8 +511,10 @@ public partial class RuntimeCoordinator
             request.StandardSpacing = Math.Max(.3f, request.Player.PhysicalRadius);
             request.RefinedSpacing = NativeCapsuleNavigation.RefinementSpacing(request.StandardSpacing,
                 request.Player.PhysicalRadius, request.Player.PhysicalShapeScale);
-            request.Spacing = request.StandardSpacing; request.WideGridAttempt = false;
-            request.WideGridError = null; request.CoarseError = null;
+            request.Spacing = request.StandardSpacing;
+            request.WideGridAttempt = false;
+            request.WideGridError = null;
+            request.CoarseError = null;
             request.Search = NativeCapsuleNavigation.Search(request.Player, origin, request.LocalTarget,
                 request.Player.PhysicalStepHeight, request.Spacing, NativeCollisionResident, probe: request.Probe,
                 targetRadius: request.ArrivalRadius, corridor: intent.Corridor, arrival: NativeBotSearchArrival(request)).GetEnumerator();
