@@ -130,38 +130,31 @@ internal sealed record ClassicCampaignInitialization(string Identity, string Map
         { ExternalVariables = context.ExternalVariables, ExternalOwners = context.ExternalOwners!, PreviousIdentity = previousIdentity };
     }
 
-    internal static Dictionary<int, int> Variables(byte[] bytes, string section)
+    internal static Dictionary<int, int> Variables(byte[] bytes, string section) =>
+        Declared(bytes, section).Select((variable, index) => (variable.Start, index)).ToDictionary(row => row.index, row => row.Start);
+
+    /// <summary>Position of a named variable, so its number always follows the installed game.</summary>
+    internal static int VariableIndex(byte[] bytes, string section, string name)
     {
-        var result = new Dictionary<int, int>(); var active = false; var found = false;
+        var index = Array.FindIndex(Declared(bytes, section), variable => variable.Name == name || variable.Name == "GVAR_" + name);
+        return index >= 0 ? index : throw new InvalidDataException("GAM has no variable named " + name + ".");
+    }
+
+    /// <summary>The variables a section declares, in their order, with the values they start with.</summary>
+    internal static (string Name, int Start)[] Declared(byte[] bytes, string section)
+    {
+        var result = new List<(string, int)>(); var active = false; var found = false;
         foreach (var line in Encoding.Latin1.GetString(bytes).Replace("\r", "", StringComparison.Ordinal).Split('\n'))
         {
             var text = line.Split("//", 2)[0].Trim();
             if (text.Length == 0 || text.StartsWith(';')) continue;
             if (text.EndsWith(':')) { active = text[..^1] == section; found |= active; continue; }
             if (!active) continue;
-            var match = Regex.Match(text, @"^[A-Za-z_][A-Za-z_0-9]*\s*:=\s*(-?\d+)\s*;?\s*$", RegexOptions.CultureInvariant);
+            var match = Regex.Match(text, @"^([A-Za-z_][A-Za-z_0-9]*)\s*:=\s*(-?\d+)\s*;?\s*$", RegexOptions.CultureInvariant);
             if (!match.Success) throw new InvalidDataException("Unsupported GAM variable declaration: " + text);
-            result.Add(result.Count, int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture));
+            result.Add((match.Groups[1].Value, int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture)));
         }
-        if (!found) throw new InvalidDataException("GAM has no " + section + " section.");
-        return result;
-    }
-
-    /// <summary>Position of a named variable, so its number always follows the installed game.</summary>
-    internal static int VariableIndex(byte[] bytes, string section, string name)
-    {
-        var index = 0; var active = false;
-        foreach (var line in Encoding.Latin1.GetString(bytes).Replace("\r", "", StringComparison.Ordinal).Split('\n'))
-        {
-            var text = line.Split("//", 2)[0].Trim();
-            if (text.Length == 0 || text.StartsWith(';')) continue;
-            if (text.EndsWith(':')) { active = text[..^1] == section; continue; }
-            if (!active) continue;
-            var declared = text.Split(":=", 2)[0].Trim();
-            if (declared == name || declared == "GVAR_" + name) return index;
-            index++;
-        }
-        throw new InvalidDataException("GAM has no variable named " + name + ".");
+        return found ? [.. result] : throw new InvalidDataException("GAM has no " + section + " section.");
     }
 
     internal static Dictionary<int, int> MapVariables(byte[] bytes)

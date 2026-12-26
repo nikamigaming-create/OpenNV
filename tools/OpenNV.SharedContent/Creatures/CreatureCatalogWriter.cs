@@ -53,7 +53,7 @@ internal sealed class CreatureCatalogWriter
     private Creature Describe(string art, ClassicCreatureBinding binding) => new(
         SharedIdentity.Creature(_job.Game, art), art,
         binding.IsOwn ? _part.Model($"creatures/{binding.OwnName}") : Owned(binding.Model),
-        binding.Skeleton.Length > 0 ? OwnedClips(binding) : OwnClips(binding.OwnName),
+        binding.Skeleton.Length > 0 ? OwnedClips(binding) : OwnClips(binding.OwnName, SharedIdentity.Creature(_job.Game, art)),
         binding.Scale > 0 ? new(binding.Scale) : SizeOfPicture(art),
         binding.Skeleton.Length > 0 ? Owned(binding.Skeleton) : null,
         binding.Parts is { } parts ? [.. parts.Select(Owned)] : null,
@@ -71,10 +71,10 @@ internal sealed class CreatureCatalogWriter
         return new CreatureClip(sequence.Name, animations, sequence.StopTime - sequence.StartTime, clip.Value);
     })];
 
-    private CreatureClip[] OwnClips(string model)
+    private CreatureClip[] OwnClips(string model, string user)
     {
         const int animations = 48;
-        var made = AuthoredModel.Read(_part.ReadRepository(_job.Repository, SharedModels.InRepository($"creatures/{model}.glb")));
+        var made = AuthoredModel.Read($"creatures/{model}.glb", user, _job, _part);
         var used = Enumerable.Range(0, animations).ToLookup(ClassicCreatureBody.OwnClip);
         return [.. made.Clips.Select(clip => new CreatureClip(clip.Name, [.. used[clip.Name]], clip.Seconds))];
     }

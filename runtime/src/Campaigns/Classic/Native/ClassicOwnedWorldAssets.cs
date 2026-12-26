@@ -73,10 +73,10 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
     {
         var (root, live) = Assembly(model); if (live) _assemblies.Remove(model); return live ? root : ClassicDonorPresentation.CloneStatic(root);
     }
-    private Node3D PosedBody(string text)
+    private Node3D PosedBody(ClassicPosedPerson person)
     {
         var source = _sources.FirstOrDefault(row => row.Game == RuntimeLiveContentSource.FalloutNewVegasGame) ?? throw new FileNotFoundException("Bodies need Fallout: New Vegas.");
-        var body = (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon, OwnCreature)).Posed(text, MatchedRecipe.Value.Poses ?? []);
+        var body = (_humanoids ??= new ClassicOwnedHumanoids(source, OwnWeapon, OwnCreature)).Posed(person, MatchedRecipe.Value.Poses ?? []);
         ClassicDonorPresentation.BindEnvironment(body, new Vector3(.22f, .23f, .20f)); return body;
     }
 

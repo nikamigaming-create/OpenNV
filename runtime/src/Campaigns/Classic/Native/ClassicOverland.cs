@@ -41,19 +41,25 @@ internal sealed class ClassicOverland
     internal string Ground(int x, int y) => _ground[Index(x, y)];
     internal int Cost(int x, int y) => _cost.GetValueOrDefault(Ground(x, y), 1);
     /// <summary>The chance at a time of day: morning, afternoon or night. The first game has one for the whole day.</summary>
-    internal int Chance(int x, int y, int part) => _chances[Index(x, y)][Math.Min(part, _chances[Index(x, y)].Length - 1)];
+    internal int Chance(int x, int y, int part) => Chances(x, y)[Math.Min(part, Chances(x, y).Length - 1)];
+    internal int[] Chances(int x, int y) => _chances[Index(x, y)];
     internal string Zone(int x, int y) => _zones[Index(x, y)];
     internal int Difficulty(int x, int y) => _difficulty.Length == 0 ? 0 : _difficulty[Index(x, y)];
     internal ClassicRoadTable Table(int x, int y) => _tables.GetValueOrDefault(Zone(x, y)) ?? throw new InvalidDataException($"Nobody is listed for the country '{Zone(x, y)}'.");
     internal ClassicRoadParty Party(string name) => _parties.GetValueOrDefault(name) ?? throw new InvalidDataException($"The party '{name}' is not listed.");
+    internal IReadOnlyDictionary<string, ClassicRoadTable> Tables => _tables;
+    internal IReadOnlyDictionary<string, ClassicRoadParty> Parties => _parties;
+    /// <summary>The maps that look like a kind of ground.</summary>
     internal string[] Maps(string ground) => _maps.GetValueOrDefault(ground) ?? [];
 
     private static readonly string[] Grounds = ["Desert", "Mountain", "City", "Coast"];
+    // The first game has three maps for each kind of ground and calls them by these words and a number.
+    private static readonly string[] GroundMaps = ["desert", "mountn", "city", "coast"];
     /// <summary>The first game's rare places and how likely each is among them, out of a hundred.</summary>
     internal static readonly (string Map, int Share)[] Rare = [("foot", 30), ("talkcow", 20), ("usedcar", 20), ("tardis", 10), ("fsauser", 10), ("colatruk", 10)];
 
     /// <summary>The first game keeps these tables inside its program. They are found by their shape.</summary>
-    internal static ClassicOverland First(byte[] program)
+    internal static ClassicOverland First(byte[] program, Func<string, string?> resolve)
     {
         const int columns = 28, rows = 30, squares = columns * rows, towns = 12, ways = 7, row = 22, all = 15;
         short Word(int at) => BinaryPrimitives.ReadInt16LittleEndian(program.AsSpan(at));
@@ -75,7 +81,7 @@ internal sealed class ClassicOverland
         var found = Enumerable.Range(0, program.Length / 4).Select(index => index * 4).Where(Fits).Take(2).ToArray();
         if (found is not [var places]) throw new InvalidDataException("The game's program has no single map of the wasteland.");
         string Name(int at) => Encoding.ASCII.GetString(program.AsSpan(at, 16)).Split('\0')[0];
-        return new()
+        var result = new ClassicOverland
         {
             Columns = columns,
             Rows = rows,
@@ -88,6 +94,9 @@ internal sealed class ClassicOverland
                 [.. Enumerable.Range(0, ways).Select(way => (Map: Name(gate + (town * ways + way) * row + 6), Entrance: (int)Word(gate + (town * ways + way) * row + 4),
                     OpenBy: town < towns ? Word(places + 6 * towns + 2 * (town * ways + way)) : 0)).Where(way => way.Map.Length != 0)]))],
         };
+        for (var ground = 0; ground < Grounds.Length; ground++)
+            result._maps[Grounds[ground]] = [.. Enumerable.Range(1, 3).Select(number => resolve(GroundMaps[ground] + number)).OfType<string>()];
+        return result;
     }
 
     private static readonly Regex Condition = new(@"(Global|Player|Rand)\s*\(\s*(\w+)\s*%?\s*\)|(time_of_day|days_played)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);

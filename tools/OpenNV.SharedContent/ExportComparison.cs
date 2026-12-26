@@ -32,7 +32,7 @@ internal sealed class ExportComparison(string olderFolder, string newerFolder)
     private static Dictionary<string, string> Identities(string folder, ExportManifest manifest)
     {
         var said = new Dictionary<string, string>();
-        foreach (var file in manifest.Files.Where(file => file.Schema is not null)) Collect(JsonNode.Parse(File.ReadAllBytes(Path.Combine(folder, file.Path))), said);
+        foreach (var file in manifest.Files.Where(file => file.Schema is not null)) Collect(SharedDocument.Parse(File.ReadAllBytes(Path.Combine(folder, file.Path))), said);
         return said;
     }
 

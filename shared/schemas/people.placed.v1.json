@@ -539,11 +539,69 @@
         "default": null
        },
        "Station": {
-        "description": "A seat or desk that belongs to them.",
+        "description": "The seat, desk or surroundings that belong to them, laid out about their feet and turned with them.",
         "type": [
-         "string",
+         "array",
          "null"
         ],
+        "items": {
+         "type": "object",
+         "properties": {
+          "Position": {
+           "type": "array",
+           "items": {
+            "type": "number"
+           }
+          },
+          "Turn": {
+           "type": "array",
+           "items": {
+            "type": "number"
+           }
+          },
+          "Scale": {
+           "type": "number"
+          },
+          "Model": {
+           "description": "A model of ours, or one of the later game by its path.",
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          },
+          "Body": {
+           "type": [
+            "object",
+            "null"
+           ],
+           "properties": {
+            "Wears": {
+             "type": "string"
+            },
+            "Face": {
+             "type": "string"
+            },
+            "Pose": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "Wears",
+            "Face",
+            "Pose"
+           ],
+           "additionalProperties": false,
+           "default": null
+          }
+         },
+         "required": [
+          "Position",
+          "Turn",
+          "Scale"
+         ],
+         "additionalProperties": false
+        },
         "default": null
        },
        "Build": {

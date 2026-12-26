@@ -60,7 +60,7 @@ internal sealed class PlacedPeopleWriter
             who.Person?.Identity,
             isCreature ? SharedIdentity.Creature(_job.Game, picture[..^2]) : null,
             dressed is null || dressed.Person is not null ? null : _stage.Writer.Human(dressed),
-            dressed is null ? null : Stance(dressed),
+            dressed is null ? null : Stance(dressed, id),
             _catalog.People.Script(level, placed) is { } script ? SharedIdentity.Talk(_job.Game, script.ToLowerInvariant()) : null,
             _catalog.People.Name(level, placed));
     }
@@ -74,14 +74,15 @@ internal sealed class PlacedPeopleWriter
         return dressed;
     }
 
-    private HumanStance Stance(ClassicDressed dressed) => new(dressed.Scale, dressed.Shoulders, dressed.Waist, dressed.Rest,
-        dressed.Held is { } held ? SharedIdentity.Item(_job.Game, held.Pid) : null, dressed.Binding.Idle, Station(dressed.Binding.Station), dressed.Binding.Build);
+    private HumanStance Stance(ClassicDressed dressed, string id) => new(dressed.Scale, dressed.Shoulders, dressed.Waist, dressed.Rest,
+        dressed.Held is { } held ? SharedIdentity.Item(_job.Game, held.Pid) : null, dressed.Binding.Idle, Station(dressed.Binding.Station, id), dressed.Binding.Build);
 
-    private string? Station(string? name) => name switch
+    private PropPiece[]? Station(string? station, string id) => station switch
     {
         null => null,
-        _ when OurModels.IsOurs(name) => _part.Model($"props/{OurModels.Name(name)}"),
-        _ => _part.Model($"architecture/{name}"),
+        _ when OurModels.IsOurs(station) || ClassicPropPiece.IsLaidOut(station) => _stage.Pieces.Read(station, id),
+        // The rooms of a vault bring some of their seats with them.
+        _ => [new([0, 0, 0], [0, 0, 0, 1], 1, _part.Model($"architecture/{station}"))],
     };
 
     private CarriedItem Carried(Fallout1NativeMapObject item) => new(SharedIdentity.Item(_job.Game, item.Pid), item.Quantity,

@@ -1,5 +1,6 @@
 using OpenNV.Runtime.Campaigns.Classic.Native;
 using OpenNV.Runtime.SharedContent;
+using OpenNV.SharedContent.Models;
 
 namespace OpenNV.SharedContent.People;
 
@@ -12,11 +13,14 @@ internal sealed class PeopleStage
         var recipe = ClassicHumanRecipe.Read(part.ReadRepository(job.Repository, "runtime/" + ClassicHumanRecipe.Path));
         Dressing = new(files, records, recipe, LocalFaces(job, part));
         Writer = new(records, part);
+        Pieces = new(part, files);
     }
 
     internal ClassicDressing Dressing { get; }
 
     internal LookWriter Writer { get; }
+
+    internal PropPieces Pieces { get; }
 
     private static ClassicLocalFaces? LocalFaces(ExportJob job, SharedPart part)
     {

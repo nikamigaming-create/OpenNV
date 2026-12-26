@@ -148,12 +148,12 @@ internal sealed partial class ClassicPlayerSession
         int Three() => dice.Roll(1, 6, "road") + dice.Roll(1, 6, "road") + dice.Roll(1, 6, "road");
         var land = _catalog.Overland;
         if (Three() > land.Chance(at.X, at.Y, 0) || land.Towns.Any(town => town.Column == at.X / ClassicOverland.Square && town.Row == at.Y / ClassicOverland.Square)) return null;
-        var rare = ClassicOverland.Rare.Where(row => !Progress.Met.ContainsKey(row.Map) && MapCalled(row.Map) is not null).ToArray();
+        var rare = ClassicOverland.Rare.Where(row => !Progress.Met.ContainsKey(row.Map) && _catalog.MapCalled(row.Map) is not null).ToArray();
         if (rare.Length != 0 && Three() + Stats.Special[6] - 5 + 2 * Progress.Perks.GetValueOrDefault(Explorer) >= 18)
         {
             var drawn = dice.Roll(1, rare.Sum(row => row.Share), "road"); var index = 0;
             while (drawn > rare[index].Share) drawn -= rare[index++].Share;
-            return new(MapCalled(rare[index].Map)!, new(rare[index].Map, 0, 1, true, null, [], null, [], 0), null, land.Zone(at.X, at.Y));
+            return new(_catalog.MapCalled(rare[index].Map)!, new(rare[index].Map, 0, 1, true, null, [], null, [], 0), null, land.Zone(at.X, at.Y));
         }
         var places = FirstGrounds(at);
         return places.Length == 0 ? null : new(places[dice.Roll(0, places.Length - 1, "road")], null, null, land.Zone(at.X, at.Y));
@@ -213,14 +213,8 @@ internal sealed partial class ClassicPlayerSession
         return new(map, null, null, First ? Nobodys : _catalog.Overland.Zone(at.X, at.Y)) { Beasts = beasts };
     }
 
-    private string? MapCalled(string name) => _catalog.Maps.FirstOrDefault(path => Path.GetFileNameWithoutExtension(path).Equals(name, StringComparison.OrdinalIgnoreCase));
-
     // The maps that look like the country there.
-    private string[] FirstGrounds((int X, int Y) at)
-    {
-        var stem = _catalog.Overland.Ground(at.X, at.Y) switch { "Mountain" => "mountn", "City" => "city", "Coast" => "coast", _ => "desert" };
-        return [.. Enumerable.Range(1, 3).Select(number => MapCalled(stem + number)).OfType<string>().Where(path => path != MapPath)];
-    }
+    private string[] FirstGrounds((int X, int Y) at) => [.. _catalog.Overland.Maps(_catalog.Overland.Ground(at.X, at.Y)).Where(path => path != MapPath)];
     private string[] SecondGrounds((int X, int Y) at, ClassicRoadTable table) =>
         [.. (table.Maps.Length != 0 ? table.Maps : _catalog.Overland.Maps(_catalog.Overland.Ground(at.X, at.Y))).Where(path => path != MapPath)];
 

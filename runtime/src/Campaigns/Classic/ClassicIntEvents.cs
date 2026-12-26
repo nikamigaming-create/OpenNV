@@ -25,6 +25,10 @@ internal static class ClassicIntEvents
         return campaign == "fallout-2" && action == 3 ? "description_p_proc" : Names[action];
     }
 
+    /// <summary>Whether the engine runs a procedure of this name by itself.</summary>
+    internal static bool IsEvent(string campaign, string procedure) =>
+        Enumerable.Range(1, campaign == "fallout-1" ? 23 : 27).Any(action => ClassicIntExportNames.Equal(Name(campaign, action), procedure));
+
     private static int Index(ClassicIntProgram program, string campaign, int action)
     {
         var name = Name(campaign, action);

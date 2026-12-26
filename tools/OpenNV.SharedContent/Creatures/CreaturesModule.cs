@@ -36,17 +36,19 @@ internal sealed class CreaturesModule : IContentModule
     private static CreatureModels DescribeModels(ExportJob job, SharedPart part)
     {
         var bodies = ClassicCreatureRecipe.Read(part.ReadRepository(job.Repository, "runtime/" + ClassicCreatureRecipe.Path)).Bindings
-            .Where(binding => binding.IsOwn).Select(binding => binding.OwnName);
+            .Where(binding => binding.IsOwn).Select(binding => (Name: binding.OwnName, User: SharedIdentity.Creature(job.Game, binding.ArtBase)));
         part.ReadRepository(job.Repository, "runtime/" + ClassicPeople.CastPath);
-        var people = ClassicPeople.Known.Select(person => person.Sculpted ?? OwnName(person.Body?.Model)).OfType<string>();
-        return new([.. bodies.Concat(people).Distinct().Order(StringComparer.Ordinal).Select(name => Describe(name, job, part))]);
+        var people = ClassicPeople.Known.Select(person => (Name: person.Sculpted ?? OwnName(person.Body?.Model), User: person.Identity))
+            .Where(person => person.Name is not null).Select(person => (Name: person.Name!, person.User));
+        return new([.. bodies.Concat(people).DistinctBy(body => body.Name).OrderBy(body => body.Name, StringComparer.Ordinal)
+            .Select(body => Describe(body.Name, body.User, job, part))]);
     }
 
     private static string? OwnName(string? model) => model is not null && OurModels.IsOurs(model) ? OurModels.Name(model) : null;
 
-    private static CreatureModel Describe(string name, ExportJob job, SharedPart part)
+    private static CreatureModel Describe(string name, string user, ExportJob job, SharedPart part)
     {
-        var model = AuthoredModel.Read(part.ReadRepository(job.Repository, SharedModels.InRepository($"{Folder}/{name}.glb")));
+        var model = AuthoredModel.Read($"{Folder}/{name}.glb", user, job, part);
         return new(part.Model($"{Folder}/{name}"), model.Nodes, model.Clips, model.FaceShapes.Length > 0 ? model.FaceShapes : null);
     }
 }

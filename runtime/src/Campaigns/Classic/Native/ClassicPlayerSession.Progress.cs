@@ -437,7 +437,7 @@ internal sealed partial class ClassicPlayerSession
 
     private bool Upgraded(string name)
     {
-        try { return Doors.Globals.GetValueOrDefault(ClassicCampaignInitialization.VariableIndex(_catalog.Read("data/vault13.gam", out _), "GAME_GLOBAL_VARS", name)) != 0; }
+        try { return Fact(name) != 0; }
         catch (InvalidDataException) { return false; }
     }
 

@@ -110,15 +110,15 @@ internal sealed partial class ClassicOwnedWorldAssets
         try
         {
             var laid = ClassicPropPiece.IsLaidOut(model); var inside = new Node3D(); whole.AddChild(inside);
-            foreach (var (path, position, degrees, scale) in ClassicPropPiece.Parse(model))
+            foreach (var part in ClassicPropPiece.Parse(model))
             {
-                var piece = new Node3D { Position = position, RotationDegrees = degrees, Scale = Vector3.One * scale };
+                var path = part.Model; var piece = new Node3D { Position = part.Position, RotationDegrees = part.Degrees, Scale = Vector3.One * part.Scale };
                 inside.AddChild(piece);
                 if (path.StartsWith("own:", StringComparison.Ordinal))
                 {
                     var own = ClassicAuthoredScenery.LoadModel($"res://assets/classic/props/{path[4..]}.glb"); piece.AddChild(own); Finish(own); ClassicMovingProp.Find(own)?.Pose(0, 2); continue;
                 }
-                if (path.StartsWith("body:", StringComparison.Ordinal)) { piece.AddChild(PosedBody(path[5..])); continue; }
+                if (part.Body is { } body) { piece.AddChild(PosedBody(body)); continue; }
                 var library = Source(path);
                 if (!library.TryRead(path, null, out var bytes, out _)) throw new FileNotFoundException(path);
                 var built = RuntimeNativeNifMeshBuilder.Build(FalloutNifFile.Read(bytes), RuntimeConfiguration.Load().World.GameUnitsToMeters, contentSource: library, visualDonor: true);
