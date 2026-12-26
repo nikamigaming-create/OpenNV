@@ -69,6 +69,18 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
         return body;
     }
 
+    /// <summary>The library of the later game that bodies and creatures come from, for games without lists of pictures of their own.</summary>
+    internal RuntimeLiveContentSource NewVegas => _sources.FirstOrDefault(row => row.Game == RuntimeLiveContentSource.FalloutNewVegasGame) ?? throw new FileNotFoundException("Bodies need Fallout: New Vegas.");
+
+    /// <summary>Somebody no record names, who can fight, fall, run and crouch.</summary>
+    internal ClassicPlayerBody Stranger(ClassicHumanBinding binding, int number, HashSet<uint> taken, IReadOnlyDictionary<string, ClassicBodyPose> stances)
+    {
+        var body = (_humanoids ??= new ClassicOwnedHumanoids(NewVegas, OwnWeapon, OwnSculpture)).Stranger(binding, number, taken);
+        body.LearnGaits(binding.Female);
+        body.ConfigureActions(_humanoids.Recipe.Actions ?? [], new(stances.Concat(_humanoids.Recipe.Poses ?? [])), Remains, rest: 0);
+        return body;
+    }
+
     private Node3D Remains(string model) => ClassicDonorPresentation.CloneStatic(Assembly(model).Root);
     /// <summary>A model put together to stand by itself, around its own middle and on the ground.</summary>
     internal Node3D Placed(string model)

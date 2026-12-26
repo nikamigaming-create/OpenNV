@@ -11,7 +11,7 @@ internal sealed record TacticsFigureSheet(byte[] Rgba, int Width, int Height, in
     // Keeps neighbours apart when they are seen from afar.
     internal const int Margin = 4;
 
-    internal static TacticsFigureSheet Paint(TacticsSprite sprite, TacticsSequence movement, TacticsLayer?[][] pictures, TacticsDyes dyes)
+    internal static TacticsFigureSheet Paint(TacticsSprite sprite, TacticsSequence movement, TacticsLayer?[][] pictures, TacticsColours dyes)
     {
         var animation = sprite.Animations[movement.Animation];
         return Paint(sprite, animation.Directions, animation.Frames, movement.Frames.Count > 0 ? [.. movement.Frames] : [0], pictures, dyes.Layers);

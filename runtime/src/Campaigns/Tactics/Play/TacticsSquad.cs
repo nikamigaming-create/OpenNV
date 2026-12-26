@@ -97,6 +97,31 @@ internal sealed class TacticsSquad(TacticsPlay play)
         foreach (var soldier in Chosen.Where(soldier => soldier != leader)) soldier.TakeUp(new TacticsFollow(leader.Slot));
     }
 
+    /// <summary>All others go wherever this one goes.</summary>
+    internal void LeadBy(TacticsSoldier leader)
+    {
+        foreach (var soldier in Members.Where(soldier => soldier.IsHere && soldier != leader)) soldier.TakeUp(new TacticsFollow(leader.Slot));
+    }
+
+    /// <summary>Lets go of whoever is chosen and takes the member after them.</summary>
+    internal void ChooseNext()
+    {
+        var here = Members.Where(soldier => soldier.IsHere).ToList();
+        if (here.Count > 0) Choose([here[(here.FindLastIndex(IsChosen) + 1) % here.Count]]);
+    }
+
+    /// <summary>Goes on to the next way of using a weapon, such as from single shots to bursts.</summary>
+    internal void NextMode()
+    {
+        foreach (var soldier in Chosen)
+            if (soldier.Weapon is { Kind.Weapon.Modes.Count: > 0 and var count } weapon) weapon.Mode = (weapon.Mode + 1) % count;
+    }
+
+    internal void SwapHands()
+    {
+        foreach (var soldier in Chosen) soldier.ActiveHand = 1 - soldier.ActiveHand;
+    }
+
     internal void Stop() => Order(null);
 
     internal void Reload()

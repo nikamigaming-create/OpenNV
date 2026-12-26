@@ -4,11 +4,13 @@ using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Tactics;
 
-/// <summary>Stands the people and things of a mission in their places. Each turns the side towards the viewer that was painted from there.</summary>
+/// <summary>Stands the things of a mission in their places. Each turns the side towards the viewer that was painted from there.</summary>
 internal sealed partial class TacticsFigures : Node3D
 {
     private const int MostSteps = 128;
-    private static readonly StringName Ahead = "ahead", Begun = "begun";
+    private static readonly StringName Ahead = "ahead", Begun = "begun", Shown = "shown";
+
+    private readonly Dictionary<int, MeshInstance3D> _nodes = [];
 
     private static readonly Shader Program = new()
     {
@@ -22,6 +24,8 @@ internal sealed partial class TacticsFigures : Node3D
             uniform int steps;
             instance uniform vec2 ahead;
             instance uniform float begun;
+            // The picture to show, or less than nothing for one after another.
+            instance uniform float shown = -1.;
             const float STEPS_PER_SECOND = 10.;
             varying flat vec2 cell;
 
@@ -33,7 +37,7 @@ internal sealed partial class TacticsFigures : Node3D
                 // The first picture looks away and half to the left. The others follow with the clock, seen from above.
                 float turned = atan(dot(ahead, right), dot(ahead, view)) + PI / 4.;
                 int direction = int(round(turned / TAU * float(directions)) + float(directions)) % directions;
-                int step = int(TIME * STEPS_PER_SECOND + begun) % steps;
+                int step = shown < 0. ? int(TIME * STEPS_PER_SECOND + begun) % steps : min(int(shown), steps - 1);
                 cell = vec2(float(direction), float(order[step]));
             }
 
@@ -51,9 +55,27 @@ internal sealed partial class TacticsFigures : Node3D
         Name = "Figures";
         foreach (var alike in figures.GroupBy(figure => figure.Sheet, ReferenceEqualityComparer.Instance))
         {
-            var card = Card(alike.First());
-            foreach (var figure in alike) AddChild(Stand(figure, card, GetChildCount()));
+            var card = Card(alike.First().Sheet, alike.First().Size);
+            foreach (var figure in alike)
+            {
+                var node = Stand(figure, card, GetChildCount());
+                _nodes[figure.Slot] = node;
+                AddChild(node);
+            }
         }
+    }
+
+    /// <summary>Takes something away that somebody has taken up, or puts it back.</summary>
+    internal void Show(int slot, bool isThere)
+    {
+        if (_nodes.TryGetValue(slot, out var node)) node.Visible = isThere;
+    }
+
+    /// <summary>Turns somebody painted, and shows one picture of what they do. Less than nothing lets the pictures run by themselves.</summary>
+    internal static void Pose(MeshInstance3D node, Vector3 ahead, float shown)
+    {
+        node.SetInstanceShaderParameter(Ahead, new Vector2(ahead.X, ahead.Z));
+        node.SetInstanceShaderParameter(Shown, shown);
     }
 
     private static MeshInstance3D Stand(TacticsFigure figure, ArrayMesh card, int number)
@@ -62,23 +84,16 @@ internal sealed partial class TacticsFigures : Node3D
         node.SetInstanceShaderParameter(Ahead, new Vector2(figure.Ahead.X, figure.Ahead.Z));
         // Not everybody breathes at the same time.
         node.SetInstanceShaderParameter(Begun, (float)(number * 7 % figure.Sheet.Order.Length));
-        if (figure.IsActor)
-        {
-            var body = new StaticBody3D { Position = new(0, figure.Size.Y / 2, 0) };
-            body.AddChild(new CollisionShape3D { Shape = NativeHold.Keep(new BoxShape3D { Size = figure.Size }) });
-            node.AddChild(body);
-        }
         return node;
     }
 
     /// <summary>An upright card whose lower edge is the lowest dot anybody painted, so that nobody sinks into the ground.</summary>
-    private static ArrayMesh Card(TacticsFigure figure)
+    internal static ArrayMesh Card(TacticsFigureSheet sheet, Vector3 size)
     {
-        var sheet = figure.Sheet;
         // Along the ground a unit is the root of 72 dots wide when it lies across the view.
         const float DotsAcross = 8.485281f;
         // The figure stands on the middle of its box, which is painted that far to the right of the box's nearest corner.
-        var middle = sheet.FootX + TacticsCamera.Dot(figure.Size.X / 2 / TacticsPoint.Metres, 0, figure.Size.Z / 2 / TacticsPoint.Metres).Right;
+        var middle = sheet.FootX + TacticsCamera.Dot(size.X / 2 / TacticsPoint.Metres, 0, size.Z / 2 / TacticsPoint.Metres).Right;
         var (left, right) = (-middle / DotsAcross * TacticsPoint.Metres, (sheet.Width - middle) / DotsAcross * TacticsPoint.Metres);
         var bottom = -TacticsFigureSheet.Margin / TacticsCamera.Up * TacticsPoint.Metres;
         var top = bottom + sheet.Height / TacticsCamera.Up * TacticsPoint.Metres;

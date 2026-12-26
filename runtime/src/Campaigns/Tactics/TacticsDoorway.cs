@@ -4,10 +4,11 @@ using OpenNV.Runtime.Formats.Tactics;
 namespace OpenNV.Runtime.Campaigns.Tactics;
 
 /// <summary>A door of a mission: where it hangs, which way it faces, and how it looks when it is shut.</summary>
+/// <param name="Slot">The number of its entity.</param>
 /// <param name="Place">The middle of the panel, on the ground. The game keeps every door by the middle of its box.</param>
 /// <param name="Slides">Whether it goes into the wall instead of turning.</param>
 /// <param name="Tile">The number its panel goes by among the pictures of the world.</param>
-internal sealed record TacticsDoorway(Vector3 Place, Vector3 Ahead, bool Slides, bool Locked, bool Open, int Tile, TacticsTile Panel, TacticsSheetPlace Picture)
+internal sealed record TacticsDoorway(int Slot, Vector3 Place, Vector3 Ahead, bool Slides, int Tile, TacticsTile Panel, TacticsSheetPlace Picture)
 {
     // Half a metre, as thick as the sliding doors that have a box of their own shape.
     private const int Thin = 2;
@@ -22,17 +23,15 @@ internal sealed record TacticsDoorway(Vector3 Place, Vector3 Ahead, bool Slides,
             var sprite = TacticsSprite.Read(file);
             // The scenery counts its tiles upwards from one.
             var (tile, panel) = (-1 - doorways.Count, ReadPanel(sprite, file));
-            doorways.AddRange(alike.Select(door => Hang(door, sprite, tile, panel)));
+            doorways.AddRange(alike.Select(door => Hang(door, tile, panel)));
         }
         return doorways;
     }
 
-    private static TacticsDoorway Hang(TacticsEntity door, TacticsSprite sprite, int tile, TacticsTile panel)
+    private static TacticsDoorway Hang(TacticsEntity door, int tile, TacticsTile panel)
     {
         var (place, ahead) = (door.Place, door.Ahead);
-        var open = door.Has("sequenceIndex") && sprite.Sequences[door.Int("sequenceIndex")].Name.StartsWith("Opened", StringComparison.OrdinalIgnoreCase);
-        var locked = door.Values.Switch("Is Locked");
-        return new(new(place.X, place.Y, -place.Z), new(ahead.X, ahead.Y, -ahead.Z), door.Kind == "Door", locked, open, tile, panel, default);
+        return new(door.Slot, new(place.X, place.Y, -place.Z), new(ahead.X, ahead.Y, -ahead.Z), door.Kind == "Door", tile, panel, default);
     }
 
     /// <summary>

@@ -30,16 +30,12 @@ internal sealed class TacticsWorldShape
     internal readonly record struct Piece(int X, int Z, int Sheet, TacticsLook Look);
 
     internal Dictionary<Piece, TacticsSurface> Surfaces { get; } = [];
-    internal Dictionary<(int X, int Z), List<Vector3>> Solids { get; } = [];
-    internal List<Aabb> Ladders { get; } = [];
 
     internal TacticsWorldShape(TacticsMap map, TacticsGround ground, IReadOnlyDictionary<int, TacticsTile> tiles, IReadOnlyDictionary<int, TacticsSheetPlace> places)
     {
         var looks = tiles.ToDictionary(row => row.Key, row => LookOf(row.Value));
         foreach (var placed in map.Placements)
         {
-            if (!placed.Traits.HasFlag(TacticsTraits.Ethereal)) AddSolid(placed);
-            if (placed.Traits.HasFlag(TacticsTraits.Climbable)) Ladders.Add(Box(placed));
             if (placed.Traits.HasFlag(TacticsTraits.Invisible) || !places.TryGetValue(placed.Tile, out var place)) continue;
             var look = looks[placed.Tile];
             var surface = SurfaceAt(placed, place.Sheet, look);
@@ -51,9 +47,6 @@ internal sealed class TacticsWorldShape
 
     /// <summary>The game's Z axis points the other way than Godot's.</summary>
     internal static Vector3 Metres(float x, float y, float z) => new Vector3(x, y, -z) * TacticsPoint.Metres;
-
-    private static Aabb Box(TacticsPlacement placed) =>
-        new Aabb(Metres(placed.From.X, placed.From.Y, placed.From.Z), Vector3.Zero).Expand(Metres(placed.To.X, placed.To.Y, placed.To.Z));
 
     private static TacticsLook LookOf(TacticsTile tile)
     {
@@ -93,18 +86,11 @@ internal sealed class TacticsWorldShape
         return painted / outline;
     }
 
-    private void AddSolid(TacticsPlacement placed)
-    {
-        var solid = SolidAt(placed);
-        foreach (var side in Sides(placed.From, placed.To))
-            solid.AddRange([Corner(side.A), Corner(side.B), Corner(side.C), Corner(side.A), Corner(side.C), Corner(side.D)]);
-    }
-
     /// <summary>Fills the side of a bank with the picture of the ground on top of it, repeated from the top to the bottom.</summary>
     private void AddBank(TacticsBank bank, TacticsSheetPlace place)
     {
         const int Cell = TacticsGround.Cell;
-        var (surface, solid) = (SurfaceAt(bank.Floor, place.Sheet, TacticsLook.Whole), SolidAt(bank.Floor));
+        var surface = SurfaceAt(bank.Floor, place.Sheet, TacticsLook.Whole);
         var normal = new Vector3(bank.OutX, 0, -bank.OutZ);
         for (var top = bank.Top; top > bank.Bottom; top -= Cell)
         {
@@ -112,12 +98,10 @@ internal sealed class TacticsWorldShape
             Span<(int Along, int Down)> corners = [(0, height), (0, 0), (Cell, 0), (0, height), (Cell, 0), (Cell, height)];
             foreach (var (along, down) in corners)
             {
-                var corner = Metres(bank.X + bank.AlongX * along, top - down, bank.Z + bank.AlongZ * along);
                 var (right, below) = TacticsCamera.Dot(along, bank.Floor.To.Y - bank.Floor.From.Y, down);
-                surface.Corners.Add(corner);
+                surface.Corners.Add(Metres(bank.X + bank.AlongX * along, top - down, bank.Z + bank.AlongZ * along));
                 surface.Normals.Add(normal);
                 surface.Dots.Add((place.Corner + new Vector2(right, below)) / TacticsSheets.Side);
-                solid.Add(corner);
             }
         }
     }
@@ -127,13 +111,6 @@ internal sealed class TacticsWorldShape
         var piece = new Piece(placed.From.X / PieceSide, placed.From.Z / PieceSide, sheet, look);
         if (!Surfaces.TryGetValue(piece, out var surface)) Surfaces[piece] = surface = new();
         return surface;
-    }
-
-    private List<Vector3> SolidAt(TacticsPlacement placed)
-    {
-        var key = (placed.From.X / PieceSide, placed.From.Z / PieceSide);
-        if (!Solids.TryGetValue(key, out var solid)) Solids[key] = solid = [];
-        return solid;
     }
 
     internal static void AddBox(TacticsSurface surface, TacticsPlacement placed, TacticsSheetPlace place)

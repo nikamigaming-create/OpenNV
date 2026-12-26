@@ -25,7 +25,7 @@ internal sealed class TacticsStage
 internal sealed class TacticsPlay
 {
     internal const int Human = 1;
-    private const float Tick = .05f;
+    internal const float Tick = .05f;
 
     private readonly TacticsStage _stage;
     private readonly Dictionary<int, TacticsSoldier> _soldiers;

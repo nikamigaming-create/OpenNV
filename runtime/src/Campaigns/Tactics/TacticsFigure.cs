@@ -21,9 +21,13 @@ internal readonly record struct TacticsDye(float Red, float Green, float Blue, f
 }
 
 /// <summary>The colours somebody wears on all layers.</summary>
-internal readonly record struct TacticsDyes(TacticsDye Base, TacticsDye Skin, TacticsDye Hair, TacticsDye Team)
+internal readonly record struct TacticsColours(TacticsDye Base, TacticsDye Skin, TacticsDye Hair, TacticsDye Team)
 {
-    internal static TacticsDyes Of(TacticsEntity entity) => new(TacticsDye.Of(entity, "Base"), TacticsDye.Of(entity, "Skin"), TacticsDye.Of(entity, "Hair"), TacticsDye.Of(entity, "Team"));
+    internal static TacticsColours Of(TacticsEntity entity) => new(TacticsDye.Of(entity, "Base"), TacticsDye.Of(entity, "Skin"), TacticsDye.Of(entity, "Hair"), TacticsDye.Of(entity, "Team"));
+
+    internal static TacticsColours Of(Content.TacticsDyes dyes) => new(One(dyes.Base), One(dyes.Skin), One(dyes.Hair), One(dyes.Team));
+
+    private static TacticsDye One(Content.TacticsDyed? dye) => dye is null ? TacticsDye.None : new(dye.Colour.X, dye.Colour.Y, dye.Colour.Z, dye.First);
 
     internal TacticsDye[] Layers => [Base, Skin, Hair, Team];
 }
@@ -35,7 +39,7 @@ internal readonly record struct TacticsDyes(TacticsDye Base, TacticsDye Skin, Ta
 /// <param name="Size">The box it fills, in metres.</param>
 internal sealed record TacticsFigure(int Slot, Vector3 Place, Vector3 Ahead, Vector3 Size, TacticsFigureSheet Sheet)
 {
-    private sealed record Look(string Sprite, int Sequence, TacticsDyes Dyes);
+    private sealed record Look(string Sprite, int Sequence, TacticsColours Colours);
 
     internal static List<TacticsFigure> All(TacticsInstall install, IEnumerable<TacticsEntity> entities)
     {
@@ -53,7 +57,7 @@ internal sealed record TacticsFigure(int Slot, Vector3 Place, Vector3 Ahead, Vec
             var pictures = TacticsSprite.ReadPictures(file, sprite.Animations[movement.Key.Animation]);
             foreach (var look in movement)
             {
-                var sheet = TacticsFigureSheet.Paint(sprite, movement.Key, pictures, look.Key.Dyes);
+                var sheet = TacticsFigureSheet.Paint(sprite, movement.Key, pictures, look.Key.Colours);
                 figures.AddRange(look.Select(entity => Stand(entity, sprite, sheet)));
             }
         }
@@ -74,5 +78,5 @@ internal sealed record TacticsFigure(int Slot, Vector3 Place, Vector3 Ahead, Vec
     private static bool IsSeen(TacticsEntity entity) =>
         entity.Has("Sprite") && entity.Has("frame") && entity.Kind is not ("Actor" or "Light" or "WayPoint" or "SpawnPoint" or "Radiation" or "Trap" or "Alarm" or "Door" or "RotatingDoor");
 
-    private static Look LookOf(TacticsEntity entity) => new(entity.Text("Sprite"), entity.Has("sequenceIndex") ? entity.Int("sequenceIndex") : 0, TacticsDyes.Of(entity));
+    private static Look LookOf(TacticsEntity entity) => new(entity.Text("Sprite"), entity.Has("sequenceIndex") ? entity.Int("sequenceIndex") : 0, TacticsColours.Of(entity));
 }
