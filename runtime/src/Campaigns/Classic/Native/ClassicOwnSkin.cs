@@ -27,6 +27,7 @@ internal static class ClassicOwnSkin
                 worn.AddChild(mesh);
                 mesh.Transform = Transform3D.Identity;
                 mesh.Skeleton = new NodePath("../..");
+                SoftenStrands((ArrayMesh)mesh.Mesh);
             }
             return worn;
         }
@@ -36,6 +37,18 @@ internal static class ClassicOwnSkin
             throw;
         }
         finally { model.Free(); }
+    }
+
+    // Strands of hair are thinner than a dot of the screen: they cover their share of it, where a hard cut would leave specks.
+    private static void SoftenStrands(ArrayMesh mesh)
+    {
+        for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
+        {
+            if (mesh.SurfaceGetMaterial(surface) is not BaseMaterial3D { Transparency: BaseMaterial3D.TransparencyEnum.AlphaScissor } strands) continue;
+            strands.AlphaScissorThreshold = .2f;
+            strands.AlphaAntialiasingMode = BaseMaterial3D.AlphaAntiAliasing.AlphaToCoverage;
+            strands.AlphaAntialiasingEdge = .35f;
+        }
     }
 
     private static Skin Fitted(Skin ours, Skeleton3D bones, RuntimeNativeNifSkeleton skeleton)

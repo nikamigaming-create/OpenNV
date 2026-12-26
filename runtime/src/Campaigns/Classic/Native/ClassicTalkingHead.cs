@@ -36,6 +36,8 @@ internal sealed partial class ClassicTalkingHead : SubViewport
             Name = "TalkingHead",
             RenderTargetUpdateMode = UpdateMode.Always,
             Msaa3D = Msaa.Msaa4X,
+            // Twice as fine as the window shows it, so that brows and single hairs hold together.
+            Scaling3DScale = 2,
             ProcessMode = ProcessModeEnum.Always,
             _speaker = speaker,
             _from = ahead.Rotated(Vector3.Up, turn),
