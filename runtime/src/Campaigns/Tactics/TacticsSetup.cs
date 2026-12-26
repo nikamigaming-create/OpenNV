@@ -8,6 +8,11 @@ namespace OpenNV.Runtime.Campaigns.Tactics;
 /// <param name="Squad">The files of those who come along.</param>
 internal sealed record TacticsSetup(string Name, TacticsContent Content, TacticsMissionContent Mission, TacticsVoices Voices, TacticsWorld.Prepared World, IReadOnlyList<string> Squad)
 {
+    internal const string FirstMission = "campaigns/missions/core/mission01.mis";
+
+    /// <summary>Whom somebody takes along who has not chosen anybody. The recruits of the bunker cannot be chosen from yet.</summary>
+    internal static IReadOnlyList<string> CompanionsOf(string mission) => mission == FirstMission ? ["entities/characters/demo/bos_03_smg.ent"] : [];
+
     /// <summary>All of this can be done away from the main thread.</summary>
     internal static TacticsSetup Read(TacticsContent content, string name, IReadOnlyList<string> squad)
     {
@@ -31,4 +36,8 @@ internal sealed record TacticsSetup(string Name, TacticsContent Content, Tactics
 
     /// <summary>A text of the mission. What it lacks is shown by its key, so that it can be found.</summary>
     internal string TextOf(string key) => Voices.Texts[key] ?? key;
+
+    /// <summary>The sound file with a line of the mission, if anybody recorded it.</summary>
+    internal string? VoiceOf(string key) =>
+        Voices.Speeches.SelectMany(speech => speech.Lines).Concat(Voices.Reports).Append(Voices.Briefing).FirstOrDefault(line => key.Equals(line?.Key, StringComparison.OrdinalIgnoreCase))?.Voice;
 }

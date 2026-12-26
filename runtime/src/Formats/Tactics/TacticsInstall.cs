@@ -38,6 +38,9 @@ internal sealed class TacticsInstall : IDisposable
         return false;
     }
 
+    /// <summary>Where a file lies that is not packed, for whoever has to open it themselves. Null when it is packed or absent.</summary>
+    internal string? PathOf(string name) => _loose.GetValueOrDefault(Known(name));
+
     internal byte[] Read(string name)
     {
         var bytes = Find(name);

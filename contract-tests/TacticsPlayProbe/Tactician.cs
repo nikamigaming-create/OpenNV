@@ -129,8 +129,16 @@ internal sealed class Tactician(TacticsPlay play)
             var enemies = play.Soldiers.Where(other => other.IsHere && play.AreEnemies(soldier, other));
             var best = enemies.Select(enemy => (Enemy: enemy, Chance: play.Fight.ChanceToHit(soldier, enemy))).MaxBy(one => one.Chance);
             play.Command.Choose([soldier]);
-            if (best.Chance >= GoodChance) play.Command.Attack(best.Enemy, again: true);
-            else if (soldier.Task is not TacticsWalk) Approach(soldier, target);
+            if (best.Chance >= GoodChance)
+            {
+                Kneel(soldier.Mode is { Metres: >= LongReach });
+                play.Command.Attack(best.Enemy, again: true);
+            }
+            else if (soldier.Task is not TacticsWalk)
+            {
+                Kneel(false);
+                Approach(soldier, target);
+            }
             isLost &= soldier.Task is null;
         }
         if (isLost) _given[target.Slot] = play.Seconds + GiveUpSeconds;
@@ -155,15 +163,23 @@ internal sealed class Tactician(TacticsPlay play)
                     if (play.Board.TryStand(ladder.To.X + x, ladder.To.Z + z, ladder.To.Y, TacticsBearing.Of(TacticsStance.Stand).Height, out var place)) yield return place;
     }
 
-    /// <summary>Whoever holds nothing takes the first gun from their pack.</summary>
+    /// <summary>Everybody holds the best gun they have rounds for.</summary>
     private void Arm()
     {
         foreach (var soldier in play.Squad.Where(soldier => soldier.IsHere))
         {
-            if (soldier.Weapon != soldier.Fist && soldier.Weapon?.Kind.Weapon is { } held && (held.Calibre.Length == 0 || soldier.Weapon.Left > 0 || play.Fight.Reload(soldier))) continue;
-            if (soldier.Pack.Find(item => item.Kind.Weapon is { Calibre.Length: > 0 } && item.Left > 0) is { } gun) TacticsHandwork.Equip(soldier, gun);
+            if (soldier.Pack.Where(item => IsReady(soldier, item)).MaxBy(Worth) is { } better && (soldier.Weapon is not { } held || !IsReady(soldier, held) || Worth(better) > Worth(held))) TacticsHandwork.Equip(soldier, better);
+            if (soldier.Weapon is { Left: 0 }) play.Fight.Reload(soldier);
         }
     }
+
+    private static int Worth(TacticsGear gun) => gun.Kind.Weapon!.Least + gun.Kind.Weapon.Most;
+
+    private static bool IsReady(TacticsSoldier soldier, TacticsGear gear) =>
+        gear.Kind.Weapon is { Calibre.Length: > 0 } gun && (gear.Left > 0 || soldier.Pack.Any(item => item.Kind.Ammunition?.Calibre == gun.Calibre));
+
+    /// <summary>Whoever shoots goes down on a knee for it, and gets up again to go on.</summary>
+    private void Kneel(bool kneels) => play.Command.Take(kneels ? TacticsStance.Crouch : TacticsStance.Stand);
 
     private void Heal()
     {

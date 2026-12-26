@@ -74,12 +74,13 @@ internal static class RuntimeLaunchValidator
 
         var classic = installation.Game is NativeGame.Fallout1 or NativeGame.Fallout2;
         var presentation = options.GetValueOrDefault("presentation",
-            classic ? options.GetValueOrDefault("fo1-start-presentation", "hex-tactical") : "first-person");
+            classic ? options.GetValueOrDefault("fo1-start-presentation", "hex-tactical") :
+            installation.Game == NativeGame.FalloutTactics ? "hex-tactical" : "first-person");
         if (options.TryGetValue("fo1-start-presentation", out var previousPresentation) &&
             (!classic || previousPresentation != presentation))
             throw new ArgumentException("Conflicting classic presentation selections.");
-        if (installation.Game == NativeGame.FalloutTactics && presentation != "first-person")
-            throw new NotSupportedException("Fallout Tactics can so far only be walked through in first person.");
+        if (installation.Game == NativeGame.FalloutTactics && UsesOpenXr(presentation))
+            throw new NotSupportedException("Fallout Tactics cannot be played in OpenXR yet.");
         if (!UsesOpenXr(presentation) && (presentation is not ("hex-tactical" or "first-person") || options.ContainsKey("vr")))
             throw new NotSupportedException(
                 $"{expectedCampaign} {presentation} is unavailable in the current native runtime; " +
