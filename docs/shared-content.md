@@ -103,6 +103,79 @@ Faces fitted to the original portraits come from a file on the player's computer
 ... export <game> ... --local-faces <local file>          uses them instead of our own words; the looks stay `local`
 ```
 
+## From the first export to this one
+
+T4WVR's compiler was written against an earlier export of the land and the maps, `opennv-classic-land-export/v1` and
+`opennv-classic-map-export/v1`. This is every field its code reads and where the same thing is now.
+
+What is different in general:
+
+- Lists are no longer files of their own or pairs of start and length. Each is named by `File`, `Offset`, `Count` and `Type`.
+  `order` was always 32 bit; now `Type` says `uint16` or `int32`. Normals are `int16x3`, colours of corners `uint8x4`.
+- A map is one document with all its floors, not one file for each. Numbers of shapes, surfaces and pictures count for all
+  floors of the map.
+- Pictures that the player's own New Vegas data holds are no longer copied. `Owned` is their path there.
+
+**The land**, `land.json` and its four files, is `world/land.json`:
+
+| Then | Now |
+| --- | --- |
+| `width`, `height`, `metres` | `Width`, `Height`, `Metres` |
+| `sea` | `Sea` |
+| `middle`, `half` | `Plot.Middle`, `Plot.Half`; `Plot.Rule` is the formula from a map to the land |
+| `heights.f32`, `road.f32`, `water.u8` | `Cells.Heights`, `Cells.Road`, `Cells.Water` |
+| `colours.rgba8` | `Cells.Colours`, three bytes. Then it was the original's painted map; now it is what our ground looks like from above. |
+| `places[]`: `name`, `at`, `level`, `under` | `Towns[]`: `Name`, `At`, `Level`, `Under` |
+| `places[].ways[]`: `name`, `map` | `Towns[].Entries[]`: `Name`, `Spot.Map` (an identity, not a path) with `Spot.Floor`, `Spot.Tile` and `Spot.Rotation` |
+| `roads[]` | `Roads[].Way` |
+| `sites[]`: `at`, `level`, `clear` | `Sites[]`: `At`, `Level`, `Clear` |
+| `maps/sites.json` | `Seen` in the same document. Places are those of the land and no longer about the middle of each site; `Name` is the site's name. |
+
+**A map**, `maps/<name>-<floor>.json`, is `world/maps/<name>.json`. `Floors[]` is in the order of the floors, `Floor` is the number:
+
+| Then | Now |
+| --- | --- |
+| `walkable` | `Floors[].Ground.Walkable` |
+| `floors`, `roofs` | `Ground.Squares`, `Ground.Roofs`: rows of `Ground.Pictures`, with 65535 where there was -1 |
+| `grounds[id].wild` | `Ground.Pictures[].Wild` |
+| `objects[]` that are no people: `serial` | `Floors[].Things[]`: the last part of `Id` |
+| `objects[].type`, `subtype`, `door` | `Things[].Kind`. A door that can move is in `Doors` too. |
+| `objects[].pid` | `Things[].Prototype`, and `Item` for what can be carried |
+| `objects[].art` | `Things[].Picture`, without folder and ending |
+| `objects[].tile`, `at`, `rotation` | `Things[].Tile`, `At`, `Rotation`. `At` now has the original's shift within the tile and the height of the ground. |
+| `objects[].flags` & 1, & 0x10 | `Things[].Hidden`; `Things[].Solid` is true for scenery and walls that have neither |
+| `objects[].script` | `Things[].Script`, the name of the program and no longer the number in the map |
+| `objects[].inventory`, `quantity` | `Things[].Holds`, `Quantity` |
+| `objects[]` that are people or animals | `Actors[]` in `people/placed/<name>.json`: `Serial`, `Critter` for `pid`, `Art`, `Tile`, `Position`, `Rotation`, `Carries`, `Talk` |
+| `things[]`: `name`, `shape`, `at` | `Floors[].Seen[]`: `Name` (without the number behind it), `Shape`, `Place` (a row of `Scene.Places`) |
+| `things[].source_serial` | `Seen[].Thing`, an identity |
+| `things[].owned_model`, `authored_model`, `model` | `Seen[].Models` |
+| `shapes[][]`: `piece`, `material` | `Scene.Shapes[][]`: `Piece`, `Surface` |
+| `shapes[][].at`, `many.count`, `many.rows`, `many.tones` | `Place`, `Count` and `Tones`: rows of `Scene.Places` and `Scene.Tones` |
+| `pieces[]`: `points`, `normals`, `uvs`, `tones`, `order` | `Scene.Pieces[]`: `Points`, `Normals`, `Uvs`, `Tones`, `Order` |
+| `pictures[].file` | `Scene.Pictures[]`: `Owned` or `File` |
+| `materials[].kind`, `name` | `Scene.Surfaces[]`: `Kind` (explained in `world/surfaces.json`), `Name` |
+| `materials[].mode`, `alpha` | `Sides`, `Blend`, `Cut` |
+| `materials[].values` of a program of ours | `Values`, under the same names |
+
+The values that the compiler looks for by name keep their names in `Values`: `source_tiles`, `soil_color`, `repeat_meters`,
+`grain_strength`, `finish_weight`, `material_tint` of the ground; `albedo_map`, `normal_map`, `texture_scale`, `source_uv`,
+`finished`, `finish_map`, `finish_normal`, `finish_scale`, `finish_tone`, `tint` of walls; `surface`, `bumps`, `part`, `metres`,
+`mean`, `hue`, `contrast`, `relief`, `grain`, `turned`, `base_factor`, `metallic_value` of props; `texture_map`, `normal_texture`,
+`paint`, `glow`, `metal`, `grain` of fittings; `base_map`, `normal_map`, `base_factor`, `use_vertex_color`, `source_specular`,
+`source_glossiness` of models from the later games. A picture among them is `{ "Picture": number }`.
+
+A surface without a program of ours was `standard` and is `plain`:
+
+| Then | Now |
+| --- | --- |
+| `albedo`, `albedo_map`, `normal_map` | `Tint`, `Colour`, `Bumps` |
+| `metallic` | `Metallic` |
+| `emission` | `Values.glow`, as amounts of light |
+| `transparency`, `cutoff` | `Blend`, `Cut` |
+| `cull`, `unlit` | `Sides`, `Unlit` |
+| `uv_scale`, `triplanar`, `vertex_paint` | `Values.scale`, `Values.laid_on`, `Values.vertex_colour` |
+
 ## Who does what
 
 | OpenNV | T4WVR |

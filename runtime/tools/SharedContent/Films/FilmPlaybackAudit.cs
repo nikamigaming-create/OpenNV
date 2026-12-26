@@ -60,9 +60,9 @@ public sealed partial class FilmPlaybackAudit : Node3D
 internal sealed class FilmComparison
 {
     private readonly FilmPlayer _player;
-    private readonly (Camera3D Live, int Number)[] _cameras;
-    private readonly (Light3D Live, int Number)[] _lights;
-    private readonly (Skeleton3D Live, int Number)[] _bodies;
+    private readonly Camera3D[] _cameras;
+    private readonly Light3D[] _lights;
+    private readonly Skeleton3D[] _bodies;
     private readonly SortedDictionary<string, (float Off, float At)> _worst = new(StringComparer.Ordinal);
     private int _moments, _unalike;
 
@@ -70,55 +70,49 @@ internal sealed class FilmComparison
     {
         _player = player;
         Node[] live = [.. Below(scene)];
-        _cameras = Paired(live.OfType<Camera3D>(), node => node.Camera is not null, "cameras");
-        _lights = Paired(live.OfType<Light3D>(), node => node.Light is not null, "lights");
-        _bodies = Paired(live.OfType<Skeleton3D>(), node => node.Body is not null, "bodies");
+        _cameras = [.. live.OfType<Camera3D>()];
+        _lights = [.. live.OfType<Light3D>()];
+        _bodies = [.. live.OfType<Skeleton3D>()];
     }
 
     private static IEnumerable<Node> Below(Node node) => node is ClassicCountry ? [] : node.GetChildren().SelectMany(Below).Prepend(node);
 
-    // Both name them in the order in which they stand in the scene.
-    private (T, int)[] Paired<T>(IEnumerable<T> live, Func<FilmNode, bool> kind, string what)
+    /// <summary>
+    /// What is to be seen at this moment in the film, with what is in its recording. Both name things in the order in which they stand
+    /// in the scene. Where they do not see equally many, nothing can be compared, and that is counted by itself.
+    /// </summary>
+    private IEnumerable<(T Live, int Number)> Seen<T>(T[] live, Func<FilmNode, bool> kind, float sample) where T : Node3D
     {
-        T[] there = [.. live];
-        int[] recorded = [.. Enumerable.Range(0, _player.Film.Nodes.Length).Where(number => kind(_player.Film.Nodes[number]))];
-        if (there.Length != recorded.Length) throw new InvalidDataException($"The film has {there.Length} {what} and its recording {recorded.Length}.");
-        return [.. there.Zip(recorded)];
+        T[] there = [.. live.Where(node => node.IsVisibleInTree())];
+        int[] recorded = [.. Enumerable.Range(0, _player.Film.Nodes.Length).Where(number => kind(_player.Film.Nodes[number]) && _player.Seen(number, sample))];
+        if (there.Length == recorded.Length) return there.Zip(recorded);
+        _unalike++;
+        return [];
     }
 
     internal void Add(float at)
     {
         _moments++;
         var sample = _player.Sample(at);
-        foreach (var (live, number) in _cameras)
+        foreach (var (live, number) in Seen(_cameras, node => node.Camera is not null, sample))
         {
             Places("camera", live.GlobalTransform, _player.Place(number, sample), at);
             Note("camera_angle_deg", Math.Abs(live.Fov - Mathf.RadToDeg(_player.Value(_player.Film.Nodes[number].Camera!.Angle, sample)[0])), at);
         }
-        foreach (var (live, number) in _lights)
+        foreach (var (live, number) in Seen(_lights, node => node.Light is not null, sample))
         {
-            if (!Alike(live, number, sample)) continue;
             Places("light", live.GlobalTransform, _player.Place(number, sample), at);
             var light = _player.Film.Nodes[number].Light!;
             var energy = _player.Value(light.Energy, sample)[0];
             Note("light_energy_share", Math.Abs(live.LightEnergy - energy) / Math.Max(1, live.LightEnergy), at);
             Note("light_colour", live.LightColor.Light().Zip(_player.Value(light.Colour, sample), (own, recorded) => Math.Abs(own - recorded)).Max(), at);
         }
-        foreach (var (live, number) in _bodies)
+        foreach (var (live, number) in Seen(_bodies, node => node.Body is not null, sample))
         {
-            if (!Alike(live, number, sample)) continue;
             var place = _player.Place(number, sample);
             for (var bone = 0; bone < live.GetBoneCount(); bone++)
                 Places("bone", live.GlobalTransform * live.GetBoneGlobalPose(bone), place * _player.Bone(_player.Film.Nodes[number].Body!, bone, sample), at);
         }
-    }
-
-    /// <summary>Whether both are to be seen. A difference in that is counted by itself.</summary>
-    private bool Alike(Node3D live, int number, float sample)
-    {
-        var seen = _player.Seen(number, sample);
-        if (seen != live.IsVisibleInTree()) _unalike++;
-        return seen && live.IsVisibleInTree();
     }
 
     private void Places(string what, Transform3D live, Transform3D recorded, float at)
@@ -132,6 +126,6 @@ internal sealed class FilmComparison
         if (!_worst.TryGetValue(what, out var known) || off > known.Off) _worst[what] = (off, at);
     }
 
-    public override string ToString() => $"moments={_moments} cameras={_cameras.Length} lights={_lights.Length} bodies={_bodies.Length} seen_unalike={_unalike} " +
+    public override string ToString() => $"moments={_moments} cameras={_cameras.Length} lights={_lights.Length} bodies={_bodies.Length} moments_unalike={_unalike} " +
         string.Join(' ', _worst.Select(row => $"{row.Key}={row.Value.Off:0.####}@{row.Value.At:0.00}s"));
 }

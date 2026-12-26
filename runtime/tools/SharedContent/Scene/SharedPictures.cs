@@ -4,7 +4,10 @@ using OpenNV.Runtime.SharedContent;
 
 namespace OpenNV.Runtime.Tools.SharedContent;
 
-/// <summary>One picture. Either Owned is its path inside the player's New Vegas data, or File is a copy beside the document.</summary>
+/// <summary>
+/// One picture. Either Owned is its path inside the player's New Vegas data, or File is a copy beside the document. With neither
+/// it is what a film sees of another world, which the film's Views tell.
+/// </summary>
 /// <param name="Asset">Where in runtime/assets the picture comes from, when it is one of ours.</param>
 internal sealed record SharedPicture(int Width, int Height, string? Owned = null, string? File = null, string? Asset = null);
 
@@ -25,8 +28,10 @@ internal sealed class SharedPictures(SharedPart part, StageFiles stage)
     {
         if (_known.TryGetValue(texture.GetInstanceId(), out var known)) return known;
         _held.Add(texture);
-        return _known[texture.GetInstanceId()] = Owned(texture) is { } path ? Named(texture, path) : Copied(texture);
+        return _known[texture.GetInstanceId()] = texture is ViewportTexture ? Seen(texture) : Owned(texture) is { } path ? Named(texture, path) : Copied(texture);
     }
+
+    private int Seen(Texture2D view) => Once($"view {view.GetInstanceId()}", () => new(view.GetWidth(), view.GetHeight()));
 
     private int Named(Texture2D texture, string path) => Once(path, () =>
     {
