@@ -11,7 +11,9 @@ internal static class ClassicSceneryPlacement
         if (mesh.Skin is not { } skin) return transform * mesh.GetAabb();
         var skeleton = mesh.GetNode<Skeleton3D>(mesh.Skeleton);
         var palette = Enumerable.Range(0, skin.GetBindCount())
-            .Select(bind => skeleton.GetBoneGlobalPose(skin.GetBindBone(bind)) * skin.GetBindPose(bind)).ToArray();
+            .Select(bind => skeleton.GetBoneGlobalPose(Bone(bind)) * skin.GetBindPose(bind)).ToArray();
+        // A skin names its bones or numbers them.
+        int Bone(int bind) => skin.GetBindBone(bind) is >= 0 and var number ? number : skeleton.FindBone(skin.GetBindName(bind));
         Aabb? bounds = null;
         for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)
         {

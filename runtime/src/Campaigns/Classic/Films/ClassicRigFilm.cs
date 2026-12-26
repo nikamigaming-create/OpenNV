@@ -12,7 +12,7 @@ internal sealed partial class ClassicRigFilm(ClassicFilmSet set) : ClassicCutFil
 
     private static readonly Vector3 Rig = new(-28, 0, -2100);
     private static readonly Vector3 Start = new(75, 0, -380), Course = new Vector3(.82f, 0, .57f).Normalized();
-    private static readonly Color Fire = new("ffe6cc"), Violet = new("ff9ae8"), Lightning = new("a9bcff");
+    private static readonly Color Fire = new("ffe6cc"), Violet = new("ff9ae8"), Lightning = new("a9bcff"), Ember = new("ff9a3c");
     private static readonly float[] Strokes = [9, 15.1f];
 
     // A wall of spray that runs over the water in front of the blast.
@@ -22,11 +22,11 @@ internal sealed partial class ClassicRigFilm(ClassicFilmSet set) : ClassicCutFil
         uniform float strength;
         uniform sampler2D rough : repeat_enable;
         void fragment() {
-            float torn = texture(rough, UV * vec2(14., .3)).r * .7 + texture(rough, UV * vec2(47., .8)).r * .3;
+            float torn = texture(rough, UV * vec2(5., .3)).r * .7 + texture(rough, UV * vec2(17., .8)).r * .3;
             ALBEDO = vec3(.55, .62, .85) * strength;
             // Seen along the wall, at its two ends, there is nothing behind it to hide how thin it is.
             float facing = smoothstep(.05, .7, abs(dot(NORMAL, VIEW)));
-            ALPHA = facing * smoothstep(.55, 1.25, UV.y + torn * .55);
+            ALPHA = facing * smoothstep(.45, 1.45, UV.y + torn * .5) * .8;
         }
         """;
 
@@ -92,6 +92,7 @@ internal sealed partial class ClassicRigFilm(ClassicFilmSet set) : ClassicCutFil
         _heaven.Light(new Vector3(Rig.X, 230, Rig.Z), Fire.Lerp(Violet, Mathf.Clamp(since / .5f, 0, 1) * MathF.Exp(-since / 1.6f)), power: burning + 40 * flash);
         // The blast drives the clouds before it, ever more slowly.
         _heaven.Drift(Flash * .0015f + .22f * (1 - MathF.Exp(-since / 9)) + since * .002f);
+        _water.Mirror(Rig, wide: 90, tall: MathF.Min(200 + since * 60, 1000), Ember, power: burning * 5 + 20 * flash);
         (_blast.LightColor, _blast.LightEnergy) = (Fire.Lerp(Violet, flash), burning * 2.4f + 60 * flash);
     }
 

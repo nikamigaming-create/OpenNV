@@ -52,7 +52,7 @@ public sealed partial class ClassicFilmAudit : Node
             using var assets = look is null ? null : new ClassicOwnedWorldAssets(look);
             if (assets is not null) _set = new(catalog, assets, new ClassicArtCache(path => catalog.Read(path, out _)), () => _country ??= Land(catalog, assets), null);
             foreach (var film in args[3..])
-                if (film == Credits) await Roll(catalog, args[2]);
+                if (film == Credits && _set is null) await Roll(catalog, args[2]);
                 else await Watch(catalog, film, args[2], skip: _set is null && film == args[^1] && !Recorded);
             GD.Print($"OPENNV_CLASSIC_FILM_AUDIT_PASS campaign={args[1]} films={args.Length - 3}");
             GetTree().Quit();
@@ -81,7 +81,8 @@ public sealed partial class ClassicFilmAudit : Node
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             recorded += GetProcessDeltaTime();
             var now = Now();
-            (slowest, last) = (Math.Max(slowest, now - last), now);
+            // What happens before the first picture is only a dark screen.
+            (slowest, last) = (seen is null ? 0 : Math.Max(slowest, now - last), now);
             if (over) break;
             var screen = Screen();
             if (screen?.Failure is { } why) throw new InvalidOperationException($"{film} cannot be shown: {why}");
@@ -101,7 +102,7 @@ public sealed partial class ClassicFilmAudit : Node
         var took = Now();
         if (skip && took > SkipAt + Patience) throw new InvalidOperationException($"The key does not end {film}.");
         if (!skip && took < length) throw new InvalidOperationException($"{film} took {took:0.0} of {length:0.0} seconds.");
-        GD.Print($"OPENNV_CLASSIC_FILM_AUDIT film={film} length={length:0.0} took={took:0.0} skipped={skip} soundAfterPicture={heard - seen:0.00} inFile={firstSound:0.00} slowestFrame={slowest * 1000:0}ms");
+        GD.Print($"OPENNV_CLASSIC_FILM_AUDIT film={film} length={length:0.0} opening={seen:0.0} took={took:0.0} skipped={skip} soundAfterPicture={heard - seen:0.00} inFile={firstSound:0.00} slowestFrame={slowest * 1000:0}ms");
     }
 
     private async Task Roll(ClassicMapCatalog catalog, string output)

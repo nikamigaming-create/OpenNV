@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cty0f5f40fc0u"
-path="res://.godot/imported/master.glb-3f28cdde84a61495aa8d3b32700ce13b.scn"
+uid="uid://dja3dcjrsrdsm"
+path="res://.godot/imported/mutant_robe.glb-0fb05a901f2ac30fb690a2b4ff02c948.scn"
 
 [deps]
 
-source_file="res://assets/classic/creatures/master.glb"
-dest_files=["res://.godot/imported/master.glb-3f28cdde84a61495aa8d3b32700ce13b.scn"]
+source_file="res://assets/classic/people/mutant_robe.glb"
+dest_files=["res://.godot/imported/mutant_robe.glb-0fb05a901f2ac30fb690a2b4ff02c948.scn"]
 
 [params]
 

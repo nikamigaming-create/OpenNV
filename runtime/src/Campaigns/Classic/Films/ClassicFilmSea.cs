@@ -27,6 +27,9 @@ internal sealed partial class ClassicFilmSea(float swell, Color deep) : MeshInst
         uniform float swell;
         uniform float clock;
         uniform vec4 swells[6];
+        uniform vec3 blaze_foot;
+        uniform vec2 blaze_size = vec2(1.);
+        uniform vec3 blaze_light = vec3(0.);
         varying vec3 place;
         varying float crest;
         float spot(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
@@ -38,6 +41,16 @@ internal sealed partial class ClassicFilmSea(float swell, Color deep) : MeshInst
             float sum = 0., share = .5;
             for (int turn = 0; turn < 4; turn++) { sum += grain(p + clock * .55) * share; p = mat2(vec2(.8, .6), vec2(-.6, .8)) * p * 2.1; share *= .55; }
             return sum;
+        }
+        // How much of a pillar of fire on the horizon the water throws back, where it leans this way.
+        float mirrored(vec3 from, vec3 up, vec3 eye) {
+            vec3 look = normalize(from - eye), back = reflect(look, up), to = blaze_foot - from;
+            float away = length(to.xz);
+            float aside = dot(normalize(back.xz), vec2(-to.z, to.x) / away) * away / blaze_size.x;
+            float ahead = step(0., dot(back.xz, to.xz));
+            float height = back.y / max(length(back.xz), .001) * away / blaze_size.y;
+            float share = .02 + .98 * pow(1. - clamp(dot(-look, up), 0., 1.), 5.);
+            return ahead * exp(-aside * aside) * smoothstep(-.05, .02, height) * (1. - smoothstep(.75, 1.15, height)) * share;
         }
         void vertex() {
             vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz;
@@ -67,11 +80,13 @@ internal sealed partial class ClassicFilmSea(float swell, Color deep) : MeshInst
             vec2 lean = vec2(ripples(at + vec2(STEP, 0.)) - here, ripples(at + vec2(0., STEP)) - here) / STEP;
             vec3 up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz + vec3(-lean.x, 0., -lean.y) * .22 * swell * reach);
             NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.)).xyz);
-            float foam = smoothstep(.24, .46, crest * swell + (ripples(place.xz * .9) - .5) * .36) * smoothstep(.40, .75, ripples(place.xz * 5.3)) * .7;
+            // Bubbles finer than a dot of the picture are only a tone.
+            float bubbles = mix(ripples(place.xz * 5.3), .5, clamp(length(fwidth(place.xz)) * 5.3 * 1.6, 0., 1.));
+            float foam = smoothstep(.24, .62, crest * swell + (ripples(place.xz * .9) - .5) * .36) * smoothstep(.34, .80, bubbles) * .7;
             foam *= 1. - smoothstep(150., 900., away);
             ALBEDO = mix(deep * .25, vec3(.62, .68, .7), foam);
             // Light finds its way through the thin top of a wave.
-            EMISSION = deep * (.09 + .34 * max(crest, 0.)) * (1. - foam);
+            EMISSION = (deep * (.09 + .34 * max(crest, 0.)) + blaze_light * mirrored(place, up, CAMERA_POSITION_WORLD)) * (1. - foam);
             ROUGHNESS = mix(mix(.22, .07, fine), .8, foam);
             SPECULAR = .7;
         }
@@ -96,6 +111,15 @@ internal sealed partial class ClassicFilmSea(float swell, Color deep) : MeshInst
     {
         Position = new(eye.X, 0, eye.Z);
         _water.SetShaderParameter("clock", seconds);
+    }
+
+    /// <summary>A pillar of fire that stands on the water far away and is thrown back by it.</summary>
+    internal void Mirror(Vector3 foot, float wide, float tall, Color fire, float power)
+    {
+        var light = fire.SrgbToLinear();
+        _water.SetShaderParameter("blaze_foot", foot);
+        _water.SetShaderParameter("blaze_size", new Vector2(wide, tall));
+        _water.SetShaderParameter("blaze_light", new Vector3(light.R, light.G, light.B) * power);
     }
 
     /// <summary>How high the water stands at a place, for what floats on it.</summary>
