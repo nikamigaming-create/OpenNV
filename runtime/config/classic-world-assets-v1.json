@@ -107,6 +107,177 @@
   },
   "Props": [
     {
+      "ArtPattern": "^chip\\.frm$",
+      "Pids": [
+        55
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:water_chip"
+    },
+    {
+      "ArtPattern": "^chip\\.frm$",
+      "Pids": [
+        422
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:excavator_chip"
+    },
+    {
+      "ArtPattern": "^geiger\\.frm$",
+      "Pids": [
+        52,
+        207
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:geiger_counter"
+    },
+    {
+      "ArtPattern": "^elecpic\\.frm$",
+      "Pids": [
+        77,
+        411
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:electronic_lockpick"
+    },
+    {
+      "ArtPattern": "^motor\\.frm$",
+      "Pids": [
+        89,
+        364,
+        488
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:electric_motor"
+    },
+    {
+      "ArtPattern": "^bcasefl\\.frm$",
+      "Pids": [
+        72,
+        335,
+        336
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:leather_briefcase"
+    },
+    {
+      "ArtPattern": "^trophy\\.frm$",
+      "Pids": [
+        112,
+        275
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:trophy_cup"
+    },
+    {
+      "ArtPattern": "^thand\\.frm$",
+      "Pids": [
+        114
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:cyber_hand"
+    },
+    {
+      "ArtPattern": "^scorptal\\.frm$",
+      "Pids": [
+        92
+      ],
+      "Campaigns": [
+        "fallout-1",
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:scorpion_tail"
+    },
+    {
+      "ArtPattern": "^radslimb\\.frm$",
+      "Pids": [
+        285
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:scorpion_pincers"
+    },
+    {
+      "ArtPattern": "^suprtool\\.frm$",
+      "Pids": [
+        308
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:tool_kit"
+    },
+    {
+      "ArtPattern": "^tanks\\.frm$",
+      "Pids": [
+        382
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:fuel_tank"
+    },
+    {
+      "ArtPattern": "^rock\\.frm$",
+      "Pids": [
+        424
+      ],
+      "Campaigns": [
+        "fallout-2"
+      ],
+      "FitSourceArt": false,
+      "Exact": true,
+      "Model": "own:monument_chunk"
+    },
+    {
       "ArtPattern": "^knife\\.frm$",
       "Pids": [
         4
