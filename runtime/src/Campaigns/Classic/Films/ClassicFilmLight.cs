@@ -94,7 +94,7 @@ internal static class ClassicFilmLight
     // How a bright lamp breaks in the glass of a wide lens: a burning core, a long level streak and a faint ring.
     private const string Broken = """
         shader_type spatial;
-        render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, fog_disabled;
+        render_mode unshaded, blend_add, depth_draw_never, depth_test_disabled, shadows_disabled, fog_disabled;
         uniform vec3 own : source_color;
         uniform float power = 0.;
         uniform float slender;
@@ -104,11 +104,14 @@ internal static class ClassicFilmLight
         void fragment() {
             vec2 at = UV * 2. - 1.;
             float along = 1. - abs(at.x);
-            float streak = pow(along, 2.5) * exp(-abs(at.y) * 60.);
-            float away = length(at * vec2(slender, 1.));
-            float core = exp(-away * 16.) * 3.;
-            float ring = .035 * exp(-pow((away - .72) * 14., 2.));
-            ALBEDO = (own * (streak + ring) + vec3(core)) * power;
+            float streak = pow(along, 2.5) * (exp(-abs(at.y) * 70.) + .45 * exp(-abs(at.y - .07) * 110.) + .3 * exp(-abs(at.y + .05) * 130.));
+            vec2 from = at * vec2(slender, 1.);
+            float away = length(from);
+            float core = exp(-away * 20.) * 3.;
+            // The glass throws back two faint rings, rust red outside and yellow inside, never evenly all the way round.
+            float uneven = .55 + .45 * sin(atan(from.y, from.x) * 3. + MODEL_MATRIX[3].x);
+            vec3 rings = vec3(.30, .22, .06) * smoothstep(.16, 0., abs(away - .46)) + vec3(.30, .07, .03) * smoothstep(.10, 0., abs(away - .84));
+            ALBEDO = (own * streak + vec3(core) + rings * uneven * .035) * power;
         }
         """;
 

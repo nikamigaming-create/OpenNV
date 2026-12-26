@@ -15,7 +15,7 @@ internal sealed partial class ClassicTankerFilm
     private readonly ClassicFilmSea _harbour = new(swell: .12f, new Color("16211f"));
     /// <summary>The evening sun is too low to reach the deck between ship and cranes. The picture from above has a hard, pale light of its own instead.</summary>
     private readonly DirectionalLight3D _slanting = new() { LightColor = new("fff0cf"), LightEnergy = 3.6f, ShadowEnabled = true, DirectionalShadowMaxDistance = 160 };
-    private static readonly Color Warm = new("c58a52"), Cold = new("6d7f9e"), Overcast = new("8f8f96");
+    private static readonly Color Warm = new("c58a52"), Cold = new("6d7f9e"), Overcast = new("8898b4");
     private Godot.Environment _air = null!;
     private DirectionalLight3D _setting = null!;
     private readonly (Node3D Whole, Node3D Torn, Basis Taut)[] _ropes = new (Node3D, Node3D, Basis)[Moorings.Length];
@@ -37,9 +37,9 @@ internal sealed partial class ClassicTankerFilm
         }
         _leaving = Stand(scene, "film_tanker", Berth, Mathf.Pi);
         // Barrels left standing where the camera passes: one close against the light, the others along her side.
-        foreach (var (at, turn) in new[] { (new Vector3(10.7f, Paving, -24.5f), 1.1f), (new Vector3(9.6f, Paving, -23.6f), .2f), (new Vector3(1.4f, Paving, -33.8f), .7f), (new Vector3(2.1f, Paving, -34.5f), 2.4f), (new Vector3(3.9f, Paving, -35.2f), 1.7f) })
+        foreach (var (at, turn) in new[] { (new Vector3(11.0f, Paving, -25.25f), 1.1f), (new Vector3(9.6f, Paving, -23.6f), .2f), (new Vector3(1.4f, Paving, -33.8f), .7f), (new Vector3(2.1f, Paving, -34.5f), 2.4f), (new Vector3(3.9f, Paving, -35.2f), 1.7f) })
             Stand(scene, "drum_open", at, turn);
-        scene.AddChild(new OmniLight3D { Position = new(12.2f, 7.2f, -22.6f), OmniRange = 7, LightColor = new("ffdc8a"), LightEnergy = 5, ShadowEnabled = true });
+        scene.AddChild(new OmniLight3D { Position = new(12.4f, 6.7f, -24), OmniRange = 7, LightColor = new("ffdc8a"), LightEnergy = 7 });
         // The ships of the other scenes are copies of this one as it came.
         _ship = (Node3D)_leaving.Duplicate();
     }
