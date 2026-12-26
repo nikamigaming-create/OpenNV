@@ -125,12 +125,12 @@ internal sealed class TacticsTurns(TacticsPlay play)
 
     private static float PointsOf(TacticsSoldier soldier, float units, bool runs)
     {
-        var seconds = units * TacticsPoint.Metres / (runs ? TacticsBearing.RunMetresPerSecond : soldier.Bearing.MetresPerSecond);
+        var seconds = units * TacticsPoint.Metres / soldier.MetresPerSecond(runs);
         return seconds * (runs ? RunningPoints : WalkingPoints);
     }
 
     /// <summary>Takes points for something that costs nothing outside of turns. Says no when somebody has too few of them.</summary>
-    internal bool TryPay(TacticsSoldier soldier, int points)
+    internal bool TryPay(TacticsSoldier soldier, float points)
     {
         if (!IsOn) return true;
         if (!MayAct(soldier) || soldier.ActionPoints < points)
@@ -185,7 +185,7 @@ internal sealed class TacticsTurns(TacticsPlay play)
     /// <summary>One shot at an enemy who moves within sight. The points for it were saved for that.</summary>
     private void Interrupt(TacticsSoldier watcher)
     {
-        if (watcher.Weapon is not { } weapon || watcher.Mode is not { } mode || !weapon.Kind.Weapon!.IsLoaded(weapon, mode) || watcher.ActionPoints < mode.ActionPoints) return;
+        if (watcher.Weapon is not { } weapon || watcher.Mode is not { } mode || !weapon.Kind.Weapon!.IsLoaded(weapon, mode) || watcher.ActionPoints < TacticsFightRules.PointsOf(watcher, mode, TacticsBodyPart.Torso)) return;
         var target = Active.FirstOrDefault(other => (other.Spot - other.Before).Length > 0 && play.AreEnemies(watcher, other) && play.Sight.Sees(watcher, other) && play.Fight.ChanceToHit(watcher, other) >= Math.Max(watcher.LeastChance, 1));
         if (target is null) return;
         _watchers.Remove(watcher.Slot);

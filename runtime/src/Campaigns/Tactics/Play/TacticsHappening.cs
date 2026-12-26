@@ -10,6 +10,9 @@ internal sealed record TacticsBlasted(int Attacker, int Target, int Harm) : Tact
 
 internal sealed record TacticsDied(int Soldier, int? Killer) : TacticsHappening;
 
+/// <summary>Somebody has reached a new level.</summary>
+internal sealed record TacticsRose(int Soldier, int Level) : TacticsHappening;
+
 internal sealed record TacticsGateMoved(int Gate, bool Open) : TacticsHappening;
 
 internal sealed record TacticsReloaded(int Soldier) : TacticsHappening;

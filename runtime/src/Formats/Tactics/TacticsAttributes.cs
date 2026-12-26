@@ -68,6 +68,14 @@ internal sealed class TacticsAttributes
     /// <summary>Numbers that were written down elsewhere, such as in a save.</summary>
     internal static TacticsAttributes Of(IReadOnlyDictionary<string, int> values) => new(new(values, StringComparer.Ordinal), []);
 
+    /// <summary>The same numbers with something added to some of them.</summary>
+    internal TacticsAttributes With(ReadOnlySpan<(string Name, int More)> changes)
+    {
+        var values = new Dictionary<string, int>(_values, StringComparer.Ordinal);
+        foreach (var (name, more) in changes) values[name] = values.GetValueOrDefault(name) + more;
+        return new(values, NotUnderstood);
+    }
+
     internal int this[string name] => _values.GetValueOrDefault(name);
 
     internal IReadOnlyDictionary<string, int> Values => _values;

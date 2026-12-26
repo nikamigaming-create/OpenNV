@@ -72,6 +72,19 @@ internal sealed record TacticsSheet(string Name, string Tag, int Player, string 
 
     internal int this[TacticsStat stat] => Numbers[TacticsAttributes.Stats[(int)stat]];
 
+    /// <summary>What they have learned themselves so far.</summary>
+    internal int Learned => Numbers["experience"];
+    internal int Level => TacticsLevels.Of(Learned);
+    /// <summary>What they can still spend on their skills, and how many special things they may learn.</summary>
+    internal int SkillPoints => Numbers["skillPoints"];
+    internal int PerksToTake => Numbers["perksToTake"];
+
+    /// <summary>How many times they have learned something special, or whether they were born with it.</summary>
+    internal int Rank(string perk) => Numbers[perk];
+
+    /// <summary>Whether they are of a kind, such as a ghoul or a dog.</summary>
+    internal bool Is(string kind) => Numbers[kind] != 0;
+
     // The same sums as in Fallout and Fallout 2. The actors of the missions agree with them.
     internal int MostHitPoints => Math.Max(1, 15 + this[TacticsStat.Strength] + 2 * this[TacticsStat.Endurance] + Numbers["maxHitPoints"]);
     internal int MostActionPoints => Math.Max(1, 5 + this[TacticsStat.Agility] / 2 + Numbers["maxActionPoints"]);
@@ -79,6 +92,7 @@ internal sealed record TacticsSheet(string Name, string Tag, int Player, string 
     internal int ThresholdAgainst(TacticsHarm harm) => Against(Numbers, harm, "Thresh");
     internal int ResistAgainst(TacticsHarm harm) => Against(Numbers, harm, "Resist");
     internal int MeleeDamage => Math.Max(1, this[TacticsStat.Strength] - 5) + Numbers["meleeDamage"];
+    internal int MostWeight => 25 + 25 * this[TacticsStat.Strength] + Numbers["maxCarryWeight"];
     internal int CriticalChance => this[TacticsStat.Luck] + Numbers["criticalChance"];
     internal int Sequence => 2 * this[TacticsStat.Perception];
 

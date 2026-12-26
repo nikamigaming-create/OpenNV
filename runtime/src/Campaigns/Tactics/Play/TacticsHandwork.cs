@@ -6,11 +6,11 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Play;
 internal sealed class TacticsHandwork(TacticsPlay play, TacticsLegs legs)
 {
     private const float ReachMetres = 2;
-    private const int Points = 3;
+    private const int Points = 3, EachStat = 2;
     // Whatever one does, one time in twenty goes wrong.
     private const int BestChance = 95;
     // Fallout 2 heals this much with first aid and with a doctor's skill.
-    private static readonly (int Least, int Most) FirstAid = (1, 5), Doctor = (4, 10);
+    private static readonly (int Least, int Most) FirstAid = (1, 5), Doctor = (4, 10), EachHealer = (4, 10);
 
     internal void Do(TacticsSoldier soldier, TacticsTask work)
     {
@@ -25,8 +25,9 @@ internal sealed class TacticsHandwork(TacticsPlay play, TacticsLegs legs)
             return;
         }
         soldier.Face(spot);
-        if (soldier.ActionPoints < Cost(work)) return;
-        soldier.ActionPoints -= Cost(work);
+        var cost = Cost(soldier, work);
+        if (soldier.ActionPoints < cost) return;
+        soldier.ActionPoints -= cost;
         soldier.Task = null;
         switch (work)
         {
@@ -39,7 +40,12 @@ internal sealed class TacticsHandwork(TacticsPlay play, TacticsLegs legs)
         }
     }
 
-    private static int Cost(TacticsTask work) => work is TacticsTalk ? 0 : Points;
+    private static int Cost(TacticsSoldier soldier, TacticsTask work) => work switch
+    {
+        TacticsTalk => 0,
+        TacticsUseSkill { Skill: TacticsSkill.FirstAid or TacticsSkill.Doctor } => Math.Max(1, Points - EachStat * soldier.Sheet.Rank("stat")),
+        _ => Points,
+    };
 
     /// <summary>Where the work is done. Null when what it is done to is gone.</summary>
     internal TacticsSpot? SpotOf(TacticsTask work) => work switch
@@ -151,7 +157,7 @@ internal sealed class TacticsHandwork(TacticsPlay play, TacticsLegs legs)
     /// <summary>Takes one chem. Says no when it does nothing that can be done yet.</summary>
     internal bool Swallow(TacticsSoldier soldier, TacticsGear gear)
     {
-        if (gear.Kind.Remedy is not { } remedy || !play.Turns.TryPay(soldier, TacticsTurns.SwallowPoints)) return false;
+        if (gear.Kind.Remedy is not { } remedy || !play.Turns.TryPay(soldier, TacticsTurns.SwallowPoints / (1f + soldier.Sheet.Rank("quickPockets")))) return false;
         soldier.Heal(play.Dice.Roll(remedy.Least, remedy.Most));
         gear.Count--;
         if (gear.Count == 0) soldier.Pack.Remove(gear);
@@ -200,7 +206,8 @@ internal sealed class TacticsHandwork(TacticsPlay play, TacticsLegs legs)
         bag.Left--;
         if (bag.Left == 0) soldier.Pack.Remove(bag);
         if (!play.Dice.Hits(Math.Min(soldier.Sheet.Skill(use.Skill), BestChance))) return false;
-        hurt.Heal(play.Dice.Roll(gain.Least, gain.Most));
+        var healer = soldier.Sheet.Rank("healer");
+        hurt.Heal(play.Dice.Roll(gain.Least + healer * EachHealer.Least, gain.Most + healer * EachHealer.Most));
         return true;
     }
 }

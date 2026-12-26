@@ -5,6 +5,7 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Play;
 internal sealed class TacticsTrade(TacticsPlay play, TacticsSoldier buyer, TacticsSoldier trader, TacticsGearKind money, TacticsGearKind otherMoney)
 {
     private const float MostAsked = 1.5f, LeastPaid = .25f, MostPaid = .5f;
+    private const float MasterPays = .75f;
     private const int GoodBarter = 100, RoundsEachTime = 10;
 
     private readonly float _skill = Math.Clamp(buyer.Sheet.Skill(TacticsSkill.Barter), 0, GoodBarter) / (float)GoodBarter;
@@ -20,7 +21,7 @@ internal sealed class TacticsTrade(TacticsPlay play, TacticsSoldier buyer, Tacti
     /// <summary>How many of a heap change hands at once.</summary>
     internal static int Lot(TacticsGear gear) => Math.Min(gear.Count, gear.Kind.Ammunition is null ? 1 : RoundsEachTime);
 
-    internal int CostOf(TacticsGear gear) => Math.Max(1, (int)MathF.Ceiling(gear.Kind.Value * Lot(gear) * float.Lerp(MostAsked, 1, _skill)));
+    internal int CostOf(TacticsGear gear) => Math.Max(1, (int)MathF.Ceiling(gear.Kind.Value * Lot(gear) * float.Lerp(MostAsked, 1, _skill) * (buyer.Sheet.Rank("masterTrader") > 0 ? MasterPays : 1)));
 
     internal int WorthOf(TacticsGear gear) => (int)(gear.Kind.Value * Lot(gear) * float.Lerp(LeastPaid, MostPaid, _skill));
 

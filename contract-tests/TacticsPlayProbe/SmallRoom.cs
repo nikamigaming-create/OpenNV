@@ -20,6 +20,7 @@ internal static class SmallRoom
         FightsByTurns(TacticsFightMode.Individual);
         FightsByTurns(TacticsFightMode.Squad);
         ShootsAtWhoeverMoves();
+        LearnsAndRemembers();
     }
 
     /// <summary>A fight by turns begins with the first blow, waits for the player, and gives back the points with every round.</summary>
@@ -61,6 +62,31 @@ internal static class SmallRoom
         Check.That(play.Turns.Round == 2 && soldier.Spot == stood, $"after everybody comes the next round, not {play.Turns.Round} with {soldier.Spot} instead of {stood}");
         Check.That(soldier.ActionPoints == soldier.Sheet.MostActionPoints, "and with it all points come back");
         Check.That(play.TakeHappenings().OfType<TacticsAttacked>().Any(attack => attack.Attacker == Target) || target.Spot.Z < 50, "the other did something with their turn");
+    }
+
+    /// <summary>Whoever has learned enough rises, gets better at what they choose, and still can do it after a saved game is loaded.</summary>
+    private static void LearnsAndRemembers()
+    {
+        var play = Begin(locked: false);
+        var soldier = play.Soldier(Soldier)!;
+        var hitPoints = soldier.Sheet.MostHitPoints;
+        play.Growth.Learn(TacticsLevels.BeginningOf(2) - 1);
+        Check.That(soldier.Sheet.Level == 1 && !play.Growth.Improve(soldier, TacticsSkill.SmallGuns), "one point is missing for the second level");
+        play.Growth.Learn(1);
+        Check.That(soldier.Sheet is { Level: 2, SkillPoints: 15 } && soldier.Sheet.MostHitPoints == hitPoints + 5 && soldier.HitPoints == hitPoints + 5, "the second level gives hit points and skill points");
+        var percent = soldier.Sheet.Skill(TacticsSkill.SmallGuns);
+        Check.That(play.Growth.Improve(soldier, TacticsSkill.SmallGuns) && soldier.Sheet.Skill(TacticsSkill.SmallGuns) == percent + 1 && soldier.Sheet.SkillPoints == 14, "a skill point makes a better shot");
+        play.Growth.Learn(TacticsLevels.BeginningOf(3) - soldier.Sheet.Learned);
+        var sneak = soldier.Sheet.Skill(TacticsSkill.Sneak);
+        var offered = TacticsPerks.For(soldier.Sheet);
+        Check.That(soldier.Sheet.PerksToTake == 1 && offered.Any(perk => perk.Name == "hereandNow") && offered.All(perk => perk.Level <= 3), "people learn something special with the third level");
+        var thief = offered.Single(perk => perk.Name == "thief");
+        Check.That(play.Growth.Take(soldier, thief) && !play.Growth.Take(soldier, thief) && soldier.Sheet.Skill(TacticsSkill.Sneak) == sneak + 10, "and only once");
+        Check.That(play.TakeHappenings().OfType<TacticsRose>().Select(rose => rose.Level).SequenceEqual([2, 3]), "every level is told");
+        var saved = TacticsSave.Read(play.Save("", []).Write());
+        var other = Begin(locked: false);
+        other.Restore(saved);
+        Check.That(other.Soldier(Soldier)!.Sheet is { Level: 3 } sheet && sheet.Rank("thief") == 1 && sheet.Skill(TacticsSkill.Sneak) == sneak + 10, "a saved game remembers what was learned");
     }
 
     private static void ShootsAtWhoeverMoves()

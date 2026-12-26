@@ -18,6 +18,8 @@ internal static class TacticsFightRules
     internal const int BestChance = 95;
     private const float PointBlankMetres = 2;
     private const int PointBlank = 15, EachMetreAbove = 3, MostFromHeight = 15, TooWeak = 20;
+    // What the manual gives those who have learned something special.
+    private const int EachSharpshooter = 2, EachWeaponHandling = 3, Braced = 2, LuckyShot = 10;
     // Every metre beyond what the eyes are good for takes away that much.
     private const float EachMetreBeyond = 3, ClearMetresEachPerception = 2;
 
@@ -32,7 +34,7 @@ internal static class TacticsFightRules
         var isMelee = mode.Metres <= TacticsWeaponTable.ArmsLengthMetres * 2;
         if (!isMelee)
         {
-            var clear = attacker.Sheet[TacticsStat.Perception] * ClearMetresEachPerception + mode.Metres / 4;
+            var clear = (attacker.Sheet[TacticsStat.Perception] + EachSharpshooter * attacker.Sheet.Rank("sharpshooter")) * ClearMetresEachPerception + mode.Metres / 4;
             percent -= Math.Max(chance.Metres - clear, 0) * EachMetreBeyond;
             percent += attacker.Stance switch { TacticsStance.Prone => 20, TacticsStance.Crouch => 10, _ => 0 };
             percent -= target.Stance switch { TacticsStance.Prone => 20, TacticsStance.Crouch => 10, _ => 0 };
@@ -40,8 +42,25 @@ internal static class TacticsFightRules
         }
         if (chance.Metres <= PointBlankMetres) percent += PointBlank;
         // A point of strength that is missing costs as much as in Fallout 2.
-        percent -= Math.Max(weapon.Strength - attacker.Sheet[TacticsStat.Strength], 0) * TooWeak;
+        percent -= Math.Max(weapon.Strength - Grip(attacker, mode), 0) * TooWeak;
         return Math.Clamp((int)(percent * chance.Shown), 1, BestChance);
+    }
+
+    /// <summary>How much strength somebody has for holding a weapon.</summary>
+    private static int Grip(TacticsSoldier attacker, TacticsArmsMode mode)
+    {
+        var strength = attacker.Sheet[TacticsStat.Strength] + attacker.Fury + EachWeaponHandling * attacker.Sheet.Rank("weaponHandling");
+        return mode.Skill == TacticsSkill.BigGuns && attacker.Stance == TacticsStance.Stand ? strength + Braced * attacker.Sheet.Rank("bracing") : strength;
+    }
+
+    internal static bool IsByHand(TacticsArmsMode mode) => mode.Skill is TacticsSkill.Unarmed or TacticsSkill.MeleeWeapons;
+
+    /// <summary>What an attack costs somebody.</summary>
+    internal static int PointsOf(TacticsSoldier attacker, TacticsArmsMode mode, TacticsBodyPart part)
+    {
+        var points = mode.ActionPoints + (part == TacticsBodyPart.Torso ? 0 : 1) - attacker.Sheet.Rank(IsByHand(mode) ? "bonusHtHAttacks" : "bonusRateofFire");
+        if (mode.Spread == TacticsSpread.Burst && attacker.Stance == TacticsStance.Stand) points -= attacker.Sheet.Rank("steadyArm");
+        return Math.Max(1, points);
     }
 
     /// <summary>Fallout 2's sum: what gets through the threshold is lessened by the resistance.</summary>
@@ -58,6 +77,9 @@ internal static class TacticsFightRules
         var percent = attacker.Sheet.CriticalChance + mode.Critical + AimedAway[(int)chance.Part] / 2;
         if (attacker.Sneaking) percent += 20;
         if (chance.Metres <= PointBlankMetres && target.Stance == TacticsStance.Prone) percent += 20;
+        if (attacker.Sheet.Rank("slayer") > 0 && IsByHand(mode)) return 100;
+        // Whoever shoots that well needs only a little luck besides.
+        if (attacker.Sheet.Rank("sniper") > 0 && !IsByHand(mode)) percent += (100 - percent) * attacker.Sheet[TacticsStat.Luck] * LuckyShot / 100;
         return percent;
     }
 }
