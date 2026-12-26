@@ -21,6 +21,7 @@ internal enum TacticsFieldKind
     Quality = 20,
     Zone = 21,
     Change = 22,
+    MissionFile = 25,
     Sound = 26,
 }
 
@@ -92,7 +93,8 @@ internal sealed class TacticsFields
     internal TacticsReader? Inside(string name) => Inside(name, TacticsFieldKind.Table);
 
     /// <summary>Entity files hold other entities whole, where missions only link to them.</summary>
-    internal TacticsReader? Carried(string name) => Inside(name, TacticsFieldKind.Text) is { } reader && reader.IsAt("<entity>") ? reader : null;
+    internal TacticsReader? Carried(string name) =>
+        _byName.TryGetValue(name, out var field) && field.Kind == TacticsFieldKind.Text && Inside(name, TacticsFieldKind.Text) is { } reader && reader.IsAt("<entity>") ? reader : null;
 
     internal TacticsReader? Reader(string name, TacticsFieldKind kind) => Of(name, kind) is { } bytes ? new(bytes, name) : null;
 
@@ -113,7 +115,7 @@ internal sealed class TacticsFields
     private static TacticsLink? ReadLink(TacticsReader reader) => new TacticsLink(reader.Short(), reader.Short()) is { Slot: > 0 } link ? link : null;
 
     private static bool IsText(TacticsFieldKind kind) => kind is TacticsFieldKind.Text or TacticsFieldKind.Choice or TacticsFieldKind.Sprite
-        or TacticsFieldKind.Tagged or TacticsFieldKind.Zone or TacticsFieldKind.Sound;
+        or TacticsFieldKind.Tagged or TacticsFieldKind.Zone or TacticsFieldKind.MissionFile or TacticsFieldKind.Sound;
 
     private static bool Fits(TacticsFieldKind kind, byte[] bytes) => kind switch
     {
