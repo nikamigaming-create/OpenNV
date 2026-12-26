@@ -6,7 +6,7 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Play;
 internal sealed class TacticsHandwork(TacticsPlay play, TacticsLegs legs)
 {
     private const float ReachMetres = 2;
-    private const int Points = 3;
+    internal const int Points = 3;
     // Whatever one does, one time in twenty goes wrong.
     private const int BestChance = 95;
     // Fallout 2 heals this much with first aid and with a doctor's skill.

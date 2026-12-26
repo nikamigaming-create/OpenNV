@@ -15,7 +15,8 @@ internal sealed partial class TacticsOverhead : Node3D
     private static readonly Vector2 Tilt = new(Mathf.DegToRad(25), Mathf.DegToRad(80));
 
     private readonly Camera3D _camera = new() { Near = .1f, Far = 900, Fov = 40 };
-    private float _distance = 30, _turn = Mathf.Pi / 4, _tilt = Mathf.DegToRad(52);
+    // At first it looks from the side the game was painted from.
+    private float _distance = 30, _turn = -Mathf.Pi / 4, _tilt = Mathf.DegToRad(52);
 
     internal Vector3 Focus { get; set; }
     internal Camera3D Camera => _camera;
@@ -45,6 +46,21 @@ internal sealed partial class TacticsOverhead : Node3D
     {
         var above = soldier.Spot.Above(soldier.Bearing.Height);
         return play.Board.Strike(above, above.Above(Sky), looks: true) < 1 ? soldier.Spot.Metres().Y + SeenInside : null;
+    }
+
+    /// <summary>The four corners of the ground that is in sight, at the height of what is looked at.</summary>
+    internal Vector3[] Seen()
+    {
+        var window = GetViewport().GetVisibleRect().Size;
+        var ground = new Plane(Vector3.Up, Focus.Y);
+        return [.. new[] { Vector2.Zero, new(1, 0), Vector2.One, new(0, 1) }.Select(corner => OnGround(ground, window * corner))];
+    }
+
+    /// <summary>Above the horizon there is no ground. Then the farthest that can be seen counts.</summary>
+    private Vector3 OnGround(Plane ground, Vector2 dot)
+    {
+        var (from, way) = (_camera.ProjectRayOrigin(dot), _camera.ProjectRayNormal(dot));
+        return ground.IntersectsRay(from, way) ?? from + way * _camera.Far;
     }
 
     /// <summary>The line on which everything lies that is under a dot of the screen.</summary>

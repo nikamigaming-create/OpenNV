@@ -13,12 +13,12 @@ internal sealed partial class TacticsBag(TacticsPlay play, TacticsSoldier soldie
     {
         var own = Column($"{NameOf(soldier.Sheet)}   {soldier.Weight:0} of {soldier.MostWeight:0} lb");
         foreach (var (worn, place) in new[] { (soldier.Hands[0], "first hand"), (soldier.Hands[1], "second hand"), (soldier.Armour, "worn") })
-            if (worn is not null) own.AddChild(TacticsArt.Line($"{Told(worn)}  ({place})", 16, TacticsArt.Good));
+            if (worn is not null) own.AddChild(TacticsMakeshift.Line($"{Told(worn)}  ({place})", 16, TacticsMakeshift.Good));
         foreach (var gear in soldier.Pack) own.AddChild(Row(Told(gear), [.. Uses(gear)]));
         if (other is not { } slot) return;
         var theirs = Column(play.Soldier(slot) is { } body ? NameOf(body.Sheet) : "In here");
         foreach (var gear in Theirs ?? []) theirs.AddChild(Row(Told(gear), ("Take", () => play.Handwork.Take(soldier, Theirs!, gear))));
-        theirs.AddChild(TacticsArt.Key("Take all", () => Do(TakeAll)));
+        theirs.AddChild(TacticsMakeshift.Key("Take all", () => Do(TakeAll)));
     }
 
     private IEnumerable<(string, Action)> Uses(TacticsGear gear)

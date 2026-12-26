@@ -48,6 +48,10 @@ internal sealed record TacticsGearKind(string Name, string Tag, string Entity, f
     /// <summary>The skill a kit is needed for.</summary>
     [JsonInclude]
     internal TacticsSkill? Kit { get; init; }
+
+    /// <summary>How often a new kit can be used.</summary>
+    [JsonInclude]
+    internal int Uses { get; init; }
 }
 
 /// <summary>Rounds of one calibre.</summary>

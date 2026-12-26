@@ -210,6 +210,7 @@ internal sealed class TacticsPlay
     internal void CloseWindow()
     {
         if (!Story.Windows.TryDequeue(out var window)) return;
+        if (window.Kind is TacticsWindowKind.Text or TacticsWindowKind.Speech) Story.Said.Add(window);
         foreach (var name in window.Events) Story.Note(TacticsStory.SpeechEvent(name), Seconds);
     }
 

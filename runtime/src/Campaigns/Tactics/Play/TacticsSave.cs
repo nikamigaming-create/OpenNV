@@ -100,6 +100,8 @@ internal sealed record TacticsSavedStory
     public required IReadOnlyList<TacticsSavedObjective> Objectives { get; init; }
     public required IReadOnlyDictionary<int, string> Debriefing { get; init; }
     public required IReadOnlyList<TacticsWindow> Windows { get; init; }
+    // Older saves do not have it.
+    public IReadOnlyList<TacticsWindow> Said { get; init; } = [];
     public required int LastWindow { get; init; }
     public required IReadOnlyList<TacticsNews> ForCampaign { get; init; }
     public required IReadOnlyList<string> Unsupported { get; init; }

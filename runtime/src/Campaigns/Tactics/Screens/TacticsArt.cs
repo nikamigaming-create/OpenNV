@@ -4,72 +4,85 @@ using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Tactics.Screens;
 
-/// <summary>The pictures and colours of the screens. The pictures are those of the installed game, each unpacked once.</summary>
+/// <summary>The fonts of the interface.</summary>
+internal enum TacticsFace { Lite, Monitor, Outlined, Medium, Large, TallThin }
+
+/// <summary>A thing as the interface shows it, and where its picture lies on a field for it.</summary>
+internal sealed record TacticsItemPicture(Texture2D Picture, Vector2 At);
+
+/// <summary>The pictures and fonts of the interface, as the installed game has them. Each is unpacked once.</summary>
 internal sealed class TacticsArt(TacticsInstall install)
 {
-    internal static readonly Color Ink = new(.80f, .77f, .62f), Pale = new(.55f, .54f, .46f), Bright = new(.98f, .86f, .45f), Bad = new(.88f, .33f, .22f), Good = new(.52f, .74f, .36f);
-    private static readonly Color Steel = new(.105f, .11f, .10f, .94f), Rim = new(.36f, .35f, .28f);
+    private const string Folder = "gui/";
+    private static readonly string[] Endings = [".zar", ".png", ".jpg"];
 
-    private readonly Dictionary<string, ImageTexture?> _pictures = new(StringComparer.OrdinalIgnoreCase);
+    // Every letter carries the dots around it with it only where the font has none of its own.
+    private static readonly Dictionary<TacticsFace, (string File, int Gap)> Faces = new()
+    {
+        [TacticsFace.Lite] = ("font/fnt_Lite", 0),
+        [TacticsFace.Monitor] = ("font/fnt_Monitor", 1),
+        [TacticsFace.Outlined] = ("font/fnt_Monitor_outline", 0),
+        [TacticsFace.Medium] = ("font/fnt_Medium", 1),
+        [TacticsFace.Large] = ("font/fnt_Large", 1),
+        [TacticsFace.TallThin] = ("font/fnt_tallthin", 1),
+    };
 
-    /// <summary>A picture by its name in the folder of the interface. Null when the game has none.</summary>
-    internal ImageTexture? Picture(string name)
+    private readonly Dictionary<string, Texture2D> _pictures = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<TacticsFace, TacticsType> _types = [];
+    private readonly Dictionary<(string Sprite, bool Large), TacticsItemPicture?> _items = [];
+
+    /// <summary>A picture by its name in the folder of the interface.</summary>
+    internal Texture2D Picture(string name)
     {
         if (_pictures.TryGetValue(name, out var known)) return known;
-        var file = $"gui/{name}.zar";
-        return _pictures[name] = install.Has(file) ? Unpack(file) : null;
+        using var image = Unpack(name);
+        return _pictures[name] = NativeHold.Keep(ImageTexture.CreateFromImage(image));
     }
 
-    private ImageTexture Unpack(string file)
+    internal bool Has(string name) => Endings.Any(ending => install.Has(Folder + name + ending));
+
+    internal TacticsType Type(TacticsFace face)
     {
-        var picture = TacticsPicture.Read(new TacticsReader(install.Read(file), file));
-        using var image = Image.CreateFromData(picture.Width, picture.Height, false, Image.Format.Rgba8, picture.Rgba);
-        return NativeHold.Keep(ImageTexture.CreateFromImage(image));
+        if (_types.TryGetValue(face, out var known)) return known;
+        var (file, gap) = Faces[face];
+        using var strip = Unpack(file);
+        var font = TacticsFont.Read(new(strip.GetWidth(), strip.GetHeight(), strip.GetData()), gap);
+        // The magenta lines must not shine through where the letters are drawn larger.
+        strip.FixAlphaEdges();
+        return _types[face] = new(font, NativeHold.Keep(ImageTexture.CreateFromImage(strip)));
     }
 
-    internal static PanelContainer Plate(int margin = 12)
+    /// <summary>What a thing looks like in the interface. Null for what cannot be carried and so was never painted for it.</summary>
+    internal TacticsItemPicture? Item(string sprite, bool large)
     {
-        var plate = new PanelContainer();
-        plate.AddThemeStyleboxOverride("panel", Box(Steel, Rim, margin));
-        return plate;
+        if (_items.TryGetValue((sprite, large), out var known)) return known;
+        return _items[(sprite, large)] = sprite.Length > 0 && install.Has(sprite) ? UnpackItem(sprite, large ? "guibig" : "guismall") : null;
     }
 
-    private static StyleBoxFlat Box(Color fill, Color rim, int margin)
+    private Image Unpack(string name)
     {
-        var box = new StyleBoxFlat { BgColor = fill, BorderColor = rim, ContentMarginLeft = margin, ContentMarginRight = margin, ContentMarginTop = margin, ContentMarginBottom = margin };
-        box.SetBorderWidthAll(2);
-        box.SetCornerRadiusAll(3);
-        return box;
+        var file = Endings.Select(ending => Folder + name + ending).FirstOrDefault(install.Has) ?? throw new FileNotFoundException($"The interface has no {name}.");
+        var bytes = install.Read(file);
+        if (file.EndsWith(".zar", StringComparison.Ordinal))
+        {
+            var picture = TacticsPicture.Read(new TacticsReader(bytes, file));
+            return Image.CreateFromData(picture.Width, picture.Height, false, Image.Format.Rgba8, picture.Rgba);
+        }
+        var image = new Image();
+        var error = file.EndsWith(".png", StringComparison.Ordinal) ? image.LoadPngFromBuffer(bytes) : image.LoadJpgFromBuffer(bytes);
+        if (error != Error.Ok) throw new InvalidDataException($"{file} cannot be unpacked: {error}.");
+        image.Convert(Image.Format.Rgba8);
+        return image;
     }
 
-    internal static Label Line(string text = "", int size = 15, Color? colour = null)
+    private TacticsItemPicture? UnpackItem(string file, string name)
     {
-        var line = new Label { Text = text, MouseFilter = Control.MouseFilterEnum.Ignore };
-        line.AddThemeFontSizeOverride("font_size", size);
-        line.AddThemeColorOverride("font_color", colour ?? Ink);
-        return line;
-    }
-
-    internal static Button Key(string text, Action pressed, int size = 15)
-    {
-        // The keys of the game stay with the game.
-        var key = new Button { Text = text, FocusMode = Control.FocusModeEnum.None };
-        key.AddThemeFontSizeOverride("font_size", size);
-        key.AddThemeColorOverride("font_color", Ink);
-        key.AddThemeColorOverride("font_hover_color", Bright);
-        key.AddThemeStyleboxOverride("normal", Box(new(.17f, .17f, .145f), Rim, 6));
-        key.AddThemeStyleboxOverride("hover", Box(new(.24f, .23f, .18f), Bright, 6));
-        key.AddThemeStyleboxOverride("pressed", Box(new(.09f, .09f, .08f), Bright, 6));
-        key.Pressed += pressed;
-        return key;
-    }
-
-    /// <summary>A button with the game's own picture on it, one for up and one for down.</summary>
-    internal BaseButton Switch(string picture, string hint, Action pressed)
-    {
-        if (Picture($"btn/{picture}_up") is not { } up) return Key(hint, pressed);
-        var button = new TextureButton { TextureNormal = up, TexturePressed = Picture($"btn/{picture}_dn"), ToggleMode = true, FocusMode = Control.FocusModeEnum.None, TooltipText = hint };
-        button.Pressed += pressed;
-        return button;
+        var reader = new TacticsReader(install.Read(file), file);
+        var sprite = TacticsSprite.Read(reader);
+        if (sprite.Sequences.FirstOrDefault(sequence => sequence.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is not { } shown) return null;
+        var sheet = TacticsFigureSheet.Paint(sprite, TacticsSprite.ReadPictures(reader, sprite.Animations[shown.Animation])[0]);
+        using var image = Image.CreateFromData(sheet.Width, sheet.Height, false, Image.Format.Rgba8, sheet.Rgba);
+        var corner = new Vector2(sprite.FootX - sheet.FootX, sprite.FootY - sheet.FootY);
+        return new(NativeHold.Keep(ImageTexture.CreateFromImage(image)), corner);
     }
 }

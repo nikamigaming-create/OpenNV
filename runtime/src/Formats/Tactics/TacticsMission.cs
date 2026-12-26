@@ -15,15 +15,22 @@ internal sealed record TacticsZone(string Name, TacticsTriple From, TacticsTripl
     }
 }
 
-/// <summary>A mark on the small map.</summary>
-/// <param name="Kind">What the mark stands for. The three kinds are not told apart yet.</param>
-/// <param name="First">Two more numbers that are not understood yet.</param>
-internal sealed record TacticsMark(int X, int Y, string Text, int Kind, int First, int Second)
+/// <summary>What a mark on the map of the Pip-Boy stands for.</summary>
+internal enum TacticsMarkKind { Remark, Goal, Start }
+
+/// <summary>A circle on the map of the Pip-Boy, with something to read about the place.</summary>
+/// <param name="X">Its middle, in dots of the picture at the head of the mission.</param>
+/// <param name="Size">Small, medium or large, from nothing to two.</param>
+/// <param name="Number">Which goal it is.</param>
+internal sealed record TacticsMark(int X, int Y, string Text, int Size, TacticsMarkKind Kind, int Number)
 {
+    private const int Sizes = 3;
+
     internal static TacticsMark Read(TacticsReader reader)
     {
         if (reader.Part("<mnob>") != 2) throw reader.Wrong("the mark has an unknown version");
-        return new(reader.Int(), reader.Int(), reader.Text(), reader.Int(), reader.Int(), reader.Int());
+        var mark = new TacticsMark(reader.Int(), reader.Int(), reader.Text(), reader.Int(), (TacticsMarkKind)reader.Int(), reader.Int());
+        return mark.Size is >= 0 and < Sizes && Enum.IsDefined(mark.Kind) ? mark : throw reader.Wrong("the mark has an unknown size or kind");
     }
 }
 

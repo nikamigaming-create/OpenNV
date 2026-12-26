@@ -1,6 +1,7 @@
 using Godot;
 using OpenNV.Runtime.Campaigns.Tactics.People;
 using OpenNV.Runtime.Campaigns.Tactics.Play;
+using OpenNV.Runtime.Campaigns.Tactics.Screens;
 using OpenNV.Runtime.Formats.Tactics;
 
 namespace OpenNV.Runtime.Campaigns.Tactics.Views;
@@ -18,14 +19,14 @@ internal sealed partial class TacticsHand : Node3D
     private readonly TacticsOverhead _overhead = new() { Name = "Overhead" };
     private readonly TacticsEyes _eyes = new() { Name = "Eyes" };
     private readonly HashSet<Key> _held = [];
-    private readonly Panel _box = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly TacticsBand _box = new();
     private TacticsPlay _play = null!;
     private TacticsPeople _people = null!;
     private TacticsPointer _pointer = null!;
     private TacticsSoldier? _led;
     private Vector2? _pressedAt;
     private double _nextCut;
-    private bool _isFree;
+    private bool _isFree, _isInside;
 
     internal bool IsAbove { get; private set; }
     /// <summary>Above which height the world is cut away. Null when all of it is shown.</summary>
@@ -39,10 +40,6 @@ internal sealed partial class TacticsHand : Node3D
         (_controls, _keys, IsAbove) = (controls, keys, !atEyeLevel);
         AddChild(_overhead);
         AddChild(_eyes);
-        var green = new Color(.4f, .95f, .35f);
-        var frame = new StyleBoxFlat { BgColor = green with { A = .12f }, BorderColor = green };
-        frame.SetBorderWidthAll(1);
-        _box.AddThemeStyleboxOverride("panel", frame);
         var layer = new CanvasLayer { Layer = 1 };
         layer.AddChild(_box);
         AddChild(layer);
@@ -69,8 +66,16 @@ internal sealed partial class TacticsHand : Node3D
         (_led, _people.Within, _people.OnlySeen) = (null, null, IsAbove);
         (CutHeight, _nextCut, _pressedAt, _box.Visible) = (null, 0, null, false);
         _held.Clear();
-        Input.MouseMode = Input.MouseModeEnum.Visible;
+        Input.MouseMode = Input.MouseModeEnum.Hidden;
         Camera.MakeCurrent();
+    }
+
+    /// <summary>What of the mission is in sight, for the small map.</summary>
+    internal TacticsOutlook Outlook()
+    {
+        var edges = IsAbove ? _overhead.Seen().Select(place => place.Units()).ToArray() : [];
+        var middle = IsAbove || _led is null ? _overhead.Focus.Units() : _led.Spot;
+        return new(middle, edges, _people.IsShown);
     }
 
     internal void LookAt(Vector3 place) => _overhead.Focus = place;
@@ -101,7 +106,8 @@ internal sealed partial class TacticsHand : Node3D
 
     private void AdvanceAbove(double delta)
     {
-        _overhead.Advance(new(Held(Key.Right) - Held(Key.Left), Held(Key.Up) - Held(Key.Down)), delta);
+        var edge = EdgeUnderMouse();
+        _overhead.Advance(new(Held(Key.Right) - Held(Key.Left) + edge.X, Held(Key.Up) - Held(Key.Down) - edge.Y), delta);
         _nextCut -= delta;
         if (_nextCut > 0) return;
         _nextCut = SecondsBetweenCuts;
@@ -109,11 +115,25 @@ internal sealed partial class TacticsHand : Node3D
         CutHeight = those.MinBy(soldier => soldier.Spot.Metres().DistanceSquaredTo(_overhead.Focus)) is { } nearest ? TacticsOverhead.CutOver(_play, nearest) : null;
     }
 
+    /// <summary>Which edge of the window the mouse pushes against, to the right and down. Nothing once it has left the window.</summary>
+    internal Vector2I EdgeUnderMouse()
+    {
+        if (!IsAbove || !_isFree || !_isInside) return Vector2I.Zero;
+        var (mouse, last) = (GetViewport().GetMousePosition(), GetViewport().GetVisibleRect().Size - Vector2.One);
+        return new((mouse.X >= last.X ? 1 : 0) - (mouse.X <= 0 ? 1 : 0), (mouse.Y >= last.Y ? 1 : 0) - (mouse.Y <= 0 ? 1 : 0));
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationWMMouseEnter) _isInside = true;
+        else if (what == NotificationWMMouseExit) _isInside = false;
+    }
+
     private void AdvanceWithin(double delta)
     {
         Lead();
         // While a window is open the mouse belongs to it.
-        var wanted = _isFree ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
+        var wanted = _isFree ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Hidden;
         if (Input.MouseMode != wanted) Input.MouseMode = wanted;
         if (_led is null) return;
         if (_isFree) _eyes.Lead(_play.Command, _led, new(Held(Key.D) - Held(Key.A), Held(Key.W) - Held(Key.S)), _held.Contains(Key.Shift));
@@ -200,8 +220,8 @@ internal sealed partial class TacticsHand : Node3D
     {
         if ((motion.ButtonMask & (MouseButtonMask.Right | MouseButtonMask.Middle)) != 0) _overhead.Turn(motion.Relative);
         if (_pressedAt is not { } from) return;
-        var box = new Rect2(from, motion.Position - from).Abs();
-        (_box.Visible, _box.Position, _box.Size) = (from.DistanceTo(motion.Position) > Trembles, box.Position, box.Size);
+        if (from.DistanceTo(motion.Position) > Trembles) _box.Show(new Rect2(from, motion.Position - from).Abs());
+        else _box.Hide();
     }
 
     private void ChooseWithin(Rect2 box, bool more)

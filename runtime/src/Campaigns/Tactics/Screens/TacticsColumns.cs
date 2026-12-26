@@ -16,14 +16,14 @@ internal abstract partial class TacticsColumns : CenterContainer
     {
         _nameOf = nameOf;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        var plate = TacticsArt.Plate(16);
+        var plate = TacticsMakeshift.Plate(16);
         AddChild(plate);
         var rows = new VBoxContainer();
         rows.AddThemeConstantOverride("separation", 10);
         plate.AddChild(rows);
         _columns.AddThemeConstantOverride("separation", 18);
         rows.AddChild(_columns);
-        rows.AddChild(TacticsArt.Key("Close", close, 17));
+        rows.AddChild(TacticsMakeshift.Key("Close", close, 17));
     }
 
     public override void _Ready() => Write();
@@ -38,7 +38,7 @@ internal abstract partial class TacticsColumns : CenterContainer
     protected VBoxContainer Column(string title)
     {
         var column = new VBoxContainer();
-        column.AddChild(TacticsArt.Line(title, 19, TacticsArt.Bright));
+        column.AddChild(TacticsMakeshift.Line(title, 19, TacticsMakeshift.Bright));
         var scroll = new ScrollContainer { CustomMinimumSize = new(Wide, Tall) };
         var rows = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         scroll.AddChild(rows);
@@ -50,10 +50,10 @@ internal abstract partial class TacticsColumns : CenterContainer
     protected HBoxContainer Row(string text, params (string Text, Action Pressed)[] uses)
     {
         var row = new HBoxContainer();
-        var name = TacticsArt.Line(text, 16);
+        var name = TacticsMakeshift.Line(text, 16);
         (name.SizeFlagsHorizontal, name.ClipText) = (SizeFlags.ExpandFill, true);
         row.AddChild(name);
-        foreach (var (use, pressed) in uses) row.AddChild(TacticsArt.Key(use, () => Do(pressed), 13));
+        foreach (var (use, pressed) in uses) row.AddChild(TacticsMakeshift.Key(use, () => Do(pressed), 13));
         return row;
     }
 

@@ -42,6 +42,9 @@ internal sealed class TacticsStory
     internal SortedDictionary<int, string> Debriefing { get; } = [];
     internal Queue<TacticsWindow> Windows { get; } = [];
 
+    /// <summary>What has been said in this mission, for whoever wants to read it again.</summary>
+    internal List<TacticsWindow> Said { get; } = [];
+
     /// <summary>What the mission wants of the world map, the quartermaster and the recruiter once it is over.</summary>
     internal List<TacticsNews> ForCampaign { get; } = [];
 
@@ -74,6 +77,7 @@ internal sealed class TacticsStory
         Objectives = [.. Objectives.Select(objective => new TacticsSavedObjective(objective.Text, objective.Done))],
         Debriefing = Debriefing,
         Windows = [.. Windows],
+        Said = Said,
         LastWindow = _lastWindow,
         ForCampaign = ForCampaign,
         Unsupported = [.. Unsupported],
@@ -94,6 +98,7 @@ internal sealed class TacticsStory
         Objectives.AddRange(saved.Objectives.Select(objective => new TacticsObjective(objective.Text) { Done = objective.Done }));
         foreach (var (position, text) in saved.Debriefing) Debriefing[position] = text;
         foreach (var window in saved.Windows) Windows.Enqueue(window);
+        Said.AddRange(saved.Said);
         ForCampaign.AddRange(saved.ForCampaign);
         Unsupported.UnionWith(saved.Unsupported);
         (DeathText, Experience, Reputation, ExitsOpen, End, _lastWindow) = (saved.DeathText, saved.Experience, saved.Reputation, saved.ExitsOpen, saved.End, saved.LastWindow);
