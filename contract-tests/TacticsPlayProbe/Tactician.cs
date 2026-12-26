@@ -16,7 +16,11 @@ internal sealed class Tactician(TacticsPlay play)
     private const float GatherMetres = 20;
     private const double LeaveSeconds = 600;
 
+    // Whom nobody finds a way to is left alone for a while.
+    private const double GiveUpSeconds = 60;
+
     private readonly HashSet<int> _done = [];
+    private readonly Dictionary<int, double> _given = [];
 
     internal List<TacticsHappening> Seen { get; } = [];
     internal List<string> Deaths { get; } = [];
@@ -71,7 +75,7 @@ internal sealed class Tactician(TacticsPlay play)
     internal TacticsSoldier? Nearest()
     {
         var hero = play.Squad.FirstOrDefault(soldier => soldier.IsHere);
-        return hero is null ? null : play.Soldiers.Where(other => other.IsHere && play.AreEnemies(hero, other)).MinBy(other => other.Spot.MetresTo(hero.Spot));
+        return hero is null ? null : play.Soldiers.Where(other => other.IsHere && play.AreEnemies(hero, other) && _given.GetValueOrDefault(other.Slot) <= play.Seconds).MinBy(other => other.Spot.MetresTo(hero.Spot));
     }
 
     /// <summary>While no enemy is in sight, takes what the dead and the chests around have. Says no when there is nothing.</summary>
@@ -114,14 +118,22 @@ internal sealed class Tactician(TacticsPlay play)
     /// <summary>Whoever can hit an enemy does so. The others come nearer to the one the squad is after.</summary>
     private void Attack(TacticsSoldier target)
     {
-        foreach (var soldier in play.Squad.Where(soldier => soldier.IsHere && soldier.Task is not TacticsAttack))
+        var isLost = true;
+        foreach (var soldier in play.Squad.Where(soldier => soldier.IsHere))
         {
+            if (soldier.Task is TacticsAttack)
+            {
+                isLost = false;
+                continue;
+            }
             var enemies = play.Soldiers.Where(other => other.IsHere && play.AreEnemies(soldier, other));
             var best = enemies.Select(enemy => (Enemy: enemy, Chance: play.Fight.ChanceToHit(soldier, enemy))).MaxBy(one => one.Chance);
             play.Command.Choose([soldier]);
             if (best.Chance >= GoodChance) play.Command.Attack(best.Enemy, again: true);
             else if (soldier.Task is not TacticsWalk) Approach(soldier, target);
+            isLost &= soldier.Task is null;
         }
+        if (isLost) _given[target.Slot] = play.Seconds + GiveUpSeconds;
     }
 
     /// <summary>Goes nearer. Where no way leads to the enemy, somebody with a long reach climbs up and looks for a view from there.</summary>
