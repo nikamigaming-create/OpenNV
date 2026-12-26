@@ -96,7 +96,7 @@ internal static class OwnedInventoryProbe
         var shovel = FalloutDialogueTopic.Find(records, "WEAP", "dlc04shovel").FormKey;
         world.UnequipItem(actor, shovel, 1);
         var actorItems = world.Inventory(actor, 1);
-        if (actorItems.Contents.Item(shovel) is not { Count: 1, Variants: [ { Condition: .45f } ] } || !actorItems.Unequipped.Contains(shovel))
+        if (actorItems.Contents.Item(shovel) is not { Count: 1, Variants: [{ Condition: .45f }] } || !actorItems.Unequipped.Contains(shovel))
             throw new InvalidOperationException("Original actor cleanup lost its actual inventory condition or unequipped state.");
         using var restoredWorld = new FalloutReferenceWorld(records);
         foreach (var id in new uint[] { 0x104c80, 0x104f03, 0x104f0a })

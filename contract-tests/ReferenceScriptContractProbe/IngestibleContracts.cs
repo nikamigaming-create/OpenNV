@@ -567,7 +567,8 @@ internal static partial class IngestibleContracts
         try
         {
             action();
-        } catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException)
+        }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException)
         {
             return;
         }

@@ -31,10 +31,10 @@ internal static class FieldLookContracts
             var all = stack.EffectiveRecords("MISC");
             if (all.Count != 6) throw new InvalidDataException("The look lost a record.");
             foreach (var record in all) foreach (var name in new[] { "EDID", "XMRK", "DATA", "BIGG", "SCHR" })
-                {
-                    var (full, one) = (Said(() => record.ReadSubrecords().FirstOrDefault(field => field.Signature == name) is { Signature: not null } field ? field.Data.ToArray() : null), Said(() => record.Find(name)));
-                    if (full != one) throw new InvalidDataException($"Looking for {name} in {record.FormKey} says {one}; a full read says {full}.");
-                }
+            {
+                var (full, one) = (Said(() => record.ReadSubrecords().FirstOrDefault(field => field.Signature == name) is { Signature: not null } field ? field.Data.ToArray() : null), Said(() => record.Find(name)));
+                if (full != one) throw new InvalidDataException($"Looking for {name} in {record.FormKey} says {one}; a full read says {full}.");
+            }
             if (all[0].Find("XMRK") is not { Length: 0 } || all[1].Find("BIGG") is not { Length: 70000 } big || big[^1] != 7 || all[2].Find("DATA") is not [5, 6, 7] || all[3].Find("DATA") is not null)
                 throw new InvalidDataException("The look does not find what the record holds.");
             var ids = all.Across(record => record.FormKey.ObjectId);
@@ -43,7 +43,8 @@ internal static class FieldLookContracts
             {
                 all.Across(record => record.ReadSubrecords().Count());
                 throw new InvalidOperationException("A broken record went unnoticed.");
-            } catch (FalloutPluginFormatException) { }
+            }
+            catch (FalloutPluginFormatException) { }
             Console.WriteLine("OPENNV_FIELD_LOOK_CONTRACT_PASS asRead=true packed=true extended=true malformedTold=true order=true");
         }
         finally { Directory.Delete(directory, true); }

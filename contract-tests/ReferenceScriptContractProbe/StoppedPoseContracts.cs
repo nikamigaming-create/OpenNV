@@ -256,8 +256,12 @@ internal static class StoppedPoseContracts
         { FurnitureContinuation = continuation with { IdleState = invalid } }));
         Reject(() => Clock().Restore(active.Clock with { SourceSeconds = 2.5 }));
         Reject(() => Clock().Restore(active.Clock with { RemainingAdditionalLoops = 3 }));
-        Reject(() => (active with { Idle = Key(0x33), IdleSha256 = Hash(records, 0x33),
-            Resource = "meshes/fixture/with-object.kf" }).Validate(records, Key(0x24)));
+        Reject(() => (active with
+        {
+            Idle = Key(0x33),
+            IdleSha256 = Hash(records, 0x33),
+            Resource = "meshes/fixture/with-object.kf"
+        }).Validate(records, Key(0x24)));
         Console.WriteLine("OPENNV_OCCUPIED_IDLE_CONTRACT_PASS sourceCollection=true chosenLoops=true occupiedSeat=true baseClockIndependent=true residualComponents=true textKeySuffix=true finiteOutro=true atomicRejection=true nativePose=unverified");
     }
 
@@ -362,7 +366,8 @@ internal static class StoppedPoseContracts
         try
         {
             action();
-        } catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException)
+        }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException)
         {
             return;
         }

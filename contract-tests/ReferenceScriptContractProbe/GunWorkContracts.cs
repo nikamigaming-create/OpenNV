@@ -195,13 +195,16 @@ internal static class GunWorkContracts
             Require(step < 12, "the guide does not end: " + gun.Step);
             switch (gun.Step)
             {
-                case GunStep.TakeSpare or GunStep.Insert: Bring(gun);
-                break;
-                case GunStep.Work or GunStep.LetGo: Work(gun);
-                break;
+                case GunStep.TakeSpare or GunStep.Insert:
+                    Bring(gun);
+                    break;
+                case GunStep.Work or GunStep.LetGo:
+                    Work(gun);
+                    break;
                 case GunStep.NoAmmunition: throw new InvalidDataException("Gun work: the rounds are gone");
-                default: Still(gun, Vector3.One, false, true, 40);
-                break;
+                default:
+                    Still(gun, Vector3.One, false, true, 40);
+                    break;
             }
         }
         Still(gun, Pouch, false);
@@ -254,11 +257,13 @@ internal static class GunWorkContracts
             hand = new(.3f, -.3f, 0);
             clip = Vector3.Zero;
             slide = new(0, .06f, 0);
-            if (time is > .2f and <= .5f) hand = clip = new(0, -(time - .2f) / .3f * .3f, 0); else if (time is > .5f and <= .8f) hand = clip = new(0, -.3f * (.8f - time) / .3f, 0);
+            if (time is > .2f and <= .5f) hand = clip = new(0, -(time - .2f) / .3f * .3f, 0);
+            else if (time is > .5f and <= .8f) hand = clip = new(0, -.3f * (.8f - time) / .3f, 0);
             else if (work && time is > 1.1f and <= 1.3f)
             {
                 hand = slide = new(-(time - 1.1f) / .2f * .05f, .06f, 0);
-            } else if (work && time is > 1.3f and <= 1.36f) slide = new(-(1.36f - time) / .06f * .05f, .06f, 0);
+            }
+            else if (work && time is > 1.3f and <= 1.36f) slide = new(-(1.36f - time) / .06f * .05f, .06f, 0);
             moments.Add(new(time, At(hand), At(new(0, -.02f, 0)), [At(clip), At(slide)], [true, true]));
         }
         return GunMotion.Of(["Clip", "Slide"], [.. moments]);

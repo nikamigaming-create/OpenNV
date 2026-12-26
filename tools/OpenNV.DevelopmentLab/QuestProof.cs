@@ -195,23 +195,25 @@ internal sealed partial class QuestProof
         {
             if (kept is not null)
             {
-                if (line.Step == Step.If) asked.Push(live ? line.Text : ""); else if (line.Step == Step.ElseIf && asked.Count > 0)
+                if (line.Step == Step.If) asked.Push(live ? line.Text : "");
+                else if (line.Step == Step.ElseIf && asked.Count > 0)
                 {
                     var before = asked.Pop();
                     asked.Push(open.Count > 0 && open.Peek().Outer ? line.Text : before);
-                } else if (line.Step == Step.EndIf && asked.Count > 0) asked.Pop();
+                }
+                else if (line.Step == Step.EndIf && asked.Count > 0) asked.Pop();
                 if (!live && line.Step is Step.Do) kept[line] = asked.FirstOrDefault(text => text.Length > 0) ?? "return";
             }
             Within(line);
             switch (line.Step)
             {
                 case Step.If:
-                {
-                    var worth = live ? Work(line.Term!, piece.Scope) : Worth.Nothing;
-                    open.Push((live, live && worth.MayFail));
-                    live = live && worth.MayHold;
-                    break;
-                }
+                    {
+                        var worth = live ? Work(line.Term!, piece.Scope) : Worth.Nothing;
+                        open.Push((live, live && worth.MayFail));
+                        live = live && worth.MayHold;
+                        break;
+                    }
                 case Step.ElseIf when open.Count > 0:
                     {
                         var (outer, left) = open.Pop();
@@ -221,18 +223,20 @@ internal sealed partial class QuestProof
                         break;
                     }
                 case Step.Else when open.Count > 0:
-                {
-                    var (outer, left) = open.Pop();
-                    open.Push((outer, false));
-                    live = left;
+                    {
+                        var (outer, left) = open.Pop();
+                        open.Push((outer, false));
+                        live = left;
+                        break;
+                    }
+                case Step.EndIf when open.Count > 0:
+                    live = open.Pop().Outer;
                     break;
-                }
-                case Step.EndIf when open.Count > 0: live = open.Pop().Outer;
-                break;
                 case Step.Return when live && open.Count == 0: return;
-                case Step.Do when live: _why = $"{piece.Label}: {line.Text}";
-                Work(line.Term!, piece.Scope);
-                break;
+                case Step.Do when live:
+                    _why = $"{piece.Label}: {line.Text}";
+                    Work(line.Term!, piece.Scope);
+                    break;
                 case Step.Set when live:
                     {
                         _why = $"{piece.Label}: {line.Text}";
@@ -246,7 +250,9 @@ internal sealed partial class QuestProof
 
     private static bool Mentions(Term term, string name) => term switch
     {
-        Name value => value.Text.Equals(name, StringComparison.OrdinalIgnoreCase), Two two => Mentions(two.Left, name) || Mentions(two.Right, name), _ => false,
+        Name value => value.Text.Equals(name, StringComparison.OrdinalIgnoreCase),
+        Two two => Mentions(two.Left, name) || Mentions(two.Right, name),
+        _ => false,
     };
 
     // ---- What a term is worth ----
@@ -305,8 +311,18 @@ internal sealed partial class QuestProof
         if (left.Values.Length * right.Values.Length > 4096) return compares ? Worth.Either : Worth.Any;
         return Worth.Of(left.Values.SelectMany(_ => right.Values, (one, other) => sign switch
         {
-            "==" => one == other ? 1 : 0, "!=" => one != other ? 1 : 0, "<" => one < other ? 1 : 0, ">" => one > other ? 1 : 0, "<=" => one <= other ? 1 : 0, ">=" => one >= other ? 1d : 0,
-            "+" => one + other, "-" => one - other, "*" => one * other, "/" => other == 0 ? 0 : one / other, "%" => other == 0 ? 0 : one % other, _ => throw new InvalidOperationException(sign),
+            "==" => one == other ? 1 : 0,
+            "!=" => one != other ? 1 : 0,
+            "<" => one < other ? 1 : 0,
+            ">" => one > other ? 1 : 0,
+            "<=" => one <= other ? 1 : 0,
+            ">=" => one >= other ? 1d : 0,
+            "+" => one + other,
+            "-" => one - other,
+            "*" => one * other,
+            "/" => other == 0 ? 0 : one / other,
+            "%" => other == 0 ? 0 : one % other,
+            _ => throw new InvalidOperationException(sign),
         }));
     }
 
@@ -354,14 +370,18 @@ internal sealed partial class QuestProof
                         Fact("runs", quest);
                     }
                 return Worth.Any;
-            case "showmessage" or "showwarning": foreach (var message in Each(At(0), "MESG")) Shows(message);
-            return Worth.Any;
-            case "startquest": foreach (var quest in Each(At(0), "QUST")) Fact("runs", quest);
-            return Worth.Any;
-            case "completequest": foreach (var quest in Each(At(0), "QUST")) Fact("done", quest);
-            return Worth.Any;
-            case "failquest": foreach (var quest in Each(At(0), "QUST")) Fact("failed", quest);
-            return Worth.Any;
+            case "showmessage" or "showwarning":
+                foreach (var message in Each(At(0), "MESG")) Shows(message);
+                return Worth.Any;
+            case "startquest":
+                foreach (var quest in Each(At(0), "QUST")) Fact("runs", quest);
+                return Worth.Any;
+            case "completequest":
+                foreach (var quest in Each(At(0), "QUST")) Fact("done", quest);
+                return Worth.Any;
+            case "failquest":
+                foreach (var quest in Each(At(0), "QUST")) Fact("failed", quest);
+                return Worth.Any;
             case "setobjectivedisplayed" or "setobjectivecompleted":
                 if (arguments.Length > 2 && !At(2).MayHold) return Worth.Any;
                 foreach (var quest in Each(At(0), "QUST")) foreach (var goal in _objectives.GetValueOrDefault(quest) ?? []) if (At(1).Values?.Contains(goal) ?? true)
@@ -370,17 +390,20 @@ internal sealed partial class QuestProof
                     if (command == "setobjectivedisplayed") Fact("runs", quest);
                 }
                 return Worth.Any;
-            case "completeallobjectives": foreach (var quest in Each(At(0), "QUST")) foreach (var goal in _objectives.GetValueOrDefault(quest) ?? []) Fact("met", quest, goal);
-            return Worth.Any;
-            case "activate": if (target?.Values is not { } touched || touched.Any(one => scope?.Selves.Contains((uint)one) == true)) Opens();
-            if (arguments.Length > 1 && At(1).MayHold) foreach (var reference in Whom()) Fact("worked", reference);
-            return Worth.Any;
+            case "completeallobjectives":
+                foreach (var quest in Each(At(0), "QUST")) foreach (var goal in _objectives.GetValueOrDefault(quest) ?? []) Fact("met", quest, goal);
+                return Worth.Any;
+            case "activate":
+                if (target?.Values is not { } touched || touched.Any(one => scope?.Selves.Contains((uint)one) == true)) Opens();
+                if (arguments.Length > 1 && At(1).MayHold) foreach (var reference in Whom()) Fact("worked", reference);
+                return Worth.Any;
             case "enable":
                 if (target is { Values: null }) _strange.Add("enable of an unknown reference in " + _why);
                 foreach (var reference in Whom()) Fact("on", reference);
                 return Worth.Any;
-            case "disable" or "markfordelete": foreach (var reference in Whom()) Fact("off", reference);
-            return Worth.Any;
+            case "disable" or "markfordelete":
+                foreach (var reference in Whom()) Fact("off", reference);
+                return Worth.Any;
             case "additem" or "additemhealthpercent" or "addnote" or "placeatme" or "placeatmehealthpercent" or "equipitem" or "additemtoleveledlist" or "placeleveledactoratme":
                 foreach (var argument in arguments) foreach (var thing in Each(argument)) if (_forms.TryGetValue(thing, out var form) && form.Kind is not ("REFR" or "ACHR" or "ACRE")) Fact("thing", thing);
                 return Worth.Any;
@@ -390,7 +413,8 @@ internal sealed partial class QuestProof
             {
                 Way("said", form, 0);
                 Fact("topic", form);
-            } else if (_forms.TryGetValue(form, out var kind) && kind.Kind == "PACK") Fact("routine", form);
+            }
+            else if (_forms.TryGetValue(form, out var kind) && kind.Kind == "PACK") Fact("routine", form);
         return Worth.Any;
     }
 
@@ -489,23 +513,26 @@ internal sealed partial class QuestProof
                         else if (field.Signature == "PKID") Put(_routines, id, Form(record, field.Data.Span));
                     break;
                 case "DIAL":
-                {
-                    var data = fields.FirstOrDefault(field => field.Signature == "DATA").Data;
-                    _topics[id] = data.IsEmpty ? (0, 0) : (data.Span[0], data.Length > 1 ? data.Span[1] : 0);
-                    break;
-                }
+                    {
+                        var data = fields.FirstOrDefault(field => field.Signature == "DATA").Data;
+                        _topics[id] = data.IsEmpty ? (0, 0) : (data.Span[0], data.Length > 1 ? data.Span[1] : 0);
+                        break;
+                    }
                 // A casino's own quest begins once the player has won enough there to be noticed.
-                case "CSNO": if (fields.First(field => field.Signature == "DATA").Data is { Length: 56 } house && Form(record, house.Span, 48) is var comps and not 0) _facts[("runs", comps, 0)] = "winnings at " + name;
-                break;
+                case "CSNO":
+                    if (fields.First(field => field.Signature == "DATA").Data is { Length: 56 } house && Form(record, house.Span, 48) is var comps and not 0) _facts[("runs", comps, 0)] = "winnings at " + name;
+                    break;
                 // A recorded voice says the lines of its topic whenever somebody plays it.
-                case "NOTE": if (fields.Any(field => field.Signature == "DATA" && field.Data.Length > 0 && field.Data.Span[0] == 3) && One("TNAM") is var recorded and not 0)
-                {
-                    Put(_routines, id, recorded);
-                    if (One("SNAM") is var voice and not 0) Put(_holds, id, voice);
-                }
-                break;
-                case "PACK": if (One("PKDD", 4) is var topic and not 0) Put(_holds, id, topic);
-                break;
+                case "NOTE":
+                    if (fields.Any(field => field.Signature == "DATA" && field.Data.Length > 0 && field.Data.Span[0] == 3) && One("TNAM") is var recorded and not 0)
+                    {
+                        Put(_routines, id, recorded);
+                        if (One("SNAM") is var voice and not 0) Put(_holds, id, voice);
+                    }
+                    break;
+                case "PACK":
+                    if (One("PKDD", 4) is var topic and not 0) Put(_holds, id, topic);
+                    break;
             }
         }
         foreach (var (id, topicId) in all.Where(record => record.Signature == "INFO").Select(record => (Id(record.FormKey), Topic(record))))
@@ -618,7 +645,7 @@ internal sealed partial class QuestProof
                     _infos.Add((id, Sayable, leads));
                     Add($"{label} of {Label(topic)}", () => _said.Contains(id), 0, fields.Length, "",
                         () => (quest == 0 ? [] : Needs(_forms[quest].Record, above).Prepend(Need("runs", quest, 0, "==", 1, false))).Concat(open || Linked(topic) ? [] : [Need("topic", topic, 0, "==", 1, false)]).Concat(Needs(record, conditions)));
-                        break;
+                    break;
                 }
             case "TERM":
                 for (var at = 0; at < fields.Length; at++)
@@ -639,8 +666,9 @@ internal sealed partial class QuestProof
                     Add(label, () => _said.Contains(id), 0, fields.Length, "", () => Needs(record, conditions));
                     break;
                 }
-            default: Add(label, () => true, 0, fields.Length);
-            break;
+            default:
+                Add(label, () => true, 0, fields.Length);
+                break;
         }
     }
 
@@ -658,7 +686,8 @@ internal sealed partial class QuestProof
             if (block.Count > 0) yield return (when, block);
             block = [];
             when = line.Into!;
-        } else block.Add(line);
+        }
+        else block.Add(line);
         if (block.Count > 0) yield return (when, block);
     }
 
@@ -688,25 +717,33 @@ internal sealed partial class QuestProof
                 var at = 1;
                 switch (first)
                 {
-                    case "if": lines.Add(new(Step.If, Expression(words, ref at, own, 0), null, text));
-                    break;
-                    case "elseif": lines.Add(new(Step.ElseIf, Expression(words, ref at, own, 0), null, text));
-                    break;
-                    case "else" when words.Count > 1 && words[1].Equals("if", StringComparison.OrdinalIgnoreCase): at = 2;
-                    lines.Add(new(Step.ElseIf, Expression(words, ref at, own, 0), null, text));
-                    break;
-                    case "else": lines.Add(new(Step.Else, null, null, text));
-                    break;
-                    case "endif": lines.Add(new(Step.EndIf, null, null, text));
-                    break;
-                    case "return": lines.Add(new(Step.Return, null, null, text));
-                    break;
-                    case "set": at = 3;
-                    lines.Add(new(Step.Set, Expression(words, ref at, own, 0), words[1], text));
-                    break;
-                    default: at = 0;
-                    lines.Add(new(Step.Do, Command(words, ref at, own, true), null, text));
-                    break;
+                    case "if":
+                        lines.Add(new(Step.If, Expression(words, ref at, own, 0), null, text));
+                        break;
+                    case "elseif":
+                        lines.Add(new(Step.ElseIf, Expression(words, ref at, own, 0), null, text));
+                        break;
+                    case "else" when words.Count > 1 && words[1].Equals("if", StringComparison.OrdinalIgnoreCase):
+                        at = 2;
+                        lines.Add(new(Step.ElseIf, Expression(words, ref at, own, 0), null, text));
+                        break;
+                    case "else":
+                        lines.Add(new(Step.Else, null, null, text));
+                        break;
+                    case "endif":
+                        lines.Add(new(Step.EndIf, null, null, text));
+                        break;
+                    case "return":
+                        lines.Add(new(Step.Return, null, null, text));
+                        break;
+                    case "set":
+                        at = 3;
+                        lines.Add(new(Step.Set, Expression(words, ref at, own, 0), words[1], text));
+                        break;
+                    default:
+                        at = 0;
+                        lines.Add(new(Step.Do, Command(words, ref at, own, true), null, text));
+                        break;
                 }
             }
             catch (Exception error) when (error is FormatException or ArgumentOutOfRangeException)

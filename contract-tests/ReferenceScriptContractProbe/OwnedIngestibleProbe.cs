@@ -21,8 +21,12 @@ internal static class OwnedIngestibleProbe
         {
             if (field.Data.Length != 8) throw new InvalidDataException("Source inventory entry is malformed.");
             var item = owner.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span));
-            return new { item = item.ToString(), signature = records.GetEffective(item).Signature,
-                count = BinaryPrimitives.ReadInt32LittleEndian(field.Data.Span[4..]) };
+            return new
+            {
+                item = item.ToString(),
+                signature = records.GetEffective(item).Signature,
+                count = BinaryPrimitives.ReadInt32LittleEndian(field.Data.Span[4..])
+            };
         }).ToArray();
         var foods = inventory.Contents.Items.Where(item => world.IsActorFood(item.FormKey))
             .Select(item => new { item = item.FormKey.ToString(), item.Count }).ToArray();
@@ -43,8 +47,11 @@ internal static class OwnedIngestibleProbe
         var candidateFoods = possible.Where(key => records.GetEffective(key).Signature == "ALCH" && world.IsActorFood(key))
             .Select(key => FalloutIngestible.Read(records, key)).Select(value => new
             {
-                item = value.Form.ToString(), value.Flags, script = value.Script?.ToString(),
-                withdrawal = value.Withdrawal?.ToString(), value.AddictionChance,
+                item = value.Form.ToString(),
+                value.Flags,
+                script = value.Script?.ToString(),
+                withdrawal = value.Withdrawal?.ToString(),
+                value.AddictionChance,
                 poisonOnly = value.Effects.Count > 0 && value.Effects.All(effect => (effect.Flags & 5) == 5)
             }).ToArray();
         if (validateTraversal)
@@ -67,9 +74,18 @@ internal static class OwnedIngestibleProbe
                 $"items={ordered.Count} foods={ordered.Count(item => world.IsActorFood(item.FormKey))} sourceBound=true cold=true " +
                 "addictiveFoodEligible=true nativeMealChoiceAndParity=separate");
         }
-        Console.WriteLine(JsonSerializer.Serialize(new { kind = "owned-actor-food-source", actor = actor.ToString(),
-            sourceOwner = owner.FormKey.ToString(), source, resolvedFoods = foods, candidateFoods,
-            random = "fresh-source-resolution", traversal = inventory.Contents.CaptureTraversal(), gameplay = "separate" }));
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            kind = "owned-actor-food-source",
+            actor = actor.ToString(),
+            sourceOwner = owner.FormKey.ToString(),
+            source,
+            resolvedFoods = foods,
+            candidateFoods,
+            random = "fresh-source-resolution",
+            traversal = inventory.Contents.CaptureTraversal(),
+            gameplay = "separate"
+        }));
     }
 
     internal static void Run(string root)

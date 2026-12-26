@@ -34,9 +34,13 @@ if (args is ["--inspect-idle-tree", var treeRoot, var modelPrefix])
         var branch = FalloutFurnitureIdleTree.Read(record);
         Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
         {
-            record.FormKey, editorId = record.ReadSubrecords().Where(field => field.Signature == "EDID")
+            record.FormKey,
+            editorId = record.ReadSubrecords().Where(field => field.Signature == "EDID")
                 .Select(field => FalloutDialogueTopic.Text(field.Data.Span)).SingleOrDefault(),
-            branch.Model, branch.Parent, branch.Previous, branch.Group,
+            branch.Model,
+            branch.Parent,
+            branch.Previous,
+            branch.Group,
             conditions = branch.Conditions.Select(c => new { c.Function, c.Flags, c.Comparison, c.Argument1, c.Argument2, c.RunOn, c.Reference }),
         }));
     }
@@ -69,7 +73,8 @@ if (args is ["--audit-look-sources", var lookRoot])
     var declarations = records.EffectiveRecords("BPTD").Select(FalloutBodyPartLook.Read).ToArray();
     Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
     {
-        settings, declarations = declarations.Where(value => value is not null),
+        settings,
+        declarations = declarations.Where(value => value is not null),
         withoutTracking = declarations.Count(value => value is null),
         scope = "owned-declarations-only-actor-pose-unbound",
     }));
@@ -125,7 +130,10 @@ if (args is ["--inspect-tri", var triRoot, var triPath])
     var tri = OpenNV.Runtime.Formats.FaceGen.FalloutTriFile.Read(bytes);
     Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
     {
-        identity, tri.VertexCount, totalVertices = tri.Vertices.Length, faces = tri.Faces.Length,
+        identity,
+        tri.VertexCount,
+        totalVertices = tri.Vertices.Length,
+        faces = tri.Faces.Length,
         deltas = tri.DeltaMorphs.Select(morph => new { morph.Name, morph.Scale }),
         stat = tri.StatMorphs.Select(morph => new { morph.Name, morph.AddedVertexStart, count = morph.VertexIndices.Length }),
     }));
@@ -142,7 +150,12 @@ if (args is ["--inspect-font", var fontRoot, var fontId, var fontText])
     var font = OpenNV.Runtime.Formats.Gamebryo.FalloutBitmapFont.Read(bytes);
     Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
     {
-        path, font.SourceSize, font.Height, font.Ascent, font.TileBaseline, width = font.Measure(fontText),
+        path,
+        font.SourceSize,
+        font.Height,
+        font.Ascent,
+        font.TileBaseline,
+        width = font.Measure(fontText),
         glyphs = fontText.Distinct().Select(character => new { character, glyph = font.Glyph(character), advance = font.Glyph(character).Advance }),
     }));
     return;

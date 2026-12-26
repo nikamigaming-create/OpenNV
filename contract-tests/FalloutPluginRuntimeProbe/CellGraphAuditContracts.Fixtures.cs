@@ -20,10 +20,13 @@ internal static partial class CellGraphAuditContracts
             .Select(record => record.FormKey.ToString()).ToArray();
         File.WriteAllText(path, JsonSerializer.Serialize(new
         {
-            detail = "complete-runtime-snapshot", cell = Key(0x800).ToString(),
+            detail = "complete-runtime-snapshot",
+            cell = Key(0x800).ToString(),
             reviewScope = new { sourceCompatibilityId = compatibility, runtimeBuild = OldBuild, capturedUtc = OldTime, references },
             missingRuntimeReferences = new[] { "world/active-cell/" + Key(0x800) + "/" + Key(0x812) },
-            referenceDivergences = Array.Empty<object>(), actorDivergences = Array.Empty<object>(), actors = Array.Empty<object>()
+            referenceDivergences = Array.Empty<object>(),
+            actorDivergences = Array.Empty<object>(),
+            actors = Array.Empty<object>()
         }));
     }
 

@@ -29,22 +29,22 @@ internal static partial class QuestGraphAuditContracts
         foreach (var test in cases)
         {
             foreach (var archiveDefaultCompressed in new[] { false, true })
-            foreach (var embeddedNames in new[] { false, true })
-            {
-                var path = Path.Combine(root, test.Name + "-" + archiveDefaultCompressed + "-" + embeddedNames + ".bsa");
-                WriteCompressionBsa(path, test.Stored, archiveDefaultCompressed, embeddedNames,
-                    memberCompressed: test.Encoding != FalloutBsaMemberEncoding.Stored);
-                var hash = SHA256.HashData(File.ReadAllBytes(path));
-                using (var archive = new FalloutBsaArchive(path))
+                foreach (var embeddedNames in new[] { false, true })
                 {
-                    var read = archive.ReadWithEncoding("TEXTURES/payload.bin");
-                    Require(read.Encoding == test.Encoding && read.Data.SequenceEqual(test.Expected) &&
-                        archive.Read("textures/payload.bin").SequenceEqual(test.Expected),
-                        "Actual BSA encoding/wrapper/bytes changed: " + test.Name);
+                    var path = Path.Combine(root, test.Name + "-" + archiveDefaultCompressed + "-" + embeddedNames + ".bsa");
+                    WriteCompressionBsa(path, test.Stored, archiveDefaultCompressed, embeddedNames,
+                        memberCompressed: test.Encoding != FalloutBsaMemberEncoding.Stored);
+                    var hash = SHA256.HashData(File.ReadAllBytes(path));
+                    using (var archive = new FalloutBsaArchive(path))
+                    {
+                        var read = archive.ReadWithEncoding("TEXTURES/payload.bin");
+                        Require(read.Encoding == test.Encoding && read.Data.SequenceEqual(test.Expected) &&
+                            archive.Read("textures/payload.bin").SequenceEqual(test.Expected),
+                            "Actual BSA encoding/wrapper/bytes changed: " + test.Name);
+                    }
+                    Require(hash.SequenceEqual(SHA256.HashData(File.ReadAllBytes(path))),
+                        "Actual BSA encoding admission changed source bytes: " + test.Name);
                 }
-                Require(hash.SequenceEqual(SHA256.HashData(File.ReadAllBytes(path))),
-                    "Actual BSA encoding admission changed source bytes: " + test.Name);
-            }
         }
 
         var empty = WrapFrame([3, 0], []);
@@ -83,24 +83,24 @@ internal static partial class QuestGraphAuditContracts
         foreach (var (name, stored) in negatives)
         {
             foreach (var archiveDefaultCompressed in new[] { false, true })
-            foreach (var embeddedNames in new[] { false, true })
-            {
-                var path = Path.Combine(root, name + "-" + archiveDefaultCompressed + "-" + embeddedNames + ".bsa");
-                WriteCompressionBsa(path, stored, archiveDefaultCompressed, embeddedNames);
-                var hash = SHA256.HashData(File.ReadAllBytes(path));
-                using (var archive = new FalloutBsaArchive(path))
+                foreach (var embeddedNames in new[] { false, true })
                 {
-                    for (var attempt = 0; attempt < 2; ++attempt)
+                    var path = Path.Combine(root, name + "-" + archiveDefaultCompressed + "-" + embeddedNames + ".bsa");
+                    WriteCompressionBsa(path, stored, archiveDefaultCompressed, embeddedNames);
+                    var hash = SHA256.HashData(File.ReadAllBytes(path));
+                    using (var archive = new FalloutBsaArchive(path))
                     {
-                        var refused = false;
-                        try { _ = archive.ReadWithEncoding("textures/payload.bin"); }
-                        catch (InvalidDataException) { refused = true; }
-                        Require(refused, "A malformed archive encoding acquired bytes/typed success: " + name);
+                        for (var attempt = 0; attempt < 2; ++attempt)
+                        {
+                            var refused = false;
+                            try { _ = archive.ReadWithEncoding("textures/payload.bin"); }
+                            catch (InvalidDataException) { refused = true; }
+                            Require(refused, "A malformed archive encoding acquired bytes/typed success: " + name);
+                        }
                     }
+                    Require(hash.SequenceEqual(SHA256.HashData(File.ReadAllBytes(path))),
+                        "Malformed BSA encoding refusal changed source bytes: " + name);
                 }
-                Require(hash.SequenceEqual(SHA256.HashData(File.ReadAllBytes(path))),
-                    "Malformed BSA encoding refusal changed source bytes: " + name);
-            }
         }
         TypedSourcePayloadEncodingCache();
         Console.WriteLine("OPENNV_BSA_SOURCE_ENCODINGS_PASS declaredEmpty=true exactHeaderBody=true framedChecksum=strict rawAlphabetOwner=actual-inflater stored=true embeddedNames=true compressionDefaultAndOverride=true malformedBodiesRefused=true sourceBytes=unchanged runtimeReadiness=uninspected");

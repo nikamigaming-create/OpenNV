@@ -137,7 +137,7 @@ internal static class NvseNumericProbe
         {
             var currentFrame = frame;
             var locals = new Dictionary<string, FalloutScriptValue>
-                { ["enabled"] = frame == 2 ? 0 : 1, ["result"] = 0, ["value"] = frame + 1, ["remaining"] = 2 };
+            { ["enabled"] = frame == 2 ? 0 : 1, ["result"] = 0, ["value"] = frame + 1, ["remaining"] = 2 };
             var context = new FalloutScriptValueContext(name => locals[name], (name, value) => locals[name] = value);
             FalloutScriptFunction CurrentUser(string command, string name)
             {

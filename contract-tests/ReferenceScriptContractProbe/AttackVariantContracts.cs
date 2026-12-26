@@ -71,8 +71,11 @@ internal static class AttackVariantContracts
         Require(!Same(cold, mid with { Seconds = .4 }) && !Same(cold, mid with { AttackRandomState = 29 }) &&
             !Same(cold, mid with { AnimationHash = new('C', 64) }) &&
             !Same(cold, mid with { Position = [1, 2, 4] }) &&
-            !Same(cold, mid with { WeaponHandling = mid.WeaponHandling! with
-                { Magazines = [mid.WeaponHandling!.Magazines[0] with { Loaded = 5 }] } }),
+            !Same(cold, mid with
+            {
+                WeaponHandling = mid.WeaponHandling! with
+                { Magazines = [mid.WeaponHandling!.Magazines[0] with { Loaded = 5 }] }
+            }),
             "Cold attack comparison ignored a changed clock, RNG, source hash, placement or magazine.");
         Reject(() => FalloutAttackAnimationSelection.Bind(cold, paths, _ => new('C', 64)));
         Reject(() => FalloutAttackAnimationSelection.Bind(start with { AttackRandomState = null }, paths, Hash));

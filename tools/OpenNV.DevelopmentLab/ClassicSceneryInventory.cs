@@ -18,9 +18,15 @@ internal static class ClassicSceneryInventory
                 .Select(row => (Object: row, Art: Path.GetFileName(Fallout1NativePrototypeReader.ResolveArt(catalog, row.Fid).Replace('\\', '/'))))
                 .Where(row => bindings.ContainsKey(row.Art)).ToArray();
             foreach (var group in matches.GroupBy(row => (row.Object.Elevation, Model: bindings[row.Art])))
-                Console.WriteLine(JsonSerializer.Serialize(new { map = path, name = catalog.DisplayName(path),
-                    elevation = group.Key.Elevation, model = group.Key.Model, placements = group.Select(row => new
-                    { row.Object.Serial, row.Object.Tile, row.Object.Rotation, row.Art }).ToArray() }));
+                Console.WriteLine(JsonSerializer.Serialize(new
+                {
+                    map = path,
+                    name = catalog.DisplayName(path),
+                    elevation = group.Key.Elevation,
+                    model = group.Key.Model,
+                    placements = group.Select(row => new
+                    { row.Object.Serial, row.Object.Tile, row.Object.Rotation, row.Art }).ToArray()
+                }));
         }
         return 0;
     }

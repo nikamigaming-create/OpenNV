@@ -24,7 +24,9 @@ internal static class HitReactionProbe
             float hit = 3, limb = 0;
             float Evaluate(FalloutCondition c) => c.Function switch
             {
-                391 => hit, 14 => limb, _ => throw new NotSupportedException("Unknown synthetic predicate.")
+                391 => hit,
+                14 => limb,
+                _ => throw new NotSupportedException("Unknown synthetic predicate.")
             };
             var first = tree.Select(Evaluate)!;
             Require(first.Plugin.Name == "Patch.esp" && first.FormKey == new FalloutFormKey("Base.esm", 2),

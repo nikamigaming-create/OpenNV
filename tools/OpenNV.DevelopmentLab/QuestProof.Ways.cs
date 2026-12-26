@@ -65,7 +65,7 @@ internal sealed partial class QuestProof
 
     private string Answers((string Kind, uint Form, int Index, uint Source, string When, string Text, string Needs) way)
     {
-        if (way.Kind == "var" && way.Text.Contains("getbuttonpressed", StringComparison.OrdinalIgnoreCase)) 
+        if (way.Kind == "var" && way.Text.Contains("getbuttonpressed", StringComparison.OrdinalIgnoreCase))
         {
             // What is only said after an answer is not the question.
             var self = $"var,{way.Source:x8},{way.Index},";

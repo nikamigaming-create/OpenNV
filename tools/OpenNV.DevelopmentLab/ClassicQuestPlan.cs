@@ -6,8 +6,13 @@ internal sealed record ClassicNeed(char Kind, string Scope, int Index, ushort Co
 {
     internal bool Met(int value) => Holds == Compare switch
     {
-        0x8033 => value == Amount, 0x8034 => value != Amount, 0x8035 => value <= Amount,
-        0x8036 => value >= Amount, 0x8037 => value < Amount, 0x8038 => value > Amount, Flag => (value & Amount) != 0,
+        0x8033 => value == Amount,
+        0x8034 => value != Amount,
+        0x8035 => value <= Amount,
+        0x8036 => value >= Amount,
+        0x8037 => value < Amount,
+        0x8038 => value > Amount,
+        Flag => (value & Amount) != 0,
         _ => value != 0,
     };
     // The search compares these all the time.
@@ -512,8 +517,11 @@ internal sealed class ClassicQuestPlan
         internal (string Program, string Event) Root = ("", "");
         internal bool Begins;
     }
-    private sealed record Offer(Aim Of, double Price, Site? Site, Aim[] Parts) { internal int Waiting = Parts.Length;
-    internal double Sum = Price; }
+    private sealed record Offer(Aim Of, double Price, Site? Site, Aim[] Parts)
+    {
+        internal int Waiting = Parts.Length;
+        internal double Sum = Price;
+    }
     private const double Never = 1e6;
 
     /// <summary>
@@ -815,10 +823,10 @@ internal sealed class ClassicQuestPlan
         void Reach(int procedure, int cost)
         {
             if (cost < result[procedure])
-        {
-            result[procedure] = cost;
-            wave.Enqueue(procedure, cost);
-        }
+            {
+                result[procedure] = cost;
+                wave.Enqueue(procedure, cost);
+            }
         }
         foreach (var site in goals.Where(row => row.Program == program)) Reach(site.Procedure, Closed(site.Procedure, site.Offset));
         if (wave.Count == 0) return null;

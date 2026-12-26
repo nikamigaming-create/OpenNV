@@ -38,10 +38,16 @@ internal static class UnsizedNifLayoutContracts
             nif.ReadObject(1) is FalloutNifBsxFlags { Name: "flags", Flags: 2 } &&
             nif.ReadObject(9) is FalloutNifStringExtraData { Name: "note", Value: "authored \u03bb declaration" },
             "Inline source names, node refs or extra data were treated as string indices.");
-        Require(nif.ReadGeometry(4) is { Data: 3, SkinInstance: -1, MaterialNames: [],
-                MaterialExtraData: [], ActiveMaterial: -1, Dirty: false } &&
-            nif.ReadMeshData(3) is { Vertices.Length: 3, TextureCoordinates.Length: 2,
-                StoredUvSets: 2, DecodedUvSets: 2, Triangles: [{ A: 0, B: 1, C: 2 }] } &&
+        Require(nif.ReadGeometry(4) is
+        {
+            Data: 3, SkinInstance: -1, MaterialNames: [],
+            MaterialExtraData: [], ActiveMaterial: -1, Dirty: false
+        } &&
+            nif.ReadMeshData(3) is
+            {
+                Vertices.Length: 3, TextureCoordinates.Length: 2,
+                StoredUvSets: 2, DecodedUvSets: 2, Triangles: [{ A: 0, B: 1, C: 2 }]
+            } &&
             nif.ReadGeometry(10).Data == 11 && nif.ReadMeshData(11).Triangles.Length == 1,
             "Legacy material or geometry-data fields were read using a later layout.");
         var body = (FalloutNifRigidBody)nif.ReadObject(6);

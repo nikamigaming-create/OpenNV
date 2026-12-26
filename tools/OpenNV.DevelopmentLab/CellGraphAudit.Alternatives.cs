@@ -78,8 +78,12 @@ internal static partial class CellGraphAudit
                 lodName = FalloutExteriorLod.Shown(records, world).Name;
                 var paths = queries.ResourcePathsUnder("meshes/landscape/lod/" + lodName);
                 var lod = new FalloutExteriorLod(lodName, paths);
-                catalog = new { lod.Blocks, lod.Span,
-                    residencyAndAllCameraSelections = "unverified; no chosen position replaces authored coverage" };
+                catalog = new
+                {
+                    lod.Blocks,
+                    lod.Span,
+                    residencyAndAllCameraSelections = "unverified; no chosen position replaces authored coverage"
+                };
                 foreach (var path in paths)
                 {
                     var resource = ReadResource(path, path.EndsWith(".nif", StringComparison.OrdinalIgnoreCase) ? "lod-model" : "lod-resource-unbound");
@@ -100,8 +104,16 @@ internal static partial class CellGraphAudit
             }
             catch (Exception error) { errors.Add(new { lane = "world-map-declarations", error = error.Message }); }
             foreach (var error in errors) result.Failures.Add(new { world = world.ToString(), issue = error });
-            result.Worldspaces.Add(new { world = world.ToString(), lodName, catalog, map, resources = worldResources, errors,
-                environmentWaterWeatherAndPixels = "unverified; source extents retained in winning graph" });
+            result.Worldspaces.Add(new
+            {
+                world = world.ToString(),
+                lodName,
+                catalog,
+                map,
+                resources = worldResources,
+                errors,
+                environmentWaterWeatherAndPixels = "unverified; source extents retained in winning graph"
+            });
         }
         foreach (var cell in selected)
         {
@@ -122,8 +134,15 @@ internal static partial class CellGraphAudit
                 var land = FalloutLandscapeTransportResolver.ResolveCell(records, definition, persistent, defaults);
                 if (land is null)
                 {
-                    result.Landscapes.Add(new { cell = cell.ToString(), landscape = lands.Single().FormKey.ToString(),
-                        persistent = persistent.ToString(), vertices = 0, geometry = false, source = "authored-no-vertex-LAND" });
+                    result.Landscapes.Add(new
+                    {
+                        cell = cell.ToString(),
+                        landscape = lands.Single().FormKey.ToString(),
+                        persistent = persistent.ToString(),
+                        vertices = 0,
+                        geometry = false,
+                        source = "authored-no-vertex-LAND"
+                    });
                     continue;
                 }
                 foreach (var texture in land.Textures.Values)
@@ -131,9 +150,18 @@ internal static partial class CellGraphAudit
                     _ = ReadResource(texture.DiffusePath, "texture");
                     if (texture.NormalPath is { } normal) _ = ReadResource(normal, "texture");
                 }
-                result.Landscapes.Add(new { cell = cell.ToString(), landscape = land.Landscape.ToString(), persistent = persistent.ToString(),
-                    vertices = land.Heights.Length, land.Flags, land.BaseLayers, land.AlphaLayers,
-                    textures = land.Textures.Values, nativeHeightfieldMaterialsAndPixels = "unverified" });
+                result.Landscapes.Add(new
+                {
+                    cell = cell.ToString(),
+                    landscape = land.Landscape.ToString(),
+                    persistent = persistent.ToString(),
+                    vertices = land.Heights.Length,
+                    land.Flags,
+                    land.BaseLayers,
+                    land.AlphaLayers,
+                    textures = land.Textures.Values,
+                    nativeHeightfieldMaterialsAndPixels = "unverified"
+                });
             }
             catch (Exception error)
             {
@@ -166,16 +194,28 @@ internal static partial class CellGraphAudit
 
         void Visit(FalloutFormKey key, AlternativeRow? declaring, string field, int slot, string[]? expected)
         {
-            declaring?.Edges.Add(new { field, slot, target = key.ToString(), expectedSignatures = expected,
-                outcome = "authored-declaration; eligibility/selection/combination are separate runtime owners" });
+            declaring?.Edges.Add(new
+            {
+                field,
+                slot,
+                target = key.ToString(),
+                expectedSignatures = expected,
+                outcome = "authored-declaration; eligibility/selection/combination are separate runtime owners"
+            });
             if (!graph.Winners.TryGetValue(key, out var record))
             {
                 (declaring?.Failures ?? result.Failures).Add(new { lane = "alternative-link", target = key.ToString(), field, slot, error = "Source target is absent from the exact winning stack." });
                 return;
             }
             if (record.IsDeleted || expected is not null && !expected.Contains(record.Signature, StringComparer.Ordinal))
-                (declaring?.Failures ?? result.Failures).Add(new { lane = "alternative-link", target = key.ToString(), field, slot,
-                    error = record.IsDeleted ? "Source target is a winning deletion." : "Source target signature differs: " + record.Signature });
+                (declaring?.Failures ?? result.Failures).Add(new
+                {
+                    lane = "alternative-link",
+                    target = key.ToString(),
+                    field,
+                    slot,
+                    error = record.IsDeleted ? "Source target is a winning deletion." : "Source target signature differs: " + record.Signature
+                });
             if (active.Contains(key))
             {
                 (declaring?.Failures ?? result.Failures).Add(new { lane = "alternative-cycle", target = key.ToString(), field, slot, error = "Authored finite alternative graph contains a cycle." });
@@ -189,8 +229,13 @@ internal static partial class CellGraphAudit
             {
                 row.Sha256 = Hash(record.ReadData());
                 var fields = record.ReadSubrecords().ToArray();
-                row.SourceFields = fields.Select((sourceField, index) => (object)new { index, sourceField.Signature, bytes = sourceField.Data.Length,
-                    sha256 = Hash(sourceField.Data.Span) }).ToArray();
+                row.SourceFields = fields.Select((sourceField, index) => (object)new
+                {
+                    index,
+                    sourceField.Signature,
+                    bytes = sourceField.Data.Length,
+                    sha256 = Hash(sourceField.Data.Span)
+                }).ToArray();
                 if (record.IsDeleted) return;
                 if (record.Signature is "LVLN" or "LVLC" or "LVLI")
                     try
@@ -202,8 +247,13 @@ internal static partial class CellGraphAudit
                             (flags.Span[0] & ~(record.Signature == "LVLI" ? 7 : 3)) != 0 || !global.IsEmpty && global.Length != 4)
                             throw new InvalidDataException("Leveled chance/flags/global declaration differs from the existing selection owner.");
                         var chanceOwner = global.IsEmpty ? null : record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(global.Span));
-                        row.SelectionDeclaration = new { chanceNone = chance.Span[0], flags = flags.Span[0], chanceGlobal = chanceOwner?.ToString(),
-                            noOutcomeAlternative = "Chance/empty eligibility/global values retained; no random or numeric valuation is fabricated." };
+                        row.SelectionDeclaration = new
+                        {
+                            chanceNone = chance.Span[0],
+                            flags = flags.Span[0],
+                            chanceGlobal = chanceOwner?.ToString(),
+                            noOutcomeAlternative = "Chance/empty eligibility/global values retained; no random or numeric valuation is fabricated."
+                        };
                         if (chanceOwner is { } owner) Visit(owner, row, "LVLG", -1, ["GLOB"]);
                         row.SemanticReadSlots.AddRange(fields.Select((sourceField, index) => (sourceField.Signature, index))
                             .Where(sourceField => sourceField.Signature is "LVLD" or "LVLF" or "LVLG").Select(sourceField => sourceField.index));
@@ -218,8 +268,14 @@ internal static partial class CellGraphAudit
                         {
                             var target = record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(item.Data.Span[offset..]));
                             if (target is { } bound) Visit(bound, row, item.Signature, index, signatures);
-                            else row.Edges.Add(new { field = item.Signature, slot = index, byteOffset = offset, target = (string?)null,
-                                outcome = "encoded-null; no live alternative substituted" });
+                            else row.Edges.Add(new
+                            {
+                                field = item.Signature,
+                                slot = index,
+                                byteOffset = offset,
+                                target = (string?)null,
+                                outcome = "encoded-null; no live alternative substituted"
+                            });
                         }
                         if (item.Signature == "TPLT" && record.Signature is "NPC_" or "CREA")
                         {
@@ -232,16 +288,27 @@ internal static partial class CellGraphAudit
                             var quantity = BinaryPrimitives.ReadUInt16LittleEndian(item.Data.Span[8..]);
                             if (quantity == 0 || record.Signature != "LVLI" && quantity != 1)
                                 throw new NotSupportedException("Leveled quantity has no existing item/actor selection semantics.");
-                            row.Edges.Add(new { field = "LVLO-eligibility", slot = index, level = BinaryPrimitives.ReadUInt16LittleEndian(item.Data.Span),
-                                count = BinaryPrimitives.ReadUInt16LittleEndian(item.Data.Span[8..]), noOutcomeAndChanceGlobal = "unverified; source fields retained" });
+                            row.Edges.Add(new
+                            {
+                                field = "LVLO-eligibility",
+                                slot = index,
+                                level = BinaryPrimitives.ReadUInt16LittleEndian(item.Data.Span),
+                                count = BinaryPrimitives.ReadUInt16LittleEndian(item.Data.Span[8..]),
+                                noOutcomeAndChanceGlobal = "unverified; source fields retained"
+                            });
                             FormLink(4, record.Signature == "LVLN" ? ["NPC_", "LVLN"] : record.Signature == "LVLC" ? ["CREA", "LVLC"] : null);
                         }
                         else if (item.Signature == "CNTO" && record.Signature is "NPC_" or "CREA" or "CONT")
                         {
                             if (item.Data.Length != 8) throw new InvalidDataException("Inventory declaration CNTO extent is not 8.");
-                            row.Edges.Add(new { field = "CNTO-count", slot = index, count = BinaryPrimitives.ReadInt32LittleEndian(item.Data.Span[4..]),
-                                inventoryEquipmentAndExtraDataExecution = "unverified" });
-                                FormLink(0, null);
+                            row.Edges.Add(new
+                            {
+                                field = "CNTO-count",
+                                slot = index,
+                                count = BinaryPrimitives.ReadInt32LittleEndian(item.Data.Span[4..]),
+                                inventoryEquipmentAndExtraDataExecution = "unverified"
+                            });
+                            FormLink(0, null);
                         }
                         else if (record.Signature == "NPC_" && item.Signature is "RNAM" or "HNAM" or "ENAM" or "PNAM")
                         {
@@ -314,8 +381,12 @@ internal static partial class CellGraphAudit
                     var packages = System.Text.Json.JsonSerializer.SerializeToElement(row.Packages, Json);
                     var errors = packages.GetProperty("failures").GetArrayLength() + packages.GetProperty("packageOwnerAlternatives").EnumerateArray()
                         .Sum(owner => owner.GetProperty("authoredPriorityAlternatives").EnumerateArray().Sum(package => package.GetProperty("errors").GetArrayLength()));
-                    if (errors != 0) row.Failures.Add(new { lane = "alternative-package-graph", errorEvents = errors,
-                        error = "Retained authored package readers/conditions failed; see exact nested source declarations." });
+                    if (errors != 0) row.Failures.Add(new
+                    {
+                        lane = "alternative-package-graph",
+                        errorEvents = errors,
+                        error = "Retained authored package readers/conditions failed; see exact nested source declarations."
+                    });
                 }
             }
             catch (Exception error) { row.Failures.Add(new { lane = "alternative-record", error = error.Message }); }

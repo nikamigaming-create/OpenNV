@@ -94,9 +94,11 @@ internal static class ActorDamageContracts
                 "Environmental hit sources or unplaced actor definitions became combat actors, or real actors lost retaliation.");
             foreach (var dataset in new uint[] { 0x73, 0x74, 0x75 })
                 Check(FalloutImpact.Resolve(records, Key(dataset), 6)?.Decal is
-                    { MinimumWidth: 12, MaximumWidth: 20, MinimumHeight: 8, MaximumHeight: 30, Depth: 50,
-                        Red: 170, Blue: 4, Flags: 0xca, KnownFlags: 2, ReservedFlags: 0xc8,
-                        Diffuse: "textures/Decals/source.dds", Normal: "textures/Decals/source_n.dds" },
+                {
+                    MinimumWidth: 12, MaximumWidth: 20, MinimumHeight: 8, MaximumHeight: 30, Depth: 50,
+                    Red: 170, Blue: 4, Flags: 0xca, KnownFlags: 2, ReservedFlags: 0xc8,
+                    Diffuse: "textures/Decals/source.dds", Normal: "textures/Decals/source_n.dds"
+                },
                     "Impact lost decal dimensions, color, texture, retained reserved bits or a valid legacy material extent.");
             var cachedImpact = FalloutImpact.Resolve(records, Key(0x73), 6);
             var previousReadObserver = FalloutPluginRecord.ReadObserver;

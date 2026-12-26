@@ -100,10 +100,22 @@ internal static partial class CorpusInventory
             { failures.Add("record-payload-bytes", record.Plugin.Path, error, owner); }
             WriteRow(rows, new
             {
-                owner, runtimeFormId = records.RuntimeFormId(key), record.RawFormId, record.Flags, record.FormVersion,
+                owner,
+                runtimeFormId = records.RuntimeFormId(key),
+                record.RawFormId,
+                record.Flags,
+                record.FormVersion,
                 storedExtent = new { record.HeaderOffset, record.DataOffset, record.StoredSize, record.IsCompressed },
-                byteOutcome, payloadBytes, payloadSha256, layoutOutcome, localOutcome, sourceBodyCount, parsedSourceBodies,
-                semanticAcceptance = "uninspected", compiledExecution = "uninspected", runtimeAcceptance = "uninspected"
+                byteOutcome,
+                payloadBytes,
+                payloadSha256,
+                layoutOutcome,
+                localOutcome,
+                sourceBodyCount,
+                parsedSourceBodies,
+                semanticAcceptance = "uninspected",
+                compiledExecution = "uninspected",
+                runtimeAcceptance = "uninspected"
             });
             if (++visited % 100000 == 0) Console.Error.WriteLine($"CORPUS records={visited}/{keys.Length} seconds={watch.Elapsed.TotalSeconds:F1}");
         }
@@ -113,7 +125,10 @@ internal static partial class CorpusInventory
             .Select(pair => new { record = pair.Key.Record, field = pair.Key.Field, layout = pair.Value.Report() }).ToArray());
         return new(visited, effective, deleted, payloads, layoutReads, new
         {
-            recordTypes = counts, scripts, sourceBodies = bodies, parsedBodies,
+            recordTypes = counts,
+            scripts,
+            sourceBodies = bodies,
+            parsedBodies,
             scriptEvents = events.OrderByDescending(pair => pair.Value.Count).Select(pair => new { name = pair.Key, owners = pair.Value.Count }).ToArray(),
             scriptCommands = commands.OrderByDescending(pair => pair.Value.Count).Select(pair => new { name = pair.Key, owners = pair.Value.Count }).ToArray(),
             commandNameCoverage = layoutReads == visited && parsedBodies == bodies ? "all-parsed-direct-statement-command-names" : "unknown-in-unread-layout-or-parser-failed-bodies",
@@ -128,7 +143,9 @@ internal static partial class CorpusInventory
                 boundary = "CommandNames inventories direct statement names only. Expression functions and legacy command argument calls are not inventoried or executed; parser/layout completion does not admit them."
             },
             denominator = "All registered non-TES4 identities, resolved through TryGetWinner including deletion; plugin headers remain container bytes.",
-            subrecordSemantics = "uninspected", compiledAuthority = "uninspected", branchExecution = "uninspected"
+            subrecordSemantics = "uninspected",
+            compiledAuthority = "uninspected",
+            branchExecution = "uninspected"
         });
     }
 }

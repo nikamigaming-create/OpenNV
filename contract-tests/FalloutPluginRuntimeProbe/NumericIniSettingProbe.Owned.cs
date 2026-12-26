@@ -74,8 +74,16 @@ internal static partial class NumericIniSettingProbe
             profile = content.Settings,
             executableSha256 = executableHash,
             iniFiles = iniHashes.Select(pair => new { path = pair.Key, sha256 = Convert.ToHexString(pair.Value).ToLowerInvariant() }),
-            setting = new { name = declaration.Name, kind = declaration.Kind.ToString(), collection = declaration.Collection.ToString(),
-                executableDefault = declaration.NumericDefault, expected, actual, origin },
+            setting = new
+            {
+                name = declaration.Name,
+                kind = declaration.Kind.ToString(),
+                collection = declaration.Collection.ToString(),
+                executableDefault = declaration.NumericDefault,
+                expected,
+                actual,
+                origin
+            },
             sourceReadonly = true,
             coldLookup = true,
             ambientSource = false,

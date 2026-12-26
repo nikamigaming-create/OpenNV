@@ -70,8 +70,11 @@ internal static class IdleCollectionSourceContracts
                     .Validate(records, Key(id), signature));
                 Reject(() => (state with { ActiveAnimation = animation with { Objects = [objects[0] with { RecordSha256 = new string('0', 64) }] } })
                     .Validate(records, Key(id), signature));
-                Reject(() => (state with { ActiveAnimation = animation with
-                { Idle = Key(0x202), IdleSha256 = Hash(0x202), Resource = "meshes/fixture/third.kf", Objects = null } })
+                Reject(() => (state with
+                {
+                    ActiveAnimation = animation with
+                    { Idle = Key(0x202), IdleSha256 = Hash(0x202), Resource = "meshes/fixture/third.kf", Objects = null }
+                })
                     .Validate(records, Key(id), signature));
                 var selecting = state with { ActiveAnimation = null, Cooldowns = [] };
                 var request = new FalloutActorIdleRequestSnapshot(Key(0x200), Hash(0x200), "package-idle", 1, 0,

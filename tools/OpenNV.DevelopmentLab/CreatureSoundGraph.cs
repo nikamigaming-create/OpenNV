@@ -39,18 +39,34 @@ internal static class CreatureSoundGraph
                 if (soundSignature is not (null or "CREA") || templateSignature is not (null or "CREA" or "LVLC"))
                     throw new InvalidDataException("Sound or actor template has an unexpected winning record type.");
                 static string Hash(FalloutPluginRecord record) => Convert.ToHexString(SHA256.HashData(record.ReadData()));
-                rows.Add(new { source = source.FormKey.ToString(), sourceSha256 = Hash(source), deleted = source.IsDeleted,
-                    sound = sound?.ToString(), soundSha256 = soundTarget is null ? null : Hash(soundTarget), soundDeleted = soundTarget?.IsDeleted,
-                    template = template?.ToString(), templateSignature,
-                    templateSha256 = templateTarget is null ? null : Hash(templateTarget), templateDeleted = templateTarget?.IsDeleted,
-                    templateFlags = BinaryPrimitives.ReadUInt16LittleEndian(acbs[0].Data.Span[22..]), types });
+                rows.Add(new
+                {
+                    source = source.FormKey.ToString(),
+                    sourceSha256 = Hash(source),
+                    deleted = source.IsDeleted,
+                    sound = sound?.ToString(),
+                    soundSha256 = soundTarget is null ? null : Hash(soundTarget),
+                    soundDeleted = soundTarget?.IsDeleted,
+                    template = template?.ToString(),
+                    templateSignature,
+                    templateSha256 = templateTarget is null ? null : Hash(templateTarget),
+                    templateDeleted = templateTarget?.IsDeleted,
+                    templateFlags = BinaryPrimitives.ReadUInt16LittleEndian(acbs[0].Data.Span[22..]),
+                    types
+                });
             }
             catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or KeyNotFoundException)
             { failures.Add(new { source = source.FormKey.ToString(), error = error.Message }); }
         }
-        Console.WriteLine(JsonSerializer.Serialize(new { schema = "opennv-creature-sound-graph/v1",
-            denominator = sources.Length, decoded = rows.Count, failures, rows,
-            boundary = "Source links only; inheritance precedence, execution and retail behavior are unverified." }));
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            schema = "opennv-creature-sound-graph/v1",
+            denominator = sources.Length,
+            decoded = rows.Count,
+            failures,
+            rows,
+            boundary = "Source links only; inheritance precedence, execution and retail behavior are unverified."
+        }));
         return failures.Count == 0 ? 0 : 1;
     }
 }

@@ -156,8 +156,12 @@ if (args.Length == 2)
                         $"blend={state.Blend} test={state.TestEnabled} vertexOpacityValues={opacityCount}");
                     Console.WriteLine(JsonSerializer.Serialize(new
                     {
-                        schema = "opennv-owned-no-lighting-fog/v1", model = path, geometry = geometry.Name,
-                        alphaFlags = alpha?.Flags, fog.Additive, fog.DestinationColor,
+                        schema = "opennv-owned-no-lighting-fog/v1",
+                        model = path,
+                        geometry = geometry.Name,
+                        alphaFlags = alpha?.Flags,
+                        fog.Additive,
+                        fog.DestinationColor,
                     }));
                 }
                 var converted = FalloutNifTriangleWinding.ToGodotIndices(mesh.Triangles);

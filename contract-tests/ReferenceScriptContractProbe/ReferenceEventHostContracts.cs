@@ -116,7 +116,8 @@ internal static class ReferenceEventHostContracts
         try
         {
             action();
-        } catch (NotSupportedException error) when (error.Message.Contains("actual gameplay/player host", StringComparison.Ordinal))
+        }
+        catch (NotSupportedException error) when (error.Message.Contains("actual gameplay/player host", StringComparison.Ordinal))
         {
             return;
         }

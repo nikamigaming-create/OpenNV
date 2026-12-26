@@ -54,18 +54,19 @@ internal static class SoundEmitterPersistenceContracts
     {
         var validate = typeof(FalloutNativeCampaignSave).GetMethod("Validate", BindingFlags.Static | BindingFlags.NonPublic)!;
         foreach (var schema in new[] { FalloutNativeCampaignSave.FinishedRadioSchema, FalloutNativeCampaignSave.PlayerAudioSchema })
-        foreach (var player in new[] { false, true })
-        {
-            var state = new FalloutNativeCampaignState(schema, "", default, "", 0, "", null!, null!, [], [], [], [], [], [], [],
-                References: player ? null : [new(sounds.Reference.RequireSource(), new("Pose.esm", 0x800), new("Pose.esm", 0x10), null, null,
+            foreach (var player in new[] { false, true })
+            {
+                var state = new FalloutNativeCampaignState(schema, "", default, "", 0, "", null!, null!, [], [], [], [], [], [], [],
+                    References: player ? null : [new(sounds.Reference.RequireSource(), new("Pose.esm", 0x800), new("Pose.esm", 0x10), null, null,
                     new Dictionary<uint, double>(), null,
                     AnimationSoundEvents: sounds)],
-                PlayerPackageAudio: player ? new(sounds, 7) : null);
-            try { validate.Invoke(null, [state, ""]); }
-            catch (TargetInvocationException error) when (error.InnerException is InvalidDataException rejected &&
-                rejected.Message == "Legacy campaign schema contains future source sound bone continuation.") { continue; }
-            throw new InvalidDataException("Legacy campaign schema accepted future typed source emitter continuation.");
-        }
+                    PlayerPackageAudio: player ? new(sounds, 7) : null);
+                try { validate.Invoke(null, [state, ""]); }
+                catch (TargetInvocationException error) when (error.InnerException is InvalidDataException rejected &&
+                    rejected.Message == "Legacy campaign schema contains future source sound bone continuation.")
+                { continue; }
+                throw new InvalidDataException("Legacy campaign schema accepted future typed source emitter continuation.");
+            }
     }
 
     private static void EnableOwnership()

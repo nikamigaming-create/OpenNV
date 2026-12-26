@@ -189,8 +189,11 @@ try
     if (cadence.Capture() is not { Samples: 512, MedianMilliseconds: 12, P99Milliseconds: 12, MaximumMilliseconds: 12, OverBudgetIntervals: 512 })
         throw new InvalidOperationException("Frame cadence did not retire its bounded previous window.");
     for (var index = 0; index < 512; index++) cadence.Record(timestamp += 5);
-    if (cadence.Capture() is not { Samples: 512, MedianMilliseconds: 5, OverBudgetIntervals: 0, OverBudgetFraction: 0,
-        TotalSamples: 1124, TotalMaximumMilliseconds: 100, TotalOverFlatBudgetIntervals: 1, TotalOver144BudgetIntervals: 612 })
+    if (cadence.Capture() is not
+        {
+            Samples: 512, MedianMilliseconds: 5, OverBudgetIntervals: 0, OverBudgetFraction: 0,
+            TotalSamples: 1124, TotalMaximumMilliseconds: 100, TotalOverFlatBudgetIntervals: 1, TotalOver144BudgetIntervals: 612
+        })
         throw new InvalidOperationException("Frame cadence retained retired over-budget intervals.");
     var thresholdCadence = new FrameIntervalWindow();
     thresholdCadence.Record(0);

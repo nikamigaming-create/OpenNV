@@ -100,7 +100,8 @@ internal static class ScriptRun
                 }, _ => false, (_, _) => false, new(), (_, _) => 1000, _ => false, (_, _, _) => { }, (_, _) => false, () => 5, () => false, () => false, _ => 0,
                 (actor, name, _) => 1, (_, _, _, _) => { }, new(records, world, inventory, () => 5, globals), new(records, notices), (_, _) => 0, () => { }, _ => null, _ => 0,
                 new(records, skills), (_, _) => false, () => false, _ => { }, clock, _ => false, _ => 1, _ => 0, _ => false, RewardKarma: _ => { }, Engine: engine,
-                CountStatistic: _ => { }, PlayerPlacement: () => here, UnitsToMetres: () => 1f / 70)) { RefuseNobody = true };
+                CountStatistic: _ => { }, PlayerPlacement: () => here, UnitsToMetres: () => 1f / 70))
+            { RefuseNobody = true };
             if (!conditions)
             {
                 conditions = true;
@@ -109,9 +110,34 @@ internal static class ScriptRun
                 world.Get(somebody!.Value).Engagement = new(foe);
                 if (part == 0) ConditionRun.Run(records, new(records, quests, world)
                 {
-                    Globals = globals, Hour = () => 12, RandomPercent = () => 50, ActorValue = (_, _) => 1, ItemCount = (_, _) => 0, Equipped = (_, _) => false, WeaponInList = (_, _) => false, HasPerk = (_, _) => false,
-                    CurrentPackage = _ => null, IsDead = _ => false, Distance = (_, _) => 0, HeadingAngle = (_, _) => 0, HealthPercentage = _ => 1, Sitting = _ => 0, Sleeping = _ => 0, SameCell = (_, _) => false, InCell = (_, _) => false, Interior = _ => false, InCombat = _ => false,
-                    Sneaking = _ => false, WeaponOut = _ => false, WeaponAnimationType = _ => 0, OpenState = _ => 0, InZone = (_, _) => false, PlayerPlacement = () => here, UnitsToMetres = () => 1f / 70, Vampire = () => 0, PlayerFemale = () => false,
+                    Globals = globals,
+                    Hour = () => 12,
+                    RandomPercent = () => 50,
+                    ActorValue = (_, _) => 1,
+                    ItemCount = (_, _) => 0,
+                    Equipped = (_, _) => false,
+                    WeaponInList = (_, _) => false,
+                    HasPerk = (_, _) => false,
+                    CurrentPackage = _ => null,
+                    IsDead = _ => false,
+                    Distance = (_, _) => 0,
+                    HeadingAngle = (_, _) => 0,
+                    HealthPercentage = _ => 1,
+                    Sitting = _ => 0,
+                    Sleeping = _ => 0,
+                    SameCell = (_, _) => false,
+                    InCell = (_, _) => false,
+                    Interior = _ => false,
+                    InCombat = _ => false,
+                    Sneaking = _ => false,
+                    WeaponOut = _ => false,
+                    WeaponAnimationType = _ => 0,
+                    OpenState = _ => 0,
+                    InZone = (_, _) => false,
+                    PlayerPlacement = () => here,
+                    UnitsToMetres = () => 1f / 70,
+                    Vampire = () => 0,
+                    PlayerFemale = () => false,
                 }, world, somebody.Value, foe);
                 world.Get(somebody.Value).Engagement = null;
                 // Everybody with a lasting place takes their hourly turn twice, all in one world.
@@ -131,7 +157,9 @@ internal static class ScriptRun
                                 turns++;
                                 executor.ThinkUnseen(actor, 1 / 60d);
                             }
-                        } catch (FalloutScriptNoReferenceException) { /* in the game such a turn simply ends */ } catch (Exception error) when (FalloutReferenceWorld.RoutineFault(error))
+                        }
+                        catch (FalloutScriptNoReferenceException) { /* in the game such a turn simply ends */ }
+                        catch (Exception error) when (FalloutReferenceWorld.RoutineFault(error))
                         {
                             lost++;
                             Console.WriteLine($"FAR LOST {actor} {error.Message}");
@@ -152,38 +180,38 @@ internal static class ScriptRun
                 {
                     lines++;
                     for (var tries = 0; ; tries++) try
-                    {
-                        if (strays || effects.Contains(record.FormKey))
-                            executor.ExecuteActiveEffect(owner.FormKey, record, FalloutGameModeProgram.Read("begin Result\n" + line + "\nend", "Result"), locals ??= new(record));
-                        else executor.ExecutePiece(owner, record, own, line);
-                        break;
-                    }
-                    // Nobody is in the variable when a line runs by itself; put somebody there and try again.
-                    catch (FalloutScriptNoReferenceException nobody) when (tries < 3)
-                    {
-                        filled++;
-                        try { executor.ExecutePiece(owner, record, own, $"set {nobody.Variable} to {(tries == 0 ? "GetSelf" : "player")}"); }
-                        catch (Exception error) when (error is not OutOfMemoryException)
                         {
-                            empty++;
+                            if (strays || effects.Contains(record.FormKey))
+                                executor.ExecuteActiveEffect(owner.FormKey, record, FalloutGameModeProgram.Read("begin Result\n" + line + "\nend", "Result"), locals ??= new(record));
+                            else executor.ExecutePiece(owner, record, own, line);
                             break;
                         }
-                    }
-                    catch (Exception error) when (error is not OutOfMemoryException)
-                    {
-                        refused++;
-                        var deepest = error;
-                        while (deepest.InnerException is { } inner) deepest = inner;
-                        var reason = error.GetType().Name + ": " + Regex.Replace(Regex.Replace(deepest.Message, "\\w+\\.es[mp]:[0-9a-f]{6}|\\(placed\\):[0-9a-f]+", "#"), "\\d+", "n");
-                        if (!refusals.TryGetValue(reason, out var row)) refusals.Add(reason, row = (0, [], []));
-                        // Where it was refused, for whoever goes to mend it.
-                        if (row.Examples.Count == 0 && Environment.GetEnvironmentVariable("OPENNV_RUN_STACK") is not null)
-                            row.Examples.Add(string.Join(" < ", (deepest.StackTrace ?? "").Split('\n').Take(7).Select(frame => Regex.Match(frame, @"(\w+\.\w+)\(.*?(:line \d+)?\r?$") is { Success: true } at ? at.Groups[1].Value + at.Groups[2].Value.Replace(":line ", ":") : "?")));
-                        row.Scripts.Add(record.FormKey);
-                        if (row.Examples.Count < 4) row.Examples.Add($"{record.Signature} {record.FormKey} {line.Replace("\n", " / ")}");
-                        refusals[reason] = row with { Lines = row.Lines + 1 };
-                        break;
-                    }
+                        // Nobody is in the variable when a line runs by itself; put somebody there and try again.
+                        catch (FalloutScriptNoReferenceException nobody) when (tries < 3)
+                        {
+                            filled++;
+                            try { executor.ExecutePiece(owner, record, own, $"set {nobody.Variable} to {(tries == 0 ? "GetSelf" : "player")}"); }
+                            catch (Exception error) when (error is not OutOfMemoryException)
+                            {
+                                empty++;
+                                break;
+                            }
+                        }
+                        catch (Exception error) when (error is not OutOfMemoryException)
+                        {
+                            refused++;
+                            var deepest = error;
+                            while (deepest.InnerException is { } inner) deepest = inner;
+                            var reason = error.GetType().Name + ": " + Regex.Replace(Regex.Replace(deepest.Message, "\\w+\\.es[mp]:[0-9a-f]{6}|\\(placed\\):[0-9a-f]+", "#"), "\\d+", "n");
+                            if (!refusals.TryGetValue(reason, out var row)) refusals.Add(reason, row = (0, [], []));
+                            // Where it was refused, for whoever goes to mend it.
+                            if (row.Examples.Count == 0 && Environment.GetEnvironmentVariable("OPENNV_RUN_STACK") is not null)
+                                row.Examples.Add(string.Join(" < ", (deepest.StackTrace ?? "").Split('\n').Take(7).Select(frame => Regex.Match(frame, @"(\w+\.\w+)\(.*?(:line \d+)?\r?$") is { Success: true } at ? at.Groups[1].Value + at.Groups[2].Value.Replace(":line ", ":") : "?")));
+                            row.Scripts.Add(record.FormKey);
+                            if (row.Examples.Count < 4) row.Examples.Add($"{record.Signature} {record.FormKey} {line.Replace("\n", " / ")}");
+                            refusals[reason] = row with { Lines = row.Lines + 1 };
+                            break;
+                        }
                 }
             }
         }

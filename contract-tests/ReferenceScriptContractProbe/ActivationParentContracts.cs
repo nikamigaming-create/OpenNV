@@ -227,7 +227,8 @@ internal static class ActivationParentContracts
         try
         {
             action();
-        } catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException)
+        }
+        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException)
         {
             return;
         }

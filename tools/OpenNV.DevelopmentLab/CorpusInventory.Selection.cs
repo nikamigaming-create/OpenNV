@@ -95,9 +95,17 @@ internal static partial class CorpusInventory
                 try
                 {
                     var directory = Directory.Exists(Path.GetFullPath(output)) ? Path.GetFullPath(output) : FreshDirectory(output, selectedRoots);
-                    WriteReport(directory, "source-admission-refusal.json", new { schema = "opennv-corpus-source-refusal/v1",
-                        selectedRoot, selection, errorType = error.GetType().FullName, error = error.ToString(),
-                        winningRecordDenominator = "unknown", winningResourceDenominator = "unknown", runtimeReady = false });
+                    WriteReport(directory, "source-admission-refusal.json", new
+                    {
+                        schema = "opennv-corpus-source-refusal/v1",
+                        selectedRoot,
+                        selection,
+                        errorType = error.GetType().FullName,
+                        error = error.ToString(),
+                        winningRecordDenominator = "unknown",
+                        winningResourceDenominator = "unknown",
+                        runtimeReady = false
+                    });
                 }
                 catch (Exception outputError) when (SourceFailure(outputError)) { Console.Error.WriteLine(outputError); }
             }
@@ -116,18 +124,28 @@ internal static partial class CorpusInventory
         using var rows = new StreamWriter(Path.Combine(directory, "selection-variants.jsonl"), append: false);
         WriteReport(directory, "selection-catalog.json", FalloutModCatalog.All.Select(definition => new
         {
-            definition.Id, definition.Title, definition.PluginChoices, definition.Settings,
+            definition.Id,
+            definition.Title,
+            definition.PluginChoices,
+            definition.Settings,
             configuredSelections = (selection?.Mods ?? []).Where(mod => mod.Id == definition.Id).ToArray(),
             configuration = (selection?.Mods ?? []).Any(mod => mod.Id == definition.Id) ? "configured" : "unconfigured",
-            alternateEntryChoice = "ordinary-launcher-selection-only", nativeExtensionExecution = "uninspected"
+            alternateEntryChoice = "ordinary-launcher-selection-only",
+            nativeExtensionExecution = "uninspected"
         }).ToArray());
         void Summary() => WriteReport(directory, "selection-summary.json", new
         {
-            schema = "opennv-owned-corpus-selection-domain/v1", selectedRoot, selection,
-            configuredAxes = selection?.Mods.Select(mod => mod.Id).ToArray() ?? [], plannedVariants = planned,
-            visitedVariants = visited.ToString(CultureInfo.InvariantCulture), failedVariants = failed.ToString(CultureInfo.InvariantCulture),
-            domainEnumerationComplete = complete, remainingVariantDomain = complete ? "none" : "unexecuted",
-            sourceReadOutcome = complete && failed.IsZero ? "accounted" : "failed-or-unexecuted", runtimeReady = false,
+            schema = "opennv-owned-corpus-selection-domain/v1",
+            selectedRoot,
+            selection,
+            configuredAxes = selection?.Mods.Select(mod => mod.Id).ToArray() ?? [],
+            plannedVariants = planned,
+            visitedVariants = visited.ToString(CultureInfo.InvariantCulture),
+            failedVariants = failed.ToString(CultureInfo.InvariantCulture),
+            domainEnumerationComplete = complete,
+            remainingVariantDomain = complete ? "none" : "unexecuted",
+            sourceReadOutcome = complete && failed.IsZero ? "accounted" : "failed-or-unexecuted",
+            runtimeReady = false,
             reuse = reuse.State,
             boundary = "Exactly the on/off subsets of supplied catalog selections, retaining their actual package/dependency roots and automatic/manual mode. Each subset is resolved by the existing launcher/catalog and separately audits its actual winning graph. Off axes do not remove roots retained by another selection. This does not enumerate unavailable packages, alternative installation choices, arbitrary orders/settings, JAM toggles, native interfaces or behavioral combinations. No file-presence or byte-read outcome accepts decoding, runtime or parity."
         });
@@ -147,10 +165,21 @@ internal static partial class CorpusInventory
                     if (!admission.SourceAdmitted && setup is not null)
                     {
                         ++failed;
-                        WriteRow(rows, new { variant.Mask, selection = variantSelection, admission = "refused",
-                            setup.ContentRoots, setup.ActivePlugins, setup.Settings, setup.Dependencies,
-                            missingDependencies = setup.MissingDependencies, compatibilityIssues = issues,
-                            corpus = "uninspected", winningDenominator = "unknown", runtimeReady = false });
+                        WriteRow(rows, new
+                        {
+                            variant.Mask,
+                            selection = variantSelection,
+                            admission = "refused",
+                            setup.ContentRoots,
+                            setup.ActivePlugins,
+                            setup.Settings,
+                            setup.Dependencies,
+                            missingDependencies = setup.MissingDependencies,
+                            compatibilityIssues = issues,
+                            corpus = "uninspected",
+                            winningDenominator = "unknown",
+                            runtimeReady = false
+                        });
                     }
                     else
                     {
@@ -158,18 +187,38 @@ internal static partial class CorpusInventory
                         using var records = FalloutPluginStack.Load(content.PluginSources);
                         var exit = Run(records, content, child, reuse, setup?.Dependencies);
                         if (exit != 0) ++failed;
-                        WriteRow(rows, new { variant.Mask, selection = variantSelection, admission = "source-resolved",
-                            content.ContentRoots, activePlugins = content.PluginSources.Select(plugin => plugin.Name).ToArray(),
-                            content.Settings, dependencies = setup?.Dependencies, content.SaveCompatibilityId,
-                            auditDirectory = child, corpusExitCode = exit, corpus = exit == 0 ? "source-reads-accounted" : "failed",
-                            decoding = "uninspected", runtimeReady = false });
+                        WriteRow(rows, new
+                        {
+                            variant.Mask,
+                            selection = variantSelection,
+                            admission = "source-resolved",
+                            content.ContentRoots,
+                            activePlugins = content.PluginSources.Select(plugin => plugin.Name).ToArray(),
+                            content.Settings,
+                            dependencies = setup?.Dependencies,
+                            content.SaveCompatibilityId,
+                            auditDirectory = child,
+                            corpusExitCode = exit,
+                            corpus = exit == 0 ? "source-reads-accounted" : "failed",
+                            decoding = "uninspected",
+                            runtimeReady = false
+                        });
                     }
                 }
                 catch (Exception error) when (SourceFailure(error))
                 {
                     ++failed;
-                    WriteRow(rows, new { variant.Mask, selection = variantSelection, admission = "failed", setup,
-                        errorType = error.GetType().FullName, error = error.ToString(), corpus = "failed-or-uninspected", runtimeReady = false });
+                    WriteRow(rows, new
+                    {
+                        variant.Mask,
+                        selection = variantSelection,
+                        admission = "failed",
+                        setup,
+                        errorType = error.GetType().FullName,
+                        error = error.ToString(),
+                        corpus = "failed-or-uninspected",
+                        runtimeReady = false
+                    });
                 }
                 ++visited;
                 rows.Flush();
@@ -178,9 +227,15 @@ internal static partial class CorpusInventory
             complete = true;
         }
         finally { Summary(); }
-        Console.WriteLine(JsonSerializer.Serialize(new { directory, plannedVariants = planned,
-            visitedVariants = visited.ToString(CultureInfo.InvariantCulture), failedVariants = failed.ToString(CultureInfo.InvariantCulture),
-            domainEnumerationComplete = complete, runtimeReady = false }));
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            directory,
+            plannedVariants = planned,
+            visitedVariants = visited.ToString(CultureInfo.InvariantCulture),
+            failedVariants = failed.ToString(CultureInfo.InvariantCulture),
+            domainEnumerationComplete = complete,
+            runtimeReady = false
+        }));
         return complete && failed.IsZero ? 0 : 1;
     }
 }

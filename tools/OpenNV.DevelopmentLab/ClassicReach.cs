@@ -118,7 +118,8 @@ internal static class ClassicReach
                 {
                     edge.Enqueue(spot);
                     fresh = true;
-                } else if (!edge.Contains(spot)) edge.Enqueue(spot);
+                }
+                else if (!edge.Contains(spot)) edge.Enqueue(spot);
             var seen = edge.ToHashSet();
             while (edge.TryDequeue(out var spot))
                 foreach (var near in ClassicHexGrid.Neighbors(spot)) if (open.Contains(near) && seen.Add(near))
@@ -141,7 +142,8 @@ internal static class ClassicReach
                 try
                 {
                     program = player.Catalog.Script(player.Catalog.ScriptPath(site.Slot.ScriptProgramIndex)).Program;
-                } catch (Exception error) when (Expected(error)) { }
+                }
+                catch (Exception error) when (Expected(error)) { }
                 if (program is not null) yield return program;
             }
         }

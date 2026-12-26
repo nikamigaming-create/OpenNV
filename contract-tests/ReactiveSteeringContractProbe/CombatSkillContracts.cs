@@ -76,10 +76,17 @@ internal static class CombatSkillContracts
                 requireClearSight: true)?.Reference == Target &&
             ReactiveCombatSkill.SelectThreat(original with { Targets = [blockedNear] }, requireClearSight: true) is null,
             "Takeover preferred an obstructed target or treated an obstructed ray as clear.");
-        var assisting = Start(original with { Targets = [original.Targets[0] with
-            { TargetsPlayer = false, ProtectedTarget = "protected-actor" }] });
-        var assistStep = assisting.Tick(original with { Sample = 2, Targets = [original.Targets[0] with
-            { TargetsPlayer = false, ProtectedTarget = "protected-actor" }] }, .016f);
+        var assisting = Start(original with
+        {
+            Targets = [original.Targets[0] with
+            { TargetsPlayer = false, ProtectedTarget = "protected-actor" }]
+        });
+        var assistStep = assisting.Tick(original with
+        {
+            Sample = 2,
+            Targets = [original.Targets[0] with
+            { TargetsPlayer = false, ProtectedTarget = "protected-actor" }]
+        }, .016f);
         Require(assisting.Active && (assistStep.Input.AimAt is not null || assistStep.Input.Combat?.Fire == true),
             "The skill stopped before engaging an actor attacking a protected target.");
         var far = original.Targets[0] with { Position = new(0, 0, 25), BodyPoint = new(0, 1, 25) };
@@ -128,8 +135,11 @@ internal static class CombatSkillContracts
             skill.Feedback.Receipts.Single().VerifiedDeath && skill.Feedback.Receipts[0].HealthAfter == -5,
             "The actual raw negative actor health/death receipt was lost.");
 
-        state = Observation() with { Firing = new(0, 0, null, new(Target, Weapon, Projectile, 35, true, true,
-            HealthBefore: 30, HealthAfter: -5), "identical-old-impact") };
+        state = Observation() with
+        {
+            Firing = new(0, 0, null, new(Target, Weapon, Projectile, 35, true, true,
+            HealthBefore: 30, HealthAfter: -5), "identical-old-impact")
+        };
         skill = Start(state);
         skill.Tick(state, .016f);
         var pending = Discharge(state, delayed: true);
@@ -138,7 +148,8 @@ internal static class CombatSkillContracts
             step.Input.Combat?.Fire != true, "Pending impact was treated as death or repeated fire.");
         var completed = pending with
         {
-            Sample = pending.Sample + 1, Weapon = pending.Weapon! with { Action = null },
+            Sample = pending.Sample + 1,
+            Weapon = pending.Weapon! with { Action = null },
             Firing = pending.Firing with { PendingImpacts = 0 },
             Targets = [pending.Targets[0] with { Dead = true, TargetsPlayer = false, Health = -5 }]
         };
@@ -152,8 +163,13 @@ internal static class CombatSkillContracts
         completed = pending with
         {
             Weapon = pending.Weapon! with { Action = null },
-            Firing = pending.Firing with { PendingImpacts = 0, LastImpact = new(Target, Weapon, Projectile, 35, true, true,
-                HealthBefore: 30, HealthAfter: -5), ImpactToken = "fresh-impact" },
+            Firing = pending.Firing with
+            {
+                PendingImpacts = 0,
+                LastImpact = new(Target, Weapon, Projectile, 35, true, true,
+                HealthBefore: 30, HealthAfter: -5),
+                ImpactToken = "fresh-impact"
+            },
             Targets = [pending.Targets[0] with { Dead = true, TargetsPlayer = false, Health = -5 }]
         };
         skill.Tick(completed, .016f);
@@ -165,8 +181,11 @@ internal static class CombatSkillContracts
         var concurrent = Discharge(state, damage: 10);
         concurrent = concurrent with
         {
-            Firing = concurrent.Firing with { Last = concurrent.Firing.Last! with
-                { ImmediateImpact = concurrent.Firing.Last!.ImmediateImpact! with { HealthBefore = 27, HealthAfter = 17 } } },
+            Firing = concurrent.Firing with
+            {
+                Last = concurrent.Firing.Last! with
+                { ImmediateImpact = concurrent.Firing.Last!.ImmediateImpact! with { HealthBefore = 27, HealthAfter = 17 } }
+            },
             Targets = [concurrent.Targets[0] with { Health = 17 }]
         };
         skill.Tick(concurrent, .016f);
@@ -181,8 +200,11 @@ internal static class CombatSkillContracts
         skill = Start(state);
         skill.Tick(state, .016f);
         var teammateKill = Discharge(state);
-        teammateKill = teammateKill with { Firing = teammateKill.Firing with
-            { Last = teammateKill.Firing.Last! with { Reference = "rock", ImmediateImpact = null } } };
+        teammateKill = teammateKill with
+        {
+            Firing = teammateKill.Firing with
+            { Last = teammateKill.Firing.Last! with { Reference = "rock", ImmediateImpact = null } }
+        };
         skill.Tick(teammateKill, .016f);
         Require(skill.Feedback is { Success: false, FailureKind: "safety-stop" } &&
             !skill.Feedback.Receipts.Single().VerifiedDeath,
@@ -192,9 +214,17 @@ internal static class CombatSkillContracts
         skill = Start(state);
         skill.Tick(state, .016f);
         var corpseContact = Discharge(state);
-        corpseContact = corpseContact with { Firing = corpseContact.Firing with
-            { Last = corpseContact.Firing.Last! with { ImmediateImpact = corpseContact.Firing.Last!.ImmediateImpact! with
-                { HealthBefore = -5, HealthAfter = -5, HealthDamage = 0, Died = false } } } };
+        corpseContact = corpseContact with
+        {
+            Firing = corpseContact.Firing with
+            {
+                Last = corpseContact.Firing.Last! with
+                {
+                    ImmediateImpact = corpseContact.Firing.Last!.ImmediateImpact! with
+                    { HealthBefore = -5, HealthAfter = -5, HealthDamage = 0, Died = false }
+                }
+            }
+        };
         skill.Tick(corpseContact, .016f);
         Require(skill.Feedback is { Success: false, FailureKind: "safety-stop" } &&
             !skill.Feedback.Receipts.Single().VerifiedDeath,
@@ -316,7 +346,8 @@ internal static class CombatSkillContracts
         var hiddenPending = Discharge(initial, delayed: true);
         hiddenPending = hiddenPending with
         {
-            Weapon = hiddenPending.Weapon! with { Action = null }, Firing = hiddenPending.Firing with { PendingImpacts = 0 },
+            Weapon = hiddenPending.Weapon! with { Action = null },
+            Firing = hiddenPending.Firing with { PendingImpacts = 0 },
             Targets = [hiddenPending.Targets[0] with { Health = -5, Dead = true, TargetsPlayer = false }]
         };
         waiting.Tick(hiddenPending, .016f);
@@ -395,7 +426,7 @@ internal static class CombatSkillContracts
               "healthBefore":27,"healthAfter":17,"healthDamage":10,"died":false,"hitEventMarked":true}}}
             """);
         Require(BotCombatTelemetry.ReadFiring(resolved.RootElement).LastImpact is
-            { HealthBefore: 27, HealthAfter: 17, HealthDamage: 10 },
+        { HealthBefore: 27, HealthAfter: 17, HealthDamage: 10 },
             "Delayed impact lost its own actor health transaction.");
         using var melee = JsonDocument.Parse("""
             {"firing":{"shots":8,"meleeAttacks":3,"pendingHitscanImpacts":0,
@@ -404,8 +435,10 @@ internal static class CombatSkillContracts
               "impactError":null},"lastHitscanImpact":null}}
             """);
         Require(BotCombatTelemetry.ReadFiring(melee.RootElement) is
-            { Shots: 8, MeleeAttacks: 3, Last: null, Error: null,
-                LastMelee: { Ordinal: 3, Hit: true, HealthDamage: 12, HealthBefore: 30, HealthAfter: 18 } },
+        {
+            Shots: 8, MeleeAttacks: 3, Last: null, Error: null,
+            LastMelee: { Ordinal: 3, Hit: true, HealthDamage: 12, HealthBefore: 30, HealthAfter: 18 }
+        },
             "Source melee event was read as a projectile discharge or lost its own health transaction.");
     }
 

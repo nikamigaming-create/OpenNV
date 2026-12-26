@@ -45,7 +45,8 @@ internal static class FaceControlContracts
         void Row(int at, int page, uint label)
         {
             Immediate(at, page);
-            if (label == 0) Immediate(at + 4, 0); else
+            if (label == 0) Immediate(at + 4, 0);
+            else
             {
                 Setting(label);
                 Store(0x89, 0x85, at + 4);

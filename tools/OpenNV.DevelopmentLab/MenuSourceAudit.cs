@@ -42,9 +42,17 @@ internal static class MenuSourceAudit
             catch (Exception error) when (error is System.Xml.XmlException or InvalidDataException or NotSupportedException or IOException)
             { failures.Add(new { path, phase = "expand", error = error.Message }); }
         }
-        Console.WriteLine(JsonSerializer.Serialize(new { schema = "opennv-menu-source-audit/v1",
-            denominator = paths.Length, lexed, lexicalFailures, parsed, expanded, failures,
-            boundary = "Lexical and XML source parsing and prefab expansion only; token consumer, tile evaluation, input, gameplay and retail presentation are unverified." }));
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            schema = "opennv-menu-source-audit/v1",
+            denominator = paths.Length,
+            lexed,
+            lexicalFailures,
+            parsed,
+            expanded,
+            failures,
+            boundary = "Lexical and XML source parsing and prefab expansion only; token consumer, tile evaluation, input, gameplay and retail presentation are unverified."
+        }));
         return failures.Count == 0 && lexicalFailures.Count == 0 ? 0 : 1;
     }
 }

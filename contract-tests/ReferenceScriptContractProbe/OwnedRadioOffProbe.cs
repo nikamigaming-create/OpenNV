@@ -55,8 +55,16 @@ internal static class OwnedRadioOffProbe
             Require(before.AsSpan().SequenceEqual(SHA256.HashData(quest.ReadData())), "Receiver audit changed owned source bytes.");
             Console.WriteLine(JsonSerializer.Serialize(new
             {
-                schema = "opennv-owned-radio-off-audit/v1", quest = quest.FormKey, winner = quest.Plugin.Name, stage,
-                station = station.Reference, receiverStops, unrelatedStops, coldOff = true, sourceReadOnly = true, recording = false,
+                schema = "opennv-owned-radio-off-audit/v1",
+                quest = quest.FormKey,
+                winner = quest.Plugin.Name,
+                stage,
+                station = station.Reference,
+                receiverStops,
+                unrelatedStops,
+                coldOff = true,
+                sourceReadOnly = true,
+                recording = false,
                 boundary = "isolated-source-command-with-synthetic-playback-lease;broadcast-timeline-and-ordinary-campaign-unverified"
             }));
         }

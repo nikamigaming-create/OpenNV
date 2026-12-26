@@ -58,7 +58,8 @@ internal static class PlayerScriptPackageContracts
                 Elapsed = 23.5,
                 EventKind = "POCA",
                 Playback = new(3.5, 255, 255, 5, false, false),
-                IdleSha256 = new string('C', 64), SoundRandomState = 8765
+                IdleSha256 = new string('C', 64),
+                SoundRandomState = 8765
             };
             cold.PublishPlayerPackage(repeated);
             cold.Restore(JsonSerializer.Deserialize<FalloutScriptSessionSnapshot>(JsonSerializer.Serialize(cold.Capture()))!);

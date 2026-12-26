@@ -47,9 +47,17 @@ internal static class OwnedChallengeProbe
             foreach (var entry in saved.Entries.Where(entry => entry.Completed)) cold.IncrementScripted(entry.Form);
             if (JsonSerializer.Serialize(cold.Capture()) != JsonSerializer.Serialize(saved)) throw new InvalidDataException("Owned completion replayed.");
             var hud = FalloutExecutableStringTable.ReadChallengeHudDeclaration(Path.Combine(baseRoot, "FalloutNV.exe"));
-            Console.WriteLine(JsonSerializer.Serialize(new { schema = "opennv-owned-challenge-audit/v1", quest = quest.FormKey, commands,
-                saved.ChallengesCompleted, challenges = saved.Entries.Select(entry => new { entry.Form, entry.Progress, entry.Completed }),
-                hud.Seconds, cold = true, boundary = "isolated-owned-commands;ordinary-route-HUD-audio-and-parity-unverified" }));
+            Console.WriteLine(JsonSerializer.Serialize(new
+            {
+                schema = "opennv-owned-challenge-audit/v1",
+                quest = quest.FormKey,
+                commands,
+                saved.ChallengesCompleted,
+                challenges = saved.Entries.Select(entry => new { entry.Form, entry.Progress, entry.Completed }),
+                hud.Seconds,
+                cold = true,
+                boundary = "isolated-owned-commands;ordinary-route-HUD-audio-and-parity-unverified"
+            }));
         }
         finally { RuntimeLiveContentSource.Clear(); }
     }

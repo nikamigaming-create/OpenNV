@@ -46,8 +46,13 @@ internal static class ChallengeRun
 
                     FalloutDeed With((FalloutFormKey Form, uint Kind, int Skill) weapon) => new(kind, amount, what, weapon.Form)
                     {
-                        WeaponKind = weapon.Kind, Skill = weapon.Skill, Part = source.Value1, Creature = kind == FalloutDeedKind.KillKind ? source.Value2 : 0,
-                        Critical = source.Value2 == 1, KnockedDown = source.Value2 == 2, Crippled = source.Value2 == 3
+                        WeaponKind = weapon.Kind,
+                        Skill = weapon.Skill,
+                        Part = source.Value1,
+                        Creature = kind == FalloutDeedKind.KillKind ? source.Value2 : 0,
+                        Critical = source.Value2 == 1,
+                        KnockedDown = source.Value2 == 2,
+                        Crippled = source.Value2 == 3
                     };
                 }
                 if (source.Needed > 1)

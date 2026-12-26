@@ -505,8 +505,14 @@ internal static class ClassicInteractionProbe
             throw new InvalidOperationException("Map departure failed to cancel script timers while preserving time.");
 
         // Inject a retained owner fault in this fixture, never into a user's save.
-        var faulted = saved with { Doors = saved.Doors with { Doors = saved.Doors.Doors.Select(row =>
-            row.Map == player.MapPath && row.Serial == serial ? row with { Failure = "Synthetic callback owner fault" } : row).ToArray() } };
+        var faulted = saved with
+        {
+            Doors = saved.Doors with
+            {
+                Doors = saved.Doors.Doors.Select(row =>
+            row.Map == player.MapPath && row.Serial == serial ? row with { Failure = "Synthetic callback owner fault" } : row).ToArray()
+            }
+        };
         File.WriteAllBytes(temporary, JsonSerializer.SerializeToUtf8Bytes(faulted));
         var failed = ClassicPlayerSession.Restore(catalog, temporary);
         for (var tick = 0; tick < 30; tick++) failed.Doors.Advance(.1);

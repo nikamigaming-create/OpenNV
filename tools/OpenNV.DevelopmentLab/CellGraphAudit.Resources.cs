@@ -83,8 +83,13 @@ internal static partial class CellGraphAudit
                     }
                     return retained;
                 }
-                retained.Failures.Add(new { lane = "resource-role-owner", declaredKind = retained.Kind, requiredKind = kind,
-                    error = "The same source resource has incompatible format inspection roles." });
+                retained.Failures.Add(new
+                {
+                    lane = "resource-role-owner",
+                    declaredKind = retained.Kind,
+                    requiredKind = kind,
+                    error = "The same source resource has incompatible format inspection roles."
+                });
                 return retained;
             }
             var row = new ResourceRow { Path = path, Kind = kind };
@@ -159,22 +164,52 @@ internal static partial class CellGraphAudit
                                         throw new NotSupportedException("This NIF texture declaration has a separate uninspected native consumer policy; no resource key is substituted.");
                                     if (texture.Length == 0)
                                     {
-                                        row.DependencyDeclarations.Add(new { block = block.Index, type = block.TypeName, ordinal,
-                                            declaredPath = texture, logicalPath = logical, disposition = "encoded-empty; no external resource substituted" });
+                                        row.DependencyDeclarations.Add(new
+                                        {
+                                            block = block.Index,
+                                            type = block.TypeName,
+                                            ordinal,
+                                            declaredPath = texture,
+                                            logicalPath = logical,
+                                            disposition = "encoded-empty; no external resource substituted"
+                                        });
                                         continue;
                                     }
                                     logical = Canonical(FalloutNifSurfaceInputs.TexturePath(texture));
                                     row.AddDependency(logical, "texture");
                                     _ = Read(logical, "texture");
-                                    row.DependencyDeclarations.Add(new { block = block.Index, type = block.TypeName, ordinal,
-                                        declaredPath = texture, logicalPath = logical, disposition = "shared-FalloutNifSurfaceInputs.TexturePath; native draw admission unverified" });
+                                    row.DependencyDeclarations.Add(new
+                                    {
+                                        block = block.Index,
+                                        type = block.TypeName,
+                                        ordinal,
+                                        declaredPath = texture,
+                                        logicalPath = logical,
+                                        disposition = "shared-FalloutNifSurfaceInputs.TexturePath; native draw admission unverified"
+                                    });
                                 }
                                 catch (Exception error)
                                 {
-                                    row.DependencyDeclarations.Add(new { block = block.Index, type = block.TypeName, ordinal,
-                                        declaredPath = texture, logicalPath = logical, disposition = "resource-declaration-refused", error = error.Message });
-                                    row.Failures.Add(new { lane = "nif-resource-declaration", block = block.Index, type = block.TypeName,
-                                        ordinal, declaredPath = texture, logicalPath = logical, error = error.Message });
+                                    row.DependencyDeclarations.Add(new
+                                    {
+                                        block = block.Index,
+                                        type = block.TypeName,
+                                        ordinal,
+                                        declaredPath = texture,
+                                        logicalPath = logical,
+                                        disposition = "resource-declaration-refused",
+                                        error = error.Message
+                                    });
+                                    row.Failures.Add(new
+                                    {
+                                        lane = "nif-resource-declaration",
+                                        block = block.Index,
+                                        type = block.TypeName,
+                                        ordinal,
+                                        declaredPath = texture,
+                                        logicalPath = logical,
+                                        error = error.Message
+                                    });
                                 }
                             }
                         }
@@ -199,10 +234,14 @@ internal static partial class CellGraphAudit
             FalloutNifBlock? target = geometry.Data >= 0 && geometry.Data < nif.Blocks.Count ? nif.Blocks[geometry.Data] : null;
             var link = new GeometryDataLinkRow
             {
-                Block = geometry.Block.Index, Type = geometry.Block.TypeName,
-                Offset = geometry.Block.Offset, Bytes = geometry.Block.Size,
-                TargetBlock = geometry.Data, TargetType = target?.TypeName,
-                TargetOffset = target?.Offset, TargetBytes = target?.Size
+                Block = geometry.Block.Index,
+                Type = geometry.Block.TypeName,
+                Offset = geometry.Block.Offset,
+                Bytes = geometry.Block.Size,
+                TargetBlock = geometry.Data,
+                TargetType = target?.TypeName,
+                TargetOffset = target?.Offset,
+                TargetBytes = target?.Size
             };
             row.GeometryDataLinks.Add(link);
             try
@@ -216,9 +255,16 @@ internal static partial class CellGraphAudit
             {
                 link.ReaderDisposition = "reader-refused";
                 link.Error = error.Message;
-                row.Failures.Add(new { lane = "nif-geometry-data-link", block = geometry.Block.Index,
-                    type = geometry.Block.TypeName, field = "Data", targetBlock = geometry.Data,
-                    targetType = target?.TypeName, error = error.Message });
+                row.Failures.Add(new
+                {
+                    lane = "nif-geometry-data-link",
+                    block = geometry.Block.Index,
+                    type = geometry.Block.TypeName,
+                    field = "Data",
+                    targetBlock = geometry.Data,
+                    targetType = target?.TypeName,
+                    error = error.Message
+                });
             }
         }
 

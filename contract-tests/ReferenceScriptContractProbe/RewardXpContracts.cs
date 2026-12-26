@@ -105,8 +105,13 @@ internal static class RewardXpContracts
         var coldResult = scripts.Activate(fixture.Caller, fixture.Player);
         Require(coldResult.Error == result.Error &&
             coldVitals.State.ExperiencePoints == 30 && cold.Get(fixture.Caller).Read(2) == 0,
-            "Cold stopped object script changed: " + JsonSerializer.Serialize(new { result.Error, coldError = coldResult.Error,
-                xp = coldVitals.State.ExperiencePoints, suffix = cold.Get(fixture.Caller).Read(2) }));
+            "Cold stopped object script changed: " + JsonSerializer.Serialize(new
+            {
+                result.Error,
+                coldError = coldResult.Error,
+                xp = coldVitals.State.ExperiencePoints,
+                suffix = cold.Get(fixture.Caller).Read(2)
+            }));
     }
 
     private static void RepeatedContact()
@@ -174,7 +179,8 @@ internal static class RewardXpContracts
         try
         {
             action();
-        } catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException)
+        }
+        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException)
         {
             return;
         }

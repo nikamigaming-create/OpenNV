@@ -42,7 +42,8 @@ internal static class ClassicScriptSoundsProbe
         {
             owner.Commit(stale);
             throw new Exception("Stale sound batch committed.");
-        } catch (InvalidOperationException) { }
+        }
+        catch (InvalidOperationException) { }
         owner.Clear();
         if (owner.ActiveCount != 0 || owner.TakePending().Length != 0) throw new Exception("Shutdown retained sound requests.");
         settings = settings with { Enabled = false };

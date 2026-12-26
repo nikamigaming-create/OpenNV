@@ -28,9 +28,13 @@ internal static class OwnedCaravanMatchRestoreProbe
                 throw new InvalidDataException($"Owned deck {deck.Form} lost match instance state on cold reconstruction.");
             var altered = snapshot.FirstCards.ToArray();
             var firstCard = altered[0];
-            altered[0] = firstCard with { Kind = firstCard.Kind == FalloutCaravanMatch.Kind.Joker
+            altered[0] = firstCard with
+            {
+                Kind = firstCard.Kind == FalloutCaravanMatch.Kind.Joker
                 ? FalloutCaravanMatch.Kind.King : FalloutCaravanMatch.Kind.Joker,
-                Suit = firstCard.Kind == FalloutCaravanMatch.Kind.Joker ? FalloutCaravanRules.Suit.Hearts : null, Number = 0 };
+                Suit = firstCard.Kind == FalloutCaravanMatch.Kind.Joker ? FalloutCaravanRules.Suit.Hearts : null,
+                Number = 0
+            };
             try
             {
                 _ = FalloutCaravanMatch.RestoreFromSource(snapshot with { FirstCards = altered }, records);

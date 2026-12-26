@@ -18,8 +18,14 @@ internal static partial class HudDeclarationsProbe
         var code = Enumerable.Repeat((byte)0x90, 1200).ToArray();
         var literals = new Dictionary<uint, string>
         {
-            [1] = "Messages", [2] = "template_message_icon", [3] = "template_justify_left_text", [4] = "template_message_bracket",
-            [5] = "%s %s", [6] = "%i %s%s %s", [7] = "synthetic-item.dds", [8] = "synthetic-unrelated.dds",
+            [1] = "Messages",
+            [2] = "template_message_icon",
+            [3] = "template_justify_left_text",
+            [4] = "template_message_bracket",
+            [5] = "%s %s",
+            [6] = "%i %s%s %s",
+            [7] = "synthetic-item.dds",
+            [8] = "synthetic-unrelated.dds",
         };
         void Write(int at, params byte[] value) => value.CopyTo(code, at);
         void U32(int at, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(code.AsSpan(at), value);
@@ -87,8 +93,13 @@ internal static partial class HudDeclarationsProbe
     private static void ScalarLayout()
     {
         var code = Enumerable.Repeat((byte)0x90, 600).ToArray();
-        var names = new Dictionary<uint, string> { [1] = "Messages", [2] = "template_message_icon",
-            [3] = "template_justify_left_text", [4] = "template_message_bracket" };
+        var names = new Dictionary<uint, string>
+        {
+            [1] = "Messages",
+            [2] = "template_message_icon",
+            [3] = "template_justify_left_text",
+            [4] = "template_message_bracket"
+        };
         void Word(int at, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(code.AsSpan(at), value);
         void Push(int at, uint value)
         {

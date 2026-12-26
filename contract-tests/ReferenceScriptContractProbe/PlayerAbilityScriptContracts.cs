@@ -240,7 +240,8 @@ internal static class PlayerAbilityScriptContracts
         var failing = new FalloutDeliveredEffects(records, (_, _, _, _) =>
         {
             if (some++ == 0) throw new NotSupportedException("fixture command");
-        }, saved) { Failed = (_, _) => told++ };
+        }, saved)
+        { Failed = (_, _) => told++ };
         failing.Advance(10);
         Require(told == 1 && some == 3 && failing.Capture()!.Active.Count == 0, "One script that failed kept the others from their end.");
         Reject(() => new FalloutDeliveredEffects(records, Execute, saved with

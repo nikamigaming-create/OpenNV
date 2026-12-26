@@ -188,15 +188,24 @@ internal static class SandboxAdmissionFailureContracts
                 Reject(() => (stoppedMeal with { UnchosenMeal = null }).Validate());
                 Reject(() => (stoppedMeal with { UnchosenMeal = mealPrefix with { SelectedActivity = false } }).Validate());
                 Reject(() => (stoppedMeal with { UnchosenMeal = mealPrefix with { RandomAfterFailure = afterSelection + 1 } }).Validate());
-                Reject(() => (stoppedMeal with { UnchosenMeal = mealPrefix with
-                { RandomBeforeMeal = afterSelection + 1, RandomAfterFailure = afterSelection + 1 } }).Validate(records, hungry));
-                Reject(() => (stoppedMeal with { UnchosenMeal = mealPrefix with
-                { Inputs = [mealPrefix.Inputs[0] with { Sha256 = new('0', 64) }, mealPrefix.Inputs[1]] } }).Validate(records, hungry));
-                Reject(() => (stoppedMeal with { UnchosenMeal = mealPrefix with
-                { Activity = mealPrefix.Activity with { Target = Key(0x900) } } }).Validate());
+                Reject(() => (stoppedMeal with
+                {
+                    UnchosenMeal = mealPrefix with
+                    { RandomBeforeMeal = afterSelection + 1, RandomAfterFailure = afterSelection + 1 }
+                }).Validate(records, hungry));
+                Reject(() => (stoppedMeal with
+                {
+                    UnchosenMeal = mealPrefix with
+                    { Inputs = [mealPrefix.Inputs[0] with { Sha256 = new('0', 64) }, mealPrefix.Inputs[1]] }
+                }).Validate(records, hungry));
+                Reject(() => (stoppedMeal with
+                {
+                    UnchosenMeal = mealPrefix with
+                    { Activity = mealPrefix.Activity with { Target = Key(0x900) } }
+                }).Validate());
                 hungry.ActorValues["health"] = new FalloutActorValue(10, Damage: -10);
                 hungry.Injury = new(true, null, new Dictionary<byte, float>());
-                hungry.Ragdoll = new(new('c', 64), [new(7, [1,0,0,0,1,0,0,0,1,9,8,7], [0,0,0], [0,0,0], true)]);
+                hungry.Ragdoll = new(new('c', 64), [new(7, [1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 8, 7], [0, 0, 0], [0, 0, 0], true)]);
                 _ = hungry.SoundRandom.NextUInt32();
                 hungry.Inventory = new(55);
                 hungry.Inventory.Contents.AddGrant(new(new([
@@ -217,13 +226,21 @@ internal static class SandboxAdmissionFailureContracts
                     history.UnchosenMeal!.Inputs.Count == 2 && history.UnchosenMeal!.RandomAfterFailure == afterSelection,
                     "Cold corpse history changed its original unchosen prefix, current loot/randomness or replayed ingestion/events.");
                 Reject(() => history.RestoreEvents(records, historicalActor, new FalloutPackageEvents(Dispatch)));
-                Reject(() => (history with { UnchosenMeal = history.UnchosenMeal! with
-                { Inputs = [mealPrefix.Inputs[0] with { Sha256 = new('0', 64) }, mealPrefix.Inputs[1]] } })
+                Reject(() => (history with
+                {
+                    UnchosenMeal = history.UnchosenMeal! with
+                    { Inputs = [mealPrefix.Inputs[0] with { Sha256 = new('0', 64) }, mealPrefix.Inputs[1]] }
+                })
                     .ValidateInterrupted(records, historicalActor));
                 Console.WriteLine("OPENNV_SANDBOX_UNCHOSEN_MEAL_PASS consumedActivity=true exactFoodInputs=true failureVisible=true cold=true noChoiceOrIngestion=true noStartReplay=true clockAndRandomRetained=true corpseHistoryIndependentOfCurrentInputs=true historicalResumeRefused=true");
             }
-            var currentAdmission = saved with { Package = Key(0x24), PackageSha256 = Hash(0x24),
-                LastPackage = Key(0x24), LastPackageSha256 = Hash(0x24) };
+            var currentAdmission = saved with
+            {
+                Package = Key(0x24),
+                PackageSha256 = Hash(0x24),
+                LastPackage = Key(0x24),
+                LastPackageSha256 = Hash(0x24)
+            };
             Reject(() => currentAdmission.Validate(records, actor));
             actor.PackageStartLocation = new(Key(0x800), [10, 20, 30]);
             currentAdmission.Validate(records, actor);
@@ -237,7 +254,7 @@ internal static class SandboxAdmissionFailureContracts
                 dead.ProcedureCaptureBlocker = FalloutSandboxPackage.CaptureBlockerPrefix + saved.Error;
                 dead.ActorValues["health"] = new FalloutActorValue(10, Damage: -10);
                 dead.Injury = new(true, null, new Dictionary<byte, float>());
-                dead.Ragdoll = new(new('c', 64), [new(7, [1,0,0,0,1,0,0,0,1,9,8,7], [0,0,0], [0,0,0], true)]);
+                dead.Ragdoll = new(new('c', 64), [new(7, [1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 8, 7], [0, 0, 0], [0, 0, 0], true)]);
                 var receipt = dead.SandboxAdmissionFailure;
                 Require(!FalloutActorSandboxAdmissionFailure.RetainInterrupted(records, dead, receipt, saved.Package,
                     saved.Error, live, false) && ReferenceEquals(dead.SandboxAdmissionFailure, receipt),
@@ -274,8 +291,11 @@ internal static class SandboxAdmissionFailureContracts
                 pendingCreature.ProcedureCaptureBlocker = FalloutActorPendingSandboxStart.CaptureBlocker;
                 var pendingCreatureStart = currentPending with
                 {
-                    Reference = pendingCreature.Reference, PriorityOwner = Key(0x11), PrioritySha256 = Hash(0x11),
-                    RandomState = pendingCreature.SoundRandom.State, SelectionAttempts = 2,
+                    Reference = pendingCreature.Reference,
+                    PriorityOwner = Key(0x11),
+                    PrioritySha256 = Hash(0x11),
+                    RandomState = pendingCreature.SoundRandom.State,
+                    SelectionAttempts = 2,
                 };
                 pendingCreatureStart.Validate(records, pendingCreature);
                 Reject(() => (pendingCreatureStart with { SelectionAttempts = null }).Validate(records, pendingCreature));

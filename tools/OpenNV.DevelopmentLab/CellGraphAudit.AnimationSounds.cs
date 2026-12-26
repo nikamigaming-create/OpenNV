@@ -86,10 +86,15 @@ internal static partial class CellGraphAudit
                 var key = textKeys.Keys[index];
                 var row = new AnimationTextKeyRow
                 {
-                    Block = textKeys.Block.Index, Type = textKeys.Block.TypeName,
-                    Offset = textKeys.Block.Offset, Bytes = textKeys.Block.Size,
-                    Name = textKeys.Name, SourceOrdinal = index, SourceSeconds = key.Time,
-                    SourceTimeBits = BitConverter.SingleToUInt32Bits(key.Time), RawText = key.Value
+                    Block = textKeys.Block.Index,
+                    Type = textKeys.Block.TypeName,
+                    Offset = textKeys.Block.Offset,
+                    Bytes = textKeys.Block.Size,
+                    Name = textKeys.Name,
+                    SourceOrdinal = index,
+                    SourceSeconds = key.Time,
+                    SourceTimeBits = BitConverter.SingleToUInt32Bits(key.Time),
+                    RawText = key.Value
                 };
                 result.Keys.Add(row);
                 foreach (var declaration in FalloutNifTextKeyDeclarations.Read(key.Value))
@@ -153,12 +158,24 @@ internal static partial class CellGraphAudit
                         segment.SourceDisposition = "sound-source-declaration-refused";
                         segment.ErrorType = error.GetType().FullName;
                         segment.Error = error.Message;
-                        result.Failures.Add(new { lane = "nif-animation-sound-declaration", block = textKeys.Block.Index,
-                            type = textKeys.Block.TypeName, sourceOrdinal = index, sourceSeconds = key.Time,
-                            sourceTimeBits = row.SourceTimeBits, rawText = key.Value,
-                            rawSegmentOrdinal = declaration.RawSegmentOrdinal, dispatchOrdinal = declaration.DispatchOrdinal,
-                            declaration.Text, declaration.EditorId, declaration.Emitter,
-                            operation = segment.ReaderOperation, errorType = segment.ErrorType, error = error.Message });
+                        result.Failures.Add(new
+                        {
+                            lane = "nif-animation-sound-declaration",
+                            block = textKeys.Block.Index,
+                            type = textKeys.Block.TypeName,
+                            sourceOrdinal = index,
+                            sourceSeconds = key.Time,
+                            sourceTimeBits = row.SourceTimeBits,
+                            rawText = key.Value,
+                            rawSegmentOrdinal = declaration.RawSegmentOrdinal,
+                            dispatchOrdinal = declaration.DispatchOrdinal,
+                            declaration.Text,
+                            declaration.EditorId,
+                            declaration.Emitter,
+                            operation = segment.ReaderOperation,
+                            errorType = segment.ErrorType,
+                            error = error.Message
+                        });
                     }
                 }
             }

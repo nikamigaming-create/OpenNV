@@ -68,8 +68,14 @@ internal static class OwnedAgeRaceProbe
                 }
             }
             Require(samples.Count > 0 && SHA256.HashData(quest.ReadData()).AsSpan().SequenceEqual(hash), "No owned age command audited or source changed.");
-            Console.WriteLine(JsonSerializer.Serialize(new { schema = "opennv-owned-age-race-audit/v1", quest = quest.FormKey, samples,
-                recording = false, boundary = "isolated-owned-command;ordinary-route-camera-collision-and-retail-parity-unverified" }));
+            Console.WriteLine(JsonSerializer.Serialize(new
+            {
+                schema = "opennv-owned-age-race-audit/v1",
+                quest = quest.FormKey,
+                samples,
+                recording = false,
+                boundary = "isolated-owned-command;ordinary-route-camera-collision-and-retail-parity-unverified"
+            }));
         }
         finally { RuntimeLiveContentSource.Clear(); }
     }

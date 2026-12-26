@@ -109,11 +109,19 @@ internal static class OwnedGameTimeCommandProbe
                     throw new InvalidDataException("Original pending-hour component lost its cold next-tick state.");
                 cases.Add(new
                 {
-                    sourceOrdinal = command.Ordinal, queryOrdinal, operand, beforeHour,
-                    pendingHour = expected, pendingHourBits = BitConverter.SingleToInt32Bits(expected),
-                    year = globals.Get(forms.Year), month = globals.Get(forms.Month), day = globals.Get(forms.Day),
-                    hour = clock.Hour, hourBits = BitConverter.SingleToInt32Bits(clock.Hour),
-                    clock = clock.Capture(), cold = true
+                    sourceOrdinal = command.Ordinal,
+                    queryOrdinal,
+                    operand,
+                    beforeHour,
+                    pendingHour = expected,
+                    pendingHourBits = BitConverter.SingleToInt32Bits(expected),
+                    year = globals.Get(forms.Year),
+                    month = globals.Get(forms.Month),
+                    day = globals.Get(forms.Day),
+                    hour = clock.Hour,
+                    hourBits = BitConverter.SingleToInt32Bits(clock.Hour),
+                    clock = clock.Capture(),
+                    cold = true
                 });
             }
             if (Hash(script) != scriptHash || Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(checkpoint))) != checkpointHash)
@@ -121,11 +129,19 @@ internal static class OwnedGameTimeCommandProbe
             using var stream = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None);
             JsonSerializer.Serialize(stream, new
             {
-                schema = "opennv-owned-game-time-component/v1", script = script.FormKey.ToString(),
-                winner = script.Plugin.Name, scriptHash, quest = quest.FormKey.ToString(), questHash = Hash(quest),
-                checkpointHash, calendarHash = calendar.SourceSha256, cases,
+                schema = "opennv-owned-game-time-component/v1",
+                script = script.FormKey.ToString(),
+                winner = script.Plugin.Name,
+                scriptHash,
+                quest = quest.FormKey.ToString(),
+                questHash = Hash(quest),
+                checkpointHash,
+                calendarHash = calendar.SourceSha256,
+                cases,
                 candidateMvid = typeof(FalloutGameTime).Assembly.ManifestModule.ModuleVersionId,
-                sourceReadonly = true, checkpointReadonly = true, recording = false,
+                sourceReadonly = true,
+                checkpointReadonly = true,
+                recording = false,
                 boundary = "isolated original source time statements after complete checkpoint clock/global restoration; " +
                     "whole travel script, compiled SCDA/DLL authority, forced Hardcore needs, native movies, " +
                     "world/inventory/control transitions, ordinary train traversal and retail parity unverified"

@@ -99,17 +99,28 @@ internal static class ItemEventAudit
             throw new InvalidDataException("Item event inventory does not account for its source denominator.");
         Console.WriteLine(JsonSerializer.Serialize(new
         {
-            schema = "opennv-item-event-audit/v1", itemDenominator = items.Length, noScript,
-            scriptedItems = scripts.Values.Sum(value => value.Items), attachmentFailures, distinctScripts = scripts.Count,
-            parsedScripts = parsed, sourceAbsent, sourceFailed, failures,
+            schema = "opennv-item-event-audit/v1",
+            itemDenominator = items.Length,
+            noScript,
+            scriptedItems = scripts.Values.Sum(value => value.Items),
+            attachmentFailures,
+            distinctScripts = scripts.Count,
+            parsedScripts = parsed,
+            sourceAbsent,
+            sourceFailed,
+            failures,
             events = eventCounts.OrderByDescending(pair => pair.Value.Items).Select(pair =>
                 new { name = pair.Key, scripts = pair.Value.Scripts, items = pair.Value.Items }),
-            onAdd = new { scriptsWithLocals = addScriptsWithLocals, itemsWithLocals = addItemsWithLocals,
+            onAdd = new
+            {
+                scriptsWithLocals = addScriptsWithLocals,
+                itemsWithLocals = addItemsWithLocals,
                 localInspectionFailures,
                 filters = addFilters.OrderByDescending(pair => pair.Value.Items).Select(pair =>
                     new { filter = pair.Key, scripts = pair.Value.Scripts, items = pair.Value.Items }),
                 commands = addCommands.OrderByDescending(pair => pair.Value.Items).Select(pair =>
-                    new { name = pair.Key, scripts = pair.Value.Scripts, items = pair.Value.Items }) },
+                    new { name = pair.Key, scripts = pair.Value.Scripts, items = pair.Value.Items })
+            },
             boundary = "Winning item definitions and attached source event declarations only. Compiled-only bodies, actual event delivery, inventory instances, effects, persistence and retail behavior are unverified."
         }));
         return failures.Count == 0 && sourceAbsent == 0 ? 0 : 1;

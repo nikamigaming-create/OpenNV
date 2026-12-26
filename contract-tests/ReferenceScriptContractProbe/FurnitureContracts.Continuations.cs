@@ -96,7 +96,7 @@ internal static partial class FurnitureContracts
             RejectSave(saved.Select(snapshot => snapshot.Reference == actor ? snapshot with { PackageAssignment = retained } : snapshot).ToArray());
             RejectSave(ChangedFailure(failure with { PollRemaining = double.NaN }));
             RejectSave(saved.Select(snapshot => snapshot.Reference == other ? snapshot with
-                { SelectionFailure = failure, Animation = owner.Animation.Capture() } : snapshot).ToArray());
+            { SelectionFailure = failure, Animation = owner.Animation.Capture() } : snapshot).ToArray());
             owner.SelectionFailure = null;
             package = records.GetEffective(Key(0x711));
             var assignment = new FalloutActorPackageAssignment(package.FormKey, FalloutActorFurnitureContinuation.RecordHash(package), false);
@@ -128,8 +128,10 @@ internal static partial class FurnitureContracts
                 FalloutActorFurnitureContinuation.RecordHash(editorPackage), false);
             var approach = dialogue with
             {
-                Assignment = editorAssignment, LastPackage = editorPackage.FormKey,
-                LastPackageSha256 = editorAssignment.Sha256, WaitReached = false,
+                Assignment = editorAssignment,
+                LastPackage = editorPackage.FormKey,
+                LastPackageSha256 = editorAssignment.Sha256,
+                WaitReached = false,
                 IdleState = idles with { Package = editorPackage.FormKey, Sha256 = editorAssignment.Sha256 }
             };
             owner.PackageAssignment = editorAssignment;

@@ -129,7 +129,7 @@ internal static class TutorialActorQueryContracts
             Require(state.Variable(fixture.Quest, 1) == 1 && state.Variable(fixture.Quest, 2) == 0 &&
                 stopped.Error == legacy && stopped.PendingCommand is null && stopped.Executions == 0 &&
                 stopped.Continuations is { Count: 1 } receipts && receipts[0] is
-                    { Statement: 0, Disposition: "tail-stopped-prefix-retained", LegacySourceUnverified: true } && receipts[0].Error == legacy,
+                { Statement: 0, Disposition: "tail-stopped-prefix-retained", LegacySourceUnverified: true } && receipts[0].Error == legacy,
                 "Same-error suffix recovery replayed its mutation prefix or lost the persisted refusal receipt.");
         }
     }

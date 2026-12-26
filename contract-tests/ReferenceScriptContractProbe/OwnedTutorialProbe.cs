@@ -109,10 +109,16 @@ internal static class OwnedTutorialProbe
         Console.WriteLine(JsonSerializer.Serialize(new
         {
             schema = "opennv-owned-tutorial-query-audit/v1",
-            quest = owner.FormKey, script = script.FormKey,
+            quest = owner.FormKey,
+            script = script.FormKey,
             sourceSha256 = Convert.ToHexString(SHA256.HashData(source.Span)),
-            fullHealthyGameMode = true, statisticNames = statistics.Count, compiledStatisticIndices = new[] { 1, 10 },
-            sourceStageMessages = emitted.Count, hudQueue = true, coldStages = true, initialReadRecoveryAdmitted = true,
+            fullHealthyGameMode = true,
+            statisticNames = statistics.Count,
+            compiledStatisticIndices = new[] { 1, 10 },
+            sourceStageMessages = emitted.Count,
+            hudQueue = true,
+            coldStages = true,
+            initialReadRecoveryAdmitted = true,
             boundary = "source-script-and-shared-state-component;ordinary-input-tutorial-triggers-final-pixels-and-retail-parity-unverified"
         }));
     }

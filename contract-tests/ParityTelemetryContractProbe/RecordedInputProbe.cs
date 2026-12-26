@@ -95,8 +95,12 @@ internal static class RecordedInputProbe
     {
         var left = new ParityTelemetryFrame(ParityEngine.Retail, 1, 0, 0, 1, "matched",
             [ParityTelemetryField.Float64(ParityCategory.Camera, 1, 1), ParityTelemetryField.UInt64(ParityCategory.Quest, 2, 70)]);
-        var right = left with { Engine = ParityEngine.OpenNv, Fields =
-            [ParityTelemetryField.Float64(ParityCategory.Camera, 1, 1.001), ParityTelemetryField.UInt64(ParityCategory.Quest, 2, 70)] };
+        var right = left with
+        {
+            Engine = ParityEngine.OpenNv,
+            Fields =
+            [ParityTelemetryField.Float64(ParityCategory.Camera, 1, 1.001), ParityTelemetryField.UInt64(ParityCategory.Quest, 2, 70)]
+        };
         var comparison = ParityFrameComparator.Compare(left, right);
         var policy = new ParityTolerancePolicy([new(ParityCategory.Camera, 1, .002)]);
         var assessed = policy.Assess(comparison);

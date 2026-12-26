@@ -75,11 +75,21 @@ internal static partial class InventoryCommandContracts
 
             container.Add(records, Key(4), 1, 1, true);
             container.Add(records, Key(6), 2, 1, true);
-            var noteRollback = JsonSerializer.Serialize(new { Source = container.Capture(), Player = player.Capture(),
-                Notes = world.PlayerNotes.Capture(), Notices = player.Notifications.Capture() });
+            var noteRollback = JsonSerializer.Serialize(new
+            {
+                Source = container.Capture(),
+                Player = player.Capture(),
+                Notes = world.PlayerNotes.Capture(),
+                Notices = player.Notifications.Capture()
+            });
             Reject(() => owner.Transfer(container, player, Key(0x900), Key(0x14), [new(Key(6), 1), new(Key(4), 1)]));
-            Require(noteRollback == JsonSerializer.Serialize(new { Source = container.Capture(), Player = player.Capture(),
-                Notes = world.PlayerNotes.Capture(), Notices = player.Notifications.Capture() }),
+            Require(noteRollback == JsonSerializer.Serialize(new
+            {
+                Source = container.Capture(),
+                Player = player.Capture(),
+                Notes = world.PlayerNotes.Capture(),
+                Notices = player.Notifications.Capture()
+            }),
                 "Failed Take All leaked a note, notification or source mutation.");
             container.Add(records, Key(2), 1, 1, true);
             owner.Transfer(container, player, Key(0x900), Key(0x14), [new(Key(6), 1), new(Key(2), 1)]);

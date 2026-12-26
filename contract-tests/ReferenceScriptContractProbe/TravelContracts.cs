@@ -194,7 +194,7 @@ internal static class TravelContracts
             approachDoor.Validate(records, world, npcActor, pendingDoor);
             Reject(() => approachDoor.Validate(records, world, npcActor, pendingDoor with { Cell = Key(0x801) }));
             Require(FalloutPackageTravelGoal.Read(records, world, npcActor, records.GetEffective(Key(0x419))).Start(records, world, npcActor) is
-                { PortalDoor: null, Complete: false } atDoor && atDoor.Cell == targetDoor.Cell,
+            { PortalDoor: null, Complete: false } atDoor && atDoor.Cell == targetDoor.Cell,
                 "Travel right up to a door went through it.");
             Console.WriteLine("OPENNV_TRAVEL_DOOR_RADIUS_PASS sameCell=true portal=false exactContact=true");
             var movingGoal = FalloutPackageTravelGoal.Read(records, world, npcActor, records.GetEffective(Key(0x414)));
@@ -757,9 +757,12 @@ internal static class TravelContracts
         world.UnlockReference(door);
         var progress = source.Start(records, world, actor) with
         {
-            RouteCell = Key(0x800), PortalDoor = door,
+            RouteCell = Key(0x800),
+            PortalDoor = door,
             NavigationSha256 = world.TravelNavigation(Key(0x800)).SourceSha256,
-            RouteTarget = [4, 5, 6], RouteWaypoints = [[4, 5, 6]], RouteCursor = 0
+            RouteTarget = [4, 5, 6],
+            RouteWaypoints = [[4, 5, 6]],
+            RouteCursor = 0
         };
         Require(progress.Cell == Key(0x801) && world.TravelPortal(actor, progress.Cell) == door,
             "Editor location did not retain its authored region and directed portal.");

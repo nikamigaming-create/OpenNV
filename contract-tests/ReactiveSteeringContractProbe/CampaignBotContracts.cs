@@ -32,8 +32,13 @@ internal static class CampaignBotContracts
                 SourceNames: ["Remedy recipe", "Healing Powder"]),
             new("close", "Close", "close", "recipe-back", "close", owner, true)
         ];
-        var menu = State(2) with { Paused = true, ModalInput = true, Goals = [],
-            Choices = ReactiveCampaignBot.SourceMenuChoices(controls).ToArray() };
+        var menu = State(2) with
+        {
+            Paused = true,
+            ModalInput = true,
+            Goals = [],
+            Choices = ReactiveCampaignBot.SourceMenuChoices(controls).ToArray()
+        };
         ReactiveCampaignBot Begin(string? objective)
         {
             var bot = new ReactiveCampaignBot();
@@ -47,8 +52,11 @@ internal static class CampaignBotContracts
         Require(named.Tick(menu, Idle, .2f).Path == "wanted-row",
             "A source-named recipe was displaced by the first/default craftable recipe or its decorated label.");
         var selected = Begin("Make Healing Powder.");
-        Require(selected.Tick(menu with { Choices = [.. menu.Choices.Where(choice => choice.Kind != "recipe-accept"),
-            new("source:remedy", "wanted-accept", "Craft", "recipe-accept", owner, SourceNames: ["Remedy recipe", "Healing Powder"])] }, Idle, .2f).Path == "wanted-accept",
+        Require(selected.Tick(menu with
+        {
+            Choices = [.. menu.Choices.Where(choice => choice.Kind != "recipe-accept"),
+            new("source:remedy", "wanted-accept", "Craft", "recipe-accept", owner, SourceNames: ["Remedy recipe", "Healing Powder"])]
+        }, Idle, .2f).Path == "wanted-accept",
             "Two controls for one matching source recipe became ambiguous or ignored the selected accept action.");
         var localized = Begin("Fabriquez la poudre de guérison.");
         Require(localized.Tick(menu with { Choices = [menu.Choices[2] with { SourceNames = ["Poudre de guérison"] }, menu.Choices[3]] }, Idle, .2f).Path == "wanted-row",
@@ -61,8 +69,11 @@ internal static class CampaignBotContracts
                 "An unnamed or partial-word recipe intention silently crafted the default recipe.");
         }
         var ambiguous = Begin("Make Healing Powder.");
-        Require(ambiguous.Tick(menu with { Choices = [.. menu.Choices,
-            new("source:another-remedy", "another-row", "Different recipe", "recipe-row", owner, SourceNames: ["Healing Powder"])] }, Idle, .2f).Kind ==
+        Require(ambiguous.Tick(menu with
+        {
+            Choices = [.. menu.Choices,
+            new("source:another-remedy", "another-row", "Different recipe", "recipe-row", owner, SourceNames: ["Healing Powder"])]
+        }, Idle, .2f).Kind ==
             BotCampaignCommandKind.None && ambiguous.FailureKind == "bot-policy", "Two recipes naming the same output were guessed instead of refused.");
         var multiple = Begin("Make Healing Powder and Grilled Meat.");
         Require(multiple.Tick(menu, Idle, .2f).Kind == BotCampaignCommandKind.None && multiple.FailureKind == "bot-policy",
@@ -79,8 +90,13 @@ internal static class CampaignBotContracts
             new("accept", "Localized action", "accept", "recipe-accept", "source:selected", owner),
             new("close", "Localized close", "close", "recipe-back", "close", owner, true)
         ];
-        var recipe = State() with { Paused = true, ModalInput = true, Goals = [],
-            Choices = ReactiveCampaignBot.SourceMenuChoices(controls).ToArray() };
+        var recipe = State() with
+        {
+            Paused = true,
+            ModalInput = true,
+            Goals = [],
+            Choices = ReactiveCampaignBot.SourceMenuChoices(controls).ToArray()
+        };
         Require(recipe.Choices.Count == 3 && recipe.Choices.All(choice => choice.Menu == owner),
             "Recipe observation lost source identities or admitted underlying dialogue.");
         BotCampaignObservation Quantity(long sample, int amount) => recipe with
@@ -108,8 +124,13 @@ internal static class CampaignBotContracts
             "Quantity decrease repeated without observing a changed amount.");
         Require(bot.Tick(Quantity(5, 2), Idle, .2f).Path == "quantity" &&
             bot.Tick(Quantity(6, 1), Idle, .2f).Path == "quantity", "Quantity did not reach the offered one-item confirmation.");
-        var refreshed = recipe with { Sample = 7, Progress = 2, Choices = [.. recipe.Choices,
-            new("source:new", "new-row", "Newly available", "recipe-row", owner)] };
+        var refreshed = recipe with
+        {
+            Sample = 7,
+            Progress = 2,
+            Choices = [.. recipe.Choices,
+            new("source:new", "new-row", "Newly available", "recipe-row", owner)]
+        };
         Require(bot.Tick(refreshed, Idle, .2f).Path == "close", "Inventory/quest changes caused another craft in the same menu.");
         Require(bot.Tick(State(8, 2), Idle, .2f).Reference == "door-a", "Closing recipe input did not resume ordinary source goals.");
 
@@ -117,8 +138,12 @@ internal static class CampaignBotContracts
         single.Start();
         single.Tick(recipe, Idle, .2f);
         Require(single.Tick(Quantity(2, 1), Idle, .2f).Path == "quantity", "Default one-item quantity was decreased or cancelled.");
-        var message = recipe with { Sample = 3, Choices = ReactiveCampaignBot.SourceMenuChoices([.. controls,
-            new("message", "Source result", "message", "message", "0", "source-message")]).ToArray() };
+        var message = recipe with
+        {
+            Sample = 3,
+            Choices = ReactiveCampaignBot.SourceMenuChoices([.. controls,
+            new("message", "Source result", "message", "message", "0", "source-message")]).ToArray()
+        };
         Require(single.Tick(message, Idle, .2f).Path == "message" &&
             single.Tick(recipe with { Sample = 4, Progress = 2 }, Idle, .2f).Path == "close",
             "A source result message displaced recipe ownership or caused a repeated craft.");
@@ -227,9 +252,14 @@ internal static class CampaignBotContracts
         var busy = new BotCampaignSkill(true, "approaching", null, null);
         Require(bot.Tick(next with { Sample = 4 }, busy, .2f).Kind == BotCampaignCommandKind.None,
             "Campaign replaced an active receipt-verified combat/navigation skill.");
-        var movingScene = next with { Sample = 5, Scene = "cell-c", Goals =
+        var movingScene = next with
+        {
+            Sample = 5,
+            Scene = "cell-c",
+            Goals =
         [new("other", "quest", 10, "other", "other", "interact", 100),
-         new("quest:10:0:cell-c", "quest", 10, "target", "target", "interact", 101)] };
+         new("quest:10:0:cell-c", "quest", 10, "target", "target", "interact", 101)]
+        };
         Require(bot.Tick(movingScene, busy, .2f).Kind == BotCampaignCommandKind.None,
             "A scene identity change or equal-priority candidate displaced the still-available active target.");
         var objectiveAdvanced = State(6, 2) with
@@ -263,14 +293,22 @@ internal static class CampaignBotContracts
 
         var alternatives = new ReactiveCampaignBot();
         alternatives.Start();
-        var sites = State() with { Goals = [new("first", "quest", 10, "site-a", "site-a", "interact", 100),
-            new("second", "quest", 10, "site-b", "site-b", "travel", 100)] };
+        var sites = State() with
+        {
+            Goals = [new("first", "quest", 10, "site-a", "site-a", "interact", 100),
+            new("second", "quest", 10, "site-b", "site-b", "travel", 100)]
+        };
         Require(alternatives.Tick(sites, Idle, .2f).Reference == "site-a", "Multi-target fixture did not choose its first source site.");
         var noResponse = new BotCampaignSkill(false, "blocked", "Activation had no observed gameplay response.", "bot-policy");
         Require(alternatives.Tick(sites with { Sample = 2 }, noResponse, .2f).Reference == "site-b" && alternatives.Active,
             "A no-response source site prevented exploring the remaining objective target.");
-        var crossedCell = sites with { Sample = 3, Scene = "another-cell", Goals =
-            [sites.Goals[0] with { Identity = "first-in-another-cell" }, sites.Goals[1]] };
+        var crossedCell = sites with
+        {
+            Sample = 3,
+            Scene = "another-cell",
+            Goals =
+            [sites.Goals[0] with { Identity = "first-in-another-cell" }, sites.Goals[1]]
+        };
         Require(alternatives.Tick(crossedCell, new(true, "approaching", null, null), .2f).Kind == BotCampaignCommandKind.None &&
             alternatives.Phase == "executing-skill", "Crossing a cell retried a failed target and interrupted its alternative.");
         Require(alternatives.Tick(crossedCell with { Sample = 4 }, noResponse, .2f).Kind == BotCampaignCommandKind.Pause && !alternatives.Active,
@@ -281,26 +319,43 @@ internal static class CampaignBotContracts
     {
         var conversation = new ReactiveCampaignBot();
         conversation.Start();
-        var firstTopics = State() with { ModalInput = true, Goals = [], Choices =
+        var firstTopics = State() with
+        {
+            ModalInput = true,
+            Goals = [],
+            Choices =
             [new("a", "a-path", "First topic", "dialogue", "greeting"),
              new("b", "b-path", "Second topic", "dialogue", "greeting"),
-             new("bye", "bye-path", "Goodbye", "dialogue", "greeting", true)] };
+             new("bye", "bye-path", "Goodbye", "dialogue", "greeting", true)]
+        };
         Require(conversation.Tick(firstTopics, Idle, .2f).Path == "a-path", "Conversation did not choose its first offered topic.");
-        var afterResponse = firstTopics with { Sample = 2, Choices =
+        var afterResponse = firstTopics with
+        {
+            Sample = 2,
+            Choices =
             [new("a", "a-path", "First topic", "dialogue", "response-a"),
              new("b", "b-path", "Second topic", "dialogue", "response-a"),
-             new("bye", "bye-path", "Goodbye", "dialogue", "response-a", true)] };
+             new("bye", "bye-path", "Goodbye", "dialogue", "response-a", true)]
+        };
         Require(conversation.Tick(afterResponse, Idle, .2f).Path == "b-path", "A changed response identity replayed a topic in the same conversation.");
-        var afterSecond = afterResponse with { Sample = 3, Choices =
+        var afterSecond = afterResponse with
+        {
+            Sample = 3,
+            Choices =
             [new("a", "a-path", "First topic", "dialogue", "response-b"),
              new("b", "b-path", "Second topic", "dialogue", "response-b"),
-             new("bye", "bye-path", "Goodbye", "dialogue", "response-b", true)] };
+             new("bye", "bye-path", "Goodbye", "dialogue", "response-b", true)]
+        };
         Require(conversation.Tick(afterSecond, Idle, .2f).Path == "bye-path", "Exhausted conversation topics did not reach the offered goodbye.");
         var newResponse = new ReactiveCampaignBot();
         newResponse.Start();
         Require(newResponse.Tick(firstTopics, Idle, .2f).Path == "a-path", "Dialogue response fixture did not start.");
-        var revisedTopic = firstTopics with { Sample = 2, Choices =
-            [new("a:new-info", "new-path", "Changed source response", "dialogue", "response-a")] };
+        var revisedTopic = firstTopics with
+        {
+            Sample = 2,
+            Choices =
+            [new("a:new-info", "new-path", "Changed source response", "dialogue", "response-a")]
+        };
         Require(newResponse.Tick(revisedTopic, Idle, .2f).Path == "new-path",
             "A genuinely different offered response for the same topic was suppressed.");
         BotCampaignControl[] layered = [new("under", "Topic", "topic", "dialogue", "topic", "dialogue"),
@@ -316,16 +371,23 @@ internal static class CampaignBotContracts
         Require(barter.Tick(afterResponse with { Sample = 3 }, Idle, .2f).Path == "b-path", "Returning from barter lost dialogue choice history.");
         var tutorial = new ReactiveCampaignBot();
         tutorial.Start();
-        var tutorialMenu = State() with { Paused = true, ModalInput = true, Goals = [],
+        var tutorialMenu = State() with
+        {
+            Paused = true,
+            ModalInput = true,
+            Goals = [],
             Choices = [new("end", "end-path", "[END TUTORIAL] I have learned enough.", "dialogue", "lesson"),
-                new("continue", "continue-path", "Okay, I'm in.", "dialogue", "lesson")] };
+                new("continue", "continue-path", "Okay, I'm in.", "dialogue", "lesson")]
+        };
         Require(tutorial.Tick(tutorialMenu, Idle, .2f).Path == "continue-path",
             "The input driver abandoned an offered tutorial while a continuation choice was available.");
         var bot = new ReactiveCampaignBot();
         bot.Start();
         var offered = State() with
         {
-            Paused = true, ModalInput = true, Goals = [],
+            Paused = true,
+            ModalInput = true,
+            Goals = [],
             Choices = [new("back", "back-path", "BACK", "terminal-back", "page", true),
                 new("entry", "entry-path", "Source entry", "terminal", "page")]
         };
@@ -334,7 +396,8 @@ internal static class CampaignBotContracts
             "Unchanged source menu replayed a consumed choice.");
         var result = offered with
         {
-            Sample = 3, Choices = [new("back", "back-path", "BACK", "terminal-back", "result", true)]
+            Sample = 3,
+            Choices = [new("back", "back-path", "BACK", "terminal-back", "result", true)]
         };
         Require(bot.Tick(result, Idle, .2f).Path == "back-path", "Observed source result did not navigate its actual offered Back action.");
         var closed = State(4);
@@ -383,8 +446,12 @@ internal static class CampaignBotContracts
         procedureRace.Start();
         procedureRace.Tick(State(), Idle, .2f);
         procedureRace.Tick(ready, Idle, .2f);
-        var procedure = ready with { Sample = 3, CanSave = false,
-            Save = new(1, "failed", null, "actor-procedure-initialization") };
+        var procedure = ready with
+        {
+            Sample = 3,
+            CanSave = false,
+            Save = new(1, "failed", null, "actor-procedure-initialization")
+        };
         Require(procedureRace.Tick(procedure, Idle, .2f).Kind == BotCampaignCommandKind.None && procedureRace.Active &&
             procedureRace.Tick(procedure with { Sample = 4 }, Idle, .2f).Kind == BotCampaignCommandKind.None &&
             procedureRace.Tick(ready with { Sample = 5, Save = procedure.Save }, Idle, .2f).Kind == BotCampaignCommandKind.Save,
@@ -394,8 +461,14 @@ internal static class CampaignBotContracts
         interrupted.Start();
         interrupted.Tick(State(), Idle, .2f);
         Require(interrupted.Tick(ready, Idle, .2f).Kind == BotCampaignCommandKind.Save, "Menu race did not request a save.");
-        var message = ready with { Sample = 3, CanSave = false, Paused = true, ModalInput = true,
-            Choices = [new("ok", "message-path", "OK", "message", "message-form")] };
+        var message = ready with
+        {
+            Sample = 3,
+            CanSave = false,
+            Paused = true,
+            ModalInput = true,
+            Choices = [new("ok", "message-path", "OK", "message", "message-form")]
+        };
         Require(interrupted.Tick(message, Idle, .2f).Path == "message-path" && interrupted.Active,
             "A message that consumed the save pulse was starved while waiting for a nonexistent receipt.");
         Require(interrupted.Tick(ready with { Sample = 4 }, Idle, .2f).Kind == BotCampaignCommandKind.Save,
@@ -420,7 +493,10 @@ internal static class CampaignBotContracts
             var active = new BotCampaignSkill(true, "awaiting-interaction", null, null);
             var offered = State(2) with
             {
-                Paused = true, ModalInput = true, CanSave = true, Goals = [],
+                Paused = true,
+                ModalInput = true,
+                CanSave = true,
+                Goals = [],
                 Choices = [new("0", "offered-path", "Localized source caption", kind, "source-form")]
             };
             Require(bot.Tick(offered, active, .2f).Path == "offered-path" && bot.Active,
@@ -429,7 +505,8 @@ internal static class CampaignBotContracts
                 bot.Phase == "awaiting-menu-result", "An unchanged menu replayed its consumed choice during a skill.");
             var next = offered with
             {
-                Sample = 4, Choices = [new(kind == "dialogue" ? "another-topic-and-info" : "0",
+                Sample = 4,
+                Choices = [new(kind == "dialogue" ? "another-topic-and-info" : "0",
                     "next-path", "Another source caption", kind, "next-source-form")]
             };
             Require(bot.Tick(next, active, .2f).Path == "next-path",
@@ -482,7 +559,8 @@ internal static class CampaignBotContracts
         bot.Start();
         var title = State() with
         {
-            Binding = null, Goals = [],
+            Binding = null,
+            Goals = [],
             Choices = [new("sNew", "new-path", "New", "startup", "opening-menu")]
         };
         Require(bot.Tick(title, Idle, .2f).Path == "new-path", "Brand-new entry did not use its actual observed New control.");

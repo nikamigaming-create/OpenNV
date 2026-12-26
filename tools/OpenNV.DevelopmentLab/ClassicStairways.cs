@@ -16,7 +16,8 @@ internal static class ClassicStairways
             try
             {
                 level = catalog.Load(path);
-            } catch (Exception error) when (error is InvalidDataException or FileNotFoundException or NotSupportedException)
+            }
+            catch (Exception error) when (error is InvalidDataException or FileNotFoundException or NotSupportedException)
             {
                 Console.WriteLine($"unread {path}: {error.Message}");
                 continue;

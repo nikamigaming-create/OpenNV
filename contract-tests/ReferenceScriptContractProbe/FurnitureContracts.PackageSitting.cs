@@ -17,9 +17,12 @@ internal static partial class FurnitureContracts
                 "Sandbox selection/readiness phases were inferred from their activity or movement.");
             var expected = activity switch
             {
-                FalloutSandboxActivity.Furniture => 48, FalloutSandboxActivity.Sleep => 8,
-                FalloutSandboxActivity.Eat => 10, FalloutSandboxActivity.Wander => 7,
-                FalloutSandboxActivity.IdleMarker => 46, FalloutSandboxActivity.Dialogue => 4,
+                FalloutSandboxActivity.Furniture => 48,
+                FalloutSandboxActivity.Sleep => 8,
+                FalloutSandboxActivity.Eat => 10,
+                FalloutSandboxActivity.Wander => 7,
+                FalloutSandboxActivity.IdleMarker => 46,
+                FalloutSandboxActivity.Dialogue => 4,
                 _ => throw new InvalidDataException("Unexpected source activity.")
             };
             Require(FalloutSandboxProcedure.Read(3, activity) == expected, "Sandbox activity phase lost its public procedure.");

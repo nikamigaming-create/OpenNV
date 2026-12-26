@@ -52,9 +52,16 @@ internal static class SequentialInputRunner
         }
         catch (Exception failure)
         {
-            Console.Error.WriteLine(JsonSerializer.Serialize(new { schema = "opennv-sequential-input-failure/v1",
-                operation = args[0], errorType = failure.GetType().FullName, error = failure.ToString(),
-                retry = "refused; entered delivery prefixes may exist", gameplayParity = "unverified", framesRecorded = false }, Program.Json));
+            Console.Error.WriteLine(JsonSerializer.Serialize(new
+            {
+                schema = "opennv-sequential-input-failure/v1",
+                operation = args[0],
+                errorType = failure.GetType().FullName,
+                error = failure.ToString(),
+                retry = "refused; entered delivery prefixes may exist",
+                gameplayParity = "unverified",
+                framesRecorded = false
+            }, Program.Json));
             result = 1;
         }
         finally { Console.CancelKeyPress -= handler; }
@@ -71,8 +78,13 @@ internal static class SequentialInputRunner
     private static object HarnessIdentity()
     {
         var path = typeof(SequentialInputRunner).Assembly.Location;
-        return new { path, sha256 = HashFile(path), targetFramework = AppContext.TargetFrameworkName,
-            runtime = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription };
+        return new
+        {
+            path,
+            sha256 = HashFile(path),
+            targetFramework = AppContext.TargetFrameworkName,
+            runtime = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription
+        };
     }
 
     private static async Task<object> SendOrdinaryAsync(OrdinaryInputDeliveryConfiguration configuration, CancellationToken cancellation)
@@ -87,9 +99,18 @@ internal static class SequentialInputRunner
             var command = configuration.Engine == "retail" ? RetailCommand(configuration.Input) :
                 JsonSerializer.Serialize(configuration.Input, Program.Json);
             var receipt = await client.SendAsync(command, cancellation, configuration.ExpectedRecipientExit).ConfigureAwait(false);
-            return new { schema = "opennv-ordinary-input-delivery/v1", engine = configuration.Engine,
-                process = configuration.ProcessId, input = configuration.Input, receipt, harness = HarnessIdentity(),
-                ordinaryInput = true, gameplayEffect = "unverified", framesRecorded = false };
+            return new
+            {
+                schema = "opennv-ordinary-input-delivery/v1",
+                engine = configuration.Engine,
+                process = configuration.ProcessId,
+                input = configuration.Input,
+                receipt,
+                harness = HarnessIdentity(),
+                ordinaryInput = true,
+                gameplayEffect = "unverified",
+                framesRecorded = false
+            };
         }
         catch
         {
@@ -134,11 +155,23 @@ internal static class SequentialInputRunner
         long SegmentClock() => Microseconds() - started;
         using var journal = new RecordedInputDeliveryJournal(configuration.ReceiptJournalPath, new
         {
-            engine = "retail", configuration.RetailProcessId, executableHash, checkpointHash, exportedBinding, harness = HarnessIdentity(),
-            alignment = configuration.Alignment, timing = header.Timing,
-            nativeTimestamp = nativeTiming, retailCheckpointLoad = "unverified", gameplayStateAlignment = "unverified",
-            clockOriginTicks = clockOrigin, frequency = Stopwatch.Frequency, segmentOffsetMicroseconds = started,
-            actualExecutablePath = actualExecutable, initialAdapterState = retail.ReadState(), inputAdapter = "separate native device command bridge",
+            engine = "retail",
+            configuration.RetailProcessId,
+            executableHash,
+            checkpointHash,
+            exportedBinding,
+            harness = HarnessIdentity(),
+            alignment = configuration.Alignment,
+            timing = header.Timing,
+            nativeTimestamp = nativeTiming,
+            retailCheckpointLoad = "unverified",
+            gameplayStateAlignment = "unverified",
+            clockOriginTicks = clockOrigin,
+            frequency = Stopwatch.Frequency,
+            segmentOffsetMicroseconds = started,
+            actualExecutablePath = actualExecutable,
+            initialAdapterState = retail.ReadState(),
+            inputAdapter = "separate native device command bridge",
             limits = new { configuration.MaximumDispatchLatenessMicroseconds, configuration.MaximumDeliveryWindowMicroseconds }
         });
         using var writer = new RecordedInputWriter(configuration.InputTapePath, header);
@@ -151,9 +184,16 @@ internal static class SequentialInputRunner
             var file = configuration.ActionsPath == "-" ? Console.In :
                 new StreamReader(new FileStream(configuration.ActionsPath, FileMode.Open, FileAccess.Read, FileShare.Read), new UTF8Encoding(false, true));
             if (configuration.ActionsPath == "-")
-                Console.WriteLine(JsonSerializer.Serialize(new { schema = "opennv-live-input-recording-ready/v1", ready = true,
-                    alignment = configuration.Alignment, header, input = "ordinary key/look JSON lines on stdin; EOF explicitly completes",
-                    gameplayParity = "unverified", framesRecorded = false }, Program.Json));
+                Console.WriteLine(JsonSerializer.Serialize(new
+                {
+                    schema = "opennv-live-input-recording-ready/v1",
+                    ready = true,
+                    alignment = configuration.Alignment,
+                    header,
+                    input = "ordinary key/look JSON lines on stdin; EOF explicitly completes",
+                    gameplayParity = "unverified",
+                    framesRecorded = false
+                }, Program.Json));
             long previous = 0;
             try
             {
@@ -190,8 +230,14 @@ internal static class SequentialInputRunner
             if (HashFile(actualExecutable) != executableHash ||
                 configuration.RetailCheckpointPath is { } original && HashFile(original) != checkpointHash)
                 throw new InvalidDataException("An original executable/checkpoint changed during the private input segment.");
-            journal.Finish(SegmentClock(), null, new { acknowledgedInputs = completed, maximumReceiptWindowMicroseconds = maximumWindow,
-                maximumAdapterCommitWindowMicroseconds = maximumCommitWindow, actualDeliveryTimestamp = nativeTiming, adapterHeldKeys = held.Count });
+            journal.Finish(SegmentClock(), null, new
+            {
+                acknowledgedInputs = completed,
+                maximumReceiptWindowMicroseconds = maximumWindow,
+                maximumAdapterCommitWindowMicroseconds = maximumCommitWindow,
+                actualDeliveryTimestamp = nativeTiming,
+                adapterHeldKeys = held.Count
+            });
             writer.Finish(SegmentClock());
         }
         catch (Exception failure)
@@ -212,11 +258,23 @@ internal static class SequentialInputRunner
             catch (Exception footer) { retained = new AggregateException(retained, footer); }
             throw new InvalidOperationException("The input segment retains its actual acknowledged prefix and refuses replay as complete.", retained);
         }
-        return new { schema = "opennv-retail-input-record-run/v1", complete = true, inputs = completed,
-            configuration.Alignment, inputTape = configuration.InputTapePath, inputTapeSha256 = HashFile(configuration.InputTapePath),
-            receiptJournal = configuration.ReceiptJournalPath, receiptJournalSha256 = HashFile(configuration.ReceiptJournalPath),
-            header, maximumReceiptWindowMicroseconds = maximumWindow, framesRecorded = false,
-            maximumAdapterCommitWindowMicroseconds = maximumCommitWindow, nativeDeliveryTime = nativeTiming, gameplayParity = "unverified" };
+        return new
+        {
+            schema = "opennv-retail-input-record-run/v1",
+            complete = true,
+            inputs = completed,
+            configuration.Alignment,
+            inputTape = configuration.InputTapePath,
+            inputTapeSha256 = HashFile(configuration.InputTapePath),
+            receiptJournal = configuration.ReceiptJournalPath,
+            receiptJournalSha256 = HashFile(configuration.ReceiptJournalPath),
+            header,
+            maximumReceiptWindowMicroseconds = maximumWindow,
+            framesRecorded = false,
+            maximumAdapterCommitWindowMicroseconds = maximumCommitWindow,
+            nativeDeliveryTime = nativeTiming,
+            gameplayParity = "unverified"
+        };
 
         async Task Deliver(JsonElement input, string command, long requested)
         {
@@ -248,12 +306,27 @@ internal static class SequentialInputRunner
                     else held.Remove(identity);
                 }
             }
-            journal.Append("adapter-returned", observed, new { ordinal = receipt.Delivered ? completed : completed + 1,
-                input, receipt.Request, sentMicroseconds = sent, observedMicroseconds = observed,
-                deliveryIntervalMicroseconds = observed - sent, receipt.Delivered, receipt.Message,
-                recordedMicroseconds = recorded, adapterCommit = receipt.AdapterCommit, timestampUncertaintyMicroseconds = evidenceWindow,
-                receipt.LoopNotification, receipt.SentMonotonicTicks, receipt.ObservedMonotonicTicks, receipt.Frequency,
-                stateBefore = before, adapterState = receipt.State, consumerDelivery = "unverified" });
+            journal.Append("adapter-returned", observed, new
+            {
+                ordinal = receipt.Delivered ? completed : completed + 1,
+                input,
+                receipt.Request,
+                sentMicroseconds = sent,
+                observedMicroseconds = observed,
+                deliveryIntervalMicroseconds = observed - sent,
+                receipt.Delivered,
+                receipt.Message,
+                recordedMicroseconds = recorded,
+                adapterCommit = receipt.AdapterCommit,
+                timestampUncertaintyMicroseconds = evidenceWindow,
+                receipt.LoopNotification,
+                receipt.SentMonotonicTicks,
+                receipt.ObservedMonotonicTicks,
+                receipt.Frequency,
+                stateBefore = before,
+                adapterState = receipt.State,
+                consumerDelivery = "unverified"
+            });
             if (!receipt.Delivered) throw new InvalidOperationException(receipt.Message);
             if (evidenceWindow > configuration.MaximumDeliveryWindowMicroseconds)
                 throw new TimeoutException("A native input timestamp exceeds the declared uncertainty interval; its prefix is retained and the segment refuses completion.");
@@ -277,10 +350,16 @@ internal static class SequentialInputRunner
             configuration.OpenNvProcessId, configuration.ReceiptTimeoutMilliseconds, Microseconds);
         using var journal = new RecordedInputDeliveryJournal(configuration.TransportJournalPath, new
         {
-            engine = "opennv", configuration.OpenNvProcessId, tape = tape.Header, tapeDigest = tape.Footer.Sha256, harness = HarnessIdentity(),
+            engine = "opennv",
+            configuration.OpenNvProcessId,
+            tape = tape.Header,
+            tapeDigest = tape.Footer.Sha256,
+            harness = HarnessIdentity(),
             alignment = diagnostic ? "unjoined-diagnostic" : "checkpoint-bound; retail-state-alignment-unverified",
-            clockOriginTicks = clockOrigin, frequency = Stopwatch.Frequency,
-            retailStateAuthority = false, framesRecorded = false
+            clockOriginTicks = clockOrigin,
+            frequency = Stopwatch.Frequency,
+            retailStateAuthority = false,
+            framesRecorded = false
         });
         JsonElement? exported = null;
         try
@@ -308,9 +387,13 @@ internal static class SequentialInputRunner
             }
             else if (configuration.CheckpointId is not null)
                 throw new InvalidDataException("Diagnostic replay does not imply or silently restore a checkpoint join.");
-            var start = await Send(new { op = diagnostic ? "input.replay.diagnostic.start" : "input.replay.start",
-                path = configuration.InputTapePath, maximumLatenessMicroseconds = configuration.MaximumLatenessMicroseconds,
-                receiptJournal = configuration.DeliveryJournalPath }).ConfigureAwait(false);
+            var start = await Send(new
+            {
+                op = diagnostic ? "input.replay.diagnostic.start" : "input.replay.start",
+                path = configuration.InputTapePath,
+                maximumLatenessMicroseconds = configuration.MaximumLatenessMicroseconds,
+                receiptJournal = configuration.DeliveryJournalPath
+            }).ConfigureAwait(false);
             JsonElement playback;
             while (true)
             {
@@ -329,11 +412,23 @@ internal static class SequentialInputRunner
             // journal footer is checked independently of a prior live snapshot.
             RequireCompleteJournal(configuration.DeliveryJournalPath, tape, configuration.OpenNvProcessId, start.Request);
             journal.Finish(Microseconds(), null, new { playback, exported });
-            return new { schema = "opennv-sequential-input-replay-run/v1", complete = true, playback, exported,
-                diagnostic, configuration.InputTapePath, inputTapeSha256 = HashFile(configuration.InputTapePath),
-                deliveryJournal = configuration.DeliveryJournalPath, deliveryJournalSha256 = HashFile(configuration.DeliveryJournalPath),
-                transportJournal = configuration.TransportJournalPath, transportJournalSha256 = HashFile(configuration.TransportJournalPath),
-                retailStateAuthority = false, gameplayParity = "unverified", framesRecorded = false };
+            return new
+            {
+                schema = "opennv-sequential-input-replay-run/v1",
+                complete = true,
+                playback,
+                exported,
+                diagnostic,
+                configuration.InputTapePath,
+                inputTapeSha256 = HashFile(configuration.InputTapePath),
+                deliveryJournal = configuration.DeliveryJournalPath,
+                deliveryJournalSha256 = HashFile(configuration.DeliveryJournalPath),
+                transportJournal = configuration.TransportJournalPath,
+                transportJournalSha256 = HashFile(configuration.TransportJournalPath),
+                retailStateAuthority = false,
+                gameplayParity = "unverified",
+                framesRecorded = false
+            };
         }
         catch (Exception failure)
         {
@@ -395,31 +490,112 @@ internal static class SequentialInputRunner
     internal static readonly IReadOnlyDictionary<string, int> RetailKeys = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
     {
         ["Escape"] = 1,
-        ["1"] = 2, ["2"] = 3, ["3"] = 4, ["4"] = 5, ["5"] = 6,
-        ["6"] = 7, ["7"] = 8, ["8"] = 9, ["9"] = 10, ["0"] = 11,
-        ["Key1"] = 2, ["Key2"] = 3, ["Key3"] = 4, ["Key4"] = 5, ["Key5"] = 6,
-        ["Key6"] = 7, ["Key7"] = 8, ["Key8"] = 9, ["Key9"] = 10, ["Key0"] = 11,
-        ["Minus"] = 12, ["Equal"] = 13, ["Backspace"] = 14, ["Tab"] = 15,
-        ["Q"] = 16, ["W"] = 17, ["E"] = 18, ["R"] = 19, ["T"] = 20,
-        ["Y"] = 21, ["U"] = 22, ["I"] = 23, ["O"] = 24, ["P"] = 25,
-        ["Bracketleft"] = 26, ["Bracketright"] = 27, ["Enter"] = 28,
-        ["Ctrl"] = 29, ["Control"] = 29,
-        ["A"] = 30, ["S"] = 31, ["D"] = 32, ["F"] = 33, ["G"] = 34,
-        ["H"] = 35, ["J"] = 36, ["K"] = 37, ["L"] = 38,
-        ["Semicolon"] = 39, ["Apostrophe"] = 40, ["Quoteleft"] = 41,
-        ["Shift"] = 42, ["Backslash"] = 43,
-        ["Z"] = 44, ["X"] = 45, ["C"] = 46, ["V"] = 47, ["B"] = 48,
-        ["N"] = 49, ["M"] = 50, ["Comma"] = 51, ["Period"] = 52, ["Slash"] = 53,
-        ["KpMultiply"] = 55, ["Alt"] = 56, ["Space"] = 57, ["Capslock"] = 58,
-        ["F1"] = 59, ["F2"] = 60, ["F3"] = 61, ["F4"] = 62, ["F5"] = 63,
-        ["F6"] = 64, ["F7"] = 65, ["F8"] = 66, ["F9"] = 67, ["F10"] = 68,
-        ["Numlock"] = 69, ["Scrolllock"] = 70, ["Kp7"] = 71, ["Kp8"] = 72,
-        ["Kp9"] = 73, ["KpSubtract"] = 74, ["Kp4"] = 75, ["Kp5"] = 76,
-        ["Kp6"] = 77, ["KpAdd"] = 78, ["Kp1"] = 79, ["Kp2"] = 80,
-        ["Kp3"] = 81, ["Kp0"] = 82, ["KpPeriod"] = 83, ["F11"] = 87, ["F12"] = 88,
-        ["KpEnter"] = 156, ["KpDivide"] = 181, ["Home"] = 199, ["Up"] = 200,
-        ["Pageup"] = 201, ["Left"] = 203, ["Right"] = 205, ["End"] = 207,
-        ["Down"] = 208, ["Pagedown"] = 209, ["Insert"] = 210, ["Delete"] = 211
+        ["1"] = 2,
+        ["2"] = 3,
+        ["3"] = 4,
+        ["4"] = 5,
+        ["5"] = 6,
+        ["6"] = 7,
+        ["7"] = 8,
+        ["8"] = 9,
+        ["9"] = 10,
+        ["0"] = 11,
+        ["Key1"] = 2,
+        ["Key2"] = 3,
+        ["Key3"] = 4,
+        ["Key4"] = 5,
+        ["Key5"] = 6,
+        ["Key6"] = 7,
+        ["Key7"] = 8,
+        ["Key8"] = 9,
+        ["Key9"] = 10,
+        ["Key0"] = 11,
+        ["Minus"] = 12,
+        ["Equal"] = 13,
+        ["Backspace"] = 14,
+        ["Tab"] = 15,
+        ["Q"] = 16,
+        ["W"] = 17,
+        ["E"] = 18,
+        ["R"] = 19,
+        ["T"] = 20,
+        ["Y"] = 21,
+        ["U"] = 22,
+        ["I"] = 23,
+        ["O"] = 24,
+        ["P"] = 25,
+        ["Bracketleft"] = 26,
+        ["Bracketright"] = 27,
+        ["Enter"] = 28,
+        ["Ctrl"] = 29,
+        ["Control"] = 29,
+        ["A"] = 30,
+        ["S"] = 31,
+        ["D"] = 32,
+        ["F"] = 33,
+        ["G"] = 34,
+        ["H"] = 35,
+        ["J"] = 36,
+        ["K"] = 37,
+        ["L"] = 38,
+        ["Semicolon"] = 39,
+        ["Apostrophe"] = 40,
+        ["Quoteleft"] = 41,
+        ["Shift"] = 42,
+        ["Backslash"] = 43,
+        ["Z"] = 44,
+        ["X"] = 45,
+        ["C"] = 46,
+        ["V"] = 47,
+        ["B"] = 48,
+        ["N"] = 49,
+        ["M"] = 50,
+        ["Comma"] = 51,
+        ["Period"] = 52,
+        ["Slash"] = 53,
+        ["KpMultiply"] = 55,
+        ["Alt"] = 56,
+        ["Space"] = 57,
+        ["Capslock"] = 58,
+        ["F1"] = 59,
+        ["F2"] = 60,
+        ["F3"] = 61,
+        ["F4"] = 62,
+        ["F5"] = 63,
+        ["F6"] = 64,
+        ["F7"] = 65,
+        ["F8"] = 66,
+        ["F9"] = 67,
+        ["F10"] = 68,
+        ["Numlock"] = 69,
+        ["Scrolllock"] = 70,
+        ["Kp7"] = 71,
+        ["Kp8"] = 72,
+        ["Kp9"] = 73,
+        ["KpSubtract"] = 74,
+        ["Kp4"] = 75,
+        ["Kp5"] = 76,
+        ["Kp6"] = 77,
+        ["KpAdd"] = 78,
+        ["Kp1"] = 79,
+        ["Kp2"] = 80,
+        ["Kp3"] = 81,
+        ["Kp0"] = 82,
+        ["KpPeriod"] = 83,
+        ["F11"] = 87,
+        ["F12"] = 88,
+        ["KpEnter"] = 156,
+        ["KpDivide"] = 181,
+        ["Home"] = 199,
+        ["Up"] = 200,
+        ["Pageup"] = 201,
+        ["Left"] = 203,
+        ["Right"] = 205,
+        ["End"] = 207,
+        ["Down"] = 208,
+        ["Pagedown"] = 209,
+        ["Insert"] = 210,
+        ["Delete"] = 211
     };
 
     internal static string RetailCommand(JsonElement input)
@@ -435,8 +611,11 @@ internal static class SequentialInputRunner
             case "mouse":
                 var mouseCode = input.GetProperty("button").GetString() switch
                 {
-                    "Left" => 256, "Right" => 257, "Middle" => 258,
-                    "Xbutton1" => 259, "Xbutton2" => 260,
+                    "Left" => 256,
+                    "Right" => 257,
+                    "Middle" => 258,
+                    "Xbutton1" => 259,
+                    "Xbutton2" => 260,
                     _ => throw new NotSupportedException("Unknown physical mouse button."),
                 };
                 return input.GetProperty("pressed").GetBoolean()

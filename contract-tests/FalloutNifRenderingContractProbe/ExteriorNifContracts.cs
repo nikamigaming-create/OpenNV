@@ -139,8 +139,11 @@ internal static class ExteriorNifContracts
             w.Write(false);
         });
         var file = FalloutNifFile.Read(File([("NiPSysData", data)]));
-        if (file.ReadObject(0) is not FalloutNifParticleData { Maximum: 31, Active: 0, HasVertices: true,
-            HasRadii: true, HasSizes: true, HasColors: true, HasTextureIndices: true, Subtextures.Length: 2 } value ||
+        if (file.ReadObject(0) is not FalloutNifParticleData
+            {
+                Maximum: 31, Active: 0, HasVertices: true,
+                HasRadii: true, HasSizes: true, HasColors: true, HasTextureIndices: true, Subtextures.Length: 2
+            } value ||
             value.Subtextures[1] != new FalloutNifVector4(.5f, .5f, 0f, 1f))
             throw new InvalidOperationException("Particle runtime-capacity bits or atlas offsets were misread as saved arrays.");
         Reject(() => FalloutNifFile.Read(File([("NiPSysData", data[..^1])])).ReadObject(0));

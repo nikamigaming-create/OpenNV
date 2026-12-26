@@ -35,16 +35,36 @@ internal static class SandboxCapabilityGraph
             try { _ = FalloutSandboxPackage.Read(record); }
             catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or KeyNotFoundException)
             { refusal = error.Message; }
-            rows.Add(new { source = record.FormKey.ToString(), declaration.EditorId, deleted = record.IsDeleted,
-                sha256 = Convert.ToHexString(SHA256.HashData(record.ReadData())), data.Flags, data.BehaviorFlags,
-                data.SpecificFlags, declaration.LocationType, location = declaration.LocationReference?.ToString(),
-                rawLocation = declaration.LocationDeclaration?.RawLocation, resolvedLocation = declaration.LocationDeclaration?.Form?.ToString(),
-                declaration.LocationRadius, idleCount = declaration.Idles.Count, eventCount = declaration.EventPrograms.Count,
-                runtimeReaderAccepted = refusal is null, runtimeReaderRefusal = refusal });
+            rows.Add(new
+            {
+                source = record.FormKey.ToString(),
+                declaration.EditorId,
+                deleted = record.IsDeleted,
+                sha256 = Convert.ToHexString(SHA256.HashData(record.ReadData())),
+                data.Flags,
+                data.BehaviorFlags,
+                data.SpecificFlags,
+                declaration.LocationType,
+                location = declaration.LocationReference?.ToString(),
+                rawLocation = declaration.LocationDeclaration?.RawLocation,
+                resolvedLocation = declaration.LocationDeclaration?.Form?.ToString(),
+                declaration.LocationRadius,
+                idleCount = declaration.Idles.Count,
+                eventCount = declaration.EventPrograms.Count,
+                runtimeReaderAccepted = refusal is null,
+                runtimeReaderRefusal = refusal
+            });
         }
-        Console.WriteLine(JsonSerializer.Serialize(new { schema = "opennv-sandbox-capability-graph/v1",
-            denominator = packages.Length, otherProcedures = other, decodedSandbox = rows.Count, failures, rows,
-            boundary = "Winning declarations and Sandbox reader admission only; actor reachability, runtime execution, persistence and retail behavior remain unverified." }));
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            schema = "opennv-sandbox-capability-graph/v1",
+            denominator = packages.Length,
+            otherProcedures = other,
+            decodedSandbox = rows.Count,
+            failures,
+            rows,
+            boundary = "Winning declarations and Sandbox reader admission only; actor reachability, runtime execution, persistence and retail behavior remain unverified."
+        }));
         return failures.Count == 0 ? 0 : 1;
     }
 }

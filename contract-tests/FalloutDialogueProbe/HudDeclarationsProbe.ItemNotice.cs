@@ -8,43 +8,43 @@ internal static partial class HudDeclarationsProbe
     private static void DirectItemNotice()
     {
         foreach (var origin in new uint[] { 0x400000, 0x810000 })
-        foreach (var sourceSlot in new byte[] { 0xe4, 0xe8 })
-        {
-            var fixture = new ItemFixture(origin, sourceSlot);
-            var actual = fixture.Read();
-            Require(actual.ItemIcon == "Source/InventoryGift.dds" && actual.ItemSeconds == 4.25f &&
-                actual.SingleItemFormat == "%s: %s" && actual.MultipleItemFormat == "%i %s%s: %s",
-                "Optimized inventory notice replaced the source icon, duration or formats.");
-            void Alter(Action<ItemFixture> change)
+            foreach (var sourceSlot in new byte[] { 0xe4, 0xe8 })
             {
-                var changed = new ItemFixture(origin, sourceSlot);
-                change(changed);
-                try { changed.Read(); } catch (Exception error) when (error is NotSupportedException or InvalidDataException) { return; }
-                throw new InvalidDataException("Malformed optimized inventory notice was admitted.");
+                var fixture = new ItemFixture(origin, sourceSlot);
+                var actual = fixture.Read();
+                Require(actual.ItemIcon == "Source/InventoryGift.dds" && actual.ItemSeconds == 4.25f &&
+                    actual.SingleItemFormat == "%s: %s" && actual.MultipleItemFormat == "%i %s%s: %s",
+                    "Optimized inventory notice replaced the source icon, duration or formats.");
+                void Alter(Action<ItemFixture> change)
+                {
+                    var changed = new ItemFixture(origin, sourceSlot);
+                    change(changed);
+                    try { changed.Read(); } catch (Exception error) when (error is NotSupportedException or InvalidDataException) { return; }
+                    throw new InvalidDataException("Malformed optimized inventory notice was admitted.");
+                }
+                Alter(changed => changed.Code[changed.Anchor + 13] = 0x7f);
+                Alter(changed => changed.Code[changed.Anchor + 14]++);
+                Alter(changed => changed.Word(changed.Anchor + 2, origin + 0x104 + 4));
+                Alter(changed => changed.Word(changed.Multiple + 2, origin + 0x100 + 4));
+                Alter(changed => changed.Code[changed.SourceLoad + 2]--);
+                Alter(changed => changed.Code[changed.Single + 28]--);
+                Alter(changed => changed.Code[changed.Single + 14]--);
+                Alter(changed => changed.Code[changed.Joined + 5]--);
+                Alter(changed => changed.Retarget(changed.Single + 3, ItemFixture.Formatter));
+                Alter(changed => changed.Retarget(changed.Single + 21, ItemFixture.NameHelper));
+                Alter(changed => changed.Code[changed.Multiple + 39] = 16);
+                Alter(changed => changed.Code[changed.Icon + 7] = 0x50);
+                Alter(changed => changed.Code[changed.Icon - 6] = 0x20);
+                Alter(changed => changed.Word(changed.Icon - 5, BitConverter.SingleToUInt32Bits(float.NaN)));
+                Alter(changed => changed.Word(changed.Icon - 5, 0));
+                Alter(changed => changed.Strings[origin + 5] = "%s: %i");
+                Alter(changed => changed.Strings[origin + 6] = "%s %s%s: %s");
+                Alter(changed => changed.AddNotice(1000, origin + 8, 4.25f));
+                // Repeated declarations of the same source effects coalesce; a
+                // larger inventory-menu consumer cannot supply the notice owner.
+                fixture.AddNotice(1000, origin + 7, 4.25f);
+                Require(fixture.Read().ItemIcon == actual.ItemIcon, "Equivalent source notice callers became ambiguous.");
             }
-            Alter(changed => changed.Code[changed.Anchor + 13] = 0x7f);
-            Alter(changed => changed.Code[changed.Anchor + 14]++);
-            Alter(changed => changed.Word(changed.Anchor + 2, origin + 0x104 + 4));
-            Alter(changed => changed.Word(changed.Multiple + 2, origin + 0x100 + 4));
-            Alter(changed => changed.Code[changed.SourceLoad + 2]--);
-            Alter(changed => changed.Code[changed.Single + 28]--);
-            Alter(changed => changed.Code[changed.Single + 14]--);
-            Alter(changed => changed.Code[changed.Joined + 5]--);
-            Alter(changed => changed.Retarget(changed.Single + 3, ItemFixture.Formatter));
-            Alter(changed => changed.Retarget(changed.Single + 21, ItemFixture.NameHelper));
-            Alter(changed => changed.Code[changed.Multiple + 39] = 16);
-            Alter(changed => changed.Code[changed.Icon + 7] = 0x50);
-            Alter(changed => changed.Code[changed.Icon - 6] = 0x20);
-            Alter(changed => changed.Word(changed.Icon - 5, BitConverter.SingleToUInt32Bits(float.NaN)));
-            Alter(changed => changed.Word(changed.Icon - 5, 0));
-            Alter(changed => changed.Strings[origin + 5] = "%s: %i");
-            Alter(changed => changed.Strings[origin + 6] = "%s %s%s: %s");
-            Alter(changed => changed.AddNotice(1000, origin + 8, 4.25f));
-            // Repeated declarations of the same source effects coalesce; a
-            // larger inventory-menu consumer cannot supply the notice owner.
-            fixture.AddNotice(1000, origin + 7, 4.25f);
-            Require(fixture.Read().ItemIcon == actual.ItemIcon, "Equivalent source notice callers became ambiguous.");
-        }
         Console.WriteLine("PASS optimized inventory-notice descriptor/count branches, same source/name/formatter/output, typed queue duration/icon/text, relocation and independent transport refusals.");
     }
 

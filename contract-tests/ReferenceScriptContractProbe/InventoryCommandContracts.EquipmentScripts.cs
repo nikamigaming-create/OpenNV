@@ -94,8 +94,13 @@ internal static partial class InventoryCommandContracts
             Require(paused.Sum(value => value.Blocks) == 2 && paused.All(value => value.Error is null) &&
                 Visits(player, 6) == 110 && globals.Get(Key(0x31)) == 0 && State(player, 6).Events is null,
                 "Paused equipment processing ran GameMode or lost source authored event selection/local state: " +
-                JsonSerializer.Serialize(new { Results = paused, Visits = Visits(player, 6),
-                    OrderTrace = globals.Get(Key(0x31)), State = State(player, 6) }));
+                JsonSerializer.Serialize(new
+                {
+                    Results = paused,
+                    Visits = Visits(player, 6),
+                    OrderTrace = globals.Get(Key(0x31)),
+                    State = State(player, 6)
+                }));
             executor.AdvanceInventory(Key(0x14), .25);
             Require(Visits(player, 6) == 111, "Real carried script GameMode did not use its actual container/non-reference self.");
             acquisition.Add(Key(0x17), 1, true);
@@ -196,7 +201,7 @@ internal static partial class InventoryCommandContracts
                     "A newly admitted equipment mask was discarded instead of tested by a later authored block.");
                 var unequipNotice = running.Notifications.Capture();
                 Require(unequipNotice.LastOrdinal == noticeOrdinal + 1 && unequipNotice.Pending.Last().Event is
-                    { Kind: FalloutHudEventKind.ItemUnequipped, Count: 0, Text: " was unequipped." } actualNotice && actualNotice.Source == Key(13),
+                { Kind: FalloutHudEventKind.ItemUnequipped, Count: 0, Text: " was unequipped." } actualNotice && actualNotice.Source == Key(13),
                     "Default player UnequipItem lost its source display-name/GMST notice or substituted the editor ID.");
                 running.Equip(records, Key(13));
                 new FalloutInventoryCommands(records, world, running, () => 1, globals).Execute(

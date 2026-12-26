@@ -168,7 +168,7 @@ internal static class ItemRun
                 });
             if (record.Signature is "ARMO" or "WEAP" && bag.Item(form) is not null)
                 Try("take off", record, () => bag.Unequip(records, form));
-                Turn("taking off");
+            Turn("taking off");
         }
         // One of each kind that lies about in the world, taken from where it lies.
         var bases = Kinds.SelectMany(records.EffectiveRecords).Select(record => record.FormKey).ToHashSet();

@@ -72,7 +72,7 @@ internal static class OwnedCampfireBranchProbe
                 {
                     Require(bindings.Form(arguments[0].Identifier!).FormKey == quest && arguments[1].Number == 10,
                         "Ignored Else payload queried objective 30.");
-                        return 1;
+                    return 1;
                 }),
                 _ => throw new InvalidDataException("Dead tail or unknown source function queried: " + name)
             };

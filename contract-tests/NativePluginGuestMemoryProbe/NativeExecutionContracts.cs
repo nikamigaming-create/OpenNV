@@ -21,8 +21,11 @@ internal static class NativeExecutionContracts
             var input = new NvseInputState();
             Require(input.Sample(42, true), "Physical key not admitted.");
             var load = NativePluginExecutionDomain.QueryNvse(companion, fixture, Hash(fixture), NativePluginExecutionDomain.NvseStage.Load, companion, input);
-            Require(load is { LoadAccepted: true, Subscribed: true, MessagesDelivered: 0, UnsupportedCalls: 0,
-                CommandsRegistered: 2, TableRequests: 8, UnboundOpcode: 0 } &&
+            Require(load is
+            {
+                LoadAccepted: true, Subscribed: true, MessagesDelivered: 0, UnsupportedCalls: 0,
+                CommandsRegistered: 2, TableRequests: 8, UnboundOpcode: 0
+            } &&
                 load is { DataCalls: 4, MissingDataKind: 0, ConsoleCalls: 3 } &&
                 load.ConsoleOutput.SequenceEqual(new[] { "NVSE version: 6", "NVSE beta: 9" }) &&
                 load.MissingInterfaces.SequenceEqual(new uint[] { 6 }), "Incorrect startup services or premature messages.");
@@ -36,9 +39,12 @@ internal static class NativeExecutionContracts
             var nextInput = new NvseInputState();
             nextInput.Sample(42, true);
             var init = NativePluginExecutionDomain.QueryNvse(companion, fixture, Hash(fixture), NativePluginExecutionDomain.NvseStage.PostLoad, input: nextInput);
-            Require(init is { Accepted: true, LoadAccepted: true, Subscribed: true, MessagesDelivered: 2, UnsupportedCalls: 777,
+            Require(init is
+            {
+                Accepted: true, LoadAccepted: true, Subscribed: true, MessagesDelivered: 2, UnsupportedCalls: 777,
                 DataCalls: 7, MissingDataKind: 2, MissingDataId: 11, ConsoleCalls: 5,
-                CommandsRegistered: 2, TableRequests: 15, UnboundOpcode: 0x1001 } &&
+                CommandsRegistered: 2, TableRequests: 15, UnboundOpcode: 0x1001
+            } &&
                 init.MissingInterfaces.SequenceEqual(new uint[] { 6, 9 }), "NVSE message delivery or service order changed.");
             var faultInput = new NvseInputState();
             faultInput.Sample(42, true);

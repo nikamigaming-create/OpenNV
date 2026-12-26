@@ -9,8 +9,10 @@ internal static partial class BotInteractionContracts
         var before = new BotInteractionSnapshot("unchanged", null, []);
         var pending = before with
         {
-            RequestedOutcome = "furniture", RequestOrdinal = 1,
-            RequestedOutcomeKind = BotInteractionOutcomeKind.Furniture, RequestedOutcomePending = true
+            RequestedOutcome = "furniture",
+            RequestOrdinal = 1,
+            RequestedOutcomeKind = BotInteractionOutcomeKind.Furniture,
+            RequestedOutcomePending = true
         };
         var evidence = new BotInteractionEvidence();
         evidence.Begin("seat", before);
@@ -34,11 +36,13 @@ internal static partial class BotInteractionContracts
             "Another reference borrowed the furniture wait lease.");
         var entering = pending with
         {
-            RequestedOutcomePending = false, TargetOutcome = "furniture",
-            TargetOutcomeKind = BotInteractionOutcomeKind.Furniture, TargetOutcomeOrdinal = 1
+            RequestedOutcomePending = false,
+            TargetOutcome = "furniture",
+            TargetOutcomeKind = BotInteractionOutcomeKind.Furniture,
+            TargetOutcomeOrdinal = 1
         };
         Require(evidence.ObserveInteraction("seat", entering with { TargetOutcomeOrdinal = 2 }) is
-            { Revision: 0, PendingFurniture: false } &&
+        { Revision: 0, PendingFurniture: false } &&
             evidence.ObserveInteraction("seat", entering with { TargetOutcomeKind = BotInteractionOutcomeKind.Other }) is
             { Revision: 0, PendingFurniture: false },
             "A different activation's entry or untyped outcome completed the requested reservation.");
@@ -61,7 +65,7 @@ internal static partial class BotInteractionContracts
         anonymous.End("seat", pending with { RequestOrdinal = 0 }, true);
         anonymous.Finish("seat", true);
         Require(anonymous.ObserveInteraction("seat", pending with { RequestOrdinal = 0 }) is
-            { Revision: 0, PendingFurniture: false } &&
+        { Revision: 0, PendingFurniture: false } &&
             anonymous.ObserveInteraction("seat", entering with { TargetOutcomeOrdinal = 0 }) is
             { Revision: 0, PendingFurniture: false },
             "A furniture owner without the actual native publication ordinal granted authority.");
@@ -157,8 +161,10 @@ internal static partial class BotInteractionContracts
                 Evidence.Begin("seat", Snapshot);
                 Snapshot = Snapshot with
                 {
-                    RequestedOutcome = "furniture", RequestOrdinal = Activations,
-                    RequestedOutcomeKind = BotInteractionOutcomeKind.Furniture, RequestedOutcomePending = true
+                    RequestedOutcome = "furniture",
+                    RequestOrdinal = Activations,
+                    RequestedOutcomeKind = BotInteractionOutcomeKind.Furniture,
+                    RequestedOutcomePending = true
                 };
                 Evidence.End("seat", Snapshot, true);
                 Evidence.Finish("seat", true);
@@ -175,8 +181,10 @@ internal static partial class BotInteractionContracts
 
         internal void Enter() => Snapshot = Snapshot with
         {
-            RequestedOutcomePending = false, TargetOutcome = "furniture",
-            TargetOutcomeKind = BotInteractionOutcomeKind.Furniture, TargetOutcomeOrdinal = Snapshot.RequestOrdinal
+            RequestedOutcomePending = false,
+            TargetOutcome = "furniture",
+            TargetOutcomeKind = BotInteractionOutcomeKind.Furniture,
+            TargetOutcomeOrdinal = Snapshot.RequestOrdinal
         };
     }
 

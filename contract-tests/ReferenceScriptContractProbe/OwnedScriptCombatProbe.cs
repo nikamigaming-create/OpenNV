@@ -14,19 +14,19 @@ internal static class OwnedScriptCombatProbe
         var other = 0;
         FalloutFormKey? sample = null;
         foreach (var signature in new[] { "REFR", "ACHR", "ACRE" })
-        foreach (var reference in records.EffectiveRecords(signature))
-        {
-            var names = reference.ReadSubrecords().Where(field => field.Signature == "NAME").ToArray();
-            if (names.Length != 1 || names[0].Data.Length != 4) continue;
-            var form = reference.Plugin.AdjustFormId(System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(names[0].Data.Span));
-            if (form != missing) continue;
-            if (reference.ReadSubrecords().Any(field => field.Signature == "XPRM"))
+            foreach (var reference in records.EffectiveRecords(signature))
             {
-                primitives++;
-                sample ??= reference.FormKey;
+                var names = reference.ReadSubrecords().Where(field => field.Signature == "NAME").ToArray();
+                if (names.Length != 1 || names[0].Data.Length != 4) continue;
+                var form = reference.Plugin.AdjustFormId(System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(names[0].Data.Span));
+                if (form != missing) continue;
+                if (reference.ReadSubrecords().Any(field => field.Signature == "XPRM"))
+                {
+                    primitives++;
+                    sample ??= reference.FormKey;
+                }
+                else other++;
             }
-            else other++;
-        }
         if (sample is null || other != 0) throw new InvalidDataException("Primitive source population changed.");
         using var world = new FalloutReferenceWorld(records);
         var cell = FalloutCellSceneReader.Read(records, world.Get(sample.Value).Cell);

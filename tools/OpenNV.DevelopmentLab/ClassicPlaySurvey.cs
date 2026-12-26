@@ -52,12 +52,15 @@ internal static partial class ClassicPlaySurvey
             foreach (var line in File.ReadLines(memory))
                 switch (line.Split('\t'))
                 {
-                    case ["seen", var program, var offset]: Explorer.Seen[(program, int.Parse(offset))] = 1;
-                    break;
-                    case ["dry", var program, var procedure]: Exhausted[(program, int.Parse(procedure))] = 0;
-                    break;
-                    case ["event", var program, var action, var count]: Natural[(program, int.Parse(action))] = int.Parse(count);
-                    break;
+                    case ["seen", var program, var offset]:
+                        Explorer.Seen[(program, int.Parse(offset))] = 1;
+                        break;
+                    case ["dry", var program, var procedure]:
+                        Exhausted[(program, int.Parse(procedure))] = 0;
+                        break;
+                    case ["event", var program, var action, var count]:
+                        Natural[(program, int.Parse(action))] = int.Parse(count);
+                        break;
                 }
         using var document = JsonDocument.Parse(File.ReadAllBytes(contractPath));
         var contract = ClassicRetailRandomContract.Parse(document.RootElement);
@@ -161,10 +164,10 @@ internal static partial class ClassicPlaySurvey
                     if (explorer.Fresh == before)
                     {
                         if (++dry == 4)
-                    {
-                        Exhausted[(program.Identity, index)] = 0;
-                        break;
-                    }
+                        {
+                            Exhausted[(program.Identity, index)] = 0;
+                            break;
+                        }
                     }
                     else dry = 0;
                 }

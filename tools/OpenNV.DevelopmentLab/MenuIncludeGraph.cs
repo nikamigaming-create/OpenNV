@@ -67,10 +67,15 @@ internal static class MenuIncludeGraph
             state[path] = 2;
         }
         foreach (var path in paths) if (state.GetValueOrDefault(path) == 0) Visit(path);
-        Console.WriteLine(JsonSerializer.Serialize(new { schema = "opennv-menu-include-graph/v1",
-            resources = paths.Length, includeEdges = edgeCount, errors,
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            schema = "opennv-menu-include-graph/v1",
+            resources = paths.Length,
+            includeEdges = edgeCount,
+            errors,
             nodes = paths.Select(path => new { path, includes = graph[path] }),
-            boundary = "Literal include discovery only; tile parsing, loading order, evaluation and retail behavior are unverified." }));
+            boundary = "Literal include discovery only; tile parsing, loading order, evaluation and retail behavior are unverified."
+        }));
         return errors.Count == 0 ? 0 : 1;
     }
 }

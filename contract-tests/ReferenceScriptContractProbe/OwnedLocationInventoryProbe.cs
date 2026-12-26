@@ -31,7 +31,8 @@ internal static class OwnedLocationInventoryProbe
         using var records = FalloutPluginStack.Load(content.PluginSources);
         var sources = content.PluginSources.Select(source => new
         {
-            source.Name, bytes = new FileInfo(source.AbsolutePath).Length,
+            source.Name,
+            bytes = new FileInfo(source.AbsolutePath).Length,
             sha256 = FileHash(source.AbsolutePath)
         }).ToArray();
         var cells = records.EffectiveRecords("CELL").OrderBy(record => record.FormKey.ToString(), StringComparer.Ordinal).ToArray();
@@ -44,7 +45,9 @@ internal static class OwnedLocationInventoryProbe
         var provenance = new Dictionary<FalloutFormKey, object>(FalloutFormKeyComparer.Instance);
         void Bind(FalloutPluginRecord record) => provenance.TryAdd(record.FormKey, new
         {
-            sourceId = record.FormKey.ToString(), record.Signature, winnerPlugin = record.Plugin.Name,
+            sourceId = record.FormKey.ToString(),
+            record.Signature,
+            winnerPlugin = record.Plugin.Name,
             recordSha256 = Convert.ToHexString(SHA256.HashData(record.ReadData())).ToLowerInvariant()
         });
         foreach (var record in cells)
@@ -58,16 +61,28 @@ internal static class OwnedLocationInventoryProbe
                 if (cell.Worldspace is { } world) Bind(records.GetEffective(world));
                 cellRows.Add(new
                 {
-                    sourceId = record.FormKey.ToString(), cell.EditorId, name = Text(record, "FULL"),
-                    kind = interior ? "interior" : "exterior", worldspace = cell.Worldspace?.ToString(),
-                    ownerPlugin = record.FormKey.OwnerPlugin, winnerPlugin = record.Plugin.Name,
-                    visitStatus = "unvisited", matchStatus = "unmatched", playerReachability = "unproven"
+                    sourceId = record.FormKey.ToString(),
+                    cell.EditorId,
+                    name = Text(record, "FULL"),
+                    kind = interior ? "interior" : "exterior",
+                    worldspace = cell.Worldspace?.ToString(),
+                    ownerPlugin = record.FormKey.OwnerPlugin,
+                    winnerPlugin = record.Plugin.Name,
+                    visitStatus = "unvisited",
+                    matchStatus = "unmatched",
+                    playerReachability = "unproven"
                 });
             }
             catch (Exception error) when (SourceFailure(error))
             {
-                cellRows.Add(new { sourceId = record.FormKey.ToString(), kind = "unresolved",
-                    visitStatus = "unvisited", matchStatus = "unmatched", playerReachability = "unproven" });
+                cellRows.Add(new
+                {
+                    sourceId = record.FormKey.ToString(),
+                    kind = "unresolved",
+                    visitStatus = "unvisited",
+                    matchStatus = "unmatched",
+                    playerReachability = "unproven"
+                });
                 Issue(record, "cell-definition", error);
             }
         }
@@ -99,11 +114,19 @@ internal static class OwnedLocationInventoryProbe
                     var world = FalloutCellSceneReader.ParentWorldspace(reference);
                     markerRows.Add(new
                     {
-                        sourceId = source.Reference.ToString(), source.Name, source.Type, source.Flags,
-                        reputation = source.Reputation?.ToString(), parentCell = parent?.ToString(),
-                        worldspace = world?.ToString(), parentResolved = parent is { } cell && cellKeys.Contains(cell),
-                        ownerPlugin = reference.FormKey.OwnerPlugin, winnerPlugin = reference.Plugin.Name,
-                        visitStatus = "unvisited", matchStatus = "unmatched", playerReachability = "unproven"
+                        sourceId = source.Reference.ToString(),
+                        source.Name,
+                        source.Type,
+                        source.Flags,
+                        reputation = source.Reputation?.ToString(),
+                        parentCell = parent?.ToString(),
+                        worldspace = world?.ToString(),
+                        parentResolved = parent is { } cell && cellKeys.Contains(cell),
+                        ownerPlugin = reference.FormKey.OwnerPlugin,
+                        winnerPlugin = reference.Plugin.Name,
+                        visitStatus = "unvisited",
+                        matchStatus = "unmatched",
+                        playerReachability = "unproven"
                     });
                     if (parent is null || !cellKeys.Contains(parent.Value))
                         throw new InvalidDataException("Map marker has no winning parent CELL.");
@@ -144,13 +167,16 @@ internal static class OwnedLocationInventoryProbe
                 foreach (var to in destinations) if (reached.Add(to)) pending.Enqueue(to);
         var reachability = cells.Select(record => new
         {
-            cell = record.FormKey.ToString(), seed = exterior.Contains(record.FormKey),
+            cell = record.FormKey.ToString(),
+            seed = exterior.Contains(record.FormKey),
             sourceXtelReachableFromAnyExteriorSeed = reached.Contains(record.FormKey.ToString()),
             playerReachability = "unproven"
         }).ToArray();
         var partitions = content.PluginSources.Select((plugin, index) => new
         {
-            plugin = plugin.Name, loadOrder = index, role = index == 0 ? "base-master" : "additional-content-or-plugin",
+            plugin = plugin.Name,
+            loadOrder = index,
+            role = index == 0 ? "base-master" : "additional-content-or-plugin",
             // Plugin identity is the source partition: do not guess whether an
             // arbitrary ESP/ESM is official DLC from a location's name.
             ownedCells = cells.Count(record => record.FormKey.OwnerPlugin.Equals(plugin.Name, StringComparison.OrdinalIgnoreCase)),
@@ -164,17 +190,38 @@ internal static class OwnedLocationInventoryProbe
         using var file = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         JsonSerializer.Serialize(file, new
         {
-            schema = "opennv-owned-location-inventory/v1", generatedUtc = DateTime.UtcNow,
+            schema = "opennv-owned-location-inventory/v1",
+            generatedUtc = DateTime.UtcNow,
             boundary = "Private source declarations only; no assets, transforms, native visit, matched retail evidence or playable-location claim.",
-            content.Game, content.Campaign, content.StackId, content.SaveCompatibilityId, plugins = sources, partitions,
+            content.Game,
+            content.Campaign,
+            content.StackId,
+            content.SaveCompatibilityId,
+            plugins = sources,
+            partitions,
             denominatorPolicy = "Every non-deleted winning CELL; actual winning REFR XMRK candidates; no inferred location count or hidden/visible draw count.",
-            denominators = new { winningCells = cells.Length, decodedCells = cells.Length - issues.Count(issue => issue is CellIssue),
-                actualMapMarkerCandidates = markerCandidates, decodedMapMarkers = markerRows.Count,
-                sourceXtelCandidates = teleportCandidates, resolvedXtelEdges = edges.Count(edge => edge.ToCell is not null),
-                unresolvedXtelEdges = edges.Count(edge => edge.ToCell is null), verifiedVisits = 0, matchedLocations = 0 },
-            cells = cellRows, mapMarkers = markerRows, xtelEdges = edges,
-            sourceGraph = new { seedPolicy = "all decoded exterior CELLs; zero-flag directed XTEL only; no walk adjacency or access admission",
-                reachability }, issues, winningRecords = provenance.Values
+            denominators = new
+            {
+                winningCells = cells.Length,
+                decodedCells = cells.Length - issues.Count(issue => issue is CellIssue),
+                actualMapMarkerCandidates = markerCandidates,
+                decodedMapMarkers = markerRows.Count,
+                sourceXtelCandidates = teleportCandidates,
+                resolvedXtelEdges = edges.Count(edge => edge.ToCell is not null),
+                unresolvedXtelEdges = edges.Count(edge => edge.ToCell is null),
+                verifiedVisits = 0,
+                matchedLocations = 0
+            },
+            cells = cellRows,
+            mapMarkers = markerRows,
+            xtelEdges = edges,
+            sourceGraph = new
+            {
+                seedPolicy = "all decoded exterior CELLs; zero-flag directed XTEL only; no walk adjacency or access admission",
+                reachability
+            },
+            issues,
+            winningRecords = provenance.Values
         }, new JsonSerializerOptions { WriteIndented = true });
         Console.WriteLine($"OPENNV_OWNED_LOCATION_INVENTORY cells={cells.Length} markerCandidates={markerCandidates} xtelCandidates={teleportCandidates} " +
             $"issues={issues.Count} visits=0 matched=0 output={destination}");

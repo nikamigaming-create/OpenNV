@@ -38,7 +38,8 @@ internal sealed class HarnessWindow : Form
     private readonly Dictionary<string, long> _displayedFrames = new(StringComparer.Ordinal);
     private readonly Dictionary<string, LiveHarnessFrameMailbox> _frameMailboxes = new(StringComparer.Ordinal)
     {
-        ["retail"] = new(), ["opennv"] = new(),
+        ["retail"] = new(),
+        ["opennv"] = new(),
     };
     private readonly string _instance = Guid.NewGuid().ToString("N");
     private TaskCompletionSource _changed = NewSignal();
@@ -130,10 +131,10 @@ internal sealed class HarnessWindow : Form
         _command.KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.Enter)
-        {
-            e.SuppressKeyPress = true;
-            RunTextCommand();
-        }
+            {
+                e.SuppressKeyPress = true;
+                RunTextCommand();
+            }
         };
         KeyDown += OnKeyDown;
         KeyUp += OnKeyUp;
@@ -225,10 +226,10 @@ internal sealed class HarnessWindow : Form
     private void RefreshViews()
     {
         if (IsHandleCreated)
-    {
-        _retail.RefreshWindow();
-        _openNv.RefreshWindow();
-    }
+        {
+            _retail.RefreshWindow();
+            _openNv.RefreshWindow();
+        }
     }
     private string SelectedTarget => _target.SelectedItem!.ToString()!.ToLowerInvariant();
 
@@ -283,7 +284,9 @@ internal sealed class HarnessWindow : Form
     }
     private static string? KeyName(Keys key) => key switch
     {
-        Keys.Return => "Enter", Keys.ShiftKey => "Shift", Keys.ControlKey => "Control",
+        Keys.Return => "Enter",
+        Keys.ShiftKey => "Shift",
+        Keys.ControlKey => "Control",
         >= Keys.D0 and <= Keys.D9 => ((int)key - (int)Keys.D0).ToString(System.Globalization.CultureInfo.InvariantCulture),
         _ => RetailKeys.ContainsKey(key.ToString()) ? key.ToString() : null,
     };
@@ -436,7 +439,9 @@ internal sealed class HarnessWindow : Form
                 if (target != "opennv") throw new ArgumentException("Observed pointer input currently requires an explicit OpenNV target.");
                 var pointer = new Dictionary<string, object?>
                 {
-                    ["op"] = "pointer", ["x"] = command.GetProperty("x").GetSingle(), ["y"] = command.GetProperty("y").GetSingle()
+                    ["op"] = "pointer",
+                    ["x"] = command.GetProperty("x").GetSingle(),
+                    ["y"] = command.GetProperty("y").GetSingle()
                 };
                 if (command.TryGetProperty("button", out var pointerButton)) pointer["button"] = pointerButton.GetString();
                 if (command.TryGetProperty("pressed", out var pointerPressed)) pointer["pressed"] = pointerPressed.GetBoolean();
@@ -652,16 +657,31 @@ internal sealed class HarnessWindow : Form
 
     private object Snapshot() => new
     {
-        session = _configuration.Session, instance = _instance, revision = _revision, driver = _lastDriver,
+        session = _configuration.Session,
+        instance = _instance,
+        revision = _revision,
+        driver = _lastDriver,
         comparisonVisible = Visible,
         recording = _recording?.Status,
         userHasControl = Environment.TickCount64 < _humanUntil,
-        retailWindow = _retail.Connected, openNvWindow = _openNv.Connected,
+        retailWindow = _retail.Connected,
+        openNvWindow = _openNv.Connected,
         presentation = new { retail = _retail.Presentation, opennv = _openNv.Presentation },
         states = _states.ToDictionary(pair => pair.Key, pair => pair.Value),
-        frames = _surfaces.ToDictionary(pair => pair.Key, pair => new { pair.Value.Sequence, pair.Value.Draw, pair.Value.Width, pair.Value.Height, pair.Value.Pitch, pair.Value.Format, pair.Value.Nanoseconds, bytes = pair.Value.Bytes.Length,
-            ageMilliseconds = FrameAge(pair.Value), stale = FrameAge(pair.Value) > 1000,
-            replacedPreviewFrames = _frameMailboxes[pair.Key].Replaced }),
+        frames = _surfaces.ToDictionary(pair => pair.Key, pair => new
+        {
+            pair.Value.Sequence,
+            pair.Value.Draw,
+            pair.Value.Width,
+            pair.Value.Height,
+            pair.Value.Pitch,
+            pair.Value.Format,
+            pair.Value.Nanoseconds,
+            bytes = pair.Value.Bytes.Length,
+            ageMilliseconds = FrameAge(pair.Value),
+            stale = FrameAge(pair.Value) > 1000,
+            replacedPreviewFrames = _frameMailboxes[pair.Key].Replaced
+        }),
         events = _events.TakeLast(12).ToArray(),
     };
 
@@ -801,12 +821,16 @@ internal sealed class HarnessWindow : Form
         var observation = SaveObservation(directory, allowStale: true);
         var issue = new
         {
-            id, status, timestamp = DateTimeOffset.UtcNow, revision = _revision,
+            id,
+            status,
+            timestamp = DateTimeOffset.UtcNow,
+            revision = _revision,
             description = command.GetProperty("description").GetString(),
             expected = command.GetProperty("expected").GetString(),
             observed = command.GetProperty("observed").GetString(),
             owner = command.GetProperty("owner").GetString(),
-            evidence = directory, recording = _recording?.Status,
+            evidence = directory,
+            recording = _recording?.Status,
         };
         File.AppendAllText(Path.Combine(_configuration.Directory, "issues.jsonl"), JsonSerializer.Serialize(issue, Program.Json) + "\n");
         _recording?.Journal("issue", issue);
@@ -912,7 +936,8 @@ internal sealed class HarnessWindow : Form
                     try
                     {
                         response.SetResult(new { ok = true, result = Execute(command, "agent") });
-                    } catch (Exception exception)
+                    }
+                    catch (Exception exception)
                     {
                         response.SetResult(new { ok = false, error = exception.Message });
                     }
@@ -924,7 +949,8 @@ internal sealed class HarnessWindow : Form
                 try
                 {
                     await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = false, error = exception.Message }, Program.Json));
-                } catch (IOException) { }
+                }
+                catch (IOException) { }
             }
         }
     }

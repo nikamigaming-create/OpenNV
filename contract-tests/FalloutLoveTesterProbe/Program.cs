@@ -107,8 +107,12 @@ try
     _ = FalloutNifFile.Read(Owned(declaration.CabinetModel));
     foreach (var path in new[] { "menus/chargen/love_tester_menu.xml", "textures/terminals/PC/BBRTOn.dds", "textures/terminals/PC/BBRTOff.dds", "textures/terminals/PC/BBLTOff.dds" }) _ = Owned(path);
     for (var number = 0; number <= 10; number++) _ = Owned($"textures/terminals/BBNumber{number}.dds");
-    Console.WriteLine(JsonSerializer.Serialize(new { SourceSha256 = Convert.ToHexString(SHA256.HashData(payload)), declaration,
-        Sequences = sourceSequences.Select(sequence => new { sequence.Name, sequence.StartTime, sequence.StopTime, sequence.CycleType }) }));
+    Console.WriteLine(JsonSerializer.Serialize(new
+    {
+        SourceSha256 = Convert.ToHexString(SHA256.HashData(payload)),
+        declaration,
+        Sequences = sourceSequences.Select(sequence => new { sequence.Name, sequence.StartTime, sequence.StopTime, sequence.CycleType })
+    }));
     Console.WriteLine($"PASS owned LoveTester models, {sampledChannels} sampled channels, all page sequences, XML and dynamic digit/control textures.");
 }
 finally

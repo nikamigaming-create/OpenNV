@@ -71,8 +71,16 @@ internal static class OwnedEncounterZoneProbe
                 }
                 catch (Exception failure) when (failure is IOException or InvalidDataException or NotSupportedException or InvalidOperationException)
                 { error = failure.Message; }
-                actors.Add(new { reference = reference.FormKey.ToString(), cell = scene.Cell.FormKey.ToString(),
-                    baseId = scene.BaseObjects[reference.Base].EditorId, enabled, absent, resources, error });
+                actors.Add(new
+                {
+                    reference = reference.FormKey.ToString(),
+                    cell = scene.Cell.FormKey.ToString(),
+                    baseId = scene.BaseObjects[reference.Base].EditorId,
+                    enabled,
+                    absent,
+                    resources,
+                    error
+                });
             }
         }
         var snapshots = world.CaptureEncounterZones();
@@ -81,8 +89,14 @@ internal static class OwnedEncounterZoneProbe
         cold.Restore(world.Capture());
         if (JsonSerializer.Serialize(cold.CaptureEncounterZones()) != JsonSerializer.Serialize(snapshots))
             throw new InvalidDataException("Owned encounter levels changed across a cold restore.");
-        File.WriteAllText(output, JsonSerializer.Serialize(new { schema = "opennv-owned-encounter-audit/v1",
-            sourceZones = zones.Length, zones = snapshots, cells, actors }, new JsonSerializerOptions { WriteIndented = true }));
+        File.WriteAllText(output, JsonSerializer.Serialize(new
+        {
+            schema = "opennv-owned-encounter-audit/v1",
+            sourceZones = zones.Length,
+            zones = snapshots,
+            cells,
+            actors
+        }, new JsonSerializerOptions { WriteIndented = true }));
         Console.WriteLine($"OPENNV_OWNED_ENCOUNTER_AUDIT zones={zones.Length} cells={cells.Count} actors={actors.Count} cold=true report={output}");
     }
 }

@@ -15,8 +15,11 @@ public static partial class HarnessProcessAudio
     private static extern void CoUninitialize();
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct Blob { internal int Length;
-    internal IntPtr Data; }
+    private struct Blob
+    {
+        internal int Length;
+        internal IntPtr Data;
+    }
     [StructLayout(LayoutKind.Explicit)]
     private struct PropVariant
     {
@@ -55,10 +58,10 @@ public static partial class HarnessProcessAudio
         public void Dispose()
         {
             if (_marshaler != IntPtr.Zero)
-        {
-            Marshal.Release(_marshaler);
-            _marshaler = IntPtr.Zero;
-        }
+            {
+                Marshal.Release(_marshaler);
+                _marshaler = IntPtr.Zero;
+            }
         }
         public int ActivateCompleted(IActivationOperation operation)
         {
