@@ -44,12 +44,15 @@ internal sealed partial class TacticsScene : Node3D
         _sounds = new(setup);
         Windows = new(setup, _sounds, journey);
         _controls = new(Elsewhere, Windows.Say);
-        Windows.Asked += function => _controls.Do([function]);
+        Windows.Asked += Do;
         Hand = new(_controls, TacticsKeys.Read(setup.Content.Install), atEyeLevel);
         foreach (var part in new Node[] { _world, _fittings, _people, _marks, _sounds, Hand, Windows }) AddChild(part);
     }
 
     internal TacticsSetup Setup => _setup;
+
+    /// <summary>Does what a key or a button asks for, by the name the game has for it.</summary>
+    internal void Do(string function) => _controls.Do([function]);
 
     /// <summary>Gives everybody a body and begins, or goes on where the mission was saved. Bodies take long, so somebody can be told how far it is.</summary>
     internal async Task Begin(TacticsBodyMaker maker, Action<int, int> progress, TacticsSave? saved)

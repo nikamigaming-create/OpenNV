@@ -44,7 +44,12 @@ internal sealed class Tactician(TacticsPlay play)
             }
             Arm();
             Heal();
-            if (!Nurse() && !Gather() && next() is { } target) Attack(target);
+            if (!Nurse() && !Gather(GatherMetres))
+            {
+                if (next() is { } target) Attack(target);
+                // There is a way to nobody, so there must be a key somewhere.
+                else Gather(float.PositiveInfinity);
+            }
             Wait(Moment);
         }
         return isOver();
@@ -106,7 +111,8 @@ internal sealed class Tactician(TacticsPlay play)
     }
 
     /// <summary>While no enemy is in sight, takes what the dead and the chests around have. Says no when there is nothing.</summary>
-    private bool Gather()
+    /// <param name="reach">How far somebody goes for it, in metres.</param>
+    private bool Gather(float reach)
     {
         var squad = Ready.ToArray();
         if (squad.Length == 0 || squad.Any(soldier => soldier.Task is TacticsAttack || SeesEnemy(soldier))) return false;
@@ -116,11 +122,11 @@ internal sealed class Tactician(TacticsPlay play)
         foreach (var (slot, spot) in bodies.Concat(chests).Where(place => !_done.Contains(place.Slot)).OrderBy(place => place.Spot.MetresTo(squad[0].Spot)))
         {
             var taker = squad.MinBy(soldier => soldier.Spot.MetresTo(spot))!;
-            if (taker.Spot.MetresTo(spot) > GatherMetres) return false;
+            if (taker.Spot.MetresTo(spot) > reach) return false;
             _done.Add(slot);
             play.Command.Choose([taker]);
             play.Command.Touch(slot);
-            for (var patience = play.Seconds + GatherMetres * 2; taker.Task is not null && taker.IsHere && play.Seconds < patience;) Wait(Moment);
+            for (var patience = play.Seconds + GatherMetres * 2 + taker.Spot.MetresTo(spot); taker.Task is not null && taker.IsHere && play.Seconds < patience;) Wait(Moment);
             if (play.Story.Screen is not null && taker.IsHere && taker.Spot.MetresTo(spot) < 3) Share(slot, squad);
             play.Story.CloseScreen();
             return true;
