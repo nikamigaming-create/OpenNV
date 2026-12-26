@@ -222,7 +222,8 @@ internal sealed class TacticsJourney
     }
 
     internal TacticsSavedJourney Save() => new(Place, new Dictionary<string, TacticsKnown>(_known), [.. _completed], new Dictionary<string, string>(_variables), [.. _squad], [.. _reserve], [.. _newcomers], [.. _fallen],
-        new Dictionary<string, IReadOnlyList<TacticsLuggage>>(_wares), [.. _heard], [.. _coming], [.. _offers], new Dictionary<string, bool>(_forces), [.. _seen], Experience, Reputation, FightMode) { Films = [.. Films] };
+        new Dictionary<string, IReadOnlyList<TacticsLuggage>>(_wares), [.. _heard], [.. _coming], [.. _offers], new Dictionary<string, bool>(_forces), [.. _seen], Experience, Reputation, FightMode)
+    { Films = [.. Films] };
 
     /// <summary>Goes on with a journey that was written down, and forgets this one.</summary>
     internal void Restore(TacticsSavedJourney saved)
