@@ -48,7 +48,7 @@ internal sealed partial class TacticsMarks : Node3D
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
             NoDepthTest = true,
             FixedSize = true,
-            PixelSize = .0012f,
+            PixelSize = .0007f,
             FontSize = 26,
             OutlineSize = 8,
             Width = 420,

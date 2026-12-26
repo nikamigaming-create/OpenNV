@@ -25,15 +25,38 @@ internal sealed class TacticsThings(TacticsInstall install, TacticsLooks looks, 
         var made = !install.Has(sprite) ? Named(new Node3D(), Absent(sprite)) : looks.Of(sprite) switch
         {
             TacticsOrigin.Invisible => new Node3D(),
-            TacticsThingLook look when Model(look.Model) is { } model => TacticsShapes.Fitted(model, look.Fit, look.Turn, BoxOf(sprite)),
+            TacticsThingLook look when Model(look.Model) is { } model => TacticsShapes.Fitted(model, look.Fit, look.Turn + Ahead(sprite), BoxOf(sprite), LooksLeft(sprite)),
             TacticsArmsLook look when Weapon(look.Model) is { } model => TacticsShapes.Laid(model),
-            TacticsMissingLook { Model: { } path } when IsThere(path) => TacticsShapes.Fitted(Model(path)!, TacticsFit.None, 0, Vector3.Zero),
+            TacticsMissingLook { Model: { } path } when IsThere(path) => Begun(Model(path)!, sprite, sequence),
             TacticsMissingLook look => Painted(sprite, sequence, colours, look.What),
             null => Painted(sprite, sequence, colours, $"nobody has said what {sprite} looks like"),
             _ => Painted(sprite, sequence, colours, "the models of Fallout: New Vegas"),
         };
         made.Name = System.IO.Path.GetFileNameWithoutExtension(sprite);
         return made;
+    }
+
+    /// <summary>The model of a door in the box of its panel. Null while there is none, and it is a panel with its picture.</summary>
+    internal Node3D? Door(string sprite, Vector3 box) => looks.Of(sprite) switch
+    {
+        TacticsThingLook look when Model(look.Model) is { } model => TacticsShapes.Fitted(model, look.Fit, look.Turn, box, looksLeft: false),
+        TacticsMissingLook { Model: { } path } when IsThere(path) => TacticsShapes.Fitted(Model(path)!, TacticsFit.None, 0, box, looksLeft: false),
+        _ => null,
+    };
+
+    private Node3D Begun(Node3D model, string sprite, int sequence)
+    {
+        TacticsParts.Begin(model, isOff: Beginning(sprite).Sequences[sequence].Name.Equals("off", StringComparison.OrdinalIgnoreCase));
+        return TacticsShapes.Fitted(model, TacticsFit.None, Ahead(sprite), BoxOf(sprite), LooksLeft(sprite));
+    }
+
+    /// <summary>What was painted from several sides can be turned. It then looks along its way, and our models look against it.</summary>
+    private float Ahead(string sprite) => Beginning(sprite).Animations[0].Directions > 1 ? 180 : 0;
+
+    private static bool LooksLeft(string sprite)
+    {
+        var name = TacticsLooks.Plain(sprite);
+        return name.EndsWith("sw.spr", StringComparison.Ordinal) || name.EndsWith(" s.spr", StringComparison.Ordinal);
     }
 
     internal static string Absent(string sprite) => $"{TacticsLooks.Plain(sprite)}, which the game names and does not have";

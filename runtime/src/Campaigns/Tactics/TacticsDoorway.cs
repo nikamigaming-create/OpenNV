@@ -5,10 +5,11 @@ namespace OpenNV.Runtime.Campaigns.Tactics;
 
 /// <summary>A door of a mission: where it hangs, which way it faces, and how it looks when it is shut.</summary>
 /// <param name="Slot">The number of its entity.</param>
+/// <param name="Sprite">What it was painted as.</param>
 /// <param name="Place">The middle of the panel, on the ground. The game keeps every door by the middle of its box.</param>
 /// <param name="Slides">Whether it goes into the wall instead of turning.</param>
 /// <param name="Tile">The number its panel goes by among the pictures of the world.</param>
-internal sealed record TacticsDoorway(int Slot, Vector3 Place, Vector3 Ahead, bool Slides, int Tile, TacticsTile Panel, TacticsSheetPlace Picture)
+internal sealed record TacticsDoorway(int Slot, string Sprite, Vector3 Place, Vector3 Ahead, bool Slides, int Tile, TacticsTile Panel, TacticsSheetPlace Picture)
 {
     // Half a metre, as thick as the sliding doors that have a box of their own shape.
     private const int Thin = 2;
@@ -31,7 +32,7 @@ internal sealed record TacticsDoorway(int Slot, Vector3 Place, Vector3 Ahead, bo
     private static TacticsDoorway Hang(TacticsEntity door, int tile, TacticsTile panel)
     {
         var (place, ahead) = (door.Place, door.Ahead);
-        return new(door.Slot, new(place.X, place.Y, -place.Z), new(ahead.X, ahead.Y, -ahead.Z), door.Kind == "Door", tile, panel, default);
+        return new(door.Slot, door.Text("Sprite"), new(place.X, place.Y, -place.Z), new(ahead.X, ahead.Y, -ahead.Z), door.Kind == "Door", tile, panel, default);
     }
 
     /// <summary>

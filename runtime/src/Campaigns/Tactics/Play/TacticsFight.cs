@@ -8,7 +8,8 @@ internal sealed class TacticsFight(TacticsPlay play)
     // The manual gives one part in four of harming one's own people.
     private const int FriendlyFire = 25;
     private const int ReloadPoints = 2;
-    private const float CriticalTimes = 2;
+    // What Fallout 2 gives most critical hits on the body.
+    private const float CriticalTimes = 1.5f;
 
     /// <summary>Gives back action points as time goes by.</summary>
     internal static void Rest(TacticsSoldier soldier, float seconds)
