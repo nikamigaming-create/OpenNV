@@ -20,9 +20,12 @@ internal sealed record ClassicFilm(string Name, byte[] File, ClassicFilmSubtitle
             ClassicFilmSubtitles.Parse(Text($"text/english/cuts/{name}.sve")),
             ClassicFilmFades.Parse(Text($"art/cuts/{name}.cfg")),
             source.Read($"art/cuts/{SubtitlePaletteName(campaign, name)}.pal", out _),
-            // The two films that end the first game are silent. The song of its opening accompanies them.
-            campaign == "fallout-1" && name is "walkm" or "walkw" ? source.Read($"sound/music/{ClassicFilms.ClosingSong(campaign)}.acm", out _) : null);
+            MusicOf(campaign, name) is { } music ? source.Read(music, out _) : null);
     }
+
+    /// <summary>The two films that end the first game are silent. The song of its opening accompanies them.</summary>
+    internal static string? MusicOf(string campaign, string name) =>
+        campaign == "fallout-1" && name is "walkm" or "walkw" ? $"sound/music/{ClassicFilms.ClosingSong(campaign)}.acm" : null;
 
     private static string SubtitlePaletteName(string campaign, string name) => (campaign, name) switch
     {

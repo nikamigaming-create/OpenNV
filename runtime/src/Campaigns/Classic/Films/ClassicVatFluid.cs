@@ -126,5 +126,5 @@ internal sealed partial class ClassicVatFluid(int fineness) : MeshInstance3D
     }
 
     /// <summary>A drop of the fluid, for what drips and splashes.</summary>
-    internal static StandardMaterial3D Drop() => new() { AlbedoColor = new("2f8a18"), Roughness = .12f, EmissionEnabled = true, Emission = new("2fa81a"), EmissionEnergyMultiplier = .22f };
+    internal static StandardMaterial3D Drop() => new() { AlbedoColor = new("2f8a18"), Roughness = .12f, EmissionEnabled = true, Emission = new("2fa81a"), EmissionEnergyMultiplier = .30f };
 }

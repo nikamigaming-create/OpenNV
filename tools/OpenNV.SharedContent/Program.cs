@@ -7,7 +7,7 @@ using OpenNV.SharedContent.Items;
 using OpenNV.SharedContent.People;
 using OpenNV.SharedContent.Talk;
 
-IContentModule[] modules = [new PeopleModule(), new ItemsModule(), new CreaturesModule(), new TalkModule()];
+IContentModule[] modules = [new PeopleModule(), new ItemsModule(), new CreaturesModule(), new TalkModule(), new WorldModule(), new FilmModule()];
 
 try
 {

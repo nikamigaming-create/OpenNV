@@ -1,0 +1,1134 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/world.land/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/world.land/v1.0"
+  },
+  "Width": {
+   "type": "integer"
+  },
+  "Height": {
+   "type": "integer"
+  },
+  "Metres": {
+   "type": "number"
+  },
+  "Sea": {
+   "type": "number"
+  },
+  "East": {
+   "type": "array",
+   "items": {
+    "type": "number"
+   }
+  },
+  "South": {
+   "type": "array",
+   "items": {
+    "type": "number"
+   }
+  },
+  "Cells": {
+   "type": "object",
+   "properties": {
+    "Heights": {
+     "type": "object",
+     "properties": {
+      "File": {
+       "type": "string"
+      },
+      "Offset": {
+       "type": "integer"
+      },
+      "Count": {
+       "type": "integer"
+      },
+      "Type": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "File",
+      "Offset",
+      "Count",
+      "Type"
+     ],
+     "additionalProperties": false
+    },
+    "Road": {
+     "type": "object",
+     "properties": {
+      "File": {
+       "type": "string"
+      },
+      "Offset": {
+       "type": "integer"
+      },
+      "Count": {
+       "type": "integer"
+      },
+      "Type": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "File",
+      "Offset",
+      "Count",
+      "Type"
+     ],
+     "additionalProperties": false
+    },
+    "Water": {
+     "type": "object",
+     "properties": {
+      "File": {
+       "type": "string"
+      },
+      "Offset": {
+       "type": "integer"
+      },
+      "Count": {
+       "type": "integer"
+      },
+      "Type": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "File",
+      "Offset",
+      "Count",
+      "Type"
+     ],
+     "additionalProperties": false
+    },
+    "Washes": {
+     "type": "object",
+     "properties": {
+      "File": {
+       "type": "string"
+      },
+      "Offset": {
+       "type": "integer"
+      },
+      "Count": {
+       "type": "integer"
+      },
+      "Type": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "File",
+      "Offset",
+      "Count",
+      "Type"
+     ],
+     "additionalProperties": false
+    },
+    "Hollow": {
+     "type": "object",
+     "properties": {
+      "File": {
+       "type": "string"
+      },
+      "Offset": {
+       "type": "integer"
+      },
+      "Count": {
+       "type": "integer"
+      },
+      "Type": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "File",
+      "Offset",
+      "Count",
+      "Type"
+     ],
+     "additionalProperties": false
+    },
+    "Rugged": {
+     "type": "object",
+     "properties": {
+      "File": {
+       "type": "string"
+      },
+      "Offset": {
+       "type": "integer"
+      },
+      "Count": {
+       "type": "integer"
+      },
+      "Type": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "File",
+      "Offset",
+      "Count",
+      "Type"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "Heights",
+    "Road",
+    "Water",
+    "Washes",
+    "Hollow",
+    "Rugged"
+   ],
+   "additionalProperties": false
+  },
+  "Look": {
+   "type": "integer"
+  },
+  "Towns": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Name": {
+      "type": "string"
+     },
+     "At": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      }
+     },
+     "Level": {
+      "type": "number"
+     },
+     "Under": {
+      "type": "boolean"
+     },
+     "AtSea": {
+      "type": "boolean"
+     },
+     "Entries": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "Name": {
+         "type": "string"
+        },
+        "Spot": {
+         "type": "object",
+         "properties": {
+          "Floor": {
+           "type": "integer"
+          },
+          "Tile": {
+           "type": "integer"
+          },
+          "Rotation": {
+           "type": "integer"
+          },
+          "Map": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          }
+         },
+         "required": [
+          "Floor",
+          "Tile",
+          "Rotation"
+         ],
+         "additionalProperties": false
+        },
+        "KnownAtFirst": {
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "Name",
+        "Spot",
+        "KnownAtFirst"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "Name",
+     "At",
+     "Level",
+     "Under",
+     "AtSea",
+     "Entries"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Roads": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Way": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "items": {
+        "type": "number"
+       }
+      }
+     }
+    },
+    "required": [
+     "Way"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Sites": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Name": {
+      "type": "string"
+     },
+     "Story": {
+      "type": "string"
+     },
+     "At": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      }
+     },
+     "Turn": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "Name",
+     "Story",
+     "At",
+     "Turn"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Seen": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Name": {
+      "type": "string"
+     },
+     "Shape": {
+      "type": "integer"
+     },
+     "Place": {
+      "type": "integer"
+     },
+     "Thing": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Models": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "default": null
+     }
+    },
+    "required": [
+     "Name",
+     "Shape",
+     "Place"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Growth": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Model": {
+      "type": "string"
+     },
+     "Shape": {
+      "type": "integer"
+     },
+     "Count": {
+      "type": "integer"
+     },
+     "Solid": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "Model",
+     "Shape",
+     "Count",
+     "Solid"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Grass": {
+   "type": "object",
+   "properties": {
+    "Rule": {
+     "type": "string"
+    },
+    "Kinds": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "Model": {
+        "type": "string"
+       },
+       "Every": {
+        "type": "number"
+       },
+       "Least": {
+        "type": "number"
+       },
+       "Most": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "Model",
+       "Every",
+       "Least",
+       "Most"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "required": [
+    "Rule",
+    "Kinds"
+   ],
+   "additionalProperties": false
+  },
+  "Wildlife": {
+   "type": "object",
+   "properties": {
+    "Rule": {
+     "type": "string"
+    },
+    "Square": {
+     "type": "integer"
+    },
+    "Columns": {
+     "type": "integer"
+    },
+    "Squares": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "Choices": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     }
+    },
+    "Packs": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "Chance": {
+        "type": "integer"
+       },
+       "Least": {
+        "type": "integer"
+       },
+       "Most": {
+        "type": "integer"
+       },
+       "Kinds": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "Creature": {
+           "type": "string"
+          },
+          "Share": {
+           "type": "integer"
+          }
+         },
+         "required": [
+          "Creature",
+          "Share"
+         ],
+         "additionalProperties": false
+        }
+       }
+      },
+      "required": [
+       "Chance",
+       "Least",
+       "Most",
+       "Kinds"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "Beasts": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "Creature": {
+        "type": "string"
+       },
+       "Walk": {
+        "type": "number"
+       },
+       "Run": {
+        "type": "number"
+       },
+       "Girth": {
+        "type": "number"
+       },
+       "Timid": {
+        "type": "boolean"
+       },
+       "Hunts": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      },
+      "required": [
+       "Creature",
+       "Walk",
+       "Run",
+       "Girth",
+       "Timid",
+       "Hunts"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "required": [
+    "Rule",
+    "Square",
+    "Columns",
+    "Squares",
+    "Choices",
+    "Packs",
+    "Beasts"
+   ],
+   "additionalProperties": false
+  },
+  "Sun": {
+   "type": "object",
+   "properties": {
+    "Kind": {
+     "type": "string"
+    },
+    "At": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    },
+    "Turn": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    },
+    "Colour": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    },
+    "Energy": {
+     "type": "number"
+    },
+    "Shadows": {
+     "type": "boolean"
+    },
+    "Range": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "default": null
+    },
+    "Fade": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "default": null
+    },
+    "Angle": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "default": null
+    },
+    "Thing": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "default": null
+    }
+   },
+   "required": [
+    "Kind",
+    "At",
+    "Turn",
+    "Colour",
+    "Energy",
+    "Shadows"
+   ],
+   "additionalProperties": false
+  },
+  "Air": {
+   "type": "object",
+   "additionalProperties": {
+    "$ref": "#/properties/Roads/items/properties/Way/items"
+   }
+  },
+  "Scene": {
+   "type": "object",
+   "properties": {
+    "Pictures": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "Width": {
+        "type": "integer"
+       },
+       "Height": {
+        "type": "integer"
+       },
+       "Owned": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "File": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Asset": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       }
+      },
+      "required": [
+       "Width",
+       "Height"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "Surfaces": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "Kind": {
+        "type": "string"
+       },
+       "Sides": {
+        "type": "string"
+       },
+       "Blend": {
+        "type": "string"
+       },
+       "Unlit": {
+        "type": "boolean"
+       },
+       "Values": {
+        "type": "object"
+       },
+       "Name": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Cut": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "default": null
+       },
+       "Colour": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       },
+       "Bumps": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       },
+       "Glow": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       },
+       "Tint": {
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "number"
+        },
+        "default": null
+       },
+       "Roughness": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "default": null
+       },
+       "Metallic": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "default": null
+       }
+      },
+      "required": [
+       "Kind",
+       "Sides",
+       "Blend",
+       "Unlit",
+       "Values"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "Pieces": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "Points": {
+        "type": "object",
+        "properties": {
+         "File": {
+          "type": "string"
+         },
+         "Offset": {
+          "type": "integer"
+         },
+         "Count": {
+          "type": "integer"
+         },
+         "Type": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "File",
+         "Offset",
+         "Count",
+         "Type"
+        ],
+        "additionalProperties": false
+       },
+       "Order": {
+        "type": "object",
+        "properties": {
+         "File": {
+          "type": "string"
+         },
+         "Offset": {
+          "type": "integer"
+         },
+         "Count": {
+          "type": "integer"
+         },
+         "Type": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "File",
+         "Offset",
+         "Count",
+         "Type"
+        ],
+        "additionalProperties": false
+       },
+       "Low": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        }
+       },
+       "High": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        }
+       },
+       "Normals": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "File": {
+          "type": "string"
+         },
+         "Offset": {
+          "type": "integer"
+         },
+         "Count": {
+          "type": "integer"
+         },
+         "Type": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "File",
+         "Offset",
+         "Count",
+         "Type"
+        ],
+        "additionalProperties": false,
+        "default": null
+       },
+       "Uvs": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "File": {
+          "type": "string"
+         },
+         "Offset": {
+          "type": "integer"
+         },
+         "Count": {
+          "type": "integer"
+         },
+         "Type": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "File",
+         "Offset",
+         "Count",
+         "Type"
+        ],
+        "additionalProperties": false,
+        "default": null
+       },
+       "Uvs2": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "File": {
+          "type": "string"
+         },
+         "Offset": {
+          "type": "integer"
+         },
+         "Count": {
+          "type": "integer"
+         },
+         "Type": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "File",
+         "Offset",
+         "Count",
+         "Type"
+        ],
+        "additionalProperties": false,
+        "default": null
+       },
+       "Tones": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "File": {
+          "type": "string"
+         },
+         "Offset": {
+          "type": "integer"
+         },
+         "Count": {
+          "type": "integer"
+         },
+         "Type": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "File",
+         "Offset",
+         "Count",
+         "Type"
+        ],
+        "additionalProperties": false,
+        "default": null
+       },
+       "Bones": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "File": {
+          "type": "string"
+         },
+         "Offset": {
+          "type": "integer"
+         },
+         "Count": {
+          "type": "integer"
+         },
+         "Type": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "File",
+         "Offset",
+         "Count",
+         "Type"
+        ],
+        "additionalProperties": false,
+        "default": null
+       },
+       "Shares": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "properties": {
+         "File": {
+          "type": "string"
+         },
+         "Offset": {
+          "type": "integer"
+         },
+         "Count": {
+          "type": "integer"
+         },
+         "Type": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "File",
+         "Offset",
+         "Count",
+         "Type"
+        ],
+        "additionalProperties": false,
+        "default": null
+       }
+      },
+      "required": [
+       "Points",
+       "Order",
+       "Low",
+       "High"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "Shapes": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "Piece": {
+         "type": "integer"
+        },
+        "Place": {
+         "type": "integer"
+        },
+        "Surface": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "default": null
+        },
+        "Count": {
+         "type": "integer",
+         "default": 1
+        },
+        "Tones": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "default": null
+        }
+       },
+       "required": [
+        "Piece",
+        "Place"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "Places": {
+     "type": "object",
+     "properties": {
+      "File": {
+       "type": "string"
+      },
+      "Offset": {
+       "type": "integer"
+      },
+      "Count": {
+       "type": "integer"
+      },
+      "Type": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "File",
+      "Offset",
+      "Count",
+      "Type"
+     ],
+     "additionalProperties": false
+    },
+    "Tones": {
+     "type": "object",
+     "properties": {
+      "File": {
+       "type": "string"
+      },
+      "Offset": {
+       "type": "integer"
+      },
+      "Count": {
+       "type": "integer"
+      },
+      "Type": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "File",
+      "Offset",
+      "Count",
+      "Type"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "Pictures",
+    "Surfaces",
+    "Pieces",
+    "Shapes",
+    "Places",
+    "Tones"
+   ],
+   "additionalProperties": false
+  },
+  "Models": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "Width",
+  "Height",
+  "Metres",
+  "Sea",
+  "East",
+  "South",
+  "Cells",
+  "Look",
+  "Towns",
+  "Roads",
+  "Sites",
+  "Seen",
+  "Growth",
+  "Grass",
+  "Wildlife",
+  "Sun",
+  "Air",
+  "Scene",
+  "Models"
+ ],
+ "additionalProperties": false
+}

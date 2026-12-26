@@ -30,7 +30,7 @@ internal sealed class SharedPart
     internal string Document(string name, object document, SharedOrigin origin)
     {
         var path = Register($"{name}.json", origin, SharedDocument.Kind(document.GetType()).Schema);
-        File.WriteAllBytes(OnDisk(path), SharedDocument.Write(document));
+        System.IO.File.WriteAllBytes(OnDisk(path), SharedDocument.Write(document));
         return path;
     }
 
@@ -38,7 +38,15 @@ internal sealed class SharedPart
     internal SharedArrays Arrays(string name, SharedOrigin origin)
     {
         var path = Register($"{name}.bin", origin, schema: null);
-        return new(path, File.Create(OnDisk(path)));
+        return new(path, System.IO.File.Create(OnDisk(path)));
+    }
+
+    /// <summary>Writes a file as it is. The name is relative to the module and has its ending. Returns the path in the export.</summary>
+    internal string File(string name, byte[] bytes, SharedOrigin origin)
+    {
+        var path = Register(name, origin, schema: null);
+        System.IO.File.WriteAllBytes(OnDisk(path), bytes);
+        return path;
     }
 
     /// <summary>
@@ -65,7 +73,7 @@ internal sealed class SharedPart
     /// <summary>Reads a file of ours, by its path from the root of the repository, and notes it.</summary>
     internal byte[] ReadRepository(string root, string path)
     {
-        var bytes = File.ReadAllBytes(Path.Combine(root, path));
+        var bytes = System.IO.File.ReadAllBytes(Path.Combine(root, path));
         MadeFrom(SharedStore.Repository, path, bytes);
         return bytes;
     }
@@ -74,7 +82,7 @@ internal sealed class SharedPart
     internal void Unsupported(string subject, string reason) => _unsupported.Add(new(subject, reason));
 
     /// <summary>Hands the part over. Without this a part does not count.</summary>
-    internal void Finish() => File.WriteAllBytes(Path.Combine(_folder, HandoverName),
+    internal void Finish() => System.IO.File.WriteAllBytes(Path.Combine(_folder, HandoverName),
         JsonSerializer.SerializeToUtf8Bytes(new SharedHandover([.. _files.Values], [.. _models], [.. _madeFrom.Values], [.. _unsupported]), SharedDocument.Spelling));
 
     private string Register(string name, SharedOrigin origin, string? schema)
