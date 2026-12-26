@@ -32,11 +32,11 @@ internal sealed partial class ClassicElderFilm(ClassicFilmSet set, ClassicCountr
         new(10, Garden, Melon + new Vector3(.34f, .13f, .78f), Melon + new Vector3(.04f, 0, 0), Melon + new Vector3(.22f, .10f, .70f), Melon + new Vector3(.02f, .01f, 0), 34, Dissolves: 1.2f),
         new(14, Village, Herd + new Vector3(.75f, .42f, 2.9f), Herd + new Vector3(.25f, 1.0f, 0), Herd + new Vector3(.55f, .40f, 2.7f), Herd + new Vector3(.22f, 1.0f, 0), 38),
         new(18.7f, Village, Children + new Vector3(.10f, .92f, 1.05f), Children + new Vector3(.02f, 1.0f, 0), Children + new Vector3(.06f, .86f, 1.45f), Children + new Vector3(.02f, .98f, 0), 32, Dissolves: 1.1f),
-        new(24.6f, Tent, Face + new Vector3(.16f, -.04f, 1.02f), Face + new Vector3(.12f, .01f, 0), Face + new Vector3(.12f, -.04f, .92f), Face + new Vector3(.10f, .01f, 0), 22, Dissolves: 1.1f),
+        new(24.6f, Tent, Face + new Vector3(.16f, -.04f, 1.02f), Face + new Vector3(.12f, .01f, 0), Face + new Vector3(.12f, -.04f, .92f), Face + new Vector3(.10f, .01f, 0), 17, Dissolves: 1.1f),
         new(KitShown, Turntable, Kit + new Vector3(.42f, .42f, 1.10f), Kit, Kit + new Vector3(-.10f, .32f, .82f), Kit + new Vector3(0, .02f, 0), 34),
-        new(50, Tent, Face + new Vector3(.06f, -.04f, .96f), Face + new Vector3(.11f, .01f, 0), Face + new Vector3(.10f, -.05f, .86f), Face + new Vector3(.10f, .01f, 0), 22),
+        new(50, Tent, Face + new Vector3(.06f, -.04f, .96f), Face + new Vector3(.11f, .01f, 0), Face + new Vector3(.10f, -.05f, .86f), Face + new Vector3(.10f, .01f, 0), 17),
         new(59.2f, Village, Gate + new Vector3(1.0f, 1.6f, 15.5f), Gate + new Vector3(0, 4.4f, 0), Gate + new Vector3(.2f, 1.7f, 11.5f), Gate + new Vector3(0, 4.0f, 0), 48, Dissolves: 1.2f),
-        new(66, Tent, Face + new Vector3(.12f, -.05f, .92f), Face + new Vector3(.10f, .01f, 0), Face + new Vector3(.05f, -.05f, .62f), Face + new Vector3(.03f, .01f, 0), 22, Dissolves: 1.2f),
+        new(66, Tent, Face + new Vector3(.12f, -.05f, .92f), Face + new Vector3(.10f, .01f, 0), Face + new Vector3(.05f, -.05f, .62f), Face + new Vector3(.03f, .01f, 0), 17, Dissolves: 1.2f),
     ];
 
     // Whoever is told all this is looked at, but now and then her eyes go to the fire while she looks for the words.
