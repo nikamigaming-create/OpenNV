@@ -6,9 +6,13 @@ internal enum TacticsSentry { Off, Defensive, Aggressive }
 /// <summary>Somebody in a mission, as they are at this moment.</summary>
 internal sealed class TacticsSoldier(int slot, TacticsSheet sheet)
 {
+    private const int EachDieHard = 10;
+    private const float EachBonusMove = .2f;
+
     /// <summary>The number of their entity.</summary>
     internal int Slot { get; } = slot;
-    internal TacticsSheet Sheet { get; } = sheet;
+    /// <summary>What they can do. It changes when they learn something.</summary>
+    internal TacticsSheet Sheet { get; set; } = sheet;
 
     internal TacticsFoothold Foothold { get; set; }
     /// <summary>Where they are between two footholds.</summary>
@@ -78,6 +82,20 @@ internal sealed class TacticsSoldier(int slot, TacticsSheet sheet)
     internal bool IsWalking => Task is TacticsWalk;
     internal bool IsMoving { get; set; }
 
+    /// <summary>The strength that anger gives those who are badly hurt, if it does.</summary>
+    internal int Fury => IsBelow(.5f) ? Sheet.Rank("adrenalineRush") + Sheet.Rank("boneHead") : 0;
+
+    private bool IsBelow(float share) => HitPoints < Sheet.MostHitPoints * share;
+
+    internal float MetresPerSecond(bool runs)
+    {
+        var usual = runs ? TacticsBearing.RunMetresPerSecond : Stance == TacticsStance.Prone && Sheet.Rank("tunnelRat") > 0 ? TacticsBearing.Of(TacticsStance.Stand).MetresPerSecond : Bearing.MetresPerSecond;
+        return usual * (1 + EachBonusMove * Sheet.Rank("bonusMove"));
+    }
+
+    /// <summary>Gets up to run. Few can do that without being heard.</summary>
+    internal void GetUpToRun() => (Stance, Sneaking) = (TacticsStance.Stand, Sneaking && Sheet.Rank("silentRunning") > 0);
+
     internal TacticsBearing Bearing => TacticsBearing.Of(Stance);
     internal TacticsSpot Eyes => Spot.Above(Bearing.EyeHeight);
     internal TacticsBox Body => TacticsBoard.Body(Foothold, Bearing.Height);
@@ -90,10 +108,9 @@ internal sealed class TacticsSoldier(int slot, TacticsSheet sheet)
 
     internal int ArmorClass => Sheet.ArmorClass + (Armour?.Kind.Armour?["armorClass"] ?? 0);
     internal int ThresholdAgainst(TacticsHarm harm) => Sheet.ThresholdAgainst(harm) + (Armour?.Kind.Armour is { } worn ? TacticsSheet.Against(worn, harm, "Thresh") : 0);
-    internal int ResistAgainst(TacticsHarm harm) => Sheet.ResistAgainst(harm) + (Armour?.Kind.Armour is { } worn ? TacticsSheet.Against(worn, harm, "Resist") : 0);
+    internal int ResistAgainst(TacticsHarm harm) => Sheet.ResistAgainst(harm) + (Armour?.Kind.Armour is { } worn ? TacticsSheet.Against(worn, harm, "Resist") : 0) + (IsBelow(.2f) ? EachDieHard * Sheet.Rank("dieHard") : 0);
 
-    // As in Fallout 2, everybody can carry this much and more with every point of strength.
-    internal float MostWeight => 25 + 25 * Sheet[TacticsStat.Strength];
+    internal float MostWeight => Sheet.MostWeight;
     internal float Weight => Carried.Sum(item => item.Weight);
     internal IEnumerable<TacticsGear> Carried => Pack.Concat(Hands.OfType<TacticsGear>()).Concat(Armour is null ? [] : [Armour]);
 

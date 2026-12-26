@@ -30,6 +30,7 @@ internal static class OwnedMissions
         else if (what == "save") Fights.SaveAndLoad(content);
         else if (what == "first") Fights.First(content, names.Length > 0 ? Enum.Parse<TacticsFightMode>(names[0]) : default);
         else if (what == "second") Fights.Second(content);
+        else if (what == "odds") Odds.Tell(Begin(content, names[0]));
         else Fights.Training(content, names);
     }
 

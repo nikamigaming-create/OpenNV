@@ -12,10 +12,11 @@ internal enum TacticsKnown { Covered, Uncovered, Visited }
 /// <param name="Fallen">The names of all who have died.</param>
 /// <param name="Wares">What the traders of the bunkers have to sell, by the mission and their number in it.</param>
 /// <param name="Heard">Which goods have come in, by the bunker and their tag.</param>
+/// <param name="Coming">The tags of goods that wait for the next bunker the squad comes to.</param>
 /// <param name="Offers">Which recruits have come in, by their tag.</param>
 internal sealed record TacticsSavedJourney(TacticsPlaceOnMap Place, IReadOnlyDictionary<string, TacticsKnown> Known, IReadOnlyCollection<string> Completed, IReadOnlyDictionary<string, string> Variables,
     IReadOnlyList<TacticsTraveller> Squad, IReadOnlyList<TacticsTraveller> Reserve, IReadOnlyList<TacticsTraveller> Newcomers, IReadOnlyCollection<string> Fallen, IReadOnlyDictionary<string, IReadOnlyList<TacticsLuggage>> Wares,
-    IReadOnlyCollection<string> Heard, IReadOnlyCollection<string> Offers, IReadOnlyDictionary<string, bool> Forces, IReadOnlyCollection<int> Seen, int Experience, int Reputation, TacticsFightMode FightMode)
+    IReadOnlyCollection<string> Heard, IReadOnlyCollection<string> Coming, IReadOnlyCollection<string> Offers, IReadOnlyDictionary<string, bool> Forces, IReadOnlyCollection<int> Seen, int Experience, int Reputation, TacticsFightMode FightMode)
 {
     /// <summary>The films that have been shown. Older saves do not have them.</summary>
     public IReadOnlyList<string> Films { get; init; } = [];
@@ -32,7 +33,7 @@ internal sealed class TacticsJourney
     private readonly TacticsCampaignContent _campaign;
     private readonly TacticsOutfitter _outfitter;
     private readonly Dictionary<string, TacticsKnown> _known;
-    private readonly HashSet<string> _completed = new(AnyCase), _heard = new(AnyCase), _offers = new(AnyCase), _fallen = new(AnyCase);
+    private readonly HashSet<string> _completed = new(AnyCase), _heard = new(AnyCase), _coming = new(AnyCase), _offers = new(AnyCase), _fallen = new(AnyCase);
     private readonly Dictionary<string, string> _variables = new(AnyCase);
     private readonly Dictionary<string, bool> _forces = new(AnyCase);
     private readonly Dictionary<string, IReadOnlyList<TacticsLuggage>> _wares = new(AnyCase);
@@ -141,7 +142,12 @@ internal sealed class TacticsJourney
             trader.Pack.Clear();
             trader.Pack.AddRange(wares.Select(play.Bring));
         }
+        if (QuartermasterOf(play) is not { } quartermaster) return;
+        foreach (var tag in _coming) Receive(play, quartermaster, mission, tag);
+        _coming.Clear();
     }
+
+    private static TacticsSoldier? QuartermasterOf(TacticsPlay play) => play.Soldiers.FirstOrDefault(soldier => soldier.Sheet.Duty == TacticsDuty.Quartermaster);
 
     private static bool IsTrader(TacticsSoldier soldier) => soldier.Sheet.Trades && soldier.Sheet.Player != TacticsPlay.Human;
 
@@ -167,11 +173,16 @@ internal sealed class TacticsJourney
             case TacticsNewsKind.State when Enum.TryParse<TacticsKnown>(news.Value, true, out var state): _known[news.Name] = state; break;
             case TacticsNewsKind.Force: _forces[news.Name] = news.Value.Length > 0; break;
             case TacticsNewsKind.Offers: _offers.Add(news.Name); break;
-            case TacticsNewsKind.Supplies when play.Soldiers.FirstOrDefault(soldier => soldier.Sheet.Duty == TacticsDuty.Quartermaster) is { } quartermaster:
-                if (_heard.Add($"{mission} {news.Name}")) Supply(play, quartermaster, news.Name);
-                break;
+            case TacticsNewsKind.Supplies when QuartermasterOf(play) is { } quartermaster: Receive(play, quartermaster, mission, news.Name); break;
+            // Goods that come in while the squad is out wait for it. That they come to the bunker it goes to next is our own reading.
+            case TacticsNewsKind.Supplies: _coming.Add(news.Name); break;
             default: play.Story.Unsupported.Add($"the news {news}"); break;
         }
+    }
+
+    private void Receive(TacticsPlay play, TacticsSoldier quartermaster, string mission, string tag)
+    {
+        if (_heard.Add($"{mission} {tag}")) Supply(play, quartermaster, tag);
     }
 
     /// <summary>Goods come in. Some lists also say that something is not to be had any more.</summary>
@@ -211,7 +222,7 @@ internal sealed class TacticsJourney
     }
 
     internal TacticsSavedJourney Save() => new(Place, new Dictionary<string, TacticsKnown>(_known), [.. _completed], new Dictionary<string, string>(_variables), [.. _squad], [.. _reserve], [.. _newcomers], [.. _fallen],
-        new Dictionary<string, IReadOnlyList<TacticsLuggage>>(_wares), [.. _heard], [.. _offers], new Dictionary<string, bool>(_forces), [.. _seen], Experience, Reputation, FightMode) { Films = [.. Films] };
+        new Dictionary<string, IReadOnlyList<TacticsLuggage>>(_wares), [.. _heard], [.. _coming], [.. _offers], new Dictionary<string, bool>(_forces), [.. _seen], Experience, Reputation, FightMode) { Films = [.. Films] };
 
     /// <summary>Goes on with a journey that was written down, and forgets this one.</summary>
     internal void Restore(TacticsSavedJourney saved)
@@ -223,6 +234,7 @@ internal sealed class TacticsJourney
         Fill(_completed, saved.Completed);
         Fill(_fallen, saved.Fallen);
         Fill(_heard, saved.Heard);
+        Fill(_coming, saved.Coming);
         Fill(_offers, saved.Offers);
         Fill(_seen, saved.Seen);
         Fill(Films, saved.Films);

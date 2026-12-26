@@ -53,6 +53,8 @@ internal sealed class TacticsStory
 
     internal string? DeathText { get; set; }
     internal int Experience { get; set; }
+    /// <summary>What of it is too little to be shared among the squad.</summary>
+    internal int Unshared { get; set; }
     internal int Reputation { get; set; }
     internal bool ExitsOpen { get; set; }
     /// <summary>The screen the mission ended on. Null while it goes on.</summary>
@@ -83,6 +85,7 @@ internal sealed class TacticsStory
         Unsupported = [.. Unsupported],
         DeathText = DeathText,
         Experience = Experience,
+        Unshared = Unshared,
         Reputation = Reputation,
         ExitsOpen = ExitsOpen,
         End = End,
@@ -101,7 +104,7 @@ internal sealed class TacticsStory
         Said.AddRange(saved.Said);
         ForCampaign.AddRange(saved.ForCampaign);
         Unsupported.UnionWith(saved.Unsupported);
-        (DeathText, Experience, Reputation, ExitsOpen, End, _lastWindow) = (saved.DeathText, saved.Experience, saved.Reputation, saved.ExitsOpen, saved.End, saved.LastWindow);
+        (DeathText, Experience, Unshared, Reputation, ExitsOpen, End, _lastWindow) = (saved.DeathText, saved.Experience, saved.Unshared, saved.Reputation, saved.ExitsOpen, saved.End, saved.LastWindow);
     }
 
     internal void Note(string what, double seconds) => _moments[what] = seconds;

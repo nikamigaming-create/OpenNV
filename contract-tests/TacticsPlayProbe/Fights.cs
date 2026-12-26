@@ -13,7 +13,7 @@ internal static class Fights
     /// <summary>The first mission of the campaign: the leader of the raiders has to die, and whoever lives has to get back to the exit.</summary>
     internal static void First(TacticsContent content, TacticsFightMode mode = TacticsFightMode.Continuous)
     {
-        var won = 0;
+        var (won, loads) = (0, 0);
         for (var chance = 1ul; chance <= Tries; chance++)
         {
             var journey = new TacticsJourney(content.Campaign, new(content));
@@ -31,6 +31,7 @@ internal static class Fights
             if (!isDead) tactician.Tell();
             if (isDead) tactician.Fight(tactician.Nearest, () => tactician.Play.Story.End is not null, patience: 60);
             var play = tactician.Play;
+            loads += tactician.Loads;
             if (play.Story.End is null) tactician.Leave(start);
             if (play.Story.End == "World Map")
             {
@@ -41,7 +42,7 @@ internal static class Fights
             foreach (var soldier in play.Squad) Console.WriteLine($"     {soldier.Sheet.Name} {soldier.Spot} {soldier.HitPoints} holds {soldier.Weapon?.Kind.Name} {soldier.Weapon?.Left}: {string.Join(", ", soldier.Pack.Select(item => $"{item.Kind.Name}x{item.Count}"))}");
             foreach (var unsupported in play.Story.Unsupported) Console.WriteLine($"  not supported: {unsupported}");
         }
-        Console.WriteLine($"mission01: won {won} of {Tries}");
+        Console.WriteLine($"mission01 {mode}: won {won} of {Tries}, with {loads} saved games loaded on the way");
         Check.That(won > 0, "the first mission can be won by ordinary orders");
     }
 
@@ -80,6 +81,7 @@ internal static class Fights
         Check.That(bunker.Story.End == "World Map", $"one can leave the bunker, not {bunker.Story.End ?? "stay in it"}");
         journey.Return(bunker, path);
         Check.That(journey.Squad.Count == TacticsJourney.MostInSquad, "whoever was taken on comes along");
+        Console.WriteLine($"  levels {string.Join(" ", journey.Squad.Select(member => $"{member.Sheet.Level} ({member.Sheet.Learned})"))}");
         var next = journey.Open.First(place => !place.IsBunker);
         journey.MoveTo(next.Place!.Value);
         var play = OwnedMissions.Begin(content, "core/" + Path.GetFileNameWithoutExtension(next.File), 1, journey.Squad);
@@ -115,7 +117,7 @@ internal static class Fights
         tactician.Leave(start);
         journey.Return(play, OwnedMissions.PathOf(Mission));
         Tell(Mission, 1, play, tactician);
-        Console.WriteLine($"  done {string.Join(" ", journey.Done.Select(place => place.Name))}, open {string.Join(" ", journey.Open.Select(place => place.Name))}; not supported: {string.Join(", ", play.Story.Unsupported)}");
+        Console.WriteLine($"  done {string.Join(" ", journey.Done.Select(place => place.Name))}, open {string.Join(" ", journey.Open.Select(place => place.Name))}; goods on their way {string.Join(" ", journey.Save().Coming)}; not supported: {string.Join(", ", play.Story.Unsupported)}");
         Check.That(play.Story.End == "World Map", "the second mission can be won by ordinary orders");
         Check.That(journey.Done.Any(place => place.File.Equals(OwnedMissions.PathOf(Mission), StringComparison.OrdinalIgnoreCase)), "the second mission is done once it is won");
     }
@@ -123,7 +125,7 @@ internal static class Fights
     private static void Tell(string name, ulong chance, TacticsPlay play, Tactician tactician)
     {
         var happened = tactician.Seen.GroupBy(happened => happened is TacticsRefused refused ? refused.Why.ToString() : happened.GetType().Name[7..]).Select(kind => $"{kind.Key} {kind.Count()}");
-        Console.WriteLine($"  {name} {chance}: {play.Story.End ?? "no end"} after {play.Seconds:0} s, {play.Squad.Count(soldier => soldier.IsHere)} of {play.Squad.Count()} alive, {play.Story.Experience} experience; {string.Join(" ", tactician.Read)}; {string.Join(" | ", happened)}");
+        Console.WriteLine($"  {name} {chance}: {play.Story.End ?? "no end"} after {play.Seconds:0} s and {tactician.Loads} loads, {play.Squad.Count(soldier => soldier.IsHere)} of {play.Squad.Count()} alive, {play.Story.Experience} experience; {string.Join(" ", tactician.Read)}; {string.Join(" | ", happened)}");
         foreach (var death in tactician.Deaths) Console.WriteLine($"     {death}");
     }
 

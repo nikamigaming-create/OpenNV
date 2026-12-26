@@ -52,7 +52,7 @@ internal sealed class TacticsDeeds(TacticsPlay play, TacticsConditions condition
             case TacticsAction.SetTimer timer: Set(timer); break;
             case TacticsAction.StopTimer stop: Timer(stop.Timer).Runs = stop.Stop == false; break;
             case TacticsAction.ShowTimer show: Timer(show.Timer).Shown = show.Show ?? false; break;
-            case TacticsAction.AddExperience gain: story.Experience += gain.Points ?? 0; break;
+            case TacticsAction.AddExperience gain: play.Growth.Learn(gain.Points ?? 0); break;
             case TacticsAction.AddReputation gain: story.Reputation += gain.Points ?? 0; break;
             case TacticsAction.GoToMission go: story.ForCampaign.Add(new(TacticsNewsKind.Go, go.Mission ?? "")); break;
             case TacticsAction.CompleteMission complete: story.ForCampaign.Add(new(TacticsNewsKind.Complete, complete.Mission ?? "")); break;

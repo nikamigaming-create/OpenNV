@@ -52,6 +52,7 @@ internal sealed class TacticsPlay
         Handwork = new(this, Legs);
         Command = new(this);
         Turns = new(this);
+        Growth = new(this);
         _minds = new(this, new(this, Legs, stage.Routes));
         _script = new(this, stage.Rules);
         foreach (var soldier in stage.Soldiers) Ways.Know(soldier.Foothold);
@@ -69,6 +70,7 @@ internal sealed class TacticsPlay
     internal TacticsHandwork Handwork { get; }
     internal TacticsSquad Command { get; }
     internal TacticsTurns Turns { get; }
+    internal TacticsGrowth Growth { get; }
     internal double Seconds { get; private set; }
 
     /// <summary>How much has gone by of the way from the last step to the next one, from nothing to one. Whoever shows people shows them that far between the two.</summary>
