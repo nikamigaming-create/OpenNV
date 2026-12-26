@@ -1,0 +1,275 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/missions.rules/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/missions.rules/v1.0"
+  },
+  "Races": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Number": {
+      "type": "integer"
+     },
+     "Name": {
+      "type": "string"
+     },
+     "Body": {
+      "type": "string"
+     },
+     "Traits": {
+      "type": "string"
+     },
+     "CanBePlayed": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "Number",
+     "Name",
+     "Body",
+     "Traits",
+     "CanBePlayed"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Stats": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "properties": {
+     "Least": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "Usual": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "Most": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     }
+    },
+    "required": [
+     "Least",
+     "Usual",
+     "Most"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "HitPlaces": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "array",
+    "items": {
+     "type": "integer"
+    }
+   }
+  },
+  "Punches": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Race": {
+      "type": "integer"
+     },
+     "Attack": {
+      "type": "string"
+     },
+     "Level": {
+      "type": "integer"
+     },
+     "Unarmed": {
+      "type": "integer"
+     },
+     "Strength": {
+      "type": "integer"
+     },
+     "Agility": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "Race",
+     "Attack",
+     "Level",
+     "Unarmed",
+     "Strength",
+     "Agility"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Kicks": {
+   "type": "array",
+   "items": {
+    "$ref": "#/properties/Punches/items"
+   }
+  },
+  "Skills": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Named": {
+      "type": "object",
+      "properties": {
+       "Key": {
+        "type": "string"
+       },
+       "Name": {
+        "type": "string"
+       },
+       "Description": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "Short": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "Key",
+       "Name"
+      ],
+      "additionalProperties": false
+     },
+     "Text": {
+      "type": "string"
+     },
+     "Base": {
+      "type": "integer"
+     },
+     "Factor": {
+      "type": "integer"
+     },
+     "Abilities": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "Named",
+     "Text",
+     "Base",
+     "Factor",
+     "Abilities"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Perks": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Key": {
+      "type": "string"
+     },
+     "Name": {
+      "type": "string"
+     },
+     "Description": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "Short": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "Key",
+     "Name"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Traits": {
+   "type": "array",
+   "items": {
+    "$ref": "#/properties/Perks/items"
+   }
+  },
+  "Ranks": {
+   "type": "array",
+   "items": {
+    "$ref": "#/properties/Perks/items"
+   }
+  },
+  "Demeanours": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "integer"
+   }
+  },
+  "Natures": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Name": {
+      "type": "string"
+     },
+     "Wishes": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "integer"
+      }
+     }
+    },
+    "required": [
+     "Name",
+     "Wishes"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Reactions": {
+   "type": "array",
+   "items": {
+    "$ref": "#/properties/Natures/items"
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "Races",
+  "Stats",
+  "HitPlaces",
+  "Punches",
+  "Kicks",
+  "Skills",
+  "Perks",
+  "Traits",
+  "Ranks",
+  "Demeanours",
+  "Natures",
+  "Reactions"
+ ],
+ "additionalProperties": false
+}

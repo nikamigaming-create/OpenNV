@@ -41,7 +41,7 @@ A face fitted to an original portrait is `local`, also when only its numbers are
 | `creatures` | Bodies, bones, clips and what they are for, habits of the wild |
 | `talk` | Conversations as a graph, scripts as readable steps, quests, factions, encounters, shops, what a save remembers |
 | `films` | Every staged film: places, camera, actors, light and sound on one clock |
-| `missions` | Tactics: missions, units, squads |
+| `missions` | Tactics: every mission with its scenery, people, things, zones, speeches and triggers, the kinds everybody and everything is made from, rules, texts, world map, sounds and films |
 
 ## Rules for every file
 
@@ -75,11 +75,15 @@ An identity never changes once it has been published, whatever happens to names,
 | A creature's body | `<game>/creature/<art>` | `fallout-1/creature/maddog` |
 | A kind of person or animal, with its stats | `<game>/critter/<number>` | `fallout-1/critter/164` |
 | A map | `<game>/map/<file>` | `fallout-1/map/junkent` |
+| A mission of Tactics | `<game>/mission/<file>` | `fallout-tactics/mission/mission01` |
+| Somebody or something in a mission | `<game>/mission/<file>/<slot>` | `fallout-tactics/mission/mission01/441` |
+| A kind of person or thing in Tactics | `<game>/entity/<path>` | `fallout-tactics/entity/weapons/pistols/berettapistol` |
 | A conversation, a film | `<game>/talk/<script>`, `<game>/film/<name>` | `fallout-1/film/walkm` |
 
 The key of a person is their script, and where several people share one, a word of our own behind it:
 `fallout-2/person/ncdrgdlr.corner`. The serial of a placed individual is the one the map file itself gives, so two people
-with one script on one map stay two people. A retired identity stays in `shared/retired.json` and is never given again.
+with one script on one map stay two people. The slot is the number the mission's own file gives. In a file name or path that becomes
+part of an identity, letters are small and blanks are `_`. A retired identity stays in `shared/retired.json` and is never given again.
 
 ## The command
 
@@ -87,6 +91,7 @@ with one script on one map stay two people. A retired identity stays in `shared/
 dotnet run --project tools/OpenNV.SharedContent -c Release -- export fallout-1 --install <folder> --stage <New Vegas data> --to <folder>
 ... export fallout-1 --only people,items ...      some modules
 ... export fallout-1 --only world/junkent ...     one part of a module
+... export fallout-tactics --install <folder> --to <folder>    Tactics, which needs no New Vegas data and has only `missions`
 ... check <folder>                                 schemas, hashes, identities, references, missing files, origin
 ... compare <older folder> <newer folder>          what came, went and changed, and whether a reader has to change
 ```
@@ -95,6 +100,9 @@ A second run only writes what changed. Each part remembers the hashes of everyth
 configuration, models and the exporter's own version. `world` and `films` start Godot without a window for the time of the
 export, because the rooms and scenes they describe are built there. A model that is missing is reported with the person or
 thing that needs it, and an export that fails leaves the older one as it was.
+
+The conditions and actions of a Tactics trigger are steps with named values; `missions/steps.json` says what each means. A value
+that is missing in a document of `missions` is the game's usual one, which stands in none of its files.
 
 Faces fitted to the original portraits come from a file on the player's computer, outside Git:
 

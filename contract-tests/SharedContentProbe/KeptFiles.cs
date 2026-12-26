@@ -11,11 +11,14 @@ internal static class KeptFiles
     internal static void Check(Scratch scratch)
     {
         Expect.None(SchemaFiles.Drift(Path.Combine(Shared, "schemas")), "Run the command schemas");
-        Expect.None(new ExportCheck(Fixture, Shared).Run(forPackage: true), "The fixture");
-
         var today = scratch.Folder();
         OpenNV.SharedContent.Fixture.Write(OurRepository.Root, today);
-        Expect.None(Differences(Fixture, Path.Combine(today, OpenNV.SharedContent.Fixture.Game)), "Run the command fixture");
+        foreach (var game in OpenNV.SharedContent.Fixture.Games)
+        {
+            var kept = Path.Combine(Shared, "fixtures", game);
+            Expect.None(new ExportCheck(kept, Shared).Run(forPackage: true), $"The fixture of {game}");
+            Expect.None(Differences(kept, Path.Combine(today, game)), "Run the command fixture");
+        }
         NoticesChangedSchemas(scratch);
     }
 

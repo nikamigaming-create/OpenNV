@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using OpenNV.Runtime.SharedContent;
+using OpenNV.SharedContent.Missions;
 
 namespace OpenNV.SharedContent;
 
@@ -27,6 +28,7 @@ internal sealed class InputHashes(ExportJob job)
 
     private string? HashOfGameFile(string path)
     {
+        if (job.Game == TacticsSource.Game) return job.Tactics.HashOf(path);
         try { return Convert.ToHexStringLower(SHA256.HashData(job.Owned.Read(path, out _))); }
         catch (FileNotFoundException) { return null; }
     }

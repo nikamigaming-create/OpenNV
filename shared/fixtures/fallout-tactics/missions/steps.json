@@ -1,0 +1,51 @@
+{
+ "Schema": "opennv-shared/missions.steps/v1.0",
+ "Conditions": [
+  {
+   "Name": "always",
+   "With": [],
+   "Does": "It always holds."
+  },
+  {
+   "Name": "sees",
+   "With": [
+    "Player",
+    "Other"
+   ],
+   "Does": "Somebody of the first side is within a hundred metres of somebody of the other. What stands between them does not count."
+  },
+  {
+   "Name": "said",
+   "With": [
+    "Event"
+   ],
+   "Does": "A line or a speech with this event was said."
+  }
+ ],
+ "Actions": [
+  {
+   "Name": "addObjective",
+   "With": [
+    "Text",
+    "WithWindow"
+   ],
+   "Does": "Adds the text with this key to the objectives, and shows it at once in a window if asked to."
+  },
+  {
+   "Name": "wait",
+   "With": [
+    "Seconds",
+    "Left"
+   ],
+   "Does": "The actions after it wait for so many seconds. Left is what is left of that in a running game."
+  },
+  {
+   "Name": "say",
+   "With": [
+    "Tag",
+    "Speech"
+   ],
+   "Does": "Those with the tag give a speech at once."
+  }
+ ]
+}

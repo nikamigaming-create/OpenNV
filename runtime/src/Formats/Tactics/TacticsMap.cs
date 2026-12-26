@@ -3,17 +3,25 @@ namespace OpenNV.Runtime.Formats.Tactics;
 /// <summary>A tile standing in a mission: which one, and its nearest lower and farthest upper corner.</summary>
 internal readonly record struct TacticsPlacement(int Tile, TacticsTraits Traits, TacticsPoint From, TacticsPoint To, ushort Group);
 
+/// <summary>The light over a whole mission.</summary>
+/// <param name="First">Two colours of red, green and blue. Which of them is the light and which the shadow is not known yet.</param>
+/// <param name="Along">The way the light goes.</param>
+internal readonly record struct TacticsShine(TacticsTriple First, TacticsTriple Second, TacticsTriple Along)
+{
+    internal static TacticsShine Read(TacticsReader reader) => new(reader.Triple(), reader.Triple(), reader.Triple());
+}
+
 /// <summary>The scenery of a mission: every tile it knows and every place where one stands.</summary>
 /// <param name="From">The nearest lower corner of the part of the space that is in use.</param>
 /// <param name="To">Its farthest upper corner.</param>
-internal sealed record TacticsMap(TacticsPoint From, TacticsPoint To, IReadOnlyList<string> Names, IReadOnlyList<TacticsTileShape> Shapes, TacticsPoint Size, IReadOnlyList<TacticsPlacement> Placements)
+internal sealed record TacticsMap(TacticsPoint From, TacticsPoint To, IReadOnlyList<string> Names, IReadOnlyList<TacticsTileShape> Shapes, TacticsPoint Size, IReadOnlyList<TacticsPlacement> Placements, TacticsShine Shine)
 {
     private const int RegionSide = 256, PlacementBytes = 56;
 
     internal static TacticsMap Read(TacticsReader reader)
     {
         if (reader.Part("<mapManager>") != 50) throw reader.Wrong("the map has an unknown version");
-        for (var light = 0; light < 9; light++) reader.Float();
+        var shine = TacticsShine.Read(reader);
         var (from, to) = (reader.Point(), reader.Point());
         var names = new string[reader.Count(4)];
         for (var tile = 0; tile < names.Length; tile++) names[tile] = reader.Text();
@@ -28,7 +36,7 @@ internal sealed record TacticsMap(TacticsPoint From, TacticsPoint To, IReadOnlyL
         if (regions != size.X / RegionSide * (size.Z / RegionSide)) throw reader.Wrong("the regions do not cover the map");
         var placements = new List<TacticsPlacement>();
         for (var region = 0; region < regions; region++) ReadRegion(reader, shapes, placements);
-        return new(from, to, names, shapes, size, placements);
+        return new(from, to, names, shapes, size, placements, shine);
     }
 
     private static void ReadRegion(TacticsReader reader, TacticsTileShape[] shapes, List<TacticsPlacement> placements)

@@ -13,6 +13,7 @@ internal sealed class TacticsReader(byte[] bytes, string name)
     internal int Int() => BinaryPrimitives.ReadInt32LittleEndian(Take(4));
     internal ushort Short() => BinaryPrimitives.ReadUInt16LittleEndian(Take(2));
     internal float Float() => BinaryPrimitives.ReadSingleLittleEndian(Take(4));
+    internal TacticsTriple Triple() => new(Float(), Float(), Float());
     internal TacticsPoint Point() => new(Int(), Int(), Int());
 
     /// <summary>A number of things that follow, each at least so many bytes long.</summary>
@@ -22,6 +23,17 @@ internal sealed class TacticsReader(byte[] bytes, string name)
         if (count < 0 || (long)count * each > Left) throw Wrong($"{count} things do not fit into the rest");
         return count;
     }
+
+    /// <summary>A list that begins with its length. Each thing in it is at least so many bytes long.</summary>
+    internal T[] List<T>(int each, Func<T> read)
+    {
+        var things = new T[Count(each)];
+        for (var number = 0; number < things.Length; number++) things[number] = read();
+        return things;
+    }
+
+    /// <summary>One byte that says yes or no.</summary>
+    internal bool Switch() => Byte() switch { 0 => false, 1 => true, _ => throw Wrong("neither yes nor no") };
 
     /// <summary>One byte for each letter, or two when the highest bit of the length says so.</summary>
     internal string Text()
@@ -47,12 +59,12 @@ internal sealed class TacticsReader(byte[] bytes, string name)
         return int.TryParse(Word(), out var version) ? version : throw Wrong($"{label} has no version");
     }
 
-    /// <summary>Moves on to where a part begins.</summary>
-    internal void Find(string label)
+    internal bool IsAt(string label) => bytes.AsSpan(Position).StartsWith(Encoding.Latin1.GetBytes(label + "\0"));
+
+    /// <summary>Goes past bytes that are nothing in every file we know, and refuses a file where they are something.</summary>
+    internal void Nothing(int count)
     {
-        var at = bytes.AsSpan(Position).IndexOf(Encoding.Latin1.GetBytes(label + "\0"));
-        if (at < 0) throw Wrong($"{label} is missing");
-        Position += at;
+        if (Take(count).ContainsAnyExcept((byte)0)) throw Wrong("something stands where all other files have nothing");
     }
 
     internal InvalidDataException Wrong(string what) => new($"{name} cannot be read at {Position}: {what}.");
@@ -74,3 +86,6 @@ internal readonly record struct TacticsPoint(int X, int Y, int Z)
     public static TacticsPoint operator +(TacticsPoint a, TacticsPoint b) => new(a.X + b.X, a.Y + b.Y, a.Z + b.Z);
     public static TacticsPoint operator -(TacticsPoint a, TacticsPoint b) => new(a.X - b.X, a.Y - b.Y, a.Z - b.Z);
 }
+
+/// <summary>Three numbers that belong together: a colour, a direction or a place in metres.</summary>
+internal readonly record struct TacticsTriple(float X, float Y, float Z);
