@@ -15,7 +15,7 @@ internal enum TacticsKnown { Covered, Uncovered, Visited }
 /// <param name="Offers">Which recruits have come in, by their tag.</param>
 internal sealed record TacticsSavedJourney(TacticsPlaceOnMap Place, IReadOnlyDictionary<string, TacticsKnown> Known, IReadOnlyCollection<string> Completed, IReadOnlyDictionary<string, string> Variables,
     IReadOnlyList<TacticsTraveller> Squad, IReadOnlyList<TacticsTraveller> Reserve, IReadOnlyList<TacticsTraveller> Newcomers, IReadOnlyCollection<string> Fallen, IReadOnlyDictionary<string, IReadOnlyList<TacticsLuggage>> Wares,
-    IReadOnlyCollection<string> Heard, IReadOnlyCollection<string> Offers, IReadOnlyDictionary<string, bool> Forces, IReadOnlyCollection<int> Seen, int Experience, int Reputation);
+    IReadOnlyCollection<string> Heard, IReadOnlyCollection<string> Offers, IReadOnlyDictionary<string, bool> Forces, IReadOnlyCollection<int> Seen, int Experience, int Reputation, TacticsFightMode FightMode);
 
 /// <summary>The campaign between its missions: who is in the squad, where they can go, and what the world remembers of them.</summary>
 internal sealed class TacticsJourney
@@ -49,6 +49,9 @@ internal sealed class TacticsJourney
     internal TacticsPlaceOnMap Place { get; private set; }
     internal int Experience { get; private set; }
     internal int Reputation { get; private set; }
+
+    /// <summary>How the player wants to fight, in this mission and in those to come.</summary>
+    internal TacticsFightMode FightMode { get; set; }
 
     /// <summary>The squares of the map the squad has seen.</summary>
     internal IReadOnlySet<int> Seen => _seen;
@@ -201,7 +204,7 @@ internal sealed class TacticsJourney
     }
 
     internal TacticsSavedJourney Save() => new(Place, new Dictionary<string, TacticsKnown>(_known), [.. _completed], new Dictionary<string, string>(_variables), [.. _squad], [.. _reserve], [.. _newcomers], [.. _fallen],
-        new Dictionary<string, IReadOnlyList<TacticsLuggage>>(_wares), [.. _heard], [.. _offers], new Dictionary<string, bool>(_forces), [.. _seen], Experience, Reputation);
+        new Dictionary<string, IReadOnlyList<TacticsLuggage>>(_wares), [.. _heard], [.. _offers], new Dictionary<string, bool>(_forces), [.. _seen], Experience, Reputation, FightMode);
 
     /// <summary>Goes on with a journey that was written down, and forgets this one.</summary>
     internal void Restore(TacticsSavedJourney saved)
@@ -218,7 +221,7 @@ internal sealed class TacticsJourney
         Fill(_squad, saved.Squad);
         Fill(_reserve, saved.Reserve);
         Fill(_newcomers, saved.Newcomers);
-        (Place, Experience, Reputation, Next) = (saved.Place, saved.Experience, saved.Reputation, null);
+        (Place, Experience, Reputation, FightMode, Next) = (saved.Place, saved.Experience, saved.Reputation, saved.FightMode, null);
     }
 
     private static void Fill<T>(ICollection<T> mine, IEnumerable<T> saved)

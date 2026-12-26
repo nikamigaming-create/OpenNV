@@ -20,6 +20,7 @@ internal sealed partial class TacticsPage : CenterContainer
         head.AddThemeConstantOverride("separation", 14);
         if (portrait is not null) head.AddChild(new TextureRect { Texture = portrait, StretchMode = TextureRect.StretchModeEnum.KeepCentered });
         head.AddChild(TacticsArt.Line(title, 22, TacticsArt.Bright));
+        head.Visible = title.Length > 0 || portrait is not null;
         rows.AddChild(head);
         var body = new RichTextLabel { Text = text, CustomMinimumSize = new(Wide, Tall), FocusMode = FocusModeEnum.None };
         body.AddThemeFontSizeOverride("normal_font_size", 17);

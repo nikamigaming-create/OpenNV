@@ -42,6 +42,10 @@ internal sealed class TacticsControls(Func<string, bool> elsewhere, Action<strin
             case "toggleTargettedShot": Aims = !Aims; say(Aims ? "Aimed attacks" : "Plain attacks"); return true;
             case "cycleWeaponModes": squad.NextMode(); return true;
             case "swapHands": squad.SwapHands(); return true;
+            case "characterEndTurn" when _play.Turns is { IsOn: true, Mode: TacticsFightMode.Individual }: _play.Turns.EndTurn(); return true;
+            case "squadEndTurn" when _play.Turns.IsOn: _play.Turns.EndTurn(); return true;
+            case "toggleTurnBased": ToggleTurns(); return true;
+            case "sentryOff" or "sentryScout" or "sentryOn" or "overwatch" when _play.Turns.IsOn: squad.Overwatch(); return true;
             case "sentryOff": squad.Watch(TacticsSentry.Off, WatchChance); return true;
             case "sentryScout": squad.Watch(TacticsSentry.Defensive, SureChance); return true;
             case "sentryOn": squad.Watch(TacticsSentry.Aggressive, WatchChance); return true;
@@ -52,6 +56,14 @@ internal sealed class TacticsControls(Func<string, bool> elsewhere, Action<strin
                 return true;
             default: return Numbered(function) || elsewhere(function);
         }
+    }
+
+    private void ToggleTurns()
+    {
+        var turns = _play.Turns;
+        if (turns.IsOn) turns.EndFight();
+        else if (turns.Mode == TacticsFightMode.Continuous) say("Fights are fought without turns. The menu changes that");
+        else if (!turns.Begin()) say("There is nobody to fight");
     }
 
     /// <summary>These end with the number of a member or a group.</summary>

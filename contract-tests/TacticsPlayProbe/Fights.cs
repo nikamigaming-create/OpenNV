@@ -10,7 +10,7 @@ internal static class Fights
     private const string FirstMission = "core/mission01", Companion = "entities/characters/demo/bos_03_smg.ent";
 
     /// <summary>The first mission of the campaign: the leader of the raiders has to die, and whoever lives has to get back to the exit.</summary>
-    internal static void First(TacticsContent content)
+    internal static void First(TacticsContent content, TacticsFightMode mode = TacticsFightMode.Continuous)
     {
         var won = 0;
         for (var chance = 1ul; chance <= Tries; chance++)
@@ -20,10 +20,11 @@ internal static class Fights
             var play = OwnedMissions.Begin(content, FirstMission, chance, journey.Squad);
             journey.Arrive(play, OwnedMissions.PathOf(FirstMission));
             var start = play.Squad.First(soldier => soldier.IsHere).Spot;
+            play.Turns.Choose(mode);
             var tactician = new Tactician(play);
             var leader = play.Tagged("Leader").Single();
             var isDead = tactician.Fight(tactician.Nearest, () => leader.IsDead, patience: 3000);
-            Console.WriteLine($"  mission01 {chance}: the leader is {(isDead ? "dead" : "alive")} after {play.Seconds:0} s, {play.Soldiers.Count(soldier => soldier.IsDead && soldier.Killer == TacticsPlay.Human)} killed, exits {(play.Story.ExitsOpen ? "open" : "shut")}");
+            Console.WriteLine($"  mission01 {mode} {chance}: the leader is {(isDead ? "dead" : "alive")} after {play.Seconds:0} s, {play.Soldiers.Count(soldier => soldier.IsDead && soldier.Killer == TacticsPlay.Human)} killed, exits {(play.Story.ExitsOpen ? "open" : "shut")}");
             if (!isDead) tactician.Tell();
             if (isDead) tactician.Fight(tactician.Nearest, () => play.Story.End is not null, patience: 60);
             if (play.Story.End is null) tactician.Leave(start);
@@ -110,10 +111,16 @@ internal static class Fights
     /// <summary>A mission that is saved in the middle and loaded again goes on exactly like the one that was never left.</summary>
     internal static void SaveAndLoad(TacticsContent content)
     {
+        foreach (var mode in Enum.GetValues<TacticsFightMode>()) SaveAndLoad(content, mode);
+    }
+
+    private static void SaveAndLoad(TacticsContent content, TacticsFightMode mode)
+    {
         TacticsTraveller[] squad = [new TacticsOutfitter(content).Recruit(Companion)];
         var play = OwnedMissions.Begin(content, FirstMission, 5, squad);
+        play.Turns.Choose(mode);
         var tactician = new Tactician(play);
-        tactician.Fight(tactician.Nearest, () => play.Seconds > 45, patience: 60);
+        tactician.Fight(tactician.Nearest, () => play.Seconds > 45 && (mode == TacticsFightMode.Continuous || play.Turns is { IsOn: true, IsPlayers: false }), patience: 200);
         var file = play.Save(FirstMission, squad).Write();
         var again = OwnedMissions.Begin(content, FirstMission, 1, squad);
         again.Restore(TacticsSave.Read(file));
@@ -122,7 +129,7 @@ internal static class Fights
         var (here, there) = (play.Save(FirstMission, squad).Write(), again.Save(FirstMission, squad).Write());
         var same = here.AsSpan().CommonPrefixLength(there);
         Check.That(same == here.Length && same == there.Length, $"a loaded mission goes on like the one it was saved from: {Around(here, same)} is not {Around(there, same)}");
-        Console.WriteLine($"mission01 saved after {TacticsSave.Read(file).Seconds:0} s in {file.Length / 1024} KB, and goes on the same after loading");
+        Console.WriteLine($"mission01 {mode} saved after {TacticsSave.Read(file).Seconds:0} s in {file.Length / 1024} KB, and goes on the same after loading");
     }
 
     private static string Around(byte[] file, int place) => System.Text.Encoding.UTF8.GetString(file.AsSpan(Math.Max(0, place - 150)..Math.Min(file.Length, place + 50)));

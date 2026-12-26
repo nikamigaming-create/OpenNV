@@ -48,7 +48,8 @@ internal sealed class TacticsFight(TacticsPlay play)
         var points = mode.ActionPoints + (attack.Part == TacticsBodyPart.Torso ? 0 : 1);
         if (attacker.ActionPoints < points) return;
         attacker.ActionPoints -= points;
-        if (!attack.Repeats) attacker.Task = null;
+        // In turns every blow is thought about.
+        if (!attack.Repeats || play.Turns.IsOn) attacker.Task = null;
         Strike(attacker, target, weapon, mode, attack.Part);
     }
 
@@ -78,8 +79,12 @@ internal sealed class TacticsFight(TacticsPlay play)
         play.Tell(new TacticsAttacked(attacker.Slot, target.Slot, kind, mode, hits > 0, critical, harm));
         // Whoever attacks shows themselves.
         attacker.Sneaking = false;
+        // A shot that goes wide is an attack all the same.
+        target.Sleeps = false;
+        Blame(target, attacker);
         Hurt(target, harm, attacker);
         if (kind.BlastMetres > 0) Blast(attacker, target, kind, mode, loaded);
+        play.Turns.Attacked(attacker, target);
     }
 
     private int Harm(TacticsSoldier attacker, TacticsSoldier target, TacticsArms kind, TacticsArmsMode mode, TacticsAmmunition? loaded, bool critical)
