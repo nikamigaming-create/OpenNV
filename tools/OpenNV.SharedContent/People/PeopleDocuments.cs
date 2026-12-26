@@ -125,3 +125,29 @@ internal sealed record HumanStance(
     [property: Description("The clip of the owned game they rest in instead of standing.")] string? Idle = null,
     [property: Description("A seat or desk that belongs to them.")] string? Station = null,
     [property: Description("Measures of single parts of the body.")] ClassicBuild? Build = null);
+
+/// <summary>Poses and actions of people that we made ourselves.</summary>
+[SharedDocument("people.moves")]
+internal sealed record PeopleMoves(BodyPose[] Poses, BodyAction[] Actions);
+
+/// <summary>
+/// A pose. Each bone turns about its own joint, round the axes of a person standing upright and looking along -Z, and everything
+/// beyond it follows. Bones that are not named stay as they are.
+/// </summary>
+internal sealed record BodyPose(
+    string Name,
+    TurnedBone[] Bones,
+    [property: Description("The whole body is shifted by this, in metres.")] float[]? Move = null,
+    [property: Description("The joint that comes to lie in the middle of the thing the pose was made for.")] string? Origin = null,
+    [property: Description("Limbs that are no longer there.")] string[]? Gone = null);
+
+internal sealed record TurnedBone(string Bone, float[] Turn);
+
+/// <summary>What a body does for some of the original's animation numbers: it goes from pose to pose.</summary>
+internal sealed record BodyAction(
+    int[] Animations,
+    BodyMoment[] Moments,
+    [property: Description("The model that is left lying where the body was: ours, or one of the later game by its path.")] string? Becomes = null);
+
+/// <summary>The pose at a share of the action's time, 0 to 1. Without a pose the body stands as it always does.</summary>
+internal sealed record BodyMoment(float At, string? Pose = null);

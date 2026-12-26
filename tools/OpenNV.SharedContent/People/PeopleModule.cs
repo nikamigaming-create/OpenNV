@@ -5,18 +5,18 @@ using OpenNV.Runtime.SharedContent;
 namespace OpenNV.SharedContent.People;
 
 /// <summary>
-/// Who lives in a game. One part holds our descriptions, one how the described look in the owned New Vegas, and each map has one
+/// Who lives in a game. One part holds our descriptions, one our poses, one how the described look in the owned New Vegas, and each map has one
 /// for everybody who stands on it.
 /// </summary>
 internal sealed class PeopleModule : IContentModule
 {
-    private const string Described = "described", Looks = "looks";
+    private const string Described = "described", Moves = "moves", Looks = "looks";
 
     public string Name => "people";
 
     public int Version => 1;
 
-    public IReadOnlyList<string> Parts(ExportJob job) => [Described, Looks, .. new ClassicMapCatalog(job.Owned, job.Game).Maps.Select(SharedIdentity.MapName)];
+    public IReadOnlyList<string> Parts(ExportJob job) => [Described, Moves, Looks, .. new ClassicMapCatalog(job.Owned, job.Game).Maps.Select(SharedIdentity.MapName)];
 
     public void Write(ExportJob job, IReadOnlyList<string> parts)
     {
@@ -27,10 +27,11 @@ internal sealed class PeopleModule : IContentModule
             var (document, origin) = name switch
             {
                 Described => ((object)Describe(job.Game, part), SharedOrigin.Authored),
+                Moves => (new MovesWriter(job, part).Write(), SharedOrigin.Authored),
                 Looks => (Look(job, part), SharedOrigin.Local),
                 _ => (new PlacedPeopleWriter(job, part).Write($"maps/{name}.map"), SharedOrigin.Local),
             };
-            part.Document(name is Described or Looks ? name : $"placed/{name}", document, origin);
+            part.Document(name is Described or Moves or Looks ? name : $"placed/{name}", document, origin);
             part.Finish();
         }
     }
