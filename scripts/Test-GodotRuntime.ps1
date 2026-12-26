@@ -96,6 +96,7 @@ $probes = @(
     "ClassicCharacterContractProbe",
     "ClassicCastProbe",
     "SharedContentProbe",
+    "FalloutTacticsProbe",
     "ReferenceScriptContractProbe",
     "ActorAnimationPlaybackProbe",
     "ClassicMapInitializationProbe",
