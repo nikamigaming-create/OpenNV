@@ -26,7 +26,7 @@ internal sealed class TacticsDeeds(TacticsPlay play, TacticsConditions condition
         {
             case TacticsAction.ShowText { Text: { } text }: return new(TacticsWindowKind.Text, [text], null, []);
             case TacticsAction.ShowDebriefing: return new(TacticsWindowKind.Debriefing, [.. play.Story.Debriefing.Values], null, []);
-            case TacticsAction.PlayFilm { File: { } files }: return new(TacticsWindowKind.Film, files.Split(';'), null, []);
+            case TacticsAction.PlayFilm film: return new(TacticsWindowKind.Film, film.Files, null, []);
             case TacticsAction.Say { Speech: { } speech } say: return play.Tagged(say.Tag ?? "").FirstOrDefault() is { } speaker ? play.Speak(speaker, speech) : null;
             default: return null;
         }
