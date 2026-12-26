@@ -42,6 +42,13 @@ internal sealed partial class TacticsStanding
         }
     }
 
+    /// <summary>Lets everything stand on the land as it has become.</summary>
+    internal void Settle(TacticsLand land)
+    {
+        for (var one = 0; one < Things.Count; one++)
+            if (land.Height(Things[one].Foot) is { } height) Things[one] = Things[one] with { Foot = Things[one].Foot with { Y = height } };
+    }
+
     /// <summary>
     /// Plants go on around the mission as they grow within it: each edge is a mirror, and the farther from it, the fewer stand there.
     /// </summary>

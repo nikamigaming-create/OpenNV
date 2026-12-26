@@ -5,58 +5,53 @@ using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Tactics.Views;
 
-/// <summary>What is drawn on the world for the player: rings round the chosen, and words over people's heads.</summary>
+/// <summary>The rings on the ground: white round the chosen, and red round an enemy who is pointed at.</summary>
 internal sealed partial class TacticsMarks : Node3D
 {
-    private const float AboveHead = 2.3f, Rises = .5f, SecondsOfNumbers = 1.4f;
-    // So long somebody takes to read a word.
-    private const float SecondsEachWord = .45f, SecondsAtLeast = 2;
+    private const float Side = 1.5f, AboveGround = .04f;
 
-    private readonly TorusMesh _ring = NativeHold.Keep(new TorusMesh
+    private static readonly Shader Rings = new()
     {
-        InnerRadius = .42f,
-        OuterRadius = .5f,
-        Material = NativeHold.Keep(new StandardMaterial3D { AlbedoColor = new(.4f, .95f, .35f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded }),
-    });
-    private readonly Dictionary<int, MeshInstance3D> _rings = [];
+        Code = """
+            shader_type spatial;
+            render_mode unshaded, shadows_disabled;
+            uniform vec3 ink : source_color;
+            // Two circles, the outer one stronger, as shares of the way from the middle to the edge.
+            float circle(float far, float at, float wide) { return 1. - smoothstep(wide, wide + fwidth(far) * 1.5, abs(far - at)); }
+            void fragment() {
+                float far = length(UV - .5) * 2.;
+                ALBEDO = ink;
+                ALPHA = max(circle(far, .9, .035) * .8, circle(far, .72, .02) * .45);
+            }
+            """,
+    };
 
-    internal void Advance(TacticsPlay play, TacticsPeople people, bool shown)
+    private readonly PlaneMesh _chosen = MeshOf(Colors.White), _enemy = MeshOf(Colors.Red);
+    private readonly Dictionary<int, MeshInstance3D> _rings = [];
+    private readonly MeshInstance3D _aim;
+
+    internal TacticsMarks() => AddChild(_aim = Ring(_enemy));
+
+    private static PlaneMesh MeshOf(Color ink)
+    {
+        var rings = NativeHold.Keep(new ShaderMaterial { Shader = Rings });
+        rings.SetShaderParameter("ink", ink);
+        return NativeHold.Keep(new PlaneMesh { Size = new(Side, Side), Material = rings });
+    }
+
+    private static MeshInstance3D Ring(Mesh mesh) => new() { Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+
+    /// <param name="shown">Whether the squad is seen from above.</param>
+    /// <param name="foe">The enemy who is pointed at, if one is.</param>
+    internal void Advance(TacticsPlay play, TacticsPeople people, bool shown, TacticsSoldier? foe)
     {
         foreach (var soldier in play.Command.Members)
         {
-            if (!_rings.TryGetValue(soldier.Slot, out var ring))
-            {
-                _rings[soldier.Slot] = ring = new() { Mesh = _ring, Scale = new(1, .25f, 1), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-                AddChild(ring);
-            }
+            if (!_rings.TryGetValue(soldier.Slot, out var ring)) AddChild(_rings[soldier.Slot] = ring = Ring(_chosen));
             ring.Visible = shown && soldier.IsHere && play.Command.IsChosen(soldier);
-            ring.Position = people.PlaceOf(soldier) + Vector3.Up * .04f;
+            ring.Position = people.PlaceOf(soldier) + Vector3.Up * AboveGround;
         }
-    }
-
-    internal void Number(Vector3 place, string text, Color colour) => Write(place, text, colour, SecondsOfNumbers, Rises);
-
-    internal void Speech(Vector3 place, string text) => Write(place, text, Colors.White, Math.Max(SecondsAtLeast, text.Split(' ').Length * SecondsEachWord), 0);
-
-    private void Write(Vector3 place, string text, Color colour, float seconds, float rises)
-    {
-        var label = new Label3D
-        {
-            Text = text,
-            Modulate = colour,
-            Position = place + Vector3.Up * AboveHead,
-            Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
-            NoDepthTest = true,
-            FixedSize = true,
-            PixelSize = .0012f,
-            FontSize = 26,
-            OutlineSize = 8,
-            Width = 420,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-        };
-        AddChild(label);
-        var fading = label.CreateTween();
-        fading.TweenProperty(label, "position:y", label.Position.Y + rises, seconds);
-        fading.TweenCallback(Callable.From(label.QueueFree));
+        _aim.Visible = foe is not null;
+        if (foe is not null) _aim.Position = people.PlaceOf(foe) + Vector3.Up * AboveGround;
     }
 }

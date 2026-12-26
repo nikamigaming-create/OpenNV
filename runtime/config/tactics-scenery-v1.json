@@ -84,7 +84,8 @@
     3.2
    ],
    "Colour": "#4e4b46",
-   "Rough": 0.9
+   "Rough": 0.9,
+   "Paved": true
   },
   "pavement": {
    "Picture": "textures/landscape/pavement.dds",
@@ -93,7 +94,8 @@
     2.6
    ],
    "Colour": "#7d7a72",
-   "Rough": 0.9
+   "Rough": 0.9,
+   "Paved": true
   },
   "slabs": {
    "Picture": "textures/architecture/citadel/citadelsidewalkquad01.dds",
@@ -109,7 +111,8 @@
    ],
    "Colour": "#cbc0ab",
    "Laid": true,
-   "Rough": 0.9
+   "Rough": 0.9,
+   "Paved": true
   },
   "water": {
    "Picture": "textures/landscape/watersandnv01.dds",
@@ -536,48 +539,576 @@
   },
   {
    "Tiles": [
-    "flame normal"
+    "barrelguts|object_wood_body_"
    ],
-   "What": "open fire"
-  },
-  {
-   "Tiles": [
-    "_guts_|bodypile|barrelguts|object_wood_body_"
-   ],
-   "What": "blood, guts and bodies"
+   "What": "bodies"
   },
   {
    "Tiles": [
     "graffiti"
    ],
    "What": "graffiti"
-  },
-  {
-   "Tiles": [
-    "object_metal_\\w*pipe"
-   ],
-   "What": "pipes"
-  },
-  {
-   "Tiles": [
-    "_ladder|ladder small"
-   ],
-   "What": "ladders"
-  },
-  {
-   "Tiles": [
-    "parkfence|parkrightgate|parkleftgate"
-   ],
-   "What": "park fences and gates"
-  },
-  {
-   "Tiles": [
-    "farow"
-   ],
-   "What": "furrows of a field"
   }
  ],
  "Things": [
+  {
+   "Tiles": [
+    "gravel_farow"
+   ],
+   "Models": [
+    "own:gravel_mound"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_stone_smallrock|object_stone_mediumrock|object_stone_largerock"
+   ],
+   "Models": [
+    "own:boulders_5",
+    "own:boulders_6",
+    "own:rock"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "stone_rockformation"
+   ],
+   "Models": [
+    "own:boulders_1",
+    "own:boulders_2",
+    "own:boulders_3",
+    "own:boulders_4"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "snowtree|wood_willowtree|wood_fattree"
+   ],
+   "Models": [
+    "meshes/landscape/trees/treedead01.nif",
+    "meshes/landscape/trees/treedead02.nif",
+    "meshes/landscape/trees/treedead03.nif"
+   ],
+   "Fit": "Height",
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "wood_thinshrub|object_wood_plant"
+   ],
+   "Models": [
+    "own:twig_a",
+    "own:twig_b"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "sandbagwire|gravel_sandbagwall"
+   ],
+   "Models": [
+    "meshes/clutter/sandbag/sandbag_straight01.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wood_stackedboxes"
+   ],
+   "Models": [
+    "own:crates_stacked",
+    "own:crates_tumbled"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "oildrumsdam"
+   ],
+   "Models": [
+    "own:drift_barrels"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "raider_object_metal_tank_o2|gastank"
+   ],
+   "Models": [
+    "meshes/clutter/barrel01.nif"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "raider_object_metal_tank|object_metal_fueltank"
+   ],
+   "Models": [
+    "own:fuel_tank"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_(?:bar|counter)_|registerdesk"
+   ],
+   "Models": [
+    "own:counter_wood"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "barchair|oldchair|_chair[1-4]"
+   ],
+   "Models": [
+    "meshes/furniture/chair01.nif",
+    "meshes/furniture/chair02.nif"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "barstool"
+   ],
+   "Models": [
+    "meshes/furniture/stool01.nif"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "whitegoods"
+   ],
+   "Models": [
+    "own:fridge_husk"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "freezerclosed"
+   ],
+   "Models": [
+    "own:cooler_box"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "gravel_barbedwire|object_wood_barbedwire"
+   ],
+   "Models": [
+    "own:wire_loops"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wood_officedesk"
+   ],
+   "Models": [
+    "meshes/furniture/officeruined/desk01.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_metal_desk_"
+   ],
+   "Models": [
+    "own:desk_console"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_bed_"
+   ],
+   "Models": [
+    "meshes/furniture/bedframe01static.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_bunk"
+   ],
+   "Models": [
+    "meshes/furniture/bedframe01bunkstatic.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_shelves|metal_labshelf|shelfpatchmetal|bos_object_metal_shelf"
+   ],
+   "Models": [
+    "meshes/clutter/office/metalshelving01.nif",
+    "meshes/clutter/office/metalshelving02.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_shelf|shelfwoodbrick|object_wood_cupboard"
+   ],
+   "Models": [
+    "own:bookshelf",
+    "own:dish_shelf"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "largeoldcabinet|walldrobe|wardrobe"
+   ],
+   "Models": [
+    "meshes/furniture/officeruined/cabinet01.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bedsidetable"
+   ],
+   "Models": [
+    "own:dresser"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "sportsbench"
+   ],
+   "Models": [
+    "own:low_bench"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bartable|smalloldtable|object_wood_table|raider_object_wood_table|bigtable|labtable"
+   ],
+   "Models": [
+    "meshes/furniture/table01.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_conftable"
+   ],
+   "Models": [
+    "own:table_war"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_table"
+   ],
+   "Models": [
+    "meshes/furniture/enclavetable01.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "tiresLargeheap|tireheap|tireslargeupright"
+   ],
+   "Models": [
+    "meshes/clutter/junk/tirepile01.nif",
+    "meshes/clutter/junk/tirepile02.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_stone_toilet"
+   ],
+   "Models": [
+    "meshes/clutter/bathroom/toilet01.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bathtub"
+   ],
+   "Models": [
+    "own:clawfoot_tub"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "headstone"
+   ],
+   "Models": [
+    "own:gravestone_round"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_stone_tomb"
+   ],
+   "Models": [
+    "own:gravestone_step"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "shallowgrave"
+   ],
+   "Models": [
+    "own:gravemound"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "couchold"
+   ],
+   "Models": [
+    "meshes/furniture/suburban/subcouchdirty01.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bonepile"
+   ],
+   "Models": [
+    "own:bones_scattered"
+   ],
+   "Loose": true
+  },
+  {
+   "Tiles": [
+    "wood_basket"
+   ],
+   "Models": [
+    "own:wicker_box"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "mortar and"
+   ],
+   "Models": [
+    "own:clay_mortar"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "wood_totem"
+   ],
+   "Models": [
+    "own:totem_bones"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "metal_television"
+   ],
+   "Models": [
+    "meshes/clutter/tv02/tv02.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "metal_dumpster"
+   ],
+   "Models": [
+    "meshes/clutter/dumpster/dumpster02.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "metal_telephone"
+   ],
+   "Models": [
+    "meshes/clutter/junk/telephone01.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "nukacolamac"
+   ],
+   "Models": [
+    "meshes/clutter/vendingmachine/vendingmachinestatic.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "elecbox"
+   ],
+   "Models": [
+    "own:switch_box"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "portagenerator"
+   ],
+   "Models": [
+    "own:generator_block"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "metal_37ford|metal_buick"
+   ],
+   "Models": [
+    "meshes/vehicles/wreckage/car01hulkbodystatic.nif",
+    "meshes/vehicles/wreckage/car03hulkbodystatic.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "trafficlight"
+   ],
+   "Models": [
+    "meshes/dlc03/clutter/traffic lights/dlc03streettraffic01.nif"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "metal_largesign"
+   ],
+   "Models": [
+    "own:waysign"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_seatbench"
+   ],
+   "Models": [
+    "own:bench_seat"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_seat_|metal_chairlarge"
+   ],
+   "Models": [
+    "own:swivel_chair"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_sink"
+   ],
+   "Models": [
+    "own:counter_sink"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_monitor|robot_object_metal_monitor"
+   ],
+   "Models": [
+    "own:wall_screen"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_ledboard"
+   ],
+   "Models": [
+    "own:screen_stack"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_workbench"
+   ],
+   "Models": [
+    "meshes/furniture/workbench.nif"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "airwaterpump"
+   ],
+   "Models": [
+    "own:gas_pump"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "desklamp"
+   ],
+   "Models": [
+    "own:lamp_tilt"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "metal_computer_|control bank|control pedestal"
+   ],
+   "Models": [
+    "own:console_speakers"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_guts|bodypile"
+   ],
+   "Models": [
+    "meshes/gore/goretorsosbgore.nif",
+    "meshes/gore/goreintestine01.nif"
+   ],
+   "Loose": true
+  },
+  {
+   "Tiles": [
+    "powerline"
+   ],
+   "Models": [
+    "meshes/architecture/urban/streetdressing/utilitypolewsmall01.nif"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "flame normal|stone_fire_"
+   ],
+   "Models": [
+    "meshes/clutter/camps/campfire01.nif"
+   ],
+   "Loose": true
+  },
   {
    "Tiles": [
     "handrail"
@@ -1349,11 +1880,104 @@
  "Solids": [
   {
    "Tiles": [
+    "ladder"
+   ],
+   "Face": "rusty_plate",
+   "Shape": "Ladder"
+  },
+  {
+   "Tiles": [
+    "object_metal_\\w*pipe|object_stone_\\w*(?:pipe|joiner)(?!junction)|stone_waterpipe"
+   ],
+   "Face": "rusty_plate",
+   "Shape": "Pipe"
+  },
+  {
+   "Tiles": [
+    "supportstrut|catwalksupport|scaffoldintersec"
+   ],
+   "Face": "rusty_plate",
+   "Shape": "Truss"
+  },
+  {
+   "Tiles": [
+    "scaffoldstrut|scaffoldupright|roofsuportlow"
+   ],
+   "Face": "rusty_plate",
+   "Breaks": true
+  },
+  {
+   "Tiles": [
+    "ironfence|_object_metal_fence|parkrightgate|parkleftgate"
+   ],
+   "Face": "rusty_plate",
+   "Shape": "Bars"
+  },
+  {
+   "Tiles": [
+    "parkfence"
+   ],
+   "Face": "stone_wall",
+   "Breaks": true
+  },
+  {
+   "Tiles": [
+    "roof_wood_eaves|roof_metal_\\w*sloped"
+   ],
+   "Face": "boards",
+   "Thick": 0.35,
+   "Shape": "Sloped"
+  },
+  {
+   "Tiles": [
+    "roof_steel_ironflap"
+   ],
+   "Face": "corrugated",
+   "Thick": 0.3,
+   "Shape": "Sloped"
+  },
+  {
+   "Tiles": [
+    "_roof_stone_|bos_roof_|walkwayglass"
+   ],
+   "Face": "concrete",
+   "Breaks": true
+  },
+  {
+   "Tiles": [
+    "_roof_wood_|_roof_steel_|_roof_metal_"
+   ],
+   "Face": "boards",
+   "Breaks": true
+  },
+  {
+   "Tiles": [
+    "_floor_woodstain"
+   ],
+   "Face": "boards",
+   "Breaks": true
+  },
+  {
+   "Tiles": [
+    "robot_object_metal_halfwall|city_object_stone_pillar|object_metal_bigsilo"
+   ],
+   "Face": "steel",
+   "Breaks": true
+  },
+  {
+   "Tiles": [
+    "object_wood_rug"
+   ],
+   "Face": "carpet",
+   "Breaks": true
+  },
+  {
+   "Tiles": [
     "village_roof_wood_tent"
    ],
    "Face": "cloth",
    "Thick": 0.25,
-   "Slopes": true
+   "Shape": "Sloped"
   },
   {
    "Tiles": [
@@ -1369,7 +1993,7 @@
    ],
    "Face": "corrugated",
    "Thick": 0.4,
-   "Slopes": true
+   "Shape": "Sloped"
   },
   {
    "Tiles": [

@@ -2,11 +2,15 @@ using OpenNV.Runtime.Campaigns.Tactics.Play;
 
 namespace OpenNV.TacticsPlayProbe;
 
-/// <summary>Leads a squad through a fight the way a careful player does: together, one enemy after another, and with stimpaks in between.</summary>
-internal sealed class Tactician(TacticsPlay play)
+/// <summary>
+/// Leads a squad through a fight the way a careful player does: together, one enemy after another, and with stimpaks in between. While all is
+/// quiet it saves, and it loads again when one of the squad has died.
+/// </summary>
+/// <param name="again">Sets the same mission up once more, to load into. Null for whoever has to manage without.</param>
+internal sealed class Tactician(TacticsPlay play, Func<TacticsPlay>? again = null)
 {
     // Whoever has less health than this takes a stimpak, in percent.
-    private const int Hurt = 75;
+    private const int Hurt = 85;
     private const int GoodChance = 35;
     private const float LongReach = 25;
     // How far around a ladder a view is looked for, in units.
@@ -14,6 +18,7 @@ internal sealed class Tactician(TacticsPlay play)
     private const double Moment = .25;
     private const float TogetherMetres = 5;
     private const int StepsAhead = 8;
+    private const float BesideUnits = 4;
 
     private const float GatherMetres = 20;
     private const double LeaveSeconds = 600;
@@ -21,9 +26,25 @@ internal sealed class Tactician(TacticsPlay play)
     // Whom nobody finds a way to is left alone for a while.
     private const double GiveUpSeconds = 60;
 
+    private const double SecondsBetweenSaves = 15;
+    // Whoever has loaded a game so often without luck goes back to the one before it.
+    private const int TriesEach = 4, MostLoads = 120;
+
+    private readonly Stack<Kept> _saves = [];
     private readonly HashSet<int> _done = [];
     private readonly Dictionary<int, double> _given = [];
     private int? _leader;
+
+    /// <summary>A saved game, and what the player has searched by then.</summary>
+    private sealed record Kept(byte[] File, double Seconds, int Alive, int[] Done)
+    {
+        internal int Tries { get; set; }
+    }
+
+    /// <summary>The mission as it stands. Loading puts another in its place.</summary>
+    internal TacticsPlay Play => play;
+    internal int Loads { get; private set; }
+    internal int Killed => play.Soldiers.Count(soldier => soldier.IsDead && soldier.Killer == TacticsPlay.Human);
 
     internal List<TacticsHappening> Seen { get; } = [];
     internal List<string> Deaths { get; } = [];
@@ -32,11 +53,15 @@ internal sealed class Tactician(TacticsPlay play)
     /// <summary>Fights until it is over, or until nothing has changed for a long time.</summary>
     /// <param name="next">Whom to go for next. Nobody when there is nothing left to fight.</param>
     /// <param name="isOver">What the squad wants to reach.</param>
-    internal bool Fight(Func<TacticsSoldier?> next, Func<bool> isOver, double patience)
+    /// <param name="otherwise">What they do while there is nobody to fight. Unless told, they look for a key, because somebody they want to get to is behind a door.</param>
+    internal bool Fight(Func<TacticsSoldier?> next, Func<bool> isOver, double patience, Action? otherwise = null)
     {
-        for (var end = play.Seconds + patience; play.Seconds < end && play.Story.End is null;)
+        for (var end = play.Seconds + patience; play.Seconds < end;)
         {
+            if (Load()) continue;
             if (isOver()) return true;
+            if (play.Story.End is not null) return false;
+            Keep();
             if (play.Turns is { IsOn: true, IsPlayers: false })
             {
                 Wait(Moment);
@@ -47,12 +72,48 @@ internal sealed class Tactician(TacticsPlay play)
             if (!Nurse() && !Gather(GatherMetres))
             {
                 if (next() is { } target) Attack(target);
-                // There is a way to nobody, so there must be a key somewhere.
+                else if (otherwise is not null) otherwise();
                 else Gather(float.PositiveInfinity);
             }
             Wait(Moment);
         }
         return isOver();
+    }
+
+    private int Alive => play.Squad.Count(soldier => soldier.IsHere);
+
+    private void Keep()
+    {
+        if (again is null) return;
+        if (_saves.TryPeek(out var last))
+        {
+            if (play.Turns.IsOn || play.Seconds < last.Seconds + SecondsBetweenSaves) return;
+            if (play.Squad.Any(soldier => soldier.IsHere && (soldier.Task is TacticsAttack || SeesEnemy(soldier)))) return;
+        }
+        _saves.Push(new(play.Save("", []).Write(), play.Seconds, Alive, [.. _done]));
+    }
+
+    /// <summary>Goes back to the last saved game when somebody has died since. Says no when all is well.</summary>
+    private bool Load()
+    {
+        if (!_saves.TryPeek(out var kept) || Alive >= kept.Alive || Loads >= MostLoads) return false;
+        if (kept.Tries == TriesEach && _saves.Count > 1)
+        {
+            _saves.Pop();
+            kept = _saves.Peek();
+            kept.Tries = 0;
+        }
+        kept.Tries++;
+        Loads++;
+        play = again!();
+        play.Restore(TacticsSave.Read(kept.File));
+        _done.Clear();
+        _done.UnionWith(kept.Done);
+        _given.Clear();
+        _leader = null;
+        // The dice are saved as well, so it takes a moment's waiting for other luck.
+        Wait(Loads * TacticsPlay.Tick);
+        return true;
     }
 
     internal void Wait(double seconds)
@@ -70,6 +131,32 @@ internal sealed class Tactician(TacticsPlay play)
             play.CloseWindow();
         }
     }
+
+    /// <summary>The squad goes to somebody together and one of them speaks. Whoever attacks them on the way is seen to first.</summary>
+    internal bool TalkTo(string tag)
+    {
+        const double Longest = 1200;
+        int Talks() => Seen.OfType<TacticsTalked>().Count();
+        var before = Talks();
+        var talked = Fight(InSight, () => Talks() > before, Longest, () => GoAndTalk(play.Tagged(tag).Single()));
+        // Their answer begins something only after a moment.
+        Wait(2);
+        if (!talked) Console.WriteLine($"     nobody gets to {tag}");
+        return talked;
+    }
+
+    private void GoAndTalk(TacticsSoldier other)
+    {
+        var squad = play.Squad.Where(soldier => soldier.IsHere).OrderBy(soldier => soldier.Slot).ToArray();
+        if (squad.Length == 0 || squad[0].Task is not null) return;
+        play.Command.Choose(squad);
+        Kneel(false);
+        play.Command.MoveTo(other.Spot, runs: false);
+        play.Command.Choose([squad[0]]);
+        play.Command.Touch(other.Slot);
+    }
+
+    private TacticsSoldier? InSight() => play.Soldiers.Where(other => other.IsHere && play.Squad.Any(soldier => soldier.IsHere && play.AreEnemies(soldier, other) && play.Sight.Sees(soldier, other))).MinBy(other => play.Squad.Where(soldier => soldier.IsHere).Min(soldier => soldier.Spot.MetresTo(other.Spot)));
 
     /// <summary>Leads everybody back to where they came from and waits there for the mission to end.</summary>
     internal void Leave(TacticsSpot start)
@@ -115,7 +202,8 @@ internal sealed class Tactician(TacticsPlay play)
     private bool Gather(float reach)
     {
         var squad = Ready.ToArray();
-        if (squad.Length == 0 || squad.Any(soldier => soldier.Task is TacticsAttack || SeesEnemy(soldier))) return false;
+        // In a fight by turns nobody has the points for it, and it can wait until the fight is over.
+        if (play.Turns.IsOn || squad.Length == 0 || squad.Any(soldier => soldier.Task is TacticsAttack || SeesEnemy(soldier))) return false;
         if (squad.Any(soldier => soldier.Task is TacticsSearch or TacticsWalk { After: TacticsSearch })) return true;
         var bodies = play.Soldiers.Where(body => body.IsDead && Useful(body.Pack.Concat(body.Hands.OfType<TacticsGear>()))).Select(body => (body.Slot, body.Spot));
         var chests = play.Stores.Where(store => !store.IsLocked && Useful(store.Items)).Select(store => (store.Slot, store.Spot));
@@ -141,11 +229,10 @@ internal sealed class Tactician(TacticsPlay play)
     /// <summary>Everybody gets something of what was found: each thing goes to whoever has the fewest like it.</summary>
     private void Share(int slot, TacticsSoldier[] squad)
     {
-        var body = play.Soldier(slot);
-        List<TacticsGear>[] places = body is null ? [play.Store(slot)!.Items] : [body.Pack];
-        foreach (var things in places)
-            foreach (var gear in things.Where(IsUseful).ToArray())
-                play.Handwork.Take(squad.Where(soldier => soldier.IsHere).MinBy(soldier => soldier.Carried.Where(item => item.Kind.Name == gear.Kind.Name).Sum(item => item.Count))!, things, gear);
+        // What lay on the ground by itself is in somebody's pack already.
+        if ((play.Soldier(slot)?.Pack ?? play.Store(slot)?.Items) is not { } things) return;
+        foreach (var gear in things.Where(IsUseful).ToArray())
+            play.Handwork.Take(squad.Where(soldier => soldier.IsHere).MinBy(soldier => soldier.Carried.Where(item => item.Kind.Name == gear.Kind.Name).Sum(item => item.Count))!, things, gear);
     }
 
     /// <summary>Whoever can hit an enemy does so. Otherwise the squad goes nearer to the one it is after, and stays together on the way.</summary>
@@ -200,7 +287,8 @@ internal sealed class Tactician(TacticsPlay play)
     {
         play.Command.Choose([soldier]);
         Kneel(false);
-        play.Command.MoveTo(target.Spot, runs: false);
+        // Two metres from somebody there may be a wall between.
+        play.Legs.Send(soldier, target.Spot, BesideUnits, runs: false);
         if (soldier.Task is not null) return true;
         if (soldier.Mode is not { Metres: >= LongReach }) return false;
         var views = Heights().Where(place => place.Spot.MetresTo(target.Spot) < soldier.Mode.Metres && play.Board.IsClear(place.Spot.Above(soldier.Bearing.EyeHeight), target.Eyes));

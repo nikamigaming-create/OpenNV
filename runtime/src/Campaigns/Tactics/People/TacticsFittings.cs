@@ -14,6 +14,9 @@ internal sealed partial class TacticsFittings : Node3D
     private readonly Dictionary<int, Node3D> _things = [];
     private float _highest = float.PositiveInfinity;
 
+    /// <summary>Says where the ground really lies under a place of the mission, for that counts only in steps.</summary>
+    internal Func<Vector3, Vector3> Ground { get; set; } = place => place;
+
     internal void Add(TacticsBodyMaker maker, TacticsFixture fixture)
     {
         if (fixture.Placed is { Sprite.Length: > 0, Stand: { } stand } && !Unseen.Contains(fixture.Placed.Kind)) Stand(maker.ForFixture(fixture), stand);
@@ -58,6 +61,7 @@ internal sealed partial class TacticsFittings : Node3D
 
     private void Add(Node3D thing)
     {
+        thing.Position = Ground(thing.Position);
         thing.Visible = thing.Position.Y < _highest;
         AddChild(thing);
     }

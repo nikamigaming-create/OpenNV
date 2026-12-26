@@ -22,6 +22,8 @@ internal sealed partial class ClassicPlayerBody : IClassicSpeaker
     public string SpeaksWith => _actor.HasFaceShapes(default(ClassicMouth).Shapes.Select(row => row.Shape)) ? "face" : "head";
     public Vector3 FacePosition => _actor.HeadTargetPoint ?? GlobalPosition + Vector3.Up * 1.56f;
 
+    public ClassicLamp[] Lamps { get; internal set; } = ClassicLamp.Ordinary;
+
     public Vector3 Facing => (-_actor.GlobalBasis.Z).Slide(Vector3.Up).Normalized();
 
     public void AttendTo(Vector3 target, double delta) => LookTo(target, delta, withHands: true);

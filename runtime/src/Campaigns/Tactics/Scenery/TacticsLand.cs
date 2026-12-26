@@ -22,14 +22,11 @@ internal sealed class TacticsLand
     /// <summary>What one floor says about a corner it touches.</summary>
     private readonly record struct Say(int Height, TacticsSoil Soil);
 
-    /// <summary>A corner of the land, which several floors share.</summary>
-    private readonly record struct Joint(int Lowest, int Highest, Vector3 Place, TacticsSoil Soil);
-
     private readonly TacticsSceneryTable _table;
     private readonly IReadOnlyDictionary<int, TacticsTile> _tiles;
     private readonly Dictionary<(int X, int Z), List<Floor>> _floors = [];
     private readonly Dictionary<(int X, int Z), List<Say>> _said = [];
-    private readonly Dictionary<(int X, int Z), Joint[]> _joints = [];
+    private Dictionary<(int X, int Z), TacticsLandJoint[]> _joints = [];
     private readonly Dictionary<(int Tile, int Row), TacticsSoil[]> _soils = [];
     private readonly Dictionary<(int, int), (TacticsLandFabric Fabric, Dictionary<Vector3, int> Points)> _pieces = [];
 
@@ -57,6 +54,7 @@ internal sealed class TacticsLand
             foreach (var floor in floors) Tell(cell, floor);
         foreach (var (corner, said) in _said) _joints[corner] = Agree(corner, said);
         _said.Clear();
+        _joints = new TacticsLandForm(_joints, Stuffs.ConvertAll(stuff => _table.Rows.Stuffs[stuff].Paved), Step, Half).Made();
         foreach (var (cell, floors) in _floors)
             foreach (var floor in floors)
             {
@@ -89,6 +87,24 @@ internal sealed class TacticsLand
             return (TacticsWorldShape.Metres(x * Half, 0, z * Half) with { Y = joints[^1].Place.Y }, joints[^1].Soil);
         }
         throw new InvalidDataException("The land of the mission has no middle.");
+    }
+
+    /// <summary>How high the land lies near a place somebody stands on, or null where they stand on something else.</summary>
+    internal float? Height(Vector3 near)
+    {
+        // Less than the lowest thing somebody could stand on.
+        const float Near = .45f;
+        var (x, z) = (near.X / TacticsPoint.Metres / Half, -near.Z / TacticsPoint.Metres / Half);
+        var (left, front) = (Mathf.FloorToInt(x), Mathf.FloorToInt(z));
+        if (At(0, 0) is not { } a || At(1, 0) is not { } b || At(0, 1) is not { } c || At(1, 1) is not { } d) return null;
+        return Mathf.Lerp(Mathf.Lerp(a, b, x - left), Mathf.Lerp(c, d, x - left), z - front);
+
+        float? At(int right, int back)
+        {
+            if (!_joints.TryGetValue((left + right, front + back), out var joints)) return null;
+            var nearest = joints.MinBy(joint => Math.Abs(joint.Place.Y - near.Y));
+            return Math.Abs(nearest.Place.Y - near.Y) <= Near ? nearest.Place.Y : null;
+        }
     }
 
     /// <summary>The number of a stuff in this land. One too many counts as the first.</summary>
@@ -157,10 +173,10 @@ internal sealed class TacticsLand
     }
 
     /// <summary>Floors that meet at a corner in small steps agree on one height. Others above them stay by themselves.</summary>
-    private static Joint[] Agree((int X, int Z) corner, List<Say> said)
+    private static TacticsLandJoint[] Agree((int X, int Z) corner, List<Say> said)
     {
         said.Sort((one, other) => one.Height.CompareTo(other.Height));
-        var joints = new List<Joint>();
+        var joints = new List<TacticsLandJoint>();
         for (var first = 0; first < said.Count;)
         {
             var last = first;
@@ -177,7 +193,7 @@ internal sealed class TacticsLand
         return [.. joints];
     }
 
-    private Joint JointAt(int x, int z, int height) => Array.Find(_joints[(x, z)], joint => joint.Lowest <= height && height <= joint.Highest);
+    private TacticsLandJoint JointAt(int x, int z, int height) => Array.Find(_joints[(x, z)], joint => joint.Lowest <= height && height <= joint.Highest);
 
     private (TacticsLandFabric Fabric, Dictionary<Vector3, int> Points) PieceOf((int X, int Z) cell)
     {
@@ -226,7 +242,7 @@ internal sealed class TacticsLand
         }
     }
 
-    private static void Cliff((TacticsLandFabric Fabric, Dictionary<Vector3, int> Points) piece, Joint left, Joint right, float foot, int stone)
+    private static void Cliff((TacticsLandFabric Fabric, Dictionary<Vector3, int> Points) piece, TacticsLandJoint left, TacticsLandJoint right, float foot, int stone)
     {
         const int Across = 2;
         const float Rise = .45f;

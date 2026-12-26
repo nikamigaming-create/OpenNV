@@ -56,7 +56,7 @@ internal sealed class TacticsLandFabric
         arrays.Resize((int)Godot.Mesh.ArrayType.Max);
         arrays[(int)Godot.Mesh.ArrayType.Vertex] = _points.ToArray();
         arrays[(int)Godot.Mesh.ArrayType.Normal] = Normals();
-        arrays[(int)Godot.Mesh.ArrayType.Color] = _soils.ConvertAll(soil => new Color(soil.Colour.X, soil.Colour.Y, soil.Colour.Z)).ToArray();
+        arrays[(int)Godot.Mesh.ArrayType.Color] = _soils.ConvertAll(soil => new Color(MathF.Sqrt(soil.Colour.X), MathF.Sqrt(soil.Colour.Y), MathF.Sqrt(soil.Colour.Z))).ToArray();
         arrays[(int)Godot.Mesh.ArrayType.Custom0] = Shares(soil => soil.First);
         arrays[(int)Godot.Mesh.ArrayType.Custom1] = Shares(soil => soil.Second);
         arrays[(int)Godot.Mesh.ArrayType.Index] = _corners.ToArray();

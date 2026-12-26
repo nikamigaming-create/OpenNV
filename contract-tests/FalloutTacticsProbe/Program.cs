@@ -7,6 +7,7 @@ using static SmallFiles;
 Written();
 WrittenContent.Check();
 WrittenBodies.Check();
+WrittenLetters.Check();
 if (args.Length > 0) Owned(args[0], args.ElementAtOrDefault(1));
 Console.WriteLine("ok FalloutTacticsProbe");
 

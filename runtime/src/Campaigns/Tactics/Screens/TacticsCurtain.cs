@@ -5,7 +5,7 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Screens;
 /// <summary>Hides the world while another mission is read, and says how far it is.</summary>
 internal sealed partial class TacticsCurtain : CanvasLayer
 {
-    private readonly Label _line = TacticsArt.Line("", 22, TacticsArt.Bright);
+    private readonly Label _line = TacticsMakeshift.Line("", 22, TacticsMakeshift.Bright);
 
     internal TacticsCurtain()
     {

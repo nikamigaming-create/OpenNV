@@ -1,200 +1,178 @@
 using Godot;
 using OpenNV.Runtime.Campaigns.Tactics.Play;
+using OpenNV.Runtime.Campaigns.Tactics.Views;
 
 namespace OpenNV.Runtime.Campaigns.Tactics.Screens;
 
-/// <summary>The squad along the lower edge: who they are, how they are, how they stand and what they hold.</summary>
+/// <summary>The bar along the lower edge: the squad, what the chosen hold and how they stand, the small map, and the ways into all windows.</summary>
 internal sealed partial class TacticsBar : Control
 {
-    private const int Tall = 132, LinesKept = 6;
-    private const double SecondsToRead = 9;
+    // The picture is as wide as the larger window of the game. The smaller one shows its middle.
+    internal const float Left = -112, Top = 472;
 
-    private sealed record Card(TacticsSoldier Soldier, Button Frame, ProgressBar Health, ProgressBar Action);
-
-    private readonly TacticsArt _art;
-    private readonly HBoxContainer _cards = new();
-    private readonly Label _weapon = TacticsArt.Line(size: 17, colour: TacticsArt.Bright), _state = TacticsArt.Line(size: 14), _objectives = TacticsArt.Line(size: 15), _log = TacticsArt.Line(size: 15), _clock = TacticsArt.Line(size: 20, colour: TacticsArt.Bright);
-    private readonly Label _pointed = TacticsArt.Line(size: 16, colour: TacticsArt.Bright);
-    private readonly Dictionary<TacticsStance, BaseButton> _stances = [];
-    private readonly Dictionary<TacticsSentry, BaseButton> _sentries = [];
-    private readonly Queue<(string Text, double Until)> _lines = [];
-    private readonly List<Card> _shown = [];
+    private readonly TacticsPieces _pieces;
+    private readonly Func<string, string> _nameOf;
     private readonly Action<string> _do;
-    private readonly PanelContainer _turn = TacticsArt.Plate(8);
-    private readonly Label _whoseTurn = TacticsArt.Line(size: 17, colour: TacticsArt.Bright);
-    private readonly HBoxContainer _turnKeys = new();
-    private double _seconds;
+    private readonly TacticsDisplay _display;
+    private readonly TacticsPortrait _face;
+    private readonly TacticsLine _health, _armour;
+    private readonly TacticsLights _lights;
+    private readonly TacticsHold[] _hands;
+    private readonly Dictionary<TacticsStance, TacticsButton> _stances;
+    private readonly Dictionary<TacticsSentry, TacticsButton> _sentries;
+    private readonly TacticsButton _overwatch;
+    private readonly TacticsAccuracy _accuracy;
+    private readonly TacticsTurnPanel _turn;
+    private readonly TextureRect _sneaks;
+    private readonly List<TacticsTab> _tabs = [];
+    // Whose hands and points are to be seen: the first of the chosen.
+    private TacticsSoldier? _shown;
+
+    /// <summary>The player wants to see somebody.</summary>
+    internal event Action<TacticsSoldier>? Sought;
+
+    internal TacticsDisplay Display => _display;
 
     /// <param name="perform">Does what a button asks for, by the name the game has for it.</param>
-    internal TacticsBar(TacticsArt art, Action<string> perform)
+    internal TacticsBar(TacticsPieces pieces, TacticsChart chart, Func<string, string> nameOf, Action<string> perform)
     {
-        (_art, _do) = (art, perform);
-        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        MouseFilter = MouseFilterEnum.Ignore;
-        var plate = TacticsArt.Plate(8);
-        plate.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
-        (plate.OffsetTop, plate.GrowVertical) = (-Tall, GrowDirection.Begin);
-        AddChild(plate);
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 14);
-        plate.AddChild(row);
-        _cards.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        row.AddChild(_cards);
-        row.AddChild(Hands());
-        row.AddChild(Bearing());
-        AddChild(Turns());
-        Put(_objectives, new(16, 12));
-        Put(_clock, new(16, 170));
-        _log.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft);
-        (_log.OffsetLeft, _log.OffsetBottom, _log.GrowVertical) = (16, -Tall - 10, GrowDirection.Begin);
-        AddChild(Outlined(_log));
-        AddChild(Outlined(_pointed));
-    }
-
-    private void Put(Label line, Vector2 place)
-    {
-        line.Position = place;
-        AddChild(Outlined(line));
-    }
-
-    /// <summary>What stands on the world itself needs a rim to be read.</summary>
-    private static Label Outlined(Label line)
-    {
-        line.AddThemeColorOverride("font_outline_color", Colors.Black);
-        line.AddThemeConstantOverride("outline_size", 5);
-        return line;
-    }
-
-    /// <summary>What there is to do in a fight by turns, in the middle of the upper edge.</summary>
-    private PanelContainer Turns()
-    {
-        _turn.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop);
-        (_turn.GrowHorizontal, _turn.OffsetTop, _turn.Visible) = (GrowDirection.Both, 8, false);
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 12);
-        row.AddChild(_whoseTurn);
-        row.AddChild(_turnKeys);
-        foreach (var (text, function) in new[] { ("Overwatch", "overwatch"), ("End turn", "squadEndTurn"), ("End fight", "toggleTurnBased") })
-            _turnKeys.AddChild(TacticsArt.Key(text, () => _do(function), 15));
-        _turn.AddChild(row);
-        return _turn;
-    }
-
-    private VBoxContainer Hands()
-    {
-        var hands = new VBoxContainer { CustomMinimumSize = new(250, 0) };
-        hands.AddChild(_weapon);
-        hands.AddChild(_state);
-        var keys = new HBoxContainer();
-        foreach (var (text, function) in new[] { ("Reload", "reload"), ("Mode", "cycleWeaponModes"), ("Swap", "swapHands"), ("Aim", "toggleTargettedShot"), ("Things", "inventory") })
-            keys.AddChild(TacticsArt.Key(text, () => _do(function), 13));
-        hands.AddChild(keys);
-        return hands;
-    }
-
-    private GridContainer Bearing()
-    {
-        var keys = new GridContainer { Columns = 4 };
-        foreach (var (stance, function) in new[] { (TacticsStance.Stand, "stand"), (TacticsStance.Crouch, "crouch"), (TacticsStance.Prone, "prone") })
-            keys.AddChild(_stances[stance] = _art.Switch(function, stance.ToString(), () => _do(function)));
-        keys.AddChild(TacticsArt.Key("Sneak", () => _do("sneak"), 13));
-        foreach (var (sentry, function, picture) in new[] { (TacticsSentry.Off, "sentryOff", "sentry1"), (TacticsSentry.Defensive, "sentryScout", "sentry2"), (TacticsSentry.Aggressive, "sentryOn", "sentry3") })
-            keys.AddChild(_sentries[sentry] = _art.Switch(picture, $"Watch: {sentry}", () => _do(function)));
-        keys.AddChild(TacticsArt.Key("View", () => _do("view"), 13));
-        return keys;
-    }
-
-    internal void Say(string text)
-    {
-        _lines.Enqueue((text, _seconds + SecondsToRead));
-        while (_lines.Count > LinesKept) _lines.Dequeue();
-        Write(_log, string.Join('\n', _lines.Select(line => line.Text)));
-    }
-
-    /// <summary>Writes something beside the mouse, or nothing.</summary>
-    internal void Point(string text, Vector2 at)
-    {
-        Write(_pointed, text);
-        _pointed.Position = at + new Vector2(20, 12);
-    }
-
-    internal void Advance(TacticsPlay play, Func<string, string> nameOf, Func<string, string> textOf, double delta)
-    {
-        _seconds += delta;
-        if (_lines.TryPeek(out var oldest) && oldest.Until < _seconds)
+        (_pieces, _nameOf, _do) = (pieces, nameOf, perform);
+        (Position, MouseFilter) = (new(Left, Top), MouseFilterEnum.Ignore);
+        AddChild(pieces.Picture("back/game_bar_long", 0, 0));
+        AddChild(_display = new(pieces, chart));
+        AddChild(Face(pieces, out _face, out _health, out _armour));
+        AddChild(_lights = new(pieces.Art) { Position = new(480, 34), Help = pieces.Help("actionPoints") });
+        _hands = [Hand("l", 0, 458), Hand("r", 1, 612)];
+        _stances = new()
         {
-            _lines.Dequeue();
-            Write(_log, string.Join('\n', _lines.Select(line => line.Text)));
+            [TacticsStance.Stand] = Stance("stand", 48),
+            [TacticsStance.Crouch] = Stance("crouch", 72),
+            [TacticsStance.Prone] = Stance("prone", 97),
+        };
+        _accuracy = new(pieces, chance => perform(TacticsControls.Require + chance)) { Position = new(756, -76), Visible = false };
+        _sentries = new()
+        {
+            [TacticsSentry.Off] = Sentry("sentry1", "sentryOff", 48),
+            [TacticsSentry.Defensive] = Sentry("sentry2", "sentryScout", 72),
+            [TacticsSentry.Aggressive] = Sentry("sentry3", "sentryOn", 97),
+        };
+        AddChild(_overwatch = pieces.Switch("Overwatch", 763, 48, "InGame", () => perform("overwatch")));
+        _overwatch.Help = pieces.Help("overwatch");
+        AddMenus();
+        AddChild(_sneaks = Sneaks(pieces));
+        AddChild(_turn = new(pieces, perform));
+        AddChild(_accuracy);
+    }
+
+    private static Control Face(TacticsPieces pieces, out TacticsPortrait face, out TacticsLine health, out TacticsLine armour)
+    {
+        var hole = new Control { Position = new(384, 46), Size = new(63, 77), ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
+        var type = pieces.Art.Type(TacticsFace.Lite);
+        face = new(pieces.Art, new(0, -4), new(63, 84));
+        health = new(type, new(1, 56, 60, 11), TacticsInks.Plate) { Help = pieces.Help("hitPoints"), MouseFilter = MouseFilterEnum.Pass };
+        armour = new(type, new(1, 66, 60, 11), TacticsInks.Plate) { Help = pieces.Help("armorClass"), MouseFilter = MouseFilterEnum.Pass };
+        foreach (var part in new Control[] { face, health, armour }) hole.AddChild(part);
+        return hole;
+    }
+
+    private TacticsHold Hand(string side, int number, float left)
+    {
+        var hand = new TacticsHold(_pieces, side, left, () => _do(IsInUse(number) ? "reload" : "swapHands"), () => _do("toggleTargettedShot"));
+        hand.Turned += () => _do(IsInUse(number) ? "cycleWeaponModes" : "swapHands");
+        AddChild(hand);
+        return hand;
+    }
+
+    private bool IsInUse(int hand) => _shown?.ActiveHand == hand;
+
+    private TacticsButton Stance(string name, float top)
+    {
+        var button = _pieces.Switch(name, 801, top, "InGame", () => _do(name));
+        button.Help = _pieces.Help(name);
+        AddChild(button);
+        return button;
+    }
+
+    private TacticsButton Sentry(string picture, string function, float top)
+    {
+        var button = _pieces.Switch(picture, 763, top, "InGame", () => _do(function));
+        button.Help = $"{_pieces.Help(picture)}\n{_pieces.Help("right_accuracy")}";
+        button.Turned += () => _accuracy.Visible = !_accuracy.Visible;
+        AddChild(button);
+        return button;
+    }
+
+    private void AddMenus()
+    {
+        var type = _pieces.Art.Type(TacticsFace.Monitor);
+        var top = 7;
+        foreach (var (word, function, help) in new[] { ("SKL", "skilldex", "skilldex"), ("INV", "inventory", "inventory"), ("CHR", "character", "character"), ("PIP", "pipboy", "pipboy"), ("MNU", "menu", "menu") })
+        {
+            var button = _pieces.Button("gbar_std", 856, top, "InGame", () => _do(function), new TacticsLabel(type, _pieces.Text(word), new(25, 6), Colors.White, Centred: true));
+            button.Help = _pieces.Help(help);
+            AddChild(button);
+            top += 23;
         }
+    }
+
+    /// <summary>The striped plate over the left end of the bar that says that somebody sneaks.</summary>
+    private static TextureRect Sneaks(TacticsPieces pieces)
+    {
+        var plate = pieces.Picture("back/WarningBox", 113, -23);
+        plate.AddChild(new TacticsLine(pieces.Art.Type(TacticsFace.Monitor), new(8, 6, 116, 10), TacticsInks.Warning, HorizontalAlignment.Center) { Text = pieces.Text("skill", "name_sneak") });
+        return plate;
+    }
+
+    /// <param name="aims">Whether attacks go to one part of the body.</param>
+    internal void Advance(TacticsPlay play, TacticsOutlook outlook, bool aims)
+    {
         var members = play.Command.Members;
-        if (!members.SequenceEqual(_shown.Select(card => card.Soldier))) Deal(members, nameOf);
-        foreach (var card in _shown)
+        if (!members.SequenceEqual(_tabs.Select(tab => tab.Soldier))) Deal(members);
+        foreach (var tab in _tabs) tab.Advance(play.Command.IsChosen(tab.Soldier));
+        _display.Advance(play, outlook);
+        _turn.Advance(play.Turns);
+        _shown = play.Command.Chosen is [var first, ..] ? first : null;
+        ShowSoldier(play, _shown, aims);
+    }
+
+    private void ShowSoldier(TacticsPlay play, TacticsSoldier? soldier, bool aims)
+    {
+        _face.Show(soldier?.Sheet.Name);
+        (_health.Text, _armour.Text) = (soldier is null ? "" : $"{soldier.HitPoints}HP", soldier is null ? "" : $"{soldier.ArmorClass}AC");
+        _lights.Show((int)(soldier?.ActionPoints ?? 0), soldier?.Sheet.MostActionPoints ?? 0);
+        for (var hand = 0; hand < _hands.Length; hand++) _hands[hand].Advance(soldier, hand, aims);
+        foreach (var (stance, button) in _stances) button.SetPressedNoSignal(soldier?.Stance == stance);
+        foreach (var (sentry, button) in _sentries)
         {
-            (card.Health.Value, card.Action.Value) = (card.Soldier.HitPoints, card.Soldier.ActionPoints);
-            card.Frame.SetPressedNoSignal(play.Command.IsChosen(card.Soldier));
-            card.Frame.Modulate = card.Soldier.IsDead ? new(.45f, .3f, .3f) : Colors.White;
+            button.Visible = !play.Turns.IsOn;
+            button.SetPressedNoSignal(soldier?.Sentry == sentry);
         }
-        Write(_objectives, string.Join('\n', play.Story.Objectives.Select(objective => $"{(objective.Done ? "[x]" : "[  ]")} {textOf(objective.Text)}")));
-        Write(_clock, string.Join('\n', play.Story.Timers.Values.Where(timer => timer.Shown).Select(timer => TimeSpan.FromSeconds(timer.Seconds).ToString(@"m\:ss"))));
-        (_turn.Visible, _turnKeys.Visible) = (play.Turns.IsOn, play.Turns.IsPlayers);
-        if (play.Turns.IsOn) Write(_whoseTurn, play.Turns.IsPlayers ? $"Round {play.Turns.Round}: your turn" : $"Round {play.Turns.Round}: the others");
-        if (play.Command.Chosen is [var first, ..]) Tell(first, nameOf, play.Turns.IsWatching(first));
+        _overwatch.Visible = play.Turns.IsOn;
+        _overwatch.SetPressedNoSignal(soldier is not null && play.Turns.IsWatching(soldier));
+        if (play.Turns.IsOn) _accuracy.Visible = false;
+        _sneaks.Visible = soldier is { Sneaking: true };
     }
 
-    private void Tell(TacticsSoldier soldier, Func<string, string> nameOf, bool isWatching)
+    /// <summary>Gives every member of the squad a tab.</summary>
+    private void Deal(IReadOnlyList<TacticsSoldier> members)
     {
-        var (weapon, mode) = (soldier.Weapon, soldier.Mode);
-        var rounds = weapon?.Kind.Weapon is { Calibre.Length: > 0 } gun ? $"   {weapon.Left}/{gun.Magazine}" : "";
-        Write(_weapon, weapon is null ? "Nothing to fight with" : nameOf(weapon.Kind.Name) + rounds);
-        Write(_state, $"{mode?.Name}{(mode is null ? "" : $", {mode.ActionPoints} AP")}{(soldier.Sneaking ? "   sneaking" : "")}{(isWatching ? "   on watch" : "")}\n{soldier.HitPoints}/{soldier.Sheet.MostHitPoints} HP   {soldier.ActionPoints:0}/{soldier.Sheet.MostActionPoints} AP   AC {soldier.ArmorClass}");
-        foreach (var (stance, button) in _stances) button.SetPressedNoSignal(soldier.Stance == stance);
-        foreach (var (sentry, button) in _sentries) button.SetPressedNoSignal(soldier.Sentry == sentry);
-    }
-
-    private void Deal(IReadOnlyList<TacticsSoldier> members, Func<string, string> nameOf)
-    {
-        foreach (var card in _shown) card.Frame.QueueFree();
-        _shown.Clear();
-        for (var number = 0; number < members.Count; number++) _shown.Add(Make(members[number], number + 1, nameOf));
-    }
-
-    private Card Make(TacticsSoldier soldier, int number, Func<string, string> nameOf)
-    {
-        var frame = TacticsArt.Key("", () => _do($"select{number}"));
-        (frame.ToggleMode, frame.CustomMinimumSize, frame.TooltipText) = (true, new(92, Tall - 18), nameOf(soldier.Sheet.Name));
-        var rows = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        rows.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect, LayoutPresetMode.Minsize, 5);
-        rows.AddThemeConstantOverride("separation", 2);
-        frame.AddChild(rows);
-        rows.AddChild(new TextureRect
+        const float First = 348, Step = 81;
+        foreach (var tab in _tabs) tab.QueueFree();
+        _tabs.Clear();
+        for (var place = 0; place < members.Count; place++)
         {
-            Texture = _art.Picture($"char/{soldier.Sheet.Name}") ?? _art.Picture("char/no_char"),
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            CustomMinimumSize = new(75, 72),
-            MouseFilter = MouseFilterEnum.Ignore,
-        });
-        var name = TacticsArt.Line($"{number} {nameOf(soldier.Sheet.Name)}", 11);
-        (name.ClipText, name.CustomMinimumSize) = (true, new(78, 0));
-        rows.AddChild(name);
-        var (health, action) = (Gauge(soldier.Sheet.MostHitPoints, TacticsArt.Bad), Gauge(soldier.Sheet.MostActionPoints, TacticsArt.Good));
-        rows.AddChild(health);
-        rows.AddChild(action);
-        _cards.AddChild(frame);
-        return new(soldier, frame, health, action);
+            var number = place + 1;
+            var tab = new TacticsTab(_pieces, members[place], _nameOf(members[place].Sheet.Name), number) { Position = new(First + Step * place, 0) };
+            tab.Pressed += () => Choose(number);
+            tab.Sought += soldier => Sought?.Invoke(soldier);
+            _tabs.Add(tab);
+            AddChild(tab);
+        }
     }
 
-    private static ProgressBar Gauge(int most, Color colour)
+    private void Choose(int number)
     {
-        var gauge = new ProgressBar { MaxValue = most, Step = .1, ShowPercentage = false, CustomMinimumSize = new(78, 5), MouseFilter = MouseFilterEnum.Ignore };
-        gauge.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = colour });
-        gauge.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new(.05f, .05f, .05f) });
-        return gauge;
-    }
-
-    /// <summary>A label is laid out again whenever it is written, so only what is new is.</summary>
-    private static void Write(Label line, string text)
-    {
-        if (line.Text != text) line.Text = text;
+        _pieces.Clicks.Click("Tab");
+        _do((Input.IsKeyPressed(Key.Shift) ? "modSelect" : "select") + number);
     }
 }

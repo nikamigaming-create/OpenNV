@@ -15,7 +15,11 @@ internal enum TacticsKnown { Covered, Uncovered, Visited }
 /// <param name="Offers">Which recruits have come in, by their tag.</param>
 internal sealed record TacticsSavedJourney(TacticsPlaceOnMap Place, IReadOnlyDictionary<string, TacticsKnown> Known, IReadOnlyCollection<string> Completed, IReadOnlyDictionary<string, string> Variables,
     IReadOnlyList<TacticsTraveller> Squad, IReadOnlyList<TacticsTraveller> Reserve, IReadOnlyList<TacticsTraveller> Newcomers, IReadOnlyCollection<string> Fallen, IReadOnlyDictionary<string, IReadOnlyList<TacticsLuggage>> Wares,
-    IReadOnlyCollection<string> Heard, IReadOnlyCollection<string> Offers, IReadOnlyDictionary<string, bool> Forces, IReadOnlyCollection<int> Seen, int Experience, int Reputation, TacticsFightMode FightMode);
+    IReadOnlyCollection<string> Heard, IReadOnlyCollection<string> Offers, IReadOnlyDictionary<string, bool> Forces, IReadOnlyCollection<int> Seen, int Experience, int Reputation, TacticsFightMode FightMode)
+{
+    /// <summary>The films that have been shown. Older saves do not have them.</summary>
+    public IReadOnlyList<string> Films { get; init; } = [];
+}
 
 /// <summary>The campaign between its missions: who is in the squad, where they can go, and what the world remembers of them.</summary>
 internal sealed class TacticsJourney
@@ -52,6 +56,9 @@ internal sealed class TacticsJourney
 
     /// <summary>How the player wants to fight, in this mission and in those to come.</summary>
     internal TacticsFightMode FightMode { get; set; }
+
+    /// <summary>The files of the films that have been shown, in the order in which they were.</summary>
+    internal List<string> Films { get; } = [];
 
     /// <summary>The squares of the map the squad has seen.</summary>
     internal IReadOnlySet<int> Seen => _seen;
@@ -204,7 +211,7 @@ internal sealed class TacticsJourney
     }
 
     internal TacticsSavedJourney Save() => new(Place, new Dictionary<string, TacticsKnown>(_known), [.. _completed], new Dictionary<string, string>(_variables), [.. _squad], [.. _reserve], [.. _newcomers], [.. _fallen],
-        new Dictionary<string, IReadOnlyList<TacticsLuggage>>(_wares), [.. _heard], [.. _offers], new Dictionary<string, bool>(_forces), [.. _seen], Experience, Reputation, FightMode);
+        new Dictionary<string, IReadOnlyList<TacticsLuggage>>(_wares), [.. _heard], [.. _offers], new Dictionary<string, bool>(_forces), [.. _seen], Experience, Reputation, FightMode) { Films = [.. Films] };
 
     /// <summary>Goes on with a journey that was written down, and forgets this one.</summary>
     internal void Restore(TacticsSavedJourney saved)
@@ -218,6 +225,7 @@ internal sealed class TacticsJourney
         Fill(_heard, saved.Heard);
         Fill(_offers, saved.Offers);
         Fill(_seen, saved.Seen);
+        Fill(Films, saved.Films);
         Fill(_squad, saved.Squad);
         Fill(_reserve, saved.Reserve);
         Fill(_newcomers, saved.Newcomers);

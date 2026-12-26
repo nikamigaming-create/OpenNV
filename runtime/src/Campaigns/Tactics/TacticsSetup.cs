@@ -1,13 +1,15 @@
 using OpenNV.Runtime.Campaigns.Tactics.Content;
 using OpenNV.Runtime.Campaigns.Tactics.Play;
 using OpenNV.Runtime.Campaigns.Tactics.Scenery;
+using OpenNV.Runtime.Campaigns.Tactics.Screens;
 using OpenNV.Runtime.Formats.Tactics;
 
 namespace OpenNV.Runtime.Campaigns.Tactics;
 
 /// <summary>A mission as it was read, from which it can be begun as often as somebody wants.</summary>
+/// <param name="Chart">The small map in the bar.</param>
 /// <param name="Squad">Those who come along.</param>
-internal sealed record TacticsSetup(string Name, TacticsContent Content, TacticsMissionContent Mission, TacticsVoices Voices, TacticsWorld.Prepared World, IReadOnlyList<TacticsTraveller> Squad)
+internal sealed record TacticsSetup(string Name, TacticsContent Content, TacticsMissionContent Mission, TacticsVoices Voices, TacticsWorld.Prepared World, TacticsChart Chart, IReadOnlyList<TacticsTraveller> Squad)
 {
     internal const string FirstMission = "campaigns/missions/core/mission01.mis";
 
@@ -19,7 +21,7 @@ internal sealed record TacticsSetup(string Name, TacticsContent Content, Tactics
     internal static TacticsSetup Read(TacticsContent content, string name, IReadOnlyList<TacticsTraveller> squad, TacticsSceneryTable? scenery)
     {
         var mission = content.Mission(name);
-        return new(name, content, mission, content.Voices(mission), TacticsWorld.Prepare(content.Install, mission.File, scenery), squad);
+        return new(name, content, mission, content.Voices(mission), TacticsWorld.Prepare(content.Install, mission.File, scenery), new(mission.File.Map), squad);
     }
 
     /// <param name="missing">Hears what could not be set up, in words.</param>

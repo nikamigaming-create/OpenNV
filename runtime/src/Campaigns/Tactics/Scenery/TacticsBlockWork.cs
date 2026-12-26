@@ -45,7 +45,6 @@ internal sealed class TacticsBlockWork(TacticsFabric fabric, TacticsPlacement pl
         else if (along > .5f) seen.X = 0;
         else seen.Y = Frame.SeenEnd;
         var at = Frame.At(seen.X, seen.Y, seen.Z);
-        var (right, down) = TacticsCamera.Dot(at.X, at.Y, at.Z);
-        return fabric.Point(World(place), normal, (picture.Corner + new Vector2(right, down)) / TacticsSheets.Side, stuff);
+        return fabric.Point(World(place), normal, picture.Dot(at), stuff);
     }
 }

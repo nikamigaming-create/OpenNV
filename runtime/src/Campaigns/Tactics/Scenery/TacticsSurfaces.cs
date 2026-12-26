@@ -113,7 +113,8 @@ internal static class TacticsSurfaces
             float reach = other <= 0. ? 0. : .5 * smoothstep(.16, 0., best - other);
             if (reach > .004) { vec3 colour2; vec2 lean2; lay(next, metres, steps, from, colour2, lean2); colour = mix(colour, colour2, reach); lean = mix(lean, lean2, reach); }
             // Wind and feet have left lighter and darker ground.
-            ALBEDO = colour * COLOR.rgb * mix(.84, 1.16, field(metres * .06 + 3.));
+            // The colours come as roots, for dark ones would show steps otherwise.
+            ALBEDO = colour * COLOR.rgb * COLOR.rgb * mix(.84, 1.16, field(metres * .06 + 3.));
             NORMAL = normalize((VIEW_MATRIX * vec4(normalize(facing) + across * lean.x + down * lean.y, 0.)).xyz);
             ROUGHNESS = ways[most].z;
             METALLIC = ways[most].w;

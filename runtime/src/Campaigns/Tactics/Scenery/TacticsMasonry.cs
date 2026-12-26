@@ -22,7 +22,7 @@ internal sealed class TacticsMasonry
 
     private readonly List<Block> _blocks = [];
     private readonly Dictionary<int, TacticsOutline> _outlines = [];
-    private readonly Dictionary<int, TacticsSlope> _slopes = [];
+    private readonly Dictionary<int, ITacticsForm> _forms = [];
     private readonly Dictionary<string, int> _stuffs;
     // What is full to its very sides, and what only seems so from the end of it.
     private readonly TacticsFilled _full, _shaped;
@@ -37,7 +37,7 @@ internal sealed class TacticsMasonry
         if (!_outlines.TryGetValue(placed.Tile, out var outline)) _outlines[placed.Tile] = outline = new(tile, row.Thick);
         var block = new Block(placed, row, tile, picture, outline);
         _blocks.Add(block);
-        if (row.Slopes) return;
+        if (row.Shape != TacticsShape.Block) return;
         if (block.IsBroken) FillBroken(block);
         else if (row.Profile is null && row.Thick is null) _full.Fill(placed.From, placed.To);
         else _shaped.Fill(placed.From, placed.To);
@@ -67,13 +67,26 @@ internal sealed class TacticsMasonry
         {
             var work = new TacticsBlockWork(FabricOf(block), block.Placed, block.Picture, block.Row.Thick);
             var (face, core) = (_stuffs[block.Row.Face], _stuffs[block.Row.Core ?? block.Row.Face]);
-            if (block.Row.Slopes) SlopeOf(block).Build(work.Fabric, block.Placed, block.Picture, face);
+            if (block.Row.Shape != TacticsShape.Block) FormOf(block).Build(work.Fabric, block.Placed, block.Picture, face);
             else if (block.IsBroken) new TacticsBreak(work, block.Outline, face, core, block.Row.Core is not null).Build(Hides);
             else BuildWhole(work, block.Row.Profile ?? Straight, face);
         }
     }
 
-    private TacticsSlope SlopeOf(Block block) => _slopes.TryGetValue(block.Placed.Tile, out var known) ? known : _slopes[block.Placed.Tile] = new(block.Tile, block.Row.Thick ?? 1);
+    private ITacticsForm FormOf(Block block)
+    {
+        if (_forms.TryGetValue(block.Placed.Tile, out var known)) return known;
+        var size = block.Tile.Shape.Size;
+        return _forms[block.Placed.Tile] = block.Row.Shape switch
+        {
+            TacticsShape.Sloped => new TacticsSlope(block.Tile, block.Row.Thick ?? 1),
+            TacticsShape.Pipe => TacticsRods.Pipe(block.Tile),
+            TacticsShape.Truss => TacticsRods.Truss(size),
+            TacticsShape.Ladder => TacticsRods.Ladder(size),
+            TacticsShape.Bars => TacticsRods.Bars(size),
+            _ => throw new InvalidDataException($"A tile cannot be shaped as {block.Row.Shape}."),
+        };
+    }
 
     private TacticsFabric FabricOf(Block block)
     {

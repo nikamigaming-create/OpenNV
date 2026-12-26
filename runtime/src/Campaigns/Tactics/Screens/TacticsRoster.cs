@@ -17,7 +17,7 @@ internal sealed partial class TacticsRoster(TacticsPlay play, TacticsJourney jou
         foreach (var recruit in journey.Recruits(play))
         {
             others.AddChild(journey.HasRoom(play) ? Row(Who(recruit.Sheet, recruit.HitPoints), ("Take along", () => journey.Enlist(recruit))) : Row(Who(recruit.Sheet, recruit.HitPoints)));
-            others.AddChild(TacticsArt.Line(Skills(recruit.Sheet), 13, TacticsArt.Pale));
+            others.AddChild(TacticsMakeshift.Line(Skills(recruit.Sheet), 13, TacticsMakeshift.Pale));
         }
     }
 

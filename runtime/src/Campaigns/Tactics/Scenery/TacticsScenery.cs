@@ -38,6 +38,7 @@ internal sealed class TacticsScenery
         }
         Land.Build(map.From.Y);
         Masonry.Build();
+        Standing.Settle(Land);
         if (!ground.UnderSky)
         {
             Ceiling = new(ground.Highest, _stuffs.IndexOf(table.Rows.Rooms.Ceiling), _stuffs.IndexOf(table.Rows.Rooms.Beam), lights);

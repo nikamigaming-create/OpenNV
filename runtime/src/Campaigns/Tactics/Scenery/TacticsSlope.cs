@@ -7,7 +7,7 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Scenery;
 /// A sheet that lies aslant in its box, such as a piece of roof. The box does not say which of its sides is the high one, but only one way of
 /// lying looks like the picture.
 /// </summary>
-internal sealed class TacticsSlope
+internal sealed class TacticsSlope : ITacticsForm
 {
     // The corners of a box from above, once round it.
     private static readonly (int X, int Z)[] Round = [(0, 0), (0, 1), (1, 1), (1, 0)];
@@ -34,20 +34,9 @@ internal sealed class TacticsSlope
         var dots = new Vector2[8];
         for (var corner = 0; corner < 8; corner++)
         {
-            var place = Corner(heights, corner % 4, corner < 4);
-            var (right, down) = TacticsCamera.Dot(place.X, place.Y, place.Z);
-            dots[corner] = new(tile.Shape.Left + right, tile.Shape.Top + down);
+            dots[corner] = TacticsGuess.Dot(tile, Corner(heights, corner % 4, corner < 4));
         }
-        var (both, either) = (0, 0);
-        for (var row = 0; row < tile.Picture.Height; row++)
-            for (var column = 0; column < tile.Picture.Width; column++)
-            {
-                var isPainted = tile.Picture.Rgba[(row * tile.Picture.Width + column) * 4 + 3] >= 128;
-                var isInside = IsCovered(new(column + .5f, row + .5f), dots);
-                if (isPainted && isInside) both++;
-                if (isPainted || isInside) either++;
-            }
-        return both / (float)Math.Max(either, 1);
+        return TacticsGuess.Likeness(tile, dot => IsCovered(dot, dots));
     }
 
     /// <summary>Whether one of the sheet's six sides covers a dot. Its first four corners are the upper ones.</summary>
@@ -74,7 +63,7 @@ internal sealed class TacticsSlope
         return left == 0 || right == 0;
     }
 
-    internal void Build(TacticsFabric fabric, TacticsPlacement placed, TacticsSheetPlace picture, int stuff)
+    public void Build(TacticsFabric fabric, TacticsPlacement placed, TacticsSheetPlace picture, int stuff)
     {
         Side([0, 1, 2, 3], [true, true, true, true]);
         Side([3, 2, 1, 0], [false, false, false, false]);
@@ -94,8 +83,7 @@ internal sealed class TacticsSlope
             {
                 // The underside has the colours of the upper one.
                 var seen = Corner(_heights, corners[one], true);
-                var (right, down) = TacticsCamera.Dot(seen.X, seen.Y, seen.Z);
-                points[one] = fabric.Point(places[one], normal, (picture.Corner + new Vector2(right, down)) / TacticsSheets.Side, stuff);
+                points[one] = fabric.Point(places[one], normal, picture.Dot(seen), stuff);
             }
             fabric.Square(points[0], points[1], points[2], points[3]);
         }

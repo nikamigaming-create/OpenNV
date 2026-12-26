@@ -175,11 +175,12 @@ internal sealed class TacticsMuster(TacticsMissionContent mission, TacticsBoard 
         switch (name)
         {
             case "Waypoints": return TacticsMovement.Waypoints;
+            case "RandomWaypoints": return TacticsMovement.RandomWaypoints;
             case "Follow": return TacticsMovement.Follow;
             case "Flee": return TacticsMovement.Flee;
             case null or "Stationary" or "Deactivate": return TacticsMovement.Stay;
             default:
-                _missing.Add($"player {player} is to move by {name}, which nobody can do yet");
+                if (mission.Actors.Any(actor => (actor.Placed.Player ?? 0) == player)) _missing.Add($"player {player} is to move by {name}, which nobody can do yet");
                 return TacticsMovement.Stay;
         }
     }
