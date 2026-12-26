@@ -69,7 +69,8 @@ internal sealed class ThreadWork : IDisposable
     /// <summary>Leaves out what has gone by since the last picture.</summary>
     internal void Skip()
     {
-        _picture = default; _doing = Game;
+        _picture = default;
+        _doing = Game;
         _pausedBefore = GC.GetTotalPauseDuration();
         _ownersBefore = RuntimeFrameWork.Spent();
         _lastCycles = ReadCycles();

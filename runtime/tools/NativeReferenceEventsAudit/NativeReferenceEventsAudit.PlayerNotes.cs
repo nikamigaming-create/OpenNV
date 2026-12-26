@@ -27,7 +27,8 @@ public partial class NativeReferenceEventsAudit
             var bytes = new byte[28];
             byte[] RemovalScript(uint id, string command, bool bindPlayer = true)
             {
-                var header = new byte[20]; header[16] = 1;
+                var header = new byte[20];
+                header[16] = 1;
                 return Record("SCPT", id, Field("SCHR", header),
                     Field("SCRO", BitConverter.GetBytes(bindPlayer ? 0x14u : 4u)),
                     Field("SCRO", BitConverter.GetBytes(4u)), Field("SCRO", BitConverter.GetBytes(2u)),
@@ -59,7 +60,10 @@ public partial class NativeReferenceEventsAudit
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
             var type = typeof(RuntimeNativeOpeningStageDriver);
             void Bind(string name, object value) => type.GetField(name, flags)!.SetValue(driver, value);
-            Bind("_scripts", scripts); Bind("_pluginStack", records); Bind("_quests", quests); Bind("_inventory", inventory);
+            Bind("_scripts", scripts);
+            Bind("_pluginStack", records);
+            Bind("_quests", quests);
+            Bind("_inventory", inventory);
             var globals = new FalloutGlobalState(records.EffectiveRecords("GLOB").Select(FalloutGlobal.Read));
             Bind("_globals", globals);
             Bind("_playerSkills", new FalloutPlayerSkills(records,
@@ -161,11 +165,13 @@ public partial class NativeReferenceEventsAudit
             Require(type.GetField("_pipBoyNoteOwner", flags)!.GetValue(driver) == speech &&
                 JsonSerializer.Serialize(inventory.Notifications.Capture()) == notifications,
                 "Removal touched playback ownership or invented an ItemRemoved HUD notice.");
-            world.PlayerNotes.Restore(new([])); pipBoyState.SelectNote(Key(4));
+            world.PlayerNotes.Restore(new([]));
+            pipBoyState.SelectNote(Key(4));
             driver.ApplyReferenceEffect(new(FalloutReferenceEffectKind.RemoveNote, Key(0x14), Key(4)));
             Require(pipBoyState.SelectedNote is null, "Absent membership failed to invalidate its matching selection.");
             pipBoyState.SelectNote(Key(6));
-            pipBoy.Free(); pipBoy = null;
+            pipBoy.Free();
+            pipBoy = null;
             revision = pipBoyState.Revision;
             driver.ApplyReferenceEffect(new(FalloutReferenceEffectKind.RemoveNote, Key(0x14), Key(6)));
             Require(pipBoyState.SelectedNote is null && !pipBoyState.NoteSelectionInitialized && pipBoyState.Revision == revision,
@@ -179,7 +185,8 @@ public partial class NativeReferenceEventsAudit
             pipBoy = new(records, pipBoyState, inventory, quests, world,
                 () => throw new InvalidOperationException("Unexpected vitals query."),
                 () => throw new InvalidOperationException("Unexpected SPECIAL query."), "fixture", [], [], [], null, Vector3.Zero, 0);
-            pipBoyState.SelectNote(Key(4)); replaced.Free();
+            pipBoyState.SelectNote(Key(4));
+            replaced.Free();
             Require(pipBoyState.SelectedNote == Key(4), "Retiring a previous menu cleared the replacement owner's selection.");
             foreach (var invalidScript in new uint[] { 10, 11, 12 })
             {
@@ -190,7 +197,8 @@ public partial class NativeReferenceEventsAudit
             Require(pipBoyState.SelectedNote == Key(4), "Invalid NOTE type cleared UI state before admission.");
             pipBoyState.Reset();
             Require(pipBoyState.SelectedNote == Key(4), "Navigation reset changed a live menu's independent note selection.");
-            pipBoyState.SelectNote(Key(6)); world.PlayerNotes.Restore(null);
+            pipBoyState.SelectNote(Key(6));
+            world.PlayerNotes.Restore(null);
             RejectReputationAdapter(() => driver.ApplyReferenceEffect(new(FalloutReferenceEffectKind.RemoveNote, Key(0x14), Key(6))));
             Require(pipBoyState.SelectedNote == Key(6), "Unknown history partially cleared selected-note state.");
             Console.WriteLine("OPENNV_PLAYER_NOTE_ADAPTER_PASS conversation=true speech=true recipe=true npc=true creature=true " +
@@ -199,8 +207,15 @@ public partial class NativeReferenceEventsAudit
         }
         finally
         {
-            pipBoy?.Free(); creature.Free(); npc.Free(); conversation.Free(); speech.Free(); player.Free(); driver.Free();
-            File.Delete(Path.Combine(directory.FullName, "Contact.esm")); directory.Delete();
+            pipBoy?.Free();
+            creature.Free();
+            npc.Free();
+            conversation.Free();
+            speech.Free();
+            player.Free();
+            driver.Free();
+            File.Delete(Path.Combine(directory.FullName, "Contact.esm"));
+            directory.Delete();
         }
     }
 }

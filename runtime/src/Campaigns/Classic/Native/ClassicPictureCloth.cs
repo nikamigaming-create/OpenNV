@@ -20,8 +20,11 @@ internal sealed class ClassicPictureCloth
 
     internal ClassicPictureCloth(ImageTexture picture, Fallout1NativeFrmFrame frame, bool[]? mask = null, float spread = .95f, ClassicSpill spill = ClassicSpill.None)
     {
-        (_width, _height, _spread) = (frame.Width, frame.Height, spread); _pixels = new Color[_width * _height];
-        using var source = picture.GetImage(); source.ClearMipmaps(); if (source.IsCompressed()) source.Decompress();
+        (_width, _height, _spread) = (frame.Width, frame.Height, spread);
+        _pixels = new Color[_width * _height];
+        using var source = picture.GetImage();
+        source.ClearMipmaps();
+        if (source.IsCompressed()) source.Decompress();
         for (var y = 0; y < _height; y++)
             for (var x = 0; x < _width; x++)
                 if (mask is null ? frame.PaletteIndexes[y * _width + x] != 0 : mask[y * _width + x]) _pixels[y * _width + x] = Tone(source.GetPixel(x, y), spill) with { A = 1 };
@@ -41,13 +44,21 @@ internal sealed class ClassicPictureCloth
     /// <summary>The colour at a point measured in pixels, with how surely it lies inside the outline.</summary>
     internal Color At(float x, float y, float ragged = 0)
     {
-        x -= .5f; y -= .5f; int middleX = (int)MathF.Round(x), middleY = (int)MathF.Round(y); float r = 0, g = 0, b = 0, inside = 0, all = 0;
+        x -= .5f;
+        y -= .5f;
+        int middleX = (int)MathF.Round(x), middleY = (int)MathF.Round(y);
+        float r = 0, g = 0, b = 0, inside = 0, all = 0;
         for (var row = middleY - Reach; row <= middleY + Reach; row++)
             for (var column = middleX - Reach; column <= middleX + Reach; column++)
             {
-                var away = (column - x) * (column - x) + (row - y) * (row - y); var weight = MathF.Exp(-away / (2 * _spread * _spread)); all += weight;
+                var away = (column - x) * (column - x) + (row - y) * (row - y);
+                var weight = MathF.Exp(-away / (2 * _spread * _spread));
+                all += weight;
                 if (row < 0 || column < 0 || row >= _height || column >= _width || _pixels[row * _width + column] is not { A: > 0 } colour) continue;
-                r += colour.R * weight; g += colour.G * weight; b += colour.B * weight; inside += weight;
+                r += colour.R * weight;
+                g += colour.G * weight;
+                b += colour.B * weight;
+                inside += weight;
             }
         if (inside < .001f) return new(0, 0, 0, 0);
         return new(r / inside, g / inside, b / inside, Mathf.SmoothStep(.35f + ragged, .52f + ragged, inside / all));
@@ -57,15 +68,19 @@ internal sealed class ClassicPictureCloth
     internal static ImageTexture Smooth(Image drawn, int finer = 3)
     {
         int width = drawn.GetWidth(), height = drawn.GetHeight();
-        using var sheet = (Image)drawn.Duplicate(); sheet.ClearMipmaps();
+        using var sheet = (Image)drawn.Duplicate();
+        sheet.ClearMipmaps();
         // Large pictures are fine enough as they are.
         if (width * height > 60000) finer = 2;
         sheet.Resize(width * finer, height * finer, Image.Interpolation.Cubic);
-        var data = sheet.GetData(); var step = sheet.GetFormat() == Image.Format.Rgba8 ? 4 : 0;
+        var data = sheet.GetData();
+        var step = sheet.GetFormat() == Image.Format.Rgba8 ? 4 : 0;
         if (step != 0)
         {
             // A soft pass each way, which keeps lines and takes out single points.
-            float[] kernel = finer == 3 ? [.06f, .12f, .2f, .24f, .2f, .12f, .06f] : [0, .1f, .23f, .34f, .23f, .1f, 0]; int wide = width * finer, tall = height * finer; var other = new byte[data.Length];
+            float[] kernel = finer == 3 ? [.06f, .12f, .2f, .24f, .2f, .12f, .06f] : [0, .1f, .23f, .34f, .23f, .1f, 0];
+            int wide = width * finer, tall = height * finer;
+            var other = new byte[data.Length];
             void Pass(byte[] from, byte[] to, bool across)
             {
                 for (var y = 0; y < tall; y++) for (var x = 0; x < wide; x++) for (var c = 0; c < 4; c++)
@@ -75,10 +90,14 @@ internal sealed class ClassicPictureCloth
                     to[(y * wide + x) * 4 + c] = (byte)Math.Clamp(sum + .5f, 0, 255);
                 }
             }
-            Pass(data, other, true); Pass(other, data, false);
-            using var soft = Image.CreateFromData(wide, tall, false, Image.Format.Rgba8, data); soft.GenerateMipmaps(); return NativeHold.Keep(ImageTexture.CreateFromImage(soft));
+            Pass(data, other, true);
+            Pass(other, data, false);
+            using var soft = Image.CreateFromData(wide, tall, false, Image.Format.Rgba8, data);
+            soft.GenerateMipmaps();
+            return NativeHold.Keep(ImageTexture.CreateFromImage(soft));
         }
-        sheet.GenerateMipmaps(); return NativeHold.Keep(ImageTexture.CreateFromImage(sheet));
+        sheet.GenerateMipmaps();
+        return NativeHold.Keep(ImageTexture.CreateFromImage(sheet));
     }
 
     /// <summary>The whole picture at a finer grain, for something that lies flat.</summary>
@@ -86,6 +105,8 @@ internal sealed class ClassicPictureCloth
     {
         using var sheet = Image.CreateEmpty(_width * finer, _height * finer, false, Image.Format.Rgba8);
         for (var y = 0; y < _height * finer; y++) for (var x = 0; x < _width * finer; x++) sheet.SetPixel(x, y, At((x + .5f) / finer, (y + .5f) / finer));
-        sheet.FixAlphaEdges(); sheet.GenerateMipmaps(); return NativeHold.Keep(ImageTexture.CreateFromImage(sheet));
+        sheet.FixAlphaEdges();
+        sheet.GenerateMipmaps();
+        return NativeHold.Keep(ImageTexture.CreateFromImage(sheet));
     }
 }

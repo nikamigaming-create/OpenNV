@@ -13,15 +13,18 @@ public partial class NativeTagSkillMenuAudit
 {
     private async Task VerifyDriver(FalloutPluginStack records, FalloutNativeTagSkillContract contract)
     {
-        var previousPause = GetTree().Paused; var previousMouseMode = Input.MouseMode;
+        var previousPause = GetTree().Paused;
+        var previousMouseMode = Input.MouseMode;
         var player = new RuntimeNativePlayer();
         NativeTagOpeningDriverFixture? driver = null;
         try
         {
             var configuration = RuntimeConfiguration.Load();
             DesktopInputMap.Configure(configuration.Player.DesktopInput);
-            player.Configure(configuration, Transform3D.Identity); AddChild(player);
-            player.SetPhysicsProcess(false); player.SetProcess(false);
+            player.Configure(configuration, Transform3D.Identity);
+            AddChild(player);
+            player.SetPhysicsProcess(false);
+            player.SetProcess(false);
             var sourceControls = new FalloutPlayerControlState(true, false, false, false, true, true, false);
             player.ApplySourceControls(sourceControls);
             var actor = records.RuntimeFormKey(7);
@@ -34,9 +37,12 @@ public partial class NativeTagSkillMenuAudit
             player.SetModalInput(true);
             var firstLease = player.AcquireModalInput();
             var secondLease = player.AcquireModalInput();
-            player.SetModalInput(false); firstLease(); firstLease();
+            player.SetModalInput(false);
+            firstLease();
+            firstLease();
             if (!player.ModalInput) throw new InvalidDataException("Retiring one modal owner released another active owner.");
-            secondLease(); secondLease();
+            secondLease();
+            secondLease();
             if (player.ModalInput) throw new InvalidDataException("Retiring all modal owners retained consumed dialogue input.");
             foreach (var priorModal in new[] { false, true })
                 foreach (var outcome in new[] { "cancel", "accept", "accept-closed-dialogue", "failure", "exit" })
@@ -49,16 +55,23 @@ public partial class NativeTagSkillMenuAudit
                         var skills = new FalloutPlayerSkills(records,
                             () => failValue ? throw new NotSupportedException("Synthetic unsupported player SPECIAL.") : new(5, 5, 5, 5, 5, 5, 5),
                             tags.IsTagged, () => [], null, new(), actor, () => race, () => false);
-                        Bind("_player", player); Bind("_pluginStack", records); Bind("_tagSkillContract", contract); Bind("_playerSkills", skills);
+                        Bind("_player", player);
+                        Bind("_pluginStack", records);
+                        Bind("_tagSkillContract", contract);
+                        Bind("_playerSkills", skills);
                         Bind("_tagSkills", tags);
-                        Bind("_quests", new FalloutQuestState(records)); Bind("_sourceQuestEditorId", "VCG01");
-                        AddChild(driver); driver.SetProcess(false);
+                        Bind("_quests", new FalloutQuestState(records));
+                        Bind("_sourceQuestEditorId", "VCG01");
+                        AddChild(driver);
+                        driver.SetProcess(false);
                         player.SetModalInput(priorModal);
                         var priorMouse = priorModal ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
-                        Input.MouseMode = priorMouse; GetTree().Paused = priorModal;
+                        Input.MouseMode = priorMouse;
+                        GetTree().Paused = priorModal;
                         driver.ApplyNativeSourceCommand(quest.FormKey, bindings, "SetTagSkills", command);
                         var entry = driver.GetChildren().OfType<RuntimeNativeTagSkillEntry>().Single();
-                        var released = 0; entry.Released += () => released++;
+                        var released = 0;
+                        entry.Released += () => released++;
                         if (!player.ModalInput || !GetTree().Paused || Input.MouseMode != Input.MouseModeEnum.Visible ||
                             !driver.ActiveMenus().SequenceEqual(new[] { 1048u }))
                             throw new InvalidDataException("Driver tag entry did not acquire its input/pause owner.");
@@ -94,7 +107,11 @@ public partial class NativeTagSkillMenuAudit
                             var accepted = tags.Selection;
                             if (accepted.Count != request.TotalCount) throw new InvalidDataException("Driver tag acceptance lost the source count or draft.");
                         }
-                        else if (outcome == "exit") { driver.Free(); driver = null; }
+                        else if (outcome == "exit")
+                        {
+                            driver.Free();
+                            driver = null;
+                        }
                         else synchronize.Invoke(driver, [false]);
                         if (GodotObject.IsInstanceValid(entry)) entry.ReleasePause();
                         for (var frame = 0; frame < 2; ++frame) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -102,12 +119,16 @@ public partial class NativeTagSkillMenuAudit
                             Input.MouseMode != (closedDialogue ? Input.MouseModeEnum.Captured : priorMouse) || GetTree().Paused != priorModal ||
                             player.SourceControls != sourceControls || released != 1 || (driver is not null && driver.ActiveMenus().Any()))
                             throw new InvalidDataException($"Driver tag {outcome} did not restore prior modal/mouse/pause exactly once with the source control mask intact.");
-                        driver?.Free(); driver = null;
+                        driver?.Free();
+                        driver = null;
                     }
         }
         finally
         {
-            driver?.Free(); player.Free(); GetTree().Paused = previousPause; Input.MouseMode = previousMouseMode;
+            driver?.Free();
+            player.Free();
+            GetTree().Paused = previousPause;
+            Input.MouseMode = previousMouseMode;
         }
     }
 }

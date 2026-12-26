@@ -19,7 +19,8 @@ internal sealed class ClassicCountryPlanting(ClassicCountryMap map, IReadOnlyLis
     internal bool Learn(ClassicCountryPlace place, ClassicCountryYard yard)
     {
         if (_yards.TryGetValue(place, out var known) && known == yard) return false;
-        _yards[place] = yard; return true;
+        _yards[place] = yard;
+        return true;
     }
 
     /// <summary>What the chance of one square comes to, or nothing.</summary>
@@ -52,7 +53,8 @@ internal sealed class ClassicCountryPlanting(ClassicCountryMap map, IReadOnlyLis
     private float Moist(Vector2 at, int seed)
     {
         if (Road(at) < 6) return 0;
-        var wash = map.Washes[Cell(at)]; if (wash > .5f) return 0;
+        var wash = map.Washes[Cell(at)];
+        if (wash > .5f) return 0;
         var damp = 1.6f * wash + Math.Clamp(map.Hollow[Cell(at)] * .1f, -.25f, .25f);
         return Mathf.SmoothStep(.38f, .66f, Thick(at, seed) - .07f + .3f * damp) * (1 - .55f * map.Rugged[Cell(at)]) * (map.Slope(at) > .5f ? .15f : 1);
     }
@@ -69,16 +71,19 @@ internal sealed class ClassicCountryPlanting(ClassicCountryMap map, IReadOnlyLis
     // Moved over to stand beside the nearest road, or not there at all.
     private float Beside(ClassicCountryKind kind, ref Vector2 at, ref float turn, Func<int, float> dice)
     {
-        var ruin = kind.Ground == ClassicCountryGround.Ruin; var road = Road(at);
+        var ruin = kind.Ground == ClassicCountryGround.Ruin;
+        var road = Road(at);
         if (road > (ruin ? 60 : kind.Every * .9f) || road < .1f) return 0;
-        var cell = Cell(at); var away = new Vector2(map.Road[cell + 1] - map.Road[cell - 1], map.Road[cell + map.Width] - map.Road[cell - map.Width]);
+        var cell = Cell(at);
+        var away = new Vector2(map.Road[cell + 1] - map.Road[cell - 1], map.Road[cell + map.Width] - map.Road[cell - map.Width]);
         if (away.LengthSquared() < .01f) return 0;
         away = away.Normalized();
         var aside = ruin ? 17 + 14 * dice(5) : kind.Board ? 11 : dice(5) < .3f ? 2.6f : 5 + 3 * dice(5);
         at += away * (aside - road) / ClassicCountryMap.Metres;
         if (!Within(at) || !map.Dry(at) || map.Slope(at) > .28f) return 0;
 
-        var ground = ClassicCountryMap.Ground(away); var across = Mathf.Atan2(ground.X, ground.Y);
+        var ground = ClassicCountryMap.Ground(away);
+        var across = Mathf.Atan2(ground.X, ground.Y);
         turn = ruin ? across + (dice(6) < .5f ? 0 : Mathf.Pi) + (dice(7) - .5f) * .4f : across + Mathf.Pi / 2 + (dice(6) - .5f) * (kind.Board ? .5f : 1.6f);
         return .8f;
     }
@@ -91,7 +96,8 @@ internal sealed class ClassicCountryPlanting(ClassicCountryMap map, IReadOnlyLis
         // Grass grows between the things people left; nothing bigger does.
         if (!grass && map.Sites.Any(site => site.Far(at) < site.Recipe.Clear + 1 + kind.Solid)) return false;
         // Boards have to be read, so whatever is higher than grass keeps away from them.
-        var ground = ClassicCountryMap.Ground(at); var clear = kind.Solid > 0 || model.Box.End.Y > .7f ? 15 : 2.2f;
+        var ground = ClassicCountryMap.Ground(at);
+        var clear = kind.Solid > 0 || model.Box.End.Y > .7f ? 15 : 2.2f;
         if (boards.Any(board => board.DistanceSquaredTo(ground) < clear * clear)) return false;
         return !map.Places.Any(place => Taken(place, at, kind, model.Half)) && !(map.Clearing is { } here && Taken(here, at, kind, model.Half));
     }
@@ -99,7 +105,8 @@ internal sealed class ClassicCountryPlanting(ClassicCountryMap map, IReadOnlyLis
     private bool Taken(ClassicCountryPlace place, Vector2 at, ClassicCountryKind kind, float half)
     {
         if (ClassicCountryMap.Outside(place, at) >= 5 + Math.Max(kind.Solid, 9)) return false;
-        var off = ClassicCountryMap.Ground(at) - ClassicCountryMap.Ground(place.At); var known = _yards.TryGetValue(place, out var yard);
+        var off = ClassicCountryMap.Ground(at) - ClassicCountryMap.Ground(place.At);
+        var known = _yards.TryGetValue(place, out var yard);
         // Nothing stands in the air over a gorge, nor half over its edge.
         if (known && yard!.Open(off, Math.Clamp(half * .7f, .5f, 9))) return true;
         if (ClassicCountryMap.Outside(place, at) >= 5 + kind.Solid) return false;
@@ -110,7 +117,8 @@ internal sealed class ClassicCountryPlanting(ClassicCountryMap map, IReadOnlyLis
     // Puts it on the ground so that no part of it hangs in the air, or not at all.
     private Transform3D? Stood(Vector2 at, ClassicCountryKind kind, ClassicCountryModel model, float size, Basis turned)
     {
-        var ground = ClassicCountryMap.Ground(at); var height = map.HeightAt(at);
+        var ground = ClassicCountryMap.Ground(at);
+        var height = map.HeightAt(at);
         var stands = (kind.Upright || kind.Solid >= 5 ? turned : Leaning(at) * turned).Scaled(Vector3.One * size);
         if (kind is { Rock: true, Solid: > 0 })
         {
@@ -127,7 +135,8 @@ internal sealed class ClassicCountryPlanting(ClassicCountryMap map, IReadOnlyLis
     // How far the underside of something is above the ground where it is farthest from it.
     private float Gap(Vector2 ground, float height, Aabb box, Basis stands)
     {
-        var most = float.NegativeInfinity; var middle = box.GetCenter();
+        var most = float.NegativeInfinity;
+        var middle = box.GetCenter();
         for (var across = -2; across <= 2; across++)
             for (var along = -2; along <= 2; along++)
             {
@@ -149,10 +158,12 @@ internal sealed class ClassicCountryPlanting(ClassicCountryMap map, IReadOnlyLis
     // Over the brow of a bank one half of a tuft would stand in the air. How much lower it has to sit so that it does not.
     private float Hanging(Vector2 at, float height, float half, bool upright)
     {
-        var wide = half * (upright ? .35f : .8f) / ClassicCountryMap.Metres; float hangs = 0;
+        var wide = half * (upright ? .35f : .8f) / ClassicCountryMap.Metres;
+        float hangs = 0;
         for (var side = 0; side < 4; side++)
         {
-            var way = Vector2.FromAngle(side * Mathf.Pi / 4) * wide; float one = map.HeightAt(at + way) - height, other = map.HeightAt(at - way) - height;
+            var way = Vector2.FromAngle(side * Mathf.Pi / 4) * wide;
+            float one = map.HeightAt(at + way) - height, other = map.HeightAt(at - way) - height;
             hangs = Math.Min(hangs, upright ? Math.Min(one, other) : (one + other) / 2);
         }
         return hangs;
@@ -162,7 +173,8 @@ internal sealed class ClassicCountryPlanting(ClassicCountryMap map, IReadOnlyLis
     {
         var east = (map.HeightAt(at + Vector2.Right * .5f) - map.HeightAt(at - Vector2.Right * .5f)) / ClassicCountryMap.Metres;
         var south = (map.HeightAt(at + Vector2.Down * .5f) - map.HeightAt(at - Vector2.Down * .5f)) / ClassicCountryMap.Metres;
-        var level = -(ClassicCountryMap.East * east + ClassicCountryMap.South * south); var up = new Vector3(level.X, 1, level.Y).Normalized();
+        var level = -(ClassicCountryMap.East * east + ClassicCountryMap.South * south);
+        var up = new Vector3(level.X, 1, level.Y).Normalized();
         return up.Y < .9999f ? new(Vector3.Up.Cross(up).Normalized(), Vector3.Up.AngleTo(up)) : Basis.Identity;
     }
 }

@@ -45,7 +45,8 @@ internal sealed class NativeHumanoidMovementEnvelope
         var halfHeight = 64f * share * GameToHavok;
         var step = Math.Min(31f * GameToHavok, .75f * halfHeight);
         StepHeight = step * toMetres;
-        Radius = radius * toMetres; Height = halfHeight * 2 * toMetres;
+        Radius = radius * toMetres;
+        Height = halfHeight * 2 * toMetres;
         Margin = ConvexRadiusHavok * toMetres;
         // Convert the constructor's centered core plus controller-center offset.
         // The radius outside the bottom core pole places actual support at zero.

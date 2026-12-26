@@ -21,13 +21,17 @@ internal static class NativeSurfaces
         Godot.Collections.Array<Godot.Collections.Array>? morphs = null, Godot.Collections.Dictionary? coarser = null)
     {
         mesh.AddSurfaceFromArrays(kind, arrays, morphs ?? NoMorphs, coarser ?? NoCoarser, format);
-        GC.KeepAlive(morphs); GC.KeepAlive(coarser); GC.KeepAlive(arrays); GC.KeepAlive(mesh);
+        GC.KeepAlive(morphs);
+        GC.KeepAlive(coarser);
+        GC.KeepAlive(arrays);
+        GC.KeepAlive(mesh);
     }
 
     /// <summary>The same for a mesh that is still to be made coarser.</summary>
     internal static void AddTriangles(this ImporterMesh mesh, Godot.Collections.Array arrays)
     {
         mesh.AddSurface(Mesh.PrimitiveType.Triangles, arrays, NoMorphs, NoCoarser);
-        GC.KeepAlive(arrays); GC.KeepAlive(mesh);
+        GC.KeepAlive(arrays);
+        GC.KeepAlive(mesh);
     }
 }

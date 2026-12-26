@@ -28,9 +28,12 @@ internal static class ClassicSpatialProbe
             catch (InvalidDataException) { return; }
             throw new InvalidOperationException("Invalid spatial record was accepted.");
         }
-        Write(3u << 29, 0); Reject(slot);
-        Write(40000, 0); Reject(slot);
-        Write(25001, -1); Reject(slot);
+        Write(3u << 29, 0);
+        Reject(slot);
+        Write(40000, 0);
+        Reject(slot);
+        Write(25001, -1);
+        Reject(slot);
         Write(25001, 2);
         Reject(slot with { ScriptId = 0x04000001u });
         Reject(slot with { ListType = 3 });

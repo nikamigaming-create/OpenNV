@@ -12,75 +12,91 @@ public partial class NativeActorPerformanceAudit : Node
             var args = OS.GetCmdlineUserArgs();
             if (args is ["--owned-creature-pending-sandbox", var pendingGame, var pendingActor])
             {
-                OwnedCreaturePendingSandbox(pendingGame, pendingActor); GetTree().Quit(); return;
+                OwnedCreaturePendingSandbox(pendingGame, pendingActor);
+                GetTree().Quit();
+                return;
             }
             if (args is ["--owned-current-sandbox-start", var sandboxStartGame, var sandboxStartActor])
             {
-                OwnedCurrentSandboxStart(sandboxStartGame, sandboxStartActor); GetTree().Quit(); return;
+                OwnedCurrentSandboxStart(sandboxStartGame, sandboxStartActor);
+                GetTree().Quit();
+                return;
             }
             if (args is ["--pursuit-waypoint"])
             {
-                await CheckPursuitWaypoint(); GetTree().Quit(); return;
+                await CheckPursuitWaypoint();
+                GetTree().Quit();
+                return;
             }
             if (args is ["--owned-creature-pose-handoff", var poseData, var poseCreature])
             {
                 await OwnedCreaturePoseHandoff(poseData, poseCreature);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is ["--owned-sandbox-staging", var sandboxGame, var sandboxSave, var sandboxActors])
             {
                 await OwnedSandboxStaging(sandboxGame, sandboxSave, sandboxActors.Split(','));
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is ["--owned-idle-objects", var objectData, var objectActor, var objectIdle])
             {
                 await OwnedIdleObjects(objectData, objectActor, objectIdle);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is ["--saved-equipped-corpse-loot", var lootGame, var lootMod, var lootRoot,
                 var lootSave, var lootActor, .. var lootDependencies])
             {
                 await SavedEquippedCorpseLoot(lootGame, lootMod, lootRoot, lootSave, lootActor, lootDependencies);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is ["--owned-stopped-idle", var stoppedGame, var stoppedMod, var stoppedRoot, var stoppedSave,
                 var stoppedActor, var stoppedQuest, var stoppedStage, var stoppedPackage, var stoppedForm, var stoppedSounds, .. var stoppedDependencies])
             {
                 await OwnedStoppedIdle(stoppedGame, stoppedMod, stoppedRoot, stoppedSave, stoppedActor, stoppedQuest,
                     short.Parse(stoppedStage, System.Globalization.CultureInfo.InvariantCulture), stoppedPackage, stoppedForm, stoppedSounds.Split(','), stoppedDependencies);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is ["--owned-actor-finite-retirement", var retireGame, var retireMod, var retireRoot,
                 var retireSave, var retireActor, var retireSound, .. var retireDependencies])
             {
                 await OwnedEndedSounds(retireGame, retireMod, retireRoot, retireSave, retireActor, retireSound, retireDependencies,
                     actorRetirement: true);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is ["--owned-finite-sound-retirement", var finiteGame, var finiteMod, var finiteRoot,
                 var finiteSave, var finiteActor, var finiteSound, .. var finiteDependencies])
             {
                 await OwnedEndedSounds(finiteGame, finiteMod, finiteRoot, finiteSave, finiteActor, finiteSound, finiteDependencies, finiteRetirement: true);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is ["--owned-ended-sounds", var soundGame, var soundMod, var soundRoot,
                 var soundSave, var soundActor, var soundForm, .. var soundDependencies])
             {
                 await OwnedEndedSounds(soundGame, soundMod, soundRoot, soundSave, soundActor, soundForm, soundDependencies);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is ["--owned-attack-variants", var attackGame, var attackMod, var attackRoot,
                 var attackCheckpoint, var attackActor, .. var attackDependencies])
             {
                 await OwnedAttackVariants(attackGame, attackMod, attackRoot, attackCheckpoint, attackActor, attackDependencies);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is ["--owned-route-lifecycle", var routeGame, var routeMod, var routeRoot,
                 var routeCheckpoint, var routeActor, .. var routeDependencies])
             {
                 await OwnedAttackVariants(routeGame, routeMod, routeRoot, routeCheckpoint, routeActor, routeDependencies,
                     routeLifecycle: true);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is [var corpseMode, var corpseGame, var corpseMod, var corpseRoot,
                 var corpsePath, var corpseActor, var corpseAttacker, .. var corpseDependencies] &&
@@ -88,13 +104,15 @@ public partial class NativeActorPerformanceAudit : Node
             {
                 await SavedStoppedCorpse(corpseGame, corpseMod, corpseRoot, corpsePath, corpseActor, corpseAttacker, corpseDependencies,
                     pendingSelection: corpseMode == "--saved-pending-corpse", equipmentContinuation: corpseMode == "--saved-equipped-corpse");
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is ["--saved-actor-checkpoint", var savedGame, var savedMod, var savedRoot,
                 var savedPath, var savedActors, .. var savedDependencies])
             {
                 SavedActorCheckpoint(savedGame, savedMod, savedRoot, savedPath, savedActors.Split(','), savedDependencies);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is ["--vanilla-npc-checkpoint", var vanillaCheckpointGame, var vanillaCheckpointActor,
                 var vanillaCheckpointQuest, var vanillaCheckpointStage, var vanillaCheckpointOwner, var vanillaCheckpointHour])
@@ -102,14 +120,16 @@ public partial class NativeActorPerformanceAudit : Node
                 await NpcCheckpoint(vanillaCheckpointGame, null, null, vanillaCheckpointActor, vanillaCheckpointQuest,
                     short.Parse(vanillaCheckpointStage, System.Globalization.CultureInfo.InvariantCulture), vanillaCheckpointOwner, [],
                     float.Parse(vanillaCheckpointHour, System.Globalization.CultureInfo.InvariantCulture));
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is ["--npc-checkpoint", var checkpointGame, var checkpointMod, var checkpointRoot,
                 var checkpointActor, var checkpointQuest, var checkpointStage, var checkpointOwner, .. var checkpointDependencies])
             {
                 await NpcCheckpoint(checkpointGame, checkpointMod, checkpointRoot, checkpointActor, checkpointQuest,
                     short.Parse(checkpointStage, System.Globalization.CultureInfo.InvariantCulture), checkpointOwner, checkpointDependencies);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is ["--vanilla-package-binding-cold", var vanillaBindingGame, var vanillaBindingActor,
                 var vanillaBindingQuest, var vanillaBindingStages, var vanillaBindingPackages, var vanillaBindingHour])
@@ -118,7 +138,8 @@ public partial class NativeActorPerformanceAudit : Node
                     vanillaBindingStages.Split(',').Select(value => short.Parse(value, System.Globalization.CultureInfo.InvariantCulture)).ToArray(),
                     [], stoppedFailure: true, expectedPackageId: vanillaBindingPackages,
                     scheduleHour: float.Parse(vanillaBindingHour, System.Globalization.CultureInfo.InvariantCulture));
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is ["--package-binding-cold", var bindingGame, var bindingMod, var bindingRoot,
                 var bindingActor, var bindingQuest, var bindingStages, var bindingPackages, .. var bindingDependencies])
@@ -126,7 +147,8 @@ public partial class NativeActorPerformanceAudit : Node
                 PackageEvaluation(bindingGame, bindingMod, bindingRoot, bindingActor, bindingQuest,
                     bindingStages.Split(',').Select(value => short.Parse(value, System.Globalization.CultureInfo.InvariantCulture)).ToArray(),
                     bindingDependencies, stoppedFailure: true, expectedPackageId: bindingPackages);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is ["--guard-approach", var guardGame, var guardMod, var guardRoot, var guardActor,
                 var guardQuest, var guardStage, .. var guardDependencies])
@@ -134,7 +156,8 @@ public partial class NativeActorPerformanceAudit : Node
                 await CreatureTravel(guardGame, guardMod, guardRoot, guardActor, guardQuest,
                     short.Parse(guardStage, System.Globalization.CultureInfo.InvariantCulture), 0, guardDependencies,
                     guardApproach: true);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is [var evaluationMode, var evaluationRoot, var evaluationMod, var evaluationModRoot,
                 var evaluationActor, var evaluationQuest, var evaluationStage, .. var evaluationDependencies] &&
@@ -143,7 +166,8 @@ public partial class NativeActorPerformanceAudit : Node
                 PackageEvaluation(evaluationRoot, evaluationMod, evaluationModRoot, evaluationActor, evaluationQuest,
                     evaluationStage.Split(',').Select(value => short.Parse(value, System.Globalization.CultureInfo.InvariantCulture)).ToArray(), evaluationDependencies,
                     evaluationMode == "--package-failure-cold");
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is [var creatureTravelMode, var creatureTravelGame, var creatureTravelMod, var creatureTravelRoot,
                 var creatureTravelActor, var creatureTravelQuest, var creatureTravelStage, var creatureTravelExpected, .. var creatureTravelDependencies] &&
@@ -153,35 +177,40 @@ public partial class NativeActorPerformanceAudit : Node
                     short.Parse(creatureTravelStage, System.Globalization.CultureInfo.InvariantCulture),
                     short.Parse(creatureTravelExpected, System.Globalization.CultureInfo.InvariantCulture), creatureTravelDependencies,
                     creatureTravelMode == "--creature-travel-arrival");
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is ["--creature-stack", var creatureGame, var creatureMod, var creatureModRoot,
                 var creatureReferences, .. var creatureDependencies])
             {
                 ExerciseCreatureAssembly(creatureGame, creatureMod, creatureModRoot,
                     creatureReferences.Split(','), creatureDependencies);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is ["--creature-appearance", var creatureRoot, .. var creatures])
             {
                 using var creatureContent = RuntimeLiveContentSource.Open(creatureRoot, RuntimeLiveContentSource.FalloutNewVegasGame,
                     activePlugins: RuntimeLiveContentSource.ResolveVanillaPlugins(creatureRoot), includeImplicitPlugins: false);
                 ExerciseCreatureAssembly(creatureContent, creatures);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is ["--dialogue-package", var dialogueRoot, var dialogueMod, var dialogueModRoot, var dialogueActor,
                 var dialogueQuest, var dialogueStage, .. var dialogueDependencies])
             {
                 await DialoguePackage(dialogueRoot, dialogueMod, dialogueModRoot, dialogueActor, dialogueQuest,
                     short.Parse(dialogueStage, System.Globalization.CultureInfo.InvariantCulture), dialogueDependencies);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is ["--editor-travel", var editorRoot, var editorMod, var editorModRoot, var editorActor,
                 var editorQuest, var editorStage, .. var editorDependencies])
             {
                 await EditorTravel(editorRoot, editorMod, editorModRoot, editorActor, editorQuest,
                     short.Parse(editorStage, System.Globalization.CultureInfo.InvariantCulture), editorDependencies);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is [var markerMode, var markerRoot, var markerMod, var markerModRoot, var markerActor,
                 var markerQuest, var markerStage, .. var markerDependencies] &&
@@ -191,7 +220,8 @@ public partial class NativeActorPerformanceAudit : Node
                     short.Parse(markerStage, System.Globalization.CultureInfo.InvariantCulture), markerDependencies,
                     failedRoute: markerMode == "--marker-travel-failure-cold",
                     ownedRoom: markerMode == "--marker-travel-room-cold");
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is ["--appearance-stack", var appearanceGame, var appearanceMod, var appearanceModRoot,
                 var appearanceReferences, .. var appearanceDependencies])
@@ -200,7 +230,8 @@ public partial class NativeActorPerformanceAudit : Node
                     .Resolve(appearanceGame);
                 using var appearanceContent = setup.OpenSource();
                 ExerciseAppearances(appearanceContent, appearanceReferences.Split(','));
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is ["--escort-package", var escortRoot, var escortMod, var escortModRoot, var escortActor,
                 var escortQuest, var escortStage, .. var escortDependencies])
@@ -281,7 +312,9 @@ public partial class NativeActorPerformanceAudit : Node
                 idleSubject._Process(.7);
                 if (idleSubject.AnimationError is not null || BonePoses(idleSubject).SequenceEqual(idleBefore)) throw new InvalidDataException("Source idle did not move the actor: " + idleSubject.AnimationError);
                 GD.Print($"OPENNV_IDLE_PREFLIGHT_PASS idle={idle.Form} objects={idle.Objects.Count} animated=true ordinaryPresentation=unverified");
-                idleSubject.Free(); GetTree().Quit(); return;
+                idleSubject.Free();
+                GetTree().Quit();
+                return;
             }
             if (args is ["--furniture", var furnitureRoot, var furnitureCell, var furnitureActor, var furnitureQuest, var furnitureStage])
             {

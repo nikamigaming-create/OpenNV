@@ -75,7 +75,11 @@ internal static partial class CorpusInventoryContracts
         using (var archive = new FalloutBsaArchive(path))
         {
             var extent = archive.StoredExtent("textures/shared.dds");
-            byte[] Read() { ++reads; return archive.Read("textures/shared.dds"); }
+            byte[] Read()
+            {
+                ++reads;
+                return archive.Read("textures/shared.dds");
+            }
             var first = reuse.Archive(path, "textures\\shared.dds", extent.Offset, extent.Bytes, extent.Compressed, Read);
             var second = reuse.Archive(path, "textures\\shared.dds", extent.Offset, extent.Bytes, extent.Compressed, Read);
             Require(reads == 1 && first.Sha256 == second.Sha256 && first.Bytes == second.Bytes &&
@@ -100,8 +104,10 @@ internal static partial class CorpusInventoryContracts
             File.WriteAllBytes(file, larger);
             _ = reuse.File(file);
         }
-        var changed = (byte[])original.Clone(); changed[^1] ^= 1;
-        File.WriteAllBytes(path, changed); File.SetLastWriteTimeUtc(path, mtime);
+        var changed = (byte[])original.Clone();
+        changed[^1] ^= 1;
+        File.WriteAllBytes(path, changed);
+        File.SetLastWriteTimeUtc(path, mtime);
         Reject(() => reuse.File(path));
         Require(Hash(File.ReadAllBytes(path)) == Hash(changed), "The refusal repaired or rewrote original fixture bytes.");
         reuse.Dispose();

@@ -12,7 +12,10 @@ internal sealed partial class RuntimeNativeCreature : IGamebryoReferenceEnableLi
     internal string? StandingMovement => _clock.Resource;
     internal bool ScriptIdlePlaying => _scriptIdleAnimation is not null;
     // One that is still easing in finishes that first, as an ordinary stop refuses it.
-    internal void EndScriptIdle() { if (ScriptIdlePlaying && _scriptIdleDeactivation is null && _scriptIdleSequenceState != 5) BeginScriptIdleDeactivation(); }
+    internal void EndScriptIdle()
+    {
+        if (ScriptIdlePlaying && _scriptIdleDeactivation is null && _scriptIdleSequenceState != 5) BeginScriptIdleDeactivation();
+    }
     private RuntimeNativeNifAnimation? _scriptIdleAnimation;
     private FalloutIdleAnimationPlayback? _scriptIdleClock;
     private FalloutIdleTransition? _scriptIdleTransition;
@@ -73,16 +76,22 @@ internal sealed partial class RuntimeNativeCreature : IGamebryoReferenceEnableLi
             idle.AnimationPath, source.Hash, clock.Capture(), revision, snapshotPose, []), snapshot,
             new(2, phase, AccumulationTime: source.Animation.AccumulationTime), CaptureCreatureIdleRequests());
         saved.Validate(stack);
-        _scriptIdleAnimation = source.Animation; _scriptIdleClock = clock;
+        _scriptIdleAnimation = source.Animation;
+        _scriptIdleClock = clock;
         _automaticIdleOwner = owner == "ambient";
         _automaticExecutionSlot = FalloutIdleTransition.ExecutionSlot.FromRecord(timing.Group).Index;
-        _scriptIdleTransition = transition; _scriptIdleSnapshot = snapshotSamples;
+        _scriptIdleTransition = transition;
+        _scriptIdleSnapshot = snapshotSamples;
         _scriptIdleSnapshotScalars = snapshotScalars;
         _scriptIdleSnapshotTargets = snapshotTargets;
-        _scriptIdleRequestState = 2; _scriptIdleSequenceState = phase;
-        _scriptIdleDeactivation = null; _scriptIdleDeactivationIncoming = null;
-        _ambientIdleInterrupted = false; _scriptIdleEndPending = false;
-        _scriptIdleRevision = revision; _scriptIdlePosePublished = false;
+        _scriptIdleRequestState = 2;
+        _scriptIdleSequenceState = phase;
+        _scriptIdleDeactivation = null;
+        _scriptIdleDeactivationIncoming = null;
+        _ambientIdleInterrupted = false;
+        _scriptIdleEndPending = false;
+        _scriptIdleRevision = revision;
+        _scriptIdlePosePublished = false;
         state.CreatureScriptIdle = saved;
         PublishCurrentScriptIdlePose();
         _scriptIdlePosePublished = true;
@@ -147,7 +156,8 @@ internal sealed partial class RuntimeNativeCreature : IGamebryoReferenceEnableLi
         var bones = new List<FalloutActorResidualBonePose>();
         for (var index = 0; index < Skeleton.Node.GetBoneCount(); ++index)
         {
-            var p = Skeleton.Node.GetBonePosePosition(index); var q = Skeleton.Node.GetBonePoseRotation(index);
+            var p = Skeleton.Node.GetBonePosePosition(index);
+            var q = Skeleton.Node.GetBonePoseRotation(index);
             var s = Skeleton.Node.GetBonePoseScale(index);
             bones.Add(new(index, Skeleton.Node.GetBoneName(index).ToString(),
                 [p.X, p.Y, p.Z], [q.X, q.Y, q.Z, q.W], [s.X, s.Y, s.Z]));
@@ -190,7 +200,9 @@ internal sealed partial class RuntimeNativeCreature : IGamebryoReferenceEnableLi
         var result = new FalloutNifAnimationSample[pose.Bones.Count];
         foreach (var bone in pose.Bones)
         {
-            var p = bone.Position!; var q = bone.Rotation!; var s = bone.Scale!;
+            var p = bone.Position!;
+            var q = bone.Rotation!;
+            var s = bone.Scale!;
             if (s[0] != s[1] || s[0] != s[2])
                 throw new NotSupportedException("Snapshot transition requires source-representable uniform local scale.");
             var units = Skeleton.UnitsToMetres;
@@ -225,11 +237,13 @@ internal sealed partial class RuntimeNativeCreature : IGamebryoReferenceEnableLi
             saved.Animation.Clock.SelectedAdditionalLoops, sequence.Name);
         clock.Restore(saved.Animation.Clock);
         RequireScriptIdleEnd(source.Animation, clock);
-        _scriptIdleAnimation = source.Animation; _scriptIdleClock = clock;
+        _scriptIdleAnimation = source.Animation;
+        _scriptIdleClock = clock;
         _automaticIdleOwner = saved.Owner == "ambient";
         _automaticExecutionSlot = FalloutIdleTransition.ExecutionSlot.FromRecord(
             FalloutIdleAnimationData.Read(_aiRecords!.GetEffective(saved.Animation.Idle)).Group).Index;
-        _scriptIdleTransition = restoredTransition; _scriptIdleSnapshot = snapshot is null ? null : ReadScriptIdleSnapshot(snapshot.Pose);
+        _scriptIdleTransition = restoredTransition;
+        _scriptIdleSnapshot = snapshot is null ? null : ReadScriptIdleSnapshot(snapshot.Pose);
         _scriptIdleSnapshotScalars = scalars;
         _scriptIdleSnapshotTargets = targets;
         _scriptIdleRevision = saved.Animation.Revision;
@@ -251,7 +265,9 @@ internal sealed partial class RuntimeNativeCreature : IGamebryoReferenceEnableLi
         PublishCurrentScriptIdlePose();
         foreach (var bone in saved.Animation.ResidualPose!.Bones)
         {
-            var p = bone.Position!; var q = bone.Rotation!; var s = bone.Scale!;
+            var p = bone.Position!;
+            var q = bone.Rotation!;
+            var s = bone.Scale!;
             Skeleton.Node.SetBonePosePosition(bone.Index, new(p[0], p[1], p[2]));
             Skeleton.Node.SetBonePoseRotation(bone.Index, new(q[0], q[1], q[2], q[3]));
             Skeleton.Node.SetBonePoseScale(bone.Index, new(s[0], s[1], s[2]));
@@ -280,7 +296,11 @@ internal sealed partial class RuntimeNativeCreature : IGamebryoReferenceEnableLi
                 if (_scriptIdleDeactivation is { } deactivation)
                 {
                     deactivation.Advance(delta);
-                    if (deactivation.Complete) { CompleteScriptIdle(); return true; }
+                    if (deactivation.Complete)
+                    {
+                        CompleteScriptIdle();
+                        return true;
+                    }
                     if (_scriptIdleDeactivationIncoming is not null || !_ambientIdleInterrupted || _scriptIdleTransition?.Capture().Complete == true)
                         clock.Advance(delta, interval => DispatchIdleInterval(animation, interval, saved.Animation.Idle), processGroup: false);
                 }

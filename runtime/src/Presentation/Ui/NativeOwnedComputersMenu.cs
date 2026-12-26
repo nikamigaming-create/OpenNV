@@ -44,15 +44,22 @@ internal sealed partial class NativeOwnedComputersMenu : Control
     internal NativeOwnedComputersMenu(FalloutPluginStack records, FalloutTerminalMenu session,
         Action close, Action<Exception> failed)
     {
-        Name = "OwnedComputersMenu"; ProcessMode = ProcessModeEnum.Always;
-        _records = records; _session = session; _close = close; _failed = failed;
+        Name = "OwnedComputersMenu";
+        ProcessMode = ProcessModeEnum.Always;
+        _records = records;
+        _session = session;
+        _close = close;
+        _failed = failed;
         var menu = FalloutMenuXml.Expand(FalloutMenuXml.Read("menus/computers_menu.xml")).Elements("menu").Single();
         _tiles = new(menu, name => FalloutGameSettingStrings.Read(records, name));
         XElement Named(string name) => menu.DescendantsAndSelf().Single(tile => (string?)tile.Attribute("name") == name);
-        _depth = Named("computers_depth_rect"); _list = Named("computers_file_directory");
+        _depth = Named("computers_depth_rect");
+        _list = Named("computers_file_directory");
         _template = new(Named("computers_file_template").Elements().Single());
-        _welcome = Named("computers_welcome"); _separator = Named("computers_separator");
-        _display = Named("computers_display_zone"); _displayText = Named("computers_display_zone_text");
+        _welcome = Named("computers_welcome");
+        _separator = Named("computers_separator");
+        _display = Named("computers_display_zone");
+        _displayText = Named("computers_display_zone_text");
         _back = Named("computers_result_prompt");
         menu.Elements("template").Remove();
         _tiles.Bind(menu, "alpha", 255);
@@ -65,7 +72,8 @@ internal sealed partial class NativeOwnedComputersMenu : Control
         var font = _tiles.Font(_back);
         _backButton = new(font.Font, font.Atlas, _tiles.TileColor(_back))
         { Text = _tiles.Text[_back], DrawText = false, FocusMode = FocusModeEnum.All };
-        _backButton.Pressed += Back; AddChild(_backButton);
+        _backButton.Pressed += Back;
+        AddChild(_backButton);
         SetMeta("opennv_ui_source", "menus/computers_menu.xml; source-fonts-and-atlas; ordered-TERM-entries");
         SetMeta("opennv_ui_unverified", "terminal-camera,boot-and-typewriter-timing,scanlines,hacking,matched-pixels");
     }
@@ -81,11 +89,20 @@ internal sealed partial class NativeOwnedComputersMenu : Control
         try
         {
             foreach (var (tile, button) in _rows)
-            { _tiles.Forget(tile); tile.Remove(); RemoveChild(button); button.QueueFree(); }
+            {
+                _tiles.Forget(tile);
+                tile.Remove();
+                RemoveChild(button);
+                button.QueueFree();
+            }
             _rows.Clear();
             var page = _session.RootPage;
             // A few ask for a second set of colours, and are shown in the ordinary ones.
-            if ((page.Flags & 4) != 0 && !_colourTold) { _colourTold = true; GD.Print($"OPENNV_TERMINAL_DIVERGES page={page.Record.FormKey} alternate colours are not drawn"); }
+            if ((page.Flags & 4) != 0 && !_colourTold)
+            {
+                _colourTold = true;
+                GD.Print($"OPENNV_TERMINAL_DIVERGES page={page.Record.FormKey} alternate colours are not drawn");
+            }
             var server = _tiles.Root.Descendants().Single(tile => (string?)tile.Attribute("name") == "computers_server");
             _tiles.Text[server] = FalloutGameSettingStrings.Read(_records, "sTerminalServerText" + (page.ServerType + 1));
             _tiles.Text[_welcome] = page.Welcome;
@@ -109,7 +126,8 @@ internal sealed partial class NativeOwnedComputersMenu : Control
             if (!_session.HasResult)
                 foreach (var (choice, index) in available.Skip(_offset).Take(rowsPerPage).Select((value, index) => (value, index)))
                 {
-                    var tile = new XElement(_template); tile.SetAttributeValue("name", $"TerminalEntry_{choice.Entry.Index}");
+                    var tile = new XElement(_template);
+                    tile.SetAttributeValue("name", $"TerminalEntry_{choice.Entry.Index}");
                     _list.Add(tile);
                     var text = tile.Descendants("text").Single(value => (string?)value.Attribute("name") == "computers_file_template_text");
                     _tiles.BindText(tile, "user0", choice.Entry.Text);
@@ -117,7 +135,8 @@ internal sealed partial class NativeOwnedComputersMenu : Control
                     _tiles.Bind(tile, "_enabled", choice.Selectable ? 1 : 0);
                     var font = _tiles.Font(text);
                     var height = _tiles.Number(text, "height") + 2 * _tiles.Number(text, "y");
-                    _tiles.Bind(tile, "height", height); _tiles.Bind(tile, "_y", index * height);
+                    _tiles.Bind(tile, "height", height);
+                    _tiles.Bind(tile, "_y", index * height);
                     var generation = _session.Generation;
                     var button = new NativeBitmapMenuButton(font.Font, font.Atlas, _tiles.TileColor(text))
                     { Text = choice.Entry.Text, DrawText = false, Disabled = !choice.Selectable, FocusMode = FocusModeEnum.All };
@@ -129,10 +148,13 @@ internal sealed partial class NativeOwnedComputersMenu : Control
                     void Focus()
                     {
                         _tiles.Bind(_list, "_highlight_y", _tiles.Number(tile, "_y"));
-                        _tiles.Bind(_list, "_selected_height", height); QueueRedraw();
+                        _tiles.Bind(_list, "_selected_height", height);
+                        QueueRedraw();
                     }
-                    button.FocusEntered += Focus; button.MouseEntered += Focus;
-                    AddChild(button); _rows.Add((tile, button));
+                    button.FocusEntered += Focus;
+                    button.MouseEntered += Focus;
+                    AddChild(button);
+                    _rows.Add((tile, button));
                 }
             var scrollbar = _list.Elements().Single(tile => (string?)tile.Attribute("name") == "lb_scrollbar");
             _tiles.Bind(_list, "_scrollbar_vis", 0);
@@ -141,7 +163,8 @@ internal sealed partial class NativeOwnedComputersMenu : Control
             _tiles.Bind(scrollbar, "_number_of_visible_items", rowsPerPage);
             var rowHeight = _rows.Count == 0 ? 0 : _tiles.Number(_rows[0].Tile, "height");
             _tiles.Bind(_list, "height", rowsPerPage * rowHeight);
-            _tiles.Bind(_list, "_highlight_y", 0); _tiles.Bind(_list, "_selected_height", rowHeight);
+            _tiles.Bind(_list, "_highlight_y", 0);
+            _tiles.Bind(_list, "_selected_height", rowHeight);
             Layout();
         }
         catch (Exception error) { Fail(error); }
@@ -150,7 +173,12 @@ internal sealed partial class NativeOwnedComputersMenu : Control
     private void Select(int ordinal, long generation)
     {
         if (_closed || _faulted) return;
-        try { _session.Select(ordinal, generation); _offset = 0; Refresh(); }
+        try
+        {
+            _session.Select(ordinal, generation);
+            _offset = 0;
+            Refresh();
+        }
         catch (Exception error) { Fail(error); }
     }
     /// <summary>A script sends the reader back a page.</summary>
@@ -161,10 +189,16 @@ internal sealed partial class NativeOwnedComputersMenu : Control
         if (_closed) return;
         try
         {
-            if (!_faulted && _session.Back()) { _offset = 0; Refresh(); return; }
+            if (!_faulted && _session.Back())
+            {
+                _offset = 0;
+                Refresh();
+                return;
+            }
         }
         catch (Exception error) { Fail(error); }
-        _closed = true; _close();
+        _closed = true;
+        _close();
     }
     private void Layout()
     {
@@ -172,20 +206,26 @@ internal sealed partial class NativeOwnedComputersMenu : Control
         try
         {
             var scale = GetViewportRect().Size.Y / 960;
-            Scale = Vector2.One * scale; Size = _tiles.Screen = GetViewportRect().Size / scale;
+            Scale = Vector2.One * scale;
+            Size = _tiles.Screen = GetViewportRect().Size / scale;
             _tiles.ResolutionConverter = 1 / scale;
             _tiles.Bind(_depth, "x", (Size.X - _tiles.Number(_depth, "width")) / 2);
             _tiles.Bind(_depth, "y", (Size.Y - _tiles.Number(_depth, "height")) / 2);
             foreach (var (tile, button) in _rows.Append((_back, _backButton)))
-            { button.Position = _tiles.Position(tile); button.Size = new(_tiles.Number(tile, "width"), _tiles.Number(tile, "height")); }
-            _tiles.ValidateDrawing(); QueueRedraw();
+            {
+                button.Position = _tiles.Position(tile);
+                button.Size = new(_tiles.Number(tile, "width"), _tiles.Number(tile, "height"));
+            }
+            _tiles.ValidateDrawing();
+            QueueRedraw();
         }
         catch (Exception error) { Fail(error); }
     }
     private void Fail(Exception error)
     {
         if (_faulted) return;
-        _faulted = true; Error = error.Message;
+        _faulted = true;
+        Error = error.Message;
         foreach (var (_, button) in _rows) button.Disabled = true;
         _failed(error);
     }
@@ -194,13 +234,25 @@ internal sealed partial class NativeOwnedComputersMenu : Control
         if (_closed) return;
         if (inputEvent is InputEventKey { Pressed: true, Echo: false } key)
         {
-            if (key.PhysicalKeycode == Key.Escape) { Back(); GetViewport().SetInputAsHandled(); }
+            if (key.PhysicalKeycode == Key.Escape)
+            {
+                Back();
+                GetViewport().SetInputAsHandled();
+            }
             else if (!_faulted && key.PhysicalKeycode is Key.Pageup or Key.Pagedown)
-            { _offset += key.PhysicalKeycode == Key.Pageup ? -1 : 1; Refresh(); GetViewport().SetInputAsHandled(); }
+            {
+                _offset += key.PhysicalKeycode == Key.Pageup ? -1 : 1;
+                Refresh();
+                GetViewport().SetInputAsHandled();
+            }
         }
         if (!_faulted && inputEvent is InputEventMouseButton { Pressed: true } mouse &&
             mouse.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
-        { _offset += mouse.ButtonIndex == MouseButton.WheelUp ? -1 : 1; Refresh(); GetViewport().SetInputAsHandled(); }
+        {
+            _offset += mouse.ButtonIndex == MouseButton.WheelUp ? -1 : 1;
+            Refresh();
+            GetViewport().SetInputAsHandled();
+        }
     }
     public override void _Draw()
     {

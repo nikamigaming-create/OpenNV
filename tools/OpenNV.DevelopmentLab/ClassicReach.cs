@@ -25,23 +25,30 @@ internal static class ClassicReach
             using (var skill = JsonDocument.Parse(File.ReadAllBytes("runtime/config/classic-skill-fo2-1.02-v1.json")))
                 rules = new(ClassicSkillContract.Parse(skill.RootElement));
         IFalloutClassicOwnedSource Open() => campaign == "fallout-1" ? Fallout1OwnedContentSource.LoadInstall(install) : Fo2NativeOwnedSource.LoadInstall(install);
-        var next = new ConcurrentBag<Arrival>(); string[] maps;
+        var next = new ConcurrentBag<Arrival>();
+        string[] maps;
         using (var source = Open()) using (var catalog = new ClassicMapCatalog(source, campaign))
         {
             maps = [.. catalog.Maps];
             var start = catalog.Load(catalog.StartingMap).Map;
             next.Add(new(catalog.StartingMap, start.EnteringElevation, start.EnteringTile, "start"));
             foreach (var stop in catalog.Destinations)
-                try { var exit = stop.Resolve(catalog); next.Add(new(exit.MapPath, exit.Elevation, exit.Tile, "world map")); }
+                try
+                {
+                    var exit = stop.Resolve(catalog);
+                    next.Add(new(exit.MapPath, exit.Elevation, exit.Tile, "world map"));
+                }
                 catch (Exception error) when (Expected(error)) { Stops.TryAdd($"world map {stop.Area}/{stop.Name}: {error.Message}", true); }
         }
         var people = new ConcurrentDictionary<(string Map, int Serial), string>();
         for (var wave = 0; !next.IsEmpty && wave < 60; wave++)
         {
-            var work = new ConcurrentQueue<IGrouping<string, Arrival>>(next.Distinct().GroupBy(row => row.Map)); next = [];
+            var work = new ConcurrentQueue<IGrouping<string, Arrival>>(next.Distinct().GroupBy(row => row.Map));
+            next = [];
             Task.WaitAll(Enumerable.Range(0, Math.Min(14, work.Count)).Select(_ => Task.Factory.StartNew(() =>
             {
-                using var source = Open(); using var catalog = new ClassicMapCatalog(source, campaign);
+                using var source = Open();
+                using var catalog = new ClassicMapCatalog(source, campaign);
                 var premade = ClassicPremadeReader.Load(campaign, path => catalog.Read(path, out var _))[0];
                 var choice = new ClassicCharacterDraft(ClassicCharacterDraft.CurrentSchema, campaign, catalog.ProfileId,
                     premade.Id, premade.GcdSha256, premade.BiographySha256, premade.PortraitSha256, premade.Character, null);
@@ -56,7 +63,8 @@ internal static class ClassicReach
         foreach (var group in people.GroupBy(row => row.Key.Map).OrderBy(row => row.Key))
         {
             var away = group.Where(row => row.Value.Length != 0).Select(row => row.Value).Order().ToArray();
-            met += group.Count() - away.Length; missed += away.Length;
+            met += group.Count() - away.Length;
+            missed += away.Length;
             if (away.Length != 0) Console.WriteLine($"  {Path.GetFileNameWithoutExtension(group.Key)}: {string.Join(' ', away)}");
         }
         foreach (var row in Pockets.OrderBy(row => row.Key)) Console.WriteLine($"  pocket {Path.GetFileNameWithoutExtension(row.Key.Map)}/{row.Key.Floor}@{row.Key.Tile} {row.Value}");
@@ -71,7 +79,9 @@ internal static class ClassicReach
 
     private static List<Arrival> Visit(Func<ClassicPlayerSession> begin, string map, Arrival[] arrivals, ConcurrentDictionary<(string, int), string> people)
     {
-        var found = new List<Arrival>(); ClassicPlayerSession? player = null; var from = arrivals[0];
+        var found = new List<Arrival>();
+        ClassicPlayerSession? player = null;
+        var from = arrivals[0];
         bool Ready()
         {
             if (player is { HitPoints: > 0 } && player.MapPath == map && player.Combat.Active != true && player.Doors.Conversation is null) return true;
@@ -79,11 +89,18 @@ internal static class ClassicReach
             {
                 player = begin();
                 if (player.MapPath != map) player.ChangeLevel(map, from.Floor, Math.Clamp(from.Tile, 0, ClassicHexGrid.Count - 1), 0);
-                _ = player.TakeTravel(); _ = player.TakeWorldMap(); player.Doors.AbandonConversation();
+                _ = player.TakeTravel();
+                _ = player.TakeWorldMap();
+                player.Doors.AbandonConversation();
                 if (player.Combat.Active == true) player.Combat.EndByScript();
                 return true;
             }
-            catch (Exception error) when (Expected(error)) { Stops.TryAdd($"{map}: {error.Message}", true); player = null; return false; }
+            catch (Exception error) when (Expected(error))
+            {
+                Stops.TryAdd($"{map}: {error.Message}", true);
+                player = null;
+                return false;
+            }
         }
         if (!Ready()) return found;
         IReadOnlySet<int> Open(int floor) => new ClassicMapNavigation(player!.Level.Map, player.Level.Objects, floor,
@@ -91,18 +108,29 @@ internal static class ClassicReach
         bool Spread(int floor, int tile, string way)
         {
             if (!player!.Level.Map.Elevations.ContainsKey(floor) || (uint)tile >= ClassicHexGrid.Count) return false;
-            var reached = Reached.GetOrAdd((map, floor), _ => []); var open = Open(floor); var fresh = false;
+            var reached = Reached.GetOrAdd((map, floor), _ => []);
+            var open = Open(floor);
+            var fresh = false;
             var edge = new Queue<int>();
             // Arrivals can share their hex with scenery; the nearest free ground is where the player walks off.
             for (IEnumerable<int> ring = [tile]; edge.Count == 0 && ring.Count() < 60; ring = ring.SelectMany(ClassicHexGrid.Neighbors).Concat(ring).Distinct().ToArray())
-                foreach (var spot in ring.Where(open.Contains)) if (reached.Add(spot)) { edge.Enqueue(spot); fresh = true; } else if (!edge.Contains(spot)) edge.Enqueue(spot);
+                foreach (var spot in ring.Where(open.Contains)) if (reached.Add(spot))
+                {
+                    edge.Enqueue(spot);
+                    fresh = true;
+                } else if (!edge.Contains(spot)) edge.Enqueue(spot);
             var seen = edge.ToHashSet();
             while (edge.TryDequeue(out var spot))
-                foreach (var near in ClassicHexGrid.Neighbors(spot)) if (open.Contains(near) && seen.Add(near)) { fresh |= reached.Add(near); edge.Enqueue(near); }
+                foreach (var near in ClassicHexGrid.Neighbors(spot)) if (open.Contains(near) && seen.Add(near))
+                {
+                    fresh |= reached.Add(near);
+                    edge.Enqueue(near);
+                }
             if (fresh) Way.TryAdd($"{map}/{floor}@{tile}", way);
             return fresh;
         }
-        var again = true; var used = new HashSet<string>();
+        var again = true;
+        var used = new HashSet<string>();
         IEnumerable<ClassicIntProgram> Minds(int floor, HashSet<int> reached)
         {
             foreach (var row in player!.Level.Objects.TopLevelObjects.Where(row => row.Elevation == floor && row.Tile >= 0 && ClassicHexGrid.Neighbors(row.Tile).Append(row.Tile).Any(reached.Contains)).ToArray())
@@ -110,7 +138,10 @@ internal static class ClassicReach
             foreach (var site in player.Spatial.Current.Where(site => site.Elevation == floor && (reached.Contains(site.Tile) || ClassicHexGrid.Neighbors(site.Tile).Any(reached.Contains))).ToArray())
             {
                 ClassicIntProgram? program = null;
-                try { program = player.Catalog.Script(player.Catalog.ScriptPath(site.Slot.ScriptProgramIndex)).Program; } catch (Exception error) when (Expected(error)) { }
+                try
+                {
+                    program = player.Catalog.Script(player.Catalog.ScriptPath(site.Slot.ScriptProgramIndex)).Program;
+                } catch (Exception error) when (Expected(error)) { }
                 if (program is not null) yield return program;
             }
         }
@@ -124,8 +155,15 @@ internal static class ClassicReach
         void Follow(string way)
         {
             if (player!.TakeTravel() is { } exit) Go(exit, way);
-            if (player.Spatial.Elevator is { } lift) { foreach (var stop in lift.Stops) Go(stop, way); player.Spatial.Select(null); }
-            _ = player.TakeWorldMap(); _ = player.TakeBarter(); _ = player.TakeTalk(); player.PendingFilms.Clear();
+            if (player.Spatial.Elevator is { } lift)
+            {
+                foreach (var stop in lift.Stops) Go(stop, way);
+                player.Spatial.Select(null);
+            }
+            _ = player.TakeWorldMap();
+            _ = player.TakeBarter();
+            _ = player.TakeTalk();
+            player.PendingFilms.Clear();
             player.Doors.AbandonConversation();
             if (player.Combat.Active == true && player.Combat.PendingStrike is null) player.Combat.EndByScript();
             player.SettleConsequences();
@@ -137,8 +175,20 @@ internal static class ClassicReach
         void Try(string what, int tile, int floor, Action act)
         {
             if (!used.Add(what) || !Ready()) return;
-            try { player!.PrepareRelocation(new(ClassicFighter.Player, -1, tile, floor, true)).Invoke(); _ = player.TakeTravel(); if (player.Elevation != floor) player.ChangeLevel(map, floor, tile, 0); act(); Follow($"{map} {what}"); }
-            catch (Exception error) when (Expected(error)) { Stops.TryAdd($"{map} {what}: {error.Message}", true); player!.Doors.AbandonConversation(); _ = player.TakeTravel(); }
+            try
+            {
+                player!.PrepareRelocation(new(ClassicFighter.Player, -1, tile, floor, true)).Invoke();
+                _ = player.TakeTravel();
+                if (player.Elevation != floor) player.ChangeLevel(map, floor, tile, 0);
+                act();
+                Follow($"{map} {what}");
+            }
+            catch (Exception error) when (Expected(error))
+            {
+                Stops.TryAdd($"{map} {what}: {error.Message}", true);
+                player!.Doors.AbandonConversation();
+                _ = player.TakeTravel();
+            }
         }
         while (again)
         {
@@ -157,7 +207,10 @@ internal static class ClassicReach
                     }
                     if (row.Prototype.ObjectType != 2 || ClassicDoorWorld.IsDoor(row)) continue;
                     var beside = ClassicHexGrid.Neighbors(row.Tile).Append(row.Tile).Where(reached.Contains).ToArray();
-                    if (beside.Length != 0) Try($"use {row.Serial}@{row.Tile}", beside[0], key.Floor, () => { if (player.Animations.Interactive(row.Serial)) player.Animations.Interact(row.Serial); });
+                    if (beside.Length != 0) Try($"use {row.Serial}@{row.Tile}", beside[0], key.Floor, () =>
+                    {
+                        if (player.Animations.Interactive(row.Serial)) player.Animations.Interact(row.Serial);
+                    });
                 }
                 if (!Ready()) return found;
                 foreach (var stop in player.Catalog.Elevators.Stops.Where(stop => stop.Map == map && stop.Elevation == key.Floor && ClassicHexGrid.Neighbors(stop.Tile).Append(stop.Tile).Any(reached.Contains)).ToArray())
@@ -171,10 +224,14 @@ internal static class ClassicReach
                             else
                                 try
                                 {
-                                    var path = name is null ? player.Catalog.ResolveMap(to!.Value) : player.Catalog.Maps.First(row => Path.GetFileNameWithoutExtension(row).Equals(Path.GetFileNameWithoutExtension(name.Trim()), StringComparison.OrdinalIgnoreCase)); var level = player.Catalog.Load(path).Map;
+                                    var path = name is null ? player.Catalog.ResolveMap(to!.Value) : player.Catalog.Maps.First(row => Path.GetFileNameWithoutExtension(row).Equals(Path.GetFileNameWithoutExtension(name.Trim()), StringComparison.OrdinalIgnoreCase));
+                                    var level = player.Catalog.Load(path).Map;
                                     Go(new(path, level.EnteringElevation, level.EnteringTile, 0), $"{map} {mind.Identity}");
                                 }
-                                catch (Exception error) when (Expected(error)) { Stops.TryAdd($"{map} {mind.Identity} leads to {to}{name}: {error.Message}", true); }
+                                catch (Exception error) when (Expected(error))
+                                {
+                                    Stops.TryAdd($"{map} {mind.Identity} leads to {to}{name}: {error.Message}", true);
+                                }
                 foreach (var site in player.Spatial.Current.Where(site => site.Elevation == key.Floor).ToArray())
                     if (reached.Contains(site.Tile)) Try($"step {site.Slot.ScriptId:x}@{site.Tile}", site.Tile, key.Floor, () => player.Spatial.Step());
                 // What was moved or removed may have opened more ground.
@@ -190,14 +247,21 @@ internal static class ClassicReach
         // Each piece of ground nobody gets to, with what stands between it and the ground they do get to.
         foreach (var floor in player.Level.Map.Elevations.Keys)
         {
-            var open = Open(floor); var reached = Reached.GetValueOrDefault((map, floor)) ?? [];
+            var open = Open(floor);
+            var reached = Reached.GetValueOrDefault((map, floor)) ?? [];
             var left = open.Where(tile => !reached.Contains(tile)).ToHashSet();
             var things = player.Level.Objects.TopLevelObjects.Where(row => row.Elevation == floor && row.Tile >= 0 && (row.Flags & 1) == 0).ToArray();
             foreach (var key in Pockets.Keys.Where(key => key.Map == map && key.Floor == floor).ToArray()) Pockets.TryRemove(key, out _);
             while (left.Count != 0)
             {
-                var pocket = new HashSet<int>(); var edge = new Queue<int>([left.First()]); left.Remove(edge.Peek());
-                while (edge.TryDequeue(out var spot)) { pocket.Add(spot); foreach (var near in ClassicHexGrid.Neighbors(spot)) if (left.Remove(near)) edge.Enqueue(near); }
+                var pocket = new HashSet<int>();
+                var edge = new Queue<int>([left.First()]);
+                left.Remove(edge.Peek());
+                while (edge.TryDequeue(out var spot))
+                {
+                    pocket.Add(spot);
+                    foreach (var near in ClassicHexGrid.Neighbors(spot)) if (left.Remove(near)) edge.Enqueue(near);
+                }
                 var rim = pocket.SelectMany(ClassicHexGrid.Neighbors).Where(tile => !pocket.Contains(tile)).ToHashSet();
                 var inside = things.Where(row => pocket.Contains(row.Tile) || rim.Contains(row.Tile) && row.Prototype.ObjectType == 0).ToArray();
                 var minds = inside.Where(row => row.Prototype.ObjectType == 1).Select(row => player.Actors.Program(row.Serial)?.Identity is { } mind ? Path.GetFileNameWithoutExtension(mind) : "?").GroupBy(row => row).Select(row => row.Count() > 1 ? $"{row.Key}x{row.Count()}" : row.Key).ToArray();

@@ -15,11 +15,14 @@ public partial class NativePlayerPresentationAudit
         await Frames(180);
         using var reload = new InputEventKey { PhysicalKeycode = Key.R, Pressed = true };
         using var reloadRelease = new InputEventKey { PhysicalKeycode = Key.R, Pressed = false };
-        player._UnhandledInput(reload); player._UnhandledInput(reloadRelease);
+        player._UnhandledInput(reload);
+        player._UnhandledInput(reloadRelease);
         await Frames(240);
         using var fire = new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true };
         using var release = new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false };
-        player._UnhandledInput(fire); await Frames(2); player._UnhandledInput(release);
+        player._UnhandledInput(fire);
+        await Frames(2);
+        player._UnhandledInput(release);
         await Frames(90);
         var firing = JsonSerializer.SerializeToElement(player.FiringState);
         var beam = firing.GetProperty("effects").GetProperty("lastBeam");
@@ -38,8 +41,10 @@ public partial class NativePlayerPresentationAudit
             var dynamite = records.RuntimeFormKey(id);
             inventory.Add(records, dynamite, 3, 1, true);
             var before = inventory.Item(dynamite)!.Count;
-            inventory.Equip(records, dynamite); await Frames(180);
-            player._UnhandledInput(fire); await Frames(150);
+            inventory.Equip(records, dynamite);
+            await Frames(180);
+            player._UnhandledInput(fire);
+            await Frames(150);
             Require(inventory.Item(dynamite)!.Count == before, "Held dynamite released before trigger release.");
             player._UnhandledInput(release);
             var released = false;
@@ -65,6 +70,9 @@ public partial class NativePlayerPresentationAudit
         {
             for (var frame = 0; frame < count; frame++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         }
-        static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+        static void Require(bool value, string message)
+        {
+            if (!value) throw new InvalidOperationException(message);
+        }
     }
 }

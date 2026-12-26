@@ -39,7 +39,8 @@ internal sealed class LandTowns(Node3D scene, ClassicCountry country, ClassicMap
     private void Drop(ClassicCountryPlace place)
     {
         if (!_whole.Remove(place, out var town)) return;
-        scene.RemoveChild(town); town.Free();
+        scene.RemoveChild(town);
+        town.Free();
     }
 
     private void Build(ClassicCountryPlace place)
@@ -52,13 +53,22 @@ internal sealed class LandTowns(Node3D scene, ClassicCountry country, ClassicMap
             // The other thread waits for the renderer now and then, which only this one can serve.
             while (!work.IsCompleted) RenderingServer.ForceSync();
             var town = work.GetAwaiter().GetResult() ?? throw new InvalidOperationException("The town was given up.");
-            if (!town.Outdoors) { town.Discard(); throw new NotSupportedException("The town has no open ground."); }
-            town.Distant(); if (town.Yard is { } yard) country.Growth.Yard(place, yard);
-            town.ProcessMode = Node.ProcessModeEnum.Disabled; town.Visible = true; scene.AddChild(town); _whole.Add(place, town);
+            if (!town.Outdoors)
+            {
+                town.Discard();
+                throw new NotSupportedException("The town has no open ground.");
+            }
+            town.Distant();
+            if (town.Yard is { } yard) country.Growth.Yard(place, yard);
+            town.ProcessMode = Node.ProcessModeEnum.Disabled;
+            town.Visible = true;
+            scene.AddChild(town);
+            _whole.Add(place, town);
         }
         catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or InvalidOperationException)
         {
-            _unfit.Add(place); GD.PushWarning($"OPENNV_CLASSIC_GRID_TOWN_MISSING {place.Name}: {error.Message}");
+            _unfit.Add(place);
+            GD.PushWarning($"OPENNV_CLASSIC_GRID_TOWN_MISSING {place.Name}: {error.Message}");
         }
     }
 }

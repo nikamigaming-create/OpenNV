@@ -18,7 +18,8 @@ internal sealed class FalloutPlayerMovementSpeed
 
     internal FalloutPlayerMovementSpeed(FalloutPluginStack records, FalloutPlayerInventory inventory)
     {
-        _records = records; _inventory = inventory;
+        _records = records;
+        _inventory = inventory;
         _newVegasEquipment = !records.IsStandaloneFallout3;
         _body = FalloutBodyPartData.Read(records.GetEffective(records.RuntimeFormKey(0x1d)));
     }
@@ -32,13 +33,18 @@ internal sealed class FalloutPlayerMovementSpeed
             return float.IsFinite(value) && value >= 0 ? value :
                 throw new InvalidDataException($"Movement setting {name} is invalid.");
         }
-        _base = Setting("fMoveBaseSpeed"); _run = Setting("fMoveRunMult");
-        _sneak = Setting("fMoveSneakMult"); _holstered = Setting("fMoveNoWeaponMult");
-        _oneLeg = Setting("fMoveOneCrippledLegSpeedMult"); _twoLeg = Setting("fMoveTwoCrippledLegsSpeedMult");
+        _base = Setting("fMoveBaseSpeed");
+        _run = Setting("fMoveRunMult");
+        _sneak = Setting("fMoveSneakMult");
+        _holstered = Setting("fMoveNoWeaponMult");
+        _oneLeg = Setting("fMoveOneCrippledLegSpeedMult");
+        _twoLeg = Setting("fMoveTwoCrippledLegsSpeedMult");
         if (_newVegasEquipment)
         {
-            _mediumArmor = Setting("fMoveMediumArmorPenalty"); _heavyArmor = Setting("fMoveHeavyArmorPenalty");
-            _rifle = Setting("fMove2HRPenalty"); _bigGun = Setting("fMove2HBigPenalty");
+            _mediumArmor = Setting("fMoveMediumArmorPenalty");
+            _heavyArmor = Setting("fMoveHeavyArmorPenalty");
+            _rifle = Setting("fMove2HRPenalty");
+            _bigGun = Setting("fMove2HBigPenalty");
         }
         _settingsRevision = _records.NumericSettings.Revision;
         _inventoryRevision = -1;
@@ -124,7 +130,8 @@ internal sealed class FalloutPlayerMovementSpeed
                 _ => throw new NotSupportedException("Movement weapon category is unbound."),
             };
         }
-        _armorPenalty = armorPenalty; _weaponPenalty = weaponPenalty;
+        _armorPenalty = armorPenalty;
+        _weaponPenalty = weaponPenalty;
         _inventoryRevision = _inventory.Revision;
     }
 }

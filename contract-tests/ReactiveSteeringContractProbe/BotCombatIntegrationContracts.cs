@@ -57,7 +57,11 @@ internal static class BotCombatIntegrationContracts
         var bot = new ReactiveReferenceBot(identity => identity == ReactiveReferenceBot.CombatObservationIdentity
                 ? Goal(combat) with { Position = position, Target = Vector3.Zero, Aim = Vector3.Zero }
                 : Goal(combat) with { Position = position },
-            (_, end, _) => { routes++; return new([end], end, end, true); }, (_, _) => { });
+            (_, end, _) =>
+            {
+                routes++;
+                return new([end], end, end, true);
+            }, (_, _) => { });
         bot.Start("Fixture.esm:000501", "travel", 1);
         bot.Tick(.016f);
         combat = combat with { Sample = 2, Targets = [combat.Targets[0] with { BodyPoint = new(0, 1, 40) }] };
@@ -80,7 +84,11 @@ internal static class BotCombatIntegrationContracts
         var routes = new List<Vector3>();
         var bot = new ReactiveReferenceBot(identity => identity == ReactiveReferenceBot.CombatObservationIdentity
                 ? Goal(combat) with { Target = Vector3.Zero, Aim = Vector3.Zero } : Goal(combat),
-            (_, end, _) => { routes.Add(end); return new([end], end, end, true); }, (_, _) => { });
+            (_, end, _) =>
+            {
+                routes.Add(end);
+                return new([end], end, end, true);
+            }, (_, _) => { });
         bot.Start("Fixture.esm:000501", "travel", 1);
         bot.Tick(.016f);
         combat = combat with { Sample = 2, Targets = [combat.Targets[0] with { BodyPoint = new(0, 1, 40) }] };
@@ -103,12 +111,26 @@ internal static class BotCombatIntegrationContracts
     {
         var combat = Observation() with { Targets = [] };
         SteeringIntent input = default;
-        var routes = 0; var cancelled = 0; var persisted = 0;
+        var routes = 0;
+        var cancelled = 0;
+        var persisted = 0;
         var identities = new List<string>();
         var library = new VerifiedBotSkillLibrary();
-        var bot = new ReactiveReferenceBot(identity => { identities.Add(identity); return Goal(combat); },
-            (_, end, _) => { routes++; return new([end], end, end, true, "fixture-NAVM"); },
-            (intent, activate) => { input = intent; Require(!activate, "Combat used activation instead of native fire."); },
+        var bot = new ReactiveReferenceBot(identity =>
+        {
+            identities.Add(identity);
+            return Goal(combat);
+        },
+            (_, end, _) =>
+            {
+                routes++;
+                return new([end], end, end, true, "fixture-NAVM");
+            },
+            (intent, activate) =>
+            {
+                input = intent;
+                Require(!activate, "Combat used activation instead of native fire.");
+            },
             cancelRoute: () => cancelled++, skills: library, persistSkills: () => persisted++);
         bot.Start("Fixture.esm:000501", "travel", 1);
         bot.Tick(.016f);
@@ -138,23 +160,29 @@ internal static class BotCombatIntegrationContracts
         bot.Stop();
 
         combat = Observation();
-        bot.Start(null, "combat", 1.5f); bot.Tick(.016f);
-        combat = Discharge(combat); bot.Tick(.016f);
+        bot.Start(null, "combat", 1.5f);
+        bot.Tick(.016f);
+        combat = Discharge(combat);
+        bot.Tick(.016f);
         Require(Phase(bot) == "combat-observed" && input.Pause && !input.Forward && input.Combat is null,
             "Standalone ordinary combat did not finish only on verified death with released controls and operator protection.");
     }
 
     private static void StopAndFailureProtection()
     {
-        var combat = Observation(); SteeringIntent input = default;
+        var combat = Observation();
+        SteeringIntent input = default;
         var library = new VerifiedBotSkillLibrary();
         var bot = new ReactiveReferenceBot(_ => Goal(combat), (_, end, _) => new([end], end, end, true),
             (intent, _) => input = intent, skills: library);
-        bot.Start(null, "combat", 1.5f); bot.Tick(.016f);
+        bot.Start(null, "combat", 1.5f);
+        bot.Tick(.016f);
         bot.Stop();
         Require(input == default && library.Feedback.Last() is { Success: false, FailureKind: "cancelled" },
             "Human input yield retained fire/aim or paused the user's session.");
-        combat = Observation(); bot.Start(null, "combat", 1.5f); bot.Tick(.016f);
+        combat = Observation();
+        bot.Start(null, "combat", 1.5f);
+        bot.Tick(.016f);
         bot.Stop(pauseAfter: true);
         Require(input.Pause && input.Combat is null && Phase(bot) == "stopped", "Explicit operator stop did not release controls and request ordinary pause.");
         combat = combat with { Paused = true };
@@ -167,31 +195,42 @@ internal static class BotCombatIntegrationContracts
             value => value with { Defeated = true, ModalInput = true }
         })
         {
-            combat = Observation(); bot.Start(null, "combat", 1.5f); bot.Tick(.016f);
-            combat = change(combat) with { Sample = 2 }; bot.Tick(.016f);
+            combat = Observation();
+            bot.Start(null, "combat", 1.5f);
+            bot.Tick(.016f);
+            combat = change(combat) with { Sample = 2 };
+            bot.Tick(.016f);
             Require(input == default && !Active(bot) && library.Feedback.Last().Success == false,
                 "Pause/loading/death retained combat controls, restarted a skill or inferred victory.");
         }
-        combat = Observation(); bot.Start(null, "combat", 1.5f); bot.Tick(.016f);
-        combat = combat with { Sample = 2, Targets = [] }; bot.Tick(.016f);
+        combat = Observation();
+        bot.Start(null, "combat", 1.5f);
+        bot.Tick(.016f);
+        combat = combat with { Sample = 2, Targets = [] };
+        bot.Tick(.016f);
         Require(Phase(bot) == "blocked" && input.Pause && input.Combat is null &&
             library.Feedback.Last().FailureKind == "observation-loss", "Lost target was mistaken for victory or left the operator exposed.");
         combat = Observation() with { Targets = [Observation().Targets[0] with { BodyPoint = null }] };
-        bot.Start("Fixture.esm:000501", "approach", 1); bot.Tick(.016f);
+        bot.Start("Fixture.esm:000501", "approach", 1);
+        bot.Tick(.016f);
         Require(Phase(bot) == "blocked" && input.Pause && library.Feedback.Last().FailureKind == "engine-owner",
             "Missing posed body owner became a navigation/combat bot error or retained movement.");
         combat = Observation() with { Targets = [] };
-        bot.Start(Target, "combat", 1.5f); bot.Tick(.016f);
+        bot.Start(Target, "combat", 1.5f);
+        bot.Tick(.016f);
         Require(Phase(bot) == "blocked" && input.Combat is null, "An explicit source reference fabricated an eligible threat.");
     }
 
     private static void PersistenceFailureReleasesInput()
     {
-        var combat = Observation(); SteeringIntent input = default;
+        var combat = Observation();
+        SteeringIntent input = default;
         var bot = new ReactiveReferenceBot(_ => Goal(combat), (_, end, _) => new([end], end, end, true),
             (intent, _) => input = intent, persistSkills: () => throw new IOException("private evidence store denied"));
-        bot.Start(null, "combat", 1.5f); bot.Tick(.016f);
-        combat = Discharge(combat); bot.Tick(.016f);
+        bot.Start(null, "combat", 1.5f);
+        bot.Tick(.016f);
+        combat = Discharge(combat);
+        bot.Tick(.016f);
         Require(Phase(bot) == "blocked" && !Active(bot) && input.Pause && input.Combat is null,
             "Skill evidence persistence failure retained controls or advertised a durable completed command.");
     }
@@ -208,16 +247,20 @@ internal static class BotCombatIntegrationContracts
         {
             combat = Observation() with { Weapon = Observation().Weapon! with { Loaded = loaded } };
             bot.Start(null, "combat", 1.5f, minimumCombatHitPoints: 100);
-            inputs.Clear(); bot.Tick(.125f);
+            inputs.Clear();
+            bot.Tick(.125f);
             Require(!Active(bot) && inputs.Count(value => value.Pause) == 1 &&
                 inputs.All(value => value.Combat is null) && !library.Feedback.Last().Success,
                 "Exact health floor dispatched fire/reload, fabricated success or omitted ordinary protection.");
-            var count = inputs.Count; bot.AdvanceCombatPhysics(.125f); bot.Tick(.125f);
+            var count = inputs.Count;
+            bot.AdvanceCombatPhysics(.125f);
+            bot.Tick(.125f);
             Require(inputs.Count == count, "Stopped physics/process callbacks sent another Pause pulse.");
         }
         combat = Observation();
         bot.Start(null, "combat", 1.5f, minimumCombatHitPoints: 90);
-        inputs.Clear(); bot.Tick(.125f);
+        inputs.Clear();
+        bot.Tick(.125f);
         Require(inputs.Last().Combat?.Fire == true, "Health above the optional floor could not use ordinary fire.");
         bot.AdvanceCombatPhysics(.125f);
         combat = Discharge(combat, delayed: true) with { HitPoints = 90 };
@@ -246,7 +289,9 @@ internal static class BotCombatIntegrationContracts
         {
             combat = blocked(Observation());
             bot.Start(null, "combat", 1.5f, maximumCombatSimulationSeconds: .25f);
-            inputs.Clear(); bot.AdvanceCombatPhysics(2); bot.Tick(2);
+            inputs.Clear();
+            bot.AdvanceCombatPhysics(2);
+            bot.Tick(2);
             Require(inputs.All(value => value.Combat is null && !value.Pause),
                 "Waiting for paused/loading/modal admission sent combat or toggled Pause.");
             combat = Observation() with { Sample = 2 };
@@ -272,7 +317,8 @@ internal static class BotCombatIntegrationContracts
         bot.Stop();
         combat = Observation() with { HitPoints = 89 };
         bot.Start(null, "combat", 1.5f);
-        inputs.Clear(); bot.Tick(.5f);
+        inputs.Clear();
+        bot.Tick(.5f);
         Require(Active(bot) && inputs.Last().Combat?.Fire == true,
             "Absent policy limits retained the previous floor/time or changed default combat admission.");
         using (var state = JsonSerializer.SerializeToDocument(bot.State))
@@ -285,9 +331,15 @@ internal static class BotCombatIntegrationContracts
 
     private static void CombatPhysicsClock()
     {
-        var combat = Observation(); var observations = 0; var persisted = 0;
+        var combat = Observation();
+        var observations = 0;
+        var persisted = 0;
         var inputs = new List<SteeringIntent>();
-        var bot = new ReactiveReferenceBot(_ => { observations++; return Goal(combat); },
+        var bot = new ReactiveReferenceBot(_ =>
+        {
+            observations++;
+            return Goal(combat);
+        },
             (_, end, _) => new([end], end, end, true), (intent, _) => inputs.Add(intent),
             persistSkills: () => persisted++);
         bot.Start(null, "combat", 1.5f, maximumCombatSimulationSeconds: .25f);
@@ -307,7 +359,8 @@ internal static class BotCombatIntegrationContracts
         bot.Tick(.016f);
         bot.AdvanceCombatPhysics(.125f);
         var count = inputs.Count;
-        bot.AdvanceCombatPhysics(.125f); bot.Tick(.016f);
+        bot.AdvanceCombatPhysics(.125f);
+        bot.Tick(.016f);
         Require(!Active(bot) && PhysicsSeconds(bot) == .25f && persisted == 1 &&
             inputs.Count(value => value.Pause) == 1 && inputs.Count == count,
             "The same process/physics sample suppressed or duplicated the exact time stop/Pause/persistence.");
@@ -332,14 +385,16 @@ internal static class BotCombatIntegrationContracts
         combat = Observation();
         bot.Start(null, "combat", 1.5f);
         bot.Tick(.016f);
-        var reads = observations; count = inputs.Count;
+        var reads = observations;
+        count = inputs.Count;
         bot.AdvanceCombatPhysics(10);
         Require(observations == reads && inputs.Count == count && PhysicsSeconds(bot) == 0,
             "Default combat acquired new physics observations/input or policy time.");
         bot.Stop();
         combat = Observation() with { Targets = [] };
         bot.Start(Target, "travel", 1.5f);
-        reads = observations; count = inputs.Count;
+        reads = observations;
+        count = inputs.Count;
         bot.AdvanceCombatPhysics(10);
         Require(observations == reads && inputs.Count == count && PhysicsSeconds(bot) == 0,
             "Noncombat goals acquired an optional physics owner.");
@@ -348,7 +403,8 @@ internal static class BotCombatIntegrationContracts
         bot.Start(null, "combat", 1.5f, maximumCombatSimulationSeconds: .25f);
         // A large process delta may still trigger the unchanged skill's own
         // receipt/stale bounds; it must never become physics time or a policy stop.
-        bot.Tick(.016f); bot.Tick(20);
+        bot.Tick(.016f);
+        bot.Tick(20);
         using var state = JsonSerializer.SerializeToDocument(bot.State);
         Require(!Active(bot) && PhysicsSeconds(bot) == 0 &&
             state.RootElement.GetProperty("combatPolicyStop").ValueKind == JsonValueKind.Null,
@@ -373,7 +429,8 @@ internal static class BotCombatIntegrationContracts
             (value => value with { Firing = value.Firing with { Error = "firing owner" } }, "engine-owner")
             })
             {
-                var combat = Observation(); var library = new VerifiedBotSkillLibrary();
+                var combat = Observation();
+                var library = new VerifiedBotSkillLibrary();
                 var inputs = new List<SteeringIntent>();
                 var bot = new ReactiveReferenceBot(_ => Goal(combat), (_, end, _) => new([end], end, end, true),
                     (intent, _) => inputs.Add(intent), skills: library);
@@ -381,7 +438,8 @@ internal static class BotCombatIntegrationContracts
                     maximumCombatSimulationSeconds: timeBound ? .125f : null);
                 bot.Tick(.016f);
                 combat = change(combat with { Sample = 2, HitPoints = 90 });
-                bot.AdvanceCombatPhysics(.125f); bot.Tick(.016f);
+                bot.AdvanceCombatPhysics(.125f);
+                bot.Tick(.016f);
                 using var state = JsonSerializer.SerializeToDocument(bot.State);
                 if (Active(bot) || library.Feedback.Last().FailureKind != kind || library.Feedback.Last().Success ||
                     library.Feedback.Last().Receipts.Count != 0 || PhysicsSeconds(bot) != 0 ||
@@ -390,7 +448,9 @@ internal static class BotCombatIntegrationContracts
             }
         foreach (var completedShot in new[] { false, true })
         {
-            var combat = Observation(); var library = new VerifiedBotSkillLibrary(); var persisted = 0;
+            var combat = Observation();
+            var library = new VerifiedBotSkillLibrary();
+            var persisted = 0;
             var inputs = new List<SteeringIntent>();
             var bot = new ReactiveReferenceBot(_ => Goal(combat), (_, end, _) => new([end], end, end, true),
                 (intent, _) => inputs.Add(intent), skills: library, persistSkills: () => persisted++);
@@ -409,7 +469,8 @@ internal static class BotCombatIntegrationContracts
                 inputs.Count(value => value.Pause) != 1 || persisted != 1 || PhysicsSeconds(bot) != .125f)
                 failures.Add($"physics-first same-sample HP stop lost (completion={completedShot})");
             var inputCount = inputs.Count;
-            bot.AdvanceCombatPhysics(.125f); bot.Tick(.016f);
+            bot.AdvanceCombatPhysics(.125f);
+            bot.Tick(.016f);
             if (inputs.Count != inputCount || persisted != 1) failures.Add("Stopped callbacks duplicated Pause/persistence.");
         }
         Require(failures.Count == 0, "Combat review regressions: " + string.Join("; ", failures));
@@ -423,10 +484,12 @@ internal static class BotCombatIntegrationContracts
 
     private static void CombatLimitAdmission()
     {
-        var combat = Observation(); var inputs = 0;
+        var combat = Observation();
+        var inputs = 0;
         var bot = new ReactiveReferenceBot(_ => Goal(combat), (_, end, _) => new([end], end, end, true),
             (_, _) => inputs++);
-        bot.Start(null, "combat", 1.5f); bot.Tick(.016f);
+        bot.Start(null, "combat", 1.5f);
+        bot.Tick(.016f);
         var before = inputs;
         foreach (var value in new[] { 0f, -1f, float.NaN, float.PositiveInfinity, float.NegativeInfinity })
         {
@@ -458,7 +521,8 @@ internal static class BotCombatIntegrationContracts
             (value => value with { HitPoints = 15 }, "safety-stop")
         })
         {
-            var combat = Observation(); SteeringIntent input = default;
+            var combat = Observation();
+            SteeringIntent input = default;
             var library = new VerifiedBotSkillLibrary();
             var bot = new ReactiveReferenceBot(_ => Goal(combat), (_, end, _) => new([end], end, end, true),
                 (intent, _) => input = intent, skills: library);
@@ -495,17 +559,24 @@ internal static class BotCombatIntegrationContracts
                 throw new IOException("private evidence store denied");
             });
         bot.Start(null, "combat", 1.5f, minimumCombatHitPoints: 90);
-        inputs.Clear(); bot.Tick(.125f);
+        inputs.Clear();
+        bot.Tick(.125f);
         combat = combat with { Sample = 2, HitPoints = 90 };
-        bot.Tick(.125f); bot.Tick(.125f);
+        bot.Tick(.125f);
+        bot.Tick(.125f);
         Require(persisted == 1 && inputs.Count(value => value.Pause) == 1 && !Active(bot),
             "Throwing persistence retried protection, retained combat or lost the single feedback attempt.");
 
         using var entered = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
-        combat = Observation(); inputs.Clear();
+        combat = Observation();
+        inputs.Clear();
         var blocking = new ReactiveReferenceBot(_ => Goal(combat), (_, end, _) => new([end], end, end, true),
-            (intent, _) => inputs.Add(intent), persistSkills: () => { entered.Set(); release.Wait(); });
+            (intent, _) => inputs.Add(intent), persistSkills: () =>
+            {
+                entered.Set();
+                release.Wait();
+            });
         blocking.Start(null, "combat", 1.5f, maximumCombatSimulationSeconds: .25f);
         blocking.Tick(.125f);
         blocking.AdvanceCombatPhysics(.125f);
@@ -518,7 +589,11 @@ internal static class BotCombatIntegrationContracts
                 inputs.Last().Combat is null && inputs.Count(value => value.Pause) == 1,
                 "Blocking persistence delayed source-driven stop/input release or sent duplicate protection.");
         }
-        finally { release.Set(); tick.GetAwaiter().GetResult(); }
+        finally
+        {
+            release.Set();
+            tick.GetAwaiter().GetResult();
+        }
     }
 
     private static void Reject(Action action)

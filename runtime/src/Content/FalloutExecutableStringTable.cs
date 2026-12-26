@@ -60,7 +60,8 @@ internal static partial class FalloutExecutableStringTable
         {
             var candidate = code[at..];
             if (!candidate[..3].SequenceEqual(new byte[] { 0x55, 0x8b, 0xec })) continue;
-            uint value; int nameAt, objectAt;
+            uint value;
+            int nameAt, objectAt;
             if (candidate.Length >= 23 && candidate[3] == 0x68 && candidate[8] == 0x68 &&
                 candidate[13] == 0xb9 && candidate[18] == 0xe8)
                 (value, nameAt, objectAt) = (U32(candidate, 4), 9, 14);
@@ -88,7 +89,8 @@ internal static partial class FalloutExecutableStringTable
             // Immediate DWORD, owned name, global receiver, constructor call.
             // The value is an integer payload, not a pointer to a literal.
             if (!candidate[..3].SequenceEqual(new byte[] { 0x55, 0x8b, 0xec })) continue;
-            uint value; int nameAt, objectAt;
+            uint value;
+            int nameAt, objectAt;
             if (candidate.Length >= 23 && candidate[3] == 0x68 && candidate[8] == 0x68 &&
                 candidate[13] == 0xb9 && candidate[18] == 0xe8)
                 (value, nameAt, objectAt) = (U32(candidate, 4), 9, 14);
@@ -305,7 +307,8 @@ internal static partial class FalloutExecutableStringTable
         for (var at = 0; at < bytes.Length; at += 8)
         {
             var cipher = BinaryPrimitives.ReadUInt64LittleEndian(bytes[at..]);
-            var low = (uint)cipher; var high = (uint)(cipher >> 32);
+            var low = (uint)cipher;
+            var high = (uint)(cipher >> 32);
             unchecked
             {
                 var counter = 0xc6ef3720u;
@@ -343,7 +346,8 @@ internal static partial class FalloutExecutableStringTable
                 {
                     var row = data[at..];
                     if (Literal(U32(row, 0)) != name) continue;
-                    var execute = U32(row, 24); var evaluate = U32(row, 32);
+                    var execute = U32(row, 24);
+                    var evaluate = U32(row, 32);
                     if (U32(row, 8) != 0x1000U + function || BinaryPrimitives.ReadUInt16LittleEndian(row[16..]) != 1 ||
                         BinaryPrimitives.ReadUInt16LittleEndian(row[18..]) != 0 || Literal(U32(row, 4)) is null ||
                         Literal(U32(row, 12)) is null || execute < CodeBase || evaluate < CodeBase ||
@@ -429,7 +433,8 @@ internal static partial class FalloutExecutableStringTable
             for (var at = 0; at <= directory.Size - 20; at += 20)
             {
                 var row = Read(checked(Base + (uint)directory.RelativeVirtualAddress + (uint)at), 20);
-                var names = U32(row, 0); var table = U32(row, 16);
+                var names = U32(row, 0);
+                var table = U32(row, 16);
                 if (names == 0 && table == 0) break;
                 if (names == 0 || table == 0) continue;
                 for (var offset = 0U; offset < 65536; offset += 4)

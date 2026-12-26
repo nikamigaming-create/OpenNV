@@ -30,19 +30,25 @@ internal sealed class HarnessTraceInspector : Form
     {
         _report = JsonDocument.Parse(File.ReadAllText(report));
         Text = "OpenNV · bytes → bound state → captured pixels";
-        Size = new Size(1450, 900); MinimumSize = new Size(1000, 650);
+        Size = new Size(1450, 900);
+        MinimumSize = new Size(1000, 650);
         var layout = new SplitContainer { Dock = DockStyle.Fill, SplitterDistance = 350, Width = 1450 };
         var right = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, Height = 850, SplitterDistance = 430 };
-        layout.Panel1.Controls.Add(_tree); layout.Panel1.Controls.Add(_search);
-        right.Panel1.Controls.Add(_image); right.Panel1.Controls.Add(_viewport);
-        right.Panel2.Controls.Add(_details); right.Panel2.Controls.Add(_notice);
-        layout.Panel2.Controls.Add(right); Controls.Add(layout);
+        layout.Panel1.Controls.Add(_tree);
+        layout.Panel1.Controls.Add(_search);
+        right.Panel1.Controls.Add(_image);
+        right.Panel1.Controls.Add(_viewport);
+        right.Panel2.Controls.Add(_details);
+        right.Panel2.Controls.Add(_notice);
+        layout.Panel2.Controls.Add(right);
+        Controls.Add(layout);
         foreach (var node in _report.RootElement.GetProperty("before").GetProperty("nodes").EnumerateArray())
             _nodes.Add(node.GetProperty("path").GetString()!, node);
         foreach (var viewport in _report.RootElement.GetProperty("viewports").EnumerateArray())
         {
             var path = viewport.GetProperty("path").GetString()!;
-            _views.Add(path, viewport); _viewport.Items.Add(path);
+            _views.Add(path, viewport);
+            _viewport.Items.Add(path);
         }
         _search.TextChanged += (_, _) => Populate();
         _tree.AfterSelect += (_, e) => SelectEntry(e.Node?.Tag);
@@ -56,7 +62,8 @@ internal sealed class HarnessTraceInspector : Form
 
     private void Populate()
     {
-        _tree.BeginUpdate(); _tree.Nodes.Clear();
+        _tree.BeginUpdate();
+        _tree.Nodes.Clear();
         var filter = _search.Text.Trim();
         var nodes = _tree.Nodes.Add("Scene instances");
         foreach (var (path, node) in _nodes)
@@ -74,7 +81,8 @@ internal sealed class HarnessTraceInspector : Form
         foreach (var row in _report.RootElement.GetProperty("missing").EnumerateArray())
             if (filter.Length == 0 || row.GetString()!.Contains(filter, StringComparison.OrdinalIgnoreCase))
                 missing.Nodes.Add(new TreeNode(row.GetString()) { Tag = row, ForeColor = Color.Firebrick });
-        nodes.Expand(); _tree.EndUpdate();
+        nodes.Expand();
+        _tree.EndUpdate();
     }
 
     private void SelectEntry(object? tag)
@@ -102,7 +110,10 @@ internal sealed class HarnessTraceInspector : Form
             {
                 var key = id.ToString();
                 if (!result.ContainsKey(key) && _report.RootElement.GetProperty("before").GetProperty("resources").TryGetProperty(key, out var resource))
-                { result.Add(key, resource); FindResources(resource, result); }
+                {
+                    result.Add(key, resource);
+                    FindResources(resource, result);
+                }
             }
             foreach (var property in element.EnumerateObject()) FindResources(property.Value, result);
         }
@@ -115,7 +126,8 @@ internal sealed class HarnessTraceInspector : Form
         if (_viewport.SelectedItem is not string key) return;
         var previous = _image.Image;
         using var file = Image.FromFile(_views[key].GetProperty("preview").GetString()!);
-        _image.Image = new Bitmap(file); previous?.Dispose();
+        _image.Image = new Bitmap(file);
+        previous?.Dispose();
     }
 
     private RectangleF ImageBounds()
@@ -135,14 +147,16 @@ internal sealed class HarnessTraceInspector : Form
     {
         if (_selection is not { ValueKind: JsonValueKind.Object } selected || !selected.TryGetProperty("path", out _) || ProjectedBounds(selected) is not { } box || _image.Image is null) return;
         if (selected.GetProperty("viewport").GetString() != _viewport.SelectedItem?.ToString()) return;
-        var image = ImageBounds(); var scale = image.Width / _image.Image.Width;
+        var image = ImageBounds();
+        var scale = image.Width / _image.Image.Width;
         using var pen = new Pen(Color.Orange, 2);
         graphics.DrawRectangle(pen, image.X + box.X * scale, image.Y + box.Y * scale, box.Width * scale, box.Height * scale);
     }
 
     private void PickCandidates(Point point)
     {
-        var image = ImageBounds(); if (_image.Image is null || !image.Contains(point)) return;
+        var image = ImageBounds();
+        if (_image.Image is null || !image.Contains(point)) return;
         var pixel = new PointF((point.X - image.X) * _image.Image.Width / image.Width, (point.Y - image.Y) * _image.Image.Height / image.Height);
         var candidates = _nodes.Values.Where(node => node.GetProperty("viewport").GetString() == _viewport.SelectedItem?.ToString() &&
             ProjectedBounds(node) is { } box && box.Contains(pixel)).OrderBy(node => ProjectedBounds(node)!.Value.Width * ProjectedBounds(node)!.Value.Height).ToArray();
@@ -155,7 +169,11 @@ internal sealed class HarnessTraceInspector : Form
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { _image.Image?.Dispose(); _report.Dispose(); }
+        if (disposing)
+        {
+            _image.Image?.Dispose();
+            _report.Dispose();
+        }
         base.Dispose(disposing);
     }
 }

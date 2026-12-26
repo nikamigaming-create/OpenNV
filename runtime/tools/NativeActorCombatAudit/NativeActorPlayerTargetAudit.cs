@@ -15,27 +15,38 @@ public partial class NativeActorCombatAudit
         var cell = FalloutCellSceneReader.Read(records, FalloutCellSceneReader.ParentCell(records.GetEffective(key))!.Value);
         var placed = cell.References.Single(value => value.FormKey == key);
         using var world = new FalloutReferenceWorld(records);
-        world.LoadCell(cell); world.InitializeActorTemplates(key, 1, globals);
-        var state = world.Get(key); state.Enabled = true;
+        world.LoadCell(cell);
+        world.InitializeActorTemplates(key, 1, globals);
+        var state = world.Get(key);
+        state.Enabled = true;
         var actor = RuntimeNativeNpc.Create(records, content, placed, .0142875f,
             (appearance, part, nif, geometry) => NativeNpcMaterial.Resolve(appearance, part, nif, geometry, records, new Color(.3f, .3f, .3f)),
             world.EquippedArmor(key, 1, globals), state.Templates);
         // Explicit component fixture: source actor/weapon and native contacts,
         // with a synthetic floor, removable wall and stationary player capsule.
-        actor.Position = new(0, .05f, 0); actor.Rotation = new(0, MathF.PI, 0);
-        AddChild(actor); actor.SetProcess(false); actor.SetPhysicsProcess(false);
-        var player = new RuntimeNativePlayer(); AddChild(player);
+        actor.Position = new(0, .05f, 0);
+        actor.Rotation = new(0, MathF.PI, 0);
+        AddChild(actor);
+        actor.SetProcess(false);
+        actor.SetPhysicsProcess(false);
+        var player = new RuntimeNativePlayer();
+        AddChild(player);
         player.Configure(RuntimeConfiguration.Load(), new(Basis.Identity, new(0, .05f, -7)));
         player.CollisionLayer = 2;
-        player.SetProcess(false); player.SetPhysicsProcess(false); player.SetProcessUnhandledInput(false);
+        player.SetProcess(false);
+        player.SetPhysicsProcess(false);
+        player.SetProcessUnhandledInput(false);
         var floor = new StaticBody3D { Position = new(0, -.05f, 0) };
         var floorShape = new CollisionShape3D { Shape = new BoxShape3D { Size = new(40, .1f, 40) } };
         floorShape.SetMeta("opennv_havok_material", 0u);
-        floor.AddChild(floorShape); AddChild(floor);
+        floor.AddChild(floorShape);
+        AddChild(floor);
         var wall = new StaticBody3D { Position = new(0, 2, -3) };
         var wallShape = new CollisionShape3D { Shape = new BoxShape3D { Size = new(4, 4, .2f) } };
-        wallShape.SetMeta("opennv_havok_material", 0u); wall.AddChild(wallShape);
-        var scenery = new Node3D(); AddChild(scenery);
+        wallShape.SetMeta("opennv_havok_material", 0u);
+        wall.AddChild(wallShape);
+        var scenery = new Node3D();
+        AddChild(scenery);
         // Dense world contacts inside the spread cone must not exhaust the
         // separate friendly-actor query or block a clear muzzle line.
         for (var index = 0; index < 160; index++)
@@ -44,9 +55,14 @@ public partial class NativeActorCombatAudit
             detail.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(.01f, .01f, .01f) } });
             scenery.AddChild(detail);
         }
-        var health = 200f; var hits = 0;
+        var health = 200f;
+        var hits = 0;
         var context = new NativeActorCombatContext(() => player, () => new(1, 200, (int)health, 70, 70, 0, 100),
-            (damage, _) => { health -= damage.Amount; hits++; },
+            (damage, _) =>
+            {
+                health -= damage.Amount;
+                hits++;
+            },
             (_, to) => [new(3.5f, .05f, 0), new(3.5f, .05f, -4), to],
             _ => true, () => 1, globals, .4f, 9.81f);
         try
@@ -82,7 +98,10 @@ public partial class NativeActorCombatAudit
         }
         finally
         {
-            actor.Free(); player.Free(); floor.Free(); scenery.Free();
+            actor.Free();
+            player.Free();
+            floor.Free();
+            scenery.Free();
             if (IsInstanceValid(wall)) wall.Free();
         }
 

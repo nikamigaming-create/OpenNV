@@ -14,11 +14,13 @@ public partial class NativeLocomotionAudit
 
     private async Task CheckSmoothFloor(string kind)
     {
-        var scene = new Node3D(); AddChild(scene);
+        var scene = new Node3D();
+        AddChild(scene);
         void Box(Vector3 position, Vector3 size)
         {
             var box = new StaticBody3D { Position = position };
-            box.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } }); scene.AddChild(box);
+            box.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
+            scene.AddChild(box);
         }
         if (kind == "gap")
         {
@@ -44,7 +46,8 @@ public partial class NativeLocomotionAudit
             for (var frame = 0; frame < 8; frame++)
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-                body.Velocity = Vector3.Down; body.MoveAndSlide();
+                body.Velocity = Vector3.Down;
+                body.MoveAndSlide();
             }
             var before = body.GlobalTransform;
             var target = kind == "gap" ? new Vector3(0, before.Origin.Y, -2) :
@@ -65,7 +68,8 @@ public partial class NativeLocomotionAudit
                     route[cursor].Z - body.GlobalPosition.Z).Length() <= body.SafeMargin * 8) cursor++;
                 if (cursor == route.Count) break;
                 var delta = (float)GetPhysicsProcessDeltaTime();
-                var facing = route[cursor] - body.GlobalPosition; facing.Y = 0;
+                var facing = route[cursor] - body.GlobalPosition;
+                facing.Y = 0;
                 body.GlobalBasis = Basis.LookingAt(facing.Normalized(), Vector3.Up);
                 var motion = NativeCapsuleNavigation.RouteMotion(body.GlobalPosition,
                     body.GlobalBasis * Vector3.Forward * delta * 2, route[cursor]);

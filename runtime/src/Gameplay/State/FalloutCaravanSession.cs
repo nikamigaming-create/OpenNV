@@ -37,9 +37,11 @@ internal sealed class FalloutCaravanSession
         FalloutPlayerInventory opponentInventory, FalloutFormKey caps, Action<bool>? prepareCompleted = null,
         Action<bool>? completed = null)
     {
-        Request = request; _cards = collection;
+        Request = request;
+        _cards = collection;
         _wagerPolicy = new(playerInventory, opponentInventory, caps);
-        _prepareCompleted = prepareCompleted; _completed = completed;
+        _prepareCompleted = prepareCompleted;
+        _completed = completed;
         _random = new(BitConverter.ToUInt64(System.Security.Cryptography.RandomNumberGenerator.GetBytes(sizeof(ulong))));
         Betting = new(MaximumWager, _wagerPolicy.Payable);
         long serial = 0;
@@ -146,10 +148,18 @@ internal sealed class FalloutCaravanSession
     {
         switch (move.Kind)
         {
-            case ActionKind.Number: match.PlayNumber(move.Card, move.Caravan); break;
-            case ActionKind.Modifier: match.PlayModifier(move.Card, move.Player, move.Caravan, move.Target); break;
-            case ActionKind.Discard: match.Discard(move.Card); break;
-            case ActionKind.Disband: match.Disband(move.Caravan); break;
+            case ActionKind.Number:
+                match.PlayNumber(move.Card, move.Caravan);
+                break;
+            case ActionKind.Modifier:
+                match.PlayModifier(move.Card, move.Player, move.Caravan, move.Target);
+                break;
+            case ActionKind.Discard:
+                match.Discard(move.Card);
+                break;
+            case ActionKind.Disband:
+                match.Disband(move.Caravan);
+                break;
             default: throw new InvalidOperationException("Unknown Caravan action.");
         }
     }
@@ -158,8 +168,13 @@ internal sealed class FalloutCaravanSession
     {
         if (Match is not { CurrentPlayer: 1 } match || Finished) return;
         var moves = LegalMoves();
-        if (moves.Count == 0) { Finish(true); return; }
-        Move? best = null; var bestValue = double.NegativeInfinity;
+        if (moves.Count == 0)
+        {
+            Finish(true);
+            return;
+        }
+        Move? best = null;
+        var bestValue = double.NegativeInfinity;
         foreach (var move in moves)
         {
             var candidate = FalloutCaravanMatch.Restore(match.Capture());
@@ -170,7 +185,11 @@ internal sealed class FalloutCaravanSession
             if (move.Kind == ActionKind.Discard) value -= 1;
             if (move.Kind == ActionKind.Disband) value -= 2;
             value += _random.NextUnitFloat() * (3 - Request.AiType) * 8;
-            if (value > bestValue) { best = move; bestValue = value; }
+            if (value > bestValue)
+            {
+                best = move;
+                bestValue = value;
+            }
         }
         Apply(best!);
     }
@@ -182,7 +201,8 @@ internal sealed class FalloutCaravanSession
         double value = 0;
         for (var caravan = 0; caravan < 3; ++caravan)
         {
-            var own = Total(match.Lane(player, caravan)); var other = Total(match.Lane(1 - player, caravan));
+            var own = Total(match.Lane(player, caravan));
+            var other = Total(match.Lane(1 - player, caravan));
             var sale = FalloutCaravanRules.ResolveSale(own, other);
             value += sale == FalloutCaravanRules.Sale.First ? 100 : sale == FalloutCaravanRules.Sale.Second ? -100 : 0;
             value += own > 26 ? -40 - own : own >= 21 ? 25 + own : own;
@@ -217,11 +237,16 @@ internal sealed class FalloutCaravanSession
             // inventories, ready for any admitted nonzero source wager policy.
             _wagerPolicy.Settle(Wager, won);
             _cards.Account(Wager, won);
-            Finished = true; PlayerWon = won;
+            Finished = true;
+            PlayerWon = won;
             // Currency is committed before statistics/challenges. A callback
             // fault retains that prefix and never replays payment or its count.
             _completed?.Invoke(won);
         }
-        catch (Exception error) { Error = error.Message; throw; }
+        catch (Exception error)
+        {
+            Error = error.Message;
+            throw;
+        }
     }
 }

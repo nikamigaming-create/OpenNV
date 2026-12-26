@@ -40,7 +40,11 @@ public partial class NativePlayerBodyAudit
                     throw new IOException("Could not export inspection still.");
             }
         }
-        finally { RemoveChild(lights); lights.Free(); }
+        finally
+        {
+            RemoveChild(lights);
+            lights.Free();
+        }
     }
 
     private async Task CheckGrowth(string root, string campaign)
@@ -89,7 +93,8 @@ public partial class NativePlayerBodyAudit
                     for (int frame = 0; frame < 90; frame++)
                     {
                         body.Advance(1.0 / 90, direction * 1.6f, true, false);
-                        var left = Point("L Foot"); var right = Point("R Foot");
+                        var left = Point("L Foot");
+                        var right = Point("R Foot");
                         if (body.Error is not null || !left.IsFinite() || !right.IsFinite() ||
                             Math.Min(left.Y, right.Y) is < .098f or > .115f)
                             throw new InvalidDataException($"Lost stance: {left.Y}, {right.Y}, {body.Error}");
@@ -102,7 +107,11 @@ public partial class NativePlayerBodyAudit
                 GD.Print($"OPENNV_FIT live=true hipToHead={fit:F3} left={leftStance} right={rightStance} highest={highest:F3} samples=360");
                 await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             }
-            finally { RemoveChild(body); body.Free(); }
+            finally
+            {
+                RemoveChild(body);
+                body.Free();
+            }
         }
         GD.Print($"OPENNV_GROWTH_PASS game={campaign}");
     }

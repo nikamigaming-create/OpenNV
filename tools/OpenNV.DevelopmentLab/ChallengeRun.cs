@@ -14,13 +14,24 @@ internal static class ChallengeRun
         foreach (var record in records.EffectiveRecordsInRegistrationOrder("CHAL"))
             attempt("challenge", record, () =>
             {
-                var rewarded = 0; var owner = new FalloutChallenges(records, new()) { Reward = (challenge, _) => rewarded += challenge.Record.FormKey == record.FormKey ? 1 : 0, CountCompleted = () => true };
-                var source = owner.Definition(record.FormKey); var kind = (FalloutDeedKind)source.Type; owner.Unlock(record.FormKey);
+                var rewarded = 0;
+                var owner = new FalloutChallenges(records, new()) { Reward = (challenge, _) => rewarded += challenge.Record.FormKey == record.FormKey ? 1 : 0, CountCompleted = () => true };
+                var source = owner.Definition(record.FormKey);
+                var kind = (FalloutDeedKind)source.Type;
+                owner.Unlock(record.FormKey);
                 bool Done() => owner.Completed(record.FormKey);
                 void Counted(int amount)
                 {
-                    if (kind == FalloutDeedKind.Scripted) { for (var time = 0; time < amount; time++) owner.IncrementScripted(record.FormKey); return; }
-                    if (kind == FalloutDeedKind.Statistic) { owner.IncrementStatistic(source.Value1, amount); return; }
+                    if (kind == FalloutDeedKind.Scripted)
+                    {
+                        for (var time = 0; time < amount; time++) owner.IncrementScripted(record.FormKey);
+                        return;
+                    }
+                    if (kind == FalloutDeedKind.Statistic)
+                    {
+                        owner.IncrementStatistic(source.Value1, amount);
+                        return;
+                    }
                     var what = Members(records, source.About).FirstOrDefault() ?? (kind == FalloutDeedKind.Discover ? Members(records, source.With).FirstOrDefault() : null);
                     var deed = new FalloutDeed(kind, amount, what) { Skill = kind == FalloutDeedKind.UseSkill ? source.Value1 : 0 };
                     if (kind is FalloutDeedKind.Kill or FalloutDeedKind.KillKind or FalloutDeedKind.Hit or FalloutDeedKind.Damage)
@@ -39,10 +50,15 @@ internal static class ChallengeRun
                         Critical = source.Value2 == 1, KnockedDown = source.Value2 == 2, Crippled = source.Value2 == 3
                     };
                 }
-                if (source.Needed > 1) { Counted(source.Needed - 1); if (Done()) throw new InvalidOperationException("It was finished too soon."); }
+                if (source.Needed > 1)
+                {
+                    Counted(source.Needed - 1);
+                    if (Done()) throw new InvalidOperationException("It was finished too soon.");
+                }
                 Counted(1);
                 if (!Done() || rewarded != (source.Script is null ? 0 : 1)) throw new InvalidOperationException($"It was not finished once and rewarded once ({owner.State(record.FormKey)}, {rewarded}).");
-                var cold = new FalloutChallenges(records, new()); cold.Restore(owner.Capture());
+                var cold = new FalloutChallenges(records, new());
+                cold.Restore(owner.Capture());
                 if (!cold.Completed(record.FormKey)) throw new InvalidOperationException("It was lost in the save.");
             });
     }
@@ -51,7 +67,11 @@ internal static class ChallengeRun
     private static IEnumerable<FalloutFormKey?> Members(FalloutPluginStack records, FalloutFormKey? form, int depth = 0)
     {
         if (form is not { } one || depth > 4 || !records.TryGetEffective(one, out var record)) yield break;
-        if (record.Signature != "FLST") { yield return one; yield break; }
+        if (record.Signature != "FLST")
+        {
+            yield return one;
+            yield break;
+        }
         foreach (var field in record.ReadSubrecords().Where(field => field.Signature == "LNAM"))
             foreach (var member in Members(records, record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span)), depth + 1)) yield return member;
     }

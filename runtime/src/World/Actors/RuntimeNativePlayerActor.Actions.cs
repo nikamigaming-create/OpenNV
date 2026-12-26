@@ -71,7 +71,9 @@ internal sealed partial class RuntimeNativePlayerActor
             {
                 _actionClip = null;
                 _actionGroup = null;
-                _actionVariant = null; _actionPath = null; _actionHash = null;
+                _actionVariant = null;
+                _actionPath = null;
+                _actionHash = null;
             }
         }
         else
@@ -91,7 +93,11 @@ internal sealed partial class RuntimeNativePlayerActor
     internal void SetDrawn(bool drawn)
     {
         if (_drawn == drawn) return;
-        if (_weaponAttachment is null || _weaponRoot is null) { _drawn = drawn; return; }
+        if (_weaponAttachment is null || _weaponRoot is null)
+        {
+            _drawn = drawn;
+            return;
+        }
         if (drawn)
         {
             _weaponAttachment.BoneName = "Weapon";

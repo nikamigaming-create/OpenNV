@@ -3208,8 +3208,8 @@
       "Paved": true,
       "SourceMipBias": 1.9,
       "GrainStrength": 0.53,
-      "DustStrength": 0.03,
-      "FinishWeight": 0.6
+      "DustStrength": 0.3,
+      "FinishWeight": 0.78
     },
     {
       "ArtPattern": "^curb[0-9]+\\.frm$",

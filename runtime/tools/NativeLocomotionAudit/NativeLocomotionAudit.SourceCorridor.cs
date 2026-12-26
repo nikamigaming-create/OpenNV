@@ -6,12 +6,14 @@ public partial class NativeLocomotionAudit
 {
     private async Task CheckOpenDoorFrameCorridor()
     {
-        var scene = new Node3D(); AddChild(scene);
+        var scene = new Node3D();
+        AddChild(scene);
         StaticBody3D Box(Vector3 position, Vector3 size)
         {
             var box = new StaticBody3D { Position = position };
             box.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
-            scene.AddChild(box); return box;
+            scene.AddChild(box);
+            return box;
         }
         Box(new(0, -.5f, -1), new(12, 1, 16));
         Box(new(-3.5f, 1, -2), new(5, 2, .4f));
@@ -76,11 +78,13 @@ public partial class NativeLocomotionAudit
 
     private async Task CheckSupportedStepHeadroom()
     {
-        var scene = new Node3D(); AddChild(scene);
+        var scene = new Node3D();
+        AddChild(scene);
         void Box(Vector3 position, Vector3 size)
         {
             var box = new StaticBody3D { Position = position };
-            box.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } }); scene.AddChild(box);
+            box.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
+            scene.AddChild(box);
         }
         Box(new(0, -.5f, -1), new(4, 1, 12));
         Box(new(0, .06f, -2), new(4, .12f, 6));
@@ -129,7 +133,8 @@ public partial class NativeLocomotionAudit
             Position = Vector3.Up * .9f,
             Shape = new CapsuleShape3D { Height = 1.8f, Radius = .32f }
         });
-        scene.AddChild(body); return body;
+        scene.AddChild(body);
+        return body;
     }
 
     private async Task SettleCorridorBody(CharacterBody3D body)
@@ -140,7 +145,8 @@ public partial class NativeLocomotionAudit
         for (var frame = 0; frame < 60; frame++)
         {
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-            body.Velocity = Vector3.Down; body.MoveAndSlide();
+            body.Velocity = Vector3.Down;
+            body.MoveAndSlide();
             if (frame >= 7 && body.IsOnFloor()) break;
         }
     }
@@ -153,7 +159,8 @@ public partial class NativeLocomotionAudit
             for (var frame = 0; frame < maximumFrames; frame++)
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-                var offset = waypoint - body.GlobalPosition; offset.Y = 0;
+                var offset = waypoint - body.GlobalPosition;
+                offset.Y = 0;
                 if (offset.Length() <= arrival) break;
                 if (frame == maximumFrames - 1) throw new InvalidOperationException("Controller did not reach its capsule-verified source waypoint.");
                 var delta = (float)GetPhysicsProcessDeltaTime();

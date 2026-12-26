@@ -88,8 +88,10 @@ internal static partial class NativeNifCollisionBuilder
             {
                 dynamic.Mass = body.Mass;
                 dynamic.PhysicsMaterialOverride = NativeHold.Keep(new PhysicsMaterial { Friction = body.Friction, Bounce = body.Restitution });
-                dynamic.LinearDampMode = RigidBody3D.DampMode.Replace; dynamic.LinearDamp = body.LinearDamping;
-                dynamic.AngularDampMode = RigidBody3D.DampMode.Replace; dynamic.AngularDamp = body.AngularDamping;
+                dynamic.LinearDampMode = RigidBody3D.DampMode.Replace;
+                dynamic.LinearDamp = body.LinearDamping;
+                dynamic.AngularDampMode = RigidBody3D.DampMode.Replace;
+                dynamic.AngularDamp = body.AngularDamping;
             }
 
             var shapes = new List<CollisionShape3D>();
@@ -114,7 +116,8 @@ internal static partial class NativeNifCollisionBuilder
     internal static RuntimeNativeNifCollision BuildPhantom(FalloutNifFile source, FalloutNifCollisionObject attachment,
         FalloutNifObject phantom, float unitsToMetres, uint collisionLayer = DefaultWorldLayer)
     {
-        var shaped = phantom as FalloutNifSimpleShapePhantom; var box = phantom as FalloutNifAabbPhantom;
+        var shaped = phantom as FalloutNifSimpleShapePhantom;
+        var box = phantom as FalloutNifAabbPhantom;
         var result = new Area3D
         {
             Name = $"NifPhantom{phantom.Block.Index}",
@@ -130,16 +133,22 @@ internal static partial class NativeNifCollisionBuilder
             result.SetMeta("opennv_nif_source_sha256", source.Sha256);
             result.SetMeta("opennv_collision_havok_layer", (shaped?.Filter ?? box!.Filter).Layer);
             result.SetMeta("opennv_nif_phantom", true);
-            var shapes = new List<CollisionShape3D>(); var triangles = 0;
+            var shapes = new List<CollisionShape3D>();
+            var triangles = 0;
             if (shaped is not null) BuildShape(source, shaped.Shape, unitsToMetres, 0, Transform3D.Identity, result, shapes, ref triangles, []);
             else
             {
-                var least = Convert(box!.Least, unitsToMetres); var most = Convert(box.Most, unitsToMetres);
+                var least = Convert(box!.Least, unitsToMetres);
+                var most = Convert(box.Most, unitsToMetres);
                 Add(result, shapes, NativeHold.Keep(new BoxShape3D { Size = (most - least).Abs().Max(new Vector3(.001f, .001f, .001f)) }), new(Basis.Identity, (least + most) * .5f), phantom.Block.Index);
             }
             return new(result, shapes.Count, triangles);
         }
-        catch { result.Free(); throw; }
+        catch
+        {
+            result.Free();
+            throw;
+        }
     }
 
     private static void BuildShape(
@@ -210,8 +219,10 @@ internal static partial class NativeNifCollisionBuilder
                             .SelectMany(triangle => new[] { part.Vertices[triangle.A], part.Vertices[triangle.B], part.Vertices[triangle.C] }))
                             .Select(point => GamebryoCoordinate.ConvertVector(new Vector3(point.X, point.Y, point.Z)) * unitsToMetres).ToArray();
                         if (points.Length == 0) throw new InvalidDataException($"NIF strips shape {strips.Block.Index} has no triangles.");
-                        var skin = NativeHold.Keep(new ConcavePolygonShape3D { BackfaceCollision = true }); skin.SetFaces(points);
-                        Add(owner, output, skin, localTransform, strips.Block.Index, strips.Material); triangles += points.Length / 3;
+                        var skin = NativeHold.Keep(new ConcavePolygonShape3D { BackfaceCollision = true });
+                        skin.SetFaces(points);
+                        Add(owner, output, skin, localTransform, strips.Block.Index, strips.Material);
+                        triangles += points.Length / 3;
                         break;
                     }
                 case FalloutNifConvexVerticesShape convex:
@@ -302,7 +313,11 @@ internal static partial class NativeNifCollisionBuilder
             output.Add(node);
             return node;
         }
-        catch { node.Free(); throw; }
+        catch
+        {
+            node.Free();
+            throw;
+        }
     }
 
     internal static int[] PackedMaterials(FalloutNifPackedData data, IReadOnlyList<FalloutNifSubShape> parts)

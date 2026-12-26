@@ -57,7 +57,8 @@ public partial class RuntimeCoordinator
             foreach (var marker in markers)
             {
                 var placed = world.PlacedSource(marker.Marker.Reference);
-                var placement = world.Placement(marker.Marker.Reference); placement.Validate();
+                var placement = world.Placement(marker.Marker.Reference);
+                placement.Validate();
                 var cell = FalloutCellSceneReader.ReadDefinition(records, placement.Cell);
                 if (placed.Reference.FormKey != marker.Marker.Reference ||
                     cell.Worldspace is { } space && records.GetEffective(space).Signature != "WRLD")

@@ -17,7 +17,8 @@ internal partial class RuntimeNativeNpc
         _aiReferenceState!, Skeleton.UnitsToMetres, () => _aiStack!.GetEffective(PortalPackage!.Value), () => PortalCell,
         () => PortalPackageActive, PortalPlaybackReady, error =>
         {
-            _aiError = error; _failedPackage = _aiPackage?.FormKey;
+            _aiError = error;
+            _failedPackage = _aiPackage?.FormKey;
             _aiReferenceState!.ProcedureCaptureBlocker = error;
             if (_followPackage is not null) _followOwnedBlocker = error;
         });
@@ -30,5 +31,9 @@ internal partial class RuntimeNativeNpc
         return true;
     }
 
-    private void ClearPackagePortal() { _packagePortal?.Retire(); _packagePortal = null; }
+    private void ClearPackagePortal()
+    {
+        _packagePortal?.Retire();
+        _packagePortal = null;
+    }
 }

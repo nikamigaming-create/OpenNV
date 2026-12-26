@@ -32,11 +32,19 @@ internal static class ClassicEventDispatchProbe
             if (fallback.State.ProgramVariables[4] != action || fallback.State.ProgramVariables[0] != 0)
                 throw new InvalidOperationException("Missing/index-zero handler did not use source index one.");
         }
-        try { _ = Run("fallout-2", 15, true, second.ExecutedInstructions - 1); throw new Exception("First-load calls received independent budgets."); }
+        try
+        {
+            _ = Run("fallout-2", 15, true, second.ExecutedInstructions - 1);
+            throw new Exception("First-load calls received independent budgets.");
+        }
         catch (InvalidOperationException) { }
         foreach (var (campaign, action) in new[] { ("fallout-1", -1), ("fallout-1", 24), ("fallout-2", 28) })
         {
-            try { _ = Run(campaign, action, false); throw new Exception("Unknown script action was accepted."); }
+            try
+            {
+                _ = Run(campaign, action, false);
+                throw new Exception("Unknown script action was accepted.");
+            }
             catch (InvalidDataException) { }
         }
         if (JsonSerializer.Serialize(state) != before) throw new InvalidOperationException("Event dispatch mutated caller state.");
@@ -46,7 +54,11 @@ internal static class ClassicEventDispatchProbe
                 throw new InvalidOperationException("Script clock hour lost minute truncation or day rollover.");
         foreach (var (rate, tick) in new[] { (0, 0), (10, -1) })
         {
-            try { _ = ClassicIntTimerOwner.GameTimeHour(new(rate), tick); throw new Exception("Invalid clock input was accepted."); }
+            try
+            {
+                _ = ClassicIntTimerOwner.GameTimeHour(new(rate), tick);
+                throw new Exception("Invalid clock input was accepted.");
+            }
             catch (InvalidOperationException) { }
         }
         KeepsTimeForThirteenYears();
@@ -85,7 +97,8 @@ internal static class ClassicEventDispatchProbe
             var instructions = source.Select(row =>
             {
                 var instruction = new ClassicIntInstruction(offset, row.Opcode, row.Operand);
-                offset += row.Operand is null ? 2 : 6; return instruction;
+                offset += row.Operand is null ? 2 : 6;
+                return instruction;
             }).ToArray();
             declarations.Add(new(name, instructions[0].Offset, null, instructions));
         }

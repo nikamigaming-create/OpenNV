@@ -13,7 +13,9 @@ internal static class ClassicHeldWeapon
         if (own?.Invoke(path) is { } made)
         {
             var fist = new BoneAttachment3D { Name = "ClassicHeldItemSocket", BoneIdx = skeleton.BoneIndex(socket) };
-            skeleton.Node.AddChild(fist); fist.AddChild(made); return made;
+            skeleton.Node.AddChild(fist);
+            fist.AddChild(made);
+            return made;
         }
         if (!source.TryRead(path, null, out var bytes, out _)) throw new FileNotFoundException(path);
         var nif = FalloutNifFile.Read(bytes);
@@ -30,9 +32,15 @@ internal static class ClassicHeldWeapon
                 .Where(node => node.HasMeta("opennv_nif_source_name")).ToArray();
             NativeActorWeaponAttachment.BindBodyAttachments(nif, skeleton, objects, worn);
             var hand = new BoneAttachment3D { Name = "ClassicHeldItemSocket", BoneIdx = skeleton.BoneIndex(socket) };
-            skeleton.Node.AddChild(hand); hand.AddChild(model);
+            skeleton.Node.AddChild(hand);
+            hand.AddChild(model);
             return model;
         }
-        catch { foreach (var part in worn) part.Free(); model.Free(); throw; }
+        catch
+        {
+            foreach (var part in worn) part.Free();
+            model.Free();
+            throw;
+        }
     }
 }

@@ -28,8 +28,11 @@ internal sealed partial class FalloutLockpickSession
 
     internal FalloutLockpickSession(Func<int> chance, Func<uint, uint> random, Action success, Action failure)
     {
-        _chance = chance; _ = Chance;
-        _random = random; _success = success; _failure = failure;
+        _chance = chance;
+        _ = Chance;
+        _random = random;
+        _success = success;
+        _failure = failure;
         // The real menu initializes its layout before a Force draw, even
         // though this first presentation does not display that manual layout.
         LayoutUnit = (float)(random(uint.MaxValue) * (1.0 / 4294967296.0));
@@ -43,7 +46,11 @@ internal sealed partial class FalloutLockpickSession
         var draw = _random(100);
         if (draw >= 100) throw new InvalidDataException("The shared RNG returned an invalid bounded draw.");
         var success = draw < chance;
-        if (success) { Finished = false; Turning = true; }
+        if (success)
+        {
+            Finished = false;
+            Turning = true;
+        }
         else _failure();
         return success;
     }
@@ -56,13 +63,18 @@ internal sealed partial class FalloutLockpickSession
         if (elapsed > int.MaxValue) throw new InvalidDataException("The lockpick clock regressed outside admitted elapsed storage.");
         CylinderAngle = MathF.Min(CylinderAngle + (float)(elapsed * 90.0 / 1000.0), 90);
         if (CylinderAngle < 90) return;
-        Finished = true; Turning = false;
+        Finished = true;
+        Turning = false;
         _success();
     }
 
     internal void RebaseClock() => _stamp = null;
 
-    internal void Cancel() { Finished = true; Turning = false; }
+    internal void Cancel()
+    {
+        Finished = true;
+        Turning = false;
+    }
 
     internal static int Skill(float current)
     {
@@ -90,7 +102,8 @@ internal sealed partial class FalloutLockpickSession
         if (difficulty == names.Length) throw new NotSupportedException("Key-only locks cannot be picked.");
         if (skill < Threshold(records, difficulty)) throw new InvalidOperationException("Current Lockpick skill is below this lock's threshold.");
         var chance = ForceChance(records, difficulty, current);
-        var result = -1; var fallback = 0;
+        var result = -1;
+        var fallback = 0;
         foreach (var name in names)
         {
             if (result >= 0) break;

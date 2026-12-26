@@ -43,7 +43,9 @@ internal static class FalloutTouchEffectContacts
                 foreach (var target in contacts)
                 {
                     if (target.Reference == origin.Reference) continue;
-                    var x = (double)target.X - origin.X; var y = (double)target.Y - origin.Y; var z = (double)target.Z - origin.Z;
+                    var x = (double)target.X - origin.X;
+                    var y = (double)target.Y - origin.Y;
+                    var z = (double)target.Z - origin.Z;
                     if (x * x + y * y + z * z >= (double)radius * radius || !clearLineOfSight(origin, target)) continue;
                     Add(target.Reference, effect);
                 }

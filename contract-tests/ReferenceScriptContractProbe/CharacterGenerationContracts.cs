@@ -14,10 +14,13 @@ internal static class CharacterGenerationContracts
         var path = Path.Combine(directory, "Creation.esm");
         try
         {
-            var actor = new byte[24]; actor[8] = 1;
-            var header = new byte[20]; header[16] = 1;
+            var actor = new byte[24];
+            actor[8] = 1;
+            var header = new byte[20];
+            header[16] = 1;
             BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), 1);
-            var local = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(local, 1);
+            var local = new byte[24];
+            BinaryPrimitives.WriteUInt32LittleEndian(local, 1);
             File.WriteAllBytes(path, Join(Record("TES4", 0, Field("HEDR", new byte[12])),
                 Record("NPC_", 7, Field("ACBS", actor), Field("DATA", [100, 0, 0, 0, 5, 5, 5, 5, 5, 5, 5])),
                 Setting(100, "fAVDHealthEnduranceMult", BitConverter.GetBytes(20f)),
@@ -47,7 +50,8 @@ internal static class CharacterGenerationContracts
             scripts.Advance(0);
             Require(scripts.Session.PlayerAppearanceRevision == 2, "Repeated youth or toddler assignment invalidated an unchanged appearance.");
             var snapshot = JsonSerializer.Deserialize<FalloutQuestScriptsSnapshot>(JsonSerializer.Serialize(scripts.Capture()))!;
-            var coldQuests = new FalloutQuestState(records); coldQuests.Restore(quests.Capture());
+            var coldQuests = new FalloutQuestState(records);
+            coldQuests.Restore(quests.Capture());
             var cold = new FalloutQuestScripts(records, coldQuests, new HashSet<FalloutFormKey>(), new FalloutPlayerInventory(), defaultProcessingDelay: 0);
             cold.Restore(snapshot);
             Require(cold.Session.InCharGen && cold.Session.PlayerYoung && cold.Session.PlayerToddler && cold.Session.PlayerScale == .41f,
@@ -89,8 +93,10 @@ internal static class CharacterGenerationContracts
                 Reject(() => Run("SetPCToddler " + invalid + "\nset sample to 99"));
             Require(scripts.Session.PlayerToddler && scripts.Session.PlayerScale == .4f && quests.Variable(Key(0x601), 1) == 0,
                 "Invalid toddler input mutated policy, scale or the source suffix.");
-            Run("player.SetScale 0"); Require(scripts.Session.PlayerScale == .01f, "Scale lost the source lower clamp.");
-            Run("player.SetScale 25"); Require(scripts.Session.PlayerScale == 10, "Scale lost the source upper clamp.");
+            Run("player.SetScale 0");
+            Require(scripts.Session.PlayerScale == .01f, "Scale lost the source lower clamp.");
+            Run("player.SetScale 25");
+            Require(scripts.Session.PlayerScale == 10, "Scale lost the source upper clamp.");
             Run("player.SetScale .4");
             foreach (var invalid in new[] { double.NaN, double.PositiveInfinity, double.MaxValue }) Reject(() => scripts.Session.SetPlayerScale(invalid));
             Reject(() => scripts.Session.Restore(scripts.Session.Capture() with { PlayerScale = .405f }));
@@ -133,28 +139,48 @@ internal static class CharacterGenerationContracts
                 "Pre-world source result lost shared player policy.");
             Console.WriteLine("OPENNV_CHARACTER_GENERATION_CONTRACT_PASS sharedScripts=true bootstrap=true youth=true youthSignedFlag=true youthRevision=true toddler=true toddlerSignedFlag=true sourceScale=true scalePrecisionClamp=true cold=true legacyDefault=true deferredXp=true specialDerivation=true invalidAtomic=true levelUpGapVisible=true xpRewardContracts=separate parity=unverified");
         }
-        finally { File.Delete(path); Directory.Delete(directory); }
+        finally
+        {
+            File.Delete(path);
+            Directory.Delete(directory);
+        }
     }
 
     private static FalloutFormKey Key(uint id) => new("Creation.esm", id);
     private static byte[] Setting(uint id, string name, byte[] data) => Record("GMST", id, Field("EDID", Text(name)), Field("DATA", data));
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
-    private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
-        try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException) { return; }
+        try
+        {
+            action();
+        } catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException)
+        {
+            return;
+        }
         throw new InvalidOperationException("Unsupported or invalid chargen operation was accepted.");
     }
 }

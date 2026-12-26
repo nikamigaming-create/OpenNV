@@ -11,16 +11,24 @@ internal sealed class NativeFollowGap
     // Nobody can stand closer to another than this without pushing.
     private const float ElbowRoom = .9f;
     private const double StepBackSeconds = 4;
-    private bool _catchingUp; private Vector3 _aside; private double _asideSeconds;
+    private bool _catchingUp;
+    private Vector3 _aside;
+    private double _asideSeconds;
 
     /// <summary>Has them go to a spot out of the way first. They give it up when they do not get there soon.</summary>
-    internal void StepBack(Vector3 spot) { _aside = spot; _asideSeconds = StepBackSeconds; _catchingUp = false; }
+    internal void StepBack(Vector3 spot)
+    {
+        _aside = spot;
+        _asideSeconds = StepBackSeconds;
+        _catchingUp = false;
+    }
 
     /// <summary>The spot they are stepping back to, until they are there.</summary>
     internal Vector3? Aside(Vector3 own, double delta)
     {
         if (_asideSeconds <= 0) return null;
-        _asideSeconds -= delta; if (own.DistanceTo(_aside) <= Beside * 1.5f) _asideSeconds = 0;
+        _asideSeconds -= delta;
+        if (own.DistanceTo(_aside) <= Beside * 1.5f) _asideSeconds = 0;
         return _asideSeconds > 0 ? _aside : null;
     }
     internal const float Beside = .3f;
@@ -45,7 +53,9 @@ internal static class NativeFollowerArrival
     /// </summary>
     internal static float Rank(Vector3 offset, Vector3 forward)
     {
-        var flat = new Vector2(offset.X, offset.Z); var away = flat.Length(); if (away < .01f) return float.MaxValue;
+        var flat = new Vector2(offset.X, offset.Z);
+        var away = flat.Length();
+        if (away < .01f) return float.MaxValue;
         var off = away < Nearest ? (Nearest - away) * 2 : MathF.Max(0, away - Farthest);
         var ahead = flat.Dot(new Vector2(forward.X, forward.Z).Normalized()) / away;
         return off + MathF.Max(0, ahead) + MathF.Abs(offset.Y);

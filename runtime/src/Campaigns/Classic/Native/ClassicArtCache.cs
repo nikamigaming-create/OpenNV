@@ -20,16 +20,24 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
         catch (Exception error) when (error is IOException or InvalidDataException && Child(path))
         {
             // Some releases left the pictures of the children out, though every child is still there and speaks. A small grown-up stands in.
-            bytes = read(Grown(path)); _small.Add(path);
+            bytes = read(Grown(path));
+            _small.Add(path);
         }
-        _bytes.Add(path, bytes); return bytes;
+        _bytes.Add(path, bytes);
+        return bytes;
     }
     private readonly HashSet<string> _small = new(StringComparer.OrdinalIgnoreCase);
     private static bool Child(string path) => path[(path.LastIndexOfAny(['/', '\\']) + 1)..].StartsWith("nachld", StringComparison.OrdinalIgnoreCase);
-    private static string Grown(string path) { var at = path.LastIndexOfAny(['/', '\\']) + 1; return path[..at] + "nmpeas" + path[(at + 6)..]; }
+    private static string Grown(string path)
+    {
+        var at = path.LastIndexOfAny(['/', '\\']) + 1;
+        return path[..at] + "nmpeas" + path[(at + 6)..];
+    }
     private static Fallout1NativeFrmFrame Shrink(Fallout1NativeFrmFrame frame)
     {
-        const float share = .68f; int width = Math.Max(1, (int)(frame.Width * share)), height = Math.Max(1, (int)(frame.Height * share)); var pixels = new byte[width * height];
+        const float share = .68f;
+        int width = Math.Max(1, (int)(frame.Width * share)), height = Math.Max(1, (int)(frame.Height * share));
+        var pixels = new byte[width * height];
         for (var y = 0; y < height; y++) for (var x = 0; x < width; x++) pixels[y * width + x] = frame.PaletteIndexes[Math.Min(frame.Height - 1, (int)((y + .5f) / share)) * frame.Width + Math.Min(frame.Width - 1, (int)((x + .5f) / share))];
         return frame with { Width = (ushort)width, Height = (ushort)height, PaletteIndexes = pixels };
     }
@@ -38,7 +46,8 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
     internal bool Placeholder(string path)
     {
         if (_placeholders.TryGetValue(path, out var known)) return known;
-        var (_, frame) = Frame(path); if (frame.Width > 48 || frame.Height > 24 || frame.PaletteIndexes.Contains((byte)0)) return _placeholders[path] = false;
+        var (_, frame) = Frame(path);
+        if (frame.Width > 48 || frame.Height > 24 || frame.PaletteIndexes.Contains((byte)0)) return _placeholders[path] = false;
         var (index, count) = frame.PaletteIndexes.CountBy(value => value).MaxBy(pair => pair.Value);
         int red = _palette[index * 3], green = _palette[index * 3 + 1], blue = _palette[index * 3 + 2];
         return _placeholders[path] = count > frame.PaletteIndexes.Length * .4f && Math.Max(red, green) > 36 && Math.Min(red, green) < 3 && blue < 3;
@@ -62,7 +71,8 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
             path = path[..^1] + rotation.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var key = $"{path.ToLowerInvariant()}:{rotation}:{index}";
         if (_frames.TryGetValue(key, out var result)) return result;
-        var frame = Fallout1NativeFrmReader.ReadFrame(Read(path), rotation, index); if (_small.Contains(path)) frame = Shrink(frame);
+        var frame = Fallout1NativeFrmReader.ReadFrame(Read(path), rotation, index);
+        if (_small.Contains(path)) frame = Shrink(frame);
         using var image = Decode(frame);
         result = (NativeHold.Keep(ImageTexture.CreateFromImage(image)), frame);
         _frames.Add(key, result);
@@ -123,32 +133,52 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
     /// <summary>The colour a picture has from far away, and how much of its frame it fills. Needs no renderer.</summary>
     internal Color Mean(string path, int rotation = 0)
     {
-        var key = $"{path}:{rotation}"; if (_means.TryGetValue(key, out var known)) return known.Colour;
-        var frame = Fallout1NativeFrmReader.ReadFrame(Read(path), path.EndsWith(".frm", StringComparison.OrdinalIgnoreCase) ? rotation : 0, 0); var sum = Vector3.Zero; var count = 0;
+        var key = $"{path}:{rotation}";
+        if (_means.TryGetValue(key, out var known)) return known.Colour;
+        var frame = Fallout1NativeFrmReader.ReadFrame(Read(path), path.EndsWith(".frm", StringComparison.OrdinalIgnoreCase) ? rotation : 0, 0);
+        var sum = Vector3.Zero;
+        var count = 0;
         foreach (var index in frame.PaletteIndexes)
         {
-            if (index == 0) continue; count++; var colour = new Color(Math.Min(1, _palette[index * 3] / 63f), Math.Min(1, _palette[index * 3 + 1] / 63f), Math.Min(1, _palette[index * 3 + 2] / 63f)).SrgbToLinear(); sum += new Vector3(colour.R, colour.G, colour.B);
+            if (index == 0) continue;
+            count++;
+            var colour = new Color(Math.Min(1, _palette[index * 3] / 63f), Math.Min(1, _palette[index * 3 + 1] / 63f), Math.Min(1, _palette[index * 3 + 2] / 63f)).SrgbToLinear();
+            sum += new Vector3(colour.R, colour.G, colour.B);
         }
-        sum /= Math.Max(1, count); _means[key] = (new(sum.X, sum.Y, sum.Z, count / (float)Math.Max(1, frame.PaletteIndexes.Length)), frame.Height); return _means[key].Colour;
+        sum /= Math.Max(1, count);
+        _means[key] = (new(sum.X, sum.Y, sum.Z, count / (float)Math.Max(1, frame.PaletteIndexes.Length)), frame.Height);
+        return _means[key].Colour;
     }
-    internal int Tall(string path, int rotation = 0) { Mean(path, rotation); return _means[$"{path}:{rotation}"].Tall; }
+    internal int Tall(string path, int rotation = 0)
+    {
+        Mean(path, rotation);
+        return _means[$"{path}:{rotation}"].Tall;
+    }
     private readonly Dictionary<string, (Color Colour, int Tall)> _means = [];
 
     internal Image Decode(Fallout1NativeFrmFrame frame, byte[]? own = null)
     {
-        var _palette = own is { Length: >= 768 } ? own : this._palette;
-        if (_palette.Length < 768) throw new InvalidDataException("Classic COLOR.PAL is truncated.");
+        // A full picture with its own colours covers everything; in the shared colours the first one is see-through.
+        var rgba = Colours(frame, own is { Length: >= 768 } ? own : _palette, seeThrough: own is null);
+        // What is not drawn takes the colour beside it, or it would shine through at every outline.
+        var image = Image.CreateFromData(frame.Width, frame.Height, false, Image.Format.Rgba8, rgba);
+        image.FixAlphaEdges();
+        return NativeHold.Keep(image);
+    }
+
+    /// <summary>The colours of a picture, four bytes for each pixel.</summary>
+    internal static byte[] Colours(Fallout1NativeFrmFrame frame, byte[] palette, bool seeThrough = true)
+    {
+        if (palette.Length < 768) throw new InvalidDataException("Classic COLOR.PAL is truncated.");
         var rgba = new byte[frame.PaletteIndexes.Length * 4];
         for (var pixel = 0; pixel < frame.PaletteIndexes.Length; pixel++)
         {
             var color = frame.PaletteIndexes[pixel];
             for (var channel = 0; channel < 3; channel++)
-                rgba[pixel * 4 + channel] = (byte)Math.Min(255, _palette[color * 3 + channel] * 4);
-            // A full picture with its own colours covers everything; in the shared colours the first one is see-through.
-            rgba[pixel * 4 + 3] = color == 0 && own is null ? (byte)0 : (byte)255;
+                rgba[pixel * 4 + channel] = (byte)Math.Min(255, palette[color * 3 + channel] * 4);
+            rgba[pixel * 4 + 3] = color == 0 && seeThrough ? (byte)0 : (byte)255;
         }
-        // What is not drawn takes the colour beside it, or it would shine through at every outline.
-        var image = Image.CreateFromData(frame.Width, frame.Height, false, Image.Format.Rgba8, rgba); image.FixAlphaEdges(); return NativeHold.Keep(image);
+        return rgba;
     }
 
     internal ImageTexture Floor(string path, int size, bool extendPadding = true)
@@ -156,7 +186,9 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
         var key = $"{path.ToLowerInvariant()}:{size}:{extendPadding}";
         if (_floors.TryGetValue(key, out var cached)) return cached;
         using var result = FloorImage(path, size, extendPadding);
-        cached = NativeHold.Keep(ImageTexture.CreateFromImage(result)); _floors.Add(key, cached); return cached;
+        cached = NativeHold.Keep(ImageTexture.CreateFromImage(result));
+        _floors.Add(key, cached);
+        return cached;
     }
 
     internal Image FloorImage(string path, int size, bool extendPadding = true, bool speckled = true)
@@ -166,7 +198,9 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
         if (!speckled)
         {
             // Shadows were drawn as a pattern of single dots. They are not part of what throws them.
-            using var before = (Image)source.Duplicate(); int across = before.GetWidth(), down = before.GetHeight(); bool Drawn(int x, int y) => x >= 0 && y >= 0 && x < across && y < down && before.GetPixel(x, y).A > .5f;
+            using var before = (Image)source.Duplicate();
+            int across = before.GetWidth(), down = before.GetHeight();
+            bool Drawn(int x, int y) => x >= 0 && y >= 0 && x < across && y < down && before.GetPixel(x, y).A > .5f;
             for (var x = 0; x < across; x++)
                 for (var y = 0; y < down; y++)
                     if (Drawn(x, y) && (Drawn(x - 1, y) ? 1 : 0) + (Drawn(x + 1, y) ? 1 : 0) + (Drawn(x, y - 1) ? 1 : 0) + (Drawn(x, y + 1) ? 1 : 0) < 2 && before.GetPixel(x, y).Luminance < .16f) source.SetPixel(x, y, Colors.Transparent);
@@ -179,13 +213,15 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
         else if (source.GetWidth() != 80 || source.GetHeight() is not (35 or 36))
             throw new InvalidDataException($"Source floor has an unsupported projection extent: {path}");
         var result = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
-        var filled = new bool[size * size]; var queue = new Queue<int>();
+        var filled = new bool[size * size];
+        var queue = new Queue<int>();
         // The source diamond's four tips map to the world quad's four corners.
         // Drawing its bounding rectangle would leave holes between every tile.
         for (var y = 0; y < size; y++)
             for (var x = 0; x < size; x++)
             {
-                var u = x / (float)(size - 1); var v = y / (float)(size - 1);
+                var u = x / (float)(size - 1);
+                var v = y / (float)(size - 1);
                 var sample = ClassicMapProjection.FloorSample(u, v);
                 var column = Math.Clamp((int)Math.Round(sample.X), 0, 79);
                 var row = Math.Clamp((int)Math.Round(sample.Y), 0, 35);
@@ -194,7 +230,11 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
                 if (marker && (column >= source.GetWidth() || row > lastRow)) continue;
                 var color = source.GetPixel(column, Math.Min(row, lastRow));
                 result.SetPixel(x, y, color);
-                if (color.A > 0.99f) { filled[y * size + x] = true; queue.Enqueue(y * size + x); }
+                if (color.A > 0.99f)
+                {
+                    filled[y * size + x] = true;
+                    queue.Enqueue(y * size + x);
+                }
             }
         // An all-transparent source tile is valid (for example fom1000 in
         // HALLDED's roof layer). It contributes no pixels and needs no padding.
@@ -202,13 +242,16 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
         // occupancy; this in-memory sampling repair never changes walkability.
         while (extendPadding && queue.TryDequeue(out var pixel))
         {
-            var x = pixel % size; var y = pixel / size;
+            var x = pixel % size;
+            var y = pixel / size;
             foreach (var neighbor in new[] { new Vector2I(x - 1, y), new Vector2I(x + 1, y), new Vector2I(x, y - 1), new Vector2I(x, y + 1) })
             {
                 if (neighbor.X < 0 || neighbor.X >= size || neighbor.Y < 0 || neighbor.Y >= size) continue;
                 var at = neighbor.Y * size + neighbor.X;
                 if (filled[at]) continue;
-                result.SetPixel(neighbor.X, neighbor.Y, result.GetPixel(x, y)); filled[at] = true; queue.Enqueue(at);
+                result.SetPixel(neighbor.X, neighbor.Y, result.GetPixel(x, y));
+                filled[at] = true;
+                queue.Enqueue(at);
             }
         }
         result.GenerateMipmaps();
@@ -237,7 +280,9 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
                 normals.SetPixel(x, y, new Color(normal.X * 0.5f + 0.5f, normal.Y * 0.5f + 0.5f, normal.Z * 0.5f + 0.5f));
             }
         normals.GenerateMipmaps();
-        cached = NativeHold.Keep(ImageTexture.CreateFromImage(normals)); _floorNormals.Add(key, cached); return cached;
+        cached = NativeHold.Keep(ImageTexture.CreateFromImage(normals));
+        _floorNormals.Add(key, cached);
+        return cached;
     }
 
     internal (string Path, int Frame) Critter(uint fid, int storedFrame)
@@ -280,7 +325,11 @@ internal sealed class ClassicArtCache(Func<string, byte[]> read)
         var extension = splitDirection == 0 ? ".frm" : $".fr{splitDirection - 1}";
         bool Exists(string candidate)
         {
-            try { read(candidate); return true; }
+            try
+            {
+                read(candidate);
+                return true;
+            }
             catch (FileNotFoundException) { return false; }
         }
         bool Aliased() => fields.Length > 1 && int.TryParse(fields[1], out var other) && other >= 0 && other < entries.Length && other != index && Exists(PathFor(entries[other]));

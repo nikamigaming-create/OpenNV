@@ -53,7 +53,10 @@ internal partial class RuntimeNativeNpc
         }
         source.Validate(_aiStack!, world, actor, progress);
         if (progress.Furniture) throw new InvalidDataException("Physical Sleep has no furniture continuation.");
-        _sleepPackage = source; _sleepProgress = progress; _sleepBeds = source.Source(_aiStack!, world, actor); _aiPackage = package;
+        _sleepPackage = source;
+        _sleepProgress = progress;
+        _sleepBeds = source.Source(_aiStack!, world, actor);
+        _aiPackage = package;
         _furnitureSearchRemaining = 0;
         if (_packageEvents!.Active is null)
         {
@@ -98,8 +101,13 @@ internal partial class RuntimeNativeNpc
             // Region arrival retires only the movement leg. The source bed's
             // real entry root, reservation and finite KF own physical arrival.
             if (_nativeMarkerTravel is not null) Combat.RetirePackageMotionNavigation(source.Form);
-            _nativeMarkerTravel = null; _nativeMarkerTravelProgress = null; _nativeMarkerTravelDestination = null;
-            _travelPackage = null; _travelTarget = null; _travelPurpose = null; _nativeMarkerTravelRestored = false;
+            _nativeMarkerTravel = null;
+            _nativeMarkerTravelProgress = null;
+            _nativeMarkerTravelDestination = null;
+            _travelPackage = null;
+            _travelTarget = null;
+            _travelPurpose = null;
+            _nativeMarkerTravelRestored = false;
             Combat.AdvancePackageMotion(_aiPackage!, GlobalPosition, 0, false, 0);
             _aiReferenceState!.PackageMotion = Combat.PackageMotion! with { Travel = null, Sleep = progress };
             _furnitureSearchRemaining = Math.Max(0, _furnitureSearchRemaining - delta);
@@ -120,7 +128,9 @@ internal partial class RuntimeNativeNpc
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or IOException)
         {
-            Combat.StopPackageMotion(); _aiError = error.Message; _failedPackage = _aiPackage?.FormKey;
+            Combat.StopPackageMotion();
+            _aiError = error.Message;
+            _failedPackage = _aiPackage?.FormKey;
             BlockSelectionCapture($"Sleep continuation is unbound: {error.Message}");
             GD.PushError($"OPENNV_NATIVE_SLEEP_DIVERGENCE reference={Appearance.Reference}: {error.Message}");
         }
@@ -129,7 +139,8 @@ internal partial class RuntimeNativeNpc
     private void ObserveSleepFurniture()
     {
         if (_sleepProgress is not { Furniture: true } progress || _aiReferenceState?.PackageMotion is not { } motion) return;
-        var position = GlobalPosition; var rotation = GlobalBasis.Orthonormalized().GetRotationQuaternion();
+        var position = GlobalPosition;
+        var rotation = GlobalBasis.Orthonormalized().GetRotationQuaternion();
         _aiReferenceState.PackageMotion = motion with
         {
             Animation = _baseResource,

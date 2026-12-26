@@ -34,7 +34,11 @@ internal sealed partial class ClassicFilmScreen : Control
     /// <summary>Shows films one after the other, then goes on. Without a set they are all the originals.</summary>
     internal static void Show(Node owner, ClassicMapCatalog catalog, IReadOnlyList<string> films, ClassicFilmSet? set, Action done)
     {
-        if (films.Count == 0) { done(); return; }
+        if (films.Count == 0)
+        {
+            done();
+            return;
+        }
         Open(owner, catalog, films[0], set, () => Show(owner, catalog, [.. films.Skip(1)], set, done));
     }
 
@@ -60,6 +64,9 @@ internal sealed partial class ClassicFilmScreen : Control
 
     /// <summary>The number of the picture on the screen, 0 before the first.</summary>
     internal int Picture => _number;
+
+    /// <summary>Why the film cannot be shown, if it cannot.</summary>
+    internal string? Failure => _failure;
 
     public override void _Ready()
     {
@@ -98,7 +105,7 @@ internal sealed partial class ClassicFilmScreen : Control
     // The first few pictures and their sound are ready before anything is seen or heard.
     private bool Start(ClassicFilmReel reel)
     {
-        while (_waiting.Count < ClassicFilmReel.PicturesAhead && reel.Next() is { } picture) _waiting.Enqueue(picture);
+        while (_waiting.Count < ClassicFilmReel.PicturesAhead && Read(reel) is { } picture) _waiting.Enqueue(picture);
         if (_waiting.Count < ClassicFilmReel.PicturesAhead && !reel.Ended) return false;
         var mix = _catalog.SoundSettings with { Effects = short.MaxValue };
         _sound = ClassicFilmSound.Create(reel.SoundFormat, mix.Enabled ? mix.Decibels : Silence);
@@ -110,10 +117,17 @@ internal sealed partial class ClassicFilmScreen : Control
         return true;
     }
 
+    private ClassicFilmPicture? Read(ClassicFilmReel reel)
+    {
+        var picture = reel.Next();
+        if (picture is not null && _staged is not null && reel.SoundFormat is { } format) _staged.Hear(picture.Sound, format);
+        return picture;
+    }
+
     // Sound goes to the mixer as early as it has room, and its picture waits for its turn.
     private void TakeSound(ClassicFilmReel reel)
     {
-        while ((_unheard ??= reel.Next()) is { } picture && _sound!.TryPlay(picture.Sound))
+        while ((_unheard ??= Read(reel)) is { } picture && _sound!.TryPlay(picture.Sound))
         {
             _waiting.Enqueue(picture);
             _unheard = null;
@@ -149,7 +163,11 @@ internal sealed partial class ClassicFilmScreen : Control
     {
         var canvas = ClassicCanvas.Bounds(this).Size;
         DrawRect(new Rect2(Vector2.Zero, canvas), Colors.Black);
-        if (_failure is not null) { DrawFailure(canvas); return; }
+        if (_failure is not null)
+        {
+            DrawFailure(canvas);
+            return;
+        }
         if (_film is null || _number == 0) return;
         if (_stage is not null) DrawStage(_stage, canvas);
         else if (_picture is not null) DrawPicture(_picture, canvas);

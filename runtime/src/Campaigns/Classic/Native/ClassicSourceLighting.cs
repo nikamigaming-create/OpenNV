@@ -21,7 +21,8 @@ internal static class ClassicSourceLighting
             foreach (var mesh in root.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
             {
                 // The world may still be lying outside the tree here, so its own placement cannot be asked for.
-                var place = mesh.Transform; for (var above = mesh.GetParent() as Node3D; above is not null && above != root; above = above.GetParent() as Node3D) place = above.Transform * place;
+                var place = mesh.Transform;
+                for (var above = mesh.GetParent() as Node3D; above is not null && above != root; above = above.GetParent() as Node3D) place = above.Transform * place;
                 for (var i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
                 {
                     var surface = mesh.GetActiveMaterial(i).ResourceName;
@@ -59,7 +60,8 @@ internal static class ClassicSourceLighting
                             ShadowNormalBias = .23f,
                             Position = root.Transform.AffineInverse() * (origin + facing * offset + Vector3.Up * (screen ? .099f : 0))
                         };
-                        root.AddChild(light); if (lamp) LampShadows.Join(light);
+                        root.AddChild(light);
+                        if (lamp) LampShadows.Join(light);
                     }
                 }
             }
@@ -125,8 +127,11 @@ internal static class ClassicSourceLighting
             DistanceFadeShadow = 13,
             ShadowCasterMask = ShadowCasters,
         };
-        LampShadows.Join(light); light.SetMeta("source_serial", placed.Serial); light.SetMeta("source_tile", placed.Tile);
-        light.SetMeta("source_light_radius", placed.LightRadius); light.SetMeta("source_light_intensity", placed.LightIntensity);
+        LampShadows.Join(light);
+        light.SetMeta("source_serial", placed.Serial);
+        light.SetMeta("source_tile", placed.Tile);
+        light.SetMeta("source_light_radius", placed.LightRadius);
+        light.SetMeta("source_light_intensity", placed.LightIntensity);
         if (name.Equals("block.frm", StringComparison.OrdinalIgnoreCase)) light.SetMeta("light_marker", true);
         light.SetMeta("presentation", "classic-source-light-3d-adaptation");
         parent.AddChild(light);

@@ -56,7 +56,11 @@ public partial class NativeNifInstanceAudit
             // The original null slot follows actual material replacement. A new
             // declared controller must be attempted and retain its real runtime
             // material refusal; it must not remain a cached permanent no-op.
-            try { nullSlot.ApplySourceTime(.5f); throw new InvalidDataException("Replacement controller was never rebound."); }
+            try
+            {
+                nullSlot.ApplySourceTime(.5f);
+                throw new InvalidDataException("Replacement controller was never rebound.");
+            }
             catch (NotSupportedException) { }
             var emissive = FalloutNifFile.Read(ManagerControllerChainFixture("emissive"));
             skeleton.MaterialChannels.ReplaceWith(Registry(emissive));

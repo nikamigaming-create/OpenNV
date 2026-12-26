@@ -22,8 +22,12 @@ internal partial class RuntimeNativeOpeningStageDriver
         if (_experienceMeter is not { Busy: true } meter) return false;
         switch (ExperienceSeen?.Invoke())
         {
-            case null: meter.Clear(); return false;
-            case true: meter.Advance((float)seconds); break;
+            case null:
+                meter.Clear();
+                return false;
+            case true:
+                meter.Advance((float)seconds);
+                break;
         }
         return meter.Busy;
     }

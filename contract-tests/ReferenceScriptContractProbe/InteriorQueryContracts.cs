@@ -8,10 +8,16 @@ internal static class InteriorQueryContracts
     {
         static FalloutFormKey Key(uint id) => new("Base.esm", id);
         static void Require(bool condition, string message)
-        { if (!condition) throw new InvalidDataException(message); }
+        {
+            if (!condition) throw new InvalidDataException(message);
+        }
         Require(world.IsInInterior(Key(0x900)) && world.IsInInterior(Key(0x14), Key(0x800)) &&
             !world.IsInInterior(Key(0x14), Key(0x804)), "Interior query ignored the authoritative CELL flag.");
-        try { world.IsInInterior(Key(0x14)); throw new InvalidDataException("Player query invented a cell."); }
+        try
+        {
+            world.IsInInterior(Key(0x14));
+            throw new InvalidDataException("Player query invented a cell.");
+        }
         catch (NotSupportedException) { }
         var scripts = new FalloutReferenceScripts(records, world, new(records), new((_, _) => false, _ => { },
             IsInInterior: actor => world.IsInInterior(actor, Key(0x800))));

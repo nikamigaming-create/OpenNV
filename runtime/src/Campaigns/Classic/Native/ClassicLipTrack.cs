@@ -53,7 +53,11 @@ internal sealed class ClassicLipTrack
         for (var sound = 0; sound < sounds; sound++)
         {
             var code = file[HeaderBytes + sound];
-            if (code == Padding) { padded++; continue; }
+            if (code == Padding)
+            {
+                padded++;
+                continue;
+            }
             if (code >= PictureOfSound.Length) throw new InvalidDataException($"A lip file names the unknown sound {code}.");
             pictures[sound] = PictureOfSound[code];
         }

@@ -27,7 +27,11 @@ internal static class GamebryoReferenceEnableRuntime
         collision.SetMeta(CollisionMaskMeta, mask);
         var enabled = true;
         for (Node? node = collision; node is not null; node = node.GetParent())
-            if (node.HasMeta(EnabledMeta) && !node.GetMeta(EnabledMeta).AsBool()) { enabled = false; break; }
+            if (node.HasMeta(EnabledMeta) && !node.GetMeta(EnabledMeta).AsBool())
+            {
+                enabled = false;
+                break;
+            }
         collision.CollisionLayer = enabled ? layer : 0;
         collision.CollisionMask = enabled ? mask : 0;
     }

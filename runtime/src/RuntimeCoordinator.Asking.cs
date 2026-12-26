@@ -45,7 +45,12 @@ public partial class RuntimeCoordinator
             var asked = new FalloutCondition(_nativePluginStack!.GetEffective(PlayKey(0x7)), 0x60, 0, ushort.Parse(word[0], CultureInfo.InvariantCulture),
                 Convert.ToUInt32(word[1].TrimStart('f').PadLeft(1, '0'), 16), Convert.ToUInt32(word[2].TrimStart('f').PadLeft(1, '0'), 16), uint.Parse(word[3], CultureInfo.InvariantCulture), 0);
             // The player has no lines: asked about the player, it is asked of whoever somebody speaks to.
-            var who = PlayKey(Convert.ToUInt32(word[4], 16)); if (PlayForm(who) == 0x14) { asked = asked with { RunOn = 1 }; who = PlayKey(0x104e85); }
+            var who = PlayKey(Convert.ToUInt32(word[4], 16));
+            if (PlayForm(who) == 0x14)
+            {
+                asked = asked with { RunOn = 1 };
+                who = PlayKey(0x104e85);
+            }
             var worth = _nativeOpeningStageDriver!.Worth(asked, who);
             return $"V {row} {(float.IsNaN(worth) ? "false" : worth.ToString("g7", CultureInfo.InvariantCulture))}";
         }
@@ -53,7 +58,11 @@ public partial class RuntimeCoordinator
     }
     internal string? PlayConclude(uint topic, uint info, uint speaker, bool begin)
     {
-        try { _nativeOpeningStageDriver!.Conclude(PlayLine(topic, info), PlayKey(speaker), begin); return null; }
+        try
+        {
+            _nativeOpeningStageDriver!.Conclude(PlayLine(topic, info), PlayKey(speaker), begin);
+            return null;
+        }
         catch (Exception error) { return $"REFUSED line {info:x8} by {speaker:x8}: {error.Message.ReplaceLineEndings(" ")}"; }
     }
 
@@ -61,7 +70,9 @@ public partial class RuntimeCoordinator
     {
         try
         {
-            var key = PlayKey(form); var one = _nativeReferences!.Get(key); var body = PlayKind(key) is "NPC_" or "CREA";
+            var key = PlayKey(form);
+            var one = _nativeReferences!.Get(key);
+            var body = PlayKind(key) is "NPC_" or "CREA";
             return $"R {form:x8} off={(_nativeReferences.IsEnabled(key) ? 0 : 1)} gone={(one.Deleted || one.DeletePending || one.Taken ? 1 : 0)}{(body ? $" dead={(_nativeReferences.IsDead(key) ? 1 : 0)}" : "")} vars={PlayVariables(one.Variables)}";
         }
         catch (Exception error) { return $"R {form:x8} none {error.Message.ReplaceLineEndings(" ")}"; }

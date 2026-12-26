@@ -10,13 +10,16 @@ internal static class FalloutLandscapeTriangles
     /// <returns>Two triangles for each little square, row by row, over points that are counted row by row too.</returns>
     internal static int[] Of(int spans)
     {
-        var corners = new int[spans * spans * 6]; var next = 0;
+        var corners = new int[spans * spans * 6];
+        var next = 0;
         for (var y = 0; y < spans; y++)
             for (var x = 0; x < spans; x++)
             {
-                var low = y * (spans + 1) + x; var (east, north, high) = (low + 1, low + spans + 1, low + spans + 2);
+                var low = y * (spans + 1) + x;
+                var (east, north, high) = (low + 1, low + spans + 1, low + spans + 2);
                 ReadOnlySpan<int> pair = ((x + y) & 1) == 0 ? [low, north, high, low, high, east] : [low, north, east, east, north, high];
-                pair.CopyTo(corners.AsSpan(next)); next += pair.Length;
+                pair.CopyTo(corners.AsSpan(next));
+                next += pair.Length;
             }
         return corners;
     }

@@ -21,9 +21,11 @@ internal sealed partial class FalloutReferenceWorld
         return FalloutScriptFunction.Typed([FalloutScriptArgumentKind.Value, FalloutScriptArgumentKind.OptionalNumber, FalloutScriptArgumentKind.OptionalNumber, FalloutScriptArgumentKind.OptionalNumber], arguments =>
         {
             if (arguments.Count is < 1 or > 4) throw new InvalidDataException("PlaceAtMe requires a base and up to three placement arguments.");
-            var basis = arguments[0].Value.FormKey(records); if (records.GetEffective(basis).Signature == "EXPL") return blast.InvokeValue(arguments);
+            var basis = arguments[0].Value.FormKey(records);
+            if (records.GetEffective(basis).Signature == "EXPL") return blast.InvokeValue(arguments);
             double Number(int index, double other) => arguments.Count > index ? arguments[index].Number : other;
-            var from = SpatialPlacement(caller(), player(), unitsToMetres()); var last = 0u;
+            var from = SpatialPlacement(caller(), player(), unitsToMetres());
+            var last = 0u;
             for (var index = 0; index < Math.Clamp((int)Number(1, 1), 1, MostPlacedAtOnce); index++) last = Place(basis, Beside(from, index, (float)Number(2, 0), (int)Number(3, 0)));
             return FalloutScriptValue.Form(last);
         });
@@ -36,7 +38,9 @@ internal sealed partial class FalloutReferenceWorld
     internal FalloutScriptFunction PlaceAtReticle() => FalloutScriptFunction.Typed(
         [FalloutScriptArgumentKind.Value, FalloutScriptArgumentKind.OptionalNumber, FalloutScriptArgumentKind.OptionalNumber, FalloutScriptArgumentKind.OptionalNumber], arguments =>
         {
-            var basis = arguments[0].Value.FormKey(records); var count = arguments.Count > 1 ? arguments[1].Number : 1; var reach = arguments.Count > 3 ? arguments[3].Number : 20000;
+            var basis = arguments[0].Value.FormKey(records);
+            var count = arguments.Count > 1 ? arguments[1].Number : 1;
+            var reach = arguments.Count > 3 ? arguments[3].Number : 20000;
             if (records.GetEffective(basis).Signature == "EXPL") throw new NotSupportedException("An explosion at the crosshair has no owner.");
             if (!double.IsFinite(count) || !(reach > 0 && reach <= 1_000_000)) throw new InvalidDataException("PlaceAtReticle has an invalid count or reach.");
             if ((Reticle ?? throw new NotSupportedException("PlaceAtReticle has nobody aiming."))((float)reach) is not { } spot) return 0d;
@@ -50,21 +54,40 @@ internal sealed partial class FalloutReferenceWorld
         if (!float.IsFinite(distance) || side is < 0 or > 3) throw new InvalidDataException("PlaceAtMe has an invalid distance or direction.");
         var heading = from.RotationRadians[2] + side switch { 1 => MathF.PI, 2 => -MathF.PI / 2, 3 => MathF.PI / 2, _ => 0 };
         float x = from.Position[0] + MathF.Sin(heading) * distance, y = from.Position[1] + MathF.Cos(heading) * distance;
-        if (index > 0) { var ring = (index - 1) / 6 + 1; var turn = index * MathF.Tau / 6 + ring * .5f; x += MathF.Sin(turn) * 72 * ring; y += MathF.Cos(turn) * 72 * ring; }
+        if (index > 0)
+        {
+            var ring = (index - 1) / 6 + 1;
+            var turn = index * MathF.Tau / 6 + ring * .5f;
+            x += MathF.Sin(turn) * 72 * ring;
+            y += MathF.Cos(turn) * 72 * ring;
+        }
         return new(from.Cell, [x, y, from.Position[2]], [0, 0, from.RotationRadians[2]]);
     }
 
     /// <summary>Puts one of a form into the world and returns its runtime identity. It stands there from the next frame on.</summary>
     internal uint Place(FalloutFormKey basis, FalloutReferencePlacement at, int? difficulty = null)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this); at.Validate(); uint id;
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        at.Validate();
+        uint id;
         // Drawn at random, so that two playthroughs in one session never mean different things by the same number.
         do id = FalloutPlacedAtRuntime.First | (uint)RandomNumberGenerator.GetInt32(1, 0x7fffff); while (records.HasPlaced(id));
-        var placed = new FalloutPlacedAtRuntime(id, basis, at.Cell, at.Position, at.RotationRadians, difficulty); var key = records.AddPlaced(placed); _placedAtRuntime.Add(id, placed);
-        var instance = Get(key); FalloutReferencePlacement stands;
+        var placed = new FalloutPlacedAtRuntime(id, basis, at.Cell, at.Position, at.RotationRadians, difficulty);
+        var key = records.AddPlaced(placed);
+        _placedAtRuntime.Add(id, placed);
+        var instance = Get(key);
+        FalloutReferencePlacement stands;
         // Where nobody can walk, as in the air, it stands exactly where it was put.
-        try { stands = ProjectMovedActor(instance, at); } catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException) { stands = at; }
-        SetPlacement(key, stands); return id;
+        try
+        {
+            stands = ProjectMovedActor(instance, at);
+        }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException)
+        {
+            stands = at;
+        }
+        SetPlacement(key, stands);
+        return id;
     }
 
     internal IReadOnlyList<FalloutPlacedAtRuntime> CapturePlacedAtRuntime() => [.. _placedAtRuntime.Values];
@@ -72,7 +95,11 @@ internal sealed partial class FalloutReferenceWorld
     internal void RestorePlacedAtRuntime(IReadOnlyList<FalloutPlacedAtRuntime>? saved)
     {
         if (_placedAtRuntime.Count != 0 || _instances.Count != 0) throw new InvalidOperationException("Placed references must be restored before anything else.");
-        foreach (var placed in saved ?? []) { records.AddPlaced(placed); _placedAtRuntime.Add(placed.Id, placed); }
+        foreach (var placed in saved ?? [])
+        {
+            records.AddPlaced(placed);
+            _placedAtRuntime.Add(placed.Id, placed);
+        }
     }
 
     // The scene of a placed reference holds that one alone; the cell it was put in never declared it.
@@ -80,6 +107,7 @@ internal sealed partial class FalloutReferenceWorld
     {
         if (_placedScenes.TryGetValue(instance.Reference, out var scene)) return scene;
         _placedScenes.Add(instance.Reference, scene = FalloutCellSceneReader.Read(records, instance.Cell, [records.GetEffective(instance.Reference)]));
-        _placementSourceReferences.TryAdd(instance.Reference, scene.References[0]); return scene;
+        _placementSourceReferences.TryAdd(instance.Reference, scene.References[0]);
+        return scene;
     }
 }

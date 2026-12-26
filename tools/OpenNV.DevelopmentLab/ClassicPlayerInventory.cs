@@ -45,7 +45,8 @@ internal static class ClassicPlayerInventory
                 var field = armor.ReadSubrecords().SingleOrDefault(row => row.Signature == signature);
                 return field.Data.IsEmpty ? "" : FalloutDialogueTopic.Text(field.Data.Span);
             }
-            var id = Text("EDID"); var name = Text("FULL");
+            var id = Text("EDID");
+            var name = Text("FULL");
             if (!new[] { "Vault", "Tribal", "Sorrow", "WhiteLeg", "DeadHorse" }.Any(term => id.Contains(term, StringComparison.OrdinalIgnoreCase))) continue;
             Console.WriteLine(JsonSerializer.Serialize(new { armor = armor.FormKey.ToString(), id, name,
                 male = Text("MODL"), female = Text("MOD3") }));

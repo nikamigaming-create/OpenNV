@@ -115,7 +115,11 @@ internal sealed class FalloutPlayerActorValues
         if (_values.TryGetValue(actorValue, out var value)) return value;
         if (actorValue == 23) throw new NotSupportedException("Restored player Karma has no historical value receipt; source initialization cannot reconstruct past awards.");
         // How fast one heals, and the ten values left for scripts, start at nothing.
-        if (actorValue is 15 or >= 62 and <= 71 || IsMade(actorValue)) { _values.Add(actorValue, value = new(0)); return value; }
+        if (actorValue is 15 or >= 62 and <= 71 || IsMade(actorValue))
+        {
+            _values.Add(actorValue, value = new(0));
+            return value;
+        }
         if (!FalloutActorAiData.Contains((FalloutActorValueId)actorValue))
             throw new NotSupportedException($"Player actor value {actorValue} has no base/formula pool owner.");
         _aiData ??= FalloutActorAiData.Read(_records, _source.Player);

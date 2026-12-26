@@ -30,8 +30,10 @@ internal static partial class ActorSourceContracts
         };
         uint next = 0x100;
         byte[] Setting(string name, byte[] value) => Record("GMST", next++, Field("EDID", Text(name)), Field("DATA", value));
-        var acbs = new byte[24]; BinaryPrimitives.WriteUInt16LittleEndian(acbs.AsSpan(8), 1);
-        var stats = new byte[17]; BinaryPrimitives.WriteInt16LittleEndian(stats.AsSpan(4), 50);
+        var acbs = new byte[24];
+        BinaryPrimitives.WriteUInt16LittleEndian(acbs.AsSpan(8), 1);
+        var stats = new byte[17];
+        BinaryPrimitives.WriteInt16LittleEndian(stats.AsSpan(4), 50);
         File.WriteAllBytes(Path.Combine(directory, "CompassDetection.esm"), Join(Header(),
             Record("NPC_", 7),
             Record("CREA", 1, Field("ACBS", acbs), Field("DATA", stats),
@@ -44,13 +46,17 @@ internal static partial class ActorSourceContracts
         using var records = FalloutPluginStack.Load(directory, ["CompassDetection.esm"]);
         using var world = new FalloutReferenceWorld(records);
         FalloutFormKey Key(uint id) => new("CompassDetection.esm", id);
-        var cell = Key(0x80); var reference = Key(0x90); var player = records.RuntimeFormKey(0x14);
+        var cell = Key(0x80);
+        var reference = Key(0x90);
+        var player = records.RuntimeFormKey(0x14);
         world.LoadCell(FalloutCellSceneReader.Read(records, cell));
         var actor = world.Get(reference);
         actor.Inventory = new FalloutReferenceInventory();
         actor.ActorValues["sneak"] = new(1000);
         actor.Engagement = new(player);
-        var moving = true; var sneaking = false; var perception = 5f;
+        var moving = true;
+        var sneaking = false;
+        var perception = 5f;
         actor.QuerySpatialPlacement = () => new(cell, [0, 10, 0], [0, 0, 0]);
         actor.QueryNativeCondition = query => query.Kind switch
         {
@@ -68,7 +74,9 @@ internal static partial class ActorSourceContracts
         });
         FalloutCompassFrame Read() => world.Compass(new(cell, [0, 0, 0], [0, 0, 0]), 1, 300,
             new FalloutQuestState(records), (_, _) => throw new InvalidOperationException("No source objectives."));
-        var walking = Read(); moving = false; var standing = Read();
+        var walking = Read();
+        moving = false;
+        var standing = Read();
         Check(walking.Markers.Single(marker => marker.Kind == "actor") is { Reference: var first, Hostile: true } &&
             first == reference && standing.Markers.Single(marker => marker.Kind == "actor").Reference == reference,
             "Ordinary movement deducted non-sneaking target skill or lost authoritative hostile color admission: " +
@@ -77,17 +85,23 @@ internal static partial class ActorSourceContracts
         var stealth = Read();
         Check(!stealth.Markers.Any(marker => marker.Kind == "actor") && stealth.Unbound.Any(value => value.Contains("Stealth target", StringComparison.Ordinal)),
             "Unowned sneaking detection was silently admitted.");
-        sneaking = false; perception = 0; moving = true;
+        sneaking = false;
+        perception = 0;
+        moving = true;
         var unproved = Read();
         Check(!unproved.Markers.Any(marker => marker.Kind == "actor") && unproved.Unbound.Any(value => value.Contains("light/noise/history", StringComparison.Ordinal)),
             "A failed minimum score fabricated visual detection or a hostile marker.");
         // Between two readings of who is noticed, the mark still follows where that person stands.
-        perception = 5; moving = false; var held = new FalloutCompassActors(); float[] stands = [0, 10, 0];
+        perception = 5;
+        moving = false;
+        var held = new FalloutCompassActors();
+        float[] stands = [0, 10, 0];
         actor.QuerySpatialPlacement = () => new(cell, stands, [0, 0, 0]);
         FalloutCompassFrame ReadHeld() => world.Compass(new(cell, [0, 0, 0], [0, 0, 0]), 1, 300,
             new FalloutQuestState(records), (_, _) => throw new InvalidOperationException("No source objectives."), heldActors: held);
         var noticed = ReadHeld().Markers.Single(marker => marker.Kind == "actor");
-        perception = 0; stands = [4, 10, 0];
+        perception = 0;
+        stands = [4, 10, 0];
         var followed = ReadHeld();
         if (held.Fresh(world))
             Check(followed.Markers.Single(marker => marker.Kind == "actor") is { Hostile: true } moved && moved.Heading != noticed.Heading &&

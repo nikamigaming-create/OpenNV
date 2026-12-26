@@ -39,7 +39,8 @@ internal sealed partial class HexStackFan : Control
         Func<bool> valid, Action<int> choose)
     {
         if (items.Count < 2) throw new ArgumentException("At least two choices are required.", nameof(items));
-        _observer = camera; _tracked = tracked;
+        _observer = camera;
+        _tracked = tracked;
         _items = items.Select((row, index) =>
         {
             var same = items.Where(other => other.Name == row.Name).ToArray();
@@ -73,8 +74,11 @@ internal sealed partial class HexStackFan : Control
                     ? row with { Detail = $"{row.Detail}  #{j + 1}" } : row).ToArray();
             }
         }
-        _choose = choose; _valid = valid;
-        _first = 0; _elapsed = 0; _hot = -1;
+        _choose = choose;
+        _valid = valid;
+        _first = 0;
+        _elapsed = 0;
+        _hot = -1;
         _released = !tracked;
         _anchor = tracked ? new Vector2(.5f, .43f) :
             camera.UnprojectPosition(items[0].Contact) / camera.GetViewport().GetVisibleRect().Size;
@@ -87,8 +91,10 @@ internal sealed partial class HexStackFan : Control
     {
         if (!Visible) return;
         Hide();
-        _items = []; _observer = null;
-        _choose = null; _valid = null;
+        _items = [];
+        _observer = null;
+        _choose = null;
+        _valid = null;
     }
 
     public override void _Process(double delta)
@@ -161,16 +167,28 @@ internal sealed partial class HexStackFan : Control
         if (!Visible || input is not InputEventMouse mouse) return;
         AcceptEvent();
         int hit = Buttons().FirstOrDefault(button => Bounds(button).HasPoint(mouse.Position), -1);
-        if (hit != _hot) { _hot = hit; QueueRedraw(); }
+        if (hit != _hot)
+        {
+            _hot = hit;
+            QueueRedraw();
+        }
         if (_elapsed > 0 && input is InputEventMouseMotion { ButtonMask: 0 } ||
             input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false }) _released = true;
         if (mouse is not InputEventMouseButton { Pressed: true } press) return;
         switch (press.ButtonIndex)
         {
-            case MouseButton.Right: DismissStack(); break;
-            case MouseButton.Left when _released: Select(hit); break;
-            case MouseButton.WheelUp: Select(Back); break;
-            case MouseButton.WheelDown: Select(More); break;
+            case MouseButton.Right:
+                DismissStack();
+                break;
+            case MouseButton.Left when _released:
+                Select(hit);
+                break;
+            case MouseButton.WheelUp:
+                Select(Back);
+                break;
+            case MouseButton.WheelDown:
+                Select(More);
+                break;
         }
     }
 

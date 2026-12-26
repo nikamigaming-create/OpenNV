@@ -21,18 +21,25 @@ internal sealed partial class RuntimeNativeActorCombat
         if (_drill is null)
         {
             var use = FalloutUseWeaponPackage.Read(package);
-            if (DrillWeapon(use) is not { } chosen) { FalloutPackageParts.Report(package.FormKey, "using a weapon nobody has"); return !use.Repeats; }
+            if (DrillWeapon(use) is not { } chosen)
+            {
+                FalloutPackageParts.Report(package.FormKey, "using a weapon nobody has");
+                return !use.Repeats;
+            }
             if (use.CrouchToReload) FalloutPackageParts.Report(package.FormKey, "crouching to reload");
             _drill = new(use, new(use, Random.Shared.NextDouble), chosen);
         }
-        var drill = _drill; if (drill.Volleys.Over) return true;
-        FalloutFormKey? mark = null; var ready = true;
+        var drill = _drill;
+        if (drill.Volleys.Over) return true;
+        FalloutFormKey? mark = null;
+        var ready = true;
         if (drill.Use.HasMark)
         {
             mark = DeedTarget(package, "PTD2");
             // With the mark gone there is nothing left to shoot at; who shoots for as long as the routine lasts waits for it.
             if (mark is not { } target || target == _state.Reference || DeedPoint(target) is not { } point) return !drill.Use.Repeats;
-            var way = point - _actor.GlobalPosition; way.Y = 0;
+            var way = point - _actor.GlobalPosition;
+            way.Y = 0;
             if (way.LengthSquared() > .01f)
             {
                 FacePackageDirection(way.Normalized(), delta);
@@ -69,7 +76,11 @@ internal sealed partial class RuntimeNativeActorCombat
         // Whoever is to use their fists always has them.
         if (chosen is null && use.WeaponKind == 21) return Look(FalloutDefaultUnarmedWeapon.Require(_records));
         if (chosen is not { } weapon) return null;
-        if (owned.Item(weapon) is { } carried && !owned.Equipped.Contains(carried.RuntimeFormId)) { owned.Equip(_records, weapon); PrepareInventoryChange(); }
+        if (owned.Item(weapon) is { } carried && !owned.Equipped.Contains(carried.RuntimeFormId))
+        {
+            owned.Equip(_records, weapon);
+            PrepareInventoryChange();
+        }
         return Look(weapon);
     }
 

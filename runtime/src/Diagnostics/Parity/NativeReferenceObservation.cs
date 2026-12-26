@@ -31,9 +31,14 @@ internal static class NativeReferenceObservation
             BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(offset), value);
             offset += sizeof(float);
         }
-        Text(identity); Text(reference.EditorId); Text(baseIdentity);
-        Text(baseObject.Signature); Text(baseObject.EditorId); Text(disposition);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset), reference.Flags); offset += sizeof(uint);
+        Text(identity);
+        Text(reference.EditorId);
+        Text(baseIdentity);
+        Text(baseObject.Signature);
+        Text(baseObject.EditorId);
+        Text(disposition);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset), reference.Flags);
+        offset += sizeof(uint);
         foreach (var value in reference.Position) Float(value);
         foreach (var value in reference.RotationRadians) Float(value);
         Float(reference.Scale);

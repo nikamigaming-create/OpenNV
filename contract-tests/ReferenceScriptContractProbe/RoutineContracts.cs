@@ -30,11 +30,14 @@ internal static class RoutineContracts
             using var world = new FalloutReferenceWorld(records);
             var globals = FalloutGlobalState.Read(records);
             var clock = new FalloutGameTime(globals, FalloutGameTimeBindings.Read(records), new([31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31], "synthetic"));
-            clock.InitializeNewGame(); globals.Set(Key(0x38), 12);
+            clock.InitializeNewGame();
+            globals.Set(Key(0x38), 12);
             var ran = 0;
             world.UnloadedPackages = new(records, world, new(records), clock, globals, (_, _) => ran++, () => 1);
-            var shop = FalloutCellSceneReader.Read(records, Key(0x80)); var home = FalloutCellSceneReader.Read(records, Key(0x81));
-            world.ReadRoutinesAhead(); SpinWait.SpinUntil(() => world.RoutinesRead, 10000);
+            var shop = FalloutCellSceneReader.Read(records, Key(0x80));
+            var home = FalloutCellSceneReader.Read(records, Key(0x81));
+            world.ReadRoutinesAhead();
+            SpinWait.SpinUntil(() => world.RoutinesRead, 10000);
             Require(world.SettleRoutines(shop, null) == (1, 0) && world.Placement(Key(0x92)).Cell == Key(0x80), "Nobody was at work at noon.");
             var spot = world.Placement(Key(0x92)).Position;
             Require(MathF.Abs(spot[0] - 1000) < 330 && world.SettleRoutines(shop, null) == (0, 0) && world.Placement(Key(0x92)).Position.SequenceEqual(spot),
@@ -58,7 +61,8 @@ internal static class RoutineContracts
                 cold.Restore(saved);
                 Require(world.PendingProcedureCaptureCount == 0 && cold.Placement(Key(0x92)).Cell == Key(0x81), "Somebody sent home could not be saved, or came back at work.");
             }
-            globals.Set(Key(0x38), 12); world.Get(Key(0x92)).Restrained = true;
+            globals.Set(Key(0x38), 12);
+            world.Get(Key(0x92)).Restrained = true;
             Require(world.SettleRoutines(shop, null) == (0, 0) && world.Placement(Key(0x92)).Cell == Key(0x81), "Somebody tied up went to work.");
             BegunAnew(records, clock, globals, home, seat, shift);
             Console.WriteLine("OPENNV_ROUTINE_CONTRACT_PASS work=true home=true settled=true follower=true held=true seatFreed=true sideEffects=0");
@@ -72,25 +76,32 @@ internal static class RoutineContracts
     {
         using var world = new FalloutReferenceWorld(records);
         var packages = world.UnloadedPackages = new(records, world, new(records), clock, globals, (_, _) => throw new InvalidDataException("Beginning anew ran a script."), () => 1);
-        var actor = new FalloutFormKey("Hours.esm", 0x92); world.LoadCell(home);
+        var actor = new FalloutFormKey("Hours.esm", 0x92);
+        world.LoadCell(home);
         var state = world.Get(actor);
         FalloutPackageEvents Chosen()
         {
-            var events = new FalloutPackageEvents((_, _) => { }); events.Restore(FalloutScriptPackage.Read(records.GetEffective(shift.Package)), false); return events;
+            var events = new FalloutPackageEvents((_, _) => { });
+            events.Restore(FalloutScriptPackage.Read(records.GetEffective(shift.Package)), false);
+            return events;
         }
-        packages.Retain(actor, Chosen()); packages.Retain(actor, Chosen());
+        packages.Retain(actor, Chosen());
+        packages.Retain(actor, Chosen());
         Require(state.PackageAssignment == shift && !world.LeftOver(actor) && world.PutAway(actor, null) is null, "A body that went twice lost its routine, or had one to give up.");
         var walked = new FalloutActorPackageMotion(shift.Package, shift.Sha256, "meshes/actor/mtforward.kf", new string('a', 64), 1, false, [4000, 20, -30], [0, 0, 0, 1]);
         state.PackageMotion = walked;
         Require(world.LeftOver(actor) && world.PutAway(actor, null) is null && state.PackageMotion == walked, "A walk that can be kept was given up.");
         state.FurnitureContinuation = new(shift, 1, null, null, null, 3, 0, new float[12], null, null, 1, 0, null, null, seat.Furniture, Seat: seat);
-        state.DialogueContinuation = null; state.ProcedureCaptureBlocker = "held up";
+        state.DialogueContinuation = null;
+        state.ProcedureCaptureBlocker = "held up";
         Require(world.ReserveFurnitureSeat(seat.Furniture, 0, actor) && world.PutAway(actor, null) == "held up", "Something that cannot be kept was not told.");
         Require(!world.LeftOver(actor) && world.PendingProcedureCaptureCount == 0 && world.CanReserveFurnitureSeat(seat.Furniture, 0, new("Hours.esm", 0x94)) &&
             world.Placement(actor).Position.SequenceEqual([4000f, 30f, 20f]) && state.PackageAssignment == shift, "Whoever begins anew kept something back, or did not stand where they were.");
-        var again = new FalloutPackageEvents((_, _) => throw new InvalidDataException("Beginning anew chose anew.")); packages.BindNative(actor, again);
+        var again = new FalloutPackageEvents((_, _) => throw new InvalidDataException("Beginning anew chose anew."));
+        packages.BindNative(actor, again);
         Require(again.Active?.Form == shift.Package && !again.Done, "Whoever begins anew forgot what they were about.");
-        state.ProcedureCaptureBlocker = "held up"; state.Injury = new(true, null, new Dictionary<byte, float>());
+        state.ProcedureCaptureBlocker = "held up";
+        state.Injury = new(true, null, new Dictionary<byte, float>());
         Require(world.PutAway(actor, null) is null && state.ProcedureCaptureBlocker is not null, "The dead began something anew.");
         Console.WriteLine("OPENNV_ROUTINE_ANEW_PASS place=true seatFreed=true choiceKept=true keepable=untouched twice=true dead=untouched");
     }
@@ -106,19 +117,36 @@ internal static class RoutineContracts
         Record(signature, id, Field("NAME", BitConverter.GetBytes(form)), Field("DATA", [.. BitConverter.GetBytes(x), .. new byte[20]]));
     private static byte[] Group(uint cell, params byte[][] records)
     {
-        var data = Join(records); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
-        BitConverter.GetBytes((uint)bytes.Length).CopyTo(bytes, 4); BitConverter.GetBytes(cell).CopyTo(bytes, 8); BitConverter.GetBytes(6u).CopyTo(bytes, 12); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(records);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
+        BitConverter.GetBytes((uint)bytes.Length).CopyTo(bytes, 4);
+        BitConverter.GetBytes(cell).CopyTo(bytes, 8);
+        BitConverter.GetBytes(6u).CopyTo(bytes, 12);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        BitConverter.GetBytes((uint)data.Length).CopyTo(bytes, 4); BitConverter.GetBytes(id).CopyTo(bytes, 12); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        BitConverter.GetBytes((uint)data.Length).CopyTo(bytes, 4);
+        BitConverter.GetBytes(id).CopyTo(bytes, 12);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Field(string signature, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Join(params byte[][] parts) => parts.SelectMany(part => part).ToArray();
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
 }

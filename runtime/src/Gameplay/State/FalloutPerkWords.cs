@@ -14,10 +14,17 @@ internal static class FalloutPerkWords
     /// <summary>How often a perk can be taken, what it asks for, and what it does.</summary>
     internal static string Text(FalloutPluginStack records, FalloutLevelUpPerkSource perk)
     {
-        var level = FalloutGameSettingStrings.Read(records, "sLevelAbbrev"); var asks = new List<string>(); if (perk.MinimumLevel != 0) asks.Add(level + " " + perk.MinimumLevel.ToString(CultureInfo.InvariantCulture)); var together = false;
+        var level = FalloutGameSettingStrings.Read(records, "sLevelAbbrev");
+        var asks = new List<string>();
+        if (perk.MinimumLevel != 0) asks.Add(level + " " + perk.MinimumLevel.ToString(CultureInfo.InvariantCulture));
+        var together = false;
         foreach (var condition in perk.Conditions)
         {
-            if (Ask(records, condition, level) is { } ask) { if (together) asks[^1] += " / " + ask; else asks.Add(ask); together = (condition.Flags & 1) != 0; }
+            if (Ask(records, condition, level) is { } ask)
+            {
+                if (together) asks[^1] += " / " + ask; else asks.Add(ask);
+                together = (condition.Flags & 1) != 0;
+            }
             else together = false;
         }
         return $"{FalloutGameSettingStrings.Read(records, "sRanksText")}: {perk.MaximumRank}\n{(asks.Count == 0 ? "" : FalloutGameSettingStrings.Read(records, "sRequirementsText") + ": " + string.Join(", ", asks))}\n\n{perk.Description}";

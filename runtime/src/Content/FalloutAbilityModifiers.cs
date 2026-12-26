@@ -40,25 +40,45 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
         return result;
     }
 
-    internal IReadOnlyList<FalloutAbilityMarker> Markers(FalloutFormKey form) { _ = ConstantModifiers(form); return _markers[form]; }
+    internal IReadOnlyList<FalloutAbilityMarker> Markers(FalloutFormKey form)
+    {
+        _ = ConstantModifiers(form);
+        return _markers[form];
+    }
 
     /// <summary>What an effect that is always there gives a value every second, or takes from it.</summary>
-    internal IReadOnlyList<FalloutAbilityModifier> Steady(FalloutFormKey form) { _ = ConstantModifiers(form); return _steady[form]; }
+    internal IReadOnlyList<FalloutAbilityModifier> Steady(FalloutFormKey form)
+    {
+        _ = ConstantModifiers(form);
+        return _steady[form];
+    }
 
     /// <summary>What a perk lets one do to things and people, or what it leaves on the dead.</summary>
-    internal IReadOnlyList<FalloutPerkAction> PerkActions(FalloutFormKey form, int rank = 1) { _ = Perk(form, rank); return _actions[(form, rank)]; }
+    internal IReadOnlyList<FalloutPerkAction> PerkActions(FalloutFormKey form, int rank = 1)
+    {
+        _ = Perk(form, rank);
+        return _actions[(form, rank)];
+    }
 
     /// <summary>Whether a spell on somebody's list works all the time, instead of being cast now and then.</summary>
     internal bool Lasts(FalloutFormKey form) => records.GetEffective(form) is { Signature: "SPEL" } source &&
         source.ReadSubrecords().FirstOrDefault(field => field.Signature == "SPIT").Data is { Length: >= 4 } data &&
         BinaryPrimitives.ReadUInt32LittleEndian(data.Span) is 1 or 4 or 10;
 
-    internal IReadOnlyList<FalloutAbilityScript> Scripts(FalloutFormKey form) { _ = ConstantModifiers(form); return _scripts[form]; }
+    internal IReadOnlyList<FalloutAbilityScript> Scripts(FalloutFormKey form)
+    {
+        _ = ConstantModifiers(form);
+        return _scripts[form];
+    }
 
     internal bool TryGetConstantModifiers(FalloutFormKey form, out IReadOnlyList<FalloutAbilityModifier> modifiers)
     {
         modifiers = [];
-        if (_spells.TryGetValue(form, out var cached)) { modifiers = cached; return true; }
+        if (_spells.TryGetValue(form, out var cached))
+        {
+            modifiers = cached;
+            return true;
+        }
         if (!records.TryGetEffective(form, out var source) || source.Signature is not ("SPEL" or "ENCH"))
             return false;
         var fields = source.ReadSubrecords().ToArray();
@@ -170,7 +190,9 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
         var source = records.GetEffective(form);
         if (source.Signature != "PERK") throw new InvalidDataException("Acquired perk is not PERK.");
         var fields = source.ReadSubrecords().ToArray();
-        var spells = new List<FalloutFormKey>(); var entries = new List<FalloutPerkEntry>(); var actions = new List<FalloutPerkAction>();
+        var spells = new List<FalloutFormKey>();
+        var entries = new List<FalloutPerkEntry>();
+        var actions = new List<FalloutPerkAction>();
         var sourceIndex = 0;
         for (var index = 0; index < fields.Length; index++)
         {
@@ -188,7 +210,12 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
             }
             var group = fields[(index + 1)..end];
             // One shipped perk has an entry with nothing written in it.
-            if (group.Length == 0) { ++sourceIndex; index = end; continue; }
+            if (group.Length == 0)
+            {
+                ++sourceIndex;
+                index = end;
+                continue;
+            }
             var data = group.Single(field => field.Signature == "DATA").Data.Span;
             if (header[0] == 1 && data.Length == 4 && group.Length == 1)
                 spells.Add(source.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(data)));
@@ -199,7 +226,10 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
                 // Two kinds of entry are not a number: something left on the dead, and something to do with a thing or a body.
                 if (type.Length == 1 && type[0] is 3 or 4)
                 {
-                    actions.Add(FalloutPerkAction.Read(source, data[0], group, sourceIndex)); ++sourceIndex; index = end; continue;
+                    actions.Add(FalloutPerkAction.Read(source, data[0], group, sourceIndex));
+                    ++sourceIndex;
+                    index = end;
+                    continue;
                 }
                 if (type.Length != 1 || type[0] != 1 || parameter.Length != 4 || data[2] == 0 ||
                     group.Any(field => field.Signature is not ("DATA" or "EPFT" or "EPFD" or "CTDA" or "PRKC")))
@@ -234,7 +264,8 @@ internal sealed class FalloutAbilityModifiers(FalloutPluginStack records)
             index = end;
         }
         var result = (spells.ToArray(), entries.ToArray());
-        _perks.Add((form, rank), result); _actions.Add((form, rank), actions);
+        _perks.Add((form, rank), result);
+        _actions.Add((form, rank), actions);
         return Project(result);
 
         (FalloutFormKey[] Spells, FalloutPerkEntry[] Entries) Project((FalloutFormKey[] Spells, FalloutPerkEntry[] Entries) source) =>

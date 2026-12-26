@@ -93,8 +93,11 @@ internal sealed partial class RuntimeNativeCreature
         FalloutGameTime? clock = null, FalloutGlobalState? globals = null,
         Func<FalloutFormKey, FalloutFormKey, double>? itemCount = null)
     {
-        _aiRecords = records; _aiQuests = quests; _aiWorld = world;
-        _aiClock = clock; _aiGlobals = globals;
+        _aiRecords = records;
+        _aiQuests = quests;
+        _aiWorld = world;
+        _aiClock = clock;
+        _aiGlobals = globals;
         _aiItemCount = itemCount;
         _aiState = world.Get(Appearance.Reference!.Value);
         _sharedConditions = null;
@@ -321,10 +324,18 @@ internal sealed partial class RuntimeNativeCreature
         if (_creatureEatPackage is { } activeEat && selected?.FormKey != activeEat.Form)
         {
             if (!activeEat.TimedMustCompleteExpired(_aiPackage!, CreatureEatHour(), _creatureEatProgress!.Creature!.StartedHour)) return;
-            if (EatIdleActive) { _creatureEatRetiring = true; _evaluateRequested = true; return; }
+            if (EatIdleActive)
+            {
+                _creatureEatRetiring = true;
+                _evaluateRequested = true;
+                return;
+            }
         }
         if (_aiError is not null && selected is not null && previousFailure == selected.FormKey)
-        { _failedPackage = previousFailure; return; }
+        {
+            _failedPackage = previousFailure;
+            return;
+        }
         // Explicit EVP still forces a fresh source selection, as it does for NPCs.
         if (_aiError is null && !forced && selected?.FormKey != _aiPackage?.FormKey && StaysWhilePlayerIsNear) return;
         _aiError = null;
@@ -332,14 +343,20 @@ internal sealed partial class RuntimeNativeCreature
         {
             if (_patrol is { } route && _patrolProgress?.Complete == true && _packageEvents?.Done == true)
             {
-                _patrolProgress = route.Start(_ => 0); Combat!.SetPatrolProgress(_patrolProgress);
-                _packageEvents.Change(null); _packageEvents.Change(FalloutScriptPackage.Read(selected!));
+                _patrolProgress = route.Start(_ => 0);
+                Combat!.SetPatrolProgress(_patrolProgress);
+                _packageEvents.Change(null);
+                _packageEvents.Change(FalloutScriptPackage.Read(selected!));
             }
             return;
         }
         if (_markerTarget is not null)
         {
-            if (MarkerIdleActive) { _evaluateRequested = true; return; }
+            if (MarkerIdleActive)
+            {
+                _evaluateRequested = true;
+                return;
+            }
             ReleaseCreatureMarker();
         }
         _aiState!.PendingSandboxStart = null;
@@ -384,21 +401,40 @@ internal sealed partial class RuntimeNativeCreature
         else if (source?.Procedure is 1 or 7) FalloutPackageParts.Report(source.Form, "following somebody who is not there");
         var restoredDialogue = assignedMotion && dialogue?.Type == 1 && retained is { DialogueCompleted: true } motion && motion.Package == source!.Form;
         if (findFood is not null) BeginFindFood(selected!, findFood, restoreFindFood);
-        else { _findFoodPackage = null; _findFoodProgress = null; }
+        else
+        {
+            _findFoodPackage = null;
+            _findFoodProgress = null;
+        }
         if (eat is not null) BeginCreatureEat(selected!, eat, restoreEat);
-        else { _creatureEatPackage = null; _creatureEatProgress = null; _creatureEatRetiring = false; }
+        else
+        {
+            _creatureEatPackage = null;
+            _creatureEatProgress = null;
+            _creatureEatRetiring = false;
+        }
         if (travel is not null) BeginTravel(selected!, restoreTravel);
-        else { _travelPackage = null; _travelProgress = null; _travelDestination = null; }
+        else
+        {
+            _travelPackage = null;
+            _travelProgress = null;
+            _travelDestination = null;
+        }
         if (guard is not null)
         {
             var progress = restoreGuard ? retained!.Guard! : guard.Start(_aiRecords!, _aiWorld!, Appearance.Reference!.Value);
             guard.Validate(_aiRecords!, _aiWorld!, Appearance.Reference!.Value, progress);
             if (progress.Cell != _aiWorld!.Placement(Appearance.Reference!.Value).Cell)
                 throw new NotSupportedException("Guard requires its other-cell route owner.");
-            _guardPackage = guard; _guardProgress = progress;
+            _guardPackage = guard;
+            _guardProgress = progress;
             _aiState!.ProcedureCaptureBlocker = restoreGuard ? null : "Guard approach has no first native motion observation.";
         }
-        else { _guardPackage = null; _guardProgress = null; }
+        else
+        {
+            _guardPackage = null;
+            _guardProgress = null;
+        }
         _sandboxPackage = sandbox;
         _sandboxWander = sandbox is not null && restoreSandbox ? retained!.Wander : null;
         if (sandbox?.LocationType == 2)
@@ -415,7 +451,12 @@ internal sealed partial class RuntimeNativeCreature
         }
         if (_sandboxWander is not null) _aiWorld!.ValidatePackageWander(Appearance.Reference!.Value, _sandboxWander);
         if (patrol is not null) BeginPatrol(patrol, restorePatrol);
-        else { _patrol = null; _patrolProgress = null; _patrolDestination = null; }
+        else
+        {
+            _patrol = null;
+            _patrolProgress = null;
+            _patrolDestination = null;
+        }
         _incomingResidentProcedure = null;
         _initialPackageSelected = true;
         if (restoreTravel || restoreGuard || restoreAccompany || restoreFollow || restorePatrol || restoreSandbox || restoreEat || restoreFindFood || restoredDialogue)
@@ -426,8 +467,12 @@ internal sealed partial class RuntimeNativeCreature
         else _packageEvents!.Change(source);
         ClearFollowCaptureBlocker();
         _actorPackagePortal?.Retire();
-        _aiPackage = selected; _followPackage = follow; _dialoguePackage = dialogue; _dialogueRequested = restoredDialogue;
-        _actorPackagePortal = null; _accompanyPlaybackWait = null;
+        _aiPackage = selected;
+        _followPackage = follow;
+        _dialoguePackage = dialogue;
+        _dialogueRequested = restoredDialogue;
+        _actorPackagePortal = null;
+        _accompanyPlaybackWait = null;
         if (travel is null && guard is null && patrol is null)
             _aiState!.ProcedureCaptureBlocker = dialogue is not null && !restoredDialogue ? DialogueCaptureBlocker : null;
         if (eat is not null && !restoreEat) _aiState!.ProcedureCaptureBlocker = CreatureEatCaptureBlocker;
@@ -490,13 +535,18 @@ internal sealed partial class RuntimeNativeCreature
         if (ScriptIdleActive && !AmbientIdleActive && !EatIdleActive && !MarkerIdleActive)
         {
             if (_patrolProgress is { Arrived: true }) _patrolIdleSeconds += delta;
-            ObserveScriptIdleInterruption(); return;
+            ObserveScriptIdleInterruption();
+            return;
         }
         if (SandboxMotionError is not null) return;
         if (SandboxAdmissionError is not null || HasDetachedSandboxAdmission || HasDetachedPendingSandboxStart) return;
         if (_aiRecords is null || Combat is null || Combat.OwnsPose ||
             !Combat.PackageMovementReady || _conversationTarget is not null) return;
-        if (_aiState?.ScriptError is { } scriptError) { _aiError = scriptError; return; }
+        if (_aiState?.ScriptError is { } scriptError)
+        {
+            _aiError = scriptError;
+            return;
+        }
         var selecting = false;
         try
         {
@@ -513,14 +563,16 @@ internal sealed partial class RuntimeNativeCreature
                 (_evaluateRequested || _packageClock <= 0 || _aiWorld!.ScriptPackageDone(Appearance.Reference!.Value, _packageEvents?.Active?.Form, _packageEvents?.Done == true) || scheduleTime != _aiScheduleTime || _aiQuestRevision != _aiQuests!.ProgressRevision))
             {
                 var forced = _evaluateRequested;
-                _evaluateRequested = false; _packageClock = 10;
+                _evaluateRequested = false;
+                _packageClock = 10;
                 _aiScheduleTime = scheduleTime;
                 _aiQuestRevision = _aiQuests!.ProgressRevision;
                 // A failed first selection still used this evaluation window.
                 // Keep cold continuation separate: it is consumed only after
                 // a successful selection. Explicit requests and changed inputs
                 // may retry immediately; an unchanged failure waits for polling.
-                _packageSelectionAttempted = true; ++_packageSelectionAttempts;
+                _packageSelectionAttempted = true;
+                ++_packageSelectionAttempts;
                 selecting = true;
                 using (OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Measure(OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Owner.CreaturePackageSelection))
                     SelectPackage(forced);
@@ -550,16 +602,39 @@ internal sealed partial class RuntimeNativeCreature
                 _guardProgress = Combat.AdvanceGuard(_aiPackage!, guard, _guardProgress!, delta);
             else if (_followPackage is { } follow)
             {
-                if (_aiWorld!.ToldToWait(Appearance.Reference!.Value, follow.Form)) { Combat.StopPackageMotion(); return; }
-                if (!_aiWorld.IsEnabled(follow.Target)) { RefuseFollowWait("waiting-for-enabled-target"); return; }
+                if (_aiWorld!.ToldToWait(Appearance.Reference!.Value, follow.Form))
+                {
+                    Combat.StopPackageMotion();
+                    return;
+                }
+                if (!_aiWorld.IsEnabled(follow.Target))
+                {
+                    RefuseFollowWait("waiting-for-enabled-target");
+                    return;
+                }
                 if (follow.Target == _aiRecords.RuntimeFormKey(0x14) && Combat.PackagePlayerCell is null)
-                { RefuseFollowWait("waiting-for-player-cell-owner"); return; }
-                if (AdvanceAccompanyPortal(follow, delta)) { ClearFollowCaptureBlocker(); return; }
+                {
+                    RefuseFollowWait("waiting-for-player-cell-owner");
+                    return;
+                }
+                if (AdvanceAccompanyPortal(follow, delta))
+                {
+                    ClearFollowCaptureBlocker();
+                    return;
+                }
                 var target = NativeActorFollowTarget.Node(_aiRecords!, _aiWorld!, Combat, follow.Target, ResolvePackageTarget);
                 var plan = target is null ? NativeActorFollowTarget.RetainedPlan(_aiWorld!, follow, this, Skeleton.UnitsToMetres) :
                     NativeActorFollowTarget.Plan(follow, GlobalPosition, target, Skeleton.UnitsToMetres);
-                if (target is null && plan is null) { RefuseFollowWait("waiting-for-qualified-target-process"); return; }
-                if (plan is not { } wanted) { RefuseFollowWait("waiting-for-leader-destination"); return; }
+                if (target is null && plan is null)
+                {
+                    RefuseFollowWait("waiting-for-qualified-target-process");
+                    return;
+                }
+                if (plan is not { } wanted)
+                {
+                    RefuseFollowWait("waiting-for-leader-destination");
+                    return;
+                }
                 var movement = NativeActorFollowTarget.Next(_followGap, GlobalPosition, wanted, follow, Skeleton.UnitsToMetres, delta);
                 Combat.AdvancePackageMotion(_aiPackage!, movement.Destination, movement.Distance,
                     movement.Running, delta, requireArrivalHeight: true, sneaking: StealthyWithPlayer);
@@ -568,7 +643,11 @@ internal sealed partial class RuntimeNativeCreature
             else if (_dialoguePackage is { } dialogue && !_dialogueRequested)
             {
                 var targetNode = TargetNode(dialogue.Target);
-                if (targetNode is null) { _waitingForTarget = dialogue.Target; return; }
+                if (targetNode is null)
+                {
+                    _waitingForTarget = dialogue.Target;
+                    return;
+                }
                 var target = targetNode.GlobalPosition;
                 var distance = dialogue.ActivationDistance * Skeleton.UnitsToMetres;
                 Combat.AdvancePackageMotion(_aiPackage!, target, distance, dialogue.Running, delta, dialogue.WeaponDrawn, requireArrivalHeight: true);
@@ -580,7 +659,8 @@ internal sealed partial class RuntimeNativeCreature
                         {
                             if (!IsInstanceValid(this) || !IsInsideTree() || !ReferenceEquals(_dialoguePackage, dialogue)) return;
                             if (dialogue.Type == 1) Combat.CompleteDialoguePackage();
-                            _packageEvents!.Complete(); _evaluateRequested = true;
+                            _packageEvents!.Complete();
+                            _evaluateRequested = true;
                             if (ReferenceEquals(_dialoguePackage, dialogue) && _packageEvents.Done &&
                                 _aiState!.ProcedureCaptureBlocker == DialogueCaptureBlocker)
                                 _aiState.ProcedureCaptureBlocker = null;

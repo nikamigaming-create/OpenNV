@@ -49,7 +49,9 @@ internal static class WeaponInstanceMagazineContracts
 
     private static void SwapKinds(FalloutPluginStack records, FalloutWeaponPresentation weapon)
     {
-        var inventory = Inventory(records); var handling = new FalloutWeaponHandling(inventory); handling.CompleteReload(weapon);
+        var inventory = Inventory(records);
+        var handling = new FalloutWeaponHandling(inventory);
+        handling.CompleteReload(weapon);
         Require(handling.NextAmmunition(weapon) is null, "A kind that is not carried was offered.");
         inventory.Add(records, Key(27), 2, 1, true);
         Require(handling.NextAmmunition(weapon) == Key(27), "The kinds that are not carried were not passed over.");
@@ -92,8 +94,11 @@ internal static class WeaponInstanceMagazineContracts
 
     private static void FreeShots(FalloutPluginStack records, FalloutWeaponPresentation weapon, FalloutWeaponShot shot)
     {
-        var inventory = Inventory(records); var handling = new FalloutWeaponHandling(inventory); weapon = weapon with { ClipSize = 12 };
-        handling.CompleteReload(weapon); var carried = inventory.Item(Key(2))!.Count;
+        var inventory = Inventory(records);
+        var handling = new FalloutWeaponHandling(inventory);
+        weapon = weapon with { ClipSize = 12 };
+        handling.CompleteReload(weapon);
+        var carried = inventory.Item(Key(2))!.Count;
         for (var fired = 1; fired <= 8; fired++)
         {
             Require(handling.ConsumeShot(weapon, shot, records), "A weapon with a recycler refused its shot.");
@@ -184,7 +189,8 @@ internal static class WeaponInstanceMagazineContracts
                 }
                 var sourceBefore = JsonSerializer.Serialize(source.Capture());
                 var targetBefore = JsonSerializer.Serialize(target.Capture());
-                var sourceRevision = source.Revision; var targetRevision = target.Revision;
+                var sourceRevision = source.Revision;
+                var targetRevision = target.Revision;
                 target.PrepareChange = (_, _) => new(() => throw new InvalidOperationException("Refused trade entry publication."), () => { });
                 Reject(Trade);
                 Require(source.Revision == sourceRevision && target.Revision == targetRevision &&
@@ -209,7 +215,10 @@ internal static class WeaponInstanceMagazineContracts
         .GroupBy(extra => JsonSerializer.Serialize(extra with { Count = 1, Hotkey = null }))
         .Select(group => group.Key + "=" + group.Sum(extra => extra.Count)).Order(StringComparer.Ordinal));
 
-    private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }

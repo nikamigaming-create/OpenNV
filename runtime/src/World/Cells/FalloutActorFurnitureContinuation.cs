@@ -88,8 +88,10 @@ internal sealed record FalloutActorFurnitureContinuation(FalloutActorPackageAssi
     {
         if (pose is not { Length: 12 } || pose.Any(value => !float.IsFinite(value)))
             throw new InvalidDataException("Saved furniture pose has an invalid extent or value.");
-        var x = new Vector3(pose[0], pose[1], pose[2]); var y = new Vector3(pose[3], pose[4], pose[5]);
-        var z = new Vector3(pose[6], pose[7], pose[8]); var extent = x.LengthSquared();
+        var x = new Vector3(pose[0], pose[1], pose[2]);
+        var y = new Vector3(pose[3], pose[4], pose[5]);
+        var z = new Vector3(pose[6], pose[7], pose[8]);
+        var extent = x.LengthSquared();
         if (extent <= 0 || !float.IsFinite(extent) || Math.Abs(y.LengthSquared() - extent) > extent * .001 ||
             Math.Abs(z.LengthSquared() - extent) > extent * .001 || Math.Abs(Vector3.Dot(x, y)) > extent * .001 ||
             Math.Abs(Vector3.Dot(x, z)) > extent * .001 || Math.Abs(Vector3.Dot(y, z)) > extent * .001 ||

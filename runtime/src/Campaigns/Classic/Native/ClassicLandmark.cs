@@ -19,7 +19,9 @@ internal sealed record ClassicLandmark(string Map, int Level, string Cover, stri
     internal Node3D Raise(ClassicOwnedWorldAssets assets, uint layers)
     {
         Vector3 here = Fo1HexMath.FloorPatchCenter((int)Row * 100 + (int)Column), next = Fo1HexMath.FloorPatchCenter(((int)Row + 1) * 100 + (int)Column + 1);
-        var model = assets.Placed(Model); model.Name = "Landmark"; model.Position = new(Mathf.Lerp(here.X, next.X, Column % 1), 0, Mathf.Lerp(here.Z, next.Z, Row % 1));
+        var model = assets.Placed(Model);
+        model.Name = "Landmark";
+        model.Position = new(Mathf.Lerp(here.X, next.X, Column % 1), 0, Mathf.Lerp(here.Z, next.Z, Row % 1));
         foreach (var shown in model.FindChildren("*", "VisualInstance3D", true, false).OfType<VisualInstance3D>().Where(shown => shown.Layers != 0)) shown.Layers = layers;
         return model;
     }

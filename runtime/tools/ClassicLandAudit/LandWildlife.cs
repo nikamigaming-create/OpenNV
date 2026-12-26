@@ -23,13 +23,21 @@ public sealed partial class ClassicLandAudit
         var view = new Camera3D { Fov = 55, Far = 9000 };
         AddChild(view);
         view.MakeCurrent();
-        var camera = new WildlifeCamera(start, start + (places[1 % places.Length] - places[0]).Normalized() * 40, places, Animals, (at, _) => country.Foot(at).Y);
+        (Vector2 At, float Wide, float Top)[] plants = [];
+        var plantsAt = Vector3.Inf;
+        var camera = new WildlifeCamera(start, start + (places[1 % places.Length] - places[0]).Normalized() * 40, places, Animals, Floor, Open);
         var kept = 0;
         for (var seconds = 0.0; seconds < length;)
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             var delta = Math.Min(.1, GetProcessDeltaTime());
             seconds += delta;
+            if (view.GlobalPosition.DistanceTo(plantsAt) > 30)
+            {
+                plantsAt = view.GlobalPosition;
+                plants = [.. country.Growth.Standing().Where(plant => plant.Place.Origin.DistanceTo(plantsAt) < 110).Select(plant => (plant.Place * plant.Shape.GetAabb()))
+                    .Select(box => (Flat(box.GetCenter()), Math.Max(box.Size.X, box.Size.Z) / 2, box.End.Y))];
+            }
             var (eye, look) = camera.Advance((float)delta);
             view.LookAtFromPosition(eye, look);
             country.Look(eye);
@@ -39,6 +47,12 @@ public sealed partial class ClassicLandAudit
         }
         var life = country.Wildlife.Life;
         GD.Print($"OPENNV_CLASSIC_WILDLIFE_PASS kinds={string.Join(", ", camera.Kinds)} awake={life.Awake.Count()} kills={life.Kills}");
+
+        static Vector2 Flat(Vector3 at) => new(at.X, at.Z);
+
+        float Floor(Vector3 at, float _) => plants.Where(plant => plant.At.DistanceTo(Flat(at)) < plant.Wide + .8f).Select(plant => plant.Top).Append(country.Foot(at).Y).Max();
+
+        bool Open(Vector3 eye, Vector3 at) => Enumerable.Range(1, 9).Select(part => eye.Lerp(at, part / 10f)).All(point => country.Foot(point).Y < point.Y) && plants.All(plant => Geometry2D.GetClosestPointToSegment(plant.At, Flat(eye), Flat(at)).DistanceTo(plant.At) > plant.Wide * .8f);
 
         Sighting[] Animals(Vector3 eye) =>
         [

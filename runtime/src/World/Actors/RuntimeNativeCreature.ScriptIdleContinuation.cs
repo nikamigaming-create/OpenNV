@@ -23,8 +23,11 @@ internal sealed partial class RuntimeNativeCreature
         var phase = saved.ScriptPhase ?? new(2, saved.Animation.Clock.SourceSeconds == 0 ? 5 : 1);
         phase.Validate(saved.Transition);
         _scriptIdleAnimation!.RestoreAccumulationTime(phase.AccumulationTime);
-        _scriptIdleRequestState = phase.RequestState; _scriptIdleSequenceState = phase.SequenceState;
-        _scriptIdleEndPending = false; _scriptIdleDeactivation = null; _ambientIdleInterrupted = phase.Interrupted;
+        _scriptIdleRequestState = phase.RequestState;
+        _scriptIdleSequenceState = phase.SequenceState;
+        _scriptIdleEndPending = false;
+        _scriptIdleDeactivation = null;
+        _ambientIdleInterrupted = phase.Interrupted;
         _scriptIdleDeactivationIncoming = phase.DeactivationIncoming;
         if (phase.Deactivation is { } retained)
         {
@@ -33,7 +36,8 @@ internal sealed partial class RuntimeNativeCreature
             var incoming = phase.DeactivationIncoming is null ? null : Combat!.AutomaticIdleReplacementSource(phase.DeactivationIncoming);
             var fade = new FalloutIdleDeactivation(GroupKeys(_scriptIdleAnimation!).Blend, ScriptIdleTransitionSettings(),
                 incoming is null ? null : GroupKeys(incoming.Animation).Blend);
-            fade.Restore(retained); _scriptIdleDeactivation = fade;
+            fade.Restore(retained);
+            _scriptIdleDeactivation = fade;
         }
     }
 
@@ -67,11 +71,13 @@ internal sealed partial class RuntimeNativeCreature
     {
         _scriptIdleEndPending = false;
         if (_scriptIdleDeactivation is not null) return;
-        _scriptIdleEaseIn = null; _scriptIdleEaseFrom = null;
+        _scriptIdleEaseIn = null;
+        _scriptIdleEaseFrom = null;
         var fade = new FalloutIdleDeactivation(GroupKeys(_scriptIdleAnimation!).Blend, ScriptIdleTransitionSettings(),
             incoming is null ? null : GroupKeys(incoming.Animation).Blend);
         _scriptIdleDeactivationIncoming = incoming is null ? null : new(incoming.Path, incoming.Hash);
-        _scriptIdleDeactivation = fade; _scriptIdleSequenceState = 3;
+        _scriptIdleDeactivation = fade;
+        _scriptIdleSequenceState = 3;
         // End is dispatched during this animation update: anchor the ordinary
         // ease-out now, independently of the remaining/clamped KF phase.
         fade.Advance(0);
@@ -126,10 +132,12 @@ internal sealed partial class RuntimeNativeCreature
         var saved = _aiState!.CreatureScriptIdle!;
         var ambient = AmbientIdleActive;
         if (!ambient && Combat?.OwnsPose != true) _animation.ApplySourceTime(SourceSeconds);
-        _scriptIdleSequenceState = 0; _scriptIdleRequestState = 3;
+        _scriptIdleSequenceState = 0;
+        _scriptIdleRequestState = 3;
         Godot.GD.Print($"OPENNV_CREATURE_SCRIPT_IDLE_END reference={Appearance.Reference} idle={saved.Animation.Idle} " +
             $"revision={saved.Animation.Revision} sourceSeconds={_scriptIdleClock!.SourceSeconds:R} request=3 sequence=0");
-        _scriptIdleDeactivation = null; _scriptIdleDeactivationIncoming = null;
+        _scriptIdleDeactivation = null;
+        _scriptIdleDeactivationIncoming = null;
         if (_queuedScriptIdle is null && _outgoingScriptIdles.Count == 0) ClearScriptIdleOwner();
         else
         {
@@ -142,12 +150,21 @@ internal sealed partial class RuntimeNativeCreature
     private void ClearScriptIdleOwner()
     {
         ClearCreatureIdleRequests();
-        _automaticIdleOwner = false; _automaticExecutionSlot = 7;
-        _scriptIdleAnimation = null; _scriptIdleClock = null; _scriptIdleTransition = null; _scriptIdleSnapshot = null;
-        _scriptIdleSnapshotScalars = null; _scriptIdleSnapshotTargets = null;
-        _scriptIdleDeactivation = null; _scriptIdleDeactivationIncoming = null;
-        _scriptIdleEndPending = false; _scriptIdlePosePublished = false;
-        _scriptIdleRequestState = 0; _scriptIdleSequenceState = 0; _ambientIdleInterrupted = false;
+        _automaticIdleOwner = false;
+        _automaticExecutionSlot = 7;
+        _scriptIdleAnimation = null;
+        _scriptIdleClock = null;
+        _scriptIdleTransition = null;
+        _scriptIdleSnapshot = null;
+        _scriptIdleSnapshotScalars = null;
+        _scriptIdleSnapshotTargets = null;
+        _scriptIdleDeactivation = null;
+        _scriptIdleDeactivationIncoming = null;
+        _scriptIdleEndPending = false;
+        _scriptIdlePosePublished = false;
+        _scriptIdleRequestState = 0;
+        _scriptIdleSequenceState = 0;
+        _ambientIdleInterrupted = false;
         if (_aiState is { } state) state.CreatureScriptIdle = null;
     }
 
@@ -158,7 +175,8 @@ internal sealed partial class RuntimeNativeCreature
             _conversationTarget is not null)
         {
             var error = $"Script idle {state.CreatureScriptIdle!.Animation.Idle}: creature pose interruption requires its source cancellation owner.";
-            state.ScriptError = error; Error = error;
+            state.ScriptError = error;
+            Error = error;
             Godot.GD.PushError($"OPENNV_CREATURE_SCRIPT_IDLE_INTERRUPTION reference={state.Reference}: {error}");
         }
     }

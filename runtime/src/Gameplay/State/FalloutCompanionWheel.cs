@@ -75,7 +75,8 @@ internal readonly record struct FalloutWheelSlice(FalloutCompanionOrder Order, f
     /// <summary>The slice under a point, or none between two slices, in the hub or outside the rim.</summary>
     internal static FalloutWheelSlice? At(IReadOnlyList<FalloutWheelSlice> slices, float right, float down)
     {
-        var angle = FalloutCompanionWheel.Angle(right, down); var away = MathF.Sqrt(right * right + down * down);
+        var angle = FalloutCompanionWheel.Angle(right, down);
+        var away = MathF.Sqrt(right * right + down * down);
         foreach (var slice in slices) if (angle >= slice.From && angle < slice.To && away >= slice.Inner && away <= slice.Outer) return slice;
         return null;
     }
@@ -84,13 +85,18 @@ internal readonly record struct FalloutWheelSlice(FalloutCompanionOrder Order, f
     internal static FalloutWheelSlice Towards(IReadOnlyList<FalloutWheelSlice> slices, float right, float down)
     {
         var angle = FalloutCompanionWheel.Angle(right, down);
-        return slices.MinBy(slice => { var off = MathF.Abs(slice.Middle - angle); return MathF.Min(off, MathF.Tau - off); });
+        return slices.MinBy(slice =>
+        {
+            var off = MathF.Abs(slice.Middle - angle);
+            return MathF.Min(off, MathF.Tau - off);
+        });
     }
 
     /// <summary>The next slice round the wheel, clockwise or the other way. Without one to start from it is the first at the top.</summary>
     internal static FalloutWheelSlice Beside(IReadOnlyList<FalloutWheelSlice> slices, FalloutCompanionOrder? from, int step)
     {
-        var round = slices.OrderBy(slice => slice.From).ToArray(); var at = Array.FindIndex(round, slice => slice.Order == from);
+        var round = slices.OrderBy(slice => slice.From).ToArray();
+        var at = Array.FindIndex(round, slice => slice.Order == from);
         return at < 0 ? round[step > 0 ? 0 : ^1] : round[(at + step % round.Length + round.Length) % round.Length];
     }
 }

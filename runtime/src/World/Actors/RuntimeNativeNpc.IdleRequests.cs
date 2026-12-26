@@ -29,25 +29,37 @@ internal partial class RuntimeNativeNpc
         internal void Activate(RuntimeNativeNifAnimation animation, string resource)
         {
             if (State != 1 || Sequence is not null) throw new InvalidOperationException("Idle request is not pending activation.");
-            Sequence = animation.Sequence; Resource = resource; Sha256 = animation.Source.Sha256;
-            SequenceState = 1; State = 2;
+            Sequence = animation.Sequence;
+            Resource = resource;
+            Sha256 = animation.Source.Sha256;
+            SequenceState = 1;
+            State = 2;
         }
 
         internal void EaseIn() => SequenceState = 2;
         internal void SnapshotBlend() => SequenceState = 5;
-        internal void FinishTransition() { if (SequenceState is 2 or 5) SequenceState = 1; }
+        internal void FinishTransition()
+        {
+            if (SequenceState is 2 or 5) SequenceState = 1;
+        }
 
         internal void EaseOut() => SequenceState = Sequence is not null && SequenceState != 0 ? 3 : 0;
 
         internal void Inactivate()
         {
-            SequenceState = 0; State = 3;
+            SequenceState = 0;
+            State = 3;
             // Keep the actual immutable sequence identity for request readiness;
             // its pose, ANIO and sound resources belong to separate owners.
         }
 
         internal void RestoreTerminal(FalloutNifControllerSequence sequence, string resource, string hash)
-        { Sequence = sequence; Resource = resource; Sha256 = hash; Inactivate(); }
+        {
+            Sequence = sequence;
+            Resource = resource;
+            Sha256 = hash;
+            Inactivate();
+        }
     }
 
     private sealed record OutgoingIdle(IdleRequest Request, RuntimeNativeNifAnimation Animation,
@@ -63,7 +75,10 @@ internal partial class RuntimeNativeNpc
     internal bool GestureShown => _animation is not null || _responseIdleActive || IdleSnapshotActive || _queuedIdleRequest is not null || _outgoingIdles.Count != 0;
     internal string? StandingMovement => _baseResource;
     internal bool ScriptIdlePlaying => _currentIdleRequest is not null;
-    internal void EndScriptIdle() { if (ScriptIdlePlaying) CancelIdle(); }
+    internal void EndScriptIdle()
+    {
+        if (ScriptIdlePlaying) CancelIdle();
+    }
     private bool _idleNaturalEndPending;
     private bool _idleRetirementPending;
     private Func<bool>? _idleRequestsReady;
@@ -90,7 +105,10 @@ internal partial class RuntimeNativeNpc
         var history = FalloutActorLastIdleRequest.Requested(stack, form);
         var referenceState = _aiReferenceState ?? throw new InvalidOperationException("Idle request has no shared reference owner.");
         if (_restoringIdleRequests)
-        { _deferredIdleInputs.Add((stack, form, owner, saved, restoreCompletePose)); return; }
+        {
+            _deferredIdleInputs.Add((stack, form, owner, saved, restoreCompletePose));
+            return;
+        }
         // Retiring a pending request does not activate or redraw it. The actual
         // source bindings/clocks are acquired only on queued promotion.
         _queuedIdleRequest?.Inactivate();
@@ -178,15 +196,26 @@ internal partial class RuntimeNativeNpc
         }
         else _outgoingIdles.Add(new(request, animation, _idlePlayback ?? throw new InvalidOperationException("Idle has no playback clock."),
             _idleData!, _idleRevision, _animationObjects.ToArray(), _idleObjectBindings, fade, incomingSource));
-        _animationObjects.Clear(); _idleObjectBindings = [];
-        _animation = null; _idlePlayback = null; _idleData = null; _idleForm = null; _idleOwner = null;
-        _idleAnimationResource = null; _idleAnimationSha256 = null; _currentIdleRequest = null;
+        _animationObjects.Clear();
+        _idleObjectBindings = [];
+        _animation = null;
+        _idlePlayback = null;
+        _idleData = null;
+        _idleForm = null;
+        _idleOwner = null;
+        _idleAnimationResource = null;
+        _idleAnimationSha256 = null;
+        _currentIdleRequest = null;
     }
 
     private void AdvanceOutgoingIdles(double delta)
     {
         _idleEaseIn?.Advance(delta);
-        if (_idleEaseIn?.Complete == true) { _idleEaseIn = null; _currentIdleRequest?.FinishTransition(); }
+        if (_idleEaseIn?.Complete == true)
+        {
+            _idleEaseIn = null;
+            _currentIdleRequest?.FinishTransition();
+        }
         _currentIdleEaseOut?.Advance(delta);
         if (_currentIdleEaseOut?.Complete == true) CompleteCurrentIdle(publishBasePose: false);
         foreach (var outgoing in _outgoingIdles.ToArray())
@@ -210,7 +239,9 @@ internal partial class RuntimeNativeNpc
             outgoing.Request.Inactivate();
             foreach (var item in outgoing.Objects) if (GodotObject.IsInstanceValid(item)) item.Free();
         }
-        _outgoingIdles.Clear(); _queuedIdleRequest = null; _idleEaseIn = null;
+        _outgoingIdles.Clear();
+        _queuedIdleRequest = null;
+        _idleEaseIn = null;
     }
 
     private void RequestIdleRetirement() => _idleRetirementPending = true;
@@ -222,10 +253,16 @@ internal partial class RuntimeNativeNpc
         if (!pending) return;
         RefreshProcedureIdleRequest();
         if (_currentIdleRequest is { Procedure: not null, State: 2 })
-        { _idleRetirementPending = true; return; }
+        {
+            _idleRetirementPending = true;
+            return;
+        }
         if (_currentIdleRequest?.SequenceState is 2 or 5 || _queuedIdleRequest is { Sequence: null } ||
             _queuedIdleRequest?.SequenceState is 2 or 5)
-        { _idleRetirementPending = true; return; }
+        {
+            _idleRetirementPending = true;
+            return;
+        }
         RetainOutgoingIdle();
         _currentIdleRequest = null;
     }
@@ -248,7 +285,8 @@ internal partial class RuntimeNativeNpc
     private void BeginCurrentIdleDeactivation()
     {
         if (_animation is not { } animation || _currentIdleEaseOut is not null) return;
-        _idleNaturalEndPending = false; _idleEaseIn = null;
+        _idleNaturalEndPending = false;
+        _idleEaseIn = null;
         _currentIdleEaseOut = new(FalloutIdleGroupTextKeys.Read(animation.Sequence.Name, animation.TextKeys).Blend,
             IdleTransitionSettings());
         _currentIdleRequest!.EaseOut();

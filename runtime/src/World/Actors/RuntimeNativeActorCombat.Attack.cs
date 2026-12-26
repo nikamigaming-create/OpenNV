@@ -133,10 +133,13 @@ internal sealed partial class RuntimeNativeActorCombat
     internal float Ward(Vector3 from)
     {
         if (_blockClip is null || Dead || _state.Unconscious || _state.KnockedDown || HeldStill || _dazed > 0 || Ranged || _state.Engagement is not { Action: "pursue" or "idle" } state) return 1;
-        var toward = from - _actor.GlobalPosition; toward.Y = 0;
+        var toward = from - _actor.GlobalPosition;
+        toward.Y = 0;
         if (!toward.IsZeroApprox() && (-_actor.GlobalBasis.Z).Normalized().Dot(toward.Normalized()) < .5f) return 1;
-        var random = new FalloutSoundRandomState(_state.AttackRandom.State); var roll = random.NextUInt32() % 100;
-        _state.AttackRandom.Restore(random.State); _state.Engagement = state with { AttackRandomState = random.State };
+        var random = new FalloutSoundRandomState(_state.AttackRandom.State);
+        var roll = random.NextUInt32() % 100;
+        _state.AttackRandom.Restore(random.State);
+        _state.Engagement = state with { AttackRandomState = random.State };
         if (roll >= _blockChance) return 1;
         _blocking = 0;
         var warded = FalloutMeleeRules.Warded(_records, _actor is RuntimeNativeNpc ? _world.ActorValue(_state.Reference, _enemyWeapon is null ? "Unarmed" : "MeleeWeapons") : 0, _enemyWeapon is null);
@@ -145,9 +148,18 @@ internal sealed partial class RuntimeNativeActorCombat
     }
 
     /// <summary>Dust in the eyes, or a kick to the ground.</summary>
-    internal void Overpower(bool fall, double dazed) { if (fall) FallDown(); if (!Dead) _dazed = Math.Max(_dazed, dazed); }
+    internal void Overpower(bool fall, double dazed)
+    {
+        if (fall) FallDown();
+        if (!Dead) _dazed = Math.Max(_dazed, dazed);
+    }
 
-    private bool Dazed(double delta) { if (_dazed <= 0) return false; _dazed -= delta; return true; }
+    private bool Dazed(double delta)
+    {
+        if (_dazed <= 0) return false;
+        _dazed -= delta;
+        return true;
+    }
 
     private NativeActorCombatAnimation Clip(string path, bool loop)
     {
@@ -191,10 +203,12 @@ internal sealed partial class RuntimeNativeActorCombat
         // of returning control to pursuit.
         if (state.Action is "pursue" or "idle" || state.Action == "attack" && _enemyWeapon?.Automatic == true)
         {
-            var direction = offset; direction.Y = 0;
+            var direction = offset;
+            direction.Y = 0;
             var facingDot = direction.IsZeroApprox() ? 1 : (-_actor.GlobalBasis.Z).Normalized().Dot(direction.Normalized());
             var facing = facingDot > .95f;
-            decisionFacing = facing; decisionFacingDot = facingDot;
+            decisionFacing = facing;
+            decisionFacingDot = facingDot;
             var action = distance > reach || !visible ? "pursue" : facing ? "attack" : "idle";
             if (Onward(delta, action != "pursue")) action = "pursue";
             requestedAction = action;
@@ -216,7 +230,11 @@ internal sealed partial class RuntimeNativeActorCombat
                     if (guard is { } boundary && destination is { } waypoint)
                     {
                         destination = boundary.Limit(_actor.GlobalPosition, waypoint);
-                        if (destination is null) { action = "idle"; pursuitIdleReason = "guard-radius"; }
+                        if (destination is null)
+                        {
+                            action = "idle";
+                            pursuitIdleReason = "guard-radius";
+                        }
                     }
                 }
                 if (action == "pursue" && destination is null && state.PathTurn is null)
@@ -259,10 +277,14 @@ internal sealed partial class RuntimeNativeActorCombat
         if (state.Action == "attack")
         {
             var ways = _attackPaths;
-            if (state.Animation is { } begun) { if (_heavyPaths.Contains(begun, StringComparer.OrdinalIgnoreCase)) ways = _heavyPaths; }
+            if (state.Animation is { } begun)
+            {
+                if (_heavyPaths.Contains(begun, StringComparer.OrdinalIgnoreCase)) ways = _heavyPaths;
+            }
             else if (_heavyPaths.Count != 0)
             {
-                var random = new FalloutSoundRandomState(state.AttackRandomState!.Value); if (random.NextUInt32() % 100 < _heavyChance) ways = _heavyPaths;
+                var random = new FalloutSoundRandomState(state.AttackRandomState!.Value);
+                if (random.NextUInt32() % 100 < _heavyChance) ways = _heavyPaths;
                 state = state with { AttackRandomState = random.State };
                 if (ReferenceEquals(ways, _heavyPaths)) Cry("PowerAttack", state.Target, 1);
             }
@@ -280,7 +302,10 @@ internal sealed partial class RuntimeNativeActorCombat
         var turning = state.Action == "pursue" && headingTarget is { } facingTarget &&
             FacePath(facingTarget, delta, state.PathTurn, out pathTurn, out turnLeft);
         if (state.Action != "pursue" || headingTarget is null)
-        { _routeTurning = false; TurnToward(TargetPosition(player), delta); }
+        {
+            _routeTurning = false;
+            TurnToward(TargetPosition(player), delta);
+        }
         var path = turning ? PathTurnClip(turnLeft).Path : state.Action switch
         {
             "pursue" => _movementPath,
@@ -333,7 +358,11 @@ internal sealed partial class RuntimeNativeActorCombat
             }
         }
         if (_blocking >= 0 && _blockClip is { } guarding && state.Action is "pursue" or "idle" && (_blocking += delta) < guarding.Duration) PublishCombatPose(guarding, guarding.Time(_blocking), _blocking);
-        else { _blocking = -1; PublishCombatPose(clip, clip.Time(next), next); }
+        else
+        {
+            _blocking = -1;
+            PublishCombatPose(clip, clip.Time(next), next);
+        }
         state = state with { Seconds = next, StartPending = false };
         var finiteAction = state.Action == "reload" || state.Action == "attack" && _enemyWeapon?.Automatic != true;
         if (finiteAction && next >= clip.Duration)
@@ -384,7 +413,11 @@ internal sealed partial class RuntimeNativeActorCombat
     {
         ++_attacks;
         if (TargetHealth(player) <= 0) return;
-        if (Ranged) { ShootTarget(player); return; }
+        if (Ranged)
+        {
+            ShootTarget(player);
+            return;
+        }
         MakeNoise(_world.Loudness(null));
         var distance = _actor.GlobalPosition.DistanceTo(TargetPosition(player));
         var allowed = CurrentAttackRange + MeleeSurfaceExtent + TargetMeleeExtent(player);
@@ -404,7 +437,8 @@ internal sealed partial class RuntimeNativeActorCombat
         byte? part = null;
         if (distance <= allowed && CanSeeTarget(player) && _opponent is null && player!.CombatHitPartFrom(origin, _actor) is { } selectedPart)
         {
-            part = selectedPart; resolvedDamage = resolvedDamage with { Amount = resolvedDamage.Amount * player.Ward(_actor.GlobalPosition) };
+            part = selectedPart;
+            resolvedDamage = resolvedDamage with { Amount = resolvedDamage.Amount * player.Ward(_actor.GlobalPosition) };
             _world.RecordActorWeaponContact(_records.RuntimeFormKey(0x14), _state.Reference, _enemyWeapon?.Form, resolvedDamage.WeaponScriptInstance);
             _context!.DamagePlayer(resolvedDamage with { By = _state.Reference, With = _enemyWeapon?.Form }, selectedPart);
             if (_enemyWeapon is { } weapon) player!.ReceiveWeaponTouchEffects(_state.Reference, weapon.Form);

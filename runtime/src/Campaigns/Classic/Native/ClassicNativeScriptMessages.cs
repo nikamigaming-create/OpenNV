@@ -21,7 +21,11 @@ internal sealed class ClassicNativeScriptMessages(Func<string, byte[]> read) : I
     {
         // The negative handle space is private C# state, not a retail address.
         // Both fields have an explicit extent; never alias unknown messages.
-        if (list is <= 0 or > 32767 || id is < 0 or >= AbsentId) { _absent.Add($"{list}:{id}"); (list, id) = (Math.Clamp(list, 1, 32767), AbsentId); }
+        if (list is <= 0 or > 32767 || id is < 0 or >= AbsentId)
+        {
+            _absent.Add($"{list}:{id}");
+            (list, id) = (Math.Clamp(list, 1, 32767), AbsentId);
+        }
         _ = Line(list, id);
         return unchecked((int)(0x80000000u | (uint)list << 16 | (uint)id));
     }
@@ -29,7 +33,8 @@ internal sealed class ClassicNativeScriptMessages(Func<string, byte[]> read) : I
     public ClassicIntMessageEffect Resolve(int handle, int? objectHandle, int? color)
     {
         if (handle >= 0) throw new InvalidDataException("Script message handle has no source identity.");
-        var list = (handle >> 16) & 0x7fff; var id = handle & 0xffff;
+        var list = (handle >> 16) & 0x7fff;
+        var id = handle & 0xffff;
         if (list == 0) (list, id) = (1, AbsentId); // A number that is no line at all reads as "Error".
         return new(list, id, handle, objectHandle, color) { Text = Line(list, id).Text };
     }

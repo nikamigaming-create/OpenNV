@@ -15,7 +15,8 @@ public partial class NativePlayerPresentationAudit
         for (var frame = 0; frame < 180; frame++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         using var reload = new InputEventKey { PhysicalKeycode = Key.R, Pressed = true };
         using var reloadRelease = new InputEventKey { PhysicalKeycode = Key.R, Pressed = false };
-        player._UnhandledInput(reload); player._UnhandledInput(reloadRelease);
+        player._UnhandledInput(reload);
+        player._UnhandledInput(reloadRelease);
         for (var frame = 0; frame < 240; frame++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         var before = inventory.Item(weapon.Ammunition[0])!.Count;
         using var fire = new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true };
@@ -48,18 +49,22 @@ public partial class NativePlayerPresentationAudit
         long Shots() => JsonSerializer.SerializeToElement(player.FiringState).GetProperty("shots").GetInt64();
         var carried = inventory.Item(ammunition)!.Count;
         var shots = Shots();
-        player._UnhandledInput(reload); player._UnhandledInput(reloadRelease);
-        player._UnhandledInput(fire); player._UnhandledInput(release);
+        player._UnhandledInput(reload);
+        player._UnhandledInput(reloadRelease);
+        player._UnhandledInput(fire);
+        player._UnhandledInput(release);
         if (Loaded() != 0) throw new InvalidOperationException("Empty-loop fire invented an insert before its source event.");
         for (var frame = 0; Loaded() == 0 && frame < 300; frame++)
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         if (Loaded() != 1 || inventory.Item(ammunition)!.Count != carried || Shots() != shots)
             throw new InvalidOperationException("Incremental opening/first event did not insert exactly one actual round.");
-        player._UnhandledInput(fire); player._UnhandledInput(release);
+        player._UnhandledInput(fire);
+        player._UnhandledInput(release);
         for (var frame = 0; frame < 5; frame++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         if (Loaded() != 2 || inventory.Item(ammunition)!.Count != carried || Shots() != shots)
             throw new InvalidOperationException("Explicit loop stop lost its admitted round or dispatched an unrequested shot.");
-        player._UnhandledInput(reload); player._UnhandledInput(reloadRelease);
+        player._UnhandledInput(reload);
+        player._UnhandledInput(reloadRelease);
         var previous = Loaded();
         for (var frame = 0; Loaded() < weapon.ClipSize && frame < 600; frame++)
         {
@@ -74,7 +79,8 @@ public partial class NativePlayerPresentationAudit
             handling.GetProperty("firstPerson").GetProperty("path").ValueKind != JsonValueKind.String ||
             handling.GetProperty("thirdPerson").GetProperty("path").ValueKind != JsonValueKind.String)
             throw new InvalidOperationException("Final insert did not preserve the actual first/third-person closing tails.");
-        player._UnhandledInput(fire); player._UnhandledInput(release);
+        player._UnhandledInput(fire);
+        player._UnhandledInput(release);
         for (var frame = 0; Shots() == shots && frame < 180; frame++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         if (Shots() != shots + 1 || Loaded() != weapon.ClipSize - 1 || inventory.Item(ammunition)!.Count != carried - 1)
             throw new InvalidOperationException("Completed logical reload tail blocked a newly accepted ordinary attack.");

@@ -63,7 +63,12 @@ internal sealed class PlayExcerpt : IDisposable
         _tap = new AudioEffectCapture { BufferLength = 16 };
         _index = AudioServer.GetBusEffectCount(0);
         try { _encoder = Process.Start(start) ?? throw new InvalidOperationException("No local encoder."); }
-        catch { _sound.Dispose(); _tap.Dispose(); throw; }
+        catch
+        {
+            _sound.Dispose();
+            _tap.Dispose();
+            throw;
+        }
         AudioServer.AddBusEffect(0, _tap);
         _start = Time.GetTicksMsec();
         RenderingServer.FramePostDraw += Observe;
@@ -99,7 +104,11 @@ internal sealed class PlayExcerpt : IDisposable
             if (rgba.Length != _size.X * _size.Y * 4) throw new InvalidDataException("Unexpected viewport pixel payload.");
             _peakHold = Math.Max(_peakHold, due - _written - 1);
             var stream = _encoder.StandardInput.BaseStream;
-            while (_written < due - 1) { stream.Write(_last ?? rgba); _written++; }
+            while (_written < due - 1)
+            {
+                stream.Write(_last ?? rgba);
+                _written++;
+            }
             stream.Write(rgba);
             _written++;
             _last = rgba;

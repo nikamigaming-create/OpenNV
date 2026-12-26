@@ -25,6 +25,10 @@ internal static class ClassicIntEvents
         return campaign == "fallout-2" && action == 3 ? "description_p_proc" : Names[action];
     }
 
+    /// <summary>Whether the engine runs a procedure of this name by itself.</summary>
+    internal static bool IsEvent(string campaign, string procedure) =>
+        Enumerable.Range(1, campaign == "fallout-1" ? 23 : 27).Any(action => ClassicIntExportNames.Equal(Name(campaign, action), procedure));
+
     private static int Index(ClassicIntProgram program, string campaign, int action)
     {
         var name = Name(campaign, action);
@@ -80,7 +84,8 @@ internal static class ClassicIntEvents
             // FO1 schedules the fresh source program with the triggering action.
             // FO2 runs startup at action zero, then explicitly calls the event.
             if (campaign == "fallout-1") return initialized;
-            state = initialized.State; world = initialized.WorldObjects;
+            state = initialized.State;
+            world = initialized.WorldObjects;
             context = context with { ExternalVariables = initialized.ExternalVariables, ExternalOwners = initialized.ExternalOwners };
             instructionBudget -= initialized.ExecutedInstructions;
         }

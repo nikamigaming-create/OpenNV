@@ -27,8 +27,11 @@ internal sealed partial class RuntimeNativePlacedLight : OmniLight3D
             _flicker = new(source.AnimationFlags & FalloutLightFlicker.Flags, movement,
                 static () => FalloutSharedUnsignedRandom.Process.NextBounded(uint.MaxValue));
         else _pulse = new(source.AnimationFlags, source.Intensity);
-        _placement = Transform; _units = units; _sourceIntensity = source.Intensity;
-        _energyScale = energyScale; _minimumEnergy = minimumEnergy;
+        _placement = Transform;
+        _units = units;
+        _sourceIntensity = source.Intensity;
+        _energyScale = energyScale;
+        _minimumEnergy = minimumEnergy;
         SetMeta("opennv_ligh_animation_flags", source.AnimationFlags);
         SetMeta("opennv_ligh_animation_owner", _flicker is not null ? "point-light-lifetime;shared-process-unsigned-rng" : "point-light-lifetime;source-frame-step;pulse-no-rng");
     }

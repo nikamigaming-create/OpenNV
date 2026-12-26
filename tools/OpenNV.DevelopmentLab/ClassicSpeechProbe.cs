@@ -67,7 +67,11 @@ internal static class ClassicSpeechProbe
         foreach (var list in lists)
         {
             var known = messages.Topics(list);
-            if (opened.Contains(list) && known.Topics.Count > 0) { speakers++; topics += known.Topics.Count; }
+            if (opened.Contains(list) && known.Topics.Count > 0)
+            {
+                speakers++;
+                topics += known.Topics.Count;
+            }
             int[] answers = opened.Contains(list) ? [.. known.Topics.Select(topic => topic.Answer), .. known.AboutSelf, .. known.Unknown] : [];
             foreach (var id in messages.Recorded(list).Where(id => id is >= FirstTopicLine and <= LastTopicLine))
             {

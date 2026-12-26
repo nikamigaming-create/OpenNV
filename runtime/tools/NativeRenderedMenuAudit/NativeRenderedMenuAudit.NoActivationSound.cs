@@ -38,12 +38,18 @@ public partial class NativeRenderedMenuAudit
             var executor = new FalloutReferenceScripts(records, world, new(records), new((_, _) => false,
                 _ => throw new InvalidDataException("Feedback fixture invented a presentation effect.")));
             using var defaultBinding = world.NoActivationSound.BindDefault(() => defaultEditorId);
-            presenter = new(world.Sounds, source, world.Menus); AddChild(presenter);
-            capture = new AudioEffectCapture { BufferLength = 2 }; AudioServer.AddBusEffect(0, capture);
+            presenter = new(world.Sounds, source, world.Menus);
+            AddChild(presenter);
+            capture = new AudioEffectCapture { BufferLength = 2 };
+            AudioServer.AddBusEffect(0, capture);
             var configuration = RuntimeConfiguration.Load();
             OpenNV.Runtime.InputSystem.DesktopInputMap.Configure(configuration.Player.DesktopInput);
-            player = new(); player.Configure(configuration, Transform3D.Identity); AddChild(player);
-            player.SetProcess(false); player.SetPhysicsProcess(false); player.SetProcessUnhandledInput(false);
+            player = new();
+            player.Configure(configuration, Transform3D.Identity);
+            AddChild(player);
+            player.SetProcess(false);
+            player.SetPhysicsProcess(false);
+            player.SetProcessUnhandledInput(false);
             player.ApplySourceControls(new(false, false, false, false, false, false, false));
             player.NoActivationFeedback = () => world.NoActivationSound.RejectActivation(records.RuntimeFormKey(0x14));
             void Activate()
@@ -57,24 +63,35 @@ public partial class NativeRenderedMenuAudit
             var session = new FalloutScriptSession(world.NoActivationSound);
             var saved = JsonSerializer.Deserialize<FalloutScriptSessionSnapshot>(JsonSerializer.Serialize(session.Capture()))!;
             using var coldWorld = new FalloutReferenceWorld(records);
-            var cold = new FalloutScriptSession(coldWorld.NoActivationSound); cold.Restore(saved);
+            var cold = new FalloutScriptSession(coldWorld.NoActivationSound);
+            cold.Restore(saved);
             if (cold.Capture().NoActivationSound != selected || coldWorld.Sounds.LastRequest is not null)
                 throw new InvalidDataException("Owned cold feedback selection was lost or replayed its voice.");
-            player.SetModalInput(true); Activate(); player.XrActivate(); player.SetModalInput(false);
+            player.SetModalInput(true);
+            Activate();
+            player.XrActivate();
+            player.SetModalInput(false);
             if (world.Sounds.LastRequest is not null) throw new InvalidDataException("Modal input emitted activation feedback.");
-            Activate(); var overrideRequest = world.Sounds.LastRequest!; var overrideMedia = world.Sounds.LastMedia!;
-            Activate(); player.XrActivate();
+            Activate();
+            var overrideRequest = world.Sounds.LastRequest!;
+            var overrideMedia = world.Sounds.LastMedia!;
+            Activate();
+            player.XrActivate();
             if (world.Sounds.LastRequest!.Id != overrideRequest.Id) throw new InvalidDataException("Repeated flat/XR input restarted active feedback.");
             var overrideMix = await CompleteMix();
-            world.NoActivationSound.Clear(); Activate();
-            var defaultRequest = world.Sounds.LastRequest!; var defaultMedia = world.Sounds.LastMedia!;
+            world.NoActivationSound.Clear();
+            Activate();
+            var defaultRequest = world.Sounds.LastRequest!;
+            var defaultMedia = world.Sounds.LastMedia!;
             if (defaultRequest.Source.EditorId != defaultEditorId) throw new InvalidDataException("Owned reset did not select the executable's default SOUN.");
             var defaultMix = await CompleteMix();
-            player.ApplySourceControls(FalloutPlayerControlState.AllEnabled); Activate();
+            player.ApplySourceControls(FalloutPlayerControlState.AllEnabled);
+            Activate();
             if (world.Sounds.LastRequest!.Source.EditorId != defaultEditorId)
                 throw new InvalidDataException("Empty-target ordinary activation lost its default feedback.");
             await CompleteMix();
-            presenter.Free(); presenter = null;
+            presenter.Free();
+            presenter = null;
             if (world.Sounds.ActiveVoices != 0 || !SHA256.HashData(quest.ReadData()).AsSpan().SequenceEqual(questHash) ||
                 !SHA256.HashData(File.ReadAllBytes(executable)).AsSpan().SequenceEqual(executableHash))
                 throw new InvalidDataException("Feedback retirement leaked audio or changed source inputs.");
@@ -103,8 +120,10 @@ public partial class NativeRenderedMenuAudit
 
             async Task<object> CompleteMix()
             {
-                long samples = 0; var peak = 0f;
-                var media = world.Sounds.LastMedia!; var request = world.Sounds.LastRequest!;
+                long samples = 0;
+                var peak = 0f;
+                var media = world.Sounds.LastMedia!;
+                var request = world.Sounds.LastRequest!;
                 var deadline = Time.GetTicksMsec() + checked((ulong)((media.Duration / request.Selection.PitchScale + 3) * 1000));
                 void Drain()
                 {
@@ -116,7 +135,10 @@ public partial class NativeRenderedMenuAudit
                     foreach (var frame in frames) peak = Math.Max(peak, Math.Max(Math.Abs(frame.X), Math.Abs(frame.Y)));
                 }
                 while (world.Sounds.ActiveVoices != 0 && Time.GetTicksMsec() < deadline)
-                { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); Drain(); }
+                {
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    Drain();
+                }
                 Drain();
                 if (world.Sounds.ActiveVoices != 0 || peak <= .000001f || capture.GetDiscardedFrames() != 0 || world.Sounds.LastError is not null)
                     throw new InvalidDataException("Feedback did not complete with nonzero native mixer samples and no sample loss.");
@@ -125,7 +147,8 @@ public partial class NativeRenderedMenuAudit
         }
         finally
         {
-            player?.Free(); presenter?.Free();
+            player?.Free();
+            presenter?.Free();
             if (capture is not null)
             {
                 for (var index = AudioServer.GetBusEffectCount(0) - 1; index >= 0; --index)

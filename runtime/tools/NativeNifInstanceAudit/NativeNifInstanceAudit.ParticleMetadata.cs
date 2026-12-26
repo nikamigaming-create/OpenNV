@@ -45,10 +45,17 @@ public partial class NativeNifInstanceAudit
         var extra = blocks.Count;
         blocks[0] = ("NiParticleSystem", Bytes(writer =>
         {
-            writer.Write(body.AsSpan(0, 4)); writer.Write(1); writer.Write(extra); writer.Write(body.AsSpan(8));
+            writer.Write(body.AsSpan(0, 4));
+            writer.Write(1);
+            writer.Write(extra);
+            writer.Write(body.AsSpan(8));
         }));
         blocks.Add(invalid ? ("NiNode", blocks[10].Bytes.ToArray()) :
-            ("NiStringExtraData", Bytes(writer => { writer.Write(names.Length - 2); writer.Write(names.Length - 1); })));
+            ("NiStringExtraData", Bytes(writer =>
+            {
+                writer.Write(names.Length - 2);
+                writer.Write(names.Length - 1);
+            })));
         var result = WriteParticleShapeColorNif(blocks, names);
         BinaryPrimitives.WriteInt32LittleEndian(result.AsSpan(result.Length - 4), source.Roots.Single());
         return result;

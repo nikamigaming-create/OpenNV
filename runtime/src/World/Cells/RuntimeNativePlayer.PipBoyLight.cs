@@ -57,7 +57,8 @@ internal partial class RuntimeNativePlayer
         if (input.IsActionPressed(action, allowEcho: false))
         {
             if (!CanUsePipBoyButton) return false;
-            _pipBoyLight.Press(); return true;
+            _pipBoyLight.Press();
+            return true;
         }
         if (input.IsActionReleased(action) && _pipBoyLight.Pressed)
         {
@@ -71,7 +72,11 @@ internal partial class RuntimeNativePlayer
     private void AdvancePipBoyButton(double delta)
     {
         if (_pipBoyLightSource is null) return;
-        if (!CanUsePipBoyButton || GetTree().Paused) { _pipBoyLight.Cancel(); return; }
+        if (!CanUsePipBoyButton || GetTree().Paused)
+        {
+            _pipBoyLight.Cancel();
+            return;
+        }
         _pipBoyLight.Advance(delta, _presentationRecords!.NumericSettings.Float("fPlayerPipBoyLightTimer"));
     }
 

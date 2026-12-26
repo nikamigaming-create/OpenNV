@@ -200,7 +200,8 @@ public partial class RuntimeCoordinator
                     using var hit = player.GetWorld3D().DirectSpaceState.IntersectRay(query);
                     if (!hit.TryGetValue("collider", out var value) || value.AsGodotObject() is not Node contact ||
                         _nativeReferenceEvents?.AimedReference(contact)?.FormKey != key) continue;
-                    aim = point; break;
+                    aim = point;
+                    break;
                 }
             }
             else if (node is RuntimeNativeNpc actor)

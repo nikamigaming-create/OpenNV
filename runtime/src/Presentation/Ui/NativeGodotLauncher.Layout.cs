@@ -99,7 +99,8 @@ internal sealed partial class NativeGodotLauncher
     public override void _ExitTree()
     {
         RetireDevice();
-        _launcherLayout?.Dispose(); _launcherLayout = null;
+        _launcherLayout?.Dispose();
+        _launcherLayout = null;
         _headingFont.Dispose();
         _interfaceFont.Dispose();
     }
@@ -161,7 +162,11 @@ internal sealed partial class NativeGodotLauncher
             button.Name = "LibraryFilter_" + filter;
             button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             button.AddThemeFontSizeOverride("font_size", 12);
-            button.Pressed += () => { _libraryFilter = filter; FilterLibrary(); };
+            button.Pressed += () =>
+            {
+                _libraryFilter = filter;
+                FilterLibrary();
+            };
             _filterButtons[filter] = button;
             filters.AddChild(button);
         }

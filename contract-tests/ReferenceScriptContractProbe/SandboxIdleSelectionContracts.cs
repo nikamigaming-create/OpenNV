@@ -6,10 +6,18 @@ internal static class SandboxIdleSelectionContracts
     internal static void Run()
     {
         FalloutFormKey Key(uint id) => new("SandboxSelection.esm", id);
-        var first = Key(1); var second = Key(2); var third = Key(3); var fourth = Key(4);
+        var first = Key(1);
+        var second = Key(2);
+        var third = Key(3);
+        var fourth = Key(4);
         var owner = new FalloutSandboxIdleSelection();
-        var randomCalls = 0; var playbackCalls = 0;
-        uint Random() { ++randomCalls; return 7; }
+        var randomCalls = 0;
+        var playbackCalls = 0;
+        uint Random()
+        {
+            ++randomCalls;
+            return 7;
+        }
         void Played(FalloutFormKey idle)
         {
             ++playbackCalls;
@@ -27,7 +35,8 @@ internal static class SandboxIdleSelectionContracts
             "A rebuilt filtered list followed old IDLE identity instead of numeric cursor.");
         Require(owner.TrySelect(1, [first, fourth], Random, Played) && owner.Cursor == 0 && owner.SelectedIdle == first,
             "A shorter fresh list failed to wrap the retained numeric cursor.");
-        var retained = owner.Capture(); var playsBeforeEmpty = playbackCalls;
+        var retained = owner.Capture();
+        var playsBeforeEmpty = playbackCalls;
         Require(!owner.TrySelect(0, [], Random, Played) && owner.Capture() == retained && randomCalls == 0 &&
             playbackCalls == playsBeforeEmpty, "Temporary empty eligibility cleared the process selection or advanced playback/RNG.");
         Require(owner.TrySelect(5, [first, second], Random, Played) && owner.Cursor == 1 && owner.SelectedIdle == second &&
@@ -38,7 +47,8 @@ internal static class SandboxIdleSelectionContracts
         Require(owner.TrySelect(0, [first, second, third], Random, Played) && owner.Cursor == 1 && owner.SelectedIdle == second && randomCalls == 2,
             "Random Sandbox selection did not use the raw uint draw modulo fresh eligible count.");
         var snapshot = JsonSerializer.Deserialize<FalloutSandboxIdleSelectionSnapshot>(JsonSerializer.Serialize(owner.Capture()))!;
-        var cold = new FalloutSandboxIdleSelection(); cold.Restore(snapshot);
+        var cold = new FalloutSandboxIdleSelection();
+        cold.Restore(snapshot);
         Require(cold.Capture() == owner.Capture(), "Cold process selection changed the cursor or selected IDLE.");
         Require(cold.TrySelect(1, [fourth, third, first], () => throw new InvalidDataException("Unexpected sequential draw."), _ => { }) &&
             cold.Cursor == 2 && cold.SelectedIdle == first, "Cold selection restarted or rebound the cursor to a marker/list identity.");
@@ -65,7 +75,8 @@ internal static class SandboxIdleSelectionContracts
             new(-2, null), new(-1, first), new(0, null),
             new(0, new FalloutFormKey("", 1)), new(0, Key(0)), new(0, Key(0x1000000))
         }) Reject(() => new FalloutSandboxIdleSelection().Restore(invalid));
-        var empty = new FalloutSandboxIdleSelection(); empty.Restore(new(-1, null));
+        var empty = new FalloutSandboxIdleSelection();
+        empty.Restore(new(-1, null));
         Require(empty.Capture() == new FalloutSandboxIdleSelectionSnapshot(-1, null), "Initial snapshot failed its exact empty relation.");
         Console.WriteLine("OPENNV_SANDBOX_IDLE_SELECTION_CONTRACT_PASS processCursor=true freshListWrap=true singletonRandomDraw=true " +
             "emptyRetains=true noPatrolWaitOrDoOnce=true commitBeforePlayback=true refusalRetains=true coldExact=true gameplay=unverified");

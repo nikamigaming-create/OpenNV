@@ -94,7 +94,8 @@ internal static class MenuGeometryProjectionContracts
         var transform = Matrix3x2.CreateScale(509.5f / pixels.X, 286.59375f / pixels.Y) *
             Matrix3x2.CreateRotation(.19f) * Matrix3x2.CreateTranslation(31, 27);
         var mapping = new FalloutMenuViewportTransform(pixels, transform);
-        var original = new Vector2(127.5f, 179.25f); var displayed = mapping.ToOwner(original);
+        var original = new Vector2(127.5f, 179.25f);
+        var displayed = mapping.ToOwner(original);
         Check(mapping.TryPixels(displayed, out var actual) && Vector2.Distance(actual, original) < 1e-4,
             "Fractional extent, displayed offset or canvas rotation used a window-size shortcut.");
         Check(!mapping.TryPixels(mapping.ToOwner(new(-12, 200)), out _) &&
@@ -147,9 +148,11 @@ internal static class MenuGeometryProjectionContracts
     private static void InvalidSources()
     {
         Reject(() => new FalloutMenuGeometryProjection(Planes[..5]));
-        var missing = Planes.ToArray(); missing[0] = new(Vector3.Zero, 1);
+        var missing = Planes.ToArray();
+        missing[0] = new(Vector3.Zero, 1);
         Reject(() => new FalloutMenuGeometryProjection(missing));
-        var bad = Planes.ToArray(); bad[0] = new(new(float.NaN, 0, 1), 1);
+        var bad = Planes.ToArray();
+        bad[0] = new(new(float.NaN, 0, 1), 1);
         Reject(() => new FalloutMenuGeometryProjection(bad));
         Reject(() => new FalloutMenuViewportTransform(Vector2.Zero, Matrix3x2.Identity));
         Reject(() => new FalloutMenuViewportTransform(new(10, 10), new Matrix3x2()));
@@ -163,7 +166,10 @@ internal static class MenuGeometryProjectionContracts
         Reject(() => FalloutMenuGeometryProjection.RayTriangle(Vector3.Zero, Vector3.Zero, triangle, out _));
     }
 
-    private static void Check(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+    private static void Check(bool value, string message)
+    {
+        if (!value) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }

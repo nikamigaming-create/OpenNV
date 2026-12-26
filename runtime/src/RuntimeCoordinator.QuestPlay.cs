@@ -16,13 +16,19 @@ public partial class RuntimeCoordinator
     internal Diagnostics.Parity.RuntimeLiveHarness? LiveHarness { get; private set; }
     internal FalloutFormKey PlayKey(uint form) => _nativePluginStack!.RuntimeFormKey(form);
     internal FalloutQuestState PlayQuests => _nativeQuestState!;
-    internal bool PlayExists(uint form) { try { return _nativePluginStack!.TryGetEffective(PlayKey(form), out _); } catch (Exception) { return false; } }
+    internal bool PlayExists(uint form)
+    {
+        try { return _nativePluginStack!.TryGetEffective(PlayKey(form), out _); } catch (Exception) { return false; }
+    }
 
     /// <summary>Why somebody or something cannot be met now, or nothing.</summary>
     internal string? PlayAbsent(FalloutFormKey reference)
     {
         var world = _nativeReferences!;
-        try { return !world.IsEnabled(reference) ? "switched off" : world.Get(reference) is { Deleted: true } or { DeletePending: true } ? "gone" : null; }
+        try
+        {
+            return !world.IsEnabled(reference) ? "switched off" : world.Get(reference) is { Deleted: true } or { DeletePending: true } ? "gone" : null;
+        }
         catch (Exception error) { return error.Message; }
     }
     internal bool PlayDead(FalloutFormKey reference) => _nativeReferences!.IsDead(reference);
@@ -33,7 +39,8 @@ public partial class RuntimeCoordinator
     {
         if (PlayNode(reference) is { } node) return node.GlobalPosition.DistanceTo(_nativePlayer!.GlobalPosition);
         // A marker is nowhere to be seen, but it has its spot.
-        if (PlayKind(reference) != "STAT" || !PlaySamePlace(reference)) return float.MaxValue; var spot = _nativeReferences!.Placement(reference).Position;
+        if (PlayKind(reference) != "STAT" || !PlaySamePlace(reference)) return float.MaxValue;
+        var spot = _nativeReferences!.Placement(reference).Position;
         return (new Vector3(spot[0], spot[2], -spot[1]) * PlayMetres).DistanceTo(_nativePlayer!.GlobalPosition);
     }
     internal void PlayGo(FalloutFormKey reference) => _nativeReferences!.PlayerMoves.Enqueue(new FalloutPlayerMove(_nativePluginStack!.RuntimeFormKey(0x14), reference, 0, 0, 0));
@@ -43,8 +50,14 @@ public partial class RuntimeCoordinator
     {
         if (PlayNode(reference) is not { } node) return;
         // Whoever already stands there only turns.
-        if (metres is > 0 and < 2 && PlayAway(reference) is > .5f and < 2.6f) { _nativePlayer!.LookToward(node.GlobalPosition + Vector3.Up * 1.2f); return; }
-        var side = node.GlobalBasis.Orthonormalized() * Vector3.Forward; side.Y = 0; if (side.LengthSquared() < .01f) side = Vector3.Forward;
+        if (metres is > 0 and < 2 && PlayAway(reference) is > .5f and < 2.6f)
+        {
+            _nativePlayer!.LookToward(node.GlobalPosition + Vector3.Up * 1.2f);
+            return;
+        }
+        var side = node.GlobalBasis.Orthonormalized() * Vector3.Forward;
+        side.Y = 0;
+        if (side.LengthSquared() < .01f) side = Vector3.Forward;
         _nativePlayer!.GlobalPosition = node.GlobalPosition + side.Normalized() * metres + Vector3.Up * (_configuration.Player.SpawnCenterHeightMeters + .05f);
         _nativePlayer.LookToward(node.GlobalPosition + Vector3.Up * 1.2f);
     }
@@ -52,14 +65,24 @@ public partial class RuntimeCoordinator
     /// <summary>The ground around the player's feet as rays find it: how much higher or lower, how steep, and whose it is. For whoever wants to know why nobody gets on.</summary>
     internal string PlayGround(int reach, float step)
     {
-        var from = _nativePlayer!.GlobalPosition; var space = _nativePlayer.GetWorld3D().DirectSpaceState; var rows = new List<string>(); var owners = new Dictionary<string, char>();
+        var from = _nativePlayer!.GlobalPosition;
+        var space = _nativePlayer.GetWorld3D().DirectSpaceState;
+        var rows = new List<string>();
+        var owners = new Dictionary<string, char>();
         for (var z = -reach; z <= reach; z++)
         {
             var row = "";
             for (var x = -reach; x <= reach; x++)
             {
-                var over = from + new Vector3(x * step, 1.2f, z * step); using var ray = NativeRays.Between(over, over + Vector3.Down * 4, _nativePlayer.CollisionMask); ray.Exclude = [_nativePlayer.GetRid()];
-                var met = space.IntersectRay(ray); if (met.Count == 0) { row += "        -"; continue; }
+                var over = from + new Vector3(x * step, 1.2f, z * step);
+                using var ray = NativeRays.Between(over, over + Vector3.Down * 4, _nativePlayer.CollisionMask);
+                ray.Exclude = [_nativePlayer.GetRid()];
+                var met = space.IntersectRay(ray);
+                if (met.Count == 0)
+                {
+                    row += "        -";
+                    continue;
+                }
                 var owner = _nativeReferenceEvents?.CollisionReference(met["collider"].AsGodotObject().GetInstanceId())?.ToString() ?? "land";
                 if (!owners.TryGetValue(owner, out var letter)) owners.Add(owner, letter = (char)('a' + owners.Count % 26));
                 row += $" {met["position"].AsVector3().Y - from.Y,5:f2}{Mathf.RadToDeg(met["normal"].AsVector3().AngleTo(Vector3.Up)),2:f0}{letter}";
@@ -76,16 +99,25 @@ public partial class RuntimeCoordinator
     {
         get
         {
-            if (_botRouteRequest is not { WorldPath.Length: > 0 } now) return "no way"; var space = _nativePlayer!.GetWorld3D().DirectSpaceState; var at = _nativePlayer.GlobalPosition; var said = new System.Text.StringBuilder(); var length = 0f;
+            if (_botRouteRequest is not { WorldPath.Length: > 0 } now) return "no way";
+            var space = _nativePlayer!.GetWorld3D().DirectSpaceState;
+            var at = _nativePlayer.GlobalPosition;
+            var said = new System.Text.StringBuilder();
+            var length = 0f;
             foreach (var corner in now.WorldPath)
             {
-                var from = at; var parts = Math.Max(1, (int)MathF.Ceiling(from.DistanceTo(corner) / .25f));
+                var from = at;
+                var parts = Math.Max(1, (int)MathF.Ceiling(from.DistanceTo(corner) / .25f));
                 for (var part = 1; part <= parts; part++)
                 {
-                    at = from.Lerp(corner, (float)part / parts); using var ray = NativeRays.Between(at + Vector3.Up * 1.2f, at + Vector3.Down * 1.5f, _nativePlayer.CollisionMask); ray.Exclude = [_nativePlayer.GetRid()]; var met = space.IntersectRay(ray);
+                    at = from.Lerp(corner, (float)part / parts);
+                    using var ray = NativeRays.Between(at + Vector3.Up * 1.2f, at + Vector3.Down * 1.5f, _nativePlayer.CollisionMask);
+                    ray.Exclude = [_nativePlayer.GetRid()];
+                    var met = space.IntersectRay(ray);
                     said.Append(met.Count == 0 ? $"\n {at:f2} nothing" : $"\n {at:f2} ground {met["position"].AsVector3().Y:f2} {Mathf.RadToDeg(met["normal"].AsVector3().AngleTo(Vector3.Up)):f0} deg {_nativeReferenceEvents?.CollisionReference(met["collider"].AsGodotObject().GetInstanceId())?.ToString() ?? "land"}");
                 }
-                said.Append(" CORNER"); if ((length += from.DistanceTo(corner)) > 10) break;
+                said.Append(" CORNER");
+                if ((length += from.DistanceTo(corner)) > 10) break;
             }
             return said.ToString();
         }
@@ -98,21 +130,31 @@ public partial class RuntimeCoordinator
     {
         Vector3 goal;
         if (PlayNode(reference) is { } node) goal = node.GlobalPosition;
-        else { var spot = _nativeReferences!.Placement(reference).Position; goal = new Vector3(spot[0], spot[2], -spot[1]) * PlayMetres; }
+        else
+        {
+            var spot = _nativeReferences!.Placement(reference).Position;
+            goal = new Vector3(spot[0], spot[2], -spot[1]) * PlayMetres;
+        }
         try
         {
             var from = _nativePlayer!.GlobalPosition + Vector3.Down * _configuration.Player.SpawnCenterHeightMeters;
             Vector3[] way = [.. FindNativeNavigationRoute(new(from.X, from.Y, from.Z), new(goal.X, goal.Y, goal.Z), false).Select(corner => new Vector3(corner.X, corner.Y, corner.Z))];
             return way.Length != 0 && new Vector2(way[^1].X - goal.X, way[^1].Z - goal.Z).Length() is > .4f and < 6 ? [.. way, goal] : way;
         }
-        catch (Exception error) when (error is InvalidOperationException or InvalidDataException or NotSupportedException or KeyNotFoundException) { return []; }
+        catch (Exception error) when (error is InvalidOperationException or InvalidDataException or NotSupportedException or KeyNotFoundException)
+        {
+            return [];
+        }
     }
     internal bool PlayMayMove => _nativePlayer!.SourceControls.Movement;
     internal bool PlayRuns => _nativePlayer!.Running;
     internal string PlayAheadAction => _configuration.Player.DesktopInput.MoveForward.Action;
     internal string[] PlaySideActions => [_configuration.Player.DesktopInput.MoveLeft.Action, _configuration.Player.DesktopInput.MoveRight.Action];
     internal string PlayJumpAction => _configuration.Player.DesktopInput.Jump.Action;
-    internal void PlayDuck(bool low) { if (_nativePlayer!.Activity.Sneaking != low) Input.ParseInputEvent(NativeHold.Keep(new InputEventAction { Action = InputSystem.RuntimeNativeInputControls.Action(8), Pressed = true })); }
+    internal void PlayDuck(bool low)
+    {
+        if (_nativePlayer!.Activity.Sneaking != low) Input.ParseInputEvent(NativeHold.Keep(new InputEventAction { Action = InputSystem.RuntimeNativeInputControls.Action(8), Pressed = true }));
+    }
     internal void PlayLook(Vector3 point) => _nativePlayer!.LookToward(point);
     internal Vector3 PlayStands => _nativePlayer!.GlobalPosition;
     internal string PlayWhere => $"{_nativePlayer!.GlobalPosition:f1} health={_nativeOpeningStageDriver?.Vitals.HitPoints}";
@@ -127,11 +169,17 @@ public partial class RuntimeCoordinator
     /// <summary>The ten-metre corner of the place where the player stands, so that a way learned from here is known again.</summary>
     internal string PlayCorner => $"{Mathf.FloorToInt(_nativePlayer!.GlobalPosition.X / 10)},{Mathf.FloorToInt(_nativePlayer.GlobalPosition.Z / 10)}";
     internal bool PlaySamePlace(FalloutFormKey reference)
-    { var world = _nativeReferences!; return world.TravelRegion(world.Placement(reference).Cell) == world.TravelRegion(_nativeActiveCell!.Cell.FormKey); }
+    {
+        var world = _nativeReferences!;
+        return world.TravelRegion(world.Placement(reference).Cell) == world.TravelRegion(_nativeActiveCell!.Cell.FormKey);
+    }
     /// <summary>The doors from here to somebody or something: none in the same place, nothing where no way is known.</summary>
     internal IReadOnlyList<FalloutFormKey>? PlayDoors(FalloutFormKey reference)
     {
-        var world = _nativeReferences!; var here = _nativeActiveCell!.Cell.FormKey; var there = world.Placement(reference).Cell; var known = new Dictionary<FalloutFormKey, bool>();
+        var world = _nativeReferences!;
+        var here = _nativeActiveCell!.Cell.FormKey;
+        var there = world.Placement(reference).Cell;
+        var known = new Dictionary<FalloutFormKey, bool>();
         // A door on a roof or behind a fence is no way out of here for whoever stands below, as long as another one is.
         bool Near(FalloutFormKey door)
         {
@@ -152,13 +200,17 @@ public partial class RuntimeCoordinator
             var end = FindNativeNavigationRoute(new(from.X, from.Y - _configuration.Player.SpawnCenterHeightMeters, from.Z), new(to.X, to.Y, to.Z), false)[^1];
             return new Vector2(end.X - to.X, end.Z - to.Z).Length() < 4 && Math.Abs(end.Y - to.Y) < 3;
         }
-        catch (Exception error) when (error is InvalidOperationException or InvalidDataException or NotSupportedException or KeyNotFoundException) { return false; }
+        catch (Exception error) when (error is InvalidOperationException or InvalidDataException or NotSupportedException or KeyNotFoundException)
+        {
+            return false;
+        }
     }
 
     /// <summary>For somebody or something of this place that no walk leads to, a roof or a yard: the door inside a building that opens onto the same ground.</summary>
     internal FalloutFormKey? PlayRoundabout(FalloutFormKey reference)
     {
-        if (PlayNode(reference) is not { } node || _nativeReferencePresentation is not { } shown) return null; var goal = node.GlobalPosition;
+        if (PlayNode(reference) is not { } node || _nativeReferencePresentation is not { } shown) return null;
+        var goal = node.GlobalPosition;
         foreach (var (door, body) in shown.Nodes.Where(row => row.Value is { } one && IsInstanceValid(one) && one.IsInsideTree() && one.GlobalPosition.DistanceTo(goal) < 160 && PlayKind(row.Key) == "DOOR")
             .OrderBy(row => row.Value!.GlobalPosition.DistanceTo(goal)).ToArray())
         {
@@ -174,7 +226,8 @@ public partial class RuntimeCoordinator
     /// <summary>A shut door of this place that stands in the way ahead, within reach.</summary>
     internal FalloutFormKey? PlayShutDoor(IReadOnlySet<FalloutFormKey> tried, IEnumerable<Vector3>? ahead = null)
     {
-        var at = _nativePlayer!.GlobalPosition; Vector3[] way = [at, .. (ahead ?? PlayWay).TakeWhile(corner => corner.DistanceTo(at) < 12)];
+        var at = _nativePlayer!.GlobalPosition;
+        Vector3[] way = [at, .. (ahead ?? PlayWay).TakeWhile(corner => corner.DistanceTo(at) < 12)];
         float Off(Vector3 door)
         {
             var least = way.Length == 1 ? new Vector2(door.X - at.X, door.Z - at.Z).Length() : float.PositiveInfinity;
@@ -196,7 +249,11 @@ public partial class RuntimeCoordinator
     internal bool PlayKill(FalloutFormKey reference) => _nativeReferences!.KillActor(reference, NativePlayerReference, 1, _nativeGlobals);
     internal string PlaySay(FalloutFormKey who, string line)
     {
-        try { _nativeReferenceEvents!.Say(who, line); return "ok"; }
+        try
+        {
+            _nativeReferenceEvents!.Say(who, line);
+            return "ok";
+        }
         catch (Exception error) { return error.Message; }
     }
     internal bool PlayModal => GetTree().Paused || _nativePlayer is { ModalInput: true };
@@ -215,10 +272,15 @@ public partial class RuntimeCoordinator
     internal bool PlaySees(FalloutFormKey reference)
     {
         if (PlayMiddle(reference) is not { } middle || GetViewport().GetCamera3D() is not { } eye) return false;
-        var ray = NativeRays.Between(eye.GlobalPosition, middle); ray.Exclude = [_nativePlayer!.GetRid()];
-        var met = _nativePlayer.GetWorld3D().DirectSpaceState.IntersectRay(NativeHold.Keep(ray)); return met.Count == 0 || met["position"].AsVector3().DistanceTo(middle) < .35f;
+        var ray = NativeRays.Between(eye.GlobalPosition, middle);
+        ray.Exclude = [_nativePlayer!.GetRid()];
+        var met = _nativePlayer.GetWorld3D().DirectSpaceState.IntersectRay(NativeHold.Keep(ray));
+        return met.Count == 0 || met["position"].AsVector3().DistanceTo(middle) < .35f;
     }
-    internal void PlayAim(FalloutFormKey reference) { if (PlayMiddle(reference) is { } middle) _nativePlayer!.LookToward(middle); }
+    internal void PlayAim(FalloutFormKey reference)
+    {
+        if (PlayMiddle(reference) is { } middle) _nativePlayer!.LookToward(middle);
+    }
     private Vector3? PlayMiddle(FalloutFormKey reference)
         => PlayNode(reference) is not { } node ? null : node.FindChildren("*", "VisualInstance3D", true, false).OfType<VisualInstance3D>().Where(part => part.IsVisibleInTree()).Select(part => (Vector3?)(part.GlobalTransform * part.GetAabb()).GetCenter()).FirstOrDefault() ?? node.GlobalPosition;
     internal FalloutFormKey PlayBase(FalloutFormKey reference) => _nativeReferences!.Get(reference).Base;
@@ -232,5 +294,8 @@ public partial class RuntimeCoordinator
     internal RuntimeNativeConversation? PlayTalk => _nativeOpeningStageDriver?.PlayTalk;
     internal string? PlayFault => _nativeOpeningStageDriver?.BlockingExecutionFault ?? _nativeQuestScripts?.StartupError;
     internal bool PlayReading => _nativeTerminalMenu is { } menu && IsInstanceValid(menu) && menu.IsInsideTree();
-    internal string PlayHello(FalloutFormKey who) { try { return _nativeOpeningStageDriver!.Hello(who); } catch (Exception error) { return error.Message; } }
+    internal string PlayHello(FalloutFormKey who)
+    {
+        try { return _nativeOpeningStageDriver!.Hello(who); } catch (Exception error) { return error.Message; }
+    }
 }

@@ -27,7 +27,11 @@ internal sealed partial class RuntimeNativePlayerActor
             owner = world;
         }
         // A few guns have no shape of their own to knock against things with. The hand that holds one still has.
-        if (source.Length == 0) { GD.PushWarning($"OPENNV_XR_WEAPON_CONTACT_UNBOUND {Weapon.Form} has no authored contact shapes."); return; }
+        if (source.Length == 0)
+        {
+            GD.PushWarning($"OPENNV_XR_WEAPON_CONTACT_UNBOUND {Weapon.Form} has no authored contact shapes.");
+            return;
+        }
         var sourceModel = owner.Skeleton.Node.GetBoneGlobalPose(owner.Skeleton.BoneIndex("Weapon")) * owner._weaponRoot!.Transform;
         var handFromModel = Skeleton.Node.GetBoneGlobalPose(Skeleton.BoneIndex(name)).AffineInverse() *
             Skeleton.Node.GetBoneGlobalPose(Skeleton.BoneIndex("Weapon")) * _weaponRoot.Transform;

@@ -90,12 +90,18 @@ internal sealed partial class FalloutNifFile
     private FalloutNifRagdollConstraint ReadSlidingDeclaration(FalloutNifBlock block, FalloutNifConstraintHeader header, ref NifCursor cursor)
     {
         var padding = new uint[8];
-        var slideA = ReadJointVector(ref cursor, "slide A", padding, 0); var turnA = ReadJointVector(ref cursor, "turn A", padding, 1);
-        var planeA = ReadJointVector(ref cursor, "plane A", padding, 2); var pivotA = ReadJointVector(ref cursor, "pivot A", padding, 3);
-        var slideB = ReadJointVector(ref cursor, "slide B", padding, 4); var turnB = ReadJointVector(ref cursor, "turn B", padding, 5);
-        var planeB = ReadJointVector(ref cursor, "plane B", padding, 6); var pivotB = ReadJointVector(ref cursor, "pivot B", padding, 7);
-        var from = cursor.ReadFiniteSingle("slide minimum"); var to = cursor.ReadFiniteSingle("slide maximum");
-        var friction = cursor.ReadFiniteSingle("slide friction"); var motor = ReadConstraintMotor(ref cursor);
+        var slideA = ReadJointVector(ref cursor, "slide A", padding, 0);
+        var turnA = ReadJointVector(ref cursor, "turn A", padding, 1);
+        var planeA = ReadJointVector(ref cursor, "plane A", padding, 2);
+        var pivotA = ReadJointVector(ref cursor, "pivot A", padding, 3);
+        var slideB = ReadJointVector(ref cursor, "slide B", padding, 4);
+        var turnB = ReadJointVector(ref cursor, "turn B", padding, 5);
+        var planeB = ReadJointVector(ref cursor, "plane B", padding, 6);
+        var pivotB = ReadJointVector(ref cursor, "pivot B", padding, 7);
+        var from = cursor.ReadFiniteSingle("slide minimum");
+        var to = cursor.ReadFiniteSingle("slide maximum");
+        var friction = cursor.ReadFiniteSingle("slide friction");
+        var motor = ReadConstraintMotor(ref cursor);
         if (block.TypeName == "bhkMalleableConstraint") _ = cursor.ReadFiniteSingle("malleable strength");
         ReadBreaking(block, ref cursor);
         if (from > to || friction < 0) throw new InvalidDataException("Sliding joint limits are invalid.");
@@ -166,7 +172,9 @@ internal sealed partial class FalloutNifFile
     private static void ValidateHingeAxes(FalloutNifVector3 axis, FalloutNifVector3 perpendicular1, FalloutNifVector3 perpendicular2)
     {
         static System.Numerics.Vector3 Convert(FalloutNifVector3 value) => new(value.X, value.Y, value.Z);
-        var a = Convert(axis); var p = Convert(perpendicular1); var q = Convert(perpendicular2);
+        var a = Convert(axis);
+        var p = Convert(perpendicular1);
+        var q = Convert(perpendicular2);
         const float tolerance = .001f;
         if (MathF.Abs(a.LengthSquared() - 1) > tolerance || MathF.Abs(p.LengthSquared() - 1) > tolerance ||
             MathF.Abs(q.LengthSquared() - 1) > tolerance || MathF.Abs(System.Numerics.Vector3.Dot(a, p)) > tolerance ||

@@ -9,7 +9,12 @@ internal static partial class LegacyNifLayoutContracts
         {
             (string, byte[])[] blocks = [("BSShaderPPLightingProperty", Lighting(version)),
                 ("NiMaterialProperty", Material(version)),
-                ("NiBinaryExtraData", Bytes(w => { w.Write(0); w.Write(3U); w.Write(new byte[] { 4, 5, 6 }); }))];
+                ("NiBinaryExtraData", Bytes(w =>
+                {
+                    w.Write(0);
+                    w.Write(3U);
+                    w.Write(new byte[] { 4, 5, 6 });
+                }))];
             var bytes = File(version, blocks);
             var originalHash = SHA256.HashData(bytes);
             var ranges = new List<FalloutNifReadRange>();
@@ -39,7 +44,8 @@ internal static partial class LegacyNifLayoutContracts
             Require(originalHash.SequenceEqual(SHA256.HashData(bytes)), "NIF reader changed original source bytes.");
             foreach (var malformed in new[] { blocks[0].Item2[..^1], blocks[0].Item2.Concat(new byte[] { 0 }).ToArray() })
             {
-                var changed = blocks.ToArray(); changed[0] = ("BSShaderPPLightingProperty", malformed);
+                var changed = blocks.ToArray();
+                changed[0] = ("BSShaderPPLightingProperty", malformed);
                 Reject(() => FalloutNifFile.Read(File(version, changed)).ReadObject(0));
             }
             var wrongGate = blocks.ToArray();
@@ -56,9 +62,23 @@ internal static partial class LegacyNifLayoutContracts
 
     private static byte[] Lighting(uint version) => Bytes(w =>
     {
-        Net(w); w.Write((ushort)1); w.Write(1U); w.Write(0x82000000U); w.Write(1U);
-        w.Write(.5f); w.Write(3U); w.Write(-1);
-        if (version > 14) { w.Write(.25f); w.Write(17); }
-        if (version > 24) { w.Write(7f); w.Write(.125f); }
+        Net(w);
+        w.Write((ushort)1);
+        w.Write(1U);
+        w.Write(0x82000000U);
+        w.Write(1U);
+        w.Write(.5f);
+        w.Write(3U);
+        w.Write(-1);
+        if (version > 14)
+        {
+            w.Write(.25f);
+            w.Write(17);
+        }
+        if (version > 24)
+        {
+            w.Write(7f);
+            w.Write(.125f);
+        }
     });
 }

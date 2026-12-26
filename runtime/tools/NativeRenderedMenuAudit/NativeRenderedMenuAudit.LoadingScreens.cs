@@ -31,7 +31,8 @@ public partial class NativeRenderedMenuAudit
             };
             AddChild(view);
             var loading = new NativeOwnedLoadingScreens(records, cell, true);
-            view.AddChild(loading); loading.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            view.AddChild(loading);
+            loading.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
             GetTree().Paused = true;
             for (var frame = 0; frame < 3; ++frame) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             using var image = view.GetTexture().GetImage();
@@ -46,7 +47,9 @@ public partial class NativeRenderedMenuAudit
             foreach (var control in loading.GetChildren().OfType<Control>().Where(control => control != background)) control.Hide();
             for (var frame = 0; frame < 2; ++frame) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             using var bare = view.GetTexture().GetImage();
-            var without = bare.GetData(); var differences = 0; var colorCount = 0;
+            var without = bare.GetData();
+            var differences = 0;
+            var colorCount = 0;
             var scale = view.Size.Y / 960f;
             for (var y = (int)(tip.Y * scale); y < Math.Min(view.Size.Y, (tip.Y + tip.Height) * scale); ++y)
                 for (var x = (int)(tip.X * scale); x < Math.Min(view.Size.X, (tip.X + tip.Width) * scale); ++x)
@@ -61,6 +64,11 @@ public partial class NativeRenderedMenuAudit
                 $"changedTipPixels={differences} sourceImage=true paused=true sourceFont=true recording=false retainedFrames=0 fixture=true " +
                 "ancillary-ui=unbound retailParity=unverified");
         }
-        finally { GetTree().Paused = paused; view?.Free(); RuntimeLiveContentSource.Clear(); }
+        finally
+        {
+            GetTree().Paused = paused;
+            view?.Free();
+            RuntimeLiveContentSource.Clear();
+        }
     }
 }

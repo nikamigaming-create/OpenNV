@@ -104,7 +104,9 @@ internal sealed partial class FalloutReferenceScripts
                         // reloads the actual outer head, clears the flag, then
                         // advances to head.next. The head may be nonscripted.
                         seenMutation = inventory.ScriptMutationRevision;
-                        outer = 1; restarted = true; break;
+                        outer = 1;
+                        restarted = true;
+                        break;
                     }
                     ++inner;
                 }
@@ -126,7 +128,11 @@ internal sealed partial class FalloutReferenceScripts
             var state = inventory.Item(form)?.Variants?
                 .SingleOrDefault(variant => variant.ScriptState?.Identity == identity)?.ScriptState;
             if (state is null) throw new InvalidDataException("Native script cursor lost its actual retained event list.");
-            if (state.Error is { } previous) { results.Add(new(form, identity, 0, previous)); return; }
+            if (state.Error is { } previous)
+            {
+                results.Add(new(form, identity, 0, previous));
+                return;
+            }
             if (initialization is null && !gameMode && state.Events is not { Count: > 0 }) return;
             using var invocation = inventory.EnterScriptInvocation(identity);
             var locals = state.Resolve(records.GetEffective(state.Script));
@@ -177,7 +183,9 @@ internal sealed partial class FalloutReferenceScripts
         foreach (var item in world.ScriptedDroppedItems(gameMode))
         {
             if (!world.IsDropped(item.Identity)) continue;
-            var state = item.Item.ScriptState!; var executed = 0; string? failure = null;
+            var state = item.Item.ScriptState!;
+            var executed = 0;
+            string? failure = null;
             var locals = state.Resolve(records.GetEffective(state.Script));
             try
             {
@@ -192,7 +200,10 @@ internal sealed partial class FalloutReferenceScripts
                     ++executed;
                 }
             }
-            catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or KeyNotFoundException or OverflowException) { failure = error.Message; }
+            catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or KeyNotFoundException or OverflowException)
+            {
+                failure = error.Message;
+            }
             world.StoreDroppedScript(item.Identity, state with { Locals = locals.Capture(), Events = null, Error = failure });
             results.Add(new(item.Base, state.Identity, executed, failure));
         }
@@ -215,10 +226,12 @@ internal sealed partial class FalloutReferenceScripts
     // Sold, dropped or taken away while it was worn: whoever wore it is told that it came off, though it is no longer there.
     private FalloutInventoryScriptResult TellParted(FalloutFormKey container, FalloutPartedScript parted)
     {
-        var state = parted.State; var executed = 0;
+        var state = parted.State;
+        var executed = 0;
         try
         {
-            var locals = state.Resolve(records.GetEffective(state.Script)); var program = InventoryProgram(parted.Item, state);
+            var locals = state.Resolve(records.GetEffective(state.Script));
+            var program = InventoryProgram(parted.Item, state);
             var context = new FalloutInventoryScriptContext(container, () => { }, false, new(parted.Item, state.Identity, container, () => true));
             foreach (var block in program.Blocks.Where(block => block.Event.Equals("OnUnequip", StringComparison.OrdinalIgnoreCase) &&
                 (block.Filter is null || state.Events!.Any(value => program.Bindings.Reference(block.Filter) == value.Actor))))

@@ -68,21 +68,29 @@ internal sealed class ClassicAuthoredMaterials(ClassicAuthoredMaterialRecipe rec
 
     private static ImageTexture PaddedTexture(Image source)
     {
-        var width = source.GetWidth(); var height = source.GetHeight();
+        var width = source.GetWidth();
+        var height = source.GetHeight();
         var rgba = source.GetData();
-        var filled = new bool[width * height]; var queue = new Queue<int>();
+        var filled = new bool[width * height];
+        var queue = new Queue<int>();
         for (var pixel = 0; pixel < filled.Length; pixel++)
-            if (rgba[pixel * 4 + 3] > 0) { filled[pixel] = true; queue.Enqueue(pixel); }
+            if (rgba[pixel * 4 + 3] > 0)
+            {
+                filled[pixel] = true;
+                queue.Enqueue(pixel);
+            }
         // Extend RGB beneath transparent pixels before mipmapping, but retain
         // alpha. This removes dark edge fringes without enlarging the artwork.
         while (queue.TryDequeue(out var pixel))
         {
-            var x = pixel % width; var y = pixel / width;
+            var x = pixel % width;
+            var y = pixel / width;
             void Fill(int at)
             {
                 if (filled[at]) return;
                 for (var channel = 0; channel < 3; channel++) rgba[at * 4 + channel] = rgba[pixel * 4 + channel];
-                filled[at] = true; queue.Enqueue(at);
+                filled[at] = true;
+                queue.Enqueue(at);
             }
             if (x > 0) Fill(pixel - 1);
             if (x + 1 < width) Fill(pixel + 1);
@@ -121,5 +129,10 @@ internal sealed class ClassicAuthoredMaterials(ClassicAuthoredMaterialRecipe rec
         name.Contains("leather", StringComparison.OrdinalIgnoreCase) ? 3 :
         new[] { "canvas", "linen", "fabric", "blanket" }.Any(part => name.Contains(part, StringComparison.OrdinalIgnoreCase)) ? 1 : 0;
 
-    internal void Clear() { _materials.Clear(); _paint.Clear(); _depth.Clear(); }
+    internal void Clear()
+    {
+        _materials.Clear();
+        _paint.Clear();
+        _depth.Clear();
+    }
 }

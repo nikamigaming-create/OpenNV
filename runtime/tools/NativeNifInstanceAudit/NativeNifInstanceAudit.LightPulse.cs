@@ -15,7 +15,8 @@ public partial class NativeNifInstanceAudit
             throw new InvalidOperationException("Pulse lost its absolute initial target or zero-delta target transition.");
         if (pulse.Advance(1) != .9f || pulse.Target != .25f)
             throw new InvalidOperationException("Pulse became a sine/period clock or lost its absolute downward step.");
-        var fast = new FalloutLightPulse(0x80, 1); var slow = new FalloutLightPulse(0x100, 1);
+        var fast = new FalloutLightPulse(0x80, 1);
+        var slow = new FalloutLightPulse(0x100, 1);
         if (fast.Advance(.125) != slow.Advance(.25)) throw new InvalidOperationException("PulseSlow lost its source half-rate.");
         var strict = new FalloutLightPulse(0x80, 1);
         if (strict.Advance(10) != -1.4901161e-8f || strict.Target != 1)
@@ -23,7 +24,8 @@ public partial class NativeNifInstanceAudit
         var scaled = new FalloutLightPulse(0x80, 2);
         if (scaled.Target != 1 || scaled.Advance(0) != 2 || scaled.Target != 1)
             throw new InvalidOperationException("Pulse replaced the absolute initial target with a source-relative phase.");
-        var low = new FalloutLightPulse(0x80, .5f); low.Advance(5);
+        var low = new FalloutLightPulse(0x80, .5f);
+        low.Advance(5);
         if (low.Target != .125f) throw new InvalidOperationException("Pulse low target did not use actual source intensity.");
         GD.Print("OPENNV_LIGHT_PULSE_CONTRACT_PASS sourceFlags=true absoluteDimmer=true absoluteInitialTarget=true zeroDelta=true slow=true singleStep=true rng=none pixels=unverified");
     }

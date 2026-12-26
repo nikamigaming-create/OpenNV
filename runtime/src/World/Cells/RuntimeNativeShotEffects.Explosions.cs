@@ -65,9 +65,16 @@ internal sealed partial class RuntimeNativeShotEffects
                         throw new NotSupportedException(error);
                 }
             }
-            catch { root.Free(); throw; }
+            catch
+            {
+                root.Free();
+                throw;
+            }
         }
-        public void Dispose() { if (!_started) root.Free(); }
+        public void Dispose()
+        {
+            if (!_started) root.Free();
+        }
     }
 
     // The light a blast throws: whole at first, and gone within its first half second.
@@ -110,6 +117,10 @@ internal sealed partial class RuntimeNativeShotEffects
             var playback = source.Model is null ? null : new NativeNifEffectPlayback(root, duration, encoded: false, _sounds);
             return new(this, source, root, duration, playback, started, built);
         }
-        catch { root.Free(); throw; }
+        catch
+        {
+            root.Free();
+            throw;
+        }
     }
 }

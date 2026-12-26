@@ -132,7 +132,11 @@ internal sealed class FalloutReferencePackageEvents(FalloutPluginStack records)
         else if (name.Equals("OnPackageDone", StringComparison.OrdinalIgnoreCase) || name.Equals("OnPackageEnd", StringComparison.OrdinalIgnoreCase))
             kind = FalloutReferencePackageEventKind.Done;
         else if (name.Equals("OnPackageChange", StringComparison.OrdinalIgnoreCase)) kind = FalloutReferencePackageEventKind.Change;
-        else { kind = default; return false; }
+        else
+        {
+            kind = default;
+            return false;
+        }
         return true;
     }
 

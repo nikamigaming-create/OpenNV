@@ -20,7 +20,13 @@ internal static class NativeOwnedNifCache
         internal bool Retired;
         internal void Retire()
         {
-            lock (Gate) { Retired = true; Entries.Clear(); Recency.Clear(); Bytes = 0; }
+            lock (Gate)
+            {
+                Retired = true;
+                Entries.Clear();
+                Recency.Clear();
+                Bytes = 0;
+            }
         }
     }
     private static readonly ConditionalWeakTable<RuntimeLiveContentSource, Cache> Caches = new();
@@ -33,7 +39,8 @@ internal static class NativeOwnedNifCache
             var created = new Cache();
             owner.RegisterRetirement(created.Retire);
             return created;
-        }); Entry entry;
+        });
+        Entry entry;
         lock (cache.Gate)
         {
             ObjectDisposedException.ThrowIf(cache.Retired, cache);
@@ -42,7 +49,11 @@ internal static class NativeOwnedNifCache
             if (bytes.LongLength > MaximumSourceBytes) return FalloutNifFile.Read(bytes);
             if (!cache.Entries.TryGetValue(identity, out entry!) || !ReferenceEquals(entry.Payload, bytes))
             {
-                if (entry is not null) { cache.Recency.Remove(entry.Recency); cache.Bytes -= entry.Payload.LongLength; }
+                if (entry is not null)
+                {
+                    cache.Recency.Remove(entry.Recency);
+                    cache.Bytes -= entry.Payload.LongLength;
+                }
                 entry = new(bytes, new Lazy<FalloutNifFile>(() => FalloutNifFile.Read(bytes),
                     LazyThreadSafetyMode.ExecutionAndPublication), cache.Recency.AddLast(identity));
                 cache.Entries[identity] = entry;
@@ -55,7 +66,11 @@ internal static class NativeOwnedNifCache
                     cache.Entries.Remove(oldest.Value);
                 }
             }
-            else { cache.Recency.Remove(entry.Recency); cache.Recency.AddLast(entry.Recency); }
+            else
+            {
+                cache.Recency.Remove(entry.Recency);
+                cache.Recency.AddLast(entry.Recency);
+            }
         }
         return entry.Model.Value;
     }

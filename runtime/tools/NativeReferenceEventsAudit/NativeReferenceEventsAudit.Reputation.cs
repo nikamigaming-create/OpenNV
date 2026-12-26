@@ -22,7 +22,8 @@ public partial class NativeReferenceEventsAudit
         {
             var bytes = new byte[28];
             BitConverter.GetBytes(function).CopyTo(bytes, 8);
-            BitConverter.GetBytes(1u).CopyTo(bytes, 12); BitConverter.GetBytes(1u).CopyTo(bytes, 16);
+            BitConverter.GetBytes(1u).CopyTo(bytes, 12);
+            BitConverter.GetBytes(1u).CopyTo(bytes, 16);
             File.WriteAllBytes(Path.Combine(directory.FullName, "Contact.esm"),
                 Record("TES4", 0, Field("HEDR", new byte[12]))
                     .Concat(Record("REPU", 1, Field("DATA", BitConverter.GetBytes(100f))))
@@ -41,7 +42,10 @@ public partial class NativeReferenceEventsAudit
             void Bind(string field, object value) => type.GetField(field, flags)!.SetValue(driver, value);
             var globals = new FalloutGlobalState(records.EffectiveRecords("GLOB").Select(FalloutGlobal.Read));
             var inventory = new FalloutPlayerInventory();
-            Bind("_scripts", scripts); Bind("_pluginStack", records); Bind("_quests", quests); Bind("_globals", globals);
+            Bind("_scripts", scripts);
+            Bind("_pluginStack", records);
+            Bind("_quests", quests);
+            Bind("_globals", globals);
             Bind("_inventory", inventory);
             Bind("_playerSkills", new FalloutPlayerSkills(records,
                 () => throw new InvalidOperationException("Reputation query unexpectedly read SPECIAL."), _ => false, () => [],
@@ -73,7 +77,8 @@ public partial class NativeReferenceEventsAudit
                 var dialogue = new FalloutDialogueConditions(records, quests, Key(0x30), identity, adapter,
                     listener: Key(0x31), listenerIdentity: identity);
                 Require(dialogue.Evaluate(condition) == (function == 575 ? 1 : 0), $"Actual {name} adapter lost fresh source zero.");
-                world.SetReputation(Key(1), 1, function == 575 ? 85 : 9.25); world.SetReputation(Key(1), 0, function == 575 ? 30 : 4.5);
+                world.SetReputation(Key(1), 1, function == 575 ? 85 : 9.25);
+                world.SetReputation(Key(1), 0, function == 575 ? 30 : 4.5);
                 foreach (var runOn in new uint[] { 0, 1, 2 })
                     Require(dialogue.Evaluate(condition with { RunOn = runOn }) == positive &&
                         dialogue.Evaluate(condition with { RunOn = runOn, Argument2 = 2 }) == negative,
@@ -109,7 +114,12 @@ public partial class NativeReferenceEventsAudit
         }
         finally
         {
-            conversation.Free(); speech.Free(); player.Free(); driver.Free(); File.Delete(Path.Combine(directory.FullName, "Contact.esm")); directory.Delete();
+            conversation.Free();
+            speech.Free();
+            player.Free();
+            driver.Free();
+            File.Delete(Path.Combine(directory.FullName, "Contact.esm"));
+            directory.Delete();
         }
     }
 

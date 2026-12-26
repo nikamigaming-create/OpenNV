@@ -135,7 +135,11 @@ internal partial class RuntimeNativeOpeningStageDriver
                         _ => false
                     })).SingleOrDefault();
                 // Nobody sees a gesture of somebody who is elsewhere, and the rest of the script goes on.
-                if (idleActor is null) { GD.Print($"OPENNV_GESTURE_UNSEEN reference={target} idle={arguments[0]}"); break; }
+                if (idleActor is null)
+                {
+                    GD.Print($"OPENNV_GESTURE_UNSEEN reference={target} idle={arguments[0]}");
+                    break;
+                }
                 if (idleActor is RuntimeNativeNpc idleNpc) idleNpc.PlayIdle(_pluginStack, arguments[0].Trim('"'));
                 else ((RuntimeNativeCreature)idleActor).PlayIdle(_pluginStack, arguments[0].Trim('"'));
                 break;
@@ -247,7 +251,8 @@ internal partial class RuntimeNativeOpeningStageDriver
         var state = CaptureCurrentState(_activeCell);
         FalloutNativeCampaignSave.Write(_savePath, state);
         _stage200Saved = state.CharacterCreationComplete;
-        _saveRequested = false; _saveRefusal = null;
+        _saveRequested = false;
+        _saveRefusal = null;
         GD.Print($"OPENNV_NATIVE_CAMPAIGN_SAVED quest={QuestEditorId} stage={Stage} creationComplete={state.CharacterCreationComplete} save={_savePath}");
     }
 
@@ -347,7 +352,8 @@ internal partial class RuntimeNativeOpeningStageDriver
                 if (!FalloutCondition.AllPass(recipe.Conditions, EvaluateRecipeCondition, evaluateRunOn: true) ||
                     recipe.RequiredSkill != -1 && _playerSkills.Value(recipe.RequiredSkill) < recipe.RequiredLevel)
                     throw new InvalidOperationException("Crafting requirements changed before confirmation.");
-                _inventory.Craft(_pluginStack, recipe, SourcePlayerLevel, _globals, quantity, revision); Crafted(recipe, quantity);
+                _inventory.Craft(_pluginStack, recipe, SourcePlayerLevel, _globals, quantity, revision);
+                Crafted(recipe, quantity);
             },
             CloseRecipeMenu);
         _recipeLayer = layer;
@@ -355,7 +361,9 @@ internal partial class RuntimeNativeOpeningStageDriver
         try
         {
             _releaseRecipeInput = AcquireInteractionInput();
-            _recipeWasPaused = GetTree().Paused; GetTree().Paused = true; _recipeOwnsPause = true;
+            _recipeWasPaused = GetTree().Paused;
+            GetTree().Paused = true;
+            _recipeOwnsPause = true;
             _recipeBackground = _imageSpacePresenter().BeginMenuBackground(_pluginStack, FalloutMenuBackgroundKind.Popup);
             layer.TreeExiting += CloseRecipeMenu;
             menu.TreeExiting += CloseRecipeMenu;
@@ -446,9 +454,12 @@ internal partial class RuntimeNativeOpeningStageDriver
                 // What is sold hears of it while it is still the player's: some things take back what they gave.
                 if (_inventory.AdmitInventorySale(_pluginStack, transfers.Where(row => row.FromThisInventory).Select(row => row.Form), PlayerKey))
                     PlaceEvents().AdvancePlayerInventoryScripts(0, false);
-                shop.Fetch(transfers.Where(row => !row.FromThisInventory && row.Form != caps)); _inventory.Exchange(shop.Counter, transfers); Tally("Barter Amount Traded", transfers.Where(row => row.Form == caps).Sum(row => row.Count));
+                shop.Fetch(transfers.Where(row => !row.FromThisInventory && row.Form != caps));
+                _inventory.Exchange(shop.Counter, transfers);
+                Tally("Barter Amount Traded", transfers.Where(row => row.Form == caps).Sum(row => row.Count));
             }, CloseBarterMenu);
-        _barterLayer = layer; _barterMenu = menu;
+        _barterLayer = layer;
+        _barterMenu = menu;
         try
         {
             _releaseBarterInput = AcquireInteractionInput();
@@ -478,7 +489,10 @@ internal partial class RuntimeNativeOpeningStageDriver
         var release = _releaseBarterInput;
         _releaseBarterInput = null;
         try { release?.Invoke(); }
-        finally { if (layer is not null && !layer.IsQueuedForDeletion()) layer.QueueFree(); }
+        finally
+        {
+            if (layer is not null && !layer.IsQueuedForDeletion()) layer.QueueFree();
+        }
     }
 
     private Action AcquireInteractionInput()

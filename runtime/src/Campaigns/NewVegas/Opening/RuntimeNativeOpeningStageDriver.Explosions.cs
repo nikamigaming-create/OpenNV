@@ -37,8 +37,13 @@ internal sealed partial class RuntimeNativeScriptExplosions : Node3D
         Func<int> level, FalloutGlobalState globals, Action<FalloutWeaponDamage, byte> damagePlayer)
     {
         Name = "OwnedScriptExplosions";
-        _records = records; _world = world; _player = player; _cell = cell; _level = level;
-        _globals = globals; _damagePlayer = damagePlayer;
+        _records = records;
+        _world = world;
+        _player = player;
+        _cell = cell;
+        _level = level;
+        _globals = globals;
+        _damagePlayer = damagePlayer;
         _effects = new(records, content, player.UnitsToMeters, null, player.CollisionMask | player.CollisionLayer);
         AddChild(_effects);
         _prepare = Prepare;
@@ -46,7 +51,9 @@ internal sealed partial class RuntimeNativeScriptExplosions : Node3D
 
     public override void _Ready()
     {
-        _world.TransientExplosions.Prepare = _prepare; _world.TransientExplosions.Adjust = Adjust; _world.TransientExplosions.Standing = _world.PlacementNow;
+        _world.TransientExplosions.Prepare = _prepare;
+        _world.TransientExplosions.Adjust = Adjust;
+        _world.TransientExplosions.Standing = _world.PlacementNow;
     }
 
     public override void _ExitTree()
@@ -59,8 +66,13 @@ internal sealed partial class RuntimeNativeScriptExplosions : Node3D
     private void Adjust(uint id, int axis, float value)
     {
         if (!_seen.TryGetValue(id, out var root) || !IsInstanceValid(root) || !root.IsInsideTree()) return;
-        if (axis < 0) { if (value > 0) root.Scale = Vector3.One * value; return; }
-        var at = root.GlobalPosition; value *= _player.UnitsToMeters;
+        if (axis < 0)
+        {
+            if (value > 0) root.Scale = Vector3.One * value;
+            return;
+        }
+        var at = root.GlobalPosition;
+        value *= _player.UnitsToMeters;
         root.GlobalPosition = axis switch { 0 => at with { X = value }, 1 => at with { Z = -value }, _ => at with { Y = value } };
     }
 
@@ -97,8 +109,13 @@ internal sealed partial class RuntimeNativeScriptExplosions : Node3D
         var prepared = _effects.PrepareExplosion(blast, new(basis, point));
         return new(placement, (id, completed, failed) =>
         {
-            var root = prepared.Start(() => { _seen.Remove(id); completed(); }, failed);
-            root.SetMeta("opennv_transient_reference", id); _seen[id] = root;
+            var root = prepared.Start(() =>
+            {
+                _seen.Remove(id);
+                completed();
+            }, failed);
+            root.SetMeta("opennv_transient_reference", id);
+            _seen[id] = root;
             _ = RuntimeNativeExplosionCombat.Detonate(root, root, _records, blast,
                 new(blast.Damage, 1, 0, 1), point, mask, units, request.Caller, _level(), _globals, _player, _damagePlayer);
             // What the blast leaves behind: a crater, a fire, a cloud.

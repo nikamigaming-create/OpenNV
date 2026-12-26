@@ -51,14 +51,19 @@ internal sealed record FalloutImageSpaceKernels(Vector4[][] Blur, Vector4[] Pref
                     var value = row[tap] = new(F(data, start), F(data, start + 4), F(data, start + 8), F(data, start + 12));
                     var offset = tap - radiusCount;
                     if (value.X != offset || value.Y != offset || value.W != 0 || !float.IsFinite(value.Z) ||
-                        value.Z < 0 || (Math.Abs(offset) > radius && value.Z != 0)) { valid = false; break; }
+                        value.Z < 0 || (Math.Abs(offset) > radius && value.Z != 0))
+                    {
+                        valid = false;
+                        break;
+                    }
                     sum += value.Z;
                 }
                 if (MathF.Abs(sum - 1) > 0.00001f) valid = false;
             }
             if (!valid) continue;
             if (result is not null) throw new InvalidDataException("Multiple owned blur-kernel declarations match.");
-            result = kernels; position = at;
+            result = kernels;
+            position = at;
         }
         if (result is null) return null;
         // The four-tap prefilter is a separate declaration. Its center ordering
@@ -70,18 +75,25 @@ internal sealed record FalloutImageSpaceKernels(Vector4[][] Blur, Vector4[] Pref
         for (var at = 0; at <= data.Length - 64; at += 4)
         {
             if (F(data, at) != -1 || F(data, at + 4) != -1) continue;
-            var row = new Vector4[4]; var sum = 0f; var valid = true;
+            var row = new Vector4[4];
+            var sum = 0f;
+            var valid = true;
             for (var tap = 0; tap < row.Length; tap++)
             {
                 var start = at + tap * stride;
                 var value = row[tap] = new(F(data, start), F(data, start + 4), F(data, start + 8), F(data, start + 12));
                 if (value.X != coordinates[tap].X || value.Y != coordinates[tap].Y || value.W != 0 ||
-                    !float.IsFinite(value.Z) || value.Z <= 0) { valid = false; break; }
+                    !float.IsFinite(value.Z) || value.Z <= 0)
+                {
+                    valid = false;
+                    break;
+                }
                 sum += value.Z;
             }
             if (!valid || MathF.Abs(sum - 1) > 0.00001f) continue;
             if (prefilter is not null) throw new InvalidDataException("Multiple owned prefilter declarations match.");
-            prefilter = row; prefilterPosition = at;
+            prefilter = row;
+            prefilterPosition = at;
         }
         if (prefilter is null) throw new NotSupportedException("Owned image-space prefilter declaration is absent.");
         return (result, prefilter, data.Slice(position, extent).ToArray().Concat(data.Slice(prefilterPosition, 64).ToArray()).ToArray());

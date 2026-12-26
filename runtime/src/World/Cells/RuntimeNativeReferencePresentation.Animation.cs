@@ -99,7 +99,11 @@ internal partial class RuntimeNativeReferencePresentation
         if (OutOfSight(key)) return;
         var matching = ObjectControllers(key).Where(controller => controller.SourceController >= 0 && controller.HasSequence(group)).ToArray();
         // A radio told to play what only a loudspeaker can: nothing happens.
-        if (matching.Length == 0) { if (_unmoved.Add((key, group))) GD.Print($"OPENNV_PLAY_GROUP_ABSENT reference={key} group={group}"); return; }
+        if (matching.Length == 0)
+        {
+            if (_unmoved.Add((key, group))) GD.Print($"OPENNV_PLAY_GROUP_ABSENT reference={key} group={group}");
+            return;
+        }
         if (matching.Length != 1) throw new NotSupportedException($"Reference {key} has no unique source animation group {group}.");
         var motion = _nodes[key].GetChildren().OfType<RuntimeNativeDoorMotion>().SingleOrDefault();
         motion?.RequireScriptSelection(matching[0]);

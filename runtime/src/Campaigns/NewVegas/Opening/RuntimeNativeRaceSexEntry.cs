@@ -43,7 +43,8 @@ internal partial class RuntimeNativeRaceSexEntry : CanvasLayer
         _envision.AddThemeColorOverride("font_color", new Color("94f58d"));
         _envision.Pressed += () => SetPortraitMode(PortraitMode == ClassicPortraitMode.Illustrated
             ? ClassicPortraitMode.Live3D : ClassicPortraitMode.Illustrated);
-        AddChild(_envision); _screen.RegisterExternalControl(_envision);
+        AddChild(_envision);
+        _screen.RegisterExternalControl(_envision);
         _envision.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft);
         _envision.Position = new(20, GetViewport().GetVisibleRect().Size.Y - 58);
         SetPortraitMode(initial);
@@ -52,7 +53,8 @@ internal partial class RuntimeNativeRaceSexEntry : CanvasLayer
     internal void AddAppearanceBackButton(Action close)
     {
         var back = new Button { Name = "AppearanceBack", Text = "Back to world preview", CustomMinimumSize = new(230, 42) };
-        AddChild(back); _screen.RegisterExternalControl(back);
+        AddChild(back);
+        _screen.RegisterExternalControl(back);
         back.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomRight);
         back.Position = GetViewport().GetVisibleRect().Size - new Vector2(250, 58);
         back.Pressed += close;
@@ -60,7 +62,8 @@ internal partial class RuntimeNativeRaceSexEntry : CanvasLayer
 
     internal void SetPortraitMode(ClassicPortraitMode mode)
     {
-        _screen.SetPortraitMode(mode); PortraitMode = mode;
+        _screen.SetPortraitMode(mode);
+        PortraitMode = mode;
         _portrait?.SetIllustratedBackdrop(mode == ClassicPortraitMode.Illustrated);
         if (_envision is not null)
         {
@@ -71,7 +74,8 @@ internal partial class RuntimeNativeRaceSexEntry : CanvasLayer
     internal void SelectPage(int page)
     {
         if (page < 0 || page >= _creation.Headers.Count) throw new ArgumentOutOfRangeException(nameof(page));
-        _page = page; ShowPage();
+        _page = page;
+        ShowPage();
     }
     internal object State => new
     {
@@ -88,7 +92,9 @@ internal partial class RuntimeNativeRaceSexEntry : CanvasLayer
     internal void Configure(FalloutNativeRaceSexContract contract, FalloutNativeRaceSexSelection current, FalloutPluginStack records,
         RuntimeNativeImageSpace? imageSpace = null, string? modelPath = null)
     {
-        Name = "NativeRaceSexEntry"; Layer = 120; ProcessMode = ProcessModeEnum.Always;
+        Name = "NativeRaceSexEntry";
+        Layer = 120;
+        ProcessMode = ProcessModeEnum.Always;
         _records = records;
         var source = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Creation has no owned content source.");
         _settings = FalloutInstallationSettings.Read(source);
@@ -96,18 +102,26 @@ internal partial class RuntimeNativeRaceSexEntry : CanvasLayer
         _device = new(modelPath ?? FalloutExecutableStringTable.ReadNativeRaceMenuModel(source.FalloutExecutablePath), _settings)
         { Size = GetViewport().GetVisibleRect().Size };
         AddChild(_device);
-        _screen = new(_device, records, _settings, Fail); AddChild(_screen);
+        _screen = new(_device, records, _settings, Fail);
+        AddChild(_screen);
         _screen.Menu.Navigate += Navigate;
         GetViewport().SizeChanged += Resize;
-        _pausedTree = GetTree(); _previousPause = _pausedTree.Paused; _pausedTree.Paused = true;
+        _pausedTree = GetTree();
+        _previousPause = _pausedTree.Paused;
+        _pausedTree.Paused = true;
         _background = imageSpace?.BeginMenuBackground(records, FalloutMenuBackgroundKind.Popup);
         Input.MouseMode = Input.MouseModeEnum.Visible;
-        RefreshPreview(); ShowPage();
+        RefreshPreview();
+        ShowPage();
         GD.Print($"OPENNV_NATIVE_CREATION_PRESENTED pages={_creation.Headers.Count} controls={_creation.Controls.Controls.Count} source=owned-nif-xml-fnt-ctl-player-records parity=unverified");
     }
     private void Resize() => _device.Size = GetViewport().GetVisibleRect().Size;
     private string Text(string setting) => FalloutGameSettingStrings.Read(_records, setting);
-    private NativeRaceSexChoice Link(int page) => new(_creation.Header(page) + " >", false, () => { _page = page; ShowPage(); }, Selectable: false);
+    private NativeRaceSexChoice Link(int page) => new(_creation.Header(page) + " >", false, () =>
+    {
+        _page = page;
+        ShowPage();
+    }, Selectable: false);
     private NativeRaceSexChoice Slider(string setting, int min, int max, int jump, Func<int> get, Action<int> set, Func<string>? display = null)
         => new(Text(setting), false, () => { }, new(min, max, jump, get, set, display ?? (() => "")), false);
     private void Edit(Action action, bool rebuild = true)
@@ -142,7 +156,8 @@ internal partial class RuntimeNativeRaceSexEntry : CanvasLayer
     }
     private IReadOnlyList<NativeRaceSexChoice> FaceRows()
     {
-        var rows = new List<NativeRaceSexChoice>(); var presets = _creation.Presets();
+        var rows = new List<NativeRaceSexChoice>();
+        var presets = _creation.Presets();
         if (presets.Count > 1) rows.Add(Slider("sRSMPreset", 1, presets.Count, 5, () => _creation.PresetIndex,
             value => _creation.ApplyPreset(value), () => _creation.PresetIndex.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         rows.Add(Link(4));
@@ -181,7 +196,11 @@ internal partial class RuntimeNativeRaceSexEntry : CanvasLayer
     private void Navigate(int direction)
     {
         if (_confirmation is not null) return;
-        if (direction > 0 && _page == 3) { Confirm("sRSMConfirmDone", () => Accepted?.Invoke(_creation.Selection)); return; }
+        if (direction > 0 && _page == 3)
+        {
+            Confirm("sRSMConfirmDone", () => Accepted?.Invoke(_creation.Selection));
+            return;
+        }
         if (direction > 0) _page++;
         else _page = _page switch { <= 3 => Math.Max(0, _page - 1), 4 => 2, 5 or 6 or 7 => 3, 8 or 9 or 19 => 4, >= 10 and <= 18 => 9, _ => throw new NotSupportedException() };
         ShowPage();
@@ -193,7 +212,10 @@ internal partial class RuntimeNativeRaceSexEntry : CanvasLayer
         _confirmation = new(new(_records.RuntimeFormKey(_creation.Selection.RaceRuntimeFormId), "", prompt, true, [Text("sNo"), Text("sYes")]),
             _records, index =>
             {
-                var menu = _confirmation!; _confirmation = null; RemoveChild(menu); menu.QueueFree();
+                var menu = _confirmation!;
+                _confirmation = null;
+                RemoveChild(menu);
+                menu.QueueFree();
                 _screen.SetProcessInput(true);
                 if (index == 1) { try { accepted(); } catch (Exception error) { Fail(error); } }
             }, Fail);
@@ -213,13 +235,25 @@ internal partial class RuntimeNativeRaceSexEntry : CanvasLayer
             var path = skeleton[..skeleton.LastIndexOf('/')] + "/locomotion/mtidle.kf";
             var source = RuntimeLiveContentSource.Current!;
             if (!source.TryRead(path, null, out var bytes, out var identity)) throw new FileNotFoundException("Neutral source animation group is absent.", path);
-            var file = FalloutNifFile.Read(bytes); var clip = file.Roots.Select(file.ReadControllerSequence).Single();
+            var file = FalloutNifFile.Read(bytes);
+            var clip = file.Roots.Select(file.ReadControllerSequence).Single();
             portrait.Actor.PlayBaseSequence(file, clip, identity);
-            portrait.UpdateProjection(); _screen.SetPortrait(portrait);
-            if (_portrait is not null) { RemoveChild(_portrait); _portrait.QueueFree(); }
-            _portrait = portrait; _previewRevision = _creation.Revision;
+            portrait.UpdateProjection();
+            _screen.SetPortrait(portrait);
+            if (_portrait is not null)
+            {
+                RemoveChild(_portrait);
+                _portrait.QueueFree();
+            }
+            _portrait = portrait;
+            _previewRevision = _creation.Revision;
         }
-        catch { RemoveChild(portrait); portrait.QueueFree(); throw; }
+        catch
+        {
+            RemoveChild(portrait);
+            portrait.QueueFree();
+            throw;
+        }
     }
     public override void _Process(double delta)
     {
@@ -233,14 +267,23 @@ internal partial class RuntimeNativeRaceSexEntry : CanvasLayer
     }
     private void Fail(Exception error)
     {
-        _background?.Dispose(); _background = null;
-        Error = error.Message; GD.PushError($"OPENNV_NATIVE_CREATION_UNBOUND {error}"); Failed?.Invoke(error);
+        _background?.Dispose();
+        _background = null;
+        Error = error.Message;
+        GD.PushError($"OPENNV_NATIVE_CREATION_UNBOUND {error}");
+        Failed?.Invoke(error);
     }
     internal void ReleasePause()
     {
-        _background?.Dispose(); _background = null;
+        _background?.Dispose();
+        _background = null;
         if (_pausedTree is null) return;
-        _pausedTree.Paused = _previousPause; _pausedTree = null;
+        _pausedTree.Paused = _previousPause;
+        _pausedTree = null;
     }
-    public override void _ExitTree() { GetViewport().SizeChanged -= Resize; ReleasePause(); }
+    public override void _ExitTree()
+    {
+        GetViewport().SizeChanged -= Resize;
+        ReleasePause();
+    }
 }

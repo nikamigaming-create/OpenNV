@@ -37,13 +37,16 @@ internal sealed partial class NativeOwnedPlacedSound : Node3D, IGamebryoReferenc
     internal NativeOwnedPlacedSound(FalloutPluginStack records, RuntimeLiveContentSource content,
         FalloutReferenceWorld world, FalloutPlacedReference reference, float unitsToMetres, Action<string> failure)
     {
-        _world = world; _reference = reference.FormKey; _failure = failure;
+        _world = world;
+        _reference = reference.FormKey;
+        _failure = failure;
         if (records.GetEffective(reference.Base).Signature != "SOUN")
             throw new InvalidDataException("Placed sound has no actual SOUN base.");
         _volume = FalloutReferencePrimitive.ReadSound(records.GetEffective(reference.FormKey));
         _unitsToMetres = unitsToMetres;
         _source = FalloutSoundRecordReader.Read(records, reference.Base);
-        var state = world.Get(_reference); _events = state.AnimationSoundEvents;
+        var state = world.Get(_reference);
+        _events = state.AnimationSoundEvents;
         Name = $"Reference_{_reference}";
         SetMeta("opennv_reference_form_key", _reference.ToString());
         SetMeta("opennv_source_form", reference.Base.ToString());
@@ -74,7 +77,11 @@ internal sealed partial class NativeOwnedPlacedSound : Node3D, IGamebryoReferenc
             _sounds.RequirePcmRestored();
             var eligible = _world.IsEnabled(_reference) && !_world.Get(_reference).Destroyed &&
                 (_source.StartTime == _source.StopTime || Hour is null || FalloutAcousticSpace.AtThisHour(_source, Hour()));
-            if (!eligible) { StopSource(); return; }
+            if (!eligible)
+            {
+                StopSource();
+                return;
+            }
             if (_started && _generation is { } generation)
             {
                 var previous = _events.RequireEvent(generation);
@@ -84,10 +91,15 @@ internal sealed partial class NativeOwnedPlacedSound : Node3D, IGamebryoReferenc
                 {
                     // A staged replacement may have joined an old still-live
                     // owner. Its committed source unload begins a new epoch.
-                    _started = false; _generation = null;
+                    _started = false;
+                    _generation = null;
                 }
             }
-            if (_source.RandomChancePercent != 0) { AdvanceChance(delta); return; }
+            if (_source.RandomChancePercent != 0)
+            {
+                AdvanceChance(delta);
+                return;
+            }
             if (_started) return;
             // Cold PCM voices restore in the shared child owner. A source loop
             // must join that actual generation, not dispatch a second startup.
@@ -124,7 +136,8 @@ internal sealed partial class NativeOwnedPlacedSound : Node3D, IGamebryoReferenc
         }
         catch (Exception error)
         {
-            _error = error.Message; _events.Fail(null, error.Message, "placed-SOUN:" + _source.FormKey);
+            _error = error.Message;
+            _events.Fail(null, error.Message, "placed-SOUN:" + _source.FormKey);
             _failure(error.Message);
         }
     }
@@ -134,7 +147,11 @@ internal sealed partial class NativeOwnedPlacedSound : Node3D, IGamebryoReferenc
     private double _chanceClock;
     private void AdvanceChance(double delta)
     {
-        if (_events.ActiveEvents.Any()) { _chanceClock = 0; return; }
+        if (_events.ActiveEvents.Any())
+        {
+            _chanceClock = 0;
+            return;
+        }
         _chanceClock += delta;
         if (_chanceClock < ChanceInterval) return;
         _chanceClock = 0;
@@ -150,7 +167,9 @@ internal sealed partial class NativeOwnedPlacedSound : Node3D, IGamebryoReferenc
     }
     private void StopSource()
     {
-        _sounds.StopEmitterLoops(this); _started = false; _generation = null;
+        _sounds.StopEmitterLoops(this);
+        _started = false;
+        _generation = null;
     }
     internal void RetireSourceBindings()
     {

@@ -16,7 +16,8 @@ internal static partial class RuntimeKnowledgeGraph
             var test = relative.StartsWith("contract-tests/", StringComparison.Ordinal) || relative.StartsWith("runtime/tools/", StringComparison.Ordinal);
             var file = graph.Node("opennv-file:" + relative, test ? "test-source" : "opennv-source", relative,
                 new { path = relative, sha256 = Hash(path), execution = "not-run-by-indexer" });
-            graph.Edge(revision, "contains", file, "git-working-file-inventory"); Classify(graph, file, relative);
+            graph.Edge(revision, "contains", file, "git-working-file-inventory");
+            Classify(graph, file, relative);
             var tree = CSharpSyntaxTree.ParseText(File.ReadAllText(path), path: relative);
             if (tree.GetDiagnostics().Any(value => value.Severity == DiagnosticSeverity.Error))
                 throw new InvalidDataException("Knowledge graph source does not parse: " + relative);
@@ -44,7 +45,8 @@ internal static partial class RuntimeKnowledgeGraph
                             .OfType<TypeDeclarationSyntax>().Reverse().Select(value => value.Identifier.ValueText))
                     });
                 graph.Edge(file, "declares", id, "syntax");
-                graph.Edge(id, "declared-name", graph.Name(name), "spelling-not-behavior"); ++declarations;
+                graph.Edge(id, "declared-name", graph.Name(name), "spelling-not-behavior");
+                ++declarations;
             }
             // Preserve overload/receiver ambiguity; mentions are not a semantic
             // call graph, and test source is not a successful test receipt.
@@ -66,7 +68,8 @@ internal static partial class RuntimeKnowledgeGraph
                         test,
                         disposition = "guard-site-not-observed-failure"
                     });
-                graph.Edge(file, "contains-unsupported-guard", gap, "syntax"); ++guards;
+                graph.Edge(file, "contains-unsupported-guard", gap, "syntax");
+                ++guards;
             }
         }
         var plan = "docs/plan.md";

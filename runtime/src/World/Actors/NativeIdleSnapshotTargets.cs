@@ -8,7 +8,8 @@ internal static class NativeIdleSnapshotTargets
     internal static FalloutActorIdleSnapshotTarget[] Capture(IReadOnlyList<RuntimeNifSnapshotTransform> targets) =>
         targets.Select(value =>
         {
-            var p = value.Local.Translation!.Value; var q = value.Local.Rotation!.Value;
+            var p = value.Local.Translation!.Value;
+            var q = value.Local.Rotation!.Value;
             return new FalloutActorIdleSnapshotTarget(value.Target, value.Priority, [p.X, p.Y, p.Z],
                 [q.X, q.Y, q.Z, q.W], value.Local.Scale!.Value);
         }).ToArray();

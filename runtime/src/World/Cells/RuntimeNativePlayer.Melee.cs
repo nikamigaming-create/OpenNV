@@ -17,7 +17,8 @@ internal partial class RuntimeNativePlayer
     private (float Share, bool Fells, double Dazes) _blow = (1, false, 0);
     private double _heavyHeld = -1, _guard = -1, _guardHit = -1;
     /// <summary>The time that dust in the eyes lasts, and what the praetorians' charge adds. Both are our own.</summary>
-    private const double DustSeconds = 3; private const float ChargeShare = 1.5f;
+    private const double DustSeconds = 3;
+    private const float ChargeShare = 1.5f;
 
     /// <summary>Holding the aim with a blade or bare hands wards off blows.</summary>
     internal bool Guarding => _aiming && _weaponHandling is { Drawn: true } && _firstPerson?.Weapon is { IsMeleeWeapon: true, WeaponAnimationType: 0 or 1 or 2 } && _weaponAction is null && !VatsExecuting && !VatsMenuActive;
@@ -28,18 +29,34 @@ internal partial class RuntimeNativePlayer
     private void AdvanceMelee(double delta)
     {
         if (_heavyHeld >= 0 && _firstPerson?.Weapon is { } weapon && (_heavyHeld += delta) >= _presentationRecords!.NumericSettings.Float("fPowerAttackDelay"))
-        { _heavyHeld = -1; if (_weaponAction is null && HoldsBlow(weapon)) RequestMeleeWeaponFire(weapon, heavy: true); }
+        {
+            _heavyHeld = -1;
+            if (_weaponAction is null && HoldsBlow(weapon)) RequestMeleeWeaponFire(weapon, heavy: true);
+        }
         if (!Guarding)
         {
-            if (_guard >= 0 && _weaponAction is null) { _firstPerson?.SetAction(null, 0); _thirdPerson?.SetAction(null, 0); }
-            _guard = _guardHit = -1; return;
+            if (_guard >= 0 && _weaponAction is null)
+            {
+                _firstPerson?.SetAction(null, 0);
+                _thirdPerson?.SetAction(null, 0);
+            }
+            _guard = _guardHit = -1;
+            return;
         }
         _guard = Math.Max(0, _guard) + delta;
         if (_guardHit >= 0) _guardHit += delta;
-        var clip = GuardClip(_guardHit >= 0); if (_guardHit >= 0 && _guardHit * clip.Sequence.Frequency >= clip.Sequence.StopTime - clip.Sequence.StartTime) { _guardHit = -1; clip = GuardClip(false); }
-        var struck = _guardHit >= 0; var length = (clip.Sequence.StopTime - clip.Sequence.StartTime) / clip.Sequence.Frequency; var name = struck ? "blockhit" : "blockidle";
+        var clip = GuardClip(_guardHit >= 0);
+        if (_guardHit >= 0 && _guardHit * clip.Sequence.Frequency >= clip.Sequence.StopTime - clip.Sequence.StartTime)
+        {
+            _guardHit = -1;
+            clip = GuardClip(false);
+        }
+        var struck = _guardHit >= 0;
+        var length = (clip.Sequence.StopTime - clip.Sequence.StartTime) / clip.Sequence.Frequency;
+        var name = struck ? "blockhit" : "blockidle";
         var at = struck ? _guardHit : length > 0 ? _guard % length : 0;
-        _firstPerson!.SetAction(name, at); _thirdPerson?.SetAction(name, at);
+        _firstPerson!.SetAction(name, at);
+        _thirdPerson?.SetAction(name, at);
     }
 
     private OpenNV.Runtime.Formats.Gamebryo.RuntimeNativeNifAnimation GuardClip(bool struck) => _firstPerson!.PrepareAction(struck ? "blockhit" : "blockidle");
@@ -48,9 +65,11 @@ internal partial class RuntimeNativePlayer
     internal float Ward(Vector3 from)
     {
         if (!Guarding) return 1;
-        var toward = from - GlobalPosition; toward.Y = 0;
+        var toward = from - GlobalPosition;
+        toward.Y = 0;
         if (!toward.IsZeroApprox() && (-GlobalBasis.Z).Normalized().Dot(toward.Normalized()) < .3f) return 1;
-        var barehanded = _firstPerson!.Weapon!.AnimationGroup == "h2h"; _guardHit = 0;
+        var barehanded = _firstPerson!.Weapon!.AnimationGroup == "h2h";
+        _guardHit = 0;
         var warded = FalloutMeleeRules.Warded(_presentationRecords!, _combatActorValue!(barehanded ? 45 : 38), barehanded);
         GD.Print($"OPENNV_PLAYER_BLOCK warded={warded:0.00}");
         return 1 - warded;
@@ -59,14 +78,33 @@ internal partial class RuntimeNativePlayer
     // The movement of a heavy blow and what it does. Four of them are taught by people in New Vegas and work with bare hands.
     private string HeavyBlow(FalloutWeaponPresentation weapon)
     {
-        var way = Velocity * GlobalBasis; var direction = FalloutMeleeRules.Direction(way.X, -way.Z); var perks = _hitReferences?.Perks; var self = _presentationRecords!.RuntimeFormKey(0x14);
+        var way = Velocity * GlobalBasis;
+        var direction = FalloutMeleeRules.Direction(way.X, -way.Z);
+        var perks = _hitReferences?.Perks;
+        var self = _presentationRecords!.RuntimeFormKey(0x14);
         _blow = (FalloutMeleeRules.Heavy(_presentationRecords!, direction), false, 0);
         bool Taught(FalloutPerkPoint point) => weapon.AnimationGroup == "h2h" && perks?.Has(point, self, weapon.Form) == true;
         string? move = null;
-        if (direction == "forward" && Running && Taught(FalloutPerkPoint.ForwardMove)) { move = "attackcustom1power"; _blow.Share *= ChargeShare; }
-        else if (direction == "back" && Taught(FalloutPerkPoint.BackMove)) { move = "attackcustom2power"; _blow.Fells = true; }
-        else if (direction == "left" && Taught(FalloutPerkPoint.LeftMove)) { move = "attackcustom4power"; _blow.Dazes = DustSeconds; }
-        else if (direction == "right" && Taught(FalloutPerkPoint.RightMove)) { move = "attackcustom5power"; _blow.Dazes = DustSeconds; }
+        if (direction == "forward" && Running && Taught(FalloutPerkPoint.ForwardMove))
+        {
+            move = "attackcustom1power";
+            _blow.Share *= ChargeShare;
+        }
+        else if (direction == "back" && Taught(FalloutPerkPoint.BackMove))
+        {
+            move = "attackcustom2power";
+            _blow.Fells = true;
+        }
+        else if (direction == "left" && Taught(FalloutPerkPoint.LeftMove))
+        {
+            move = "attackcustom4power";
+            _blow.Dazes = DustSeconds;
+        }
+        else if (direction == "right" && Taught(FalloutPerkPoint.RightMove))
+        {
+            move = "attackcustom5power";
+            _blow.Dazes = DustSeconds;
+        }
         foreach (var group in new[] { move, "attack" + direction + "power", "attackpower" }) if (group is not null && _firstPerson!.CanAct(group)) return group;
         return weapon.AttackGroup;
     }
@@ -89,12 +127,17 @@ internal partial class RuntimeNativePlayer
         // Admit every actual paired-view candidate before the shared action
         // owner selects its one retained variant. A singular PrepareAction
         // cannot preflight a legitimate multi-variant melee source group.
-        var group = weapon.AttackGroup; _blow = (1, false, 0);
+        var group = weapon.AttackGroup;
+        _blow = (1, false, 0);
         if (AimedMove(weapon) is { } aimedMove) group = aimedMove;
         else if (heavy) group = HeavyBlow(weapon);
         // Straight out of warding off a blow, for those whom the scribes taught.
         else if (_guardHit >= 0 && weapon.AnimationGroup == "h2h" && _hitReferences?.Perks.Has(FalloutPerkPoint.CounterMove, _presentationRecords.RuntimeFormKey(0x14), weapon.Form) == true &&
-            _firstPerson!.CanAct("attackpower")) { group = "attackpower"; _blow = (FalloutMeleeRules.Heavy(_presentationRecords, ""), false, 0); }
+            _firstPerson!.CanAct("attackpower"))
+        {
+            group = "attackpower";
+            _blow = (FalloutMeleeRules.Heavy(_presentationRecords, ""), false, 0);
+        }
         _ = PrepareAttackVariants(weapon, group);
         _shot = null;
         _firePreparationError = null;
@@ -138,7 +181,8 @@ internal partial class RuntimeNativePlayer
         if (!origin.IsFinite() || !direction.IsFinite() || direction.LengthSquared() < .99f || !end.IsFinite())
             throw new InvalidDataException("Melee attack transform is invalid.");
         // An aimed blow lands on whoever it was meant for, or on nobody.
-        var aimedShot = CaptureVatsShotOwner(); var aimed = aimedShot?.Attack;
+        var aimedShot = CaptureVatsShotOwner();
+        var aimed = aimedShot?.Attack;
         var selectedActor = aimed is null ? SelectPlayerMeleeActor(weapon, aim) : AimedContact(aimed, weapon);
         using var collision = selectedActor is null && aimed is null ? CastShotRay(origin, end) : new Godot.Collections.Dictionary();
         var collider = collision.TryGetValue("collider", out var value) ? value.AsGodotObject() as Node : null;
@@ -186,7 +230,9 @@ internal partial class RuntimeNativePlayer
             _damageError = error.Message;
             throw;
         }
-        DeliverMoveEffect(aimed, hit); RecordVatsImpact(aimedShot, hit); PublishVatsShot();
+        DeliverMoveEffect(aimed, hit);
+        RecordVatsImpact(aimedShot, hit);
+        PublishVatsShot();
         _weaponHandling!.ApplyMeleeConditionWear(weapon, _presentationRecords!, PerkValue(FalloutPerkPoint.ItemWear, 1, weapon.Form));
         FalloutImpact? impact = null;
         if (collider is not null && !impactBytes.IsEmpty)

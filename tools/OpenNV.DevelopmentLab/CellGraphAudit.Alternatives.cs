@@ -57,15 +57,22 @@ internal static partial class CellGraphAudit
                 {
                     if (FalloutReferencePrimitive.Read(reference) is not null) continue;
                 }
-                catch (Exception error) { result.Failures.Add(new { reference = graphRow.Identity, lane = "alternative-primitive-owner", error = error.Message }); }
+                catch (Exception error)
+                {
+                    result.Failures.Add(new { reference = graphRow.Identity, lane = "alternative-primitive-owner", error = error.Message });
+                }
             }
             Visit(basisKey, null, "placed-base", -1, null);
         }
         var queries = new AlternativeSourceQueries(source, records);
         foreach (var pair in graph.Rows.Where(pair => pair.Value.Signature == "WRLD" && !pair.Value.Deleted))
         {
-            var world = pair.Key; var worldResources = new List<string>(); var errors = new List<object>();
-            string? lodName = null; object? catalog = null; object? map = null;
+            var world = pair.Key;
+            var worldResources = new List<string>();
+            var errors = new List<object>();
+            string? lodName = null;
+            object? catalog = null;
+            object? map = null;
             try
             {
                 lodName = FalloutExteriorLod.Shown(records, world).Name;
@@ -86,7 +93,8 @@ internal static partial class CellGraphAudit
                 var parentFlags = fields.SingleOrDefault(field => field.Signature == "PNAM").Data;
                 if (fields.Any(field => field.Signature is "MNAM" or "ICON") || parentFlags.Length == 2 && (BinaryPrimitives.ReadUInt16LittleEndian(parentFlags.Span) & 4) != 0)
                 {
-                    var declared = FalloutWorldMap.Read(records, world); map = declared;
+                    var declared = FalloutWorldMap.Read(records, world);
+                    map = declared;
                     worldResources.Add(ReadResource(declared.Texture, "texture").Path);
                 }
             }
@@ -162,14 +170,16 @@ internal static partial class CellGraphAudit
                 outcome = "authored-declaration; eligibility/selection/combination are separate runtime owners" });
             if (!graph.Winners.TryGetValue(key, out var record))
             {
-                (declaring?.Failures ?? result.Failures).Add(new { lane = "alternative-link", target = key.ToString(), field, slot, error = "Source target is absent from the exact winning stack." }); return;
+                (declaring?.Failures ?? result.Failures).Add(new { lane = "alternative-link", target = key.ToString(), field, slot, error = "Source target is absent from the exact winning stack." });
+                return;
             }
             if (record.IsDeleted || expected is not null && !expected.Contains(record.Signature, StringComparer.Ordinal))
                 (declaring?.Failures ?? result.Failures).Add(new { lane = "alternative-link", target = key.ToString(), field, slot,
                     error = record.IsDeleted ? "Source target is a winning deletion." : "Source target signature differs: " + record.Signature });
             if (active.Contains(key))
             {
-                (declaring?.Failures ?? result.Failures).Add(new { lane = "alternative-cycle", target = key.ToString(), field, slot, error = "Authored finite alternative graph contains a cycle." }); return;
+                (declaring?.Failures ?? result.Failures).Add(new { lane = "alternative-cycle", target = key.ToString(), field, slot, error = "Authored finite alternative graph contains a cycle." });
+                return;
             }
             if (!visited.Add(key)) return;
             active.Add(key);
@@ -177,7 +187,8 @@ internal static partial class CellGraphAudit
             result.Records.Add(row);
             try
             {
-                row.Sha256 = Hash(record.ReadData()); var fields = record.ReadSubrecords().ToArray();
+                row.Sha256 = Hash(record.ReadData());
+                var fields = record.ReadSubrecords().ToArray();
                 row.SourceFields = fields.Select((sourceField, index) => (object)new { index, sourceField.Signature, bytes = sourceField.Data.Length,
                     sha256 = Hash(sourceField.Data.Span) }).ToArray();
                 if (record.IsDeleted) return;
@@ -229,7 +240,8 @@ internal static partial class CellGraphAudit
                         {
                             if (item.Data.Length != 8) throw new InvalidDataException("Inventory declaration CNTO extent is not 8.");
                             row.Edges.Add(new { field = "CNTO-count", slot = index, count = BinaryPrimitives.ReadInt32LittleEndian(item.Data.Span[4..]),
-                                inventoryEquipmentAndExtraDataExecution = "unverified" }); FormLink(0, null);
+                                inventoryEquipmentAndExtraDataExecution = "unverified" });
+                                FormLink(0, null);
                         }
                         else if (record.Signature == "NPC_" && item.Signature is "RNAM" or "HNAM" or "ENAM" or "PNAM")
                         {
@@ -244,15 +256,18 @@ internal static partial class CellGraphAudit
                         }
                         else if (record.Signature == "HDPT" && item.Signature == "HNAM")
                         {
-                            if (item.Data.Length != 4) throw new InvalidDataException("HDPT HNAM is not one FormID."); FormLink(0, ["HDPT"]);
+                            if (item.Data.Length != 4) throw new InvalidDataException("HDPT HNAM is not one FormID.");
+                            FormLink(0, ["HDPT"]);
                         }
                         else if (record.Signature == "ARMO" && item.Signature == "BIPL")
                         {
-                            if (item.Data.Length != 4) throw new InvalidDataException("Armor BIPL is not one FormID."); FormLink(0, ["FLST"]);
+                            if (item.Data.Length != 4) throw new InvalidDataException("Armor BIPL is not one FormID.");
+                            FormLink(0, ["FLST"]);
                         }
                         else if (record.Signature == "FLST" && item.Signature == "LNAM")
                         {
-                            if (item.Data.Length != 4) throw new InvalidDataException("Biped list LNAM is not one FormID."); FormLink(0, ["ARMA"]);
+                            if (item.Data.Length != 4) throw new InvalidDataException("Biped list LNAM is not one FormID.");
+                            FormLink(0, ["ARMA"]);
                         }
                         else if (record.Signature == "CREA" && item.Signature is "NIFZ" or "KFFZ")
                         {
@@ -288,7 +303,10 @@ internal static partial class CellGraphAudit
                         else continue;
                         row.SemanticReadSlots.Add(index);
                     }
-                    catch (Exception error) { row.Failures.Add(new { lane = "alternative-declaration", field = item.Signature, slot = index, error = error.Message }); }
+                    catch (Exception error)
+                    {
+                        row.Failures.Add(new { lane = "alternative-declaration", field = item.Signature, slot = index, error = error.Message });
+                    }
                 }
                 if (record.Signature is "NPC_" or "CREA")
                 {

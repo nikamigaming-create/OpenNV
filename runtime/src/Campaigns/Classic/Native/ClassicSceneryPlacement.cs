@@ -64,7 +64,9 @@ internal static class ClassicSceneryPlacement
         var points = new HashSet<Vector3>();
         for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
         {
-            var arrays = mesh.SurfaceGetArrays(surface); var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(); var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+            var arrays = mesh.SurfaceGetArrays(surface);
+            var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
             if (indices.Length == 0) points.UnionWith(vertices); else foreach (var index in indices) points.Add(vertices[index]);
         }
         return [.. points];
@@ -104,13 +106,20 @@ internal static class ClassicSceneryPlacement
                     // A mesh's box includes corners outside the geometry.
                     // Project the actual static surfaces so irregular furniture
                     // fits and anchors to the FRM without artificial shrinkage.
-                    var across = placed.Basis.Transposed() * ScreenX; var down = placed.Basis.Transposed() * ScreenY(pixelsPerMeter);
+                    var across = placed.Basis.Transposed() * ScreenX;
+                    var down = placed.Basis.Transposed() * ScreenY(pixelsPerMeter);
                     var start = new Vector2(ScreenX.Dot(placed.Origin), ScreenY(pixelsPerMeter).Dot(placed.Origin));
-                    var least = new Vector2(float.MaxValue, float.MaxValue); var most = -least; var points = Points(mesh.Mesh);
+                    var least = new Vector2(float.MaxValue, float.MaxValue);
+                    var most = -least;
+                    var points = Points(mesh.Mesh);
                     foreach (var point in points)
                     {
-                        var x = across.X * point.X + across.Y * point.Y + across.Z * point.Z; var y = down.X * point.X + down.Y * point.Y + down.Z * point.Z;
-                        if (x < least.X) least.X = x; if (x > most.X) most.X = x; if (y < least.Y) least.Y = y; if (y > most.Y) most.Y = y;
+                        var x = across.X * point.X + across.Y * point.Y + across.Z * point.Z;
+                        var y = down.X * point.X + down.Y * point.Y + down.Z * point.Z;
+                        if (x < least.X) least.X = x;
+                        if (x > most.X) most.X = x;
+                        if (y < least.Y) least.Y = y;
+                        if (y > most.Y) most.Y = y;
                     }
                     if (points.Length > 0)
                     {
@@ -165,7 +174,13 @@ internal static class ClassicSceneryPlacement
         int left = frame.Width, right = -1, top = frame.Height, bottom = -1;
         for (var y = 0; y < frame.Height; y++)
             for (var x = 0; x < frame.Width; x++)
-                if (frame.PaletteIndexes[y * frame.Width + x] != 0) { left = Math.Min(left, x); right = Math.Max(right, x); top = Math.Min(top, y); bottom = Math.Max(bottom, y); }
+                if (frame.PaletteIndexes[y * frame.Width + x] != 0)
+                {
+                    left = Math.Min(left, x);
+                    right = Math.Max(right, x);
+                    top = Math.Min(top, y);
+                    bottom = Math.Max(bottom, y);
+                }
         if (right < 0) return default;
         return new(-frame.Width / 2f + frame.DirectionX + frame.FrameX + left, -frame.Height + 1 + frame.DirectionY + frame.FrameY + top, right - left + 1, bottom - top + 1);
     }
@@ -176,18 +191,23 @@ internal static class ClassicSceneryPlacement
     /// </summary>
     internal static void Match(Node3D root, Node3D part, Fallout1NativeFrmFrame frame, float pixelsPerMeter)
     {
-        var picture = Shown(frame); var into = root.Transform.AffineInverse();
+        var picture = Shown(frame);
+        var into = root.Transform.AffineInverse();
         if (picture.Size.X < 4 || picture.Size.Y < 4) return;
         var bounds = into * Bounds(root);
         if (bounds.Position.Y > .17f || bounds.Size.Y < .05f) return;
         var seen = Project(root, pixelsPerMeter, into);
-        var broad = Math.Clamp(picture.Size.X / seen.Size.X, .72f, 1.4f); if (Math.Abs(broad - 1) < .06f) broad = 1;
+        var broad = Math.Clamp(picture.Size.X / seen.Size.X, .72f, 1.4f);
+        if (Math.Abs(broad - 1) < .06f) broad = 1;
         // The ground it covers takes up part of the picture's height, and the rest is its own.
-        var own = bounds.Size.Y * pixelsPerMeter; var floor = Math.Max(0, seen.Size.Y - own) * broad;
-        var tall = Math.Clamp((picture.Size.Y - floor) / own, .6f, 1.5f); if (Math.Abs(tall - 1) < .06f) tall = 1;
+        var own = bounds.Size.Y * pixelsPerMeter;
+        var floor = Math.Max(0, seen.Size.Y - own) * broad;
+        var tall = Math.Clamp((picture.Size.Y - floor) / own, .6f, 1.5f);
+        if (Math.Abs(tall - 1) < .06f) tall = 1;
         part.Transform = new Transform3D(Basis.FromScale(new(broad, tall, broad)), Vector3.Zero) * part.Transform;
         seen = Project(root, pixelsPerMeter, into);
-        var aside = picture.GetCenter().X - seen.GetCenter().X; var down = picture.End.Y - seen.End.Y;
+        var aside = picture.GetCenter().X - seen.GetCenter().X;
+        var down = picture.End.Y - seen.End.Y;
         if (Math.Abs(aside) > 40 || Math.Abs(down) > 32) return;
         var level = ScreenY(0);
         part.Position += ScreenX * (aside / ScreenX.LengthSquared()) + level * (down / level.LengthSquared());
@@ -199,15 +219,28 @@ internal static class ClassicSceneryPlacement
     /// </summary>
     internal static void Align(Node3D root, Node3D part, Fallout1NativeFrmFrame frame, float pixelsPerMeter, bool held)
     {
-        var picture = Shown(frame); var into = root.Transform.AffineInverse(); if (picture.Size.X < 2 || picture.Size.Y < 2) return;
-        var bounds = into * Bounds(root); var seen = Project(root, pixelsPerMeter, into); var stands = bounds.Position.Y < .17f; if (stands && !held) return;
+        var picture = Shown(frame);
+        var into = root.Transform.AffineInverse();
+        if (picture.Size.X < 2 || picture.Size.Y < 2) return;
+        var bounds = into * Bounds(root);
+        var seen = Project(root, pixelsPerMeter, into);
+        var stands = bounds.Position.Y < .17f;
+        if (stands && !held) return;
         if (stands)
         {
-            var own = bounds.Size.Y * pixelsPerMeter; var tall = Math.Clamp((picture.Size.Y - Math.Max(0, seen.Size.Y - own)) / own, .6f, 1.5f);
-            if (Math.Abs(tall - 1) >= .06f) { part.Transform = new Transform3D(Basis.FromScale(new(1, tall, 1)), Vector3.Zero) * part.Transform; seen = Project(root, pixelsPerMeter, into); }
+            var own = bounds.Size.Y * pixelsPerMeter;
+            var tall = Math.Clamp((picture.Size.Y - Math.Max(0, seen.Size.Y - own)) / own, .6f, 1.5f);
+            if (Math.Abs(tall - 1) >= .06f)
+            {
+                part.Transform = new Transform3D(Basis.FromScale(new(1, tall, 1)), Vector3.Zero) * part.Transform;
+                seen = Project(root, pixelsPerMeter, into);
+            }
         }
-        var along = part.Transform.Basis.X with { Y = 0 }; if (along.LengthSquared() < 1e-6f) return; along = along.Normalized();
-        var across = ScreenX.Dot(along); if (Math.Abs(across) < 8) return;
+        var along = part.Transform.Basis.X with { Y = 0 };
+        if (along.LengthSquared() < 1e-6f) return;
+        along = along.Normalized();
+        var across = ScreenX.Dot(along);
+        if (Math.Abs(across) < 8) return;
         var aside = Math.Clamp((picture.GetCenter().X - seen.GetCenter().X) / across, -1.2f, 1.2f);
         var up = stands ? 0 : Math.Clamp((picture.GetCenter().Y - seen.GetCenter().Y - ScreenY(pixelsPerMeter).Dot(along) * aside) / -pixelsPerMeter, -1.2f, 1.2f);
         if (bounds.Position.Y + up < 0) up = -bounds.Position.Y;

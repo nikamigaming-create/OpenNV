@@ -64,7 +64,8 @@ internal static class ActorAlertContracts
         var actor = new FalloutFormKey("Saves.esm", 0x91);
         var activity = new FalloutActorActivityState();
         fixture.World.BindActorAlert(actor, activity);
-        activity.SetCombat(true); activity.SetWeaponDrawn(true);
+        activity.SetCombat(true);
+        activity.SetWeaponDrawn(true);
         var revision = activity.Revision;
         ScriptManualSaveContracts.Require(fixture.Scripts.Activate(fixture.Caller, fixture.Player).Error is null &&
             fixture.World.ActorAlerted(actor) && activity.Alerted && activity.Revision > revision &&
@@ -81,7 +82,8 @@ internal static class ActorAlertContracts
         using var cold = new FalloutReferenceWorld(fixture.Records);
         cold.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(fixture.World.Capture()))!);
         cold.RestoreActorOverrides(overrides);
-        var rebound = new FalloutActorActivityState(); cold.BindActorAlert(actor, rebound);
+        var rebound = new FalloutActorActivityState();
+        cold.BindActorAlert(actor, rebound);
         ScriptManualSaveContracts.Require(rebound.Alerted && !rebound.InCombat && !rebound.WeaponDrawn,
             "Cold alert state disappeared or invented independent physical/combat continuation.");
         var drifted = overrides.Select(value => value with { SourceSha256 = new string('0', 64) }).ToArray();
@@ -96,7 +98,8 @@ internal static class ActorAlertContracts
         ScriptManualSaveContracts.Reject(() => cold.SetActorAlert(actor, .5));
         var previousInstances = cold.InstanceCount;
         cold.SetActorAlert(fixture.Player, 1);
-        var playerActivity = new FalloutActorActivityState(); cold.BindActorAlert(fixture.Player, playerActivity);
+        var playerActivity = new FalloutActorActivityState();
+        cold.BindActorAlert(fixture.Player, playerActivity);
         ScriptManualSaveContracts.Require(playerActivity.Alerted && cold.InstanceCount == previousInstances,
             "Player alert state manufactured a placed world entity.");
         using var playerCold = new FalloutReferenceWorld(fixture.Records);

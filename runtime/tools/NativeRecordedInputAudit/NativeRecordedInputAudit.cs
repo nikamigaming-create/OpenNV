@@ -28,7 +28,8 @@ public partial class NativeRecordedInputAudit : Node
             var checkpoint = new RuntimeSaveSlotMetadata(Guid.NewGuid().ToString("N"), checkpointPath,
                 "synthetic-save-owner-fixture", null, "fixture", null, DateTime.UtcNow);
             var button = new Button { Text = "Go", Position = new(2, 2), Size = new(48, 24) };
-            button.Pressed += () => ++_clicks; AddChild(button);
+            button.Pressed += () => ++_clicks;
+            AddChild(button);
             harness = new();
             harness.Configure(directory, sequence => new(ParityEngine.OpenNv, sequence, 0, 0, 0, "fixture", []),
                 () => new { fixture = true }, () => records);
@@ -58,7 +59,8 @@ public partial class NativeRecordedInputAudit : Node
             var forcedRequests = new List<long>();
             for (var index = 0; index < 16; index++)
             {
-                var number = ++request; forcedRequests.Add(number);
+                var number = ++request;
+                forcedRequests.Add(number);
                 var commandPath = Path.Combine(directory, $"{number:D10}.command");
                 File.WriteAllText(commandPath + ".pending", "{\"op\":\"input.state\"}");
                 File.Move(commandPath + ".pending", commandPath);
@@ -154,16 +156,25 @@ public partial class NativeRecordedInputAudit : Node
             await ExercisePlayerLook(command => Send(command));
             await Send(new { op = "input.record.start", path = Path.Combine(directory, "abandoned.jsonl") });
             await Send(new { op = "key", key = "W", pressed = true, leaseMilliseconds = 1000 });
-            harness.Free(); harness = null;
+            harness.Free();
+            harness = null;
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(!Input.IsPhysicalKeyPressed(Key.W), "Retiring the recorder left a held control.");
-            try { RecordedInputTape.Read(Path.Combine(directory, "abandoned.jsonl")); throw new InvalidOperationException("Abandoned tape passed."); }
+            try
+            {
+                RecordedInputTape.Read(Path.Combine(directory, "abandoned.jsonl"));
+                throw new InvalidOperationException("Abandoned tape passed.");
+            }
             catch (InvalidDataException) { }
             GD.Print("OPENNV_NATIVE_RECORDED_INPUT_PASS saveGuard=true sourceBound=true leases=true physicalKeys=true " +
                 "ordinaryButton=true playback=true ownerRetirement=true framesRecorded=false fixture=true campaign=false parity=unverified");
             GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError("OPENNV_NATIVE_RECORDED_INPUT_FAIL " + error); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError("OPENNV_NATIVE_RECORDED_INPUT_FAIL " + error);
+            GetTree().Quit(1);
+        }
         finally
         {
             harness?.Free();
@@ -176,7 +187,9 @@ public partial class NativeRecordedInputAudit : Node
         }
     }
     private static void Require(bool condition, string message)
-    { if (!condition) throw new InvalidDataException(message); }
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
 
     private static void ExerciseBotActionBindings()
     {

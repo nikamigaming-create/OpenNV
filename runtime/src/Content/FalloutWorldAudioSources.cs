@@ -23,20 +23,31 @@ internal sealed record FalloutRegionAudio(FalloutFormKey Region, byte Priority, 
             try { return record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(data)); }
             catch (FalloutPluginFormatException) { return null; }
         }
-        var mine = false; byte priority = 0; var overrides = false; FalloutFormKey? incidental = null;
-        var sounds = new List<FalloutRegionSound>(); var battle = new List<FalloutFormKey>();
+        var mine = false;
+        byte priority = 0;
+        var overrides = false;
+        FalloutFormKey? incidental = null;
+        var sounds = new List<FalloutRegionSound>();
+        var battle = new List<FalloutFormKey>();
         foreach (var field in record.ReadSubrecords())
         {
             var data = field.Data.Span;
             if (field.Signature == "RDAT")
             {
                 if (data.Length != 8) throw new InvalidDataException("Region data header requires eight bytes.");
-                if (mine = BinaryPrimitives.ReadUInt32LittleEndian(data) == SoundKind) { overrides = (data[4] & 1) != 0; priority = data[5]; }
+                if (mine = BinaryPrimitives.ReadUInt32LittleEndian(data) == SoundKind)
+                {
+                    overrides = (data[4] & 1) != 0;
+                    priority = data[5];
+                }
                 continue;
             }
             if (!mine) continue;
             if (field.Signature == "RDSI" && data.Length == 4) incidental = Form(data);
-            else if (field.Signature == "RDSB" && data.Length == 4) { if (Form(data) is { } set) battle.Add(set); }
+            else if (field.Signature == "RDSB" && data.Length == 4)
+            {
+                if (Form(data) is { } set) battle.Add(set);
+            }
             else if (field.Signature == "RDSD")
             {
                 if (data.Length % 12 != 0) throw new InvalidDataException("Region sound list has an invalid extent.");
@@ -166,7 +177,8 @@ internal sealed record FalloutMusicMarker(FalloutFormKey Reference, FalloutFormK
         ReadOnlyMemory<byte> Field(string name) => fields.FirstOrDefault(field => field.Signature == name).Data;
         float Number(string name) => Field(name) is { Length: 4 } data ? BinaryPrimitives.ReadSingleLittleEndian(data.Span) : 0;
         if (Field("CNAM") is not { Length: 4 } link || record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(link.Span)) is not { } location) return null;
-        var at = Field("DATA"); var radius = Number("XRDS");
+        var at = Field("DATA");
+        var radius = Number("XRDS");
         if (at.Length != 24 || !float.IsFinite(radius) || radius <= 0) return null;
         var own = Field("BNAM") is not { Length: 4 } flags || (flags.Span[0] & 1) == 0;
         return new(record.FormKey, FalloutCellSceneReader.ParentWorldspace(record), location, BinaryPrimitives.ReadSingleLittleEndian(at.Span),

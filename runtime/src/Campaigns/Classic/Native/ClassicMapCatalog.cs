@@ -28,12 +28,8 @@ internal sealed partial class ClassicMapCatalog : IFalloutClassicOwnedSource
     internal string Campaign { get; }
     internal ClassicSpeechLibrary Speech { get; }
     internal ClassicPeople People { get; }
-    private string ConfigurationPath => _source switch
-    {
-        Fallout1OwnedContentSource source => Path.Combine(source.InstallRoot, "fallout.cfg"),
-        Fallout2.Native.Fo2NativeOwnedSource { InstallRoot: { } root } => Path.Combine(root, "fallout2.cfg"),
-        _ => throw new NotSupportedException("Sound configuration requires an installed classic game.")
-    };
+    private string ConfigurationPath => Path.Combine(InstallFolder ?? throw new NotSupportedException("Sound configuration requires an installed classic game."),
+        Campaign == "fallout-1" ? "fallout.cfg" : "fallout2.cfg");
     public string ProfileId => _source.ProfileId;
     public string? InstallFolder => _source.InstallFolder;
     /// <summary>The installed game's own executable. It is only ever read.</summary>
@@ -52,8 +48,10 @@ internal sealed partial class ClassicMapCatalog : IFalloutClassicOwnedSource
     internal ClassicMapCatalog(IFalloutClassicOwnedSource source, string campaign)
     {
         if (campaign is not ("fallout-1" or "fallout-2")) throw new ArgumentException("Unknown classic campaign.");
-        _source = source; Campaign = campaign;
-        Speech = new(source); People = new(this);
+        _source = source;
+        Campaign = campaign;
+        Speech = new(source);
+        People = new(this);
         Maps = source.EffectiveLogicalPaths("maps/", ".map").Select(Canonical).Order().ToArray();
         if (Maps.Count == 0) throw new InvalidDataException("The owned installation contains no MAP levels.");
         byte[]? messageBytes = null;
@@ -77,18 +75,26 @@ internal sealed partial class ClassicMapCatalog : IFalloutClassicOwnedSource
             // scanning is reserved for installations without either table.
             foreach (var (id, name) in _messages.Where(row => row.Value.EndsWith(".map", StringComparison.OrdinalIgnoreCase)))
                 _mapIndices.Add(id, Canonical("maps/" + name));
-            IndexPaths(); return;
+            IndexPaths();
+            return;
         }
         var mapIndex = -1;
         foreach (var line in Encoding.Latin1.GetString(catalog).Replace('\r', '\n').Split('\n'))
         {
             var text = line.Split(';', 2)[0].Trim();
             var section = Regex.Match(text, @"^\[Map\s+(\d+)\]$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-            if (section.Success) { mapIndex = int.Parse(section.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture); continue; }
+            if (section.Success)
+            {
+                mapIndex = int.Parse(section.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+                continue;
+            }
             var field = text.Split('=', 2, StringSplitOptions.TrimEntries);
             if (mapIndex < 0 || field.Length != 2) continue;
             if (field[0].Equals("lookup_name", StringComparison.OrdinalIgnoreCase))
-            { _mapDescriptions[mapIndex] = field[1]; continue; }
+            {
+                _mapDescriptions[mapIndex] = field[1];
+                continue;
+            }
             if (!field[0].Equals("map_name", StringComparison.OrdinalIgnoreCase)) continue;
             var name = field[1].Trim();
             var path = Canonical("maps/" + name + (name.EndsWith(".map", StringComparison.OrdinalIgnoreCase) ? "" : ".map"));
@@ -110,7 +116,8 @@ internal sealed partial class ClassicMapCatalog : IFalloutClassicOwnedSource
 
     internal string DisplayName(string path)
     {
-        path = Canonical(path); var filename = Path.GetFileName(path).ToUpperInvariant();
+        path = Canonical(path);
+        var filename = Path.GetFileName(path).ToUpperInvariant();
         return _pathIndices.TryGetValue(path, out var index) && _mapDescriptions.TryGetValue(index, out var name)
             ? $"{name} · {filename}" : filename;
     }
@@ -132,11 +139,17 @@ internal sealed partial class ClassicMapCatalog : IFalloutClassicOwnedSource
     // The town ahead is built on a second thread, which reads the same installation.
     private byte[] Held(string path, out int sourceIndex)
     {
-        if (_resources.TryGetValue(path, out var cached)) { sourceIndex = cached.Index; return cached.Bytes; }
+        if (_resources.TryGetValue(path, out var cached))
+        {
+            sourceIndex = cached.Index;
+            return cached.Bytes;
+        }
         if (_recent.TryGetValue(path, out var kept))
         {
-            _recentOrder.Remove(kept); _recentOrder.AddFirst(kept);
-            sourceIndex = kept.Value.Index; return kept.Value.Bytes;
+            _recentOrder.Remove(kept);
+            _recentOrder.AddFirst(kept);
+            sourceIndex = kept.Value.Index;
+            return kept.Value.Bytes;
         }
         var bytes = _source.Read(path, out sourceIndex);
         // Names/prototypes are shared across thousands of source placements.
@@ -161,7 +174,8 @@ internal sealed partial class ClassicMapCatalog : IFalloutClassicOwnedSource
         _recentSize += bytes.Length;
         while (_recentSize > RecentLimit && _recentOrder.Last is { } oldest)
         {
-            _recentOrder.RemoveLast(); _recent.Remove(oldest.Value.Path);
+            _recentOrder.RemoveLast();
+            _recent.Remove(oldest.Value.Path);
             _recentSize -= oldest.Value.Bytes.Length;
         }
     }
@@ -189,7 +203,11 @@ internal sealed partial class ClassicMapCatalog : IFalloutClassicOwnedSource
 
     private bool Exists(string path)
     {
-        try { _ = Read(path, out _); return true; }
+        try
+        {
+            _ = Read(path, out _);
+            return true;
+        }
         catch (FileNotFoundException) { return false; }
     }
 
@@ -205,7 +223,8 @@ internal sealed partial class ClassicMapCatalog : IFalloutClassicOwnedSource
     internal (ClassicIntProgram Program, string Hash) Script(string path)
     {
         lock (_scripts) if (_scripts.TryGetValue(path, out var known)) return known;
-        var bytes = Read(path, out _); var made = (ClassicNativeIntReader.Read(bytes, path), ClassicPremadeReader.Hash(bytes));
+        var bytes = Read(path, out _);
+        var made = (ClassicNativeIntReader.Read(bytes, path), ClassicPremadeReader.Hash(bytes));
         lock (_scripts) return _scripts[path] = made;
     }
 
@@ -214,7 +233,8 @@ internal sealed partial class ClassicMapCatalog : IFalloutClassicOwnedSource
         path = Canonical(path);
         lock (_loaded) if (_loaded.TryGetValue(path, out var known)) return known;
         if (!Maps.Contains(path)) throw new FileNotFoundException("Source map is absent from the active installation: " + path);
-        var bytes = Read(path, out _); var map = Fallout1NativeMapReader.Read(bytes);
+        var bytes = Read(path, out _);
+        var map = Fallout1NativeMapReader.Read(bytes);
         if (Campaign == "fallout-1" && map.Version != 19)
             throw new InvalidDataException("Fallout 1 requires its own MAP format and campaign data.");
         if (_pathIndices.TryGetValue(path, out var number)) map.MapIndex = number;
@@ -222,7 +242,8 @@ internal sealed partial class ClassicMapCatalog : IFalloutClassicOwnedSource
         lock (_loaded)
         {
             if (!_loaded.TryAdd(path, level)) return _loaded[path];
-            _loadOrder.Enqueue(path); while (_loadOrder.Count > 4) _loaded.Remove(_loadOrder.Dequeue());
+            _loadOrder.Enqueue(path);
+            while (_loadOrder.Count > 4) _loaded.Remove(_loadOrder.Dequeue());
         }
         return level;
     }
@@ -242,9 +263,14 @@ internal sealed partial class ClassicMapCatalog : IFalloutClassicOwnedSource
             return bytes.Length >= 0xec && BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(0x34)) == index;
         }).ToArray();
         if (matches.Length != 1) throw new InvalidDataException($"Source map index {index} resolves to {matches.Length} maps.");
-        _mapIndices.Add(index, matches[0]); return matches[0];
+        _mapIndices.Add(index, matches[0]);
+        return matches[0];
     }
 
     public IReadOnlyList<string> EffectiveLogicalPaths(string prefix, string extension) => _source.EffectiveLogicalPaths(prefix, extension);
-    public void Dispose() { _loaded.Clear(); _resources.Clear(); }
+    public void Dispose()
+    {
+        _loaded.Clear();
+        _resources.Clear();
+    }
 }

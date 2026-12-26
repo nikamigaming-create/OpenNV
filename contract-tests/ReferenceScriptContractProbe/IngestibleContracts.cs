@@ -15,8 +15,10 @@ internal static partial class IngestibleContracts
         var path = Path.Combine(directory, "Test.esm");
         try
         {
-            var actor = new byte[24]; actor[8] = 1;
-            var creatureStats = new byte[17]; creatureStats[1] = 30;
+            var actor = new byte[24];
+            actor[8] = 1;
+            var creatureStats = new byte[17];
+            creatureStats[1] = 30;
             BinaryPrimitives.WriteInt16LittleEndian(creatureStats.AsSpan(4), 50);
             for (var index = 10; index < 17; index++) creatureStats[index] = 5;
             var bytes = Join(Record("TES4", 0, Field("HEDR", new byte[12])),
@@ -153,17 +155,20 @@ internal static partial class IngestibleContracts
             var ingredientUse = ingredientOwner.Prepare(Key(8));
             Check(ingredientUse.Sound is null && ingredientInventory.Item(Key(8))!.Count == 2,
                 "Ingredient preparation invented source sound or consumed early.");
-            ingredientUse.Commit(); ingredientOwner.Advance(2);
+            ingredientUse.Commit();
+            ingredientOwner.Advance(2);
             var ingredientColdVitals = Vitals(ingredientVitals.State);
             var ingredientCold = new FalloutPlayerIngestibles(records, ingredientInventory, ingredientColdVitals, parts, _ => 50, _ => false, () => false);
             ingredientCold.Restore(JsonSerializer.Deserialize<FalloutIngestiblesSnapshot>(JsonSerializer.Serialize(ingredientOwner.Capture()))!);
-            ingredientOwner.Advance(3); ingredientCold.Advance(3);
+            ingredientOwner.Advance(3);
+            ingredientCold.Advance(3);
             Check(ingredientInventory.Item(Key(8))!.Count == 1 && ingredientVitals.State.ExactHitPoints == 140 &&
                 ingredientColdVitals.State.ExactHitPoints == ingredientVitals.State.ExactHitPoints && ingredientOwner.Capture().Effects.Count == 0,
                 "Ingredient use lost consumption, source scaling or its cold timed effect.");
             using (var ingredientWorld = new FalloutReferenceWorld(records))
             {
-                var eater = ingredientWorld.Get(Key(0x91)); _ = ingredientWorld.Health(eater.Reference);
+                var eater = ingredientWorld.Get(Key(0x91));
+                _ = ingredientWorld.Health(eater.Reference);
                 eater.ActorValues["health"] = eater.ActorValues["health"] with { Damage = -60 };
                 var carried = ingredientWorld.Inventory(eater.Reference, 1).Contents;
                 carried.Add(records, Key(8), 1, 1, true);
@@ -171,7 +176,8 @@ internal static partial class IngestibleContracts
                 ingredientWorld.AdvanceActorIngestibles(2);
                 using var coldIngredientWorld = new FalloutReferenceWorld(records);
                 coldIngredientWorld.Restore(ingredientWorld.Capture());
-                ingredientWorld.AdvanceActorIngestibles(3); coldIngredientWorld.AdvanceActorIngestibles(3);
+                ingredientWorld.AdvanceActorIngestibles(3);
+                coldIngredientWorld.AdvanceActorIngestibles(3);
                 Check(carried.Item(Key(8)) is null && ingredientWorld.Health(eater.Reference).Current == coldIngredientWorld.Health(eater.Reference).Current,
                     "Actor ingredient use lost inventory ownership or its cold timed remainder.");
             }
@@ -205,7 +211,8 @@ internal static partial class IngestibleContracts
                 Check(carried.Item(Key(6)) is null && !acquisitionWorld.Get(Key(0x95)).Taken,
                     "Interleaved source retirement escaped actor pickup rollback.");
                 var takeFood = acquisitionWorld.PrepareActorFoodAcquisition(eater.Reference, Key(0x95), 2, 1, null);
-                takeFood.Commit(); Reject(() => takeFood.Commit());
+                takeFood.Commit();
+                Reject(() => takeFood.Commit());
                 Check(takeFood.Count == 2 && carried.Item(Key(6))?.Count == 2 && acquisitionWorld.Get(Key(0x95)).Taken,
                     "Actor pickup lost its real stack, duplicated it or did not retire the source.");
                 var holder = acquisitionWorld.Inventory(Key(0x96), 1).Contents;
@@ -240,7 +247,8 @@ internal static partial class IngestibleContracts
                 Check(livingHolder.Item(Key(6)) is null && carried.Item(Key(6))?.Count == 3,
                     "Dead actor food transfer did not retain the actual corpse inventory.");
                 var transfer = acquisitionWorld.PrepareActorFoodTransfer(eater.Reference, Key(0x96), Key(6), 0, 2, 1, null);
-                transfer.Commit(); Reject(() => transfer.Commit());
+                transfer.Commit();
+                Reject(() => transfer.Commit());
                 Check(holder.Item(Key(6)) is null && carried.Item(Key(6))?.Count == 5 &&
                     carried.Item(Key(6))!.Variants!.Any(value => value.Count == 2 && value.Condition == .75f),
                     "Actor food transfer lost the selected variant or duplicated the stack.");
@@ -253,7 +261,8 @@ internal static partial class IngestibleContracts
             }
             var hurt = Vitals(initial with { LimbDamage = new Dictionary<byte, float> { [1] = 80, [2] = 80 } });
             var two = new FalloutBodyPartData(Key(29), [parts.Parts[0], parts.Parts[0] with { Type = 2, ActorValue = 26 }]);
-            var bag = new FalloutPlayerInventory(46); bag.Add(records, Key(1), 1, 1, true);
+            var bag = new FalloutPlayerInventory(46);
+            bag.Add(records, Key(1), 1, 1, true);
             var one = new FalloutPlayerIngestibles(records, bag, hurt, two, _ => 50, _ => false, () => false);
             Check(one.TreatsLimbs(Key(1)) && !one.TreatsLimbs(Key(2)), "What treats a limb was not told from what does not.");
             one.PrepareLimb(Key(1), 26).Commit();
@@ -264,7 +273,8 @@ internal static partial class IngestibleContracts
             Check(result is { Consumed: true, HealthBefore: 100, HealthAfter: 140 } && inventory.Item(Key(1))!.Count == 2 &&
                 vitals.State.LimbDamage![1] == 40, "Source medicine magnitude or health/limb transaction failed.");
             Reject(() => use.Commit());
-            var before = vitals.State; var count = inventory.Item(Key(3))!.Count;
+            var before = vitals.State;
+            var count = inventory.Item(Key(3))!.Count;
             // An effect that is a script, but names none, does nothing and keeps nothing else from working.
             owner.Prepare(Key(3)).Commit();
             Check(vitals.State.ExactHitPoints == before.ExactHitPoints + 40 && inventory.Item(Key(3))!.Count == count - 1, "An effect without its script kept the others from working.");
@@ -273,20 +283,25 @@ internal static partial class IngestibleContracts
             Check(vitals.State.RadiationRads == 25 && vitals.State.ExactHitPoints == before.ExactHitPoints &&
                 inventory.Item(Key(5))!.Count == 2, "Radiation lost source resistance, changed health, or consumed twice.");
             before = vitals.State;
-            var stale = owner.Prepare(Key(1)); inventory.Remove(Key(1), 1, true);
+            var stale = owner.Prepare(Key(1));
+            inventory.Remove(Key(1), 1, true);
             Reject(() => stale.Commit());
             Check(vitals.State == before && inventory.Item(Key(1))!.Count == 1, "Stale use changed health or consumed twice.");
             hardcore = true;
-            owner.Prepare(Key(2)).Commit(); owner.Advance(1.25);
+            owner.Prepare(Key(2)).Commit();
+            owner.Advance(1.25);
             Check(vitals.State.ExactHitPoints == 150 && owner.Capture().Effects.Single().Elapsed == 1.25,
                 "Timed health effect did not advance on the supplied gameplay seconds.");
             var saved = JsonSerializer.Deserialize<FalloutIngestiblesSnapshot>(JsonSerializer.Serialize(owner.Capture()))!;
             var coldVitals = Vitals(JsonSerializer.Deserialize<GameplayVitals>(JsonSerializer.Serialize(vitals.State))!);
-            var cold = Owner(coldVitals); cold.Restore(saved);
-            owner.Advance(2.75); cold.Advance(2.75);
+            var cold = Owner(coldVitals);
+            cold.Restore(saved);
+            owner.Advance(2.75);
+            cold.Advance(2.75);
             Check(vitals.State.ExactHitPoints == 172 && coldVitals.State.ExactHitPoints == vitals.State.ExactHitPoints,
                 "Cold timed effect lost its remainder or reapplied elapsed healing.");
-            owner.Advance(50); cold.Advance(50);
+            owner.Advance(50);
+            cold.Advance(50);
             Check(vitals.State.ExactHitPoints == 188 && coldVitals.State.ExactHitPoints == 188 && owner.Capture().Effects.Count == 0,
                 "Long frame overran effect duration or lost its final remainder.");
             owner.Prepare(Key(4)).Commit();
@@ -305,7 +320,8 @@ internal static partial class IngestibleContracts
             var spellColdVitals = Vitals(spellVitals.State);
             var spellCold = Owner(spellColdVitals);
             spellCold.Restore(JsonSerializer.Deserialize<FalloutIngestiblesSnapshot>(JsonSerializer.Serialize(spellOwner.Capture()))!);
-            spellOwner.Advance(3); spellCold.Advance(3);
+            spellOwner.Advance(3);
+            spellCold.Advance(3);
             Check(spellVitals.State.ExactHitPoints == 110 && spellColdVitals.State.ExactHitPoints == 110 &&
                 spellOwner.Capture().Effects.Count == 0, "Actor effect lost its source timing or cold remainder.");
             var staleSpell = spellOwner.PrepareActorEffect(Key(0x40));
@@ -313,7 +329,8 @@ internal static partial class IngestibleContracts
             Reject(() => staleSpell.Commit());
             Check(spellOwner.Capture().Effects.Count == 1, "A stale effect delivery overwrote the live timer set.");
             var deadVitals = Vitals(initial.Damage(1000));
-            var dead = Owner(deadVitals); var retainedCount = inventory.Item(Key(1))!.Count;
+            var dead = Owner(deadVitals);
+            var retainedCount = inventory.Item(Key(1))!.Count;
             Reject(() => dead.Prepare(Key(1)));
             Check(deadVitals.State.HitPoints == 0 && inventory.Item(Key(1))!.Count == retainedCount,
                 "Dead Aid use consumed an item or silently revived the player.");
@@ -339,23 +356,31 @@ internal static partial class IngestibleContracts
             foodCold = new FalloutPlayerIngestibles(records, inventory, foodColdVitals, parts,
                 _ => 50, _ => false, () => false, foodColdPools);
             foodCold.Restore(foodOwner.Capture());
-            foodOwner.Advance(100); foodCold.Advance(100);
+            foodOwner.Advance(100);
+            foodCold.Advance(100);
             Check(pools.ReadCurrent(7) == 5 && foodColdPools.ReadCurrent(7) == 5 &&
                 foodVitals.State.ExactHitPoints == 140 && foodColdVitals.State.ExactHitPoints == 140,
                 "Cold food expiry duplicated healing or failed to remove its retained modifier.");
 
             // Taken again while it works, food lasts as long as both together: it does not do twice as much.
-            inventory.Add(records, Key(6), 2, 1, true); foodOwner.Prepare(Key(6)).Commit(); foodOwner.Advance(3); foodOwner.Prepare(Key(6)).Commit();
+            inventory.Add(records, Key(6), 2, 1, true);
+            foodOwner.Prepare(Key(6)).Commit();
+            foodOwner.Advance(3);
+            foodOwner.Prepare(Key(6)).Commit();
             var both = foodOwner.Capture().Effects.Where(timer => timer.Item == Key(6)).ToArray();
             Check(pools.ReadCurrent(7) == 4 && both.Length == 3 && both.Single(timer => timer.Index == 1) is { Elapsed: 0 } longer &&
                 longer.Duration == 2 * FalloutIngestible.ReadAny(records, Key(6)).Effects[1].EffectiveDuration - 3, "A second meal did not add its time to the first.");
             foodOwner.Advance(100);
             // What others do again starts over.
-            foodOwner.Prepare(Key(6)).Commit(); foodOwner.Advance(3);
-            foodOwner.PrepareActorEffect(Key(0x41)).Commit(); foodOwner.PrepareActorEffect(Key(0x41)).Commit();
+            foodOwner.Prepare(Key(6)).Commit();
+            foodOwner.Advance(3);
+            foodOwner.PrepareActorEffect(Key(0x41)).Commit();
+            foodOwner.PrepareActorEffect(Key(0x41)).Commit();
             Check(pools.ReadCurrent(7) == 3 && foodOwner.Capture().Effects.Count(timer => timer.Item == Key(0x41)) == 1, "The same effect twice did twice as much.");
             foodOwner.Advance(100);
-            inventory.Add(records, Key(6), 1, 1, true); var rollbackCount = inventory.Item(Key(6))!.Count; var rollbackHealth = foodVitals.State.ExactHitPoints;
+            inventory.Add(records, Key(6), 1, 1, true);
+            var rollbackCount = inventory.Item(Key(6))!.Count;
+            var rollbackHealth = foodVitals.State.ExactHitPoints;
             inventory.PrepareChange = (_, _) => new(() => throw new InvalidOperationException("native publication refused"), () => { });
             Reject(() => foodOwner.Prepare(Key(6)).Commit());
             inventory.PrepareChange = null;
@@ -371,14 +396,17 @@ internal static partial class IngestibleContracts
             actorInventory.Add(records, Key(6), 2, 1, true);
             var playerCount = inventory.Item(Key(6))!.Count;
             var actorUse = world.PrepareActorIngestible(consumer.Reference, Key(6), 1, null, false);
-            actorUse.Commit(); Reject(() => actorUse.Commit());
+            actorUse.Commit();
+            Reject(() => actorUse.Commit());
             Check(actorInventory.Item(Key(6))!.Count == 1 && inventory.Item(Key(6))!.Count == playerCount &&
                 world.ActorValue(consumer.Reference, "endurance") == 4,
                 "Actor food consumed player inventory, consumed twice, or lost its modifier.");
             world.AdvanceActorIngestibles(3);
             var actorSaved = world.Capture();
-            var coldWorld = new FalloutReferenceWorld(records); coldWorld.Restore(actorSaved);
-            world.AdvanceActorIngestibles(100); coldWorld.AdvanceActorIngestibles(100);
+            var coldWorld = new FalloutReferenceWorld(records);
+            coldWorld.Restore(actorSaved);
+            world.AdvanceActorIngestibles(100);
+            coldWorld.AdvanceActorIngestibles(100);
             Check(world.Health(consumer.Reference).Current == 80 && coldWorld.Health(consumer.Reference).Current == 80 &&
                 world.ActorValue(consumer.Reference, "endurance") == 5 &&
                 coldWorld.ActorValue(consumer.Reference, "endurance") == 5,
@@ -390,7 +418,8 @@ internal static partial class IngestibleContracts
                 consumer.Ingestibles!.Effects.Count == 0, "Actor native publication failure partially consumed food or effects.");
             var first = world.PrepareActorIngestible(consumer.Reference, Key(6), 1, null, false, Key(0x92));
             var second = world.PrepareActorIngestible(consumer.Reference, Key(6), 1, null, false, Key(0x92));
-            first.Commit(); Reject(() => second.Commit());
+            first.Commit();
+            Reject(() => second.Commit());
             Check(world.Get(Key(0x92)).Taken && actorInventory.Item(Key(6))!.Count == 1,
                 "World food was consumed twice or removed unrelated carried food.");
             actorInventory.Add(records, Key(5), 1, 1, true);
@@ -399,7 +428,8 @@ internal static partial class IngestibleContracts
             // derived resistance8%, independent from the player's50% fixture.
             Check(world.ActorValue(consumer.Reference, "radiationrads") == 46,
                 "Actor radiation used player resistance or lost its accumulation pool.");
-            var creature = world.Get(Key(0x94)); _ = world.Health(creature.Reference);
+            var creature = world.Get(Key(0x94));
+            _ = world.Health(creature.Reference);
             creature.ActorValues["health"] = creature.ActorValues["health"] with { Damage = -30 };
             var creatureInventory = world.Inventory(creature.Reference, 1, null).Contents;
             creatureInventory.Add(records, Key(6), 1, 1, true);
@@ -433,52 +463,76 @@ internal static partial class IngestibleContracts
             Console.WriteLine("OPENNV_ACTOR_INGESTIBLE_CONTRACT_PASS ownInventory=true worldContention=true reversible=true cold=true");
             Console.WriteLine("OPENNV_INGESTIBLE_CONTRACT_PASS sourceMagnitude=true limbs=true atomic=true staleInput=true duration=true finalRemainder=true noDuration=true cold=true driftRejected=true");
         }
-        finally { File.Delete(path); Directory.Delete(directory); }
+        finally
+        {
+            File.Delete(path);
+            Directory.Delete(directory);
+        }
     }
 
     private static byte[] Item(uint id, params byte[][] effects)
     {
-        var header = new byte[20]; header[0] = 20; header[4] = 5;
+        var header = new byte[20];
+        header[0] = 20;
+        header[4] = 5;
         return Record("ALCH", id, Field("EDID", Text("Aid" + id)), Field("DATA", BitConverter.GetBytes(1f)), Field("ENIT", header), Join(effects));
     }
     private static byte[] Spell(uint id, params byte[][] effects) =>
         Record("SPEL", id, Field("SPIT", new byte[16]), Join(effects));
     private static byte[] Predicate(ushort function, float comparison, uint argument = 0)
     {
-        var bytes = new byte[28]; BitConverter.GetBytes(comparison).CopyTo(bytes, 4);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(8), function); UInt(bytes, 12, argument);
+        var bytes = new byte[28];
+        BitConverter.GetBytes(comparison).CopyTo(bytes, 4);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(8), function);
+        UInt(bytes, 12, argument);
         return Field("CTDA", bytes);
     }
     private static byte[] Idle(uint id, string path, uint parent, byte group, params byte[][] conditions)
     {
-        var related = new byte[8]; UInt(related, 0, parent);
+        var related = new byte[8];
+        UInt(related, 0, parent);
         return Record("IDLE", id, Field("MODL", Text(path)), Field("ANAM", related), Field("DATA", [group, 0, 0, 0, 0, 0]), Join(conditions));
     }
     private static byte[] Food(uint id, params byte[][] effects)
     {
-        var header = new byte[20]; header[4] = 3;
+        var header = new byte[20];
+        header[4] = 3;
         return Record("ALCH", id, Field("EDID", Text("Food" + id)), Field("DATA", BitConverter.GetBytes(1f)), Field("ENIT", header), Join(effects));
     }
     private static byte[] Ingredient(uint id, params byte[][] effects)
     {
-        var header = new byte[8]; header[4] = 3;
+        var header = new byte[8];
+        header[4] = 3;
         return Record("INGR", id, Field("EDID", Text("Ingredient" + id)), Field("DATA", BitConverter.GetBytes(1f)), Field("ENIT", header), Join(effects));
     }
     private static byte[] ReferenceGroup(params byte[][] references)
     {
-        var data = Join(references); var bytes = new byte[24 + data.Length];
-        Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0); UInt(bytes, 4, (uint)bytes.Length);
-        UInt(bytes, 8, 0x80); UInt(bytes, 12, 6); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(references);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
+        UInt(bytes, 4, (uint)bytes.Length);
+        UInt(bytes, 8, 0x80);
+        UInt(bytes, 12, 6);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Modifier(uint id, uint archetype, uint flags, uint actorValue = 16, int resistance = -1)
     {
-        var data = new byte[72]; UInt(data, 16, unchecked((uint)resistance)); UInt(data, 0, flags); UInt(data, 64, archetype); UInt(data, 68, actorValue);
+        var data = new byte[72];
+        UInt(data, 16, unchecked((uint)resistance));
+        UInt(data, 0, flags);
+        UInt(data, 64, archetype);
+        UInt(data, 68, actorValue);
         return Record("MGEF", id, Field("DATA", data));
     }
     private static byte[] Effect(uint id, uint magnitude, uint duration, bool hardcore = false, uint actorValue = 16)
     {
-        var data = new byte[20]; UInt(data, 0, magnitude); UInt(data, 8, duration); UInt(data, 16, actorValue);
-        var condition = new byte[28]; BitConverter.GetBytes(1f).CopyTo(condition, 4);
+        var data = new byte[20];
+        UInt(data, 0, magnitude);
+        UInt(data, 8, duration);
+        UInt(data, 16, actorValue);
+        var condition = new byte[28];
+        BitConverter.GetBytes(1f).CopyTo(condition, 4);
         BinaryPrimitives.WriteUInt16LittleEndian(condition.AsSpan(8), 586);
         return Join(Field("EFID", BitConverter.GetBytes(id)), Field("EFIT", data), hardcore ? Field("CTDA", condition) : []);
     }
@@ -488,18 +542,35 @@ internal static partial class IngestibleContracts
     private static void UInt(byte[] bytes, int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset), value);
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        UInt(bytes, 4, (uint)data.Length); UInt(bytes, 12, id); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        UInt(bytes, 4, (uint)data.Length);
+        UInt(bytes, 12, id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
-    private static void Check(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void Check(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
-        try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException) { return; }
+        try
+        {
+            action();
+        } catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException)
+        {
+            return;
+        }
         throw new Exception("Unsupported ingestible state was accepted.");
     }
 }

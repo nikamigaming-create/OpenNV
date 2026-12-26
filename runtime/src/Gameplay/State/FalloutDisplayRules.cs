@@ -12,7 +12,11 @@ internal sealed class FalloutLimbFigure
     /// <summary>Whether the figure is shown. What was broken before the first look, as after loading, is no change.</summary>
     internal bool Look(IReadOnlySet<int> crippled, float seconds)
     {
-        if (_before is null || !_before.SetEquals(crippled)) { _left = _before is null ? 0 : Stays; _before = [.. crippled]; }
+        if (_before is null || !_before.SetEquals(crippled))
+        {
+            _left = _before is null ? 0 : Stays;
+            _before = [.. crippled];
+        }
         else _left = Math.Max(0, _left - seconds);
         return _left > 0;
     }

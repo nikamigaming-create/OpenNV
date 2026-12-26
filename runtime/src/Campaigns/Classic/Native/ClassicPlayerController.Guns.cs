@@ -27,17 +27,25 @@ internal sealed partial class ClassicPlayerController
         public bool Switching => _wanted is { } wanted && Entry.Object.InstanceValues[1] != wanted && Fitting.Any(row => row.Object.Pid == wanted);
         public string? Next()
         {
-            var kinds = Fitting.Select(row => row.Object.Pid).Distinct().Order().ToArray(); var now = _wanted ?? Entry.Object.InstanceValues[1];
-            var next = kinds.Where(pid => pid != now).OrderBy(pid => pid > now ? 0 : 1).ThenBy(pid => pid).Cast<int?>().FirstOrDefault(); if (next is null) return null;
-            _wanted = next; return Fitting.First(row => row.Object.Pid == next).Definition.Name;
+            var kinds = Fitting.Select(row => row.Object.Pid).Distinct().Order().ToArray();
+            var now = _wanted ?? Entry.Object.InstanceValues[1];
+            var next = kinds.Where(pid => pid != now).OrderBy(pid => pid > now ? 0 : 1).ThenBy(pid => pid).Cast<int?>().FirstOrDefault();
+            if (next is null) return null;
+            _wanted = next;
+            return Fitting.First(row => row.Object.Pid == next).Definition.Name;
         }
         public int Load(int most)
         {
             if (!Spare) return 0;
             // What was chosen may have run out since.
             if (!Fitting.Any(row => row.Object.Pid == _wanted)) _wanted = null;
-            var loaded = 0; var rows = _wanted is { } wanted ? Fitting.Where(row => row.Object.Pid == wanted).Select(row => row.Id).ToArray() : [null!];
-            foreach (var row in rows) { if (loaded >= most || Rounds >= Capacity) break; loaded += owner.Player.Inventory.Reload(weapon, row, most - loaded); }
+            var loaded = 0;
+            var rows = _wanted is { } wanted ? Fitting.Where(row => row.Object.Pid == wanted).Select(row => row.Id).ToArray() : [null!];
+            foreach (var row in rows)
+            {
+                if (loaded >= most || Rounds >= Capacity) break;
+                loaded += owner.Player.Inventory.Reload(weapon, row, most - loaded);
+            }
             return loaded;
         }
         public bool Pay() => owner.Player.Combat.Pay(2);
@@ -52,21 +60,35 @@ internal sealed partial class ClassicPlayerController
     private void BindGun(Node3D model, ClassicHeldItem item, NativeXrArm? otherArm)
     {
         if (GunHandling.For(item.Model) is not { } how || Player.Inventory.Held is not { Definition.Weapon.Capacity: > 0, Amount: 1 } held) return;
-        var gun = new GunInHands(); AddChild(gun);
-        try { gun.Configure(new ModelGunBody(model, how), how, new GunSupply(this, held.Id), otherArm); gun.Floor = place => _world.Relief.Foot(place).Y; _gun = gun; }
-        catch { gun.Free(); throw; }
+        var gun = new GunInHands();
+        AddChild(gun);
+        try
+        {
+            gun.Configure(new ModelGunBody(model, how), how, new GunSupply(this, held.Id), otherArm);
+            gun.Floor = place => _world.Relief.Foot(place).Y;
+            _gun = gun;
+        }
+        catch
+        {
+            gun.Free();
+            throw;
+        }
     }
 
     private void ForgetGun()
     {
-        _gun?.QueueFree(); _gun = null; _gunButton = false; _gunButtonSeconds = 0;
+        _gun?.QueueFree();
+        _gun = null;
+        _gunButton = false;
+        _gunButtonSeconds = 0;
     }
 
     /// <summary>The magazine button works the gun in tracked hands. Held down, it loads the gun as the original does.</summary>
     internal bool WorkGun()
     {
         if (_gun is not { Fitted: true } || _world.BoardObserver is not null) return false;
-        _gunButton = true; return true;
+        _gunButton = true;
+        return true;
     }
 
     /// <summary>Three quick taps of the menu button show or hide the guide beside the gun. One tap, after a moment, is still the menu.</summary>
@@ -81,24 +103,35 @@ internal sealed partial class ClassicPlayerController
     private bool GunRefuses()
     {
         if (_gun is not { Fitted: true } gun || _world.BoardObserver is not null || gun.Gun.Ready) return false;
-        Hud.Message(GunInHands.Say(gun.Gun.Step, gun.Gun.How) + "."); GunSound('o'); return true;
+        Hud.Message(GunInHands.Say(gun.Gun.Step, gun.Gun.How) + ".");
+        GunSound('o');
+        return true;
     }
 
     private void GunSound(char what)
     {
         if (Player.Inventory.Held?.Definition.Weapon is not { Sound: > 32 and < 127 } weapon) return;
         try { Player.Sounds.Commit(Player.Sounds.Prepare([$"W{char.ToUpperInvariant(what)}{(char)weapon.Sound}1XXX1"])); }
-        catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException) { GD.PushWarning("Gun sound: " + error.Message); }
+        catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException)
+        {
+            GD.PushWarning("Gun sound: " + error.Message);
+        }
     }
 
     private void AdvanceGun(NativeXrRig rig, double delta)
     {
         if (_gun is not { Fitted: true } gun) return;
-        gun.Visible = _world.BoardObserver is null; if (!gun.Visible) return;
-        var left = rig.LeftGrip; var right = rig.RightGrip;
+        gun.Visible = _world.BoardObserver is null;
+        if (!gun.Visible) return;
+        var left = rig.LeftGrip;
+        var right = rig.RightGrip;
         // A long press is the way out for anyone who would rather not, or cannot, do it with two hands.
         _gunButtonSeconds = right.IsButtonPressed(NativeXrActions.Reload) ? _gunButtonSeconds + delta : 0;
-        if (_gunButtonSeconds >= .8 && _gunButtonSeconds - delta < .8) { Command(Key.R); gun.Gun.Settle(); }
+        if (_gunButtonSeconds >= .8 && _gunButtonSeconds - delta < .8)
+        {
+            Command(Key.R);
+            gun.Gun.Settle();
+        }
         gun.Advance(delta, rig.Camera.GlobalTransform, left.GlobalTransform, right.GlobalTransform, left.GetHasTrackingData(), left.GetFloat(NativeXrActions.PipBoy) >= .5f, _gunButton,
             right.GetFloat(NativeXrActions.Fire), left.GetFloat(NativeXrActions.FingerTrigger) >= .5f);
         _gunButton = false;

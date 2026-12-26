@@ -49,13 +49,19 @@ internal static partial class InventoryQueryContracts
             (rifle with { StandaloneFallout3 = false, Grip = 231 }).HandGripGroup == rifle.HandGripGroup,
             "WEAP grip groups must use the current game's animation indices.");
         Check((rifle with { StandaloneFallout3 = false }).HandGripGroup == rifle.HandGripGroup, "New Vegas lost the grip of the toy gun it kept from Fallout 3.");
-        try { _ = (rifle with { Grip = 200 }).HandGripGroup; throw new InvalidDataException("An unknown grip was accepted."); }
+        try
+        {
+            _ = (rifle with { Grip = 200 }).HandGripGroup;
+            throw new InvalidDataException("An unknown grip was accepted.");
+        }
         catch (NotSupportedException) { }
         CheckSpread();
         var directory = Directory.CreateTempSubdirectory("opennv-inventory-query-");
         try
         {
-            var scriptHeader = new byte[20]; BinaryPrimitives.WriteUInt32LittleEndian(scriptHeader.AsSpan(12), 6); scriptHeader[16] = 1;
+            var scriptHeader = new byte[20];
+            BinaryPrimitives.WriteUInt32LittleEndian(scriptHeader.AsSpan(12), 6);
+            scriptHeader[16] = 1;
             const string script = "short done\nshort result\nbegin GameMode\nif done == 0\n" +
                 "set result to player.GetItemCount Loot + (player).GetItemCount Gun\nset done to 1\nendif\n" +
                 "set drawn to player.IsWeaponOut\nset weaponType to (player).GetWeaponAnimType\n" +
@@ -77,7 +83,8 @@ internal static partial class InventoryQueryContracts
                     Field("SCRO", U32(0x900)), Field("SCRO", U32(0x901)),
                     Field("SCRO", U32(0x125)), Field("SCRO", U32(0x126)), Field("SCRO", U32(0x127)))));
             File.WriteAllBytes(Path.Combine(directory.FullName, "Other.esm"), Header());
-            var conditionBytes = new byte[28]; BinaryPrimitives.WriteUInt16LittleEndian(conditionBytes.AsSpan(8), 47);
+            var conditionBytes = new byte[28];
+            BinaryPrimitives.WriteUInt16LittleEndian(conditionBytes.AsSpan(8), 47);
             BinaryPrimitives.WriteUInt32LittleEndian(conditionBytes.AsSpan(12), 0x01000001);
             File.WriteAllBytes(Path.Combine(directory.FullName, "Queries.esp"), Join(Header("Other.esm", "Items.esm"),
                 Weapon(0x01000002, "Gun", 7),
@@ -90,15 +97,22 @@ internal static partial class InventoryQueryContracts
             FalloutFormKey Key(uint id) => new("Items.esm", id);
             using var world = new FalloutReferenceWorld(records);
             world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x800)));
-            var player = new FalloutPlayerInventory(123); player.Add(records, Key(1), 2, 1, true); player.Add(records, Key(2), 1, 1, true);
-            var chest = world.Inventory(Key(0x901), 1).Contents; chest.Add(records, Key(1), 4, 1, true);
+            var player = new FalloutPlayerInventory(123);
+            player.Add(records, Key(1), 2, 1, true);
+            player.Add(records, Key(2), 1, 1, true);
+            var chest = world.Inventory(Key(0x901), 1).Contents;
+            chest.Add(records, Key(1), 4, 1, true);
             var handling = new FalloutWeaponHandling(player);
             var commands = new FalloutInventoryCommands(records, world, player, () => 1, weaponDrawn: reference =>
                 reference == Key(0x14) ? handling.Drawn : throw new NotSupportedException("Synthetic actor has no draw owner."));
             var condition = FalloutCondition.Read(records.GetEffective(new("Queries.esp", 0x810))).Single();
             var identity = new FalloutDialogueSpeaker(Key(0x100), Key(0x100), Key(0x850), "Synthetic", null, false);
             FalloutFormKey? queried = null;
-            double Query(FalloutFormKey reference, FalloutFormKey item) { queried = reference; return commands.ItemCount(reference, item); }
+            double Query(FalloutFormKey reference, FalloutFormKey item)
+            {
+                queried = reference;
+                return commands.ItemCount(reference, item);
+            }
             var context = new FalloutDialogueConditions(records, new(records), Key(0x900), identity, itemCount: Query);
             Check(condition.FormArgument1 == Key(1) && context.Evaluate(condition) == 3 && queried == Key(0x900), "Speaker count or source masters changed.");
             Check(context.Evaluate(condition with { RunOn = 1 }) == 2 && queried == Key(0x14), "Target count did not read the player.");
@@ -127,12 +141,15 @@ internal static partial class InventoryQueryContracts
                 Perk(perk with { RunOn = 2 }) is null && Perk(perk with { RunOn = 3 }) is null &&
                 Perk(perk with { RunOn = 1, Argument2 = 1 }) is null,
                 "Dialogue perk retained stale state or admitted an unowned subject/rank query.");
-            ConditionOfNobody.NotTrue(() => context.Evaluate(condition with { RunOn = 2 })); ConditionOfNobody.NotTrue(() => context.Evaluate(condition with { RunOn = 3 }));
+            ConditionOfNobody.NotTrue(() => context.Evaluate(condition with { RunOn = 2 }));
+            ConditionOfNobody.NotTrue(() => context.Evaluate(condition with { RunOn = 3 }));
             Reject(() => new FalloutDialogueConditions(records, new(records), Key(0x900), identity).Evaluate(condition));
-            Reject(() => commands.ItemCount(Key(0x100), Key(1))); Reject(() => commands.ItemCount(Key(0x14), new("Queries.esp", 0x122)));
+            Reject(() => commands.ItemCount(Key(0x100), Key(1)));
+            Reject(() => commands.ItemCount(Key(0x14), new("Queries.esp", 0x122)));
             var quests = new FalloutQuestState(records);
             var executor = new FalloutReferenceScripts(records, world, quests, new((_, _) => false, _ => { }, Inventory: commands));
-            var quest = records.GetEffective(Key(0x600)); var fields = quest.ReadSubrecords().ToArray();
+            var quest = records.GetEffective(Key(0x600));
+            var fields = quest.ReadSubrecords().ToArray();
             executor.ExecuteStage(quest, fields, "if Actor.GetItemCount Loot != 3\nUnexpectedCount\nendif\n" +
                 "if (player).GetItemCount (Loot) != 2\nUnexpectedCount\nendif\nif Chest.GetItemCount Loot != 4\nUnexpectedCount\nendif");
             Reject(() => executor.ExecuteStage(quest, fields, "player.GetItemCount +"));
@@ -177,7 +194,8 @@ internal static partial class InventoryQueryContracts
             Check(context.Evaluate(condition with { RunOn = 1 }) == 1 && directed.Evaluate(condition with { RunOn = 1 }) == 4,
                 "Changed player inventory was stale or changed another owner.");
             var saved = JsonSerializer.Deserialize<FalloutOpeningInventoryGrant>(JsonSerializer.Serialize(player.Capture()))!;
-            var cold = new FalloutPlayerInventory(); cold.Restore(saved.Inventory, saved.EquippedRuntimeFormIds.ToArray(), saved.InventoryRandomState);
+            var cold = new FalloutPlayerInventory();
+            cold.Restore(saved.Inventory, saved.EquippedRuntimeFormIds.ToArray(), saved.InventoryRandomState);
             Check(new FalloutInventoryCommands(records, world, cold, () => 1).ItemCount(Key(0x14), new("Queries.esp", 0x120)) == 3,
                 "Cold query did not read retained item counts.");
             player.Add(records, Key(1), int.MaxValue - 1, 1, true);
@@ -188,11 +206,17 @@ internal static partial class InventoryQueryContracts
         finally { directory.Delete(true); }
     }
 
-    private static void Check(bool valid, string error) { if (!valid) throw new InvalidDataException(error); }
+    private static void Check(bool valid, string error)
+    {
+        if (!valid) throw new InvalidDataException(error);
+    }
     private static void Reject(Action action)
     {
         try { action(); }
-        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or KeyNotFoundException) { return; }
+        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or KeyNotFoundException)
+        {
+            return;
+        }
         throw new InvalidDataException("Unbound inventory query was admitted.");
     }
     private static byte[] U32(uint value) => BitConverter.GetBytes(value);
@@ -201,31 +225,44 @@ internal static partial class InventoryQueryContracts
     private static byte[] Header(params string[] masters) => Record("TES4", 0, Join(masters.Select(master => Join(Field("MAST", Text(master)), Field("DATA", new byte[8]))).ToArray()));
     private static byte[] Local(uint index, string name)
     {
-        var data = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(data, index);
+        var data = new byte[24];
+        BinaryPrimitives.WriteUInt32LittleEndian(data, index);
         return Join(Field("SLSD", data), Field("SCVR", Text(name)));
     }
     private static byte[] Item(string type, uint id, string name, int extent) => Record(type, id, Field("EDID", Text(name)), Field("DATA", new byte[extent]));
     private static byte[] Weapon(uint id, string name, uint animationType)
     {
-        var data = new byte[120]; BinaryPrimitives.WriteUInt32LittleEndian(data, animationType);
+        var data = new byte[120];
+        BinaryPrimitives.WriteUInt32LittleEndian(data, animationType);
         return Record("WEAP", id, Field("EDID", Text(name)), Field("DATA", new byte[15]), Field("DNAM", data));
     }
     private static byte[] Reference(string type, uint id, uint form, string name) => Record(type, id, Field("NAME", U32(form)), Field("DATA", new byte[24]), Field("EDID", Text(name)));
     private static byte[] Group(uint cell, byte[] data)
     {
-        var result = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)result.Length); BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(8), cell);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), 6); data.CopyTo(result, 24); return result;
+        var result = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)result.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(8), cell);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), 6);
+        data.CopyTo(result, 24);
+        return result;
     }
     private static byte[] Field(string name, byte[] data)
     {
-        var result = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(result, 6); return result;
+        var result = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(result, 6);
+        return result;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var result = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)data.Length); BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id);
-        data.CopyTo(result, 24); return result;
+        var data = Join(fields);
+        var result = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)data.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id);
+        data.CopyTo(result, 24);
+        return result;
     }
 }

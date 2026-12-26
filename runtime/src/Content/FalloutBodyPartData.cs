@@ -102,7 +102,9 @@ internal sealed record FalloutBodyPartData(FalloutFormKey Form, IReadOnlyList<Fa
             if (field.Signature is not ("BPTN" or "BPNN" or "BPNT" or "BPNI" or "BPND" or "NAM1" or "NAM4" or "NAM5")) continue;
             if (hasData && field.Signature is "BPTN" or "BPNN")
             {
-                yield return current; current = []; hasData = false;
+                yield return current;
+                current = [];
+                hasData = false;
             }
             current.Add(field);
             hasData |= field.Signature == "BPND";

@@ -57,7 +57,9 @@ internal sealed partial class RuntimeLiveHarness : Node
         Func<System.Numerics.Vector3, System.Numerics.Vector3, System.Numerics.Vector3, float, float, BotNavigationRoute?>? approachRoute = null,
         Action? cancelRoute = null, Func<BotPlanningProgress?>? planningProgress = null)
     {
-        _botLookScale = lookScale; _botForward = forward; _botActivate = activate;
+        _botLookScale = lookScale;
+        _botForward = forward;
+        _botActivate = activate;
         _pumpBotInput = pumpInput;
         ReactiveReferenceBot.Log = GD.Print;
         _bot = new(identity =>
@@ -128,7 +130,11 @@ internal sealed partial class RuntimeLiveHarness : Node
         _capturePlayer = capturePlayer;
         _captureSummary = captureSummary ?? captureGameplay;
         _capturePerformanceContext = capturePerformanceContext;
-        _captureIdentity = captureIdentity ?? (() => { var frame = captureState(0); return (frame.StateKey, frame.EventOrdinal); });
+        _captureIdentity = captureIdentity ?? (() =>
+        {
+            var frame = captureState(0);
+            return (frame.StateKey, frame.EventOrdinal);
+        });
         _trace = new RuntimeRenderTrace(this, directory, stack ?? (() => null), captureGameplay);
         var channel = System.Environment.GetEnvironmentVariable("OPENNV_LIVE_HARNESS_CHANNEL");
         if (!string.IsNullOrEmpty(channel))
@@ -260,7 +266,11 @@ internal sealed partial class RuntimeLiveHarness : Node
                 ReactiveReferenceBot.ValidateCombatLimits(mode, minimumCombatHitPoints, maximumCombatSimulationSeconds);
                 if (mode != "observe") _campaignBot.Stop();
                 var pauseAfter = !command.TryGetProperty("pauseAfter", out var pause) || pause.GetBoolean();
-                if (mode == "observe") { _bot.ObserveCombat(); PublishState(); }
+                if (mode == "observe")
+                {
+                    _bot.ObserveCombat();
+                    PublishState();
+                }
                 else if (mode == "stop") _bot.Stop(pauseAfter);
                 else
                 {
@@ -346,7 +356,8 @@ internal sealed partial class RuntimeLiveHarness : Node
                 RecordInput(JsonSerializer.SerializeToElement(new { op = "text", text }, Json), textStateKey);
                 break;
             case "frames":
-                _liveFrames?.Dispose(); _liveFrames = null;
+                _liveFrames?.Dispose();
+                _liveFrames = null;
                 if (command.GetProperty("enabled").GetBoolean())
                     _liveFrames = new LiveHarnessFrameBuffer(command.GetProperty("channel").GetString()!, true);
                 break;
@@ -722,7 +733,10 @@ internal sealed partial class RuntimeLiveHarness : Node
         FinishInputRecording("Recording ended with its runtime owner.");
         try { CompleteStateWrite(wait: true); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        { ReportPublicationFailure(error); PublishFailureMarker(error); }
+        {
+            ReportPublicationFailure(error);
+            PublishFailureMarker(error);
+        }
         GD.Print("OPENNV_LIVE_HARNESS_RETIRE phase=state-write-settled");
         SceneGraph.SceneTreeWatch.Entered -= TrackNode;
         SceneGraph.SceneTreeWatch.Left -= UntrackNode;

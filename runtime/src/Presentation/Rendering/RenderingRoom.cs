@@ -22,7 +22,12 @@ internal static class RenderingRoom
         if (_since < LookSeconds) return false;
         _since = 0;
         var looked = view.GetViewportRid();
-        if (_view != looked) { RenderingServer.ViewportSetMeasureRenderTime(looked, true); _view = looked; return false; }
+        if (_view != looked)
+        {
+            RenderingServer.ViewportSetMeasureRenderTime(looked, true);
+            _view = looked;
+            return false;
+        }
         var picture = 1000 / Math.Clamp(DisplayServer.ScreenGetRefreshRate(), 60, 144);
         Busy = RenderingServer.ViewportGetMeasuredRenderTimeGpu(looked) / picture;
         Tight = Busy > (Tight ? .35 : .8);

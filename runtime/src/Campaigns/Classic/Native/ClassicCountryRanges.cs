@@ -18,8 +18,11 @@ internal sealed class ClassicCountryRanges
     /// <param name="sea">Whether a spot lies under the sea.</param>
     internal ClassicCountryRanges(int width, int height, int outskirts, Func<float, float, float> rise, Func<float, float, bool> sea)
     {
-        _from = -outskirts - Step * 2; var rough = Grid(Step * 2, (_, _) => ClassicCountryMap.Sea); Evolve(rough, rise, sea, FirstAges);
-        var fine = Grid(Step, (x, y) => Smooth(rough.Heights, rough.Width, rough.Height, (x - _from) / (Step * 2), (y - _from) / (Step * 2))); Evolve(fine, rise, sea, SecondAges);
+        _from = -outskirts - Step * 2;
+        var rough = Grid(Step * 2, (_, _) => ClassicCountryMap.Sea);
+        Evolve(rough, rise, sea, FirstAges);
+        var fine = Grid(Step, (x, y) => Smooth(rough.Heights, rough.Width, rough.Height, (x - _from) / (Step * 2), (y - _from) / (Step * 2)));
+        Evolve(fine, rise, sea, SecondAges);
         (_heights, _width, _height) = (fine.Heights, fine.Width, fine.Height);
 
         Layer Grid(int step, Func<float, float, float> start) => Layer.Of(_from, _from, (width - 2 * _from) / step + 1, (height - 2 * _from) / step + 1, step, start);
@@ -35,7 +38,9 @@ internal sealed class ClassicCountryRanges
     /// <summary>The same land once more for the map alone, with its smaller valleys. At the edge of the map it is as high as it is without them.</summary>
     internal float[] Closer(int width, int height, Func<float, float, float> rise, Func<float, float, bool> sea)
     {
-        const int half = 2; var near = Layer.Of(0, 0, width / half + 2, height / half + 2, half, At); Evolve(near, rise, sea, 2);
+        const int half = 2;
+        var near = Layer.Of(0, 0, width / half + 2, height / half + 2, half, At);
+        Evolve(near, rise, sea, 2);
         var whole = new float[width * height];
         Parallel.For(0, height, y =>
         {
@@ -53,20 +58,27 @@ internal sealed class ClassicCountryRanges
     {
         internal static Layer Of(int left, int top, int width, int height, int step, Func<float, float, float> at)
         {
-            var heights = new float[width * height]; Parallel.For(0, height, y => { for (var x = 0; x < width; x++) heights[y * width + x] = at(left + x * step, top + y * step); });
+            var heights = new float[width * height];
+            Parallel.For(0, height, y =>
+            {
+                for (var x = 0; x < width; x++) heights[y * width + x] = at(left + x * step, top + y * step);
+            });
             return new(left, top, width, height, step, heights);
         }
     }
 
     private static void Evolve(Layer land, Func<float, float, float> rise, Func<float, float, bool> sea, int ages)
     {
-        var rises = new float[land.Heights.Length]; var water = new bool[rises.Length];
+        var rises = new float[land.Heights.Length];
+        var water = new bool[rises.Length];
         Parallel.For(0, land.Height, y =>
         {
             for (var x = 0; x < land.Width; x++)
             {
-                float east = land.Left + x * land.Step, south = land.Top + y * land.Step; var cell = y * land.Width + x;
-                (rises[cell], water[cell]) = (rise(east, south), sea(east, south)); if (water[cell]) land.Heights[cell] = ClassicCountryMap.Sea;
+                float east = land.Left + x * land.Step, south = land.Top + y * land.Step;
+                var cell = y * land.Width + x;
+                (rises[cell], water[cell]) = (rise(east, south), sea(east, south));
+                if (water[cell]) land.Heights[cell] = ClassicCountryMap.Sea;
             }
         });
         for (var age = 0; age < ages; age++) ClassicCountryRain.Fall(land.Heights, water, land.Width, land.Height).Wear(land.Heights, rises, land.Width, land.Step * ClassicCountryMap.Metres);
@@ -75,7 +87,11 @@ internal sealed class ClassicCountryRanges
     // Between the points the ground bends without a crease. (Cubic B-spline)
     private static float Smooth(float[] heights, int width, int height, float x, float y)
     {
-        int column = Mathf.FloorToInt(x), row = Mathf.FloorToInt(y); Span<float> across = stackalloc float[4], down = stackalloc float[4]; Shares(x - column, across); Shares(y - row, down); float sum = 0;
+        int column = Mathf.FloorToInt(x), row = Mathf.FloorToInt(y);
+        Span<float> across = stackalloc float[4], down = stackalloc float[4];
+        Shares(x - column, across);
+        Shares(y - row, down);
+        float sum = 0;
         for (var v = 0; v < 4; v++)
         {
             var line = Math.Clamp(row + v - 1, 0, height - 1) * width;
@@ -85,7 +101,11 @@ internal sealed class ClassicCountryRanges
 
         static void Shares(float t, Span<float> shares)
         {
-            var rest = 1 - t; shares[0] = rest * rest * rest / 6; shares[1] = (3 * t * t * t - 6 * t * t + 4) / 6; shares[3] = t * t * t / 6; shares[2] = 1 - shares[0] - shares[1] - shares[3];
+            var rest = 1 - t;
+            shares[0] = rest * rest * rest / 6;
+            shares[1] = (3 * t * t * t - 6 * t * t + 4) / 6;
+            shares[3] = t * t * t / 6;
+            shares[2] = 1 - shares[0] - shares[1] - shares[3];
         }
     }
 }

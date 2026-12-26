@@ -34,7 +34,10 @@ internal sealed class NativeFarMirrors(Func<string, byte[]?> read) : IDisposable
     private static Image Even(Image face)
     {
         if (face.IsCompressed()) face.Decompress();
-        face.ClearMipmaps(); face.Convert(Image.Format.Rgba8); face.Resize(Side, Side, Image.Interpolation.Trilinear); face.GenerateMipmaps();
+        face.ClearMipmaps();
+        face.Convert(Image.Format.Rgba8);
+        face.Resize(Side, Side, Image.Interpolation.Trilinear);
+        face.GenerateMipmaps();
         return face;
     }
 
@@ -42,12 +45,23 @@ internal sealed class NativeFarMirrors(Func<string, byte[]?> read) : IDisposable
     internal void Finish()
     {
         if (_faces.Count == 0) return;
-        var all = new Godot.Collections.Array<Image>(_faces); using var held = (Godot.Collections.Array)all;
-        var stack = NativeHold.Keep(new CubemapArray()); var error = stack.CreateFromImages(NativeHold.Keep(all));
+        var all = new Godot.Collections.Array<Image>(_faces);
+        using var held = (Godot.Collections.Array)all;
+        var stack = NativeHold.Keep(new CubemapArray());
+        var error = stack.CreateFromImages(NativeHold.Keep(all));
         if (error != Error.Ok) throw new InvalidOperationException($"The surroundings of far things could not be made: {error}.");
-        Stack = stack; Clear();
+        Stack = stack;
+        Clear();
     }
 
-    private void Clear() { foreach (var face in _faces) face.Dispose(); _faces.Clear(); }
-    public void Dispose() { lock (_gate) Clear(); Stack = null; }
+    private void Clear()
+    {
+        foreach (var face in _faces) face.Dispose();
+        _faces.Clear();
+    }
+    public void Dispose()
+    {
+        lock (_gate) Clear();
+        Stack = null;
+    }
 }

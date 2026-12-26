@@ -73,7 +73,8 @@ internal sealed record FalloutActorIdleObjectBinding(FalloutFormKey Form, string
             throw new InvalidDataException("Saved idle animation objects differ from the winning attachment set.");
         for (var index = 0; index < bindings.Count; ++index)
         {
-            var binding = bindings[index]; var expected = source.Objects[index];
+            var binding = bindings[index];
+            var expected = source.Objects[index];
             binding.Validate();
             var record = records.GetEffective(expected.Form);
             if (binding.Form != expected.Form || record.Signature != "ANIO" ||

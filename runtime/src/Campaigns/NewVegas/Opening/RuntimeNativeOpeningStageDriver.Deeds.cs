@@ -49,7 +49,8 @@ internal partial class RuntimeNativeOpeningStageDriver
     {
         get
         {
-            var counts = _scripts.MiscStatistics; var names = FalloutMiscStatisticNames.All(RuntimeLiveContentSource.Current!);
+            var counts = _scripts.MiscStatistics;
+            var names = FalloutMiscStatisticNames.All(RuntimeLiveContentSource.Current!);
             return $"experience={Vitals.ExperiencePoints} karma={_scripts.References!.PlayerValue!(23):f0} challenges={_scripts.Challenges.ChallengesCompleted} " +
                 string.Join(", ", names.Select((name, index) => (name, Count: counts.TryRead(index))).Where(row => row.Count is null or > 0).Select(row => $"{row.name}={row.Count?.ToString() ?? "?"}"));
         }
@@ -59,8 +60,16 @@ internal partial class RuntimeNativeOpeningStageDriver
     private void BindDeeds()
     {
         var world = _scripts.References!;
-        _deedsBound = true; world.Struck = Struck; world.Slain = Slain; world.Tally = (name, amount) => Tally(name, amount); world.ClaimEnded = ClaimEnded;
-        _inventory.Tally = (name, amount) => { Tally(name, amount); if (name == "Items Repaired") Achieve(new(FalloutDeedKind.UseSkill) { Skill = 39 }); };
+        _deedsBound = true;
+        world.Struck = Struck;
+        world.Slain = Slain;
+        world.Tally = (name, amount) => Tally(name, amount);
+        world.ClaimEnded = ClaimEnded;
+        _inventory.Tally = (name, amount) =>
+        {
+            Tally(name, amount);
+            if (name == "Items Repaired") Achieve(new(FalloutDeedKind.UseSkill) { Skill = 39 });
+        };
         // The script of a finished challenge runs on the player a moment later, when whatever finished it is over and done with.
         _scripts.Challenges.Reward = (challenge, script) => _rewards.Enqueue((challenge, script));
     }
@@ -75,10 +84,16 @@ internal partial class RuntimeNativeOpeningStageDriver
     {
         if (amount < 1) return;
         int index;
-        try { index = FalloutMiscStatisticNames.Index(RuntimeLiveContentSource.Current ?? throw new NotSupportedException("The player's deeds have no owned list."), name); }
+        try
+        {
+            index = FalloutMiscStatisticNames.Index(RuntimeLiveContentSource.Current ?? throw new NotSupportedException("The player's deeds have no owned list."), name);
+        }
         catch (NotSupportedException) { return; }
         try { _ = _scripts.MiscStatistics.TryIncrement(index, amount); }
-        catch (Exception error) when (error is NotSupportedException or InvalidDataException or InvalidOperationException) { Unanswered(name, error); }
+        catch (Exception error) when (error is NotSupportedException or InvalidDataException or InvalidOperationException)
+        {
+            Unanswered(name, error);
+        }
     }
 
     private void Achieve(FalloutDeed deed)
@@ -100,13 +115,15 @@ internal partial class RuntimeNativeOpeningStageDriver
     {
         try
         {
-            var world = _scripts.References!; var mine = blow.Attacker == PlayerKey;
+            var world = _scripts.References!;
+            var mine = blow.Attacker == PlayerKey;
             if (blow.Victim == PlayerKey || !mine && !(_pluginStack.GetEffective(blow.Attacker).Signature is "ACHR" or "ACRE" && world.Get(blow.Attacker).PlayerTeammate)) return;
             var (damage, unprovoked) = _wounded.GetValueOrDefault(blow.Victim, (0, blow.Unprovoked));
             _wounded[blow.Victim] = (damage + blow.Damage, unprovoked);
             if (mine)
             {
-                var (kind, skill) = WeaponKind(blow.Weapon); var victim = world.Get(blow.Victim).Base;
+                var (kind, skill) = WeaponKind(blow.Weapon);
+                var victim = world.Get(blow.Victim).Base;
                 Achieve(new(FalloutDeedKind.Hit, 1, victim, blow.Weapon)
                 { WeaponKind = kind, Skill = skill, Part = blow.Limb, Critical = blow.Critical, KnockedDown = blow.KnockedDown, Crippled = blow.Crippled });
                 Achieve(new(FalloutDeedKind.Damage, (int)MathF.Round(blow.Damage), victim, blow.Weapon) { WeaponKind = kind, Skill = skill, Part = blow.Limb });
@@ -121,26 +138,38 @@ internal partial class RuntimeNativeOpeningStageDriver
     private void Outcry(FalloutFormKey victim, bool died)
     {
         var world = _scripts.References!;
-        if (!died) { _ = world.Shout?.Invoke(victim, "Assault", PlayerKey, 3); return; }
+        if (!died)
+        {
+            _ = world.Shout?.Invoke(victim, "Assault", PlayerKey, 3);
+            return;
+        }
         foreach (var witness in Onlookers(victim)) if (world.Shout?.Invoke(witness, "Murder", PlayerKey, 3) == true) return;
     }
 
     private void Slain(FalloutFormKey victim, FalloutFormKey? killer)
     {
-        try { if (killer == PlayerKey) Killed(victim, null, true); }
+        try
+        {
+            if (killer == PlayerKey) Killed(victim, null, true);
+        }
         catch (Exception error) when (error is NotSupportedException or InvalidDataException or KeyNotFoundException) { Unanswered("death", error); }
     }
 
     private void Killed(FalloutFormKey victim, FalloutFormKey? weapon, bool mine)
     {
-        var world = _scripts.References!; var state = world.Get(victim); var record = _pluginStack.GetEffective(state.Base); var person = record.Signature == "NPC_";
+        var world = _scripts.References!;
+        var state = world.Get(victim);
+        var record = _pluginStack.GetEffective(state.Base);
+        var person = record.Signature == "NPC_";
         _ = _wounded.Remove(victim, out var wound);
-        var health = world.Health(victim); var whole = Math.Max(1, health.Base + health.Permanent + health.Temporary);
+        var health = world.Health(victim);
+        var whole = Math.Max(1, health.Base + health.Permanent + health.Temporary);
         var share = weapon is null ? 100 : wound.Damage * 100 / whole;
         var earned = 0;
         if (!state.PlayerTeammate && share >= FalloutGameSettingIntegers.Read(_pluginStack, "iXPDeathRewardHealthThreshold"))
         {
-            var level = world.ActorLevel(victim); var tier = 0;
+            var level = world.ActorLevel(victim);
+            var tier = 0;
             for (var index = 0; index < Tiers.Length; index++)
                 if (level >= (int)FalloutGameSettingIntegers.Read(_pluginStack, (person ? "iXPLevelKillNPC" : "iXPLevelKillCreature") + Tiers[index])) tier = index;
             earned = _pluginStack.Difficulty.ForKill((int)FalloutGameSettingIntegers.Read(_pluginStack, (person ? "iXPRewardKillNPC" : "iXPRewardKillOpponent") + Tiers[tier]));
@@ -148,7 +177,8 @@ internal partial class RuntimeNativeOpeningStageDriver
         }
         GD.Print($"OPENNV_KILL victim={victim} base={state.Base} experience={earned} share={share:f0} mine={mine} unprovoked={wound.Unprovoked}");
         if (!mine) return;
-        Tally(person ? "People Killed" : "Creatures Killed"); Tally("Total Things Killed");
+        Tally(person ? "People Killed" : "Creatures Killed");
+        Tally("Total Things Killed");
         var (kind, skill) = WeaponKind(weapon);
         var creature = person ? 0 : record.ReadSubrecords().FirstOrDefault(field => field.Signature == "DATA").Data is { Length: 17 } data ? data.Span[0] + 1 : 0;
         foreach (var deed in new[] { FalloutDeedKind.Kill, FalloutDeedKind.KillOne, FalloutDeedKind.KillKind })
@@ -161,7 +191,8 @@ internal partial class RuntimeNativeOpeningStageDriver
     // anybody else is one only if they had done nothing.
     private void Judge(FalloutFormKey victim, FalloutReferenceInstance state, bool person, bool unprovoked)
     {
-        var karma = FalloutKarmaSource.Read(_pluginStack, state.Base, state.Templates).Initial; var alignment = FalloutKarma.Alignment(_pluginStack, karma);
+        var karma = FalloutKarmaSource.Read(_pluginStack, state.Base, state.Templates).Initial;
+        var alignment = FalloutKarma.Alignment(_pluginStack, karma);
         var older = _pluginStack.IsStandaloneFallout3;
         var setting = alignment switch
         {
@@ -189,10 +220,12 @@ internal partial class RuntimeNativeOpeningStageDriver
     private void Disgrace(FalloutFormKey wronged, string setting)
     {
         if (_pluginStack.IsStandaloneFallout3) return;
-        var world = _scripts.References!; var seen = Onlookers(wronged).ToArray();
+        var world = _scripts.References!;
+        var seen = Onlookers(wronged).ToArray();
         foreach (var faction in world.ActorFactions(wronged).Where(faction => faction.Value >= 0).Select(faction => faction.Key))
         {
-            var source = _pluginStack.GetEffective(faction); var field = source.ReadSubrecords().FirstOrDefault(field => field.Signature == "WMI1").Data;
+            var source = _pluginStack.GetEffective(faction);
+            var field = source.ReadSubrecords().FirstOrDefault(field => field.Signature == "WMI1").Data;
             if (field.Length != 4 || source.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(field.Span)) is not { } reputation ||
                 !seen.Any(other => world.ActorFactions(other).TryGetValue(faction, out var rank) && rank >= 0)) continue;
             world.MoveReputation(reputation, 0, _pluginStack.NumericSettings.Float(setting));
@@ -211,7 +244,8 @@ internal partial class RuntimeNativeOpeningStageDriver
     /// <summary>Whose something is, if taking it is stealing.</summary>
     internal FalloutFormKey? StolenFrom(FalloutFormKey reference)
     {
-        var world = _scripts.References!; var ownership = world.Ownership(reference);
+        var world = _scripts.References!;
+        var ownership = world.Ownership(reference);
         if (ownership.Owner is not { } owner || _pluginStack.RuntimeFormId(owner) is 7 or 0x14) return null;
         if (ownership.Global is { } allowed && _globals?.Get(allowed) is { } value && value != 0) return null;
         return _pluginStack.GetEffective(owner).Signature switch
@@ -226,10 +260,12 @@ internal partial class RuntimeNativeOpeningStageDriver
     /// <summary>What comes of taking things that belong to somebody else.</summary>
     internal void Steal(FalloutFormKey owner, IReadOnlyList<(FalloutFormKey Form, int Count)> things)
     {
-        var world = _scripts.References!; var group = _pluginStack.GetEffective(owner).Signature == "FACT";
+        var world = _scripts.References!;
+        var group = _pluginStack.GetEffective(owner).Signature == "FACT";
         // Nobody thinks the worse of whoever robs robbers.
         if (!group || !world.WickedFaction(owner)) ChangeName(_pluginStack.NumericSettings.Float("fKarmaModStealing") * things.Count);
-        var witnesses = Caught(owner, "stealing", out var before); if (witnesses.Count == 0) return;
+        var witnesses = Caught(owner, "stealing", out var before);
+        if (witnesses.Count == 0) return;
         if (!_stolen.TryGetValue(owner, out var goods)) _stolen.Add(owner, goods = []);
         goods.AddRange(things);
         // At first they only want it back. Who has had to ask too often does not ask any more.
@@ -244,24 +280,37 @@ internal partial class RuntimeNativeOpeningStageDriver
     {
         try
         {
-            var world = _scripts.References!; var back = 0;
+            var world = _scripts.References!;
+            var back = 0;
             if (reached && _stolen.Remove(owner, out var goods))
             {
                 var theirs = world.Inventory(who, PlayerLevel, _globals).Contents;
                 foreach (var thing in goods.GroupBy(row => row.Form))
-                    if (Math.Min(thing.Sum(row => row.Count), _inventory.Item(thing.Key)?.Count ?? 0) is > 0 and var count) { _inventory.TransferTo(theirs, thing.Key, count, force: true); back += count; }
+                    if (Math.Min(thing.Sum(row => row.Count), _inventory.Item(thing.Key)?.Count ?? 0) is > 0 and var count)
+                    {
+                        _inventory.TransferTo(theirs, thing.Key, count, force: true);
+                        back += count;
+                    }
             }
             GD.Print($"OPENNV_CLAIM who={who} owner={owner} reached={reached} back={back}");
-            if (back == 0) { TurnAgainst(owner, [who], "Steal"); return; }
+            if (back == 0)
+            {
+                TurnAgainst(owner, [who], "Steal");
+                return;
+            }
             _ = world.Shout?.Invoke(who, "Steal", PlayerKey, 3);
             SayPlainly($"{world.ActorDisplayName(who)} has taken back what you stole.");
         }
-        catch (Exception error) when (error is NotSupportedException or InvalidDataException or InvalidOperationException or KeyNotFoundException) { Unanswered("claim", error); }
+        catch (Exception error) when (error is NotSupportedException or InvalidDataException or InvalidOperationException or KeyNotFoundException)
+        {
+            Unanswered("claim", error);
+        }
     }
 
     private void TurnAgainst(FalloutFormKey owner, IReadOnlyList<FalloutFormKey> witnesses, string line)
     {
-        var world = _scripts.References!; _ = _stolen.Remove(owner);
+        var world = _scripts.References!;
+        _ = _stolen.Remove(owner);
         _ = world.Shout?.Invoke(witnesses[0], line, PlayerKey, 3);
         Disgrace(witnesses[0], "fReputationMinorCrimeNeg");
         foreach (var witness in witnesses) world.RaiseAlarm(witness, PlayerKey, _pluginStack.GetEffective(owner).Signature == "FACT" ? owner : null, false, counted: witness == witnesses[0]);
@@ -270,7 +319,9 @@ internal partial class RuntimeNativeOpeningStageDriver
     /// <summary>Told when a lock that is somebody else's has been picked.</summary>
     internal void Picked(FalloutFormKey reference)
     {
-        Tally("Locks Picked"); Achieve(new(FalloutDeedKind.UseSkill) { Skill = 36 }); BrokeInto(reference);
+        Tally("Locks Picked");
+        Achieve(new(FalloutDeedKind.UseSkill) { Skill = 36 });
+        BrokeInto(reference);
     }
 
     // Nobody who sees their own lock or computer being opened stops to talk about it.
@@ -282,12 +333,14 @@ internal partial class RuntimeNativeOpeningStageDriver
     // Whoever it belongs to, or one of their own, and saw it. Remembers how often that has happened.
     private IReadOnlyList<FalloutFormKey> Caught(FalloutFormKey owner, string how, out int before)
     {
-        var world = _scripts.References!; var faction = _pluginStack.GetEffective(owner).Signature == "FACT";
+        var world = _scripts.References!;
+        var faction = _pluginStack.GetEffective(owner).Signature == "FACT";
         var witnesses = Onlookers(null).Where(actor => !world.IgnoresCrime(actor) && (faction ? world.ActorFactions(actor).TryGetValue(owner, out var rank) && rank >= 0 :
             actor == owner || world.Get(actor).Base == owner)).ToArray();
         before = (int)(world.ScriptFact(FalloutScriptFactKind.CaughtStealing, owner)?.Number ?? 0);
         if (witnesses.Length == 0) return witnesses;
-        world.SetScriptFact(FalloutScriptFactKind.CaughtStealing, owner, before + 1); world.CountCrime(witnesses[0], false);
+        world.SetScriptFact(FalloutScriptFactKind.CaughtStealing, owner, before + 1);
+        world.CountCrime(witnesses[0], false);
         GD.Print($"OPENNV_CAUGHT how={how} owner={owner} by={witnesses[0]} times={before + 1}");
         SayPlainly($"{world.ActorDisplayName(witnesses[0])} has seen you {how}.");
         return witnesses;
@@ -299,7 +352,8 @@ internal partial class RuntimeNativeOpeningStageDriver
     internal bool CanPickPocket(FalloutFormKey who)
     {
         if (!_player.Activity.Sneaking || !_pluginStack.TryGetEffective(who, out var placed) || placed.Signature != "ACHR") return false;
-        var world = _scripts.References!; var state = world.Get(who);
+        var world = _scripts.References!;
+        var state = world.Get(who);
         return !state.PlayerTeammate && !world.IsDead(who) && state.Engagement is null;
     }
 
@@ -321,14 +375,21 @@ internal partial class RuntimeNativeOpeningStageDriver
     /// <summary>Tries to move something in or out of somebody's pocket. False when they notice.</summary>
     internal bool PicksPocket(FalloutFormKey who, FalloutFormKey item, int count)
     {
-        var world = _scripts.References!; var chance = PocketChance(who, item, count); var works = _cravings.Randf() * 100 < chance;
+        var world = _scripts.References!;
+        var chance = PocketChance(who, item, count);
+        var works = _cravings.Randf() * 100 < chance;
         GD.Print($"OPENNV_POCKET who={who} item={item} count={count} chance={chance:f0} works={works}");
         ChangeName(_pluginStack.NumericSettings.Float("fKarmaModStealing"));
-        if (works) { Tally("Pockets Picked"); return true; }
+        if (works)
+        {
+            Tally("Pockets Picked");
+            return true;
+        }
         world.SetScriptFact(FalloutScriptFactKind.CaughtPocket, who, 1);
         SayPlainly(FalloutGameSettingStrings.Read(_pluginStack, "sPickpocketFail"));
         _ = world.Shout?.Invoke(who, "Pickpocket", PlayerKey, 3);
-        Disgrace(who, "fReputationMinorCrimeNeg"); world.RaiseAlarm(who, PlayerKey, null, false);
+        Disgrace(who, "fReputationMinorCrimeNeg");
+        world.RaiseAlarm(who, PlayerKey, null, false);
         return false;
     }
 
@@ -347,15 +408,22 @@ internal partial class RuntimeNativeOpeningStageDriver
     internal void PlantOn(FalloutFormKey who, FalloutFormKey item)
     {
         var blast = BlastOf(item) ?? throw new NotSupportedException($"{item} does not go off by itself.");
-        _inventory.Remove(item, 1, silent: false); _planted = (who, blast, 3); Tally("Pants Exploded");
+        _inventory.Remove(item, 1, silent: false);
+        _planted = (who, blast, 3);
+        Tally("Pants Exploded");
         GD.Print($"OPENNV_POCKET_PLANTED who={who} item={item} blast={blast}");
     }
 
     private void AdvancePlanted(double seconds)
     {
         if (_planted is not { } planted) return;
-        var world = _scripts.References!; var left = planted.Seconds - seconds;
-        if (left > 0) { _planted = planted with { Seconds = left }; return; }
+        var world = _scripts.References!;
+        var left = planted.Seconds - seconds;
+        if (left > 0)
+        {
+            _planted = planted with { Seconds = left };
+            return;
+        }
         _planted = null;
         if (!world.StillThere(planted.Who) || world.IsDead(planted.Who)) return;
         _ = world.TransientExplosions.Function(() => planted.Who).InvokeValue([new(FalloutScriptValue.Form(_pluginStack.RuntimeFormId(planted.Blast)))]);
@@ -365,11 +433,17 @@ internal partial class RuntimeNativeOpeningStageDriver
 
     // ---- everything else that is counted
 
-    internal void Discovered(FalloutFormKey marker) { Tally("Locations Discovered"); Achieve(new(FalloutDeedKind.Discover, What: marker)); _scripts.References?.LocationDiscovered(marker); }
+    internal void Discovered(FalloutFormKey marker)
+    {
+        Tally("Locations Discovered");
+        Achieve(new(FalloutDeedKind.Discover, What: marker));
+        _scripts.References?.LocationDiscovered(marker);
+    }
 
     private void Crafted(FalloutRecipe recipe, int quantity)
     {
-        Tally("Items Crafted", quantity); _scripts.References?.Crafted(recipe, quantity);
+        Tally("Items Crafted", quantity);
+        _scripts.References?.Crafted(recipe, quantity);
         foreach (var part in recipe.Ingredients) Achieve(new(FalloutDeedKind.Craft, quantity * part.Count, part.Form));
     }
 
@@ -379,7 +453,11 @@ internal partial class RuntimeNativeOpeningStageDriver
         FalloutFormKey? Known(FalloutDefaultObject what) => FalloutDefaultObjects.Read(_pluginStack, what);
         var healed = (int)MathF.Round(Math.Max(0, result.HealthAfter - result.HealthBefore));
         var stimpak = form == Known(FalloutDefaultObject.Stimpak);
-        if (stimpak) { Tally("Stimpaks Taken"); Tally("Health From Stimpaks", healed); }
+        if (stimpak)
+        {
+            Tally("Stimpaks Taken");
+            Tally("Health From Stimpaks", healed);
+        }
         else if (form == Known(FalloutDefaultObject.RadX)) Tally("Rad-X Taken");
         else if (form == Known(FalloutDefaultObject.RadAway)) Tally("RadAway Taken");
         else if (form == DefaultObject((int)FalloutDefaultObject.DoctorsBag)) Tally("Doctor Bags Used");
@@ -391,7 +469,8 @@ internal partial class RuntimeNativeOpeningStageDriver
             if (source.Effects.Any(effect => effect.Value == 73) && !source.Effects.Any(effect => effect.Value == 74)) Tally("Water Consumed");
         }
         if (cravings > 0) Tally("Times Addicted", cravings);
-        Achieve(new(FalloutDeedKind.Use, What: form)); Achieve(new(FalloutDeedKind.UseAny, What: form));
+        Achieve(new(FalloutDeedKind.Use, What: form));
+        Achieve(new(FalloutDeedKind.UseAny, What: form));
     }
 
     private void AdvanceDeeds(double seconds)
@@ -406,28 +485,39 @@ internal partial class RuntimeNativeOpeningStageDriver
                 if (FalloutDeliveredEffects.ReadBlocks(script).TryGetValue("ScriptEffectStart", out var program)) _runOnPlayer(script, program);
                 GD.Print($"OPENNV_CHALLENGE_REWARD challenge={reward.Challenge.Record.FormKey} script={reward.Script}");
             }
-            catch (Exception error) when (error is NotSupportedException or InvalidDataException or InvalidOperationException or KeyNotFoundException) { Unanswered($"reward {reward.Script}", error); }
+            catch (Exception error) when (error is NotSupportedException or InvalidDataException or InvalidOperationException or KeyNotFoundException)
+            {
+                Unanswered($"reward {reward.Script}", error);
+            }
         if ((_nextLook -= seconds) > 0) return;
         _nextLook = .5;
         if (_gameTime is not null) _scripts.BeginDay((long)Math.Floor(_gameTime.DaysPassed));
-        CountCarried(); CountQuests(); CountLimbs();
+        CountCarried();
+        CountQuests();
+        CountLimbs();
     }
 
     // What is new among the player's things was come by, whichever way.
     private void CountCarried()
     {
         if (_inventory.Revision == _carriedRevision) return;
-        _carriedRevision = _inventory.Revision; var before = _carriedBefore;
+        _carriedRevision = _inventory.Revision;
+        var before = _carriedBefore;
         _carriedBefore = _inventory.Items.ToDictionary(item => item.FormKey, item => item.Count);
         if (before is null) return;
         foreach (var (form, count) in _carriedBefore)
-            if (count - before.GetValueOrDefault(form) is > 0 and var more) { Achieve(new(FalloutDeedKind.Acquire, more, form)); Achieve(new(FalloutDeedKind.AcquireAny, more, form)); }
+            if (count - before.GetValueOrDefault(form) is > 0 and var more)
+            {
+                Achieve(new(FalloutDeedKind.Acquire, more, form));
+                Achieve(new(FalloutDeedKind.AcquireAny, more, form));
+            }
     }
 
     private void CountQuests()
     {
         if (_quests.ProgressRevision == _questRevision) return;
-        _questRevision = _quests.ProgressRevision; var done = _quests.CompletedCount;
+        _questRevision = _quests.ProgressRevision;
+        var done = _quests.CompletedCount;
         if (_questsDone >= 0) Tally("Quests Completed", done - _questsDone);
         _questsDone = done;
     }
@@ -446,7 +536,8 @@ internal partial class RuntimeNativeOpeningStageDriver
 
     private void BindPersuasion(FalloutConversation conversation, Func<FalloutFormKey> speaker)
     {
-        conversation.Heard = _scripts.HeardInfos; conversation.Odds = CheckTag;
+        conversation.Heard = _scripts.HeardInfos;
+        conversation.Odds = CheckTag;
         if (_pluginStack.IsStandaloneFallout3) BindLuckWithWords(conversation, speaker);
         // The newer game asks for so much skill in a condition, and has another line for whoever has less.
         conversation.Chosen = info =>
@@ -454,7 +545,8 @@ internal partial class RuntimeNativeOpeningStageDriver
             foreach (var condition in info.Conditions)
             {
                 if (condition.Length < 20 || BinaryPrimitives.ReadUInt16LittleEndian(condition.AsSpan(8)) != 14 || BinaryPrimitives.ReadInt32LittleEndian(condition.AsSpan(12)) != SpeechSkill) continue;
-                Tally((condition[0] >> 5) is 2 or 3 ? "Speech Successes" : "Speech Failures"); return;
+                Tally((condition[0] >> 5) is 2 or 3 ? "Speech Successes" : "Speech Failures");
+                return;
             }
         };
     }
@@ -465,7 +557,8 @@ internal partial class RuntimeNativeOpeningStageDriver
         conversation.Verdict = works => FalloutGameSettingStrings.Read(_pluginStack, works ? "sSpeechChallengeSuccess" : "sSpeechChallengeFailure");
         conversation.Persuade = info =>
         {
-            var chance = SpeechChance(info.Difficulty); var works = _cravings.Randf() < chance;
+            var chance = SpeechChance(info.Difficulty);
+            var works = _cravings.Randf() < chance;
             GD.Print($"OPENNV_SPEECH speaker={speaker()} info={info.Record.FormKey} difficulty={info.Difficulty} chance={chance:f2} works={works}");
             Tally(works ? "Speech Successes" : "Speech Failures");
             if (works) RewardExperience((int)FalloutGameSettingIntegers.Read(_pluginStack, "iXPRewardSpeechChallenge" + Tiers[info.Difficulty - 1]));

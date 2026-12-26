@@ -63,9 +63,20 @@ internal sealed partial class ClassicPlayerSession
 
     // Travel waits until every owner of the requesting event has committed.
     internal ClassicMapExit? PendingTravel { get; private set; }
-    internal ClassicMapExit? TakeTravel() { var travel = PendingTravel; PendingTravel = null; return travel; }
+    internal ClassicMapExit? TakeTravel()
+    {
+        var travel = PendingTravel;
+        PendingTravel = null;
+        return travel;
+    }
     internal bool PendingWorldMap { get; private set; }
-    internal bool TakeWorldMap() { var asked = PendingWorldMap; PendingWorldMap = false; _road |= asked; return asked; }
+    internal bool TakeWorldMap()
+    {
+        var asked = PendingWorldMap;
+        PendingWorldMap = false;
+        _road |= asked;
+        return asked;
+    }
     // A script put the player on the road without a step onto the map's edge.
     private bool _road;
     // The first game ends on its hero's back, a man's or a woman's.
@@ -90,7 +101,12 @@ internal sealed partial class ClassicPlayerSession
     private const int MapSquare = 50;
 
     internal bool PendingBarter { get; private set; }
-    internal bool TakeBarter() { var asked = PendingBarter; PendingBarter = false; return asked; }
+    internal bool TakeBarter()
+    {
+        var asked = PendingBarter;
+        PendingBarter = false;
+        return asked;
+    }
     internal event Action<IReadOnlyList<bool>>? Faded;
     internal event Action<ClassicIntExplosion>? Exploded;
     internal event Action<int>? LightChanged;
@@ -101,7 +117,11 @@ internal sealed partial class ClassicPlayerSession
     internal void SetMapLight(int percent)
     {
         // Scripts can light a map before its event owner exists.
-        if (CampaignEvents is null) { _earlyLight = percent; return; }
+        if (CampaignEvents is null)
+        {
+            _earlyLight = percent;
+            return;
+        }
         CampaignEvents.SetLight(percent);
         _earlyLight = null;
     }
@@ -109,7 +129,12 @@ internal sealed partial class ClassicPlayerSession
     private int? _talk;
     /// <summary>A character that walked up to the player and wants to speak first.</summary>
     internal void RequestTalk(int serial) => _talk ??= serial;
-    internal int? TakeTalk() { var serial = _talk; _talk = null; return serial; }
+    internal int? TakeTalk()
+    {
+        var serial = _talk;
+        _talk = null;
+        return serial;
+    }
 
     private int Area(int id) => Progress.Areas.TryGetValue("0:" + id, out var state) ? state : _catalog.Areas.FirstOrDefault(row => row.Id == id)?.Open == true ? 1 : 0;
     internal bool AreaKnown(int id) => Area(id) != 0;
@@ -139,7 +164,7 @@ internal sealed partial class ClassicPlayerSession
             case 47: return 0;
             case 48: return 3;
             case 49: return Inventory.ScriptEquipment().Find(argument)?.Pid is { } pid && Inventory.Definition(pid).Weapon is { } weapon ? weapon.DamageType : 0;
-            case 50: return (Word(44) & 2) != 0 ? 1 : 0;
+            case 50: return ClassicCritterDefinition.IsMerchant(unchecked((uint)Word(44))) ? 1 : 0;
             case 51: return Word(408);
             default: return null;
         }
@@ -222,7 +247,9 @@ internal sealed partial class ClassicPlayerSession
         bool Trait(int id) => Choice.Character.Traits.Contains(id);
         var armor = Inventory.Worn?.Definition.Armor;
         var stats = Enumerable.Range(0, 7).ToDictionary(stat => (dude, stat), stat => special[stat]);
-        stats[(dude, 7)] = Stats.HitPoints; stats[(dude, 8)] = Stats.ActionPoints; stats[(dude, 9)] = ArmorClass;
+        stats[(dude, 7)] = Stats.HitPoints;
+        stats[(dude, 8)] = Stats.ActionPoints;
+        stats[(dude, 9)] = ArmorClass;
         stats[(dude, 11)] = Math.Max(1, special[0] - 5) + (Trait(6) ? 4 : 0);
         stats[(dude, 12)] = Trait(2) ? 25 + 15 * special[0] : 25 + 25 * special[0];
         stats[(dude, 13)] = 2 * special[1] + (Trait(5) ? 5 : 0);
@@ -238,7 +265,9 @@ internal sealed partial class ClassicPlayerSession
         stats[(dude, 32)] = Trait(0) ? 0 : 5 * special[2];
         stats[(dude, 33)] = Choice.Character.Age;
         stats[(dude, 34)] = Choice.Character.Female ? 1 : 0;
-        stats[(dude, 35)] = HitPoints; stats[(dude, 36)] = Progress.Poison; stats[(dude, 37)] = Progress.Radiation;
+        stats[(dude, 35)] = HitPoints;
+        stats[(dude, 36)] = Progress.Poison;
+        stats[(dude, 37)] = Progress.Radiation;
         foreach (var (stat, bonus) in Progress.Bonuses.Where(row => row.Key != 7)) stats[(dude, stat)] += bonus;
         for (var stat = 9; stat < 33; stat++) if (stat != 10) stats[(dude, stat)] += ClassicPerks.Stat(Progress.Perks, stat);
         return stats;
@@ -306,7 +335,9 @@ internal sealed partial class ClassicPlayerSession
         Combat.RecordHealth(MapPath, -1, HitPoints, value, 0);
         HitPoints = value;
         if (value != 0) return;
-        _path.Clear(); _redirect = null; StepFraction = 0;
+        _path.Clear();
+        _redirect = null;
+        StepFraction = 0;
     }
 
     internal bool SpendSkillPoint(int skill)
@@ -428,7 +459,11 @@ internal sealed partial class ClassicPlayerSession
     {
         foreach (var stop in _catalog.Destinations)
         {
-            if (stop.AreaId < 0) { yield return stop; continue; }
+            if (stop.AreaId < 0)
+            {
+                yield return stop;
+                continue;
+            }
             if (Progress.Areas.TryGetValue("0:" + stop.AreaId, out var state) ? state == 0 : !stop.Known) continue;
             if (!stop.Open && !_leftMaps.ContainsKey(stop.MapPath)) continue;
             yield return Progress.AreaPositions.TryGetValue(stop.AreaId, out var moved) ? stop with { X = moved[0], Y = moved[1] } : stop;
@@ -437,7 +472,7 @@ internal sealed partial class ClassicPlayerSession
 
     private bool Upgraded(string name)
     {
-        try { return Doors.Globals.GetValueOrDefault(ClassicCampaignInitialization.VariableIndex(_catalog.Read("data/vault13.gam", out _), "GAME_GLOBAL_VARS", name)) != 0; }
+        try { return Fact(name) != 0; }
         catch (InvalidDataException) { return false; }
     }
 
@@ -447,7 +482,8 @@ internal sealed partial class ClassicPlayerSession
     // Steps the car covers in half an hour and what that takes from its cells.
     private (int Pace, int Drain) Engine()
     {
-        var souped = Upgraded("NEW_RENO_SUPER_CAR"); var tuned = Upgraded("NEW_RENO_CAR_UPGRADE");
+        var souped = Upgraded("NEW_RENO_SUPER_CAR");
+        var tuned = Upgraded("NEW_RENO_CAR_UPGRADE");
         return (3 + (Upgraded("CAR_BLOWER") ? 1 : 0) + (tuned ? 1 : 0) + (souped ? 3 : 0),
             Math.Max(1, (souped ? 10 : 100) * (tuned ? 9 : 10) / 10 / (Upgraded("CAR_UPGRADE_FUEL_CELL_REGULATOR") ? 2 : 1)));
     }
@@ -465,11 +501,16 @@ internal sealed partial class ClassicPlayerSession
     private int Journey((int X, int Y) from, (int X, int Y) to)
     {
         var steps = Math.Max(Math.Abs(from.X - to.X), Math.Abs(from.Y - to.Y));
-        var walk = 0; for (var step = 1; step <= steps; step++) walk = checked(walk + StepTicks(Along(from, to, step, steps)));
+        var walk = 0;
+        for (var step = 1; step <= steps; step++) walk = checked(walk + StepTicks(Along(from, to, step, steps)));
         if (!Progress.Driving || Progress.Car is not [var town, var fuel, var cargo]) return walk;
         var (pace, drain) = Engine();
         var beats = (steps + pace - 1) / pace;
-        if ((long)beats * drain <= fuel) { Progress = Progress with { Car = [town, fuel - beats * drain, cargo] }; return (int)((long)walk * beats / Math.Max(1, steps)); }
+        if ((long)beats * drain <= fuel)
+        {
+            Progress = Progress with { Car = [town, fuel - beats * drain, cargo] };
+            return (int)((long)walk * beats / Math.Max(1, steps));
+        }
         // The cells give out on the way. The car stays there and the rest is walked.
         var driven = fuel / drain;
         var reached = Math.Min(steps, driven * pace);
@@ -506,14 +547,21 @@ internal sealed partial class ClassicPlayerSession
     }
 
     /// <summary>The player thinks better of driving off.</summary>
-    internal void StepOut() { if (!_afield) Progress = Progress with { Driving = false }; }
+    internal void StepOut()
+    {
+        if (!_afield) Progress = Progress with { Driving = false };
+    }
 
     // Energy cells put into the car fill its tank, as far as it goes.
     private bool Refuel(int item, int pid, int target)
     {
         if (pid is not (SmallCells or FusionCells) || Progress.Car is not [var town, var fuel, var cargo] ||
             !_level.Objects.TopLevelObjects.Any(row => row.Serial == target - 1 && row.Pid is CarBody or CarTrunk)) return false;
-        if (fuel >= CarTank) { Doors.Notify("The car is already full of power."); return true; }
+        if (fuel >= CarTank)
+        {
+            Doors.Notify("The car is already full of power.");
+            return true;
+        }
         if (Inventory.CarriedAs(item) is not { Definition.Ammo: { } ammo } cells) return false;
         var charge = Math.Max(1, (pid == SmallCells ? 16000 : 40000) / Math.Max(1, ammo.PackSize));
         var used = Math.Min(cells.Amount, (CarTank - fuel + charge - 1) / charge);
@@ -560,7 +608,10 @@ internal sealed partial class ClassicPlayerSession
         if (source == Dude && target != Dude)
         {
             Doors.Applied = (target, item, -1);
-            try { if (Inventory.Applies(item)) return true; }
+            try
+            {
+                if (Inventory.Applies(item)) return true;
+            }
             finally { Doors.Applied = null; }
         }
         var handled = Consider(target, 7, (target, item, -1), source) || source == Dude && Refuel(item, pid, target);
@@ -578,7 +629,11 @@ internal sealed partial class ClassicPlayerSession
     /// <summary>Applies one of the player's skills to an object. False leaves the ordinary result to the caller.</summary>
     internal bool UseSkillOn(int skill, int target)
     {
-        if (skill == Lockpick && Progress.JammedLocks.Contains(MapPath + ":" + (target - 1) + Today)) { Doors.Notify("The lock is jammed."); return true; }
+        if (skill == Lockpick && Progress.JammedLocks.Contains(MapPath + ":" + (target - 1) + Today))
+        {
+            Doors.Notify("The lock is jammed.");
+            return true;
+        }
         return Consider(target, 8, (target, 0, skill), int.MaxValue);
     }
 

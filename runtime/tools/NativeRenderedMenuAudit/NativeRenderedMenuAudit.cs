@@ -12,15 +12,21 @@ public partial class NativeRenderedMenuAudit : Control
             var args = OS.GetCmdlineUserArgs();
             if (args is ["--hud-controls", var hudRoot])
             {
-                await HudControls(hudRoot); GetTree().Quit(); return;
+                await HudControls(hudRoot);
+                GetTree().Quit();
+                return;
             }
             if (args is ["--script-music", var musicRoot])
             {
-                await ScriptMusic(musicRoot); GetTree().Quit(); return;
+                await ScriptMusic(musicRoot);
+                GetTree().Quit();
+                return;
             }
             if (args is ["--ui-system-colors", var colorRoot, .. var colorOptions])
             {
-                await UiSystemColors(colorRoot, colorOptions); GetTree().Quit(); return;
+                await UiSystemColors(colorRoot, colorOptions);
+                GetTree().Quit();
+                return;
             }
             if (args.Length >= 9 && args[1] == "--package-event-speech-cold")
             {
@@ -187,7 +193,8 @@ public partial class NativeRenderedMenuAudit : Control
             if (args.Length is < 2 or > 4 || args.Length >= 3 && args[2] is not ("--tiles" or "--screen" or "--portrait" or "--input") ||
                 args.Length == 4 && args[2] != "--portrait")
                 throw new ArgumentException("Owned data, private output and an admitted audit mode are required.");
-            var root = args[0]; var output = args[1];
+            var root = args[0];
+            var output = args[1];
             if (!Path.IsPathFullyQualified(output) || Path.GetFullPath(output).StartsWith(
                 Path.GetFullPath(ProjectSettings.GlobalizePath("res://../")), StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException("Owned visual evidence must be outside the repository.");
@@ -205,13 +212,15 @@ public partial class NativeRenderedMenuAudit : Control
                      new(FalloutGameSettingStrings.Read(records, "sFemale"), false, () => { })]);
                 var panel = menu.Panel;
                 view = new SubViewport { Size = new((int)panel.Size.X, (int)panel.Size.Y), Disable3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
-                AddChild(view); view.AddChild(menu);
+                AddChild(view);
+                view.AddChild(menu);
                 menu.Position = -panel.Position;
             }
             else
             {
                 var device = new NativeOwnedRenderedDevice("meshes/terminals/nv_reflectron_ui.nif", FalloutInstallationSettings.Read(source)) { Size = Size };
-                AddChild(device); view = device.View;
+                AddChild(device);
+                view = device.View;
                 GD.Print($"OPENNV_RENDERED_DEVICE_LIGHT_RADIUS {device.Model.GetMeta("opennv_menu_light_radius")}");
                 if (args.Length >= 3 && args[2] is "--screen" or "--portrait" or "--input")
                 {
@@ -261,8 +270,10 @@ public partial class NativeRenderedMenuAudit : Control
                         static float[] SourceMatrix(Transform3D matrix)
                         {
                             Vector3 Native(Vector3 value) => new(value.X, -value.Z, value.Y);
-                            var x = Native(matrix.Basis.X); var y = Native(-matrix.Basis.Z);
-                            var z = Native(matrix.Basis.Y); var origin = Native(matrix.Origin);
+                            var x = Native(matrix.Basis.X);
+                            var y = Native(-matrix.Basis.Z);
+                            var z = Native(matrix.Basis.Y);
+                            var origin = Native(matrix.Origin);
                             return [x.X, y.X, z.X, origin.X, x.Y, y.Y, z.Y, origin.Y, x.Z, y.Z, z.Z, origin.Z];
                         }
                         foreach (var mesh in headParts.SelectMany(part => part.Root.FindChildren("*", "", true, false).OfType<MeshInstance3D>()))
@@ -276,11 +287,20 @@ public partial class NativeRenderedMenuAudit : Control
                             GD.Print("OPENNV_PREVIEW_HEAD_SKIN " + System.Text.Json.JsonSerializer.Serialize(new { name = mesh.Name.ToString(), mesh = SourceMatrix(mesh.Transform), binds }));
                         }
                     }
-                    var selectedSex = false; var activations = 0;
+                    var selectedSex = false;
+                    var activations = 0;
                     var femaleLabel = FalloutGameSettingStrings.Read(records, "sFemale");
                     screen.Menu.SetPage(0, FalloutGameSettingStrings.Read(records, "sRSMSex"),
-                        [new(FalloutGameSettingStrings.Read(records, "sMale"), true, () => { selectedSex = false; activations++; }),
-                         new(femaleLabel, false, () => { selectedSex = true; activations++; })]);
+                        [new(FalloutGameSettingStrings.Read(records, "sMale"), true, () =>
+                        {
+                            selectedSex = false;
+                            activations++;
+                        }),
+                         new(femaleLabel, false, () =>
+                         {
+                             selectedSex = true;
+                             activations++;
+                         })]);
                     if (args[2] == "--input")
                     {
                         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
@@ -292,20 +312,29 @@ public partial class NativeRenderedMenuAudit : Control
                         var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
                         var uvs = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
                         var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
-                        Vector2? pointer = null; var candidates = 0; var visibleCandidates = 0;
+                        Vector2? pointer = null;
+                        var candidates = 0;
+                        var visibleCandidates = 0;
                         for (var triangle = 0; triangle < indices.Length && pointer is null; triangle += 3)
                         {
-                            var a = indices[triangle]; var b = indices[triangle + 1]; var c = indices[triangle + 2];
+                            var a = indices[triangle];
+                            var b = indices[triangle + 1];
+                            var c = indices[triangle + 2];
                             for (var first = 1; first < 24 && pointer is null; first++)
                                 for (var second = 1; second < 24 - first && pointer is null; second++)
                                 {
-                                    var u = first / 24f; var v = second / 24f;
+                                    var u = first / 24f;
+                                    var v = second / 24f;
                                     var uv = uvs[a] * (1 - u - v) + uvs[b] * u + uvs[c] * v;
                                     if (screen.CanvasPoint(uv) is not { } canvas || !rectangle.HasPoint(canvas)) continue;
                                     candidates++;
                                     var world = mesh.GlobalTransform * (vertices[a] * (1 - u - v) + vertices[b] * u + vertices[c] * v);
                                     var point = device.Camera.UnprojectPosition(world);
-                                    if (screen.SourcePoint(point) is { } mapped) { visibleCandidates++; if (rectangle.HasPoint(mapped)) pointer = point; }
+                                    if (screen.SourcePoint(point) is { } mapped)
+                                    {
+                                        visibleCandidates++;
+                                        if (rectangle.HasPoint(mapped)) pointer = point;
+                                    }
                                     if (candidates == 1) GD.Print($"OPENNV_INPUT_OCCLUDER {device.GetMeta("opennv_pointer_surface", "no-hit")} point={point} source={canvas}");
                                 }
                         }
@@ -331,6 +360,10 @@ public partial class NativeRenderedMenuAudit : Control
             GD.Print($"OPENNV_RENDERED_DEVICE_FRAME source={(args.Length >= 3 ? "owned-menu-xml" : "direct-nif")} width={frame.GetWidth()} height={frame.GetHeight()} output={output} parity=unverified");
             GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
     }
 }

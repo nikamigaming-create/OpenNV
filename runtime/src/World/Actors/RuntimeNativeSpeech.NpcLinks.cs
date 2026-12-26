@@ -38,7 +38,11 @@ internal partial class RuntimeNativeSpeech
         {
             var (speaker, listener, topic, waits) = _toldToTalk[index];
             var busy = IsDialogueBusy(speaker) || IsDialogueBusy(listener);
-            if (busy && waits > 0) { _toldToTalk[index] = (speaker, listener, topic, waits - delta); continue; }
+            if (busy && waits > 0)
+            {
+                _toldToTalk[index] = (speaker, listener, topic, waits - delta);
+                continue;
+            }
             _toldToTalk.RemoveAt(index--);
             if (busy)
             {
@@ -88,7 +92,11 @@ internal partial class RuntimeNativeSpeech
             if (!FalloutDialogueSpeaker.HasConversationVoice(_stack, source.Base, source.Templates)) return false;
             var listener = references.Get(target);
             if (!FalloutDialogueSpeaker.HasConversationVoice(_stack, listener.Base, listener.Templates)) return false;
-            try { _ = ResidentSpeaker(_stack.GetEffective(speaker)); _ = ResidentSpeaker(_stack.GetEffective(target)); }
+            try
+            {
+                _ = ResidentSpeaker(_stack.GetEffective(speaker));
+                _ = ResidentSpeaker(_stack.GetEffective(target));
+            }
             catch (SpeakerAwayException) { return false; }
         }
         (FalloutFormKey Topic, FalloutDialogueInfo Info)? opening;
@@ -105,8 +113,11 @@ internal partial class RuntimeNativeSpeech
         {
             // StartCore reserves both actors before binding, results and playback, so both are let go again.
             if (error is not (NotSupportedException or InvalidDataException or FileNotFoundException or InvalidOperationException or KeyNotFoundException)) throw;
-            Refuse(error); if (_channels.TryGetValue(speaker, out var voice) && voice.Info is not null) Release(voice);
-            _npcDialogueParticipants.Remove(speaker); _npcDialogueParticipants.Remove(target); return false;
+            Refuse(error);
+            if (_channels.TryGetValue(speaker, out var voice) && voice.Info is not null) Release(voice);
+            _npcDialogueParticipants.Remove(speaker);
+            _npcDialogueParticipants.Remove(target);
+            return false;
         }
         return true;
     }
@@ -162,13 +173,19 @@ internal partial class RuntimeNativeSpeech
         _npcDialogueParticipants.Remove(exchange.Speaker);
         _npcDialogueParticipants.Remove(exchange.Listener);
         if (exchange.Ambient) settled();
-        else if (exchange.Completed is { } completedPackage) { completedPackage(); ++_completedPackages; settled(); }
+        else if (exchange.Completed is { } completedPackage)
+        {
+            completedPackage();
+            ++_completedPackages;
+            settled();
+        }
         else
         {
             _emptyCompletions.Complete(exchange.Completion ??
                 throw new InvalidDataException("NPC dialogue lost its original source voice completion."), DispatchSourceCompletion, () =>
                 {
-                    ++Channel(exchange.Speaker).CompletedCommands; ++_completedCommands;
+                    ++Channel(exchange.Speaker).CompletedCommands;
+                    ++_completedCommands;
                     settled();
                 });
         }

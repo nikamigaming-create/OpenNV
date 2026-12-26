@@ -3,6 +3,7 @@ using OpenNV.Runtime.Campaigns.Classic.Films;
 using OpenNV.Runtime.Campaigns.Classic.Native;
 using OpenNV.Runtime.Campaigns.Fallout2.Native;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Formats.Gamebryo;
 
 namespace OpenNV.Runtime.Tools;
 
@@ -20,16 +21,19 @@ public sealed partial class ClassicFilmAudit : Node
     // A film may take this much longer than its pictures: the start, and what the sound card holds back.
     private const double Patience = 2;
     private const string Credits = "credits", Stage = "--stage=";
-    private const double StagedPictureEvery = 4;
+    private const double StagedPictureEvery = 1;
     private const double CreditsPictureAt = 14, CreditsSkipAt = 16;
     // Quieter than this counts as silence, for the file as for the mixer.
     private const float Audible = .003f;
+
+    private static bool Recorded => OS.HasFeature("movie");
 
     private ClassicFilmSet? _set;
     private ClassicCountry? _country;
 
     private ClassicCountry Land(ClassicMapCatalog catalog, ClassicOwnedWorldAssets assets)
     {
+        AddChild(new RuntimeNifApplicationClock());
         var country = new ClassicCountry();
         AddChild(country);
         country.Configure(catalog, new ClassicArtCache(path => catalog.Read(path, out _)), assets);
@@ -46,10 +50,10 @@ public sealed partial class ClassicFilmAudit : Node
             using IFalloutClassicOwnedSource source = args[1] == "fallout-2" ? Fo2NativeOwnedSource.LoadInstall(args[0]) : Fallout1OwnedContentSource.LoadInstall(args[0]);
             using var catalog = new ClassicMapCatalog(source, args[1]);
             using var assets = look is null ? null : new ClassicOwnedWorldAssets(look);
-            if (assets is not null) _set = new(assets, () => _country ??= Land(catalog, assets), null);
+            if (assets is not null) _set = new(catalog, assets, new ClassicArtCache(path => catalog.Read(path, out _)), () => _country ??= Land(catalog, assets), null);
             foreach (var film in args[3..])
                 if (film == Credits) await Roll(catalog, args[2]);
-                else await Watch(catalog, film, args[2], skip: _set is null && film == args[^1]);
+                else await Watch(catalog, film, args[2], skip: _set is null && film == args[^1] && !Recorded);
             GD.Print($"OPENNV_CLASSIC_FILM_AUDIT_PASS campaign={args[1]} films={args.Length - 3}");
             GetTree().Quit();
         }
@@ -64,31 +68,37 @@ public sealed partial class ClassicFilmAudit : Node
     {
         var (length, firstSound) = Measure(catalog, film);
         var over = false;
-        _ = _set?.Country();
+        // The land is up before the clock starts, for the films that go out on it.
+        if (film is "walkm" or "walkw" or "cathexp" or "timeout" or "elder") _ = _set?.Country();
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        var (pictures, slowest, last) = (0, 0.0, 0.0);
+        var (pictures, slowest, last, recorded) = (0, 0.0, 0.0, 0.0);
+        // A recording is made as slowly as it needs. There the frames tell the time.
+        double Now() => Recorded ? recorded : clock.Elapsed.TotalSeconds;
         ClassicFilmScreen.Show(this, catalog, [film], _set, () => over = true);
         double? seen = null, heard = null;
         while (!over)
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            var now = clock.Elapsed.TotalSeconds;
+            recorded += GetProcessDeltaTime();
+            var now = Now();
             (slowest, last) = (Math.Max(slowest, now - last), now);
             if (over) break;
-            if (Screen() is { Picture: > 0 }) seen ??= now;
+            var screen = Screen();
+            if (screen?.Failure is { } why) throw new InvalidOperationException($"{film} cannot be shown: {why}");
+            if (screen is { Picture: > 0 }) seen ??= now;
             var ready = seen ?? now;
             if (Loudness() > Audible) heard ??= now;
             if (now > ready + length + Patience) throw new InvalidOperationException($"{film} does not come to its end.");
             if (!GetTree().Paused) throw new InvalidOperationException("The game goes on behind the film.");
             if (now >= (_set is null ? PictureAt : ready + 1) + pictures * (_set is null ? length : StagedPictureEvery))
             {
-                await Keep(_set is null ? film : $"{film}-{pictures:00}", output);
+                await Keep(_set is null ? film : $"{film}-{pictures:000}", output);
                 pictures++;
             }
             if (skip && now >= SkipAt) GetViewport().PushInput(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true }, true);
         }
         if (GetTree().Paused) throw new InvalidOperationException("The game stands still after the film.");
-        var took = clock.Elapsed.TotalSeconds;
+        var took = Now();
         if (skip && took > SkipAt + Patience) throw new InvalidOperationException($"The key does not end {film}.");
         if (!skip && took < length) throw new InvalidOperationException($"{film} took {took:0.0} of {length:0.0} seconds.");
         GD.Print($"OPENNV_CLASSIC_FILM_AUDIT film={film} length={length:0.0} took={took:0.0} skipped={skip} soundAfterPicture={heard - seen:0.00} inFile={firstSound:0.00} slowestFrame={slowest * 1000:0}ms");
@@ -105,8 +115,16 @@ public sealed partial class ClassicFilmAudit : Node
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             var now = clock.Elapsed.TotalSeconds;
             if (Loudness() > Audible) heard ??= now;
-            if (!over && !pictured && now >= CreditsPictureAt) { pictured = true; await Keep(Credits, output); }
-            if (!over && !skipped && now >= CreditsSkipAt) { skipped = true; GetViewport().PushInput(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true }, true); }
+            if (!over && !pictured && now >= CreditsPictureAt)
+            {
+                pictured = true;
+                await Keep(Credits, output);
+            }
+            if (!over && !skipped && now >= CreditsSkipAt)
+            {
+                skipped = true;
+                GetViewport().PushInput(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true }, true);
+            }
             if (now > CreditsSkipAt + Patience) throw new InvalidOperationException("The key does not end the credits.");
         }
         if (GetTree().Paused) throw new InvalidOperationException("The game stands still after the credits.");

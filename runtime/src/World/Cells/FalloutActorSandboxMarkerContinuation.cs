@@ -19,7 +19,9 @@ internal sealed record FalloutActorSandboxMarkerContinuation(FalloutActorPackage
 
     internal void Validate()
     {
-        Assignment.Validate(); Activity.Validate(); Blink?.Validate();
+        Assignment.Validate();
+        Activity.Validate();
+        Blink?.Validate();
         if (!FalloutActorFurnitureContinuation.ValidKey(Package) || !FalloutActorFurnitureContinuation.ValidKey(Marker) ||
             !FalloutActorFurnitureContinuation.ValidKey(Source) || !FalloutActorFurnitureContinuation.ValidHash(PackageSha256) ||
             !FalloutActorFurnitureContinuation.ValidHash(SourceSha256) || !Enum.IsDefined(Phase) ||

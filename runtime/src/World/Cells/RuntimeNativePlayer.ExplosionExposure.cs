@@ -20,7 +20,9 @@ internal partial class RuntimeNativePlayer
     internal void ConfigureExplosionExposure(Func<FalloutFormKey> cell, Action<float> radiation,
         FalloutImageSpaceState images, IReadOnlyList<FalloutExplosionExposure>? restore = null)
     {
-        _exposureCell = cell; _applyRadiation = radiation; _explosionImageSpace = images;
+        _exposureCell = cell;
+        _applyRadiation = radiation;
+        _explosionImageSpace = images;
         foreach (var saved in restore ?? [])
         {
             var source = ExposureSource(saved.Explosion);
@@ -53,7 +55,11 @@ internal partial class RuntimeNativePlayer
 
     private FalloutExplosion ExposureSource(FalloutFormKey key)
     {
-        if (_exposureSourcesRead != _presentationRecords!.ChangeRevision) { _exposureSources.Clear(); _exposureSourcesRead = _presentationRecords.ChangeRevision; }
+        if (_exposureSourcesRead != _presentationRecords!.ChangeRevision)
+        {
+            _exposureSources.Clear();
+            _exposureSourcesRead = _presentationRecords.ChangeRevision;
+        }
         if (!_exposureSources.TryGetValue(key, out var source))
             _exposureSources.Add(key, source = FalloutExplosion.Read(_presentationRecords!, key));
         return source;
@@ -77,8 +83,12 @@ internal partial class RuntimeNativePlayer
     private float RadiationInTheAir()
     {
         if (PlacedAround?.Invoke() is { } around && !ReferenceEquals(around, _placedAround))
-        { _placedAround = around; _radiating = [.. around.Where(place => place is { Radiation: > 0, RadiusAdjustmentGameUnits: > 0 })]; }
-        var level = 0f; var at = GlobalPosition / UnitsToMeters;
+        {
+            _placedAround = around;
+            _radiating = [.. around.Where(place => place is { Radiation: > 0, RadiusAdjustmentGameUnits: > 0 })];
+        }
+        var level = 0f;
+        var at = GlobalPosition / UnitsToMeters;
         foreach (var place in _radiating)
         {
             var here = FalloutRadiationAround.Place(place.Radiation!.Value, at.DistanceTo(new(place.Position[0], place.Position[2], -place.Position[1])), place.RadiusAdjustmentGameUnits!.Value);
@@ -98,7 +108,8 @@ internal partial class RuntimeNativePlayer
             var step = Math.Min(delta, source.RadiationDissipationSeconds - exposure.ElapsedSeconds);
             if (ExposureSpace(exposure.Cell) == ExposureSpace(_exposureCell!()) && Camera.GlobalPosition.DistanceTo(new(exposure.Position[0], exposure.Position[1], exposure.Position[2])) <= source.RadiationRadius * UnitsToMeters)
             {
-                RadiationLevel = Math.Max(RadiationLevel, source.RadiationLevel); dose = Math.Max(dose, source.RadiationLevel * step);
+                RadiationLevel = Math.Max(RadiationLevel, source.RadiationLevel);
+                dose = Math.Max(dose, source.RadiationLevel * step);
             }
             var elapsed = exposure.ElapsedSeconds + step;
             if (elapsed >= source.RadiationDissipationSeconds) _explosionExposure.RemoveAt(index);

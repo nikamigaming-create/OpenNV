@@ -20,7 +20,11 @@ public sealed partial class ClassicSpeechAudit : Node
             var failures = Measure(first, "fallout-1") + Measure(second, "fallout-2");
             GetTree().Quit(failures == 0 ? 0 : 2);
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
     }
 
     private static void CheckParser()
@@ -33,9 +37,17 @@ public sealed partial class ClassicSpeechAudit : Node
         if (ClassicSpeechLibrary.Resolve(index, entries[23].VoiceCue) != "sound/speech/a/cuea.acm" ||
             ClassicSpeechLibrary.Resolve(index, null) is not null)
             throw new InvalidOperationException("Recorded and silent source lines were confused.");
-        try { ClassicSpeechLibrary.Resolve(index, "b"); throw new InvalidOperationException("Ambiguous speech accepted."); }
+        try
+        {
+            ClassicSpeechLibrary.Resolve(index, "b");
+            throw new InvalidOperationException("Ambiguous speech accepted.");
+        }
         catch (InvalidDataException) { }
-        try { ClassicSpeechLibrary.Resolve(index, "cue"); throw new InvalidOperationException("An unrelated recording was selected."); }
+        try
+        {
+            ClassicSpeechLibrary.Resolve(index, "cue");
+            throw new InvalidOperationException("An unrelated recording was selected.");
+        }
         catch (FileNotFoundException) { }
     }
 
@@ -54,7 +66,11 @@ public sealed partial class ClassicSpeechAudit : Node
         {
             Dictionary<int, ClassicMessageLine> lines;
             var bytes = source.Read(path, out _);
-            if (bytes.Length == 0) { empty++; continue; }
+            if (bytes.Length == 0)
+            {
+                empty++;
+                continue;
+            }
             try { lines = ClassicNativeScriptMessages.ReadDialogue(bytes); }
             catch (InvalidDataException error)
             {
@@ -65,7 +81,11 @@ public sealed partial class ClassicSpeechAudit : Node
             total += lines.Count;
             foreach (var (id, line) in lines)
             {
-                if (line.VoiceCue is not { } cue) { unvoiced++; continue; }
+                if (line.VoiceCue is not { } cue)
+                {
+                    unvoiced++;
+                    continue;
+                }
                 try
                 {
                     var name = library.Resolve(cue)!;

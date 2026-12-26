@@ -37,14 +37,19 @@ internal sealed class FalloutActorRetirementCandidate
     private FalloutActorRetirementCandidate(FalloutPluginStack records, FalloutReferenceInstance state,
         ulong nativeOwner, FalloutReferenceSnapshot snapshot, IReadOnlyList<FalloutFiniteSoundVoice> voices)
     {
-        _records = records; _state = state; NativeOwner = nativeOwner;
+        _records = records;
+        _state = state;
+        NativeOwner = nativeOwner;
         _snapshot = JsonSerializer.Deserialize<FalloutReferenceSnapshot>(JsonSerializer.Serialize(snapshot))!;
         _history = Array.AsReadOnly(state.AnimationSoundEvents.Events.Select(entry => entry.Copy()).ToArray());
-        _voices = Array.AsReadOnly(voices.ToArray()); _blocker = state.ProcedureCaptureBlocker!;
+        _voices = Array.AsReadOnly(voices.ToArray());
+        _blocker = state.ProcedureCaptureBlocker!;
         _initialFailure = FailureStamp();
         _committedFailure = JsonSerializer.Serialize(_snapshot.SelectionFailure is { } selection
             ? (object)selection : _snapshot.PackageBindingFailure);
-        _stamp = Stamp(); _ready = () => Ready; _wait = Pending;
+        _stamp = Stamp();
+        _ready = () => Ready;
+        _wait = Pending;
         if (snapshot.SelectionFailure is not null) _selectionCapture = CommitSelection;
         else _bindingCapture = CommitBinding;
     }
@@ -58,7 +63,8 @@ internal sealed class FalloutActorRetirementCandidate
         if (string.IsNullOrWhiteSpace(state.ProcedureCaptureBlocker)) return null;
         var voices = ReadLiveFiniteReceipts(records, state, nativeOwner);
         if (voices is null) return null;
-        selection?.Validate(records, state); binding?.Validate(records, state);
+        selection?.Validate(records, state);
+        binding?.Validate(records, state);
         var snapshot = state.CaptureStoppedRetirementSnapshot(records, nativeOwner, selection, binding);
         FalloutReferenceSnapshot.Validate([snapshot]);
         FalloutActorStoppedPose.ValidateTarget(records, snapshot);
@@ -153,7 +159,8 @@ internal sealed class FalloutActorRetirementCandidate
         var active = new List<FalloutFiniteSoundVoice>();
         for (var index = 0; index < _history.Count; index++)
         {
-            var original = _history[index]; var current = ledger.Events[index];
+            var original = _history[index];
+            var current = ledger.Events[index];
             if (original.End == FalloutAnimationSoundEnd.Active)
             {
                 if (current.End is not (FalloutAnimationSoundEnd.Active or FalloutAnimationSoundEnd.NativeFinished) ||
@@ -166,7 +173,8 @@ internal sealed class FalloutActorRetirementCandidate
         if (active.Count == 0) return ledger.CanCapture;
         var live = ReadLiveFiniteReceipts(_records, _state, NativeOwner);
         if (live is null || !live.SequenceEqual(active)) return false;
-        remaining = active.ToArray(); return true;
+        remaining = active.ToArray();
+        return true;
     }
 
     private bool Ready => Observe(out var remaining) && remaining.Length == 0;
@@ -181,7 +189,8 @@ internal sealed class FalloutActorRetirementCandidate
         // inventory and unrelated world writes remain authoritative.
         if (_snapshot.SelectionFailure is { } selection)
         {
-            _state.SelectionFailure = selection.Copy(); _state.ProcedureCaptureBlocker = selection.Error;
+            _state.SelectionFailure = selection.Copy();
+            _state.ProcedureCaptureBlocker = selection.Error;
         }
         else
         {
@@ -192,9 +201,15 @@ internal sealed class FalloutActorRetirementCandidate
     }
 
     private FalloutActorSelectionFailure CommitSelection()
-    { Commit(); return _snapshot.SelectionFailure!.Copy(); }
+    {
+        Commit();
+        return _snapshot.SelectionFailure!.Copy();
+    }
     private FalloutActorPackageBindingFailure CommitBinding()
-    { Commit(); return _snapshot.PackageBindingFailure!.Copy(); }
+    {
+        Commit();
+        return _snapshot.PackageBindingFailure!.Copy();
+    }
 
     internal static IReadOnlyList<FalloutFiniteSoundVoice>? ReadLiveFiniteReceipts(
         FalloutPluginStack records, FalloutReferenceInstance state, ulong nativeOwner)

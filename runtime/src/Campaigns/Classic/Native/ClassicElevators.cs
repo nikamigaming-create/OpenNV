@@ -65,7 +65,8 @@ internal sealed class ClassicElevators(ClassicMapCatalog catalog)
 
     private IEnumerable<ClassicElevatorStop> Markers()
     {
-        var name = new byte[4]; BinaryPrimitives.WriteInt32BigEndian(name, Marker);
+        var name = new byte[4];
+        BinaryPrimitives.WriteInt32BigEndian(name, Marker);
         var found = new HashSet<(int Type, int Floor)>();
         // Only a map whose bytes mention the marker is worth decoding.
         foreach (var path in catalog.Maps.Where(path => catalog.Read(path, out _).AsSpan().IndexOf(name) >= 0))

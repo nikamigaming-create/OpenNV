@@ -18,7 +18,11 @@ internal sealed class FalloutWeatherChange
     /// <summary>How much of the new weather is there. It starts and ends gently.</summary>
     internal float Share
     {
-        get { var part = _passed / Seconds; return part * part * (3 - 2 * part); }
+        get
+        {
+            var part = _passed / Seconds;
+            return part * part * (3 - 2 * part);
+        }
     }
 
     /// <summary>What the weather consists of at the moment, and how much there is of each.</summary>
@@ -30,7 +34,11 @@ internal sealed class FalloutWeatherChange
     /// <returns>Whether anything looks different now.</returns>
     internal bool Advance(FalloutWeatherLighting weather, float seconds)
     {
-        if (_passed < Seconds) { _passed = Math.Min(Seconds, _passed + seconds); return true; }
+        if (_passed < Seconds)
+        {
+            _passed = Math.Min(Seconds, _passed + seconds);
+            return true;
+        }
         if (weather.Form == To.Form) return false;
         (From, To, _passed) = (To, weather, 0);
         return true;

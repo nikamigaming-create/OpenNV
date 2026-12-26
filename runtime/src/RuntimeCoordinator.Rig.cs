@@ -55,8 +55,12 @@ public partial class RuntimeCoordinator
             if (_nativeManualSaves.Pending || world.PlayerMoves.Pending || _nativeDoorLoading || _nativeSessionTransitioning || _nativeReferenceEvents?.HasPendingActivations == true)
                 return new { disposition = "pending", owner = "actual-world-transfer-or-activation" };
             RestoreNativeRigRestraints();
-            _rigTarget = null; _rigEntry = null; _rigCase = null; _rigTargetAnchor = null;
-            _rigRequestedRestraint = null; _rigPlacementRevision = 0;
+            _rigTarget = null;
+            _rigEntry = null;
+            _rigCase = null;
+            _rigTargetAnchor = null;
+            _rigRequestedRestraint = null;
+            _rigPlacementRevision = 0;
             return new { disposition = "completed", pendingInputReleasedByHarness = true };
         }
         if (operation == "rig.prepare")
@@ -92,8 +96,11 @@ public partial class RuntimeCoordinator
                 world.PlayerMoves.Enqueue(new(records.RuntimeFormKey(0x14), marker, 0, 0, 0));
             }
             else if (targetAnchor is null) _ = ResolveNativeRigReference(target); // Retain the actual checkpoint camera/location.
-            _rigTarget = target; _rigEntry = entry; _rigCase = command.GetProperty("caseId").GetString();
-            _rigTargetAnchor = targetAnchor; _rigRequestedRestraint = restraint;
+            _rigTarget = target;
+            _rigEntry = entry;
+            _rigCase = command.GetProperty("caseId").GetString();
+            _rigTargetAnchor = targetAnchor;
+            _rigRequestedRestraint = restraint;
             return new { disposition = "admitted", owner = "shared-player-MoveTo" };
         }
         if (_rigTarget is not { } reference)

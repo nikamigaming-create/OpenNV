@@ -6,11 +6,13 @@ public partial class NativeLocomotionAudit
 {
     private async Task CheckNativeSourceArrivalRegion()
     {
-        var scene = new Node3D(); AddChild(scene);
+        var scene = new Node3D();
+        AddChild(scene);
         void Box(Vector3 position, Vector3 size)
         {
             var box = new StaticBody3D { Position = position };
-            box.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } }); scene.AddChild(box);
+            box.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
+            scene.AddChild(box);
         }
         Box(new(0, -.5f, -2), new(16, 1, 16));
         Box(new(0, 1, -2), new(4, 2, 2));
@@ -78,7 +80,11 @@ public partial class NativeLocomotionAudit
             {
                 IReadOnlyList<Vector3>? accepted = null;
                 while (guided.MoveNext())
-                    if (guided.Current is { } found) { accepted = found; break; }
+                    if (guided.Current is { } found)
+                    {
+                        accepted = found;
+                        break;
+                    }
                 var work = NativeCapsuleNavigation.Work(guided);
                 if (accepted is not { Count: > 0 } || !Arrival(accepted[^1]) || body.GlobalTransform != pose ||
                     work is not { ExpandedNodes: 0, GuidedSamples: > 0 })

@@ -24,7 +24,11 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
     internal void BindSolid(ClassicDrawnProp solid) => _solid = solid;
     internal void BindAssembly(ClassicInteriorAssembly assembly) => _assembly = assembly;
     private ClassicMovingProp? _moving;
-    internal void BindMoving(Node3D model) { _moving = ClassicMovingProp.Find(model); _moving?.Pose(_frame, _art!.Frame(_path, _rotation, _frame).Frame.FramesPerDirection); }
+    internal void BindMoving(Node3D model)
+    {
+        _moving = ClassicMovingProp.Find(model);
+        _moving?.Pose(_frame, _art!.Frame(_path, _rotation, _frame).Frame.FramesPerDirection);
+    }
     private (ImageTexture Texture, Vector2 Offset)[]? _overlayFrames;
 
     internal void BindAnimatedOverlay(Node3D model)
@@ -40,7 +44,11 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
 
     internal void Configure(ClassicArtCache art, string path, Fallout1NativeMapObject placed)
     {
-        _art = art; _path = path; _rotation = placed.Rotation; _frame = placed.Frame; _serial = placed.Serial;
+        _art = art;
+        _path = path;
+        _rotation = placed.Rotation;
+        _frame = placed.Frame;
+        _serial = placed.Serial;
         // Scripted objects must wait for their source event owner, including
         // failures. A filename never grants permission to animate them.
         if (placed.ScriptId != uint.MaxValue) return;
@@ -48,8 +56,13 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
         if (name is not ("woodfire.frm" or "barrel.frm" or "gizsign.frm" or "barsign.frm")) return;
         var frame = art.Frame(path, placed.Rotation, placed.Frame).Frame;
         if (frame.StoredFps == 0 || frame.FramesPerDirection <= 1) return;
-        _art = art; _path = path; _rotation = placed.Rotation; _frame = placed.Frame;
-        _fps = frame.StoredFps; _count = frame.FramesPerDirection; _autonomous = true;
+        _art = art;
+        _path = path;
+        _rotation = placed.Rotation;
+        _frame = placed.Frame;
+        _fps = frame.StoredFps;
+        _count = frame.FramesPerDirection;
+        _autonomous = true;
     }
 
     internal bool ShowContainer(bool open)
@@ -90,13 +103,19 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
     private bool Rests()
     {
         if (_owner is not null || _autonomous || _lidDestination is not null || (_eyeMask & (_own ??= Layers)) != 0 || _eyeMask == 0) return false;
-        _restedMask = _eyeMask; Resting.Add(this); SetProcess(false); return true;
+        _restedMask = _eyeMask;
+        Resting.Add(this);
+        SetProcess(false);
+        return true;
     }
 
     private Vector3? _foot;
     private Transform3D _seenFrom;
-    private uint? _own; private bool? _standing;
-    private static ulong _eyeAt = ulong.MaxValue; private static Transform3D _eye; private static uint _eyeMask;
+    private uint? _own;
+    private bool? _standing;
+    private static ulong _eyeAt = ulong.MaxValue;
+    private static Transform3D _eye;
+    private static uint _eyeMask;
 
     /// <summary>
     /// Original art reaches below its own hex on the screen, which a flat picture standing on the ground would bury.
@@ -106,11 +125,18 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
     {
         // A town holds a thousand of these, so the eye is looked up once in a frame, and whoever it does not see rests.
         var now = Engine.GetProcessFrames();
-        if (_eyeAt != now) { _eyeAt = now; var camera = GetViewport()?.GetCamera3D(); (_eye, _eyeMask) = camera is null ? (default, 0) : (camera.GlobalTransform, camera.CullMask); }
+        if (_eyeAt != now)
+        {
+            _eyeAt = now;
+            var camera = GetViewport()?.GetCamera3D();
+            (_eye, _eyeMask) = camera is null ? (default, 0) : (camera.GlobalTransform, camera.CullMask);
+        }
         if (_seenFrom == _eye || (_eyeMask & (_own ??= Layers)) == 0 || !(_standing ??= HasMeta("presentation")) || Texture is null) return;
-        var foot = _foot ??= Position; var eye = GetParentNode3D().Transform.AffineInverse() * _eye;
+        var foot = _foot ??= Position;
+        var eye = GetParentNode3D().Transform.AffineInverse() * _eye;
         _seenFrom = _eye;
-        var ray = eye.Origin - foot; var distance = ray.Length();
+        var ray = eye.Origin - foot;
+        var distance = ray.Length();
         var below = Math.Max(0, Texture.GetHeight() / 2f - Offset.Y) * PixelSize * Math.Max(0, eye.Basis.Y.Y);
         var rise = distance < .01f ? 0 : ray.Y / distance;
         var step = below <= 0 || rise < .05f ? 0 : Math.Min(below / rise, distance * .25f);
@@ -121,7 +147,9 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
     internal void BindOwner(ClassicObjectAnimation owner)
     {
         if (!owner.Contains(_serial)) return;
-        _owner = owner; _autonomous = false; SetProcess(true);
+        _owner = owner;
+        _autonomous = false;
+        SetProcess(true);
         Publish(owner.Frame(_serial));
     }
 
@@ -129,7 +157,8 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
     {
         if (_art is null) return;
         _frame = frame;
-        var image = _art.Frame(_path, _rotation, _frame); Texture = image.Texture;
+        var image = _art.Frame(_path, _rotation, _frame);
+        Texture = image.Texture;
         Offset = new(image.Frame.DirectionX + image.Frame.FrameX,
             image.Frame.Height / 2f - image.Frame.DirectionY - image.Frame.FrameY);
         _assembly?.Pose(_frame, image.Frame.FramesPerDirection);
@@ -171,7 +200,8 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
         if (!_autonomous) return;
         _clock += delta;
         if (_clock < 1.0 / _fps) return;
-        var steps = (int)(_clock * _fps); _clock -= steps / (double)_fps;
+        var steps = (int)(_clock * _fps);
+        _clock -= steps / (double)_fps;
         Publish((_frame + steps) % _count);
     }
 }

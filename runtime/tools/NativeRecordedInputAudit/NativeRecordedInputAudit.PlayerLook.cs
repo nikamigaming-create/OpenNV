@@ -23,12 +23,16 @@ public partial class NativeRecordedInputAudit
                 [new("fMouseSensitivity:Controls", FalloutIniCollection.Main, BitConverter.SingleToUInt32Bits(sensitivity)),
                  new("bInvertYValues:Controls", FalloutIniCollection.Main, 0)], [], "synthetic-input-profile");
             player.ConfigureFlatMouseLook(profile);
-            AddChild(player); player.SetProcess(false); player.SetPhysicsProcess(false);
+            AddChild(player);
+            player.SetProcess(false);
+            player.SetPhysicsProcess(false);
             Require(player.IsProcessingUnhandledInput(), "Actual player unhandled-input callback is disabled.");
             Input.MouseMode = Input.MouseModeEnum.Visible;
-            var yaw = 0f; var pitch = 0f;
+            var yaw = 0f;
+            var pitch = 0f;
             await Look(17, -11);
-            yaw -= 17 * sensitivity; pitch += 11 * sensitivity;
+            yaw -= 17 * sensitivity;
+            pitch += 11 * sensitivity;
             RequirePose(yaw, pitch);
             Require(Input.MouseMode == Input.MouseModeEnum.Visible, "Headless harness look captured the system mouse.");
 
@@ -40,7 +44,8 @@ public partial class NativeRecordedInputAudit
                 if (mode == "string") motion.SetMeta("opennv_harness_input", "true");
                 Require(!RuntimeLiveHarness.IsHeadlessLookInput(motion), "Invalid harness tag admitted uncaptured mouse look.");
                 Input.ParseInputEvent(motion);
-                await Frame(); RequirePose(yaw, pitch);
+                await Frame();
+                RequirePose(yaw, pitch);
             }
             using (var key = new InputEventKey())
             {
@@ -49,23 +54,28 @@ public partial class NativeRecordedInputAudit
             }
 
             player.SetModalInput(true);
-            await Look(29, 31); RequirePose(yaw, pitch);
+            await Look(29, 31);
+            RequirePose(yaw, pitch);
             player.SetModalInput(false);
             var controls = player.SourceControls;
             player.ApplySourceControls(controls with { Looking = false });
-            await Look(29, 31); RequirePose(yaw, pitch);
+            await Look(29, 31);
+            RequirePose(yaw, pitch);
             player.ApplySourceControls(controls);
             player.ConfigureFlatMouseLook(profile, 2);
             await Look(7, -5);
-            yaw -= 14 * sensitivity; pitch += 10 * sensitivity;
+            yaw -= 14 * sensitivity;
+            pitch += 10 * sensitivity;
             RequirePose(yaw, pitch);
             player.ConfigureFlatMouseLook(profile);
 
             // The normal player clamp still owns harness-dispatched pitch.
             await Look(0, 1_000_000);
-            pitch = -configuration.Player.VerticalLookLimitRadians; RequirePose(yaw, pitch);
+            pitch = -configuration.Player.VerticalLookLimitRadians;
+            RequirePose(yaw, pitch);
             await Look(0, -2_000_000);
-            pitch = configuration.Player.VerticalLookLimitRadians; RequirePose(yaw, pitch);
+            pitch = configuration.Player.VerticalLookLimitRadians;
+            RequirePose(yaw, pitch);
 
             // Source-authored camera transforms still receive the same pitch
             // owner; the adapter does not replace that camera with a free view.
@@ -78,7 +88,11 @@ public partial class NativeRecordedInputAudit
             Require(Input.MouseMode == Input.MouseModeEnum.Visible, "Guarded harness look changed the system mouse mode.");
             GD.Print("OPENNV_HEADLESS_PLAYER_LOOK_PASS actualPlayer=true realHarnessDispatch=true unhandledCallback=true yawPitch=true pitchClamp=true modalAndLookingGuards=true untaggedFalseAndWrongTypeRefused=true sourceCameraRetained=true systemMouseUncaptured=true furnitureAndXR=existingGuards ordinaryCampaign=unverified");
         }
-        finally { player.Free(); Input.MouseMode = previousMouseMode; }
+        finally
+        {
+            player.Free();
+            Input.MouseMode = previousMouseMode;
+        }
 
         async Task Look(float dx, float dy)
         {

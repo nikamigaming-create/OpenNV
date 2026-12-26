@@ -220,57 +220,111 @@ internal static partial class CellGraphAuditContracts
             ("BSShaderTextureSet", Bytes(writer =>
             {
                 const string path = "Data/textures/geometry.dds";
-                writer.Write(1); writer.Write(path.Length); writer.Write(Encoding.UTF8.GetBytes(path));
+                writer.Write(1);
+                writer.Write(path.Length);
+                writer.Write(Encoding.UTF8.GetBytes(path));
             })),
         };
         return Bytes(writer =>
         {
-            void Sized(string value) { var encoded = Encoding.UTF8.GetBytes(value); writer.Write(encoded.Length); writer.Write(encoded); }
+            void Sized(string value)
+            {
+                var encoded = Encoding.UTF8.GetBytes(value);
+                writer.Write(encoded.Length);
+                writer.Write(encoded);
+            }
             writer.Write(Encoding.ASCII.GetBytes("Gamebryo File Format, Version 20.2.0.7\n"));
-            writer.Write(FalloutNifFile.Version); writer.Write((byte)1); writer.Write(FalloutNifFile.UserVersion);
-            writer.Write(blocks.Length); writer.Write(34U); writer.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
-            writer.Write((ushort)blocks.Length); foreach (var block in blocks) Sized(block.Type);
+            writer.Write(FalloutNifFile.Version);
+            writer.Write((byte)1);
+            writer.Write(FalloutNifFile.UserVersion);
+            writer.Write(blocks.Length);
+            writer.Write(34U);
+            writer.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
+            writer.Write((ushort)blocks.Length);
+            foreach (var block in blocks) Sized(block.Type);
             for (var index = 0; index < blocks.Length; index++) writer.Write((ushort)index);
             foreach (var block in blocks) writer.Write(block.Payload.Length);
-            writer.Write(1U); writer.Write(7U); Sized("fixture"); writer.Write(0U);
+            writer.Write(1U);
+            writer.Write(7U);
+            Sized("fixture");
+            writer.Write(0U);
             foreach (var block in blocks) writer.Write(block.Payload);
-            writer.Write(1U); writer.Write(0);
+            writer.Write(1U);
+            writer.Write(0);
         });
     }
 
     private static byte[] GeometryDataLinkGeometry(string type, int data) => Bytes(writer =>
     {
-        writer.Write(0); writer.Write(0U); writer.Write(-1); // ObjectNET.
+        writer.Write(0);
+        writer.Write(0U);
+        writer.Write(-1); // ObjectNET.
         writer.Write(14U);
         foreach (var value in new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1 }) writer.Write(value);
-        writer.Write(0U); writer.Write(-1); // No properties/collision.
-        writer.Write(data); writer.Write(-1); // Exact Data and absent skin.
-        writer.Write(0U); writer.Write(-1); writer.Write(false); // Empty material table.
+        writer.Write(0U);
+        writer.Write(-1); // No properties/collision.
+        writer.Write(data);
+        writer.Write(-1); // Exact Data and absent skin.
+        writer.Write(0U);
+        writer.Write(-1);
+        writer.Write(false); // Empty material table.
         if (type == "BSSegmentedTriShape")
-        { writer.Write(1U); writer.Write((byte)0); writer.Write(0U); writer.Write(1U); }
+        {
+            writer.Write(1U);
+            writer.Write((byte)0);
+            writer.Write(0U);
+            writer.Write(1U);
+        }
     });
 
     private static byte[] GeometryDataLinkMesh(bool strips, bool malformed, bool empty) => Bytes(writer =>
     {
-        writer.Write(0); writer.Write(empty ? (ushort)0 : (ushort)3);
-        writer.Write((byte)0); writer.Write((byte)0); writer.Write(!empty);
+        writer.Write(0);
+        writer.Write(empty ? (ushort)0 : (ushort)3);
+        writer.Write((byte)0);
+        writer.Write((byte)0);
+        writer.Write(!empty);
         if (!empty) foreach (var value in new float[] { 0, 0, 0, 2, 0, 0, 0, 3, 0 }) writer.Write(value);
-        writer.Write(empty ? (byte)0 : (byte)1); writer.Write((byte)0); writer.Write(!empty);
-        if (!empty) for (var index = 0; index < 3; index++) { writer.Write(0f); writer.Write(0f); writer.Write(1f); }
-        writer.Write(0f); writer.Write(0f); writer.Write(0f); writer.Write(empty ? 0f : 4f); writer.Write(false);
+        writer.Write(empty ? (byte)0 : (byte)1);
+        writer.Write((byte)0);
+        writer.Write(!empty);
+        if (!empty) for (var index = 0; index < 3; index++)
+        {
+            writer.Write(0f);
+            writer.Write(0f);
+            writer.Write(1f);
+        }
+        writer.Write(0f);
+        writer.Write(0f);
+        writer.Write(0f);
+        writer.Write(empty ? 0f : 4f);
+        writer.Write(false);
         if (!empty) foreach (var value in new float[] { 0, 0, 1, 0, 0, 1 }) writer.Write(value);
-        writer.Write((ushort)0); writer.Write(-1); writer.Write(empty ? (ushort)0 : (ushort)1);
+        writer.Write((ushort)0);
+        writer.Write(-1);
+        writer.Write(empty ? (ushort)0 : (ushort)1);
         if (strips)
         {
             writer.Write(empty ? (ushort)0 : (ushort)1);
             if (!empty) writer.Write((ushort)3);
             writer.Write(!empty);
-            if (!empty) { writer.Write((ushort)0); writer.Write((ushort)1); writer.Write(malformed ? (ushort)3 : (ushort)2); }
+            if (!empty)
+            {
+                writer.Write((ushort)0);
+                writer.Write((ushort)1);
+                writer.Write(malformed ? (ushort)3 : (ushort)2);
+            }
         }
         else
         {
-            writer.Write(empty ? 0U : 3U); writer.Write(!empty);
-            if (!empty) { writer.Write((ushort)0); writer.Write((ushort)1); writer.Write(malformed ? (ushort)3 : (ushort)2); }
+            writer.Write(empty ? 0U : 3U);
+            writer.Write(!empty);
+            if (!empty)
+            {
+                writer.Write((ushort)0);
+                writer.Write((ushort)1);
+                writer.Write(malformed ? (ushort)3 : (ushort)2);
+            }
             writer.Write((ushort)0); // No triangle match groups.
         }
     });

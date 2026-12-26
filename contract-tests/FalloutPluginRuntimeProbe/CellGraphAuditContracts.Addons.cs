@@ -21,11 +21,15 @@ internal static partial class CellGraphAuditContracts
                     "sound-zero", "sound-self", "sound-missing", "bad-data", "bad-config", "bad-sound", "duplicate-data", "duplicate-sound", "bad-path",
                     "unused-bad-data", "unused-missing-model", "truncated-value", "extra-value" })
                 {
-                    var game = Path.Combine(directory, stream + "-" + mode, "Game"); var data = Path.Combine(game, "Data");
+                    var game = Path.Combine(directory, stream + "-" + mode, "Game");
+                    var data = Path.Combine(game, "Data");
                     var layer = Path.Combine(directory, stream + "-" + mode, "SelectedLayer");
-                    Directory.CreateDirectory(data); Directory.CreateDirectory(layer);
-                    var archive = Path.Combine(data, "FalloutNV.bsa"); ModContentContracts.WriteArchive(archive, "unrelated authored input");
-                    var ini = Path.Combine(game, "archives.ini"); File.WriteAllText(ini, "[Archive]\nsArchiveList=FalloutNV.bsa\n");
+                    Directory.CreateDirectory(data);
+                    Directory.CreateDirectory(layer);
+                    var archive = Path.Combine(data, "FalloutNV.bsa");
+                    ModContentContracts.WriteArchive(archive, "unrelated authored input");
+                    var ini = Path.Combine(game, "archives.ini");
+                    File.WriteAllText(ini, "[Archive]\nsArchiveList=FalloutNV.bsa\n");
                     var fixture = AddonPluginFixture(mode);
                     File.WriteAllBytes(Path.Combine(data, Plugin), fixture.Base);
                     File.WriteAllBytes(Path.Combine(data, foreign), fixture.Foreign);
@@ -145,7 +149,11 @@ internal static partial class CellGraphAuditContracts
                         activePlugins: [Plugin, foreign, overrides], archiveIniPath: ini))
                     using (var foreignRecords = FalloutPluginStack.Load(other.PluginSources))
                     {
-                        try { _ = new CellGraphAudit.CellAuditResources(source, .1f, foreignRecords); throw new InvalidDataException("Foreign ADDN source was admitted."); }
+                        try
+                        {
+                            _ = new CellGraphAudit.CellAuditResources(source, .1f, foreignRecords);
+                            throw new InvalidDataException("Foreign ADDN source was admitted.");
+                        }
                         catch (ArgumentException) { }
                     }
                     if (stream == 34 && mode == "unused-missing-model") AddonComponentLedger(source, records, directory);
@@ -158,7 +166,10 @@ internal static partial class CellGraphAuditContracts
             Require(cases == 68, "ADDN declarations did not execute the complete authored mode/stream matrix.");
             Console.WriteLine("OPENNV_CELL_ADDON_DEPENDENCIES_PASS cases=68 streams=21,34 indexedWinner=true declaringMaster=true unsignedIndex=true repeatedEdges=true nestedModels=true typedRoles=true cachedCycleRefused=true flagsRefused=true deleted=true duplicateCatalogRefused=true unusedDeclarations=true malformedValueRefused=true deepGraph=true missingOwnerRefused=true foreignOwnerRefused=true sourceBytes=unchanged nativeInstance=unverified composedCollision=uninspected audio=unbound");
         }
-        finally { if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true); }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
     }
 
     private static bool AddonHasLane(IEnumerable<object> issues, string lane) => issues.Any(issue =>
@@ -188,12 +199,15 @@ internal static partial class CellGraphAuditContracts
     {
         byte[] Header(params string[] masters)
         {
-            var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+            var header = new byte[12];
+            BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
             return Record("TES4", 0, 0, [Field("HEDR", header), .. masters.SelectMany(master => new[] { Field("MAST", Text(master)), Field("DATA", new byte[8]) })]);
         }
         byte[] Addon(uint form, uint index, string model, ushort cap = 617, ushort flags = 1, uint recordFlags = 0, uint sound = 0x910, bool corrupt = false)
         {
-            var config = new byte[4]; BinaryPrimitives.WriteUInt16LittleEndian(config, cap); BinaryPrimitives.WriteUInt16LittleEndian(config.AsSpan(2), flags);
+            var config = new byte[4];
+            BinaryPrimitives.WriteUInt16LittleEndian(config, cap);
+            BinaryPrimitives.WriteUInt16LittleEndian(config.AsSpan(2), flags);
             var fields = new List<byte[]> { Field("DATA", corrupt && mode == "bad-data" ? new byte[3] : BitConverter.GetBytes(index)),
                 Field("DNAM", corrupt && mode == "bad-config" ? new byte[5] : config), Field("MODL", Text(corrupt && mode == "bad-path" ? "../unsafe.nif" : model)),
                 Field("SNAM", corrupt && mode == "bad-sound" ? new byte[3] : BitConverter.GetBytes(sound)) };
@@ -230,13 +244,23 @@ internal static partial class CellGraphAuditContracts
         {
             return Bytes(writer =>
             {
-                writer.Write(0); writer.Write(0u); writer.Write(-1);
+                writer.Write(0);
+                writer.Write(0u);
+                writer.Write(-1);
                 if (stream >= 27) writer.Write(14u); else writer.Write((ushort)14);
                 foreach (var point in new[] { 43f, -17f, 9f }) writer.Write(point);
                 foreach (var scalar in new[] { 0f, -1f, 0f, 1f, 0f, 0f, 0f, 0f, 1f }) writer.Write(scalar);
-                writer.Write(1.75f); writer.Write(0u); writer.Write(-1); writer.Write(children.Length);
-                foreach (var child in children) writer.Write(child); writer.Write(0u);
-                if (value is { } index) { writer.Write(index); writer.Write(flags); }
+                writer.Write(1.75f);
+                writer.Write(0u);
+                writer.Write(-1);
+                writer.Write(children.Length);
+                foreach (var child in children) writer.Write(child);
+                writer.Write(0u);
+                if (value is { } index)
+                {
+                    writer.Write(index);
+                    writer.Write(flags);
+                }
             });
         }
         var blocks = new List<(string Type, byte[] Payload)> { ("NiNode", NodePayload(Enumerable.Range(1, indices.Length).ToArray(), null)) };
@@ -247,25 +271,48 @@ internal static partial class CellGraphAuditContracts
             blocks[1] = (first.Type, firstValueMutation == "truncated-value" ? first.Payload[..^1] : [.. first.Payload, 0]);
         }
         if (unknownBlock) blocks.Add(("AuthoredUnknownAddonDependency", [1, 2, 3]));
-        blocks.Add(("BSShaderTextureSet", Bytes(writer => { writer.Write(1); writer.Write(texture.Length); writer.Write(Encoding.ASCII.GetBytes(texture)); })));
+        blocks.Add(("BSShaderTextureSet", Bytes(writer =>
+        {
+            writer.Write(1);
+            writer.Write(texture.Length);
+            writer.Write(Encoding.ASCII.GetBytes(texture));
+        })));
         return Bytes(writer =>
         {
-            void Sized(string value) { writer.Write(value.Length); writer.Write(Encoding.ASCII.GetBytes(value)); }
+            void Sized(string value)
+            {
+                writer.Write(value.Length);
+                writer.Write(Encoding.ASCII.GetBytes(value));
+            }
             writer.Write(Encoding.ASCII.GetBytes("Gamebryo File Format, Version 20.2.0.7\n"));
-            writer.Write(FalloutNifFile.Version); writer.Write((byte)1); writer.Write(FalloutNifFile.UserVersion); writer.Write(blocks.Count); writer.Write(stream);
-            writer.Write(new byte[] { 1, 0, 1, 0, 1, 0 }); writer.Write((ushort)blocks.Count);
-            foreach (var block in blocks) Sized(block.Type); for (var index = 0; index < blocks.Count; index++) writer.Write((ushort)index);
-            foreach (var block in blocks) writer.Write(block.Payload.Length); writer.Write(1u); writer.Write(7u); Sized("fixture"); writer.Write(0u);
-            foreach (var block in blocks) writer.Write(block.Payload); writer.Write(1u); writer.Write(0);
+            writer.Write(FalloutNifFile.Version);
+            writer.Write((byte)1);
+            writer.Write(FalloutNifFile.UserVersion);
+            writer.Write(blocks.Count);
+            writer.Write(stream);
+            writer.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
+            writer.Write((ushort)blocks.Count);
+            foreach (var block in blocks) Sized(block.Type);
+            for (var index = 0; index < blocks.Count; index++) writer.Write((ushort)index);
+            foreach (var block in blocks) writer.Write(block.Payload.Length);
+            writer.Write(1u);
+            writer.Write(7u);
+            Sized("fixture");
+            writer.Write(0u);
+            foreach (var block in blocks) writer.Write(block.Payload);
+            writer.Write(1u);
+            writer.Write(0);
         });
     }
 
     private static void AddonDeepDeclarations(string directory)
     {
         const int depth = 1024;
-        var game = Path.Combine(directory, "Deep", "Game"); var data = Path.Combine(game, "Data");
+        var game = Path.Combine(directory, "Deep", "Game");
+        var data = Path.Combine(game, "Data");
         Directory.CreateDirectory(data);
-        var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+        var header = new byte[12];
+        BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
         var recordsData = new List<byte[]> { Record("TES4", 0, 0, Field("HEDR", header)) };
         WriteTextureIdentityInput(data, "meshes/deep-root.nif", AddonModelFixture(34, [1000u]));
         WriteTextureIdentityInput(data, "textures/root.dds", DdsFixture());
@@ -278,13 +325,15 @@ internal static partial class CellGraphAuditContracts
         }
         File.WriteAllBytes(Path.Combine(data, Plugin), Join(recordsData.ToArray()));
         ModContentContracts.WriteArchive(Path.Combine(data, "FalloutNV.bsa"), "unrelated authored deep-graph input");
-        var ini = Path.Combine(game, "archives.ini"); File.WriteAllText(ini, "[Archive]\nsArchiveList=FalloutNV.bsa\n");
+        var ini = Path.Combine(game, "archives.ini");
+        File.WriteAllText(ini, "[Archive]\nsArchiveList=FalloutNV.bsa\n");
         var before = Directory.EnumerateFiles(game, "*", SearchOption.AllDirectories)
             .ToDictionary(path => path, path => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))), StringComparer.OrdinalIgnoreCase);
         using var source = RuntimeLiveContentSource.Open(game, RuntimeLiveContentSource.FalloutNewVegasGame, activePlugins: [Plugin], archiveIniPath: ini);
         using var records = FalloutPluginStack.Load(source.PluginSources);
         var resources = new CellGraphAudit.CellAuditResources(source, .1f, records);
-        var root = resources.Read("meshes/deep-root.nif", "model"); resources.ReadAddonDeclarations();
+        var root = resources.Read("meshes/deep-root.nif", "model");
+        resources.ReadAddonDeclarations();
         var coverage = JsonSerializer.SerializeToElement(resources.AddonCoverage);
         Require(resources.AddonCatalogPassed && resources.AddonModelRoots.Count == depth && root.AddonLinks.Single().Definition is { Index: 1000 } &&
             resources.Resources.Count == depth + 2 && resources.Resources.Values.All(row => row.Failures.Count == 0) &&

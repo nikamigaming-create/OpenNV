@@ -21,7 +21,8 @@ internal static class StageAndInventoryContracts
         var path = Path.Combine(directory, "Base.esm");
         try
         {
-            var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+            var header = new byte[12];
+            BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
             File.WriteAllBytes(path, Record("TES4", 0, Field("HEDR", header))
                 .Concat(Record("MISC", 1, Field("EDID", Text("Ingredient")), Field("DATA", new byte[8])))
                 .Concat(Record("MISC", 2, Field("EDID", Text("Output")), Field("DATA", new byte[8])))
@@ -71,7 +72,11 @@ internal static class StageAndInventoryContracts
                     !after.Inventory.Items.Any(item => item.FormKey == Key(1)) &&
                     after.Inventory.Items.Single(item => item.FormKey == Key(2)).Count == 2,
                     "Crafting prepared an intermediate inventory rather than its complete result.");
-                return new(() => { externalCommitted = true; throw new InvalidOperationException("fixture craft publication failure"); },
+                return new(() =>
+                {
+                    externalCommitted = true;
+                    throw new InvalidOperationException("fixture craft publication failure");
+                },
                     () => externalCommitted = false);
             };
             Reject(() => inventory.Craft(records, recipe with { Outputs = [new(Key(2), 2), new(Key(15), 1)] }, 1, null));
@@ -104,7 +109,8 @@ internal static class StageAndInventoryContracts
             Require(batch.MaximumCraftCount(recipe) == 100, "Crafting lost the native batch ceiling.");
             batch.Remove(Key(1), 395, true);
             Require(batch.MaximumCraftCount(recipe) == 41, "Craft maximum did not aggregate duplicate ingredient quantities.");
-            var batchBefore = JsonSerializer.Serialize(batch.Capture()); var batchRevision = batch.Revision;
+            var batchBefore = JsonSerializer.Serialize(batch.Capture());
+            var batchRevision = batch.Revision;
             Reject(() => batch.Craft(records, recipe, 1, null, 42, batchRevision));
             Reject(() => batch.Craft(records, recipe, 1, null, 0, batchRevision));
             Reject(() => batch.Craft(records, recipe, 1, null, 40, batchRevision - 1));
@@ -116,7 +122,8 @@ internal static class StageAndInventoryContracts
             batch.Craft(records, recipe, 1, null, 40, batchRevision);
             Require(batch.Revision == batchRevision + 1 && batch.Item(Key(1))?.Count == 5 && batch.Item(Key(2))?.Count == 80,
                 "Batch crafting did not publish one multiplied, conserved transaction.");
-            var batchGrant = batch.Capture(); var batchCold = new OpenNV.Runtime.Gameplay.State.FalloutPlayerInventory();
+            var batchGrant = batch.Capture();
+            var batchCold = new OpenNV.Runtime.Gameplay.State.FalloutPlayerInventory();
             batchCold.Restore(batchGrant.Inventory, batchGrant.EquippedRuntimeFormIds.ToArray(), batchGrant.InventoryRandomState);
             Require(JsonSerializer.Serialize(batchCold.Capture()) == JsonSerializer.Serialize(batchGrant),
                 "Batch quantity/outputs did not survive cold restore.");
@@ -184,16 +191,26 @@ internal static class StageAndInventoryContracts
             cold.Restore(JsonSerializer.Deserialize<FalloutQuestSnapshot[]>(JsonSerializer.Serialize(quests.Capture()))!);
             Require(JsonSerializer.Serialize(cold.Capture()) == JsonSerializer.Serialize(quests.Capture()), "Cold stage flags or variables diverged.");
         }
-        finally { File.Delete(path); Directory.Delete(directory); }
+        finally
+        {
+            File.Delete(path);
+            Directory.Delete(directory);
+        }
         Console.WriteLine("OPENNV_STAGE_INVENTORY_CONTRACT_PASS levelSelection=true nestedCounts=true perItemChance=true cyclesRejected=true suspension=true sourceOrder=true nestedFailure=true coldQuestState=true craftingAtomic=true recipeNotesAndPerks=true explicitPlayer=true");
     }
 
     private static FalloutFormKey Key(uint id) => new("Base.esm", id);
-    private static void Require(bool value, string error) { if (!value) throw new InvalidDataException(error); }
+    private static void Require(bool value, string error)
+    {
+        if (!value) throw new InvalidDataException(error);
+    }
     private static void Reject(Action action)
     {
         try { action(); }
-        catch (Exception error) when (error is NotSupportedException or InvalidDataException or InvalidOperationException or ArgumentOutOfRangeException) { return; }
+        catch (Exception error) when (error is NotSupportedException or InvalidDataException or InvalidOperationException or ArgumentOutOfRangeException)
+        {
+            return;
+        }
         throw new InvalidDataException("Invalid input or reached failure was accepted.");
     }
     private static byte[] Quest(uint id, uint script, string name, byte flags, string body, uint other) => Record("QUST", id,
@@ -202,28 +219,37 @@ internal static class StageAndInventoryContracts
         Field("SCRO", BitConverter.GetBytes(id)), Field("SCRO", BitConverter.GetBytes(other)));
     private static byte[] Script(uint id)
     {
-        var local = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(local, 1);
+        var local = new byte[24];
+        BinaryPrimitives.WriteUInt32LittleEndian(local, 1);
         return Record("SCPT", id, Field("SLSD", local), Field("SCVR", Text("value")));
     }
     private static byte[] List(uint id, byte flags, byte chance, params byte[][] entries) =>
         Record("LVLI", id, [Field("LVLF", [flags]), Field("LVLD", [chance]), .. entries]);
     private static byte[] Entry(ushort level, uint form, ushort count)
     {
-        var bytes = new byte[12]; BinaryPrimitives.WriteUInt16LittleEndian(bytes, level);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), form); BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(8), count);
+        var bytes = new byte[12];
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes, level);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), form);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(8), count);
         return Field("LVLO", bytes);
     }
     private static byte[] Text(string text) => Encoding.ASCII.GetBytes(text + '\0');
     private static byte[] Field(string signature, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
         var data = fields.SelectMany(bytes => bytes).ToArray();
-        var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
 }

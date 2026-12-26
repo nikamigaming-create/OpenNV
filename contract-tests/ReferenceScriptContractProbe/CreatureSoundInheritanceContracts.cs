@@ -10,7 +10,8 @@ internal static class CreatureSoundInheritanceContracts
         Directory.CreateDirectory(directory);
         try
         {
-            var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+            var header = new byte[12];
+            BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
             File.WriteAllBytes(Path.Combine(directory, "Sounds.esm"), Join(
                 Record("TES4", 0, Field("HEDR", header)),
                 Record("CREA", 1, Field("CSCR", U32(2)), Field("TPLT", U32(9))),
@@ -30,7 +31,11 @@ internal static class CreatureSoundInheritanceContracts
             if (declaration.Creature != Key(1) || declaration.Sound != Key(10) || declaration.Chance != 20)
                 throw new InvalidDataException("Inherited sound lost the actor identity, source path or candidate.");
             var draws = 0;
-            var selected = declaration.Select(bound => { draws++; return bound - 1; });
+            var selected = declaration.Select(bound =>
+            {
+                draws++;
+                return bound - 1;
+            });
             if (selected.Kind != FalloutCreatureAnimationSounds.SelectionKind.ChanceMiss || draws != 1)
                 throw new InvalidDataException("Inherited sound changed the shared chance draw.");
             var contact = FalloutCreatureAnimationSounds.ReadSingleSound(records, Key(1), "Enum: BackLeft");
@@ -59,13 +64,20 @@ internal static class CreatureSoundInheritanceContracts
     private static byte[] Join(params byte[][] parts) => parts.SelectMany(value => value).ToArray();
     private static byte[] Field(string name, byte[] data)
     {
-        var result = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(result, 6); return result;
+        var result = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(result, 6);
+        return result;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var result = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
+        var data = Join(fields);
+        var result = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id); data.CopyTo(result, 24); return result;
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id);
+        data.CopyTo(result, 24);
+        return result;
     }
 }

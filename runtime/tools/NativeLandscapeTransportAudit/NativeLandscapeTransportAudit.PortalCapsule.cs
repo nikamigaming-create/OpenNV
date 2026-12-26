@@ -85,7 +85,8 @@ public partial class NativeLandscapeTransportAudit
                 var landSource = FalloutLandscapeTransportResolver.ResolveCell(records, cell, grid.PersistentCell);
                 if (landSource is null) continue;
                 var terrain = RuntimeNativeLandscapeTransportBuilder.Build(landSource, units);
-                terrains.Add(terrain); fixture.AddChild(terrain);
+                terrains.Add(terrain);
+                fixture.AddChild(terrain);
                 GD.Print(JsonSerializer.Serialize(new
                 {
                     kind = "portal-capsule-land-source",
@@ -104,7 +105,8 @@ public partial class NativeLandscapeTransportAudit
                     throw new InvalidDataException("Selected portal geometry must be an actual source-enabled static reference.");
                 var path = grid.Scene.BaseObjects[placed.Base].ModelPath ?? throw new InvalidDataException("Selected source static has no NIF.");
                 if (!content.TryRead(path, null, out var bytes, out var identity)) throw new FileNotFoundException(path);
-                var prototype = new RuntimeNativeNifPrototype(bytes, units); prototypes.Add(prototype);
+                var prototype = new RuntimeNativeNifPrototype(bytes, units);
+                prototypes.Add(prototype);
                 if (prototype.Scene.CollisionShapes == 0)
                     throw new InvalidDataException("Selected source NIF has no admitted native collision.");
                 var placement = new Transform3D(GamebryoCoordinate.ConvertReferenceEuler(
@@ -136,15 +138,20 @@ public partial class NativeLandscapeTransportAudit
             var arrival = new Transform3D(GamebryoCoordinate.ConvertReferenceEuler(
                 new(entry.RotationRadians[0], entry.RotationRadians[1], entry.RotationRadians[2]), 1),
                 GamebryoCoordinate.ConvertVector(new(entry.Position[0], entry.Position[1], entry.Position[2])) * units);
-            var player = new RuntimeNativePlayer(); fixture.AddChild(player);
+            var player = new RuntimeNativePlayer();
+            fixture.AddChild(player);
             player.Configure(configuration, arrival);
             player.SetModalInput(true);
-            player.SetProcess(false); player.SetPhysicsProcess(false);
-            player.SetProcessInput(false); player.SetProcessUnhandledInput(false); player.SetProcessUnhandledKeyInput(false);
+            player.SetProcess(false);
+            player.SetPhysicsProcess(false);
+            player.SetProcessInput(false);
+            player.SetProcessUnhandledInput(false);
+            player.SetProcessUnhandledKeyInput(false);
             var resident = terrains.Select(value => value.Source.ActiveCoordinates).ToHashSet();
             bool Resident(Vector3 point)
             {
-                var width = 4096 * units; var radius = configuration.Player.CapsuleRadiusMeters;
+                var width = 4096 * units;
+                var radius = configuration.Player.CapsuleRadiusMeters;
                 for (var x = (int)MathF.Floor((point.X - radius) / width); x <= (int)MathF.Floor((point.X + radius) / width); x++)
                     for (var y = (int)MathF.Floor((-point.Z - radius) / width); y <= (int)MathF.Floor((-point.Z + radius) / width); y++)
                         if (!resident.Contains((x, y))) return false;
@@ -228,7 +235,8 @@ public partial class NativeLandscapeTransportAudit
                 parity = false,
                 boundary = "all source LAND in current arrival grid; explicitly selected original static NIFs; other reference collision/scripts/AI/sky/audio/whole-cell presentation unexecuted"
             }));
-            var contactOverflow = false; var unownedContact = false;
+            var contactOverflow = false;
+            var unownedContact = false;
             foreach (var motion in new[] { Vector3.Zero, Vector3.Down * player.SafeMargin * 8, Vector3.Up * player.SafeMargin * 8 })
             {
                 var before = player.GlobalTransform;
@@ -283,7 +291,8 @@ public partial class NativeLandscapeTransportAudit
                 }));
             }
             Observe(0);
-            var stableFrames = 0; var completedFrames = 0;
+            var stableFrames = 0;
+            var completedFrames = 0;
             for (var frame = 1; frame <= configuration.Simulation.PhysicsTicksPerSecond * 4; frame++)
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);

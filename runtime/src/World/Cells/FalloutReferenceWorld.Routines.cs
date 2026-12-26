@@ -18,8 +18,11 @@ internal sealed record FalloutRoutineIndex(IReadOnlyDictionary<FalloutRoutineSqu
     {
         var comers = new Dictionary<FalloutRoutineSquare, List<FalloutFormKey>>();
         var goals = new Dictionary<FalloutFormKey, FalloutRoutineSquare?>();
-        var movers = new List<FalloutFormKey>(); var moving = new Dictionary<FalloutFormKey, bool>(); var listens = new Dictionary<FalloutFormKey, bool>();
-        var thinkers = new List<FalloutFormKey>(); var thinking = new Dictionary<FalloutFormKey, bool>();
+        var movers = new List<FalloutFormKey>();
+        var moving = new Dictionary<FalloutFormKey, bool>();
+        var listens = new Dictionary<FalloutFormKey, bool>();
+        var thinkers = new List<FalloutFormKey>();
+        var thinking = new Dictionary<FalloutFormKey, bool>();
         foreach (var kind in new[] { "ACHR", "ACRE" })
             foreach (var actor in records.EffectiveRecords(kind))
             {
@@ -29,7 +32,8 @@ internal sealed record FalloutRoutineIndex(IReadOnlyDictionary<FalloutRoutineSqu
                     // Whoever is drawn from a list of strangers has no home to go to by name.
                     var owner = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(FalloutDialogueTopic.RequiredForm(actor, "NAME")), 32);
                     // Only those the game always keeps in mind are followed everywhere.
-                    var lasting = (actor.Flags & 0x400) != 0; var moves = false;
+                    var lasting = (actor.Flags & 0x400) != 0;
+                    var moves = false;
                     if (lasting && FalloutScriptLocals.AttachedScript(records, records.GetEffective(FalloutDialogueTopic.RequiredForm(actor, "NAME"))) is { } script)
                     {
                         moves = FalloutReferenceWorld.Listens(records, script, listens);
@@ -132,7 +136,8 @@ internal sealed partial class FalloutReferenceWorld
         if (!_routines!.IsCompletedSuccessfully) return [];
         // Whoever a script sent off may turn up anywhere.
         var sent = _actorInstances.Where(actor => actor is { ScriptPackage: not null, ScriptPackageOver: false }).Select(actor => actor.Reference).ToArray();
-        var index = _routines.Result; var found = new List<FalloutFormKey>(sent);
+        var index = _routines.Result;
+        var found = new List<FalloutFormKey>(sent);
         if (scene.Cell.Worldspace is not { } world || (scene.Cell.Flags & 1) != 0) return [.. sent, .. index.Comers.GetValueOrDefault(new(scene.Cell.FormKey, 0, 0)) ?? []];
         foreach (var cell in cells ?? [scene.Cell])
             if (cell.Coordinates is { } at && index.Comers.TryGetValue(new(world, at.X, at.Y), out var here)) found.AddRange(here);
@@ -162,7 +167,8 @@ internal sealed partial class FalloutReferenceWorld
     internal (int Came, int Left) SettleRoutines(FalloutCellScene scene, IReadOnlyList<FalloutCellDefinition>? cells)
     {
         if (UnloadedPackages is null) return default;
-        var around = new Around(scene, cells, null); int came = 0, left = 0;
+        var around = new Around(scene, cells, null);
+        int came = 0, left = 0;
         bool Here(FalloutFormKey actor)
         {
             try { return Within(around, PlacementOf(actor)); }
@@ -213,22 +219,31 @@ internal sealed partial class FalloutReferenceWorld
         return (cells ?? [scene.Cell]).Any(cell => cell.Coordinates == square);
     }
 
-    private int? _hourThought; private long _thoughtAt;
+    private int? _hourThought;
+    private long _thoughtAt;
     private readonly Queue<FalloutFormKey> _thinking = new();
 
     /// <summary>The game keeps everybody with a lasting place in mind: on every full hour each of them who is out of sight runs their own script once.</summary>
     private void ThinkAfar(long milliseconds)
     {
         // A turn lasts no longer than one picture, however rarely it comes.
-        var seconds = Math.Clamp((milliseconds - _thoughtAt) / 1000d, 0, 1 / 30d); _thoughtAt = milliseconds;
+        var seconds = Math.Clamp((milliseconds - _thoughtAt) / 1000d, 0, 1 / 30d);
+        _thoughtAt = milliseconds;
         if (UnloadedPackages is not { Hour: { } clock, Thinks: { } think } || !RoutinesRead) return;
         var hour = (int)clock;
-        if (_hourThought is { } before && before != hour) { _thinking.Clear(); foreach (var actor in _routines!.Result.Thinkers) _thinking.Enqueue(actor); }
+        if (_hourThought is { } before && before != hour)
+        {
+            _thinking.Clear();
+            foreach (var actor in _routines!.Result.Thinkers) _thinking.Enqueue(actor);
+        }
         _hourThought = hour;
         for (var began = Stopwatch.GetTimestamp(); Stopwatch.GetElapsedTime(began).TotalMilliseconds < 3 && _thinking.TryDequeue(out var actor);)
         {
             if (IsResident(actor) || Dormant(actor)) continue;
-            try { if (IsEnabled(actor) && !IsDead(actor) && Get(actor) is { Deleted: false, DeletePending: false }) think(actor, seconds); }
+            try
+            {
+                if (IsEnabled(actor) && !IsDead(actor) && Get(actor) is { Deleted: false, DeletePending: false }) think(actor, seconds);
+            }
             catch (Exception error) when (RoutineFault(error)) { }
         }
     }
@@ -240,8 +255,10 @@ internal sealed partial class FalloutReferenceWorld
     internal FalloutFormKey? AdvanceRoutines(FalloutCellScene scene, IReadOnlyList<FalloutCellDefinition>? cells, IReadOnlyList<float> player, long milliseconds)
     {
         if (UnloadedPackages is null || !PortalsRead) return null;
-        var around = new Around(scene, cells, player); var began = Stopwatch.GetTimestamp();
-        var came = MoveTravellers(around); ThinkAfar(milliseconds);
+        var around = new Around(scene, cells, player);
+        var began = Stopwatch.GetTimestamp();
+        var came = MoveTravellers(around);
+        ThinkAfar(milliseconds);
         foreach (var actor in _called.ToArray()) if (Look(actor, around)) came ??= actor;
         if (_routineTurn.Count == 0 && milliseconds - _routineFilled >= 1000)
         {

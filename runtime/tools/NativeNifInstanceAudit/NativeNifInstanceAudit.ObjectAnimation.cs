@@ -28,7 +28,9 @@ public partial class NativeNifInstanceAudit
             return player;
         }
         static void Require(bool value, string message)
-        { if (!value) throw new InvalidDataException(message); }
+        {
+            if (!value) throw new InvalidDataException(message);
+        }
         static void Reject(Action action)
         {
             try { action(); }
@@ -42,19 +44,31 @@ public partial class NativeNifInstanceAudit
                 var player = new RuntimeNifControllerPlayer { SourceController = 8, SourceSha256 = hash };
                 player.Configure([new("Idle", 0, 1, 0, 3, [])
                     { TextKeys = [new(0, "Sound: OriginalLoop"), new(2, "Enum: StopSounds")] }]);
-                root.AddChild(player); player.ProcessMode = ProcessModeEnum.Disabled;
+                root.AddChild(player);
+                player.ProcessMode = ProcessModeEnum.Disabled;
                 return player;
             }
-            var automatic = Automatic(); var automaticCold = Automatic();
-            var automaticKeys = new List<string>(); var automaticColdKeys = new List<string>();
-            automatic.TextKeyHandler = key => { automaticKeys.Add(key.Text); return "audit-bound"; };
-            automaticCold.TextKeyHandler = key => { automaticColdKeys.Add(key.Text); return "audit-bound"; };
+            var automatic = Automatic();
+            var automaticCold = Automatic();
+            var automaticKeys = new List<string>();
+            var automaticColdKeys = new List<string>();
+            automatic.TextKeyHandler = key =>
+            {
+                automaticKeys.Add(key.Text);
+                return "audit-bound";
+            };
+            automaticCold.TextKeyHandler = key =>
+            {
+                automaticColdKeys.Add(key.Text);
+                return "audit-bound";
+            };
             automatic._Process(.75);
             var automaticState = JsonSerializer.Deserialize<FalloutObjectAnimationSnapshot>(JsonSerializer.Serialize(automatic.CaptureObjectState()))!;
             automaticCold.RestoreObjectState(automaticState);
             Require(!automaticState.ScriptSelected && automaticCold.CaptureScriptState() is null,
                 "Restored automatic animation invented a source command.");
-            automatic._Process(3); automaticCold._Process(3);
+            automatic._Process(3);
+            automaticCold._Process(3);
             Require(automaticKeys.SequenceEqual(["Sound: OriginalLoop", "Enum: StopSounds", "Sound: OriginalLoop"]) &&
                 automaticColdKeys.SequenceEqual(["Enum: StopSounds", "Sound: OriginalLoop"]) &&
                 automatic.CaptureObjectState() == automaticCold.CaptureObjectState(),
@@ -63,7 +77,11 @@ public partial class NativeNifInstanceAudit
             var second = Make(time => secondSample = time);
             Require(first.ActiveSequence is null && second.ActiveSequence is null, "Multiple loops invented an automatic group.");
             var keys = new List<string>();
-            first.TextKeyHandler = key => { keys.Add(key.Text); return "audit-bound"; };
+            first.TextKeyHandler = key =>
+            {
+                keys.Add(key.Text);
+                return "audit-bound";
+            };
             first.RequestSourceSequence("forward", 1);
             first._Process(.25);
             Require(firstSample == 3.5 && secondSample == 0 && keys.SequenceEqual(["forward start"]),
@@ -72,8 +90,13 @@ public partial class NativeNifInstanceAudit
             var state = JsonSerializer.Deserialize<FalloutObjectAnimationSnapshot>(JsonSerializer.Serialize(first.CaptureScriptState()))!;
             second.RestoreScriptState(state);
             var coldKeys = new List<string>();
-            second.TextKeyHandler = key => { coldKeys.Add(key.Text); return "audit-bound"; };
-            first._Process(.875); second._Process(.875);
+            second.TextKeyHandler = key =>
+            {
+                coldKeys.Add(key.Text);
+                return "audit-bound";
+            };
+            first._Process(.875);
+            second._Process(.875);
             Require(first.ActiveSequence == "Backward" && second.ActiveSequence == "Backward" && firstSample == 1.125 && secondSample == firstSample,
                 "Queued transition lost its full cycle, remainder or cold state.");
             Require(keys.SequenceEqual(["forward start", "loop start", "forward end", "backward start"]) &&
@@ -81,14 +104,19 @@ public partial class NativeNifInstanceAudit
             first.RequestSourceSequence("Forward", 2);
             first._Process(0);
             Require(firstSample == 4 && keys[^1] == "loop start", "Immediate loop ignored its authored start or replayed an intro.");
-            var before = keys.Count; first._Process(0);
+            var before = keys.Count;
+            first._Process(0);
             Require(keys.Count == before, "A zero frame replayed a source event.");
-            first.RequestSourceSequence("Right", 1); first._Process(2);
+            first.RequestSourceSequence("Right", 1);
+            first._Process(2);
             Require(!first.Playing && firstSample == 1, "Clamp animation did not finish.");
             var finished = first.CaptureScriptState()!;
-            second.RestoreScriptState(finished); second._Process(0);
+            second.RestoreScriptState(finished);
+            second._Process(0);
             Require(!second.Playing && !second.IsProcessing() && coldKeys.Count == 3, "Cold finished animation restarted.");
-            first.RequestSourceSequence("Forward", 1); first._Process(.25); first.RequestSourceSequence("Right", 0);
+            first.RequestSourceSequence("Forward", 1);
+            first._Process(.25);
+            first.RequestSourceSequence("Right", 0);
             first.TextKeyHandler = key =>
             {
                 if (key.Text == "forward end") first.RequestSourceSequence("Backward", 1);
@@ -96,7 +124,9 @@ public partial class NativeNifInstanceAudit
             };
             first._Process(1);
             Require(first.ActiveSequence == "Backward" && firstSample == 1, "Stale queued group replaced an immediate boundary callback.");
-            first.RequestSourceSequence("Forward", 1); first._Process(.25); first.RequestSourceSequence("Right", 0);
+            first.RequestSourceSequence("Forward", 1);
+            first._Process(.25);
+            first.RequestSourceSequence("Right", 0);
             first.TextKeyHandler = key =>
             {
                 if (key.Text == "forward end") first.RequestSourceSequence("Backward", 0);

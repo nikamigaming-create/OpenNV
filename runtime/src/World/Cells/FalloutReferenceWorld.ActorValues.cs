@@ -72,7 +72,8 @@ internal sealed partial class FalloutReferenceWorld
 
     private float MadeValue(FalloutFormKey reference, int value)
     {
-        var level = Selecting?.Level() ?? 1; var globals = Selecting?.Globals;
+        var level = Selecting?.Level() ?? 1;
+        var globals = Selecting?.Globals;
         return value switch
         {
             13 => records.NumericSettings.Float("fAVDCarryWeightsBase") + ActorValue(reference, "strength") * records.NumericSettings.Float("fAVDCarryWeightMult") + ActorResistance(reference, value, level, globals),
@@ -99,7 +100,9 @@ internal sealed partial class FalloutReferenceWorld
     internal void FollowPlayerLevel()
     {
         if (Selecting?.Level() is not { } level || level == _followedLevel) return;
-        var before = _followedLevel; _followedLevel = level; _healthSources.Clear();
+        var before = _followedLevel;
+        _followedLevel = level;
+        _healthSources.Clear();
         foreach (var actor in _actorInstances.ToArray())
         {
             if (actor.ActorValues.Count == 0 || actor.Injury?.Dead == true || (before == 0 ? actor.Templates?.Level : before) is not { } old || old == level) continue;
@@ -262,7 +265,11 @@ internal sealed partial class FalloutReferenceWorld
             // A value made of others has no level of its own to force; it is given the difference.
             : FalloutActorValueCommands.Apply(previous, kind, value, kind == FalloutActorValueOperation.ForceCurrent && FalloutActorValue.IsMade((int)FalloutActorValueNames.Parse(slot)) ? ActorValue(reference, slot) : previous.Current);
         if (slot == "health" && instance.Injury?.Dead == true) return; // the dead stay as they are
-        if (slot == "health" && changed.Current <= 0) { KillActor(reference, null, 1); return; }
+        if (slot == "health" && changed.Current <= 0)
+        {
+            KillActor(reference, null, 1);
+            return;
+        }
         instance.ActorValues[slot] = changed;
     }
 

@@ -20,7 +20,9 @@ internal sealed partial class FalloutReferenceWorld
         };
         var opens = (package.Flags & unlocks) != 0;
         if (!opens && (package.Flags & locks) == 0) return 0;
-        var here = Placement(actor).Cell; var named = PackageCell(actor, package); var changed = 0;
+        var here = Placement(actor).Cell;
+        var named = PackageCell(actor, package);
+        var changed = 0;
         foreach (var cell in new[] { here, named }.OfType<FalloutFormKey>().Distinct())
         {
             if (!_placementSourceCells.TryGetValue(cell, out var scene))

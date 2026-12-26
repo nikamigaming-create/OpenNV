@@ -22,7 +22,11 @@ internal static class FalloutScriptActorValues
                 var name = arguments[0].Identifier!;
                 var (operation, given) = FalloutActorValueCommands.Directed(asked, arguments[1].Number);
                 // A thing has none of the values of a body, and the games change nothing of it.
-                if (actor != player && !world().IsPerson(actor)) { Console.WriteLine($"OPENNV_SCRIPT_DIVERGES target={actor} command={asked} {name} is said to a thing and does nothing"); return 0; }
+                if (actor != player && !world().IsPerson(actor))
+                {
+                    Console.WriteLine($"OPENNV_SCRIPT_DIVERGES target={actor} command={asked} {name} is said to a thing and does nothing");
+                    return 0;
+                }
                 var amount = FalloutActorValueCommands.Argument(operation, given);
                 if (actor == player)
                 {

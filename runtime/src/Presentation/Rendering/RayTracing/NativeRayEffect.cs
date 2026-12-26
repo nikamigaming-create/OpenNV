@@ -44,8 +44,10 @@ internal sealed partial class NativeRayEffect : CompositorEffect
         if (_failed) return null;
         if (_written is not { } written || ReferenceEquals(written, _read)) return _read;
         var before = _read;
-        _seen.TextureRdRid = written.Seen; _lamps.TextureRdRid = written.Lamps;
-        RenderingServer.GlobalShaderParameterSet(SeenName, _seen); RenderingServer.GlobalShaderParameterSet(LampsName, _lamps);
+        _seen.TextureRdRid = written.Seen;
+        _lamps.TextureRdRid = written.Lamps;
+        RenderingServer.GlobalShaderParameterSet(SeenName, _seen);
+        RenderingServer.GlobalShaderParameterSet(LampsName, _lamps);
         _read = written;
         if (before is not null) RenderingServer.CallOnRenderThread(Callable.From(before.Free));
         return written;
@@ -66,7 +68,8 @@ internal sealed partial class NativeRayEffect : CompositorEffect
             Prepare(device);
             using var buffers = (RenderSceneBuffersRD)renderData.GetRenderSceneBuffers();
             using var scene = renderData.GetRenderSceneData();
-            var size = buffers.GetInternalSize(); var eyes = (int)buffers.GetViewCount();
+            var size = buffers.GetInternalSize();
+            var eyes = (int)buffers.GetViewCount();
             if (size.X <= 0 || size.Y <= 0) return;
             var pictures = PicturesFor(device, new(size, eyes, frame.Share, frame.LampShare));
             for (var eye = 0; eye < eyes; eye++)
@@ -98,7 +101,8 @@ internal sealed partial class NativeRayEffect : CompositorEffect
     private void Describe(RenderingDevice device, int eye, NativeRayFrame frame, RenderSceneData scene, Vector2I size)
     {
         // This lens gives depth as it is stored: one at the eye, nothing at the horizon.
-        var lens = scene.GetViewProjection((uint)eye); var stands = scene.GetCamTransform();
+        var lens = scene.GetViewProjection((uint)eye);
+        var stands = scene.GetCamTransform();
         var back = new Projection(stands) * lens.Inverse();
         var values = new Vector4[ParameterFloats / 4];
         for (var column = 0; column < 4; column++) values[column] = back[column];
@@ -157,7 +161,8 @@ internal sealed partial class NativeRayEffect : CompositorEffect
     /// <summary>The place is gone; nothing reads its light any more.</summary>
     internal void Retire()
     {
-        Enabled = false; _failed = true;
+        Enabled = false;
+        _failed = true;
         RenderingServer.CallOnRenderThread(Callable.From(() =>
         {
             _seen.TextureRdRid = _lamps.TextureRdRid = default;
@@ -166,7 +171,8 @@ internal sealed partial class NativeRayEffect : CompositorEffect
             _written = _read = null;
             if (RenderingServer.GetRenderingDevice() is not { } device) return;
             foreach (var rid in _views.Append(_pipeline).Append(_shader).Append(_sampler)) if (rid.IsValid) device.FreeRid(rid);
-            _views.Clear(); _pipeline = _shader = _sampler = default;
+            _views.Clear();
+            _pipeline = _shader = _sampler = default;
         }));
     }
 }

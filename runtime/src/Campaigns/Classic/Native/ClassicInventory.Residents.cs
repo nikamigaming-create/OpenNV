@@ -61,7 +61,8 @@ internal sealed partial class ClassicInventory
             if (LeftHand == entry.Id) LeftHand = null;
             RightHand = entry.Id;
         }
-        Changed?.Invoke(); EquipmentChanged?.Invoke();
+        Changed?.Invoke();
+        EquipmentChanged?.Invoke();
     }
 
     private IReadOnlyList<ClassicInventoryEntry> Carrying(int handle) => handle == ClassicFighter.Player ? Carried
@@ -108,15 +109,21 @@ internal sealed partial class ClassicInventory
     /// <summary>Both sides of a trade change hands together or not at all.</summary>
     internal bool Swap(IReadOnlyList<(ClassicInventoryEntry Entry, int Amount)> goods, IReadOnlyList<(ClassicInventoryEntry Entry, int Amount)> offer, ClassicItemLocation merchant)
     {
-        var before = State; var weight = Weight;
+        var before = State;
+        var weight = Weight;
         try
         {
             foreach (var (entry, amount) in offer) Move(entry, merchant, amount);
             foreach (var (entry, amount) in goods) Move(entry, ClassicItemLocation.Player, amount);
         }
-        catch { RestoreUnchecked(before); throw; }
+        catch
+        {
+            RestoreUnchecked(before);
+            throw;
+        }
         if (Weight <= Capacity || Weight <= weight) return true;
-        RestoreUnchecked(before); Changed?.Invoke();
+        RestoreUnchecked(before);
+        Changed?.Invoke();
         return false;
     }
 
@@ -137,8 +144,15 @@ internal sealed partial class ClassicInventory
         if (!_residentHands.ContainsKey(HandKey(source.Serial))) return source.Fid;
         var weapon = (uint)(ResidentHeld(source.Serial)?.Definition.Weapon?.Animation ?? 0);
         var armed = source.Fid & ~0xf000u | weapon << 12;
-        try { ClassicArtCache.ResolveCritter(path => player.Catalog.Read(path, out _), armed & ~0x00ff0000u, 0); return armed; }
-        catch (Exception error) when (error is FileNotFoundException or NotSupportedException or InvalidDataException) { return source.Fid & ~0xf000u; }
+        try
+        {
+            ClassicArtCache.ResolveCritter(path => player.Catalog.Read(path, out _), armed & ~0x00ff0000u, 0);
+            return armed;
+        }
+        catch (Exception error) when (error is FileNotFoundException or NotSupportedException or InvalidDataException)
+        {
+            return source.Fid & ~0xf000u;
+        }
     }
 
     /// <summary>Everything a character carries lands on the hex it stands on.</summary>
@@ -165,7 +179,11 @@ internal sealed partial class ClassicInventory
             if (publish is not null || !deferred) ValidateOwnership();
             ClearAbsentEquipment();
         }
-        catch { RestoreUnchecked(before); throw; }
+        catch
+        {
+            RestoreUnchecked(before);
+            throw;
+        }
         Changed?.Invoke();
         if (LeftHand != before.LeftHand || RightHand != before.RightHand || Armor != before.Armor) EquipmentChanged?.Invoke();
     }

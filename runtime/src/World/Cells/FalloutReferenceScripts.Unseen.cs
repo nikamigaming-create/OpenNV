@@ -10,7 +10,8 @@ internal sealed partial class FalloutReferenceScripts
         // What a script does about one routine may begin the next.
         for (var turn = 0; turn < 4 && !world.IsResident(actor) && world.PackageEvents.HasPending(actor); turn++)
         {
-            var heard = world.PackageEvents.SnapshotPending(actor); var instance = world.Get(actor);
+            var heard = world.PackageEvents.SnapshotPending(actor);
+            var instance = world.Get(actor);
             try
             {
                 if (instance is not { Script: not null, ScriptError: null } || heard.Count == 0) continue;
@@ -26,7 +27,9 @@ internal sealed partial class FalloutReferenceScripts
     {
         if (world.IsResident(actor) || world.Get(actor) is not { Script: not null, ScriptError: null } instance) return;
         if (DispatchFrameCore(instance, [new("GameMode")], seconds).FirstOrDefault(result => result.Error is not null)?.Error is not { } error) return;
-        Console.WriteLine($"OPENNV_UNSEEN_THOUGHT_DIVERGENCE reference={actor} {error}"); instance.ScriptError = null; instance.ScriptStoppedFrame = null;
+        Console.WriteLine($"OPENNV_UNSEEN_THOUGHT_DIVERGENCE reference={actor} {error}");
+        instance.ScriptError = null;
+        instance.ScriptStoppedFrame = null;
     }
 
     /// <summary>Somebody out of sight uses a thing: its own script says what becomes of that. False when it could not be carried out.</summary>
@@ -38,7 +41,12 @@ internal sealed partial class FalloutReferenceScripts
         if (instance.ScriptError is not null) return false;
         var error = DispatchFrameCore(instance, [new("OnActivate", actor)], 0).Single().Error;
         // The thing itself is as good as before: whoever uses it in sight has it work.
-        if (error is not null) { Console.WriteLine($"OPENNV_UNSEEN_USE_DIVERGENCE reference={thing} actor={actor} {error}"); instance.ScriptError = null; instance.ScriptStoppedFrame = null; }
+        if (error is not null)
+        {
+            Console.WriteLine($"OPENNV_UNSEEN_USE_DIVERGENCE reference={thing} actor={actor} {error}");
+            instance.ScriptError = null;
+            instance.ScriptStoppedFrame = null;
+        }
         return error is null;
     }
 }

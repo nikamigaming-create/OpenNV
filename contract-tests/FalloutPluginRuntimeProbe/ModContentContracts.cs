@@ -92,7 +92,11 @@ internal static class ModContentContracts
         Reject(() => new FalloutBsaArchive(path).Dispose());
         Reject(() => new FalloutBsaArchive(path, true).Dispose());
         WriteArchive(path, "", []);
-        using (var file = File.OpenWrite(path)) { file.Position = 24; file.WriteByte(2); }
+        using (var file = File.OpenWrite(path))
+        {
+            file.Position = 24;
+            file.WriteByte(2);
+        }
         Reject(() => new FalloutBsaArchive(path).Dispose());
     }
 
@@ -176,12 +180,25 @@ internal static class ModContentContracts
         var name = Encoding.ASCII.GetBytes("shared.dds\0");
         var payload = Encoding.UTF8.GetBytes(value);
         using var writer = new BinaryWriter(File.Create(path));
-        writer.Write(0x00415342u); writer.Write(104u); writer.Write(36u); writer.Write(3u);
-        writer.Write(1u); writer.Write(1u); writer.Write((uint)Math.Max(1, folder.Length)); writer.Write((uint)name.Length); writer.Write(2u);
-        writer.Write(0ul); writer.Write(1u); writer.Write((uint)(52 + name.Length));
-        writer.Write((byte)folder.Length); writer.Write(folder);
-        writer.Write(0ul); writer.Write((uint)payload.Length); writer.Write((uint)(52 + 1 + folder.Length + 16 + name.Length));
-        writer.Write(name); writer.Write(payload);
+        writer.Write(0x00415342u);
+        writer.Write(104u);
+        writer.Write(36u);
+        writer.Write(3u);
+        writer.Write(1u);
+        writer.Write(1u);
+        writer.Write((uint)Math.Max(1, folder.Length));
+        writer.Write((uint)name.Length);
+        writer.Write(2u);
+        writer.Write(0ul);
+        writer.Write(1u);
+        writer.Write((uint)(52 + name.Length));
+        writer.Write((byte)folder.Length);
+        writer.Write(folder);
+        writer.Write(0ul);
+        writer.Write((uint)payload.Length);
+        writer.Write((uint)(52 + 1 + folder.Length + 16 + name.Length));
+        writer.Write(name);
+        writer.Write(payload);
     }
 
     private static void Require(bool passed, string message)

@@ -17,7 +17,8 @@ public partial class RuntimeCoordinator
         {
             if (_options.TryGetValue("post-screenshots", out var screenshots))
             {
-                RunNativePostScreenshots(screenshots); return true;
+                RunNativePostScreenshots(screenshots);
+                return true;
             }
             if (_options.TryGetValue("development-gallery", out var gallery))
             {

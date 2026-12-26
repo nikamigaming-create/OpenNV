@@ -35,7 +35,10 @@ internal static partial class CorpusInventory
             try
             {
                 var payload = record.ReadData();
-                payloadBytes = payload.Length; payloadSha256 = Hash(payload); byteOutcome = "read"; ++payloads;
+                payloadBytes = payload.Length;
+                payloadSha256 = Hash(payload);
+                byteOutcome = "read";
+                ++payloads;
                 try
                 {
                     var fields = record.ReadSubrecords().ToArray();
@@ -45,17 +48,26 @@ internal static partial class CorpusInventory
                         if (!layouts.TryGetValue(fieldKey, out var layout)) layouts.Add(fieldKey, layout = new());
                         layout.Add(field.Data.Length);
                     }
-                    layoutOutcome = "read"; ++layoutReads;
+                    layoutOutcome = "read";
+                    ++layoutReads;
                     if (record.Signature == "SCPT")
                     {
                         ++scripts;
-                        try { _ = FalloutScriptLocals.Read(record); localOutcome = "read"; }
+                        try
+                        {
+                            _ = FalloutScriptLocals.Read(record);
+                            localOutcome = "read";
+                        }
                         catch (Exception error) when (SourceFailure(error))
-                        { localOutcome = "failed"; failures.Add("script-locals", record.Plugin.Path, error, owner); }
+                        {
+                            localOutcome = "failed";
+                            failures.Add("script-locals", record.Plugin.Path, error, owner);
+                        }
                     }
                     foreach (var body in fields.Where(field => field.Signature == "SCTX"))
                     {
-                        ++bodies; ++sourceBodyCount;
+                        ++bodies;
+                        ++sourceBodyCount;
                         try
                         {
                             var source = FalloutDialogueTopic.ScriptText(body.Data.Span);
@@ -71,14 +83,18 @@ internal static partial class CorpusInventory
                                     callers.Add(record.FormKey);
                                 }
                             }
-                            ++parsedBodies; ++parsedSourceBodies;
+                            ++parsedBodies;
+                            ++parsedSourceBodies;
                         }
                         catch (Exception error) when (SourceFailure(error))
                         { failures.Add("script-parser", record.Plugin.Path, error, new { owner, bodyIndex = sourceBodyCount - 1 }); }
                     }
                 }
                 catch (Exception error) when (SourceFailure(error))
-                { layoutOutcome = "failed"; failures.Add("record-layout", record.Plugin.Path, error, owner); }
+                {
+                    layoutOutcome = "failed";
+                    failures.Add("record-layout", record.Plugin.Path, error, owner);
+                }
             }
             catch (Exception error) when (SourceFailure(error))
             { failures.Add("record-payload-bytes", record.Plugin.Path, error, owner); }

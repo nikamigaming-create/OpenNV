@@ -21,8 +21,16 @@ internal partial class RuntimeNativePlayer
     internal void XrReload(bool pressed, bool pointing)
     {
         if (WorkGun(pressed)) return;
-        if (pressed && pointing && !_modalInput && _furniturePhase == 0 && SwapAmmunition()) { _xrSwapped = true; return; }
-        if (!pressed && _xrSwapped) { _xrSwapped = false; return; }
+        if (pressed && pointing && !_modalInput && _furniturePhase == 0 && SwapAmmunition())
+        {
+            _xrSwapped = true;
+            return;
+        }
+        if (!pressed && _xrSwapped)
+        {
+            _xrSwapped = false;
+            return;
+        }
         XrReload(pressed);
     }
 }

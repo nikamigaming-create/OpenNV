@@ -11,13 +11,16 @@ internal sealed partial class FalloutReferenceWorld
     /// </summary>
     internal bool SwingUnseen(FalloutFormKey reference, bool open)
     {
-        var instance = Get(reference); if (instance.CaptureObjectAnimations is not null) return false;
+        var instance = Get(reference);
+        if (instance.CaptureObjectAnimations is not null) return false;
         if (instance.DoorMotion is { } motion)
         {
             var others = instance.ObjectAnimations?.Where(clock => clock.Controller != motion.Controller || !clock.Sha256.Equals(motion.Sha256, StringComparison.OrdinalIgnoreCase)).ToArray();
-            instance.ObjectAnimations = others is { Length: > 0 } ? others : null; instance.DoorMotion = null;
+            instance.ObjectAnimations = others is { Length: > 0 } ? others : null;
+            instance.DoorMotion = null;
         }
-        instance.DoorOpen = open; return true;
+        instance.DoorOpen = open;
+        return true;
     }
 
     // Called only after the presentation owner establishes that no Open/Close

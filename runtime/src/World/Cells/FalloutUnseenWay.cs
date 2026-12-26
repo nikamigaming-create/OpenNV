@@ -27,7 +27,8 @@ internal sealed record FalloutUnseenLeg(FalloutFormKey Cell, IReadOnlyList<float
     {
         for (var index = 1; index < Points.Count; index++)
         {
-            var (from, to) = (Points[index - 1], Points[index]); var length = Apart(from, to);
+            var (from, to) = (Points[index - 1], Points[index]);
+            var length = Apart(from, to);
             if (along < length)
             {
                 var share = (float)(along / length);
@@ -55,10 +56,16 @@ internal sealed class FalloutUnseenWay(IReadOnlyList<FalloutUnseenLeg> legs)
         while (true)
         {
             var left = Current.Length - Along;
-            if (units < left) { Along += units; return null; }
-            units -= left; Along = Current.Length;
+            if (units < left)
+            {
+                Along += units;
+                return null;
+            }
+            units -= left;
+            Along = Current.Length;
             if (Leg == legs.Count - 1) return units;
-            Leg++; Along = 0;
+            Leg++;
+            Along = 0;
         }
     }
 

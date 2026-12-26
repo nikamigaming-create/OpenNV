@@ -56,7 +56,11 @@ internal static class Program
         if (File.Exists(output) || Directory.Exists(output)) throw new IOException("Use a fresh rig report path.");
         if (configuration.Retail.Engine != "retail") throw new ArgumentException("The external control must identify retail.");
         using var cancellation = new CancellationTokenSource();
-        ConsoleCancelEventHandler cancel = (_, args) => { args.Cancel = true; cancellation.Cancel(); };
+        ConsoleCancelEventHandler cancel = (_, args) =>
+        {
+            args.Cancel = true;
+            cancellation.Cancel();
+        };
         Console.CancelKeyPress += cancel;
         try
         {

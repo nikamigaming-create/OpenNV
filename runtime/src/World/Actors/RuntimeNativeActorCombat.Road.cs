@@ -21,7 +21,8 @@ internal sealed partial class RuntimeNativeActorCombat
             if (_actor.GlobalPosition.DistanceTo(road.To) <= Math.Max(road.Radius, _radius * 2)) return false;
             _roadClock = (_roadClock + delta) % (OnFoot + Strikes);
             if (attackable && _roadClock >= OnFoot) return false;
-            _road = road.To; return true;
+            _road = road.To;
+            return true;
         }
         catch (Exception error) when (error is NotSupportedException or InvalidDataException or InvalidOperationException)
         {
@@ -39,7 +40,8 @@ internal sealed partial class RuntimeNativeActorCombat
                 _actor.GlobalPosition.DistanceTo(road.To) > Math.Max(road.Radius, _radius * 2)) return false;
         }
         catch (Exception error) when (error is NotSupportedException or InvalidDataException or InvalidOperationException) { return false; }
-        StopCombat(); _passing = ThroughTheDoor;
+        StopCombat();
+        _passing = ThroughTheDoor;
         return true;
     }
 }

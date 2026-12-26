@@ -35,8 +35,14 @@ internal partial class RuntimeNifEmbeddedSkin : Skeleton3D
         var root = GetNodeOrNull<Node3D>(SourceRoot);
         var bones = SourceBones.Select(GetNodeOrNull<Node3D>).ToArray();
         // A stump set apart from the body it was cut from keeps the shape it had.
-        if (root is null || bones.Any(bone => bone is null)) { _bones = []; SetProcess(false); return; }
-        _root = root; _bones = bones!;
+        if (root is null || bones.Any(bone => bone is null))
+        {
+            _bones = [];
+            SetProcess(false);
+            return;
+        }
+        _root = root;
+        _bones = bones!;
         if (_bones.Length != GetBoneCount() || _bones.Length == 0)
             throw new InvalidDataException("Embedded skin has incomplete source bone bindings.");
         ResolveJoints();

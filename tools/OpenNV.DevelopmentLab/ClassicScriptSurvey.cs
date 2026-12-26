@@ -109,7 +109,8 @@ internal static partial class ClassicScriptSurvey
         var path = Path.Combine(Path.GetTempPath(), "opennv-script-survey-" + Guid.NewGuid().ToString("N") + ".json");
         try
         {
-            player.Save(path); using var first = JsonDocument.Parse(File.ReadAllBytes(path));
+            player.Save(path);
+            using var first = JsonDocument.Parse(File.ReadAllBytes(path));
             ClassicPlayerSession.Restore(catalog, path, contract).Save(path);
             using var second = JsonDocument.Parse(File.ReadAllBytes(path));
             if (Difference(first.RootElement, second.RootElement, "") is { } difference)
@@ -118,9 +119,12 @@ internal static partial class ClassicScriptSurvey
         catch (Exception error) when (Expected(error)) { stops.Add(new(map, "save", error.Message)); }
         finally { File.Delete(path); }
         void Add(string lane, IEnumerable<string> failures) => stops.AddRange(failures.Select(row => new Stop(map, lane, row)));
-        Add("door/clock", player.Doors.Failures); Add("actor", player.Actors.Failures);
-        Add("walk", player.ActorMotion.Failures); Add("scenery", player.Animations.Failures);
-        Add("map", player.CampaignEvents.Failures); Add("spatial", player.Spatial.Failures);
+        Add("door/clock", player.Doors.Failures);
+        Add("actor", player.Actors.Failures);
+        Add("walk", player.ActorMotion.Failures);
+        Add("scenery", player.Animations.Failures);
+        Add("map", player.CampaignEvents.Failures);
+        Add("spatial", player.Spatial.Failures);
         return stops;
     }
 
@@ -135,7 +139,11 @@ internal static partial class ClassicScriptSurvey
                 try { player.Combat.RequestPlayerAttack(enemy); } catch (InvalidOperationException) { }
             if (player.Combat.Phase == ClassicCombatPhase.PlayerTurn && player.Combat.PlayerActionPoints == before) player.Combat.EndTurn();
         }
-        player.Advance(.25); player.Doors.Advance(.1); player.ActorMotion.Advance(.1); player.Animations.Advance(.1); player.Combat.AdvanceAction(.1);
+        player.Advance(.25);
+        player.Doors.Advance(.1);
+        player.ActorMotion.Advance(.1);
+        player.Animations.Advance(.1);
+        player.Combat.AdvanceAction(.1);
     }
 
     private static readonly ConcurrentDictionary<int, byte> _silent = [];

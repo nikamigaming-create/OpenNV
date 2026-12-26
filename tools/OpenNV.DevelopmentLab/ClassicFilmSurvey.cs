@@ -55,7 +55,11 @@ internal static class ClassicFilmSurvey
         var (pictures, loudest, size, length) = (0, 0, "", TimeSpan.Zero);
         while (!reel.Ended)
         {
-            if (reel.Next() is not { } picture) { Thread.Yield(); continue; }
+            if (reel.Next() is not { } picture)
+            {
+                Thread.Yield();
+                continue;
+            }
             using (picture)
             {
                 pictures++;

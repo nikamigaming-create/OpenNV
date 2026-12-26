@@ -59,7 +59,8 @@ internal static partial class CellGraphAudit
                 Winner = record.Plugin.Name, Flags = record.Flags, Deleted = record.IsDeleted,
                 InitiallyDisabled = (record.Flags & 0x800) != 0, ParentCell = cell?.ToString(), ParentWorldspace = world?.ToString(),
                 Disposition = record.IsDeleted ? "winning-deletion" : "winning-source-record" };
-            row.Failures.AddRange(groupErrors); graph.Rows.Add(record.FormKey, row);
+            row.Failures.AddRange(groupErrors);
+            graph.Rows.Add(record.FormKey, row);
             if (cell is { } cellParent)
             {
                 if (!graph.CellChildren.TryGetValue(cellParent, out var children)) graph.CellChildren.Add(cellParent, children = []);
@@ -107,7 +108,8 @@ internal static partial class CellGraphAudit
                 {
                     var names = fields.Where(field => field.Signature == "NAME").ToArray();
                     if (names.Length != 1 || names[0].Data.Length != 4) throw new InvalidDataException("Placed NAME has no exact single FormID.");
-                    var basis = record.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(names[0].Data.Span)); row.Base = basis.ToString();
+                    var basis = record.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(names[0].Data.Span));
+                    row.Base = basis.ToString();
                     if (cell is null) throw new InvalidDataException("Winning placed reference has no source CELL group.");
                     var primitive = FalloutReferencePrimitive.Read(record);
                     if (!records.TryGetEffective(basis, out _) && primitive is null)

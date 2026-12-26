@@ -173,7 +173,10 @@ internal static class TravelContracts
             using var world = new FalloutReferenceWorld(records);
             CheckDoorAssociations(records);
             FalloutFormKey Key(uint id) => new("Base.esm", id);
-            var actor = Key(0x900); var npcActor = Key(0x901); var marker = Key(0x902); var record = records.GetEffective(Key(0x400));
+            var actor = Key(0x900);
+            var npcActor = Key(0x901);
+            var marker = Key(0x902);
+            var record = records.GetEffective(Key(0x400));
             var approachDoor = FalloutPackageTravelGoal.Read(records, world, npcActor, records.GetEffective(Key(0x418)));
             var doorStart = approachDoor.Start(records, world, npcActor);
             var targetDoor = world.Placement(Key(0x903));
@@ -398,7 +401,8 @@ internal static class TravelContracts
             world.MarkPackageStart(actor, record, clock);
             Require(world.PackageEligible(actor, record, clock, record.FormKey, false), "Once-per-day interrupted its current unfinished run.");
             Require(!world.PackageEligible(actor, record, clock, record.FormKey, true), "Once-per-day restarted after completion.");
-            globals.Set(Key(0x39), 5.1f); globals.Set(Key(0x38), 2);
+            globals.Set(Key(0x39), 5.1f);
+            globals.Set(Key(0x38), 2);
             Require(!world.PackageEligible(actor, record, clock, null, false), "Midnight restarted a once-per-day package early.");
             globals.Set(Key(0x39), 5.95f);
             Require(world.PackageEligible(actor, record, clock, null, false), "A full source day failed to release package selection.");
@@ -415,7 +419,8 @@ internal static class TravelContracts
             world.Get(actor).PackageIdle = new(record.FormKey, Hash(record.ReadData()), "POEA", idle.FormKey, Hash(idle.ReadData()),
                 "meshes/actor/event.kf", new string('b', 64), idleClock.Capture());
             var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
-            using var cold = new FalloutReferenceWorld(records); cold.Restore(saved);
+            using var cold = new FalloutReferenceWorld(records);
+            cold.Restore(saved);
             var retained = cold.Get(actor);
             Require(retained.PackageMotion!.Travel!.Complete && retained.PackageStarts.Count == 1 && retained.PackageIdle!.Clock.SourceSeconds == .5,
                 "Cold Travel lost arrival, start time or the event idle phase.");
@@ -447,8 +452,10 @@ internal static class TravelContracts
         }
         finally
         {
-            File.Delete(Path.Combine(directory, "Base.esm")); File.Delete(Path.Combine(directory, "Patch.esp"));
-            File.Delete(Path.Combine(directory, "Malformed.esm")); File.Delete(Path.Combine(directory, "Worlds.esm"));
+            File.Delete(Path.Combine(directory, "Base.esm"));
+            File.Delete(Path.Combine(directory, "Patch.esp"));
+            File.Delete(Path.Combine(directory, "Malformed.esm"));
+            File.Delete(Path.Combine(directory, "Worlds.esm"));
             Directory.Delete(directory);
         }
     }
@@ -544,7 +551,9 @@ internal static class TravelContracts
         FalloutFormKey Key(uint id) => new("Base.esm", id);
         using var world = new FalloutReferenceWorld(records);
         world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x800)));
-        var actor = Key(actorId); var door = Key(0x903); var package = records.GetEffective(Key(packageId));
+        var actor = Key(actorId);
+        var door = Key(0x903);
+        var package = records.GetEffective(Key(packageId));
         Require(!world.CanNpcOpenDoor(door, actor), "Creature opened a locked door without ownership.");
         world.UnlockReference(door);
         Require(world.CanNpcOpenDoor(door, actor) && !world.CanNpcOpenDoor(door, Key(0x906)),
@@ -596,7 +605,9 @@ internal static class TravelContracts
         FalloutFormKey Key(uint id) => new("Base.esm", id);
         using var world = new FalloutReferenceWorld(records);
         world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x800)));
-        var actor = Key(0x900); var door = Key(0x903); var marker = Key(0x902);
+        var actor = Key(0x900);
+        var door = Key(0x903);
+        var marker = Key(0x902);
         world.UnlockReference(door);
         world.SetPlacement(marker, new(Key(0x801), [70, 80, 90], [0, 0, 0]));
         var source = FalloutTravelPackage.Read(package);
@@ -639,9 +650,11 @@ internal static class TravelContracts
 
     private static byte[] AccompanyPackage(uint id = 0x40d, byte procedure = 7, uint targetId = 0x901)
     {
-        var data = new byte[12]; data[4] = procedure;
+        var data = new byte[12];
+        data[4] = procedure;
         BinaryPrimitives.WriteUInt32LittleEndian(data, procedure == 7 ? 0x04501000u : 0u);
-        var target = new byte[16]; BinaryPrimitives.WriteUInt32LittleEndian(target.AsSpan(4), targetId);
+        var target = new byte[16];
+        BinaryPrimitives.WriteUInt32LittleEndian(target.AsSpan(4), targetId);
         BinaryPrimitives.WriteInt32LittleEndian(target.AsSpan(8), 128);
         return Record("PACK", id, Field("EDID", Text("AccompanyPortalFixture")), Field("PKDT", data), Field("PTDT", target));
     }
@@ -650,7 +663,9 @@ internal static class TravelContracts
     {
         FalloutFormKey Key(uint id) => new("Base.esm", id);
         using var world = new FalloutReferenceWorld(records);
-        var actor = Key(0x901); var marker = Key(0x902); var door = Key(0x903);
+        var actor = Key(0x901);
+        var marker = Key(0x902);
+        var door = Key(0x903);
         world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x800)));
         Require(world.CurrentPackage(actor) is null, "Somebody never given a routine was said to be in one.");
         Reject(() => world.TravelPortal(actor, Key(0x801)));
@@ -733,7 +748,8 @@ internal static class TravelContracts
         FalloutFormKey Key(uint id) => new("Base.esm", id);
         using var world = new FalloutReferenceWorld(records);
         world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x800)));
-        var actor = Key(0x908); var door = Key(0x903);
+        var actor = Key(0x908);
+        var door = Key(0x903);
         var package = records.GetEffective(Key(0x411));
         var source = FalloutTravelPackage.Read(package, ownsIdleCollection: true);
         Require(source.LocationType == 3, "Editor portal fixture lost its source location type.");
@@ -859,7 +875,11 @@ internal static class TravelContracts
         using (var cancellation = new CancellationTokenSource())
         {
             cancellation.Cancel();
-            try { FalloutNavigationSources.PrepareSavedTravel(records, [], cancellation.Token); throw new InvalidDataException("Empty cancelled navigation preparation completed."); }
+            try
+            {
+                FalloutNavigationSources.PrepareSavedTravel(records, [], cancellation.Token);
+                throw new InvalidDataException("Empty cancelled navigation preparation completed.");
+            }
             catch (OperationCanceledException) { }
         }
         Console.WriteLine("OPENNV_CURRENT_LOCATION_TRAVEL_CONTRACT_PASS startPoseLatched=true weaponDrawn=true coldAnchorPreserved=true completedLifecyclePreserved=true unsupportedCreatureRefused=true");
@@ -910,7 +930,11 @@ internal static class TravelContracts
             using (var cancelled = new CancellationTokenSource())
             {
                 cancelled.Cancel();
-                try { records.TryReadSourceIndex<FalloutNavigationSourceIndex>(out _, cancelled.Token, Key(0x800)); throw new InvalidDataException("Cancelled source lookup returned a graph."); }
+                try
+                {
+                    records.TryReadSourceIndex<FalloutNavigationSourceIndex>(out _, cancelled.Token, Key(0x800));
+                    throw new InvalidDataException("Cancelled source lookup returned a graph.");
+                }
                 catch (OperationCanceledException) { }
             }
             Require(ReferenceEquals(first.TravelNavigation(Key(0x800)), prepared) &&
@@ -925,15 +949,23 @@ internal static class TravelContracts
                 shared.DoorAssociationErrors.SequenceEqual(direct.DoorAssociationErrors),
                 "Source graph reuse lost canonical bytes or retained door divergence.");
             first.Dispose();
-            try { first.TravelNavigation(Key(0x800)); throw new InvalidDataException("Disposed world retained a route query owner."); }
+            try
+            {
+                first.TravelNavigation(Key(0x800));
+                throw new InvalidDataException("Disposed world retained a route query owner.");
+            }
             catch (ObjectDisposedException) { }
         }
         byte[] Group(uint label, params byte[][] children)
         {
-            var body = Join(children); var group = new byte[24 + body.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+            var body = Join(children);
+            var group = new byte[24 + body.Length];
+            Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
             BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length);
-            BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), label); BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 1);
-            body.CopyTo(group, 24); return group;
+            BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), label);
+            BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 1);
+            body.CopyTo(group, 24);
+            return group;
         }
         File.WriteAllBytes(Path.Combine(directory, "Worlds.esm"), Join(Header(), Record("WRLD", 0x100),
             Group(0x100, Record("CELL", 0x810, Field("DATA", [2]), Field("XCLC", new byte[8])),
@@ -944,7 +976,8 @@ internal static class TravelContracts
             NavigationMesh(0x610, 0x810), NavigationMesh(0x611, 0x811)));
         using (var records = FalloutPluginStack.Load(directory, ["Worlds.esm"]))
         {
-            var a = new FalloutFormKey("Worlds.esm", 0x810); var b = new FalloutFormKey("Worlds.esm", 0x811);
+            var a = new FalloutFormKey("Worlds.esm", 0x810);
+            var b = new FalloutFormKey("Worlds.esm", 0x811);
             using var world = new FalloutReferenceWorld(records);
             Require(world.SameTravelRegion(a, b) && world.SameTravelRegion(a, a) &&
                 world.SameTravelRegion(a, new("WORLDS.ESM", 0x811)) &&
@@ -977,10 +1010,13 @@ internal static class TravelContracts
                 Field("XLOC", new byte[20]),
                 Field("DATA", new float[] { 20, 30, 40, 0, 0, 0 }.SelectMany(BitConverter.GetBytes).ToArray()),
                 Field("XTEL", Join(BitConverter.GetBytes(0x904u), new float[] { 40, 50, 60, 0, 0, 0 }.SelectMany(BitConverter.GetBytes).ToArray(), new byte[4]))));
-        var group = new byte[24 + body.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+        var group = new byte[24 + body.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x800); BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
-        body.CopyTo(group, 24); return group;
+        BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x800);
+        BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
+        body.CopyTo(group, 24);
+        return group;
     }
     private static byte[] PortalDestination()
     {
@@ -988,10 +1024,13 @@ internal static class TravelContracts
             Field("DATA", new float[] { 1, 2, 3, 0, 0, 0 }.SelectMany(BitConverter.GetBytes).ToArray())),
             Record("ACHR", 0x908, Field("NAME", BitConverter.GetBytes(0x702u)),
             Field("DATA", new float[] { 8, 9, 10, 0, 0, 0 }.SelectMany(BitConverter.GetBytes).ToArray())));
-        var group = new byte[24 + body.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+        var group = new byte[24 + body.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x801); BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
-        body.CopyTo(group, 24); return group;
+        BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x801);
+        BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
+        body.CopyTo(group, 24);
+        return group;
     }
     private static byte[] NavigationMesh(uint id, uint cell, (uint Door, ushort Triangle, ushort Unused)[]? doors = null)
     {
@@ -1023,9 +1062,12 @@ internal static class TravelContracts
     }
     private static byte[] Package(uint id, int locationType, uint flags, int radius = 1, ushort behavior = 0, bool idle = false, bool legacy = false, uint target = 0x902)
     {
-        var data = new byte[legacy ? 8 : 12]; BinaryPrimitives.WriteUInt32LittleEndian(data, flags); data[4] = 6;
+        var data = new byte[legacy ? 8 : 12];
+        BinaryPrimitives.WriteUInt32LittleEndian(data, flags);
+        data[4] = 6;
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(6), behavior);
-        var location = new byte[12]; BinaryPrimitives.WriteInt32LittleEndian(location, locationType);
+        var location = new byte[12];
+        BinaryPrimitives.WriteInt32LittleEndian(location, locationType);
         BinaryPrimitives.WriteUInt32LittleEndian(location.AsSpan(4), locationType == 0 ? target : 0);
         BinaryPrimitives.WriteInt32LittleEndian(location.AsSpan(8), radius);
         return Record("PACK", id, Field("EDID", Text("Travel" + id)), Field("PKDT", data), Field("PLDT", location),
@@ -1036,29 +1078,43 @@ internal static class TravelContracts
     private static byte[] GuardPackage(uint id, int locationType, uint flags, int radius, int targetRadius,
         ushort specific = 0, uint targetReference = 0x902)
     {
-        var data = new byte[12]; BinaryPrimitives.WriteUInt32LittleEndian(data, flags); data[4] = 14;
+        var data = new byte[12];
+        BinaryPrimitives.WriteUInt32LittleEndian(data, flags);
+        data[4] = 14;
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(8), specific);
-        var location = new byte[12]; BinaryPrimitives.WriteInt32LittleEndian(location, locationType);
+        var location = new byte[12];
+        BinaryPrimitives.WriteInt32LittleEndian(location, locationType);
         BinaryPrimitives.WriteUInt32LittleEndian(location.AsSpan(4), locationType == 0 ? 0x902u : 0);
         BinaryPrimitives.WriteInt32LittleEndian(location.AsSpan(8), radius);
-        var target = new byte[16]; BinaryPrimitives.WriteUInt32LittleEndian(target.AsSpan(4), targetReference);
+        var target = new byte[16];
+        BinaryPrimitives.WriteUInt32LittleEndian(target.AsSpan(4), targetReference);
         BinaryPrimitives.WriteInt32LittleEndian(target.AsSpan(8), targetRadius);
         return Record("PACK", id, Field("EDID", Text("Guard" + id)), Field("PKDT", data), Field("PLDT", location), Field("PTDT", target));
     }
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
     private static byte[] Field(string name, byte[] data)
     {
-        var result = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(result, 6); return result;
+        var result = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(result, 6);
+        return result;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var body = Join(fields); var result = new byte[24 + body.Length]; Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)body.Length); BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id);
-        body.CopyTo(result, 24); return result;
+        var body = Join(fields);
+        var result = new byte[24 + body.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)body.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id);
+        body.CopyTo(result, 24);
+        return result;
     }
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }

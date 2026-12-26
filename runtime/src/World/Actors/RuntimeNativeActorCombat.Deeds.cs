@@ -13,7 +13,11 @@ internal sealed partial class RuntimeNativeActorCombat
     /// </summary>
     internal bool AdvanceDeed(FalloutPluginRecord package, FalloutTravelPackage source, double delta)
     {
-        if (_deed?.Package != package.FormKey) { _deed = (package.FormKey, false); _drill = null; }
+        if (_deed?.Package != package.FormKey)
+        {
+            _deed = (package.FormKey, false);
+            _drill = null;
+        }
         switch (source.Procedure)
         {
             case 0:
@@ -23,14 +27,19 @@ internal sealed partial class RuntimeNativeActorCombat
                 if (_deed is { Asked: true }) return true;
                 _deed = (package.FormKey, true);
                 if (DeedTarget(package, "PTDT") is not { } thing) return true; // nothing of the kind is around
-                if (_records.RuntimeFormId(thing) == 0x14) { FalloutPackageParts.Report(package.FormKey, "using the player"); return true; }
+                if (_records.RuntimeFormId(thing) == 0x14)
+                {
+                    FalloutPackageParts.Report(package.FormKey, "using the player");
+                    return true;
+                }
                 (_context?.RequestUse ?? throw new NotSupportedException("Using a thing has no activation owner."))(_state.Reference, thing);
                 return true;
             case 9:
                 if (_state.Engagement is not null) return _deed is { Asked: true };
                 var prey = DeedTarget(package, "PTDT") ?? _records.RuntimeFormKey(0x14);
                 if (DeedPoint(prey) is not { } there || !DeedReached(package, there)) return false;
-                _deed = (package.FormKey, true); _world.StartCombat(_state.Reference, prey);
+                _deed = (package.FormKey, true);
+                _world.StartCombat(_state.Reference, prey);
                 return true;
             case 16:
                 return AdvanceDrill(package, delta);

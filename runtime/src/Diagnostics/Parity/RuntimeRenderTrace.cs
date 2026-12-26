@@ -41,7 +41,10 @@ internal sealed partial class RuntimeRenderTrace : IDisposable
 
     internal RuntimeRenderTrace(Node owner, string directory, Func<FalloutPluginStack?> stack, Func<object> gameplay)
     {
-        _owner = owner; _directory = directory; _stack = stack; _gameplay = gameplay;
+        _owner = owner;
+        _directory = directory;
+        _stack = stack;
+        _gameplay = gameplay;
     }
 
     internal bool Enabled { get; private set; }
@@ -71,11 +74,18 @@ internal sealed partial class RuntimeRenderTrace : IDisposable
         NativeOwnedAnimationSoundPlayer.SoundObserver = enabled ? ObserveSound : null;
         if (!enabled)
         {
-            _audio?.Dispose(); _audio = null;
+            _audio?.Dispose();
+            _audio = null;
             CancelImageSpaceTraces();
-            _request = 0; _before = null; _blobs = null;
-            _records.Clear(); _events.Clear(); _queuedEvents = 0;
-            _renderResources.Clear(); _sources.Clear(); _missing.Clear();
+            _request = 0;
+            _before = null;
+            _blobs = null;
+            _records.Clear();
+            _events.Clear();
+            _queuedEvents = 0;
+            _renderResources.Clear();
+            _sources.Clear();
+            _missing.Clear();
             foreach (var capture in _captures) capture.Dispose();
             _captures.Clear();
             _lastReport = null;
@@ -94,7 +104,9 @@ internal sealed partial class RuntimeRenderTrace : IDisposable
         var ordinal = Interlocked.Increment(ref _eventOrdinal);
         if (Interlocked.Increment(ref _queuedEvents) > 100000)
         {
-            Interlocked.Decrement(ref _queuedEvents); Interlocked.Increment(ref _lostEvents); return;
+            Interlocked.Decrement(ref _queuedEvents);
+            Interlocked.Increment(ref _lostEvents);
+            return;
         }
         _events.Enqueue(new { ordinal, nanoseconds = Nanoseconds(), kind, identity, value });
     }
@@ -116,7 +128,10 @@ internal sealed partial class RuntimeRenderTrace : IDisposable
         {
             _audio ??= new RuntimeAudioTrace();
             if (!_audio.HasInterval) return;
-            _error = null; _missing.Clear(); _sources.Clear(); _renderResources.Clear();
+            _error = null;
+            _missing.Clear();
+            _sources.Clear();
+            _renderResources.Clear();
             _captureDirectory = Path.Combine(_directory, $"trace-{_request:D10}");
             if (Directory.Exists(_captureDirectory)) throw new IOException("Trace capture already exists.");
             _activeCapture = new TemporaryCaptureDirectory(_captureDirectory);
@@ -142,7 +157,11 @@ internal sealed partial class RuntimeRenderTrace : IDisposable
             }
             var records = _records.Values.Select(row => RecordState(row.Record, row.Bytes)).ToArray();
             var events = new List<object>();
-            while (_events.TryDequeue(out var entry)) { events.Add(entry); Interlocked.Decrement(ref _queuedEvents); }
+            while (_events.TryDequeue(out var entry))
+            {
+                events.Add(entry);
+                Interlocked.Decrement(ref _queuedEvents);
+            }
             _before = new
             {
                 beginNanoseconds = begin,
@@ -172,7 +191,8 @@ internal sealed partial class RuntimeRenderTrace : IDisposable
         try
         {
             var audio = _audio?.Finish(_blobs, _missing);
-            _audio?.Dispose(); _audio = null;
+            _audio?.Dispose();
+            _audio = null;
             var imageSpaces = CaptureImageSpaceTraces();
             var pixels = _blobs.Put(image.GetData());
             var preview = Path.Combine(_captureDirectory, "frame.png");
@@ -218,20 +238,26 @@ internal sealed partial class RuntimeRenderTrace : IDisposable
             File.WriteAllText(_lastReport, JsonSerializer.Serialize(report, Json));
             File.WriteAllText(Path.Combine(_directory, "trace-latest.json"), JsonSerializer.Serialize(new { report = _lastReport, preview, missing, pixels }, Json));
             _activeCapture = null;
-            _request = 0; _before = null;
+            _request = 0;
+            _before = null;
         }
         catch (Exception exception) { Fail(exception); }
     }
 
     private void Fail(Exception exception)
     {
-        _audio?.Dispose(); _audio = null;
+        _audio?.Dispose();
+        _audio = null;
         if (_activeCapture is { } capture)
         {
-            capture.Dispose(); _captures.Remove(capture); _activeCapture = null;
+            capture.Dispose();
+            _captures.Remove(capture);
+            _activeCapture = null;
         }
         CancelImageSpaceTraces();
-        _error = exception.Message; _before = null; _request = 0;
+        _error = exception.Message;
+        _before = null;
+        _request = 0;
         // Failure remains diagnostic state; tracing must not advance, reset or
         // terminate the game when an observation owner fails.
         GD.PushError("OPENNV_RENDER_TRACE_FAILED " + exception);
@@ -497,7 +523,8 @@ internal sealed partial class RuntimeRenderTrace : IDisposable
     {
         using var stream = new FileStream(file, FileMode.Open, System.IO.FileAccess.Read, FileShare.Read);
         stream.Position = offset;
-        var bytes = new byte[length]; stream.ReadExactly(bytes);
+        var bytes = new byte[length];
+        stream.ReadExactly(bytes);
         return new { file, offset, length, bytes = _blobs!.Put(bytes), evidence = "disk-range-at-capture" };
     }
 
@@ -515,7 +542,10 @@ internal sealed partial class RuntimeRenderTrace : IDisposable
                 string? error = null;
                 try { source.ReadObject(block.Index); }
                 catch (Exception failure) when (failure is InvalidDataException or NotSupportedException or OverflowException)
-                { error = failure.Message; _missing.Add(identity + $":block-{block.Index}:decode:" + error); }
+                {
+                    error = failure.Message;
+                    _missing.Add(identity + $":block-{block.Index}:decode:" + error);
+                }
                 var consumed = reads.Sum(read => read.Length);
                 var skipped = reads.Where(read => read.Encoding == "skipped-uninterpreted").Sum(read => read.Length);
                 if (consumed != block.Size || skipped != 0)
@@ -539,7 +569,10 @@ internal sealed partial class RuntimeRenderTrace : IDisposable
             return new { envelope, blocks };
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException)
-        { _missing.Add(identity + ":block-map:" + error.Message); return null; }
+        {
+            _missing.Add(identity + ":block-map:" + error.Message);
+            return null;
+        }
     }
 
     private static string? SourceModel(Node node)

@@ -58,8 +58,15 @@ internal partial class RuntimeNativePlayer
             FalloutWeaponDamage? damage, FalloutWeaponDamage? explosionDamage, RuntimeNativeActorCombat? combat, FalloutFormKey attacker,
             int? attackerLevel, FalloutGlobalState? globals, PlayerProjectileTrace trace)
         {
-            Records = records; Shot = shot; Damage = damage; ExplosionDamage = explosionDamage; Combat = combat; Attacker = attacker;
-            AttackerLevel = attackerLevel; Globals = globals; Trace = trace;
+            Records = records;
+            Shot = shot;
+            Damage = damage;
+            ExplosionDamage = explosionDamage;
+            Combat = combat;
+            Attacker = attacker;
+            AttackerLevel = attackerLevel;
+            Globals = globals;
+            Trace = trace;
             RemainingSeconds = trace.DamageDelaySeconds;
         }
     }
@@ -215,7 +222,8 @@ internal partial class RuntimeNativePlayer
     {
         _damageError = null;
         if (shot.Projectile.ExplosionSource is not null) return;
-        var hitReference = HitReference(contact.Collider); Impact(shot, hitReference, contact.Point);
+        var hitReference = HitReference(contact.Collider);
+        Impact(shot, hitReference, contact.Point);
         var destructible = contact.Collider is { } objectCollider ? RuntimeNativeDestructible.Find(objectCollider) : null;
         FalloutActorHit? actorHit = null;
         if (contact.Collider is { } collider && RuntimeNativeActorCombat.Find(collider) is { } combat)
@@ -248,7 +256,11 @@ internal partial class RuntimeNativePlayer
         if (destructible is not null)
         {
             try { destructible.Hit(damage.Amount, _presentationRecords!.RuntimeFormKey(0x14)); }
-            catch (Exception error) { _damageError = error.Message; GD.PushError("OPENNV_OBJECT_DAMAGE_UNBOUND " + error.Message); }
+            catch (Exception error)
+            {
+                _damageError = error.Message;
+                GD.PushError("OPENNV_OBJECT_DAMAGE_UNBOUND " + error.Message);
+            }
         }
         if (actorHit is null && _damageError is null)
             if (!MarkWeaponHit(hitReference, _presentationRecords!.RuntimeFormKey(0x14), shot.Weapon, FalloutReferenceHitKind.Projectile) &&
@@ -313,7 +325,11 @@ internal partial class RuntimeNativePlayer
 
             var applied = CompleteProjectileImpact(trace, actorDamage ? combat : null,
                 actorDamage || objectDamage ? resolvedDamage : (FalloutWeaponDamage?)null, explosionDamage, impactSet, records, shot, attacker, level, globals);
-            if (applied is { } hit) { lastDamage = hit; actorHitCount++; }
+            if (applied is { } hit)
+            {
+                lastDamage = hit;
+                actorHitCount++;
+            }
         }
         return new(hitCount, actorHitCount, pendingActorHits, pendingEvents, impactRequests, lastDamage);
     }
@@ -322,10 +338,15 @@ internal partial class RuntimeNativePlayer
         FalloutWeaponDamage? damage, FalloutWeaponDamage? explosionDamage, FalloutFormKey? impactSet, FalloutPluginStack records, FalloutWeaponShot shot,
         FalloutFormKey attacker, int? level, FalloutGlobalState? globals)
     {
-        FalloutActorHit? actorHit = null; if (shot.Projectile.ExplosionSource is null) Impact(shot, trace.HitReference, trace.Point);
+        FalloutActorHit? actorHit = null;
+        if (shot.Projectile.ExplosionSource is null) Impact(shot, trace.HitReference, trace.Point);
         var destructible = trace.Collider is { } objectCollider ? RuntimeNativeDestructible.Find(objectCollider) : null;
         try { RuntimeNativeProjectileImpulse.Apply(records, shot.Projectile, trace.Collider, trace.Point, trace.Direction, UnitsToMeters); }
-        catch (Exception error) { _damageError = error.Message; GD.PushError("OPENNV_PROJECTILE_IMPULSE_UNBOUND " + error.Message); }
+        catch (Exception error)
+        {
+            _damageError = error.Message;
+            GD.PushError("OPENNV_PROJECTILE_IMPULSE_UNBOUND " + error.Message);
+        }
         if (trace.Collider is { } collider && combat is not null && damage is { } resolvedDamage)
         {
             try
@@ -361,8 +382,16 @@ internal partial class RuntimeNativePlayer
         }
         if (destructible is not null && damage is { } objectDamage)
         {
-            try { destructible.Hit(objectDamage.Amount, attacker); trace.ObjectDamageApplied = true; }
-            catch (Exception error) { _damageError = error.Message; GD.PushError("OPENNV_OBJECT_DAMAGE_UNBOUND " + error.Message); }
+            try
+            {
+                destructible.Hit(objectDamage.Amount, attacker);
+                trace.ObjectDamageApplied = true;
+            }
+            catch (Exception error)
+            {
+                _damageError = error.Message;
+                GD.PushError("OPENNV_OBJECT_DAMAGE_UNBOUND " + error.Message);
+            }
         }
         if (actorHit is null && _damageError is null)
         {

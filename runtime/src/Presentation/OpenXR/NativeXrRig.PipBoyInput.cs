@@ -33,7 +33,11 @@ internal sealed partial class NativeXrRig
             GD.PushError("OPENNV_XR_PIPBOY_INPUT_FAILED " + error);
             try { SetPipBoyHeld?.Invoke(false); }
             catch (Exception closeError) { GD.PushError("OPENNV_XR_PIPBOY_CLOSE_FAILED " + closeError); }
-            finally { PointAtPipBoy = null; _pipBoyRequestedFocus = false; }
+            finally
+            {
+                PointAtPipBoy = null;
+                _pipBoyRequestedFocus = false;
+            }
         }
     }
 }

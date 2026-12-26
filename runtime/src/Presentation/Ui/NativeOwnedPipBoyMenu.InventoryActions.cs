@@ -24,8 +24,12 @@ internal sealed partial class NativeOwnedPipBoyMenu
 
     private void BeginInventoryAction(string action, FalloutCampaignItem selected)
     {
-        _inventoryAction = action; _actionItem = selected.FormKey; _actionVariant = _selectedVariant;
-        _actionRevision = _inventory.Revision; _offset = 0; Refresh();
+        _inventoryAction = action;
+        _actionItem = selected.FormKey;
+        _actionVariant = _selectedVariant;
+        _actionRevision = _inventory.Revision;
+        _offset = 0;
+        Refresh();
     }
 
     private void InventoryActionButton(string name, string label, Action action, bool enabled = true, bool forceVisible = false)
@@ -129,13 +133,21 @@ internal sealed partial class NativeOwnedPipBoyMenu
         }
         AddText(NameOf(_actionItem) + "\n" + title, new(470, 440), new(400, 140));
         ListRows(Tile("IM_InventoryList"), "IM_InventoryListTemplate", rows);
-        InventoryActionButton("IM_CancelButton", "Cancel", () => { _inventoryAction = null; _offset = 0; Refresh(); }, forceVisible: true);
+        InventoryActionButton("IM_CancelButton", "Cancel", () =>
+        {
+            _inventoryAction = null;
+            _offset = 0;
+            Refresh();
+        }, forceVisible: true);
         if (rows.Count == 0) AddText("No eligible items", new(470, 590), new(400, 50));
         return true;
     }
 
     private void EndInventoryAction()
     {
-        _inventoryAction = null; _selectedVariant = 0; _offset = 0; Refresh();
+        _inventoryAction = null;
+        _selectedVariant = 0;
+        _offset = 0;
+        Refresh();
     }
 }

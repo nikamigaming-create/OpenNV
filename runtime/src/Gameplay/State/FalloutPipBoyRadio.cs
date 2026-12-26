@@ -41,7 +41,13 @@ internal sealed class FalloutPipBoyRadio(FalloutPluginStack records)
         ArgumentNullException.ThrowIfNull(prepare);
         if (_prepare is not null) throw new InvalidOperationException("Pip-Boy radio already has a playback owner.");
         _prepare = prepare;
-        return new Scope(() => { _resuming |= _playback is not null; _playback?.Dispose(); _playback = null; _prepare = null; });
+        return new Scope(() =>
+        {
+            _resuming |= _playback is not null;
+            _playback?.Dispose();
+            _playback = null;
+            _prepare = null;
+        });
     }
 
     internal void Select(FalloutRadioStation station)
@@ -53,8 +59,15 @@ internal sealed class FalloutPipBoyRadio(FalloutPluginStack records)
         var next = (_prepare ?? throw new NotSupportedException("Pip-Boy tuning requires its station broadcast scheduler."))(station) ??
             throw new InvalidDataException("Pip-Boy playback owner prepared no lease.");
         try { _playback?.Dispose(); }
-        catch { next.Dispose(); throw; }
-        _playback = next; LastStation = station.Reference; _resuming = false; ++Revision;
+        catch
+        {
+            next.Dispose();
+            throw;
+        }
+        _playback = next;
+        LastStation = station.Reference;
+        _resuming = false;
+        ++Revision;
     }
 
     /// <summary>Turns a radio that was playing when the game was saved back on, once its station can be heard.</summary>
@@ -67,8 +80,10 @@ internal sealed class FalloutPipBoyRadio(FalloutPluginStack records)
     internal void Off()
     {
         _playback?.Dispose();
-        _playback = null; _resuming = false;
-        ++OffRequests; ++Revision;
+        _playback = null;
+        _resuming = false;
+        ++OffRequests;
+        ++Revision;
     }
 
     private string SourceHash(FalloutFormKey reference)
@@ -77,7 +92,8 @@ internal sealed class FalloutPipBoyRadio(FalloutPluginStack records)
         var station = FalloutRadioStation.Read(records, record);
         if (!station.PipBoy) throw new InvalidDataException("Saved receiver station has no Pip-Boy source flag.");
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        hash.AppendData(record.ReadData()); hash.AppendData(records.GetEffective(station.Base).ReadData());
+        hash.AppendData(record.ReadData());
+        hash.AppendData(records.GetEffective(station.Base).ReadData());
         return Convert.ToHexString(hash.GetHashAndReset());
     }
 
@@ -94,12 +110,18 @@ internal sealed class FalloutPipBoyRadio(FalloutPluginStack records)
         snapshot.Validate();
         if (snapshot.LastStation is { } station && SourceHash(station) != snapshot.SourceSha256)
             throw new InvalidDataException("Saved receiver station differs from its source records.");
-        LastStation = snapshot.LastStation; _resuming = snapshot.Playing;
+        LastStation = snapshot.LastStation;
+        _resuming = snapshot.Playing;
     }
 
     private sealed class Scope(Action release) : IDisposable
     {
         private Action? _release = release;
-        public void Dispose() { var release = _release; _release = null; release?.Invoke(); }
+        public void Dispose()
+        {
+            var release = _release;
+            _release = null;
+            release?.Invoke();
+        }
     }
 }

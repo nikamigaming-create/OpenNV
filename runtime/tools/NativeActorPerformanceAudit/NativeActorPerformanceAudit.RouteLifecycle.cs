@@ -16,7 +16,11 @@ public partial class NativeActorPerformanceAudit
         internal int Advances, Disposals;
         public IReadOnlyList<Vector3>? Current => null;
         object? System.Collections.IEnumerator.Current => Current;
-        public bool MoveNext() { Advances++; return true; }
+        public bool MoveNext()
+        {
+            Advances++;
+            return true;
+        }
         public void Dispose() { Disposals++; }
         public void Reset() => throw new NotSupportedException();
     }
@@ -31,12 +35,16 @@ public partial class NativeActorPerformanceAudit
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var type = typeof(RuntimeNativeActorCombat);
         FieldInfo Field(string name) => type.GetField(name, flags) ?? throw new MissingFieldException(name);
-        var combat = actor.Combat!; var state = world.Get(actor.Appearance.Reference!.Value);
-        var config = RuntimeConfiguration.Load(); var units = config.World.GameUnitsToMeters;
+        var combat = actor.Combat!;
+        var state = world.Get(actor.Appearance.Reference!.Value);
+        var config = RuntimeConfiguration.Load();
+        var units = config.World.GameUnitsToMeters;
         var vitals = saved.Vitals ?? throw new InvalidDataException("Route checkpoint has no player vitals.");
         var player = new RuntimeNativePlayer();
         player.Configure(config, Transform3D.Identity);
-        fixture.AddChild(player); player.SetProcess(false); player.SetPhysicsProcess(false);
+        fixture.AddChild(player);
+        player.SetProcess(false);
+        player.SetPhysicsProcess(false);
         player.RestoreTransform(saved.PlayerPosition!, saved.PlayerRotation!, FalloutNativeCampaignSave.RestorePlayerViewPitch(saved));
         var ended = 0;
         Field("_context").SetValue(combat, new NativeActorCombatContext(() => player, () => vitals,
@@ -68,7 +76,8 @@ public partial class NativeActorPerformanceAudit
         fixture.AddChild(instance);
         var controllers = instance.FindChildren("*", "", true, false).OfType<RuntimeNifControllerPlayer>().ToArray();
         var doorState = world.Get(door.FormKey);
-        var motion = RuntimeNativeDoorMotion.Attach(instance, doorState, controllers, () => { }); motion.SetProcess(false);
+        var motion = RuntimeNativeDoorMotion.Attach(instance, doorState, controllers, () => { });
+        motion.SetProcess(false);
         foreach (var controller in controllers) controller.SetProcess(false);
         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
@@ -81,7 +90,10 @@ public partial class NativeActorPerformanceAudit
             var from = to + shape.GlobalBasis.Z.Normalized() * radius * 4;
             var candidate = NativeCapsuleNavigation.FirstCorridorContact(actor, from, [to]);
             if (candidate is not null && GodotObject.InstanceFromId(candidate.Collider) is Node collider && instance.IsAncestorOf(collider))
-            { contact = candidate with { Reference = door.FormKey }; break; }
+            {
+                contact = candidate with { Reference = door.FormKey };
+                break;
+            }
         }
         if (contact is null) throw new InvalidDataException("Owned door produced no complete-capsule source collision contact.");
         motion.SetOpen(!doorState.DoorOpen);
@@ -92,7 +104,8 @@ public partial class NativeActorPerformanceAudit
         procedureType.GetField("Requested", flags | BindingFlags.Public)!.SetValue(procedure, true);
         Field("_routeDoor").SetValue(combat, procedure);
         Field("_routeError").SetValue(combat, "retained-native-query-refusal");
-        Field("_routeFailures").SetValue(combat, 3); Field("_routeClock").SetValue(combat, 1.25d);
+        Field("_routeFailures").SetValue(combat, 3);
+        Field("_routeClock").SetValue(combat, 1.25d);
         string History() => JsonSerializer.Serialize(new { state.SelectionFailure, state.PackageBindingFailure, state.ProcedureCaptureBlocker });
         string DoorClock() => JsonSerializer.Serialize(new
         {
@@ -100,7 +113,8 @@ public partial class NativeActorPerformanceAudit
             doorState.DoorMotion,
             clocks = controllers.Select(controller => controller.CaptureScriptState()).ToArray()
         });
-        var history = History(); var doorClock = DoorClock();
+        var history = History();
+        var doorClock = DoorClock();
         void Retained()
         {
             if (History() != history || DoorClock() != doorClock || !ReferenceEquals(Field("_routeDoor").GetValue(combat), procedure) ||
@@ -113,18 +127,23 @@ public partial class NativeActorPerformanceAudit
         var clips = (Dictionary<string, NativeActorCombatAnimation>)Field("_combatClips").GetValue(combat)!;
         var selected = FalloutAttackAnimationSelection.Bind(state.Engagement!.Transition("attack"), paths, source => clips[source].Hash);
         var active = selected with { Seconds = clips[selected.Animation!].Duration / 2, StartPending = false };
-        state.AttackRandom.Restore(active.AttackRandomState!.Value); state.Engagement = active;
+        state.AttackRandom.Restore(active.AttackRandomState!.Value);
+        state.Engagement = active;
         var advance = type.GetMethod("AdvanceEngagement", flags)!;
-        var unused = new PendingPursuitLease(); Field("_routeSearch").SetValue(combat, unused);
-        advance.Invoke(combat, [player, 0d]); advance.Invoke(combat, [player, 0d]);
+        var unused = new PendingPursuitLease();
+        Field("_routeSearch").SetValue(combat, unused);
+        advance.Invoke(combat, [player, 0d]);
+        advance.Invoke(combat, [player, 0d]);
         if (unused.Disposals != 1 || unused.Advances != 0 || Field("_routeSearch").GetValue(combat) is not null ||
             state.Engagement!.Animation != active.Animation || state.Engagement.AnimationHash != active.AnimationHash ||
             state.Engagement.Seconds != active.Seconds || state.AttackRandom.State != active.AttackRandomState)
             throw new InvalidDataException("Normal attack failed exact-once unused-query retirement or changed its source clock/draw.");
         Retained();
         state.Engagement = active.Transition("pursue");
-        var required = new PendingPursuitLease(); Field("_routeSearch").SetValue(combat, required);
-        var horizontal = player.GlobalPosition - actor.GlobalPosition; horizontal.Y = 0;
+        var required = new PendingPursuitLease();
+        Field("_routeSearch").SetValue(combat, required);
+        var horizontal = player.GlobalPosition - actor.GlobalPosition;
+        horizontal.Y = 0;
         if (actor.IsOnFloor() || horizontal.Length() <= (float)Field("_attackRange").GetValue(combat)! + radius + player.CombatRadius)
             throw new InvalidDataException("Selected lifecycle checkpoint lacks the unsupported-start pursuit proof domain.");
         advance.Invoke(combat, [player, 0d]);

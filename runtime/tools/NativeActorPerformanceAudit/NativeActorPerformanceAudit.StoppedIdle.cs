@@ -17,7 +17,8 @@ public partial class NativeActorPerformanceAudit
         var original = File.ReadAllBytes(checkpoint);
         var manualFixtureDirectory = Path.Combine(Path.GetTempPath(), "opennv-native-manual-wait-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(manualFixtureDirectory);
-        var fixture = new Node3D(); AddChild(fixture);
+        var fixture = new Node3D();
+        AddChild(fixture);
         try
         {
             var setup = new FalloutModStackSelection([new(mod, root, dependencies)]).Resolve(game);
@@ -34,30 +35,38 @@ public partial class NativeActorPerformanceAudit
                 var parts = text.Split(':');
                 return parts.Length == 2 ? new(parts[0], Convert.ToUInt32(parts[1], 16)) : throw new ArgumentException("Expected plugin:hex-object-id.");
             }
-            var caller = Key(actorId); var expectedPackage = Key(packageId); var idle = Key(idleId);
+            var caller = Key(actorId);
+            var expectedPackage = Key(packageId);
+            var idle = Key(idleId);
             var expectedSounds = soundIds.Select(Key).ToArray();
             if (expectedSounds.Length == 0 || expectedSounds.Distinct().Count() != expectedSounds.Length ||
                 expectedSounds.Any(sound => records.GetEffective(sound).Signature != "SOUN"))
                 throw new InvalidDataException("Stopped idle sound expectations lack unique winning source identities.");
             var quest = FalloutDialogueTopic.Find(records, "QUST", questId).FormKey;
-            var quests = new FalloutQuestState(records); quests.Restore(saved.Quests!);
+            var quests = new FalloutQuestState(records);
+            quests.Restore(saved.Quests!);
             if (stage <= quests.Stage(quest)) throw new InvalidDataException("Disposable stage fixture must be later than its genuine checkpoint.");
             // Explicit diagnostic inputs. EnterStage executes no source results;
             // neither the prior campaign nor its completed speech is claimed.
             quests.EnterStage(quest, stage);
             var questReceipt = JsonSerializer.Serialize(quests.Capture());
-            var globals = FalloutGlobalState.Read(records); globals.Restore(saved.Globals!);
+            var globals = FalloutGlobalState.Read(records);
+            globals.Restore(saved.Globals!);
             var clock = new FalloutGameTime(globals, FalloutGameTimeBindings.Read(records), FalloutCalendar.Read(Path.Combine(game, "FalloutNV.exe")));
             clock.Restore(saved.GameTime!);
             using var world = new FalloutReferenceWorld(records);
-            world.RestoreEncounterZones(saved.EncounterZones); world.Restore(saved.References);
-            world.RestoreActorOverrides(saved.ActorOverrides); world.RestoreFactionRelations(saved.FactionRelations);
+            world.RestoreEncounterZones(saved.EncounterZones);
+            world.Restore(saved.References);
+            world.RestoreActorOverrides(saved.ActorOverrides);
+            world.RestoreFactionRelations(saved.FactionRelations);
             var state = world.Get(caller);
             if (state.Injury?.Dead == true || state.Engagement is not null || state.PackageBindingFailure is not null)
                 throw new InvalidDataException("Disposable fixture may not replace an existing physical or failed-package continuation.");
-            world.SetEnabled(caller, true); world.AdvanceEnableChanges(0, new(1, 1), _ => false);
+            world.SetEnabled(caller, true);
+            world.AdvanceEnableChanges(0, new(1, 1), _ => false);
             state.TalkedToPlayer = true;
-            var cell = FalloutCellSceneReader.Read(records, world.Placement(caller).Cell); world.LoadCell(cell);
+            var cell = FalloutCellSceneReader.Read(records, world.Placement(caller).Cell);
+            world.LoadCell(cell);
             var placed = cell.References.Single(value => value.FormKey == caller);
             if (!world.IsEnabled(caller) || records.GetEffective(placed.Base).Signature != "NPC_")
                 throw new InvalidDataException("Stopped idle fixture has no enabled original NPC.");
@@ -85,16 +94,31 @@ public partial class NativeActorPerformanceAudit
                 try
                 {
                     actor.Transform = Placement(owner, placed);
-                    actor.ExecutePackageEvent = (_, _) => { effects++; throw new InvalidDataException("Stopped fixture executed a package result."); };
-                    actor.BeginPackageDialogue = (_, _) => { effects++; throw new InvalidDataException("Stopped fixture began package speech."); };
+                    actor.ExecutePackageEvent = (_, _) =>
+                    {
+                        effects++;
+                        throw new InvalidDataException("Stopped fixture executed a package result.");
+                    };
+                    actor.BeginPackageDialogue = (_, _) =>
+                    {
+                        effects++;
+                        throw new InvalidDataException("Stopped fixture began package speech.");
+                    };
                     actor.Combat = RuntimeNativeActorCombat.Attach(actor, actor.Skeleton, actor.Appearance.SkeletonPath, owner, owner.Get(caller), records, content, 1, 1);
                     actor.ConfigureAi(records, quests, cell, reference => Placement(owner, reference), clock: clock, globals: globals, world: owner);
-                    fixture.AddChild(actor); actor.SetProcess(false); actor.SetPhysicsProcess(false); actor.Combat!.SetPhysicsProcess(false);
+                    fixture.AddChild(actor);
+                    actor.SetProcess(false);
+                    actor.SetPhysicsProcess(false);
+                    actor.Combat!.SetPhysicsProcess(false);
                     if (actor.CurrentPackage != expectedPackage || actor.AiError is null)
                         throw new InvalidDataException("Actual source conditions did not select the expected failed package.");
                     return actor;
                 }
-                catch { actor.Free(); throw; }
+                catch
+                {
+                    actor.Free();
+                    throw;
+                }
             }
             var finiteWaitProven = false;
             var manualFixtureWrites = 0;
@@ -146,7 +170,8 @@ public partial class NativeActorPerformanceAudit
             }
             var warm = Assemble(world);
             using var warmLifetime = new PackageFixtureLifetime(warm);
-            var camera = new Camera3D { Current = true, Position = warm.Position + Vector3.Up }; fixture.AddChild(camera);
+            var camera = new Camera3D { Current = true, Position = warm.Position + Vector3.Up };
+            fixture.AddChild(camera);
             warm.BeginResponseAnimation(records, idle);
             var activeRefused = false;
             try { state.Capture(); } catch (NotSupportedException) { activeRefused = true; }
@@ -155,7 +180,8 @@ public partial class NativeActorPerformanceAudit
             warm.EndResponseAnimation(); // Explicit ended-response marker; no voice/event is fabricated.
             for (var frame = 0; frame < 1600; frame++)
             {
-                warm._Process(.125); await SettleSounds(state);
+                warm._Process(.125);
+                await SettleSounds(state);
                 if (warm.AnimationError is not null) throw new InvalidDataException("Source idle publication failed: " + warm.AnimationError);
                 var phase = state.Capture().PackageBindingFailure?.IndependentIdle?.Animation.Clock;
                 if (phase?.CompletedRepeats >= 2 && expectedSounds.All(sound => state.AnimationSoundEvents.Events.Any(entry =>
@@ -163,7 +189,8 @@ public partial class NativeActorPerformanceAudit
             }
             if (!finiteWaitProven || manualFixtureWrites != 1)
                 throw new InvalidDataException("Actual source idle did not prove a live finite wait followed by one complete reference capture.");
-            var before = world.Capture(); var selected = before.Single(value => value.Reference == caller);
+            var before = world.Capture();
+            var selected = before.Single(value => value.Reference == caller);
             var failure = selected.PackageBindingFailure ?? throw new InvalidDataException("Stopped package has no native capture owner.");
             var overlay = failure.IndependentIdle ?? throw new InvalidDataException("Stopped source idle has no independent clock.");
             if (overlay.Owner != "dialogue-response" || overlay.Animation.Idle != idle || overlay.Animation.Clock.CompletedRepeats < 2 ||
@@ -173,8 +200,11 @@ public partial class NativeActorPerformanceAudit
                     entry.End == FalloutAnimationSoundEnd.NativeFinished && entry.PartialLanes.Count > 0)))
                 throw new InvalidDataException("Stopped idle fixture lost its real repeat or finished partial sound history.");
             using var cold = new FalloutReferenceWorld(records);
-            cold.RestoreEncounterZones(saved.EncounterZones); cold.Restore(Copy(before));
-            cold.RestoreActorOverrides(saved.ActorOverrides); cold.RestoreFactionRelations(saved.FactionRelations); cold.LoadCell(cell);
+            cold.RestoreEncounterZones(saved.EncounterZones);
+            cold.Restore(Copy(before));
+            cold.RestoreActorOverrides(saved.ActorOverrides);
+            cold.RestoreFactionRelations(saved.FactionRelations);
+            cold.LoadCell(cell);
             var resumed = Assemble(cold);
             using var resumedLifetime = new PackageFixtureLifetime(resumed);
             RequireSame(warm, resumed, world, cold, caller, "cold assembly");
@@ -182,8 +212,10 @@ public partial class NativeActorPerformanceAudit
             var suffixKeys = 0;
             for (var frame = 0; frame < 160; frame++)
             {
-                warm._Process(.125); resumed._Process(.125);
-                await SettleSounds(state); await SettleSounds(cold.Get(caller));
+                warm._Process(.125);
+                resumed._Process(.125);
+                await SettleSounds(state);
+                await SettleSounds(cold.Get(caller));
                 RequireSame(warm, resumed, world, cold, caller, "source suffix");
                 var keys = JsonSerializer.SerializeToElement(warm.AnimationState).GetProperty("textKeyCrossings").GetRawText();
                 if (keys != JsonSerializer.SerializeToElement(resumed.AnimationState).GetProperty("textKeyCrossings").GetRawText())
@@ -191,17 +223,22 @@ public partial class NativeActorPerformanceAudit
                 suffixKeys += JsonSerializer.SerializeToElement(warm.AnimationState).GetProperty("textKeyCrossings").GetArrayLength();
                 if (state.Capture().PackageBindingFailure!.IndependentIdle!.Animation.Clock.CompletedRepeats > repeats) break;
             }
-            var advanced = world.Capture(); var advancedActor = advanced.Single(value => value.Reference == caller);
+            var advanced = world.Capture();
+            var advancedActor = advanced.Single(value => value.Reference == caller);
             if (suffixKeys == 0 || advancedActor.PackageBindingFailure!.IndependentIdle!.Animation.Clock.CompletedRepeats <= repeats ||
                 ScriptReceipt(state) != scriptBefore || JsonSerializer.Serialize(quests.Capture()) != questReceipt || effects != 0)
                 throw new InvalidDataException("Cold suffix did not cross a source repeat or replayed source prefix effects.");
-            fixture.RemoveChild(warm); world.UnloadCell(cell.Cell.FormKey);
+            fixture.RemoveChild(warm);
+            world.UnloadCell(cell.Cell.FormKey);
             if (state.CanCapturePackageBindingFailure is not null || state.CapturePackageBindingFailure is not null || world.IsResident(caller) ||
                 JsonSerializer.Serialize(world.Capture()) != JsonSerializer.Serialize(advanced))
                 throw new InvalidDataException("Child-first retirement changed its exact idle, random, source fault or finished sounds.");
             using var retired = new FalloutReferenceWorld(records);
-            retired.RestoreEncounterZones(saved.EncounterZones); retired.Restore(Copy(advanced));
-            retired.RestoreActorOverrides(saved.ActorOverrides); retired.RestoreFactionRelations(saved.FactionRelations); retired.LoadCell(cell);
+            retired.RestoreEncounterZones(saved.EncounterZones);
+            retired.Restore(Copy(advanced));
+            retired.RestoreActorOverrides(saved.ActorOverrides);
+            retired.RestoreFactionRelations(saved.FactionRelations);
+            retired.LoadCell(cell);
             var rebound = Assemble(retired);
             using var reboundLifetime = new PackageFixtureLifetime(rebound);
             RequireSame(resumed, rebound, cold, retired, caller, "retired cold assembly");

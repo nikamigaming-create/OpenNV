@@ -74,8 +74,10 @@ internal static partial class FalloutExecutableStringTable
                 if (form == 0) throw new InvalidDataException("Owned menu-background declaration has an empty form.");
                 return form;
             }
-            var pause = ReadForm(declaration, 36); var pipBoy = ReadForm(declaration, 72);
-            var menu = ReadForm(declaration, 99); var popup = ReadForm(declaration, 145);
+            var pause = ReadForm(declaration, 36);
+            var pipBoy = ReadForm(declaration, 72);
+            var menu = ReadForm(declaration, 99);
+            var popup = ReadForm(declaration, 145);
             var interfaceMenu = U32(declaration, 93);
             var resolver = 36 + 10 + unchecked((int)U32(declaration, 42));
             foreach (var offset in new[] { 72, 99, 145 })
@@ -106,18 +108,21 @@ internal static partial class FalloutExecutableStringTable
         foreach (var (branch, target) in new[] { (15, 41), (24, 41), (54, 71), (77, 94), (118, 135) })
             if (branch + 2 + unchecked((sbyte)body[branch + 1]) != target)
                 throw new NotSupportedException("Owned menu-background predicate targets a foreign branch.");
-        var forms = new uint[4]; int? resolver = null;
+        var forms = new uint[4];
+        int? resolver = null;
         var offsets = new[] { 26, 56, 79, 120 };
         for (var index = 0; index < offsets.Length; index++)
         {
-            var offset = offsets[index]; var branch = body[offset..];
+            var offset = offsets[index];
+            var branch = body[offset..];
             if (branch[0] != 0x68 || branch[5] != 0xe8 ||
                 !branch.Slice(10, 5).SequenceEqual(new byte[] { 0x83, 0xc4, 4, 0x5e, 0xc3 }))
                 throw new NotSupportedException("Owned menu-background direct return is unbound.");
             var target = offset + 10 + unchecked((int)U32(branch, 6));
             if (resolver is not null && resolver != target)
                 throw new NotSupportedException("Owned menu-background branches do not share their form resolver.");
-            resolver = target; forms[index] = U32(branch, 1);
+            resolver = target;
+            forms[index] = U32(branch, 1);
             if (forms[index] == 0) throw new InvalidDataException("Owned menu-background declaration has an empty form.");
         }
         return MenuBackground(forms[3], forms[2], forms[0], forms[1], U32(body, 73), excluded);

@@ -104,8 +104,16 @@ internal partial class RuntimeNativeOpeningStageDriver
             if (_levelUpMenu is null) _advancement.ReopenMenu();
             return;
         }
-        if (!waits && _advancement.TryOpen(_scripts.Session.InCharGen)) { _levelUpWaited = 0; return; }
-        if (!_advancement.Waits) { _levelUpWaited = 0; return; }
+        if (!waits && _advancement.TryOpen(_scripts.Session.InCharGen))
+        {
+            _levelUpWaited = 0;
+            return;
+        }
+        if (!_advancement.Waits)
+        {
+            _levelUpWaited = 0;
+            return;
+        }
         // A level that is due and does not come is said once, with what is in its way.
         if (_levelUpWaited < 900 && ++_levelUpWaited == 900)
             GD.Print($"OPENNV_LEVEL_UP_WAITS level={_vitals.State.Level} experience={_vitals.State.ExperiencePoints} meter={waits} birth={_scripts.Session.InCharGen} paused={GetTree().Paused} " +
@@ -121,12 +129,17 @@ internal partial class RuntimeNativeOpeningStageDriver
         NativeOwnedLevelUpMenu? menu = null;
         try
         {
-            var player = _pluginStack.RuntimeFormKey(0x14); var world = _scripts.References!;
+            var player = _pluginStack.RuntimeFormKey(0x14);
+            var world = _scripts.References!;
             bool Ready(FalloutFormKey form)
             {
                 var perk = _levelUpPerks.First(perk => perk.Form == form);
                 try { return perk.Enabled(session.Level, world.AcquiredPerkRank(player, form), PlayerExperienceCondition); }
-                catch (NotSupportedException error) { GD.PushWarning($"OPENNV_PERK_CONDITION_UNBOUND perk={form} reason={error.Message}"); return false; }
+                catch (NotSupportedException error)
+                {
+                    GD.PushWarning($"OPENNV_PERK_CONDITION_UNBOUND perk={form} reason={error.Message}");
+                    return false;
+                }
             }
             menu = new NativeOwnedLevelUpMenu(_pluginStack, session, _levelUpSkills, FalloutPerkWords.Sort(_levelUpPerks, Ready),
                 () => _advancement!.FinishMenu(), FailLevelUpMenu);
@@ -170,6 +183,9 @@ internal partial class RuntimeNativeOpeningStageDriver
         var release = _releaseLevelUpInput;
         _releaseLevelUpInput = null;
         try { release?.Invoke(); }
-        finally { if (!layer.IsQueuedForDeletion()) layer.QueueFree(); }
+        finally
+        {
+            if (!layer.IsQueuedForDeletion()) layer.QueueFree();
+        }
     }
 }

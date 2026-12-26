@@ -26,7 +26,11 @@ internal partial class RuntimeNativePlayer
 
     internal FalloutIngestible? SelectWeaponTouchEffects(FalloutFormKey target, FalloutFormKey caster, FalloutFormKey weapon)
     {
-        if (_touchSourcesRead != _presentationRecords!.ChangeRevision) { _weaponTouchSources.Clear(); _touchSourcesRead = _presentationRecords.ChangeRevision; }
+        if (_touchSourcesRead != _presentationRecords!.ChangeRevision)
+        {
+            _weaponTouchSources.Clear();
+            _touchSourcesRead = _presentationRecords.ChangeRevision;
+        }
         if (!_weaponTouchSources.TryGetValue(weapon, out var source))
             _weaponTouchSources.Add(weapon, source = FalloutWeaponTouchEffects.Read(_presentationRecords!, weapon));
         return source is null ? null : SelectDeliveredTouchEffects(target, caster, source);
@@ -56,7 +60,10 @@ internal partial class RuntimeNativePlayer
             if (IsDefeated?.Invoke() == true) return;
             var target = _presentationRecords!.RuntimeFormKey(0x14);
             if (SelectWeaponTouchEffects(target, caster, weapon) is not { } selected || selected.Effects.Count == 0)
-            { _shotEffectErrors.Remove("received-weapon-touch"); return; }
+            {
+                _shotEffectErrors.Remove("received-weapon-touch");
+                return;
+            }
             var amount = FalloutWeaponTouchEffects.HealthDamage(selected);
             var health = PrepareTouchHealthDamage(amount);
             var values = FalloutWeaponTouchEffects.Rest(selected);

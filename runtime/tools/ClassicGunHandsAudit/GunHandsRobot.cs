@@ -41,19 +41,25 @@ public abstract partial class GunHandsRobot : Node
         foreach (var name in new[] { "head", "left_hand", "right_hand" })
         {
             XRPositionalTracker tracker = name == "head" ? new XRPositionalTracker() : new XRControllerTracker();
-            tracker.Name = name; tracker.Type = name == "head" ? XRServer.TrackerType.Camera : XRServer.TrackerType.Controller;
+            tracker.Name = name;
+            tracker.Type = name == "head" ? XRServer.TrackerType.Camera : XRServer.TrackerType.Controller;
             if (name != "head")
             {
                 foreach (var input in new[] { "grab", "reload", "menu", "jump", "sprint", "save" }) tracker.Call("set_input", input, false);
                 foreach (var input in new[] { "fire", "activate", "pipboy", "finger_trigger", "thumb_touch" }) tracker.Call("set_input", input, 0f);
-                tracker.Call("set_input", "move", Vector2.Zero); tracker.Call("set_input", "turn", Vector2.Zero);
+                tracker.Call("set_input", "move", Vector2.Zero);
+                tracker.Call("set_input", "turn", Vector2.Zero);
             }
-            XRServer.AddTracker(tracker); _trackers.Add(name, tracker);
+            XRServer.AddTracker(tracker);
+            _trackers.Add(name, tracker);
         }
         _trackers["head"].SetPose("default", _head, Vector3.Zero, Vector3.Zero, XRPose.TrackingConfidenceEnum.High);
     }
 
-    private protected static void Require(bool good, string why) { if (!good) throw new InvalidOperationException(why); }
+    private protected static void Require(bool good, string why)
+    {
+        if (!good) throw new InvalidOperationException(why);
+    }
     private protected void Input(string hand, string name, Variant value) => _trackers[hand].Call("set_input", name, value);
 
     private protected void Publish()
@@ -63,8 +69,12 @@ public abstract partial class GunHandsRobot : Node
         // The gun is held out to shoot and brought in and tipped over to be loaded. The eyes go where the work is.
         if (_stance is { } stance)
         {
-            var to = _loading ? stance.Load : stance.Aim; _right = _right.Lerp(to.Origin, .075f); _rightTurn = _rightTurn.Orthonormalized().Slerp(to.Basis.Orthonormalized(), .075f);
-            var eye = inside.AffineInverse() * _head; var watch = _watch?.Invoke() ?? stance.Far; var seen = eye.Basis.Orthonormalized().Slerp(Basis.LookingAt(watch - eye.Origin, Vector3.Up), .06f);
+            var to = _loading ? stance.Load : stance.Aim;
+            _right = _right.Lerp(to.Origin, .075f);
+            _rightTurn = _rightTurn.Orthonormalized().Slerp(to.Basis.Orthonormalized(), .075f);
+            var eye = inside.AffineInverse() * _head;
+            var watch = _watch?.Invoke() ?? stance.Far;
+            var seen = eye.Basis.Orthonormalized().Slerp(Basis.LookingAt(watch - eye.Origin, Vector3.Up), .06f);
             _head = new((inside.Basis * seen).Orthonormalized(), _head.Origin);
         }
         // For a close look the head itself goes there.
@@ -76,35 +86,57 @@ public abstract partial class GunHandsRobot : Node
         }
         Input("left_hand", "pipboy", _grip ? 1f : 0f);
         // Two controllers in two fists knock together at about this distance.
-        if (_stance is not null && _left.DistanceTo(_right) is var between && between < _nearest) { _nearest = between; _nearestAt = Held?.Gun.Step.ToString() ?? ""; }
+        if (_stance is not null && _left.DistanceTo(_right) is var between && between < _nearest)
+        {
+            _nearest = between;
+            _nearestAt = Held?.Gun.Step.ToString() ?? "";
+        }
         if (_stance is not null && _settled && Arms is { XrArmsReady: true } body)
             foreach (var arm in new[] { body.XrLeftArm, body.XrRightArm })
             {
                 var at = (arm.Left ? "left " : "right ") + Held?.Gun.Step;
                 if (arm.Joints.Refused > _strain.GetValueOrDefault(at).Refused) _strain[at] = arm.Joints;
             }
-        if (_eye is not null) { _eye.MakeCurrent(); _eye.GlobalTransform = _look ?? _rig.Camera.GlobalTransform; }
+        if (_eye is not null)
+        {
+            _eye.MakeCurrent();
+            _eye.GlobalTransform = _look ?? _rig.Camera.GlobalTransform;
+        }
     }
 
     private protected async Task Frames(int frames)
     {
-        for (var frame = 0; frame < frames; frame++) { Publish(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        for (var frame = 0; frame < frames; frame++)
+        {
+            Publish();
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
     }
 
     // A hand starts and stops gently and swings a little out on the way, and it gets where the thing is by then.
     private protected async Task Reach(Func<Transform3D> palm, float seconds, float swing = 0)
     {
-        var from = new Transform3D(_leftTurn, _left); var frames = Math.Max(2, (int)(seconds * 60)); var side = _rig.Camera.GlobalBasis.X * -.7f + Vector3.Down * .5f;
+        var from = new Transform3D(_leftTurn, _left);
+        var frames = Math.Max(2, (int)(seconds * 60));
+        var side = _rig.Camera.GlobalBasis.X * -.7f + Vector3.Down * .5f;
         for (var frame = 1; frame <= frames; frame++)
         {
-            var s = (float)frame / frames; s = s * s * s * (s * (s * 6 - 15) + 10); var to = palm();
-            _left = from.Origin.Lerp(to.Origin, s) + side * (swing * MathF.Sin(MathF.PI * s)); _leftTurn = from.Basis.Orthonormalized().Slerp(to.Basis.Orthonormalized(), s);
+            var s = (float)frame / frames;
+            s = s * s * s * (s * (s * 6 - 15) + 10);
+            var to = palm();
+            _left = from.Origin.Lerp(to.Origin, s) + side * (swing * MathF.Sin(MathF.PI * s));
+            _leftTurn = from.Basis.Orthonormalized().Slerp(to.Basis.Orthonormalized(), s);
             // On the way it goes round the other hand. Where it ends is for the gun to answer for.
-            var clear = Math.Min(.125f, Math.Min(from.Origin.DistanceTo(_right), to.Origin.DistanceTo(_right))); if (_left.DistanceTo(_right) < clear) _left = _right + (_left - _right).Normalized() * clear;
+            var clear = Math.Min(.125f, Math.Min(from.Origin.DistanceTo(_right), to.Origin.DistanceTo(_right)));
+            if (_left.DistanceTo(_right) < clear) _left = _right + (_left - _right).Normalized() * clear;
             await Frames(1);
         }
         _settled = true;
-        for (var frame = 0; frame < 3; frame++) { (_leftTurn, _left) = (palm().Basis.Orthonormalized(), palm().Origin); await Frames(1); }
+        for (var frame = 0; frame < 3; frame++)
+        {
+            (_leftTurn, _left) = (palm().Basis.Orthonormalized(), palm().Origin);
+            await Frames(1);
+        }
         _settled = false;
     }
     private protected Task Reach(Func<Vector3> where, float seconds = .35f) => Reach(() => new Transform3D(_leftTurn, where()), seconds);
@@ -112,47 +144,111 @@ public abstract partial class GunHandsRobot : Node
     // The free hand hangs ready by the ribs.
     private protected Transform3D Rest()
     {
-        var body = _stance!.Value.Aim.Basis; var fingers = (body * new Vector3(.15f, -.35f, -1)).Normalized(); var palm = (body * new Vector3(1, -.3f, 0)).Slide(fingers).Normalized();
+        var body = _stance!.Value.Aim.Basis;
+        var fingers = (body * new Vector3(.15f, -.35f, -1)).Normalized();
+        var palm = (body * new Vector3(1, -.3f, 0)).Slide(fingers).Normalized();
         return new(new Basis(palm, -fingers, palm.Cross(-fingers)), _rig.Camera.GlobalPosition + body * new Vector3(-.2f, -.45f, -.28f));
     }
 
     private protected async Task Press()
     {
-        Input("right_hand", "reload", true); await Frames(3); Input("right_hand", "reload", false); await Frames(3);
+        Input("right_hand", "reload", true);
+        await Frames(3);
+        Input("right_hand", "reload", false);
+        await Frames(3);
     }
 
     /// <summary>Does the one thing the guide asks for.</summary>
     private protected async Task Obey()
     {
-        var how = Gun.How; var feed = how.Feed; var work = how.Work; var step = Gun.Step;
+        var how = Gun.How;
+        var feed = how.Feed;
+        var work = how.Work;
+        var step = Gun.Step;
         // What it has just said about something else stands there for a moment.
         for (var frame = 0; frame < 120 && Hands.Words != GunInHands.Say(step, how); frame++) await Frames(1);
         Require(Hands.Words == GunInHands.Say(step, how) && Hands.Words.Length > 0, "The guide does not say what comes next.");
-        _loading = true; var hands = Hands; var part = (float open) => hands.RealWork(open);
+        _loading = true;
+        var hands = Hands;
+        var part = (float open) => hands.RealWork(open);
         _watch = step == GunStep.TakeSpare ? () => hands.BeltPlace : () => hands.Frame.Origin;
         switch (step)
         {
             case GunStep.Eject when feed.Pull:
-                await Reach(() => hands.PalmWithSpare(hands.RealSpare(0)), .4f, .04f); _grip = true; await Frames(3); await Reach(() => hands.PalmWithSpare(hands.RealSpare(1.5f)), .25f); _grip = false; await Frames(3); break;
+                await Reach(() => hands.PalmWithSpare(hands.RealSpare(0)), .4f, .04f);
+                _grip = true;
+                await Frames(3);
+                await Reach(() => hands.PalmWithSpare(hands.RealSpare(1.5f)), .25f);
+                _grip = false;
+                await Frames(3);
+                break;
             case GunStep.Open when work is { Chambers: true }:
-                _grip = false; await Frames(2); await Reach(() => part(Gun.Open), .42f, .05f); _grip = true; await Frames(5); await Reach(() => part(1.02f), .17f); _grip = false; await Frames(6); break;
-            case GunStep.Open: await Frames(6); await Press(); await Frames(18); break;
-            case GunStep.Eject: await Frames(14); await Press(); await Frames(6); break;
-            case GunStep.TakeSpare: await Reach(() => hands.PalmWithSpare(hands.BeltSpare), .5f, .05f); _grip = true; await Frames(8); break;
+                _grip = false;
+                await Frames(2);
+                await Reach(() => part(Gun.Open), .42f, .05f);
+                _grip = true;
+                await Frames(5);
+                await Reach(() => part(1.02f), .17f);
+                _grip = false;
+                await Frames(6);
+                break;
+            case GunStep.Open:
+                await Frames(6);
+                await Press();
+                await Frames(18);
+                break;
+            case GunStep.Eject:
+                await Frames(14);
+                await Press();
+                await Frames(6);
+                break;
+            case GunStep.TakeSpare:
+                await Reach(() => hands.PalmWithSpare(hands.BeltSpare), .5f, .05f);
+                _grip = true;
+                await Frames(8);
+                break;
             case GunStep.Insert:
                 // Up to the mouth, a moment to line it up, and in with one push. What takes rounds singly gets the next from the same hand.
-                await Reach(() => hands.PalmWithSpare(hands.RealSpare(1.15f)), .5f, .06f); await Frames(4); await Reach(() => hands.PalmWithSpare(hands.RealSpare(0)), .24f); await Frames(3);
-                if (Gun.Carrying) await Reach(() => hands.PalmWithSpare(hands.RealSpare(1.1f)), .2f); else { _grip = false; await Frames(4); }
+                await Reach(() => hands.PalmWithSpare(hands.RealSpare(1.15f)), .5f, .06f);
+                await Frames(4);
+                await Reach(() => hands.PalmWithSpare(hands.RealSpare(0)), .24f);
+                await Frames(3);
+                if (Gun.Carrying) await Reach(() => hands.PalmWithSpare(hands.RealSpare(1.1f)), .2f);
+                else
+                {
+                    _grip = false;
+                    await Frames(4);
+                }
                 break;
             case GunStep.Close:
-                if (work!.Springs) { await Frames(10); break; }
-                _grip = false; await Frames(2); await Reach(() => part(Gun.Open), .35f, .04f); _grip = true; await Frames(3);
-                await Reach(() => part(0), .22f); _grip = false; await Frames(12); break;
+                if (work!.Springs)
+                {
+                    await Frames(10);
+                    break;
+                }
+                _grip = false;
+                await Frames(2);
+                await Reach(() => part(Gun.Open), .35f, .04f);
+                _grip = true;
+                await Frames(3);
+                await Reach(() => part(0), .22f);
+                _grip = false;
+                await Frames(12);
+                break;
             case GunStep.Work:
-                _grip = false; await Frames(2); await Reach(() => part(Gun.Open), .42f, .05f); _grip = true; await Frames(5); await Seen("work");
-                await Reach(() => part(1.02f), .17f); break;
+                _grip = false;
+                await Frames(2);
+                await Reach(() => part(Gun.Open), .42f, .05f);
+                _grip = true;
+                await Frames(5);
+                await Seen("work");
+                await Reach(() => part(1.02f), .17f);
+                break;
             case GunStep.LetGo:
-                if (!work!.Springs) await Reach(() => part(0), .18f); else await Frames(3); _grip = false; await Frames(10); break;
+                if (!work!.Springs) await Reach(() => part(0), .18f); else await Frames(3);
+                _grip = false;
+                await Frames(10);
+                break;
             default: throw new InvalidOperationException("The guide ends at " + step + ".");
         }
     }
@@ -164,9 +260,17 @@ public abstract partial class GunHandsRobot : Node
         while (!Gun.Ready)
         {
             if (stop && Gun.Step is (GunStep.Eject or GunStep.TakeSpare or GunStep.Insert)) return;
-            steps.Add(Gun.Step); Require(steps.Count <= 40, when + ": never ready: " + string.Join(" ", steps.TakeLast(12))); await Obey();
+            steps.Add(Gun.Step);
+            Require(steps.Count <= 40, when + ": never ready: " + string.Join(" ", steps.TakeLast(12)));
+            await Obey();
         }
-        _grip = false; await Frames(3); _loading = false; _watch = null; await Reach(Rest, .45f); await Frames(12); Require(Gun.Ready && Hands.Words == "", when + ": still being told something");
+        _grip = false;
+        await Frames(3);
+        _loading = false;
+        _watch = null;
+        await Reach(Rest, .45f);
+        await Frames(12);
+        Require(Gun.Ready && Hands.Words == "", when + ": still being told something");
         GD.Print($"  {when}: {string.Join(" > ", steps)}  rounds={Gun.Rounds}");
     }
 }

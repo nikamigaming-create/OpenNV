@@ -18,7 +18,8 @@ internal static partial class RuntimeNativeNifMeshBuilder
             var transform = ConvertTransform(geometry.Transform);
             _ = ValidateExtraData(geometry.Block, geometry.ExtraData, collisionContract: false);
             var runtime = new RuntimeNifParticleSystem();
-            var nodeAdded = false; var particleAdded = false;
+            var nodeAdded = false;
+            var particleAdded = false;
             try
             {
                 runtime.Name = $"NifParticleSystem{source.Block.Index}";
@@ -27,8 +28,10 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 runtime.ProcessPriority = 1;
                 runtime.SetMeta("opennv_nif_block", source.Block.Index);
                 runtime.SetMeta("opennv_nif_source_name", geometry.Name);
-                _nodes.Add(source.Block.Index, runtime); nodeAdded = true;
-                _particles.Add(source.Block.Index, (source, runtime)); particleAdded = true;
+                _nodes.Add(source.Block.Index, runtime);
+                nodeAdded = true;
+                _particles.Add(source.Block.Index, (source, runtime));
+                particleAdded = true;
                 NodeCount++;
                 return runtime;
             }
@@ -54,7 +57,8 @@ internal static partial class RuntimeNativeNifMeshBuilder
                     visibility.Time.Target == source.Block.Index && visibility.Time.UnknownInteger == 0)
                 {
                     if ((visibility.Time.Flags & 0x20) == 0) BuildDirectVisibilityController(visibility, runtime);
-                    cursor = visibility.Time.NextController; continue;
+                    cursor = visibility.Time.NextController;
+                    continue;
                 }
                 if (_source.ReadObject(cursor) is not FalloutNifParticleController controller ||
                     controller.Time.Target != source.Block.Index || (controller.Time.Flags & 0x40) == 0)
@@ -104,9 +108,13 @@ internal static partial class RuntimeNativeNifMeshBuilder
             foreach (var block in refused)
             {
                 // Clips and other systems still find its place in the tree; it only lets nothing fly.
-                var gone = _particles[block].Runtime; var place = new Node3D { Name = gone.Name, Transform = gone.Transform, Visible = gone.Visible };
-                gone.GetParent()?.AddChild(place); gone.GetParent()?.RemoveChild(gone); gone.Free();
-                _particles.Remove(block); _nodes[block] = place;
+                var gone = _particles[block].Runtime;
+                var place = new Node3D { Name = gone.Name, Transform = gone.Transform, Visible = gone.Visible };
+                gone.GetParent()?.AddChild(place);
+                gone.GetParent()?.RemoveChild(gone);
+                gone.Free();
+                _particles.Remove(block);
+                _nodes[block] = place;
             }
         }
 

@@ -161,7 +161,11 @@ if (args is [var mode, var root, var cellHex, ..] && mode is "--inspect" or "--r
                 }
             }
         }
-        else { Dump(reference); keys.Enqueue(baseKey); }
+        else
+        {
+            Dump(reference);
+            keys.Enqueue(baseKey);
+        }
     }
     var seen = new HashSet<FalloutFormKey>();
     while (keys.TryDequeue(out var key))

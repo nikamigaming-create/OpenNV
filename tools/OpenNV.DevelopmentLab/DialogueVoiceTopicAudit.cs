@@ -25,7 +25,10 @@ internal static class DialogueVoiceTopicAudit
                 string? error = null;
                 try { binding = index.Resolve(speaker, info, i); }
                 catch (Exception failure) when (failure is InvalidDataException or NotSupportedException)
-                { error = failure.Message; failures++; }
+                {
+                    error = failure.Message;
+                    failures++;
+                }
                 rows.Add(new
                 {
                     info = info.Record.FormKey.ToString(), info.Record.Plugin.Name, info.Flags, info.Flags2,

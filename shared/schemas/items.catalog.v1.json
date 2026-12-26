@@ -1,0 +1,666 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/items.catalog/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/items.catalog/v1.0"
+  },
+  "Items": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Id": {
+      "type": "string"
+     },
+     "Pid": {
+      "type": "integer"
+     },
+     "Name": {
+      "type": "string"
+     },
+     "Description": {
+      "type": "string"
+     },
+     "Kind": {
+      "enum": [
+       "armour",
+       "container",
+       "drug",
+       "weapon",
+       "ammunition",
+       "misc",
+       "key"
+      ]
+     },
+     "Weight": {
+      "description": "Pounds.",
+      "type": "integer"
+     },
+     "Size": {
+      "description": "How much room it takes in a container.",
+      "type": "integer"
+     },
+     "Cost": {
+      "type": "integer"
+     },
+     "Icon": {
+      "description": "The original\u0027s picture of it in the bag.",
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "GroundArt": {
+      "description": "The original\u0027s picture of it on the ground.",
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Talk": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Weapon": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Hold": {
+        "description": "The original\u0027s number for the hold: 0 empty hand, 1 knife, 2 club, 3 hammer, 4 spear, 5 pistol, 6 submachine gun, 7 rifle, 8 big gun, 9 minigun, 10 launcher.",
+        "type": "integer"
+       },
+       "TwoHanded": {
+        "type": "boolean"
+       },
+       "MinimumDamage": {
+        "type": "integer"
+       },
+       "MaximumDamage": {
+        "type": "integer"
+       },
+       "DamageKind": {
+        "enum": [
+         "normal",
+         "laser",
+         "fire",
+         "plasma",
+         "electrical",
+         "emp",
+         "explosion"
+        ]
+       },
+       "MinimumStrength": {
+        "type": "integer"
+       },
+       "Attacks": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "Kind": {
+           "enum": [
+            "none",
+            "punch",
+            "kick",
+            "swing",
+            "thrust",
+            "throw",
+            "single",
+            "burst",
+            "flame"
+           ]
+          },
+          "Skill": {
+           "enum": [
+            "smallGuns",
+            "bigGuns",
+            "energyWeapons",
+            "unarmed",
+            "meleeWeapons",
+            "throwing"
+           ]
+          },
+          "Range": {
+           "type": "integer"
+          },
+          "ActionPoints": {
+           "type": "integer"
+          },
+          "Rounds": {
+           "description": "Rounds of one burst.",
+           "type": [
+            "integer",
+            "null"
+           ],
+           "default": null
+          }
+         },
+         "required": [
+          "Kind",
+          "Skill",
+          "Range",
+          "ActionPoints"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "Capacity": {
+        "type": "integer"
+       },
+       "Calibre": {
+        "description": "Ammunition of the same calibre fits.",
+        "type": "integer"
+       },
+       "CriticalFailure": {
+        "type": "integer"
+       },
+       "Ammunition": {
+        "description": "The item it is loaded with when new.",
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       },
+       "Perk": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       },
+       "Projectile": {
+        "description": "What flies, by the original\u0027s number.",
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       },
+       "Sounds": {
+        "description": "Names of sounds in items/sounds.json.",
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "string"
+        },
+        "default": null
+       }
+      },
+      "required": [
+       "Hold",
+       "TwoHanded",
+       "MinimumDamage",
+       "MaximumDamage",
+       "DamageKind",
+       "MinimumStrength",
+       "Attacks",
+       "Capacity",
+       "Calibre",
+       "CriticalFailure"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Ammunition": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Calibre": {
+        "type": "integer"
+       },
+       "PackSize": {
+        "type": "integer"
+       },
+       "ArmourClass": {
+        "type": "integer"
+       },
+       "Resistance": {
+        "type": "integer"
+       },
+       "Multiplier": {
+        "type": "integer"
+       },
+       "Divisor": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "Calibre",
+       "PackSize",
+       "ArmourClass",
+       "Resistance",
+       "Multiplier",
+       "Divisor"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Armour": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "ArmourClass": {
+        "type": "integer"
+       },
+       "Resistance": {
+        "type": "array",
+        "items": {
+         "type": "integer"
+        }
+       },
+       "Threshold": {
+        "type": "array",
+        "items": {
+         "type": "integer"
+        }
+       },
+       "Perk": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       }
+      },
+      "required": [
+       "ArmourClass",
+       "Resistance",
+       "Threshold"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Drug": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Stats": {
+        "type": "array",
+        "items": {
+         "type": "integer"
+        }
+       },
+       "AtOnce": {
+        "type": "array",
+        "items": {
+         "type": "integer"
+        }
+       },
+       "FirstDelay": {
+        "type": "integer"
+       },
+       "First": {
+        "type": "array",
+        "items": {
+         "type": "integer"
+        }
+       },
+       "SecondDelay": {
+        "type": "integer"
+       },
+       "Second": {
+        "type": "array",
+        "items": {
+         "type": "integer"
+        }
+       },
+       "AddictionChance": {
+        "type": "integer"
+       },
+       "AddictionPerk": {
+        "type": "integer"
+       },
+       "AddictionDelay": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "Stats",
+       "AtOnce",
+       "FirstDelay",
+       "First",
+       "SecondDelay",
+       "Second",
+       "AddictionChance",
+       "AddictionPerk",
+       "AddictionDelay"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Charge": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Charges": {
+        "type": "integer"
+       },
+       "PowerKind": {
+        "type": "integer"
+       },
+       "PoweredBy": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       }
+      },
+      "required": [
+       "Charges",
+       "PowerKind"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Holds": {
+      "description": "How much a container holds. Its shape stands in the module world.",
+      "type": [
+       "integer",
+       "null"
+      ],
+      "default": null
+     },
+     "KeyCode": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "default": null
+     },
+     "Held": {
+      "description": "How it lies in the hand. The first is the one for its own hold.",
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "object",
+       "properties": {
+        "Hold": {
+         "type": "integer"
+        },
+        "Socket": {
+         "type": "string"
+        },
+        "Main": {
+         "type": "object",
+         "properties": {
+          "Model": {
+           "type": "string"
+          },
+          "Position": {
+           "description": "Without a place it is a model of the owned game, whose own nodes say where it goes.",
+           "type": [
+            "array",
+            "null"
+           ],
+           "items": {
+            "type": "number"
+           },
+           "default": null
+          },
+          "Turn": {
+           "type": [
+            "array",
+            "null"
+           ],
+           "items": {
+            "type": "number"
+           },
+           "default": null
+          },
+          "Scale": {
+           "type": [
+            "number",
+            "null"
+           ],
+           "default": null
+          }
+         },
+         "required": [
+          "Model"
+         ],
+         "additionalProperties": false
+        },
+        "Pose": {
+         "description": "The owned clip whose pose the body takes. Without it the body stands as the empty-handed do.",
+         "type": [
+          "string",
+          "null"
+         ],
+         "default": null
+        },
+        "Grip": {
+         "description": "The owned clip that closes the hand.",
+         "type": [
+          "string",
+          "null"
+         ],
+         "default": null
+        },
+        "Curl": {
+         "description": "How far the fingers are closed, 1 being a fist. Set where there is no clip for it.",
+         "type": [
+          "number",
+          "null"
+         ],
+         "default": null
+        },
+        "Other": {
+         "description": "What the left hand has.",
+         "type": [
+          "object",
+          "null"
+         ],
+         "properties": {
+          "Model": {
+           "type": "string"
+          },
+          "Position": {
+           "description": "Without a place it is a model of the owned game, whose own nodes say where it goes.",
+           "$ref": "#/properties/Items/items/properties/Held/items/properties/Main/properties/Position",
+           "default": null
+          },
+          "Turn": {
+           "$ref": "#/properties/Items/items/properties/Held/items/properties/Main/properties/Turn",
+           "default": null
+          },
+          "Scale": {
+           "type": [
+            "number",
+            "null"
+           ],
+           "default": null
+          }
+         },
+         "required": [
+          "Model"
+         ],
+         "additionalProperties": false,
+         "default": null
+        },
+        "Covers": {
+         "description": "Worn over the hand, which is not shown.",
+         "type": "boolean",
+         "default": false
+        }
+       },
+       "required": [
+        "Hold",
+        "Socket",
+        "Main"
+       ],
+       "additionalProperties": false
+      },
+      "default": null
+     },
+     "Lying": {
+      "description": "How it lies on the ground.",
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Pieces": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "Position": {
+           "type": "array",
+           "items": {
+            "type": "number"
+           }
+          },
+          "Turn": {
+           "type": "array",
+           "items": {
+            "type": "number"
+           }
+          },
+          "Scale": {
+           "type": "number"
+          },
+          "Model": {
+           "description": "A model of ours, or one of the later game by its path.",
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          },
+          "Body": {
+           "type": [
+            "object",
+            "null"
+           ],
+           "properties": {
+            "Wears": {
+             "type": "string"
+            },
+            "Face": {
+             "type": "string"
+            },
+            "Pose": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "Wears",
+            "Face",
+            "Pose"
+           ],
+           "additionalProperties": false,
+           "default": null
+          }
+         },
+         "required": [
+          "Position",
+          "Turn",
+          "Scale"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "LaidOut": {
+        "description": "The pieces are laid out about the spot itself. Without this the whole stands on the ground around its own middle.",
+        "type": "boolean"
+       },
+       "Turn": {
+        "description": "The whole is turned by this first.",
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "number"
+        },
+        "default": null
+       },
+       "Scale": {
+        "description": "Stretched along its own axes.",
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "number"
+        },
+        "default": null
+       },
+       "Position": {
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "number"
+        },
+        "default": null
+       },
+       "FitsPicture": {
+        "description": "Scaled until its outline is as large as that of the picture.",
+        "type": "boolean",
+        "default": false
+       },
+       "Dye": {
+        "description": "A tone for its surfaces: shares of red, green and blue.",
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "number"
+        },
+        "default": null
+       }
+      },
+      "required": [
+       "Pieces",
+       "LaidOut"
+      ],
+      "additionalProperties": false,
+      "default": null
+     }
+    },
+    "required": [
+     "Id",
+     "Pid",
+     "Name",
+     "Description",
+     "Kind",
+     "Weight",
+     "Size",
+     "Cost"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "Items"
+ ],
+ "additionalProperties": false
+}

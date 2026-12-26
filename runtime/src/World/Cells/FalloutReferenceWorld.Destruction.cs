@@ -8,9 +8,12 @@ internal sealed partial class FalloutReferenceWorld
     /// <summary>Hurts something that can be broken while nobody is there to see it break.</summary>
     internal void DamageObject(FalloutFormKey reference, float amount)
     {
-        var instance = Get(reference); if (FalloutDestructible.Read(records, instance.Base) is not { } source) return;
+        var instance = Get(reference);
+        if (FalloutDestructible.Read(records, instance.Base) is not { } source) return;
         var (next, entered) = (instance.Destruction ?? FalloutDestructionState.Initial(source)).Damage(source, amount, null, false);
-        instance.Destruction = next; instance.ObjectHealthPresent = true; instance.Destroyed |= next.Destroyed;
+        instance.Destruction = next;
+        instance.ObjectHealthPresent = true;
+        instance.Destroyed |= next.Destroyed;
         if (next.Disabled) instance.Enabled = false;
         foreach (var stage in entered) instance.Happen("OnDestructionStageChange", stage: stage.Index + 1);
     }
@@ -18,8 +21,10 @@ internal sealed partial class FalloutReferenceWorld
     /// <summary>Makes something whole again.</summary>
     internal void ClearDestruction(FalloutFormKey reference)
     {
-        var instance = Get(reference); if (FalloutDestructible.Read(records, instance.Base) is not { } source) return;
-        instance.Destruction = FalloutDestructionState.Initial(source); instance.Destroyed = false;
+        var instance = Get(reference);
+        if (FalloutDestructible.Read(records, instance.Base) is not { } source) return;
+        instance.Destruction = FalloutDestructionState.Initial(source);
+        instance.Destroyed = false;
     }
 
     internal int DestructionStage(FalloutFormKey? reference)

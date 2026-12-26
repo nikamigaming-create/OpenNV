@@ -72,7 +72,7 @@ internal sealed partial class ClassicMapCatalog
         _ => throw new InvalidDataException($"Unrecognized world state '{text}'.")
     };
 
-    private static SortedDictionary<int, Dictionary<string, string>> Sections(byte[] bytes, string group)
+    private static SortedDictionary<int, Dictionary<string, string>> Sections(byte[] bytes, string group, bool passOverMistakes = false)
     {
         var rows = new SortedDictionary<int, Dictionary<string, string>>();
         Dictionary<string, string>? active = null;
@@ -96,7 +96,10 @@ internal sealed partial class ClassicMapCatalog
             if (active is null) continue;
             var field = line.Split('=', 2, StringSplitOptions.TrimEntries);
             if (field.Length != 2 || !active.TryAdd(field[0], field[1]))
+            {
+                if (passOverMistakes) continue;
                 throw new InvalidDataException($"Invalid or duplicate {group} field '{line}'.");
+            }
         }
         return rows;
     }
@@ -129,7 +132,9 @@ internal sealed partial class ClassicMapCatalog
                 }
                 var open = Enabled(parts[0]);
                 if (!open && !hidden) continue;
-                var elevation = Number(parts[4]); var tile = Number(parts[5]); var direction = Number(parts[6]);
+                var elevation = Number(parts[4]);
+                var tile = Number(parts[5]);
+                var direction = Number(parts[6]);
                 if (parts[3].Length == 0 || elevation is < -1 or > 2 || tile is < -1 or >= ClassicHexGrid.Count ||
                     direction is < -1 or >= 6)
                     throw new InvalidDataException($"Invalid entrance in area {id}.");
@@ -145,13 +150,15 @@ internal sealed partial class ClassicMapCatalog
 
     internal const int Cathedral = 11, Base = 8, CathedralCrater = 12, BaseCrater = 13;
     private ClassicOverland? _overland;
-    internal ClassicOverland Overland => _overland ??= Campaign == "fallout-1" ? ClassicOverland.First(Program())
+    internal ClassicOverland Overland => _overland ??= Campaign == "fallout-1" ? ClassicOverland.First(Program(), MapCalled)
         : ClassicOverland.Second(Read("data/worldmap.txt", out _), name =>
         {
             // The table still lists a few places that were never made.
             try { return ResolveLookup(name); }
             catch (Exception error) when (error is InvalidDataException or FileNotFoundException) { return null; }
         });
+
+    internal string? MapCalled(string name) => Maps.FirstOrDefault(path => Path.GetFileNameWithoutExtension(path).Equals(name, StringComparison.OrdinalIgnoreCase));
 
     private readonly Dictionary<string, Dictionary<int, string>> _said = new(StringComparer.Ordinal);
     /// <summary>A line of one of the game's own message files.</summary>

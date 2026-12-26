@@ -13,7 +13,8 @@ public partial class NativeActorPerformanceAudit
     private async Task CreatureTravel(string game, string mod, string root, string actorIdentity, string questId,
         short stage, short expected, string[] dependencies, bool arrivalOnly = false, bool guardApproach = false)
     {
-        var fixture = new Node3D(); AddChild(fixture);
+        var fixture = new Node3D();
+        AddChild(fixture);
         FalloutReferenceWorld? world = null;
         try
         {
@@ -25,21 +26,26 @@ public partial class NativeActorPerformanceAudit
             var parts = actorIdentity.Split(':');
             var caller = new FalloutFormKey(parts[0], Convert.ToUInt32(parts[1], 16));
             var quest = FalloutDialogueTopic.Find(records, "QUST", questId).FormKey;
-            var quests = new FalloutQuestState(records); quests.EnterStage(quest, stage);
+            var quests = new FalloutQuestState(records);
+            quests.EnterStage(quest, stage);
             var globals = FalloutGlobalState.Read(records);
             var clock = new FalloutGameTime(globals, FalloutGameTimeBindings.Read(records), FalloutCalendar.Read(Path.Combine(game, "FalloutNV.exe")));
             world = new(records);
-            var cell = FalloutCellSceneReader.Read(records, world.Get(caller).Cell); world.LoadCell(cell);
-            var enableOwner = world.Get(caller); var desiredEnable = true;
+            var cell = FalloutCellSceneReader.Read(records, world.Get(caller).Cell);
+            world.LoadCell(cell);
+            var enableOwner = world.Get(caller);
+            var desiredEnable = true;
             var parents = new HashSet<FalloutFormKey>();
             while (enableOwner.EnableParent is { } parent)
             {
                 if (!parents.Add(enableOwner.Reference)) throw new InvalidDataException("Fixture enable-parent cycle.");
-                desiredEnable ^= parent.Opposite; enableOwner = world.Get(parent.Reference);
+                desiredEnable ^= parent.Opposite;
+                enableOwner = world.Get(parent.Reference);
             }
             // This explicit stage fixture activates the source parent chain;
             // ordinary campaign enabling is exercised through quest results.
-            enableOwner.Enabled = desiredEnable; world.InitializeActorTemplates(caller, 1, globals);
+            enableOwner.Enabled = desiredEnable;
+            world.InitializeActorTemplates(caller, 1, globals);
             var placed = cell.References.Single(value => value.FormKey == caller);
             var units = RuntimeConfiguration.Load().World.GameUnitsToMeters;
             var navigation = CellNavigationGraph.LoadOwned(records, cell.Cell.FormKey);
@@ -52,7 +58,8 @@ public partial class NativeActorPerformanceAudit
             // An isolated native floor tests the real source procedure, model,
             // NAVM and KF. It does not replace the ordinary cell's collision.
             var floor = new StaticBody3D { Position = origin - Vector3.Up * .05f };
-            floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(100, .1f, 100) } }); fixture.AddChild(floor);
+            floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(100, .1f, 100) } });
+            fixture.AddChild(floor);
             var context = new NativeActorCombatContext(() => null, () => throw new InvalidOperationException("Fixture queried player vitals."),
                 (_, _) => throw new InvalidOperationException("Fixture attacked the player."),
                 (from, to) => navigation.FindPath(Source(from), Source(to)).Select(Native).ToArray(),
@@ -65,7 +72,8 @@ public partial class NativeActorPerformanceAudit
                 if (baseObject.ModelPath is not { } path || !content.TryRead(path, null, out var bytes, out _))
                     throw new FileNotFoundException("Source animation target model is absent.");
                 var scene = RuntimeNativeNifMeshBuilder.Build(FalloutNifFile.Read(bytes), units, contentSource: content);
-                scene.Root.Transform = Placement(reference); fixture.AddChild(scene.Root);
+                scene.Root.Transform = Placement(reference);
+                fixture.AddChild(scene.Root);
                 foreach (var controller in scene.Root.FindChildren("*", "", true, false).OfType<RuntimeNifControllerPlayer>()) controller.SetProcess(false);
                 return scene.Root;
             });
@@ -74,17 +82,21 @@ public partial class NativeActorPerformanceAudit
             {
                 if (effect.Kind != FalloutReferenceEffectKind.SetStage || effect.Source != caller || effect.Target != quest)
                     throw new NotSupportedException("The isolated creature fixture reached another result owner.");
-                effects.Add(effect); quests.EnterStage(quest, effect.Stage);
+                effects.Add(effect);
+                quests.EnterStage(quest, effect.Stage);
             }, Globals: globals, PlayGroup: (target, group, initialization) =>
             {
-                presentation.PlayGroup(target, group, initialization); groups.Add((target, group));
+                presentation.PlayGroup(target, group, initialization);
+                groups.Add((target, group));
             }));
             RuntimeNativeCreature CreateActor()
             {
                 var state = world.Get(caller);
                 var actor = RuntimeNativeCreature.Create(records, content, placed, state, units);
                 actor.Transform = new(Placement(placed).Basis, origin + Vector3.Up * .05f);
-                fixture.AddChild(actor); actor.SetProcess(false); actor.SetPhysicsProcess(false);
+                fixture.AddChild(actor);
+                actor.SetProcess(false);
+                actor.SetPhysicsProcess(false);
                 actor.Combat = RuntimeNativeActorCombat.Attach(actor, actor.Skeleton, actor.Appearance.SkeletonPath,
                     world, state, records, content, 2, 3, context);
                 actor.Combat.SetPhysicsProcess(false);
@@ -96,7 +108,8 @@ public partial class NativeActorPerformanceAudit
             async Task Frame()
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-                actor._PhysicsProcess(1d / 60); actor._Process(1d / 60);
+                actor._PhysicsProcess(1d / 60);
+                actor._Process(1d / 60);
                 if (world.PackageEvents.HasPending(caller))
                 {
                     var batch = world.PackageEvents.SnapshotPending(caller);
@@ -122,8 +135,11 @@ public partial class NativeActorPerformanceAudit
                 var guardHash = SHA256.HashData(guardRecord.ReadData());
                 var pose = actor.GlobalTransform;
                 var snapshots = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
-                actor.Free(); world.Dispose();
-                world = new(records); world.Restore(snapshots); world.LoadCell(cell);
+                actor.Free();
+                world.Dispose();
+                world = new(records);
+                world.Restore(snapshots);
+                world.LoadCell(cell);
                 scripts = new(records, world, quests, new((_, _) => false,
                     _ => throw new InvalidDataException("Guard approach dispatched an unexpected source result."), Globals: globals));
                 actor = CreateActor();
@@ -167,7 +183,8 @@ public partial class NativeActorPerformanceAudit
                 world.Get(caller).ScriptError is not null)
             { retainedFailure = world.Get(caller).ScriptError; }
             var arrived = world.Get(caller).PackageMotion ?? throw new InvalidDataException("Creature produced no package motion.");
-            var package = records.GetEffective(arrived.Package); var sourceHash = SHA256.HashData(package.ReadData());
+            var package = records.GetEffective(arrived.Package);
+            var sourceHash = SHA256.HashData(package.ReadData());
             if (arrivalOnly)
             {
                 var ai = JsonSerializer.SerializeToElement(actor.AiState);
@@ -176,12 +193,17 @@ public partial class NativeActorPerformanceAudit
                 if (arrived.Travel?.Complete != true || !actor.IsOnFloor() || actor.GlobalPosition.DistanceTo(new(endpoint[0], endpoint[1], endpoint[2])) > radius)
                     throw new InvalidDataException("Owned creature did not reach its bounded native Travel endpoint.");
                 var revision = ai.GetProperty("packageEvents").GetProperty("Revision").GetInt64();
-                for (var frame = 0; frame < 12; frame++) { actor._PhysicsProcess(1d / 60); actor._Process(1d / 60); }
+                for (var frame = 0; frame < 12; frame++)
+                {
+                    actor._PhysicsProcess(1d / 60);
+                    actor._Process(1d / 60);
+                }
                 if (JsonSerializer.SerializeToElement(actor.AiState).GetProperty("packageEvents").GetProperty("Revision").GetInt64() != revision ||
                     world.Get(caller).ScriptError != retainedFailure)
                     throw new InvalidDataException("Failed source end result replayed its consumed prefix.");
                 var snapshots = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
-                using var cold = new FalloutReferenceWorld(records); cold.Restore(snapshots);
+                using var cold = new FalloutReferenceWorld(records);
+                cold.Restore(snapshots);
                 if (cold.Get(caller).PackageMotion?.Travel?.Complete != true || cold.Get(caller).ScriptError != retainedFailure ||
                     !sourceHash.SequenceEqual(SHA256.HashData(package.ReadData())))
                     throw new InvalidDataException("Cold Travel lost arrival or cleared its reached source failure.");
@@ -198,7 +220,8 @@ public partial class NativeActorPerformanceAudit
             var savedMotion = JsonSerializer.Deserialize<FalloutActorPackageMotion>(JsonSerializer.Serialize(world.Get(caller).PackageMotion))!;
             var savedIdle = JsonSerializer.Deserialize<FalloutPackageEventIdle>(JsonSerializer.Serialize(idlePhase))!;
             actor.Free();
-            world.Get(caller).PackageMotion = savedMotion; world.Get(caller).PackageIdle = savedIdle;
+            world.Get(caller).PackageMotion = savedMotion;
+            world.Get(caller).PackageIdle = savedIdle;
             actor = CreateActor();
             if (world.Get(caller).PackageIdle!.Clock.SourceSeconds != idlePhase.Clock.SourceSeconds)
                 throw new InvalidDataException("Creature reassembly reset its retained event idle.");
@@ -211,6 +234,11 @@ public partial class NativeActorPerformanceAudit
                 "retainedIdleReassembly=true endEventOnce=true changeResult=true sourceReadonly=true " +
                 "fixture=isolated-floor-and-stage stageProgramAndCampaignCold=unverified parity=unverified recording=false");
         }
-        finally { fixture.Free(); world?.Dispose(); RuntimeLiveContentSource.Clear(); }
+        finally
+        {
+            fixture.Free();
+            world?.Dispose();
+            RuntimeLiveContentSource.Clear();
+        }
     }
 }

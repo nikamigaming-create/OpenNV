@@ -42,8 +42,10 @@ internal sealed class ClassicCountryModel
     // The shorter lists of triangles a surface already has.
     private static Godot.Collections.Dictionary? Known(Mesh mesh, int surface)
     {
-        using var data = RenderingServer.MeshGetSurface(mesh.GetRid(), surface); if (!data.TryGetValue("lods", out var lods)) return null;
-        var lists = new Godot.Collections.Dictionary(); var wide = data["vertex_count"].AsInt32() >= 65536;
+        using var data = RenderingServer.MeshGetSurface(mesh.GetRid(), surface);
+        if (!data.TryGetValue("lods", out var lods)) return null;
+        var lists = new Godot.Collections.Dictionary();
+        var wide = data["vertex_count"].AsInt32() >= 65536;
         foreach (var list in lods.AsGodotArray().Select(list => list.AsGodotDictionary()))
         {
             var bytes = list["index_data"].AsByteArray();

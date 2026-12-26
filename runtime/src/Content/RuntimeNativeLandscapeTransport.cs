@@ -68,9 +68,16 @@ internal static class RuntimeNativeLandscapeTransportBuilder
         internal RuntimeNativeLandscapeTransport Take()
         {
             if (!_done || _result is null) throw new InvalidOperationException("LAND publication is incomplete.");
-            var result = _result; _result = null; return result;
+            var result = _result;
+            _result = null;
+            return result;
         }
-        public void Dispose() { _steps.Dispose(); _result?.Free(); _result = null; }
+        public void Dispose()
+        {
+            _steps.Dispose();
+            _result?.Free();
+            _result = null;
+        }
     }
 
     internal static RuntimeNativeLandscapeTransport Build(FalloutLandscapeTransport source, float units)
@@ -83,7 +90,8 @@ internal static class RuntimeNativeLandscapeTransportBuilder
     private static IEnumerable<bool> BuildSteps(FalloutLandscapeTransport source, float gameUnitsToMeters, Action<RuntimeNativeLandscapeTransport> complete)
     {
         var prepared = Prepare(source, gameUnitsToMeters);
-        using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
+        using var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = prepared.Faces;
         using var mesh = new ArrayMesh();
         mesh.AddTriangles(arrays);
@@ -121,13 +129,17 @@ internal static class RuntimeNativeLandscapeTransportBuilder
             complete(root);
             transferred = true;
         }
-        finally { if (!transferred) root.Free(); }
+        finally
+        {
+            if (!transferred) root.Free();
+        }
     }
 
     private static Vector3[] Points(FalloutLandscapeTransport source, byte quadrant, float gameUnitsToMeters)
     {
         const int side = FalloutLandscapeTransportResolver.QuadrantVertexSide;
-        var west = quadrant % QuadrantSide * QuadrantLastVertex; var south = quadrant / QuadrantSide * QuadrantLastVertex;
+        var west = quadrant % QuadrantSide * QuadrantLastVertex;
+        var south = quadrant / QuadrantSide * QuadrantLastVertex;
         var cellX = source.ActiveCoordinates.X * FalloutLandscapeTransportResolver.ExteriorCellSideGameUnits;
         var cellY = source.ActiveCoordinates.Y * FalloutLandscapeTransportResolver.ExteriorCellSideGameUnits;
         var points = new Vector3[side * side];

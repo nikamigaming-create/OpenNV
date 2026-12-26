@@ -13,7 +13,8 @@ internal static class LinkedDoorAccessContracts
         Directory.CreateDirectory(directory);
         try
         {
-            var plugin = Fixture(); var patch = Patch();
+            var plugin = Fixture();
+            var patch = Patch();
             File.WriteAllBytes(Path.Combine(directory, "Links.esm"), plugin);
             File.WriteAllBytes(Path.Combine(directory, "LinksPatch.esp"), patch);
             using var records = FalloutPluginStack.Load(directory, ["Links.esm", "LinksPatch.esp"]);
@@ -38,7 +39,8 @@ internal static class LinkedDoorAccessContracts
                     "Container access replaced an explicit local zero rank or global.");
             }
             using var world = new FalloutReferenceWorld(records);
-            var first = Key(0x90); var second = PatchKey(0x120);
+            var first = Key(0x90);
+            var second = PatchKey(0x120);
             Require(world.GetLocked(first) == 0 && world.GetLockLevel(first) == 0 && world.Lock(first) is null &&
                 world.UnlockWithKey(first, new FalloutPlayerInventory()) && world.InstanceCount == 1 &&
                 world.ResidentCellCount == 0, "Source-unlocked pair created a lock or a destination instance/residency.");
@@ -60,7 +62,8 @@ internal static class LinkedDoorAccessContracts
             var locked = RoundTrip(world.Capture());
             foreach (var snapshots in new[] { locked, locked.Reverse().ToArray() })
             {
-                using var cold = new FalloutReferenceWorld(records); cold.Restore(snapshots);
+                using var cold = new FalloutReferenceWorld(records);
+                cold.Restore(snapshots);
                 Require(cold.InstanceCount == 2 && cold.GetLocked(first) == 1 && cold.GetLockLevel(first) == 75,
                     "Cold linked lock changed state, instantiated an unsaved reference or depended on snapshot order.");
                 Require(cold.GetLocked(second) == 1 && cold.GetLockLevel(second) == 75, "Cold inherited lock was lost.");
@@ -109,8 +112,10 @@ internal static class LinkedDoorAccessContracts
             // A door whose other side leads nowhere, or somewhere else, has a lock to itself.
             foreach (var alone in new uint[] { 0x107, 0x108 })
             {
-                Require(world.GetLocked(Key(alone)) == 0, "A one-way door took a lock from somewhere."); world.LockReference(Key(alone), 50);
-                Require(world.GetLockLevel(Key(alone)) == 50 && world.GetLocked(Key(alone + 0x2a)) == 0, "A one-way door shared its lock."); world.UnlockReference(Key(alone));
+                Require(world.GetLocked(Key(alone)) == 0, "A one-way door took a lock from somewhere.");
+                world.LockReference(Key(alone), 50);
+                Require(world.GetLockLevel(Key(alone)) == 50 && world.GetLocked(Key(alone + 0x2a)) == 0, "A one-way door shared its lock.");
+                world.UnlockReference(Key(alone));
             }
             foreach (var reference in Enumerable.Range(0x100, 16).Where(id => id is not (0x107 or 0x108)).Select(id => Key((uint)id)))
             {
@@ -127,7 +132,8 @@ internal static class LinkedDoorAccessContracts
                 var saved = RoundTrip(sourceOnly.Capture());
                 foreach (var snapshots in new[] { saved, saved.Reverse().ToArray() })
                 {
-                    using var cold = new FalloutReferenceWorld(records); cold.Restore(snapshots);
+                    using var cold = new FalloutReferenceWorld(records);
+                    cold.Restore(snapshots);
                     Require(cold.GetLocked(Key(0x92)) == 0 && cold.GetLocked(Key(0x93)) == 0 &&
                         cold.GetLockLevel(Key(0x93)) == 100 && cold.Get(Key(0x93)).LockState is null,
                         "Cold inherited source unlock changed its owner, difficulty or access.");
@@ -141,7 +147,10 @@ internal static class LinkedDoorAccessContracts
         finally
         {
             foreach (var child in Directory.EnumerateDirectories(directory))
-            { foreach (var file in Directory.EnumerateFiles(child)) File.Delete(file); Directory.Delete(child); }
+            {
+                foreach (var file in Directory.EnumerateFiles(child)) File.Delete(file);
+                Directory.Delete(child);
+            }
             foreach (var file in Directory.EnumerateFiles(directory)) File.Delete(file);
             Directory.Delete(directory);
         }
@@ -149,7 +158,8 @@ internal static class LinkedDoorAccessContracts
 
     private static void VerifyDrift(string directory, byte[] plugin, byte[] patch, FalloutReferenceSnapshot[] snapshots)
     {
-        var drift = Path.Combine(directory, "drift"); Directory.CreateDirectory(drift);
+        var drift = Path.Combine(directory, "drift");
+        Directory.CreateDirectory(drift);
         File.WriteAllBytes(Path.Combine(drift, "Links.esm"), plugin);
         File.WriteAllBytes(Path.Combine(drift, "LinksPatch.esp"), Patch("ChangedDestination"));
         using (var records = FalloutPluginStack.Load(drift, ["Links.esm", "LinksPatch.esp"]))
@@ -176,8 +186,10 @@ internal static class LinkedDoorAccessContracts
     {
         byte[] Door(uint id, uint destination, params byte[][] fields) => Reference(id, "Invalid" + id, 1,
             [Field("XTEL", Teleport(destination)), .. fields]);
-        var nan = Teleport(0x90); BinaryPrimitives.WriteSingleLittleEndian(nan.AsSpan(4), float.NaN);
-        var zoneData = new byte[8]; zoneData[4] = 3;
+        var nan = Teleport(0x90);
+        BinaryPrimitives.WriteSingleLittleEndian(nan.AsSpan(4), float.NaN);
+        var zoneData = new byte[8];
+        zoneData[4] = 3;
         return Join(Header(), Record("DOOR", 1, Field("SCRI", BitConverter.GetBytes(0x50u))), Record("MISC", 2),
             Record("FACT", 0x21), Record("FACT", 0x22),
             Record("GLOB", 0x23, Field("FNAM", [(byte)'f']), Field("FLTV", BitConverter.GetBytes(1f))),
@@ -218,28 +230,55 @@ internal static class LinkedDoorAccessContracts
         Group(0x81, Reference(0x01000120, name, 1, Field("XTEL", Teleport(0x90)))));
     private static byte[] Script() => Record("SCPT", 0x50, Field("SLSD", Local()), Field("SCVR", Text("sample")),
         Field("SCRO", BitConverter.GetBytes(0x90u)));
-    private static byte[] Local() { var data = new byte[24]; UInt(data, 0, 1); data[16] = 1; return data; }
+    private static byte[] Local()
+    {
+        var data = new byte[24];
+        UInt(data, 0, 1);
+        data[16] = 1;
+        return data;
+    }
     private static FalloutReferenceSnapshot[] RoundTrip(IReadOnlyList<FalloutReferenceSnapshot> snapshots) =>
         JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(snapshots))!;
     private static FalloutFormKey Key(uint id) => new("Links.esm", id);
     private static FalloutFormKey PatchKey(uint id) => new("LinksPatch.esp", id);
     private static byte[] Teleport(uint destination, uint flags = 0)
-    { var data = new byte[32]; UInt(data, 0, destination); UInt(data, 28, flags); return data; }
+    {
+        var data = new byte[32];
+        UInt(data, 0, destination);
+        UInt(data, 28, flags);
+        return data;
+    }
     private static byte[] SourceLock(byte difficulty, uint key)
-    { var data = new byte[12]; data[0] = difficulty; UInt(data, 4, key); return data; }
+    {
+        var data = new byte[12];
+        data[0] = difficulty;
+        UInt(data, 4, key);
+        return data;
+    }
     private static byte[] Reference(uint id, string name, uint basis, params byte[][] fields) => Record("REFR", id,
         [Field("EDID", Text(name)), Field("NAME", BitConverter.GetBytes(basis)), Field("DATA", new byte[24]), .. fields]);
     private static byte[] Header(params string[] masters) => Record("TES4", 0,
         [Field("HEDR", new byte[12]), .. masters.SelectMany(master => new[] { Field("MAST", Text(master)), Field("DATA", new byte[8]) })]);
     private static byte[] Group(uint cell, params byte[][] records)
     {
-        var data = Join(records); var group = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
-        UInt(group, 4, (uint)group.Length); UInt(group, 8, cell); UInt(group, 12, 6); data.CopyTo(group, 24); return group;
+        var data = Join(records);
+        var group = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+        UInt(group, 4, (uint)group.Length);
+        UInt(group, 8, cell);
+        UInt(group, 12, 6);
+        data.CopyTo(group, 24);
+        return group;
     }
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var record = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(record, 0);
-        UInt(record, 4, (uint)data.Length); UInt(record, 12, id); data.CopyTo(record, 24); return record;
+        var data = Join(fields);
+        var record = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(record, 0);
+        UInt(record, 4, (uint)data.Length);
+        UInt(record, 12, id);
+        data.CopyTo(record, 24);
+        return record;
     }
     private static byte[] SourceRecordData(byte[] plugin, uint id)
     {
@@ -249,13 +288,19 @@ internal static class LinkedDoorAccessContracts
     }
     private static byte[] Field(string signature, byte[] data)
     {
-        var field = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(field, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(field.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(field, 6); return field;
+        var field = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(field, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(field.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(field, 6);
+        return field;
     }
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
     private static byte[] Join(params byte[][] data) => data.SelectMany(value => value).ToArray();
     private static void UInt(byte[] data, int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset), value);
-    private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }

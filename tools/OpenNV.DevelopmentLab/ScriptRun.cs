@@ -20,8 +20,10 @@ internal static class ScriptRun
     {
         HashSet<string> Known(params string[] files) => [.. files.SelectMany(file => Directory.GetFiles(Path.Combine(root, "runtime", "src"), file, SearchOption.AllDirectories))
             .Where(file => Path.GetFileName(file) != "FalloutCompiledScriptCommands.cs").SelectMany(file => Regex.Matches(File.ReadAllText(file), "\"([A-Za-z_0-9]+)\"").Select(match => match.Groups[1].Value.ToLowerInvariant()))];
-        var driver = Known("RuntimeNativeOpeningStageDriver.Commands.cs"); var engine = new Engine(Known("RuntimeNativeOpeningStageDriver.Engine.cs", "RuntimeCoordinator.ScriptEngine.cs"));
-        var player = records.RuntimeFormKey(0x14); FalloutFormKey? somebody = null;
+        var driver = Known("RuntimeNativeOpeningStageDriver.Commands.cs");
+        var engine = new Engine(Known("RuntimeNativeOpeningStageDriver.Engine.cs", "RuntimeCoordinator.ScriptEngine.cs"));
+        var player = records.RuntimeFormKey(0x14);
+        FalloutFormKey? somebody = null;
         // The first thing of each kind that stands somewhere in the world speaks for its kind.
         var placed = new Dictionary<FalloutFormKey, FalloutFormKey>();
         foreach (var record in records.EffectiveRecords())
@@ -31,7 +33,9 @@ internal static class ScriptRun
                 placed.TryAdd(record.Plugin.AdjustFormId(BitConverter.ToUInt32(basis.Span)), record.FormKey);
             if (record.Signature == "ACHR") somebody ??= record.FormKey;
         }
-        var bearers = new Dictionary<FalloutFormKey, FalloutPluginRecord>(); var carried = new Dictionary<FalloutFormKey, FalloutFormKey>(); var effects = new HashSet<FalloutFormKey>();
+        var bearers = new Dictionary<FalloutFormKey, FalloutPluginRecord>();
+        var carried = new Dictionary<FalloutFormKey, FalloutFormKey>();
+        var effects = new HashSet<FalloutFormKey>();
         foreach (var record in records.EffectiveRecords())
         {
             if (record.Signature is "REFR" or "ACHR" or "ACRE" or "CELL" or "LAND" or "NAVM" or "INFO") continue;
@@ -42,15 +46,20 @@ internal static class ScriptRun
                     else if (placed.TryGetValue(record.FormKey, out var stands)) bearers.TryAdd(script, records.GetEffective(stands));
                     else carried.TryAdd(script, record.FormKey);
         }
-        var refusals = new Dictionary<string, (int Lines, HashSet<FalloutFormKey> Scripts, List<string> Examples)>(); int scripts = 0, lines = 0, refused = 0, unplaced = 0, filled = 0, empty = 0;
+        var refusals = new Dictionary<string, (int Lines, HashSet<FalloutFormKey> Scripts, List<string> Examples)>();
+        int scripts = 0, lines = 0, refused = 0, unplaced = 0, filled = 0, empty = 0;
         var globals = FalloutGlobalState.Read(records);
-        var clock = new FalloutGameTime(globals, FalloutGameTimeBindings.Read(records), FalloutCalendar.Read(executable)); clock.InitializeNewGame();
+        var clock = new FalloutGameTime(globals, FalloutGameTimeBindings.Read(records), FalloutCalendar.Read(executable));
+        clock.InitializeNewGame();
 
-        var skills = FalloutNativeTagSkillResolver.ResolveSkills(records); var index = 0; var conditions = false;
+        var skills = FalloutNativeTagSkillResolver.ResolveSkills(records);
+        var index = 0;
+        var conditions = false;
         foreach (var record in records.EffectiveRecords())
         {
             if (record.Signature is not ("SCPT" or "INFO" or "QUST" or "TERM" or "PACK" or "PERK" or "IDLE")) continue;
-            var fields = record.ReadSubrecords().ToArray(); if (!fields.Any(field => field.Signature == "SCTX")) continue;
+            var fields = record.ReadSubrecords().ToArray();
+            if (!fields.Any(field => field.Signature == "SCTX")) continue;
             if (index++ % parts != part) continue;
             var owner = record.Signature switch
             {
@@ -63,8 +72,15 @@ internal static class ScriptRun
             if (owner is null && carried.TryGetValue(record.FormKey, out var item))
                 try { owner = records.GetEffective(records.RuntimeFormKey(world.Place(item, world.PlacementNow(somebody!.Value)))); }
                 catch (Exception error) when (error is NotSupportedException or InvalidDataException) { }
-            if (owner is null) { unplaced++; owner = records.GetEffective(somebody!.Value); } var inventory = new FalloutPlayerInventory(1); var quests = new FalloutQuestState(records);
-            var notices = inventory.Notifications; double Zero(FalloutFormKey _, string name) => 1;
+            if (owner is null)
+            {
+                unplaced++;
+                owner = records.GetEffective(somebody!.Value);
+            }
+            var inventory = new FalloutPlayerInventory(1);
+            var quests = new FalloutQuestState(records);
+            var notices = inventory.Notifications;
+            double Zero(FalloutFormKey _, string name) => 1;
             var questScripts = new FalloutQuestScripts(records, quests, new HashSet<FalloutFormKey>(), inventory, globals, references: world);
             var stages = new FalloutQuestStages(records, quests, (_, _, _) => [], _ => 0);
             world.InventoryAcquisition = new(records, world, inventory, quests, questScripts, () => stages, () => 5, globals);
@@ -87,7 +103,9 @@ internal static class ScriptRun
                 CountStatistic: _ => { }, PlayerPlacement: () => here, UnitsToMetres: () => 1f / 70)) { RefuseNobody = true };
             if (!conditions)
             {
-                conditions = true; executor.AnswerConditions(); var foe = placed.Values.First(key => key != somebody && records.GetEffective(key).Signature == "ACHR");
+                conditions = true;
+                executor.AnswerConditions();
+                var foe = placed.Values.First(key => key != somebody && records.GetEffective(key).Signature == "ACHR");
                 world.Get(somebody!.Value).Engagement = new(foe);
                 if (part == 0) ConditionRun.Run(records, new(records, quests, world)
                 {
@@ -99,11 +117,25 @@ internal static class ScriptRun
                 // Everybody with a lasting place takes their hourly turn twice, all in one world.
                 if (part == 0)
                 {
-                    var thinkers = FalloutRoutineIndex.Read(records, default).Thinkers; int turns = 0, lost = 0; var clockwork = System.Diagnostics.Stopwatch.StartNew(); double longest = 0;
+                    var thinkers = FalloutRoutineIndex.Read(records, default).Thinkers;
+                    int turns = 0, lost = 0;
+                    var clockwork = System.Diagnostics.Stopwatch.StartNew();
+                    double longest = 0;
                     foreach (var actor in thinkers.Concat(thinkers))
                     {
                         var before = clockwork.Elapsed.TotalMilliseconds;
-                        try { if (world.IsEnabled(actor)) { turns++; executor.ThinkUnseen(actor, 1 / 60d); } } catch (FalloutScriptNoReferenceException) { /* in the game such a turn simply ends */ } catch (Exception error) when (FalloutReferenceWorld.RoutineFault(error)) { lost++; Console.WriteLine($"FAR LOST {actor} {error.Message}"); }
+                        try
+                        {
+                            if (world.IsEnabled(actor))
+                            {
+                                turns++;
+                                executor.ThinkUnseen(actor, 1 / 60d);
+                            }
+                        } catch (FalloutScriptNoReferenceException) { /* in the game such a turn simply ends */ } catch (Exception error) when (FalloutReferenceWorld.RoutineFault(error))
+                        {
+                            lost++;
+                            Console.WriteLine($"FAR LOST {actor} {error.Message}");
+                        }
                         longest = Math.Max(longest, clockwork.Elapsed.TotalMilliseconds - before);
                     }
                     Console.WriteLine($"FAR thinkers={thinkers.Count} turns={turns} lost={lost} milliseconds={clockwork.Elapsed.TotalMilliseconds:f0} longest={longest:f1}");
@@ -131,17 +163,24 @@ internal static class ScriptRun
                     {
                         filled++;
                         try { executor.ExecutePiece(owner, record, own, $"set {nobody.Variable} to {(tries == 0 ? "GetSelf" : "player")}"); }
-                        catch (Exception error) when (error is not OutOfMemoryException) { empty++; break; }
+                        catch (Exception error) when (error is not OutOfMemoryException)
+                        {
+                            empty++;
+                            break;
+                        }
                     }
                     catch (Exception error) when (error is not OutOfMemoryException)
                     {
-                        refused++; var deepest = error; while (deepest.InnerException is { } inner) deepest = inner;
+                        refused++;
+                        var deepest = error;
+                        while (deepest.InnerException is { } inner) deepest = inner;
                         var reason = error.GetType().Name + ": " + Regex.Replace(Regex.Replace(deepest.Message, "\\w+\\.es[mp]:[0-9a-f]{6}|\\(placed\\):[0-9a-f]+", "#"), "\\d+", "n");
                         if (!refusals.TryGetValue(reason, out var row)) refusals.Add(reason, row = (0, [], []));
                         // Where it was refused, for whoever goes to mend it.
                         if (row.Examples.Count == 0 && Environment.GetEnvironmentVariable("OPENNV_RUN_STACK") is not null)
                             row.Examples.Add(string.Join(" < ", (deepest.StackTrace ?? "").Split('\n').Take(7).Select(frame => Regex.Match(frame, @"(\w+\.\w+)\(.*?(:line \d+)?\r?$") is { Success: true } at ? at.Groups[1].Value + at.Groups[2].Value.Replace(":line ", ":") : "?")));
-                        row.Scripts.Add(record.FormKey); if (row.Examples.Count < 4) row.Examples.Add($"{record.Signature} {record.FormKey} {line.Replace("\n", " / ")}");
+                        row.Scripts.Add(record.FormKey);
+                        if (row.Examples.Count < 4) row.Examples.Add($"{record.Signature} {record.FormKey} {line.Replace("\n", " / ")}");
                         refusals[reason] = row with { Lines = row.Lines + 1 };
                         break;
                     }
@@ -165,7 +204,8 @@ internal static class ScriptRun
         {
             if (fields[index].Signature == "SCHR") start = index;
             if (fields[index].Signature != "SCTX") continue;
-            var end = index + 1; while (end < fields.Length && fields[end].Signature is "SCRO" or "SCRV" or "SLSD" or "SCVR") end++;
+            var end = index + 1;
+            while (end < fields.Length && fields[end].Signature is "SCRO" or "SCRV" or "SLSD" or "SCVR") end++;
             var own = signature == "SCPT" ? fields : fields[start..end];
             yield return (own, FalloutDialogueTopic.ScriptText(fields[index].Data.Span));
         }
@@ -176,7 +216,8 @@ internal static class ScriptRun
     {
         foreach (var raw in source.Split('\n'))
         {
-            var line = FalloutGameModeProgram.StripComment(raw).Trim(); if (line.Length == 0) continue;
+            var line = FalloutGameModeProgram.StripComment(raw).Trim();
+            if (line.Length == 0) continue;
             var word = Regex.Match(line, "^[A-Za-z_]+").Value.ToLowerInvariant();
             if (word is "scn" or "scriptname" or "begin" or "end" or "endif" or "else" or "short" or "long" or "int" or "float" or "ref" or "reference" or "return" or "loop") continue;
             if (word is "if" or "elseif") yield return "if " + line[(word.Length)..].Trim() + "\nendif";

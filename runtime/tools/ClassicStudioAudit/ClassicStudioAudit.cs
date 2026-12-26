@@ -22,16 +22,20 @@ public sealed partial class ClassicStudioAudit : Node
             var args = OS.GetCmdlineUserArgs();
             if (args.Length is not (4 or 5) || args.Length == 5 && args[4] is not ("--walk" or "--views" or "--talk" or "--encounter" or "--interior" or "--control" or "--lift" or "--journey"))
                 throw new ArgumentException("Provide classic install, New Vegas Data, campaign, private output directory and optional --walk, --views, --talk, --interior, --control, --lift, --journey or --encounter.");
-            var campaign = args[2]; var save = Path.Combine(temporary, "campaign.json");
+            var campaign = args[2];
+            var save = Path.Combine(temporary, "campaign.json");
             var studio = args.Last() == "--talk" ? Presentation.Speech.RuntimeVoiceStudio.Start(this) : null;
             if (campaign == "fallout-1")
             {
-                var browser = new ClassicWorldBrowser { ShowsFilms = false }; AddChild(browser);
+                var browser = new ClassicWorldBrowser { ShowsFilms = false };
+                AddChild(browser);
                 browser.Configure(Fallout1OwnedContentSource.LoadInstall(args[0]), save, args[1]);
             }
             else if (campaign == "fallout-2")
             {
-                var host = new Fo2CharacterStartHost(); host.Configure(args[0], save, args[1]); AddChild(host);
+                var host = new Fo2CharacterStartHost();
+                host.Configure(args[0], save, args[1]);
+                AddChild(host);
             }
             else throw new ArgumentException("Studio audit campaign must be classic Fallout.");
             async Task Settle()
@@ -61,15 +65,18 @@ public sealed partial class ClassicStudioAudit : Node
             {
                 var choose = FindChild("ClassicCharacterSelection", true, false) as Button
                     ?? throw new InvalidOperationException("Source character selection is absent.");
-                Click(choose); await Settle();
+                Click(choose);
+                await Settle();
                 var selection = FindChild("SaveCharacterChoice", true, false) as Button
                     ?? throw new InvalidOperationException("Source premade acceptance is absent.");
-                Click(selection); await Settle();
+                Click(selection);
+                await Settle();
                 var begin = FindChild("ClassicEnterWorld", true, false) as Button
                     ?? throw new InvalidOperationException("Native campaign entry is absent.");
                 if (begin.Disabled) throw new InvalidOperationException("Source character was not accepted.");
                 var preview = FindChildren("*", "", true, false).OfType<ClassicWorldPreview>().Single();
-                Click(begin); await Settle();
+                Click(begin);
+                await Settle();
                 var controller = FindChildren("*", "", true, false).OfType<ClassicPlayerController>().Single();
                 var player = controller.Player;
                 var world = controller.GetParent<ClassicWorldPreview>();
@@ -79,12 +86,14 @@ public sealed partial class ClassicStudioAudit : Node
                 if (args[4] == "--journey")
                 {
                     await CheckJourney(controller, Key, Settle, Click);
-                    GetTree().Quit(); return;
+                    GetTree().Quit();
+                    return;
                 }
                 if (args[4] == "--views")
                 {
                     await CheckViews(controller, Key, Settle);
-                    GetTree().Quit(); return;
+                    GetTree().Quit();
+                    return;
                 }
                 var origin = player.Tile;
                 var blocked = world.Navigation.Blocked.Order().ToArray();
@@ -124,7 +133,8 @@ public sealed partial class ClassicStudioAudit : Node
                 if (args[4] == "--talk" && campaign == "fallout-2")
                 {
                     await CheckConversation(controller, args[3], studio, Settle, Key);
-                    GetTree().Quit(); return;
+                    GetTree().Quit();
+                    return;
                 }
                 if (args[4] is "--encounter" or "--interior" or "--control" or "--lift" or "--talk")
                 {
@@ -135,7 +145,8 @@ public sealed partial class ClassicStudioAudit : Node
                         var scene = active.GetParent() as ClassicWorldPreview
                             ?? throw new InvalidOperationException("Native controller has no source world.");
                         var foot = scene.Relief.Foot(Fo1HexMath.Center(tile));
-                        scene.Camera.StopShot(); scene.Camera.Focus = foot + Vector3.Up * .7f;
+                        scene.Camera.StopShot();
+                        scene.Camera.Focus = foot + Vector3.Up * .7f;
                         await Settle();
                         var point = scene.Camera.UnprojectPosition(foot);
                         if (scene.Relief.Pick(scene.Camera.ProjectRayOrigin(point), scene.Camera.ProjectRayNormal(point)) != tile)
@@ -170,10 +181,12 @@ public sealed partial class ClassicStudioAudit : Node
                             world.Camera.Focus = extent.GetCenter();
                             foreach (var rotation in new[] { -.45f, .97f, -1.45f, 2.25f, -2.8f })
                             {
-                                world.Camera.InspectOrbit(rotation, .89f); await Settle();
+                                world.Camera.InspectOrbit(rotation, .89f);
+                                await Settle();
                                 foreach (var fraction in new[] { .55f, .24f, .73f })
                                 {
-                                    var at = extent.GetCenter(); at.Y = extent.Position.Y + extent.Size.Y * fraction;
+                                    var at = extent.GetCenter();
+                                    at.Y = extent.Position.Y + extent.Size.Y * fraction;
                                     var point = world.Camera.UnprojectPosition(at);
                                     if (ClassicWorldPicking.Item(world, player, point)?.Serial != control.Serial) continue;
                                     var previous = player.Animations.Save().Entries.Single(e => e.Map == player.MapPath && e.Serial == control.Serial).ConsumedEvents.Length;
@@ -256,7 +269,8 @@ public sealed partial class ClassicStudioAudit : Node
                             actor.Prototype.ObjectType == 1 && actor.Inventory.Count == 0 && actor.InstanceValues.Count == 11 && !ClassicCritterInstance.Read(actor).Dead)))
                         .OrderBy(row => row.Path.Length).ToArray();
                     if (exits.Length == 0) throw new NotSupportedException("No ordinary walkable exit reaches a destination matching the test.");
-                    var next = exits[0]; await MoveTo(next.Object.Tile, expectExit: true);
+                    var next = exits[0];
+                    await MoveTo(next.Object.Tile, expectExit: true);
                     var live = GetTree().Root.FindChild("ClassicPlayerController", true, false) as ClassicPlayerController
                         ?? throw new InvalidOperationException("Source exit did not publish its next player controller.");
                     if (live.Player.MapPath != next.Destination.Path) throw new InvalidOperationException("Source exit did not reach its authored destination.");
@@ -284,11 +298,13 @@ public sealed partial class ClassicStudioAudit : Node
                             if (args[4] == "--talk")
                                 await CheckConversation((ClassicPlayerController)GetTree().Root.FindChild("ClassicPlayerController", true, false),
                                     args[3], studio, Settle, Key);
-                            GetTree().Quit(); return;
+                            GetTree().Quit();
+                            return;
                         }
                         if (combatWorld.Camera.FirstPerson) throw new InvalidDataException("V did not restore overhead view.");
                         GD.Print($"OPENNV_CLASSIC_INTERIOR_PASS map={live.Player.MapPath} tile={arrivedAt} modelsMissing={combatWorld.MissingModels} errors={combatWorld.Unresolved.Count} cameras=hex,eye,hex first={combatWorld.Unresolved.FirstOrDefault()}");
-                        GetTree().Quit(); return;
+                        GetTree().Quit();
+                        return;
                     }
                     using var combatExcerpt = PlayExcerpt.Begin(this);
                     var targets = live.Player.Level.Objects.TopLevelObjects.Where(row => row.Prototype.ObjectType == 1 &&
@@ -299,7 +315,8 @@ public sealed partial class ClassicStudioAudit : Node
                         .Select(row => (row.Source, row.Front, Path: ClassicHexGrid.Path(live.Player.Tile, row.Front, live.Player.Walkable)))
                         .Where(row => row.Path.Length > 0).OrderBy(row => row.Path.Length).ToArray();
                     if (targets.Length == 0) throw new NotSupportedException("No source target has an ordinary reachable frontal hex.");
-                    var chosen = targets[0]; await ApproachOnFoot(live, chosen.Front, Key, Settle);
+                    var chosen = targets[0];
+                    await ApproachOnFoot(live, chosen.Front, Key, Settle);
                     // A timed source walk can finish while the player approaches.
                     // Follow the live actor using the same ordinary click path.
                     for (var approach = 0; approach < 3; approach++)
@@ -346,7 +363,11 @@ public sealed partial class ClassicStudioAudit : Node
                     var deadline = Time.GetTicksMsec() + 20000;
                     while (live.Player.Combat.Phase == ClassicCombatPhase.AttackPending && Time.GetTicksMsec() < deadline)
                         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                    if (live.Player.Combat.Phase == ClassicCombatPhase.PlayerTurn) { Key(Godot.Key.Space); await Settle(); }
+                    if (live.Player.Combat.Phase == ClassicCombatPhase.PlayerTurn)
+                    {
+                        Key(Godot.Key.Space);
+                        await Settle();
+                    }
                     deadline = Time.GetTicksMsec() + 20000;
                     while (live.Player.Combat.Phase is ClassicCombatPhase.AttackPending or ClassicCombatPhase.ActorTurn && Time.GetTicksMsec() < deadline)
                         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
@@ -374,45 +395,60 @@ public sealed partial class ClassicStudioAudit : Node
                         kills = encounter.Kills,
                         live.Player.Experience
                     }));
-                    GetTree().Quit(encounter.Phase == ClassicCombatPhase.Exploration && encounter.Kills > 0 ? 0 : 2); return;
+                    GetTree().Quit(encounter.Phase == ClassicCombatPhase.Exploration && encounter.Kills > 0 ? 0 : 2);
+                    return;
                 }
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             var open = FindChild("ClassicCharacterStudio", true, false) as Button ?? throw new InvalidOperationException("World appearance button is missing.");
-            Click(open); await Settle();
+            Click(open);
+            await Settle();
             var entry = GetTree().Root.FindChild("NativeRaceSexEntry", true, false) as RuntimeNativeRaceSexEntry
                 ?? throw new InvalidOperationException("World input did not open the shared creator.");
             if (entry.Error is not null) throw new InvalidOperationException(entry.Error);
             var expectedMode = campaign == "fallout-1" ? ClassicPortraitMode.Illustrated : ClassicPortraitMode.Live3D;
             if (entry.PortraitMode != expectedMode || !GetTree().Paused)
                 throw new InvalidOperationException("Classic creator style or pause ownership is wrong.");
-            entry.SelectPage(12); Key(Godot.Key.Left); await Settle();
+            entry.SelectPage(12);
+            Key(Godot.Key.Left);
+            await Settle();
             var selected = JsonSerializer.Serialize(entry.Creation.Selection);
             Directory.CreateDirectory(args[3]);
             using (var image = GetViewport().GetTexture().GetImage())
                 if (image.SavePng(Path.Combine(args[3], campaign + "-studio.png")) != Error.Ok) throw new IOException("Studio capture failed.");
             entry.SelectPage(3);
             var done = entry.FindChild("RSM_next_button", true, false) as BaseButton ?? throw new InvalidOperationException("Done is missing.");
-            done.GrabFocus(); Key(Godot.Key.Enter); await Settle();
+            done.GrabFocus();
+            Key(Godot.Key.Enter);
+            await Settle();
             var confirmation = entry.GetChildren().OfType<NativeOwnedMessageMenu>().Single();
             // The source Yes choice is the second original confirmation button.
             var choices = confirmation.GetChildren().OfType<NativeBitmapMenuButton>().ToArray();
             if (choices.Length != 2) throw new InvalidOperationException("Character confirmation is incomplete.");
-            choices[1].GrabFocus(); Key(Godot.Key.Enter); await Settle();
+            choices[1].GrabFocus();
+            Key(Godot.Key.Enter);
+            await Settle();
             if (GetTree().Paused || File.Exists(save)) throw new InvalidOperationException("Appearance acceptance changed campaign progression or left it paused.");
             if (!File.Exists(save + ".appearance.json")) throw new InvalidOperationException("Appearance acceptance did not save the draft.");
-            Click(open); await Settle();
+            Click(open);
+            await Settle();
             var reopened = GetTree().Root.FindChild("NativeRaceSexEntry", true, false) as RuntimeNativeRaceSexEntry
                 ?? throw new InvalidOperationException("The saved creator did not reopen.");
             if (reopened.Error is not null || JsonSerializer.Serialize(reopened.Creation.Selection) != selected || reopened.PortraitMode != expectedMode)
                 throw new InvalidOperationException("Reopening changed the chosen classic character or its campaign's default presentation.");
             var back = reopened.FindChild("AppearanceBack", true, false) as Button ?? throw new InvalidOperationException("Back is missing.");
-            Click(back); await Settle();
+            Click(back);
+            await Settle();
             if (GetTree().Paused) throw new InvalidOperationException("Returning to the world did not release the creator pause.");
             GD.Print($"OPENNV_CLASSIC_STUDIO_AUDIT_PASS campaign={campaign} worldButtonMouse=true sourceEditKeyboard=true sourceAcceptKeyboard=true appearanceSaved=true reopenedIdentical=true backMouse=true gameplaySaveWrites=0 likeness=unverified");
             GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
         finally
         {
             var parent = Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;

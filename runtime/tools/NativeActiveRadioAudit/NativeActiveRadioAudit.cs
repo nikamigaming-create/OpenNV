@@ -46,7 +46,8 @@ public partial class NativeActiveRadioAudit : Node
             if (records.GetEffective(topic).Signature != "DIAL")
                 throw new InvalidDataException("Owned radio audit topic has a different source signature.");
             var world = CreateWorld(records, _saved.References!, _saved.Scripts!.Values);
-            var quests = new FalloutQuestState(records); quests.Restore(_saved.Quests!);
+            var quests = new FalloutQuestState(records);
+            quests.Restore(_saved.Quests!);
             var globals = FalloutGlobalState.Read(records);
             if (_saved.Globals is { } globalState) globals.Restore(globalState);
             var said = (_saved.Scripts.SaidInfos ?? []).ToHashSet();
@@ -90,8 +91,10 @@ public partial class NativeActiveRadioAudit : Node
             var coldReferences = _saved.References!.Select(reference => reference.Reference == station
                 ? world.Retained(station).Capture() : reference).ToArray();
             var coldWorld = CreateWorld(records, coldReferences, Copy(world.ScriptValues.Capture()));
-            var coldQuests = new FalloutQuestState(records); coldQuests.Restore(Copy(quests.Capture().ToArray()));
-            var coldGlobals = FalloutGlobalState.Read(records); coldGlobals.Restore(Copy(globals.Capture()));
+            var coldQuests = new FalloutQuestState(records);
+            coldQuests.Restore(Copy(quests.Capture().ToArray()));
+            var coldGlobals = FalloutGlobalState.Read(records);
+            coldGlobals.Restore(Copy(globals.Capture()));
             var coldSaid = said.ToHashSet();
             var cold = CreateSpeech(records, coldWorld, coldQuests, coldGlobals, coldSaid);
             cold.RestoreState(active);
@@ -109,7 +112,8 @@ public partial class NativeActiveRadioAudit : Node
             var finishedSamples = finishedAudio.ActiveRadio!.Single().Samples;
             Require(!finishedSamples.Playing && finishedSamples.Position == voice.Samples.Frames,
                 "The actual finite native sample suffix did not finish.");
-            cold.Free(); _speeches.Remove(cold);
+            cold.Free();
+            _speeches.Remove(cold);
             var ending = CreateSpeech(records, coldWorld, coldQuests, coldGlobals, coldSaid);
             ending.RestoreState(finishedAudio);
             TrackNativeRadioAudio(ending, station);
@@ -126,7 +130,9 @@ public partial class NativeActiveRadioAudit : Node
                 after.FinishedRadio!.Single(radio => radio.Station.Reference == station).CompletedLines;
             Require(completedLines == voice.Conversation.Identity.CompletedLines + 1,
                 "Cold completion lost the retained source link/line generation.");
-            GetTree().Paused = false; ending._Process(0); GetTree().Paused = true;
+            GetTree().Paused = false;
+            ending._Process(0);
+            GetTree().Paused = true;
             Require(_notifications.Count == notificationPrefix + 1, "Repeated processing redelivered a finished source line.");
             Require(SHA256.HashData(File.ReadAllBytes(args[2])).SequenceEqual(SHA256.HashData(bytes)),
                 "The selected native component check modified its immutable campaign checkpoint.");
@@ -134,15 +140,24 @@ public partial class NativeActiveRadioAudit : Node
                 "ownedDecoder=true sourceCursor=true nativeSuffix=true pause=true initialDisabled=true noPrefixReplay=true onceOnlyEnd=true " +
                 "mediaDriftRefused=true opaqueCallbacksRefused=true mixerFaultRetained=true immutableInput=true framesRecorded=0 parity=unmeasured");
         }
-        catch (Exception error) { GD.PushError(error.ToString()); exitCode = 1; }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            exitCode = 1;
+        }
         finally
         {
             GetTree().Paused = previousPause;
             foreach (var speech in _speeches) if (IsInstanceValid(speech)) speech.Free();
             foreach (var world in _worlds) world.Dispose();
-            records?.Dispose(); RuntimeLiveContentSource.Clear();
+            records?.Dispose();
+            RuntimeLiveContentSource.Clear();
             try { await RetireNativeRadioAudio(); }
-            catch (Exception error) { GD.PushError(error.ToString()); exitCode = 1; }
+            catch (Exception error)
+            {
+                GD.PushError(error.ToString());
+                exitCode = 1;
+            }
         }
         GetTree().Quit(exitCode);
     }
@@ -150,7 +165,8 @@ public partial class NativeActiveRadioAudit : Node
     private FalloutReferenceWorld CreateWorld(FalloutPluginStack records, IReadOnlyList<FalloutReferenceSnapshot> references,
         FalloutScriptValueStoreSnapshot? values)
     {
-        var world = new FalloutReferenceWorld(records); _worlds.Add(world);
+        var world = new FalloutReferenceWorld(records);
+        _worlds.Add(world);
         if (values is not null) world.ScriptValues.Restore(Copy(values));
         world.Restore(Copy(references.ToArray()));
         return world;
@@ -159,7 +175,8 @@ public partial class NativeActiveRadioAudit : Node
     private RuntimeNativeSpeech CreateSpeech(FalloutPluginStack records, FalloutReferenceWorld world,
         FalloutQuestState quests, FalloutGlobalState globals, HashSet<FalloutFormKey> said)
     {
-        var speech = new RuntimeNativeSpeech(); _speeches.Add(speech);
+        var speech = new RuntimeNativeSpeech();
+        _speeches.Add(speech);
         speech.Configure(records, _configuration.ActorCompiler.FaceGenAnimation.Lip, quest => quests.Stage(quest),
             condition => condition.Function switch
             {
@@ -182,12 +199,16 @@ public partial class NativeActiveRadioAudit : Node
         };
         speech.InfoCompleted += info => _notifications.Add(info);
         speech.ReportDivergence = _ => { };
-        AddChild(speech); speech.SetProcess(false);
+        AddChild(speech);
+        speech.SetProcess(false);
         return speech;
     }
 
     private static T Copy<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value))!;
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action, string message)
     {
         try { action(); }

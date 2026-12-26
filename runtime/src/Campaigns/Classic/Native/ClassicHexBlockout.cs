@@ -23,9 +23,11 @@ internal static class ClassicHexBlockout
         foreach (var (tile, height) in walls)
             for (var index = 0; index < 6; index++)
             {
-                var a = Corner(tile, index); var b = Corner(tile, (index + 1) % 6);
+                var a = Corner(tile, index);
+                var b = Corner(tile, (index + 1) % 6);
                 points[a] = Math.Max(points.GetValueOrDefault(a), height);
-                var edge = Edge(a, b); edgeCounts[edge] = edgeCounts.GetValueOrDefault(edge) + 1;
+                var edge = Edge(a, b);
+                edgeCounts[edge] = edgeCounts.GetValueOrDefault(edge) + 1;
             }
         var keys = points.Keys.ToArray();
         var lookup = keys.Select((key, index) => (key, index)).ToDictionary(row => row.key, row => row.index);
@@ -35,9 +37,15 @@ internal static class ClassicHexBlockout
         var boundary = Enumerable.Range(0, keys.Length).Select(_ => new HashSet<int>()).ToArray();
         foreach (var (edge, count) in edgeCounts)
         {
-            var a = lookup[edge.Item1]; var b = lookup[edge.Item2];
-            adjacency[a].Add(b); adjacency[b].Add(a);
-            if (count == 1) { boundary[a].Add(b); boundary[b].Add(a); }
+            var a = lookup[edge.Item1];
+            var b = lookup[edge.Item2];
+            adjacency[a].Add(b);
+            adjacency[b].Add(a);
+            if (count == 1)
+            {
+                boundary[a].Add(b);
+                boundary[b].Add(a);
+            }
         }
         // Accumulate actual outward face normals. The mean of neighboring
         // hex corners points the wrong way in a concave joint.
@@ -45,7 +53,8 @@ internal static class ClassicHexBlockout
         foreach (var tile in walls.Keys)
             for (var index = 0; index < 6; index++)
             {
-                var a = Corner(tile, index); var b = Corner(tile, (index + 1) % 6);
+                var a = Corner(tile, index);
+                var b = Corner(tile, (index + 1) % 6);
                 if (edgeCounts[Edge(a, b)] != 1) continue;
                 var edge = original[lookup[b]] - original[lookup[a]];
                 var face = new Vector2(edge.Y, -edge.X).Normalized();
@@ -56,7 +65,8 @@ internal static class ClassicHexBlockout
         if (shape is not null)
             for (var pass = 0; pass < shape.SmoothPasses; pass++)
             {
-                var next = smooth.ToArray(); var nextHeight = heights.ToArray();
+                var next = smooth.ToArray();
+                var nextHeight = heights.ToArray();
                 for (var index = 0; index < keys.Length; index++)
                 {
                     if (boundary[index].Count == 2)
@@ -69,7 +79,8 @@ internal static class ClassicHexBlockout
                     if (adjacency[index].Count > 0)
                         nextHeight[index] = Mathf.Lerp(heights[index], adjacency[index].Average(neighbor => heights[neighbor]), shape.SmoothStrength);
                 }
-                smooth = next; heights = nextHeight;
+                smooth = next;
+                heights = nextHeight;
             }
         var levels = shape?.Layers ?? 2;
         if (levels < 2) throw new InvalidDataException("Wall shell requires ground and cap levels.");
@@ -98,7 +109,12 @@ internal static class ClassicHexBlockout
         }
         var triangles = new List<int>();
         var rim = new List<(Vector3 A, Vector3 B)>();
-        void Triangle(int a, int b, int c) { triangles.Add(a); triangles.Add(b); triangles.Add(c); }
+        void Triangle(int a, int b, int c)
+        {
+            triangles.Add(a);
+            triangles.Add(b);
+            triangles.Add(c);
+        }
         foreach (var tile in walls.Keys)
         {
             var corners = Enumerable.Range(0, 6).Select(index => lookup[Corner(tile, index)] * levels).ToArray();
@@ -110,21 +126,30 @@ internal static class ClassicHexBlockout
             for (var index = 0; index < 6; index++)
             {
                 if (edgeCounts[Edge(Corner(tile, index), Corner(tile, (index + 1) % 6))] != 1) continue;
-                var a = corners[index]; var b = corners[(index + 1) % 6];
+                var a = corners[index];
+                var b = corners[(index + 1) % 6];
                 if (canopy is not null) rim.Add((vertices[a + levels - 1], vertices[b + levels - 1]));
                 for (var level = 0; level < levels - 1; level++)
-                { Triangle(a + level, b + level + 1, a + level + 1); Triangle(a + level, b + level, b + level + 1); }
+                {
+                    Triangle(a + level, b + level + 1, a + level + 1);
+                    Triangle(a + level, b + level, b + level + 1);
+                }
             }
         }
         var normals = new Vector3[vertices.Length];
         for (var index = 0; index < triangles.Count; index += 3)
         {
-            var a = triangles[index]; var b = triangles[index + 1]; var c = triangles[index + 2];
+            var a = triangles[index];
+            var b = triangles[index + 1];
+            var c = triangles[index + 2];
             var normal = (vertices[c] - vertices[a]).Cross(vertices[b] - vertices[a]);
-            normals[a] += normal; normals[b] += normal; normals[c] += normal;
+            normals[a] += normal;
+            normals[b] += normal;
+            normals[c] += normal;
         }
         for (var index = 0; index < normals.Length; index++) normals[index] = normals[index].Normalized();
-        using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
+        using var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices;
         arrays[(int)Mesh.ArrayType.Normal] = normals;
         arrays[(int)Mesh.ArrayType.Index] = triangles.ToArray();
@@ -157,20 +182,29 @@ internal static class ClassicHexBlockout
             lookup.Add(point, index);
             vertices.Add(point);
             vertices.Add(new Vector3(point.X, Math.Max(point.Y + .025f, canopyTop + .1f), point.Z));
-            normals.Add(Vector3.Zero); normals.Add(Vector3.Zero);
+            normals.Add(Vector3.Zero);
+            normals.Add(Vector3.Zero);
             return index;
         }
         foreach (var edge in rim)
         {
-            var a = Column(edge.A); var b = Column(edge.B);
+            var a = Column(edge.A);
+            var b = Column(edge.B);
             if (a == b) throw new InvalidDataException("Degenerate cave wall boundary.");
             var normal = Vector3.Up.Cross(edge.B - edge.A);
-            normals[a] += normal; normals[a + 1] += normal;
-            normals[b] += normal; normals[b + 1] += normal;
-            indices.Add(a); indices.Add(b + 1); indices.Add(a + 1);
-            indices.Add(a); indices.Add(b); indices.Add(b + 1);
+            normals[a] += normal;
+            normals[a + 1] += normal;
+            normals[b] += normal;
+            normals[b + 1] += normal;
+            indices.Add(a);
+            indices.Add(b + 1);
+            indices.Add(a + 1);
+            indices.Add(a);
+            indices.Add(b);
+            indices.Add(b + 1);
         }
-        using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
+        using var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
         arrays[(int)Mesh.ArrayType.Normal] = normals.Select(normal => normal.Normalized()).ToArray();
         arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
@@ -226,21 +260,32 @@ internal static class ClassicHexBlockout
 
     private static MeshInstance3D HorizontalSurface(IEnumerable<int> tiles, Material material, Func<Vector3, float>? ceiling)
     {
-        var vertices = new List<Vector3>(); var indices = new List<int>();
+        var vertices = new List<Vector3>();
+        var indices = new List<int>();
         var corners = new Dictionary<Vector2I, int>();
         foreach (var tile in tiles)
         {
-            var coordinate = Fo1HexMath.Coordinate(tile); var center = vertices.Count;
+            var coordinate = Fo1HexMath.Coordinate(tile);
+            var center = vertices.Count;
             vertices.Add(Fo1HexMath.Center(tile));
             var ring = new int[6];
             for (var side = 0; side < 6; side++)
             {
                 var key = new Vector2I(coordinate.X * -3, coordinate.Y * 2 - (coordinate.X & 1)) + CornerOffsets[side];
                 if (!corners.TryGetValue(key, out var index))
-                { index = vertices.Count; corners.Add(key, index); vertices.Add(new(key.X / (2f * MathF.Sqrt(3)), 0, key.Y / 2f)); }
+                {
+                    index = vertices.Count;
+                    corners.Add(key, index);
+                    vertices.Add(new(key.X / (2f * MathF.Sqrt(3)), 0, key.Y / 2f));
+                }
                 ring[side] = index;
             }
-            for (var side = 0; side < 6; side++) { indices.Add(center); indices.Add(ring[side]); indices.Add(ring[(side + 1) % 6]); }
+            for (var side = 0; side < 6; side++)
+            {
+                indices.Add(center);
+                indices.Add(ring[side]);
+                indices.Add(ring[(side + 1) % 6]);
+            }
         }
         var normals = new Vector3[vertices.Count];
         if (ceiling is null) Array.Fill(normals, Vector3.Up);
@@ -266,10 +311,13 @@ internal static class ClassicHexBlockout
             }
             for (var index = 0; index < normals.Length; index++) normals[index] = normals[index].Normalized();
         }
-        using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray(); arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
+        using var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
+        arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
         arrays[(int)Mesh.ArrayType.Normal] = normals;
-        var mesh = NativeHold.Keep(new ArrayMesh()); if (indices.Count > 0) mesh.AddTriangles(arrays);
+        var mesh = NativeHold.Keep(new ArrayMesh());
+        if (indices.Count > 0) mesh.AddTriangles(arrays);
         return new MeshInstance3D { Name = ceiling is null ? "ClassicContinuousGround" : "ClassicCaveCeiling", Mesh = mesh, MaterialOverride = material };
     }
 
@@ -279,29 +327,42 @@ internal static class ClassicHexBlockout
         Vector3[] vertices = [new(-halfWidth, 0, -1), new(-halfWidth, 0, 1), new(halfWidth, 0, 1), new(halfWidth, 0, -1)];
         // The picture's columns run with the map's, towards negative X.
         Vector2[] uv = [new(1, 0), new(1, 1), new(0, 1), new(0, 0)];
-        using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = vertices; arrays[(int)Mesh.ArrayType.TexUV] = uv;
+        using var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = vertices;
+        arrays[(int)Mesh.ArrayType.TexUV] = uv;
         arrays[(int)Mesh.ArrayType.Normal] = Enumerable.Repeat(Vector3.Up, 4).ToArray();
         arrays[(int)Mesh.ArrayType.Tangent] = new float[] { -1, 0, 0, 1, -1, 0, 0, 1, -1, 0, 0, 1, -1, 0, 0, 1 };
         arrays[(int)Mesh.ArrayType.Index] = new[] { 0, 3, 2, 0, 2, 1 };
-        var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddTriangles(arrays); mesh.SurfaceSetMaterial(0, material);
+        var mesh = NativeHold.Keep(new ArrayMesh());
+        mesh.AddTriangles(arrays);
+        mesh.SurfaceSetMaterial(0, material);
         return mesh;
     }
 
     internal static ArrayMesh HexRing(float outer, float inner)
     {
-        var vertices = new List<Vector3>(); var indices = new List<int>();
-        for (var side = 0; side < 6; side++)
-        { vertices.Add(Fo1HexMath.CornerOffset(side, outer)); vertices.Add(Fo1HexMath.CornerOffset(side, inner)); }
+        var vertices = new List<Vector3>();
+        var indices = new List<int>();
         for (var side = 0; side < 6; side++)
         {
-            var a = side * 2; var b = (side + 1) % 6 * 2;
+            vertices.Add(Fo1HexMath.CornerOffset(side, outer));
+            vertices.Add(Fo1HexMath.CornerOffset(side, inner));
+        }
+        for (var side = 0; side < 6; side++)
+        {
+            var a = side * 2;
+            var b = (side + 1) % 6 * 2;
             indices.AddRange([a, b, b + 1, a, b + 1, a + 1]);
         }
-        using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray(); arrays[(int)Mesh.ArrayType.Normal] = Enumerable.Repeat(Vector3.Up, 12).ToArray();
+        using var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
+        arrays[(int)Mesh.ArrayType.Normal] = Enumerable.Repeat(Vector3.Up, 12).ToArray();
         arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
-        var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddTriangles(arrays); return mesh;
+        var mesh = NativeHold.Keep(new ArrayMesh());
+        mesh.AddTriangles(arrays);
+        return mesh;
     }
 
     internal static ArrayMesh GridMesh(IEnumerable<int> tiles, ClassicGroundRelief? relief = null)
@@ -322,14 +383,20 @@ internal static class ClassicHexBlockout
                 var inset = center.Lerp(corner, .906f);
                 vertices.Add((relief?.GridFoot(corner) ?? corner) + Vector3.Up * .029f);
                 vertices.Add((relief?.GridFoot(inset) ?? inset) + Vector3.Up * .029f);
-                uvs.Add(Vector2.Zero); uvs.Add(Vector2.Right);
+                uvs.Add(Vector2.Zero);
+                uvs.Add(Vector2.Right);
                 var a = start + i * 2;
                 var b = start + (i + 1) % 6 * 2;
-                indices.Add(a); indices.Add(b); indices.Add(a + 1);
-                indices.Add(b); indices.Add(b + 1); indices.Add(a + 1);
+                indices.Add(a);
+                indices.Add(b);
+                indices.Add(a + 1);
+                indices.Add(b);
+                indices.Add(b + 1);
+                indices.Add(a + 1);
             }
         }
-        using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
+        using var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
         arrays[(int)Mesh.ArrayType.TexUV] = uvs.ToArray();
         arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();

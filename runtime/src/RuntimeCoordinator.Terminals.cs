@@ -19,9 +19,12 @@ public partial class RuntimeCoordinator
         void Close()
         {
             session.Close();
-            _nativeTerminalLayer?.QueueFree(); _nativeTerminalLayer = null;
-            _nativeTerminalMenu = null; _nativeTerminalReference = null;
-            GetTree().Paused = wasPaused; player.SetModalInput(false);
+            _nativeTerminalLayer?.QueueFree();
+            _nativeTerminalLayer = null;
+            _nativeTerminalMenu = null;
+            _nativeTerminalReference = null;
+            GetTree().Paused = wasPaused;
+            player.SetModalInput(false);
             Input.MouseMode = Input.MouseModeEnum.Captured;
             if (session.Error is null) SaveNativeInteraction();
         }
@@ -38,12 +41,19 @@ public partial class RuntimeCoordinator
             _nativeTerminalReference = reference.FormKey;
             _nativeTerminalLayer = new CanvasLayer
             { Name = "NativeTerminalLayer", Layer = 100, ProcessMode = ProcessModeEnum.Always };
-            AddChild(_nativeTerminalLayer); _nativeTerminalLayer.AddChild(menu);
+            AddChild(_nativeTerminalLayer);
+            _nativeTerminalLayer.AddChild(menu);
             if (menu.Error is { } error) throw new NotSupportedException(error);
-            player.SetModalInput(true); Input.MouseMode = Input.MouseModeEnum.Visible;
+            player.SetModalInput(true);
+            Input.MouseMode = Input.MouseModeEnum.Visible;
             GetTree().Paused = _nativeXr is null;
             GD.Print($"OPENNV_NATIVE_TERMINAL_OPEN reference={reference.FormKey} page={session.CurrentPage.Record.FormKey} source=winning-TERM-computers-menu");
         }
-        catch (Exception error) { Fail(error); Close(); throw; }
+        catch (Exception error)
+        {
+            Fail(error);
+            Close();
+            throw;
+        }
     }
 }

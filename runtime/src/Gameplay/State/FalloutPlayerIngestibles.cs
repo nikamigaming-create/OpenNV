@@ -61,7 +61,8 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
     {
         foreach (var timer in _active)
         {
-            var effect = Definition(timer.Item).Effects[timer.Index]; if (effect.Archetype is 1 or 33) continue;
+            var effect = Definition(timer.Item).Effects[timer.Index];
+            if (effect.Archetype is 1 or 33) continue;
             yield return (new(timer.Item, effect.Form, effect.Value, timer.Magnitude, Asks(timer.Item) ? effect.Conditions : []), !FalloutIngestibleApplications.Lasting(effect));
         }
     }
@@ -100,12 +101,19 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
         var source = Definition(form);
         if (source.Effects.Count > 0 && source.Effects.All(effect => (effect.Flags & 5) == 5)) return PreparePoison(source, variant);
         var gift = PrepareEffects(source, Chosen(source), consumed: true, limb);
-        var revision = inventory.Revision; var used = false;
+        var revision = inventory.Revision;
+        var used = false;
         return new(source.Sound, () =>
         {
             if (used || inventory.Revision != revision) throw new InvalidOperationException("Prepared Aid use is stale or already committed.");
-            gift.Check(); used = true; var before = vitals.State;
-            inventory.ConsumeOne(form, new FalloutInventoryChangeLease(() => { gift.Check(); gift.Publish(); }, gift.Undo), variant, revision);
+            gift.Check();
+            used = true;
+            var before = vitals.State;
+            inventory.ConsumeOne(form, new FalloutInventoryChangeLease(() =>
+            {
+                gift.Check();
+                gift.Publish();
+            }, gift.Undo), variant, revision);
             gift.Start?.Invoke();
             Crave(source);
             return new(form, true, before.ExactHitPoints, vitals.State.ExactHitPoints);
@@ -116,18 +124,27 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
     internal FalloutIngestibleUse PrepareActorEffect(FalloutFormKey form)
     {
         if (records.GetEffective(form).Signature != "SPEL") throw new InvalidDataException("Effect delivery differs from its source record type.");
-        var source = Definition(form); return PrepareReceived(source, Chosen(source));
+        var source = Definition(form);
+        return PrepareReceived(source, Chosen(source));
     }
 
     internal FalloutIngestibleUse PrepareReceived(FalloutIngestible source, IReadOnlyList<FalloutIngestibleEffect> chosen)
     {
         _definitions.TryAdd(source.Form, FalloutIngestible.ReadAny(records, source.Form));
-        var gift = PrepareEffects(source, chosen, consumed: false); var used = false;
+        var gift = PrepareEffects(source, chosen, consumed: false);
+        var used = false;
         return new(source.Sound, () =>
         {
             if (used) throw new InvalidOperationException("Prepared effect is already committed.");
-            gift.Check(); used = true; var before = vitals.State;
-            try { gift.Publish(); } catch { gift.Undo(); throw; }
+            gift.Check();
+            used = true;
+            var before = vitals.State;
+            try { gift.Publish(); }
+            catch
+            {
+                gift.Undo();
+                throw;
+            }
             gift.Start?.Invoke();
             return new(source.Form, false, before.ExactHitPoints, vitals.State.ExactHitPoints);
         });
@@ -141,8 +158,11 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
     private Gift PrepareEffects(FalloutIngestible source, IReadOnlyList<FalloutIngestibleEffect> chosen, bool consumed, int? limb = null)
     {
         if (vitals.State.HitPoints == 0) throw new InvalidOperationException("A dead player cannot receive an effect.");
-        var before = vitals.State; var after = before; var needs = Needs;
-        var timers = new List<FalloutIngestibleActiveEffect>(); var changes = new List<(int Value, float Amount)>();
+        var before = vitals.State;
+        var after = before;
+        var needs = Needs;
+        var timers = new List<FalloutIngestibleActiveEffect>();
+        var changes = new List<(int Value, float Amount)>();
         var scripts = chosen.Where(effect => effect.Archetype == 1 && effect.Script is not null).ToArray();
         foreach (var effect in chosen)
         {
@@ -159,7 +179,9 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
         }
         after.Validate();
         var start = scripts.Length == 0 ? null : (_host.Scripts ?? throw new NotSupportedException("Effect scripts have no running game."))(source, scripts);
-        var activeBefore = _active.ToArray(); var needsBefore = Needs; var valuesBefore = pools?.Capture();
+        var activeBefore = _active.ToArray();
+        var needsBefore = Needs;
+        var valuesBefore = pools?.Capture();
         return new(() =>
         {
             if (!ReferenceEquals(vitals.State, before) || !_active.SequenceEqual(activeBefore) || Needs != needsBefore ||
@@ -173,11 +195,16 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
                 timer.Item == old.Item && timer.Index == old.Index && FalloutIngestibleApplications.Lasting(Definition(old.Item).Effects[old.Index]);
             var longer = timers.Select(timer => !consumed ? timer : timer with { Duration = timer.Duration + _active.Where(old => Same(old, timer)).Sum(old => old.Duration - old.Elapsed) }).ToArray();
             _active.RemoveAll(old => timers.Any(timer => Same(old, timer)));
-            _active.AddRange(longer); Needs = needs; if (!ReferenceEquals(after, before)) vitals.Publish(after); else if (timers.Count != 0) vitals.Publish(before with { });
+            _active.AddRange(longer);
+            Needs = needs;
+            if (!ReferenceEquals(after, before)) vitals.Publish(after); else if (timers.Count != 0) vitals.Publish(before with { });
         }, () =>
         {
             if (valuesBefore is not null) pools!.Restore(valuesBefore);
-            _active.Clear(); _active.AddRange(activeBefore); Needs = needsBefore; vitals.Publish(before);
+            _active.Clear();
+            _active.AddRange(activeBefore);
+            Needs = needsBefore;
+            vitals.Publish(before);
         }, start);
     }
 
@@ -191,7 +218,8 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
         // The files write the chance in some places as a part of one and in others as a part of a hundred.
         var chance = Perk(AddictionChance, source.AddictionChance > 1 ? source.AddictionChance / 100 : source.AddictionChance);
         if ((_host.Random ?? throw new NotSupportedException("Addiction has no random source."))() >= chance) return;
-        _addictions.Add(new(withdrawal, source.Form)); Say("sChemsAddicted", source.Form);
+        _addictions.Add(new(withdrawal, source.Form));
+        Say("sChemsAddicted", source.Form);
     }
 
     private void Say(string setting, FalloutFormKey about)
@@ -215,7 +243,11 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
 
     internal void Cure(FalloutFormKey? craving = null)
     {
-        foreach (var row in _addictions.Where(row => craving is null || row.Withdrawal == craving).ToArray()) { _addictions.Remove(row); _suffering.Remove(row.Withdrawal); }
+        foreach (var row in _addictions.Where(row => craving is null || row.Withdrawal == craving).ToArray())
+        {
+            _addictions.Remove(row);
+            _suffering.Remove(row.Withdrawal);
+        }
     }
 
     internal void Advance(double seconds)
@@ -226,17 +258,25 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
             if (!Suffers(addiction)) _suffering.Remove(addiction.Withdrawal);
             else if (_suffering.Add(addiction.Withdrawal)) Say("sChemsWithdrawal", addiction.Cause);
         if (_active.Count == 0) return;
-        var before = vitals.State; var state = before; var needs = Needs; var changes = new List<(int Value, float Amount)>();
-        var next = new List<FalloutIngestibleActiveEffect>(); var over = new HashSet<FalloutFormKey>();
+        var before = vitals.State;
+        var state = before;
+        var needs = Needs;
+        var changes = new List<(int Value, float Amount)>();
+        var next = new List<FalloutIngestibleActiveEffect>();
+        var over = new HashSet<FalloutFormKey>();
         foreach (var timer in _active)
         {
-            var effect = Definition(timer.Item).Effects[timer.Index]; var elapsed = Math.Min(timer.Duration, timer.Elapsed + seconds);
+            var effect = Definition(timer.Item).Effects[timer.Index];
+            var elapsed = Math.Min(timer.Duration, timer.Elapsed + seconds);
             if (effect.Archetype != 33 && !FalloutIngestibleApplications.Lasting(effect) && (!Asks(timer.Item) || FalloutCondition.AllPass(effect.Conditions, Condition, evaluateRunOn: _host.Condition is not null))) Apply(ref state, ref needs, changes, effect, timer.Magnitude * (float)(elapsed - timer.Elapsed));
             if (elapsed < timer.Duration) next.Add(timer with { Elapsed = elapsed }); else over.Add(timer.Item);
         }
         state.Validate();
         foreach (var (value, amount) in changes) Pools(value).Harm(value, amount);
-        _active.Clear(); _active.AddRange(next); Needs = needs; vitals.Publish(ReferenceEquals(state, before) ? before with { } : state);
+        _active.Clear();
+        _active.AddRange(next);
+        Needs = needs;
+        vitals.Publish(ReferenceEquals(state, before) ? before with { } : state);
         foreach (var item in over)
             if (!_active.Any(timer => timer.Item == item) && (Definition(item).Flags & 4) != 0 && Definition(item).Effects.Any(FalloutIngestibleApplications.Lasting)) Say("sChemsWornOff", item);
     }
@@ -245,11 +285,15 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
     internal void Steady(IEnumerable<FalloutAbilityModifier> changes, double seconds)
     {
         if (seconds <= 0 || vitals.State.HitPoints == 0) return;
-        var before = vitals.State; var state = before; var needs = Needs; var values = new List<(int Value, float Amount)>();
+        var before = vitals.State;
+        var state = before;
+        var needs = Needs;
+        var values = new List<(int Value, float Amount)>();
         foreach (var change in changes) Apply(ref state, ref needs, values, change.ActorValue, change.Amount * (float)seconds, limbs: false);
         state.Validate();
         foreach (var (value, amount) in values) Pools(value).Harm(value, amount);
-        Needs = needs; if (state != before) vitals.Publish(state);
+        Needs = needs;
+        if (state != before) vitals.Publish(state);
     }
 
     /// <summary>
@@ -259,7 +303,8 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
     internal void Want(double gameHours, bool asleep, double timeScale)
     {
         if (!hardcore() || gameHours <= 0 || vitals.State.HitPoints == 0) return;
-        var before = Needs; Needs = After(gameHours, asleep, timeScale);
+        var before = Needs;
+        Needs = After(gameHours, asleep, timeScale);
         foreach (var (kind, was, now) in new[] { ("DEHY", before.Dehydration, Needs.Dehydration), ("HUNG", before.Hunger, Needs.Hunger), ("SLPD", before.SleepDeprivation, Needs.SleepDeprivation) })
             if (FalloutBodilyStage.At(records, kind, now) is { } stage && now > was && stage != FalloutBodilyStage.At(records, kind, was) && stage.Spell is { } spell &&
                 records.GetEffective(spell).ReadSubrecords().FirstOrDefault(field => field.Signature == "FULL").Data is { IsEmpty: false } name) _host.Notice?.Invoke(FalloutDialogueTopic.Text(name.Span));
@@ -284,19 +329,25 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
     internal double Need(int value) => value switch { 73 => Needs.Dehydration, 74 => Needs.Hunger, 75 => Needs.SleepDeprivation, _ => throw new ArgumentOutOfRangeException(nameof(value)) };
     internal void SetNeed(int value, float level)
     {
-        if (!float.IsFinite(level)) throw new InvalidDataException("A need is not finite."); level = Math.Max(0, level);
+        if (!float.IsFinite(level)) throw new InvalidDataException("A need is not finite.");
+        level = Math.Max(0, level);
         Needs = value switch { 73 => Needs with { Dehydration = level }, 74 => Needs with { Hunger = level }, 75 => Needs with { SleepDeprivation = level }, _ => throw new ArgumentOutOfRangeException(nameof(value)) };
     }
 
     private FalloutIngestibleUse PreparePoison(FalloutIngestible source, int? variant)
     {
-        FalloutIngestibleUse Refuse(string setting) => new(null, () => { _host.Notice?.Invoke(FalloutGameSettingStrings.Read(records, setting)); return new(source.Form, false, vitals.State.ExactHitPoints, vitals.State.ExactHitPoints); });
+        FalloutIngestibleUse Refuse(string setting) => new(null, () =>
+        {
+            _host.Notice?.Invoke(FalloutGameSettingStrings.Read(records, setting));
+            return new(source.Form, false, vitals.State.ExactHitPoints, vitals.State.ExactHitPoints);
+        });
         if (_host.HeldWeapon?.Invoke() is not { } weapon || !TakesPoison(weapon)) return Refuse("sPoisonNoWeaponMessage");
         if (Poison?.Weapon == weapon) return Refuse("sPoisonAlreadyPoisonedMessage");
         var revision = inventory.Revision;
         return new(source.Sound, () =>
         {
-            var old = Poison; inventory.ConsumeOne(source.Form, new FalloutInventoryChangeLease(() => Poison = new(weapon, source.Form), () => Poison = old), variant, revision);
+            var old = Poison;
+            inventory.ConsumeOne(source.Form, new FalloutInventoryChangeLease(() => Poison = new(weapon, source.Form), () => Poison = old), variant, revision);
             return new(source.Form, true, vitals.State.ExactHitPoints, vitals.State.ExactHitPoints);
         });
     }
@@ -309,7 +360,8 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
     internal FalloutIngestible? TakePoison(FalloutFormKey weapon)
     {
         if (Poison is not { } poison || poison.Weapon != weapon) return null;
-        Poison = null; return Definition(poison.Poison);
+        Poison = null;
+        return Definition(poison.Poison);
     }
 
     internal void Restore(FalloutIngestiblesSnapshot snapshot)
@@ -324,7 +376,10 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
                 throw new InvalidDataException("Saved ingestible effect differs from its winning source.");
             FalloutIngestibleApplications.Validate(source.Effects[timer.Index]);
         }
-        _active.AddRange(snapshot.Effects); _addictions.AddRange(snapshot.Addictions ?? []); Poison = snapshot.Poison; Needs = snapshot.Needs ?? new();
+        _active.AddRange(snapshot.Effects);
+        _addictions.AddRange(snapshot.Addictions ?? []);
+        Poison = snapshot.Poison;
+        Needs = snapshot.Needs ?? new();
         foreach (var addiction in _addictions) if (Suffers(addiction)) _suffering.Add(addiction.Withdrawal);
     }
 
@@ -361,19 +416,33 @@ internal sealed class FalloutPlayerIngestibles(FalloutPluginStack records, Fallo
             case 54:
                 var radiation = state.RadiationRads - amount;
                 if (!float.IsFinite(radiation)) throw new InvalidDataException("Ingestible radiation overflowed.");
-                state = state with { RadiationRads = Math.Max(0, radiation) }; break;
-            case 73: needs = needs with { Dehydration = Math.Max(0, needs.Dehydration - amount) }; break;
-            case 74: needs = needs with { Hunger = Math.Max(0, needs.Hunger - amount) }; break;
-            case 75: needs = needs with { SleepDeprivation = Math.Max(0, needs.SleepDeprivation - amount) }; break;
+                state = state with { RadiationRads = Math.Max(0, radiation) };
+                break;
+            case 73:
+                needs = needs with { Dehydration = Math.Max(0, needs.Dehydration - amount) };
+                break;
+            case 74:
+                needs = needs with { Hunger = Math.Max(0, needs.Hunger - amount) };
+                break;
+            case 75:
+                needs = needs with { SleepDeprivation = Math.Max(0, needs.SleepDeprivation - amount) };
+                break;
             case 12:
-                var action = Math.Clamp(state.ExactActionPoints + amount, 0, state.MaximumActionPoints); var shown = (int)MathF.Ceiling(action);
-                state = state with { ActionPoints = shown, ActionPointFraction = shown - action }; break;
+                var action = Math.Clamp(state.ExactActionPoints + amount, 0, state.MaximumActionPoints);
+                var shown = (int)MathF.Ceiling(action);
+                state = state with { ActionPoints = shown, ActionPointFraction = shown - action };
+                break;
             case >= 25 and <= 31:
-                state = state with { LimbDamage = FalloutAnatomicalActorValues.Change(bodyParts, value, state.MaximumHitPoints, state.LimbDamage, amount < 0 ? FalloutActorValueOperation.Damage : FalloutActorValueOperation.Restore, Math.Abs(amount)) }; break;
+                state = state with { LimbDamage = FalloutAnatomicalActorValues.Change(bodyParts, value, state.MaximumHitPoints, state.LimbDamage, amount < 0 ? FalloutActorValueOperation.Damage : FalloutActorValueOperation.Restore, Math.Abs(amount)) };
+                break;
             case 16:
-                var health = Math.Clamp(state.ExactHitPoints + amount, 0, state.MaximumHitPoints); var displayed = (int)MathF.Ceiling(health);
-                state = state with { HitPoints = displayed, HitPointFraction = displayed - health }; break;
-            default: values.Add((value, amount)); break;
+                var health = Math.Clamp(state.ExactHitPoints + amount, 0, state.MaximumHitPoints);
+                var displayed = (int)MathF.Ceiling(health);
+                state = state with { HitPoints = displayed, HitPointFraction = displayed - health };
+                break;
+            default:
+                values.Add((value, amount));
+                break;
         }
         if (!limbs) return;
         var hurt = new Dictionary<byte, float>(state.LimbDamage ?? new Dictionary<byte, float>());

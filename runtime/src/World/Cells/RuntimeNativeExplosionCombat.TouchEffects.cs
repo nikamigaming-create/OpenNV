@@ -14,7 +14,11 @@ internal static partial class RuntimeNativeExplosionCombat
         FalloutIngestible source, Vector3 point, uint mask, float units, IReadOnlyList<RuntimeNativeActorCombat> actors,
         RuntimeNativePlayer? player, bool playerContact, FalloutFormKey attacker, int level, FalloutGlobalState globals)
     {
-        if (player is null) { GD.Print($"OPENNV_EXPLOSION_TOUCH_SKIPPED attacker={attacker} effect={source.Form} reason=player-between-places"); return []; }
+        if (player is null)
+        {
+            GD.Print($"OPENNV_EXPLOSION_TOUCH_SKIPPED attacker={attacker} effect={source.Form} reason=player-between-places");
+            return [];
+        }
         var bodies = new Dictionary<FalloutFormKey, TouchBody>();
         foreach (var actor in actors) bodies.Add(actor.TouchEffectTarget, new(actor.Body, actor));
         var playerReference = records.RuntimeFormKey(0x14);
@@ -39,7 +43,8 @@ internal static partial class RuntimeNativeExplosionCombat
             var collisions = space.IntersectShape(query, capacity);
             while (collisions.Count == capacity)
             {
-                collisions.Clear(); capacity = checked(capacity * 2);
+                collisions.Clear();
+                capacity = checked(capacity * 2);
                 collisions = space.IntersectShape(query, capacity);
             }
             foreach (var collision in collisions)
@@ -58,11 +63,13 @@ internal static partial class RuntimeNativeExplosionCombat
         }).ToArray();
         var selected = FalloutTouchEffectContacts.Select(records, source, contacts, direct, (origin, target) =>
         {
-            var from = bodies[origin.Reference].Body; var to = bodies[target.Reference].Body;
+            var from = bodies[origin.Reference].Body;
+            var to = bodies[target.Reference].Body;
             if (from.GlobalPosition.DistanceSquaredTo(to.GlobalPosition) < .000001f) return true;
             using var ray = NativeRays.Between(from.GlobalPosition, to.GlobalPosition, mask,
                 NativeHold.Keep(new Godot.Collections.Array<Rid>(CollisionRids(from).Concat(CollisionRids(to)).Distinct())));
-            ray.CollideWithAreas = true; ray.CollideWithBodies = true;
+            ray.CollideWithAreas = true;
+            ray.CollideWithBodies = true;
             using var obstruction = owner.GetWorld3D().DirectSpaceState.IntersectRay(ray);
             return obstruction.Count == 0;
         });

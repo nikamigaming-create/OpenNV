@@ -27,7 +27,11 @@ internal sealed class RuntimeNativeSaveProducerPause : IDisposable
                 if (inputPause is null) node.ProcessMode = Node.ProcessModeEnum.Disabled;
             }
         }
-        catch { Dispose(); throw; }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
     private IEnumerable<Node> Descendants()

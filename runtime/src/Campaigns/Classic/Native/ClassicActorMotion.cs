@@ -49,7 +49,9 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
         _walks.TryGetValue((map, source.Serial), out var row) ? row.Rotation :
             player.Actors?.Trait(map, source.Serial, 10, source.Rotation) ?? source.Rotation;
     internal void Rotate(string map, int serial, int rotation)
-    { if (_walks.TryGetValue((map, serial), out var row)) _walks[(map, serial)] = row with { Rotation = rotation }; }
+    {
+        if (_walks.TryGetValue((map, serial), out var row)) _walks[(map, serial)] = row with { Rotation = rotation };
+    }
     internal ClassicActorWalk? Pose(int serial) => _walks.GetValueOrDefault((player.MapPath, serial));
     internal bool Visible(Fallout1NativeMapObject actor) => player.Actors.Visible(player.MapPath, actor);
     internal bool Moving(int serial) => Pose(serial) is { Remaining.Length: > 0, Failure: null };
@@ -69,7 +71,8 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
         if (result.Any(direction => direction.Sum(frame => Math.Abs((int)frame.FrameX)) == 0 ||
             direction.Any(frame => frame.StoredFps != (first.StoredFps == 0 ? 10 : first.StoredFps) || frame.FramesPerDirection != first.FramesPerDirection)))
             throw new InvalidDataException("Actor walk directions have inconsistent clocks or no source displacement.");
-        _frames.Add(path, result); return result;
+        _frames.Add(path, result);
+        return result;
     }
 
     // Doors a character can open for itself do not stand in the way of its route.
@@ -242,7 +245,11 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
                 Failure = null,
                 Started = false
             };
-            return () => { _walks[key] = stopped; Changed?.Invoke(); };
+            return () =>
+            {
+                _walks[key] = stopped;
+                Changed?.Invoke();
+            };
         }
         var busy = 0;
         var unreachable = 0;
@@ -256,31 +263,58 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
             if (source.Prototype.ObjectType != 1 || !player.Level.Map.Elevations.ContainsKey(source.Elevation) ||
                 command.Speed is not (0 or 1) || command.DestinationElevation is not null)
                 throw new NotSupportedException("Script movement requires a critter walking on its source floor.");
-            if (command.DestinationTile is < 0 or >= ClassicHexGrid.Count) { unreachable++; continue; }
+            if (command.DestinationTile is < 0 or >= ClassicHexGrid.Count)
+            {
+                unreachable++;
+                continue;
+            }
             // Nobody walks while lying down.
-            if ((player.Combat.Injuries(player.MapPath, source.Serial) & (ClassicHitFlags.KnockedOut | ClassicHitFlags.KnockedDown)) != 0) { unreachable++; continue; }
+            if ((player.Combat.Injuries(player.MapPath, source.Serial) & (ClassicHitFlags.KnockedOut | ClassicHitFlags.KnockedDown)) != 0)
+            {
+                unreachable++;
+                continue;
+            }
             var key = (player.MapPath, source.Serial);
             // CLEAR cancels the pending motion at its last authoritative tile.
             // Build and validate the entire replacement before publishing it.
             // The first walk that can start keeps its character busy; later ones are declined.
-            if (prepared.TryGetValue(key, out var earlier) && earlier.Remaining.Length != 0) { busy++; continue; }
+            if (prepared.TryGetValue(key, out var earlier) && earlier.Remaining.Length != 0)
+            {
+                busy++;
+                continue;
+            }
             // The dead decline. Everybody else sets out from where the event left them.
-            if (player.Combat.Dead(source.Serial)) { unreachable++; continue; }
+            if (player.Combat.Dead(source.Serial))
+            {
+                unreachable++;
+                continue;
+            }
             var tile = command.SourceTile;
             if (Moving(source.Serial) && clear != command.ObjectHandle)
-            { busy++; continue; }
+            {
+                busy++;
+                continue;
+            }
             var gait = player.Inventory.ResidentArt(source) & ~0x00ff0000u;
             string path;
             // Those without a running gait walk, and those never drawn walking stay put.
-            try { path = ClassicArtCache.ResolveCritter(path => player.Catalog.Read(path, out _), gait | (command.Speed == 1 ? 0x00130000u : 0x00010000u), 0).Path; }
+            try
+            {
+                path = ClassicArtCache.ResolveCritter(path => player.Catalog.Read(path, out _), gait | (command.Speed == 1 ? 0x00130000u : 0x00010000u), 0).Path;
+            }
             catch (FileNotFoundException)
             {
                 try { path = ClassicArtCache.ResolveCritter(path => player.Catalog.Read(path, out _), gait | 0x00010000u, 0).Path; }
-                catch (FileNotFoundException) { unreachable++; continue; }
+                catch (FileNotFoundException)
+                {
+                    unreachable++;
+                    continue;
+                }
             }
             if (!path.EndsWith(".frm", StringComparison.OrdinalIgnoreCase))
                 throw new NotSupportedException("Split-direction walking requires a retained per-direction art identity.");
-            var bytes = player.Catalog.Read(path, out _); var hash = ClassicPremadeReader.Hash(bytes);
+            var bytes = player.Catalog.Read(path, out _);
+            var hash = ClassicPremadeReader.Hash(bytes);
             Frames(path, hash);
             var walkable = Clearance(source);
             var route = Route(tile, command.DestinationTile, walkable);
@@ -310,13 +344,25 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
         {
             var row = _walks[key];
             if (row.Failure is not null || row.Remaining.Length == 0) continue;
-            if (!row.Started) { _walks[key] = row with { Started = true }; continue; }
+            if (!row.Started)
+            {
+                _walks[key] = row with { Started = true };
+                continue;
+            }
             if (player.Combat.Dead(row.Serial))
-            { _walks[key] = row with { Remaining = [], Destination = row.Tile, Fraction = 0, Frame = 0, FrameSeconds = 0 }; Changed?.Invoke(); continue; }
+            {
+                _walks[key] = row with { Remaining = [], Destination = row.Tile, Fraction = 0, Frame = 0, FrameSeconds = 0 };
+                Changed?.Invoke();
+                continue;
+            }
             if (player.Combat.Active != false && !row.Marching) continue;
-            var frames = Frames(row.Path, row.PathSha256); var elapsed = row.FrameSeconds + seconds;
+            var frames = Frames(row.Path, row.PathSha256);
+            var elapsed = row.FrameSeconds + seconds;
             if (elapsed < 1.0 / frames[row.Rotation][row.Frame].StoredFps)
-            { _walks[key] = row with { FrameSeconds = elapsed }; continue; }
+            {
+                _walks[key] = row with { FrameSeconds = elapsed };
+                continue;
+            }
             var source = At(row.Elevation).Actors.SingleOrDefault(item => item.Serial == row.Serial) ??
                 player.Level.Objects.TopLevelObjects.Single(item => item.Serial == row.Serial);
             var free = Clearance(source);
@@ -347,18 +393,30 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
                 if (player.Doors.ShutAt(row.Elevation, row.Remaining[0]) is { } door)
                 {
                     // It waits for the door to swing open; one that will not is an obstacle from now on.
-                    if (!player.Doors.OpenFor(door, row.Serial)) { _refusedDoors.Add((player.MapPath, door)); InvalidatePassages(); free = Clearance(source); }
+                    if (!player.Doors.OpenFor(door, row.Serial))
+                    {
+                        _refusedDoors.Add((player.MapPath, door));
+                        InvalidatePassages();
+                        free = Clearance(source);
+                    }
                     elapsed = 0;
                     break;
                 }
-                var frame = frames[row.Rotation][row.Frame]; elapsed -= 1.0 / frame.StoredFps;
+                var frame = frames[row.Rotation][row.Frame];
+                elapsed -= 1.0 / frame.StoredFps;
                 var fraction = row.Fraction + Math.Abs((int)frame.FrameX) / (row.Rotation is 1 or 4 ? 32.0 : 16.0);
                 while (fraction >= 1 && row.Remaining.Length != 0)
                 {
-                    row = row with { Tile = row.Remaining[0], Remaining = row.Remaining[1..] }; fraction -= 1;
+                    row = row with { Tile = row.Remaining[0], Remaining = row.Remaining[1..] };
+                    fraction -= 1;
                     if (row.Remaining.Length != 0) row = row with { Rotation = ClassicHexGrid.Rotation(row.Tile, row.Remaining[0]) };
-                    _walks[key] = row; Changed?.Invoke();
-                    if (row.Remaining.Length != 0 && !free(row.Remaining[0])) { fraction = 0; break; }
+                    _walks[key] = row;
+                    Changed?.Invoke();
+                    if (row.Remaining.Length != 0 && !free(row.Remaining[0]))
+                    {
+                        fraction = 0;
+                        break;
+                    }
                 }
                 row = row with
                 {

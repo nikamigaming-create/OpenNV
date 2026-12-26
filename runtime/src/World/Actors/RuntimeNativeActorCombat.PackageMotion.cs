@@ -19,7 +19,8 @@ internal sealed partial class RuntimeNativeActorCombat
         _packageSounds = new(_records, _content, _actor, _skeleton.UnitsToMetres,
             _state.SoundRandom, _state.AnimationSoundEvents,
                 (_actor as RuntimeNativeCreature)?.Appearance.Creature);
-        _actor.AddChild(_packageSounds); return _packageSounds;
+        _actor.AddChild(_packageSounds);
+        return _packageSounds;
     }
 
     internal void UseIngestible(FalloutFormKey item)
@@ -28,7 +29,8 @@ internal sealed partial class RuntimeNativeActorCombat
         var use = _world.PrepareActorIngestible(_state.Reference, item, context.Level(), context.Globals,
             _world.PlayerHardcore);
         if (use.Sound is { } sound) PackageSounds().PrepareSound(sound);
-        use.Commit(); _world.AidTaken(_state.Reference, item);
+        use.Commit();
+        _world.AidTaken(_state.Reference, item);
         if (use.Sound is { } consumedSound) PackageSounds().DispatchSound(consumedSound);
     }
     internal bool PackageOwnsPose { get; private set; }
@@ -136,10 +138,14 @@ internal sealed partial class RuntimeNativeActorCombat
         DisposeRouteSearch();
         // An actor can begin inside its source destination. This consumed
         // point records its observed stationary pose, with no invented edge.
-        _pursuitPath = [_actor.GlobalPosition]; _pursuitCursor = 1;
+        _pursuitPath = [_actor.GlobalPosition];
+        _pursuitCursor = 1;
         _routePackage = _state.PackageMotion?.Package;
-        _routeTarget = destination; _routeClock = 0; _routeStall = 0;
-        _routeError = null; _routeFailures = 0;
+        _routeTarget = destination;
+        _routeClock = 0;
+        _routeStall = 0;
+        _routeError = null;
+        _routeFailures = 0;
     }
     internal void CompleteDialoguePackage()
     {
@@ -194,13 +200,26 @@ internal sealed partial class RuntimeNativeActorCombat
     internal void RetirePackageMotionNavigation(FalloutFormKey outgoingPackage)
     {
         if (_routePackage != outgoingPackage || OwnsPose) return;
-        if (_routeSearch is not null) { DisposeRouteSearch(); ++_retiredPursuitSearches; }
+        if (_routeSearch is not null)
+        {
+            DisposeRouteSearch();
+            ++_retiredPursuitSearches;
+        }
         InvalidatePackageRouteReceipt();
         ResetDoorNavigation();
-        _routePackage = null; _routeIntent = null; _routeArrival = null; _routeWork = null;
-        _routeTarget = Vector3.Zero; _routeEnd = Vector3.Zero;
-        _routeClock = 0; _routeStall = 0; _waypointDistance = float.PositiveInfinity;
-        _routeError = null; _routeFailures = 0; _coarseRouteError = null; _routeRefinements = 0;
+        _routePackage = null;
+        _routeIntent = null;
+        _routeArrival = null;
+        _routeWork = null;
+        _routeTarget = Vector3.Zero;
+        _routeEnd = Vector3.Zero;
+        _routeClock = 0;
+        _routeStall = 0;
+        _waypointDistance = float.PositiveInfinity;
+        _routeError = null;
+        _routeFailures = 0;
+        _coarseRouteError = null;
+        _routeRefinements = 0;
     }
 
     internal void RestorePackageMotion()
@@ -340,7 +359,11 @@ internal sealed partial class RuntimeNativeActorCombat
             var alreadyReached = arrival.MinimumRemainingSeconds == 0 &&
                 MathF.Abs(WrappedHeading(arrival.HeadingRadians - current)) <= PathTurnAdmissionRadians;
             turning = FacePath(headingTarget.Value, delta, arrival, out arrivalTurn, out turnLeft);
-            if (alreadyReached) { turning = false; _routeTurning = false; }
+            if (alreadyReached)
+            {
+                turning = false;
+                _routeTurning = false;
+            }
         }
         else turning = headingTarget is { } facingTarget &&
             FacePath(facingTarget, delta, retained?.Package == package.FormKey ? retained.PathTurn : null,
@@ -362,7 +385,8 @@ internal sealed partial class RuntimeNativeActorCombat
         if (retained?.Package == package.FormKey && !retained.PackageSha256.Equals(hash, StringComparison.OrdinalIgnoreCase))
             throw new NotSupportedException("Saved package differs from its winning source.");
         var playback = AdvancePackageAnimationLayers(retained, turning || moving ? requestedClip : null, delta, idleClip);
-        var clip = playback.Clip; var next = playback.To;
+        var clip = playback.Clip;
+        var next = playback.To;
         Activity.SetMovement(running && moving, sneaking);
         var rootMotion = _lastRootMotion = ConsumePackageAccumulation();
         // The latched source turn handler explicitly clears translation even
@@ -382,10 +406,15 @@ internal sealed partial class RuntimeNativeActorCombat
             if (!_headless)
             {
                 PublishPackageAnimationLayers();
-                if (weaponDrawn) { _packageAim?.Animation.ApplySourceTime(_packageAim.Time(next)); _packageGrip?.Animation.ApplySourceTime(_packageGrip.Time(next)); }
+                if (weaponDrawn)
+                {
+                    _packageAim?.Animation.ApplySourceTime(_packageAim.Time(next));
+                    _packageGrip?.Animation.ApplySourceTime(_packageGrip.Time(next));
+                }
             }
         using var snapshotWork = OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Measure(OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Owner.PackageSnapshot);
-        var position = _actor.GlobalPosition; var rotation = _actor.GlobalBasis.Orthonormalized().GetRotationQuaternion();
+        var position = _actor.GlobalPosition;
+        var rotation = _actor.GlobalBasis.Orthonormalized().GetRotationQuaternion();
         // A committed Accompany portal receipt ends at this first actual
         // destination-body observation, without repeating its source event.
         _state.PackageMotion = new(package.FormKey, hash, clip.Path, clip.Hash, next,

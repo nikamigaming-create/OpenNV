@@ -41,7 +41,12 @@ internal sealed class NativeMenuGeometryProjection : IDisposable
     private bool _disposed;
 
     internal NativeMenuGeometryProjection(Control owner, TextureRect pixels, SubViewport view, Camera3D camera)
-    { _owner = owner; _pixels = pixels; _view = view; _camera = camera; }
+    {
+        _owner = owner;
+        _pixels = pixels;
+        _view = view;
+        _camera = camera;
+    }
 
     internal IReadOnlyList<NativeMenuGeometryCandidate> Survey(IEnumerable<KeyValuePair<string, MeshInstance3D>> selected)
     {
@@ -58,7 +63,8 @@ internal sealed class NativeMenuGeometryProjection : IDisposable
                 var point = _camera.UnprojectPosition(worldCenter);
                 if (float.IsFinite(point.X) && float.IsFinite(point.Y)) sourceCenter = Owner(frame, point);
             }
-            Vector2? input = null; Rect2? bounds = null;
+            Vector2? input = null;
+            Rect2? bounds = null;
             if (target.Displayed.Count != 0)
             {
                 var minimum = new Vector2(float.PositiveInfinity, float.PositiveInfinity);
@@ -78,7 +84,8 @@ internal sealed class NativeMenuGeometryProjection : IDisposable
                     var point = new Vector2((float)(((double)triangle.A.X + triangle.B.X + triangle.C.X) / 3),
                         (float)(((double)triangle.A.Y + triangle.B.Y + triangle.C.Y) / 3));
                     if (Pick(point, frame, projected) != target.Name) continue;
-                    input = point; break;
+                    input = point;
+                    break;
                 }
             }
             candidates.Add(new(target.Name, sourceCenter, inFront, target.Displayed.Count != 0, input, bounds,
@@ -93,7 +100,8 @@ internal sealed class NativeMenuGeometryProjection : IDisposable
     {
         if (!from.IsInsideTree() || !to.IsInsideTree() || from.GetViewport() != to.GetViewport())
             throw new InvalidOperationException("Rendered menu input requires its actual shared canvas publication.");
-        var canvas = to.GetGlobalTransformWithCanvas(); var determinant = canvas.Determinant();
+        var canvas = to.GetGlobalTransformWithCanvas();
+        var determinant = canvas.Determinant();
         if (!float.IsFinite(determinant) || determinant == 0 || !point.IsFinite())
             throw new InvalidDataException("Rendered menu input transform is singular or non-finite.");
         var mapped = canvas.AffineInverse() * (from.GetGlobalTransformWithCanvas() * point);
@@ -111,12 +119,17 @@ internal sealed class NativeMenuGeometryProjection : IDisposable
     private string? Pick(Vector2 position, Frame frame, IReadOnlyList<Projected> selected)
     {
         if (!frame.Clip.Contains(N(position)) || !frame.Display.TryPixels(N(position), out var pixel)) return null;
-        var origin = N(_camera.ProjectRayOrigin(G(pixel))); var direction = N(_camera.ProjectRayNormal(G(pixel)));
-        var nearest = double.PositiveInfinity; string? identity = null;
+        var origin = N(_camera.ProjectRayOrigin(G(pixel)));
+        var direction = N(_camera.ProjectRayNormal(G(pixel)));
+        var nearest = double.PositiveInfinity;
+        string? identity = null;
         foreach (var target in selected)
             foreach (var triangle in target.Triangles)
                 if (FalloutMenuGeometryProjection.RayTriangle(origin, direction, triangle.World, out var distance) && distance < nearest)
-                { nearest = distance; identity = target.Name; }
+                {
+                    nearest = distance;
+                    identity = target.Name;
+                }
         return identity;
     }
 
@@ -144,7 +157,8 @@ internal sealed class NativeMenuGeometryProjection : IDisposable
                 surfaces = Enumerable.Range(0, arrays.GetSurfaceCount()).Select(surface => Read(arrays, surface)).ToArray();
                 _source.Add(arrays, surfaces);
             }
-            var triangles = new List<FalloutMenuProjectedTriangle>(); var sourceCount = 0;
+            var triangles = new List<FalloutMenuProjectedTriangle>();
+            var sourceCount = 0;
             var transform = mesh.GlobalTransform;
             var determinant = transform.Basis.Determinant();
             if (!float.IsFinite(determinant) || determinant == 0)
@@ -271,7 +285,12 @@ internal sealed class NativeMenuGeometryProjection : IDisposable
         } : throw new NotSupportedException("Menu source shader lacks a unique culling declaration.");
     }
 
-    public void Dispose() { if (_disposed) return; _disposed = true; _source.Clear(); }
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _source.Clear();
+    }
     private static Vector2 Owner(Frame frame, Vector2 pixels) => G(frame.Display.ToOwner(N(pixels)));
     private static Numerics.Vector2 N(Vector2 value) => new(value.X, value.Y);
     private static Numerics.Vector3 N(Vector3 value) => new(value.X, value.Y, value.Z);

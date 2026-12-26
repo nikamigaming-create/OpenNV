@@ -175,7 +175,11 @@ internal sealed class FalloutAnimationSoundEvents(FalloutSpatialReferenceId refe
     // unavailable emitter visible without aborting unrelated live telemetry.
     internal static FalloutAnimationSoundPlaybackDiagnostic ObservePlayback(Func<FalloutAnimationSoundPlaybackSnapshot> capture)
     {
-        try { capture().Samples.Validate(); return new(true, null); }
+        try
+        {
+            capture().Samples.Validate();
+            return new(true, null);
+        }
         catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException)
         { return new(false, error.Message); }
     }
@@ -212,7 +216,8 @@ internal sealed class FalloutAnimationSoundEvents(FalloutSpatialReferenceId refe
         if (entry.End == end) return false;
         if (entry.End != FalloutAnimationSoundEnd.Active || !FalloutAnimationSoundEventsSnapshot.Hash(entry.MediaSha256))
             throw new InvalidDataException("Animation sound completion has no matching active media generation.");
-        Replace(entry with { End = end }); return true;
+        Replace(entry with { End = end });
+        return true;
     }
 
     internal void Cancel(long generation, string error)
@@ -228,7 +233,8 @@ internal sealed class FalloutAnimationSoundEvents(FalloutSpatialReferenceId refe
         if (!string.IsNullOrWhiteSpace(textKey))
         {
             var fault = new FalloutAnimationSoundFault(textKey, error);
-            _faults.Add(fault); IndexFault(fault);
+            _faults.Add(fault);
+            IndexFault(fault);
         }
         if (generation is { } id && Find(id) is { End: FalloutAnimationSoundEnd.Active } entry)
             Replace(entry with { End = FalloutAnimationSoundEnd.Faulted, Error = error });
@@ -247,7 +253,8 @@ internal sealed class FalloutAnimationSoundEvents(FalloutSpatialReferenceId refe
         var snapshot = new FalloutAnimationSoundEventsSnapshot(reference, _generation, _events.Select(entry => entry.Copy() with
         { Playback = entry.End == FalloutAnimationSoundEnd.Active ? _playbackCaptures[entry.Generation]() : null }).ToArray(),
             _opaqueError, _faults.Count == 0 ? null : _faults.ToArray());
-        snapshot.Validate(); return snapshot;
+        snapshot.Validate();
+        return snapshot;
     }
 
     internal void Restore(FalloutAnimationSoundEventsSnapshot snapshot, FalloutPluginStack records)
@@ -255,8 +262,10 @@ internal sealed class FalloutAnimationSoundEvents(FalloutSpatialReferenceId refe
         if (_events.Count != 0 || _generation != 0 || _opaqueError is not null)
             throw new InvalidDataException("Cannot replace an existing animation sound history.");
         ValidateSource(snapshot, records, reference);
-        _events.AddRange(snapshot.Events.Select(entry => entry.Copy())); _generation = snapshot.Generation;
-        _opaqueError = snapshot.OpaqueError; _faults.AddRange(snapshot.Faults ?? []);
+        _events.AddRange(snapshot.Events.Select(entry => entry.Copy()));
+        _generation = snapshot.Generation;
+        _opaqueError = snapshot.OpaqueError;
+        _faults.AddRange(snapshot.Faults ?? []);
         foreach (var fault in _faults) IndexFault(fault);
         foreach (var entry in _events) IndexEvent(entry);
     }
@@ -306,9 +315,11 @@ internal sealed class FalloutAnimationSoundEvents(FalloutSpatialReferenceId refe
 
     private void IndexFault(FalloutAnimationSoundFault fault)
     {
-        _faultErrors.Add(fault.Error); _faultPairs.Add((fault.TextKey, fault.Error));
+        _faultErrors.Add(fault.Error);
+        _faultPairs.Add((fault.TextKey, fault.Error));
         var lane = fault.TextKey + ":" + fault.Error;
-        _faultLanes.Add(lane); _ownedLanes.Add(lane);
+        _faultLanes.Add(lane);
+        _ownedLanes.Add(lane);
         foreach (var generation in _unreceiptedFaults.ToArray())
         {
             var entry = Find(generation);
@@ -319,8 +330,10 @@ internal sealed class FalloutAnimationSoundEvents(FalloutSpatialReferenceId refe
     private void IndexEvent(FalloutAnimationSoundEvent entry)
     {
         var generation = entry.Generation;
-        _activeEvents.Remove(generation); _diagnosticEvents.Remove(generation);
-        _cancelledGenerations.Remove(generation); _unreceiptedFaults.Remove(generation);
+        _activeEvents.Remove(generation);
+        _diagnosticEvents.Remove(generation);
+        _cancelledGenerations.Remove(generation);
+        _unreceiptedFaults.Remove(generation);
         if (entry.End == FalloutAnimationSoundEnd.Active) _activeEvents.Add(generation, entry);
         if (entry.End is FalloutAnimationSoundEnd.Active or FalloutAnimationSoundEnd.Faulted or FalloutAnimationSoundEnd.Cancelled)
             _diagnosticEvents.Add(generation, entry);

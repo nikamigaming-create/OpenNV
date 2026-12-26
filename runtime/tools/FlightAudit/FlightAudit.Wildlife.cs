@@ -31,17 +31,27 @@ public sealed partial class FlightAudit
     private async Task FilmWildlife(double length, Vector3[] places)
     {
         var view = GetViewport().GetCamera3D();
-        var camera = new WildlifeCamera(view.GlobalPosition, view.GlobalPosition - view.GlobalBasis.Z * 20, places, Look, Floor);
+        var camera = new WildlifeCamera(view.GlobalPosition, view.GlobalPosition - view.GlobalBasis.Z * 20, places, Look, Floor, Open);
         for (var seconds = 0.0; seconds < length;)
         {
             await Frames(1);
-            if (GetTree().Paused) { Answer(); continue; }
+            if (GetTree().Paused)
+            {
+                Answer();
+                continue;
+            }
             var delta = Math.Min(.1, GetProcessDeltaTime());
             seconds += delta;
             var (eye, look) = camera.Advance((float)delta);
             _game.Flight.Place(eye, look);
         }
         GD.Print($"OPENNV_FLIGHT_PASS wildlife kinds={camera.Kinds.Count} {string.Join(", ", camera.Kinds)}");
+    }
+
+    private bool Open(Vector3 eye, Vector3 at)
+    {
+        using var ray = NativeRays.Between(eye, at.MoveToward(eye, 1.2f));
+        return GetViewport().World3D.DirectSpaceState.IntersectRay(ray).Count == 0;
     }
 
     private float Floor(Vector3 at, float otherwise)

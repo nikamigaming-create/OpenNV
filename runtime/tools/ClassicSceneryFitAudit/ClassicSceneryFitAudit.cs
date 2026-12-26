@@ -50,7 +50,11 @@ public sealed partial class ClassicSceneryFitAudit : Node
                 GetTree().Quit(status);
                 return;
             }
-            if (args.Length == 0) { GetTree().Quit(); return; }
+            if (args.Length == 0)
+            {
+                GetTree().Quit();
+                return;
+            }
             if (args.Length is not (1 or 2)) throw new ArgumentException("Provide Fallout 1 and optionally the New Vegas installation.");
             using var source = Fallout1OwnedContentSource.LoadInstall(args[0]);
             var art = new ClassicArtCache(path => source.Read(path).Bytes);
@@ -65,7 +69,10 @@ public sealed partial class ClassicSceneryFitAudit : Node
                 using var assets = new ClassicOwnedWorldAssets(args[1]);
                 CheckMounts(scenery, recipe, art, assets, pixelsPerMeter);
             }
-            var failures = new List<string>(); var checkedFits = 0; var worst = 0f; var worstCenter = 0f;
+            var failures = new List<string>();
+            var checkedFits = 0;
+            var worst = 0f;
+            var worstCenter = 0f;
             foreach (var binding in recipe.Bindings.Where(row => row.OwnedSurface is null && row.VisualPlacement is null && !row.Model.StartsWith("arroyo/", StringComparison.Ordinal)))
                 for (var rotation = 0; rotation < 6; rotation++)
                 {
@@ -93,7 +100,11 @@ public sealed partial class ClassicSceneryFitAudit : Node
             GD.Print(JsonSerializer.Serialize(new { checkedFits, worstExtentError = worst, worstCenterErrorPixels = worstCenter, failures, likeness = "unverified" }));
             GetTree().Quit(failures.Count == 0 ? 0 : 1);
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
     }
 
     private async Task<int> Rooms(string[] args)
@@ -161,7 +172,11 @@ public sealed partial class ClassicSceneryFitAudit : Node
                     GD.Print($"OPENNV_ROOM_DRAWS level={elevation} frames=2");
                 }
             }
-            finally { RemoveChild(world); world.Free(); }
+            finally
+            {
+                RemoveChild(world);
+                world.Free();
+            }
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
         if (checkedLevels == 0 || checkedLevels != (args.Length == 8 ? 1 : map.Map.Elevations.Count))
@@ -320,7 +335,9 @@ public sealed partial class ClassicSceneryFitAudit : Node
 
     private static void CheckCeilingJoint()
     {
-        var a = new Vector3(0, 2.4f, 0); var b = new Vector3(.7f, 2.7f, .25f); var c = new Vector3(1, 4.5f, .7f);
+        var a = new Vector3(0, 2.4f, 0);
+        var b = new Vector3(.7f, 2.7f, .25f);
+        var c = new Vector3(1, 4.5f, .7f);
         using var stone = new StandardMaterial3D();
         var joint = ClassicHexBlockout.Seal([(a, b), (b, c)], 4.2f, stone);
         try
@@ -477,7 +494,8 @@ public sealed partial class ClassicSceneryFitAudit : Node
             root.Position = new(2, 1, -3);
             root.Rotation = new(0, 0.3f, 0);
             var mesh = new ArrayMesh();
-            var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
+            var arrays = new Godot.Collections.Array();
+            arrays.Resize((int)Mesh.ArrayType.Max);
             arrays[(int)Mesh.ArrayType.Vertex] = new Vector3[] { new(0, 0, 0), new(1, 0, 0), new(0, 1, 1), new(100, 100, 100) };
             arrays[(int)Mesh.ArrayType.Index] = new[] { 0, 1, 2 };
             mesh.AddTriangles(arrays);

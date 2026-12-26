@@ -41,6 +41,7 @@ internal static class Written
             Require(Ages.Contains(person.Age), $"{name} has an unknown age.");
             Require(person.Face is null || person.Body is null, $"{name} has both a person's face and a creature's body.");
             Require(person.Face is null || person.Wears is { Length: > 0 }, $"{name} has nothing to wear.");
+            Require(person.Face is not null || person.Sculpted is null && person.Stance is null, $"{name} has no person's frame for their own look to hang on.");
             Require((person.Features ?? []).All(row => ClassicFaceShape.Knows(row.Key) && Math.Abs(row.Value) <= 10), $"{name} has an unknown or impossible feature.");
             Require(person.Shoulders is >= .8f and <= 1.3f && person.Waist is >= .8f and <= 1.2f, $"{name} has a build no body can take.");
             if (person.Voice is not { } voice) continue;
@@ -52,7 +53,8 @@ internal static class Written
         foreach (var campaign in people.GroupBy(person => person.Campaign))
         {
             RequireOwn(campaign.Where(person => person.Face is not null), person => person.Face.ToString()!);
-            RequireOwn(campaign.Where(person => person.Body is not null), person => string.Join(' ', [person.Body!.Model, .. person.Body.Parts ?? []]));
+            RequireOwn(campaign.Where(person => person.Sculpted is not null), person => person.Sculpted!);
+            RequireOwn(campaign.Where(person => person.Body is not null), person => string.Join(' ', [person.Body!.Model, person.Body.Hide ?? "", .. person.Body.Parts ?? []]));
             var absent = Prominent[campaign.Key].Except(campaign.Select(person => person.Script)).ToArray();
             Require(absent.Length == 0, $"{campaign.Key} lacks {string.Join(", ", absent)}.");
             RequireOwn(campaign.Where(person => Prominent[campaign.Key].Contains(person.Script)),
@@ -85,6 +87,7 @@ internal static class InTheirGame
     internal static void Check(IFalloutClassicOwnedSource source, string campaign, string companion)
     {
         var catalog = new ClassicMapCatalog(source, campaign);
+        MapSounds.Check(catalog);
         var known = ClassicPeople.Known.Where(person => person.Campaign == campaign).ToArray();
         var scripts = Fallout1NativeLists.Read(catalog.Read("scripts/scripts.lst", out _))
             .Select(row => Path.GetFileNameWithoutExtension(row.Split(' ', ';')[0])).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -129,6 +132,24 @@ internal static class InTheirGame
     }
 }
 
+internal static class MapSounds
+{
+    /// <summary>Every map has music, all but one misspelt piece are there, and every noise around a map can be rolled.</summary>
+    internal static void Check(ClassicMapCatalog catalog)
+    {
+        var sounds = catalog.Maps.Select(catalog.Sounds).ToArray();
+        var absent = sounds.Select(row => row.Music).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Where(song => catalog.Song(song) is null).ToArray();
+        Written.Require(absent is [] or ["13carvrvn"], $"These pieces are missing: {string.Join(", ", absent)}.");
+        foreach (var row in sounds.Where(row => row.Around.Count > 0))
+        {
+            Written.Require(row.Pick(_ => 0) == row.Around.First(noise => noise.Share > 0).Effect, "The lowest roll is the first noise.");
+            Written.Require(row.Pick(sum => sum - 1) == row.Around.Last(noise => noise.Share > 0).Effect, "The highest roll is the last noise.");
+        }
+        foreach (var driving in new[] { false, true }) Written.Require(catalog.Song(catalog.RoadMusic(driving)) is not null, "The road has no music.");
+        Console.WriteLine($"OPENNV_CLASSIC_MAP_SOUNDS_PASS campaign={catalog.Campaign} maps={sounds.Length} silent={sounds.Count(row => row.Music is null)} noisy={sounds.Count(row => row.Around.Count > 0)}");
+    }
+}
+
 internal static class Wardrobe
 {
     /// <summary>Everybody can be put together out of the owned game, with nothing worn on top of something else.</summary>
@@ -138,13 +159,16 @@ internal static class Wardrobe
             activePlugins: RuntimeLiveContentSource.ResolveVanillaPlugins(root), includeImplicitPlugins: false);
         using var records = FalloutPluginStack.Load(source.PluginSources);
         var likeness = new ClassicLikeness(source, records);
+        var recipe = JsonSerializer.Deserialize<ClassicHumanRecipe>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "classic-humanoids-v1.json")));
+        var ours = recipe!.OwnOutfits!;
         var dressed = 0;
         foreach (var person in ClassicPeople.Known)
         {
-            foreach (var model in person.Body is { } body ? [body.Model, .. body.Parts ?? []] : Array.Empty<string>())
+            var models = person.Body is { } body ? [body.Model, .. body.Parts ?? []] : Array.Empty<string>();
+            foreach (var model in models.Where(model => !model.StartsWith("own:", StringComparison.Ordinal)))
                 Written.Require(source.TryRead(model, null, out _, out _), $"{person.Script} needs the absent {model}.");
             if (person.Face is null) continue;
-            var appearance = likeness.Resolve(person, [.. person.Wears!.Select(name => FalloutDialogueTopic.Find(records, "ARMO", name).FormKey)]);
+            var appearance = likeness.Resolve(person, [.. person.Wears!.Select(name => ours.TryGetValue(name, out var made) ? made.Over : name).OfType<string>().Select(name => FalloutDialogueTopic.Find(records, "ARMO", name).FormKey)]);
             Written.Require(appearance.CanConstruct, $"{person.Script}: {string.Join("; ", appearance.Blockers)}");
             dressed++;
         }

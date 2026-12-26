@@ -89,29 +89,40 @@ internal static class ScriptCapabilityMap
             if (!events.TryGetValue(eventName, out var eventGroup)) events.Add(eventName, eventGroup = new());
             if (!eventGroup.Operations.TryGetValue(operation, out var eventOperation))
                 eventGroup.Operations.Add(operation, eventOperation = new());
-            ++total; ++eventGroup.Statements; eventGroup.Owners.Add(source);
+            ++total;
+            ++eventGroup.Statements;
+            eventGroup.Owners.Add(source);
             void Add(Group destination)
             {
-                ++destination.Statements; destination.Owners.Add(source);
+                ++destination.Statements;
+                destination.Owners.Add(source);
                 destination.Examples.Add(source);
                 if (destination.Examples.Count > 3) destination.Examples.Remove(destination.Examples.Max!);
                 switch (ownership)
                 {
-                    case "statement-dispatch-not-inspected": ++destination.Uninspected; break;
-                    case "expression-declarations-and-signatures": ++destination.Declarations; break;
-                    case "control-flow": ++destination.ControlFlow; break;
+                    case "statement-dispatch-not-inspected": ++destination.Uninspected;
+                    break;
+                    case "expression-declarations-and-signatures": ++destination.Declarations;
+                    break;
+                    case "control-flow": ++destination.ControlFlow;
+                    break;
                     case "unbound":
                         var error = statement.GetProperty("Error").GetString();
                         if (string.IsNullOrWhiteSpace(error)) throw new InvalidDataException("Unbound statement has no observed reason.");
-                        ++destination.Errors; destination.Reasons.Add(error); break;
+                        ++destination.Errors;
+                        destination.Reasons.Add(error);
+                        break;
                     default: throw new InvalidDataException("Unknown statement inspection disposition: " + ownership);
                 }
             }
-            Add(group); Add(eventOperation);
+            Add(group);
+            Add(eventOperation);
             switch (ownership)
             {
-                case "statement-dispatch-not-inspected": ++unknown; break;
-                case "unbound": ++errors; break;
+                case "statement-dispatch-not-inspected": ++unknown;
+                break;
+                case "unbound": ++errors;
+                break;
             }
         }
         if (total != expected || errors != expectedErrors || unknown != expectedUnknown ||

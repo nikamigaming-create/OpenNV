@@ -26,7 +26,8 @@ internal static class LandThings
     /// <summary>The brush, trees, rocks and wrecks of a square, and those that may reach into it from beside it.</summary>
     internal static IEnumerable<LandThing> Grown(ClassicCountry country, LandSquare square)
     {
-        const float beside = 10; var within = square.Cells.Grow(beside / ClassicCountryMap.Metres);
+        const float beside = 10;
+        var within = square.Cells.Grow(beside / ClassicCountryMap.Metres);
         return country.Growth.Standing().Where(thing => within.HasPoint(ClassicCountryMap.Map(new(thing.Place.Origin.X, thing.Place.Origin.Z))))
             .Select(thing => new LandThing(LandThing.OpenLand, thing.Model, thing.Model, [new(thing.Shape, country.Transform * thing.Place)]));
     }

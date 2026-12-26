@@ -35,7 +35,11 @@ internal partial class RuntimeNativeReferenceEvents
             if (failures.Length != 0) ReportInventoryScriptError(container, string.Join("; ", failures));
             else _inventoryScriptErrors.Remove(container);
         }
-        catch (Exception error) { _scriptRan = true; ReportInventoryScriptError(container, error.Message); }
+        catch (Exception error)
+        {
+            _scriptRan = true;
+            ReportInventoryScriptError(container, error.Message);
+        }
     }
 
     private void ReportInventoryScriptError(FalloutFormKey container, string error)
@@ -53,7 +57,9 @@ internal partial class RuntimeNativeReferenceEvents
         private readonly RuntimeNativeReferenceEvents _owner;
         internal RuntimeNativeInventoryEventDriver(RuntimeNativeReferenceEvents owner)
         {
-            _owner = owner; Name = "InventoryEquipmentEvents"; ProcessMode = ProcessModeEnum.Always;
+            _owner = owner;
+            Name = "InventoryEquipmentEvents";
+            ProcessMode = ProcessModeEnum.Always;
         }
         public override void _Process(double delta)
         {

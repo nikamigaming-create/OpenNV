@@ -59,7 +59,8 @@ internal static class ClassicModuleInitializerProbe
         RejectQuery(context with { PartyMembersByPid = new Dictionary<int, int> { [companion] = 999 } }, "missing-world-object");
         RejectQuery(present, "instruction-budget", 8);
         Console.WriteLine("OPENNV_CLASSIC_PARTY_QUERY_PASS roster=true absent=true earlyReturn=true stack=true budget=true");
-        var capitalized = (byte[])bytes.Clone(); capitalized[74] = (byte)'S';
+        var capitalized = (byte[])bytes.Clone();
+        capitalized[74] = (byte)'S';
         var capitalizedProgram = ClassicNativeIntReader.Read(capitalized, program.Identity);
         if (capitalizedProgram.StartupProcedure != "Start" || Run(capitalizedProgram, context).State.ProgramVariables[0] != 12)
             throw new InvalidOperationException("Source startup name spelling was rejected or rewritten.");
@@ -86,13 +87,21 @@ internal static class ClassicModuleInitializerProbe
         if (written.ExternalVariables["sHaReD"] != 9 || written.ExternalOwners["sHaReD"] != "other-module" ||
             written.State.ProgramVariables[1] != 9)
             throw new InvalidOperationException("Cross-module assignment changed export ownership or name resolution.");
-        try { _ = Run(assignment, context); throw new Exception("Assignment created an undeclared export."); }
+        try
+        {
+            _ = Run(assignment, context);
+            throw new Exception("Assignment created an undeclared export.");
+        }
         catch (InvalidOperationException error) when (error.Message.Contains("undeclared-external-variable", StringComparison.Ordinal)) { }
         // A subsequent source fault must also roll back a successful shared write.
         var brokenAssignment = Source(declareShared: false);
         var assignmentEnd = assignment.ModuleInitializer!.Instructions.Single(row => row.Opcode == 0x8003);
         BinaryPrimitives.WriteUInt16BigEndian(brokenAssignment.AsSpan(assignmentEnd.Offset), 0xffff);
-        try { _ = Run(ClassicNativeIntReader.Read(brokenAssignment, assignment.Identity), shared); throw new Exception("Fault after shared assignment was skipped."); }
+        try
+        {
+            _ = Run(ClassicNativeIntReader.Read(brokenAssignment, assignment.Identity), shared);
+            throw new Exception("Fault after shared assignment was skipped.");
+        }
         catch (InvalidOperationException error) when (error.Message.Contains("unsupported-opcode-ffff", StringComparison.Ordinal)) { }
         if (JsonSerializer.Serialize(new { shared.ExternalVariables, shared.ExternalOwners }) != sharedBefore)
             throw new InvalidOperationException("Shared assignment mutated its caller's inputs.");
@@ -117,7 +126,11 @@ internal static class ClassicModuleInitializerProbe
             (program, context, result.ExecutedInstructions - 1)
         })
         {
-            try { _ = Run(code, game, budget); throw new Exception("Invalid initializer was admitted."); }
+            try
+            {
+                _ = Run(code, game, budget);
+                throw new Exception("Invalid initializer was admitted.");
+            }
             catch (InvalidOperationException) { }
         }
         var broken = (byte[])bytes.Clone();
@@ -130,7 +143,11 @@ internal static class ClassicModuleInitializerProbe
         var fault = program.ModuleInitializer!.Instructions.Single(row => row.Opcode == 0x8003);
         BinaryPrimitives.WriteUInt16BigEndian(broken.AsSpan(fault.Offset), 0xffff);
         var unsupported = ClassicNativeIntReader.Read(broken, program.Identity);
-        try { _ = Run(unsupported, context); throw new Exception("Unknown initializer opcode was skipped."); }
+        try
+        {
+            _ = Run(unsupported, context);
+            throw new Exception("Unknown initializer opcode was skipped.");
+        }
         catch (InvalidOperationException error) when (error.Message.Contains("unsupported-opcode-ffff", StringComparison.Ordinal)) { }
         if (JsonSerializer.Serialize(new { state, context.ExternalVariables, context.ExternalOwners }) != before)
             throw new InvalidOperationException("Failed module initialization mutated input state.");
@@ -146,37 +163,83 @@ internal static class ClassicModuleInitializerProbe
         using var stream = new MemoryStream();
         void Word(int value)
         {
-            Span<byte> buffer = stackalloc byte[4]; BinaryPrimitives.WriteInt32BigEndian(buffer, value); stream.Write(buffer);
+            Span<byte> buffer = stackalloc byte[4];
+            BinaryPrimitives.WriteInt32BigEndian(buffer, value);
+            stream.Write(buffer);
         }
         void Op(ushort opcode, int? operand = null)
         {
-            Span<byte> buffer = stackalloc byte[2]; BinaryPrimitives.WriteUInt16BigEndian(buffer, opcode); stream.Write(buffer);
+            Span<byte> buffer = stackalloc byte[2];
+            BinaryPrimitives.WriteUInt16BigEndian(buffer, opcode);
+            stream.Write(buffer);
             if (operand is { } value) Word(value);
         }
-        stream.Write(new byte[42]); Word(1);
-        Word(4); Word(0); Word(0); Word(0); var bodyPointer = (int)stream.Position; Word(0); Word(0);
+        stream.Write(new byte[42]);
+        Word(1);
+        Word(4);
+        Word(0);
+        Word(0);
+        Word(0);
+        var bodyPointer = (int)stream.Position;
+        Word(0);
+        Word(0);
         var names = Encoding.ASCII.GetBytes("start\0Shared\0shared\0InitializerOnly\0");
-        Word(names.Length); stream.Write(names); Word(-1); Word(-1);
-        Op(0x802c); Op(0xc001, 5);
-        if (declareShared) { Op(0x9001, 10); Op(0x8016); }
-        Op(0xc001, 9); Op(0x9001, 17); Op(0x8015);
-        Op(0x9001, 24); Op(0x8016);
-        Op(0xc001, 0); Op(0x8012); Op(0xc001, 7); Op(0x8039); Op(0xc001, 0); Op(0x8013);
-        Op(0xc001, 0); Op(0xc001, 21); Op(0x8003);
-        var jumpPointer = (int)stream.Position + 2; Op(0xc001, 0); Op(0x8004);
+        Word(names.Length);
+        stream.Write(names);
+        Word(-1);
+        Word(-1);
+        Op(0x802c);
+        Op(0xc001, 5);
+        if (declareShared)
+        {
+            Op(0x9001, 10);
+            Op(0x8016);
+        }
+        Op(0xc001, 9);
+        Op(0x9001, 17);
+        Op(0x8015);
+        Op(0x9001, 24);
+        Op(0x8016);
+        Op(0xc001, 0);
+        Op(0x8012);
+        Op(0xc001, 7);
+        Op(0x8039);
+        Op(0xc001, 0);
+        Op(0x8013);
+        Op(0xc001, 0);
+        Op(0xc001, 21);
+        Op(0x8003);
+        var jumpPointer = (int)stream.Position + 2;
+        Op(0xc001, 0);
+        Op(0x8004);
         var body = (int)stream.Position;
         if (partyPid is { } pid)
         {
-            Op(0x802b); Op(0xc001, 72);
-            Op(0xc001, pid); Op(0x814b);
-            Op(0x800d); Op(0x8019); Op(0x802a); Op(0x8029); Op(0x800c); Op(0x801c);
+            Op(0x802b);
+            Op(0xc001, 72);
+            Op(0xc001, pid);
+            Op(0x814b);
+            Op(0x800d);
+            Op(0x8019);
+            Op(0x802a);
+            Op(0x8029);
+            Op(0x800c);
+            Op(0x801c);
         }
         if (traits)
             foreach (var trait in new[] { 5, 6 })
             {
-                Op(0xc001, 9); Op(0xc001, 1); Op(0xc001, trait); Op(0xc001, 3); Op(0x8102);
+                Op(0xc001, 9);
+                Op(0xc001, 1);
+                Op(0xc001, trait);
+                Op(0xc001, 3);
+                Op(0x8102);
             }
-        Op(0x9001, 17); Op(0x8014); Op(0xc001, 1); Op(0x8013); Op(0x801c);
+        Op(0x9001, 17);
+        Op(0x8014);
+        Op(0xc001, 1);
+        Op(0x8013);
+        Op(0x801c);
         var bytes = stream.ToArray();
         BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(bodyPointer), body);
         BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(jumpPointer), body);

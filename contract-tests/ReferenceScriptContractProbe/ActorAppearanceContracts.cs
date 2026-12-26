@@ -76,7 +76,8 @@ internal static class ActorAppearanceContracts
                 "Older or younger actors did not retain their family tier.");
             var saved = JsonSerializer.Deserialize<FalloutActorOverrides[]>(JsonSerializer.Serialize(world.CaptureActorOverrides()))!;
             using var cold = new FalloutReferenceWorld(records);
-            cold.Restore(world.Capture()); cold.RestoreActorOverrides(saved);
+            cold.Restore(world.Capture());
+            cold.RestoreActorOverrides(saved);
             Require(cold.ActorRace(Key(0x900)) == Key(0x411) && cold.ActorRace(Key(0x901)) == Key(0x411) &&
                 cold.ActorAppearanceOverride(Key(0x902))?.Race == Key(0x412), "Cold state lost race or shared base scope.");
             Reject(() => cold.RestoreActorOverrides([saved[0] with { Race = saved[0].Race! with { Sha256 = new string('0', 64) } }]));
@@ -110,7 +111,8 @@ internal static class ActorAppearanceContracts
             Require(world.ActorRace(Key(0x900)) == Key(0x411), "A missing source race changed the target.");
             // A reached failure retains earlier source mutations but never runs
             // the suffix or replays the prefix on a latched instance.
-            var before = world.Get(Key(0x900)).Read(1); var after = world.Get(Key(0x900)).Read(2);
+            var before = world.Get(Key(0x900)).Read(1);
+            var after = world.Get(Key(0x900)).Read(2);
             result = scripts.Dispatch(Key(0x900), "GameMode");
             Require(result.Error is not null && world.Get(Key(0x900)).Read(1) == before + 1 &&
                 world.Get(Key(0x900)).Read(2) == after, "Race failure lost its executed prefix boundary.");
@@ -122,7 +124,10 @@ internal static class ActorAppearanceContracts
     }
 
     private static FalloutFormKey Key(uint id) => new("Appearance.esm", id);
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }
@@ -131,7 +136,8 @@ internal static class ActorAppearanceContracts
     }
     private static byte[] Header()
     {
-        var data = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(data, 1.34f);
+        var data = new byte[12];
+        BinaryPrimitives.WriteSingleLittleEndian(data, 1.34f);
         return Record("TES4", 0, Field("HEDR", data));
     }
     private static byte[] Race(uint id, uint? younger = null, uint? older = null)
@@ -148,10 +154,13 @@ internal static class ActorAppearanceContracts
         Field("NAME", BitConverter.GetBytes(npc)), Field("DATA", new byte[24]));
     private static byte[] Script()
     {
-        var header = new byte[20]; BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), 2); header[16] = 1;
+        var header = new byte[20];
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), 2);
+        header[16] = 1;
         byte[] Local(uint index, string name)
         {
-            var data = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(data, index);
+            var data = new byte[24];
+            BinaryPrimitives.WriteUInt32LittleEndian(data, index);
             return Join(Field("SLSD", data), Field("SCVR", Text(name)));
         }
         return Record("SCPT", 0x500, Field("SCHR", header), Local(1, "before"), Local(2, "after"),
@@ -160,21 +169,31 @@ internal static class ActorAppearanceContracts
     }
     private static byte[] Group(uint cell, byte[] data)
     {
-        var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)bytes.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), cell); BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), 6);
-        data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), cell);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), 6);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Field(string signature, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Text(string value) => Encoding.UTF8.GetBytes(value + "\0");
     private static byte[] Join(params byte[][] fields) => fields.SelectMany(field => field).ToArray();

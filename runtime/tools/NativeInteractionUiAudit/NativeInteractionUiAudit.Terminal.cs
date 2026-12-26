@@ -41,9 +41,17 @@ public partial class NativeInteractionUiAudit
         // effect is manufactured to obtain a renderable terminal menu.
         var session = new FalloutTerminalMenu(records, reference, RequireReference,
             (_, _) => throw new NotSupportedException("Source UI fixture has no gameplay condition owner."),
-            _ => { selections++; throw new InvalidDataException("Source UI fixture cannot execute a result."); });
+            _ =>
+            {
+                selections++;
+                throw new InvalidDataException("Source UI fixture cannot execute a result.");
+            });
         var menu = new NativeOwnedComputersMenu(records, session,
-            () => { session.Close(); closed = true; }, error => presentationFailure = error);
+            () =>
+            {
+                session.Close();
+                closed = true;
+            }, error => presentationFailure = error);
         AddChild(menu);
         try
         {

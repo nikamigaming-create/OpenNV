@@ -6,7 +6,11 @@ internal static class ExteriorLodProbe
     {
         var payloads = new RuntimeLiveContentSource.SourcePayloadCache(8);
         var reads = 0;
-        byte[] Read(string key) { ++reads; return new byte[4]; }
+        byte[] Read(string key)
+        {
+            ++reads;
+            return new byte[4];
+        }
         var first = payloads.GetOrAdd("first", Read);
         _ = payloads.GetOrAdd("second", Read);
         if (!ReferenceEquals(first, payloads.GetOrAdd("FIRST", Read))) throw new InvalidOperationException("Owned byte cache lost source case folding or reuse.");
@@ -25,7 +29,8 @@ internal static class ExteriorLodProbe
         if (empty.Blocks.Count != 0 || empty.FirstView(0, 0).Count != 0 || empty.Finest.Count != 0 || empty.Cover([], _ => true) is not { Tiles.Count: 0, Whole: false })
             throw new InvalidOperationException("A source world without distant terrain created substitute LOD coverage.");
         var lod = new FalloutExteriorLod(world, paths);
-        var fine = lod.Finest; var coarse = lod.Blocks.Single(block => block.Level == 8);
+        var fine = lod.Finest;
+        var coarse = lod.Blocks.Single(block => block.Level == 8);
         if (fine.Count != 4 || fine.Any(block => block.Level != 4) || fine.Single(block => block.Objects is not null).X != -2)
             throw new InvalidOperationException("LOD lost a nonzero origin or its object companion.");
         if (!lod.FirstView(0, 0).ToHashSet().SetEquals(fine) || lod.FirstView(1000000, 0) is not [{ Level: 8 }])

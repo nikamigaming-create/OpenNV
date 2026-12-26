@@ -6,7 +6,11 @@ internal static class SharedUnsignedRandomContracts
     {
         var clockCalls = 0;
         var clock = 1u;
-        var owner = new FalloutSharedUnsignedRandom(() => { ++clockCalls; return clock; });
+        var owner = new FalloutSharedUnsignedRandom(() =>
+        {
+            ++clockCalls;
+            return clock;
+        });
         Require(owner.Observation == new FalloutUnsignedRandomObservation(null, 625, 0) &&
             owner.NextBounded(0) == 0 && clockCalls == 0 && owner.Observation.Seed is null,
             "Zero bound seeded or consumed the unsigned stream.");
@@ -44,7 +48,11 @@ internal static class SharedUnsignedRandomContracts
         Require(zero.NextBounded(uint.MaxValue) == 0 && zero.NextBounded(17) == 0 && zero.Observation.Seed == 0,
             "Source zero seed was replaced by a nonzero fallback.");
         var failures = 0;
-        var fault = new FalloutSharedUnsignedRandom(() => { ++failures; throw new IOException("Clock unavailable."); });
+        var fault = new FalloutSharedUnsignedRandom(() =>
+        {
+            ++failures;
+            throw new IOException("Clock unavailable.");
+        });
         try { fault.NextBounded(100); }
         catch (IOException) { }
         Require(failures == 1 && fault.Observation == new FalloutUnsignedRandomObservation(null, 625, 0),

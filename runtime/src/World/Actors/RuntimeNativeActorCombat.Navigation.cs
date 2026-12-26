@@ -98,10 +98,16 @@ internal sealed partial class RuntimeNativeActorCombat
         if (_packageRouteRequest is null && _packageRouteReceipt is null) return;
         if (sourceHash is null || !NativePackageRouteReceipt.ContinuesPose(_state.PackageMotion, package,
                 _actor.GlobalPosition, _actor.GlobalBasis.Orthonormalized().GetRotationQuaternion()))
-        { InvalidatePackageRouteReceipt(); return; }
+        {
+            InvalidatePackageRouteReceipt();
+            return;
+        }
         var current = PackageRouteIdentity(package, target, radius, sourceHash);
         if (_packageRouteRequest is { } request && !request.Identity.Matches(current))
-        { InvalidatePackageRouteReceipt(); return; }
+        {
+            InvalidatePackageRouteReceipt();
+            return;
+        }
         if (_packageRouteReceipt is { } receipt && !receipt.Matches(current, _pursuitPath)) _packageRouteReceipt = null;
     }
 
@@ -110,16 +116,22 @@ internal sealed partial class RuntimeNativeActorCombat
     {
         _routeQueryGoal = goal;
         _routeDirectOnly = directOnly;
-        _pursuitPath = []; _pursuitCursor = 0;
+        _pursuitPath = [];
+        _pursuitCursor = 0;
         _routeFacingPending = true;
         _routeTurning = false;
-        _waypointDistance = float.PositiveInfinity; _routeStall = 0;
-        _packageRouteRequest = request; _packageRouteReceipt = null;
+        _waypointDistance = float.PositiveInfinity;
+        _routeStall = 0;
+        _packageRouteRequest = request;
+        _packageRouteReceipt = null;
         _routePackage = package;
-        _routeIntent = intent; _routeArrival = arrival;
-        _routeEnd = intent.Target; _routeArrivalRadius = intent.ArrivalRadius;
+        _routeIntent = intent;
+        _routeArrival = arrival;
+        _routeEnd = intent.Target;
+        _routeArrivalRadius = intent.ArrivalRadius;
         _routeSpacing = Math.Max(.3f, _radius * 2);
-        _routeRefinements = 0; _coarseRouteError = null;
+        _routeRefinements = 0;
+        _coarseRouteError = null;
         IReadOnlyList<Vector3> prefix = intent.ReferenceApproach ? [intent.Target] : intent.Corridor;
         _routeProbe = new(NativeCapsuleNavigation.FirstCorridorContact(_mover!, _actor.GlobalPosition, prefix), _context!.CollisionReference);
         _routeSearch = NativeCapsuleNavigation.Search(_mover!, _actor.GlobalPosition, intent.Target,
@@ -274,7 +286,9 @@ internal sealed partial class RuntimeNativeActorCombat
     private bool WalkedPast(Vector3 offset)
     {
         if (_pursuitCursor + 1 >= _pursuitPath.Length || offset.Length() > _radius) return false;
-        var corner = _pursuitPath[_pursuitCursor]; var on = _pursuitPath[_pursuitCursor + 1] - corner; var past = -offset;
+        var corner = _pursuitPath[_pursuitCursor];
+        var on = _pursuitPath[_pursuitCursor + 1] - corner;
+        var past = -offset;
         return on.X * past.X + on.Z * past.Z > 0 || CirclesAround(corner);
     }
 
@@ -308,7 +322,8 @@ internal sealed partial class RuntimeNativeActorCombat
         var captured = _routeQueryGoal ?? throw new InvalidOperationException("Pending pursuit query has no captured goal owner.");
         if (!captured.RetireIfObsolete(_routeSearch, current, _radius)) return;
         CompleteRouteDisposal();
-        _pursuitPath = []; _pursuitCursor = 0;
+        _pursuitPath = [];
+        _pursuitCursor = 0;
         _retiredPursuitSearches++;
         InvalidatePackageRouteReceipt();
         // Retire obsolete work immediately, but preserve the existing planning
@@ -334,11 +349,17 @@ internal sealed partial class RuntimeNativeActorCombat
         if (_routeDoor is { Requested: false }) ResetDoorNavigation();
         // Requested door actions remain reference-owned and may still finish;
         // only this actor's obsolete physical approach is discarded.
-        _pursuitPath = []; _pursuitCursor = 0;
-        _routeQueryGoal = null; _routeIntent = null; _routeArrival = null;
-        _movementCorridorFloor = null; _routeDirectOnly = false;
-        _routeFacingPending = false; _routeTurning = false;
-        _routeClock = 0; _routeStall = 0;
+        _pursuitPath = [];
+        _pursuitCursor = 0;
+        _routeQueryGoal = null;
+        _routeIntent = null;
+        _routeArrival = null;
+        _movementCorridorFloor = null;
+        _routeDirectOnly = false;
+        _routeFacingPending = false;
+        _routeTurning = false;
+        _routeClock = 0;
+        _routeStall = 0;
         _waypointDistance = float.PositiveInfinity;
     }
     private void AdvanceRouteSearch()

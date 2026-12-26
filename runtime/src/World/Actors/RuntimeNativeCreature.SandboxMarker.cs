@@ -83,7 +83,11 @@ internal sealed partial class RuntimeNativeCreature : INativeSandboxActivityOwne
             var heading = -(parent.GlobalBasis * basis.Z).Normalized();
             var facing = -GlobalBasis.Z.Normalized();
             var yaw = Mathf.Wrap(Mathf.Atan2(facing.X, facing.Z) - Mathf.Atan2(heading.X, heading.Z), -Mathf.Pi, Mathf.Pi);
-            if (Math.Abs(yaw) > .1f) { combat.FacePackageDirection(heading, delta); return; }
+            if (Math.Abs(yaw) > .1f)
+            {
+                combat.FacePackageDirection(heading, delta);
+                return;
+            }
             combat.StopPackageMotion();
             combat.AdvancePackageMotion(package, GlobalPosition, 0, false, 0, source.WeaponDrawn);
             _markerPhase = FalloutSandboxMarkerPhase.Readiness;
@@ -117,7 +121,9 @@ internal sealed partial class RuntimeNativeCreature : INativeSandboxActivityOwne
         if (_markerTarget is not { } target) return;
         var state = _aiState!;
         _aiWorld!.ReleaseIdleMarker(target, 0, state.Reference);
-        _markerTarget = null; _markerSource = null; _markerFloor = null;
+        _markerTarget = null;
+        _markerSource = null;
+        _markerFloor = null;
         _observedMarkerPhase = null;
         state.SandboxMarker = null;
         if (state.ProcedureCaptureBlocker == FalloutActorSandboxMarkerContinuation.CaptureBlocker)
@@ -140,7 +146,8 @@ internal sealed partial class RuntimeNativeCreature : INativeSandboxActivityOwne
             _packageEvents!.RestoreHistory(saved.EventRevision, saved.LastEvent, saved.LastPackage);
             _initialPackageSelected = _packageSelectionAttempted = true;
             _evaluateRequested = false;
-            _packageClock = saved.PollRemaining; _aiScheduleTime = saved.ScheduleTime;
+            _packageClock = saved.PollRemaining;
+            _aiScheduleTime = saved.ScheduleTime;
             _aiQuestRevision = _aiQuests!.ProgressRevision;
             Activity.Restore(saved.Activity);
             _markerTarget = saved.Marker;

@@ -1,0 +1,133 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/people.moves/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/people.moves/v1.0"
+  },
+  "Poses": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Name": {
+      "type": "string"
+     },
+     "Bones": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "Bone": {
+         "type": "string"
+        },
+        "Turn": {
+         "type": "array",
+         "items": {
+          "type": "number"
+         }
+        }
+       },
+       "required": [
+        "Bone",
+        "Turn"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "Move": {
+      "description": "The whole body is shifted by this, in metres.",
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "number"
+      },
+      "default": null
+     },
+     "Origin": {
+      "description": "The joint that comes to lie in the middle of the thing the pose was made for.",
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Gone": {
+      "description": "Limbs that are no longer there.",
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "default": null
+     }
+    },
+    "required": [
+     "Name",
+     "Bones"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Actions": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Animations": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "Moments": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "At": {
+         "type": "number"
+        },
+        "Pose": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "default": null
+        }
+       },
+       "required": [
+        "At"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "Becomes": {
+      "description": "The model that is left lying where the body was: ours, or one of the later game by its path.",
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     }
+    },
+    "required": [
+     "Animations",
+     "Moments"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "Poses",
+  "Actions"
+ ],
+ "additionalProperties": false
+}

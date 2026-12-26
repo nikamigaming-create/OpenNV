@@ -36,7 +36,10 @@ internal static class CellReviewContracts
             actorDivergences = new[] { new { key = Key(0x901), value = "A nonresident actor's failure." } },
         });
     private static string Key(uint id) => new FalloutFormKey("Base.esm", id).ToString();
-    private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }

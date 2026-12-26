@@ -26,18 +26,25 @@ internal static class ClassicCampaignStartProbe
                     player.Inventory.Carried is not [{ Object.Pid: 7, Amount: 1 }]) throw new InvalidOperationException("Owned Temple start result drifted.");
                 var spear = player.Inventory.Carried.Single();
                 player.Inventory.Equip(spear.Id, "right");
-                player.Inventory.Drop(spear.Id); player.Save(temporary);
+                player.Inventory.Drop(spear.Id);
+                player.Save(temporary);
                 var restored = ClassicPlayerSession.Restore(catalog, temporary, contract);
                 if (restored.Inventory.Carried.Count != 0 || restored.Inventory.GroundItems.Count(row => row.Object.Pid == 7 && row.Origin.Serial < 0) != 1)
                     throw new InvalidOperationException("Reload duplicated the source starting grant.");
                 var dropped = restored.Inventory.GroundItems.Single(row => row.Origin.Serial < 0);
-                restored.Inventory.TakeGround(dropped.Id); restored.Inventory.Equip(dropped.Id, "right"); restored.Save(temporary);
+                restored.Inventory.TakeGround(dropped.Id);
+                restored.Inventory.Equip(dropped.Id, "right");
+                restored.Save(temporary);
                 var cold = ClassicPlayerSession.Restore(catalog, temporary, contract);
                 if (cold.Inventory.Carried is not [{ Object.Pid: 7, Amount: 1 }] || cold.Inventory.Held?.Object.Pid != 7)
                     throw new InvalidOperationException("Source-generated equipment did not survive cold restoration.");
                 var save = JsonSerializer.Deserialize<ClassicPlayerSave>(File.ReadAllBytes(temporary))!;
                 File.WriteAllBytes(temporary, JsonSerializer.SerializeToUtf8Bytes(save with { InitializationHash = new string('0', 64) }));
-                try { _ = ClassicPlayerSession.Restore(catalog, temporary, contract); throw new InvalidOperationException("Changed source initialization was accepted."); }
+                try
+                {
+                    _ = ClassicPlayerSession.Restore(catalog, temporary, contract);
+                    throw new InvalidOperationException("Changed source initialization was accepted.");
+                }
                 catch (InvalidDataException) { }
                 Console.WriteLine($"PASS {premade.Character.Name}: owned startup/entry, arrival/light/grant, drop, cold restore without duplicate, pickup/equip and source hash rejection.");
             }
@@ -46,7 +53,8 @@ internal static class ClassicCampaignStartProbe
             var first = ClassicPremadeReader.Load(catalog.Campaign, path => catalog.Read(path, out _))[0];
             var oldChoice = new ClassicCharacterDraft(ClassicCharacterDraft.CurrentSchema, catalog.Campaign, catalog.ProfileId,
                 first.Id, first.GcdSha256, first.BiographySha256, first.PortraitSha256, first.Character, null);
-            var exploration = new ClassicPlayerSession(catalog, catalog.StartingMap, oldChoice); exploration.Save(temporary);
+            var exploration = new ClassicPlayerSession(catalog, catalog.StartingMap, oldChoice);
+            exploration.Save(temporary);
             var migrated = ClassicPlayerSession.Restore(catalog, temporary, contract);
             if (migrated.Tile != exploration.Tile || migrated.Inventory.Carried is not [{ Object.Pid: 7 }]) throw new InvalidOperationException("Native exploration migration lost position or starting equipment.");
             var sourceProgram = catalog.Read("scripts/artemple.int", out _);
@@ -69,13 +77,20 @@ internal static class ClassicCampaignStartProbe
                 throw new InvalidOperationException("Source INT item/quantity override did not control the actual inventory.");
             foreach (var truncated in new[] { sourceProgram[..42], sourceProgram[..^1] })
             {
-                try { _ = ClassicNativeIntReader.Read(truncated, "truncated"); throw new InvalidOperationException("Truncated INT was accepted."); }
+                try
+                {
+                    _ = ClassicNativeIntReader.Read(truncated, "truncated");
+                    throw new InvalidOperationException("Truncated INT was accepted.");
+                }
                 catch (InvalidDataException) { }
             }
             Console.WriteLine("PASS exploration-save migration, source INT item/quantity override, nonzero module initializer and truncated INT rejection.");
             return 0;
         }
-        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+        }
     }
 
     private sealed class ScriptVariation(IFalloutClassicOwnedSource source, byte[] script) : IFalloutClassicOwnedSource
@@ -83,7 +98,11 @@ internal static class ClassicCampaignStartProbe
         public string ProfileId => source.ProfileId;
         public byte[] Read(string path, out int index)
         {
-            if (ClassicMapCatalog.Canonical(path) == "scripts/artemple.int") { index = -1; return script; }
+            if (ClassicMapCatalog.Canonical(path) == "scripts/artemple.int")
+            {
+                index = -1;
+                return script;
+            }
             return source.Read(path, out index);
         }
         public IReadOnlyList<string> EffectiveLogicalPaths(string prefix, string extension) => source.EffectiveLogicalPaths(prefix, extension);

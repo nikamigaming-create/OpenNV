@@ -44,7 +44,11 @@ public sealed partial class ClassicStudioAudit
             $"navigation={navigation.Walkable.Count} walkable={player.Walkable.Count} candidates={options.Length}");
         var chosen = routes[0];
         var speaker = chosen.Actor;
-        if (world.Camera.FirstPerson) { key(Key.V); await settle(); }
+        if (world.Camera.FirstPerson)
+        {
+            key(Key.V);
+            await settle();
+        }
         var deadline = Time.GetTicksMsec() + 92000;
         while (studio is { ReadyForLines: false, Failure: null } && Time.GetTicksMsec() < deadline) await settle();
         if (studio is { ReadyForLines: false }) throw new InvalidOperationException("Voice renderer unavailable: " + studio.Failure);
@@ -141,7 +145,11 @@ public sealed partial class ClassicStudioAudit
         if (Measure && world.Contours is { Visible: true } outline && output != "-")
         {
             outline.Visible = false;
-            try { await settle(); Capture("unlined"); }
+            try
+            {
+                await settle();
+                Capture("unlined");
+            }
             finally { outline.Visible = true; }
         }
         var turns = 0;

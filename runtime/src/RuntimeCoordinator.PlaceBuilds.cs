@@ -44,7 +44,11 @@ public partial class RuntimeCoordinator
                 PrepareModel(thing, content, units) is { } model && prepared.TryAdd(thing.ModelPath!, model), cancellation)));
             return prepared;
         }
-        catch { FreePrototypes(prepared); throw; }
+        catch
+        {
+            FreePrototypes(prepared);
+            throw;
+        }
     }
 
     private static PreparedModel? PrepareModel(FalloutBaseObjectDefinition thing, RuntimeLiveContentSource content, float units)
@@ -78,8 +82,12 @@ public partial class RuntimeCoordinator
         {
             switch (cell.BaseObjects[reference.Base])
             {
-                case { Signature: "NPC_" }: BeginPerson(builds, cell, reference); break;
-                case { Signature: "CREA" }: BeginCreature(builds, reference); break;
+                case { Signature: "NPC_" }:
+                    BeginPerson(builds, cell, reference);
+                    break;
+                case { Signature: "CREA" }:
+                    BeginCreature(builds, reference);
+                    break;
                 case { ModelPath: { } path } thing when _nativeNifPrototypes.TryGetValue(path, out var prototype) &&
                     !FalloutNewVegasBuiltinForms.IsInternalStatic(thing.Signature, _nativePluginStack!.RuntimeFormId(thing.FormKey)):
                     builds.Scenery.Begin(reference.FormKey, () => prototype.Instantiate(autoStartManagedLoops: false));
@@ -91,14 +99,17 @@ public partial class RuntimeCoordinator
 
     private void BeginPerson(NativePlaceBuilds builds, FalloutCellScene cell, FalloutPlacedReference reference)
     {
-        var world = _nativeReferences!; var stack = _nativePluginStack!; var content = RuntimeLiveContentSource.Current!;
+        var world = _nativeReferences!;
+        var stack = _nativePluginStack!;
+        var content = RuntimeLiveContentSource.Current!;
         var selection = world.InitializeActorTemplates(reference.FormKey, NativePlayerLevel, _nativeGlobals);
         if (selection.Absent) return;
         var worn = world.EquippedArmor(reference.FormKey, NativePlayerLevel, _nativeGlobals);
         var appearance = FalloutWeaponBipedModels.Apply(stack, FalloutNpcAppearanceResolver.Resolve(stack, reference.Base, reference.FormKey, worn,
             world.ActorAppearanceOverride(reference.FormKey), selection, world.FormLists),
             world.Get(reference.FormKey).Inventory?.Contents.EquippedObject(stack, 5), world.FormLists);
-        var ambient = NativeAmbient(cell.Cell); var units = _configuration.World.GameUnitsToMeters;
+        var ambient = NativeAmbient(cell.Cell);
+        var units = _configuration.World.GameUnitsToMeters;
         builds.People.Begin(reference.FormKey, () => RuntimeNativeNpc.Create(appearance, content, units,
             (look, part, model, geometry) => NativeNpcMaterial.Resolve(look, part, model, geometry, stack, ambient, content)));
     }
@@ -108,7 +119,8 @@ public partial class RuntimeCoordinator
         var selection = _nativeReferences!.InitializeActorTemplates(reference.FormKey, NativePlayerLevel, _nativeGlobals);
         if (selection.Absent) return;
         var appearance = FalloutCreatureAppearanceResolver.Resolve(_nativePluginStack!, reference.Base, reference.FormKey, selection);
-        var content = RuntimeLiveContentSource.Current!; var units = _configuration.World.GameUnitsToMeters;
+        var content = RuntimeLiveContentSource.Current!;
+        var units = _configuration.World.GameUnitsToMeters;
         builds.Creatures.Begin(reference.FormKey, () => RuntimeNativeCreature.Build(appearance, content, units));
     }
 

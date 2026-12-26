@@ -22,71 +22,98 @@ public partial class NativeReferenceEventsAudit : Node
         {
             if (OS.GetCmdlineUserArgs() is ["--idle-reference-closures"])
             {
-                ExerciseIdleReferenceClosures(); GetTree().Quit(); return;
+                ExerciseIdleReferenceClosures();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--owned-lockpick-models", var modelGame, .. var modelOptions])
             {
                 await OwnedLockpickModels(modelGame, modelOptions.Length == 1 ? modelOptions[0] : null);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--owned-lockpick-session", var lockpickGame])
             {
-                OwnedLockpickSession(lockpickGame); GetTree().Quit(); return;
+                OwnedLockpickSession(lockpickGame);
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--lockpick-input"])
             {
-                await LockpickInput(); GetTree().Quit(); return;
+                await LockpickInput();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--owned-jukebox-composition", var jukeboxGame])
             {
-                await OwnedJukeboxComposition(jukeboxGame); GetTree().Quit(); return;
+                await OwnedJukeboxComposition(jukeboxGame);
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--player-note-adapters"])
             {
-                PlayerNoteAdapters(); GetTree().Quit(); return;
+                PlayerNoteAdapters();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--owned-clock-light-reference", var clockLightDataRoot, var clockLightReceipt])
             {
                 ExerciseOwnedClockLightReference(clockLightDataRoot, clockLightReceipt);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--image-space-clock"])
             {
-                ExerciseImageSpaceClock(); GetTree().Quit(); return;
+                ExerciseImageSpaceClock();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--owned-image-space-clock", var imageGame, var imageMod,
                 var imageRoot, var imageForm, .. var imageDependencies])
             {
                 ExerciseOwnedImageSpaceClock(imageGame, imageMod, imageRoot, imageForm, imageDependencies);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--reputation-package-adapters", var packageMode] &&
                 packageMode is "all" or "npc" or "creature" or "unloaded")
             {
-                ReputationPackageAdapters(packageMode); GetTree().Quit(); return;
+                ReputationPackageAdapters(packageMode);
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--reputation-threshold-adapters", var thresholdMode] &&
                 thresholdMode is "all" or "conversation" or "speech")
             {
-                ReputationDialogueAdapters(thresholdMode, 575); GetTree().Quit(); return;
+                ReputationDialogueAdapters(thresholdMode, 575);
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--reputation-percentage-adapters", var percentageMode] &&
                 percentageMode is "all" or "conversation" or "speech")
             {
-                ReputationDialogueAdapters(percentageMode, 574); GetTree().Quit(); return;
+                ReputationDialogueAdapters(percentageMode, 574);
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--reputation-dialogue-adapters", var adapterMode] &&
                 adapterMode is "all" or "conversation" or "speech")
             {
-                ReputationDialogueAdapters(adapterMode); GetTree().Quit(); return;
+                ReputationDialogueAdapters(adapterMode);
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--save-input"])
             {
-                await SaveInputReceipts(); GetTree().Quit(); return;
+                await SaveInputReceipts();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--reference-hits"])
             {
-                HitEvents(); GetTree().Quit(); return;
+                HitEvents();
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--creature-sound-emitters", var creatureSoundRoot, var creatureSoundMod,
                 var creatureSoundModRoot, var firstCreatureSound, var secondCreatureSound, var creatureSoundKf,
@@ -94,7 +121,8 @@ public partial class NativeReferenceEventsAudit : Node
             {
                 await ExerciseOwnedCreatureSoundEmitters(creatureSoundRoot, creatureSoundMod, creatureSoundModRoot,
                     firstCreatureSound, secondCreatureSound, creatureSoundKf, creatureSoundDependencies);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--creature-sound-emitters-checkpoint", var checkpointCreatureRoot,
                 var checkpointCreatureMod, var checkpointCreatureModRoot, var creatureCheckpoint,
@@ -103,34 +131,39 @@ public partial class NativeReferenceEventsAudit : Node
                 await ExerciseOwnedCreatureSoundEmittersCheckpoint(checkpointCreatureRoot, checkpointCreatureMod,
                     checkpointCreatureModRoot, creatureCheckpoint, checkpointCreature, checkpointCreatureKf,
                     checkpointCreatureDependencies);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--sound-emitters", var soundRoot, var soundMod, var soundModRoot,
                 var firstSoundReference, var secondSoundReference, .. var soundDependencies])
             {
                 await ExerciseOwnedSoundEmitters(soundRoot, soundMod, soundModRoot,
                     firstSoundReference, secondSoundReference, soundDependencies);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--sound-finite-completion-edge", var edgeRoot, var edgeMod, var edgeModRoot,
                 var edgeReference, var edgeSound, .. var edgeDependencies])
             {
                 await ExerciseOwnedSoundEmitters(edgeRoot, edgeMod, edgeModRoot,
                     edgeReference, edgeReference, edgeDependencies, completionEdge: true, completionSound: edgeSound);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--sound-paused-save-transaction", var saveRoot, var saveMod, var saveModRoot,
                 var saveReference, var saveSound, .. var saveDependencies])
             {
                 await ExerciseOwnedSoundEmitters(saveRoot, saveMod, saveModRoot,
                     saveReference, saveReference, saveDependencies, completionSound: saveSound, pausedSave: true);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--activation-parent", var parentRoot, var parentMod, var parentModRoot,
                 var parentReference, var childReference, .. var parentDependencies])
             {
                 ExerciseOwnedActivationParent(parentRoot, parentMod, parentModRoot, parentReference, childReference, parentDependencies);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is [var controlMode, var activatorRoot, var activatorMod, var activatorModRoot,
                 var controlReference, var targetReference, .. var activatorDependencies] &&
@@ -169,19 +202,27 @@ public partial class NativeReferenceEventsAudit : Node
             world.LoadCell(cell);
             if (OS.GetCmdlineUserArgs() is ["--finite-sound-lifetime"])
             {
-                await FiniteSoundLifetime(records); GetTree().Quit(); return;
+                await FiniteSoundLifetime(records);
+                GetTree().Quit();
+                return;
             }
             if (completionEdge)
             {
-                await FiniteSoundLifetime(records, completionEdge: true); GetTree().Quit(); return;
+                await FiniteSoundLifetime(records, completionEdge: true);
+                GetTree().Quit();
+                return;
             }
             if (pausedSave)
             {
-                await FiniteSoundLifetime(records, pausedSave: true); GetTree().Quit(); return;
+                await FiniteSoundLifetime(records, pausedSave: true);
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--animated-activators"])
             {
-                AnimatedActivators(records); GetTree().Quit(); return;
+                AnimatedActivators(records);
+                GetTree().Quit();
+                return;
             }
             if (OS.GetCmdlineUserArgs() is ["--disabled-speech"])
             {
@@ -293,9 +334,11 @@ public partial class NativeReferenceEventsAudit : Node
             events._Process(.75);
             var dead = world.Get(Key(0x902));
             Require(dead.Read(2) == 0, "Native death event ran before the source delay.");
-            speaking = true; events._Process(2);
+            speaking = true;
+            events._Process(2);
             Require(dead.Read(2) == 0, "Native death event interrupted active speech.");
-            speaking = false; events._Process(0);
+            speaking = false;
+            events._Process(0);
             Require(dead.ScriptError is null && dead.Read(1) == 0x14 && dead.Read(2) == 1 && dead.Read(3) == 0 &&
                 quests.Variable(Key(0x600), 1) == 1,
                 "Native death did not execute its killer-filtered source quest update exactly once: " + dead.ScriptError);
@@ -365,7 +408,9 @@ public partial class NativeReferenceEventsAudit : Node
             using var down = new InputEventKey { PhysicalKeycode = Godot.Key.Shift, Pressed = true };
             using var repeat = new InputEventKey { PhysicalKeycode = Godot.Key.Shift, Pressed = true, Echo = true };
             using var up = new InputEventKey { PhysicalKeycode = Godot.Key.Shift, Pressed = false };
-            Input.ParseInputEvent(down); Input.ParseInputEvent(repeat); Input.ParseInputEvent(up);
+            Input.ParseInputEvent(down);
+            Input.ParseInputEvent(repeat);
+            Input.ParseInputEvent(up);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(instance.Read(7) == 42 && instance.Read(8) == 42 && !callbacks.IsKeyPressed(42),
                 "Native physical key events lost their DirectInput IDs, duplicated echo or failed in MenuMode.");
@@ -395,12 +440,20 @@ public partial class NativeReferenceEventsAudit : Node
             GD.Print("OPENNV_NATIVE_SCRIPT_EVENTS_PASS frameCallbacks=true pausedMenuCallbacks=true physicalKeyEdges=true sourceVariables=true parity=unverified");
             GD.Print("OPENNV_NATIVE_SCRIPT_ARRAYS_PASS activation=true keyCallback=true aliases=true coldReference=true staleOwner=false parity=unverified");
         }
-        finally { GetTree().Paused = false; adapter.Free(); }
+        finally
+        {
+            GetTree().Paused = false;
+            adapter.Free();
+        }
     }
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
     private static byte[] Fixture()
     {
-        var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+        var header = new byte[12];
+        BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
         var source = "array_var shared\narray_var alias\nbegin OnTriggerEnter player\nset entered to entered + 1\nend\n" +
             "begin OnTriggerLeave player\nset departed to departed + 1\nend\n" +
             "begin OnTrigger player\nif player.GetSitting == 0\nset contacts to contacts + 1\nendif\nend\n" +
@@ -425,14 +478,17 @@ public partial class NativeReferenceEventsAudit : Node
             .Concat(Reference(0x901)).Concat(Record("ACRE", 0x902,
                 Field("NAME", BitConverter.GetBytes(0x701u)), Field("DATA", new byte[24])))
             .Concat(DoorActivationReferences()).Concat(AnimatedActivatorReferences()).Concat(DisabledSpeechReferences()).ToArray();
-        var group = new byte[24 + children.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+        var group = new byte[24 + children.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x800);
-        BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6); children.CopyTo(group, 24);
+        BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
+        children.CopyTo(group, 24);
         byte[] Function(uint id, string body, bool key = false) => Record("SCPT", id,
             Field("SCHR", new byte[20]), Field("SCRO", BitConverter.GetBytes(0x901u)), key ? Local(1, "key") : [],
             Field("SCTX", Encoding.ASCII.GetBytes((key ? "int key\n" : "") + "begin Function {" + (key ? "key" : "") + "}\n" + body + "\nend")));
-        var playerStats = new byte[24]; BinaryPrimitives.WriteInt16LittleEndian(playerStats.AsSpan(8), 1);
+        var playerStats = new byte[24];
+        BinaryPrimitives.WriteInt16LittleEndian(playerStats.AsSpan(8), 1);
         var playerSource = Record("NPC_", 7, Field("ACBS", playerStats),
             Field("DATA", [100, 0, 0, 0, 5, 5, 5, 5, 5, 5, 5]));
         return Record("TES4", 0, Field("HEDR", header)).Concat(playerSource).Concat(script)
@@ -458,9 +514,13 @@ public partial class NativeReferenceEventsAudit : Node
     }
     private static byte[] DeathFixture()
     {
-        var stats = new byte[17]; BinaryPrimitives.WriteInt16LittleEndian(stats.AsSpan(4), 50);
-        var acbs = new byte[24]; acbs[8] = 1;
-        var body = new byte[84]; BinaryPrimitives.WriteSingleLittleEndian(body, 1); body[6] = 100;
+        var stats = new byte[17];
+        BinaryPrimitives.WriteInt16LittleEndian(stats.AsSpan(4), 50);
+        var acbs = new byte[24];
+        acbs[8] = 1;
+        var body = new byte[84];
+        BinaryPrimitives.WriteSingleLittleEndian(body, 1);
+        body[6] = 100;
         byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
         return Record("CREA", 0x701, Field("ACBS", acbs), Field("DATA", stats),
                 Field("PNAM", BitConverter.GetBytes(0x702u)), Field("NAM4", new byte[4]), Field("SCRI", BitConverter.GetBytes(0x511u)))
@@ -477,19 +537,26 @@ public partial class NativeReferenceEventsAudit : Node
     }
     private static byte[] Local(uint index, string name)
     {
-        var bytes = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(bytes, index);
+        var bytes = new byte[24];
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes, index);
         return Field("SLSD", bytes).Concat(Field("SCVR", Encoding.ASCII.GetBytes(name + '\0'))).ToArray();
     }
     private static byte[] Field(string signature, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
         var data = fields.SelectMany(bytes => bytes).ToArray();
-        var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
 }

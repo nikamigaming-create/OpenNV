@@ -17,7 +17,8 @@ internal sealed class NativeActorCombatAnimation
     internal NativeActorCombatAnimation(string path, RuntimeLiveContentSource content, RuntimeNativeNifSkeleton skeleton,
         NativeActorWeaponAttachment? weapon, bool loop, bool weaponCadence = false, NativeActorIdleObjects? objects = null)
     {
-        Path = path; _loop = loop;
+        Path = path;
+        _loop = loop;
         var (source, selected) = ReadSource(path, content);
         Hash = source.Sha256.ToUpperInvariant();
         var root = selected.ControlledBlocks.SingleOrDefault(link => link.NodeName == selected.TargetName && link.ControllerType == "NiTransformController");

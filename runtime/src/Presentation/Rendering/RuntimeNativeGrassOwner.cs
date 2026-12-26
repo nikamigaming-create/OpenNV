@@ -37,7 +37,8 @@ internal sealed partial class RuntimeNativeGrassOwner : Node3D
         {
             var needed = (int)MathF.Ceiling(Count * share);
             if (needed <= Shown && needed > Shown * .85f) return;
-            Shown = Math.Min(Count, needed + needed / 10); crowd.VisibleInstanceCount = Shown;
+            Shown = Math.Min(Count, needed + needed / 10);
+            crowd.VisibleInstanceCount = Shown;
         }
     }
     private sealed class Square(Task<Tufts[]> growing)
@@ -94,7 +95,9 @@ internal sealed partial class RuntimeNativeGrassOwner : Node3D
     {
         (Name, _content, _records, _world, _persistentCell, _units) = ("Grass", content, records, world, persistentCell, units);
         _ini = FalloutInstallationSettings.Read(content);
-        _usual = FalloutLandscapeTransportResolver.ReadDefaultTexture(_ini); _settings = FalloutGrassSettings.Read(_ini); _areas = new(records);
+        _usual = FalloutLandscapeTransportResolver.ReadDefaultTexture(_ini);
+        _settings = FalloutGrassSettings.Read(_ini);
+        _areas = new(records);
         _population = new(_settings, new((x, y) => LandAt((x, y))));
         _maximumWind = Math.Max(MathF.Abs(_ini.Number("Grass", "fGrassWindMagnitudeMin")), MathF.Abs(_ini.Number("Grass", "fGrassWindMagnitudeMax")));
         var start = _ini.Number("Grass", "fGrassStartFadeDistance");
@@ -128,7 +131,8 @@ internal sealed partial class RuntimeNativeGrassOwner : Node3D
         _lookedFrom = eye;
         foreach (var (at, _) in _squares.Where(pair => Away(pair.Key, eye) > Ends + Lingers).ToArray()) Leave(at);
         foreach (var at in _lands.Keys) if (Away(at, eye) > Ends + Lingers + Side * _units * 2) _lands.TryRemove(at, out _);
-        var side = Side * _units; int x = (int)MathF.Floor(eye.X / side), y = (int)MathF.Floor(-eye.Z / side), reach = (int)MathF.Ceiling(Ends / side);
+        var side = Side * _units;
+        int x = (int)MathF.Floor(eye.X / side), y = (int)MathF.Floor(-eye.Z / side), reach = (int)MathF.Ceiling(Ends / side);
         var missing = from north in Enumerable.Range(y - reach, reach * 2 + 1)
                       from east in Enumerable.Range(x - reach, reach * 2 + 1)
                       let away = Away((east, north), eye)
@@ -142,7 +146,8 @@ internal sealed partial class RuntimeNativeGrassOwner : Node3D
     /// <summary>How far a square is from the eye, seen from above.</summary>
     private float Away((int X, int Y) square, Vector3 eye)
     {
-        var side = Side * _units; float west = square.X * side, north = -(square.Y + 1) * side;
+        var side = Side * _units;
+        float west = square.X * side, north = -(square.Y + 1) * side;
         return new Vector2(eye.X - Math.Clamp(eye.X, west, west + side), eye.Z - Math.Clamp(eye.Z, north, north + side)).Length();
     }
 
@@ -157,7 +162,9 @@ internal sealed partial class RuntimeNativeGrassOwner : Node3D
         if (LandAt(at) is not { } land) return [];
         var water = FalloutGrassWater.Read(_records, FalloutCellSceneReader.ReadDefinition(_records, land.ActiveCell));
         // The place alone decides what grows there, so whoever comes back finds it as it was.
-        var seed = unchecked(at.X * 73856093 ^ at.Y * 19349663); var chance = new Random(seed); var draws = new FalloutSharedUnsignedRandom(() => (uint)seed | 1);
+        var seed = unchecked(at.X * 73856093 ^ at.Y * 19349663);
+        var chance = new Random(seed);
+        var draws = new FalloutSharedUnsignedRandom(() => (uint)seed | 1);
         return [.. from area in _areas.Build(land, _settings)
                    from slot in area.Slots
                    group _population.Prepare(land, area, slot, water, draws).Instances by slot.Grass into kind
@@ -171,10 +178,12 @@ internal sealed partial class RuntimeNativeGrassOwner : Node3D
             if ((grass.Flags & 1) != 0 && !model.HasNormals) throw new InvalidDataException($"GRAS {grass.Form} requires missing authored model normals.");
             // Whoever stands farther back in the row goes first. The order must not follow the ground, or grass would thin out in stripes.
             chance.Shuffle(tufts);
-            var places = new float[tufts.Length * Numbers]; Aabb? bounds = null;
+            var places = new float[tufts.Length * Numbers];
+            Aabb? bounds = null;
             for (var tuft = 0; tuft < tufts.Length; tuft++)
             {
-                var numbers = places.AsSpan(tuft * Numbers, Numbers); var packed = tufts[tuft];
+                var numbers = places.AsSpan(tuft * Numbers, Numbers);
+                var packed = tufts[tuft];
                 numbers[0] = numbers[5] = numbers[10] = 1;
                 (numbers[12], numbers[13], numbers[14], numbers[15]) = (packed.X, packed.Y, packed.Z, packed.W);
                 var stands = new Vector3(packed.X, packed.Z, -packed.Y) * _units;
@@ -245,5 +254,8 @@ internal sealed partial class RuntimeNativeGrassOwner : Node3D
         foreach (var stand in square.Standing) stand.Node.QueueFree();
     }
 
-    public override void _Notification(int what) { if (what == NotificationPredelete) _cancellation.Cancel(); }
+    public override void _Notification(int what)
+    {
+        if (what == NotificationPredelete) _cancellation.Cancel();
+    }
 }

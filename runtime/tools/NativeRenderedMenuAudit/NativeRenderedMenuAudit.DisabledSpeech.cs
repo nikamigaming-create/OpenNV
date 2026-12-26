@@ -21,7 +21,8 @@ public partial class NativeRenderedMenuAudit
             RuntimeLiveContentSource.Configure(baseRoot, RuntimeLiveContentSource.FalloutNewVegasGame,
                 setup.ContentRoots.Skip(1).ToArray(), setup.ActivePlugins, setup.Settings);
             using var records = FalloutPluginStack.Load(RuntimeLiveContentSource.Current!.PluginSources);
-            using var world = new FalloutReferenceWorld(records); world.Restore(saved.References!);
+            using var world = new FalloutReferenceWorld(records);
+            world.Restore(saved.References!);
             var speaker = FalloutDialogueTopic.Find(records, "ACHR", speakerEditorId);
             var topic = FalloutDialogueTopic.Find(records, "DIAL", topicEditorId);
             var sourceHash = SHA256.HashData(speaker.ReadData());
@@ -33,10 +34,12 @@ public partial class NativeRenderedMenuAudit
             speech.InfoCompleted += _ => throw new InvalidDataException("Disabled owned command invented INFO completion.");
             speech.PrepareSubtitle = _ => throw new InvalidDataException("Disabled owned command invented subtitles.");
             speech.ExecuteResults = (_, _, _) => throw new InvalidDataException("Disabled owned command invented results.");
-            AddChild(speech); speech.SetProcess(false);
+            AddChild(speech);
+            speech.SetProcess(false);
             var before = JsonSerializer.Serialize(world.Capture());
             speech.SayTo(speaker.FormKey, records.RuntimeFormKey(0x14), topic.FormKey);
-            speech.Say(speaker.FormKey, topic.FormKey); speech._Process(1);
+            speech.Say(speaker.FormKey, topic.FormKey);
+            speech._Process(1);
             var state = JsonSerializer.SerializeToElement(speech.State);
             if (speech.Error is not null || speech.Active || speech.Subtitle is not null ||
                 state.GetProperty("disabledCommands").GetInt64() != 2 || state.GetProperty("channels").GetArrayLength() != 0 ||
@@ -46,6 +49,10 @@ public partial class NativeRenderedMenuAudit
                 throw new InvalidDataException("Disabled owned command changed state, emitted speech or mutated source/save input.");
             GD.Print($"OPENNV_OWNED_DISABLED_SPEECH_PASS reference={speaker.FormKey} noVoice=true noCompletion=true sourceReadonly=true saveReadonly=true recording=false campaign=unverified");
         }
-        finally { speech?.Free(); RuntimeLiveContentSource.Clear(); }
+        finally
+        {
+            speech?.Free();
+            RuntimeLiveContentSource.Clear();
+        }
     }
 }

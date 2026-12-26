@@ -33,9 +33,15 @@ internal static class WorldRulesContracts
                     Placed("REFR", 0x8a0, 0x870), Placed("REFR", 0x8a1, 0x871, 0x850), Placed("REFR", 0x8a2, 0x872, 0x851), Placed("REFR", 0x8a3, 0x862, 0x850), Placed("REFR", 0x8a4, 0x862), Placed("ACHR", 0x894, 0x854)),
                 Record("CELL", 0x881, Field("DATA", [0x21]), Field("XOWN", U32(0x831))), Record("CELL", 0x882, Field("DATA", [1]), Field("XOWN", U32(0x830))), Record("CELL", 0x883, Field("DATA", [1]))));
             using var records = FalloutPluginStack.Load(directory.FullName, ["Rules.esm"]);
-            Water(records); Needs(records); Trades(records); Shop(records); Standing(records); Homes(records);
+            Water(records);
+            Needs(records);
+            Trades(records);
+            Shop(records);
+            Standing(records);
+            Homes(records);
             Require(!FalloutFastTravel.AllowedFrom(records, Key(0x810)) && FalloutFastTravel.AllowedFrom(records, Key(0x811)), "A land does not say whether one may travel from it.");
-            var claim = new FalloutTheftClaim(Key(0x831)); var (later, outcome) = claim.Advance(19, 8, 1.5f);
+            var claim = new FalloutTheftClaim(Key(0x831));
+            var (later, outcome) = claim.Advance(19, 8, 1.5f);
             Require(outcome == FalloutClaimOutcome.Follows && later.Advance(.5, 1, 1.5f).Outcome == FalloutClaimOutcome.Reaches && later.Advance(1, 8, 1.5f).Outcome == FalloutClaimOutcome.GivesUp,
                 "Somebody robbed does not go after their things for as long as they should.");
             Console.WriteLine("OPENNV_WORLD_RULES_PASS breath=true radiation=true springs=true needs=true land-ban=true trade-kinds=true shop=true claim=true standing=true murder=true homes=true");
@@ -59,14 +65,18 @@ internal static class WorldRulesContracts
 
     private static void Needs(FalloutPluginStack records)
     {
-        var hard = true; var parts = new FalloutBodyPartData(Key(0x7ff), []);
+        var hard = true;
+        var parts = new FalloutBodyPartData(Key(0x7ff), []);
         FalloutPlayerVitals Vitals() => new(records, Key(7), new(5, 5, 5, 5, 5, 5, 5), new(1, 100, 200, 50, 50, 0, 100));
         FalloutPlayerIngestibles Owner(FalloutPlayerVitals vitals) => new(records, new(), vitals, parts, _ => 50, _ => false, () => hard);
-        var player = Owner(Vitals()); player.Want(1, false, 30);
+        var player = Owner(Vitals());
+        player.Want(1, false, 30);
         Require(Near((float)player.Need(73), 12) && Near((float)player.Need(74), 2.4f) && Near((float)player.Need(75), 1.2f), "An hour makes one more or less thirsty, hungry or tired than it should.");
-        player.Want(1, true, 60); Require(Near((float)player.Need(73), 18) && player.Need(75) == 0, "A faster clock does not halve the wants of an hour, or sleep does not help.");
+        player.Want(1, true, 60);
+        Require(Near((float)player.Need(73), 18) && player.Need(75) == 0, "A faster clock does not halve the wants of an hour, or sleep does not help.");
         Require(player.Outlives(80, false, 30) && !player.Outlives(83, false, 30), "A deadly wait was allowed, or a harmless one refused.");
-        hard = false; Require(player.Outlives(1000, false, 30), "Somebody without such needs was kept from waiting.");
+        hard = false;
+        Require(player.Outlives(1000, false, 30), "Somebody without such needs was kept from waiting.");
     }
 
     private static void Trades(FalloutPluginStack records)
@@ -81,18 +91,25 @@ internal static class WorldRulesContracts
 
     private static void Shop(FalloutPluginStack records)
     {
-        using var world = new FalloutReferenceWorld(records); world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x880)));
-        var shop = new FalloutShop(records, world, Key(0x890), Key(0x8a0), Key(0x860), 1); FalloutFormKey bread = Key(0x862), caps = Key(0x860);
+        using var world = new FalloutReferenceWorld(records);
+        world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x880)));
+        var shop = new FalloutShop(records, world, Key(0x890), Key(0x8a0), Key(0x860), 1);
+        FalloutFormKey bread = Key(0x862), caps = Key(0x860);
         // Two on the counter, three in a box of their own and one on a shelf; not those of somebody else, nor what only their group owns.
         Require(shop.Money == 20 && shop.Items.Select(item => item.FormKey).SequenceEqual([bread]) && shop.Item(bread) is { Count: 6 } all && all.Variants!.Sum(stack => stack.Count) == 6, "A shop offers the wrong goods.");
-        shop.Fetch([new(bread, 1, false)]); Require(shop.Counter.Item(bread)!.Count == 2, "What stands on the counter was fetched from elsewhere.");
-        var player = new FalloutPlayerInventory(); player.Add(records, caps, 50, 1, true);
-        shop.Fetch([new(bread, 6, false)]); player.Exchange(shop.Counter, [new(bread, 6, false), new(caps, 12, true)]);
+        shop.Fetch([new(bread, 1, false)]);
+        Require(shop.Counter.Item(bread)!.Count == 2, "What stands on the counter was fetched from elsewhere.");
+        var player = new FalloutPlayerInventory();
+        player.Add(records, caps, 50, 1, true);
+        shop.Fetch([new(bread, 6, false)]);
+        player.Exchange(shop.Counter, [new(bread, 6, false), new(caps, 12, true)]);
         Require(player.Item(bread) is { Count: 6 } bought && (bought.Variants ?? []).All(stack => stack.Owner is null) && shop.Item(bread) is null && shop.Money == 32 && world.Get(Key(0x8a3)).Taken && !world.Get(Key(0x8a4)).Taken,
             "What was bought is not the player's own, or is still in the shop.");
         Reject(() => shop.Fetch([new(bread, 1, false)]));
-        var beast = new FalloutShop(records, world, Key(0x892), Key(0x8a0), Key(0x860), 1); Require(beast.Items.Any(item => item.FormKey == Key(0x861)), "A creature cannot keep a shop.");
-        var pockets = new FalloutShop(records, world, Key(0x893), null, Key(0x860), 1); Require(pockets.Items.Count == 0 && pockets.Money == 0, "Somebody without a box sells what they do not have.");
+        var beast = new FalloutShop(records, world, Key(0x892), Key(0x8a0), Key(0x860), 1);
+        Require(beast.Items.Any(item => item.FormKey == Key(0x861)), "A creature cannot keep a shop.");
+        var pockets = new FalloutShop(records, world, Key(0x893), null, Key(0x860), 1);
+        Require(pockets.Items.Count == 0 && pockets.Money == 0, "Somebody without a box sells what they do not have.");
     }
 
     private static void Standing(FalloutPluginStack records)
@@ -100,42 +117,64 @@ internal static class WorldRulesContracts
         foreach (var (groups, stands) in new (uint[], uint)[] { ([], 0), ([0, 0], 0), ([0, 1, 3], 1), ([3, 1], 3), ([1, 3, 2], 2), ([2, 1], 2), ([0, 3], 3) })
             Require(FalloutActorThreat.Standing(groups) == stands, $"Groups {string.Join(',', groups)} do not come to {stands}.");
         Reject(() => FalloutActorThreat.Standing([4]));
-        using var world = new FalloutReferenceWorld(records); var hour = 100d; world.HoursPassed = () => hour; var player = records.RuntimeFormKey(0x14);
+        using var world = new FalloutReferenceWorld(records);
+        var hour = 100d;
+        world.HoursPassed = () => hour;
+        var player = records.RuntimeFormKey(0x14);
         world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x880)));
         uint Relation(uint who) => world.ActorRelation(Key(who), player);
         // Friend first, enemy first, and an enemy with an ally among their groups.
         Require(Relation(0x890) == 1 && Relation(0x891) == 3 && Relation(0x892) == 1 && Relation(0x893) == 2 && Relation(0x894) == 0, "The order of somebody's groups does not decide, or an ally does not win.");
         Require(!world.PlayerIsMurderer && !world.WickedFaction(Key(0x831)) && world.WickedFaction(Key(0x834)), "A clean name is not clean, or a wicked group is not wicked.");
         // The second person is a friend by their first group and an enemy by the one that counts crimes.
-        world.SetFactionRelationship(Key(0x831), Key(0x830), true); Require(Relation(0x890) == 2, "The group did not become an ally.");
-        world.RememberMurder(Key(0x890), seen: false); Require(Relation(0x890) == 1 && Relation(0x891) == 3 && world.PlayerIsMurderer, "A murder is not held against the player by the victim's group.");
-        hour += .049; Require(Relation(0x890) == 1, "A hidden murder was forgotten too soon."); hour += .002; Require(Relation(0x890) == 2, "A hidden murder was never forgotten.");
-        world.RememberMurder(Key(0x890), seen: true); hour += .1;
-        using var cold = new FalloutReferenceWorld(records) { HoursPassed = () => hour }; cold.RestoreFactionRelations(world.CaptureFactionRelations());
+        world.SetFactionRelationship(Key(0x831), Key(0x830), true);
+        Require(Relation(0x890) == 2, "The group did not become an ally.");
+        world.RememberMurder(Key(0x890), seen: false);
+        Require(Relation(0x890) == 1 && Relation(0x891) == 3 && world.PlayerIsMurderer, "A murder is not held against the player by the victim's group.");
+        hour += .049;
+        Require(Relation(0x890) == 1, "A hidden murder was forgotten too soon.");
+        hour += .002;
+        Require(Relation(0x890) == 2, "A hidden murder was never forgotten.");
+        world.RememberMurder(Key(0x890), seen: true);
+        hour += .1;
+        using var cold = new FalloutReferenceWorld(records) { HoursPassed = () => hour };
+        cold.RestoreFactionRelations(world.CaptureFactionRelations());
         cold.RestoreScriptFacts(JsonSerializer.Deserialize<FalloutScriptFact[]>(JsonSerializer.Serialize(world.CaptureScriptFacts())));
-        Require(cold.ActorRelation(Key(0x890), player) == 1 && cold.PlayerIsMurderer, "A murder was forgotten on the way through a save."); hour += .09; Require(cold.ActorRelation(Key(0x890), player) == 2 && cold.PlayerIsMurderer, "A seen murder was never forgotten.");
-        Reject(() => cold.RestoreScriptFacts([new(FalloutScriptFactKind.MurderGrudge, Key(0x860), null, 1, null)])); Reject(() => cold.RestoreScriptFacts([new(FalloutScriptFactKind.Murders, Key(0x890), null, 1, null)]));
+        Require(cold.ActorRelation(Key(0x890), player) == 1 && cold.PlayerIsMurderer, "A murder was forgotten on the way through a save.");
+        hour += .09;
+        Require(cold.ActorRelation(Key(0x890), player) == 2 && cold.PlayerIsMurderer, "A seen murder was never forgotten.");
+        Reject(() => cold.RestoreScriptFacts([new(FalloutScriptFactKind.MurderGrudge, Key(0x860), null, 1, null)]));
+        Reject(() => cold.RestoreScriptFacts([new(FalloutScriptFactKind.Murders, Key(0x890), null, 1, null)]));
     }
 
     private static void Homes(FalloutPluginStack records)
     {
-        using var world = new FalloutReferenceWorld(records); world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x880)));
+        using var world = new FalloutReferenceWorld(records);
+        world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x880)));
         var home = world.ClosedToPlayer(Key(0x880)) ?? throw new InvalidOperationException("An owned home is open to everybody.");
         Require(home.Owner == Key(0x831) && world.MindsVisitor(Key(0x890), home) && !world.MindsVisitor(Key(0x891), home) && !world.MindsVisitor(Key(0x893), home) && !world.MindsVisitor(Key(0x894), home),
             "The wrong people send a stranger out of a home.");
         Require(world.ClosedToPlayer(Key(0x881)) is null && world.ClosedToPlayer(Key(0x882)) is null && world.ClosedToPlayer(Key(0x883)) is null, "A public place, one of the player's own or nobody's is closed to them.");
-        world.SetScriptFact(FalloutScriptFactKind.CellPublic, Key(0x880), 1); world.SetScriptFact(FalloutScriptFactKind.CellPublic, Key(0x881), 0);
+        world.SetScriptFact(FalloutScriptFactKind.CellPublic, Key(0x880), 1);
+        world.SetScriptFact(FalloutScriptFactKind.CellPublic, Key(0x881), 0);
         Require(world.ClosedToPlayer(Key(0x880)) is null && world.ClosedToPlayer(Key(0x881)) is not null, "A script cannot open or close a place.");
-        world.Get(Key(0x890)).PlayerTeammate = true; Require(!world.MindsVisitor(Key(0x890), home), "A companion sends the player away.");
+        world.Get(Key(0x890)).PlayerTeammate = true;
+        Require(!world.MindsVisitor(Key(0x890), home), "A companion sends the player away.");
     }
 
     private static FalloutFormKey Key(uint id) => new("Rules.esm", id);
     private static bool Near(float value, float wanted) => Math.Abs(value - wanted) < .001f;
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }
-        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or KeyNotFoundException) { return; }
+        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or KeyNotFoundException)
+        {
+            return;
+        }
         throw new InvalidOperationException("What is not allowed was accepted.");
     }
 
@@ -149,21 +188,41 @@ internal static class WorldRulesContracts
     private static byte[] Food(uint id, byte flags, uint hooks) => Record("ALCH", id, Field("EDID", Text($"Food{id:x}")), Field("DATA", new byte[4]), Field("ENIT", Join(U32(2), [flags, 0, 0, 0], U32(hooks), new byte[8])));
     private static byte[] Box(uint id, params (uint Form, int Count)[] goods) => Record("CONT", id, [Field("EDID", Text($"Box{id:x}")), .. goods.Select(row => Field("CNTO", Join(U32(row.Form), BitConverter.GetBytes(row.Count)))), Field("DATA", new byte[5])]);
     private static byte[] Placed(string kind, uint id, uint what, uint owner = 0) => Record(kind, id, [Field("NAME", U32(what)), .. owner == 0 ? Array.Empty<byte[]>() : [Field("XOWN", U32(owner))], Field("DATA", new byte[24])]);
-    private static byte[] Effect() { var data = new byte[72]; U32(4).CopyTo(data, 0); U32(54).CopyTo(data, 68); return data; }
+    private static byte[] Effect()
+    {
+        var data = new byte[72];
+        U32(4).CopyTo(data, 0);
+        U32(54).CopyTo(data, 68);
+        return data;
+    }
     private static byte[] Group(uint cell, params byte[][] records)
     {
-        var data = Join(records); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
-        U32((uint)bytes.Length).CopyTo(bytes, 4); U32(cell).CopyTo(bytes, 8); U32(6).CopyTo(bytes, 12); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(records);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
+        U32((uint)bytes.Length).CopyTo(bytes, 4);
+        U32(cell).CopyTo(bytes, 8);
+        U32(6).CopyTo(bytes, 12);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var record = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(record, 0);
-        U32((uint)data.Length).CopyTo(record, 4); U32(id).CopyTo(record, 12); data.CopyTo(record, 24); return record;
+        var data = Join(fields);
+        var record = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(record, 0);
+        U32((uint)data.Length).CopyTo(record, 4);
+        U32(id).CopyTo(record, 12);
+        data.CopyTo(record, 24);
+        return record;
     }
     private static byte[] Field(string signature, byte[] data)
     {
-        var field = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(field, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(field.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(field, 6); return field;
+        var field = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(field, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(field.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(field, 6);
+        return field;
     }
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
     private static byte[] U32(uint value) => BitConverter.GetBytes(value);

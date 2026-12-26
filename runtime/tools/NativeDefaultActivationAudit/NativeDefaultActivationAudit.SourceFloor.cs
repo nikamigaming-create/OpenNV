@@ -23,7 +23,8 @@ public partial class NativeDefaultActivationAudit
         {
             try
             {
-                var instances = 0; var noModel = 0;
+                var instances = 0;
+                var noModel = 0;
                 foreach (var reference in cell.References.Where(reference => world.IsEnabled(reference.FormKey) &&
                     cell.BaseObjects[reference.Base].Signature is "STAT" or "SCOL"))
                 {
@@ -32,7 +33,11 @@ public partial class NativeDefaultActivationAudit
                     _placements.Add(reference.FormKey, JsonSerializer.Serialize(pose));
                     foreach (var form in new[] { reference.FormKey, reference.Base })
                         _records.TryAdd(form, Convert.ToHexString(SHA256.HashData(records.GetEffective(form).ReadData())));
-                    if (cell.BaseObjects[reference.Base].ModelPath is not { } model) { noModel++; continue; }
+                    if (cell.BaseObjects[reference.Base].ModelPath is not { } model)
+                    {
+                        noModel++;
+                        continue;
+                    }
                     if (!_prototypes.TryGetValue(model, out var prototype))
                     {
                         if (!content.TryRead(model, null, out var bytes, out _)) throw new FileNotFoundException(model);
@@ -42,13 +47,19 @@ public partial class NativeDefaultActivationAudit
                     var node = prototype.InstantiatePlaced(new(GamebryoCoordinate.ConvertReferenceEuler(
                         new(pose.RotationRadians[0], pose.RotationRadians[1], pose.RotationRadians[2]), reference.Scale),
                         GamebryoCoordinate.ConvertVector(new(pose.Position[0], pose.Position[1], pose.Position[2])) * units));
-                    node.SetMeta("opennv_audit_source_floor_reference", reference.FormKey.ToString()); fixture.AddChild(node); instances++;
+                    node.SetMeta("opennv_audit_source_floor_reference", reference.FormKey.ToString());
+                    fixture.AddChild(node);
+                    instances++;
                 }
                 Require(instances > 0, "Selected source cell has no admitted native static floor component.");
                 GD.Print($"OPENNV_CORPSE_SOURCE_FLOOR instances={instances} models={_prototypes.Count} noModelDeclarations={noModel} " +
                     "scope=enabled-STAT-SCOL sourcePose=true completeCell=false syntheticFloor=false");
             }
-            catch { Dispose(); throw; }
+            catch
+            {
+                Dispose();
+                throw;
+            }
         }
         internal void VerifyInput(FalloutPluginStack records, FalloutReferenceWorld world, RuntimeLiveContentSource content)
         {
@@ -57,7 +68,11 @@ public partial class NativeDefaultActivationAudit
                 _resources.All(pair => content.TryRead(pair.Key, null, out var bytes, out _) &&
                     pair.Value == Convert.ToHexString(SHA256.HashData(bytes))), "Source floor records/resources/placement or enable state changed.");
         }
-        public void Dispose() { foreach (var prototype in _prototypes.Values) prototype.Scene.Root.Free(); _prototypes.Clear(); }
+        public void Dispose()
+        {
+            foreach (var prototype in _prototypes.Values) prototype.Scene.Root.Free();
+            _prototypes.Clear();
+        }
     }
 
     private async Task SettleSourceCorpse(RuntimeNativeNpc actor, RuntimeLiveContentSource content, SourceCorpseFloor floor,
@@ -78,7 +93,9 @@ public partial class NativeDefaultActivationAudit
         var frames = 0;
         while (frames < 720 && !(rig.Settled && BodySpan(bodies) < initialBody * .65f))
         {
-            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); await Deferred(); frames++;
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            await Deferred();
+            frames++;
             rig._Process(0);
             Require(actor.GlobalTransform == root && bodies.All(body => body.GlobalTransform.IsFinite()),
                 "Natural source corpse changed its reference root or produced a nonfinite body pose.");
@@ -93,7 +110,11 @@ public partial class NativeDefaultActivationAudit
             var hit = actor.GetWorld3D().DirectSpaceState.IntersectRay(ray);
             if (hit.Count == 0 || hit["normal"].AsVector3().Y < .7f) continue;
             for (var node = hit["collider"].AsGodotObject() as Node; node is not null; node = node.GetParent())
-                if (node.HasMeta("opennv_audit_source_floor_reference")) { support = node.GetMeta("opennv_audit_source_floor_reference").AsString(); break; }
+                if (node.HasMeta("opennv_audit_source_floor_reference"))
+                {
+                    support = node.GetMeta("opennv_audit_source_floor_reference").AsString();
+                    break;
+                }
             if (support is not null) break;
         }
         Require(support is not null, "Naturally collapsed source corpse has no actual source-static support ray.");

@@ -40,12 +40,20 @@ internal sealed partial class NativeGodotLauncher
         if (setupReady && portable is not null)
         {
             try { _ = FalloutMo2Profile.Read(portable); }
-            catch (Exception error) { setupReady = false; message = error.Message; }
+            catch (Exception error)
+            {
+                setupReady = false;
+                message = error.Message;
+            }
         }
         if (setupReady && enabled.Count != 0)
         {
             try { _ = _profiles.ModStack(campaign.Id)!.Resolve(profile!.InstallRoot); }
-            catch (Exception error) { setupReady = false; message = error.Message; }
+            catch (Exception error)
+            {
+                setupReady = false;
+                message = error.Message;
+            }
         }
         var route = campaign.Presentations.GetValueOrDefault(_selectedPresentation);
         var launchable = setupReady && campaign.Launchable && route?.Launchable == true &&
@@ -65,7 +73,11 @@ internal sealed partial class NativeGodotLauncher
 
     private void ShowModStack()
     {
-        if (_stackWindow is not null) { _stackWindow.GrabFocus(); return; }
+        if (_stackWindow is not null)
+        {
+            _stackWindow.GrabFocus();
+            return;
+        }
         _stackWindow = new Window
         {
             Name = "ModLoadOrder",
@@ -106,7 +118,11 @@ internal sealed partial class NativeGodotLauncher
         custom.Toggled += enabled =>
         {
             try { _profiles.SetAutomaticModOrder("newvegas", !enabled); }
-            catch (Exception error) { ShowToast(error.Message); custom.SetPressedNoSignal(!_profiles.AutomaticModOrder("newvegas")); }
+            catch (Exception error)
+            {
+                ShowToast(error.Message);
+                custom.SetPressedNoSignal(!_profiles.AutomaticModOrder("newvegas"));
+            }
             RefreshStackWindow();
             Refresh();
         };

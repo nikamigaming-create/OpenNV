@@ -18,8 +18,12 @@ internal sealed partial class FalloutReferenceScripts
         // calling reference. Local storage is the active effect, not world.Get.
         var bindings = Bindings(script, script, script.ReadSubrecords());
         // One effect's script may bring on another, which has a time of its own.
-        var outer = _effectElapsed; _effectElapsed = locals.Elapsed;
-        try { foreach (var _ in Steps(target, bindings, program, null, 0, effectLocals: locals)) { } }
+        var outer = _effectElapsed;
+        _effectElapsed = locals.Elapsed;
+        try
+        {
+            foreach (var _ in Steps(target, bindings, program, null, 0, effectLocals: locals)) { }
+        }
         finally { _effectElapsed = outer; }
     }
 }

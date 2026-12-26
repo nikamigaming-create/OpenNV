@@ -21,7 +21,8 @@ internal sealed partial class ClassicTownShadows : Node3D
         Name = "TownShadows";
         foreach (var wall in walls)
         {
-            var corners = new List<Vector3>(); var taken = new List<GeometryInstance3D>();
+            var corners = new List<Vector3>();
+            var taken = new List<GeometryInstance3D>();
             void Visit(Node3D node, Transform3D at)
             {
                 if (node is Skeleton3D) return;
@@ -33,33 +34,51 @@ internal sealed partial class ClassicTownShadows : Node3D
                 }
                 foreach (var child in node.GetChildren().OfType<Node3D>()) Visit(child, at * child.Transform);
             }
-            Visit(wall, wall.Transform); if (corners.Count == 0) continue;
+            Visit(wall, wall.Transform);
+            if (corners.Count == 0) continue;
             foreach (var drawn in taken) drawn.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             var place = ((int)MathF.Floor(wall.Position.X / Block), (int)MathF.Floor(wall.Position.Z / Block));
             if (!_blocks.TryGetValue(place, out var block))
             {
-                block = (new MeshInstance3D { Name = $"Shadow_{place.Item1}_{place.Item2}", CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly, Layers = layers }, []); AddChild(block.Drawn); _blocks.Add(place, block);
+                block = (new MeshInstance3D { Name = $"Shadow_{place.Item1}_{place.Item2}", CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly, Layers = layers }, []);
+                AddChild(block.Drawn);
+                _blocks.Add(place, block);
             }
-            var piece = new Piece(wall, [.. corners]) { Stands = wall.Visible }; block.Pieces.Add(piece); Joined += taken.Count;
+            var piece = new Piece(wall, [.. corners]) { Stands = wall.Visible };
+            block.Pieces.Add(piece);
+            Joined += taken.Count;
             // A wall that a script takes away takes its shadow with it.
             wall.VisibilityChanged += () =>
             {
                 if (!IsInstanceValid(this) || piece.Stands == wall.Visible) return;
-                piece.Stands = wall.Visible; if (_changed.Count == 0) Callable.From(Renew).CallDeferred(); _changed.Add(place);
+                piece.Stands = wall.Visible;
+                if (_changed.Count == 0) Callable.From(Renew).CallDeferred();
+                _changed.Add(place);
             };
         }
-        foreach (var place in _blocks.Keys) _changed.Add(place); Renew();
+        foreach (var place in _blocks.Keys) _changed.Add(place);
+        Renew();
     }
 
     private void Renew()
     {
         foreach (var place in _changed)
         {
-            var (drawn, pieces) = _blocks[place]; var corners = pieces.Where(piece => piece.Stands).SelectMany(piece => piece.Corners).ToArray(); if (corners.Length == 0) { drawn.Mesh = null; continue; }
-            using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max); arrays[(int)Mesh.ArrayType.Vertex] = corners;
-            var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddTriangles(arrays);
+            var (drawn, pieces) = _blocks[place];
+            var corners = pieces.Where(piece => piece.Stands).SelectMany(piece => piece.Corners).ToArray();
+            if (corners.Length == 0)
+            {
+                drawn.Mesh = null;
+                continue;
+            }
+            using var arrays = new Godot.Collections.Array();
+            arrays.Resize((int)Mesh.ArrayType.Max);
+            arrays[(int)Mesh.ArrayType.Vertex] = corners;
+            var mesh = NativeHold.Keep(new ArrayMesh());
+            mesh.AddTriangles(arrays);
             // Walls are seen from both sides, so they shade from both.
-            mesh.SurfaceSetMaterial(0, _dark ??= new StandardMaterial3D { CullMode = BaseMaterial3D.CullModeEnum.Disabled, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded }); drawn.Mesh = mesh;
+            mesh.SurfaceSetMaterial(0, _dark ??= new StandardMaterial3D { CullMode = BaseMaterial3D.CullModeEnum.Disabled, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded });
+            drawn.Mesh = mesh;
         }
         _changed.Clear();
     }

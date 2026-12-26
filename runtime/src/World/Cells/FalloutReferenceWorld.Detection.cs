@@ -33,7 +33,8 @@ internal sealed partial class FalloutReferenceWorld
                 foreach (var frame in new[] { instance.ScriptStoppedFrame, instance.CompletedScriptContinuation }.OfType<FalloutReferenceScriptStoppedFrame>())
                     if (frame.PreparedDetection is { } request && request.ObservedSeconds > snapshot.SimulationSeconds)
                         throw new InvalidDataException("Stopped source request belongs to a future detection clock.");
-            Detection.Restore(snapshot); _detectionSimulationSeconds = snapshot.SimulationSeconds;
+            Detection.Restore(snapshot);
+            _detectionSimulationSeconds = snapshot.SimulationSeconds;
         }
     }
 

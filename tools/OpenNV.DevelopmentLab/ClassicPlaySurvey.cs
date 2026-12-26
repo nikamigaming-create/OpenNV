@@ -21,7 +21,9 @@ internal static partial class ClassicPlaySurvey
         internal bool Forced;
         internal int Fresh;
         internal override void Visit(string program, int offset)
-        { if (Seen.AddOrUpdate((program, offset), 1, (_, count) => count + 1) == 1) Fresh++; }
+        {
+            if (Seen.AddOrUpdate((program, offset), 1, (_, count) => count + 1) == 1) Fresh++;
+        }
         internal override bool Decide(string program, int offset, bool condition)
         {
             var side = !Forced ? condition
@@ -50,9 +52,12 @@ internal static partial class ClassicPlaySurvey
             foreach (var line in File.ReadLines(memory))
                 switch (line.Split('\t'))
                 {
-                    case ["seen", var program, var offset]: Explorer.Seen[(program, int.Parse(offset))] = 1; break;
-                    case ["dry", var program, var procedure]: Exhausted[(program, int.Parse(procedure))] = 0; break;
-                    case ["event", var program, var action, var count]: Natural[(program, int.Parse(action))] = int.Parse(count); break;
+                    case ["seen", var program, var offset]: Explorer.Seen[(program, int.Parse(offset))] = 1;
+                    break;
+                    case ["dry", var program, var procedure]: Exhausted[(program, int.Parse(procedure))] = 0;
+                    break;
+                    case ["event", var program, var action, var count]: Natural[(program, int.Parse(action))] = int.Parse(count);
+                    break;
                 }
         using var document = JsonDocument.Parse(File.ReadAllBytes(contractPath));
         var contract = ClassicRetailRandomContract.Parse(document.RootElement);
@@ -108,8 +113,16 @@ internal static partial class ClassicPlaySurvey
         {
             // Startup and arrival always follow the real conditions.
             explorer.Forced = false;
-            try { player = Enter(begin, map); return true; }
-            catch (Exception error) when (Expected(error)) { Stop(map, "entry", error, false); return false; }
+            try
+            {
+                player = Enter(begin, map);
+                return true;
+            }
+            catch (Exception error) when (Expected(error))
+            {
+                Stop(map, "entry", error, false);
+                return false;
+            }
         }
         player = null!;
         if (!Restart()) return true;
@@ -145,7 +158,14 @@ internal static partial class ClassicPlaySurvey
                     Play(player, map, serial, action, program, index, explorer);
                     explorer.Forced = false;
                     if ((Over(player) || ++used % 300 == 0 || Program(player, serial) is null) && !Restart()) return true;
-                    if (explorer.Fresh == before) { if (++dry == 4) { Exhausted[(program.Identity, index)] = 0; break; } }
+                    if (explorer.Fresh == before)
+                    {
+                        if (++dry == 4)
+                    {
+                        Exhausted[(program.Identity, index)] = 0;
+                        break;
+                    }
+                    }
                     else dry = 0;
                 }
             }
@@ -169,7 +189,8 @@ internal static partial class ClassicPlaySurvey
         Interlocked.Increment(ref _sessions);
         var clock = System.Diagnostics.Stopwatch.GetTimestamp();
         var player = begin();
-        Interlocked.Add(ref _begin, System.Diagnostics.Stopwatch.GetTimestamp() - clock); clock = System.Diagnostics.Stopwatch.GetTimestamp();
+        Interlocked.Add(ref _begin, System.Diagnostics.Stopwatch.GetTimestamp() - clock);
+        clock = System.Diagnostics.Stopwatch.GetTimestamp();
         if (map != player.MapPath)
         {
             var level = player.Residents.Load(map).Map;
@@ -211,13 +232,21 @@ internal static partial class ClassicPlaySurvey
             else player.Doors.Send(serial, action);
             Converse(player, program);
         }
-        catch (Exception error) when (Expected(error)) { Stop(map + " " + program.Identity, procedure is { } at ? program.ProcedureOrder[at].Name : ClassicIntEvents.Name(player.Choice.Campaign, action), error, explorer.Forced); }
+        catch (Exception error) when (Expected(error))
+        {
+            Stop(map + " " + program.Identity, procedure is { } at ? program.ProcedureOrder[at].Name : ClassicIntEvents.Name(player.Choice.Campaign, action), error, explorer.Forced);
+        }
         finally { player.Doors.Applied = null; }
         var forced = explorer.Forced;
         explorer.Forced = false;
         player.Doors.AbandonConversation();
-        player.Actors.ForgetFailure(serial); player.Animations.ForgetFailure(serial);
-        _ = player.TakeTravel(); _ = player.TakeWorldMap(); _ = player.TakeBarter(); _ = player.TakeTalk(); player.PendingFilms.Clear();
+        player.Actors.ForgetFailure(serial);
+        player.Animations.ForgetFailure(serial);
+        _ = player.TakeTravel();
+        _ = player.TakeWorldMap();
+        _ = player.TakeBarter();
+        _ = player.TakeTalk();
+        player.PendingFilms.Clear();
         try
         {
             if (player.Combat.Active == true && player.Combat.PendingStrike is null) player.Combat.EndByScript();

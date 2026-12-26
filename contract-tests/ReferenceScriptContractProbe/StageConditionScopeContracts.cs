@@ -12,9 +12,12 @@ internal static class StageConditionScopeContracts
         {
             byte[] Condition(uint reference, byte flags = 0)
             {
-                var data = new byte[28]; data[0] = flags;
+                var data = new byte[28];
+                data[0] = flags;
                 BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(8), 47);
-                U32(1).CopyTo(data, 12); U32(2).CopyTo(data, 20); U32(reference).CopyTo(data, 24);
+                U32(1).CopyTo(data, 12);
+                U32(2).CopyTo(data, 20);
+                U32(reference).CopyTo(data, 24);
                 return Field("CTDA", data);
             }
             File.WriteAllBytes(Path.Combine(directory.FullName, "Scope.esm"), Join(
@@ -27,12 +30,16 @@ internal static class StageConditionScopeContracts
                     Field("QSDT", [0]), Condition(0x99), Field("SCTX", Text("unsupported-subject")),
                     Field("INDX", BitConverter.GetBytes((short)2)), Field("QSDT", [0]), Condition(0x14, 4), Field("SCTX", Text("global-flag")))));
             using var records = FalloutPluginStack.Load(directory.FullName, ["Scope.esm"]);
-            var inventory = new FalloutPlayerInventory(); inventory.Add(records, new("Scope.esm", 1), 1, 1, true);
+            var inventory = new FalloutPlayerInventory();
+            inventory.Add(records, new("Scope.esm", 1), 1, 1, true);
             float Query(FalloutCondition condition) => FalloutInventoryConditions.Evaluate(records, inventory, _ => false, condition) ??
                 throw new NotSupportedException("Unsupported source stage subject.");
             var executed = new List<string>();
             IEnumerable<bool> Execute(FalloutPluginRecord _, IReadOnlyList<FalloutPluginSubrecord> entry, string source)
-            { executed.Add(source); yield return true; }
+            {
+                executed.Add(source);
+                yield return true;
+            }
             var quest = new FalloutFormKey("Scope.esm", 0x20);
             var unowned = new FalloutQuestStages(records, new(records), Execute, Query);
             Reject(() => unowned.Enter(quest, 0));
@@ -51,7 +58,10 @@ internal static class StageConditionScopeContracts
         finally { directory.Delete(true); }
     }
 
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (NotSupportedException) { return; }
@@ -62,12 +72,20 @@ internal static class StageConditionScopeContracts
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        U32((uint)data.Length).CopyTo(bytes, 4); U32(id).CopyTo(bytes, 12); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        U32((uint)data.Length).CopyTo(bytes, 4);
+        U32(id).CopyTo(bytes, 12);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
 }

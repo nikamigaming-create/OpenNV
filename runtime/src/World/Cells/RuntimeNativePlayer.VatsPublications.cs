@@ -52,7 +52,11 @@ internal partial class RuntimeNativePlayer
                     {
                         observeFinished?.Invoke(completed);
                     }
-                    catch (Exception error) { RetainVatsPublicationFailure(owner, error); throw; }
+                    catch (Exception error)
+                    {
+                        RetainVatsPublicationFailure(owner, error);
+                        throw;
+                    }
                     finally
                     {
                         try

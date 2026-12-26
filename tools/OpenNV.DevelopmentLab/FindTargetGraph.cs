@@ -15,7 +15,11 @@ internal static class FindTargetGraph
             try
             {
                 var data = FalloutPackageData.Read(record);
-                if (data.Procedure != 0) { nonFind++; continue; }
+                if (data.Procedure != 0)
+                {
+                    nonFind++;
+                    continue;
+                }
                 var find = FalloutFindPackage.Read(record);
                 var target = find.Target;
                 var declaration = find.Source;

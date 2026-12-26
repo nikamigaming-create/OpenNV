@@ -15,7 +15,8 @@ public partial class NativeSessionRetirementAudit : Node3D
             if (RenderingServer.GetRenderingDevice() is null)
                 throw new InvalidOperationException("This lifecycle fixture requires the native Forward+ renderer.");
             var configuration = RuntimeConfiguration.Load();
-            var traits = new float[32]; traits[4] = 1;
+            var traits = new float[32];
+            traits[4] = 1;
             var source = new FalloutImageSpace(new("Synthetic.esm", 1), 15, new('0', 64), traits,
                 null, new(1, .2f, 1, 1), System.Numerics.Vector4.Zero, []);
             var unblurred = new FalloutImageSpaceKernels([.. Enumerable.Range(1, 7).Select(_ => Enumerable.Range(-7, 15)
@@ -23,13 +24,17 @@ public partial class NativeSessionRetirementAudit : Node3D
             RetailHdrCompositorEffect Effect() => new(new FalloutImageSpaceState().Compose(source), unblurred,
                 configuration.FalloutEnvironment.ImageSpace, configuration.Capture,
                 configuration.ActorCompiler.FaceGenMaterial.RuntimeAlbedoTransfer);
-            var unused = Effect(); retained.Add(unused);
-            unused.ReleaseRenderingResources(); unused.ReleaseRenderingResources();
+            var unused = Effect();
+            retained.Add(unused);
+            unused.ReleaseRenderingResources();
+            unused.ReleaseRenderingResources();
             if (unused.Enabled || unused.Operational) throw new InvalidOperationException("An unused retired effect remained enabled.");
             for (var iteration = 0; iteration < 4; iteration++)
             {
-                cell = new Node3D(); AddChild(cell);
-                var effect = Effect(); retained.Add(effect);
+                cell = new Node3D();
+                AddChild(cell);
+                var effect = Effect();
+                retained.Add(effect);
                 var compositor = new Compositor { CompositorEffects = new Godot.Collections.Array<CompositorEffect> { effect } };
                 cell.AddChild(new WorldEnvironment
                 {
@@ -43,13 +48,15 @@ public partial class NativeSessionRetirementAudit : Node3D
                 cell.AddChild(new Camera3D { Position = new(0, 0, 3), Current = true });
                 cell.AddChild(new MeshInstance3D { Mesh = new SphereMesh() });
                 var owner = new RuntimeNativeImageSpace();
-                owner.Configure(source, new FalloutImageSpaceState(), effect); cell.AddChild(owner);
+                owner.Configure(source, new FalloutImageSpaceState(), effect);
+                cell.AddChild(owner);
                 for (var frame = 0; frame < 120 && !effect.Operational; frame++)
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 if (!effect.Operational) throw new InvalidOperationException("The replacement cell did not render its compositor.");
                 // Keep the resource alive after its cell dies: deferred managed
                 // collection must not determine native GPU ownership.
-                cell.Free(); cell = null;
+                cell.Free();
+                cell = null;
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 effect.ReleaseRenderingResources();
                 if (effect.Enabled || effect.Operational)
@@ -66,7 +73,11 @@ public partial class NativeSessionRetirementAudit : Node3D
         finally
         {
             cell?.Free();
-            foreach (var effect in retained) { effect.ReleaseRenderingResources(); effect.Dispose(); }
+            foreach (var effect in retained)
+            {
+                effect.ReleaseRenderingResources();
+                effect.Dispose();
+            }
         }
     }
 }

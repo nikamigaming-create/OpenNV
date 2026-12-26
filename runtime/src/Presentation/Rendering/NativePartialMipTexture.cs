@@ -44,7 +44,11 @@ internal sealed partial class NativePartialMipTexture : Texture2Drd
             finally { completed.Set(); }
         }));
         completed.Wait();
-        if (failure is not null) { result.Dispose(); throw new InvalidDataException("Partial DDS upload failed.", failure); }
+        if (failure is not null)
+        {
+            result.Dispose();
+            throw new InvalidDataException("Partial DDS upload failed.", failure);
+        }
         result.SetMeta("opennv_dds_source_format", chain.Format);
         result.SetMeta("opennv_dds_authored_levels", chain.Levels.Count);
         return result;

@@ -1,6 +1,8 @@
 using System.Runtime.CompilerServices;
 
 [assembly: InternalsVisibleTo("OpenNV.DevelopmentLab")]
+[assembly: InternalsVisibleTo("OpenNV.SharedContent")]
+[assembly: InternalsVisibleTo("OpenNV.SharedContentProbe")]
 [assembly: InternalsVisibleTo("OpenNV.AnimationCompare")]
 [assembly: InternalsVisibleTo("OpenNV.ReferenceScriptContractProbe")]
 [assembly: InternalsVisibleTo("OpenNV.FalloutPluginRuntimeProbe")]

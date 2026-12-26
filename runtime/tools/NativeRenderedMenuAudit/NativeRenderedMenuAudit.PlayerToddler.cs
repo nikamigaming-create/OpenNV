@@ -28,9 +28,15 @@ public partial class NativeRenderedMenuAudit
             {
                 switch (effect.Kind)
                 {
-                    case FalloutReferenceEffectKind.PlayerToddler: session.SetPlayerToddler(effect.Enable); break;
-                    case FalloutReferenceEffectKind.PlayerYouth: session.SetPlayerYoung(effect.Enable); break;
-                    case FalloutReferenceEffectKind.PlayerScale: session.SetPlayerScale(effect.Scale); break;
+                    case FalloutReferenceEffectKind.PlayerToddler:
+                        session.SetPlayerToddler(effect.Enable);
+                        break;
+                    case FalloutReferenceEffectKind.PlayerYouth:
+                        session.SetPlayerYoung(effect.Enable);
+                        break;
+                    case FalloutReferenceEffectKind.PlayerScale:
+                        session.SetPlayerScale(effect.Scale);
+                        break;
                     default: throw new InvalidDataException("Toddler fixture invented a stage effect.");
                 }
             }));
@@ -39,9 +45,11 @@ public partial class NativeRenderedMenuAudit
                 var index = Array.FindIndex(fields, field => field.Signature == "SCTX" &&
                     FalloutDialogueTopic.CodeLines(FalloutDialogueTopic.ScriptText(field.Data.Span)).Contains(command));
                 if (index < 0) throw new InvalidDataException("Toddler command is absent from the selected source quest.");
-                var begin = index; while (begin > 0 && fields[begin].Signature != "QSDT") --begin;
+                var begin = index;
+                while (begin > 0 && fields[begin].Signature != "QSDT") --begin;
                 if (fields[begin].Signature != "QSDT") throw new InvalidDataException("Toddler command has no source stage entry.");
-                var end = begin + 1; while (end < fields.Length && fields[end].Signature is not ("QSDT" or "INDX" or "QOBJ")) ++end;
+                var end = begin + 1;
+                while (end < fields.Length && fields[end].Signature is not ("QSDT" or "INDX" or "QOBJ")) ++end;
                 executor.ExecuteStage(quest, fields[begin..end], command);
             }
             var commands = fields.Where(field => field.Signature == "SCTX").SelectMany(field =>
@@ -51,8 +59,10 @@ public partial class NativeRenderedMenuAudit
             var set = commands.First(line => FalloutGameModeProgram.Tokens(line)[0].Equals("SetPCToddler", StringComparison.OrdinalIgnoreCase));
             var clear = commands.Last(line => FalloutGameModeProgram.Tokens(line)[0].Equals("SetPCToddler", StringComparison.OrdinalIgnoreCase));
             var scale = commands.First(line => FalloutGameModeProgram.Tokens(line)[0].Equals("player.setscale", StringComparison.OrdinalIgnoreCase));
-            Execute(set); Execute(scale);
-            var cold = new FalloutScriptSession(); cold.Restore(JsonSerializer.Deserialize<FalloutScriptSessionSnapshot>(JsonSerializer.Serialize(session.Capture()))!);
+            Execute(set);
+            Execute(scale);
+            var cold = new FalloutScriptSession();
+            cold.Restore(JsonSerializer.Deserialize<FalloutScriptSessionSnapshot>(JsonSerializer.Serialize(session.Capture()))!);
             if (!cold.PlayerToddler || cold.PlayerScale != session.PlayerScale) throw new InvalidDataException("Owned toddler policy did not restore cold.");
             var configuration = RuntimeConfiguration.Load();
             var contract = FalloutNativeRaceSexResolver.Resolve(records);
@@ -66,7 +76,9 @@ public partial class NativeRenderedMenuAudit
                 var third = new RuntimeNativePlayerActor(records, content, appearance, null, false, configuration.World.GameUnitsToMeters, new Color(.4f, .4f, .4f));
                 try
                 {
-                    AddChild(body); AddChild(third); body.SetToddler(cold.PlayerToddler);
+                    AddChild(body);
+                    AddChild(third);
+                    body.SetToddler(cold.PlayerToddler);
                     var idleCamera = body.SourceCamera;
                     foreach (var direction in new[] { Vector3.Forward, Vector3.Back, Vector3.Left, Vector3.Right })
                         foreach (var speed in new[] { .1f, 100f })
@@ -78,17 +90,25 @@ public partial class NativeRenderedMenuAudit
                                 if (body.Error is not null || !path.StartsWith("locomotion/toddler/", StringComparison.Ordinal) ||
                                     grounded && !path.EndsWith("_toddler", StringComparison.Ordinal) || !body.SourceCamera.Origin.IsFinite())
                                     throw new InvalidDataException(body.Error ?? "Toddler selection did not use its source movement/camera palette.");
-                                paths.Add(path); ++samples;
+                                paths.Add(path);
+                                ++samples;
                             }
                     if (body.SourceCamera.IsEqualApprox(idleCamera) || third.Toddler || third.Error is not null)
                         throw new InvalidDataException("Toddler camera did not sample owned motion or changed third-person policy.");
-                    body.SetToddler(false); body.Advance(.233, Vector3.Forward, true, false);
+                    body.SetToddler(false);
+                    body.Advance(.233, Vector3.Forward, true, false);
                     if (body.Error is not null || body.Toddler || JsonSerializer.SerializeToElement(body.State).GetProperty("movement").GetString()!.Contains("toddler", StringComparison.Ordinal))
                         throw new InvalidDataException("Clearing toddler mode retained the toddler animation palette.");
                 }
-                finally { body.Free(); third.Free(); }
+                finally
+                {
+                    body.Free();
+                    third.Free();
+                }
             }
-            player = new(); player.Configure(configuration, Transform3D.Identity); AddChild(player);
+            player = new();
+            player.Configure(configuration, Transform3D.Identity);
+            AddChild(player);
             var playerAppearance = FalloutNpcAppearanceResolver.Resolve(records, contract.Player, equippedArmor: [],
                 appearanceState: FalloutNativeCharacterCreation.ActorState(records, contract.Player, contract.ForSex(false)) with { PlayerYoung = true });
             player.ConfigurePresentation(records, new(), () => playerAppearance, () => new Color(.4f, .4f, .4f), playerPolicy: () => cold);
@@ -105,7 +125,9 @@ public partial class NativeRenderedMenuAudit
             if (!player.GlobalBasis.Scale.IsEqualApprox(Vector3.One * cold.PlayerScale)) throw new InvalidDataException("MoveTo discarded source player scale.");
             player.RestoreTransform([2, 3, 4], [0, 0, 0, 1]);
             if (!player.GlobalBasis.Scale.IsEqualApprox(Vector3.One * cold.PlayerScale)) throw new InvalidDataException("Transform restoration discarded source player scale.");
-            cold.SetPlayerToddler(false); cold.SetPlayerScale(1); player._Process(0);
+            cold.SetPlayerToddler(false);
+            cold.SetPlayerScale(1);
+            player._Process(0);
             if (firstBody.Toddler || !player.GlobalBasis.Scale.IsEqualApprox(Vector3.One)) throw new InvalidDataException("Retained flat presentation did not consume cleared shared player policy.");
             var adultCamera = player.GetChildren().OfType<Camera3D>().Single().Transform;
             if (adultCamera.IsEqualApprox(firstBody.SourceCamera))
@@ -133,6 +155,10 @@ public partial class NativeRenderedMenuAudit
                 boundary = "isolated-owned-policy-body-and-movement;gurney-childhood-campaign-retail-XR-acceptance-unverified"
             }));
         }
-        finally { player?.Free(); RuntimeLiveContentSource.Clear(); }
+        finally
+        {
+            player?.Free();
+            RuntimeLiveContentSource.Clear();
+        }
     }
 }

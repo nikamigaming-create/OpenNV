@@ -16,7 +16,8 @@ internal sealed partial class NativeManualSaveStatus(Action cancel, Action dismi
 
     public override void _Ready()
     {
-        Name = "ManualSaveStatus"; ProcessMode = ProcessModeEnum.Always;
+        Name = "ManualSaveStatus";
+        ProcessMode = ProcessModeEnum.Always;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
         var source = RuntimeLiveContentSource.Current;

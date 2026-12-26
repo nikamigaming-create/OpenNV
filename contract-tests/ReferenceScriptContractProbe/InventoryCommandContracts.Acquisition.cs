@@ -8,13 +8,16 @@ internal static partial class InventoryCommandContracts
 {
     private static void RunAcquisitionEvents()
     {
-        RunEquipmentScriptEvents(); RunHandledItems();
+        RunEquipmentScriptEvents();
+        RunHandledItems();
         var directory = Directory.CreateTempSubdirectory("opennv-inventory-event-");
         try
         {
             byte[] Script(uint id, string source, bool local = false)
             {
-                var cell = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(cell, 1); cell[16] = 1;
+                var cell = new byte[24];
+                BinaryPrimitives.WriteUInt32LittleEndian(cell, 1);
+                cell[16] = 1;
                 return Record("SCPT", id, [Field("SCHR", new byte[20]), Field("SCDA", []),
                     Field("SCTX", Text(source)), Field("SCRO", BitConverter.GetBytes(0x14u)),
                     Field("SCRO", BitConverter.GetBytes(2u)),
@@ -22,7 +25,8 @@ internal static partial class InventoryCommandContracts
             }
             byte[] Scripted(uint id, uint script) => Record("MISC", id, Field("EDID", Text("Event" + id)),
                 Field("DATA", new byte[8]), Field("SCRI", BitConverter.GetBytes(script)));
-            var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+            var header = new byte[12];
+            BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
             File.WriteAllBytes(Path.Combine(directory.FullName, "Items.esm"), Join(
                 Record("TES4", 0, Field("HEDR", header)), Record("NPC_", 7, Field("ACBS", new byte[24])),
                 Item("MISC", 2, "Product", 8), Scripted(1, 0x200), Scripted(3, 0x201), Scripted(4, 0x202),
@@ -37,7 +41,8 @@ internal static partial class InventoryCommandContracts
             using var records = FalloutPluginStack.Load(directory.FullName, ["Items.esm"]);
             using var world = new FalloutReferenceWorld(records);
             world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x800)));
-            var player = new FalloutPlayerInventory(7); world.BindPlayerInventory(player);
+            var player = new FalloutPlayerInventory(7);
+            world.BindPlayerInventory(player);
             var container = world.Inventory(Key(0x900), 1).Contents;
             var quests = new FalloutQuestState(records);
             var scripts = new FalloutQuestScripts(records, quests, new HashSet<FalloutFormKey>(), player,
@@ -96,7 +101,11 @@ internal static partial class InventoryCommandContracts
             container.Add(records, Key(2), 1, 1, true);
             var beforeCallback = JsonSerializer.Serialize(new { Source = container.Capture(), Player = player.Capture() });
             var independentWrites = 0;
-            player.PrepareChange = (_, _) => new(() => { independentWrites++; world.PlayerNotes.AddMembership(Key(5)); }, () => { });
+            player.PrepareChange = (_, _) => new(() =>
+            {
+                independentWrites++;
+                world.PlayerNotes.AddMembership(Key(5));
+            }, () => { });
             Reject(() => owner.Transfer(container, player, Key(0x900), Key(0x14), [new(Key(2), 1)]));
             Require(independentWrites == 1 && beforeCallback == JsonSerializer.Serialize(new { Source = container.Capture(), Player = player.Capture() }) && world.PlayerNotes.Contains(Key(5)),
                 "Inventory callback freshness failure erased an independent note write or published item changes.");
@@ -104,7 +113,11 @@ internal static partial class InventoryCommandContracts
             var committedCount = player.Item(Key(2))!.Count;
             var failedFinalizers = 0;
             player.PrepareChange = (_, _) => new(() => { }, () => { },
-                () => { failedFinalizers++; throw new InvalidDataException("Synthetic finalizer failure."); });
+                () =>
+                {
+                    failedFinalizers++;
+                    throw new InvalidDataException("Synthetic finalizer failure.");
+                });
             Reject(() => owner.Transfer(container, player, Key(0x900), Key(0x14), [new(Key(2), 1)]));
             Require(failedFinalizers == 1 && container.Item(Key(2)) is null && player.Item(Key(2))?.Count == committedCount + 1 &&
                 owner.Failure is not null && player.Item(Key(3))!.Variants!.Single().ScriptState!.Identity == state.Identity,
@@ -116,10 +129,22 @@ internal static partial class InventoryCommandContracts
             Require(afterFailure == JsonSerializer.Serialize(new { Source = container.Capture(), Player = player.Capture() }),
                 "Latched committed-event failure admitted another transaction or left inventory locks held.");
 
-            var partialCommits = 0; var compensations = 0; var externalParticipant = 0;
+            var partialCommits = 0;
+            var compensations = 0;
+            var externalParticipant = 0;
             container.PrepareChange = (_, _) => new(
-                () => { partialCommits++; externalParticipant = 1; throw new InvalidDataException("Synthetic commit refusal."); },
-                () => { compensations++; externalParticipant = 0; throw new InvalidDataException("Synthetic rollback failure."); });
+                () =>
+                {
+                    partialCommits++;
+                    externalParticipant = 1;
+                    throw new InvalidDataException("Synthetic commit refusal.");
+                },
+                () =>
+                {
+                    compensations++;
+                    externalParticipant = 0;
+                    throw new InvalidDataException("Synthetic rollback failure.");
+                });
             var cleanupBefore = JsonSerializer.Serialize(new { Source = container.Capture(), Player = player.Capture() });
             var cleanupFailed = false;
             try { container.TransferItemsTo(player, [new(Key(2), 1)]); }
@@ -132,7 +157,8 @@ internal static partial class InventoryCommandContracts
                 cleanupBefore == JsonSerializer.Serialize(new { Source = container.Capture(), Player = player.Capture() }),
                 $"Rollback failure lost its original exception or changed restored state: commits={partialCommits}; rollbacks={compensations}; external={externalParticipant}.");
             container.PrepareChange = null;
-            container.Add(records, Key(2), 1, 1, true); player.Add(records, Key(2), 1, 1, true);
+            container.Add(records, Key(2), 1, 1, true);
+            player.Add(records, Key(2), 1, 1, true);
 
         }
         finally { directory.Delete(true); }

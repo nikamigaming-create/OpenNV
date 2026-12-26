@@ -30,7 +30,8 @@ internal partial class RuntimeNativeNpc
             if (!IsInsideTree())
             {
                 _pendingCurrentLocationEat = (package, initializing);
-                _aiPackage = package; state.ProcedureCaptureBlocker = EatCaptureBlocker;
+                _aiPackage = package;
+                state.ProcedureCaptureBlocker = EatCaptureBlocker;
                 return;
             }
             world.CaptureActorPackageStartLocation(actor, Skeleton.UnitsToMetres);
@@ -40,7 +41,9 @@ internal partial class RuntimeNativeNpc
         progress ??= new(source.Scope(world, actor).Cell);
         source.Validate(_aiStack!, world, actor, progress);
         if (progress.Furniture) throw new InvalidDataException("Physical Eat has no furniture continuation.");
-        _eatPackage = source; _eatProgress = progress; _aiPackage = package;
+        _eatPackage = source;
+        _eatProgress = progress;
+        _aiPackage = package;
         if (_packageEvents!.Active is null)
         {
             if (initializing && state.PackageAssignment is { } assignment && assignment.Package == package.FormKey)
@@ -78,7 +81,9 @@ internal partial class RuntimeNativeNpc
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or IOException)
         {
-            Combat.StopPackageMotion(); _aiError = error.Message; _failedPackage = _aiPackage?.FormKey;
+            Combat.StopPackageMotion();
+            _aiError = error.Message;
+            _failedPackage = _aiPackage?.FormKey;
             BlockSelectionCapture($"Eat continuation is unbound: {error.Message}");
             GD.PushError($"OPENNV_NATIVE_EAT_DIVERGENCE reference={Appearance.Reference}: {error.Message}");
         }
@@ -89,7 +94,11 @@ internal partial class RuntimeNativeNpc
         if (progress.Furniture)
         {
             if (_furnitureApproaching) AdvanceFurnitureApproach(delta);
-            if (FurniturePhase != 3) { ObserveEatFurniture(); return; }
+            if (FurniturePhase != 3)
+            {
+                ObserveEatFurniture();
+                return;
+            }
             var seatedAction = FalloutActorEatPackageProgress.NextAction(source.Form, Combat!.PackageMotion, true, () => Combat.HasInventoryFood(source));
             if (seatedAction is FalloutEatContinuationAction.ResumeMeal or FalloutEatContinuationAction.SelectFood)
                 Combat.AdvanceEatPackage(_aiPackage!, source, progress, delta);
@@ -98,8 +107,13 @@ internal partial class RuntimeNativeNpc
             return;
         }
         if (_nativeMarkerTravel is not null) Combat!.RetirePackageMotionNavigation(source.Form);
-        _nativeMarkerTravel = null; _nativeMarkerTravelProgress = null; _nativeMarkerTravelDestination = null;
-        _travelPackage = null; _travelTarget = null; _travelPurpose = null; _nativeMarkerTravelRestored = false;
+        _nativeMarkerTravel = null;
+        _nativeMarkerTravelProgress = null;
+        _nativeMarkerTravelDestination = null;
+        _travelPackage = null;
+        _travelTarget = null;
+        _travelPurpose = null;
+        _nativeMarkerTravelRestored = false;
 
         var action = FalloutActorEatPackageProgress.NextAction(source.Form, Combat!.PackageMotion, false, () => Combat.HasInventoryFood(source));
         if (action == FalloutEatContinuationAction.ResumeMeal)
@@ -156,7 +170,8 @@ internal partial class RuntimeNativeNpc
     private void ObserveEatFurniture()
     {
         if (_eatProgress is not { Furniture: true } progress || _aiReferenceState?.PackageMotion is not { } motion) return;
-        var position = GlobalPosition; var rotation = GlobalBasis.Orthonormalized().GetRotationQuaternion();
+        var position = GlobalPosition;
+        var rotation = GlobalBasis.Orthonormalized().GetRotationQuaternion();
         _aiReferenceState.PackageMotion = motion with
         {
             Animation = _baseResource,
@@ -178,12 +193,23 @@ internal partial class RuntimeNativeNpc
         if (!source.ContainsChair(_aiWorld!, Appearance.Reference!.Value, chair)) return false;
         var progress = new FalloutActorEatPackageProgress(source.Scope(_aiWorld!, Appearance.Reference.Value).Cell, chair, true);
         source.Validate(_aiStack!, _aiWorld!, Appearance.Reference.Value, progress);
-        CancelIdle(); CancelProcedureIdle("eat"); ClearDialoguePackage();
+        CancelIdle();
+        CancelProcedureIdle("eat");
+        ClearDialoguePackage();
         if (_aiPackage is { } previous) Combat!.RetirePackageMotionNavigation(previous.FormKey);
-        _sandboxPackage = null; _sandboxWander = null; _pendingCurrentLocationSandbox = null;
-        _sleepPackage = null; _sleepProgress = null; _sleepBeds = null;
-        _furnitureSandboxActivity = false; _sandboxFurniturePackageExit = false; _findFurniture = null;
-        _eatPackage = source; _eatProgress = progress; _aiPackage = package; _packageIdleSource = declaration;
+        _sandboxPackage = null;
+        _sandboxWander = null;
+        _pendingCurrentLocationSandbox = null;
+        _sleepPackage = null;
+        _sleepProgress = null;
+        _sleepBeds = null;
+        _furnitureSandboxActivity = false;
+        _sandboxFurniturePackageExit = false;
+        _findFurniture = null;
+        _eatPackage = source;
+        _eatProgress = progress;
+        _aiPackage = package;
+        _packageIdleSource = declaration;
         _packageIdles = CreatePackageIdles(declaration);
         _packageEvents!.Change(declaration);
         _aiReferenceState!.PackageMotion = CaptureEatFurnitureMotion(package, progress);

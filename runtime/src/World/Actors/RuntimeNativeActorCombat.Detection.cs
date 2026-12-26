@@ -24,13 +24,18 @@ internal sealed partial class RuntimeNativeActorCombat
     private bool Perceives(RuntimeNativeActorCombat? other, RuntimeNativePlayer? player)
     {
         if (other is null && player is null) return false;
-        var target = other?._state.Reference ?? _records.RuntimeFormKey(0x14); var rules = _world.DetectionRules;
-        var toward = (other?._actor.GlobalPosition ?? player!.GlobalPosition) - _actor.GlobalPosition; var distance = toward.Length() / _skeleton.UnitsToMetres;
-        var reach = other is null ? player!.Visibility?.Invoke() ?? 1 : 1; var outdoors = _context?.Player()?.Outdoors == true;
+        var target = other?._state.Reference ?? _records.RuntimeFormKey(0x14);
+        var rules = _world.DetectionRules;
+        var toward = (other?._actor.GlobalPosition ?? player!.GlobalPosition) - _actor.GlobalPosition;
+        var distance = toward.Length() / _skeleton.UnitsToMetres;
+        var reach = other is null ? player!.Visibility?.Invoke() ?? 1 : 1;
+        var outdoors = _context?.Player()?.Outdoors == true;
         if (reach <= 0 || distance >= rules.Reach(outdoors) * reach) return false;
         var velocity = other is null ? player!.Velocity : (other._actor as CharacterBody3D)?.Velocity ?? Vector3.Zero;
         var moving = new Vector2(velocity.X, velocity.Z).Length() > Standing;
-        var ahead = -_actor.GlobalBasis.Z; ahead.Y = 0; toward.Y = 0;
+        var ahead = -_actor.GlobalBasis.Z;
+        ahead.Y = 0;
+        toward.Y = 0;
         var sneaking = other?.Activity.Sneaking ?? player!.Activity.Sneaking;
         var fight = _state.Engagement?.Target;
         var sample = new FalloutDetectionSample(distance)

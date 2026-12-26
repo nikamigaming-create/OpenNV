@@ -118,10 +118,14 @@ internal partial class RuntimeNativeSpeech
             _radioConversations.Add(radio.Station.Reference, conversation);
         }
         foreach (var voice in snapshot.Voices) _restoredVoiceHistory.Add(voice.Speaker, voice);
-        _completedCommands = snapshot.CompletedCommands; _completedPackages = snapshot.CompletedPackages;
-        _requestedPackageEventTopics = snapshot.RequestedPackageEventTopics; _completedPackageEventTopics = snapshot.CompletedPackageEventTopics;
-        _disabledCommands = snapshot.DisabledCommands; _lastDisabledParticipant = snapshot.LastDisabledParticipant;
-        _lastCompletedFailure = snapshot.LastCompletedFailure; Error = snapshot.Failure?.Error;
+        _completedCommands = snapshot.CompletedCommands;
+        _completedPackages = snapshot.CompletedPackages;
+        _requestedPackageEventTopics = snapshot.RequestedPackageEventTopics;
+        _completedPackageEventTopics = snapshot.CompletedPackageEventTopics;
+        _disabledCommands = snapshot.DisabledCommands;
+        _lastDisabledParticipant = snapshot.LastDisabledParticipant;
+        _lastCompletedFailure = snapshot.LastCompletedFailure;
+        Error = snapshot.Failure?.Error;
     }
 
     private void ResumeFinishedSource()
@@ -134,9 +138,11 @@ internal partial class RuntimeNativeSpeech
             {
                 // Audio/results are already committed. Only the completion
                 // counter and its settled notification follow the source suffix.
-                Error = null; _lastCompletedFailure = failure;
+                Error = null;
+                _lastCompletedFailure = failure;
                 var voice = Channel(receipt.Speaker);
-                ++voice.CompletedCommands; ++_completedCommands;
+                ++voice.CompletedCommands;
+                ++_completedCommands;
                 InfoCompleted?.Invoke(receipt.Info!.Value);
             });
         }

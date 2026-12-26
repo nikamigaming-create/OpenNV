@@ -41,8 +41,15 @@ internal sealed partial class RuntimeNativeCreature
         internal IReadOnlyDictionary<string, Node3D?> AttachmentTargets { get; } = IndexAttachmentTargets(skeleton.Node, includeRoot: true);
         private bool _adopted;
 
-        internal void Adopt(Node owner) { owner.AddChild(Skeleton.Node); _adopted = true; }
-        public void Dispose() { if (!_adopted && GodotObject.IsInstanceValid(Skeleton.Node)) Skeleton.Node.Free(); }
+        internal void Adopt(Node owner)
+        {
+            owner.AddChild(Skeleton.Node);
+            _adopted = true;
+        }
+        public void Dispose()
+        {
+            if (!_adopted && GodotObject.IsInstanceValid(Skeleton.Node)) Skeleton.Node.Free();
+        }
     }
 
     /// <summary>The creature's body, on whatever thread asks for it.</summary>
@@ -57,7 +64,11 @@ internal sealed partial class RuntimeNativeCreature
             skeleton.Node.Scale = Vector3.One * appearance.BaseScale;
             return new(appearance, idle, skeleton, appearance.Models.Select(Part).ToArray());
         }
-        catch { skeleton.Node.Free(); throw; }
+        catch
+        {
+            skeleton.Node.Free();
+            throw;
+        }
 
         RuntimeNativeNifScene Part(string path)
         {

@@ -20,7 +20,11 @@ internal sealed class ClassicCombatTables
     private readonly int[] _failures;
     internal int BodyTypes => _criticals.Length / (Locations * Severities) - 1;
 
-    private ClassicCombatTables(ClassicCriticalRow[] criticals, int[] failures) { _criticals = criticals; _failures = failures; }
+    private ClassicCombatTables(ClassicCriticalRow[] criticals, int[] failures)
+    {
+        _criticals = criticals;
+        _failures = failures;
+    }
 
     internal static ClassicCombatTables Read(byte[] program)
     {

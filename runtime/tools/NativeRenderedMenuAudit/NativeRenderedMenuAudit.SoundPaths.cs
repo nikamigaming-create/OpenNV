@@ -50,7 +50,8 @@ public partial class NativeRenderedMenuAudit
 
             // Use the actual source actor and placement for the spatial adapter.
             var dad = FalloutDialogueTopic.Find(records, "ACHR", "CG01DadREF");
-            var cell = FalloutCellSceneReader.Read(records, world.Get(dad.FormKey).Cell); world.LoadCell(cell);
+            var cell = FalloutCellSceneReader.Read(records, world.Get(dad.FormKey).Cell);
+            world.LoadCell(cell);
             var placed = cell.References.Single(reference => reference.FormKey == dad.FormKey);
             var units = RuntimeConfiguration.Load().World.GameUnitsToMeters;
             var body = RuntimeNativeNpc.Create(records, content, placed, units,
@@ -58,16 +59,24 @@ public partial class NativeRenderedMenuAudit
                 world.EquippedArmor(dad.FormKey, 1), world.InitializeActorTemplates(dad.FormKey, 1));
             body.Transform = new(GamebryoCoordinate.ConvertReferenceEuler(new(placed.RotationRadians[0], placed.RotationRadians[1], placed.RotationRadians[2]), placed.Scale),
                 GamebryoCoordinate.ConvertVector(new(placed.Position[0], placed.Position[1], placed.Position[2])) * units);
-            scene = new Node3D(); AddChild(scene); scene.AddChild(body); body.SetProcess(false); body.SetPhysicsProcess(false);
+            scene = new Node3D();
+            AddChild(scene);
+            scene.AddChild(body);
+            body.SetProcess(false);
+            body.SetPhysicsProcess(false);
             scene.AddChild(new Camera3D { Position = body.Position, Current = true });
-            var animation = new NativeOwnedAnimationSoundPlayer(records, content, body, units, new(53)); body.AddChild(animation);
-            presenter = new(world.Sounds, content, world.Menus); AddChild(presenter);
-            capture = new AudioEffectCapture { BufferLength = 2 }; AudioServer.AddBusEffect(0, capture);
+            var animation = new NativeOwnedAnimationSoundPlayer(records, content, body, units, new(53));
+            body.AddChild(animation);
+            presenter = new(world.Sounds, content, world.Menus);
+            AddChild(presenter);
+            capture = new AudioEffectCapture { BufferLength = 2 };
+            AudioServer.AddBusEffect(0, capture);
 
             // Prime both descriptor caches and retain a prepared, queued old voice.
             world.Menus.Publish(false, [1013]);
             world.Sounds.Play(quest.FormKey, soundRecord.FormKey);
-            var prior = world.Sounds.LastRequest!; var priorMedia = world.Sounds.LastMedia!;
+            var prior = world.Sounds.LastRequest!;
+            var priorMedia = world.Sounds.LastMedia!;
             var queued = presenter.GetChildren().OfType<AudioStreamPlayer>().Single();
             if (!animation.DispatchSound(soundRecord.FormKey).StartsWith("source-sound-", StringComparison.Ordinal))
                 throw new InvalidDataException("Owned original animation sound did not start: " + JsonSerializer.Serialize(animation.State));
@@ -81,7 +90,8 @@ public partial class NativeRenderedMenuAudit
             Execute(changes[0]);
             if (records.SoundPaths.Revision(soundRecord.FormKey) != 1) throw new InvalidDataException("Repeated path change invalidated unchanged sound state.");
             world.Sounds.Play(quest.FormKey, soundRecord.FormKey);
-            var current = world.Sounds.LastRequest!; var currentMedia = world.Sounds.LastMedia!;
+            var current = world.Sounds.LastRequest!;
+            var currentMedia = world.Sounds.LastMedia!;
             if (!animation.DispatchSound(soundRecord.FormKey).StartsWith("source-sound-", StringComparison.Ordinal))
                 throw new InvalidDataException("Owned changed animation sound did not start: " + JsonSerializer.Serialize(animation.State));
             var changedAnimation = JsonSerializer.SerializeToElement(animation.LastEvent);
@@ -91,8 +101,10 @@ public partial class NativeRenderedMenuAudit
                 animation.Sources.Single().LogicalPath != changed.LogicalPath || prior.Source.LogicalPath != original.LogicalPath)
                 throw new InvalidDataException("Script or animation descriptor cache retained an obsolete source path.");
             records.SoundVoices.Stop(soundRecord.FormKey);
-            world.Menus.Publish(true); GetTree().Paused = false;
-            long samples = 0; var peak = 0f;
+            world.Menus.Publish(true);
+            GetTree().Paused = false;
+            long samples = 0;
+            var peak = 0f;
             var deadline = Time.GetTicksMsec() + checked((ulong)(Math.Max(priorMedia.Duration / prior.Selection.PitchScale,
                 currentMedia.Duration / current.Selection.PitchScale) * 1000 + 3000));
             while (world.Sounds.ActiveVoices != 0 && Time.GetTicksMsec() < deadline)
@@ -100,7 +112,8 @@ public partial class NativeRenderedMenuAudit
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 var count = capture.GetFramesAvailable();
                 if (count == 0) continue;
-                var frames = capture.GetBuffer(count); samples += frames.Length;
+                var frames = capture.GetBuffer(count);
+                samples += frames.Length;
                 foreach (var frame in frames) peak = Math.Max(peak, Math.Max(Math.Abs(frame.X), Math.Abs(frame.Y)));
             }
             if (world.Sounds.ActiveVoices != 0 || peak <= .000001f || capture.GetDiscardedFrames() != 0 || world.Sounds.LastError is not null)
@@ -112,7 +125,10 @@ public partial class NativeRenderedMenuAudit
                 !SHA256.HashData(soundRecord.ReadData()).AsSpan().SequenceEqual(soundHash))
                 throw new InvalidDataException("Source reset did not refresh playback or source bytes changed.");
             records.SoundVoices.Stop(soundRecord.FormKey);
-            presenter.Free(); presenter = null; scene.Free(); scene = null;
+            presenter.Free();
+            presenter = null;
+            scene.Free();
+            scene = null;
             if (records.SoundVoices.ActiveVoices != 0) throw new InvalidDataException("Sound path fixture leaked native voice registrations.");
             var discarded = capture.GetDiscardedFrames();
             if (discarded != 0) throw new InvalidDataException("Sound path fixture discarded native mixer samples.");
@@ -151,7 +167,9 @@ public partial class NativeRenderedMenuAudit
         }
         finally
         {
-            GetTree().Paused = paused; presenter?.Free(); scene?.Free();
+            GetTree().Paused = paused;
+            presenter?.Free();
+            scene?.Free();
             if (capture is not null)
             {
                 for (var index = AudioServer.GetBusEffectCount(0) - 1; index >= 0; --index)

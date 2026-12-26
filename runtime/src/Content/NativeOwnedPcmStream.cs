@@ -26,7 +26,9 @@ internal sealed class NativeOwnedPcmStream : IDisposable
                 var playback = new FalloutPcmPlayback(samples, channels, rate, outputRate, loop, saved);
                 playback.SetSuspended(suspended);
                 playback.SetAudible(_audible);
-                saved = null; Playbacks.Add(playback); return playback;
+                saved = null;
+                Playbacks.Add(playback);
+                return playback;
             }
         }
         internal void SetSuspended(bool value)
@@ -75,7 +77,11 @@ internal sealed class NativeOwnedPcmStream : IDisposable
         var id = _create!(GCHandle.ToIntPtr(context), Marshal.GetFunctionPointerForDelegate(Mix),
             Marshal.GetFunctionPointerForDelegate(Query), Marshal.GetFunctionPointerForDelegate(Allocate),
             Marshal.GetFunctionPointerForDelegate(Free), (double)data.Frames / data.Rate, loop.Mode == FalloutSoundLoopMode.None ? 0 : 1);
-        if (id == 0) { context.Free(); throw new InvalidOperationException("Native PCM stream construction failed."); }
+        if (id == 0)
+        {
+            context.Free();
+            throw new InvalidOperationException("Native PCM stream construction failed.");
+        }
         AudioStream? stream = null;
         try
         {
@@ -85,7 +91,11 @@ internal sealed class NativeOwnedPcmStream : IDisposable
             Stream.SetMeta("opennv_owned_media_sha256", data.MediaSha256);
             Stream.SetMeta("opennv_decoded_pcm_sha256", data.Sha256);
         }
-        catch { stream?.Dispose(); throw; }
+        catch
+        {
+            stream?.Dispose();
+            throw;
+        }
         finally { _release!(id); }
     }
 
@@ -124,13 +134,21 @@ internal sealed class NativeOwnedPcmStream : IDisposable
     {
         var playback = (FalloutPcmPlayback)GCHandle.FromIntPtr(context).Target!;
         try { return playback.Mix(buffer, rateScale, frames); }
-        catch (Exception error) { playback.Fail(error); return 0; }
+        catch (Exception error)
+        {
+            playback.Fail(error);
+            return 0;
+        }
     }
     private static double QueryNative(nint context, int operation, double value)
     {
         var playback = (FalloutPcmPlayback)GCHandle.FromIntPtr(context).Target!;
         try { return playback.Query(operation, value); }
-        catch (Exception error) { playback.Fail(error); return 0; }
+        catch (Exception error)
+        {
+            playback.Fail(error);
+            return 0;
+        }
     }
     private static nint AllocateNative(nint context)
     {

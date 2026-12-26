@@ -42,6 +42,9 @@ internal partial class RuntimeNativeOpeningStageDriver
             }
             GD.Print($"OPENNV_AID_USE source={form} consumed={result.Consumed} healthBefore={result.HealthBefore:R} healthAfter={result.HealthAfter:R} activeEffects={IngestibleState.Effects.Count}");
         }
-        finally { if (sound is not null && sound.GetParent() is null) sound.Free(); }
+        finally
+        {
+            if (sound is not null && sound.GetParent() is null) sound.Free();
+        }
     }
 }

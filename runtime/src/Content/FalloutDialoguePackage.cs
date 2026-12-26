@@ -53,7 +53,8 @@ internal sealed record FalloutDialoguePackage(FalloutFormKey Form, FalloutFormKe
         // Older forms of this field end sooner; what they leave out is nothing.
         var written = fields.Where(field => field.Signature == "PKDD").ToArray();
         if (written.Length != 1 || written[0].Data.Length is not (12 or 16 or 20 or 24)) throw new InvalidDataException("Dialogue package PKDD extent is invalid.");
-        var data = new byte[24]; written[0].Data.Span.CopyTo(data);
+        var data = new byte[24];
+        written[0].Data.Span.CopyTo(data);
         var fov = BinaryPrimitives.ReadSingleLittleEndian(data);
         var flags = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(8));
         var type = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(16));

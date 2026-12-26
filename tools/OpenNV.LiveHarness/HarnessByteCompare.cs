@@ -7,11 +7,17 @@ internal static class HarnessByteCompare
 {
     internal static object Compare(JsonElement left, JsonElement right)
     {
-        var a = Read(left); var b = Read(right);
+        var a = Read(left);
+        var b = Read(right);
         var extent = Math.Min(a.Length, b.Length);
-        var differences = 0; int? first = null;
+        var differences = 0;
+        int? first = null;
         for (var offset = 0; offset < extent; offset++)
-            if (a[offset] != b[offset]) { first ??= offset; ++differences; }
+            if (a[offset] != b[offset])
+            {
+                first ??= offset;
+                ++differences;
+            }
         if (a.Length != b.Length) first ??= extent;
         return new { equal = first is null, firstByteDifference = first, differingSharedBytes = differences,
             leftBytes = a.Length, rightBytes = b.Length,

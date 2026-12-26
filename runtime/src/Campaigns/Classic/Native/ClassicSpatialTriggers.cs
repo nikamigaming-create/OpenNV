@@ -13,7 +13,10 @@ internal sealed class ClassicSpatialTriggers(ClassicPlayerSession player)
 {
     private readonly Dictionary<(string Map, uint Script), ClassicSpatialSave> _entries = [];
     private readonly Dictionary<string, ClassicSpatialSite[]> _sites = new(StringComparer.Ordinal);
-    internal void Forget(string map) { foreach (var key in _entries.Keys.Where(key => key.Map == map).ToArray()) _entries.Remove(key); }
+    internal void Forget(string map)
+    {
+        foreach (var key in _entries.Keys.Where(key => key.Map == map).ToArray()) _entries.Remove(key);
+    }
     internal ClassicElevator? Elevator { get; private set; }
     internal IEnumerable<string> Failures => _entries.Values.Where(row => row.Map == player.MapPath && row.Failure is not null)
         .Select(row => row.Failure!);

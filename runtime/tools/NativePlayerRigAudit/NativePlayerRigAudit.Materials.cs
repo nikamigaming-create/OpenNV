@@ -48,11 +48,15 @@ public partial class NativePlayerRigAudit
             body = new(records, content, appearance, weapon, false, .0142875f, Colors.White);
             var construction = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             if (first.Error is not null || body.Error is not null) throw new InvalidDataException(first.Error ?? body.Error);
-            content.ResourceReadObserver = null; NativeDdsTexture.LoadObserver = null; NativeDdsTexture.UploadObserver = null;
-            AddChild(first); AddChild(body);
+            content.ResourceReadObserver = null;
+            NativeDdsTexture.LoadObserver = null;
+            NativeDdsTexture.UploadObserver = null;
+            AddChild(first);
+            AddChild(body);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             var bindings = new List<object>();
-            Observe(first, true); Observe(body, false);
+            Observe(first, true);
+            Observe(body, false);
             if (bindings.Count == 0 || loads.Count == 0 || uploads.Count == 0) throw new InvalidDataException("Material audit omitted production surfaces or texture observations.");
             var encoded = JsonSerializer.Serialize(bindings);
             var bindingHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(encoded)));
@@ -61,10 +65,16 @@ public partial class NativePlayerRigAudit
             var retiredCache = JsonSerializer.SerializeToElement(NativeDdsTexture.CacheState(content));
             if (!retiredCache.GetProperty("retired").GetBoolean() || retiredCache.GetProperty("entries").GetInt32() != 0 ||
                 retiredCache.GetProperty("bytes").GetInt64() != 0) throw new InvalidDataException("Owned image cache did not retire with its source.");
-            bindings.Clear(); Observe(first, true); Observe(body, false);
+            bindings.Clear();
+            Observe(first, true);
+            Observe(body, false);
             var retiredBindingHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(bindings))));
             if (retiredBindingHash != bindingHash) throw new InvalidDataException("Source retirement changed a retained material binding.");
-            try { NativeDdsTexture.LoadCached(content, [], "retired-source"); throw new InvalidOperationException("Retired source accepted an image."); }
+            try
+            {
+                NativeDdsTexture.LoadCached(content, [], "retired-source");
+                throw new InvalidOperationException("Retired source accepted an image.");
+            }
             catch (ObjectDisposedException) { }
             var report = new
             {
@@ -134,8 +144,11 @@ public partial class NativePlayerRigAudit
         }
         finally
         {
-            content.ResourceReadObserver = null; NativeDdsTexture.LoadObserver = null; NativeDdsTexture.UploadObserver = null;
-            first?.Free(); body?.Free();
+            content.ResourceReadObserver = null;
+            NativeDdsTexture.LoadObserver = null;
+            NativeDdsTexture.UploadObserver = null;
+            first?.Free();
+            body?.Free();
         }
     }
 }

@@ -10,7 +10,8 @@ namespace OpenNV.Runtime.Presentation.Rendering;
 /// </summary>
 internal sealed class NativeFarPictures : IDisposable
 {
-    internal const int Side = 256; private const int Most = 2048;
+    internal const int Side = 256;
+    private const int Most = 2048;
     private readonly object _gate = new();
     private readonly Dictionary<(string Path, bool Holes), int> _layers = new();
     private readonly List<Image?> _images = [null];
@@ -36,11 +37,21 @@ internal sealed class NativeFarPictures : IDisposable
         var image = Small(path, holes);
         lock (_gate)
         {
-            if (_layers.TryGetValue(key, out var raced)) { image?.Dispose(); return raced; }
+            if (_layers.TryGetValue(key, out var raced))
+            {
+                image?.Dispose();
+                return raced;
+            }
             if (image is null) return -1;
-            if (_retired || _images.Count >= Most) { image.Dispose(); return -1; }
+            if (_retired || _images.Count >= Most)
+            {
+                image.Dispose();
+                return -1;
+            }
             var layer = _images.Count;
-            _images.Add(image); _layers.Add(key, layer); _changed.Enqueue(layer);
+            _images.Add(image);
+            _layers.Add(key, layer);
+            _changed.Enqueue(layer);
             return layer;
         }
     }
@@ -51,17 +62,27 @@ internal sealed class NativeFarPictures : IDisposable
         if (holes) payload = FalloutLeafPicture.Keep(payload);
         if (NativeDdsPart.Take(payload, _side) is { } part) return part;
         var image = NativeHold.Keep(new Image());
-        if (image.LoadDdsFromBuffer(payload) != Error.Ok || image.IsEmpty() || image.IsCompressed() && image.Decompress() != Error.Ok) { image.Dispose(); return null; }
+        if (image.LoadDdsFromBuffer(payload) != Error.Ok || image.IsEmpty() || image.IsCompressed() && image.Decompress() != Error.Ok)
+        {
+            image.Dispose();
+            return null;
+        }
         if (image.GetFormat() != Image.Format.Rgba8) image.Convert(Image.Format.Rgba8);
-        if (OwnSmaller(image) is { } own) { image.Dispose(); image = own; }
+        if (OwnSmaller(image) is { } own)
+        {
+            image.Dispose();
+            image = own;
+        }
         else
         {
-            image.ClearMipmaps(); if (image.GetWidth() != _side || image.GetHeight() != _side) image.Resize(_side, _side, Image.Interpolation.Trilinear);
+            image.ClearMipmaps();
+            if (image.GetWidth() != _side || image.GetHeight() != _side) image.Resize(_side, _side, Image.Interpolation.Trilinear);
             image.GenerateMipmaps();
         }
         // One stack holds one kind of picture, so those without holes carry an alpha channel as well.
         if (image.CompressFromChannels(Image.CompressMode.S3Tc, Image.UsedChannels.Rgba) == Error.Ok && image.GetFormat() == Image.Format.Dxt5) return image;
-        image.Dispose(); return null;
+        image.Dispose();
+        return null;
     }
 
     // Most pictures bring smaller versions of themselves along. The full world shows just those from afar, so they are the right ones here too.
@@ -77,19 +98,43 @@ internal sealed class NativeFarPictures : IDisposable
     {
         lock (_gate)
         {
-            more = false; if (_changed.Count == 0 && _stack is not null) return false;
+            more = false;
+            if (_changed.Count == 0 && _stack is not null) return false;
             if (_stack is null || _images.Count > _room)
             {
-                _room = Math.Max(_first, _room); while (_room < _images.Count) _room = Math.Min(Most, _room * 2);
-                using var plain = Image.CreateEmpty(_side, _side, false, Image.Format.Rgba8); plain.Fill(new Color(.5f, .5f, .5f));
-                plain.GenerateMipmaps(); plain.CompressFromChannels(Image.CompressMode.S3Tc, Image.UsedChannels.Rgba);
-                var all = new Godot.Collections.Array<Image>(); using var held = (Godot.Collections.Array)all; for (var layer = 0; layer < _room; layer++) all.Add(layer < _images.Count && _images[layer] is { } image ? image : plain);
-                var stack = NativeHold.Keep(new Texture2DArray()); var error = stack.CreateFromImages(NativeHold.Keep(all)); if (error != Error.Ok) throw new InvalidOperationException($"The far picture stack could not be made: {error}.");
-                _stack = stack; _changed.Clear(); return true;
+                _room = Math.Max(_first, _room);
+                while (_room < _images.Count) _room = Math.Min(Most, _room * 2);
+                using var plain = Image.CreateEmpty(_side, _side, false, Image.Format.Rgba8);
+                plain.Fill(new Color(.5f, .5f, .5f));
+                plain.GenerateMipmaps();
+                plain.CompressFromChannels(Image.CompressMode.S3Tc, Image.UsedChannels.Rgba);
+                var all = new Godot.Collections.Array<Image>();
+                using var held = (Godot.Collections.Array)all;
+                for (var layer = 0; layer < _room; layer++) all.Add(layer < _images.Count && _images[layer] is { } image ? image : plain);
+                var stack = NativeHold.Keep(new Texture2DArray());
+                var error = stack.CreateFromImages(NativeHold.Keep(all));
+                if (error != Error.Ok) throw new InvalidOperationException($"The far picture stack could not be made: {error}.");
+                _stack = stack;
+                _changed.Clear();
+                return true;
             }
-            var next = _changed.Dequeue(); if (_images[next] is { } changed) _stack.UpdateLayer(changed, next); more = _changed.Count != 0; return false;
+            var next = _changed.Dequeue();
+            if (_images[next] is { } changed) _stack.UpdateLayer(changed, next);
+            more = _changed.Count != 0;
+            return false;
         }
     }
 
-    public void Dispose() { lock (_gate) { _retired = true; foreach (var image in _images) image?.Dispose(); _images.Clear(); _layers.Clear(); _changed.Clear(); _stack = null; } }
+    public void Dispose()
+    {
+        lock (_gate)
+        {
+            _retired = true;
+            foreach (var image in _images) image?.Dispose();
+            _images.Clear();
+            _layers.Clear();
+            _changed.Clear();
+            _stack = null;
+        }
+    }
 }

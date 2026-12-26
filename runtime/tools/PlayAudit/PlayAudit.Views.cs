@@ -57,7 +57,8 @@ public sealed partial class PlayAudit
         for (int i = 0; i < indices.Length; i += 3)
         {
             int a = indices[i], b = indices[i + 1], c = indices[i + 2];
-            var ab = coords[b] - coords[a]; var ac = coords[c] - coords[a];
+            var ab = coords[b] - coords[a];
+            var ac = coords[c] - coords[a];
             var det = ab.Cross(ac);
             if (Math.Abs(det) < 1e-8f) continue;
             var v = (uv - coords[a]).Cross(ac) / det;

@@ -89,9 +89,13 @@ internal sealed partial class NativeOwnedPipBoy : Control
         bool female, Color ambient, string toggleAction, Action close, bool worldSpace = false,
         Camera3D? worldCamera = null, float worldUnits = 1)
     {
-        Name = "OwnedPipBoy"; ProcessMode = ProcessModeEnum.Always;
-        _menu = menu; _close = close; _toggleAction = toggleAction;
-        _player = player; _worldSpace = worldSpace;
+        Name = "OwnedPipBoy";
+        ProcessMode = ProcessModeEnum.Always;
+        _menu = menu;
+        _close = close;
+        _toggleAction = toggleAction;
+        _player = player;
+        _worldSpace = worldSpace;
         try
         {
             if (worldSpace)
@@ -104,7 +108,8 @@ internal sealed partial class NativeOwnedPipBoy : Control
                 player.PosePipBoy(0, 0);
                 _device = new(female ? "meshes/pipboy3000/pipboyarmfemale.nif" : "meshes/pipboy3000/pipboyarm.nif", settings,
                     pipBoy: true, player: player, worldCamera: worldCamera, worldUnits: worldUnits);
-                AddChild(_device); _surface = _device.Surface;
+                AddChild(_device);
+                _surface = _device.Surface;
             }
             _screen = _surface.Geometry(_surface.ScreenName);
             if (worldSpace)
@@ -152,7 +157,8 @@ internal sealed partial class NativeOwnedPipBoy : Control
                 TransparentBg = false,
                 RenderTargetUpdateMode = SubViewport.UpdateMode.Always
             };
-            AddChild(_canvas); _canvas.AddChild(menu);
+            AddChild(_canvas);
+            _canvas.AddChild(menu);
             _screenEffect = new(_canvas, settings);
             _screen.MaterialOverride = _screenEffect.Material;
             var font = NativeBitmapFontAsset.Read(settings, 2);
@@ -162,11 +168,16 @@ internal sealed partial class NativeOwnedPipBoy : Control
                 var button = new NativeBitmapMenuButton(font.Font, font.Atlas, Colors.White) { Text = labels[index], DrawText = false };
                 var page = (FalloutPipBoyPage)index;
                 button.Pressed += () => menu.Select(page);
-                AddChild(button); _buttons.Add((_surface.Geometry($"PipBoyButton0{index + 1}:0"), button));
+                AddChild(button);
+                _buttons.Add((_surface.Geometry($"PipBoyButton0{index + 1}:0"), button));
                 var buttonMesh = _surface.Geometry($"PipBoyButton0{index + 1}:0");
-                _buttonParts[buttonMesh] = button; _buttonHitParts.Add(buttonMesh);
+                _buttonParts[buttonMesh] = button;
+                _buttonHitParts.Add(buttonMesh);
                 foreach (var geometry in _surface.GeometryParts($"PipBoyButton0{index + 1}"))
-                { _buttonParts[geometry] = button; _buttonHitParts.Add(geometry); }
+                {
+                    _buttonParts[geometry] = button;
+                    _buttonHitParts.Add(geometry);
+                }
                 _buttonParts[_surface.Geometry(Glows[index])] = button;
             }
             menu.PageChanged += UpdateGlows;
@@ -197,7 +208,9 @@ internal sealed partial class NativeOwnedPipBoy : Control
 
     public override void _Ready()
     {
-        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); Layout(); UpdateGlows();
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        Layout();
+        UpdateGlows();
     }
     public override void _Process(double delta)
     {
@@ -207,7 +220,11 @@ internal sealed partial class NativeOwnedPipBoy : Control
         if (_worldSpace)
         {
             _xrDevice?.Advance(delta, _xrFocused);
-            if (_closing) { _closing = false; _close(); }
+            if (_closing)
+            {
+                _closing = false;
+                _close();
+            }
             return;
         }
         if (_closing) _closeSeconds = Math.Min(_closeSeconds + delta, _player.PipBoyActionDuration);
@@ -220,9 +237,14 @@ internal sealed partial class NativeOwnedPipBoy : Control
             ? _player.PipBoyActionDuration <= _closeStartSeconds ? 0
                 : _closeStartRaised * (float)(1 - (_closeSeconds - _closeStartSeconds) / (_player.PipBoyActionDuration - _closeStartSeconds))
             : (float)(_openSeconds / _player.PipBoyDuration);
-        _device!.PosePipBoy(_idleSeconds, raised, _closing ? _closeSeconds : _openSeconds); Layout();
+        _device!.PosePipBoy(_idleSeconds, raised, _closing ? _closeSeconds : _openSeconds);
+        Layout();
         foreach (var (_, button) in _buttons) button.Disabled = _closing || _openSeconds < _player.PipBoyDuration;
-        if (_closing && _closeSeconds == _player.PipBoyActionDuration) { SetProcess(false); _close(); }
+        if (_closing && _closeSeconds == _player.PipBoyActionDuration)
+        {
+            SetProcess(false);
+            _close();
+        }
     }
     private void UpdateGlows()
     {
@@ -242,16 +264,25 @@ internal sealed partial class NativeOwnedPipBoy : Control
             var points = vertices.Select(vertex => _device!.Camera.UnprojectPosition(mesh.ToGlobal(vertex))).ToArray();
             var min = new Vector2(points.Min(point => point.X), points.Min(point => point.Y));
             var max = new Vector2(points.Max(point => point.X), points.Max(point => point.Y));
-            button.Position = min - Vector2.One * 8; button.Size = max - min + Vector2.One * 16;
+            button.Position = min - Vector2.One * 8;
+            button.Size = max - min + Vector2.One * 16;
         }
     }
     public override void _Input(InputEvent input)
     {
         if (_worldSpace || _sourcePointerRetired) return;
         if (input.IsActionPressed(_toggleAction) || input is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape })
-        { RequestClose(); GetViewport().SetInputAsHandled(); return; }
+        {
+            RequestClose();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (_sourcePointerFailure is not null) return;
-        if (_closing || _openSeconds < _player.PipBoyDuration) { GetViewport().SetInputAsHandled(); return; }
+        if (_closing || _openSeconds < _player.PipBoyDuration)
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (input is InputEventMouse mouse)
         {
             if (_buttons.Any(target => target.Button.GetGlobalRect().HasPoint(mouse.Position)))
@@ -265,18 +296,31 @@ internal sealed partial class NativeOwnedPipBoy : Control
             // leaves the physical screen. The outside sentinel is only a hover
             // location; applying it as a drag delta would fling the whole map.
             if (uv is null && mouse is InputEventMouseMotion drag && (drag.ButtonMask & MouseButtonMask.Left) != 0)
-            { GetViewport().SetInputAsHandled(); return; }
+            {
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             var point = uv is { } value ? value * new Vector2(1280, 960) : new Vector2(-1, -1);
             if (uv is null && _flatPointerPressed && mouse is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false })
-            { CancelFlatPointer(); GetViewport().SetInputAsHandled(); return; }
+            {
+                CancelFlatPointer();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             if (mouse is InputEventMouseButton { ButtonIndex: MouseButton.Left } leftButton)
                 _flatPointerPressed = leftButton.Pressed && uv is not null;
-            using var copy = (InputEventMouse)mouse.Duplicate(); copy.Position = copy.GlobalPosition = point;
+            using var copy = (InputEventMouse)mouse.Duplicate();
+            copy.Position = copy.GlobalPosition = point;
             if (copy is InputEventMouseMotion motion) motion.Relative = _lastPointer is { } previous ? point - previous : Vector2.Zero;
-            _lastPointer = point; DeliverSourcePointer(copy); GetViewport().SetInputAsHandled();
+            _lastPointer = point;
+            DeliverSourcePointer(copy);
+            GetViewport().SetInputAsHandled();
         }
         else if (input is InputEventKey)
-        { DeliverSourcePointer(input); GetViewport().SetInputAsHandled(); }
+        {
+            DeliverSourcePointer(input);
+            GetViewport().SetInputAsHandled();
+        }
     }
     internal void RequestClose()
     {
@@ -297,14 +341,24 @@ internal sealed partial class NativeOwnedPipBoy : Control
         _tabKnob?.Restore();
         _radiationNeedle?.Restore();
         _borrowedMaterials?.Deactivate();
-        _xrDevice?.Dispose(); _xrDevice = null;
+        _xrDevice?.Dispose();
+        _xrDevice = null;
     }
     internal void PoseXrDevice(Transform3D head) => _xrDevice?.Publish(head);
     internal Vector3? PointFromXr(Transform3D aim, bool tracked, bool pressed)
     {
         if (_sourcePointerRetired || _sourcePointerFailure is not null) return null;
-        if (_closing || !_xrFocused) { ReleaseXrPointer(); return null; }
-        if (!tracked) { ReleaseXrPointer(); _xrAwaitTriggerRelease = true; return null; }
+        if (_closing || !_xrFocused)
+        {
+            ReleaseXrPointer();
+            return null;
+        }
+        if (!tracked)
+        {
+            ReleaseXrPointer();
+            _xrAwaitTriggerRelease = true;
+            return null;
+        }
         if (_xrAwaitTriggerRelease)
         {
             if (!pressed) _xrAwaitTriggerRelease = false;
@@ -322,9 +376,14 @@ internal sealed partial class NativeOwnedPipBoy : Control
                 Relative = _lastPointer is { } previous ? point - previous : Vector2.Zero,
                 ButtonMask = _xrPressed ? MouseButtonMask.Left : 0
             };
-            DeliverSourcePointer(motion); _lastPointer = point;
+            DeliverSourcePointer(motion);
+            _lastPointer = point;
         }
-        if (_xrCursor is not null) { _xrCursor.Visible = uv is not null; _xrCursor.Position = point - _xrCursor.Size / 2; }
+        if (_xrCursor is not null)
+        {
+            _xrCursor.Visible = uv is not null;
+            _xrCursor.Position = point - _xrCursor.Size / 2;
+        }
         if (_xrPressed != pressed)
         {
             if (pressed)
@@ -356,8 +415,14 @@ internal sealed partial class NativeOwnedPipBoy : Control
     internal void SetXrFocus(bool focused)
     {
         ReleaseXrPointer();
-        _xrFocused = focused; _closing = false;
-        if (focused) { _screenEffect.Open(); _borrowedMaterials?.Activate(); UpdateGlows(); }
+        _xrFocused = focused;
+        _closing = false;
+        if (focused)
+        {
+            _screenEffect.Open();
+            _borrowedMaterials?.Activate();
+            UpdateGlows();
+        }
         else _borrowedMaterials?.Deactivate();
         if (focused) _xrAwaitTriggerRelease = true;
     }
@@ -365,9 +430,13 @@ internal sealed partial class NativeOwnedPipBoy : Control
     {
         ResetScroll();
         var captured = _xrPressed && !_xrButtonPressed;
-        _xrPressed = false; _xrButtonPressed = false;
+        _xrPressed = false;
+        _xrButtonPressed = false;
         if (_xrCursor is not null) _xrCursor.Visible = false;
-        try { if (captured) CancelSourcePointer(); }
+        try
+        {
+            if (captured) CancelSourcePointer();
+        }
         finally { _lastPointer = null; }
     }
     private void PushXrClick(bool pressed, Vector2 point)

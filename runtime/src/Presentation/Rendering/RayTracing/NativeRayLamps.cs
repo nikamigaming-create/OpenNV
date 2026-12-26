@@ -25,18 +25,33 @@ internal sealed class NativeRayLamps
     /// <summary>Where each of them is now and how far it shines, by number.</summary>
     internal Vector4[] Around(Vector3 eye)
     {
-        var now = Time.GetTicksMsec(); var step = Math.Min(now - _before, 100) / 1000f / FadeSeconds; _before = now;
-        if (now >= _next) { _next = now + ChooseEveryMilliseconds; Choose(eye); }
+        var now = Time.GetTicksMsec();
+        var step = Math.Min(now - _before, 100) / 1000f / FadeSeconds;
+        _before = now;
+        if (now >= _next)
+        {
+            _next = now + ChooseEveryMilliseconds;
+            Choose(eye);
+        }
         var places = new Vector4[_numbers.Length];
         for (var number = 0; number < _numbers.Length; number++)
         {
             if (_numbers[number] is not { } followed) continue;
             var lamp = followed.Lamp;
-            if (!GodotObject.IsInstanceValid(lamp) || !lamp.IsInsideTree()) { _numbers[number] = null; continue; }
+            if (!GodotObject.IsInstanceValid(lamp) || !lamp.IsInsideTree())
+            {
+                _numbers[number] = null;
+                continue;
+            }
             followed.Shown = Mathf.MoveToward(followed.Shown, followed.Wanted ? 1 : 0, step);
-            if (!followed.Wanted && followed.Shown == 0) { Release(number); continue; }
+            if (!followed.Wanted && followed.Shown == 0)
+            {
+                Release(number);
+                continue;
+            }
             lamp.LightSpecular = FirstMark + number + followed.Shown * WholePart;
-            var at = lamp.GlobalPosition; places[number] = new(at.X, at.Y, at.Z, LampShadows.KeptInByWalls(lamp) ? lamp.OmniRange : -lamp.OmniRange);
+            var at = lamp.GlobalPosition;
+            places[number] = new(at.X, at.Y, at.Z, LampShadows.KeptInByWalls(lamp) ? lamp.OmniRange : -lamp.OmniRange);
         }
         return places;
     }
@@ -51,7 +66,8 @@ internal sealed class NativeRayLamps
         {
             var free = Array.IndexOf(_numbers, null);
             if (free < 0) return;
-            LampShadows.LookAround(lamp); _numbers[free] = new(lamp);
+            LampShadows.LookAround(lamp);
+            _numbers[free] = new(lamp);
         }
     }
 
