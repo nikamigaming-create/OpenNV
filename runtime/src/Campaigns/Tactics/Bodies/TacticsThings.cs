@@ -13,18 +13,18 @@ internal sealed class TacticsThings(TacticsInstall install, TacticsLooks looks, 
     internal static readonly StringName Missing = "tactics_missing";
 
     private const string Ours = "own:", Anywhere = "res://";
-    // The box and the movements of a sprite stand in its first bytes.
-    private const int BytesOfBeginning = 1 << 16;
+    // Long enough for the sprite that can do the most, and far less than its pictures.
+    private const int BytesBeforePictures = 1 << 17;
 
     private readonly Dictionary<string, TacticsSprite> _beginnings = [];
     private readonly Dictionary<(string Sprite, int Sequence, TacticsColours Colours), ArrayMesh> _cards = [];
 
     internal Node3D Of(string sprite, int sequence = 0, TacticsColours colours = default)
     {
-        var made = looks.Of(sprite) switch
+        // The game names a few sprites it does not have, and draws nothing there. Neither do we.
+        var made = !install.Has(sprite) ? Named(new Node3D(), Absent(sprite)) : looks.Of(sprite) switch
         {
             TacticsOrigin.Invisible => new Node3D(),
-            TacticsOrigin.Absent => Named(new Node3D(), $"{sprite}, which the game names and does not have"),
             TacticsThingLook look when Model(look.Model) is { } model => TacticsShapes.Fitted(model, look.Fit, look.Turn, BoxOf(sprite)),
             TacticsArmsLook look when Weapon(look.Model) is { } model => TacticsShapes.Laid(model),
             TacticsMissingLook { Model: { } path } when IsThere(path) => TacticsShapes.Fitted(Model(path)!, TacticsFit.None, 0, Vector3.Zero),
@@ -35,6 +35,8 @@ internal sealed class TacticsThings(TacticsInstall install, TacticsLooks looks, 
         made.Name = System.IO.Path.GetFileNameWithoutExtension(sprite);
         return made;
     }
+
+    internal static string Absent(string sprite) => $"{TacticsLooks.Plain(sprite)}, which the game names and does not have";
 
     internal static bool IsThere(string path) => ResourceLoader.Exists(path, nameof(PackedScene));
 
@@ -52,7 +54,7 @@ internal sealed class TacticsThings(TacticsInstall install, TacticsLooks looks, 
     internal TacticsSprite Beginning(string sprite)
     {
         var name = TacticsLooks.Plain(sprite);
-        return _beginnings.TryGetValue(name, out var known) ? known : _beginnings[name] = TacticsSprite.ReadBeginning(new(install.ReadBeginning(sprite, BytesOfBeginning), sprite));
+        return _beginnings.TryGetValue(name, out var known) ? known : _beginnings[name] = TacticsSprite.ReadBeginning(new(install.ReadBeginning(sprite, BytesBeforePictures), sprite));
     }
 
     private Node3D? Weapon(string path) => path.StartsWith(Ours, StringComparison.Ordinal) ? assets?.OwnWeapon(path) : assets?.Placed(path);

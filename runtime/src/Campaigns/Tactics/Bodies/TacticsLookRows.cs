@@ -62,6 +62,5 @@ internal sealed record TacticsMissingLook(string[] Sprites, string What, float[]
 /// <param name="Moves">What everybody does the same way, whatever they hold.</param>
 /// <param name="Acts">What is done by a movement of the old games, with its number there.</param>
 /// <param name="Invisible">Marks that nobody but the makers of the missions saw.</param>
-/// <param name="Absent">Sprites the missions name and the game itself does not have. It draws nothing there, and neither do we.</param>
 internal sealed record TacticsLookRows(string Schema, TacticsPeopleLook[] People, TacticsArmourLook[] Armours, TacticsUnarmoured Unarmoured, TacticsBeastLook[] Beasts, TacticsThingLook[] Things, TacticsArmsLook[] Arms,
-    Dictionary<string, TacticsHoldLook> Holds, Dictionary<TacticsDeed, TacticsMove> Moves, Dictionary<TacticsDeed, int> Acts, Dictionary<string, TacticsPosture> Poses, TacticsMissingLook[] Missing, string[] Invisible, string[] Absent);
+    Dictionary<string, TacticsHoldLook> Holds, Dictionary<TacticsDeed, TacticsMove> Moves, Dictionary<TacticsDeed, int> Acts, Dictionary<string, TacticsPosture> Poses, TacticsMissingLook[] Missing, string[] Invisible);

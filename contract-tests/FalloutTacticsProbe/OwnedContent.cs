@@ -35,11 +35,22 @@ internal static class OwnedContent
             + $" supplies={file.Supplies.Count} offers={file.Offers.Count} bytes not understood={file.Tail.Length}");
         foreach (var square in file.Squares)
             if (square.Forces.Count != file.Forces.Count || square.Specials.Count != file.Specials.Count || square.Landscapes.Count != file.Landscapes.Count) throw new InvalidDataException("A square counts other forces than the campaign.");
+        CheckNeighbours(file);
         var named = campaign.Nodes.Concat(campaign.Specials).Select(node => node.File).Concat(file.Landscapes).Append(file.First).Concat(file.Forces.SelectMany(force => force.Members).Select(member => member.Entity))
             .Concat(file.Characters).Concat(file.Supplies.Select(supply => supply.Entity)).Concat(file.Offers.Select(offer => offer.Entity)).Distinct(StringComparer.OrdinalIgnoreCase);
         foreach (var name in named.Where(name => !content.Install.Has(name))) Console.WriteLine($"  the campaign names {name}, which the install does not have");
         var films = campaign.Films(content.Install, missions);
         Console.WriteLine($"films={films.Count} shown by triggers={films.Count(film => film.Shown.Count > 0)}: {string.Join(' ', films.Select(film => Path.GetFileNameWithoutExtension(film.File)))}");
+    }
+
+    /// <summary>What can be met in a square is much like what can be met in the next one, beside it and below it. Squares in a wrong order are not.</summary>
+    private static void CheckNeighbours(TacticsCampaign file)
+    {
+        double Unlike(int across, int down) => Enumerable.Range(0, file.Rows - down).SelectMany(row => Enumerable.Range(0, file.Columns - across).Select(column => row * file.Columns + column))
+            .Average(number => file.Squares[number].Forces.Zip(file.Squares[number + down * file.Columns + across].Forces, (here, there) => Math.Abs(here - there)).Average());
+        var (beside, below, far) = (Unlike(1, 0), Unlike(0, 1), Unlike(file.Columns / 2, 0));
+        Console.WriteLine($"forces of squares differ by: beside={beside:f2} below={below:f2} half the map away={far:f2}");
+        if (Math.Max(beside, below) > far / 2) throw new InvalidDataException("Squares of the world map do not fit their neighbours.");
     }
 
     private static void TellSpeeches(TacticsContent content, TacticsMissionContent[] missions)

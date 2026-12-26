@@ -9,5 +9,16 @@
   <ItemGroup>
     <Compile Include="..\..\runtime\src\Formats\Tactics\*.cs" />
     <Compile Include="..\..\runtime\src\Campaigns\Tactics\Content\*.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Play\TacticsStance.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Bodies\TacticsLookRows.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Bodies\TacticsLooks.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Bodies\TacticsLikeness.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Bodies\TacticsDeed.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Bodies\TacticsMotions.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Bodies\TacticsMotionNames.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Bodies\TacticsCourse.cs" />
+    <Compile Include="..\..\runtime\src\Content\FalloutBsaArchive.cs" />
+    <Compile Include="..\..\runtime\src\Content\FalloutDeflateExtent.cs" />
+    <Compile Include="..\..\runtime\src\Content\FalloutZlibFrame.cs" />
   </ItemGroup>
 </Project>

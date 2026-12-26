@@ -67,21 +67,28 @@ internal sealed class ConversationReading(Func<int, string?> scriptNumbered)
         var given = step.With!;
         switch (step.Do)
         {
-            case "start_gdialog": _starts.Add(new(procedure, given[2], given[3], given[4]));
-            break;
-            case "gsay_reply" or "gsay_message": turn.Says.Add(Say(when, given[0], given[1]));
-            break;
-            case "say_reply" or "say_message": turn.Says.Add(Say(when, null, given[1]));
-            break;
-            case "gsay_option": turn.Options.Add(Offer(when, given[0], given[1], given[2], given[3]));
-            break;
-            case "say_option": turn.Options.Add(Offer(when, null, given[0], given[1]));
-            break;
-            case "giq_option": turn.Options.Add(Offer(when, given[1], given[2], given[3], given[4]) with { Intelligence = given[0] });
-            break;
+            case "start_gdialog":
+                _starts.Add(new(procedure, given[2], given[3], given[4]));
+                break;
+            case "gsay_reply" or "gsay_message":
+                turn.Says.Add(Say(when, given[0], given[1]));
+                break;
+            case "say_reply" or "say_message":
+                turn.Says.Add(Say(when, null, given[1]));
+                break;
+            case "gsay_option":
+                turn.Options.Add(Offer(when, given[0], given[1], given[2], given[3]));
+                break;
+            case "say_option":
+                turn.Options.Add(Offer(when, null, given[0], given[1]));
+                break;
+            case "giq_option":
+                turn.Options.Add(Offer(when, given[1], given[2], given[3], given[4]) with { Intelligence = given[0] });
+                break;
             case "gsay_start" or "gsay_end" or "say_start" or "say_end": break;
-            default: turn.Effects.Add(new(when, step.Do!, given));
-            break;
+            default:
+                turn.Effects.Add(new(when, step.Do!, given));
+                break;
         }
     }
 

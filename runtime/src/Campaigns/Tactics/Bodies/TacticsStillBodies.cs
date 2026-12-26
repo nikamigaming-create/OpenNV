@@ -9,7 +9,15 @@ internal sealed partial class TacticsStillBody : TacticsBody
 {
     private const float Over = 1.45f;
 
-    internal TacticsStillBody(TacticsMotions motions, Node3D model) : base(motions) => AddChild(model);
+    private readonly string? _missing;
+
+    internal TacticsStillBody(TacticsMotions motions, Node3D model, string? missing = null) : base(motions)
+    {
+        _missing = missing;
+        AddChild(model);
+    }
+
+    public override string? Missing => _missing;
 
     protected override void Show(Vector3 facing, float metresPerSecond, double delta)
     {
