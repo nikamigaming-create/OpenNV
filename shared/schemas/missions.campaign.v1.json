@@ -1,0 +1,380 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/missions.campaign/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/missions.campaign/v1.0"
+  },
+  "First": {
+   "type": "string"
+  },
+  "View": {
+   "type": "array",
+   "items": {
+    "type": "number"
+   }
+  },
+  "Squad": {
+   "type": "array",
+   "items": {
+    "type": "number"
+   }
+  },
+  "Squares": {
+   "type": "object",
+   "properties": {
+    "Columns": {
+     "type": "integer"
+    },
+    "Rows": {
+     "type": "integer"
+    },
+    "Side": {
+     "type": "integer"
+    },
+    "Forces": {
+     "type": "object",
+     "properties": {
+      "File": {
+       "type": "string"
+      },
+      "Offset": {
+       "type": "integer"
+      },
+      "Count": {
+       "type": "integer"
+      },
+      "Type": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "File",
+      "Offset",
+      "Count",
+      "Type"
+     ],
+     "additionalProperties": false
+    },
+    "Specials": {
+     "type": "object",
+     "properties": {
+      "File": {
+       "type": "string"
+      },
+      "Offset": {
+       "type": "integer"
+      },
+      "Count": {
+       "type": "integer"
+      },
+      "Type": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "File",
+      "Offset",
+      "Count",
+      "Type"
+     ],
+     "additionalProperties": false
+    },
+    "Landscapes": {
+     "type": "object",
+     "properties": {
+      "File": {
+       "type": "string"
+      },
+      "Offset": {
+       "type": "integer"
+      },
+      "Count": {
+       "type": "integer"
+      },
+      "Type": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "File",
+      "Offset",
+      "Count",
+      "Type"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "Columns",
+    "Rows",
+    "Side",
+    "Forces",
+    "Specials",
+    "Landscapes"
+   ],
+   "additionalProperties": false
+  },
+  "Nodes": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Mission": {
+      "type": "string"
+     },
+     "Radius": {
+      "type": "integer"
+     },
+     "IsBunker": {
+      "type": "boolean"
+     },
+     "StaysOnMap": {
+      "type": "boolean"
+     },
+     "Name": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Place": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "number"
+      },
+      "default": null
+     },
+     "State": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     }
+    },
+    "required": [
+     "Mission",
+     "Radius",
+     "IsBunker",
+     "StaysOnMap"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Specials": {
+   "type": "array",
+   "items": {
+    "$ref": "#/properties/Nodes/items"
+   }
+  },
+  "Landscapes": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "Forces": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Name": {
+      "type": "string"
+     },
+     "Feeling": {
+      "type": "string"
+     },
+     "Least": {
+      "type": "integer"
+     },
+     "Most": {
+      "type": "integer"
+     },
+     "Enabled": {
+      "type": "boolean"
+     },
+     "Stage": {
+      "type": "string"
+     },
+     "Members": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "Who": {
+         "type": "object",
+         "properties": {
+          "File": {
+           "type": "string"
+          },
+          "Entity": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "default": null
+          }
+         },
+         "required": [
+          "File"
+         ],
+         "additionalProperties": false
+        },
+        "Level": {
+         "type": "integer"
+        },
+        "Chance": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "Who",
+        "Level",
+        "Chance"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "Name",
+     "Feeling",
+     "Least",
+     "Most",
+     "Enabled",
+     "Stage",
+     "Members"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Characters": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "File": {
+      "type": "string"
+     },
+     "Entity": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     }
+    },
+    "required": [
+     "File"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Supplies": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Tag": {
+      "type": "string"
+     },
+     "What": {
+      "type": "object",
+      "properties": {
+       "File": {
+        "type": "string"
+       },
+       "Entity": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       }
+      },
+      "required": [
+       "File"
+      ],
+      "additionalProperties": false
+     },
+     "Count": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "Tag",
+     "What",
+     "Count"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Offers": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Tag": {
+      "type": "string"
+     },
+     "Who": {
+      "type": "object",
+      "properties": {
+       "File": {
+        "type": "string"
+       },
+       "Entity": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "default": null
+       }
+      },
+      "required": [
+       "File"
+      ],
+      "additionalProperties": false
+     },
+     "Operation": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "Tag",
+     "Who",
+     "Operation"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Stages": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "string"
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "First",
+  "View",
+  "Squad",
+  "Squares",
+  "Nodes",
+  "Specials",
+  "Landscapes",
+  "Forces",
+  "Characters",
+  "Supplies",
+  "Offers",
+  "Stages"
+ ],
+ "additionalProperties": false
+}

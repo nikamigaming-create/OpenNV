@@ -5,6 +5,9 @@ namespace OpenNV.Runtime.Formats.Tactics;
 /// <summary>A file of texts by their keys: key = {text}. A key may stand there more than once, and then any of its texts will do.</summary>
 internal sealed class TacticsTexts
 {
+    /// <summary>The game was written with the letters of a western Windows, which has quotation marks of its own.</summary>
+    private static readonly Encoding Letters = CodePagesEncodingProvider.Instance.GetEncoding(1252)!;
+
     private readonly Dictionary<string, List<string>> _texts = new(StringComparer.OrdinalIgnoreCase);
 
     internal IEnumerable<string> Keys => _texts.Keys;
@@ -20,7 +23,7 @@ internal sealed class TacticsTexts
     internal static TacticsTexts Read(byte[] bytes, string name)
     {
         var texts = new TacticsTexts();
-        var text = Encoding.Latin1.GetString(bytes);
+        var text = Letters.GetString(bytes);
         var at = 0;
         while (NextSign(text, ref at)) texts.ReadOne(text, ref at, name);
         return texts;

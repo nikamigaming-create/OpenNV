@@ -16,6 +16,9 @@ internal sealed class TacticsForm(TacticsFields fields)
     internal float? Number(string name) => IsFilled(name) ? fields.Number(name) : null;
     internal TacticsLink? Link(string name) => IsFilled(name) ? fields.Link(name) : null;
 
+    /// <summary>Whether something is linked or written out there. That does not count as a question about it.</summary>
+    internal bool Holds(string name) => IsWrittenOut(name) || fields.Link(name) is not null;
+
     /// <summary>A text, or nothing where it is missing or empty.</summary>
     internal string? Text(string name) => IsFilled(name) && fields.Text(name) is { Length: > 0 } text ? text : null;
 

@@ -9,12 +9,21 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Content;
 internal sealed class TacticsEntityReader(IReadOnlyDictionary<int, TacticsEntity> bySlot)
 {
     private readonly List<string> _notUnderstood = [];
+    private readonly HashSet<int> _given = [];
 
     /// <summary>What was not understood in things that have no record of their own: bags and minds.</summary>
     internal IReadOnlyList<string> NotUnderstood => _notUnderstood;
 
     /// <summary>The linked entity, unless something else has its slot by now.</summary>
-    internal TacticsEntity? Find(TacticsLink link) => bySlot.TryGetValue(link.Slot, out var entity) && entity.Use == link.Use ? entity : null;
+    internal TacticsEntity? Find(TacticsLink link)
+    {
+        if (!bySlot.TryGetValue(link.Slot, out var entity) || entity.Use != link.Use) return null;
+        _given.Add(link.Slot);
+        return entity;
+    }
+
+    /// <summary>Whether somebody or something has asked for it as their own.</summary>
+    internal bool IsSomebodys(TacticsEntity entity) => _given.Contains(entity.Slot);
 
     internal TacticsItem? Item(TacticsForm form, string name)
     {

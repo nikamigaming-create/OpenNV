@@ -56,11 +56,15 @@ internal sealed record TacticsHands(TacticsItem? First, TacticsItem? Second, Tac
 {
     private static readonly string[] Slots = ["Hand1", "Hand2", "Armour"];
 
-    /// <summary>The slot with a line after its name holds what the file said, and counts for nothing once the mission has its own.</summary>
+    /// <summary>
+    /// The slot with a line after its name holds what the file said, and counts for nothing once the mission has its own. A few people
+    /// have something only there and no word that the mission took it from them. That is named as not understood.
+    /// </summary>
     internal static TacticsHands Read(TacticsForm form, TacticsEntityReader others)
     {
         var instead = Slots.Where(slot => form.Switch(slot + "_override") == true).ToArray();
-        form.Pass("Hand1_", "Hand2_", "Armour_");
+        foreach (var slot in Slots)
+            if (instead.Contains(slot) || form.Holds(slot) || !form.Holds(slot + "_")) form.Pass(slot + "_");
         return new(others.Item(form, "Hand1"), others.Item(form, "Hand2"), others.Item(form, "Armour"), instead);
     }
 }

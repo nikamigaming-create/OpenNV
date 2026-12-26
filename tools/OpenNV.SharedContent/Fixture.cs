@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using OpenNV.Runtime.SharedContent;
 using OpenNV.SharedContent.Creatures;
 using OpenNV.SharedContent.Items;
+using OpenNV.SharedContent.Missions;
 using OpenNV.SharedContent.People;
 using OpenNV.SharedContent.Talk;
 
@@ -15,7 +16,10 @@ internal static class Fixture
 {
     internal const string Game = "fallout-1";
 
-    private static readonly string[] People = ["killian", "gizmo", "tandi"], Moves = ["fall_back", "dead_back"], Commands = ["equal", "less", "add", "global_var"];
+    private static readonly string[] People = ["killian", "gizmo", "tandi"], Moves = ["fall_back", "dead_back"], Commands = ["equal", "less", "add", "global_var"], Steps = ["always", "sees", "said", "addObjective", "say", "wait"];
+
+    /// <summary>The games that have a fixture.</summary>
+    internal static readonly string[] Games = [Game, TacticsSource.Game];
 
     private static readonly IContentModule[] Modules =
     [
@@ -30,15 +34,29 @@ internal static class Fixture
             Excerpt.Of<CommandBook>("commands", all => new([.. all.Commands.Where(command => Commands.Contains(command.Name))], []))),
     ];
 
+    private static readonly IContentModule[] TacticsModules =
+    [
+        new ExcerptModule(new MissionsModule(),
+            Excerpt.Of<StepBook>("steps", all => new([.. all.Conditions.Where(IsChosen)], [.. all.Actions.Where(IsChosen)]))),
+    ];
+
+    private static bool IsChosen(StepWord step) => Steps.Contains(step.Name);
+
     private static bool IsChosen(BodyAction action) =>
         action.Becomes is null && action.Moments.All(moment => moment.Pose is null || Moves.Contains(moment.Pose));
 
     /// <summary>Writes the fixture anew into a folder that belongs to it.</summary>
     internal static void Write(string repository, string to)
     {
-        using var job = new ExportJob(new(Game, Install: "", Stage: "", to), repository);
+        Write(Game, Modules, repository, to);
+        Write(TacticsSource.Game, TacticsModules, repository, to);
+    }
+
+    private static void Write(string game, IContentModule[] modules, string repository, string to)
+    {
+        using var job = new ExportJob(new(game, Install: "", Stage: "", to), repository);
         if (Directory.Exists(job.Folder)) Directory.Delete(job.Folder, recursive: true);
-        new Exporter(job, Modules).Run([.. Modules.Select(module => new ExportChoice(module.Name))], "fixture");
+        new Exporter(job, modules).Run([.. modules.Select(module => new ExportChoice(module.Name))], "fixture");
     }
 }
 
