@@ -128,7 +128,8 @@ internal sealed partial class TacticsWindows : CanvasLayer
     {
         Close();
         Ask(function);
-    });
+    }
+    );
 
     /// <param name="other">The chest or the body somebody looks into. Null for their own things.</param>
     internal void OpenBag(TacticsSoldier soldier, int? other) => Open(new TacticsBag(_play, soldier, other, _setup.NameOf, () =>

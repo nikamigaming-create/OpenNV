@@ -174,8 +174,12 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
         return made;
     }
 
-    internal ClassicCreatureBody? Creature(string artPath, ClassicArtCache art, Fallout1NativeMapObject placed, ClassicBlockoutPolicy policy, ClassicIdentity? who = null) =>
-        _creatures.Create(artPath, art, placed, policy, (path, game) => Source(path, game), OwnCreature, WeaponModel, OwnWeapon, who?.Person?.Body);
+    internal ClassicCreatureBody? Creature(string artPath, ClassicArtCache art, Fallout1NativeMapObject placed, ClassicBlockoutPolicy policy, ClassicIdentity? who = null)
+    {
+        var body = _creatures.Create(artPath, art, placed, policy, (path, game) => Source(path, game), OwnCreature, WeaponModel, OwnWeapon, who?.Person?.Body);
+        if (body is not null && who?.Person?.Lamps is { } lamps) body.Lamps = lamps;
+        return body;
+    }
     private Node3D OwnCreature(string name) => OwnSculpture("creatures/" + name);
     private Node3D OwnSculpture(string path)
     {

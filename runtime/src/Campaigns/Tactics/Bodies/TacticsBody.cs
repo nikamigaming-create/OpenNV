@@ -27,6 +27,7 @@ internal abstract partial class TacticsBody(TacticsMotions motions) : Node3D, IT
 
     public virtual string SpeaksWith => "nothing";
     public virtual Vector3 FacePosition => GlobalPosition + Vector3.Up * 1.5f;
+    public virtual ClassicLamp[] Lamps => ClassicLamp.Ordinary;
     public virtual Vector3 Facing => (GlobalBasis * _facing).Slide(Vector3.Up).Normalized();
 
     public void Publish(Vector3 facing, float metresPerSecond, double delta)

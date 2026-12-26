@@ -96,6 +96,7 @@ internal sealed partial class ClassicOwnedHumanoids : IDisposable
             if (dressed.Held is { } held) body.BindHeldItem(_source, held, _own);
             body.ConfigureActions(_recipe.Actions ?? [], _recipe.Poses ?? [], remains, dressed.Rest, person?.Stance);
             body.Scale = Vector3.One * dressed.Scale;
+            if (person?.Lamps is { } lamps) body.Lamps = lamps;
             body.SetMeta("source_art", artPath);
             body.SetMeta("presentation", "owned-3D-analog; likeness-in-progress");
             body.SetMeta("donor_face", dressed.Face.ToString());

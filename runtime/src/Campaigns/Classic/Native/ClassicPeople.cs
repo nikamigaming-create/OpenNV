@@ -21,7 +21,7 @@ internal sealed record ClassicPersonVoice(string Like, string Depth, string Age,
 /// and Paint a picture of our own that is painted on the face. Creatures have a Body, or keep the one of their picture.
 /// Sculpted names a model of ours for somebody nobody in the owned games resembles. It is clothed and takes the place of all they look like.
 /// Head names a model of ours for their head alone, with the hair and whatever belongs to their picture.
-/// Stance names a body pose they never quite leave.
+/// Stance names a body pose they never quite leave, and Lamps are those of their portrait.
 /// Where several people share a script, each has a description: for one Map only, or wherever the script is met. An Id of our
 /// own then tells them apart, and stays theirs for good.
 /// </summary>
@@ -29,7 +29,7 @@ internal sealed record ClassicPerson(string Campaign, string Script, string Who,
     uint? Face = null, int? Years = null, Dictionary<string, float>? Features = null, string? Hair = null, string? HairColor = null,
     string? Eyes = null, string[]? Beard = null, string[]? Wears = null, ClassicPropPalette[]? Palette = null,
     float Height = 1, float Shoulders = 1, float Waist = 1, ClassicPersonBody? Body = null, ClassicPersonVoice? Voice = null, string? Glows = null, string? Paint = null,
-    string? Sculpted = null, string? Head = null, string? Stance = null, string? Id = null)
+    string? Sculpted = null, string? Head = null, string? Stance = null, string? Id = null, ClassicLamp[]? Lamps = null)
 {
     /// <summary>What names them within their campaign, wherever they go.</summary>
     internal string Key => Id is null ? Script : $"{Script}.{Id}";

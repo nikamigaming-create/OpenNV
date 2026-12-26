@@ -169,7 +169,8 @@ internal static class SpecialBookTextureContracts
             var owner = Code.Count;
             Bytes(0x55, 0x8b, 0xec, 0x81, 0xec);
             Dword(0x300);
-            if (optimized) Bytes(0x8b, 0xf9); else
+            if (optimized) Bytes(0x8b, 0xf9);
+            else
             {
                 Bytes(0x89, 0x8d);
                 Dword(unchecked((uint)-0x248));
@@ -213,7 +214,8 @@ internal static class SpecialBookTextureContracts
                     NumberOrigin = index == 0 ? Code.Count : NumberOrigin;
                     if (optimized)
                     {
-                        if (index == 0) Bytes(0x33, 0xf6); else
+                        if (index == 0) Bytes(0x33, 0xf6);
+                        else
                         {
                             Bytes(0xbe);
                             Dword(1);
@@ -259,7 +261,8 @@ internal static class SpecialBookTextureContracts
                     Address(buffer);
                     Size();
                     Bytes(0x50);
-                } else
+                }
+                else
                 {
                     Size();
                     Address(buffer);
