@@ -31,11 +31,11 @@ internal sealed partial class ClassicElderFilm(ClassicFilmSet set, ClassicCountr
         new(10, Garden, Melon + new Vector3(.12f, .32f, .80f), Melon + new Vector3(.03f, .02f, 0), Melon + new Vector3(.02f, .29f, .72f), Melon + new Vector3(.01f, .02f, 0), 34, Dissolves: 1.2f),
         new(14, Village, Herd + new Vector3(.30f, .22f, 1.72f), Herd + new Vector3(.10f, .80f, 0), Herd + new Vector3(.16f, .20f, 1.45f), Herd + new Vector3(.02f, .80f, 0), 42),
         new(18.7f, Village, Children + new Vector3(.02f, 1.05f, .52f), Children + new Vector3(.03f, 1.145f, 0), Children + new Vector3(0, 1.0f, .78f), Children + new Vector3(.03f, 1.10f, 0), 36, Dissolves: 1.1f),
-        new(24.6f, Tent, Face + new Vector3(.16f, -.04f, 1.02f), Face + new Vector3(.12f, .01f, 0), Face + new Vector3(.12f, -.04f, .92f), Face + new Vector3(.10f, .01f, 0), 17, Dissolves: 1.1f),
-        new(KitShown, Turntable, Kit + new Vector3(.30f, .24f, .74f), Kit, Kit + new Vector3(-.10f, .20f, .60f), Kit + new Vector3(0, .02f, 0), 34),
-        new(50, Tent, Face + new Vector3(.06f, -.04f, .96f), Face + new Vector3(.11f, .01f, 0), Face + new Vector3(.10f, -.05f, .86f), Face + new Vector3(.10f, .01f, 0), 17),
+        new(24.6f, Tent, Face + new Vector3(.14f, .03f, .98f), Face + new Vector3(.075f, .015f, 0), Face + new Vector3(.11f, .02f, .90f), Face + new Vector3(.070f, .015f, 0), 15, Dissolves: 1.1f),
+        new(KitShown, Turntable, Kit + new Vector3(.38f, .16f, .58f), Kit + new Vector3(0, .02f, 0), Kit + new Vector3(.16f, .14f, .54f), Kit + new Vector3(0, .035f, 0), 34),
+        new(50, Tent, Face + new Vector3(.05f, .03f, .92f), Face + new Vector3(.070f, .015f, 0), Face + new Vector3(.09f, .02f, .82f), Face + new Vector3(.065f, .015f, 0), 15),
         new(59.2f, Temple, new(.5f, 2.3f, 9.6f), new(.1f, 3.9f, 0), new(.2f, 2.5f, 7.8f), new(0, 3.8f, 0), 44, Dissolves: 1.2f),
-        new(66, Tent, Face + new Vector3(.12f, -.05f, .92f), Face + new Vector3(.10f, .01f, 0), Face + new Vector3(.05f, -.05f, .62f), Face + new Vector3(.03f, .01f, 0), 17, Dissolves: 1.2f),
+        new(66, Tent, Face + new Vector3(.11f, .02f, .86f), Face + new Vector3(.070f, .015f, 0), Face + new Vector3(.05f, .03f, .52f), Face + new Vector3(.040f, .030f, 0), 15, Dissolves: 1.2f),
     ];
 
     // Whoever is told all this is looked at, but now and then her eyes go aside while she looks for the words.
@@ -52,11 +52,11 @@ internal sealed partial class ClassicElderFilm(ClassicFilmSet set, ClassicCountr
         new("Bip01 L UpperArm", new(26, 13, -68)),
         new("Bip01 L Forearm", new(35, -2, 33)),
         new("Bip01 L Hand", new(4, 11, -31), Stresses: new(-9, 0, 0), Wanders: new(3, 0, 0)),
-        new("Bip01 R UpperArm", new(-31, 0, 19)),
-        new("Bip01 R Forearm", new(62, -74, -23)),
-        new("Bip01 R Hand", new(-6, 1, 2)),
+        new("Bip01 R UpperArm", new(8, -35, 56)),
+        new("Bip01 R Forearm", new(38, 9, -39)),
+        new("Bip01 R Hand", new(21, -23, 31)),
         new("Bip01 Neck", new(-8, 3, 0), Stresses: new(-3, 0, 0), Wanders: new(1, 2, 1)),
-        new("Bip01 Head", new(20, 2, -5), Stresses: new(-6, 2, 2), Wanders: new(2, 3.5f, 3)),
+        new("Bip01 Head", new(13, 2, -5), Stresses: new(-6, 2, 2), Wanders: new(2, 3.5f, 3)),
     ];
 
     // The sick children: one bent over with the head hanging, one who holds on to an aching arm and looks up.
@@ -80,7 +80,7 @@ internal sealed partial class ClassicElderFilm(ClassicFilmSet set, ClassicCountr
     private readonly List<(OmniLight3D Light, float Energy)> _fires = [];
     private readonly List<(ClassicPlayerBody Body, ClassicActing Acting, Vector3 Face)> _children = [];
     private readonly List<Node3D> _flies = [];
-    private readonly CameraAttributesPractical _lens = NativeHold.Keep(new CameraAttributesPractical { DofBlurFarTransition = .9f, DofBlurAmount = .07f });
+    private readonly CameraAttributesPractical _lens = NativeHold.Keep(new CameraAttributesPractical { DofBlurFarTransition = .8f, DofBlurAmount = .06f });
     private Node3D _cloth = null!, _turning = null!;
     private SpotLight3D _mouthLight = null!;
     private OmniLight3D _spark = null!, _screenGlow = null!;
@@ -93,10 +93,12 @@ internal sealed partial class ClassicElderFilm(ClassicFilmSet set, ClassicCountr
 
     protected override void Build()
     {
-        Furnish(Place(Tent, Dim(new Color("767b80"), .20f)));
+        Furnish(Place(Tent, Dim(new Color("767b80"), .13f)));
         Wither(Place(Garden, Dim(new Color("5b6470"), .08f)));
         People(Place(Village, Evening(), country, Field));
-        Instruments(Place(Turntable, Dim(new Color("4a525c"), .05f)));
+        var instruments = Dim(new Color("4a525c"), .05f);
+        instruments.AdjustmentSaturation = .9f;
+        Instruments(Place(Turntable, instruments));
         Guard(Place(Temple, Dim(new Color("7d8794"), .09f)));
         Camera.Attributes = _lens;
     }
@@ -126,11 +128,11 @@ internal sealed partial class ClassicElderFilm(ClassicFilmSet set, ClassicCountr
         var seconds = (float)at.TotalSeconds;
         _acting.Play(seconds, seconds < FallsSilent ? _voice.Loudness(at) : 0);
         var away = LooksAway.Sum(moment => Mathf.SmoothStep(moment.From, moment.From + .5f, seconds) - Mathf.SmoothStep(moment.To, moment.To + .4f, seconds));
-        _elder.AttendTo(Camera.Position.Lerp(Hearth, .2f * away), passed);
+        _elder.Watch(Camera.Position.Lerp(Hearth, .2f * away), passed);
         _elder.Shape(_voice.At(at));
         // The low light goes with her face, however she sways.
         var face = _elder.FacePosition;
-        _mouthLight.LookAtFromPosition(face + new Vector3(-.60f, -.20f, .66f), face + new Vector3(-.015f, -.06f, .05f));
+        _mouthLight.LookAtFromPosition(face + new Vector3(-.50f, -.04f, .74f), face + new Vector3(-.01f, .018f, .10f));
         _spark.Position = Camera.Position + new Vector3(-.18f, .22f, 0);
     }
 
@@ -143,7 +145,7 @@ internal sealed partial class ClassicElderFilm(ClassicFilmSet set, ClassicCountr
             acting.Play(seconds, loudness: 0);
             // The one who looks up finds whoever is watching.
             var watches = acting == _children[^1].Acting && seconds > 20.8f;
-            body.AttendTo(watches ? Camera.Position : body.FacePosition + new Vector3(.8f, .05f, .7f), passed);
+            body.Watch(watches ? Camera.Position : body.FacePosition + new Vector3(.8f, .05f, .7f), passed);
         }
         Gather();
     }
@@ -170,7 +172,7 @@ internal sealed partial class ClassicElderFilm(ClassicFilmSet set, ClassicCountr
         var place = Array.FindLast(Cuts, shot => shot.From <= seconds).Place;
         var subject = place switch { Tent => Face, Garden => Melon, _ => Kit };
         _lens.DofBlurFarEnabled = place is not (Village or Temple);
-        _lens.DofBlurFarDistance = Camera.Position.DistanceTo(subject) + .22f;
+        _lens.DofBlurFarDistance = Camera.Position.DistanceTo(subject) + .55f;
     }
 
     private void Furnish(Node3D scene)
@@ -179,6 +181,13 @@ internal sealed partial class ClassicElderFilm(ClassicFilmSet set, ClassicCountr
         scene.AddChild(tent);
         // One of the two door cloths hangs close before whoever comes in.
         _cloth = tent.GetNode<Node3D>("cloth_left");
+        // Two more of them are hung up behind her chair.
+        foreach (var (at, turn) in new[] { (new Vector3(-.95f, 2.12f, -2.42f), .10f), (new(.22f, 2.12f, -2.46f), -.12f) })
+        {
+            var curtain = (Node3D)_cloth.Duplicate();
+            (curtain.Position, curtain.Rotation, curtain.Scale) = (at, new(0, turn, 0), new(1.15f, 1, 1.6f));
+            scene.AddChild(curtain);
+        }
         Stand(scene, "film_low_table", new(-.42f, 0, -.32f), .12f).Scale = Vector3.One * 1.5f;
         Stand(scene, "film_water_pipe", Pipe, -.4f);
         _elder = Person("fallout-2", "ahelder", "art/critters/nfprimaa.frm", idle: Seated);
@@ -192,14 +201,16 @@ internal sealed partial class ClassicElderFilm(ClassicFilmSet set, ClassicCountr
         _elder.AttachStation(seat);
         scene.AddChild(_elder);
         _elder.Publish(false, 0, Vector3.Back);
-        // One light stands high before her, so the hood lays its shadow over her eyes, and another low at her side finds only the mouth and a cheek.
-        scene.AddChild(Beam(Face + new Vector3(-.62f, 1.7f, 1.05f), Face + Vector3.Down * .05f, Lamp, energy: 1.5f, angle: 15, haze: .05f));
-        _mouthLight = Beam(Face + new Vector3(-.60f, -.20f, .66f), Face, Lamp, energy: 1.5f, angle: 4.6f, haze: 0);
+        // One light stands high at her side and touches only the outside of the hood. Another, low and narrow, finds the mouth and the chin.
+        scene.AddChild(Beam(Face + new Vector3(-1.1f, 1.5f, .30f), Face + new Vector3(0, .05f, -.05f), Lamp, energy: 1.3f, angle: 17, haze: .05f));
+        _mouthLight = Beam(Face + new Vector3(-.60f, -.20f, .66f), Face, new("ffdcb0"), energy: 1.6f, angle: 3.1f, haze: 0);
         _mouthLight.SpotRange = 1.4f;
         scene.AddChild(_mouthLight);
         // A third falls on her lap and the table before it, and a fourth along the door cloth.
         scene.AddChild(Beam(new(-1.2f, 2.4f, .7f), new(-.1f, .45f, -.75f), Lamp, energy: 1.3f, angle: 17, haze: .03f));
         scene.AddChild(Beam(new(2.3f, 1.9f, 2.4f), new(.1f, 1.3f, 1.25f), Dusk, energy: 1.6f, angle: 34, haze: 0));
+        // A last one, dull and small, falls on the staff of her chair, which stands beside her face.
+        scene.AddChild(Beam(new(1.1f, 1.9f, -.7f), new(.34f, 1.17f, -2.1f), Dusk, energy: 1.6f, angle: 7, haze: 0));
         // The rest of the tent has only what comes through the hides: a grey wall behind her, and the pipe a little brighter.
         scene.AddChild(Beam(new(-1.5f, 2.7f, 2.4f), new(.5f, .9f, -2.4f), Dusk, energy: 1.6f, angle: 42, haze: .03f));
         scene.AddChild(Beam(Pipe + new Vector3(-.45f, 2.6f, .75f), Pipe + Vector3.Up * .35f, Dusk, energy: 1.8f, angle: 11, haze: .03f));
@@ -262,11 +273,11 @@ internal sealed partial class ClassicElderFilm(ClassicFilmSet set, ClassicCountr
         _turning.AddChild(new MeshInstance3D { Position = Vector3.Down * .03f, Mesh = NativeHold.Keep(new CylinderMesh { TopRadius = .40f, BottomRadius = .41f, Height = .06f, RadialSegments = 96, Material = dark }) });
         var kit = Stand(_turning, "film_garden_kit", Vector3.Zero, 0);
         _screen = Shine(kit, "Screen");
-        _screen.SetShaderParameter("own", new Color("35e0cf"));
-        _screenGlow = new OmniLight3D { Position = new(0, .22f, -.08f), LightColor = new("4ff0de"), OmniRange = .8f, ShadowEnabled = false };
+        _screen.SetShaderParameter("own", new Color("00b09c"));
+        _screenGlow = new OmniLight3D { Position = new(0, .24f, .02f), LightColor = new("20e0cc"), LightSpecular = 0, OmniRange = .6f, ShadowEnabled = false };
         kit.AddChild(_screenGlow);
-        scene.AddChild(Beam(Kit + new Vector3(-.8f, 1.2f, .9f), Kit, Lamp, energy: 1.7f, angle: 20, haze: .03f));
-        scene.AddChild(Beam(Kit + new Vector3(1.0f, .9f, -1.0f), Kit, Night, energy: 1.2f, angle: 20, haze: .03f));
+        scene.AddChild(Beam(Kit + new Vector3(-.9f, .9f, .7f), Kit, new("ffcf94"), energy: 1.5f, angle: 20, haze: .03f));
+        scene.AddChild(Beam(Kit + new Vector3(1.0f, .9f, -1.0f), Kit, Night, energy: .8f, angle: 20, haze: .03f));
     }
 
     // The gate lies in the dark of its gorge. The last grey light touches one tower, and two bowls smoulder beside the door.

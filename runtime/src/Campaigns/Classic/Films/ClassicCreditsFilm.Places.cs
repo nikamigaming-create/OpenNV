@@ -37,9 +37,9 @@ internal sealed partial class ClassicCreditsFilm
     private void OldCity()
     {
         var sun = ClassicGreyDay.Sun(new(-.8f, .55f, .5f), energy: 1.5f, reach: 420);
-        var scene = Place(City, ClassicGreyDay.Air(sun, cover: .4f, bright: .62f, haze: .0013f));
+        var scene = Place(City, ClassicGreyDay.Air(sun, cover: .6f, bright: .70f, haze: .0016f));
         scene.AddChild(sun);
-        ClassicGreyDay.Burn(Stand(scene, "film_photo_city", Vector3.Zero, 0));
+        ClassicGreyDay.Burn(Stand(scene, "film_photo_city", Vector3.Zero, 0), burnt: .15f);
         scene.AddChild(Vapour(new(-40, 34, -90), new(60, 8, 30), size: 38, new Color(.8f, .8f, .8f, .10f)));
     }
 
@@ -70,14 +70,14 @@ internal sealed partial class ClassicCreditsFilm
 
     private void TiredGirl()
     {
-        var scene = Place(Girl, Indoors(ClassicGreyDay.Grey(.6f), .22f));
+        var scene = Place(Girl, Indoors(ClassicGreyDay.Grey(.6f), .45f));
         var looks = new ClassicPerson("fallout-2", "", "a girl who has walked far", Female: true, Age: "child", Face: 1223852,
             Features: new() { ["CheeksHollow"] = 4, ["SkinLight"] = 2, ["EyesLarge"] = 3 }, Wears: ["KIDOutfitWastelandChild01"]);
         var girl = Stage.Assets.Humanoid(
             "art/critters/nachldaa.frm",
             who: new("film-girl", 0, true, ClassicKind.Child, false, looks)) ?? throw new InvalidOperationException("The film has no children.");
         Employ(scene, girl, Vector3.Zero, new Vector3(.25f, 0, 1).Normalized(), Tired);
-        girl.Wear(Scarf(), "Bip01 Head", Basis.Identity, new(0, .07f, -.005f));
+        girl.Wear(Stage.Own("film_head_cloth"), "Bip01 Head", Basis.Identity, new(0, .075f, -.01f));
         var steel = NativeHold.Keep(new StandardMaterial3D { AlbedoColor = ClassicGreyDay.Grey(.35f), Metallic = .7f, Roughness = .35f });
         scene.AddChild(new MeshInstance3D
         {
@@ -90,39 +90,18 @@ internal sealed partial class ClassicCreditsFilm
             Mesh = NativeHold.Keep(new QuadMesh
             {
                 Size = new(8, 5),
-                Material = NativeHold.Keep(new StandardMaterial3D { AlbedoColor = ClassicGreyDay.Grey(.10f), Roughness = .8f }),
+                Material = NativeHold.Keep(new StandardMaterial3D { AlbedoColor = ClassicGreyDay.Grey(.17f), Roughness = .8f }),
             }),
             Position = new(0, 1.5f, -1.6f),
         });
-        scene.AddChild(Beam(new(-1.5f, 2.6f, 1.7f), new(0, 1.15f, 0), Colors.White, energy: 4.5f, angle: 30, haze: .3f));
-        scene.AddChild(Beam(new(1.6f, 2.2f, -1.2f), new(0, 1.2f, 0), Colors.White, energy: 4, angle: 28, haze: .3f));
-    }
-
-    // A cloth laid over the hair. Its ends hang down on both sides.
-    private static Node3D Scarf()
-    {
-        var cloth = ClassicGreyDay.Stone(.75f);
-        var scarf = new Node3D();
-        scarf.AddChild(new MeshInstance3D
-        {
-            Mesh = NativeHold.Keep(new SphereMesh { Radius = .118f, Height = .118f, IsHemisphere = true, Material = cloth }),
-            Scale = new(1, 1, 1.14f),
-            Rotation = new(-.35f, 0, 0),
-        });
-        foreach (var side in new[] { -1, 1 })
-            scarf.AddChild(new MeshInstance3D
-            {
-                Mesh = NativeHold.Keep(new PrismMesh { Size = new(.17f, .30f, .012f), Material = cloth }),
-                Position = new(side * .112f, -.10f, -.045f),
-                Rotation = new(0, side * 1.25f, side * .12f),
-            });
-        return scarf;
+        scene.AddChild(Beam(new(-1.5f, 2.6f, 1.7f), new(0, 1.15f, 0), Colors.White, energy: 3, angle: 30, haze: .3f));
+        scene.AddChild(Beam(new(1.6f, 2.2f, -1.2f), new(0, 1.2f, 0), Colors.White, energy: 2.2f, angle: 28, haze: .3f));
     }
 
     private void BoundBeforeTheVats()
     {
-        var scene = Place(Vats, ClassicVatHall.Air(Indoors(new("6a6c5c"), .13f)));
-        var hall = new ClassicVatHall(Stage) { Power = .5f };
+        var scene = Place(Vats, ClassicVatHall.Air(Indoors(new("6a6c5c"), .55f)));
+        var hall = new ClassicVatHall(Stage) { Power = 1 };
         scene.AddChild(hall);
         var stand = hall.Loose("stand");
         (stand.Position, stand.Rotation) = (ClassicVatHall.Platform + Vector3.Up * .01f, new(0, Mathf.Pi, 0));
@@ -137,8 +116,8 @@ internal sealed partial class ClassicCreditsFilm
 
     private void FlattenedCity()
     {
-        var sun = ClassicGreyDay.Sun(new(-3.2f, 1.9f, -1.2f), energy: 2.2f, reach: 420);
-        var scene = Place(Ruins, ClassicGreyDay.Air(sun, cover: .3f, bright: .62f, haze: .0009f));
+        var sun = ClassicGreyDay.Sun(new(-3.2f, 1.9f, -1.2f), energy: 2.6f, reach: 420);
+        var scene = Place(Ruins, ClassicGreyDay.Air(sun, cover: .3f, bright: .85f, haze: .0010f));
         scene.AddChild(sun);
         ClassicGreyDay.Burn(Stand(scene, "film_flattened_city", Vector3.Zero, 0));
         // Between the walls that still stand lies what was in them.
@@ -148,45 +127,65 @@ internal sealed partial class ClassicCreditsFilm
 
     private void MutantFace()
     {
-        var scene = Place(Mutant, Indoors(ClassicGreyDay.Grey(.6f), .06f));
+        var scene = Place(Mutant, Indoors(ClassicGreyDay.Grey(.6f), .16f));
         var model = NativeHold.Keep(GD.Load<PackedScene>(Lieutenant)).Instantiate<Node3D>();
         scene.AddChild(model);
         _mutant = model.FindChildren("*", nameof(Skeleton3D), true, false).OfType<Skeleton3D>().First();
         _glowers = new(_mutant, Glowering);
         Shine(model, "lt_lens_glow").SetShaderParameter("power", 2.2f);
-        scene.AddChild(Beam(new(-1.5f, 3.6f, 2.0f), new(0, 2.15f, .2f), Colors.White, energy: 8, angle: 24, haze: .3f));
-        scene.AddChild(Beam(new(1.9f, 2.8f, -1.0f), new(0, 2.2f, 0), Colors.White, energy: 7, angle: 28, haze: .3f));
+        scene.AddChild(Beam(new(1.3f, 2.9f, -2.2f), new(0, 2.25f, -.2f), Colors.White, energy: 4, angle: 24, haze: .3f));
+        scene.AddChild(Beam(new(-1.9f, 2.6f, .6f), new(0, 2.2f, 0), Colors.White, energy: 5, angle: 28, haze: .3f));
     }
 
-    // Two walls of rock, and the dry bed of a river that comes toward whoever looks.
+    // Mountains worn by water behind the dry bed of a river, and before them a spur that lies in its own shadow.
     private void Mountains()
     {
-        var sun = ClassicGreyDay.Sun(new(-.85f, .5f, -.15f), energy: 2.3f, reach: 900);
-        var scene = Place(Canyon, ClassicGreyDay.Air(sun, cover: .2f, bright: 1, haze: .0006f));
+        var sun = ClassicGreyDay.Sun(new(.82f, .60f, -.12f), energy: 2.4f, reach: 900);
+        var air = ClassicGreyDay.Air(sun, cover: .2f, bright: .7f, haze: .0004f);
+        air.AmbientLightEnergy = .10f;
+        var scene = Place(Canyon, air);
         scene.AddChild(sun);
-        scene.AddChild(ClassicCanyon.Rock(wide: 900, seed: 77, ridges: 5.5f, (at, ridge) =>
-        {
-            var bed = .16f * MathF.Sin(at.Y * 5) + .10f;
-            var climbs = Mathf.SmoothStep(.05f, .62f, Math.Abs(at.X - bed) + .55f * Math.Max(0, -at.Y - .1f));
-            return climbs * (70 + 330 * ridge * ridge) + 5 * ridge - 3;
-        }));
+        Stand(scene, "film_canyon", Vector3.Zero, 0);
     }
 
-    // The tribe's bridge before the cliff into which its temple is cut.
+    // The tribe's bridge hangs from a high bank down to a low one, before the wall of the gorge.
     private void BridgeToTheTemple()
     {
-        var sun = ClassicGreyDay.Sun(new(-.75f, .7f, .38f), energy: 2.1f, reach: 120);
-        var scene = Place(Bridge, ClassicGreyDay.Air(sun, cover: .3f, bright: .9f, haze: .002f));
+        const float HighBank = 3, LowBank = -5.4f, Slope = -.56f;
+        var sun = ClassicGreyDay.Sun(new(-.55f, .8f, .45f), energy: 1.5f, reach: 90);
+        var scene = Place(Bridge, ClassicGreyDay.Air(sun, cover: .3f, bright: .75f, haze: .004f));
         scene.AddChild(sun);
-        var wall = ClassicCanyon.Rock(wide: 90, seed: 13, ridges: 4.5f, (_, ridge) => 9 * ridge * ridge - 4);
-        (wall.Position, wall.Rotation) = (new(0, 6, -13), new(Mathf.Pi / 2, 0, 0));
-        scene.AddChild(wall);
-        foreach (var (x, y, size, turn) in new[] { (-9.5f, -1f, 2.4f, .30f), (.6f, .5f, 2.9f, -.05f), (11.5f, -1.5f, 2.5f, -.35f) })
-            Stand(scene, "giant_head", new(x, y, -8.6f), turn).Scale = Vector3.One * size;
+        Stand(scene, "film_cliff", new(10, -1, -8), 0);
+        // The high bank: its own face of rock, and grass on top as far as one sees.
+        Stand(scene, "film_cliff", new(-29.6f, HighBank - 13, .2f), 0);
+        Bank(scene, new(-26, HighBank, -29), new(19.6f, 29), seed: 71);
+        Bank(scene, new(17, LowBank, 6), new(11.5f, 10), seed: 72);
+        Bank(scene, new(12, -.6f, -5.4f), new(9, .8f), seed: 73);
+        scene.AddChild(ClassicGreyDay.Rubble(new(5.6f, LowBank, 3), around: new(2, 4), count: 160, largest: 1.1f, seed: 74));
+        var gorge = ClassicGreyDay.Ground(90, .10f);
+        gorge.Position = new(0, -9.5f, 0);
+        scene.AddChild(gorge);
+        Stand(scene, "giant_head", new(8.6f, -6.2f, -6.4f), -.1f).Scale = Vector3.One * 1.5f;
         var bridge = NativeHold.Keep(GD.Load<PackedScene>("res://assets/classic/arroyo/rope_bridge.glb")).Instantiate<Node3D>();
-        (bridge.Position, bridge.Rotation) = (new(1.5f, 6.6f, 3), new(0, Mathf.Pi / 2 + .12f, .34f));
+        var hangs = new Basis(Vector3.Back, Slope) * new Basis(Vector3.Up, Mathf.Pi / 2);
+        bridge.Transform = new(hangs.Scaled(Vector3.One * .56f), new(-.4f, (HighBank + LowBank) / 2 + .2f, 2.6f));
         scene.AddChild(bridge);
-        scene.AddChild(Vapour(new(0, -3, -2), new(16, 2, 4), size: 9, new Color(.8f, .8f, .8f, .14f)));
-        scene.AddChild(Motes(new(0, 8, 22), around: new(8, 4, 5)));
+        var wood = ClassicGreyDay.Stone(.14f);
+        foreach (var (x, z) in new[] { (-6.6f, 1.7f), (-6.2f, 3.6f) })
+            scene.AddChild(new MeshInstance3D
+            {
+                Mesh = NativeHold.Keep(new CylinderMesh { TopRadius = .22f, BottomRadius = .34f, Height = 14, Material = wood }),
+                Position = new(x, HighBank - 5.9f, z),
+            });
+    }
+
+    private static void Bank(Node3D scene, Vector3 middle, Vector2 around, ulong seed)
+    {
+        scene.AddChild(new MeshInstance3D
+        {
+            Mesh = NativeHold.Keep(new PlaneMesh { Size = around * 2, Material = ClassicGreyDay.Stone(.30f, burnt: .3f) }),
+            Position = middle,
+        });
+        scene.AddChild(ClassicGreyDay.Grass(middle, around, count: 14000, tall: .7f, seed));
     }
 }

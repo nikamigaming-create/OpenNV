@@ -64,7 +64,7 @@ internal sealed partial class ClassicIntroFilm
             vec2 on = length(cell) * vec2(cos(turn), sin(turn));
             float star = step(.264 * (on.y - .094) + .094 * (on.x - .129), 0.);
             float stripe = step(.5, fract(at.y * 6.5));
-            ALBEDO = mix(mix(vec3(.78), vec3(.22, .05, .05), stripe), mix(vec3(.05, .07, .16), vec3(.85), star), field) * (.17 + .09 * cos(UV.x * 9. - TIME * 2.6));
+            ALBEDO = mix(mix(vec3(.78), vec3(.22, .05, .05), stripe), mix(vec3(.05, .07, .16), vec3(.85), star), field) * (.12 + .07 * cos(UV.x * 9. - TIME * 2.6));
             ROUGHNESS = .9;
         }
         """;
@@ -86,8 +86,9 @@ internal sealed partial class ClassicIntroFilm
     {
         AddChild(_news);
         // A dull day in a side street: the house front is grey, the road before it nearly black.
-        var sun = ClassicGreyDay.Sun(new(-.7f, .75f, .75f), energy: 1.15f, reach: 40);
+        var sun = ClassicGreyDay.Sun(new(-.7f, .75f, .75f), energy: .95f, reach: 40);
         var air = ClassicGreyDay.Air(sun, cover: .9f, bright: .72f, haze: .012f);
+        air.AmbientLightEnergy = .40f;
         foreach (var part in new Node[] { sun, new WorldEnvironment { Environment = NativeHold.Keep(air) }, _reporter, _shot }) _news.AddChild(part);
         var town = new Node3D();
         _news.AddChild(town);
@@ -114,7 +115,7 @@ internal sealed partial class ClassicIntroFilm
             }),
             Position = Studio + new Vector3(.1f, 1.95f, -1.3f),
         });
-        town.AddChild(Beam(Studio + new Vector3(-1.1f, 2.9f, 1.4f), Studio + new Vector3(0, 1.8f, 0), Colors.White, energy: 4.5f, angle: 34, haze: 0));
+        town.AddChild(Beam(Studio + new Vector3(-1.1f, 2.9f, 1.4f), Studio + new Vector3(0, 1.8f, 0), Colors.White, energy: 2.2f, angle: 34, haze: 0));
         _shot.Position = new(-1.7f, 1.4f, 1.0f);
     }
 

@@ -133,7 +133,7 @@ internal sealed partial class ClassicIntroFilm(ClassicFilmSet set) : ClassicCutF
         dayInRoom.LightSpecular = 0;
         scene.AddChild(dayInRoom);
         scene.AddChild(_shines);
-        scene.AddChild(Motes(new(1.2f, 1.2f, 1.6f), around: new(1.8f, .9f, 1.8f)));
+        scene.AddChild(Specks(new(1.2f, 1.2f, 1.6f), around: new(1.8f, .9f, 1.8f)));
         scene.AddChild(Smoke(new(38, -8, -120), size: 14));
         scene.AddChild(Smoke(new(-20, -6, -210), size: 20));
     }
