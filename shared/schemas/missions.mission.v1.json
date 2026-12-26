@@ -3770,13 +3770,13 @@
      "Text": {
       "type": "string"
      },
+     "Size": {
+      "type": "integer"
+     },
      "Kind": {
-      "type": "integer"
+      "type": "string"
      },
-     "First": {
-      "type": "integer"
-     },
-     "Second": {
+     "Number": {
       "type": "integer"
      }
     },
@@ -3784,9 +3784,9 @@
      "X",
      "Y",
      "Text",
+     "Size",
      "Kind",
-     "First",
-     "Second"
+     "Number"
     ],
     "additionalProperties": false
    }

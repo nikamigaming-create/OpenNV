@@ -20,7 +20,7 @@ internal sealed class MissionWriter(TacticsContent content, SharedPart part, str
             [.. mission.File.Zones.Select(zone => new MissionZone(zone.Name, ThingWriter.Position(zone.From), ThingWriter.Position(zone.To), zone.Sound))],
             [.. mission.Actors.Select(things.Person)], [.. mission.Items.Select(things.Item)], [.. mission.Hidden.Select(things.Item)], [.. mission.Fixtures.Select(things.Fixture)], [.. mission.Orders.Select(things.Orders)],
             [.. mission.Rules.Select(steps.Write)], [.. voices.Speeches.Select(Speech)], [.. voices.Reports.Select(Spoken)],
-            [.. mission.File.Marks.Select(mark => new MapMark(mark.X, mark.Y, mark.Text, mark.Kind, mark.First, mark.Second))], [.. rules.Sounds.Select(Sound)], [.. rules.Stingers],
+            [.. mission.File.Marks.Select(mark => new MapMark(mark.X, mark.Y, mark.Text, mark.Size, StepWriter.Spell(mark.Kind.ToString()), mark.Number))], [.. rules.Sounds.Select(Sound)], [.. rules.Stingers],
             NullIfEmpty(head.Name), voices.Briefing is { } briefing ? Spoken(briefing) : null, NullIfEmpty(rules.Music), rules.FromHour);
         things.NameLooseEnds();
         var strange = document.Scenery.Tiles.Count(tile => tile.Kind is null || tile.Matter is null);

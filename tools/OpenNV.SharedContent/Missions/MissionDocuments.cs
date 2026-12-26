@@ -65,8 +65,11 @@ internal sealed record MissionSpeech(string Name, bool InWindow, SpokenText[] Li
 /// <param name="Event">What the triggers call it when it was said.</param>
 internal sealed record SpokenText(string? Key = null, string? Text = null, string? Voice = null, string? Event = null);
 
-/// <summary>A mark on the small map. What its kind and the two numbers after it stand for is not known.</summary>
-internal sealed record MapMark(int X, int Y, string Text, int Kind, int First, int Second);
+/// <summary>A mark on the small map, with something to read about the place.</summary>
+/// <param name="Size">Small, medium or large, from nothing to two.</param>
+/// <param name="Kind">remark, goal or start.</param>
+/// <param name="Number">Which goal it is.</param>
+internal sealed record MapMark(int X, int Y, string Text, int Size, string Kind, int Number);
 
 /// <summary>A sound that belongs to a place and not to a thing. Distances, volumes and pauses are in the game's own numbers.</summary>
 /// <param name="Shuffled">The files are played in any order.</param>

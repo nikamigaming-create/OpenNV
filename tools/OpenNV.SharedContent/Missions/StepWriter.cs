@@ -71,5 +71,5 @@ internal sealed class StepWriter(TacticsInstall install)
 
     private static IEnumerable<PropertyInfo> Properties(Type type) => type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(property => !Silent.Contains(property.Name));
 
-    private static string Spell(string name) => JsonNamingPolicy.CamelCase.ConvertName(name);
+    internal static string Spell(string name) => JsonNamingPolicy.CamelCase.ConvertName(name);
 }
