@@ -173,7 +173,7 @@ internal static class OwnedLooks
 
     private static IEnumerable<string> Seen(TacticsPlaced placed) => placed.Sprite is { Length: > 0 } sprite && !Unseen.Contains(placed.Kind) ? [TacticsLooks.Plain(sprite)] : [];
 
-    private static string Repository()
+    internal static string Repository()
     {
         for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
             if (File.Exists(Path.Combine(folder.FullName, "runtime", TacticsLooks.Path))) return folder.FullName;

@@ -261,11 +261,21 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
     internal Texture2D Texture(string path)
     {
         if (_textures.TryGetValue(path, out var known)) return known;
-        if (!Source(path).TryRead(path, null, out var bytes, out var identity)) throw new FileNotFoundException(path);
-        using var image = new Image();
-        if (image.LoadDdsFromBuffer(bytes) != Error.Ok || image.IsEmpty()) throw new InvalidDataException("Owned landscape texture failed to decode: " + path);
-        var texture = NativeHold.Keep(ImageTexture.CreateFromImage(image)); texture.SetMeta("owned_source", identity);
+        using var image = Dots(path, out var identity);
+        var texture = NativeHold.Keep(ImageTexture.CreateFromImage(image));
+        texture.SetMeta("owned_source", identity);
         return _textures[path] = texture;
+    }
+
+    /// <summary>A picture of the installation, for whoever only needs a part of it.</summary>
+    internal Image Dots(string path) => Dots(path, out _);
+
+    private Image Dots(string path, out string identity)
+    {
+        if (!Source(path).TryRead(path, null, out var bytes, out identity)) throw new FileNotFoundException(path);
+        var image = new Image();
+        if (image.LoadDdsFromBuffer(bytes) != Error.Ok || image.IsEmpty()) throw new InvalidDataException("Owned landscape texture failed to decode: " + path);
+        return image;
     }
 
     /// <summary>Whether the installation has the ground, rocks and plants open country is made of.</summary>

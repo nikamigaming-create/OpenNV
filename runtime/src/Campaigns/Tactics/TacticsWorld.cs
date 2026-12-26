@@ -1,5 +1,7 @@
 using Godot;
 using OpenNV.Runtime.Campaigns.Classic.Native;
+using OpenNV.Runtime.Campaigns.Tactics.Bodies;
+using OpenNV.Runtime.Campaigns.Tactics.Scenery;
 using OpenNV.Runtime.Formats.Tactics;
 using OpenNV.Runtime.SceneGraph;
 
@@ -34,7 +36,10 @@ internal sealed partial class TacticsWorld : Node3D
         };
     }
 
+    private readonly ImageTexture[] _sheets;
     private readonly TacticsPaints _paints;
+    private readonly TacticsSceneryView _view = new() { Name = "Scenery" };
+    private readonly TacticsScenery? _scenery;
     private readonly Godot.Environment _air;
     private readonly bool _underSky;
     private readonly Dictionary<int, TacticsDoor> _doors = [];
@@ -43,9 +48,10 @@ internal sealed partial class TacticsWorld : Node3D
     internal IReadOnlyDictionary<int, TacticsDoor> Doors => _doors;
 
     /// <summary>What can be made away from the main thread: everything but the engine's own objects.</summary>
-    internal sealed record Prepared(TacticsMission Mission, bool UnderSky, IReadOnlyList<byte[]> Sheets, TacticsWorldShape Shape, IReadOnlyList<TacticsDoorway> Doorways);
+    internal sealed record Prepared(TacticsMission Mission, bool UnderSky, IReadOnlyList<byte[]> Sheets, TacticsWorldShape Shape, IReadOnlyList<TacticsDoorway> Doorways, TacticsScenery? Scenery);
 
-    internal static Prepared Prepare(TacticsInstall install, TacticsMission mission)
+    /// <param name="table">What the tiles are in three dimensions. Null without the later game, which lends what they are made of: then they stay painted.</param>
+    internal static Prepared Prepare(TacticsInstall install, TacticsMission mission, TacticsSceneryTable? table)
     {
         var seen = mission.Map.Placements.Where(placed => !placed.Traits.HasFlag(TacticsTraits.Invisible)).Select(placed => placed.Tile).Distinct();
         var tiles = seen.AsParallel().ToDictionary(number => number, number => TacticsTile.Read(install.Read(mission.Map.Names[number]), mission.Map.Names[number]));
@@ -54,12 +60,16 @@ internal sealed partial class TacticsWorld : Node3D
         var sheets = new TacticsSheets();
         var places = sheets.Lay(tiles);
         var ground = new TacticsGround(mission.Map);
-        return new(mission, ground.UnderSky, sheets.Sheets, new(mission.Map, ground, tiles, places), doorways.ConvertAll(doorway => doorway with { Picture = places[doorway.Tile] }));
+        var scenery = table is null ? null : new TacticsScenery(table, mission.Map, ground, TacticsLamp.All(mission).Select(lamp => lamp.Place), tiles, places);
+        var shape = new TacticsWorldShape(mission.Map, ground, tiles, places, tile => scenery is null || !scenery.Has(tile));
+        return new(mission, ground.UnderSky, sheets.Sheets, shape, doorways.ConvertAll(doorway => doorway with { Picture = places[doorway.Tile] }), scenery);
     }
 
     internal TacticsWorld(Prepared prepared)
     {
         Name = "TacticsWorld";
+        _scenery = prepared.Scenery;
+        AddChild(_view);
         var light = prepared.Mission.Map.Shine;
         _underSky = prepared.UnderSky;
         _air = _underSky ? ClassicCountrySky.Air() : Rooms(light.First);
@@ -67,7 +77,8 @@ internal sealed partial class TacticsWorld : Node3D
         AddChild(prepared.UnderSky ? ClassicCountrySky.Sun() : FromAbove(light));
         // It is day on open land, so what burns only at night stays out there.
         AddChild(new TacticsLamps(TacticsLamp.All(prepared.Mission).Where(lamp => !(lamp.NightOnly && prepared.UnderSky))));
-        _paints = new(prepared.Sheets.Select(TacticsSheets.Texture));
+        _sheets = prepared.Sheets.Select(TacticsSheets.Texture).ToArray();
+        _paints = new(_sheets);
         foreach (var (piece, surface) in prepared.Shape.Surfaces)
             AddChild(new MeshInstance3D
             {
@@ -83,6 +94,20 @@ internal sealed partial class TacticsWorld : Node3D
         }
     }
 
+    /// <summary>What still has to be done with the models of the later game, in steps that take little time each.</summary>
+    internal IEnumerable<Action> Furnish(TacticsBodyMaker maker) =>
+        _scenery is null || maker.Assets is not { } assets ? [] : _view.Steps(_scenery, _sheets, assets, what => maker.StillMissing.Add(what));
+
+    /// <summary>From above one can look into a house, for everything above a height is left out. Null shows all of it.</summary>
+    internal void Show(bool isFromAbove, float? height)
+    {
+        _paints.CutAbove(height);
+        _view.Show(isFromAbove, height);
+    }
+
+    /// <summary>Where the land really lies under a place of the mission.</summary>
+    internal Vector3 Ground(Vector3 place) => _scenery?.Land.Height(place) is { } height ? place with { Y = height } : place;
+
     /// <summary>Whoever looks down from above sees nothing beyond the edges of the land and in its chasms. At eye level there is a sky.</summary>
     internal void ShowSky(bool shown)
     {
@@ -91,9 +116,6 @@ internal sealed partial class TacticsWorld : Node3D
         _air.BackgroundColor = Colors.Black;
         _air.BackgroundMode = background;
     }
-
-    /// <summary>Leaves out everything above a height, so that one can look into a house from above. Null shows all of it.</summary>
-    internal void CutAbove(float? height) => _paints.CutAbove(height);
 
     internal static ArrayMesh Mesh(TacticsSurface surface, Material material)
     {

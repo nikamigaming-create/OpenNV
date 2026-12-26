@@ -40,6 +40,9 @@ internal sealed partial class TacticsPeople : Node3D
     internal bool IsShown(TacticsSoldier soldier) => !soldier.IsAway && (!OnlySeen || soldier.IsDead || soldier.Sheet.Player == TacticsPlay.Human || _seen.Contains(soldier.Slot));
 
     /// <summary>The place of somebody as they are shown, on the ground.</summary>
+    /// <summary>Says where the ground really lies under a place of the mission, for that counts only in steps.</summary>
+    internal Func<Vector3, Vector3> Ground { get; set; } = place => place;
+
     internal Vector3 PlaceOf(TacticsSoldier soldier) => _people[soldier.Slot].Body.Node.Position;
 
     /// <param name="cut">The height above which everything is left out.</param>
@@ -53,6 +56,7 @@ internal sealed partial class TacticsPeople : Node3D
             node.Visible = person.Soldier.Slot != Within && IsShown(person.Soldier) && place.Y < (cut ?? float.PositiveInfinity);
             var near = node.Visible && camera.GlobalPosition.DistanceSquaredTo(place) < SeenBreathing * SeenBreathing && camera.IsPositionInFrustum(place + Vector3.Up);
             person.Show(delta, _play.Between, near);
+            node.Position = Ground(node.Position);
         }
     }
 

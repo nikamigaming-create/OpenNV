@@ -305,5 +305,6 @@ static void Owned(string folder, string? newVegas)
     });
     OwnedContent.Check(install);
     OwnedLooks.Check(install, newVegas);
+    OwnedScenery.Check(install, newVegas);
     Console.WriteLine($"tiles={tiles.Length} pictures={pictures.Length} sprites={sprites.Length} painted={painted} missions={missions} placed={placed} entities={entities}");
 }

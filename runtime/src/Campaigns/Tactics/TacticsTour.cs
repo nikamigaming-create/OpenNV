@@ -2,6 +2,7 @@ using Godot;
 using OpenNV.Runtime.Campaigns.Tactics.Content;
 using OpenNV.Runtime.Campaigns.Tactics.Bodies;
 using OpenNV.Runtime.Campaigns.Tactics.Play;
+using OpenNV.Runtime.Campaigns.Tactics.Scenery;
 using OpenNV.Runtime.Campaigns.Tactics.Screens;
 
 namespace OpenNV.Runtime.Campaigns.Tactics;
@@ -13,6 +14,7 @@ internal sealed partial class TacticsTour : Node
 
     private readonly TacticsContent _content;
     private readonly TacticsBodyMaker _maker;
+    private readonly TacticsSceneryTable? _scenery;
     private readonly string? _saveFile;
     private readonly bool _atEyeLevel;
     private readonly TacticsJourney _journey;
@@ -36,6 +38,7 @@ internal sealed partial class TacticsTour : Node
         (_content, _maker, _saveFile, _atEyeLevel) = (content, maker, saveFile, atEyeLevel);
         _journey = new(content.Campaign, new(content));
         _before = _journey.Save();
+        _scenery = maker.Assets is null ? null : TacticsSceneryTable.Read(Godot.FileAccess.GetFileAsBytes("res://" + TacticsSceneryTable.Path));
         AddChild(_desk = new(content));
         AddChild(_curtain);
     }
@@ -55,7 +58,7 @@ internal sealed partial class TacticsTour : Node
         _curtain.Tell("Reading the mission");
         if (saved is null) _before = _journey.Save();
         var squad = saved?.Squad ?? _journey.Squad.ToArray();
-        var setup = await Task.Run(() => TacticsSetup.Read(_content, mission, squad));
+        var setup = await Task.Run(() => TacticsSetup.Read(_content, mission, squad, _scenery));
         var scene = new TacticsScene(setup, _journey, _desk, _atEyeLevel) { Name = "TacticsScene" };
         AddChild(scene);
         scene.Asked += function => Answer(function);

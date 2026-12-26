@@ -1,0 +1,65 @@
+using Godot;
+using OpenNV.Runtime.Campaigns.Classic.Native;
+
+namespace OpenNV.Runtime.Campaigns.Tactics.Scenery;
+
+/// <summary>Shows the scenery of a mission: its land and walls at once, and its things one kind after the other.</summary>
+internal sealed partial class TacticsSceneryView : Node3D
+{
+    private readonly List<ShaderMaterial> _surfaces = [];
+    private readonly TacticsCrowds _crowds = new() { Name = "Things" };
+    private readonly Node3D _ceiling = new() { Name = "Ceiling" };
+    private float? _cut;
+
+    /// <summary>What has to be done on the main thread, in steps.</summary>
+    /// <param name="sheets">The painted pictures, which guide the colours of the walls.</param>
+    internal IEnumerable<Action> Steps(TacticsScenery scenery, IReadOnlyList<ImageTexture> sheets, ClassicOwnedWorldAssets assets, Action<string> missing)
+    {
+        AddChild(_crowds);
+        AddChild(_ceiling);
+        foreach (var what in scenery.Missing) missing(what);
+        yield return () => ShowLand(scenery, assets);
+        yield return () => ShowWalls(scenery, sheets, assets);
+        foreach (var step in _crowds.Steps(scenery.Standing.Things, assets, missing)) yield return step;
+        if (scenery.Ceiling is not { } ceiling) yield break;
+        var lamp = scenery.Table.Rows.Rooms.Lamp;
+        var row = new TacticsThingRow([], [lamp], Hangs: true);
+        var lamps = new TacticsCrowds();
+        _ceiling.AddChild(lamps);
+        foreach (var step in lamps.Steps(ceiling.Lamps.ConvertAll(place => new TacticsStandingThing(lamp, row, place, Vector3.One, false, 0, 1)), assets, missing)) yield return step;
+    }
+
+    /// <summary>Shows it to somebody who looks from above and may cut it off at a height, or to somebody who stands in it.</summary>
+    internal void Show(bool isFromAbove, float? height)
+    {
+        _ceiling.Visible = !isFromAbove;
+        if (height == _cut) return;
+        _cut = height;
+        foreach (var surface in _surfaces) TacticsSurfaces.CutAbove(surface, height);
+        _crowds.CutAbove(height);
+    }
+
+    private void ShowLand(TacticsScenery scenery, ClassicOwnedWorldAssets assets)
+    {
+        if (scenery.Land.Stuffs.Count == 0) return;
+        var material = TacticsSurfaces.OfLand(StuffsOf(scenery, scenery.Land.Stuffs, assets));
+        _surfaces.Add(material);
+        foreach (var piece in scenery.Land.Fabrics) AddChild(new MeshInstance3D { Mesh = piece.Mesh(material) });
+        // Far hills throw no shadow anybody would miss.
+        if (scenery.Beyond is { } beyond) AddChild(new MeshInstance3D { Mesh = beyond.Fabric.Mesh(material), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+    }
+
+    private void ShowWalls(TacticsScenery scenery, IReadOnlyList<ImageTexture> sheets, ClassicOwnedWorldAssets assets)
+    {
+        if (scenery.Stuffs.Count == 0) return;
+        var stuffs = StuffsOf(scenery, scenery.Stuffs, assets);
+        var materials = sheets.Select(sheet => TacticsSurfaces.OfSolids(stuffs, sheet)).ToArray();
+        _surfaces.AddRange(materials);
+        foreach (var (piece, fabric) in scenery.Masonry.Fabrics)
+            if (!fabric.IsEmpty) AddChild(new MeshInstance3D { Mesh = fabric.Mesh(materials[piece.Sheet]) });
+        if (scenery.Ceiling is { Fabric.IsEmpty: false } ceiling) _ceiling.AddChild(new MeshInstance3D { Mesh = ceiling.Fabric.Mesh(materials[0]), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+    }
+
+    private static TacticsStuffs StuffsOf(TacticsScenery scenery, IEnumerable<string> names, ClassicOwnedWorldAssets assets) =>
+        new([.. names.Select(name => scenery.Table.Rows.Stuffs[name])], assets);
+}

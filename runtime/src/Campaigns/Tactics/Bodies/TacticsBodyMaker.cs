@@ -37,6 +37,9 @@ internal sealed class TacticsBodyMaker : IDisposable
         _hands = _assets is null ? null : new(_looks, _assets);
     }
 
+    /// <summary>What the later game and we ourselves lend. Null without the later game.</summary>
+    internal ClassicOwnedWorldAssets? Assets => _assets;
+
     /// <summary>What was asked for and has no model yet, in words.</summary>
     internal SortedSet<string> StillMissing { get; } = new(StringComparer.Ordinal);
 
@@ -139,7 +142,8 @@ internal sealed class TacticsBodyMaker : IDisposable
     {
         string[] helmet = binding.Helmet is { } hat ? [hat] : [];
         return new(Campaign, known.Names[0], known.Who, Female: female, Face: crowd.Face.ObjectId, Years: known.Years, Features: known.Features, Hair: known.Hair, HairColor: known.HairColor, Eyes: known.Eyes, Beard: known.Beard,
-            Wears: [crowd.Outfit, .. helmet, .. known.Also ?? []], Height: known.Height, Shoulders: known.Shoulders * binding.ShoulderWidth, Waist: known.Waist * binding.WaistWidth);
+            Wears: [crowd.Outfit, .. helmet, .. known.Also ?? []], Height: known.Height,
+            Shoulders: Math.Clamp(known.Shoulders * binding.ShoulderWidth, ClassicHumanoidShape.Narrowest, ClassicHumanoidShape.BroadestShoulders), Waist: Math.Clamp(known.Waist * binding.WaistWidth, ClassicHumanoidShape.Narrowest, ClassicHumanoidShape.BroadestWaist));
     }
 
     private ClassicPlayerBody Machine(string path, TacticsWho who)

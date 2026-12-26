@@ -5,7 +5,15 @@ using OpenNV.Runtime.SceneGraph;
 namespace OpenNV.Runtime.Campaigns.Tactics;
 
 /// <summary>Where the picture of a tile lies: on which sheet, and which of the sheet's dots is the nearest lower corner of the tile's box.</summary>
-internal readonly record struct TacticsSheetPlace(int Sheet, Vector2 Corner, Rect2 Picture);
+internal readonly record struct TacticsSheetPlace(int Sheet, Vector2 Corner, Rect2 Picture)
+{
+    /// <summary>Where on its sheet a place in the box of the tile was painted, as shares. The place is counted in units.</summary>
+    internal Vector2 Dot(Vector3 place)
+    {
+        var (right, down) = TacticsCamera.Dot(place.X, place.Y, place.Z);
+        return (Corner + new Vector2(right, down)) / TacticsSheets.Side;
+    }
+}
 
 /// <summary>Lays the pictures of many tiles on a few large sheets, so that a piece of the world is drawn in one go.</summary>
 internal sealed class TacticsSheets

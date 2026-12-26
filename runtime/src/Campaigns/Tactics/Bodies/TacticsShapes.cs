@@ -22,7 +22,12 @@ internal static class TacticsShapes
     /// <param name="looksLeft">Whether something as deep as it is wide was painted with its front to the lower left.</param>
     internal static Node3D Fitted(Node3D model, TacticsFit fit, float degrees, Vector3 box, bool looksLeft)
     {
-        var size = ClassicSceneryPlacement.Bounds(model).Size;
+        return Grounded(model, Fitted(ClassicSceneryPlacement.Bounds(model).Size, fit, degrees, box, looksLeft));
+    }
+
+    /// <summary>The same for a model of this size: how it has to be turned and stretched.</summary>
+    internal static Basis Fitted(Vector3 size, TacticsFit fit, float degrees, Vector3 box, bool looksLeft)
+    {
         if (IsAcross(size, box, looksLeft))
         {
             degrees -= 90;
@@ -32,7 +37,7 @@ internal static class TacticsShapes
         var scale = Vector3.One;
         if (fit == TacticsFit.Height) scale *= box.Y / size.Y;
         if (fit == TacticsFit.Box) scale = box / size;
-        return Grounded(model, Basis.FromScale(scale) * turn);
+        return Basis.FromScale(scale) * turn;
     }
 
     /// <summary>
