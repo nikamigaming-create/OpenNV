@@ -25,9 +25,9 @@ internal sealed partial class ClassicLeavingFilm
         var room = Stand(scene, "film_cinema", Vector3.Zero, 0);
         foreach (var (surface, colour) in new[]
         {
-            ("wall_left", "a3a596"),
-            ("wall_right", "a3a596"),
-            ("wall_back", "8d8f82"),
+            ("wall_left", "6f7263"),
+            ("wall_right", "6f7263"),
+            ("wall_back", "62645a"),
             ("ceiling", "6c6d60"),
             ("porcelain", "6a6b5f"),
             ("wood_red", "2f2c26"),
@@ -65,8 +65,8 @@ internal sealed partial class ClassicLeavingFilm
         var slats = Slats();
         foreach (var (from, to, energy, angle) in new[]
         {
-            (new Vector3(2.2f, 1.6f, 6.4f), new Vector3(-4.6f, 3.5f, 4.1f), 15f, 19f),
-            (new(0, 4.9f, 2.6f), new(0, 2.9f, 0), 5, 42),
+            (new Vector3(2.2f, 1.6f, 6.4f), new Vector3(-4.6f, 3.5f, 4.1f), 9f, 22f),
+            (new(0, 4.9f, 2.6f), new(0, 2.9f, 0), .7f, 42),
         })
         {
             var lamp = Beam(from, to, Warm, energy, angle, haze: .15f);
@@ -74,19 +74,19 @@ internal sealed partial class ClassicLeavingFilm
             scene.AddChild(lamp);
         }
         scene.AddChild(_projects = Beam(new(0, 2.62f, 11.1f), new(0, 2.72f, 0), new("fff2dc"), energy: 1, angle: 11.5f, haze: 9));
-        scene.AddChild(Motes(new(0, 2.7f, 6), around: new(1.6f, .9f, 3.5f)));
+        scene.AddChild(Specks(new(0, 2.7f, 6), around: new(1.6f, .9f, 3.5f)));
     }
 
     /// <summary>What a lamp throws on a wall through a blind that hangs a little askew.</summary>
     private static ImageTexture Slats()
     {
-        const int Side = 512, Bars = 11;
+        const int Side = 1024, Bars = 27;
         using var picture = Image.CreateEmpty(Side, Side, false, Image.Format.Rgb8);
         for (var y = 0; y < Side; y++)
             for (var x = 0; x < Side; x++)
             {
                 var bar = Mathf.PosMod((x + y * .16f) * Bars / Side, 1);
-                var light = Mathf.SmoothStep(.36f, .46f, bar) * (1 - Mathf.SmoothStep(.90f, 1, bar));
+                var light = Mathf.SmoothStep(.30f, .55f, bar) * (1 - Mathf.SmoothStep(.80f, 1, bar));
                 picture.SetPixel(x, y, ClassicGreyDay.Grey(.05f + .95f * light));
             }
         return NativeHold.Keep(ImageTexture.CreateFromImage(picture));
@@ -105,11 +105,11 @@ internal sealed partial class ClassicLeavingFilm
         var power = waits ? .55f * (1 - Mathf.SmoothStep(LampsGoOut, LampsGoOut + 1.2f, seconds)) : Mathf.SmoothStep(StripBegins, StripBegins + .5f, seconds);
         if (torn > 0) power = seconds < BackInTheRoom ? 1.4f : .62f * (.93f + .07f * Mathf.Sin(seconds * 41));
         var full = seconds is > FullPicture and < BackInTheRoom;
-        var light = _show.Show(seconds, power * (full ? .95f : .75f), waits ? 1 : torn);
+        var light = _show.Show(seconds, power * (full ? .95f : .42f), waits ? 1 : torn);
         var strength = Math.Max(light.R, Math.Max(light.G, light.B));
         (_fromScreen.LightColor, _fromScreen.LightEnergy) = (strength > 0 ? light / strength : Colors.White, 1.5f * strength);
         _projects.LightEnergy = 1.1f * strength;
-        var house = (1 - Mathf.SmoothStep(LampsGoOut, LampsGoOut + 1.2f, seconds)) * .05f + .004f;
+        var house = (1 - Mathf.SmoothStep(LampsGoOut, LampsGoOut + 1.2f, seconds)) * .09f + .004f;
         foreach (var lamp in _lamps) lamp.LightEnergy = .8f * house;
         _lampGlass.SetShaderParameter("power", 3 * house);
         _sign.SetShaderParameter("power", .1f);

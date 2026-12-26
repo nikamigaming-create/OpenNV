@@ -1,6 +1,7 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "opennv-shared/world.land/v1.0",
+ "description": "The open land between the towns: the whole map of the world as one piece of ground. Places in it are cells [x, y]. A cell is the ground at x * East \u002B y * South metres, where a row [a, b] is a along X and b along Z.",
  "type": "object",
  "properties": {
   "Schema": {
@@ -13,9 +14,11 @@
    "type": "integer"
   },
   "Metres": {
+   "description": "How long a cell is.",
    "type": "number"
   },
   "Sea": {
+   "description": "The height of the water.",
    "type": "number"
   },
   "East": {
@@ -31,9 +34,11 @@
    }
   },
   "Cells": {
+   "description": "One number for each cell, row by row.",
    "type": "object",
    "properties": {
     "Heights": {
+     "description": "Metres.",
      "type": "object",
      "properties": {
       "File": {
@@ -58,6 +63,7 @@
      "additionalProperties": false
     },
     "Road": {
+     "description": "Cells to the middle of the nearest road.",
      "type": "object",
      "properties": {
       "File": {
@@ -82,6 +88,7 @@
      "additionalProperties": false
     },
     "Water": {
+     "description": "One where the original\u0027s map has water.",
      "type": "object",
      "properties": {
       "File": {
@@ -106,6 +113,7 @@
      "additionalProperties": false
     },
     "Washes": {
+     "description": "How much of the bed of a dry stream it is, from 0 to 1.",
      "type": "object",
      "properties": {
       "File": {
@@ -130,6 +138,7 @@
      "additionalProperties": false
     },
     "Hollow": {
+     "description": "How many metres it lies below what is around it.",
      "type": "object",
      "properties": {
       "File": {
@@ -154,6 +163,32 @@
      "additionalProperties": false
     },
     "Rugged": {
+     "description": "How rough it is, from 0 to 1.",
+     "type": "object",
+     "properties": {
+      "File": {
+       "type": "string"
+      },
+      "Offset": {
+       "type": "integer"
+      },
+      "Count": {
+       "type": "integer"
+      },
+      "Type": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "File",
+      "Offset",
+      "Count",
+      "Type"
+     ],
+     "additionalProperties": false
+    },
+    "Colours": {
+     "description": "What the ground looks like there from above with neither light nor shade on it, stored as in a picture (sRGB): red, green, blue.",
      "type": "object",
      "properties": {
       "File": {
@@ -184,16 +219,19 @@
     "Water",
     "Washes",
     "Hollow",
-    "Rugged"
+    "Rugged",
+    "Colours"
    ],
    "additionalProperties": false
   },
   "Look": {
+   "description": "The surface of the ground, one of the scene\u0027s.",
    "type": "integer"
   },
   "Towns": {
    "type": "array",
    "items": {
+    "description": "A town, vault or other place.",
     "type": "object",
     "properties": {
      "Name": {
@@ -206,23 +244,28 @@
       }
      },
      "Level": {
+      "description": "The height of the levelled ground there.",
       "type": "number"
      },
      "Under": {
+      "description": "All of it lies under the ground, and only a way in is seen.",
       "type": "boolean"
      },
      "AtSea": {
+      "description": "Neither road nor foot goes there.",
       "type": "boolean"
      },
      "Entries": {
       "type": "array",
       "items": {
+       "description": "One of the ways into a town.",
        "type": "object",
        "properties": {
         "Name": {
          "type": "string"
         },
         "Spot": {
+         "description": "Where somebody arrives. Without a map it is this one.",
          "type": "object",
          "properties": {
           "Floor": {
@@ -273,9 +316,44 @@
     "additionalProperties": false
    }
   },
+  "Plot": {
+   "description": "How the map of a town lies on the land. It is neither turned nor sized: the axes of a map are those of the land.",
+   "type": "object",
+   "properties": {
+    "Rule": {
+     "type": "string"
+    },
+    "Middle": {
+     "description": "The point of every map, in its own metres, that lies over the town\u0027s At.",
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    },
+    "Half": {
+     "description": "How far the ground of a map reaches from there along East and along South, in metres. The land is level under it, unless the town lies under the ground.",
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    },
+    "Above": {
+     "description": "How many metres the ground of a map lies above the town\u0027s Level.",
+     "type": "number"
+    }
+   },
+   "required": [
+    "Rule",
+    "Middle",
+    "Half",
+    "Above"
+   ],
+   "additionalProperties": false
+  },
   "Roads": {
    "type": "array",
    "items": {
+    "description": "The middle of a road from place to place.",
     "type": "object",
     "properties": {
      "Way": {
@@ -297,6 +375,7 @@
   "Sites": {
    "type": "array",
    "items": {
+    "description": "A spot that we made by hand, and what happened there.",
     "type": "object",
     "properties": {
      "Name": {
@@ -313,13 +392,23 @@
      },
      "Turn": {
       "type": "number"
+     },
+     "Level": {
+      "description": "The height of the ground at At.",
+      "type": "number"
+     },
+     "Clear": {
+      "description": "Nothing grows within so many metres of At.",
+      "type": "number"
      }
     },
     "required": [
      "Name",
      "Story",
      "At",
-     "Turn"
+     "Turn",
+     "Level",
+     "Clear"
     ],
     "additionalProperties": false
    }
@@ -327,9 +416,11 @@
   "Seen": {
    "type": "array",
    "items": {
+    "description": "A shape and its place, a row of the scene\u0027s Places.",
     "type": "object",
     "properties": {
      "Name": {
+      "description": "What it is to us: a floor, a ceiling, a wall, a thing.",
       "type": "string"
      },
      "Shape": {
@@ -339,6 +430,7 @@
       "type": "integer"
      },
      "Thing": {
+      "description": "The placed thing it shows.",
       "type": [
        "string",
        "null"
@@ -346,6 +438,7 @@
       "default": null
      },
      "Models": {
+      "description": "What it was made of: our own models, and those of the player\u0027s New Vegas data by their path in it.",
       "type": [
        "array",
        "null"
@@ -367,6 +460,7 @@
   "Growth": {
    "type": "array",
    "items": {
+    "description": "One kind of plant, rock or wreck that the land is strewn with. All of them are the places of one shape.",
     "type": "object",
     "properties": {
      "Model": {
@@ -379,6 +473,7 @@
       "type": "integer"
      },
      "Solid": {
+      "description": "The radius nobody walks through at its full size, or 0.",
       "type": "number"
      }
     },
@@ -392,6 +487,7 @@
    }
   },
   "Grass": {
+   "description": "Grass is not placed, because it is only there around whoever looks.",
    "type": "object",
    "properties": {
     "Rule": {
@@ -406,9 +502,11 @@
         "type": "string"
        },
        "Every": {
+        "description": "One chance in each square of so many metres.",
         "type": "number"
        },
        "Least": {
+        "description": "The smallest it gets, as a share of its model.",
         "type": "number"
        },
        "Most": {
@@ -432,18 +530,21 @@
    "additionalProperties": false
   },
   "Wildlife": {
+   "description": "The animals of the land live by themselves. Only where which pack may live is told.",
    "type": "object",
    "properties": {
     "Rule": {
      "type": "string"
     },
     "Square": {
+     "description": "The side of a square in cells.",
      "type": "integer"
     },
     "Columns": {
      "type": "integer"
     },
     "Squares": {
+     "description": "For each square, row by row, which of the Packs may live there: a row of Choices.",
      "type": "array",
      "items": {
       "type": "integer"
@@ -464,6 +565,7 @@
       "type": "object",
       "properties": {
        "Chance": {
+        "description": "Its share of the chances of all packs that may live in the same square.",
         "type": "integer"
        },
        "Least": {
@@ -510,15 +612,18 @@
         "type": "string"
        },
        "Walk": {
+        "description": "Metres in a second.",
         "type": "number"
        },
        "Run": {
         "type": "number"
        },
        "Girth": {
+        "description": "The room it needs, as a radius in metres.",
         "type": "number"
        },
        "Timid": {
+        "description": "It runs from people.",
         "type": "boolean"
        },
        "Hunts": {
@@ -552,9 +657,11 @@
    "additionalProperties": false
   },
   "Sun": {
+   "description": "A lamp or the sun. It shines along the -Z of its turn.",
    "type": "object",
    "properties": {
     "Kind": {
+     "description": "\u0022lamp\u0022 shines to all sides, \u0022spot\u0022 into a cone, \u0022sun\u0022 everywhere alike.",
      "type": "string"
     },
     "At": {
@@ -570,18 +677,21 @@
      }
     },
     "Colour": {
+     "description": "Amounts of red, green and blue light.",
      "type": "array",
      "items": {
       "type": "number"
      }
     },
     "Energy": {
+     "description": "What the colour is multiplied by. A white surface that a sun of 1 falls on squarely is shown white.",
      "type": "number"
     },
     "Shadows": {
      "type": "boolean"
     },
     "Range": {
+     "description": "Metres to where the light ends.",
      "type": [
       "number",
       "null"
@@ -589,6 +699,7 @@
      "default": null
     },
     "Fade": {
+     "description": "At the share d of the range is left (1 - d^4)^2 x (distance in metres)^-Fade of a lamp\u0027s light.",
      "type": [
       "number",
       "null"
@@ -596,6 +707,7 @@
      "default": null
     },
     "Angle": {
+     "description": "From the middle of a spot\u0027s cone to its edge.",
      "type": [
       "number",
       "null"
@@ -603,6 +715,7 @@
      "default": null
     },
     "Thing": {
+     "description": "The placed thing that shines.",
      "type": [
       "string",
       "null"
@@ -627,11 +740,13 @@
    }
   },
   "Scene": {
+   "description": "Everything that a document shows. Things name a shape and a row of Places. A row of Places holds the ends of the three axes and then the middle, twelve numbers in all. Shapes are lists of layers; layers name pieces and surfaces, surfaces name pictures.",
    "type": "object",
    "properties": {
     "Pictures": {
      "type": "array",
      "items": {
+      "description": "One picture. Either Owned is its path inside the player\u0027s New Vegas data, or File is a copy beside the document. With neither it is what a film sees of another world, which the film\u0027s Views tell.",
       "type": "object",
       "properties": {
        "Width": {
@@ -655,6 +770,7 @@
         "default": null
        },
        "Asset": {
+        "description": "Where in runtime/assets the picture comes from, when it is one of ours.",
         "type": [
          "string",
          "null"
@@ -672,15 +788,18 @@
     "Surfaces": {
      "type": "array",
      "items": {
+      "description": "What a piece is made of. The named values are what any engine can use at once; Values holds everything its kind goes by.",
       "type": "object",
       "properties": {
        "Kind": {
         "type": "string"
        },
        "Sides": {
+        "description": "\u0022front\u0022, \u0022back\u0022 or \u0022both\u0022: which side of a triangle is drawn. Seen from the front its corners run clockwise.",
         "type": "string"
        },
        "Blend": {
+        "description": "\u0022solid\u0022, \u0022cut\u0022 for solid with holes, \u0022mix\u0022 for see-through, \u0022add\u0022 for light that is added to what lies behind, \u0022multiply\u0022.",
         "type": "string"
        },
        "Unlit": {
@@ -697,6 +816,7 @@
         "default": null
        },
        "Cut": {
+        "description": "How solid a place has to be in its picture for anything to be there.",
         "type": [
          "number",
          "null"
@@ -704,6 +824,7 @@
         "default": null
        },
        "Colour": {
+        "description": "The number of the picture that gives the colour, as Bumps gives the relief and Glow the light of its own.",
         "type": [
          "integer",
          "null"
@@ -762,6 +883,7 @@
     "Pieces": {
      "type": "array",
      "items": {
+      "description": "Triangles that are all made of one thing. Three numbers of Order are one triangle, clockwise as it is seen from its front. 32767 in Normals and 255 in Tones and Shares stand for one. Bones and Shares hold four for each corner, or eight.",
       "type": "object",
       "properties": {
        "Points": {
@@ -881,6 +1003,7 @@
         "default": null
        },
        "Uvs2": {
+        "description": "What the surface asks for besides: how far the corners of a card of leaves stand off from its middle.",
         "type": [
          "object",
          "null"
@@ -1007,6 +1130,7 @@
      "items": {
       "type": "array",
       "items": {
+       "description": "A piece and what it is made of. It stands in Count places, which are rows of the scene\u0027s Places from the row Place on, within the shape. Where Tones is given, it is the first of as many rows of the scene\u0027s Tones: four numbers for each place that the surface asks for.",
        "type": "object",
        "properties": {
         "Piece": {
@@ -1102,6 +1226,7 @@
    "additionalProperties": false
   },
   "Models": {
+   "description": "What Seen and Growth are made of, by their path in the player\u0027s New Vegas data.",
    "type": "array",
    "items": {
     "type": "string"
@@ -1119,6 +1244,7 @@
   "Cells",
   "Look",
   "Towns",
+  "Plot",
   "Roads",
   "Sites",
   "Seen",

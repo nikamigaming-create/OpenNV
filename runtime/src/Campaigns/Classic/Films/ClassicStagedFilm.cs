@@ -21,7 +21,7 @@ internal abstract partial class ClassicStagedFilm : Node3D
     /// <summary>Moments that together show everything there is. They are drawn unseen before the film begins, so that nothing is left to be made ready while it runs.</summary>
     internal virtual IEnumerable<TimeSpan> Rehearsal => [TimeSpan.Zero];
 
-    /// <summary>The seconds at which one picture gives way to a wholly different one.</summary>
+    /// <summary>The seconds, in order, at which something jumps instead of moving: the camera to another place, or what a screen shows.</summary>
     internal virtual IEnumerable<float> CutTimes => [];
 
     /// <summary>The next piece of the film's sound, a little before it is heard.</summary>
@@ -36,8 +36,8 @@ internal static class ClassicStagedFilms
 {
     /// <summary>The films of a campaign that have a scene.</summary>
     internal static IReadOnlyList<string> Names(string campaign) => campaign == "fallout-1"
-        ? ["walkm", "walkw", "ovrintro", "ovrrun", "dipedv", "vexpld", "boil1", "boil2", "boil3", "cathexp"]
-        : ["timeout", "elder", "artimer1", "artimer2", "artimer3", "artimer4", "afailed", "tanker", "derrick", "vsuit"];
+        ? ["intro", "walkm", "walkw", "ovrintro", "ovrrun", "dipedv", "vexpld", "boil1", "boil2", "boil3", "cathexp"]
+        : ["intro", "credits", "timeout", "elder", "artimer1", "artimer2", "artimer3", "artimer4", "afailed", "tanker", "derrick", "vsuit"];
 
     /// <summary>The scene for a film, or nothing where there is none yet or the open land it needs is switched off.</summary>
     internal static ClassicStagedFilm? Open(string campaign, string film, ClassicFilmSet set) => (campaign, film) switch

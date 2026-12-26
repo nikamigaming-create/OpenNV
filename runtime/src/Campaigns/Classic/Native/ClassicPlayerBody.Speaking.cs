@@ -22,14 +22,19 @@ internal sealed partial class ClassicPlayerBody : IClassicSpeaker
     public string SpeaksWith => _actor.HasFaceShapes(default(ClassicMouth).Shapes.Select(row => row.Shape)) ? "face" : "head";
     public Vector3 FacePosition => _actor.HeadTargetPoint ?? GlobalPosition + Vector3.Up * 1.56f;
 
-    public Vector3 Facing => (-GlobalBasis.Z).Slide(Vector3.Up).Normalized();
+    public Vector3 Facing => (-_actor.GlobalBasis.Z).Slide(Vector3.Up).Normalized();
 
-    public void AttendTo(Vector3 target, double delta)
+    public void AttendTo(Vector3 target, double delta) => LookTo(target, delta, withHands: true);
+
+    /// <summary>Looks at somebody as in conversation, but the hands stay where a part in a film has put them.</summary>
+    internal void Watch(Vector3 target, double delta) => LookTo(target, delta, withHands: false);
+
+    private void LookTo(Vector3 target, double delta, bool withHands)
     {
         _headSetup?.Invoke();
         _headSetup = null;
         _demeanour.Advance(delta);
-        Gesturing().Attend(_demeanour.Mood);
+        if (withHands) Gesturing().Attend(_demeanour.Mood);
         var direction = GlobalBasis.Inverse() * (target - GlobalPosition);
         direction.Y = 0;
         // A seated/anchored animation is local to its station. Never swing

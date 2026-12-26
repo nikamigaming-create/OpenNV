@@ -14,6 +14,9 @@ internal static class WorldLandMaker
         "or on a slope over 0.62. Otherwise smoothstep(0.38, 0.66, n - 0.07 + 0.3 (1.6 Washes + clamp(0.1 Hollow, -0.25, 0.25))) x (1 - 0.55 Rugged), and only 0.15 of that on " +
         "slopes over 0.5. n is soft noise between 0 and 1 of three octaves, the widest of 50 cells.";
 
+    private const string PlotRule =
+        "A point [x, y, z] of a map lies on the land at At[0] * East + At[1] * South + [x - Middle[0], z - Middle[2]] along X and Z, and at Level + Above + y - Middle[1] in height.";
+
     internal static void Make(WorldMaking making, ClassicMapCatalog catalog, SharedPart part)
     {
         var country = new ClassicCountry();
@@ -40,19 +43,31 @@ internal static class WorldLandMaker
         var look = book.Surfaces.Number(country.Land.Drift());
         var seen = Seen(country, book);
         var growth = Growth(country, book);
-        using var sun = ClassicCountrySky.Sun();
         using var air = ClassicCountrySky.Air();
         foreach (var reason in SharedAir.LeftOut(air)) part.Unsupported("air", reason);
         var models = growth.Select(kind => kind.Model).Concat(map.Sites.SelectMany(site => site.Recipe.Things).Select(thing => ClassicCountrySites.Read(thing).Item1));
         return new(map.Width, map.Height, ClassicCountryMap.Metres, ClassicCountryMap.Sea, (ClassicCountryMap.East * ClassicCountryMap.Metres).Row(),
-            (ClassicCountryMap.South * ClassicCountryMap.Metres).Row(), Cells(map, book.Numbers), look, [.. map.Places.Select(place => Town(making.Game, catalog, place))],
+            (ClassicCountryMap.South * ClassicCountryMap.Metres).Row(), Cells(country, book.Numbers), look, [.. map.Places.Select(place => Town(making.Game, catalog, place))], Plot(),
             [.. map.Roads.Select(road => new WorldRoad([.. road.Select(at => at.Row())]))],
-            [.. map.Sites.Select(site => new WorldSite(site.Recipe.Name, site.Recipe.Story, site.At.Row(), site.Yaw))], seen, growth, Grass(),
-            WorldWildlifeRules.Of(making.Game, catalog, map, part), SharedLight.Read(sun, sun.Transform), SharedAir.Read(air), book.Close(), [.. models.Distinct().Order(StringComparer.Ordinal)]);
+            [.. map.Sites.Select(site => new WorldSite(site.Recipe.Name, site.Recipe.Story, site.At.Row(), site.Yaw, site.Level, site.Recipe.Clear))], seen, growth, Grass(),
+            WorldWildlifeRules.Of(making.Game, catalog, map, part), Sun(), SharedAir.Read(air), book.Close(), [.. models.Distinct().Order(StringComparer.Ordinal)]);
     }
 
-    private static WorldCells Cells(ClassicCountryMap map, SharedArrays numbers) => new(numbers.Add<float>(map.Heights), numbers.Add<float>(map.Road),
-        numbers.Add(MemoryMarshal.Cast<bool, byte>(map.Water)), numbers.Add<float>(map.Washes), numbers.Add<float>(map.Hollow), numbers.Add<float>(map.Rugged));
+    private static SharedLight Sun()
+    {
+        var sun = ClassicCountrySky.Sun();
+        try { return SharedLight.Read(sun, sun.Transform); }
+        finally { sun.Free(); }
+    }
+
+    private static WorldCells Cells(ClassicCountry country, SharedArrays numbers)
+    {
+        var map = country.Map;
+        return new(numbers.Add<float>(map.Heights), numbers.Add<float>(map.Road), numbers.Add(MemoryMarshal.Cast<bool, byte>(map.Water)), numbers.Add<float>(map.Washes),
+            numbers.Add<float>(map.Hollow), numbers.Add<float>(map.Rugged), numbers.Add<byte>(WorldLandColours.FromAbove(country), 3));
+    }
+
+    private static WorldPlot Plot() => new(PlotRule, ClassicCountry.Middle.Row(), [ClassicCountryMap.HalfAcross, ClassicCountryMap.HalfAlong], ClassicCountry.MapAbove);
 
     private static WorldTown Town(string game, ClassicMapCatalog catalog, ClassicCountryPlace place) => new(place.Name, place.At.Row(), place.Level, place.Under, place.AtSea,
         [.. place.Ways.Select(way =>

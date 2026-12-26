@@ -3,7 +3,15 @@ using System.IO.Compression;
 namespace OpenNV.Runtime.Formats.Tactics;
 
 /// <summary>What a sprite does under one name, such as "StandBreathe": the frames it shows one after another.</summary>
-internal sealed record TacticsSequence(string Name, IReadOnlyList<int> Frames, int Animation);
+/// <param name="Animation">The number of the painted movement the frames are taken from.</param>
+internal sealed record TacticsSequence(string Name, IReadOnlyList<int> Frames, int Animation)
+{
+    /// <summary>The frames once more, with the signs that stand between them. A sign is below nothing and takes no time.</summary>
+    internal IReadOnlyList<int> Steps { get; init; } = Frames;
+
+    /// <summary>How far it brings whoever does it, in metres.</summary>
+    internal float Metres { get; init; }
+}
 
 /// <summary>A painted movement. Every frame is there once for each direction, all directions of one frame together.</summary>
 /// <param name="Outlines">Where each picture lies on the sprite's canvas.</param>
@@ -29,17 +37,36 @@ internal sealed record TacticsSprite(TacticsPoint Size, int FootX, int FootY, IR
 
     internal static TacticsSprite Read(TacticsReader reader)
     {
+        var (size, footX, footY) = ReadStand(reader);
+        var sequences = ReadSequences(reader);
+        var animations = new TacticsAnimation[reader.Count(16)];
+        for (var number = 0; number < animations.Length; number++) animations[number] = ReadAnimation(reader);
+        if (sequences.Any(sequence => sequence.Animation >= animations.Length)) throw reader.Wrong("a sequence shows an unknown animation");
+        return new(size, footX, footY, sequences, animations);
+    }
+
+    /// <summary>Only the box it fills and what it can do. Both stand before all of the pictures.</summary>
+    internal static TacticsSprite ReadBeginning(TacticsReader reader)
+    {
+        var (size, footX, footY) = ReadStand(reader);
+        return new(size, footX, footY, ReadSequences(reader), []);
+    }
+
+    private static (TacticsPoint Size, int FootX, int FootY) ReadStand(TacticsReader reader)
+    {
         if (reader.Part("<sprite>") != 4) throw reader.Wrong("the sprite has an unknown version");
         var size = new TacticsPoint(reader.Byte(), reader.Byte(), reader.Byte());
         var (footX, footY) = (reader.Int(), reader.Int());
         // Two settings that hardly ever differ between sprites.
         reader.Take(3);
+        return (size, footX, footY);
+    }
+
+    private static TacticsSequence[] ReadSequences(TacticsReader reader)
+    {
         var sequences = new TacticsSequence[reader.Count(10)];
         for (var number = 0; number < sequences.Length; number++) sequences[number] = ReadSequence(reader);
-        var animations = new TacticsAnimation[reader.Count(16)];
-        for (var number = 0; number < animations.Length; number++) animations[number] = ReadAnimation(reader);
-        if (sequences.Any(sequence => sequence.Animation >= animations.Length)) throw reader.Wrong("a sequence shows an unknown animation");
-        return new(size, footX, footY, sequences, animations);
+        return sequences;
     }
 
     /// <summary>All pictures of an animation, one after another, each with the layers it has.</summary>
@@ -91,10 +118,10 @@ internal sealed record TacticsSprite(TacticsPoint Size, int FootX, int FootY, IR
     {
         var steps = new int[reader.Count(6)];
         for (var step = 0; step < steps.Length; step++) steps[step] = (short)reader.Short();
-        // How far the sprite moves with each step.
-        reader.Take(steps.Length * sizeof(float));
+        var metres = 0f;
+        for (var step = 0; step < steps.Length; step++) metres += reader.Float();
         // Below nothing stand signs instead of frames, such as the moment a weapon fires.
-        return new(reader.Text(), steps.Where(step => step >= 0).ToArray(), reader.Short());
+        return new(reader.Text(), steps.Where(step => step >= 0).ToArray(), reader.Short()) { Steps = steps, Metres = metres };
     }
 
     private static TacticsAnimation ReadAnimation(TacticsReader reader)

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Godot;
 using OpenNV.Runtime.Campaigns.Classic.Films;
 using OpenNV.Runtime.Campaigns.Classic.Native;
@@ -6,12 +7,15 @@ using OpenNV.Runtime.SharedContent;
 
 namespace OpenNV.Runtime.Tools.SharedContent;
 
-/// <summary>All films of a game: which there are, when they are shown, and whether they are staged in 3D.</summary>
+[Description("All films of a game: which there are, when they are shown, and whether they are staged in 3D.")]
 [SharedDocument("films.list")]
 internal sealed record FilmList(FilmListRow[] Films);
 
-/// <param name="Scene">The document of the staged film. Without it only the original can be shown.</param>
-internal sealed record FilmListRow(string Name, string[] StartedBy, FilmOriginal Original, string? Scene = null);
+internal sealed record FilmListRow(
+    string Name,
+    string[] StartedBy,
+    FilmOriginal Original,
+    [property: Description("The document of the staged film. Without it only the original can be shown.")] string? Scene = null);
 
 /// <summary>Makes the parts of the module films: a list of all, and one recording of each film that is staged in 3D.</summary>
 internal sealed class FilmParts : IPartMaker
@@ -37,6 +41,9 @@ internal sealed class FilmParts : IPartMaker
         _assets = new(request.Stage);
         _stage = new(request.Stage, _assets);
     }
+
+    /// <summary>Is told of the film whenever it goes from one sample to the next, with the seconds of both.</summary>
+    internal Action<ClassicStagedFilm, float, float>? Between { get; init; }
 
     internal static IReadOnlyList<string> Names(string game) => [List, .. ClassicStagedFilms.Names(game)];
 
@@ -77,6 +84,7 @@ internal sealed class FilmParts : IPartMaker
             foreach (var at in Moments([.. scene.CutTimes]))
             {
                 if (!sound.Reach(TimeSpan.FromSeconds(at))) break;
+                if (samples.Count > 0) Between?.Invoke(scene, samples[^1], at);
                 scene.Show(TimeSpan.FromSeconds(at));
                 recorder.Watch(samples.Count, sound.Shade);
                 samples.Add(at);
@@ -87,7 +95,7 @@ internal sealed class FilmParts : IPartMaker
     }
 
     /// <summary>Puts a film up as the screen in the game does, in a world of its own.</summary>
-    internal ClassicStagedFilm Open(string name, ClassicMapCatalog catalog)
+    private ClassicStagedFilm Open(string name, ClassicMapCatalog catalog)
     {
         var set = new ClassicFilmSet(catalog, _assets, new ClassicArtCache(path => catalog.Read(path, out _)), () => _country ??= Land(), null);
         var scene = ClassicStagedFilms.Open(_name, name, set) ?? throw new InvalidOperationException($"{name} is not staged.");
@@ -97,7 +105,7 @@ internal sealed class FilmParts : IPartMaker
         return scene;
     }
 
-    internal static void Close(ClassicStagedFilm scene)
+    private static void Close(ClassicStagedFilm scene)
     {
         scene.Strike();
         scene.GetParent().Free();

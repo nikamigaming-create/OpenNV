@@ -94,7 +94,7 @@ internal static class ClassicFilmLight
     // How a bright lamp breaks in the glass of a wide lens: a burning core, a long level streak and a faint ring.
     private const string Broken = """
         shader_type spatial;
-        render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, fog_disabled;
+        render_mode unshaded, blend_add, depth_draw_never, depth_test_disabled, shadows_disabled, fog_disabled;
         uniform vec3 own : source_color;
         uniform float power = 0.;
         uniform float slender;
@@ -104,11 +104,17 @@ internal static class ClassicFilmLight
         void fragment() {
             vec2 at = UV * 2. - 1.;
             float along = 1. - abs(at.x);
-            float streak = pow(along, 2.5) * exp(-abs(at.y) * 60.);
-            float away = length(at * vec2(slender, 1.));
-            float core = exp(-away * 16.) * 3.;
-            float ring = .035 * exp(-pow((away - .72) * 14., 2.));
-            ALBEDO = (own * (streak + ring) + vec3(core)) * power;
+            float streak = pow(along, 2.5) * (exp(-abs(at.y) * 70.) + .45 * exp(-abs(at.y - .07) * 110.) + .3 * exp(-abs(at.y + .05) * 130.));
+            vec2 from = at * vec2(slender, 1.);
+            float away = length(from);
+            // Thin rays of unlike length stand round the bulb.
+            float round_it = atan(from.y, from.x) + MODEL_MATRIX[3].x;
+            float rays = pow(abs(cos(round_it * 4.)), 40.) * exp(-away * 9.) + pow(abs(cos(round_it * 7. + 1.)), 60.) * exp(-away * 14.);
+            float core = exp(-away * 34.) * 3. + rays * .5;
+            // The glass throws back two faint rings, rust red outside and yellow inside, never evenly all the way round.
+            float uneven = .55 + .45 * sin(round_it * 3.);
+            vec3 rings = vec3(.30, .22, .06) * smoothstep(.16, 0., abs(away - .46)) + vec3(.30, .07, .03) * smoothstep(.10, 0., abs(away - .84));
+            ALBEDO = (own * streak + vec3(core) + rings * uneven * .035) * power;
         }
         """;
 
@@ -195,6 +201,40 @@ internal static class ClassicFilmLight
         Gravity = Vector3.Zero,
         AlphaCurve = Swells((0, 0), (.3f, 1), (.7f, 1), (1, 0)),
     });
+
+    // A speck is about a dot and a half wide however near it is. Only what is right before the lens swims out of focus and pales.
+    private const string Speck = """
+        shader_type spatial;
+        render_mode blend_add, depth_draw_never, shadows_disabled, cull_disabled, ambient_light_disabled, specular_disabled;
+        const float DOTS = 1.6;
+        varying float dims;
+        void vertex() {
+            vec4 middle = VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.);
+            float dot_ = -middle.z * 2. * INV_PROJECTION_MATRIX[1][1] / VIEWPORT_SIZE.y;
+            float swims = DOTS + 9. * smoothstep(.45, .1, -middle.z);
+            dims = DOTS / swims;
+            POSITION = PROJECTION_MATRIX * (middle + vec4(VERTEX.xy * dot_ * swims, 0., 0.));
+        }
+        void fragment() {
+            ALBEDO = vec3(1.);
+            ALPHA = .12 * dims * COLOR.a * smoothstep(1., .3, length(UV * 2. - 1.));
+        }
+        void light() { DIFFUSE_LIGHT += min(LIGHT_COLOR * ATTENUATION, vec3(1.)); }
+        """;
+
+    /// <summary>Dust so fine that one sees it only where it drifts through a beam.</summary>
+    internal static GpuParticles3D Specks(Vector3 at, Vector3 around) =>
+        Drift(at, 150, 12, Vector2.One, new ShaderMaterial { Shader = NativeHold.Keep(new Shader { Code = Speck }) }, new()
+        {
+            EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box,
+            EmissionBoxExtents = around,
+            Direction = Vector3.Down,
+            Spread = 60,
+            InitialVelocityMin = .01f,
+            InitialVelocityMax = .04f,
+            Gravity = Vector3.Zero,
+            AlphaCurve = Swells((0, 0), (.3f, 1), (.7f, 1), (1, 0)),
+        });
 
     /// <summary>Points of light that flare up in the air and are gone again.</summary>
     internal static GpuParticles3D Sparkles(Vector3 at, Vector3 around, Color colour) => Drift(at, 26, 2.4f, new(.055f, .055f), Glint(colour), new()

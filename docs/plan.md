@@ -5,9 +5,11 @@ and checklist; those remain in Git history before this file appeared.
 
 ## What done means
 
-Fallout, Fallout 2, Fallout 3, New Vegas and Tale of Two Wastelands play from
-New Game to every ending, with official add-ons, through ordinary controls and
-reloadable saves. Each game offers the hex view and an eye-level view. Fallout 3
+Fallout, Fallout 2, Fallout Tactics, Fallout 3, New Vegas and Tale of Two
+Wastelands play from New Game to every ending, with official add-ons, through
+ordinary controls and reloadable saves. Each game offers the hex view and an
+eye-level view. Fallout Tactics gets what the first two games have: a real body
+for every person, creature, vehicle and thing, and one land that can be crossed. Fallout 3
 and New Vegas also play in a headset. One runtime owns all of it.
 
 The work ends with a film: one montage of real play showing the start, the
@@ -57,7 +59,7 @@ has moved.
 | V.A.T.S. in both running games | Opens, names the target, queues shots, plays them through its own cameras and comes back. The target's friends then fight back. Special unarmed moves, objects and weapon parts as targets are by test only |
 | Levelling up in the running New Vegas | The skill and perk pages open, fit the screen and take the choice; the experience meter shows a kill |
 | How people of Fallout and Fallout 2 talk, from their files | All 1,601 and 1,029 mouth movement files read. People in Fallout can be asked about what the player has heard of: 497 of 500 recorded answers can be reached, and no name leads to the other three. Moods open and change as the scripts say. Gestures by mood, creatures that turn and open their jaws, and the look of all of it have not been seen in a running game yet |
-| Fallout and Fallout 2 written out for other engines (`docs/shared-content.md`) | People, things, creatures, conversations and scripts as steps, without Godot: 1,095 and 2,451 placed people, 242 and 531 things, 1,014 and 1,483 scripts. The numbers, faces and 1.2 million script commands were compared with what the running game's classes say and agree. 198 rows are named as unsupported. The land, rooms and films are not written yet, and no other engine has read any of it |
+| Fallout and Fallout 2 written out for other engines (`docs/shared-content.md`) | People, things, creatures, conversations and scripts as steps, without Godot, for both games. The numbers, faces and 1.2 million script commands were compared with what the running game's classes say and agree. The land, rooms and films are written by the running program itself: Junktown's three maps in 75 seconds with 8 rows named as unsupported, and one dream with its scene, camera and light. The other maps and films are next. No other engine has read any of it yet |
 | Films of Fallout and Fallout 2, the originals | All 26 decode to their end. Every picture is the same as in a second decoder, and so is the sound of 23 of the 24 that have any; the last starts its sound twice, and we keep it with the pictures. They are hooked up at the start, before a new game, to scripts, to the water running out, to the village's dreams, to death and to the endings; which film comes on which day was counted without the game. Six were seen in the running program, outside a campaign; none has been seen coming up in play. The campaign clock now holds more than thirteen years, and counted without the game the film for them comes on day 4,748. The credits roll after the last film, read from the installed game |
 | The same films as 3D scenes | Every film but the three with the publishers' marks has a scene: 23 of 26. All are held against the original second by second. The Cathedral, the three water films and the tanker stand up to it in most shots; the dreams, the desert walk, the Elder, the vats, both openings and the credits are still being worked on. None has been seen coming up in play |
 | Music and surrounding noises of Fallout and Fallout 2 | Every map's song and noises are read from the owned games, for all 72 and 155 maps, and play. Not yet heard in the running game. The pause between two noises is our own rule, and four maps stay silent because the game's own list misspells their songs |
@@ -229,11 +231,11 @@ add a check that fails without the fix, then update this file.
   Handy and the brain robot have no jaw and only move the head or eye.
 - **People of Fallout and Fallout 2:** `runtime/config/classic-cast-v1.json` says
   who each named talker, companion and trader is: face, clothes, build and a
-  voice in words. `ClassicCastProbe` checks it against the owned games. The
-  looks have not been judged in a running game. Still to model: the Lieutenant,
-  Gizmo's body, Harold's head, Hakunin's headdress, tribal dress and the first
-  advanced power armour. Made voices are the 24 of `art/voices` at five depths;
-  a voice of their own for each person can be designed from those words.
+  voice in words. `ClassicCastProbe` checks it against the owned games. Being
+  modelled: a head of their own for about 22 large talking faces, Hakunin,
+  Marcus, Harry, and twelve small things people carry, the Water Chip among
+  them. Made voices are the 24 of `art/voices` at five depths; a voice of their
+  own for each person can be designed from those words.
 - **Rooms:** a headless tour (`tools/FlightAudit`, `OPENNV_ROOMS`) enters the
   interiors of Fallout 3 and New Vegas and lists what fails in each. It has not
   yet finished for every room, and it judges no picture.

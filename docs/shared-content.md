@@ -97,7 +97,7 @@ dotnet run --project tools/OpenNV.SharedContent -c Release -- export fallout-1 -
 ```
 
 A second run only writes what changed. Each part remembers the hashes of everything it was made from: owned files,
-configuration, models and the exporter's own version. `world` and `films` start Godot without a window for the time of the
+configuration, models and the exporter's own version. `world` and `films` start Godot in a small window for the time of the
 export, because the rooms and scenes they describe are built there. A model that is missing is reported with the person or
 thing that needs it, and an export that fails leaves the older one as it was.
 
@@ -111,6 +111,79 @@ Faces fitted to the original portraits come from a file on the player's computer
 ... export <game> ... --local-faces <local file>          uses them instead of our own words; the looks stay `local`
 ```
 
+## From the first export to this one
+
+T4WVR's compiler was written against an earlier export of the land and the maps, `opennv-classic-land-export/v1` and
+`opennv-classic-map-export/v1`. This is every field its code reads and where the same thing is now.
+
+What is different in general:
+
+- Lists are no longer files of their own or pairs of start and length. Each is named by `File`, `Offset`, `Count` and `Type`.
+  `order` was always 32 bit; now `Type` says `uint16` or `int32`. Normals are `int16x3`, colours of corners `uint8x4`.
+- A map is one document with all its floors, not one file for each. Numbers of shapes, surfaces and pictures count for all
+  floors of the map.
+- Pictures that the player's own New Vegas data holds are no longer copied. `Owned` is their path there.
+
+**The land**, `land.json` and its four files, is `world/land.json`:
+
+| Then | Now |
+| --- | --- |
+| `width`, `height`, `metres` | `Width`, `Height`, `Metres` |
+| `sea` | `Sea` |
+| `middle`, `half` | `Plot.Middle`, `Plot.Half`; `Plot.Rule` is the formula from a map to the land |
+| `heights.f32`, `road.f32`, `water.u8` | `Cells.Heights`, `Cells.Road`, `Cells.Water` |
+| `colours.rgba8` | `Cells.Colours`, three bytes. Then it was the original's painted map; now it is what our ground looks like from above. |
+| `places[]`: `name`, `at`, `level`, `under` | `Towns[]`: `Name`, `At`, `Level`, `Under` |
+| `places[].ways[]`: `name`, `map` | `Towns[].Entries[]`: `Name`, `Spot.Map` (an identity, not a path) with `Spot.Floor`, `Spot.Tile` and `Spot.Rotation` |
+| `roads[]` | `Roads[].Way` |
+| `sites[]`: `at`, `level`, `clear` | `Sites[]`: `At`, `Level`, `Clear` |
+| `maps/sites.json` | `Seen` in the same document. Places are those of the land and no longer about the middle of each site; `Name` is the site's name. |
+
+**A map**, `maps/<name>-<floor>.json`, is `world/maps/<name>.json`. `Floors[]` is in the order of the floors, `Floor` is the number:
+
+| Then | Now |
+| --- | --- |
+| `walkable` | `Floors[].Ground.Walkable` |
+| `floors`, `roofs` | `Ground.Squares`, `Ground.Roofs`: rows of `Ground.Pictures`, with 65535 where there was -1 |
+| `grounds[id].wild` | `Ground.Pictures[].Wild` |
+| `objects[]` that are no people: `serial` | `Floors[].Things[]`: the last part of `Id` |
+| `objects[].type`, `subtype`, `door` | `Things[].Kind`. A door that can move is in `Doors` too. |
+| `objects[].pid` | `Things[].Prototype`, and `Item` for what can be carried |
+| `objects[].art` | `Things[].Picture`, without folder and ending |
+| `objects[].tile`, `at`, `rotation` | `Things[].Tile`, `At`, `Rotation`. `At` now has the original's shift within the tile and the height of the ground. |
+| `objects[].flags` & 1, & 0x10 | `Things[].Hidden`; `Things[].Solid` is true for scenery and walls that have neither |
+| `objects[].script` | `Things[].Script`, the name of the program and no longer the number in the map |
+| `objects[].inventory`, `quantity` | `Things[].Holds`, `Quantity` |
+| `objects[]` that are people or animals | `Actors[]` in `people/placed/<name>.json`: `Serial`, `Critter` for `pid`, `Art`, `Tile`, `Position`, `Rotation`, `Carries`, `Talk` |
+| `things[]`: `name`, `shape`, `at` | `Floors[].Seen[]`: `Name` (without the number behind it), `Shape`, `Place` (a row of `Scene.Places`) |
+| `things[].source_serial` | `Seen[].Thing`, an identity |
+| `things[].owned_model`, `authored_model`, `model` | `Seen[].Models` |
+| `shapes[][]`: `piece`, `material` | `Scene.Shapes[][]`: `Piece`, `Surface` |
+| `shapes[][].at`, `many.count`, `many.rows`, `many.tones` | `Place`, `Count` and `Tones`: rows of `Scene.Places` and `Scene.Tones` |
+| `pieces[]`: `points`, `normals`, `uvs`, `tones`, `order` | `Scene.Pieces[]`: `Points`, `Normals`, `Uvs`, `Tones`, `Order` |
+| `pictures[].file` | `Scene.Pictures[]`: `Owned` or `File` |
+| `materials[].kind`, `name` | `Scene.Surfaces[]`: `Kind` (explained in `world/surfaces.json`), `Name` |
+| `materials[].mode`, `alpha` | `Sides`, `Blend`, `Cut` |
+| `materials[].values` of a program of ours | `Values`, under the same names |
+
+The values that the compiler looks for by name keep their names in `Values`: `source_tiles`, `soil_color`, `repeat_meters`,
+`grain_strength`, `finish_weight`, `material_tint` of the ground; `albedo_map`, `normal_map`, `texture_scale`, `source_uv`,
+`finished`, `finish_map`, `finish_normal`, `finish_scale`, `finish_tone`, `tint` of walls; `surface`, `bumps`, `part`, `metres`,
+`mean`, `hue`, `contrast`, `relief`, `grain`, `turned`, `base_factor`, `metallic_value` of props; `texture_map`, `normal_texture`,
+`paint`, `glow`, `metal`, `grain` of fittings; `base_map`, `normal_map`, `base_factor`, `use_vertex_color`, `source_specular`,
+`source_glossiness` of models from the later games. A picture among them is `{ "Picture": number }`.
+
+A surface without a program of ours was `standard` and is `plain`:
+
+| Then | Now |
+| --- | --- |
+| `albedo`, `albedo_map`, `normal_map` | `Tint`, `Colour`, `Bumps` |
+| `metallic` | `Metallic` |
+| `emission` | `Values.glow`, as amounts of light |
+| `transparency`, `cutoff` | `Blend`, `Cut` |
+| `cull`, `unlit` | `Sides`, `Unlit` |
+| `uv_scale`, `triplanar`, `vertex_paint` | `Values.scale`, `Values.laid_on`, `Values.vertex_colour` |
+
 ## Who does what
 
 | OpenNV | T4WVR |
@@ -118,6 +191,29 @@ Faces fitted to the original portraits come from a file on the player's computer
 | Content, identities, schemas, exporter, fixtures, `check` and `compare` | Reads one pinned export, turns it into ESP, ESM, BSA and NIF |
 | Says what is unsupported | Says which rows it does not build yet, by identity |
 | Never writes into the other project | Never edits content; sends wishes and corrections back as changes to OpenNV |
+
+### What the other side builds
+
+Nothing in the export is a New Vegas file. A reader that makes plugins has to build, module by module:
+
+| Module | Taken as it is | Built by the reader |
+| --- | --- | --- |
+| `world` | Heights, roads, water, places of towns and sites, shapes with their surfaces, tiles that can be walked on, doors and ways out | Land and cells in the size its engine wants, textures or shaders for `world/surfaces.json`, a navigation mesh out of the walkable tiles, doors that lead somewhere |
+| `people` | Who somebody is, body, clothes, face in words, placement, carried things | Records of people, faces made from those words or from the local file, head parts for our own models |
+| `items` | Models as named moving parts, grips, steps and times of loading, sounds, numbers of the original | Its own model format with the same part names, its own hand movements along those steps, the balance of its game |
+| `creatures` | Bodies, bones, clips with their purpose, habits | Skeleton and clips in its own format, packages that follow the habits |
+| `talk` | Graph of every conversation, every script as steps, quests, shops, encounters, what a save remembers | Topics, conditions and scripts that do the same steps; whatever has no counterpart is listed there by its identity |
+| `films` | Places, camera, light, actors and sound on one clock | A player for them in a headset. The camera is a proposal there: a person must not be turned by it |
+| `missions` | Everything a mission of Tactics holds, with one named record for every condition and action | A squad, its orders and the campaign around the missions |
+
+To take over an export: run `check` on it, run `compare` against the one pinned so far, rebuild what it names, then pin the
+hash of the new `export.json`. The first run needs no games: `shared/fixtures` holds a room, a film,
+people, a gun and the list of steps of a Tactics mission, small enough to test a reader with.
+
+### What stays in OpenNV
+
+Drawing (shaders, fog, distance, shadows), sound mixing, the walking of people over a map, the rules of a fight, menus, and
+the runtime format of saves. The export says what they work with and never how they do it.
 
 `shared/schemas` holds the schemas and `shared/fixtures` a small export of authored content only. Both projects run the
 same check against both. Both are written by the exporter itself (`... schemas` and `... fixture`), and

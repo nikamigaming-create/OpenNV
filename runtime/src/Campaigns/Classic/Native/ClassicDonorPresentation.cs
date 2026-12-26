@@ -111,27 +111,51 @@ internal static class ClassicDonorPresentation
 
     // A door or a shed made to stand against something has no back, and here people walk round it. A leaf modelled twice, once
     // for either side, must not be drawn from behind as well: the two would fight.
-    private static string? Sides(Mesh mesh, int surface)
+    // One model stands in many places and is looked at once.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Mesh, string?[]> Shells = [];
+
+    private static string? Sides(Mesh mesh, int surface) =>
+        Shells.GetValue(mesh, static whole => [.. Enumerable.Range(0, whole.GetSurfaceCount()).Select(part => Shell(whole, part))])[surface];
+
+    /// <summary>Whether a surface has an edge that no second face closes, or has most of its faces twice, front and back.</summary>
+    private static string? Shell(Mesh mesh, int surface)
     {
         if (mesh is ArrayMesh drawn && drawn.SurfaceGetPrimitiveType(surface) != Mesh.PrimitiveType.Triangles) return null;
         using var arrays = mesh.SurfaceGetArrays(surface);
         var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
         var order = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
-        var edges = new Dictionary<(Vector3I, Vector3I), int>();
-        var faces = new HashSet<(Vector3I, Vector3I, Vector3I)>();
+        // Points in the same place are one corner, whatever pictures or folds meet there.
+        var places = new Dictionary<Vector3I, int>(points.Length);
+        var corners = new int[points.Length];
+        for (var point = 0; point < points.Length; point++)
+        {
+            ref var corner = ref System.Runtime.InteropServices.CollectionsMarshal.GetValueRefOrAddDefault(places, (Vector3I)(points[point] * 200).Round(), out var known);
+            if (!known) corner = places.Count - 1;
+            corners[point] = corner;
+        }
+        // How much more often an edge is walked one way than the other.
+        var edges = new Dictionary<long, int>(order.Length / 2);
+        var faces = new HashSet<(int, int, int)>(order.Length / 3);
         int twins = 0, count = 0;
         for (var index = 0; index + 2 < order.Length; index += 3)
         {
-            Vector3I a = Key(points[order[index]]), b = Key(points[order[index + 1]]), c = Key(points[order[index + 2]]);
+            var (a, b, c) = (corners[order[index]], corners[order[index + 1]], corners[order[index + 2]]);
             if (a == b || b == c || a == c) continue;
             count++;
-            faces.Add((a, b, c));
-            if (faces.Contains((a, c, b)) || faces.Contains((c, b, a)) || faces.Contains((b, a, c))) twins++;
-            foreach (var edge in new[] { (a, b), (b, c), (c, a) }) edges[edge] = edges.GetValueOrDefault(edge) + 1;
+            faces.Add(FromLeast(a, b, c));
+            if (faces.Contains(FromLeast(a, c, b))) twins++;
+            Walk(a, b);
+            Walk(b, c);
+            Walk(c, a);
         }
         if (twins > count * .4f) return "classic_doubled";
-        return edges.Any(edge => edge.Value > edges.GetValueOrDefault((edge.Key.Item2, edge.Key.Item1))) ? "classic_open_shell" : null;
-        static Vector3I Key(Vector3 at) => (Vector3I)(at * 200).Round();
+        return edges.Values.Any(more => more != 0) ? "classic_open_shell" : null;
+
+        void Walk(int from, int to) =>
+            System.Runtime.InteropServices.CollectionsMarshal.GetValueRefOrAddDefault(edges, (long)Math.Min(from, to) << 32 | (uint)Math.Max(from, to), out _) += from < to ? 1 : -1;
+
+        // A face is the same from whichever corner it is told.
+        static (int, int, int) FromLeast(int a, int b, int c) => a < b && a < c ? (a, b, c) : b < c ? (b, c, a) : (c, a, b);
     }
 
     /// <summary>Our own models follow the same rule: what is open is drawn from both sides, and everything else from the front alone.</summary>

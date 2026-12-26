@@ -55,7 +55,8 @@ internal sealed class WorldFloorPlan
             return (ushort)used.IndexOf(picture);
         }
         var (floor, roof) = (Numbered(0), Numbered(RoofShift));
-        return new(numbers.Add<int>([.. ways.Walkable.Order()]), numbers.Add<int>([.. ways.Blocked.Order()]), floor, roof, [.. used.Select(picture => pictures[(int)picture])]);
+        return new(numbers.Add<int>([.. ways.Walkable.Order()]), numbers.Add<int>([.. ways.Blocked.Order()]), floor, roof,
+            [.. used.Select(picture => pictures[(int)picture]).Select(name => new WorldSquare(name, _making.Assets.GroundBinding(name)?.Wild ?? false))]);
     }
 
     internal WorldThing[] Things() => [.. _objects.Where(row => !IsCritter(row)).Select(row =>

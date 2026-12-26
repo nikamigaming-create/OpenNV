@@ -4,12 +4,14 @@ using OpenNV.SharedContent.Creatures;
 using OpenNV.SharedContent.Items;
 using OpenNV.SharedContent.Missions;
 using OpenNV.SharedContent.People;
+using OpenNV.SharedContent.Samples;
 using OpenNV.SharedContent.Talk;
 
 namespace OpenNV.SharedContent;
 
 /// <summary>
-/// The small export in shared/fixtures. It holds a little of each authored part, needs no owned game, and is what readers
+/// The small export in shared/fixtures. It holds a little of each authored part, a room and a
+/// film that are only there to be read, needs no owned game, and is what readers
 /// on both sides test themselves with.
 /// </summary>
 internal static class Fixture
@@ -32,6 +34,8 @@ internal static class Fixture
             Excerpt.Of<CreatureModels>("models", all => new([.. all.Models.Where(body => body.Model == "models/creatures/jaw_robot.glb")]))),
         new ExcerptModule(new TalkModule(),
             Excerpt.Of<CommandBook>("commands", all => new([.. all.Commands.Where(command => Commands.Contains(command.Name))], []))),
+        new SampleWorld(),
+        new SampleFilm(),
     ];
 
     private static readonly IContentModule[] TacticsModules =

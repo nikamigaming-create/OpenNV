@@ -15,9 +15,12 @@ internal sealed partial class ClassicGearDoor : Node3D
     internal static readonly Vector3 Middle = new(0, 2.35f, 0);
     internal const float Opening = 1.72f;
     private static readonly Vector3 Box = new(-3.45f, 1.65f, 1.6f);
+    /// <summary>How the box that moves the door hangs. One looks at its face from its own +Z.</summary>
+    internal static readonly Transform3D Panel = new(new Basis(Vector3.Up, .34f).Scaled(Vector3.One * BoxGrows), Box);
     private static readonly Color Bulb = new("ffdfae"), Cold = new("e6dcc0");
 
     private readonly Node3D _door;
+    private readonly Node3D _glass;
     private readonly Transform3D _shut;
     private readonly List<Light3D> _above = [], _floor = [];
     private readonly List<ShaderMaterial> _hoods = [], _glasses = [];
@@ -31,10 +34,11 @@ internal sealed partial class ClassicGearDoor : Node3D
         _door = hall.GetNode<Node3D>("door");
         _shut = _door.Transform;
         var box = set.Own("film_door_panel");
-        (box.Position, box.Rotation, box.Scale) = (Box, new(0, .34f, 0), Vector3.One * BoxGrows);
+        box.Transform = Panel;
         AddChild(box);
         (_pilot, _boxBulb) = (Shine(box.GetNode<Node3D>("pilot"), "lamp_glow"), Shine(box.GetNode<Node3D>("bulb"), "lamp_glow"));
-        Shine(box.GetNode<Node3D>("eye"), "screen").SetShaderParameter("power", .25f);
+        _glass = box.GetNode<Node3D>("eye");
+        Shine(_glass, "screen").SetShaderParameter("power", .25f);
         AddChild(_overBox = Beam(Box + new Vector3(.06f, 1.0f, .42f), Box + new Vector3(0, -.4f, .15f), Bulb, energy: BurnsOverBox, angle: 46, haze: 1));
         foreach (var side in new[] { 1, 2 })
         {
@@ -52,8 +56,11 @@ internal sealed partial class ClassicGearDoor : Node3D
             _floor.Add(light);
             AddChild(light);
         }
-        AddChild(Motes(new(0, 2.4f, 3), around: new(3, 1.6f, 2)));
+        AddChild(Specks(new(0, 2.4f, 3), around: new(3, 1.6f, 2)));
     }
+
+    /// <summary>What the glass of the box shows.</summary>
+    internal void Watch(Material picture) => Dress(_glass, "screen", picture);
 
     /// <summary>How the lamps burn, each group from 0 to 1.</summary>
     internal void Burn(float above, float floor, float box)

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -7,13 +8,19 @@ using OpenNV.Runtime.SharedContent;
 
 namespace OpenNV.Runtime.Tools.SharedContent;
 
-/// <summary>
-/// Triangles that are all made of one thing. Three numbers of Order are one triangle, clockwise as it is seen from its front.
-/// 32767 in Normals and 255 in Tones and Shares stand for one. Bones and Shares hold four for each corner, or eight.
-/// </summary>
-/// <param name="Uvs2">What the surface asks for besides: how far the corners of a card of leaves stand off from its middle.</param>
-internal sealed record SharedPiece(SharedArray Points, SharedArray Order, float[] Low, float[] High, SharedArray? Normals = null, SharedArray? Uvs = null,
-    SharedArray? Uvs2 = null, SharedArray? Tones = null, SharedArray? Bones = null, SharedArray? Shares = null);
+[Description("Triangles that are all made of one thing. Three numbers of Order are one triangle, clockwise as it is seen from its front. 32767 in Normals and 255 in Tones and " +
+    "Shares stand for one. Bones and Shares hold four for each corner, or eight.")]
+internal sealed record SharedPiece(
+    SharedArray Points,
+    SharedArray Order,
+    float[] Low,
+    float[] High,
+    SharedArray? Normals = null,
+    SharedArray? Uvs = null,
+    [property: Description("What the surface asks for besides: how far the corners of a card of leaves stand off from its middle.")] SharedArray? Uvs2 = null,
+    SharedArray? Tones = null,
+    SharedArray? Bones = null,
+    SharedArray? Shares = null);
 
 /// <summary>Collects the pieces of a document, each once. Large ones have a file of their own, which every document that needs one shares.</summary>
 internal sealed class SharedPieces(SharedPart part, SharedArrays own)
@@ -103,11 +110,8 @@ internal sealed class SharedPieces(SharedPart part, SharedArrays own)
     }
 }
 
-/// <summary>
-/// A piece and what it is made of. It stands in Count places, which are rows of the scene's Places from the row Place on, within
-/// the shape. Where Tones is given, it is the first of as many rows of the scene's Tones: four numbers for each place that the
-/// surface asks for.
-/// </summary>
+[Description("A piece and what it is made of. It stands in Count places, which are rows of the scene's Places from the row Place on, within the shape. Where Tones is given, it is " +
+    "the first of as many rows of the scene's Tones: four numbers for each place that the surface asks for.")]
 internal sealed record SharedLayer(int Piece, int Place, int? Surface = null, int Count = 1, int? Tones = null);
 
 /// <summary>Collects whole things. A thing that stands in several places is one shape.</summary>
@@ -140,7 +144,8 @@ internal sealed class SharedShapes(SharedPieces pieces, SharedSurfaces surfaces,
         void Visit(Node node, Transform3D at)
         {
             if (node is GeometryInstance3D { CastShadow: not GeometryInstance3D.ShadowCastingSetting.ShadowsOnly } drawn && (drawn.Layers & shown) != 0) layers.AddRange(Layers(drawn, at));
-            foreach (var child in node.GetChildren())
+            // What a viewport holds stands in a world of its own.
+            foreach (var child in node.GetChildren().Where(child => child is not Viewport))
                 if (child is not Node3D below) Visit(child, at);
                 else if (below.Visible && !left(below)) Visit(below, at * below.Transform);
         }

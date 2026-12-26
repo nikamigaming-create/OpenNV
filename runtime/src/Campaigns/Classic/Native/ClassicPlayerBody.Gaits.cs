@@ -3,7 +3,7 @@ using OpenNV.Runtime.Formats.Gamebryo;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
-internal enum ClassicGait { Walk, Run, Crouch }
+internal enum ClassicGait { Walk, Run, Crouch, Lie }
 
 /// <summary>Other ways to go than at a walk, and another thing in the hands than at first. Only bodies that need them learn them.</summary>
 internal sealed partial class ClassicPlayerBody
@@ -12,6 +12,9 @@ internal sealed partial class ClassicPlayerBody
     private readonly List<Node3D> _covered = [];
     private RuntimeNativeNifAnimation? _run, _heldLow;
     private (RuntimeNativeNifAnimation Idle, RuntimeNativeNifAnimation Walk)? _crouch;
+    // Both legs once, as the old games' crawling people move.
+    private const float MetresOfCrawling = .84f;
+
     // Where the clip that was sampled last had brought the body.
     private Vector3 _gone;
 
@@ -28,6 +31,8 @@ internal sealed partial class ClassicPlayerBody
         Strides[ClassicGait.Walk] = StrideOf(_walk);
         Strides[ClassicGait.Run] = StrideOf(_run);
         Strides[ClassicGait.Crouch] = StrideOf(_crouch.Value.Walk);
+        Strides[ClassicGait.Lie] = MetresOfCrawling;
+        LearnLying();
     }
 
     private float StrideOf(RuntimeNativeNifAnimation walk)
@@ -42,6 +47,7 @@ internal sealed partial class ClassicPlayerBody
     {
         ClassicGait.Run when moving => _run ?? _walk,
         ClassicGait.Crouch when _crouch is { } crouch => moving ? crouch.Walk : crouch.Idle,
+        ClassicGait.Lie => _idle,
         _ => moving ? _walk : _idle,
     };
 
@@ -56,6 +62,9 @@ internal sealed partial class ClassicPlayerBody
 
     /// <summary>The pose in which somebody holds themselves from now on. Null for the usual one.</summary>
     internal void Hold(string? stance) => _stance = stance is null ? null : Known(stance);
+
+    /// <summary>What the right hand holds, where it hangs on the body. Null for empty hands.</summary>
+    internal Node3D? HeldNode => _sockets.OfType<Node3D>().FirstOrDefault();
 
     /// <summary>Takes away what the hands hold, so that they can hold something else.</summary>
     internal void EmptyHands()

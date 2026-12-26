@@ -18,18 +18,18 @@ internal sealed partial class ClassicWalkFilm(ClassicFilmSet set, bool female) :
     // At first it looks down at the back, so that nothing but the back is seen.
     private const float TipsFirst = -13, LooksUpFor = 3.6f;
     private const float FollowPace = .47f, GetsFollowing = 5;
-    private static readonly ClassicEvening Morning = new(High: new("121a22"), Low: new("c2c8c8"), Glow: new("c9b79a"), Shaded: new("7b848b"), Lit: new("a9aba8"), Cover: .06f);
+    private static readonly ClassicEvening Morning = new(High: new("2c353e"), Low: new("b4bcbe"), Glow: new("c9b79a"), Shaded: new("7b848b"), Lit: new("a9aba8"), Cover: 0);
 
     // Shoulders that hang, a head held low against the sun.
     private static readonly ClassicBearing[] Weary =
     [
         new("Bip01 Spine", new(-4, 0, 0)),
-        new("Bip01 Spine1", new(-6, 0, 0), Wanders: new(1, 1, 0)),
-        new("Bip01 Spine2", new(-7, 0, 0), Wanders: new(1, 1.5f, 0)),
-        new("Bip01 Neck", new(-8, 0, 0), Wanders: new(1.5f, 2, 1)),
-        new("Bip01 Head", new(-6, 0, 0), Wanders: new(2.5f, 4, 1.5f)),
-        new("Bip01 L Clavicle", new(0, 0, 8)),
-        new("Bip01 R Clavicle", new(0, 0, -8)),
+        new("Bip01 Spine1", new(-7, 0, 0), Wanders: new(1, 1, 0)),
+        new("Bip01 Spine2", new(-9, 0, 0), Wanders: new(1, 1.5f, 0)),
+        new("Bip01 Neck", new(-13, 0, 0), Wanders: new(1.5f, 2, 1)),
+        new("Bip01 Head", new(-9, 0, 0), Wanders: new(2.5f, 4, 1.5f)),
+        new("Bip01 L Clavicle", new(0, 0, 10)),
+        new("Bip01 R Clavicle", new(0, 0, -10)),
         new("Bip01 L UpperArm", new(4, 0, -3), Wanders: new(2, 0, 0)),
         new("Bip01 R UpperArm", new(4, 0, 3), Wanders: new(2, 0, 0)),
     ];
@@ -44,7 +44,6 @@ internal sealed partial class ClassicWalkFilm(ClassicFilmSet set, bool female) :
     private readonly List<Node3D> _bushes = [];
     private ClassicPlayerBody _hero = null!;
     private ClassicActing _acting = null!;
-    private ClassicWornSuit _suit = null!;
     private ClassicDryLake _lake = null!;
     private GpuParticles3D _kicked = null!;
     private Camera3D _eye = null!;
@@ -86,18 +85,14 @@ internal sealed partial class ClassicWalkFilm(ClassicFilmSet set, bool female) :
         return air;
     }
 
+    // Dressed as they come home: the suit, plate, straps and bandage are clothes of our own, named in the humanoid recipes.
     private void Hero()
     {
-        _hero = set.Assets.Humanoid(female ? "art/critters/hfjmpsaa.frm" : "art/critters/hmjmpsaa.frm", set.Hero)
+        _hero = set.Assets.Humanoid(female ? "art/critters/hfwalkaa.frm" : "art/critters/hmwalkaa.frm", set.Hero)
             ?? throw new InvalidOperationException("There is nobody to walk into the desert.");
         AddChild(_hero);
         _acting = new(_hero, Weary);
-        _suit = new(_hero);
         _hero.Wear(set.Own("film_hip_holster"), "Bip01 Pelvis", new Basis(Vector3.Up, Mathf.Pi / 2), new(.185f, .06f, .01f));
-        _hero.Wear(set.Own("film_shoulder_pad"), "Bip01 L Clavicle", new Basis(Vector3.Up, Mathf.Pi) * new Basis(Vector3.Forward, .10f) * Basis.FromScale(Vector3.One * 1.42f), new(-.125f, .015f, .029f));
-        // Strap and pouches are cut to the body, so they hardly need a way from their joint. A woman's strap is a little narrower.
-        _hero.Wear(set.Own("film_walk_strap"), "Bip01 Spine2", Basis.FromScale(Vector3.One * (female ? .93f : 1)), female ? new(0, -.012f, .004f) : new(0, 0, .014f));
-        _hero.Wear(set.Own("film_walk_pouches"), "Bip01 Pelvis", Basis.Identity, Vector3.Zero);
     }
 
     internal override void Show(TimeSpan at)
@@ -112,7 +107,6 @@ internal sealed partial class ClassicWalkFilm(ClassicFilmSet set, bool female) :
         _hero.Bearing = joint => rests(joint) + (joint == "Bip01 Spine" ? new Vector3(1.2f * sinks, 0, 2.2f * side) : joint == "Bip01 Neck" ? new Vector3(1.6f * sinks, 0, -1.4f * side) : Vector3.Zero);
         _hero.Position = _lake.Foot(Away * gone);
         _hero.Publish(true, step, Away);
-        _suit.Follow();
         // Every foot that comes down throws up a little dust. Whoever has yet to set off throws up none.
         _kicked.Position = _hero.Position + Vector3.Up * .05f;
         _kicked.AmountRatio = seconds > SetsOff + GetsGoing / 2 ? .25f + .75f * Math.Max(0, sinks) : 0;

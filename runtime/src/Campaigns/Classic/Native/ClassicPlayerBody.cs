@@ -120,25 +120,22 @@ internal sealed partial class ClassicPlayerBody : Node3D
     internal void Publish(bool moving, double phase, Vector3 facing, double? talkDelta = null)
     {
         _actor.RestoreAuthoredHeadPose();
+        Unblend();
         Unpose();
         _shape?.Restore();
         _gesturing?.Restore();
         var animation = Going(moving);
-        var held = HeldPose;
         var duration = animation.Sequence.StopTime - animation.Sequence.StartTime;
         if (moving) _idleSeconds = 0;
         else if (IsInsideTree()) _idleSeconds += talkDelta ?? GetProcessDeltaTime();
         var seconds = animation.Sequence.StartTime + (moving ? (float)(phase % 1) * duration : (float)(_idleSeconds % duration));
-        if (held is null)
-        {
-            animation.ApplySourceTime(seconds);
-            foreach (var (bone, pose) in _curled) _actor.Skeleton.Node.SetBonePose(bone, pose);
-        }
-        else if (_heldGrip is null) RuntimeNativeNifAnimation.ApplyLayers((animation, seconds), (held, held.Sequence.StopTime));
-        else RuntimeNativeNifAnimation.ApplyLayers((animation, seconds), (held, held.Sequence.StopTime), (_heldGrip, _heldGrip.Sequence.StopTime));
-        Gesture(moving);
+        Layer(animation, seconds, moving);
+        var lies = Gait == ClassicGait.Lie;
+        if (lies) Straighten(moving, phase);
+        Gesture(moving || lies);
         _shape?.Apply();
         Pose();
+        Blend(talkDelta ?? (IsInsideTree() ? GetProcessDeltaTime() : 0));
         if (facing.LengthSquared() > 0)
         {
             var desired = Basis.LookingAt(facing.Normalized(), Vector3.Up);

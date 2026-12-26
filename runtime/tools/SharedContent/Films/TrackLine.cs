@@ -12,6 +12,7 @@ internal sealed class TrackLine(int width, bool steps = false)
     private readonly List<float> _values = [];
     private int _last;
 
+    internal bool IsEmpty => _samples.Count == 0;
     internal bool Changes => _samples.Count > 1;
 
     internal void Add(int sample, ReadOnlySpan<float> value)
@@ -28,6 +29,7 @@ internal sealed class TrackLine(int width, bool steps = false)
 
     private void Keep(int sample, ReadOnlySpan<float> value)
     {
+        if (value.Length != width) throw new InvalidDataException($"A value of {width} numbers now has {value.Length}.");
         _samples.Add(sample);
         _values.AddRange(value);
     }

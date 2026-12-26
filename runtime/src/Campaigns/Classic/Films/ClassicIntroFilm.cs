@@ -133,19 +133,22 @@ internal sealed partial class ClassicIntroFilm(ClassicFilmSet set) : ClassicCutF
         dayInRoom.LightSpecular = 0;
         scene.AddChild(dayInRoom);
         scene.AddChild(_shines);
-        scene.AddChild(Motes(new(1.2f, 1.2f, 1.6f), around: new(1.8f, .9f, 1.8f)));
+        scene.AddChild(Specks(new(1.2f, 1.2f, 1.6f), around: new(1.8f, .9f, 1.8f)));
         scene.AddChild(Smoke(new(38, -8, -120), size: 14));
         scene.AddChild(Smoke(new(-20, -6, -210), size: 20));
     }
 
     // The news are made in a world of their own, which no shot of this film looks into.
+    internal override IEnumerable<float> CutTimes =>
+        base.CutTimes.Concat(Programme.Skip(1).Select(showing => showing.From)).Concat([SetWakes, Fires, Portrait]).Order();
+
     internal override IEnumerable<TimeSpan> Rehearsal => [.. base.Rehearsal, TimeSpan.FromSeconds(NewsBegins), TimeSpan.FromSeconds(Portrait)];
 
     internal override void Show(TimeSpan at)
     {
         var seconds = (float)at.TotalSeconds;
         Cut(seconds);
-        if (seconds is > SetWakes and < Photographs) DrawsBack.Lead(Camera, seconds);
+        if (seconds is >= SetWakes and < Photographs) DrawsBack.Lead(Camera, seconds);
         if (seconds > DoorSeen) LeavesDoor.Lead(Camera, seconds);
         Televise(seconds);
         Report(seconds);

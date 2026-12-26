@@ -10,6 +10,8 @@ internal sealed partial class ClassicCountryLand : Node3D
     private const int Cells = 64;
     private ClassicCountryMap _map = null!;
     private ShaderMaterial _ground = null!;
+    /// <summary>What the land itself is drawn with, everything but heaped earth and water.</summary>
+    internal ShaderMaterial Ground => _ground;
     private readonly Dictionary<Vector2I, MeshInstance3D> _tiles = [];
     private static readonly int[] Corners = Order();
 

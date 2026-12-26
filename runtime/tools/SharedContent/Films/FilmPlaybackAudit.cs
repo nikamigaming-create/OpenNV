@@ -8,13 +8,15 @@ using OpenNV.Runtime.Tools.SharedContent;
 namespace OpenNV.Runtime.Tools;
 
 /// <summary>
-/// Holds recorded films against the films themselves. The film is played once more in steps of random length, and at every step
-/// the camera, the bones and the lights are compared with what the recording says of that moment.
-/// Arguments: install, game, New Vegas data, folder of the export, and names of films.
+/// Holds recorded films against the films themselves. Gestures are drawn by lot, so no two showings of a film are alike. That is
+/// why a film is recorded here once more, and in the same showing it is looked at between the samples too. Then the recording is
+/// played from its files alone and has to say the same of those moments.
+/// Arguments: install, game, New Vegas data, a folder that may be filled and emptied, and names of films.
 /// </summary>
 public sealed partial class FilmPlaybackAudit : Node3D
 {
-    private const float ShortestStep = .004f, LongestStep = .11f;
+    // Looking at everything between all samples would take longer than the film.
+    private const float Looked = .2f;
     private const int Seed = 4711;
 
     public override void _Ready()
@@ -22,12 +24,9 @@ public sealed partial class FilmPlaybackAudit : Node3D
         try
         {
             var args = OS.GetCmdlineUserArgs();
-            if (args.Length < 5) throw new ArgumentException("Provide install, game, New Vegas data, folder of the export and names of films.");
+            if (args.Length < 5) throw new ArgumentException("Provide install, game, New Vegas data, a folder for scratch and names of films.");
             AddChild(new RuntimeNifApplicationClock());
-            using var films = new FilmParts(new(args[1], args[0], args[2], FilmParts.Module, args[4..], ""), this);
-            using var source = NotedGameSource.Open(args[1], args[0]);
-            using var catalog = new ClassicMapCatalog(source, args[1]);
-            foreach (var name in args[4..]) Compare(films, catalog, name, new(Path.Combine(args[3], args[1]), name));
+            foreach (var name in args[4..]) Compare(new(args[1], args[0], args[2], FilmParts.Module, [name], Path.Combine(args[3], name)), name);
             GetTree().Quit();
         }
         catch (Exception error)
@@ -37,101 +36,115 @@ public sealed partial class FilmPlaybackAudit : Node3D
         }
     }
 
-    private static void Compare(FilmParts films, ClassicMapCatalog catalog, string name, FilmPlayer player)
+    private void Compare(SharedRequest request, string name)
     {
-        var scene = films.Open(name, catalog);
+        var dice = new Random(Seed);
+        List<FilmMoment> seen = [];
         try
         {
-            using var sound = new FilmReelSound(ClassicFilm.Load(catalog, catalog.Campaign, name), scene);
-            var comparison = new FilmComparison(scene, player);
-            var dice = new Random(Seed);
-            for (var at = 0f; sound.Reach(TimeSpan.FromSeconds(at)); at += Mathf.Lerp(ShortestStep, LongestStep, dice.NextSingle()))
+            using (var films = new FilmParts(request, this)
             {
-                scene.Show(TimeSpan.FromSeconds(at));
-                comparison.Add(at);
-            }
-            GD.Print($"OPENNV_SHARED_FILM_AUDIT film={name} seconds={player.Film.Seconds:f1} {comparison}");
+                Between = (scene, from, until) =>
+                {
+                    if (dice.NextSingle() > Looked) return;
+                    var at = Mathf.Lerp(from, until, dice.NextSingle());
+                    scene.Show(TimeSpan.FromSeconds(at));
+                    seen.Add(new(at, scene));
+                },
+            }) films.Make(name, new(request.Module, request.Folder));
+            GD.Print($"OPENNV_SHARED_FILM_AUDIT film={name} {new FilmComparison(new(request.Folder, name), seen)}");
         }
-        finally { FilmParts.Close(scene); }
+        finally
+        {
+            if (Directory.Exists(request.Folder)) Directory.Delete(request.Folder, recursive: true);
+        }
     }
 }
 
-/// <summary>The largest differences between a film and its recording, and when they were seen.</summary>
+/// <summary>Whatever a film showed at one moment, in the order in which it stands in the scene.</summary>
+internal sealed class FilmMoment
+{
+    internal FilmMoment(float at, ClassicStagedFilm scene)
+    {
+        At = at;
+        Node3D[] shown = [.. Below(scene).OfType<Node3D>().Where(node => node.IsVisibleInTree())];
+        Cameras = [.. shown.OfType<Camera3D>().Select(camera => (camera.GlobalTransform, camera.Fov))];
+        Lights = [.. shown.OfType<Light3D>().Select(light => (light.GlobalTransform, light.LightEnergy, light.LightColor.Light()))];
+        Bodies = [.. shown.OfType<Skeleton3D>().Select(body => Enumerable.Range(0, body.GetBoneCount()).Select(bone => body.GlobalTransform * body.GetBoneGlobalPose(bone)).ToArray())];
+    }
+
+    internal float At { get; }
+    internal (Transform3D Place, float Angle)[] Cameras { get; }
+    internal (Transform3D Place, float Energy, float[] Colour)[] Lights { get; }
+    internal Transform3D[][] Bodies { get; }
+
+    private static IEnumerable<Node> Below(Node node) => node is ClassicCountry ? [] : node.GetChildren().SelectMany(Below).Prepend(node);
+}
+
+/// <summary>How far a recording is from what the film showed: at most, when and where that was, and in 99 of 100 cases.</summary>
 internal sealed class FilmComparison
 {
     private readonly FilmPlayer _player;
-    private readonly (Camera3D Live, int Number)[] _cameras;
-    private readonly (Light3D Live, int Number)[] _lights;
-    private readonly (Skeleton3D Live, int Number)[] _bodies;
-    private readonly SortedDictionary<string, (float Off, float At)> _worst = new(StringComparer.Ordinal);
-    private int _moments, _unalike;
+    private readonly SortedDictionary<string, List<(float Off, float At, string Where)>> _found = new(StringComparer.Ordinal);
+    private readonly int _moments;
+    private int _unalike;
 
-    internal FilmComparison(ClassicStagedFilm scene, FilmPlayer player)
+    internal FilmComparison(FilmPlayer player, IReadOnlyCollection<FilmMoment> seen)
     {
-        _player = player;
-        Node[] live = [.. Below(scene)];
-        _cameras = Paired(live.OfType<Camera3D>(), node => node.Camera is not null, "cameras");
-        _lights = Paired(live.OfType<Light3D>(), node => node.Light is not null, "lights");
-        _bodies = Paired(live.OfType<Skeleton3D>(), node => node.Body is not null, "bodies");
+        (_player, _moments) = (player, seen.Count);
+        foreach (var moment in seen) Add(moment, player.Sample(moment.At));
     }
 
-    private static IEnumerable<Node> Below(Node node) => node is ClassicCountry ? [] : node.GetChildren().SelectMany(Below).Prepend(node);
-
-    // Both name them in the order in which they stand in the scene.
-    private (T, int)[] Paired<T>(IEnumerable<T> live, Func<FilmNode, bool> kind, string what)
+    private void Add(FilmMoment moment, float sample)
     {
-        T[] there = [.. live];
-        int[] recorded = [.. Enumerable.Range(0, _player.Film.Nodes.Length).Where(number => kind(_player.Film.Nodes[number]))];
-        if (there.Length != recorded.Length) throw new InvalidDataException($"The film has {there.Length} {what} and its recording {recorded.Length}.");
-        return [.. there.Zip(recorded)];
-    }
-
-    internal void Add(float at)
-    {
-        _moments++;
-        var sample = _player.Sample(at);
-        foreach (var (live, number) in _cameras)
+        foreach (var ((place, angle), number) in Paired(moment.Cameras, node => node.Camera is not null, sample))
         {
-            Places("camera", live.GlobalTransform, _player.Place(number, sample), at);
-            Note("camera_angle_deg", Math.Abs(live.Fov - Mathf.RadToDeg(_player.Value(_player.Film.Nodes[number].Camera!.Angle, sample)[0])), at);
+            var node = _player.Film.Nodes[number];
+            Places("camera", place, _player.Place(number, sample), moment.At, node.Name);
+            Note("camera_angle_deg", Math.Abs(angle - Mathf.RadToDeg(_player.Value(node.Camera!.Angle, sample)[0])), moment.At, node.Name);
         }
-        foreach (var (live, number) in _lights)
+        foreach (var ((place, energy, colour), number) in Paired(moment.Lights, node => node.Light is not null, sample))
         {
-            if (!Alike(live, number, sample)) continue;
-            Places("light", live.GlobalTransform, _player.Place(number, sample), at);
-            var light = _player.Film.Nodes[number].Light!;
-            var energy = _player.Value(light.Energy, sample)[0];
-            Note("light_energy_share", Math.Abs(live.LightEnergy - energy) / Math.Max(1, live.LightEnergy), at);
-            Note("light_colour", live.LightColor.Light().Zip(_player.Value(light.Colour, sample), (own, recorded) => Math.Abs(own - recorded)).Max(), at);
+            var node = _player.Film.Nodes[number];
+            Places("light", place, _player.Place(number, sample), moment.At, node.Name);
+            Note("light_energy_share", Math.Abs(energy - _player.Value(node.Light!.Energy, sample)[0]) / Math.Max(1, energy), moment.At, node.Name);
+            // A lamp that is out has no colour.
+            if (energy > 0) Note("light_colour", colour.Zip(_player.Value(node.Light.Colour, sample), (own, recorded) => Math.Abs(own - recorded)).Max(), moment.At, node.Name);
         }
-        foreach (var (live, number) in _bodies)
+        foreach (var (bones, number) in Paired(moment.Bodies, node => node.Body is not null, sample))
         {
-            if (!Alike(live, number, sample)) continue;
-            var place = _player.Place(number, sample);
-            for (var bone = 0; bone < live.GetBoneCount(); bone++)
-                Places("bone", live.GlobalTransform * live.GetBoneGlobalPose(bone), place * _player.Bone(_player.Film.Nodes[number].Body!, bone, sample), at);
+            var (place, body) = (_player.Place(number, sample), _player.Film.Nodes[number].Body!);
+            for (var bone = 0; bone < bones.Length; bone++) Places("bone", bones[bone], place * _player.Bone(body, bone, sample), moment.At, body.Bones[bone].Name);
         }
     }
 
-    /// <summary>Whether both are to be seen. A difference in that is counted by itself.</summary>
-    private bool Alike(Node3D live, int number, float sample)
+    /// <summary>What was seen, with the numbers of what the recording shows then. If those are not equally many, nothing can be compared.</summary>
+    private IEnumerable<(T Seen, int Number)> Paired<T>(T[] seen, Func<FilmNode, bool> kind, float sample)
     {
-        var seen = _player.Seen(number, sample);
-        if (seen != live.IsVisibleInTree()) _unalike++;
-        return seen && live.IsVisibleInTree();
+        int[] recorded = [.. Enumerable.Range(0, _player.Film.Nodes.Length).Where(number => kind(_player.Film.Nodes[number]) && _player.Seen(number, sample))];
+        if (seen.Length == recorded.Length) return seen.Zip(recorded);
+        _unalike++;
+        return [];
     }
 
-    private void Places(string what, Transform3D live, Transform3D recorded, float at)
+    private void Places(string what, Transform3D seen, Transform3D recorded, float at, string where)
     {
-        Note($"{what}_mm", live.Origin.DistanceTo(recorded.Origin) * 1000, at);
-        Note($"{what}_deg", Mathf.RadToDeg(live.Basis.GetRotationQuaternion().AngleTo(recorded.Basis.GetRotationQuaternion())), at);
+        Note($"{what}_mm", seen.Origin.DistanceTo(recorded.Origin) * 1000, at, where);
+        // What has shrunk to nothing has no turn.
+        if (!Mathf.IsZeroApprox(seen.Basis.Determinant()) && !Mathf.IsZeroApprox(recorded.Basis.Determinant()))
+            Note($"{what}_deg", Mathf.RadToDeg(seen.Basis.GetRotationQuaternion().AngleTo(recorded.Basis.GetRotationQuaternion())), at, where);
     }
 
-    private void Note(string what, float off, float at)
+    private void Note(string what, float off, float at, string where)
     {
-        if (!_worst.TryGetValue(what, out var known) || off > known.Off) _worst[what] = (off, at);
+        if (!_found.TryGetValue(what, out var rows)) _found[what] = rows = [];
+        rows.Add((off, at, where));
     }
 
-    public override string ToString() => $"moments={_moments} cameras={_cameras.Length} lights={_lights.Length} bodies={_bodies.Length} seen_unalike={_unalike} " +
-        string.Join(' ', _worst.Select(row => $"{row.Key}={row.Value.Off:0.####}@{row.Value.At:0.00}s"));
+    public override string ToString() => $"seconds={_player.Film.Seconds:f1} moments={_moments} unalike={_unalike} " + string.Join(' ', _found.Select(row =>
+    {
+        var rows = row.Value.OrderBy(found => found.Off).ToArray();
+        var (off, at, where) = rows[^1];
+        return $"{row.Key}={off:0.###}@{at:0.00}s[{where}],p99={rows[rows.Length * 99 / 100].Off:0.###}";
+    }));
 }

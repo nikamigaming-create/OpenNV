@@ -15,6 +15,8 @@ internal sealed partial class ClassicCountry : Node3D
     internal ClassicCountrySigns Signs { get; private set; } = null!;
     internal ClassicCountryFarTowns FarTowns { get; private set; } = null!;
     internal ClassicCountryWildlife Wildlife { get; private set; } = null!;
+    /// <summary>A map lies a little above the level ground made for it.</summary>
+    internal const float MapAbove = .03f;
     /// <summary>The middle of the square of ground every classic map covers.</summary>
     internal static readonly Vector3 Middle = (Fallout1.Fo1HexMath.FloorPatchCenter(0) + Fallout1.Fo1HexMath.FloorPatchCenter(9999)) / 2;
 
@@ -83,7 +85,7 @@ internal sealed partial class ClassicCountry : Node3D
     {
         Clear(place is null ? at : null);
         if (yard is not null) Growth.Yard((place ?? Map.Clearing)!, yard);
-        Anchor(place?.At ?? at, Middle + Vector3.Down * .03f, (place ?? Map.Clearing)!.Level);
+        Anchor(place?.At ?? at, Middle + Vector3.Down * MapAbove, (place ?? Map.Clearing)!.Level);
         Land.Under(here, gorge);
         Look(Middle);
     }

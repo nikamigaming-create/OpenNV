@@ -3,9 +3,12 @@ using OpenNV.Runtime.SharedContent;
 
 namespace OpenNV.Runtime.Tools.SharedContent;
 
-/// <summary>The numbers a material goes by, while the film goes on.</summary>
+/// <summary>The numbers and pictures a material goes by, while the film goes on.</summary>
 internal sealed class SurfaceWatch
 {
+    // Instead of the number of a picture, where there is none.
+    private const float None = -1;
+
     private readonly (string Name, Func<float[]> Read, TrackLine Line)[] _values;
 
     internal SurfaceWatch(Material material, SharedSurfaces surfaces)
@@ -13,24 +16,28 @@ internal sealed class SurfaceWatch
         Material = material;
         _values = [.. (material switch
         {
-            ShaderMaterial { Shader: { } shader } made => surfaces.Uniforms(shader).Where(uniform => IsNumber(uniform.Type)).Select(uniform => (uniform.Name, Reader(made, uniform))),
+            ShaderMaterial { Shader: { } shader } made => surfaces.Uniforms(shader).Where(uniform => Flows(uniform.Type) || Jumps(uniform.Type))
+                .Select(uniform => (Name: uniform.Name, Read: Reader(made, uniform, surfaces), Steps: Jumps(uniform.Type))),
             BaseMaterial3D plain => Plain(plain),
             _ => [],
-        }).Select(value => (value.Item1, value.Item2, new TrackLine(value.Item2().Length)))];
+        }).Select(value => (value.Name, value.Read, new TrackLine(value.Read().Length, value.Steps)))];
     }
 
     internal Material Material { get; }
     internal bool Changes => _values.Any(value => value.Line.Changes);
 
-    private static bool IsNumber(string type) => type is "float" or "vec2" or "vec3" or "vec4";
+    private static bool Flows(string type) => type is "float" or "vec2" or "vec3" or "vec4";
+    private static bool Jumps(string type) => type is "int" or "bool" or "sampler2D";
 
-    private static Func<float[]> Reader(ShaderMaterial made, SharedUniform uniform)
+    private static Func<float[]> Reader(ShaderMaterial made, SharedUniform uniform, SharedSurfaces surfaces)
     {
+        if (uniform.Type == "sampler2D") return () => [made.GetShaderParameter(uniform.Name).AsGodotObject() is Texture2D picture ? surfaces.Picture(picture) ?? None : None];
         var none = uniform.Usual switch
         {
             float[] row => row,
             float number => [number],
-            _ => new float[uniform.Type == "float" ? 1 : uniform.Type[^1] - '0'],
+            bool yes => [yes ? 1 : 0],
+            _ => new float[uniform.Type.StartsWith("vec", StringComparison.Ordinal) ? uniform.Type[^1] - '0' : 1],
         };
         return () => made.GetShaderParameter(uniform.Name) is var value && value.VariantType != Variant.Type.Nil ? Row(value) : none;
     }
@@ -41,13 +48,15 @@ internal sealed class SurfaceWatch
         Variant.Type.Vector3 => value.AsVector3().Row(),
         Variant.Type.Vector4 => value.AsVector4().Row(),
         Variant.Type.Color => value.AsColor().Row(),
+        Variant.Type.PackedVector4Array => [.. value.AsVector4Array().SelectMany(SharedNumbers.Row)],
+        Variant.Type.Bool => [value.AsBool() ? 1 : 0],
         _ => [value.AsSingle()],
     };
 
-    private static IEnumerable<(string, Func<float[]>)> Plain(BaseMaterial3D plain)
+    private static IEnumerable<(string Name, Func<float[]> Read, bool Steps)> Plain(BaseMaterial3D plain)
     {
-        yield return ("Tint", () => plain.AlbedoColor.Row());
-        if (plain.EmissionEnabled) yield return ("glow", () => (plain.Emission.SrgbToLinear() * plain.EmissionEnergyMultiplier).Row()[..3]);
+        yield return ("Tint", () => plain.AlbedoColor.Row(), false);
+        if (plain.EmissionEnabled) yield return ("glow", () => (plain.Emission.SrgbToLinear() * plain.EmissionEnergyMultiplier).Row()[..3], false);
     }
 
     internal void Add(int sample)
