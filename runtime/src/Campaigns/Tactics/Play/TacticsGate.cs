@@ -38,7 +38,7 @@ internal sealed class TacticsGate(int slot, string tag, TacticsBox box, bool see
         return new(door.Slot, tag, BoxOf(door, sprite.Size), wire, door.Has("Chance to Unlock") ? door.Int("Chance to Unlock") : 0)
         {
             IsOpen = open,
-            IsLocked = door.Has("Is Locked") && door.Values["Is Locked"][0] != 0,
+            IsLocked = door.Values.Switch("Is Locked"),
         };
     }
 

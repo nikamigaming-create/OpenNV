@@ -18,14 +18,20 @@ public partial class NativeReferenceEventsAudit
     {
         var directory = Path.Combine(".audit-artifacts", "native-save-preparation-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
-        var tree = GetTree(); var originalPause = tree.Paused; var originalMouse = Input.MouseMode;
-        var requests = new RuntimeManualSaveRequests(); var session = Guid.NewGuid();
+        var tree = GetTree();
+        var originalPause = tree.Paused;
+        var originalMouse = Input.MouseMode;
+        var requests = new RuntimeManualSaveRequests();
+        var session = Guid.NewGuid();
         RuntimeNativeManualSavePreparation? transaction = null;
         RuntimeNativePlayer? player = null;
         NativeSaveProducerAuditClock? producer = null;
         NativeGameSessionMenu? menu = null;
         NativeManualSaveStatus? status = null;
-        var writes = 0; var sourceWrites = 0; var finishedWhilePaused = 0; var settled = false;
+        var writes = 0;
+        var sourceWrites = 0;
+        var finishedWhilePaused = 0;
+        var settled = false;
         var writerOrder = new List<string>();
         var failureReports = new List<string>();
         (long Process, long Physics, double Elapsed, long ChildProcess, long ChildPhysics, int SourceInvocations)? settledClocks = null;
@@ -49,24 +55,36 @@ public partial class NativeReferenceEventsAudit
                 .Single(entry => entry.Generation == proof.Generation).Copy()).ToArray();
             var random = proven.DistinctBy(proof => proof.Reference).ToDictionary(proof => proof.Reference,
                 proof => world.Get(proof.Reference.RequireSource()).SoundRandom.State);
-            var clock = new NativeSaveProducerAuditClock { ProcessMode = ProcessModeEnum.Always }; producer = clock; AddChild(clock);
-            var childClock = new NativeSaveProducerAuditClock { ProcessMode = ProcessModeEnum.Always }; clock.AddChild(childClock);
+            var clock = new NativeSaveProducerAuditClock { ProcessMode = ProcessModeEnum.Always };
+            producer = clock;
+            AddChild(clock);
+            var childClock = new NativeSaveProducerAuditClock { ProcessMode = ProcessModeEnum.Always };
+            clock.AddChild(childClock);
             var sourceEvents = new FalloutScriptEvents();
             var sourceInvocations = 0;
             double SourceInvoke(FalloutFormKey script, FalloutFormKey? caller, IReadOnlyList<double> arguments, double seconds)
-            { sourceInvocations++; return 0; }
+            {
+                sourceInvocations++;
+                return 0;
+            }
             var sourceScript = new FalloutFormKey("Synthetic.esm", 0x500);
             var sourcePlayer = new FalloutFormKey("Synthetic.esm", 0x14);
             sourceEvents.SetMainLoop(sourceScript, sourcePlayer, true);
             sourceEvents.SetKey(sourceScript, sourcePlayer, true, true, 63);
             sourceEvents.SetKey(sourceScript, sourcePlayer, true, false, 63);
-            var sourceInput = new RuntimeNativeScriptEvents(sourceEvents, () => SourceInvoke) { Active = true }; clock.AddChild(sourceInput);
-            var nativePlayer = new RuntimeNativePlayer(); player = nativePlayer;
-            nativePlayer.SetProcess(false); nativePlayer.SetPhysicsProcess(false);
-            nativePlayer.SetProcessInput(false); nativePlayer.SetProcessUnhandledInput(false);
+            var sourceInput = new RuntimeNativeScriptEvents(sourceEvents, () => SourceInvoke) { Active = true };
+            clock.AddChild(sourceInput);
+            var nativePlayer = new RuntimeNativePlayer();
+            player = nativePlayer;
+            nativePlayer.SetProcess(false);
+            nativePlayer.SetPhysicsProcess(false);
+            nativePlayer.SetProcessInput(false);
+            nativePlayer.SetProcessUnhandledInput(false);
             AddChild(nativePlayer);
-            nativePlayer.SetProcess(false); nativePlayer.SetPhysicsProcess(false);
-            nativePlayer.SetProcessInput(false); nativePlayer.SetProcessUnhandledInput(false);
+            nativePlayer.SetProcess(false);
+            nativePlayer.SetPhysicsProcess(false);
+            nativePlayer.SetProcessInput(false);
+            nativePlayer.SetProcessUnhandledInput(false);
             nativePlayer.SetModalInput(alreadyPaused);
             nativePlayer.Velocity = new(1, 2, 3);
             var velocity = nativePlayer.Velocity;
@@ -77,12 +95,16 @@ public partial class NativeReferenceEventsAudit
             Require(clock.ProcessTicks > 0 && clock.PhysicsTicks > 0 && clock.Elapsed > 0 &&
                 childClock.ProcessTicks > 0 && childClock.PhysicsTicks > 0,
                 "Native source/producer fixture never advanced before explicit save preparation.");
-            tree.Paused = alreadyPaused; Input.MouseMode = alreadyPaused ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Hidden;
+            tree.Paused = alreadyPaused;
+            Input.MouseMode = alreadyPaused ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Hidden;
             var priorMouse = Input.MouseMode;
             var flags = voices.Select(voice => (Voice: voice, Mode: voice.ProcessMode,
                 Paused: voice is AudioStreamPlayer3D spatial ? spatial.StreamPaused : ((AudioStreamPlayer)voice).StreamPaused)).ToArray();
-            var priorProcess = clock.ProcessTicks; var priorPhysics = clock.PhysicsTicks; var priorClock = clock.Elapsed;
-            var priorChildProcess = childClock.ProcessTicks; var priorChildPhysics = childClock.PhysicsTicks;
+            var priorProcess = clock.ProcessTicks;
+            var priorPhysics = clock.PhysicsTicks;
+            var priorClock = clock.Elapsed;
+            var priorChildProcess = childClock.ProcessTicks;
+            var priorChildPhysics = childClock.PhysicsTicks;
             sourceEvents.Key(63, true, SourceInvoke);
             var priorSourceInvocations = sourceInvocations;
             var priorSourceState = JsonSerializer.Serialize(sourceEvents.State);
@@ -142,13 +164,19 @@ public partial class NativeReferenceEventsAudit
             var useBackground = expectedDisposition is null && !orderedSource;
             Task<RuntimeSaveSlotMetadata> WriteBackground(Guid id)
             {
-                writes++; writerOrder.Add("ordinary-manual");
+                writes++;
+                writerOrder.Add("ordinary-manual");
                 var commit = PrepareComplete(id);
-                return Task.Run(async () => { await Task.Delay(100); return commit(); });
+                return Task.Run(async () =>
+                {
+                    await Task.Delay(100);
+                    return commit();
+                });
             }
             RuntimeSaveSlotMetadata Write(Guid id)
             {
-                writes++; writerOrder.Add("ordinary-manual");
+                writes++;
+                writerOrder.Add("ordinary-manual");
                 return CaptureComplete(id);
             }
             FalloutScriptManualSaveReceipt? originalSource = null;
@@ -160,7 +188,8 @@ public partial class NativeReferenceEventsAudit
                         writes == 0 && sourceWrites == 0 && finishedWhilePaused == voices.Count,
                         "Native original ForceSave ran outside its exact quiescent lease or before real Finished.");
                     world.ScriptManualSaves.RequireCapture();
-                    sourceWrites++; writerOrder.Add("original-source");
+                    sourceWrites++;
+                    writerOrder.Add("original-source");
                     if (failSourceWriter) throw new IOException("Actual native original ForceSave writer failure.");
                     return CaptureComplete(id);
                 }, _ => { }, Engine.GetProcessFrames);
@@ -173,7 +202,8 @@ public partial class NativeReferenceEventsAudit
             }
             void Publish(RuntimeManualSaveReceipt receipt)
             {
-                menu?.ShowManualSaveReceipt(receipt); status?.ShowReceipt(receipt);
+                menu?.ShowManualSaveReceipt(receipt);
+                status?.ShowReceipt(receipt);
             }
             RuntimeManualSaveReceipt Start()
             {
@@ -190,7 +220,8 @@ public partial class NativeReferenceEventsAudit
                     sourceRequests: orderedSource ? world.ScriptManualSaves : null,
                     originalSourceBlocker: () => transaction?.PermitsOriginalSourceDrain() == true ? null : "paused",
                     backgroundWriter: useBackground ? id => new(() => true, () => WriteBackground(id)) : null);
-                AddChild(transaction); transaction.Begin();
+                AddChild(transaction);
+                transaction.Begin();
                 return requests.Receipt!;
             }
             void Cancel() => transaction?.Cancel("Actual audit user cancellation; prior Continue retained.");
@@ -208,7 +239,8 @@ public partial class NativeReferenceEventsAudit
             }
             else
             {
-                status = new(Cancel, () => { }); AddChild(status);
+                status = new(Cancel, () => { });
+                AddChild(status);
                 _ = Start();
             }
             if (requests.Pending)
@@ -371,10 +403,14 @@ public partial class NativeReferenceEventsAudit
         }
         finally
         {
-            try { if (requests.Pending) transaction?.Cancel("Native component cleanup before commit."); }
+            try
+            {
+                if (requests.Pending) transaction?.Cancel("Native component cleanup before commit.");
+            }
             finally
             {
-                tree.Paused = originalPause; Input.MouseMode = originalMouse;
+                tree.Paused = originalPause;
+                Input.MouseMode = originalMouse;
                 foreach (var (voice, handler) in observedFinished)
                 {
                     if (!GodotObject.IsInstanceValid(voice)) continue;
@@ -396,6 +432,10 @@ internal sealed partial class NativeSaveProducerAuditClock : Node
 {
     internal long ProcessTicks, PhysicsTicks;
     internal double Elapsed;
-    public override void _Process(double delta) { ProcessTicks++; Elapsed += delta; }
+    public override void _Process(double delta)
+    {
+        ProcessTicks++;
+        Elapsed += delta;
+    }
     public override void _PhysicsProcess(double delta) => PhysicsTicks++;
 }

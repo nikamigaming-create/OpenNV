@@ -21,11 +21,13 @@ internal sealed class ClassicCreatureFace
     private readonly Vector3 _forward;
     private readonly (int Bone, Vector3 Forward)[] _heads;
     private readonly (int Bone, Vector3 Axis, float Angle)[] _jaws;
+    /// <summary>The shapes a modelled mouth can take, by name and on every mesh that has them.</summary>
+    private readonly ILookup<string, (MeshInstance3D Mesh, int Shape)> _lips;
     private readonly List<(int Bone, Quaternion Turn)> _before = [];
     private Vector3? _target;
     private float _look;
 
-    internal ClassicCreatureFace(Skeleton3D skeleton, Vector3 forward, ClassicCreatureSpeech speech, Func<Vector3, Vector3> axes)
+    internal ClassicCreatureFace(Skeleton3D skeleton, Vector3 forward, ClassicCreatureSpeech speech, Func<Vector3, Vector3> axes, Node3D body)
     {
         _skeleton = skeleton;
         _forward = forward;
@@ -37,11 +39,16 @@ internal sealed class ClassicCreatureFace
             var turn = axes(new(jaw.Open[0], jaw.Open[1], jaw.Open[2]));
             return (Find(jaw.Bone), turn.Normalized(), Mathf.DegToRad(turn.Length()));
         }).ToArray();
+        _lips = (from mesh in body.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()
+                 where mesh.Mesh is ArrayMesh
+                 from shape in Enumerable.Range(0, mesh.GetBlendShapeCount())
+                 select (mesh, shape)).ToLookup(row => ((ArrayMesh)row.mesh.Mesh).GetBlendShapeName(row.shape).ToString());
         int Find(string name) => skeleton.FindBone(name) is var bone and >= 0 ? bone : throw new InvalidDataException("A creature that speaks has no bone " + name);
     }
 
     internal bool Looking => _target is not null;
     internal bool HasJaw => _jaws.Length > 0;
+    internal bool HasLips => _lips.Count > 0;
     internal ClassicMouth Mouth { get; set; }
     internal Vector3 Position => _skeleton.GlobalTransform * _skeleton.GetBoneGlobalPose(_heads[0].Bone).Origin;
 
@@ -65,6 +72,12 @@ internal sealed class ClassicCreatureFace
         Restore();
         if (_target is { } target)
             foreach (var (bone, forward) in _heads) Turn(bone, Towards(bone, forward, target));
+        if (HasLips)
+        {
+            foreach (var (name, weight) in Mouth.Shapes)
+                foreach (var (mesh, shape) in _lips[name]) mesh.SetBlendShapeValue(shape, weight);
+            return;
+        }
         var open = Mouth.Jaw;
         if (open <= 0) return;
         foreach (var (bone, axis, angle) in _jaws) Turn(bone, _skeleton.GetBonePoseRotation(bone) * new Quaternion(axis, angle * open));

@@ -47,15 +47,24 @@ internal static class DestructionContracts
         var directory = Directory.CreateTempSubdirectory("opennv-destruction-query-");
         try
         {
-            byte[] Stage(byte health, byte ordinal) { var data = new byte[20]; data[0] = health; data[1] = ordinal; return data; }
+            byte[] Stage(byte health, byte ordinal)
+            {
+                var data = new byte[20];
+                data[0] = health;
+                data[1] = ordinal;
+                return data;
+            }
             byte[] Text(string text) => Encoding.ASCII.GetBytes(text + '\0');
-            var questHeader = new byte[20]; questHeader[16] = 1;
+            var questHeader = new byte[20];
+            questHeader[16] = 1;
             var reference = Record("REFR", 0x90, Field("EDID", Text("QueryTarget")),
                 Field("NAME", BitConverter.GetBytes(1u)), Field("DATA", new byte[24]));
-            var group = new byte[24 + reference.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+            var group = new byte[24 + reference.Length];
+            Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
             BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length);
             BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x80);
-            BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6); reference.CopyTo(group, 24);
+            BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
+            reference.CopyTo(group, 24);
             File.WriteAllBytes(Path.Combine(directory.FullName, "Synthetic.esm"), Join(
                 Record("TES4", 0, Field("HEDR", new byte[12])),
                 Record("ACTI", 1, Field("SCRI", BitConverter.GetBytes(2u)),
@@ -107,17 +116,27 @@ internal static class DestructionContracts
     private static byte[] Join(params byte[][] parts) => parts.SelectMany(part => part).ToArray();
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var result = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
+        var data = Join(fields);
+        var result = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id); data.CopyTo(result, 24); return result;
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id);
+        data.CopyTo(result, 24);
+        return result;
     }
     private static byte[] Field(string signature, byte[] data)
     {
-        var result = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(result, 6); return result;
+        var result = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(result, 6);
+        return result;
     }
 
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }

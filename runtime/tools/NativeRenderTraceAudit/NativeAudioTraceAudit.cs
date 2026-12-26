@@ -23,7 +23,8 @@ public partial class NativeAudioTraceAudit : Node
             using var trace = new RuntimeAudioTrace(.1f);
             var generator = new AudioStreamGenerator { MixRate = AudioServer.GetMixRate(), BufferLength = 1 };
             var voice = new AudioStreamPlayer { Stream = generator, Bus = "OpenNVAudioTraceAudit" };
-            AddChild(voice); voice.Play();
+            AddChild(voice);
+            voice.Play();
             var playback = (AudioStreamGeneratorPlayback)voice.GetStreamPlayback();
             var input = Enumerable.Repeat(new Vector2(.03125f, -.0625f), (int)(AudioServer.GetMixRate() * .7)).ToArray();
             if (!playback.PushBuffer(input)) throw new InvalidDataException("Synthetic voice buffer was rejected.");
@@ -46,11 +47,19 @@ public partial class NativeAudioTraceAudit : Node
             if (AudioServer.GetBusEffectCount(0) != originalMasterEffects || AudioServer.GetBusEffectCount(bus) != 0 ||
                 AudioServer.GetBusVolumeDb(bus) != -60)
                 throw new InvalidDataException("Audio observation changed routing, gain or effects after completion.");
-            voice.Stop(); voice.Free();
+            voice.Stop();
+            voice.Free();
             GD.Print($"OPENNV_NATIVE_AUDIO_TRACE_AUDIT_PASS exactStereoFrames={matched} loss=0 cancellationCleanup=true completionCleanup=true endpointParity=unverified");
             GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
-        finally { if (bus >= 0) AudioServer.RemoveBus(bus); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
+        finally
+        {
+            if (bus >= 0) AudioServer.RemoveBus(bus);
+        }
     }
 }

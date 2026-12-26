@@ -26,12 +26,16 @@ internal static partial class QuestGraphAudit
     internal static IReadOnlyList<SourceProgramScope> ProgramScopes(IReadOnlyList<FalloutPluginSubrecord> fields)
     {
         var result = new List<SourceProgramScope>();
-        var scope = "root"; short? stage = null; var entry = 0;
-        int? start = null; var header = false;
+        var scope = "root";
+        short? stage = null;
+        var entry = 0;
+        int? start = null;
+        var header = false;
         void Flush(int end)
         {
             if (start is { } first) result.Add(new(first, end, scope, header));
-            start = null; header = false;
+            start = null;
+            header = false;
         }
         for (var index = 0; index < fields.Count; ++index)
         {
@@ -42,12 +46,18 @@ internal static partial class QuestGraphAudit
                 if (field.Signature == "INDX")
                 {
                     stage = field.Data.Length == 2 ? BinaryPrimitives.ReadInt16LittleEndian(field.Data.Span) : null;
-                    entry = 0; scope = "stage:" + stage + "/index-field:" + index;
+                    entry = 0;
+                    scope = "stage:" + stage + "/index-field:" + index;
                 }
                 else if (field.Signature == "QSDT") scope = $"stage:{stage}/entry:{entry++}/marker:{index}";
                 else scope = field.Signature + "/marker:" + index;
             }
-            if (field.Signature == "SCHR") { Flush(index); start = index; header = true; }
+            if (field.Signature == "SCHR")
+            {
+                Flush(index);
+                start = index;
+                header = true;
+            }
             else if (IsProgramField(field.Signature) && start is null) start = index;
         }
         Flush(fields.Count);

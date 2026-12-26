@@ -13,7 +13,8 @@ internal static class PlayerMoveContracts
         Directory.CreateDirectory(directory);
         try
         {
-            var header = new byte[20]; header[16] = 1;
+            var header = new byte[20];
+            header[16] = 1;
             BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), 2);
             var source = "ref target\nshort prefix\nbegin GameMode\nset target to ArrivalREF\n" +
                 "Player.MoveTo target (2) (-3) (4)\nset prefix to prefix + 1\nend";
@@ -51,7 +52,8 @@ internal static class PlayerMoveContracts
             var quests = new FalloutQuestState(records);
             var executor = new FalloutReferenceScripts(records, world, quests,
                 new((_, _) => false, _ => throw new InvalidOperationException("Player movement invented a presentation effect.")));
-            var quest = records.GetEffective(Key(0x600)); var script = records.GetEffective(Key(0x500));
+            var quest = records.GetEffective(Key(0x600));
+            var script = records.GetEffective(Key(0x500));
             void Run(string body) => executor.ExecuteProgram(quest, script,
                 FalloutGameModeProgram.Read("begin GameMode\n" + body + "\nend"), 0);
             executor.ExecuteProgram(quest, script, FalloutGameModeProgram.Read(source), .1);
@@ -76,7 +78,8 @@ internal static class PlayerMoveContracts
                 world.PlayerMoves.Next?.Destination == Key(0x901), "Quest execution did not use the shared player movement owner.");
             world.PlayerMoves.Complete(world.PlayerMoves.Next!);
             var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
-            using var cold = new FalloutReferenceWorld(records); cold.Restore(saved);
+            using var cold = new FalloutReferenceWorld(records);
+            cold.Restore(saved);
             Require(!cold.PlayerMoves.Pending && cold.PlayerMoves.Error is null, "Cold world inherited a retired movement request.");
 
             Run("Player.MoveTo ArrivalREF 8\nPlayer.MoveTo OriginREF");
@@ -106,7 +109,10 @@ internal static class PlayerMoveContracts
     private static FalloutFormKey Key(uint id) => new("Moves.esm", id);
     private static byte[] LocalHeader(uint count)
     {
-        var header = new byte[20]; header[16] = 1; BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), count); return header;
+        var header = new byte[20];
+        header[16] = 1;
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), count);
+        return header;
     }
 
     private static void BootstrapContracts(FalloutPluginStack records, string directory)
@@ -128,22 +134,35 @@ internal static class PlayerMoveContracts
             (_, _, _, _) => throw new NotSupportedException("Unexpected startup command."),
             _ => throw new NotSupportedException("Unexpected startup effect."), () => true);
         Require(!quests.IsRunning(Key(0x610)), "Synthetic startup was already running.");
-        bootstrap.Start(); Require(quests.IsRunning(Key(0x610)) && bootstrap.Placement() is null, "Startup did not activate its configured source quest.");
-        bootstrap.Advance(0, [4]); var move = world.PlayerMoves.Next!;
+        bootstrap.Start();
+        Require(quests.IsRunning(Key(0x610)) && bootstrap.Placement() is null, "Startup did not activate its configured source quest.");
+        bootstrap.Advance(0, [4]);
+        var move = world.PlayerMoves.Next!;
         Require(bootstrap.Placement()?.Cell == Key(0x801) && quests.Variable(Key(0x610), 1) == 1 &&
             !bootstrap.Controls.Movement && bootstrap.Controls.Looking, "Startup lost source destination, following prefix or player controls.");
-        bootstrap.Advance(1, [4]); Require(ReferenceEquals(move, world.PlayerMoves.Next), "Startup repeated an entered source prefix.");
+        bootstrap.Advance(1, [4]);
+        Require(ReferenceEquals(move, world.PlayerMoves.Next), "Startup repeated an entered source prefix.");
         world.PlayerMoves.Complete(move);
         using var stageWorld = new FalloutReferenceWorld(records);
         var stageQuests = new FalloutQuestState(records);
         var stageScripts = new FalloutQuestScripts(records, stageQuests, new HashSet<FalloutFormKey>(), new FalloutPlayerInventory(), defaultProcessingDelay: 0, references: stageWorld);
-        var blocked = false; var calls = 0;
+        var blocked = false;
+        var calls = 0;
         var stage = new FalloutNewGameBootstrap(records, FalloutInstallationSettings.ReadLayers([ini]), stageQuests, stageScripts, stageWorld,
-            (_, _, command, _) => { if (command != "BlockingPresentation") throw new NotSupportedException(command); blocked = true; ++calls; },
+            (_, _, command, _) =>
+            {
+                if (command != "BlockingPresentation") throw new NotSupportedException(command);
+                blocked = true;
+                ++calls;
+            },
             _ => throw new NotSupportedException("Unexpected startup effect."), () => !blocked);
-        stage.Start(); Require(blocked && calls == 1 && stage.Placement() is null && stageQuests.StageDone(Key(0x620), 0), "Stage zero skipped its blocking source presentation.");
-        stage.Advance(0, [4]); Require(calls == 1 && stage.Placement() is null, "Blocked stage replayed or advanced its prefix.");
-        blocked = false; stage.Advance(0, [4]); Require(calls == 1 && stage.Placement()?.Cell == Key(0x801), "Stage zero did not resume its source continuation.");
+        stage.Start();
+        Require(blocked && calls == 1 && stage.Placement() is null && stageQuests.StageDone(Key(0x620), 0), "Stage zero skipped its blocking source presentation.");
+        stage.Advance(0, [4]);
+        Require(calls == 1 && stage.Placement() is null, "Blocked stage replayed or advanced its prefix.");
+        blocked = false;
+        stage.Advance(0, [4]);
+        Require(calls == 1 && stage.Placement()?.Cell == Key(0x801), "Stage zero did not resume its source continuation.");
         stageWorld.PlayerMoves.Complete(stageWorld.PlayerMoves.Next!);
         var packages = new FalloutNewGameBootstrap(records, FalloutInstallationSettings.ReadLayers([], [new("General", "SCharGenQuest", "00000640")]),
             stageQuests, stageScripts, stageWorld, (_, _, _, _) => throw new NotSupportedException("Unexpected startup command."),
@@ -162,7 +181,9 @@ internal static class PlayerMoveContracts
         stageWorld.PlayerMoves.Complete(stageWorld.PlayerMoves.Next!);
         var failed = new FalloutNewGameBootstrap(records, FalloutInstallationSettings.ReadLayers([], [new("General", "SCharGenQuest", "00000630")]),
             stageQuests, stageScripts, stageWorld, (_, _, _, _) => throw new NotSupportedException("Reached startup command."), _ => { }, () => true);
-        failed.Start(); Reject(() => failed.Advance(0, [4])); Reject(() => failed.Advance(1, [4]));
+        failed.Start();
+        Reject(() => failed.Advance(0, [4]));
+        Reject(() => failed.Advance(1, [4]));
         Require(stageQuests.Variable(Key(0x630), 1) == 1 && !stageWorld.PlayerMoves.Pending, "Failed startup replayed its mutation or invented a destination.");
         var controlGraph = new FalloutOpeningControlGraph(new Dictionary<string, IReadOnlyDictionary<short, FalloutOpeningControlStage>>
         {
@@ -179,31 +200,44 @@ internal static class PlayerMoveContracts
     {
         var body = Record("REFR", reference, Field("EDID", Text(name)), Field("NAME", BitConverter.GetBytes(0x700u)),
             Field("DATA", transform.SelectMany(BitConverter.GetBytes).ToArray()));
-        var group = new byte[24 + body.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+        var group = new byte[24 + body.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), id); BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
+        BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), id);
+        BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
         body.CopyTo(group, 24);
         return Join(Record("CELL", id, Field("DATA", [1])), group);
     }
     private static byte[] Local(uint index, string name)
     {
-        var data = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(data, index);
+        var data = new byte[24];
+        BinaryPrimitives.WriteUInt32LittleEndian(data, index);
         return Join(Field("SLSD", data), Field("SCVR", Text(name)));
     }
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }

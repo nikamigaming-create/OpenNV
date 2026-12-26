@@ -26,10 +26,20 @@ internal static partial class SharedConditionContracts
         var directory = Directory.CreateTempSubdirectory("opennv-shared-conditions-");
         try
         {
-            var female = new byte[24]; female[0] = 1;
-            var playerStats = new byte[24]; playerStats[8] = 1; playerStats[14] = 100;
-            var ai = new byte[20]; ai[0] = 2; ai[1] = 1; ai[2] = 73; ai[3] = 44; ai[4] = 6; ai[14] = 1;
-            var inheritedAi = new byte[24]; inheritedAi[22] = (byte)FalloutActorTemplateGroup.AiData;
+            var female = new byte[24];
+            female[0] = 1;
+            var playerStats = new byte[24];
+            playerStats[8] = 1;
+            playerStats[14] = 100;
+            var ai = new byte[20];
+            ai[0] = 2;
+            ai[1] = 1;
+            ai[2] = 73;
+            ai[3] = 44;
+            ai[4] = 6;
+            ai[14] = 1;
+            var inheritedAi = new byte[24];
+            inheritedAi[22] = (byte)FalloutActorTemplateGroup.AiData;
             File.WriteAllBytes(Path.Combine(directory.FullName, "Main.esm"), Join(Header(),
                 Record("NPC_", 7, Field("ACBS", playerStats), Field("AIDT", ai),
                     Field("DATA", Join(U32(100), [5, 5, 5, 5, 5, 5, 5]))),
@@ -65,8 +75,11 @@ internal static partial class SharedConditionContracts
                 "player.GetAV LeftAttackCondition == 17 && player.GetAV Aggression == 2 && player.GetAV Mood == 4.5 && " +
                 "SharedActor.GetAV Mood == 4.5 && player.GetBaseAV Mood == 6 && player.GetPermanentActorValue Mood == 5 && GetGlobalValue Threshold == 0\n" +
                 "set result to 1\nendif\nend";
-            var local = new byte[24]; U32(1).CopyTo(local, 0);
-            var header = new byte[20]; U32(1).CopyTo(header, 12); header[16] = 1;
+            var local = new byte[24];
+            U32(1).CopyTo(local, 0);
+            var header = new byte[20];
+            U32(1).CopyTo(header, 12);
+            header[16] = 1;
             File.WriteAllBytes(Path.Combine(directory.FullName, "Queries.esp"), Join(Header("Other.esm", "Main.esm"),
                 Record("ACTI", 0x01000022, Field("SCRI", U32(0x02000090))),
                 Record("PACK", 0x02000080),
@@ -87,7 +100,11 @@ internal static partial class SharedConditionContracts
             var hour = 7f;
             var runtime = new FalloutConditionRuntime(records, quests, world)
             {
-                Globals = globals, Hour = () => hour, RandomPercent = () => { draws++; return 10; },
+                Globals = globals, Hour = () => hour, RandomPercent = () =>
+                {
+                    draws++;
+                    return 10;
+                },
             };
             FalloutCondition Query(Function function, uint argument = 0, uint runOn = 0, uint reference = 0) =>
                 new(owner, 0, 0, (ushort)function, argument, 0, runOn, reference);
@@ -209,14 +226,19 @@ internal static partial class SharedConditionContracts
                 Require(runtime.Evaluate(Query(Function.GetPlantedExplosive), scope) == 0, "A released actor kept its planted explosive.");
                 // What the conditions have no answer to is asked of the scripts; what a moving body knows is not.
                 var askedOfScripts = new List<ushort>();
-                world.ScriptAnswer = (who, query) => { askedOfScripts.Add(query.Function); return who == Key(0x200) ? 7 : null; };
+                world.ScriptAnswer = (who, query) =>
+                {
+                    askedOfScripts.Add(query.Function);
+                    return who == Key(0x200) ? 7 : null;
+                };
                 try
                 {
                     Require(runtime.Evaluate(Query((Function)416), scope) == 7 && runtime.Evaluate(Query(Function.IsMoving), scope) == 0 &&
                         askedOfScripts.SequenceEqual([(ushort)416]), "A condition without an answer of its own did not reach the script language exactly once.");
                     // Asked of the one who is being fought: nobody while there is no fight, the foe while there is one.
                     Require(runtime.Evaluate(Query((Function)416, runOn: 3), scope with { Caller = Key(0x201) }) is float.NaN, "Somebody at peace had a combat target.");
-                    var fighter = world.Get(Key(0x201)); fighter.Engagement = new(Key(0x200));
+                    var fighter = world.Get(Key(0x201));
+                    fighter.Engagement = new(Key(0x200));
                     Require(runtime.Evaluate(Query((Function)416, runOn: 3), scope with { Caller = Key(0x201) }) == 7, "A combat-target condition did not ask the foe.");
                     fighter.Engagement = null;
                 }
@@ -300,13 +322,15 @@ internal static partial class SharedConditionContracts
                     "VATS preview lost actual base identity or BPTD actor-value identity.");
                 Require(VatsValue(1, 0x0100007a) == 0 && VatsValue(3, 0x0100007a) == 0,
                     "Empty VATS form-list predicates invented a member.");
-                world.FormLists.Add(Key(0x7a), Key(0x71)); world.FormLists.Add(Key(0x7a), Key(0x20));
+                world.FormLists.Add(Key(0x7a), Key(0x71));
+                world.FormLists.Add(Key(0x7a), Key(0x20));
                 Require(VatsValue(1, 0x0100007a) == 1 && VatsValue(3, 0x0100007a) == 1,
                     "VATS form-list predicates ignored current persistent scripted additions.");
                 using (world.VatsConditions.BeginPreview(preview with { PartActorValue = 29 }))
                     Require(VatsValue(5, 29) == 1 && VatsValue(5, 25) == 0, "Nested VATS preview retained its outer part.");
                 Require(VatsValue(5, 25) == 1, "Nested VATS preview did not restore the outer owner.");
-                Reject(() => VatsValue(6, 3)); Reject(() => VatsValue(7, 0xffffffff));
+                Reject(() => VatsValue(6, 3));
+                Reject(() => VatsValue(7, 0xffffffff));
                 Reject(() => runtime.Evaluate(Query(Function.GetVatsTargetHeight), scope));
             }
             Reject(() => VatsValue(5, 25));
@@ -403,7 +427,11 @@ internal static partial class SharedConditionContracts
             History(records, world, runtime, Query(Function.IsLastIdlePlayed, 0x01000070), scope);
             var retired = new FalloutReferenceWorld(records);
             var staleCalls = 0;
-            retired.BindPlayerConditions(_ => { staleCalls++; return 1; });
+            retired.BindPlayerConditions(_ =>
+            {
+                staleCalls++;
+                return 1;
+            });
             retired.Dispose();
             var disposed = false;
             try { retired.QueryNativeCondition(records.RuntimeFormKey(0x14), Query(Function.GetIsSex, 1)); }
@@ -424,7 +452,8 @@ internal static partial class SharedConditionContracts
         {
             if (condition.Kind != Function.GetEquipped || condition.FormArgument1 != Key(0x71))
                 throw new InvalidDataException("Typed script operand was reinterpreted in the declaring master's slot.");
-            nativeCalls++; return 1;
+            nativeCalls++;
+            return 1;
         }
         world.Get(Key(0x200)).QueryNativeCondition = Native;
         var script = records.GetEffective(new("Queries.esp", 0x90));
@@ -493,7 +522,10 @@ internal static partial class SharedConditionContracts
     }
 
     private static FalloutFormKey Key(uint id) => new("Main.esm", id);
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
     // A question passes over an argument that it has no use for, as a few records hold one.
     private static void Spare(float answer, float plain) => Require(answer == plain, "An argument without a use changed an answer.");
     private static void Reject(Action action)
@@ -509,17 +541,31 @@ internal static partial class SharedConditionContracts
         [Field("HEDR", new byte[12]), .. masters.SelectMany(master => new[] { Field("MAST", Text(master)), Field("DATA", new byte[8]) })]);
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        U32((uint)data.Length).CopyTo(bytes, 4); U32(id).CopyTo(bytes, 12); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        U32((uint)data.Length).CopyTo(bytes, 4);
+        U32(id).CopyTo(bytes, 12);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Group(uint cell, params byte[][] rows)
     {
-        var data = Join(rows); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
-        U32((uint)bytes.Length).CopyTo(bytes, 4); U32(cell).CopyTo(bytes, 8); U32(6).CopyTo(bytes, 12); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(rows);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
+        U32((uint)bytes.Length).CopyTo(bytes, 4);
+        U32(cell).CopyTo(bytes, 8);
+        U32(6).CopyTo(bytes, 12);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
 }

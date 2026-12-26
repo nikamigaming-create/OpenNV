@@ -84,14 +84,20 @@ internal sealed partial class RuntimeNativeNifMaterialChannels
             return [new(new(FalloutNifScalarKind.TextureTransform, link.NodeName, link.Variable1), link.Priority,
                 new FalloutNifFloatAnimation(source, link.Interpolator),
                 () => ReadUniform(Current(), material => NativeNifTextureTransform.Read(material, operation)),
-                value => { foreach (var material in Current()) NativeNifTextureTransform.Apply(material, operation, value); })];
+                value =>
+                {
+                    foreach (var material in Current()) NativeNifTextureTransform.Apply(material, operation, value);
+                })];
 
         var colour = new FalloutNifPoint3Animation(source, link.Interpolator);
         return Enumerable.Range(0, 3).Select(index => new RuntimeNifScalarBinding(
             new(FalloutNifScalarKind.EmissiveColor, link.NodeName, "SELF_ILLUM." + "RGB"[index]), link.Priority,
             new ColourComponent(colour, index),
             () => ReadUniform(Current(), material => ReadEmission(material)[index]),
-            value => { foreach (var material in Current()) WriteEmission(material, index, value); })).ToArray();
+            value =>
+            {
+                foreach (var material in Current()) WriteEmission(material, index, value);
+            })).ToArray();
     }
 
     private static uint TextureOperation(string variable) => variable switch

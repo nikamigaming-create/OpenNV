@@ -34,11 +34,17 @@ internal sealed partial class FalloutReferenceWorld
         if (ordered && SparesFriend(reference, target)) return;
         if (actor.Engagement is { } current)
         {
-            if (current.Target == target) { if (ordered && current.Search is not { Ordered: true }) actor.Engagement = current with { Search = (current.Search ?? new()) with { Ordered = true } }; return; }
+            if (current.Target == target)
+            {
+                if (ordered && current.Search is not { Ordered: true }) actor.Engagement = current with { Search = (current.Search ?? new()) with { Ordered = true } };
+                return;
+            }
             // Told to turn on somebody else: the old fight ends and the new one starts.
-            actor.Engagement = null; actor.StopCombat?.Invoke();
+            actor.Engagement = null;
+            actor.StopCombat?.Invoke();
         }
-        actor.AggroWarning = null; actor.Investigation = null;
+        actor.AggroWarning = null;
+        actor.Investigation = null;
         if (!IsResident(reference)) LeaveSight(reference);
         actor.Engagement = new(target, Search: ordered ? new(Ordered: true) : null);
     }

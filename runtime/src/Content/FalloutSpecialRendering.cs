@@ -17,7 +17,8 @@ internal sealed record FalloutSpecialRendering(uint? Flags, uint? OpaqueData)
                 throw new InvalidDataException($"Reference {record.FormKey} has invalid {signature} extent/count.");
             return BinaryPrimitives.ReadUInt32LittleEndian(fields[0].Data.Span);
         }
-        var flags = ReadField("XSRF"); var data = ReadField("XSRD");
+        var flags = ReadField("XSRF");
+        var data = ReadField("XSRD");
         return flags is null && data is null ? null : new(flags, data);
     }
 }

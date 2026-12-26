@@ -9,15 +9,18 @@ internal sealed record Sighting(object Key, string Kind, Vector3 At, float Size,
 /// Watches the animals of a country as a nature film does: over the land to wherever some are, down to them, and quickly to
 /// any two that fight. It chooses only where to look. What the animals do is their own affair.
 /// </summary>
-internal sealed class WildlifeCamera(Vector3 eye, Vector3 look, Vector3[] places, Func<Vector3, Sighting[]> animals, Func<Vector3, float, float> floor)
+/// <param name="animals">What lives round a spot.</param>
+/// <param name="floor">How high the ground or whatever stands on it is at a spot, or the number given if nobody knows.</param>
+/// <param name="open">Whether nothing hides the second spot from the first.</param>
+internal sealed class WildlifeCamera(Vector3 eye, Vector3 look, Vector3[] places, Func<Vector3, Sighting[]> animals, Func<Vector3, float, float> floor, Func<Vector3, Vector3, bool> open)
 {
     // Metres and seconds.
     internal const float Sight = 260;
     private const float CruisingHeight = 26, CruisingPace = 30;
-    private const double CalmLook = 9, FightLook = 30, AfterKill = 6, Settle = 4;
+    private const double CalmLook = 9, FightLook = 75, AfterKill = 6, Settle = 4;
 
     private readonly Dictionary<string, double> _seen = [];
-    private Vector3 _eye = eye, _look = look, _eyeSpeed, _lookSpeed;
+    private Vector3 _eye = eye, _speed, _aim = (look - eye).Normalized(), _turn = (look - eye).Normalized();
     private Sighting? _subject;
     private double _seconds, _watched, _since = double.PositiveInfinity, _fought = double.NegativeInfinity;
     private float _angle;
@@ -41,7 +44,7 @@ internal sealed class WildlifeCamera(Vector3 eye, Vector3 look, Vector3[] places
         if (enough) Turn(Next(fight.Length > 0 ? fight : around), around.Length);
         if (_subject is { } animal) Watch(animal, delta); else Cruise(delta);
         _eye.Y = Math.Max(_eye.Y, floor(_eye, _eye.Y - 1) + .35f);
-        return (_eye, _look);
+        return (_eye, _eye + _aim * 20);
     }
 
     private void Turn(Sighting? chosen, int around)
@@ -66,13 +69,23 @@ internal sealed class WildlifeCamera(Vector3 eye, Vector3 look, Vector3[] places
         _seen[animal.Kind] = _seconds;
         var size = Math.Clamp(animal.Size, .5f, 5);
         _angle += delta * .09f;
-        var stand = animal.At + new Vector3(Mathf.Sin(_angle), 0, Mathf.Cos(_angle)) * (2.2f + size * (animal.Fighting ? 3.4f : 2.5f));
+        var middle = animal.At + Vector3.Up * size * .4f;
+        // The nearest side from which nothing hides it.
+        _angle = Sides.Select(side => _angle + side).FirstOrDefault(side => open(Stand(side), middle), _angle);
+        var stand = Stand(_angle);
         var far = new Vector2(stand.X - _eye.X, stand.Z - _eye.Z).Length();
-        stand.Y = floor(stand, animal.At.Y) + .5f + size * .45f + CruisingHeight * Mathf.SmoothStep(14, 120, far);
+        stand.Y += CruisingHeight * Mathf.SmoothStep(14, 120, far);
         if (far < 12) _watched += delta;
-        Glide(ref _eye, ref _eyeSpeed, stand, Mathf.Lerp(1.5f, .75f, Mathf.SmoothStep(10, 60, far)), delta);
-        Glide(ref _look, ref _lookSpeed, animal.At + Vector3.Up * size * .4f, 2.2f, delta);
+        Glide(stand, Mathf.Lerp(1.5f, .75f, Mathf.SmoothStep(10, 60, far)), delta);
+        Aim(middle, delta);
+
+        Vector3 Stand(float angle)
+        {
+            var at = animal.At + new Vector3(Mathf.Sin(angle), 0, Mathf.Cos(angle)) * (2.2f + size * (animal.Fighting ? 3.4f : 2.5f));
+            return at with { Y = floor(at, animal.At.Y) + .5f + size * .45f };
+        }
     }
+    private static readonly float[] Sides = [0, .25f, -.25f, .5f, -.5f, .8f, -.8f, 1.2f, -1.2f, 1.7f, -1.7f, 2.3f, -2.3f, 3];
 
     private void Cruise(float delta)
     {
@@ -80,15 +93,27 @@ internal sealed class WildlifeCamera(Vector3 eye, Vector3 look, Vector3[] places
         if (way.Length() < 40) way = (places[++_place % places.Length] - _eye) with { Y = 0 };
         way = way.Normalized();
         var ahead = _eye + way * CruisingPace * 1.6f;
-        Glide(ref _eye, ref _eyeSpeed, ahead with { Y = floor(ahead, _eye.Y - CruisingHeight) + CruisingHeight }, .7f, delta);
-        Glide(ref _look, ref _lookSpeed, _eye + way * 60 + Vector3.Down * 9, 2.2f, delta);
+        Glide(ahead with { Y = floor(ahead, _eye.Y - CruisingHeight) + CruisingHeight }, .7f, delta);
+        Aim(_eye + way * 60 + Vector3.Down * 9, delta);
     }
 
     // A weight on a spring without swing: it starts softly, hurries when it is far off and comes to rest.
-    private static void Glide(ref Vector3 at, ref Vector3 speed, Vector3 goal, float haste, float delta)
+    private void Glide(Vector3 goal, float haste, float delta)
     {
-        speed += ((goal - at) * haste * haste - 2 * haste * speed) * delta;
-        speed = speed.LimitLength(CruisingPace);
-        at += speed * delta;
+        // It rises in time for whatever stands in its way.
+        var soon = _eye + _speed * .7f;
+        goal.Y = Math.Max(goal.Y, floor(soon, goal.Y - 1) + .6f);
+        _speed += ((goal - _eye) * haste * haste - 2 * haste * _speed) * delta;
+        _speed = _speed.LimitLength(CruisingPace);
+        _eye += _speed * delta;
+    }
+
+    // The head turns as softly as it moves, and never hangs right down.
+    private void Aim(Vector3 at, float delta)
+    {
+        var goal = (at - _eye).Normalized();
+        goal = (goal with { Y = Math.Max(goal.Y, -.5f) }).Normalized();
+        _turn = _turn.Slerp(goal, 1 - MathF.Exp(-3 * delta)).Normalized();
+        _aim = _aim.Slerp(_turn, 1 - MathF.Exp(-3 * delta)).Normalized();
     }
 }

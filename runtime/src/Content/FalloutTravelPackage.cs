@@ -61,7 +61,8 @@ internal sealed record FalloutTravelPackage(FalloutFormKey Form, uint Flags, int
         FalloutReferencePlacement location;
         if (LocationType == 2)
         {
-            var start = currentLocation is null ? world.ActorPackageStartLocation(actor) : null; currentLocation ??= world.Placement(actor).Position;
+            var start = currentLocation is null ? world.ActorPackageStartLocation(actor) : null;
+            currentLocation ??= world.Placement(actor).Position;
             location = start is null ? world.Placement(actor) with { Position = (float[])currentLocation!.Clone() } : new(start.Cell, start.Position, [0, 0, 0]);
         }
         else if (LocationType == 3) location = world.EditorPlacement(actor);
@@ -122,7 +123,11 @@ internal sealed record FalloutTravelPackage(FalloutFormKey Form, uint Flags, int
     internal static void ValidateNativeNpcRoute(FalloutPluginStack records, FalloutReferenceWorld world,
         FalloutFormKey actor, FalloutTravelProgress progress)
     {
-        if (progress.PortalArrival is not null) { world.ValidateTravelPortalArrival(actor, progress); return; }
+        if (progress.PortalArrival is not null)
+        {
+            world.ValidateTravelPortalArrival(actor, progress);
+            return;
+        }
         if (progress.NavigationSha256 is null || !progress.Complete &&
             progress.RouteWaypoints is not { Length: > 0 } && progress.RouteFailure is null && !progress.RoutePending)
             throw new NotSupportedException("Saved NPC destination lacks its native route cursor and source identity.");

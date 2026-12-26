@@ -138,10 +138,12 @@ internal static class NativeExteriorDetailBlend
         internal void Publish(Vector3 eye, float cell, int radius, Vector4 loaded, bool landCovered, float ownThings, float delta, bool atOnce)
         {
             _last = this;
-            var width = Width(radius, cell); var circle = new Vector4(eye.X, eye.Z, width - cell * Change, width);
+            var width = Width(radius, cell);
+            var circle = new Vector4(eye.X, eye.Z, width - cell * Change, width);
             loaded = Settled(loaded, delta, atOnce);
             LoadedLand = Follow(loaded, MetresPerSecond * Math.Clamp(delta, 0, .1f) + new Vector2(eye.X - _eye.X, eye.Z - _eye.Z).Length(), atOnce);
-            FullWorld = landCovered ? circle : Vector4.Zero; FullThings = circle with { Z = circle.Z * ThingsShare, W = circle.W * ThingsShare };
+            FullWorld = landCovered ? circle : Vector4.Zero;
+            FullThings = circle with { Z = circle.Z * ThingsShare, W = circle.W * ThingsShare };
             (_eye, OwnThings) = (eye, ownThings);
             NearestChange = Math.Min(circle.Z, Math.Min(Math.Min(eye.X - LoadedLand.X, LoadedLand.Z - eye.X), Math.Min(eye.Z - LoadedLand.Y, LoadedLand.W - eye.Z)));
             RenderingServer.GlobalShaderParameterSet("opennv_detail_region", FullWorld);
@@ -155,7 +157,8 @@ internal static class NativeExteriorDetailBlend
         // The part of the loaded land that has stood for a beat. What is gone counts no more at once.
         private Vector4 Settled(Vector4 loaded, float delta, bool atOnce)
         {
-            _stood = loaded == _newest ? _stood + delta : 0; _newest = loaded;
+            _stood = loaded == _newest ? _stood + delta : 0;
+            _newest = loaded;
             if (atOnce || _stood >= Beat) return _settled = loaded;
             var both = new Vector4(Math.Max(loaded.X, _settled.X), Math.Max(loaded.Y, _settled.Y), Math.Min(loaded.Z, _settled.Z), Math.Min(loaded.W, _settled.W));
             return _settled = both.X < both.Z && both.Y < both.W ? both : Vector4.Zero;

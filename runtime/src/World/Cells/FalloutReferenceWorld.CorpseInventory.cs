@@ -33,8 +33,16 @@ internal sealed partial class FalloutReferenceWorld
         catch (NotSupportedException)
         {
             var (worn, fought) = (instance.CorpseEquipment, instance.Engagement);
-            return new(() => { instance.CorpseEquipment = null; if (instance.Engagement is { } was) instance.Engagement = was with { WeaponHandling = null }; },
-                () => { instance.CorpseEquipment = worn; instance.RestoreEngagement(fought); });
+            return new(() =>
+            {
+                instance.CorpseEquipment = null;
+                if (instance.Engagement is { } was) instance.Engagement = was with { WeaponHandling = null };
+            },
+                () =>
+                {
+                    instance.CorpseEquipment = worn;
+                    instance.RestoreEngagement(fought);
+                });
         }
         var oldEquipment = instance.CorpseEquipment;
         var oldEngagement = instance.Engagement;

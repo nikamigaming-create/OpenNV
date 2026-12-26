@@ -50,7 +50,8 @@ public partial class RuntimeCoordinator
     // How long the way to a marker takes on foot, in hours of the game.
     private float NativeJourneyHours(FalloutFormKey target)
     {
-        var player = _nativePlayer!; var marked = _nativeReferences!.Placement(target);
+        var player = _nativePlayer!;
+        var marked = _nativeReferences!.Placement(target);
         var lies = FalloutPipBoyMapSource.Resolve(_nativePluginStack!, _nativeReferences!, marked.Cell, new(marked.Position[0], marked.Position[1], marked.Position[2])).Position;
         return FalloutFastTravel.ElapsedHours(NativePipBoyMapContext(player).Position.DistanceTo(new Vector3(lies.X, lies.Y, lies.Z)), player.CalculateRunSpeed(), _nativeGameTime!.TimeScale);
     }
@@ -92,23 +93,33 @@ public partial class RuntimeCoordinator
     private async Task ConsumeNativeFastTravel(FalloutFormKey target)
     {
         var player = _nativePlayer!;
-        _nativeDoorLoading = true; player.SetModalInput(true);
+        _nativeDoorLoading = true;
+        player.SetModalInput(true);
         try
         {
             var placement = NativeFastTravelPlacement(target);
             // Some places on the map lie in a small land of their own, as Megaton does. The way is then measured on the land the map
             // shows: from where the traveller is on it to the marker, not to the spot behind the gate.
             if (_nativeActiveCell!.Cell.Worldspace is not { } here) throw new NotSupportedException("Fast travel starts under the open sky.");
-            var (shows, departure) = NativePipBoyMapContext(player); var marked = _nativeReferences!.Placement(target);
-            var world = shows ?? here; var lies = FalloutPipBoyMapSource.Resolve(_nativePluginStack!, _nativeReferences!, marked.Cell, new(marked.Position[0], marked.Position[1], marked.Position[2]));
+            var (shows, departure) = NativePipBoyMapContext(player);
+            var marked = _nativeReferences!.Placement(target);
+            var world = shows ?? here;
+            var lies = FalloutPipBoyMapSource.Resolve(_nativePluginStack!, _nativeReferences!, marked.Cell, new(marked.Position[0], marked.Position[1], marked.Position[2]));
             marked = marked with { Position = [lies.Position.X, lies.Position.Y, lies.Position.Z] };
             if (lies.World is { } other && other != world)
                 throw new NotSupportedException($"The place {target} is on the map of another land.");
-            var starts = new FalloutReferencePlacement(_nativeActiveCell!.Cell.FormKey, [departure.X, departure.Y, departure.Z], [0, 0, 0]); FalloutRoadEncounter? met = null;
+            var starts = new FalloutReferencePlacement(_nativeActiveCell!.Cell.FormKey, [departure.X, departure.Y, departure.Z], [0, 0, 0]);
+            FalloutRoadEncounter? met = null;
             if (MeetSomeone || FalloutRoadEncounters.Wanted(_settings.Encounters, player.HexWorldView))
             {
-                if (_roadEncounters is null || _roadEncounterWorld != _nativeReferences) { _roadEncounters = new(_nativePluginStack!, _nativeReferences!); _roadEncounterWorld = _nativeReferences; }
-                met = _roadEncounters.Meet(world, starts, marked, Random.Shared, MeetSomeone); MeetSomeone = false; if (met is not null) placement = met.Stop;
+                if (_roadEncounters is null || _roadEncounterWorld != _nativeReferences)
+                {
+                    _roadEncounters = new(_nativePluginStack!, _nativeReferences!);
+                    _roadEncounterWorld = _nativeReferences;
+                }
+                met = _roadEncounters.Meet(world, starts, marked, Random.Shared, MeetSomeone);
+                MeetSomeone = false;
+                if (met is not null) placement = met.Stop;
             }
             if (met is not null) marked = met.Stop;
             var destination = new Vector3(marked.Position[0], marked.Position[1], marked.Position[2]);
@@ -118,13 +129,17 @@ public partial class RuntimeCoordinator
             var transform = new Transform3D(GamebryoCoordinate.ConvertReferenceEuler(
                 new(placement.RotationRadians[0], placement.RotationRadians[1], placement.RotationRadians[2]), 1),
                 GamebryoCoordinate.ConvertVector(new(placement.Position[0], placement.Position[1], placement.Position[2])) * player.UnitsToMeters);
-            await ShowNativeLoadingScreens(placement.Cell); _nativeReferences!.HoursOnTheWay = hours;
+            await ShowNativeLoadingScreens(placement.Cell);
+            _nativeReferences!.HoursOnTheWay = hours;
             if (placement.Cell == _nativeActiveCell!.Cell.FormKey) await MoveNativePlayerWithFollowers(placement, transform);
             else await StreamNativePlayerMove(placement, transform);
-            _nativeReferences!.HoursOnTheWay = 0; clock.AdvanceFastTravel(hours); _nativeOpeningStageDriver!.PassHour(hours * 3600 / Math.Max(1, clock.TimeScale), false);
+            _nativeReferences!.HoursOnTheWay = 0;
+            clock.AdvanceFastTravel(hours);
+            _nativeOpeningStageDriver!.PassHour(hours * 3600 / Math.Max(1, clock.TimeScale), false);
             if (met is not null)
             {
-                var there = _roadEncounters!.Appear(met); var who = _nativePluginStack!.GetEffective(met.Who);
+                var there = _roadEncounters!.Appear(met);
+                var who = _nativePluginStack!.GetEffective(met.Who);
                 _nativeInventory!.Notifications.Publish([new(FalloutHudEventKind.Words, met.Who, 0, Text: "Something is on the road ahead.")]);
                 GD.Print($"OPENNV_ROAD_ENCOUNTER who={who.FormKey} count={there.Count} done={met.Done:f2} cell={met.Stop.Cell} goingTo={target}");
             }
@@ -136,7 +151,13 @@ public partial class RuntimeCoordinator
             SetMeta("opennv_fast_travel_error", error.Message);
             GD.PushError($"OPENNV_FAST_TRAVEL_FAIL {error}");
         }
-        finally { _nativeReferences?.HoursOnTheWay = 0; CloseNativeLoadingScreens(); _nativeDoorLoading = false; player.SetModalInput(false); }
+        finally
+        {
+            _nativeReferences?.HoursOnTheWay = 0;
+            CloseNativeLoadingScreens();
+            _nativeDoorLoading = false;
+            player.SetModalInput(false);
+        }
     }
 
     private FalloutReferencePlacement NativeFastTravelPlacement(FalloutFormKey marker) =>

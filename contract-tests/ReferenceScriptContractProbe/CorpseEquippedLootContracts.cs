@@ -55,8 +55,10 @@ internal static class CorpseEquippedLootContracts
     private static void AmmoThenEquippedTransfer(FalloutPluginStack records, IReadOnlyList<FalloutReferenceSnapshot> saved)
     {
         using var world = Restore(records, saved);
-        var state = world.Get(Key(0x900)); var contents = world.Inventory(state.Reference, 1).Contents;
-        var before = state.Capture(); var history = History(before);
+        var state = world.Get(Key(0x900));
+        var contents = world.Inventory(state.Reference, 1).Contents;
+        var before = state.Capture();
+        var history = History(before);
         var player = new FalloutPlayerInventory(19);
         contents.TransferTo(player, Key(0x51), 9);
         var afterAmmo = state.Capture();
@@ -100,7 +102,8 @@ internal static class CorpseEquippedLootContracts
     private static void RemoveCommand(FalloutPluginStack records, IReadOnlyList<FalloutReferenceSnapshot> saved)
     {
         using var world = Restore(records, saved);
-        var state = world.Get(Key(0x900)); _ = world.Inventory(state.Reference, 1);
+        var state = world.Get(Key(0x900));
+        _ = world.Inventory(state.Reference, 1);
         var before = state.Capture();
         var commands = new FalloutInventoryCommands(records, world, new(), () => 1,
             prepareActorChange: _ => throw new InvalidDataException("Settled corpse RemoveItem reached the old blanket equipment refusal."));
@@ -126,7 +129,8 @@ internal static class CorpseEquippedLootContracts
     private static void RemoveAllCommand(FalloutPluginStack records, IReadOnlyList<FalloutReferenceSnapshot> saved)
     {
         using var world = Restore(records, saved);
-        var state = world.Get(Key(0x900)); _ = world.Inventory(state.Reference, 1);
+        var state = world.Get(Key(0x900));
+        _ = world.Inventory(state.Reference, 1);
         var before = state.Capture();
         var player = new FalloutPlayerInventory(19);
         var commands = new FalloutInventoryCommands(records, world, player, () => 1,
@@ -143,7 +147,8 @@ internal static class CorpseEquippedLootContracts
     private static void RollbackContracts(FalloutPluginStack records, IReadOnlyList<FalloutReferenceSnapshot> saved)
     {
         using var world = Restore(records, saved);
-        var state = world.Get(Key(0x900)); var contents = world.Inventory(state.Reference, 1).Contents;
+        var state = world.Get(Key(0x900));
+        var contents = world.Inventory(state.Reference, 1).Contents;
         var player = new FalloutPlayerInventory(19);
         var overflow = saved.Single(snapshot => snapshot.Reference == state.Reference).Inventory!.Contents.Inventory.Items
             .Single(item => item.FormKey == Key(0x51)) with
@@ -154,7 +159,8 @@ internal static class CorpseEquippedLootContracts
         Require(Stamp(world, contents, player) == before, "Late target overflow partially transferred or retired an equipped item.");
         player.Replace(new(new([], null), [], 19));
         before = Stamp(world, contents, player);
-        var finalized = 0; var publications = 0;
+        var finalized = 0;
+        var publications = 0;
         player.PrepareChange = (_, _) => new(() =>
         {
             Require(contents.Item(Key(0x50)) is null && player.Item(Key(0x50)) is not null &&
@@ -189,7 +195,8 @@ internal static class CorpseEquippedLootContracts
     private static void ExchangeContract(FalloutPluginStack records, IReadOnlyList<FalloutReferenceSnapshot> saved)
     {
         using var world = Restore(records, saved);
-        var state = world.Get(Key(0x900)); var source = world.Inventory(state.Reference, 1).Contents;
+        var state = world.Get(Key(0x900));
+        var source = world.Inventory(state.Reference, 1).Contents;
         var before = state.Capture();
         var receiver = new FalloutPlayerInventory(19);
         var ammo = source.Item(Key(0x51))! with { Count = 5, Variants = [new(5)] };
@@ -208,7 +215,8 @@ internal static class CorpseEquippedLootContracts
         foreach (var scope in new[] { "moving", "pending-hit", "resident-no-owner", "opaque-native", "finite-owner", "source-drift" })
         {
             using var world = Restore(records, saved);
-            var state = world.Get(Key(0x900)); var contents = world.Inventory(state.Reference, 1).Contents;
+            var state = world.Get(Key(0x900));
+            var contents = world.Inventory(state.Reference, 1).Contents;
             var player = new FalloutPlayerInventory(19);
             if (scope == "moving") state.Ragdoll = state.Ragdoll! with
             { Bodies = state.Ragdoll!.Bodies.Select(body => body with { Sleeping = false }).ToArray() };
@@ -271,11 +279,17 @@ internal static class CorpseEquippedLootContracts
             "Cold equipped-loot restoration recreated removed equipment, loaded rounds or a consumed source prefix.");
     }
 
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or OverflowException or ArgumentOutOfRangeException) { return; }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or OverflowException or ArgumentOutOfRangeException)
+        {
+            return;
+        }
         throw new InvalidDataException("Unowned or failed equipped-corpse transfer was admitted.");
     }
 }

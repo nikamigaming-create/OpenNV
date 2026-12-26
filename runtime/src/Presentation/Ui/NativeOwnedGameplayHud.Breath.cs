@@ -25,13 +25,15 @@ internal partial class NativeOwnedGameplayHud
     {
         var now = _breathSize > 0 ? Breath?.Invoke() : null;
         if (now == _breath) return;
-        _breath = now; QueueRedraw();
+        _breath = now;
+        QueueRedraw();
     }
 
     private void DrawBreath()
     {
         if (_breath is not { } left || _hp is null) return;
-        var colour = _tiles.DrawingColor(_hp) with { A = 1 }; var radius = _breathSize / 2 - 4;
+        var colour = _tiles.DrawingColor(_hp) with { A = 1 };
+        var radius = _breathSize / 2 - 4;
         var middle = new Vector2(_tiles.Number(_hp, "x") + 20 + _breathSize / 2, _tiles.Number(_hp, "y") - _breathSize / 2);
         DrawArc(middle, radius, 0, MathF.Tau, 48, colour with { A = .25f }, 7, true);
         if (left > 0) DrawArc(middle, radius, -MathF.PI / 2, -MathF.PI / 2 + MathF.Tau * left, 48, colour, 7, true);

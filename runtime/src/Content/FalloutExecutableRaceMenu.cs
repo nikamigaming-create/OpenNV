@@ -62,14 +62,16 @@ internal static partial class FalloutExecutableStringTable
         var end = plain < 0 ? framed : framed < 0 ? plain : Math.Min(plain, framed);
         if (end < 0) throw new NotSupportedException("Race-menu command has no admitted return boundary.");
         body = body[..end];
-        var modes = new HashSet<int>(); int? dispatcher = null;
+        var modes = new HashSet<int>();
+        int? dispatcher = null;
         for (var at = 0; at <= body.Length - 10; at++)
         {
             var input = body[at..];
             if (input[0] != 0x6a || input[2] != 0xe8 || !input.Slice(7, 3).SequenceEqual(new byte[] { 0x83, 0xc4, 4 })) continue;
             var target = command + at + 7 + unchecked((int)U32(input, 3));
             if (dispatcher is not null && dispatcher != target) throw new InvalidDataException("Race-menu mode dispatch has multiple owners.");
-            dispatcher = target; modes.Add(unchecked((sbyte)input[1]));
+            dispatcher = target;
+            modes.Add(unchecked((sbyte)input[1]));
         }
         return modes.Count != 0 && dispatcher is not null ? (modes, dispatcher.Value) :
             throw new NotSupportedException("Race-menu command has no admitted mode dispatch.");
@@ -86,7 +88,8 @@ internal static partial class FalloutExecutableStringTable
         body = body[..(next + 3)];
         for (var at = 0; at <= body.Length - 6; at++)
         {
-            var input = body[at..]; int? call = null;
+            var input = body[at..];
+            int? call = null;
             if (input[0] == 0x5d && input[1] == 0xe9)
             {
                 var target = function + at + 6 + unchecked((int)U32(input, 2));
@@ -119,20 +122,25 @@ internal static partial class FalloutExecutableStringTable
                 var prefix = code[..at];
                 var argument = prefix.LastIndexOf(new byte[] { 0x8b, 0x45, 8 });
                 if (argument < 0 || at - argument > 32) continue;
-                firstMode = unchecked((sbyte)input[2]); secondMode = firstMode + unchecked((sbyte)input[11]);
-                first = at + 9 + unchecked((int)U32(input, 5)); second = at + 18 + unchecked((int)U32(input, 14)); normal = at + 18;
+                firstMode = unchecked((sbyte)input[2]);
+                secondMode = firstMode + unchecked((sbyte)input[11]);
+                first = at + 9 + unchecked((int)U32(input, 5));
+                second = at + 18 + unchecked((int)U32(input, 14));
+                normal = at + 18;
             }
             // Another compiler spills the same argument before comparing it.
             else if (input.Length >= 18 && input[0] == 0x8b && (input[1] & 0xc7) == 0x45 && input[2] == 8 &&
                 input[3] == 0x89 && (input[4] & 0xc7) == 0x85 && (input[1] & 0x38) == (input[4] & 0x38) &&
                 input.Slice(9, 2).SequenceEqual(new byte[] { 0x83, 0xbd }) && U32(input, 5) == U32(input, 11))
             {
-                firstMode = unchecked((sbyte)input[15]); var cursor = 16;
+                firstMode = unchecked((sbyte)input[15]);
+                var cursor = 16;
                 if (!RaceMenuEquality(input, cursor)) continue;
                 first = at + RaceMenuEqualityTarget(input, ref cursor);
                 if (cursor > input.Length - 9 || !input.Slice(cursor, 2).SequenceEqual(new byte[] { 0x83, 0xbd }) || U32(input, 5) != U32(input, cursor + 2))
                     continue;
-                secondMode = unchecked((sbyte)input[cursor + 6]); cursor += 7;
+                secondMode = unchecked((sbyte)input[cursor + 6]);
+                cursor += 7;
                 if (!RaceMenuEquality(input, cursor)) continue;
                 second = at + RaceMenuEqualityTarget(input, ref cursor);
                 if (cursor > input.Length - 5 || input[cursor] != 0xe9)
@@ -146,7 +154,8 @@ internal static partial class FalloutExecutableStringTable
             var length = code.Length;
             if (boundaries.Any(value => value < 0 || value > length) || boundaries.Take(3).Distinct().Count() != 3)
                 throw new InvalidDataException("Race-menu model branch exceeds its creation constructor.");
-            var start = starts[0]; var end = boundaries.Where(value => value > start).Min();
+            var start = starts[0];
+            var end = boundaries.Where(value => value > start).Min();
             if (result is not null) throw new InvalidDataException("Race-menu model dispatch is ambiguous.");
             result = (start, end);
         }
@@ -156,9 +165,15 @@ internal static partial class FalloutExecutableStringTable
     private static int RaceMenuEqualityTarget(ReadOnlySpan<byte> code, ref int cursor)
     {
         if (cursor <= code.Length - 2 && code[cursor] == 0x74)
-        { cursor += 2; return cursor + unchecked((sbyte)code[cursor - 1]); }
+        {
+            cursor += 2;
+            return cursor + unchecked((sbyte)code[cursor - 1]);
+        }
         if (cursor <= code.Length - 6 && code.Slice(cursor, 2).SequenceEqual(new byte[] { 0x0f, 0x84 }))
-        { cursor += 6; return cursor + unchecked((int)U32(code, cursor - 4)); }
+        {
+            cursor += 6;
+            return cursor + unchecked((int)U32(code, cursor - 4));
+        }
         throw new NotSupportedException("Race-menu model mode has no admitted equality branch.");
     }
 
@@ -175,7 +190,8 @@ internal static partial class FalloutExecutableStringTable
         var name = literal(address);
         if (name is null || !name.EndsWith(".nif", StringComparison.OrdinalIgnoreCase)) return null;
         int? destination = null;
-        var cursor = 0; var extent = 0;
+        var cursor = 0;
+        var extent = 0;
         while (cursor <= code.Length - 10 && code.Slice(cursor, 3).SequenceEqual(new byte[] { 0x0f, 0x10, 0x05 }))
         {
             if (U32(code, cursor + 3) != address + extent) throw new InvalidDataException("Race-menu inline model copy has a source gap.");
@@ -187,14 +203,22 @@ internal static partial class FalloutExecutableStringTable
             if (destination is null && target.Offset != 0) return null;
             if (target.Offset != extent || destination is not null && destination != target.Register)
                 throw new InvalidDataException("Race-menu inline model copy has a destination gap.");
-            destination = target.Register; extent += 16;
+            destination = target.Register;
+            extent += 16;
         }
         if (extent != Encoding.ASCII.GetByteCount(name) || cursor >= code.Length)
             throw new InvalidDataException("Race-menu inline model copy does not cover its owned string.");
         int register;
-        if (code[cursor] == 0xa0) { register = 0; cursor++; }
+        if (code[cursor] == 0xa0)
+        {
+            register = 0;
+            cursor++;
+        }
         else if (cursor <= code.Length - 6 && code[cursor] == 0x8a && (code[cursor + 1] & 0xc7) == 5)
-        { register = (code[cursor + 1] >> 3) & 7; cursor += 2; }
+        {
+            register = (code[cursor + 1] >> 3) & 7;
+            cursor += 2;
+        }
         else throw new NotSupportedException("Race-menu inline model terminator load is unbound.");
         if (register >= 4 || U32(code, cursor) != address + extent)
             throw new InvalidDataException("Race-menu inline model terminator differs from its source extent.");
@@ -210,7 +234,9 @@ internal static partial class FalloutExecutableStringTable
     private static (int Register, int Offset) CopyTarget(ReadOnlySpan<byte> code, ref int cursor, int sourceRegister)
     {
         if (cursor >= code.Length) throw new InvalidDataException("Race-menu inline model store is truncated.");
-        var operand = code[cursor++]; var mode = operand >> 6; var basis = operand & 7;
+        var operand = code[cursor++];
+        var mode = operand >> 6;
+        var basis = operand & 7;
         if (((operand >> 3) & 7) != sourceRegister || mode == 3 || basis == 4 || mode == 0 && basis == 5)
             throw new NotSupportedException("Race-menu inline model store uses an unbound address expression.");
         if (mode == 0) return (basis, 0);
@@ -308,7 +334,9 @@ internal static partial class FalloutExecutableStringTable
         for (var index = 0; index < 7; ++index)
             if (!body.Slice(32 + index * 3, 3).SequenceEqual(new byte[] { 0xff, 0x75, (byte)(0x20 - index * 4) }))
                 throw new NotSupportedException("Race-menu native command frame is unbound.");
-        var capacity = U32(body, 9); var buffer = U32(body, 14); var copy = U32(body, 20);
+        var capacity = U32(body, 9);
+        var buffer = U32(body, 14);
+        var copy = U32(body, 20);
         if (capacity is < 2 or > 65536 || !writable(buffer, checked((int)capacity)) || import(copy) != "strcpy_s")
             throw new InvalidDataException("Race-menu copy extent, buffer or import is invalid.");
         var name = literal(U32(body, 4));

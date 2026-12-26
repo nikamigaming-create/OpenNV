@@ -21,7 +21,9 @@ internal static class WeatherMotionProbe
             using (var records = FalloutPluginStack.Load([new("Weather.esm", basePath)]))
             {
                 var maximum = FalloutGameSettingFloats.Read(records, "fWeatherCloudSpeedMax");
-                var full = Read(1); var calm = Read(2); var light = Read(3);
+                var full = Read(1);
+                var calm = Read(2);
+                var light = Read(3);
                 Require(full.WindSpeed == 1 && MathF.Abs(full.CloudUvPerSecond[0] - .1f) < 1e-7 && full.CloudUvPerSecond[1] == 0,
                     "Full wind or a stopped cloud layer changed.");
                 Require(calm.CloudUvPerSecond.All(value => value == 0), "Calm weather still moved cloud textures.");
@@ -82,14 +84,18 @@ internal static class WeatherMotionProbe
         [.. Field("EDID", "fWeatherCloudSpeedMax\0"u8.ToArray()), .. Field("DATA", BitConverter.GetBytes(maximum))]);
     private static byte[] Record(string signature, uint id, byte[] data)
     {
-        var header = new byte[24]; Encoding.ASCII.GetBytes(signature).CopyTo(header, 0);
+        var header = new byte[24];
+        Encoding.ASCII.GetBytes(signature).CopyTo(header, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), (uint)data.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), id);
         return [.. header, .. data];
     }
     private static byte[] Field(string signature, byte[] data) =>
         [.. Encoding.ASCII.GetBytes(signature), .. BitConverter.GetBytes((ushort)data.Length), .. data];
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }

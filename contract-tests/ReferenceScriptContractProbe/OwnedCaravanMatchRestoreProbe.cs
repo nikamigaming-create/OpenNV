@@ -10,10 +10,12 @@ internal static class OwnedCaravanMatchRestoreProbe
             activePlugins: RuntimeLiveContentSource.ResolveVanillaPlugins(game), includeImplicitPlugins: false);
         using var content = RuntimeLiveContentSource.Current!;
         using var records = FalloutPluginStack.Load(content.PluginSources);
-        var decks = records.EffectiveRecords("CDCK"); var passed = 0;
+        var decks = records.EffectiveRecords("CDCK");
+        var passed = 0;
         foreach (var record in decks)
         {
-            var deck = FalloutCaravanDeck.Read(records, record); long serial = 0;
+            var deck = FalloutCaravanDeck.Read(records, record);
+            long serial = 0;
             var first = FalloutCaravanCardAdapter.InterpretDeck(records, deck, _ => serial++);
             var second = FalloutCaravanCardAdapter.InterpretDeck(records, deck, _ => serial++);
             // Supplied ordering and opening policy are fixture inputs, not a

@@ -37,7 +37,7 @@ internal sealed partial class ClassicCountryWildlife : Node3D
     {
         Name = "ClassicCountryWildlife";
         (_country, _catalog, _assets) = (country, catalog, assets);
-        var packs = new ClassicWildPacks(catalog, ClassicWildlifeRecipe.Read());
+        var packs = new ClassicWildPacks(catalog, ClassicWildlifeRecipe.Read(Godot.FileAccess.GetFileAsBytes("res://" + ClassicWildlifeRecipe.Path)));
         Life = new((at, dice) =>
         {
             var spot = ClassicCountryMap.Map(at);
@@ -102,13 +102,26 @@ internal sealed partial class ClassicCountryWildlife : Node3D
             _making = null;
             var (kind, made) = ready.GetAwaiter().GetResult();
             if (made is null) _missing.Add(kind);
-            else { AddChild(made); made.SetProcess(false); made.Face(Vector3.Forward); made.Visible = false; Spare(kind).Push(new(made)); }
+            else
+            {
+                AddChild(made);
+                made.SetProcess(false);
+                made.Face(Vector3.Forward);
+                made.Visible = false;
+                Spare(kind).Push(new(made));
+            }
         }
         foreach (var animal in Life.Awake.Where(animal => !_bodies.ContainsKey(animal)).OrderBy(animal => animal.At.DistanceSquaredTo(_eye)))
         {
             var kind = animal.Record.Kind.Art;
             if (_missing.Contains(kind)) continue;
-            if (Spare(kind).TryPop(out var body)) { _bodies.Add(animal, body); Show(animal, body); body.Shown.Visible = true; continue; }
+            if (Spare(kind).TryPop(out var body))
+            {
+                _bodies.Add(animal, body);
+                Show(animal, body);
+                body.Shown.Visible = true;
+                continue;
+            }
             _making ??= Task.Run(() => (kind, Make(kind)));
             return;
         }
@@ -117,16 +130,7 @@ internal sealed partial class ClassicCountryWildlife : Node3D
     private ClassicCreatureBody? Make(string kind)
     {
         var (assets, art) = _workshop.Value;
-        var pictures = Fallout1NativeLists.Read(art.Read("art/critters/critters.lst"));
-        var number = Enumerable.Range(0, pictures.Count).First(index => pictures[index].Split(',')[0].Equals(kind, StringComparison.OrdinalIgnoreCase));
-        var fid = 0x01000000u | (uint)number;
-        var placed = new Fallout1NativeMapObject(0, 0, "", 0, 20100, 0, 0, 0, 1, fid, 0, 0, 0, uint.MaxValue, 0, 0, [], 0, new(0, 1, null, fid, null, null), []);
-        try
-        {
-            var made = assets.Creature($"art/critters/{kind}aa.frm", art, placed, ClassicWorldPreview.ReadPolicy());
-            foreach (var part in made?.FindChildren("*", "VisualInstance3D", true, false).OfType<VisualInstance3D>().Where(part => part.Layers != 0) ?? []) part.Layers = ClassicWorldPreview.PresentationLayer;
-            return made;
-        }
+        try { return assets.Animal(kind, art); }
         catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException)
         {
             Console.WriteLine($"OPENNV_CLASSIC_WILDLIFE_MISSING {kind}: {error.Message}");
@@ -136,7 +140,8 @@ internal sealed partial class ClassicCountryWildlife : Node3D
 
     private void Show(ClassicAnimal animal, Body body)
     {
-        var map = _country.Map; var at = ClassicCountryMap.Map(animal.At);
+        var map = _country.Map;
+        var at = ClassicCountryMap.Map(animal.At);
         // It leans with the ground it stands on.
         const float step = .6f;
         float High(Vector2 by) => map.HeightAt(ClassicCountryMap.Map(animal.At + by));
@@ -172,6 +177,10 @@ internal sealed partial class ClassicCountryWildlife : Node3D
         while (_making is { IsCompleted: false }) RenderingServer.ForceSync();
         if (_making?.IsCompletedSuccessfully == true) _making.Result.Made?.Free();
         _making = null;
-        if (_workshop.IsValueCreated) { _workshop.Value.Assets.Dispose(); _workshop = new(() => (_assets.Again(), new ClassicArtCache(path => _catalog.Read(path, out _)))); }
+        if (_workshop.IsValueCreated)
+        {
+            _workshop.Value.Assets.Dispose();
+            _workshop = new(() => (_assets.Again(), new ClassicArtCache(path => _catalog.Read(path, out _))));
+        }
     }
 }

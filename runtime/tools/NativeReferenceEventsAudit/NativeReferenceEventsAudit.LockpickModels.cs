@@ -20,7 +20,11 @@ public partial class NativeReferenceEventsAudit
         var lockModel = surface.Model(NativeOwnedLockpickModels.LockPath.ToUpperInvariant().Replace('/', '\\'));
         var pinModel = surface.Model(NativeOwnedLockpickModels.PinPath);
         Require(!ReferenceEquals(lockModel.Animation, pinModel.Animation), "Owned lock and pin share an animation owner.");
-        try { _ = surface.Animation; throw new InvalidDataException("Ambiguous surface animation was accepted."); }
+        try
+        {
+            _ = surface.Animation;
+            throw new InvalidDataException("Ambiguous surface animation was accepted.");
+        }
         catch (InvalidOperationException) { }
         var session = FalloutLockpickSession.CreateManual(() => 100, random.NextBounded, () => { }, () => { },
             1000, 500, 100, 100, 1, 1, () => 0, () => { }, new());
@@ -58,7 +62,8 @@ public partial class NativeReferenceEventsAudit
             RequirePinLighting();
             foreach (var position in new[] { 0f, 250, 500, 750, 1000 })
             {
-                models.Publish(position, 1000, 45); RequirePinLighting();
+                models.Publish(position, 1000, 45);
+                RequirePinLighting();
             }
             models.Publish(500, 1000, 0);
             var baseline = pinModel.Pose.Transform;

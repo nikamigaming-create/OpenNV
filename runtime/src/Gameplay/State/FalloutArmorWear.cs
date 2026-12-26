@@ -13,8 +13,10 @@ internal static class FalloutArmorWear
         (FalloutCampaignItem Item, float Rating, int Health)? strongest = null;
         foreach (var key in worn)
         {
-            var record = records.GetEffective(key); var fields = record.ReadSubrecords().ToArray();
-            var slots = fields.Single(field => field.Signature == "BMDT").Data; var data = fields.Single(field => field.Signature == "DATA").Data;
+            var record = records.GetEffective(key);
+            var fields = record.ReadSubrecords().ToArray();
+            var slots = fields.Single(field => field.Signature == "BMDT").Data;
+            var data = fields.Single(field => field.Signature == "DATA").Data;
             if (slots.Length != 8 || data.Length != 12) throw new InvalidDataException("Armor slots or worth have an invalid extent.");
             if (!FalloutHitRules.Covers(BinaryPrimitives.ReadUInt32LittleEndian(slots.Span), part) || inventory.Item(key) is not { } item) continue;
             var full = FalloutArmorDefense.Read(record);

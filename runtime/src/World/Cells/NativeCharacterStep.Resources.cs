@@ -53,7 +53,8 @@ internal static partial class NativeCharacterStep
         {
             RequireOwner(current);
             _parameters ??= new();
-            _parameters.Margin = current.SafeMargin; _parameters.MaxCollisions = 4;
+            _parameters.Margin = current.SafeMargin;
+            _parameters.MaxCollisions = 4;
             return _parameters;
         }
 
@@ -76,7 +77,9 @@ internal static partial class NativeCharacterStep
         {
             if (_disposed) return;
             _disposed = true;
-            _ray?.Dispose(); _result?.Dispose(); _parameters?.Dispose();
+            _ray?.Dispose();
+            _result?.Dispose();
+            _parameters?.Dispose();
         }
     }
 }

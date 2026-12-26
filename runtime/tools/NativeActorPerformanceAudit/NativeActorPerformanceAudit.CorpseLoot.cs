@@ -15,7 +15,8 @@ public partial class NativeActorPerformanceAudit
     private async Task SavedEquippedCorpseLoot(string game, string mod, string root, string checkpoint,
         string actorId, string[] dependencies)
     {
-        var fixture = new Node3D(); AddChild(fixture);
+        var fixture = new Node3D();
+        AddChild(fixture);
         var bytes = File.ReadAllBytes(checkpoint);
         try
         {
@@ -40,23 +41,30 @@ public partial class NativeActorPerformanceAudit
                 original.CorpseEquipment is not { Attachments.Count: > 0, HandlingWeapon: not null } ||
                 original.Ragdoll is not { Bodies.Count: > 0 } || original.Ragdoll.Bodies.Any(body => !body.Sleeping))
                 throw new InvalidDataException("Equipped loot requires a genuine complete, already-dead, settled equipped corpse checkpoint.");
-            var globals = FalloutGlobalState.Read(records); globals.Restore(saved.Globals!);
-            var quests = new FalloutQuestState(records); quests.Restore(saved.Quests!);
+            var globals = FalloutGlobalState.Read(records);
+            globals.Restore(saved.Globals!);
+            var quests = new FalloutQuestState(records);
+            quests.Restore(saved.Quests!);
             var clock = new FalloutGameTime(globals, FalloutGameTimeBindings.Read(records),
-                FalloutCalendar.Read(Path.Combine(game, "FalloutNV.exe"))); clock.Restore(saved.GameTime!);
-            var config = RuntimeConfiguration.Load(); var units = config.World.GameUnitsToMeters;
+                FalloutCalendar.Read(Path.Combine(game, "FalloutNV.exe")));
+            clock.Restore(saved.GameTime!);
+            var config = RuntimeConfiguration.Load();
+            var units = config.World.GameUnitsToMeters;
             var level = saved.Vitals!.Level;
             FalloutReferenceWorld Restore(IReadOnlyList<FalloutReferenceSnapshot> snapshots)
             {
                 var world = new FalloutReferenceWorld(records);
-                world.RestoreEncounterZones(saved.EncounterZones); world.Restore(snapshots);
-                world.RestoreActorOverrides(saved.ActorOverrides); world.RestoreFactionRelations(saved.FactionRelations);
+                world.RestoreEncounterZones(saved.EncounterZones);
+                world.Restore(snapshots);
+                world.RestoreActorOverrides(saved.ActorOverrides);
+                world.RestoreFactionRelations(saved.FactionRelations);
                 return world;
             }
             using var world = Restore(originalReferences);
             var sourceCell = FalloutCellSceneReader.Read(records, world.Placement(reference).Cell);
             var placed = sourceCell.References.Single(value => value.FormKey == reference);
-            var cell = sourceCell with { References = [placed] }; world.LoadCell(cell);
+            var cell = sourceCell with { References = [placed] };
+            world.LoadCell(cell);
             Transform3D Placement(FalloutReferenceWorld owner, FalloutPlacedReference source)
             {
                 var pose = owner.Placement(source.FormKey);
@@ -79,41 +87,54 @@ public partial class NativeActorPerformanceAudit
                     actor.Combat = RuntimeNativeActorCombat.Attach(actor, actor.Skeleton, actor.Appearance.SkeletonPath,
                         owner, owner.Get(reference), records, content, 2, 3, context);
                     if (!sourceLiving) actor.ConfigureAi(records, quests, cell, source => Placement(owner, source), clock: clock, globals: globals, world: owner);
-                    fixture.AddChild(actor); actor.SetProcess(false); actor.SetPhysicsProcess(false);
-                    actor.Combat.SetProcess(false); actor.Combat.SetPhysicsProcess(false);
+                    fixture.AddChild(actor);
+                    actor.SetProcess(false);
+                    actor.SetPhysicsProcess(false);
+                    actor.Combat.SetProcess(false);
+                    actor.Combat.SetPhysicsProcess(false);
                     return actor;
                 }
-                catch { actor.Free(); throw; }
+                catch
+                {
+                    actor.Free();
+                    throw;
+                }
             }
             async Task<RigidBody3D[]> Bodies(RuntimeNativeNpc actor)
             {
-                var deferred = new TaskCompletionSource(); Callable.From(() => deferred.SetResult()).CallDeferred();
+                var deferred = new TaskCompletionSource();
+                Callable.From(() => deferred.SetResult()).CallDeferred();
                 await deferred.Task;
                 RequireLoot(actor.Combat!.Error is null && actor.Combat.Dead, "Deferred original corpse owner failed: " + actor.Combat.Error);
                 var rig = actor.GetChildren().OfType<RuntimeNativeActorRagdoll>().Single();
                 var bodies = rig.GetChildren().OfType<RigidBody3D>().ToArray();
                 RequireLoot(rig.Settled && bodies.Length == original.Ragdoll.Bodies.Count, "Original native physical corpse is not actually settled.");
-                rig.SetProcess(false); rig.SetPhysicsProcess(false);
+                rig.SetProcess(false);
+                rig.SetPhysicsProcess(false);
                 // Preserve this admitted snapshot during the UI component.
                 // This does not create or claim source death/collapse gameplay.
                 foreach (var body in bodies) body.Freeze = true;
                 return bodies;
             }
-            var actor = Assemble(world); using var lifetime = new PackageFixtureLifetime(actor);
+            var actor = Assemble(world);
+            using var lifetime = new PackageFixtureLifetime(actor);
             var bodies = await Bodies(actor);
             var state = world.Get(reference);
             var inventory = world.Inventory(reference, level, globals).Contents;
             var player = new FalloutPlayerInventory(restored.State.InventoryRandomState);
             player.Restore(restored.Inventory, saved.EquippedRuntimeFormIds.ToArray(), saved.InventoryRandomState);
             world.BindPlayerInventory(player);
-            var before = state.Capture(); var history = LootHistory(before);
+            var before = state.Capture();
+            var history = LootHistory(before);
             var attachments = new[] { CorpseField("_enemyObject").GetValue(actor.Combat), CorpseField("_packageWeapon").GetValue(actor.Combat) }
                 .OfType<NativeActorWeaponAttachment>().ToArray();
             var graph = JsonSerializer.Serialize(before.CorpseEquipment!.Attachments);
             var skeletonChildren = actor.Skeleton.Node.GetChildren().Select(node => node.GetInstanceId()).ToArray();
             var counts = JsonSerializer.Serialize(new { Source = inventory.Capture(), Target = player.Capture() });
             var revisions = (inventory.Revision, player.Revision);
-            NativeOwnedContainerMenu? menu = null; var changes = 0; var activations = 0;
+            NativeOwnedContainerMenu? menu = null;
+            var changes = 0;
+            var activations = 0;
             var events = new RuntimeNativeReferenceEvents { ReportDivergence = message => GD.Print("OPENNV_CORPSE_LOOT_SOURCE_BOUNDARY " + message) };
             events.Configure(records, world, quests, cell, fixture, new((_, _) => false, effect =>
             {
@@ -129,11 +150,18 @@ public partial class NativeActorPerformanceAudit
                 menu = NativeOwnedContainerMenu.CreateComponentFixture(records, player, inventory,
                     FalloutDialogueTopic.Text(records.GetEffective(original.Base).ReadSubrecords().Single(field => field.Signature == "FULL").Data.Span),
                     () => { }, () => changes++);
-                fixture.AddChild(menu); activations++;
+                fixture.AddChild(menu);
+                activations++;
             };
-            fixture.AddChild(events); events.SetProcess(false);
+            fixture.AddChild(events);
+            events.SetProcess(false);
             RequireLoot(events.TryActivate(bodies[0]), "Original corpse collider refused the ordinary default activation.");
-            for (var phase = 0; phase < 2; phase++) { events.SetProcess(true); events._Process(0); events.SetProcess(false); }
+            for (var phase = 0; phase < 2; phase++)
+            {
+                events.SetProcess(true);
+                events._Process(0);
+                events.SetProcess(false);
+            }
             RequireLoot(menu is not null && menu.Error is null && activations == 1, "Original container XML/default activation failed: " + menu?.Error);
             void TakeAll() => menu!.GetChildren().OfType<NativeBitmapMenuButton>()
                 .Single(button => button.Text == FalloutGameSettingStrings.Read(records, "sTakeAll")).EmitSignal(BaseButton.SignalName.Pressed);
@@ -173,11 +201,16 @@ public partial class NativeActorPerformanceAudit
             TakeAll();
             RequireLoot(playerAfter == JsonSerializer.Serialize(player.Capture()) && LootHistory(state.Capture()) == history,
                 "Repeated ordinary Take All manufactured inventory or replayed a source owner.");
-            menu.Free(); menu = null; events.Free();
-            fixture.RemoveChild(actor); world.UnloadCell(cell.Cell.FormKey);
+            menu.Free();
+            menu = null;
+            events.Free();
+            fixture.RemoveChild(actor);
+            world.UnloadCell(cell.Cell.FormKey);
             var snapshots = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
-            using var cold = Restore(snapshots); cold.LoadCell(cell);
-            var resumed = Assemble(cold); using var coldLifetime = new PackageFixtureLifetime(resumed);
+            using var cold = Restore(snapshots);
+            cold.LoadCell(cell);
+            var resumed = Assemble(cold);
+            using var coldLifetime = new PackageFixtureLifetime(resumed);
             _ = await Bodies(resumed);
             var actual = cold.Get(reference).Capture();
             RequireLoot(actual.CorpseEquipment is { Attachments.Count: 0, HandlingWeapon: null, WeaponHandling: null } &&
@@ -193,7 +226,10 @@ public partial class NativeActorPerformanceAudit
                 "itemConditionOwnershipConservation=true retainedSourceFault=true nativeCurrentColdAndRetirement=true sourceRemoveItem=true " +
                 "recording=false fixture=owned-component campaignDropPhysicsAndRetail=unverified");
         }
-        finally { if (GodotObject.IsInstanceValid(fixture)) fixture.Free(); }
+        finally
+        {
+            if (GodotObject.IsInstanceValid(fixture)) fixture.Free();
+        }
     }
 
     private static async Task CorpseLootRemoveItemFixture(FalloutPluginStack records,
@@ -206,10 +242,13 @@ public partial class NativeActorPerformanceAudit
         var cell = FalloutCellSceneReader.Read(records, world.Placement(reference).Cell) with
         { References = [] };
         var placed = FalloutCellSceneReader.Read(records, cell.Cell.FormKey).References.Single(value => value.FormKey == reference);
-        cell = cell with { References = [placed] }; world.LoadCell(cell);
-        var actor = assemble(world); using var lifetime = new PackageFixtureLifetime(actor);
+        cell = cell with { References = [placed] };
+        world.LoadCell(cell);
+        var actor = assemble(world);
+        using var lifetime = new PackageFixtureLifetime(actor);
         _ = await bodies(actor);
-        var state = world.Get(reference); var before = state.Capture();
+        var state = world.Get(reference);
+        var before = state.Capture();
         var selected = original.CorpseEquipment!.HandlingWeapon!.Weapon;
         var count = state.Inventory!.Contents.Item(selected)!.Count;
         var commands = new FalloutInventoryCommands(records, world, player, () => state.Templates?.Level ?? 1,
@@ -222,10 +261,12 @@ public partial class NativeActorPerformanceAudit
             before.Inventory!.Contents.Inventory.Items.Where(item => item.FormKey != selected).All(item =>
                 JsonSerializer.Serialize(state.Inventory.Contents.Item(item.FormKey)) == JsonSerializer.Serialize(item)) &&
             LootHistory(actual) == LootHistory(before), "Actual source RemoveItem retired unrelated native owners or changed ammo/condition/source faults.");
-        actor.GetParent().RemoveChild(actor); world.UnloadCell(cell.Cell.FormKey);
+        actor.GetParent().RemoveChild(actor);
+        world.UnloadCell(cell.Cell.FormKey);
         using var cold = restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!);
         cold.LoadCell(cell);
-        var resumed = assemble(cold); using var resumedLifetime = new PackageFixtureLifetime(resumed);
+        var resumed = assemble(cold);
+        using var resumedLifetime = new PackageFixtureLifetime(resumed);
         _ = await bodies(resumed);
         RequireLoot(cold.Get(reference).Inventory!.Contents.Item(selected) is null &&
             cold.Get(reference).Capture().CorpseEquipment!.Attachments.All(attachment => attachment.Source.Weapon != selected) &&
@@ -236,5 +277,8 @@ public partial class NativeActorPerformanceAudit
     private static string LootHistory(FalloutReferenceSnapshot snapshot) => JsonSerializer.Serialize(snapshot with
     { Inventory = null, CorpseEquipment = null, Engagement = snapshot.Engagement is { } history ? history with { WeaponHandling = null } : null });
 
-    private static void RequireLoot(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void RequireLoot(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
 }

@@ -59,9 +59,14 @@ internal static class CompiledScriptContracts
             // Build a synthetic plugin stack with:
             // - GLOB 0x10 (initial 5)
             // - SCPT 0x20 attached to QUST 0x30 (short sVar = slot 1, float fVar = slot 2)
-            var intSlot = new byte[24]; intSlot[0] = 1; intSlot[16] = 1;
-            var floatSlot = new byte[24]; floatSlot[0] = 2; floatSlot[16] = 0;
-            var questData = new byte[2]; questData[0] = 1;
+            var intSlot = new byte[24];
+            intSlot[0] = 1;
+            intSlot[16] = 1;
+            var floatSlot = new byte[24];
+            floatSlot[0] = 2;
+            floatSlot[16] = 0;
+            var questData = new byte[2];
+            questData[0] = 1;
 
             var pluginBytes = Join(
                 Record("TES4", 0, Field("HEDR", new byte[12])),

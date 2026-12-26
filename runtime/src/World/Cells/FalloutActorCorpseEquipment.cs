@@ -17,7 +17,8 @@ internal sealed record FalloutCorpseLaunchRefusal(FalloutFormKey Actor, FalloutC
         if (Kind != UnknownProcess || Weapon is null || Handling is null ||
             string.IsNullOrWhiteSpace(Actor.OwnerPlugin) || Actor.ObjectId is 0 or > FalloutFormKey.ObjectIdMask)
             throw new InvalidDataException("Corpse launch refusal has no qualified source boundary.");
-        Weapon.Validate(); FalloutWeaponHandling.Validate(Handling);
+        Weapon.Validate();
+        FalloutWeaponHandling.Validate(Handling);
         if (Handling.ShotRandomState is null || Handling.AttackRandomState is null)
             throw new InvalidDataException("Corpse launch refusal lost its consumed handling prefix.");
     }
@@ -115,7 +116,8 @@ internal sealed record FalloutCorpseWeaponAttachment(string Owner, FalloutCorpse
 
     internal void ValidateBinding(FalloutCorpseWeaponAttachment actual)
     {
-        Validate(); actual.Validate();
+        Validate();
+        actual.Validate();
         if (Owner != actual.Owner || Source.Weapon != actual.Source.Weapon ||
             !Source.Sha256.Equals(actual.Source.Sha256, StringComparison.OrdinalIgnoreCase) ||
             !ModelResource.Equals(actual.ModelResource, StringComparison.OrdinalIgnoreCase) ||
@@ -124,7 +126,8 @@ internal sealed record FalloutCorpseWeaponAttachment(string Owner, FalloutCorpse
             throw new InvalidDataException("Corpse attachment differs from its owned model or native layout.");
         for (var index = 0; index < Nodes.Count; index++)
         {
-            var saved = Nodes[index]; var bound = actual.Nodes[index];
+            var saved = Nodes[index];
+            var bound = actual.Nodes[index];
             if (saved.Parent != bound.Parent || saved.BoneParent != bound.BoneParent || saved.SourceBlock != bound.SourceBlock ||
                 saved.SourceName != bound.SourceName || saved.NativeType != bound.NativeType ||
                 saved.RenderLayers.HasValue != bound.RenderLayers.HasValue)

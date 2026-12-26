@@ -8,7 +8,6 @@ internal sealed partial class ClassicPlayerBody : IClassicSpeaker
     /// <summary>How long the head and the face take to go back to what they did before, in seconds.</summary>
     private const double LettingGo = 1.2;
 
-    private static readonly string[] MouthShapes = ["Aah", "DST", "Ee", "FV", "Th", "BMP", "Oh", "OohQ"];
     private static readonly Dictionary<string, float> NoExpression = [];
     private static readonly Dictionary<string, float> Pleased = new() { ["MoodPleasant"] = 1, ["Happy"] = .5f };
     private static readonly Dictionary<string, float> Displeased = new() { ["MoodAnnoyed"] = 1, ["Anger"] = .8f };
@@ -20,7 +19,7 @@ internal sealed partial class ClassicPlayerBody : IClassicSpeaker
     private Action? _headSetup;
     private bool _turning;
 
-    public string SpeaksWith => _actor.HasFaceShapes(MouthShapes) ? "face" : "head";
+    public string SpeaksWith => _actor.HasFaceShapes(default(ClassicMouth).Shapes.Select(row => row.Shape)) ? "face" : "head";
     public Vector3 FacePosition => _actor.HeadTargetPoint ?? GlobalPosition + Vector3.Up * 1.56f;
 
     public void AttendTo(Vector3 target, double delta)
@@ -60,11 +59,7 @@ internal sealed partial class ClassicPlayerBody : IClassicSpeaker
         else _gesturing?.Say(null);
     }
 
-    public void Shape(ClassicMouth mouth) => _actor.ShapeMouth(
-    [
-        ("Aah", mouth.Open), ("DST", mouth.Teeth), ("Ee", mouth.Smile), ("FV", mouth.Lip),
-        ("Th", mouth.Tongue), ("BMP", mouth.Pressed), ("Oh", mouth.Round), ("OohQ", mouth.Small),
-    ]);
+    public void Shape(ClassicMouth mouth) => _actor.ShapeMouth(mouth.Shapes);
 
     /// <summary>Lays the gestures of a conversation over the idle, for the time since they were last seen.</summary>
     private void Gesture(bool moving)

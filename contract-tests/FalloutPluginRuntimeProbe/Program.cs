@@ -7,14 +7,34 @@ using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.World.Cells;
 
-if (args is ["--test-runtime-knowledge"]) { RuntimeKnowledgeGraphContracts.Run(); CompiledScriptContracts.Run(); ScriptIntegerCellContracts.Run(); return; }
-if (args is ["--audit-compiled-scripts", var compiledInstall]) { CompiledScriptContracts.Owned(compiledInstall); return; }
-if (args is ["--audit-script-integer-locals", var integerInstall]) { ScriptIntegerCellContracts.Owned(integerInstall); return; }
+if (args is ["--test-runtime-knowledge"])
+{
+    RuntimeKnowledgeGraphContracts.Run();
+    CompiledScriptContracts.Run();
+    ScriptIntegerCellContracts.Run();
+    return;
+}
+if (args is ["--audit-compiled-scripts", var compiledInstall])
+{
+    CompiledScriptContracts.Owned(compiledInstall);
+    return;
+}
+if (args is ["--audit-script-integer-locals", var integerInstall])
+{
+    ScriptIntegerCellContracts.Owned(integerInstall);
+    return;
+}
 if (args is ["--test-field-look", .. var lookedInstalls])
 {
-    FieldLookContracts.Run(); foreach (var install in lookedInstalls) FieldLookContracts.Owned(install); return;
+    FieldLookContracts.Run();
+    foreach (var install in lookedInstalls) FieldLookContracts.Owned(install);
+    return;
 }
-if (args is ["--test-model-roots"]) { CellModelPathContracts.Run(); return; }
+if (args is ["--test-model-roots"])
+{
+    CellModelPathContracts.Run();
+    return;
+}
 if (args is ["--owned-tree-nif-models", var treeModelsRoot])
 {
     CellModelPathContracts.Run();
@@ -501,24 +521,28 @@ try
             batch.HudEvents[0].Kind == FalloutHudEventKind.Message && batch.HudEvents[0].Source == hudMessage &&
             batch.HudEvents[0].Script == new FalloutFormKey("Scripts.esp", 0x73),
             "Message preparation published state or lost the separate real nonmodal notification intent.");
-        batch.RequireCurrent(); batch.Commit();
+        batch.RequireCurrent();
+        batch.Commit();
         var committedBatch = batchOwner.Capture();
         Require(committedBatch.Messages.Select(value => value.Sequence).SequenceEqual(new ulong[] { 1, 2, 4 }) &&
             committedBatch.MessageResults is { Sequence: 4, OwnerSequence: 4 },
             "Prepared mixed message commands changed source order, omitted nonmodal slot reset or made a HUD notice modal.");
         batchOwner.ShowMessage(modal, script: new("Scripts.esp", 0x74));
-        batch.Rollback(); batch.Rollback();
+        batch.Rollback();
+        batch.Rollback();
         Require(batchOwner.Capture().Messages.Select(value => value.Sequence).SequenceEqual(new ulong[] { 1, 5 }) &&
             batchOwner.MessageResults.Capture() is { Sequence: 5, OwnerSequence: 5 } &&
             batchOwner.MessageResults.Capture().Caller == new FalloutFormKey("Scripts.esp", 0x74),
             "Message compensation removed an unrelated request or restored over its later result owner.");
         var rollback = batchOwner.PrepareMessageBatch([new(modal, new("Scripts.esp", 0x73))]);
-        rollback.Commit(); rollback.Rollback();
+        rollback.Commit();
+        rollback.Rollback();
         Require(batchOwner.MessageResults.Capture() is { Sequence: 6, OwnerSequence: 5 } &&
             batchOwner.MessageResults.Capture().Caller == new FalloutFormKey("Scripts.esp", 0x74) &&
             batchOwner.Capture().Messages.Select(value => value.Sequence).SequenceEqual(new ulong[] { 1, 5 }),
             "Owned rollback reused request identities or failed to restore its prior slot independently of high water.");
-        var rollbackCold = new FalloutMessageResults(); rollbackCold.Restore(batchOwner.MessageResults.Capture());
+        var rollbackCold = new FalloutMessageResults();
+        rollbackCold.Restore(batchOwner.MessageResults.Capture());
         Require(rollbackCold.Capture() == batchOwner.MessageResults.Capture(), "Cold result state lost the restored owner generation.");
         var staleBatch = batchOwner.PrepareMessageBatch([new(modal, new("Scripts.esp", 0x73))]);
         batchOwner.ShowMessage(modal, script: new("Scripts.esp", 0x74));
@@ -1670,7 +1694,8 @@ try
         "Ended player package lost its persistent sound fault or RNG state cold.");
     Require(playerAudioRestore.State.FastTravel == FalloutFastTravelSnapshot.Initial, "Current campaign lost travel policy.");
     var inventoryScript = cellStack.GetEffective(cellStack.RuntimeFormKey(0x7fff50));
-    var itemLocals = new FalloutScriptEffectLocals(inventoryScript); itemLocals.Write("SavedCounter", 37);
+    var itemLocals = new FalloutScriptEffectLocals(inventoryScript);
+    itemLocals.Write("SavedCounter", 37);
     var itemIdentity = Guid.NewGuid();
     var itemState = new FalloutInventoryScriptState(itemIdentity, inventoryScript.FormKey,
         FalloutInventoryScriptState.Hash(inventoryScript), itemLocals.Capture()).Admit(cellStack.RuntimeFormKey(0x14), 2);
@@ -1699,7 +1724,8 @@ try
     FalloutNativeCampaignSave.Write(syntheticSavePath, inventoryCampaign);
     var inventoryCampaignCold = FalloutNativeCampaignSave.Read(syntheticSavePath, syntheticSaveCompatibilityId,
         cellStack, syntheticVigor, syntheticTagSkills, syntheticOpeningGrant, syntheticTraitFarewell);
-    var itemCold = new FalloutPlayerInventory(); itemCold.Restore(inventoryCampaignCold.Inventory,
+    var itemCold = new FalloutPlayerInventory();
+    itemCold.Restore(inventoryCampaignCold.Inventory,
         inventoryCampaignCold.State.EquippedRuntimeFormIds.ToArray(), inventoryCampaignCold.State.InventoryRandomState);
     Require(JsonSerializer.Serialize(itemCold.Capture().Inventory.ScriptOrder) == JsonSerializer.Serialize(scriptedGrant.Inventory.ScriptOrder) &&
         JsonSerializer.Serialize(itemCold.ScriptInitializations) == JsonSerializer.Serialize(scriptedGrant.Inventory.ScriptInitializations) &&
@@ -1985,7 +2011,8 @@ try
         "The v26 checkpoint no longer restores and upgrades through the campaign owner.");
     var challengeForm = cellStack.RuntimeFormKey(0x9d0);
     var campaignChallenges = new FalloutChallenges(cellStack, new());
-    campaignChallenges.Unlock(challengeForm); campaignChallenges.IncrementScripted(challengeForm);
+    campaignChallenges.Unlock(challengeForm);
+    campaignChallenges.IncrementScripted(challengeForm);
     var challengeSave = referenceSave with
     {
         Quests = [],
@@ -1994,10 +2021,12 @@ try
     FalloutNativeCampaignSave.Write(syntheticSavePath, challengeSave);
     var challengeRestore = FalloutNativeCampaignSave.Read(syntheticSavePath, syntheticSaveCompatibilityId,
         cellStack, syntheticVigor, syntheticTagSkills, syntheticOpeningGrant, syntheticTraitFarewell);
-    var coldChallenges = new FalloutChallenges(cellStack, new()); coldChallenges.Restore(challengeRestore.State.Scripts!.Challenges);
+    var coldChallenges = new FalloutChallenges(cellStack, new());
+    coldChallenges.Restore(challengeRestore.State.Scripts!.Challenges);
     Require(coldChallenges.State(challengeForm) is { Unlocked: true, Progress: 1, Completed: false },
         "Current campaign save lost unlocked partial challenge progress.");
-    coldChallenges.IncrementScripted(challengeForm); coldChallenges.IncrementScripted(challengeForm);
+    coldChallenges.IncrementScripted(challengeForm);
+    coldChallenges.IncrementScripted(challengeForm);
     Require(coldChallenges.State(challengeForm) is { Completed: true, Progress: 2 } && coldChallenges.ChallengesCompleted == 1,
         "Cold campaign challenge failed to finish once through its authoritative owner.");
     foreach (var oldSchema in new[] { FalloutNativeCampaignSave.ReferenceAccessSchema, FalloutNativeCampaignSave.ReferenceAccessLegacySchema })

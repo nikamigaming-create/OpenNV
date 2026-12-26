@@ -22,7 +22,8 @@ internal sealed record FalloutCtlFile(uint GeometryBasisVersion, uint TextureBas
     {
         var input = new Cursor(source.Span);
         if (!input.Bytes(8).SequenceEqual("FRCTL001"u8)) throw new InvalidDataException("CTL signature is unsupported.");
-        var geometryVersion = input.UInt32(); var textureVersion = input.UInt32();
+        var geometryVersion = input.UInt32();
+        var textureVersion = input.UInt32();
         var dimensions = new int[4];
         for (var index = 0; index < dimensions.Length; index++) dimensions[index] = input.Count();
         var controls = new IReadOnlyList<FalloutCtlControl>[4];
@@ -74,7 +75,9 @@ internal sealed record FalloutCtlFile(uint GeometryBasisVersion, uint TextureBas
         internal ReadOnlySpan<byte> Bytes(int count)
         {
             if (count < 0 || count > Remaining) throw new InvalidDataException("CTL source is truncated.");
-            var result = _remaining[..count]; _remaining = _remaining[count..]; return result;
+            var result = _remaining[..count];
+            _remaining = _remaining[count..];
+            return result;
         }
         internal uint UInt32() => BinaryPrimitives.ReadUInt32LittleEndian(Bytes(4));
         internal int Count()

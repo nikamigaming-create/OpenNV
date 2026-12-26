@@ -65,8 +65,12 @@ internal sealed class FalloutScreenBlood(FalloutPluginStack records, ulong? seed
     {
         if (_binding is not null) throw new InvalidOperationException("Screen blood already has a presentation owner.");
         ArgumentNullException.ThrowIfNull(prepare);
-        var binding = new Binding(enabled, prepare); _binding = binding;
-        return new Scope(() => { if (_binding == binding) Clear(); });
+        var binding = new Binding(enabled, prepare);
+        _binding = binding;
+        return new Scope(() =>
+        {
+            if (_binding == binding) Clear();
+        });
     }
 
     internal void Trigger(FalloutFormKey caller, uint count)
@@ -74,16 +78,27 @@ internal sealed class FalloutScreenBlood(FalloutPluginStack records, ulong? seed
         try
         {
             var binding = _binding ?? throw new NotSupportedException("TriggerScreenBlood has no owned presentation binding.");
-            if (!binding.Enabled) { LastDisposition = "source-disabled"; return; }
+            if (!binding.Enabled)
+            {
+                LastDisposition = "source-disabled";
+                return;
+            }
             var settings = records.NumericSettings;
             var maximum = settings.IntegerBits("iBloodSplatterMaxCount");
             var admitted = Math.Min(count, maximum > ActiveDrops ? maximum - (uint)ActiveDrops : 0);
-            if (admitted == 0) { LastDisposition = "zero-or-active-capacity"; return; }
+            if (admitted == 0)
+            {
+                LastDisposition = "zero-or-active-capacity";
+                return;
+            }
             if (admitted > ushort.MaxValue / 4) throw new NotSupportedException("Screen blood exceeds the source UInt16 quad-index extent.");
             var activeAfter = checked(ActiveDrops + (int)admitted);
-            var minimumSize = settings.Float("fBloodSplatterMinSize"); var maximumSize = settings.Float("fBloodSplatterMaxSize");
-            var minimumOpacity = settings.Float("fBloodSplatterMinOpacity"); var maximumOpacity = settings.Float("fBloodSplatterMaxOpacity");
-            var minimumOpacity2 = settings.Float("fBloodSplatterMinOpacity2"); var maximumOpacity2 = settings.Float("fBloodSplatterMaxOpacity2");
+            var minimumSize = settings.Float("fBloodSplatterMinSize");
+            var maximumSize = settings.Float("fBloodSplatterMaxSize");
+            var minimumOpacity = settings.Float("fBloodSplatterMinOpacity");
+            var maximumOpacity = settings.Float("fBloodSplatterMaxOpacity");
+            var minimumOpacity2 = settings.Float("fBloodSplatterMinOpacity2");
+            var maximumOpacity2 = settings.Float("fBloodSplatterMaxOpacity2");
             var chance = settings.Float("fBloodSplatterOpacityChance");
             var duration = settings.Float("fBloodSplatterDuration");
             _ = settings.Float("fBloodSplatterFadeStart");
@@ -92,8 +107,11 @@ internal sealed class FalloutScreenBlood(FalloutPluginStack records, ulong? seed
             var drops = new FalloutScreenBloodDrop[admitted];
             for (var index = 0; index < drops.Length; ++index)
             {
-                var x = Between(-1, 1); var y = Between(-1, 1); var size = Between(minimumSize, maximumSize);
-                var opacity = Between(minimumOpacity, maximumOpacity); var alternate = Between(minimumOpacity2, maximumOpacity2);
+                var x = Between(-1, 1);
+                var y = Between(-1, 1);
+                var size = Between(minimumSize, maximumSize);
+                var opacity = Between(minimumOpacity, maximumOpacity);
+                var alternate = Between(minimumOpacity2, maximumOpacity2);
                 if (random.NextUnitFloat() <= chance) opacity = alternate;
                 drops[index] = new(x, y, size, opacity, random.NextUnitFloat() <= .5f ? .5f : 0,
                     random.NextUnitFloat() <= .5f ? .5f : 0);
@@ -105,23 +123,45 @@ internal sealed class FalloutScreenBlood(FalloutPluginStack records, ulong? seed
             var presentation = binding.Prepare(request);
             if (presentation.Media.Count != 2 || !Matches(presentation.Media[0], request.Mask) || !Matches(presentation.Media[1], request.Color))
             {
-                presentation.Release(); throw new InvalidDataException("Screen blood has no matching owned texture identities.");
+                presentation.Release();
+                throw new InvalidDataException("Screen blood has no matching owned texture identities.");
             }
             try { presentation.Fade(1); }
-            catch { presentation.Release(); throw; }
-            _groups.Add(new(request, presentation)); ActiveDrops = activeAfter;
-            _random.Restore(random.State); _requests = request.Id;
-            LastRequest = request; LastDisposition = "source-blood-active";
-            LastMedia = presentation.Media; Unbound = presentation.Unbound; LastError = null;
+            catch
+            {
+                presentation.Release();
+                throw;
+            }
+            _groups.Add(new(request, presentation));
+            ActiveDrops = activeAfter;
+            _random.Restore(random.State);
+            _requests = request.Id;
+            LastRequest = request;
+            LastDisposition = "source-blood-active";
+            LastMedia = presentation.Media;
+            Unbound = presentation.Unbound;
+            LastError = null;
         }
-        catch (FalloutPluginFormatException error) { LastError = error.Message; throw new InvalidDataException(error.Message, error); }
-        catch (Exception error) { LastError = error.Message; throw; }
+        catch (FalloutPluginFormatException error)
+        {
+            LastError = error.Message;
+            throw new InvalidDataException(error.Message, error);
+        }
+        catch (Exception error)
+        {
+            LastError = error.Message;
+            throw;
+        }
     }
 
     internal void Advance(double delta, bool gameMode)
     {
         try { AdvanceGroups(delta, gameMode); }
-        catch (Exception error) { LastError = error.Message; throw; }
+        catch (Exception error)
+        {
+            LastError = error.Message;
+            throw;
+        }
     }
 
     private void AdvanceGroups(double delta, bool gameMode)
@@ -134,8 +174,12 @@ internal sealed class FalloutScreenBlood(FalloutPluginStack records, ulong? seed
             group.Elapsed += delta;
             if (group.Elapsed >= group.Request.Duration)
             {
-                _groups.Remove(group); ActiveDrops -= group.Request.Drops.Count;
-                _completed++; group.Presentation.Release(); LastDisposition = "source-blood-expired"; continue;
+                _groups.Remove(group);
+                ActiveDrops -= group.Request.Drops.Count;
+                _completed++;
+                group.Presentation.Release();
+                LastDisposition = "source-blood-expired";
+                continue;
             }
             if (group.Elapsed / group.Request.Duration > start)
                 group.Fade = (float)(1 - (group.Elapsed - group.Request.Duration * start) / (group.Request.Duration * (1 - start)));
@@ -146,8 +190,14 @@ internal sealed class FalloutScreenBlood(FalloutPluginStack records, ulong? seed
     internal void Clear()
     {
         _binding = null;
-        var groups = _groups.ToArray(); _groups.Clear(); ActiveDrops = 0;
-        foreach (var group in groups) { _cancelled++; group.Presentation.Release(); }
+        var groups = _groups.ToArray();
+        _groups.Clear();
+        ActiveDrops = 0;
+        foreach (var group in groups)
+        {
+            _cancelled++;
+            group.Presentation.Release();
+        }
         if (groups.Length != 0) LastDisposition = "session-retired";
     }
     private static bool Matches(FalloutScreenBloodMedia media, string path) =>
@@ -156,6 +206,11 @@ internal sealed class FalloutScreenBlood(FalloutPluginStack records, ulong? seed
     private sealed class Scope(Action release) : IDisposable
     {
         private Action? _release = release;
-        public void Dispose() { var release = _release; _release = null; release?.Invoke(); }
+        public void Dispose()
+        {
+            var release = _release;
+            _release = null;
+            release?.Invoke();
+        }
     }
 }

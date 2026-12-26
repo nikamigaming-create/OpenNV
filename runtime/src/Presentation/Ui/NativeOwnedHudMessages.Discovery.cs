@@ -79,7 +79,11 @@ internal sealed partial class NativeOwnedHudMessages
         var wrapAt = declaration.WrapAt;
         if (name.Length >= wrapAt)
             for (var at = Math.Min(wrapAt, name.Length - 1); at >= 0; at--)
-                if (name[at] == ' ') { wrapAt = at; break; }
+                if (name[at] == ' ')
+                {
+                    wrapAt = at;
+                    break;
+                }
         var x = 0f;
         for (var at = 0; at < name.Length; at++)
         {
@@ -88,17 +92,20 @@ internal sealed partial class NativeOwnedHudMessages
             {
                 var added = new XElement(_text);
                 added.SetAttributeValue("name", $"discovery-character-{at}");
-                _discoveryBranch!.Add(added); _discoveryGlyphs.Add(added);
+                _discoveryBranch!.Add(added);
+                _discoveryGlyphs.Add(added);
             }
             var tile = _discoveryGlyphs[at];
             _tiles.Bind(tile, "font", declaration.NameFont);
-            _tiles.Bind(tile, "visible", 1); _tiles.Bind(tile, "justify", 0);
+            _tiles.Bind(tile, "visible", 1);
+            _tiles.Bind(tile, "justify", 0);
             _tiles.Bind(tile, "x", x);
             _tiles.Bind(tile, "y", at > wrapAt ? _tiles.Font(tile).Font.Height + declaration.LineGap : 0);
             _tiles.Text[tile] = name[at].ToString();
             x += MathF.Truncate(_tiles.Font(tile).Font.Measure(_tiles.Text[tile]));
         }
-        LayoutDiscovery(); AdvanceDiscovery();
+        LayoutDiscovery();
+        AdvanceDiscovery();
         if (!notice.Presented)
         {
             var sound = FalloutSoundRecordReader.Find(_records, declaration.SoundEditorId);

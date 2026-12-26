@@ -25,19 +25,22 @@ public partial class NativePlayerPresentationAudit
         }
         try
         {
-            player.XrReload(true); player.XrReload(false);
+            player.XrReload(true);
+            player.XrReload(false);
             await Frames(240);
             var handling = player.CaptureWeaponHandling()!;
             if (handling.Magazines.Count != 1 || handling.Magazines[0].Loaded != weapon.ClipSize)
                 throw new InvalidOperationException("XR reload did not fill its source magazine without desktop bindings.");
             var before = inventory.Item(weapon.Ammunition[0])!.Count;
             player.SetMeta("opennv_source_fighting_enabled", false);
-            player.XrFire(true); player.XrFire(false);
+            player.XrFire(true);
+            player.XrFire(false);
             await Frames(60);
             if (Shots() != 0 || inventory.Item(weapon.Ammunition[0])!.Count != before)
                 throw new InvalidOperationException("XR fire bypassed the source fighting gate.");
             player.SetMeta("opennv_source_fighting_enabled", true);
-            player.XrFire(true); player.XrFire(true);
+            player.XrFire(true);
+            player.XrFire(true);
             await Frames(90);
             player.XrFire(false);
             await Frames(90);
@@ -49,7 +52,12 @@ public partial class NativePlayerPresentationAudit
                 throw new InvalidOperationException("XR trigger did not fire exactly one source shot and stop on release: " + firing);
             GD.Print("OPENNV_XR_WEAPON_CONTROL_PASS reload=true fire=true duplicatePress=true release=true sourceGate=true desktopBindings=empty fixture=true recording=off");
         }
-        finally { player.XrFire(false); player.XrReload(false); DesktopInputMap.Configure(actions); }
+        finally
+        {
+            player.XrFire(false);
+            player.XrReload(false);
+            DesktopInputMap.Configure(actions);
+        }
 
         long Shots() => JsonSerializer.SerializeToElement(player.FiringState).GetProperty("shots").GetInt64();
         async Task Frames(int count)

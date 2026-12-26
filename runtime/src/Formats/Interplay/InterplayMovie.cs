@@ -49,14 +49,30 @@ internal sealed class InterplayMovie : IDisposable
             var instruction = _instructions.Current;
             switch (instruction.Kind)
             {
-                case InterplayOpcodeKind.CreateTimer: SetPictureTime(instruction); break;
-                case InterplayOpcodeKind.StartPictures: StartPictures(instruction); break;
-                case InterplayOpcodeKind.StartSoundTrack: StartSound(instruction); break;
-                case InterplayOpcodeKind.Palette: ChangePalette(instruction); break;
-                case InterplayOpcodeKind.BlockMap: _blockMap = instruction.Payload; break;
-                case InterplayOpcodeKind.Blocks: Started(_pictures).Draw(_blockMap.Span, instruction); break;
-                case InterplayOpcodeKind.Sound or InterplayOpcodeKind.Silence: HearAhead(instruction); break;
-                case InterplayOpcodeKind.ShowPicture: ShowPicture(); return true;
+                case InterplayOpcodeKind.CreateTimer:
+                    SetPictureTime(instruction);
+                    break;
+                case InterplayOpcodeKind.StartPictures:
+                    StartPictures(instruction);
+                    break;
+                case InterplayOpcodeKind.StartSoundTrack:
+                    StartSound(instruction);
+                    break;
+                case InterplayOpcodeKind.Palette:
+                    ChangePalette(instruction);
+                    break;
+                case InterplayOpcodeKind.BlockMap:
+                    _blockMap = instruction.Payload;
+                    break;
+                case InterplayOpcodeKind.Blocks:
+                    Started(_pictures).Draw(_blockMap.Span, instruction);
+                    break;
+                case InterplayOpcodeKind.Sound or InterplayOpcodeKind.Silence:
+                    HearAhead(instruction);
+                    break;
+                case InterplayOpcodeKind.ShowPicture:
+                    ShowPicture();
+                    return true;
             }
         }
         return false;

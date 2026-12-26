@@ -30,18 +30,26 @@ internal sealed partial class ClassicWorldDrive : SubViewportContainer
     internal void Configure(ImageTexture[] tiles, int columns, Vector2 from, Vector2 to, float carShare, ClassicPlayerBody? body,
         IEnumerable<(string Name, Vector2 At)> towns, Action arrived)
     {
-        Name = "ClassicWorldDrive"; ProcessMode = ProcessModeEnum.Always; Stretch = true; MouseFilter = MouseFilterEnum.Stop;
+        Name = "ClassicWorldDrive";
+        ProcessMode = ProcessModeEnum.Always;
+        Stretch = true;
+        MouseFilter = MouseFilterEnum.Stop;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        (_from, _to, _handover, _body, _arrived) = (from, to, carShare, body, arrived); _length = Math.Max(1, from.DistanceTo(to));
-        var view = new SubViewport { OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always }; AddChild(view);
+        (_from, _to, _handover, _body, _arrived) = (from, to, carShare, body, arrived);
+        _length = Math.Max(1, from.DistanceTo(to));
+        var view = new SubViewport { OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
+        AddChild(view);
         Vector2I size = (Vector2I)tiles[0].GetSize();
         _map = Image.CreateEmpty(size.X * columns, size.Y * (tiles.Length / columns), false, Image.Format.Rgba8);
         for (var index = 0; index < tiles.Length; index++)
         {
-            using var tile = tiles[index].GetImage(); tile.ClearMipmaps(); tile.Convert(Image.Format.Rgba8);
+            using var tile = tiles[index].GetImage();
+            tile.ClearMipmaps();
+            tile.Convert(Image.Format.Rgba8);
             _map.BlitRect(tile, new(Vector2I.Zero, size), new(index % columns * size.X, index / columns * size.Y));
         }
-        ClearGrid(); Raise();
+        ClearGrid();
+        Raise();
         view.AddChild(Land());
         var haze = new Color(.60f, .47f, .32f);
         view.AddChild(new WorldEnvironment
@@ -75,11 +83,18 @@ internal sealed partial class ClassicWorldDrive : SubViewportContainer
         }
         if (carShare > 0)
         {
-            _car = NativeHold.Keep(GD.Load<PackedScene>("res://assets/classic/vehicles/highwayman_whole.glb")).Instantiate<Node3D>(); _car.Scale = Vector3.One * CarScale; view.AddChild(_car);
+            _car = NativeHold.Keep(GD.Load<PackedScene>("res://assets/classic/vehicles/highwayman_whole.glb")).Instantiate<Node3D>();
+            _car.Scale = Vector3.One * CarScale;
+            view.AddChild(_car);
             foreach (var part in _car.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()) part.MaterialOverride = Weathered();
             _wheels = [.. _car.FindChildren("wheel*", "Node3D", true, false).Cast<Node3D>()];
         }
-        if (body is not null) { _walker = new Node3D { Scale = Vector3.One * BodyScale, Visible = _car is null }; _walker.AddChild(body); view.AddChild(_walker); }
+        if (body is not null)
+        {
+            _walker = new Node3D { Scale = Vector3.One * BodyScale, Visible = _car is null };
+            _walker.AddChild(body);
+            view.AddChild(_walker);
+        }
         _dust = new CpuParticles3D
         {
             Amount = 90,
@@ -106,9 +121,13 @@ internal sealed partial class ClassicWorldDrive : SubViewportContainer
             }),
         };
         view.AddChild(_dust);
-        _camera = new Camera3D { Fov = 52, Far = 1400, Current = true }; view.AddChild(_camera);
+        _camera = new Camera3D { Fov = 52, Far = 1400, Current = true };
+        view.AddChild(_camera);
         _notice = new Label { Visible = false, Text = "The car is out of power. You go on on foot.", HorizontalAlignment = HorizontalAlignment.Center };
-        _notice.AddThemeFontSizeOverride("font_size", 28); _notice.AddThemeColorOverride("font_outline_color", Colors.Black); _notice.AddThemeConstantOverride("outline_size", 8); AddChild(_notice);
+        _notice.AddThemeFontSizeOverride("font_size", 28);
+        _notice.AddThemeColorOverride("font_outline_color", Colors.Black);
+        _notice.AddThemeConstantOverride("outline_size", 8);
+        AddChild(_notice);
         _notice.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide, LayoutPresetMode.Minsize, 60);
         Pose(0);
     }
@@ -116,7 +135,9 @@ internal sealed partial class ClassicWorldDrive : SubViewportContainer
     // The original rules its map into squares with thin yellow lines. They would lie across the land like roads.
     private void ClearGrid()
     {
-        var data = _map.GetData(); int width = _map.GetWidth(), height = _map.GetHeight(); var clean = (byte[])data.Clone();
+        var data = _map.GetData();
+        int width = _map.GetWidth(), height = _map.GetHeight();
+        var clean = (byte[])data.Clone();
         bool Line(int at) => data[at] > 90 && data[at + 1] > 70 && data[at + 2] < data[at] * .42f && data[at + 1] > data[at] * .62f;
         for (var y = 0; y < height; y++)
             for (var x = 0; x < width; x++)
@@ -130,27 +151,41 @@ internal sealed partial class ClassicWorldDrive : SubViewportContainer
                         if (x + u < 0 || y + v < 0 || x + u >= width || y + v >= height) continue;
                         var near = ((y + v) * width + x + u) * 4;
                         if (Line(near)) continue;
-                        red += data[near]; green += data[near + 1]; blue += data[near + 2]; count++;
+                        red += data[near];
+                        green += data[near + 1];
+                        blue += data[near + 2];
+                        count++;
                     }
-                if (count > 0) { clean[at] = (byte)(red / count); clean[at + 1] = (byte)(green / count); clean[at + 2] = (byte)(blue / count); }
+                if (count > 0)
+                {
+                    clean[at] = (byte)(red / count);
+                    clean[at + 1] = (byte)(green / count);
+                    clean[at + 2] = (byte)(blue / count);
+                }
             }
-        _map.Dispose(); _map = Image.CreateFromData(width, height, false, Image.Format.Rgba8, clean);
+        _map.Dispose();
+        _map = Image.CreateFromData(width, height, false, Image.Format.Rgba8, clean);
     }
 
     // The painted hills are lit from one side. What stands out from the land around it is taken as high.
     private void Raise()
     {
-        _across = (int)(_map.GetWidth() / Mesh) + 1; _down = (int)(_map.GetHeight() / Mesh) + 1;
-        var light = new float[_across * _down]; var data = _map.GetData(); int width = _map.GetWidth(), height = _map.GetHeight();
+        _across = (int)(_map.GetWidth() / Mesh) + 1;
+        _down = (int)(_map.GetHeight() / Mesh) + 1;
+        var light = new float[_across * _down];
+        var data = _map.GetData();
+        int width = _map.GetWidth(), height = _map.GetHeight();
         for (var y = 0; y < _down; y++)
             for (var x = 0; x < _across; x++)
             {
-                float sum = 0; var count = 0;
+                float sum = 0;
+                var count = 0;
                 for (var v = -2; v <= 2; v++)
                     for (var u = -2; u <= 2; u++)
                     {
                         var at = (Math.Clamp((int)(y * Mesh) + v, 0, height - 1) * width + Math.Clamp((int)(x * Mesh) + u, 0, width - 1)) * 4;
-                        sum += .3f * data[at] + .59f * data[at + 1] + .11f * data[at + 2]; count++;
+                        sum += .3f * data[at] + .59f * data[at + 1] + .11f * data[at + 2];
+                        count++;
                     }
                 light[y * _across + x] = sum / count / 255;
             }
@@ -158,27 +193,38 @@ internal sealed partial class ClassicWorldDrive : SubViewportContainer
         {
             foreach (var step in new[] { 1, _across })
             {
-                var next = new float[from.Length]; var last = step == 1 ? _across : _down;
+                var next = new float[from.Length];
+                var last = step == 1 ? _across : _down;
                 for (var index = 0; index < from.Length; index++)
                 {
-                    var at = step == 1 ? index % _across : index / _across; float sum = 0; var count = 0;
-                    for (var move = Math.Max(-reach, -at); move <= Math.Min(reach, last - 1 - at); move++) { sum += from[index + move * step]; count++; }
+                    var at = step == 1 ? index % _across : index / _across;
+                    float sum = 0;
+                    var count = 0;
+                    for (var move = Math.Max(-reach, -at); move <= Math.Min(reach, last - 1 - at); move++)
+                    {
+                        sum += from[index + move * step];
+                        count++;
+                    }
                     next[index] = sum / count;
                 }
                 from = next;
             }
             return from;
         }
-        var near = Soft(light, 1); var far = Soft(Soft(light, 9), 9);
+        var near = Soft(light, 1);
+        var far = Soft(Soft(light, 9), 9);
         _heights = Soft([.. near.Select((value, index) => Math.Clamp((value - far[index]) * 3.2f, -.35f, 1) * Rise)], 2);
         // The way itself follows the land gently, with open ground to both sides of it.
-        var way = (_to - _from) / _length; var profile = new float[(int)(_length / Mesh) + 1];
+        var way = (_to - _from) / _length;
+        var profile = new float[(int)(_length / Mesh) + 1];
         for (var step = 0; step < profile.Length; step++) profile[step] = Ground(_from + way * step * Mesh).Y;
         var level = Enumerable.Range(0, profile.Length).Select(step => Enumerable.Range(step - 6, 13).Select(at => profile[Math.Clamp(at, 0, profile.Length - 1)]).Average()).ToArray();
         for (var y = 0; y < _down; y++)
             for (var x = 0; x < _across; x++)
             {
-                var from = new Vector2(x, y) * Mesh - _from; var along = Math.Clamp(from.Dot(way), 0, _length); var off = from.DistanceTo(way * along);
+                var from = new Vector2(x, y) * Mesh - _from;
+                var along = Math.Clamp(from.Dot(way), 0, _length);
+                var off = from.DistanceTo(way * along);
                 if (off < 48) _heights[y * _across + x] = Mathf.Lerp(level[Math.Min(level.Length - 1, (int)MathF.Round(along / Mesh))] - .6f, _heights[y * _across + x], Mathf.SmoothStep(9, 48, off));
             }
     }
@@ -187,24 +233,35 @@ internal sealed partial class ClassicWorldDrive : SubViewportContainer
 
     private Vector3 Ground(Vector2 at)
     {
-        float x = at.X / Mesh, y = at.Y / Mesh; int column = (int)MathF.Floor(x), row = (int)MathF.Floor(y); float u = x - column, v = y - row;
+        float x = at.X / Mesh, y = at.Y / Mesh;
+        int column = (int)MathF.Floor(x), row = (int)MathF.Floor(y);
+        float u = x - column, v = y - row;
         return new(at.X, Mathf.Lerp(Mathf.Lerp(Height(column, row), Height(column + 1, row), u), Mathf.Lerp(Height(column, row + 1), Height(column + 1, row + 1), u), v), at.Y);
     }
 
     private MeshInstance3D Land()
     {
-        var points = new Vector3[_across * _down]; var normals = new Vector3[points.Length]; var picture = new Vector2[points.Length]; var order = new List<int>(points.Length * 6);
+        var points = new Vector3[_across * _down];
+        var normals = new Vector3[points.Length];
+        var picture = new Vector2[points.Length];
+        var order = new List<int>(points.Length * 6);
         for (var y = 0; y < _down; y++)
             for (var x = 0; x < _across; x++)
             {
-                var index = y * _across + x; points[index] = new(x * Mesh, Height(x, y), y * Mesh);
+                var index = y * _across + x;
+                points[index] = new(x * Mesh, Height(x, y), y * Mesh);
                 normals[index] = new Vector3(Height(x - 1, y) - Height(x + 1, y), 2 * Mesh, Height(x, y - 1) - Height(x, y + 1)).Normalized();
                 picture[index] = new(x * Mesh / _map.GetWidth(), y * Mesh / _map.GetHeight());
                 if (x + 1 < _across && y + 1 < _down) order.AddRange([index, index + 1, index + _across + 1, index, index + _across + 1, index + _across]);
             }
-        using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Godot.Mesh.ArrayType.Max);
-        arrays[(int)Godot.Mesh.ArrayType.Vertex] = points; arrays[(int)Godot.Mesh.ArrayType.Normal] = normals; arrays[(int)Godot.Mesh.ArrayType.TexUV] = picture; arrays[(int)Godot.Mesh.ArrayType.Index] = order.ToArray();
-        var mesh = NativeHold.Keep(new ArrayMesh()); mesh.AddTriangles(arrays);
+        using var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Godot.Mesh.ArrayType.Max);
+        arrays[(int)Godot.Mesh.ArrayType.Vertex] = points;
+        arrays[(int)Godot.Mesh.ArrayType.Normal] = normals;
+        arrays[(int)Godot.Mesh.ArrayType.TexUV] = picture;
+        arrays[(int)Godot.Mesh.ArrayType.Index] = order.ToArray();
+        var mesh = NativeHold.Keep(new ArrayMesh());
+        mesh.AddTriangles(arrays);
         _map.GenerateMipmaps();
         var shader = NativeHold.Keep(new Shader
         {
@@ -237,7 +294,10 @@ internal sealed partial class ClassicWorldDrive : SubViewportContainer
                 }
                 """
         });
-        var material = NativeHold.Keep(new ShaderMaterial { Shader = shader }); material.SetShaderParameter("from", _from); material.SetShaderParameter("to", _to); material.SetShaderParameter("map", NativeHold.Keep(ImageTexture.CreateFromImage(_map)));
+        var material = NativeHold.Keep(new ShaderMaterial { Shader = shader });
+        material.SetShaderParameter("from", _from);
+        material.SetShaderParameter("to", _to);
+        material.SetShaderParameter("map", NativeHold.Keep(ImageTexture.CreateFromImage(_map)));
         return new() { Name = "Land", Mesh = mesh, MaterialOverride = material };
     }
 
@@ -269,25 +329,35 @@ internal sealed partial class ClassicWorldDrive : SubViewportContainer
 
     private void Pose(double delta)
     {
-        var share = Math.Clamp(_gone / _length, 0, 1); var at = _from.Lerp(_to, share); var ground = Ground(at);
-        var way = (_to - _from) / _length; var ahead = new Vector3(way.X, 0, way.Y); var side = ahead.Cross(Vector3.Up);
+        var share = Math.Clamp(_gone / _length, 0, 1);
+        var at = _from.Lerp(_to, share);
+        var ground = Ground(at);
+        var way = (_to - _from) / _length;
+        var ahead = new Vector3(way.X, 0, way.Y);
+        var side = ahead.Cross(Vector3.Up);
         var driving = _car is not null && share < _handover;
         if (_car is not null && (driving || delta == 0))
         {
             // The car leans with the ground under its wheels, and its front is at -X.
-            var nose = Ground(at + way * 7) - Ground(at - way * 7); var tilt = Ground(at + new Vector2(side.X, side.Z) * 3) - Ground(at - new Vector2(side.X, side.Z) * 3);
-            var up = tilt.Cross(nose).Normalized(); var forward = nose.Normalized();
+            var nose = Ground(at + way * 7) - Ground(at - way * 7);
+            var tilt = Ground(at + new Vector2(side.X, side.Z) * 3) - Ground(at - new Vector2(side.X, side.Z) * 3);
+            var up = tilt.Cross(nose).Normalized();
+            var forward = nose.Normalized();
             var target = new Quaternion(new Basis(-forward, up, (-forward).Cross(up).Normalized()).Orthonormalized());
             var turn = delta == 0 ? target : new Quaternion(_car.Basis.Orthonormalized()).Slerp(target, (float)Math.Min(1, delta * 7));
-            _car.Basis = new Basis(turn).Scaled(Vector3.One * CarScale); _car.Position = ground + up * .15f;
+            _car.Basis = new Basis(turn).Scaled(Vector3.One * CarScale);
+            _car.Position = ground + up * .15f;
             foreach (var wheel in _wheels) wheel.RotateObjectLocal(Vector3.Back, (float)delta * CarPace / (.42f * CarScale));
         }
         if (_walker is not null && !driving)
         {
-            _walker.Visible = true; _walker.Position = ground; _notice.Visible = _car is not null;
+            _walker.Visible = true;
+            _walker.Position = ground;
+            _notice.Visible = _car is not null;
             _body!.Publish(true, _gone / 11 % 1, ahead);
         }
-        _dust.Position = ground - ahead * 7 + Vector3.Up; _dust.Emitting = driving;
+        _dust.Position = ground - ahead * 7 + Vector3.Up;
+        _dust.Emitting = driving;
         var eye = driving ? ground - ahead * 34 + side * 13 + Vector3.Up * 15 : ground - ahead * 22 + side * 8 + Vector3.Up * 13;
         eye.Y = Math.Max(eye.Y, Ground(new(eye.X, eye.Z)).Y + 8);
         var place = delta == 0 ? eye : _camera.Position.Lerp(eye, (float)Math.Min(1, delta * 2.6));
@@ -302,7 +372,11 @@ internal sealed partial class ClassicWorldDrive : SubViewportContainer
         // Long ways go faster, so that none takes longer than a few seconds.
         var pace = Math.Max(driving ? CarPace : FootPace, _length / 11);
         _gone += (float)delta * pace * Math.Min(1, .25f + Math.Min(_gone, _length - _gone) / 26);
-        if (_gone >= _length) { Finish(); return; }
+        if (_gone >= _length)
+        {
+            Finish();
+            return;
+        }
         Pose(delta);
     }
 
@@ -310,12 +384,15 @@ internal sealed partial class ClassicWorldDrive : SubViewportContainer
     {
         // The press that chose the destination is not one that cuts the way short.
         if (_over || _seconds < .4 || input is not (InputEventKey { Pressed: true, Echo: false } or InputEventMouseButton { Pressed: true })) return;
-        GetViewport().SetInputAsHandled(); Finish();
+        GetViewport().SetInputAsHandled();
+        Finish();
     }
 
     private void Finish()
     {
         if (_over) return;
-        _over = true; QueueFree(); _arrived();
+        _over = true;
+        QueueFree();
+        _arrived();
     }
 }

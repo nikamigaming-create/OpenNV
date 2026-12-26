@@ -53,10 +53,21 @@ internal sealed partial class RuntimeSettingsView : CanvasLayer
             _scale.Text = RuntimeSettingsState.NeutralMouseSensitivityScale.ToString("R", CultureInfo.InvariantCulture);
             Apply();
         }));
-        Button hard = null!; string Hard() => style.Text("sDifficulty") + "   " + FalloutDifficulty.Label(settings.Difficulty);
-        page.Rows.AddChild(hard = style.Choice("Difficulty", Hard(), () => { settings.SetDifficulty(FalloutDifficulty.After(settings.Difficulty)); hard.Text = Hard(); DifficultyChanged?.Invoke(settings.Difficulty); }));
-        Button met = null!; string Met() => "Encounters on the road   " + settings.Encounters switch { RoadEncounterChoice.Always => "Always", RoadEncounterChoice.Never => "Never", _ => "In hex view" };
-        page.Rows.AddChild(met = style.Choice("RoadEncounters", Met(), () => { settings.SetEncounters((RoadEncounterChoice)(((int)settings.Encounters + 1) % 3)); met.Text = Met(); }));
+        Button hard = null!;
+        string Hard() => style.Text("sDifficulty") + "   " + FalloutDifficulty.Label(settings.Difficulty);
+        page.Rows.AddChild(hard = style.Choice("Difficulty", Hard(), () =>
+        {
+            settings.SetDifficulty(FalloutDifficulty.After(settings.Difficulty));
+            hard.Text = Hard();
+            DifficultyChanged?.Invoke(settings.Difficulty);
+        }));
+        Button met = null!;
+        string Met() => "Encounters on the road   " + settings.Encounters switch { RoadEncounterChoice.Always => "Always", RoadEncounterChoice.Never => "Never", _ => "In hex view" };
+        page.Rows.AddChild(met = style.Choice("RoadEncounters", Met(), () =>
+        {
+            settings.SetEncounters((RoadEncounterChoice)(((int)settings.Encounters + 1) % 3));
+            met.Text = Met();
+        }));
         if (preferences is not null)
         {
             _vr = style.Choice("VRSettings", "VR Settings", () => OpenVr(style, page, preferences));
@@ -83,7 +94,11 @@ internal sealed partial class RuntimeSettingsView : CanvasLayer
         page.Caption("VR Settings");
         page.Caption("TTWVR   /   OpenNV").Modulate = new Color(1, 1, 1, .8f);
         Action refresh = null!;
-        var turning = style.Choice("Turning", "", () => { draft = draft with { Smooth = !draft.Smooth }; refresh(); });
+        var turning = style.Choice("Turning", "", () =>
+        {
+            draft = draft with { Smooth = !draft.Smooth };
+            refresh();
+        });
         page.Rows.AddChild(turning);
         var speed = Meter("TurnSpeed", step => draft = draft with { TurnSpeed = draft.TurnSpeed + step });
         var scale = Meter("UiScale", step => draft = draft with { UiScale = draft.UiScale + step });
@@ -102,7 +117,11 @@ internal sealed partial class RuntimeSettingsView : CanvasLayer
                 GD.PushError($"OPENNV_VR_SETTINGS_WRITE_FAILED {error.Message}");
             }
         }));
-        page.Rows.AddChild(style.Choice("RestoreVR", "Restore TTWVR profile", () => { draft = preferences.Installed; Refresh(); }));
+        page.Rows.AddChild(style.Choice("RestoreVR", "Restore TTWVR profile", () =>
+        {
+            draft = preferences.Installed;
+            Refresh();
+        }));
         page.Rows.AddChild(style.Choice("BackVR", style.Text("sBack"), Dismiss, "main_back_button"));
         _backFromVr = () =>
         {
@@ -121,8 +140,16 @@ internal sealed partial class RuntimeSettingsView : CanvasLayer
         {
             var row = new HBoxContainer();
             page.Rows.AddChild(row);
-            var down = style.Choice(key + "Down", "-", () => { change(-5); refresh(); });
-            var up = style.Choice(key + "Up", "+", () => { change(5); refresh(); });
+            var down = style.Choice(key + "Down", "-", () =>
+            {
+                change(-5);
+                refresh();
+            });
+            var up = style.Choice(key + "Up", "+", () =>
+            {
+                change(5);
+                refresh();
+            });
             down.CustomMinimumSize = up.CustomMinimumSize = new Vector2(style.Row * 1.5f, style.Row);
             var label = new Label { HorizontalAlignment = HorizontalAlignment.Center, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             row.AddChild(down);
@@ -167,7 +194,11 @@ internal sealed partial class RuntimeSettingsView : CanvasLayer
 
     internal void Dismiss()
     {
-        if (_backFromVr is not null) { _backFromVr(); return; }
+        if (_backFromVr is not null)
+        {
+            _backFromVr();
+            return;
+        }
         if (_dismissed) return;
         _dismissed = true;
         GetTree().Paused = _previousPause;
@@ -195,7 +226,11 @@ internal sealed partial class RuntimeSettingsView : CanvasLayer
 
     private void Apply()
     {
-        if (!Read(out var scale)) { Preview(); return; }
+        if (!Read(out var scale))
+        {
+            Preview();
+            return;
+        }
         try
         {
             _settings.SetMouseSensitivityScale(scale);

@@ -50,7 +50,10 @@ internal sealed class FalloutNewGameBootstrap
         Action<FalloutReferenceScriptEffect> effect, Func<bool> canContinue, FalloutGlobalState? globals = null,
         FalloutGameTime? gameTime = null)
     {
-        _records = records; _quests = quests; _scripts = scripts; _world = world;
+        _records = records;
+        _quests = quests;
+        _scripts = scripts;
+        _world = world;
         Quest = StartingQuest(records, settings);
         var executor = new FalloutReferenceScripts(records, world, quests,
             new((_, _) => throw new NotSupportedException("Startup furniture query has no resident actor."), Apply,

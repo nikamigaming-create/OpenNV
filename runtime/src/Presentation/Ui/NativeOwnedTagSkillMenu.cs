@@ -41,32 +41,66 @@ internal sealed partial class NativeOwnedTagSkillMenu : Control
         IReadOnlyList<FalloutNativeSkillIdentity> current, Func<FalloutNativeSkillIdentity, float> liveValue,
         Action<IReadOnlyList<FalloutNativeSkillIdentity>> accepted, Action<Exception> failed, bool showInitialTaggedSkills = true)
     {
-        Name = "CharGenMenu"; ProcessMode = ProcessModeEnum.Always; MouseFilter = MouseFilterEnum.Ignore;
-        _records = records; _accepted = accepted; _failed = failed;
-        _selection = new(records, contract, current, liveValue, showInitialTaggedSkills); _declarations = FalloutTagMenuDefaults.Read();
+        Name = "CharGenMenu";
+        ProcessMode = ProcessModeEnum.Always;
+        MouseFilter = MouseFilterEnum.Ignore;
+        _records = records;
+        _accepted = accepted;
+        _failed = failed;
+        _selection = new(records, contract, current, liveValue, showInitialTaggedSkills);
+        _declarations = FalloutTagMenuDefaults.Read();
         var menu = FalloutMenuXml.Expand(FalloutMenuXml.Read("menus/chargen/char_gen_menu.xml")).Elements("menu").Single();
         _tiles = new(menu, name => FalloutGameSettingStrings.Read(records, name));
         XElement Named(string name) => menu.DescendantsAndSelf().Single(tile => (string?)tile.Attribute("name") == name);
-        _list = Named("CGM_ItemList"); _scrollbar = Named("lb_scrollbar"); _title = Named("CGM_Headline_Title");
-        _description = Named("CGM_SelectionText"); _icon = Named("CGM_SelectionIcon"); _counter = Named("CGM_PointCounter");
+        _list = Named("CGM_ItemList");
+        _scrollbar = Named("lb_scrollbar");
+        _title = Named("CGM_Headline_Title");
+        _description = Named("CGM_SelectionText");
+        _icon = Named("CGM_SelectionIcon");
+        _counter = Named("CGM_PointCounter");
         var template = new XElement(Named("CGM_SelectItemTemplate").Elements().Single());
         foreach (var choice in _selection.Choices)
         {
             var name = "Skill_" + choice.Skill.RuntimeFormId;
-            var tile = new XElement(template); tile.SetAttributeValue("name", name);
-            _list.Add(tile); _tiles.BindText(tile, "string", choice.Skill.DisplayName);
-            _tiles.Bind(tile, "listindex", _rows.Count); _tiles.Bind(tile, "_enabled", 1);
+            var tile = new XElement(template);
+            tile.SetAttributeValue("name", name);
+            _list.Add(tile);
+            _tiles.BindText(tile, "string", choice.Skill.DisplayName);
+            _tiles.Bind(tile, "listindex", _rows.Count);
+            _tiles.Bind(tile, "_enabled", 1);
             var font = _tiles.Font(tile.Descendants("text").First());
             var button = new NativeBitmapMenuButton(font.Font, font.Atlas, _tiles.Color)
             { Name = name, Text = choice.Skill.DisplayName, DrawText = false, FocusMode = FocusModeEnum.All };
-            var row = new Row(tile, button, choice); _rows.Add(row); AddChild(button);
-            button.Pressed += () => Try(() => { if (_submitted) return; _selection.Toggle(choice.Skill); Focus(row); Refresh(); });
-            button.MouseEntered += () => Try(() => { Focus(row); QueueRedraw(); });
-            button.FocusEntered += () => Try(() => { Focus(row); EnsureVisible(row); Refresh(); });
+            var row = new Row(tile, button, choice);
+            _rows.Add(row);
+            AddChild(button);
+            button.Pressed += () => Try(() =>
+            {
+                if (_submitted) return;
+                _selection.Toggle(choice.Skill);
+                Focus(row);
+                Refresh();
+            });
+            button.MouseEntered += () => Try(() =>
+            {
+                Focus(row);
+                QueueRedraw();
+            });
+            button.FocusEntered += () => Try(() =>
+            {
+                Focus(row);
+                EnsureVisible(row);
+                Refresh();
+            });
         }
         foreach (var (tile, action) in new[]
         {
-            (Named("CGM_ResetButton"), (Action)(() => { if (_submitted) return; _selection.Reset(); Refresh(); })),
+            (Named("CGM_ResetButton"), (Action)(() =>
+            {
+                if (_submitted) return;
+                _selection.Reset();
+                Refresh();
+            })),
             (Named("CGM_DoneButton"), (Action)Submit),
         })
         {
@@ -74,11 +108,28 @@ internal sealed partial class NativeOwnedTagSkillMenu : Control
             var button = new NativeBitmapMenuButton(font.Font, font.Atlas, _tiles.Color)
             { Name = (string)tile.Attribute("name")!, DrawText = false, FocusMode = FocusModeEnum.All };
             button.Pressed += () => Try(action);
-            button.MouseEntered += () => { _tiles.Bind(tile, "mouseover", 1); QueueRedraw(); };
-            button.MouseExited += () => { _tiles.Bind(tile, "mouseover", 0); QueueRedraw(); };
-            button.FocusEntered += () => { _tiles.Bind(tile, "mouseover", 1); QueueRedraw(); };
-            button.FocusExited += () => { _tiles.Bind(tile, "mouseover", 0); QueueRedraw(); };
-            _actions.Add((tile, button, action)); AddChild(button);
+            button.MouseEntered += () =>
+            {
+                _tiles.Bind(tile, "mouseover", 1);
+                QueueRedraw();
+            };
+            button.MouseExited += () =>
+            {
+                _tiles.Bind(tile, "mouseover", 0);
+                QueueRedraw();
+            };
+            button.FocusEntered += () =>
+            {
+                _tiles.Bind(tile, "mouseover", 1);
+                QueueRedraw();
+            };
+            button.FocusExited += () =>
+            {
+                _tiles.Bind(tile, "mouseover", 0);
+                QueueRedraw();
+            };
+            _actions.Add((tile, button, action));
+            AddChild(button);
         }
         _shortcuts = NativeMenuPcButtons.Bind(menu, declaration =>
         {
@@ -87,9 +138,13 @@ internal sealed partial class NativeOwnedTagSkillMenu : Control
             return action.Action;
         });
         menu.Elements("template").Remove();
-        _tiles.Bind(_scrollbar, "_current_value", 0); _tiles.Bind(_scrollbar, "_SetInCode", 1);
+        _tiles.Bind(_scrollbar, "_current_value", 0);
+        _tiles.Bind(_scrollbar, "_SetInCode", 1);
         foreach (var marker in menu.Descendants().Where(tile => (string?)tile.Attribute("name") == "scrollbar_vert_marker"))
-        { _tiles.Bind(marker, "dragy", 0); _tiles.Bind(marker, "dragoffsety", 0); }
+        {
+            _tiles.Bind(marker, "dragy", 0);
+            _tiles.Bind(marker, "dragoffsety", 0);
+        }
         foreach (var (name, direction, page) in new[]
         {
             ("scrollbar_vert_up", -1, false), ("scrollbar_vert_down", 1, false),
@@ -99,9 +154,18 @@ internal sealed partial class NativeOwnedTagSkillMenu : Control
             var tile = _scrollbar.Elements().Single(tile => (string?)tile.Attribute("name") == name);
             var button = new NativeOwnedTileTarget { Name = name, Text = name, FocusMode = FocusModeEnum.None };
             button.Pressed += () => Try(() => Scroll(direction * _tiles.Number(_scrollbar, page ? "_jump_size" : "_step_size")));
-            button.MouseEntered += () => { _tiles.Bind(tile, "mouseover", 1); QueueRedraw(); };
-            button.MouseExited += () => { _tiles.Bind(tile, "mouseover", 0); QueueRedraw(); };
-            AddChild(button); _scrollTargets.Add((tile, button));
+            button.MouseEntered += () =>
+            {
+                _tiles.Bind(tile, "mouseover", 1);
+                QueueRedraw();
+            };
+            button.MouseExited += () =>
+            {
+                _tiles.Bind(tile, "mouseover", 0);
+                QueueRedraw();
+            };
+            AddChild(button);
+            _scrollTargets.Add((tile, button));
         }
         SetMeta("opennv_ui_source", "menus/chargen/char_gen_menu.xml;winning-AVIF;owned-font-and-atlas");
     }
@@ -109,7 +173,11 @@ internal sealed partial class NativeOwnedTagSkillMenu : Control
     public override void _Ready()
     {
         Refresh();
-        if (Error is null && _rows.Count != 0) { Focus(_rows[0]); Refresh(); }
+        if (Error is null && _rows.Count != 0)
+        {
+            Focus(_rows[0]);
+            Refresh();
+        }
         if (Error is null && _rows.Count != 0) Callable.From(_rows[0].Button.GrabFocus).CallDeferred();
     }
     public override void _EnterTree() => _viewportLayout = new(this, Refresh);
@@ -123,15 +191,21 @@ internal sealed partial class NativeOwnedTagSkillMenu : Control
     });
     private void Focus(Row row)
     {
-        _focused = row; _tiles.Text[_description] = row.Choice.Description;
-        if (row.Choice.Icon is { Length: > 0 } icon) { _tiles.SetFilename(_icon, icon); _tiles.Bind(_icon, "visible", 1); }
+        _focused = row;
+        _tiles.Text[_description] = row.Choice.Description;
+        if (row.Choice.Icon is { Length: > 0 } icon)
+        {
+            _tiles.SetFilename(_icon, icon);
+            _tiles.Bind(_icon, "visible", 1);
+        }
         else _tiles.Bind(_icon, "visible", 0);
         _tiles.Bind(_list, "_highlight_y", _tiles.Number(row.Tile, "y"));
         _tiles.Bind(_list, "_selected_height", _tiles.Number(row.Tile, "height"));
     }
     private void EnsureVisible(Row row)
     {
-        var y = _tiles.Number(row.Tile, "_y"); var height = _tiles.Number(row.Tile, "height");
+        var y = _tiles.Number(row.Tile, "_y");
+        var height = _tiles.Number(row.Tile, "height");
         var viewport = _tiles.Number(_list, "height");
         if (y < _scroll) _scroll = y;
         else if (y + height > _scroll + viewport) _scroll = y + height - viewport;
@@ -141,9 +215,11 @@ internal sealed partial class NativeOwnedTagSkillMenu : Control
     {
         var scale = GetViewportRect().Size.Y / 960;
         if (scale <= 0) return;
-        Scale = Vector2.One * scale; Size = _tiles.Screen = GetViewportRect().Size / scale;
+        Scale = Vector2.One * scale;
+        Size = _tiles.Screen = GetViewportRect().Size / scale;
         _tiles.ResolutionConverter = 1 / scale;
-        _tiles.Bind(_tiles.Root, "_CurrPoints", _selection.Selected.Count); _tiles.Bind(_tiles.Root, "_MaxPoints", _selection.Required);
+        _tiles.Bind(_tiles.Root, "_CurrPoints", _selection.Selected.Count);
+        _tiles.Bind(_tiles.Root, "_MaxPoints", _selection.Required);
         _tiles.Bind(_tiles.Root, "_OnlyAdd", 0);
         _tiles.Text[_title] = FalloutTagSkillMenuSelection.FormatCounts(FalloutGameSettingStrings.Read(_records, "sSkillsTitle"),
             _selection.Selected.Count, _selection.Required);
@@ -175,12 +251,15 @@ internal sealed partial class NativeOwnedTagSkillMenu : Control
         foreach (var row in _rows)
         {
             var rect = new Rect2(_tiles.Position(row.Tile), new(_tiles.Number(row.Tile, "width"), _tiles.Number(row.Tile, "height"))).Intersection(bounds);
-            row.Button.Visible = rect.HasArea(); row.Button.Position = rect.Position; row.Button.Size = rect.Size;
+            row.Button.Visible = rect.HasArea();
+            row.Button.Position = rect.Position;
+            row.Button.Size = rect.Size;
         }
         if (_focused is not null) Focus(_focused);
         foreach (var (tile, button, _) in _actions)
         {
-            button.Text = _tiles.String(tile); button.Position = _tiles.Position(tile);
+            button.Text = _tiles.String(tile);
+            button.Position = _tiles.Position(tile);
             button.Size = new(_tiles.Number(tile, "width"), _tiles.Number(tile, "height"));
             button.Disabled = (string?)tile.Attribute("name") == "CGM_DoneButton" && !_selection.Complete;
             if ((string?)tile.Attribute("name") == "CGM_DoneButton")
@@ -210,15 +289,24 @@ internal sealed partial class NativeOwnedTagSkillMenu : Control
         {
             button.Visible = _tiles.Number(_scrollbar, "visible") != 0 && _tiles.Number(tile, "visible") != 0;
             if (!button.Visible) continue;
-            button.Position = _tiles.Position(tile); button.Size = new(_tiles.Number(tile, "width"), _tiles.Number(tile, "height"));
+            button.Position = _tiles.Position(tile);
+            button.Size = new(_tiles.Number(tile, "width"), _tiles.Number(tile, "height"));
         }
-        _tiles.ValidateDrawing(); _lastValues = values; QueueRedraw();
+        _tiles.ValidateDrawing();
+        _lastValues = values;
+        QueueRedraw();
     }
-    private void Scroll(float step) { _scroll += step * _tiles.Number(_list, "_scroll_delta"); Refresh(); }
+    private void Scroll(float step)
+    {
+        _scroll += step * _tiles.Number(_list, "_scroll_delta");
+        Refresh();
+    }
     private void Submit()
     {
         if (_submitted || !_selection.Complete) return;
-        var selected = _selection.Submit(); _submitted = true; _accepted(selected);
+        var selected = _selection.Submit();
+        _submitted = true;
+        _accepted(selected);
     }
     public override void _UnhandledInput(InputEvent input)
     {
@@ -226,14 +314,25 @@ internal sealed partial class NativeOwnedTagSkillMenu : Control
         Try(() =>
         {
             if (input is InputEventMouseButton { Pressed: true } mouse && mouse.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
-            { Scroll(mouse.ButtonIndex == MouseButton.WheelUp ? -1 : 1); GetViewport().SetInputAsHandled(); }
+            {
+                Scroll(mouse.ButtonIndex == MouseButton.WheelUp ? -1 : 1);
+                GetViewport().SetInputAsHandled();
+            }
             if (input is not InputEventKey { Pressed: true, Echo: false } key) return;
-            if (_shortcuts.TryDispatch(key.Keycode, key.Pressed, key.Echo)) { GetViewport().SetInputAsHandled(); return; }
+            if (_shortcuts.TryDispatch(key.Keycode, key.Pressed, key.Echo))
+            {
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             if (key.Keycode is Key.Up or Key.Down && _rows.Count != 0)
             {
                 var index = _focused is null ? 0 : _rows.IndexOf(_focused);
                 var next = _rows[Math.Clamp(index + (key.Keycode == Key.Up ? -1 : 1), 0, _rows.Count - 1)];
-                Focus(next); EnsureVisible(next); Refresh(); next.Button.GrabFocus(); GetViewport().SetInputAsHandled();
+                Focus(next);
+                EnsureVisible(next);
+                Refresh();
+                next.Button.GrabFocus();
+                GetViewport().SetInputAsHandled();
             }
         });
     }

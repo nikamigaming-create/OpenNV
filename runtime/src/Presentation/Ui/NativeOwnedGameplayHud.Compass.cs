@@ -23,7 +23,8 @@ internal partial class NativeOwnedGameplayHud
         _compassOwnTemplate = Template("template_compass_icon_player");
         _compassNpcGroup = Template("template_compass_icon_group");
         _compassNpcTemplate = Template("compass_npc_icon");
-        parent.Add(_compassWindow); _compassWindow.Add(_compassGroup);
+        parent.Add(_compassWindow);
+        _compassWindow.Add(_compassGroup);
         _compassWindow.Add(_compassNpcGroup);
         // Native creates all groups from the common source template, then
         // positions NPC ticks separately from landmarks and objectives.
@@ -42,7 +43,8 @@ internal partial class NativeOwnedGameplayHud
             if (_compassError is null && _lastCompass is { } previous && previous.HeadingRadians == frame.HeadingRadians &&
                 previous.StripOffset == frame.StripOffset && previous.Markers.SequenceEqual(frame.Markers) && previous.Unbound.SequenceEqual(frame.Unbound)) return;
             var validate = _lastCompass?.StripOffset is null;
-            _compassError = null; _lastCompass = frame;
+            _compassError = null;
+            _lastCompass = frame;
             _tiles.Bind(_compassWindow, "visible", frame.StripOffset is null ? 0 : 1);
             if (frame.StripOffset is { } offset) _tiles.BindTextureOffset(_compassWindow, new(offset, 0));
             var active = new HashSet<(string, string)>();
@@ -72,12 +74,20 @@ internal partial class NativeOwnedGameplayHud
                 {
                     var filename = marker.Discovered ? "Interface/HUD/glow_hud_compass_landmark_discovered.dds" :
                         "Interface/HUD/glow_hud_compass_landmark.dds";
-                    if (tile.Element("filename")?.Value != filename) { _tiles.SetFilename(tile, filename); validate = true; }
+                    if (tile.Element("filename")?.Value != filename)
+                    {
+                        _tiles.SetFilename(tile, filename);
+                        validate = true;
+                    }
                 }
             }
             foreach (var key in _compassIcons.Keys.Where(key => !active.Contains(key)).ToArray())
             {
-                var tile = _compassIcons[key]; _compassBlinkStates.Remove(tile); _tiles.Forget(tile); tile.Remove(); _compassIcons.Remove(key);
+                var tile = _compassIcons[key];
+                _compassBlinkStates.Remove(tile);
+                _tiles.Forget(tile);
+                tile.Remove();
+                _compassIcons.Remove(key);
                 validate = true;
             }
             if (validate) _tiles.ValidateDrawing();
@@ -86,8 +96,10 @@ internal partial class NativeOwnedGameplayHud
         catch (Exception error)
         {
             if (_compassError != error.Message) GD.PushError($"OPENNV_GAMEPLAY_COMPASS_FAIL {error.Message}");
-            _compassError = error.Message; _lastCompass = null;
-            _tiles.Bind(_compassWindow, "visible", 0); QueueRedraw();
+            _compassError = error.Message;
+            _lastCompass = null;
+            _tiles.Bind(_compassWindow, "visible", 0);
+            QueueRedraw();
         }
     }
 }

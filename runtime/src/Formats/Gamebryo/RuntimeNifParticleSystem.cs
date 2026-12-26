@@ -50,11 +50,16 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
     private Transform3D _previousParent, _parent, _parentInverse;
     private float _parentSeconds;
     private FalloutNifParticleParentVelocity? _parentVelocity;
-    internal void ResetParentMotion() { _previousParent = GlobalTransform; _parentSeconds = 0; }
+    internal void ResetParentMotion()
+    {
+        _previousParent = GlobalTransform;
+        _parentSeconds = 0;
+    }
     internal void BeginParentMotion(double seconds)
     {
         NativeNifWorldAxes.RefreshAncestors(this);
-        _parent = GlobalTransform; _parentInverse = _parent.AffineInverse();
+        _parent = GlobalTransform;
+        _parentInverse = _parent.AffineInverse();
         _parentSeconds = (float)seconds;
     }
     internal void EndParentMotion() => _previousParent = _parent;
@@ -78,15 +83,30 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
         {
             _active[modifier.Name] = modifier.Active;
             if (modifier is FalloutNifParticleVolumeEmitter volume)
-            { _speeds[modifier.Name] = volume.Emitter.Speed; _lifespans[modifier.Name] = volume.Emitter.Life; _initialRadii[modifier.Name] = volume.Emitter.Radius; }
+            {
+                _speeds[modifier.Name] = volume.Emitter.Speed;
+                _lifespans[modifier.Name] = volume.Emitter.Life;
+                _initialRadii[modifier.Name] = volume.Emitter.Radius;
+            }
             else if (modifier is FalloutNifParticleMeshEmitter mesh)
-            { _speeds[modifier.Name] = mesh.Emitter.Speed; _lifespans[modifier.Name] = mesh.Emitter.Life; _initialRadii[modifier.Name] = mesh.Emitter.Radius; }
+            {
+                _speeds[modifier.Name] = mesh.Emitter.Speed;
+                _lifespans[modifier.Name] = mesh.Emitter.Life;
+                _initialRadii[modifier.Name] = mesh.Emitter.Radius;
+            }
             else if (modifier is FalloutNifParticleGravity gravity) _gravityStrengths[modifier.Name] = gravity.Strength;
         }
-        foreach (var name in _rates.Keys) { _rates[name] = 0; _remainders[name] = 0; }
+        foreach (var name in _rates.Keys)
+        {
+            _rates[name] = 0;
+            _remainders[name] = 0;
+        }
         ResetLifecycle();
-        BirthCount = DeathCount = CollisionCount = 0; SimulatedSeconds = 0; EmissionEnabled = false;
-        _nextBoundsRefresh = 0; _publishedBounds = default;
+        BirthCount = DeathCount = CollisionCount = 0;
+        SimulatedSeconds = 0;
+        EmissionEnabled = false;
+        _nextBoundsRefresh = 0;
+        _publishedBounds = default;
     }
     internal IReadOnlyList<Vector3> Positions => _particles.Take(ActiveCount).Select(value => value.Position).ToArray();
     internal object Observation => new
@@ -144,12 +164,22 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
         using var writer = new BinaryWriter(stream);
         foreach (var particle in _particles.AsSpan(0, ActiveCount))
         {
-            writer.Write(particle.Position.X); writer.Write(particle.Position.Y); writer.Write(particle.Position.Z);
-            writer.Write(particle.Velocity.X); writer.Write(particle.Velocity.Y); writer.Write(particle.Velocity.Z);
-            writer.Write(particle.Age); writer.Write(particle.Life); writer.Write(particle.Radius);
-            writer.Write(particle.Angle); writer.Write(particle.Spin);
-            writer.Write(particle.InitialColor.R); writer.Write(particle.InitialColor.G);
-            writer.Write(particle.InitialColor.B); writer.Write(particle.InitialColor.A); writer.Write(particle.Texture);
+            writer.Write(particle.Position.X);
+            writer.Write(particle.Position.Y);
+            writer.Write(particle.Position.Z);
+            writer.Write(particle.Velocity.X);
+            writer.Write(particle.Velocity.Y);
+            writer.Write(particle.Velocity.Z);
+            writer.Write(particle.Age);
+            writer.Write(particle.Life);
+            writer.Write(particle.Radius);
+            writer.Write(particle.Angle);
+            writer.Write(particle.Spin);
+            writer.Write(particle.InitialColor.R);
+            writer.Write(particle.InitialColor.G);
+            writer.Write(particle.InitialColor.B);
+            writer.Write(particle.InitialColor.A);
+            writer.Write(particle.Texture);
         }
         return stream.ToArray();
     }
@@ -168,7 +198,9 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
     private ShaderMaterial ConfigureSource(FalloutNifFile file, FalloutNifParticleSystem source,
         IReadOnlyDictionary<int, Node3D> nodes, Material material, float units)
     {
-        _source = source; _nodes = nodes; _units = units;
+        _source = source;
+        _nodes = nodes;
+        _units = units;
         _data = file.ReadObject(source.Geometry.Data) as FalloutNifParticleData ??
             throw new InvalidDataException("Particle system has no particle data.");
         // The six source keep bits request CPU attribute retention, independently
@@ -196,7 +228,8 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
                     break;
                 case FalloutNifParticleVolumeEmitter volume:
                     _speeds.Add(modifier.Name, volume.Emitter.Speed);
-                    RequireNode(volume.Object); ValidateEmitter(volume.Emitter);
+                    RequireNode(volume.Object);
+                    ValidateEmitter(volume.Emitter);
                     if (volume switch
                     {
                         FalloutNifParticleBoxEmitter box => box.Dimensions.X < 0 || box.Dimensions.Y < 0 || box.Dimensions.Z < 0,
@@ -272,7 +305,8 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
         if (emitter.Radius < 0 || emitter.RadiusVariation < 0 || emitter.Life <= 0 || emitter.LifeVariation < 0 ||
             emitter.SpeedVariation < 0 || emitter.DeclinationVariation < 0 || emitter.PlanarVariation < 0)
             throw new InvalidDataException("Particle emitter has an invalid range.");
-        _rates.Add(emitter.Name, 0); _remainders.Add(emitter.Name, 0);
+        _rates.Add(emitter.Name, 0);
+        _remainders.Add(emitter.Name, 0);
         _lifespans.Add(emitter.Name, emitter.Life);
         _initialRadii.Add(emitter.Name, emitter.Radius);
     }
@@ -369,17 +403,25 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
     public override void _Ready()
     {
         RequireConfigured();
-        if (_source.WorldSpace) { _visual.TopLevel = true; _visual.GlobalTransform = Transform3D.Identity; }
+        if (_source.WorldSpace)
+        {
+            _visual.TopLevel = true;
+            _visual.GlobalTransform = Transform3D.Identity;
+        }
         ResetParentMotion();
     }
 
     public override void _Process(double delta)
     {
         using var frameWork = OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Measure(OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Owner.Particle);
-        _owed += delta; var (seen, pace) = Attention();
+        _owed += delta;
+        var (seen, pace) = Attention();
         if (_owed < pace) return;
-        var span = _owed; _owed = 0;
-        BeginParentMotion(span); Advance((float)span, pace >= .05 ? 1f / 15f : pace > .02 ? 1f / 30f : 1f / 60f); EndParentMotion();
+        var span = _owed;
+        _owed = 0;
+        BeginParentMotion(span);
+        Advance((float)span, pace >= .05 ? 1f / 15f : pace > .02 ? 1f / 30f : 1f / 60f);
+        EndParentMotion();
         if (seen) Publish();
     }
 
@@ -390,9 +432,16 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
     {
         if (_publicationCalls == 0 || GetViewport().GetCamera3D() is not { } camera) return (true, 0);
         if (!IsVisibleInTree()) return (false, .1);
-        var middle = _publishedBounds.GetCenter(); var reach = _publishedBounds.Size.Length() * .5f;
-        if (!_source.WorldSpace) { var pose = GlobalTransform; middle = pose * middle; reach *= pose.Basis.Scale.Abs()[(int)pose.Basis.Scale.Abs().MaxAxisIndex()]; }
-        var eyes = camera.GlobalTransform; var away = middle - eyes.Origin;
+        var middle = _publishedBounds.GetCenter();
+        var reach = _publishedBounds.Size.Length() * .5f;
+        if (!_source.WorldSpace)
+        {
+            var pose = GlobalTransform;
+            middle = pose * middle;
+            reach *= pose.Basis.Scale.Abs()[(int)pose.Basis.Scale.Abs().MaxAxisIndex()];
+        }
+        var eyes = camera.GlobalTransform;
+        var away = middle - eyes.Origin;
         // Both eyes of a headset look well within the half of the world before the face.
         if (away.Dot(-eyes.Basis.Z.Normalized()) < -(reach + 4)) return (false, .1);
         // Up close it moves with every picture, further off sixty, thirty and twenty times a second.
@@ -418,7 +467,9 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
                 if (step <= 0 || next >= remaining)
                     throw new InvalidDataException("Particle lifetime cannot represent advancing time.");
                 _stepOrdinal = checked(_stepOrdinal + 1);
-                Step(step); remaining = Math.Max(0, next); SimulatedSeconds += step;
+                Step(step);
+                remaining = Math.Max(0, next);
+                SimulatedSeconds += step;
             }
             SimulatedSeconds = end;
         }
@@ -538,7 +589,8 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
         Vector3 point, direction;
         if (modifier is FalloutNifParticleVolumeEmitter volume)
         {
-            emitter = volume.Emitter; transform = TransformOf(volume.Object);
+            emitter = volume.Emitter;
+            transform = TransformOf(volume.Object);
             point = VolumePoint(volume) * _units;
             direction = Convert(Direction(emitter));
         }
@@ -568,8 +620,10 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
             if (mesh.EmissionType is 1 or 2 or 4)
             {
                 // The middle of a face, the middle of an edge, or anywhere along an edge.
-                var face = geometry.Triangles[_random.Next(geometry.Triangles.Length)]; int[] corners = [face.A, face.B, face.C];
-                var edge = _random.Next(3); var along = mesh.EmissionType == 2 ? .5f : (float)_random.NextDouble();
+                var face = geometry.Triangles[_random.Next(geometry.Triangles.Length)];
+                int[] corners = [face.A, face.B, face.C];
+                var edge = _random.Next(3);
+                var along = mesh.EmissionType == 2 ? .5f : (float)_random.NextDouble();
                 Vector3 On(FalloutNifVector3[] values) => mesh.EmissionType == 1
                     ? (Convert(values[corners[0]]) + Convert(values[corners[1]]) + Convert(values[corners[2]])) / 3
                     : Convert(values[corners[edge]]).Lerp(Convert(values[corners[(edge + 1) % 3]]), along);
@@ -579,8 +633,13 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
             if (mesh.EmissionType == 3)
             {
                 var triangle = geometry.Triangles[_random.Next(geometry.Triangles.Length)];
-                var a = (float)_random.NextDouble(); var b = (float)_random.NextDouble();
-                if (a + b > 1) { a = 1 - a; b = 1 - b; }
+                var a = (float)_random.NextDouble();
+                var b = (float)_random.NextDouble();
+                if (a + b > 1)
+                {
+                    a = 1 - a;
+                    b = 1 - b;
+                }
                 point = Convert(geometry.Vertices[triangle.A]) * a + Convert(geometry.Vertices[triangle.B]) * b +
                     Convert(geometry.Vertices[triangle.C]) * (1 - a - b);
                 if (mesh.VelocityType == 0)
@@ -628,7 +687,8 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
             return RandomDirection() * (MathF.Cbrt(_random.NextSingle()) * sphere.SphereRadius);
         if (volume is FalloutNifParticleCylinderEmitter cylinder)
         {
-            var angle = _random.NextSingle() * MathF.Tau; var radius = MathF.Sqrt(_random.NextSingle()) * cylinder.CylinderRadius;
+            var angle = _random.NextSingle() * MathF.Tau;
+            var radius = MathF.Sqrt(_random.NextSingle()) * cylinder.CylinderRadius;
             return Convert(new(radius * MathF.Cos(angle), radius * MathF.Sin(angle), Centered() * cylinder.Height));
         }
         throw new NotSupportedException("Particle volume has no source sampler.");
@@ -649,7 +709,8 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
     private float Vary(float value, float variation) => value + variation * Centered();
     private Vector3 RandomDirection()
     {
-        var z = Centered() * 2; var angle = (float)_random.NextDouble() * MathF.Tau;
+        var z = Centered() * 2;
+        var angle = (float)_random.NextDouble() * MathF.Tau;
         var radius = MathF.Sqrt(1 - z * z);
         return new(radius * MathF.Cos(angle), z, radius * MathF.Sin(angle));
     }
@@ -658,7 +719,11 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
     {
         RequireConfigured();
         if (_advancing) throw new InvalidOperationException("Particle publication cannot reenter an advancing lifetime.");
-        if (_visibleCount != ActiveCount) { _draw.VisibleInstanceCount = ActiveCount; _visibleCount = ActiveCount; }
+        if (_visibleCount != ActiveCount)
+        {
+            _draw.VisibleInstanceCount = ActiveCount;
+            _visibleCount = ActiveCount;
+        }
         if (ActiveCount == 0) return;
         var sortStarted = Stopwatch.GetTimestamp();
         var camera = GetViewport().GetCamera3D();
@@ -711,7 +776,9 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
             {
                 if (i + 1 < ActiveCount)
                 {
-                    var next = _particles[_drawOrder[i + 1].Index].Position; var run = next - particle.Position; var middle = (next + particle.Position) * .5f;
+                    var next = _particles[_drawOrder[i + 1].Index].Position;
+                    var run = next - particle.Position;
+                    var middle = (next + particle.Position) * .5f;
                     var across = run.Cross(camera.GlobalPosition - (_source.WorldSpace ? middle : ToGlobal(middle)));
                     transform = across.LengthSquared() < 1e-12f ? new(Basis.FromScale(Vector3.Zero), middle)
                         : new(new Basis(run * .5f, across.Normalized() * radius, run.Cross(across).Normalized() * radius), middle);
@@ -719,7 +786,8 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
                 else transform = new(Basis.FromScale(Vector3.Zero), particle.Position);
             }
             var extent = transform.Basis.X.Abs() + transform.Basis.Y.Abs();
-            minimum = minimum.Min(particle.Position - extent); maximum = maximum.Max(particle.Position + extent);
+            minimum = minimum.Min(particle.Position - extent);
+            maximum = maximum.Max(particle.Position + extent);
             var uv = _data.Subtextures.Length == 0 ? new FalloutNifVector4(0, 1, 0, 1) : _data.Subtextures[particle.Texture];
             if (ribbon is not null && ActiveCount > 1)
                 uv = new((float)i / (ActiveCount - 1), Math.Min(1, (i + 1f) / (ActiveCount - 1)), uv.Z, uv.W);
@@ -748,7 +816,9 @@ internal sealed partial class RuntimeNifParticleSystem : Node3D
 
     internal static Color ParticleColor(FalloutNifParticleColor source, float fraction)
     {
-        var first = ToColor(source.First); var second = ToColor(source.Second); var third = ToColor(source.Third);
+        var first = ToColor(source.First);
+        var second = ToColor(source.Second);
+        var third = ToColor(source.Third);
         var color = fraction < source.FirstEnd ? first : fraction < source.FirstStart ?
             first.Lerp(second, (fraction - source.FirstEnd) / (source.FirstStart - source.FirstEnd)) :
             fraction <= source.SecondEnd || source.SecondStart == 0 ? second : fraction < source.SecondStart ?

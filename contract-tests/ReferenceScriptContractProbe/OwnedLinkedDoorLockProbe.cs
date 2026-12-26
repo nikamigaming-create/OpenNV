@@ -10,7 +10,8 @@ internal static class OwnedLinkedDoorLockProbe
         RuntimeLiveContentSource.Configure(dataRoot, RuntimeLiveContentSource.FalloutNewVegasGame);
         using var content = RuntimeLiveContentSource.Current!;
         using var records = FalloutPluginStack.Load(content.PluginSources);
-        var first = records.RuntimeFormKey(firstId); var second = records.RuntimeFormKey(secondId);
+        var first = records.RuntimeFormKey(firstId);
+        var second = records.RuntimeFormKey(secondId);
         var sources = new[] { records.GetEffective(first), records.GetEffective(second) };
         var hashes = sources.Select(Hash).ToArray();
         if (sources[0].ReadSubrecords().Any(field => field.Signature == "XLOC"))
@@ -36,7 +37,8 @@ internal static class OwnedLinkedDoorLockProbe
         var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
         foreach (var snapshots in new[] { saved, saved.Reverse().ToArray() })
         {
-            using var cold = new FalloutReferenceWorld(records); cold.Restore(snapshots);
+            using var cold = new FalloutReferenceWorld(records);
+            cold.Restore(snapshots);
             if (cold.GetLocked(first) != 0 || cold.GetLocked(second) != 0 || cold.GetLockLevel(first) != level ||
                 cold.InstanceCount != 2 || cold.ResidentCellCount != 0)
                 throw new InvalidDataException("Cold inherited source access differs or depends on restore order.");

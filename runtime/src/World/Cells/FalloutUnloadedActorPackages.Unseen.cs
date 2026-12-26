@@ -56,7 +56,9 @@ internal sealed partial class FalloutUnloadedActorPackages
     private void Publish(FalloutFormKey actor, Action<FalloutPackageEvents> step)
     {
         if (world.IsResident(actor)) throw new InvalidOperationException("Whoever is in sight ends their routines themselves.");
-        var events = Lifecycle(actor); var before = events.Revision; var outer = _unseen;
+        var events = Lifecycle(actor);
+        var before = events.Revision;
+        var outer = _unseen;
         _unseen = true;
         try { step(events); }
         finally { _unseen = outer; }
@@ -73,7 +75,8 @@ internal sealed partial class FalloutUnloadedActorPackages
     private FalloutPackageEvents Lifecycle(FalloutFormKey actor)
     {
         if (_actors.TryGetValue(actor, out var events) && events.Error is null) return events;
-        var state = world.Get(actor); var broken = events;
+        var state = world.Get(actor);
+        var broken = events;
         events = new((package, kind) => Dispatch(actor, package, kind));
         if (broken is not null)
         {

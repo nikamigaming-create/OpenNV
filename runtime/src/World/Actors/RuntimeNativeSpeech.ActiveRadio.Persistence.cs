@@ -121,8 +121,10 @@ internal partial class RuntimeNativeSpeech
                 prepared.Add((voice, radio));
                 BindRadioSpeaker(voice, _stack.GetEffective(station), _presentation?.Invoke(station), radio);
                 voice.Command = new(station.ToString(), "", radio.Topic!.Value.ToString(), saved.ForceSubtitles);
-                voice.CommandKind = "radio-conversation"; voice.Topic = radio.Topic;
-                voice.Info = radio.Info; voice.ResponseIndex = saved.ResponseIndex;
+                voice.CommandKind = "radio-conversation";
+                voice.Topic = radio.Topic;
+                voice.Info = radio.Info;
+                voice.ResponseIndex = saved.ResponseIndex;
                 voice.Generation = saved.Generation;
                 voice.CompletedCommands = snapshot.Voices.Single(history => history.Speaker == station).CompletedCommands;
                 voice.Player.Finished += () => voice.Advance = true;

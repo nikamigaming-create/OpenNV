@@ -8,7 +8,11 @@ internal sealed partial class ClassicWorldCamera : Camera3D
     internal Vector3 Focus
     {
         get => _focus;
-        set { _followHex = false; _focus = value; }
+        set
+        {
+            _followHex = false;
+            _focus = value;
+        }
     }
     internal float Distance = 26;
     internal float Pitch = 0.8f;
@@ -63,7 +67,10 @@ internal sealed partial class ClassicWorldCamera : Camera3D
 
     // The drawn lines round things belong to the board. At eye level the world looks as it is.
     internal static bool Ink { get; set; } = OS.GetEnvironment("OPENNV_CONTOURS") != "off";
-    internal void Contour(bool shown) { if (GetNodeOrNull<MeshInstance3D>("SurfaceContours") is { } lines) lines.Visible = shown && Ink; }
+    internal void Contour(bool shown)
+    {
+        if (GetNodeOrNull<MeshInstance3D>("SurfaceContours") is { } lines) lines.Visible = shown && Ink;
+    }
 
     internal void FollowPlayer(Vector3 feet)
     {
@@ -73,20 +80,34 @@ internal sealed partial class ClassicWorldCamera : Camera3D
     }
     private (Vector3 Focus, float Distance, float Pitch, float Yaw, float SubjectHeight)? _savedView;
     private double _shotSeconds = -1;
-    internal void SaveView() { _savedView = (Focus, Distance, Pitch, _yaw, SubjectHeight); _shotSeconds = -1; }
+    internal void SaveView()
+    {
+        _savedView = (Focus, Distance, Pitch, _yaw, SubjectHeight);
+        _shotSeconds = -1;
+    }
     internal void RestoreView()
     {
         if (_savedView is not { } view) return;
-        (Focus, Distance, Pitch, _yaw, SubjectHeight) = view; _shotSeconds = -1; UpdateCamera();
+        (Focus, Distance, Pitch, _yaw, SubjectHeight) = view;
+        _shotSeconds = -1;
+        UpdateCamera();
     }
-    internal void CinematicPass() { if (_savedView is null) SaveView(); RestoreView(); _shotSeconds = 0; }
+    internal void CinematicPass()
+    {
+        if (_savedView is null) SaveView();
+        RestoreView();
+        _shotSeconds = 0;
+    }
     internal void StopShot() => _shotSeconds = -1;
     internal void InspectOrbit(float yaw, float pitch)
     {
         if (!float.IsFinite(yaw) || !float.IsFinite(pitch) || pitch is <= 0 or >= MathF.PI / 2)
             throw new ArgumentOutOfRangeException(nameof(pitch));
         _followHex = false;
-        _shotSeconds = -1; _yaw = yaw; Pitch = pitch; UpdateCamera();
+        _shotSeconds = -1;
+        _yaw = yaw;
+        Pitch = pitch;
+        UpdateCamera();
     }
     internal TacticalGridPreference GridDisplay { get; set; } = new();
     internal event Action? ToggleRoofs;
@@ -102,13 +123,19 @@ internal sealed partial class ClassicWorldCamera : Camera3D
         {
             _shotSeconds = Math.Min(22, _shotSeconds + delta);
             var t = (float)_shotSeconds;
-            static float Smooth(float value) { value = Math.Clamp(value, 0, 1); return value * value * (3 - 2 * value); }
+            static float Smooth(float value)
+            {
+                value = Math.Clamp(value, 0, 1);
+                return value * value * (3 - 2 * value);
+            }
             var close = Math.Max(MinimumDistance, Math.Max(Math.Min(view.Distance, view.SubjectHeight * 2), view.Distance * 0.32f));
             var pull = t < 7 ? Smooth(t / 7) : t > 16 ? 1 - Smooth((t - 16) / 6) : 1;
-            Focus = view.Focus; Distance = Mathf.Lerp(view.Distance, close, pull);
+            Focus = view.Focus;
+            Distance = Mathf.Lerp(view.Distance, close, pull);
             Pitch = Mathf.Lerp(view.Pitch, Math.Min(view.Pitch, 0.43f), pull);
             _yaw = view.Yaw + Smooth((t - 5) / 15) * 1.1f;
-            UpdateCamera(); if (_shotSeconds == 22) _shotSeconds = -1;
+            UpdateCamera();
+            if (_shotSeconds == 22) _shotSeconds = -1;
             return;
         }
         var movement = Vector3.Zero;

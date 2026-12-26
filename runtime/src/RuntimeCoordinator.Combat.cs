@@ -40,8 +40,10 @@ public partial class RuntimeCoordinator
         if (!NativeScriptSceneHolds(volley.Shooter)) return;
         NativeScriptShots.Fire(volley.Weapon, volley.Shooter, volley.Shots, () =>
         {
-            var aim = NativeScriptAim(volley.Shooter); if (volley.Mark is not { } mark) return aim;
-            var body = NativeScriptActor(volley.Shooter)?.BodyPoint ?? aim.From; var way = NativeScriptPoint(mark) - body;
+            var aim = NativeScriptAim(volley.Shooter);
+            if (volley.Mark is not { } mark) return aim;
+            var body = NativeScriptActor(volley.Shooter)?.BodyPoint ?? aim.From;
+            var way = NativeScriptPoint(mark) - body;
             return way.LengthSquared() < .01f ? aim : (body + way.Normalized() * .6f, way.Normalized());
         }, volley.AlwaysHits ? volley.Mark : null, volley.NoDamage);
     }

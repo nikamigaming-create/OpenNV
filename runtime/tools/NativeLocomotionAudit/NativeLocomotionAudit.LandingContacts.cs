@@ -10,11 +10,13 @@ public partial class NativeLocomotionAudit
     // floor within snap reach. The geometry is an anonymous synthetic box.
     private async Task CheckRoundedLandingContact()
     {
-        var scene = new Node3D(); AddChild(scene);
+        var scene = new Node3D();
+        AddChild(scene);
         LandingBox(scene, new(0, -.5f, 0), new(10, 1, 10));
         var curb = LandingBox(scene, new(-1, .15f, 0), new(2, .3f, 4));
         var body = CorridorBody(scene, CornerPose(.314f));
-        var desired = CornerPose(.26f); var goal = new Vector3(-.7f, .3f, 0);
+        var desired = CornerPose(.26f);
+        var goal = new Vector3(-.7f, .3f, 0);
         try
         {
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
@@ -35,7 +37,8 @@ public partial class NativeLocomotionAudit
                 Math.Abs(support.Floor.Point.Y) > .001f || support.Floor.From.Y - support.Floor.Point.Y > body.FloorSnapLength + body.SafeMargin ||
                 body.GlobalTransform != pose)
                 throw new InvalidOperationException("The rounded-corner query did not retain its steep capsule contact and actual bounded flat root support.");
-            var unavailable = new NativeNavigationProbe(null); var residentRefused = false;
+            var unavailable = new NativeNavigationProbe(null);
+            var residentRefused = false;
             try
             {
                 _ = NativeCapsuleNavigation.Find(body, pose.Origin, desired, .4f, .32f, point => point.X >= .3f,
@@ -75,7 +78,8 @@ public partial class NativeLocomotionAudit
 
     private async Task CheckUnsupportedLandingContact()
     {
-        var scene = new Node3D(); AddChild(scene);
+        var scene = new Node3D();
+        AddChild(scene);
         // Start support ends before the target. Keep the same contacted curb
         // corner, but leave a real gap beneath the destination root.
         LandingBox(scene, new(2.65f, -.5f, 0), new(4.7f, 1, 10));
@@ -109,12 +113,16 @@ public partial class NativeLocomotionAudit
 
     private async Task CheckWalkableContactGapSupport()
     {
-        var scene = new Node3D(); AddChild(scene);
+        var scene = new Node3D();
+        AddChild(scene);
         var first = LandingBox(scene, new(0, -.5f, -1.125f), new(4, 1, 1.75f));
         var second = LandingBox(scene, new(0, -.5f, 1.125f), new(4, 1, 1.75f));
         var envelope = NativeActorMovementEnvelope.Horizontal(new(0, 0, 0), new(20, 100, 20), 1, .01f)!;
         var body = new CharacterBody3D { Position = new(0, 0, -.5f), FloorSnapLength = .32f, FloorMaxAngle = FloorAngle };
-        var shape = new CollisionShape3D(); envelope.Capsules.Single().Publish(shape, 1); body.AddChild(shape); scene.AddChild(body);
+        var shape = new CollisionShape3D();
+        envelope.Capsules.Single().Publish(shape, 1);
+        body.AddChild(shape);
+        scene.AddChild(body);
         try
         {
             await SettleCorridorBody(body);
@@ -162,6 +170,7 @@ public partial class NativeLocomotionAudit
     {
         var box = new StaticBody3D { Position = position };
         box.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
-        scene.AddChild(box); return box;
+        scene.AddChild(box);
+        return box;
     }
 }

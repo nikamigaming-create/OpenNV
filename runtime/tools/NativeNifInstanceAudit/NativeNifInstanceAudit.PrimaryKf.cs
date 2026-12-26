@@ -23,7 +23,8 @@ public partial class NativeNifInstanceAudit
         }
         foreach (var roots in new[] { new[] { 8, 9 }, new[] { 9, 8 }, new[] { 8 } })
         {
-            var bytes = TopObjects(roots); var hash = SHA256.HashData(bytes);
+            var bytes = TopObjects(roots);
+            var hash = SHA256.HashData(bytes);
             var source = FalloutNifFile.Read(bytes);
             var primary = FalloutKfSequenceSource.Primary(source);
             if (primary.Block.Index != roots[0] || source.Roots.Count != roots.Length ||
@@ -43,7 +44,8 @@ public partial class NativeNifInstanceAudit
         var secondRelative = unknownSecondary.AsSpan(firstType + needle.Length).IndexOf(needle);
         if (secondRelative < 0) throw new InvalidDataException("Primary KF fixture lost its secondary type declaration.");
         var secondType = secondRelative + firstType + needle.Length;
-        unknownSecondary[secondType] = (byte)'Z'; unknownSecondary[secondType + 1] = (byte)'Z';
+        unknownSecondary[secondType] = (byte)'Z';
+        unknownSecondary[secondType + 1] = (byte)'Z';
         var rejectedUnknownSecondary = false;
         try { _ = FalloutKfSequenceSource.Primary(FalloutNifFile.Read(unknownSecondary)); }
         catch (NotSupportedException) { rejectedUnknownSecondary = true; }

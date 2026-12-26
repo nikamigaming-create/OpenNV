@@ -13,10 +13,18 @@ internal static class ClassicStairways
         foreach (var path in catalog.Maps)
         {
             ClassicMapLevel level;
-            try { level = catalog.Load(path); } catch (Exception error) when (error is InvalidDataException or FileNotFoundException or NotSupportedException) { Console.WriteLine($"unread {path}: {error.Message}"); continue; }
+            try
+            {
+                level = catalog.Load(path);
+            } catch (Exception error) when (error is InvalidDataException or FileNotFoundException or NotSupportedException)
+            {
+                Console.WriteLine($"unread {path}: {error.Message}");
+                continue;
+            }
             foreach (var row in level.Objects.TopLevelObjects.Where(row => row.Prototype is { ObjectType: 2, Subtype: 1 or 3 or 4 }))
             {
-                var own = row.ScriptId != uint.MaxValue; if (own) scripted++; else plain++;
+                var own = row.ScriptId != uint.MaxValue;
+                if (own) scripted++; else plain++;
                 Console.WriteLine($"{path} v{level.Map.Version} serial={row.Serial} pid={row.Pid:x} kind={row.Prototype.Subtype} at={row.Elevation}/{row.Tile} scripted={own} program={(own ? string.Join('/', level.BoundScripts.Where(slot => slot.ScriptId == row.ScriptId).Select(slot => catalog.ScriptNames[slot.ScriptProgramIndex])) : "-")} values={string.Join(',', row.InstanceValues.Select(value => $"{value:x}"))}");
             }
         }

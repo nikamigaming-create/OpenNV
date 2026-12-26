@@ -16,8 +16,10 @@ internal static class OwnedScriptRecoveryProbe
         world.Restore(save.References!);
         world.RestoreActorOverrides(save.ActorOverrides);
         world.ScriptValues.Restore(save.Scripts?.Values);
-        var globals = FalloutGlobalState.Read(records); globals.Restore(save.Globals!);
-        var quests = new FalloutQuestState(records); quests.Restore(save.Quests!);
+        var globals = FalloutGlobalState.Read(records);
+        globals.Restore(save.Globals!);
+        var quests = new FalloutQuestState(records);
+        quests.Restore(save.Quests!);
         var selected = save.References!.Where(state => state.ScriptError is { } error &&
             (error.EndsWith(": Script operand GetCurrentTime has no variable owner.", StringComparison.OrdinalIgnoreCase) ||
              error.EndsWith(": Script operand GetRandomPercent has no variable owner.", StringComparison.OrdinalIgnoreCase))).ToArray();
@@ -43,7 +45,8 @@ internal static class OwnedScriptRecoveryProbe
         cold.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(after))!);
         if (JsonSerializer.Serialize(after) != JsonSerializer.Serialize(cold.Capture()))
             throw new InvalidDataException("Recovered reference state changed across cold save.");
-        var nextValues = new FalloutScriptValueStore(); nextValues.Restore(world.ScriptValues.Capture());
+        var nextValues = new FalloutScriptValueStore();
+        nextValues.Restore(world.ScriptValues.Capture());
         for (var index = 0; index < 100; index++)
             if (world.ScriptValues.RandomPercent() != nextValues.RandomPercent())
                 throw new InvalidDataException("Owned-script random stream changed across cold save.");

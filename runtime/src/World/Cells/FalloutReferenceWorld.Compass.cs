@@ -23,7 +23,12 @@ internal sealed class FalloutCompassActors
         System.Diagnostics.Stopwatch.GetElapsedTime(_read).TotalSeconds < RefreshSeconds;
 
     internal void Hold(FalloutReferenceWorld world, IReadOnlyList<(FalloutFormKey, bool)> included, IReadOnlyList<string> unbound)
-    { _world = world; Included = included; Unbound = unbound; _read = System.Diagnostics.Stopwatch.GetTimestamp(); }
+    {
+        _world = world;
+        Included = included;
+        Unbound = unbound;
+        _read = System.Diagnostics.Stopwatch.GetTimestamp();
+    }
 }
 
 internal sealed partial class FalloutReferenceWorld
@@ -192,7 +197,8 @@ internal sealed partial class FalloutReferenceWorld
                 int Integer(string name) => unchecked((int)records.NumericSettings.IntegerBits(name));
                 var maximum = Setting("fSneakMaxDistance") * (world is null ? 1 : Setting("fSneakExteriorDistanceMult"));
                 // A companion's sensors reach farther and are not fooled by a cloak. How much farther is our own.
-                var keen = Perks.Has(Gameplay.State.FalloutPerkPoint.KeenSenses, playerReference); if (keen) maximum *= KeenReach;
+                var keen = Perks.Has(Gameplay.State.FalloutPerkPoint.KeenSenses, playerReference);
+                if (keen) maximum *= KeenReach;
                 var exponent = Setting("fSneakDistanceAttenuationExponent");
                 // Fallout 3 knows no such setting.
                 var improvedDistance = records.IsStandaloneFallout3 ? 1 : Math.Max(1, Setting("fImprovedDetectModifier"));
@@ -293,7 +299,8 @@ internal sealed partial class FalloutReferenceWorld
                     proven.ContainsKey(value.Actor.Reference) ? true : null)).ToArray(), cap);
                 foreach (var reference in selection.Included)
                 {
-                    var value = proven[reference]; var count = markers.Count;
+                    var value = proven[reference];
+                    var count = markers.Count;
                     included.Add((reference, value.Hostile));
                     Add(reference, "actor", value.Placement, value.Distance, false, false);
                     if (markers.Count != count) markers[^1] = markers[^1] with { Hostile = value.Hostile };

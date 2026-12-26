@@ -17,7 +17,8 @@ public partial class NativeReferenceEventsAudit
         var level = save.Vitals!.Level;
         var globals = FalloutGlobalState.Read(records);
         using var world = new FalloutReferenceWorld(records);
-        world.RestoreEncounterZones(save.EncounterZones); world.Restore(save.References!);
+        world.RestoreEncounterZones(save.EncounterZones);
+        world.Restore(save.References!);
         world.RestoreActorOverrides(save.ActorOverrides);
         var selected = save.References!.Where(state => state.ScriptError is
             "OnLoad: Reached native script command Kill (0 arguments) has no owner.").ToArray();
@@ -28,7 +29,8 @@ public partial class NativeReferenceEventsAudit
         var selectedKeys = selected.Select(state => state.Reference).ToHashSet();
         var references = scenes.SelectMany(cell => cell.References).DistinctBy(reference => reference.FormKey).ToArray();
         var bases = scenes.SelectMany(cell => cell.BaseObjects).DistinctBy(pair => pair.Key).ToDictionary(pair => pair.Key, pair => pair.Value);
-        var root = new Node3D(); AddChild(root);
+        var root = new Node3D();
+        AddChild(root);
         var creatures = new List<RuntimeNativeCreature>();
         RuntimeNativeCreature Creature(FalloutReferenceWorld owner, FalloutPlacedReference reference, Node3D parent)
         {
@@ -62,7 +64,8 @@ public partial class NativeReferenceEventsAudit
                 new((_, _) => false, _ => throw new InvalidDataException("Owned script death invented a host effect."), PlayerLevel: () => level),
                 _ => Transform3D.Identity, .0142875f, 1);
             root.AddChild(events);
-            events._Process(0); events.SetProcess(false);
+            events._Process(0);
+            events.SetProcess(false);
             foreach (var state in selected)
             {
                 var actual = world.Get(state.Reference);
@@ -86,9 +89,12 @@ public partial class NativeReferenceEventsAudit
                 living.FindChildren("*", "Area3D", true, false).OfType<Area3D>().All(area => area.CollisionLayer == 0),
                 "Authoritative script death did not activate source ragdoll and retire living contacts: " + living.Combat.Error);
             var snapshots = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
-            living.Free(); creatures.Remove(living);
+            living.Free();
+            creatures.Remove(living);
             using var cold = new FalloutReferenceWorld(records);
-            cold.RestoreEncounterZones(world.CaptureEncounterZones()); cold.Restore(snapshots); cold.RestoreActorOverrides(world.CaptureActorOverrides());
+            cold.RestoreEncounterZones(world.CaptureEncounterZones());
+            cold.Restore(snapshots);
+            cold.RestoreActorOverrides(world.CaptureActorOverrides());
             foreach (var sourceCell in scenes) cold.LoadCell(sourceCell);
             var continued = Creature(cold, live, root);
             await Frames();

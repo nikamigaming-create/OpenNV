@@ -31,7 +31,8 @@ internal static partial class QuestGraphAuditContracts
                 reads[0][0] = 0;
                 Require(reads.Skip(1).All(data => data.SequenceEqual(payload)) && packed.ReadData().SequenceEqual(payload),
                     "A returned byte array mutated another read or the canonical cache.");
-                var observed = packed.ReadDataForObservation(); observed[0] = 0;
+                var observed = packed.ReadDataForObservation();
+                observed[0] = 0;
                 Require(packed.ReadDataForObservation().SequenceEqual(payload), "Observation bytes escaped the cache's ownership.");
                 var expectedHash = Convert.ToHexString(SHA256.HashData(payload));
                 var firstHash = packed.ReadDataHash();
@@ -49,11 +50,16 @@ internal static partial class QuestGraphAuditContracts
                 };
                 Require(packed.ReadData()[0] == 0 && calls == 1 && packed.ReadDataForObservation().SequenceEqual(payload),
                     "Cached reads changed observer dispatch or let its mutation corrupt a later read.");
-                var mutatedPayload = payload.ToArray(); mutatedPayload[0] = 0;
+                var mutatedPayload = payload.ToArray();
+                mutatedPayload[0] = 0;
                 Require(packed.ReadDataHash() == Convert.ToHexString(SHA256.HashData(mutatedPayload)) && calls == 2,
                     "Source digest bypassed observer delivery or ignored its private mutation.");
                 FalloutPluginRecord.ReadObserver = (_, _) => throw new InvalidOperationException("digest-observer-refusal");
-                try { _ = packed.ReadDataHash(); throw new InvalidDataException("Source digest suppressed observer refusal."); }
+                try
+                {
+                    _ = packed.ReadDataHash();
+                    throw new InvalidDataException("Source digest suppressed observer refusal.");
+                }
                 catch (InvalidOperationException error) when (error.Message == "digest-observer-refusal") { }
                 FalloutPluginRecord.ReadObserver = null;
                 Require(ReferenceEquals(packed.ReadDataHash(), firstHash), "Observed digest contaminated the canonical hash.");
@@ -68,11 +74,23 @@ internal static partial class QuestGraphAuditContracts
                         "A record cache escaped its owning plugin instance.");
                 plugin.Dispose();
                 Require(plugin.RecordCacheState is { Entries: 0, Bytes: 0 }, "Disposal retained decoded payloads.");
-                try { packed.ReadData(); throw new InvalidDataException("A cached record remained readable after disposal."); }
+                try
+                {
+                    packed.ReadData();
+                    throw new InvalidDataException("A cached record remained readable after disposal.");
+                }
                 catch (ObjectDisposedException) { }
-                try { packed.ReadDataHash(); throw new InvalidDataException("Source digest bypassed disposal."); }
+                try
+                {
+                    packed.ReadDataHash();
+                    throw new InvalidDataException("Source digest bypassed disposal.");
+                }
                 catch (ObjectDisposedException) { }
-                try { packed.ReadDataForObservation(); throw new InvalidDataException("Observation bypassed source disposal."); }
+                try
+                {
+                    packed.ReadDataForObservation();
+                    throw new InvalidDataException("Observation bypassed source disposal.");
+                }
                 catch (ObjectDisposedException) { }
             }
 

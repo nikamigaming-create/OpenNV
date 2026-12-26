@@ -47,10 +47,14 @@ internal static class GrabEventContracts
     internal static void VerifyDispatch(FalloutPluginStack records, FalloutCellScene cell)
     {
         var reference = new FalloutFormKey("Base.esm", 0x923);
-        using var world = new FalloutReferenceWorld(records); world.LoadCell(cell);
-        world.MarkPlayerGrab(reference, true); world.MarkPlayerGrab(reference, false);
+        using var world = new FalloutReferenceWorld(records);
+        world.LoadCell(cell);
+        world.MarkPlayerGrab(reference, true);
+        world.MarkPlayerGrab(reference, false);
         var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
-        using var cold = new FalloutReferenceWorld(records); cold.Restore(saved); cold.LoadCell(cell);
+        using var cold = new FalloutReferenceWorld(records);
+        cold.Restore(saved);
+        cold.LoadCell(cell);
         var scripts = new FalloutReferenceScripts(records, cold, new(records), new((_, _) => false, _ => { }));
         var batch = cold.Get(reference).GrabEvents!;
         var foreignRefused = false;

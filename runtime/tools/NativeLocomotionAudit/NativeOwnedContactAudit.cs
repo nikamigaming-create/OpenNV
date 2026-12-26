@@ -50,7 +50,8 @@ internal static class NativeOwnedContactAudit
             Position = Vector3.Up * height / 2,
             Shape = new CapsuleShape3D { Height = height, Radius = radius }
         });
-        owner.AddChild(instance); owner.AddChild(body);
+        owner.AddChild(instance);
+        owner.AddChild(body);
         var nearby = new List<Node3D>();
         var terrains = new List<StaticBody3D>();
         if (arguments.Length >= 10)
@@ -68,7 +69,9 @@ internal static class NativeOwnedContactAudit
                     new(other.RotationRadians[0], other.RotationRadians[1], other.RotationRadians[2]), other.Scale), point));
                 node.Name = "Reference_" + other.FormKey;
                 GD.Print($"OPENNV_OWNED_CONTACT_NEARBY reference={other.FormKey} model={model} position={point}");
-                owner.AddChild(node); nearby.Add(node); candidate.Scene.Root.Free();
+                owner.AddChild(node);
+                nearby.Add(node);
+                candidate.Scene.Root.Free();
             }
         }
         if (arguments.Length == 16)
@@ -85,7 +88,8 @@ internal static class NativeOwnedContactAudit
                 var prepared = RuntimeNativeLandscapeTransportBuilder.Prepare(source, units);
                 var terrain = new StaticBody3D { Name = "LAND_" + source.Landscape };
                 terrain.AddChild(new CollisionShape3D { Shape = new ConcavePolygonShape3D { Data = prepared.Faces } });
-                owner.AddChild(terrain); terrains.Add(terrain);
+                owner.AddChild(terrain);
+                terrains.Add(terrain);
                 GD.Print($"OPENNV_OWNED_CONTACT_LAND cell={source.ActiveCell} land={source.Landscape} faces={prepared.Faces.Length / 3}");
             }
         }
@@ -108,7 +112,11 @@ internal static class NativeOwnedContactAudit
                             maximumNodes: nodes, probe: probe,
                             partialResult: spacing < .32f ? () => partial = true : null,
                             partialCandidate: point => RuntimeCoordinator.NativeBotPartialFloorEligible(body.GlobalPosition, target, point)))
-                            if (result is not null) { route = result; break; }
+                            if (result is not null)
+                            {
+                                route = result;
+                                break;
+                            }
                         if (route is null) throw new InvalidOperationException("Owned contact search returned no route.");
                         GD.Print($"OPENNV_OWNED_CONTACT_ROUTE result={(partial ? "partial" : "found")} spacing={spacing} target={target} endpoint={route[^1]} points={route.Count} " +
                             $"sourceRegion=absent terrainCells={terrains.Count} otherCellModels=absent gameplay=unverified parity=unverified");
@@ -171,24 +179,38 @@ internal static class NativeOwnedContactAudit
             {
                 var target = new Vector3(float.Parse(arguments[12], CultureInfo.InvariantCulture),
                     float.Parse(arguments[13], CultureInfo.InvariantCulture), float.Parse(arguments[14], CultureInfo.InvariantCulture));
-                var direction = target - before; direction.Y = 0;
+                var direction = target - before;
+                direction.Y = 0;
                 if (direction.LengthSquared() > 0)
                 {
                     var configuration = RuntimeConfiguration.Load();
                     Engine.PhysicsTicksPerSecond = configuration.Simulation.PhysicsTicksPerSecond;
                     var delta = 1f / configuration.Simulation.PhysicsTicksPerSecond;
-                    direction = direction.Normalized(); body.GlobalPosition = before; body.Velocity = Vector3.Zero;
-                    var airborneFrames = 0; var landings = 0; var unstepped = 0; var collided = 0;
-                    var unsupportedGroundedFrames = 0; bool? previousRoot = null;
+                    direction = direction.Normalized();
+                    body.GlobalPosition = before;
+                    body.Velocity = Vector3.Zero;
+                    var airborneFrames = 0;
+                    var landings = 0;
+                    var unstepped = 0;
+                    var collided = 0;
+                    var unsupportedGroundedFrames = 0;
+                    bool? previousRoot = null;
                     var recoveryOnlyFrames = 0;
-                    var snapChecks = 0; var snapMatches = 0; var snapMismatches = 0; var snapUnknown = 0; var maximumSnapDifference = 0f;
-                    var maximumClearDifference = 0f; var maximumCollisionDifference = 0f;
-                    var airborneClearFrames = 0; var maximumAirborneClearDifference = 0f;
+                    var snapChecks = 0;
+                    var snapMatches = 0;
+                    var snapMismatches = 0;
+                    var snapUnknown = 0;
+                    var maximumSnapDifference = 0f;
+                    var maximumClearDifference = 0f;
+                    var maximumCollisionDifference = 0f;
+                    var airborneClearFrames = 0;
+                    var maximumAirborneClearDifference = 0f;
                     (int Frame, Vector3 Contact)? predictedContact = null;
                     (int Frame, Vector3 Position)? predictedDeparture = null;
                     (int Frame, Vector3 Position)? predictedChainedContact = null;
                     var departureAttempted = false;
-                    var supportObserved = false; var predictionMade = false;
+                    var supportObserved = false;
+                    var predictionMade = false;
                     using var motion = new PhysicsTestMotionParameters3D { Margin = body.SafeMargin, MaxCollisions = 4 };
                     using var sweep = new PhysicsTestMotionResult3D();
                     using var recovery = new PhysicsTestMotionParameters3D { Margin = body.SafeMargin, MaxCollisions = 6, RecoveryAsCollision = true };
@@ -201,9 +223,11 @@ internal static class NativeOwnedContactAudit
                         velocity.Y = floorBefore ? MathF.Min(body.Velocity.Y, 0) :
                             NativeCharacterGravity.AirVelocity(body.Velocity.Y, configuration.Simulation.GravityMetersPerSecondSquared, delta);
                         var beforeMotion = body.GlobalPosition;
-                        motion.From = body.GlobalTransform; motion.Motion = velocity * delta;
+                        motion.From = body.GlobalTransform;
+                        motion.Motion = velocity * delta;
                         var hasCollision = PhysicsServer3D.BodyTestMotion(body.GetRid(), motion, sweep);
-                        recovery.From = motion.From; recovery.Motion = motion.Motion;
+                        recovery.From = motion.From;
+                        recovery.Motion = motion.Motion;
                         var hasRecoveryCollision = PhysicsServer3D.BodyTestMotion(body.GetRid(), recovery, recoveryResult);
                         if (hasRecoveryCollision && !hasCollision) recoveryOnlyFrames++;
                         var sweepTravel = hasCollision ? sweep.GetTravel() : motion.Motion;
@@ -211,13 +235,15 @@ internal static class NativeOwnedContactAudit
                         var stepped = NativeCharacterStep.TryStep(body, direction * 3.6f * delta, configuration.Player.StepHeightMeters, out _);
                         if (stepped)
                         {
-                            body.Velocity = Vector3.Down * .01f; body.MoveAndSlide();
+                            body.Velocity = Vector3.Down * .01f;
+                            body.MoveAndSlide();
                             body.Velocity = new(velocity.X, 0, velocity.Z);
                         }
                         else body.MoveAndSlide();
                         if (!stepped)
                         {
-                            unstepped++; if (hasCollision) collided++;
+                            unstepped++;
+                            if (hasCollision) collided++;
                             var difference = (body.GlobalPosition - beforeMotion).DistanceTo(sweepTravel);
                             if (hasCollision) maximumCollisionDifference = Math.Max(maximumCollisionDifference, difference);
                             else maximumClearDifference = Math.Max(maximumClearDifference, difference);
@@ -355,7 +381,14 @@ internal static class NativeOwnedContactAudit
             if (maximumEscape < 1) throw new InvalidDataException("The owned contact fixture has no one-metre escape through ordinary body motion.");
             GD.Print("OPENNV_OWNED_CONTACT_PASS ordinaryGameplay=separate");
         }
-        finally { foreach (var node in nearby) node.QueueFree(); foreach (var terrain in terrains) terrain.QueueFree(); body.QueueFree(); instance.QueueFree(); prototype.Scene.Root.Free(); }
+        finally
+        {
+            foreach (var node in nearby) node.QueueFree();
+            foreach (var terrain in terrains) terrain.QueueFree();
+            body.QueueFree();
+            instance.QueueFree();
+            prototype.Scene.Root.Free();
+        }
     }
 
 }

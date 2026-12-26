@@ -28,7 +28,8 @@ internal sealed partial class RuntimeNativeCreature
         catch (FileNotFoundException error)
         {
             // The game names a few movements that were never shipped.
-            _idlesNeverMade.Add(selected.FormKey); GD.Print($"OPENNV_IDLE_NEVER_MADE reference={state.Reference} idle={selected.FormKey} file={error.FileName}");
+            _idlesNeverMade.Add(selected.FormKey);
+            GD.Print($"OPENNV_IDLE_NEVER_MADE reference={state.Reference} idle={selected.FormKey} file={error.FileName}");
         }
     }
 
@@ -36,7 +37,10 @@ internal sealed partial class RuntimeNativeCreature
     {
         if (!AmbientIdleActive && !EatIdleActive && !MarkerIdleActive) return;
         if (_aiState?.CreatureScriptIdle is null || Combat?.Dead == true)
-        { ClearScriptIdleOwner(); return; }
+        {
+            ClearScriptIdleOwner();
+            return;
+        }
         var saved = _aiState.CreatureScriptIdle!;
         if (_scriptIdleDeactivation is null && _scriptIdleSequenceState == 5)
         {
@@ -53,10 +57,18 @@ internal sealed partial class RuntimeNativeCreature
             };
             return;
         }
-        if (_scriptIdleDeactivation is null) { _ambientIdleInterrupted = true; BeginScriptIdleDeactivation(); }
+        if (_scriptIdleDeactivation is null)
+        {
+            _ambientIdleInterrupted = true;
+            BeginScriptIdleDeactivation();
+        }
         if (!AmbientIdleActive && !EatIdleActive && !MarkerIdleActive) return;
         _scriptIdleDeactivation!.Advance(delta);
-        if (_scriptIdleDeactivation.Complete) { CompleteScriptIdle(); return; }
+        if (_scriptIdleDeactivation.Complete)
+        {
+            CompleteScriptIdle();
+            return;
+        }
         _scriptIdleClock!.Advance(delta, interval => DispatchIdleInterval(_scriptIdleAnimation!, interval, saved.Animation.Idle), processGroup: false);
         _aiState.CreatureScriptIdle = saved with
         { Animation = saved.Animation with { Clock = _scriptIdleClock.Capture() }, ScriptPhase = CaptureScriptIdlePhase() };

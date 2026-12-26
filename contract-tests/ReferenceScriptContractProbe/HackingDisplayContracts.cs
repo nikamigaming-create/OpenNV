@@ -14,7 +14,8 @@ internal static class HackingDisplayContracts
         for (var index = 0; index < positions.Length; ++index)
             generated.Words[index].Bytes.CopyTo(display.AsSpan(positions[index]));
         "()"u8.CopyTo(display.AsSpan(28));
-        display[35] = (byte)'['; display[36] = (byte)']';
+        display[35] = (byte)'[';
+        display[36] = (byte)']';
         "<>"u8.CopyTo(display.AsSpan(206));
         var source = display.ToArray();
         var draws = new Queue<(uint Bound, uint Value)>();

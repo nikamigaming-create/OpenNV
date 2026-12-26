@@ -37,18 +37,23 @@ internal sealed partial class ClassicEndingScreen : Control
         };
         layer.AddChild(screen);
         screen.TreeExiting += layer.QueueFree;
-        screen._paused = screen.GetTree().Paused; screen.GetTree().Paused = true;
+        screen._paused = screen.GetTree().Paused;
+        screen.GetTree().Paused = true;
         screen.Turn();
         return screen;
     }
 
     private void Turn()
     {
-        _voice?.QueueFree(); _voice = null; _elapsed = 0;
+        _voice?.QueueFree();
+        _voice = null;
+        _elapsed = 0;
         if (++_at >= _slides.Length)
         {
             if (IsQueuedForDeletion()) return;
-            GetTree().Paused = _paused; QueueFree(); _done();
+            GetTree().Paused = _paused;
+            QueueFree();
+            _done();
             return;
         }
         var slide = _slides[_at];
@@ -62,11 +67,15 @@ internal sealed partial class ClassicEndingScreen : Control
             {
                 var sound = _player.Catalog.Speech.Decode(slide.Narration);
                 _voice = new AudioStreamPlayer { Stream = NativeHold.Keep(new AudioStreamWav { Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = sound.SampleRate, Data = sound.Pcm }), VolumeDb = settings.Decibels };
-                AddChild(_voice); _voice.Play();
+                AddChild(_voice);
+                _voice.Play();
                 _length = sound.Pcm.Length / 2.0 / sound.SampleRate + 1.5;
             }
         }
-        catch (Exception error) when (error is FileNotFoundException or InvalidDataException or NotSupportedException) { GD.PushWarning($"OPENNV_CLASSIC_ENDING_VOICE {slide.Narration}: {error.Message}"); }
+        catch (Exception error) when (error is FileNotFoundException or InvalidDataException or NotSupportedException)
+        {
+            GD.PushWarning($"OPENNV_CLASSIC_ENDING_VOICE {slide.Narration}: {error.Message}");
+        }
         GD.Print($"OPENNV_CLASSIC_ENDING slide={_at + 1}/{_slides.Length} picture={slide.Picture} narration={slide.Narration} seconds={_length:0.0}");
         QueueRedraw();
     }
@@ -101,6 +110,7 @@ internal sealed partial class ClassicEndingScreen : Control
     public override void _Input(InputEvent input)
     {
         if (!ClassicSkip.Wanted(input)) return;
-        GetViewport().SetInputAsHandled(); Turn();
+        GetViewport().SetInputAsHandled();
+        Turn();
     }
 }

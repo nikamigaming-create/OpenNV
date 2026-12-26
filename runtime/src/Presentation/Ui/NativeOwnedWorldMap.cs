@@ -29,14 +29,19 @@ internal sealed partial class NativeOwnedWorldMap : Control
         var bounds = ZoomBounds;
         if (!float.IsFinite(view.Zoom) || view.Zoom < bounds.Minimum || view.Zoom > bounds.Maximum || !view.Offset.IsFinite())
             throw new InvalidDataException("Map view is nonfinite or outside the zoom range.");
-        _zoom = view.Zoom; _offset = view.Offset; ClampPan(); QueueRedraw();
+        _zoom = view.Zoom;
+        _offset = view.Offset;
+        ClampPan();
+        QueueRedraw();
     }
     internal void ZoomAt(Vector2 position, int direction)
     {
         var point = (position - _offset) / Extent;
         var bounds = ZoomBounds;
         _zoom = Math.Clamp(_zoom * (direction > 0 ? 1.2f : 1 / 1.2f), bounds.Minimum, bounds.Maximum);
-        _offset = position - point * Extent; ClampPan(); QueueRedraw();
+        _offset = position - point * Extent;
+        ClampPan();
+        QueueRedraw();
     }
     internal event Action<FalloutMapMarker>? Selected;
     internal event Action<string>? Hovered;
@@ -65,7 +70,11 @@ internal sealed partial class NativeOwnedWorldMap : Control
     internal NativeOwnedWorldMap(FalloutPluginStack records, FalloutReferenceWorld references, FalloutFormKey world,
         float playerX, float playerY, float heading, Color color)
     {
-        Name = "OwnedWorldMap"; ClipContents = true; MouseFilter = MouseFilterEnum.Stop; _color = color; _heading = heading;
+        Name = "OwnedWorldMap";
+        ClipContents = true;
+        MouseFilter = MouseFilterEnum.Stop;
+        _color = color;
+        _heading = heading;
         _settings = records.NumericSettings;
         var menu = FalloutMenuXml.Expand(FalloutMenuXml.Read("menus/main/map_menu.xml"));
         _markerTemplate = new XElement(menu.Descendants("template")
@@ -82,11 +91,14 @@ internal sealed partial class NativeOwnedWorldMap : Control
                 throw new InvalidDataException("World map image has no authored system color in its source ancestry.")),
             _markerParent, _cursorTemplate));
         var map = FalloutWorldMap.Read(records, world);
-        _map = map; _references = references; _ownArt = NativeOwnedMediaLoader.LoadTexture("textures/interface/hud/glow_hud_compass_pc_marker.dds");
+        _map = map;
+        _references = references;
+        _ownArt = NativeOwnedMediaLoader.LoadTexture("textures/interface/hud/glow_hud_compass_pc_marker.dds");
         _mapSize = new(map.Width, map.Height);
         _texture = NativeOwnedMediaLoader.LoadTexture(map.Texture);
         _cursor = NativeOwnedMediaLoader.LoadTexture("textures/interface/icons/misc/glow_cursor.dds");
-        var point = FalloutWorldMap.Position(records, world, playerX, playerY); _player = new(point.X, point.Y);
+        var point = FalloutWorldMap.Position(records, world, playerX, playerY);
+        _player = new(point.X, point.Y);
         foreach (var marker in FalloutWorldMap.SourceMarkers(records))
         {
             // The masters keep markers that are switched off, some of them under the ground. They are no places.
@@ -132,7 +144,12 @@ internal sealed partial class NativeOwnedWorldMap : Control
         }
     }
     private Vector2 Extent => _mapSize * _zoom;
-    internal void CenterPlayer() { _offset = Size / 2 - _player * Extent; ClampPan(); QueueRedraw(); }
+    internal void CenterPlayer()
+    {
+        _offset = Size / 2 - _player * Extent;
+        ClampPan();
+        QueueRedraw();
+    }
     private void ClampPan()
     {
         _markerRules.Bind(_markerParent, "width", Extent.X);
@@ -150,11 +167,16 @@ internal sealed partial class NativeOwnedWorldMap : Control
         {
             if (mouse.Pressed && mouse.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
             {
-                ZoomAt(mouse.Position, mouse.ButtonIndex == MouseButton.WheelUp ? 1 : -1); AcceptEvent();
+                ZoomAt(mouse.Position, mouse.ButtonIndex == MouseButton.WheelUp ? 1 : -1);
+                AcceptEvent();
             }
             if (mouse.ButtonIndex == MouseButton.Left)
             {
-                if (mouse.Pressed) { _drag = _press = mouse.Position; _dragDistance = 0; }
+                if (mouse.Pressed)
+                {
+                    _drag = _press = mouse.Position;
+                    _dragDistance = 0;
+                }
                 else if (_drag is not null)
                 {
                     _drag = null;
@@ -165,7 +187,8 @@ internal sealed partial class NativeOwnedWorldMap : Control
                         if (selected.Marker is { } marker) Selected?.Invoke(marker);
                         else if ((mouse.Position - _offset) / Extent is { X: >= 0 and <= 1, Y: >= 0 and <= 1 } point)
                         {
-                            var spot = _map.Unproject(point.X, point.Y); Pointed?.Invoke(new(_map.World, spot.X, spot.Y));
+                            var spot = _map.Unproject(point.X, point.Y);
+                            Pointed?.Invoke(new(_map.World, spot.X, spot.Y));
                         }
                     }
                 }
@@ -174,10 +197,18 @@ internal sealed partial class NativeOwnedWorldMap : Control
         }
         if (input is InputEventMouseMotion motion)
         {
-            if (_drag is not null) { _dragDistance += motion.Relative.Length(); _offset += motion.Relative; ClampPan(); _drag = motion.Position; QueueRedraw(); }
+            if (_drag is not null)
+            {
+                _dragDistance += motion.Relative.Length();
+                _offset += motion.Relative;
+                ClampPan();
+                _drag = motion.Position;
+                QueueRedraw();
+            }
             var selected = _markers.Where(marker => (_offset + marker.Point * Extent).DistanceTo(motion.Position) < 22)
                 .OrderBy(marker => (_offset + marker.Point * Extent).DistanceSquaredTo(motion.Position)).FirstOrDefault();
-            Hovered?.Invoke(selected.Marker?.Name ?? ""); AcceptEvent();
+            Hovered?.Invoke(selected.Marker?.Name ?? "");
+            AcceptEvent();
         }
     }
     public override void _Draw()
@@ -201,7 +232,9 @@ internal sealed partial class NativeOwnedWorldMap : Control
         }
         if (_references.OwnMarker is { } own && own.World == _map.World)
         {
-            var spot = _map.Project(own.X, own.Y); var art = _ownArt.GetSize(); var length = size.Y / Math.Max(1, art.Y) * art;
+            var spot = _map.Project(own.X, own.Y);
+            var art = _ownArt.GetSize();
+            var length = size.Y / Math.Max(1, art.Y) * art;
             DrawTextureRect(_ownArt, new(_offset + new Vector2(spot.X, spot.Y) * Extent - length / 2, length), false, _color);
         }
         var cursorMinimum = _settings.Float("fWorldfPlayerCursorMinSize");

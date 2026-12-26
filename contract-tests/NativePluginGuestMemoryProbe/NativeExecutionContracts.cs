@@ -128,7 +128,8 @@ internal static class NativeExecutionContracts
             "Thiscall was relabeled cdecl.");
         Equal(127, Reject<NativePluginDomainRefusal>(() => domain.Resolve(module, "NoOwnedVariadicContract", NativePluginAbi.Cdecl)).Code,
             "An absent call contract was invented.");
-        var ownerThread = Environment.CurrentManagedThreadId; var callbackCount = 0;
+        var ownerThread = Environment.CurrentManagedThreadId;
+        var callbackCount = 0;
         domain.Callback = callback =>
         {
             Require(Environment.CurrentManagedThreadId == ownerThread && callback.Generation == domain.Generation &&
@@ -153,10 +154,15 @@ internal static class NativeExecutionContracts
         Exception? foreignError = null;
         var foreign = new Thread(() =>
         {
-            try { Reject<InvalidOperationException>(() => domain.Call(cdecl, 1, 2)); Reject<InvalidOperationException>(domain.Dispose); }
+            try
+            {
+                Reject<InvalidOperationException>(() => domain.Call(cdecl, 1, 2));
+                Reject<InvalidOperationException>(domain.Dispose);
+            }
             catch (Exception error) { foreignError = error; }
         });
-        foreign.Start(); Require(foreign.Join(2000), "Foreign-thread refusal did not return.");
+        foreign.Start();
+        Require(foreign.Join(2000), "Foreign-thread refusal did not return.");
         if (foreignError is not null) throw foreignError;
         Require(domain.Fault is null, "A caller-thread refusal changed native process ownership.");
         var detached = domain.Unload(module);
@@ -169,7 +175,8 @@ internal static class NativeExecutionContracts
         Reject<InvalidOperationException>(() => domain.Call(cdecl, 1, 2));
         Equal(CdeclResult(1, 2), domain.Call(domain.Resolve(second, "OpenNvScalarCdecl", NativePluginAbi.Cdecl), 1, 2).Result,
             "Reload inherited retired module call state.");
-        domain.Dispose(); domain.Dispose();
+        domain.Dispose();
+        domain.Dispose();
         Require(domain.NaturallyRetired && domain.ChildExited && domain.Fault is null, "Native generation did not quit naturally with clean telemetry.");
         Reject<ObjectDisposedException>(() => domain.Call(cdecl, 1, 2));
         return cdecl;
@@ -189,14 +196,21 @@ internal static class NativeExecutionContracts
         var module = domain.LoadAuthoredModule(fixture, Hash(fixture));
         Equal(CdeclResult(1, 2), domain.Call(domain.Resolve(module, "OpenNvScalarCdecl", NativePluginAbi.Cdecl), 1, 2).Result,
             "Loader failure poisoned later owned module admission.");
-        domain.Dispose(); Require(domain.ChildExited && domain.NaturallyRetired, "Recovered loader domain did not retire naturally.");
+        domain.Dispose();
+        Require(domain.ChildExited && domain.NaturallyRetired, "Recovered loader domain did not retire naturally.");
     }
     private static void FatalCall(string companion, string fixture, string export, uint expectedCode, NativePluginAbi abi = NativePluginAbi.Cdecl,
         string? expectedReason = null)
     {
         using var domain = new NativePluginExecutionDomain(companion);
-        var module = domain.LoadAuthoredModule(fixture, Hash(fixture)); var function = domain.Resolve(module, export, abi);
-        var callbackCount = 0; domain.Callback = _ => { callbackCount++; return 1; };
+        var module = domain.LoadAuthoredModule(fixture, Hash(fixture));
+        var function = domain.Resolve(module, export, abi);
+        var callbackCount = 0;
+        domain.Callback = _ =>
+        {
+            callbackCount++;
+            return 1;
+        };
         var failure = Reject<NativePluginDomainFaultException>(() => domain.Call(function, 1, 2));
         Require(failure.Fault.NativeCode == expectedCode && callbackCount == 0, $"Native ABI/exception/thread fault differs: {export}");
         if (expectedReason is not null) Require(failure.Fault.Reason.Contains(expectedReason, StringComparison.Ordinal),
@@ -206,7 +220,8 @@ internal static class NativeExecutionContracts
     private static void MissingCallbackOwner(string companion, string fixture)
     {
         using var domain = new NativePluginExecutionDomain(companion);
-        var module = domain.LoadAuthoredModule(fixture, Hash(fixture)); var function = domain.Resolve(module, "OpenNvCallbackCdecl", NativePluginAbi.Cdecl);
+        var module = domain.LoadAuthoredModule(fixture, Hash(fixture));
+        var function = domain.Resolve(module, "OpenNvCallbackCdecl", NativePluginAbi.Cdecl);
         var failure = Reject<NativePluginDomainFaultException>(() => domain.Call(function, 1, 2));
         Require(failure.Fault.Reason.Contains("no C# runtime owner", StringComparison.Ordinal), "Missing callback owner was treated as callback success.");
         RequireFaultRetirement(domain, function);
@@ -214,8 +229,14 @@ internal static class NativeExecutionContracts
     private static void ThrowingCallbackOwner(string companion, string fixture)
     {
         using var domain = new NativePluginExecutionDomain(companion);
-        var module = domain.LoadAuthoredModule(fixture, Hash(fixture)); var function = domain.Resolve(module, "OpenNvCallbackStdcall", NativePluginAbi.Stdcall);
-        var callbacks = 0; domain.Callback = _ => { callbacks++; throw new InvalidDataException("authored-callback-owner-failure"); };
+        var module = domain.LoadAuthoredModule(fixture, Hash(fixture));
+        var function = domain.Resolve(module, "OpenNvCallbackStdcall", NativePluginAbi.Stdcall);
+        var callbacks = 0;
+        domain.Callback = _ =>
+        {
+            callbacks++;
+            throw new InvalidDataException("authored-callback-owner-failure");
+        };
         var failure = Reject<NativePluginDomainFaultException>(() => domain.Call(function, 1, 2));
         Require(callbacks == 1 && failure.Fault.Reason.Contains("authored-callback-owner-failure", StringComparison.Ordinal),
             "Throwing callback was retried, completed or replaced with success.");
@@ -224,8 +245,14 @@ internal static class NativeExecutionContracts
     private static void ReentrantDepthRefusal(string companion, string fixture)
     {
         using var domain = new NativePluginExecutionDomain(companion, maximumDepth: 2);
-        var module = domain.LoadAuthoredModule(fixture, Hash(fixture)); var function = domain.Resolve(module, "OpenNvCallbackCdecl", NativePluginAbi.Cdecl);
-        var callbacks = 0; domain.Callback = callback => { callbacks++; return domain.Call(function, callback.First + 1, callback.Second).Result; };
+        var module = domain.LoadAuthoredModule(fixture, Hash(fixture));
+        var function = domain.Resolve(module, "OpenNvCallbackCdecl", NativePluginAbi.Cdecl);
+        var callbacks = 0;
+        domain.Callback = callback =>
+        {
+            callbacks++;
+            return domain.Call(function, callback.First + 1, callback.Second).Result;
+        };
         var failure = Reject<NativePluginDomainFaultException>(() => domain.Call(function, 1, 2));
         Require(callbacks == 2 && failure.Fault.Reason.Contains("depth", StringComparison.OrdinalIgnoreCase), "Reentrant depth did not fail at its exact owning boundary.");
         RequireFaultRetirement(domain, function);
@@ -233,8 +260,14 @@ internal static class NativeExecutionContracts
     private static void CallbackBudgetRefusal(string companion, string fixture)
     {
         using var domain = new NativePluginExecutionDomain(companion, maximumCallbacks: 1);
-        var module = domain.LoadAuthoredModule(fixture, Hash(fixture)); var function = domain.Resolve(module, "OpenNvCallbackCdecl", NativePluginAbi.Cdecl);
-        var callbacks = 0; domain.Callback = callback => { callbacks++; return domain.Call(function, callback.First, callback.Second).Result; };
+        var module = domain.LoadAuthoredModule(fixture, Hash(fixture));
+        var function = domain.Resolve(module, "OpenNvCallbackCdecl", NativePluginAbi.Cdecl);
+        var callbacks = 0;
+        domain.Callback = callback =>
+        {
+            callbacks++;
+            return domain.Call(function, callback.First, callback.Second).Result;
+        };
         var failure = Reject<NativePluginDomainFaultException>(() => domain.Call(function, 1, 2));
         Require(callbacks == 1 && failure.Fault.Reason.Contains("callback budget", StringComparison.OrdinalIgnoreCase), "Unbounded callback work escaped its transaction budget.");
         RequireFaultRetirement(domain, function);
@@ -266,8 +299,10 @@ internal static class NativeExecutionContracts
     private static void DeadlineRefusal(string companion, string fixture)
     {
         using var domain = new NativePluginExecutionDomain(companion, TimeSpan.FromMilliseconds(750));
-        var module = domain.LoadAuthoredModule(fixture, Hash(fixture)); var function = domain.Resolve(module, "OpenNvHang", NativePluginAbi.Cdecl);
-        var clock = Stopwatch.StartNew(); var failure = Reject<NativePluginDomainFaultException>(() => domain.Call(function, 1, 2));
+        var module = domain.LoadAuthoredModule(fixture, Hash(fixture));
+        var function = domain.Resolve(module, "OpenNvHang", NativePluginAbi.Cdecl);
+        var clock = Stopwatch.StartNew();
+        var failure = Reject<NativePluginDomainFaultException>(() => domain.Call(function, 1, 2));
         Require(failure.Fault.Reason.Contains("deadline", StringComparison.Ordinal) && clock.Elapsed < TimeSpan.FromSeconds(5),
             "Native blocked code did not fault under its complete transaction deadline.");
         Require(failure.Fault.Operation == "Call" && failure.Fault.Call != 0 && failure.Fault.NativeCode is null,
@@ -277,18 +312,22 @@ internal static class NativeExecutionContracts
     private static void RequireFaultRetirement(NativePluginExecutionDomain domain, NativePluginFunction function)
     {
         Reject<NativePluginDomainFaultException>(() => domain.Call(function, 1, 2));
-        domain.Dispose(); domain.Dispose();
+        domain.Dispose();
+        domain.Dispose();
         Require(domain.Fault is not null && domain.ChildExited && !domain.NaturallyRetired,
             "A native fault lost ownership, left the child alive or claimed natural retirement.");
     }
     private static void ManagedCallbackDeadline(string companion, string fixture)
     {
         using var domain = new NativePluginExecutionDomain(companion, TimeSpan.FromMilliseconds(750));
-        var module = domain.LoadAuthoredModule(fixture, Hash(fixture)); var function = domain.Resolve(module, "OpenNvCallbackCdecl", NativePluginAbi.Cdecl);
-        var callbacks = 0; var observedWatchdogExit = false;
+        var module = domain.LoadAuthoredModule(fixture, Hash(fixture));
+        var function = domain.Resolve(module, "OpenNvCallbackCdecl", NativePluginAbi.Cdecl);
+        var callbacks = 0;
+        var observedWatchdogExit = false;
         domain.Callback = _ =>
         {
-            callbacks++; Thread.Sleep(1200);
+            callbacks++;
+            Thread.Sleep(1200);
             observedWatchdogExit = domain.Fault is not null && domain.ChildExited;
             return 1;
         };
@@ -299,14 +338,23 @@ internal static class NativeExecutionContracts
     }
     private static void RequireLoaderSource(string fixture)
     {
-        using var source = File.OpenRead(fixture); using var pe = new PEReader(source); var headers = pe.PEHeaders;
+        using var source = File.OpenRead(fixture);
+        using var pe = new PEReader(source);
+        var headers = pe.PEHeaders;
         Require(headers.CoffHeader.Machine == Machine.I386 && headers.CorHeader is null && headers.PEHeader is { Magic: PEMagic.PE32 } image &&
             image.ThreadLocalStorageTableDirectory.Size == 24 && image.ImportTableDirectory.Size > 0 && image.AddressOfEntryPoint != 0,
             "Authored fixture does not contain native PE32 TLS/import/entry declarations.");
     }
     private static uint CdeclResult(uint first, uint second) => unchecked((first + second + 0x10 + first * 5) ^ 0xcdec0000U);
-    private static string Hash(string path) { using var source = File.OpenRead(path); return Convert.ToHexString(SHA256.HashData(source)); }
-    private static void Require(bool condition, string reason) { if (!condition) throw new InvalidDataException(reason); }
+    private static string Hash(string path)
+    {
+        using var source = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(source));
+    }
+    private static void Require(bool condition, string reason)
+    {
+        if (!condition) throw new InvalidDataException(reason);
+    }
     private static void Equal(uint expected, uint actual, string reason) => Require(expected == actual, reason);
     private static T Reject<T>(Action action) where T : Exception
     {

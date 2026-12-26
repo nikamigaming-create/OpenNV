@@ -49,22 +49,31 @@ public partial class NativeRenderedMenuAudit
             if (!ambientFailure && FalloutDialogueTopic.Type(records, topic.Topic.FormKey) != 1)
                 throw new InvalidDataException("NPC speech fixture requires a source conversation topic.");
             var sourceHash = SHA256.HashData(topic.Topic.ReadData());
-            var quests = new FalloutQuestState(records); var quest = FalloutDialogueTopic.Find(records, "QUST", questId).FormKey;
-            quests.SetRunning(quest, true); quests.EnterStage(quest, stage);
+            var quests = new FalloutQuestState(records);
+            var quest = FalloutDialogueTopic.Find(records, "QUST", questId).FormKey;
+            quests.SetRunning(quest, true);
+            quests.EnterStage(quest, stage);
             if (resultSource is not null) quests.SetRunning(resultSource.Quest, true);
             var cell = FalloutCellSceneReader.Read(records, FalloutCellSceneReader.ParentCell(speaker)!.Value);
-            world.LoadCell(cell); var configuration = RuntimeConfiguration.Load(); var units = configuration.World.GameUnitsToMeters;
-            fixture = new Node3D(); AddChild(fixture);
+            world.LoadCell(cell);
+            var configuration = RuntimeConfiguration.Load();
+            var units = configuration.World.GameUnitsToMeters;
+            fixture = new Node3D();
+            AddChild(fixture);
             foreach (var reference in new[] { speaker, listener })
             {
-                var enableRoot = reference.FormKey; var rootEnabled = true; var visited = new HashSet<FalloutFormKey>();
+                var enableRoot = reference.FormKey;
+                var rootEnabled = true;
+                var visited = new HashSet<FalloutFormKey>();
                 while (world.Get(enableRoot).EnableParent is { } parent)
                 {
                     if (!visited.Add(enableRoot) || parent.Reference == records.RuntimeFormKey(0x14))
                         throw new InvalidDataException("NPC speech fixture has an unsupported enable-parent chain.");
-                    rootEnabled ^= parent.Opposite; enableRoot = parent.Reference;
+                    rootEnabled ^= parent.Opposite;
+                    enableRoot = parent.Reference;
                 }
-                world.SetEnabled(enableRoot, rootEnabled); world.AdvanceEnableChanges(0, new(1, 1), _ => false);
+                world.SetEnabled(enableRoot, rootEnabled);
+                world.AdvanceEnableChanges(0, new(1, 1), _ => false);
                 if (!world.IsEnabled(reference.FormKey)) throw new InvalidDataException("NPC fixture source enable chain did not settle.");
                 var placed = cell.References.Single(value => value.FormKey == reference.FormKey);
                 var templates = world.InitializeActorTemplates(reference.FormKey, 1);
@@ -73,7 +82,9 @@ public partial class NativeRenderedMenuAudit
                     world.EquippedArmor(reference.FormKey, 1, globals), templates);
                 body.Transform = new(GamebryoCoordinate.ConvertReferenceEuler(new(placed.RotationRadians[0], placed.RotationRadians[1], placed.RotationRadians[2]), placed.Scale),
                     GamebryoCoordinate.ConvertVector(new(placed.Position[0], placed.Position[1], placed.Position[2])) * units);
-                fixture.AddChild(body); body.SetProcess(false); body.SetPhysicsProcess(false);
+                fixture.AddChild(body);
+                body.SetProcess(false);
+                body.SetPhysicsProcess(false);
                 if (ambientFailure)
                 {
                     world.Retained(reference.FormKey).QuerySitting = () => body.SittingState;
@@ -82,7 +93,8 @@ public partial class NativeRenderedMenuAudit
                 if (body.AnimationError is not null || body.AppearanceError is not null)
                     throw new InvalidDataException(body.AnimationError ?? body.AppearanceError);
             }
-            var speech = new RuntimeNativeSpeech(); var divergences = new List<string>();
+            var speech = new RuntimeNativeSpeech();
+            var divergences = new List<string>();
             speech.ReportDivergence = divergences.Add;
             speech.Configure(records, configuration.ActorCompiler.FaceGenAnimation.Lip, key => quests.Stage(key),
                 condition => condition.Function == 74 ? globals.Get(condition.FormArgument1) : quests.Evaluate(condition),
@@ -109,7 +121,9 @@ public partial class NativeRenderedMenuAudit
                     resultSource is null ? null : () => quests.Variable(resultSource.Quest, 1));
                 return;
             }
-            var terminalPrefix = 0; var settled = 0; var linkedNotifications = 0;
+            var terminalPrefix = 0;
+            var settled = 0;
+            var linkedNotifications = 0;
             speech.InfoCompleted += _ =>
             {
                 if (speech.IsNpcDialogueActive(speaker.FormKey) || speech.IsNpcDialogueActive(listener.FormKey))
@@ -149,7 +163,8 @@ public partial class NativeRenderedMenuAudit
             }
             else if (speech.Active || speech.Error is not null || terminalPrefix != 1 || settled != 1 || divergences.Count != 0)
                 throw new InvalidDataException(speech.Error ?? "NPC speech missed or repeated its terminal settled notification.");
-            speech._Process(0); speech._Process(0);
+            speech._Process(0);
+            speech._Process(0);
             if (terminalPrefix != 1 || settled != (failCompletion ? 0 : 1) ||
                 !sourceHash.AsSpan().SequenceEqual(SHA256.HashData(topic.Topic.ReadData())))
                 throw new InvalidDataException("Settled/failed NPC speech replayed or changed owned source bytes.");
@@ -165,7 +180,11 @@ public partial class NativeRenderedMenuAudit
             GD.Print($"OPENNV_NATIVE_NPC_SPEECH_SETTLED_PASS sourceBodies=true sourceAudio=true linkedNotifications={linkedNotifications} " +
                 $"terminalPrefixOnce=true notificationAfterRetirement=true failureFixture={failCompletion} talkingSpeakerLifecycle=true noReplay=true sourceUnchanged=true recording=false campaignAndParity=unverified");
         }
-        finally { fixture?.Free(); RuntimeLiveContentSource.Clear(); }
+        finally
+        {
+            fixture?.Free();
+            RuntimeLiveContentSource.Clear();
+        }
     }
 
     private static void NpcSpeechAmbientFailure(RuntimeNativeSpeech speech, FalloutReferenceScripts scripts, FalloutReferenceWorld world,
@@ -174,7 +193,9 @@ public partial class NativeRenderedMenuAudit
     {
         const string failure = "Ambient speech fixture stopped after its result prefix.";
         var sourceHash = SHA256.HashData(topic.Topic.ReadData());
-        var results = 0; var subtitles = 0; var completed = 0;
+        var results = 0;
+        var subtitles = 0;
+        var completed = 0;
         if (authoritativeCounter is not null && authoritativeCounter() != 0)
             throw new InvalidDataException("Original synthetic result counter did not begin at zero.");
         speech.ExecuteResults = (info, actor, begin) =>
@@ -212,7 +233,8 @@ public partial class NativeRenderedMenuAudit
         }
         if (!speech.CanCaptureState || !speech.CanCaptureFinishedState)
             throw new InvalidDataException("Refused busy ambient attempts left uncapturable speech state.");
-        _ = speech.CaptureState(); _ = speech.CaptureFinishedState();
+        _ = speech.CaptureState();
+        _ = speech.CaptureFinishedState();
         var random = actor.SoundRandom.State;
         var history = actor.ConversationHistory;
         actor.ConversationSuppressionSeconds = 1;
@@ -245,8 +267,10 @@ public partial class NativeRenderedMenuAudit
             catch (NotSupportedException) { return; }
             throw new InvalidDataException("Failed ambient speech admitted a save without its result continuation.");
         }
-        RequireSaveRefusal(speech.CaptureState); RequireSaveRefusal(speech.CaptureFinishedState);
-        speech._Process(0); speech._Process(0);
+        RequireSaveRefusal(speech.CaptureState);
+        RequireSaveRefusal(speech.CaptureFinishedState);
+        speech._Process(0);
+        speech._Process(0);
         try
         {
             _ = speech.TryStartNpcConversation(speaker, listener, topic.Topic.FormKey);

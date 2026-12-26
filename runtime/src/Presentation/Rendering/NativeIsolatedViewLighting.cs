@@ -55,7 +55,8 @@ internal sealed partial class NativeIsolatedViewLighting : Node
         if (!float.IsFinite(worldUnits) || worldUnits <= 0 || !float.IsFinite(viewUnits) || viewUnits <= 0)
             throw new InvalidDataException("Isolated-view lighting requires positive source/view unit scales.");
         (_worldCamera, _viewCamera, _model, _worldUnits, _viewUnits, _own, _solid) = (worldCamera, viewCamera, model, worldUnits, viewUnits, own, solid);
-        Name = "SourceWorldLightingBridge"; ProcessMode = ProcessModeEnum.Always;
+        Name = "SourceWorldLightingBridge";
+        ProcessMode = ProcessModeEnum.Always;
         // Source modifier clock90 -> composed light publication100 -> isolated light inputs101.
         ProcessPriority = 101;
     }
@@ -65,55 +66,90 @@ internal sealed partial class NativeIsolatedViewLighting : Node
         var tree = GetTree();
         foreach (var light in tree.Root.FindChildren("*", "Light3D", true, false).OfType<Light3D>()) _lights.Add(light);
         SceneTreeWatch.Observe(tree);
-        SceneTreeWatch.Entered += Added; SceneTreeWatch.Left += Removed;
+        SceneTreeWatch.Entered += Added;
+        SceneTreeWatch.Left += Removed;
     }
 
     private void Added(Node node)
     {
-        if (node is Light3D light) { _lights.Add(light); _nextChoice = 0; }
+        if (node is Light3D light)
+        {
+            _lights.Add(light);
+            _nextChoice = 0;
+        }
         // The view outlives equipment/appearance models. A SceneTree callback
         // must not dereference a retired model while its replacement is added.
         if (_boundModel is not { } model) return;
-        if (!IsInstanceValid(model)) { ClearModelBinding(); return; }
+        if (!IsInstanceValid(model))
+        {
+            ClearModelBinding();
+            return;
+        }
         if (node is MeshInstance3D && model.IsAncestorOf(node)) _changed = true;
     }
 
     private void Removed(Node node)
     {
-        if (node is Light3D light) { _lights.Remove(light); _near.Remove(light); }
+        if (node is Light3D light)
+        {
+            _lights.Remove(light);
+            _near.Remove(light);
+        }
         if (ReferenceEquals(node, _boundModel)) ClearModelBinding();
         else if (node is MeshInstance3D && _boundModel is { } model && IsInstanceValid(model) && model.IsAncestorOf(node)) _changed = true;
     }
 
     public override void _ExitTree()
     {
-        SceneTreeWatch.Entered -= Added; SceneTreeWatch.Left -= Removed;
-        _lights.Clear(); _near.Clear(); ClearModelBinding();
+        SceneTreeWatch.Entered -= Added;
+        SceneTreeWatch.Left -= Removed;
+        _lights.Clear();
+        _near.Clear();
+        ClearModelBinding();
     }
 
     private void ClearModelBinding()
     {
-        _boundModel = null; _meshes = []; _materials = []; _ambient = null; _changed = true;
-        _points.Clear(); _directional.Clear();
+        _boundModel = null;
+        _meshes = [];
+        _materials = [];
+        _ambient = null;
+        _changed = true;
+        _points.Clear();
+        _directional.Clear();
     }
 
     public override void _Process(double delta)
     {
-        try { Publish((float)delta); _error = null; if (HasMeta("opennv_isolated_lighting_error")) RemoveMeta("opennv_isolated_lighting_error"); }
+        try
+        {
+            Publish((float)delta);
+            _error = null;
+            if (HasMeta("opennv_isolated_lighting_error")) RemoveMeta("opennv_isolated_lighting_error");
+        }
         catch (Exception error)
         {
             if (_error != error.Message) GD.PushError("OPENNV_ISOLATED_LIGHTING_UNBOUND " + error.Message);
-            _error = error.Message; SetMeta("opennv_isolated_lighting_error", error.Message);
+            _error = error.Message;
+            SetMeta("opennv_isolated_lighting_error", error.Message);
         }
     }
 
     private void Publish(float delta)
     {
         var model = _model();
-        if (model is null || !IsInstanceValid(model) || !model.IsInsideTree()) { ClearModelBinding(); return; }
+        if (model is null || !IsInstanceValid(model) || !model.IsInsideTree())
+        {
+            ClearModelBinding();
+            return;
+        }
         var environment = _worldCamera.GetWorld3D().Environment ?? throw new InvalidOperationException("World lighting has no current environment owner.");
         var ambient = new Vector3(environment.AmbientLightColor.R, environment.AmbientLightColor.G, environment.AmbientLightColor.B);
-        if (Time.GetTicksMsec() >= _nextChoice) { _nextChoice = Time.GetTicksMsec() + ChooseEveryMilliseconds; Choose(); }
+        if (Time.GetTicksMsec() >= _nextChoice)
+        {
+            _nextChoice = Time.GetTicksMsec() + ChooseEveryMilliseconds;
+            Choose();
+        }
         Shade(delta);
         Collect(model);
         var otherNumber = _list.Write(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_points),
@@ -156,7 +192,8 @@ internal sealed partial class NativeIsolatedViewLighting : Node
 
     private void Collect(Node3D model)
     {
-        _points.Clear(); _directional.Clear();
+        _points.Clear();
+        _directional.Clear();
         var view = _viewCamera.GetWorld3D();
         var worldToView = _worldCamera.GetCameraTransform().Orthonormalized().AffineInverse();
         var targetToView = _viewCamera.GetCameraTransform().Orthonormalized().AffineInverse();

@@ -53,8 +53,11 @@ internal static partial class CellGraphAuditContracts
             (float.PositiveInfinity, float.NegativeInfinity) };
         foreach (var row in rows.Where(row => row.A.IsFinite() && row.B.IsFinite() && row.C.IsFinite()))
         {
-            points.Add((row.A.X, row.A.Z)); points.Add((row.B.X, row.B.Z)); points.Add((row.C.X, row.C.Z));
-            var centroid = (row.A + row.B + row.C) / 3; points.Add((centroid.X, centroid.Z));
+            points.Add((row.A.X, row.A.Z));
+            points.Add((row.B.X, row.B.Z));
+            points.Add((row.C.X, row.C.Z));
+            var centroid = (row.A + row.B + row.C) / 3;
+            points.Add((centroid.X, centroid.Z));
         }
         for (var x = -4; x <= 4; x++)
             for (var z = -4; z <= 4; z++) points.Add((x * .25f, z * .25f));

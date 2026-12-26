@@ -30,7 +30,11 @@ internal sealed class FalloutActorAnimationResources
 
     internal FalloutActorAnimationResources(Func<string, bool> exists, Func<string, IReadOnlyList<string>> enumerate,
         Func<string, IReadOnlyList<string>> groups)
-    { _exists = exists; _enumerate = enumerate; _groups = groups; }
+    {
+        _exists = exists;
+        _enumerate = enumerate;
+        _groups = groups;
+    }
 
     internal string? Find(string directory, string group)
     {

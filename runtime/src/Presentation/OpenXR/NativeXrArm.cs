@@ -33,9 +33,20 @@ internal sealed partial class NativeXrArm
     internal NativeXrArm Apart()
     {
         var bones = new Skeleton3D { Transform = _skeleton.Transform };
-        for (var bone = 0; bone < _skeleton.GetBoneCount(); bone++) { bones.AddBone(_skeleton.GetBoneName(bone)); bones.SetBoneRest(bone, _skeleton.GetBoneRest(bone)); }
-        for (var bone = 0; bone < _skeleton.GetBoneCount(); bone++) { bones.SetBoneParent(bone, _skeleton.GetBoneParent(bone)); bones.SetBonePose(bone, _skeleton.GetBonePose(bone)); }
-        var apart = (NativeXrArm)MemberwiseClone(); apart._skeleton = bones; apart._elbowSide = null; return apart;
+        for (var bone = 0; bone < _skeleton.GetBoneCount(); bone++)
+        {
+            bones.AddBone(_skeleton.GetBoneName(bone));
+            bones.SetBoneRest(bone, _skeleton.GetBoneRest(bone));
+        }
+        for (var bone = 0; bone < _skeleton.GetBoneCount(); bone++)
+        {
+            bones.SetBoneParent(bone, _skeleton.GetBoneParent(bone));
+            bones.SetBonePose(bone, _skeleton.GetBonePose(bone));
+        }
+        var apart = (NativeXrArm)MemberwiseClone();
+        apart._skeleton = bones;
+        apart._elbowSide = null;
+        return apart;
     }
 
     internal void LetGo() => _skeleton.Free();
@@ -90,7 +101,8 @@ internal sealed partial class NativeXrArm
 
     internal NativeXrArm(RuntimeNativeNifSkeleton source, bool left, Transform3D[] closed, Basis? sourceAim = null)
     {
-        Left = left; _skeleton = source.Node;
+        Left = left;
+        _skeleton = source.Node;
         var prefix = left ? "Bip01 L " : "Bip01 R ";
         _upper = source.BoneIndex(prefix + "UpperArm");
         _forearm = source.BoneIndex(prefix + "Forearm");
@@ -102,7 +114,8 @@ internal sealed partial class NativeXrArm
         var shoulder = _skeleton.GetBoneGlobalRest(_upper).Origin;
         var elbow = _skeleton.GetBoneGlobalRest(_forearm).Origin;
         var wrist = _skeleton.GetBoneGlobalRest(_hand);
-        _upperLength = shoulder.DistanceTo(elbow); _forearmLength = elbow.DistanceTo(wrist.Origin);
+        _upperLength = shoulder.DistanceTo(elbow);
+        _forearmLength = elbow.DistanceTo(wrist.Origin);
         var middle = _skeleton.GetBoneGlobalRest(source.BoneIndex(prefix + "Finger2")).Origin;
         var index = _skeleton.GetBoneGlobalRest(source.BoneIndex(prefix + "Finger1")).Origin;
         var little = _skeleton.GetBoneGlobalRest(source.BoneIndex(prefix + "Finger4")).Origin;
@@ -152,7 +165,11 @@ internal sealed partial class NativeXrArm
         Basis? worldFromAim = null, Transform3D? contactHand = null)
     {
         _tracked = tracked;
-        if (tracked) { _lastTrackedGrip = worldFromGrip; _lastTrackedAim = worldFromAim; }
+        if (tracked)
+        {
+            _lastTrackedGrip = worldFromGrip;
+            _lastTrackedAim = worldFromAim;
+        }
         if (_lastTrackedGrip is not { } retained) return;
         var attachment = _gripFromHand;
         if (weaponHeld && _aimFromHand is { } aimFromHand && _lastTrackedAim is { } aim)
@@ -173,7 +190,11 @@ internal sealed partial class NativeXrArm
         var rest = shoulder;
         if (target.Origin.DistanceTo(shoulder) < .0001f) return;
         var asked = target * _gripFromHand.AffineInverse();
-        Vector3 wrist; Vector3? side = null; Bend bend; var unreached = 0f; _refusedMove = 0;
+        Vector3 wrist;
+        Vector3? side = null;
+        Bend bend;
+        var unreached = 0f;
+        _refusedMove = 0;
         // Twice: a hand that may not turn as far as it was asked to still keeps its palm where it was, and that moves the wrist.
         for (var pass = 0; ; pass++)
         {
@@ -195,11 +216,16 @@ internal sealed partial class NativeXrArm
             side = side is { } kept && kept.Slide(direction).LengthSquared() > .01f ? kept.Slide(direction).Normalized() :
                 ElbowSide(shoulder, wrist, asked.Basis.Orthonormalized(), shoulderFrame.Basis.Orthonormalized(), delta);
             bend = Bent(shoulder, wrist, side.Value);
-            var wants = Measure(bend, asked.Basis.Orthonormalized()); var may = Kept(Limited(wants), wants, pass == 0 ? delta : 0);
+            var wants = Measure(bend, asked.Basis.Orthonormalized());
+            var may = Kept(Limited(wants), wants, pass == 0 ? delta : 0);
             var turned = Hand(bend, may);
             Joints = (may.Twist, may.Flex, may.Lean, Between(turned, asked.Basis.Orthonormalized()));
             if (Joints.Refused < .05f) break;
-            if (pass == 1) { target.Basis = turned * _gripFromHand.Basis; break; }
+            if (pass == 1)
+            {
+                target.Basis = turned * _gripFromHand.Basis;
+                break;
+            }
             target = new Transform3D(turned, asked.Origin) * _gripFromHand;
         }
         var elbow = bend.Elbow;
@@ -228,7 +254,8 @@ internal sealed partial class NativeXrArm
         var foreHelper = shoulderFrame * _skeleton.GetBoneGlobalRest(_foreTwist);
         SetGlobalPose(_foreTwist, new(wristRotation * foreHelper.Basis,
             elbow + lowerRotation * (foreHelper.Origin - elbowPose.Origin)));
-        SetGlobalPose(_hand, new(target.Basis, wrist)); Slip = Slipped(target.Basis.Orthonormalized().Inverse() * (asked.Basis * _gripFromHand.Basis).Orthonormalized());
+        SetGlobalPose(_hand, new(target.Basis, wrist));
+        Slip = Slipped(target.Basis.Orthonormalized().Inverse() * (asked.Basis * _gripFromHand.Basis).Orthonormalized());
         WristErrorMeters = Math.Max(unreached, (_skeleton.GlobalTransform * _skeleton.GetBoneGlobalPose(_hand)).Origin
             .DistanceTo((_skeleton.GlobalTransform * target).Origin));
         var blend = 1 - MathF.Exp(-30 * (float)delta);

@@ -71,7 +71,10 @@ internal partial class RuntimeNativePlayer
         Func<long>? appearanceRevision = null, Func<FalloutScriptSession>? playerPolicy = null,
         IFalloutFormLists? formLists = null)
     {
-        _presentationRecords = records; _presentationInventory = inventory; _appearance = appearance; _presentationAmbient = ambient;
+        _presentationRecords = records;
+        _presentationInventory = inventory;
+        _appearance = appearance;
+        _presentationAmbient = ambient;
         _appearanceRevision = appearanceRevision;
         _presentationFormLists = formLists;
         _playerPolicy = playerPolicy;
@@ -114,17 +117,31 @@ internal partial class RuntimeNativePlayer
         }
         if (_inputControls is not null && (input.IsActionPressed(InputSystem.RuntimeNativeInputControls.Action(6), allowEcho: false) ||
             input.IsActionReleased(InputSystem.RuntimeNativeInputControls.Action(6))))
-        { _aiming = input.IsActionPressed(InputSystem.RuntimeNativeInputControls.Action(6), allowEcho: false); return true; }
+        {
+            _aiming = input.IsActionPressed(InputSystem.RuntimeNativeInputControls.Action(6), allowEcho: false);
+            return true;
+        }
         if (input is InputEventMouseButton mouse)
         {
-            if (_inputControls is null && mouse.ButtonIndex == MouseButton.Right) { _aiming = mouse.Pressed; return true; }
+            if (_inputControls is null && mouse.ButtonIndex == MouseButton.Right)
+            {
+                _aiming = mouse.Pressed;
+                return true;
+            }
             if (mouse.Pressed && mouse.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown && GetMeta("opennv_source_pointofview_enabled", true).AsBool())
             {
                 if (mouse.ButtonIndex == MouseButton.WheelDown)
-                { _thirdPersonDistance = _thirdPersonMode ? Math.Min(5, _thirdPersonDistance + .25f) : .5f; _thirdPersonMode = true; }
+                {
+                    _thirdPersonDistance = _thirdPersonMode ? Math.Min(5, _thirdPersonDistance + .25f) : .5f;
+                    _thirdPersonMode = true;
+                }
                 else if (_thirdPersonMode)
-                { _thirdPersonDistance -= .25f; if (_thirdPersonDistance < .5f) _thirdPersonMode = false; }
-                PublishThirdPersonCamera(); return true;
+                {
+                    _thirdPersonDistance -= .25f;
+                    if (_thirdPersonDistance < .5f) _thirdPersonMode = false;
+                }
+                PublishThirdPersonCamera();
+                return true;
             }
         }
         return false;
@@ -145,20 +162,23 @@ internal partial class RuntimeNativePlayer
         }
         if (_sourceCamera is not null || _furniturePhase != 0)
         {
-            _sourceFirstPersonAudioFrame = _camera.GlobalTransform; _sourceAudioFramePublished = true;
+            _sourceFirstPersonAudioFrame = _camera.GlobalTransform;
+            _sourceAudioFramePublished = true;
             return;
         }
         if (!_thirdPersonMode && _firstPerson is { Toddler: true })
         {
             _camera.Transform = _firstPerson.SourceCamera * new Transform3D(new Basis(Vector3.Right, _pitchRadians), Vector3.Zero);
-            _sourceFirstPersonAudioFrame = _camera.GlobalTransform; _sourceAudioFramePublished = true;
+            _sourceFirstPersonAudioFrame = _camera.GlobalTransform;
+            _sourceAudioFramePublished = true;
             return;
         }
         var head = EyeFromFeet;
         var basis = new Basis(Vector3.Right, _pitchRadians);
         // The actual first-person eye frame excludes the third-person pullback.
         // Retained first-person sound emitters keep their original source space.
-        _sourceFirstPersonAudioFrame = GlobalTransform * new Transform3D(basis, head); _sourceAudioFramePublished = true;
+        _sourceFirstPersonAudioFrame = GlobalTransform * new Transform3D(basis, head);
+        _sourceAudioFramePublished = true;
         var offset = _thirdPersonMode ? basis.Z * _thirdPersonDistance : Vector3.Zero;
         if (_thirdPersonMode && IsInsideTree())
         {
@@ -183,7 +203,11 @@ internal partial class RuntimeNativePlayer
         if (HexPresentation) UpdateHexView();
         if (!GetTree().Paused) AdvancePendingProjectileImpacts((float)delta);
         if (_presentationRecords is null) return;
-        if (FatigueOwnsPose) { PublishPlayerFatiguePose(); return; }
+        if (FatigueOwnsPose)
+        {
+            PublishPlayerFatiguePose();
+            return;
+        }
         var active = !_modalInput && _sourceCamera is null && _furniturePhase == 0 && _movementEnabled;
         if (_firstPersonPixels is not null) _firstPersonPixels.Visible = _presentationError is null && active && !HexWorldView && !_thirdPersonMode && !VatsCameraActive && (_firstPerson?.Weapon is null || _weaponHandling!.Drawn || _weaponAction is not null);
         if (_thirdPerson is not null)
@@ -273,7 +297,11 @@ internal partial class RuntimeNativePlayer
                 _weaponResourcePreparation = _firePreparationTiming = null;
                 _firePreparationMilliseconds = 0;
             }
-            _presentationEquipment = equipment; _presentationError = null; CancelWeaponAction(); _pendingShotCount = 0; _shot = null;
+            _presentationEquipment = equipment;
+            _presentationError = null;
+            CancelWeaponAction();
+            _pendingShotCount = 0;
+            _shot = null;
             _presentationAppearanceRevision = appearanceRevision;
             _presentationWeaponMods = weaponMods;
             _presentationWeaponInstance = weaponInstance;
@@ -299,7 +327,8 @@ internal partial class RuntimeNativePlayer
 
     private void RebuildPresentation(uint[] equipped)
     {
-        var records = _presentationRecords!; var content = RuntimeLiveContentSource.Current!;
+        var records = _presentationRecords!;
+        var content = RuntimeLiveContentSource.Current!;
         var appearance = _appearance!();
         var weapon = equipped.Select(records.RuntimeFormKey).Where(key => records.GetEffective(key).Signature == "WEAP")
             .Select(key => (FalloutFormKey?)key).SingleOrDefault() ?? FalloutDefaultUnarmedWeapon.Require(records);
@@ -349,7 +378,8 @@ internal partial class RuntimeNativePlayer
                 _firstPersonLighting.Configure(_camera, _firstPersonCamera,
                     () => _firstPersonPixels?.Visible == true ? _firstPerson : null, UnitsToMeters, UnitsToMeters, solid: CollisionMask);
                 _firstPersonView.AddChild(_firstPersonLighting);
-                var layer = new CanvasLayer { Name = "FirstPersonLayer", Layer = 1 }; AddChild(layer);
+                var layer = new CanvasLayer { Name = "FirstPersonLayer", Layer = 1 };
+                AddChild(layer);
                 _firstPersonPixels = new TextureRect
                 {
                     Name = "FirstPersonPixels",
@@ -358,7 +388,8 @@ internal partial class RuntimeNativePlayer
                     StretchMode = TextureRect.StretchModeEnum.Scale,
                     MouseFilter = Control.MouseFilterEnum.Ignore
                 };
-                layer.AddChild(_firstPersonPixels); _firstPersonPixels.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+                layer.AddChild(_firstPersonPixels);
+                _firstPersonPixels.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
             }
             if (_firstPerson is not null) _firstPerson.Visible = false;
             if (_thirdPerson is not null)
@@ -366,11 +397,15 @@ internal partial class RuntimeNativePlayer
                 _thirdPerson.Visible = false;
                 foreach (var contact in _thirdPerson.BodyContacts) contact.CollisionLayer = 0;
             }
-            _firstPerson?.RetireMuzzleSounds(); _thirdPerson?.RetireMuzzleSounds();
-            _firstPerson?.QueueFree(); _thirdPerson?.QueueFree();
-            _firstPerson = first; _thirdPerson = third;
+            _firstPerson?.RetireMuzzleSounds();
+            _thirdPerson?.RetireMuzzleSounds();
+            _firstPerson?.QueueFree();
+            _thirdPerson?.QueueFree();
+            _firstPerson = first;
+            _thirdPerson = third;
             first = third = null;
-            _firstPerson.SetDrawn(_weaponHandling!.Drawn); _thirdPerson?.SetDrawn(_weaponHandling.Drawn);
+            _firstPerson.SetDrawn(_weaponHandling!.Drawn);
+            _thirdPerson?.SetDrawn(_weaponHandling.Drawn);
             if (_xr is null) _firstPersonView!.AddChild(_firstPerson);
             else
             {
@@ -384,7 +419,8 @@ internal partial class RuntimeNativePlayer
                 };
             }
             if (_thirdPerson is not null) AddChild(_thirdPerson);
-            _selfQueryBodies.Clear(); _selfQueryBodies.Add(GetRid());
+            _selfQueryBodies.Clear();
+            _selfQueryBodies.Add(GetRid());
             foreach (var contact in _thirdPerson!.BodyContacts) _selfQueryBodies.Add(contact.GetRid());
             if (_xr is not null)
             {
@@ -400,7 +436,11 @@ internal partial class RuntimeNativePlayer
             PresentationChanged?.Invoke();
             Activity.SetWeaponDrawn(_weaponHandling.Drawn);
         }
-        finally { first?.Free(); third?.Free(); }
+        finally
+        {
+            first?.Free();
+            third?.Free();
+        }
     }
 
     private Godot.Collections.Array<Rid> SelfQueryBodies

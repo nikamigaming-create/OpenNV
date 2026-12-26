@@ -56,13 +56,16 @@ internal sealed class FalloutGameTime
 
     internal FalloutGameTime(FalloutGlobalState globals, FalloutGameTimeBindings forms, FalloutCalendar calendar)
     {
-        _globals = globals; _forms = forms; _calendar = calendar;
+        _globals = globals;
+        _forms = forms;
+        _calendar = calendar;
         Validate();
     }
     internal void InitializeNewGame()
     {
         _globals.Set(_forms.DaysPassed, (float)(DaysPassed + Hour / 24.0));
-        _previousHour = Hour; _reconcileDaysPassed = true;
+        _previousHour = Hour;
+        _reconcileDaysPassed = true;
     }
     internal static float SourceHour(double value)
     {
@@ -106,7 +109,8 @@ internal sealed class FalloutGameTime
         if (!float.IsFinite(snapshot.PreviousHour) || snapshot.CalendarSha256 != _calendar.SourceSha256)
             throw new InvalidDataException("Saved game time has an invalid clock or another calendar declaration.");
         Validate();
-        _previousHour = snapshot.PreviousHour; _reconcileDaysPassed = snapshot.ReconcileDaysPassed;
+        _previousHour = snapshot.PreviousHour;
+        _reconcileDaysPassed = snapshot.ReconcileDaysPassed;
     }
 
     internal void AdvanceSimulation(float seconds)
@@ -130,25 +134,32 @@ internal sealed class FalloutGameTime
                 var nextDay = day + 1;
                 if (nextHour >= hour || nextDay <= day)
                     throw new InvalidDataException("Calendar advance exceeds Float32 clock/day resolution.");
-                hour = nextHour; day = nextDay;
+                hour = nextHour;
+                day = nextDay;
             }
             while (day > _calendar.MonthDays[(int)month])
             {
-                day -= _calendar.MonthDays[(int)month]; month += 1;
+                day -= _calendar.MonthDays[(int)month];
+                month += 1;
                 if (month >= 12)
                 {
                     var nextYear = year + 1;
                     if (!float.IsFinite(nextYear) || nextYear <= year)
                         throw new InvalidDataException("Calendar advance exceeds Float32 year resolution.");
-                    month -= 12; year = nextYear;
+                    month -= 12;
+                    year = nextYear;
                 }
             }
         }
         daysPassed = (float)(daysPassed + increment / 24.0);
         if (!float.IsFinite(daysPassed)) throw new InvalidDataException("Game-time day counter overflowed.");
-        _globals.Set(_forms.Year, year); _globals.Set(_forms.Month, month); _globals.Set(_forms.Day, day);
-        _globals.Set(_forms.DaysPassed, daysPassed); _globals.Set(_forms.Hour, hour);
-        _previousHour = hour; _reconcileDaysPassed = false;
+        _globals.Set(_forms.Year, year);
+        _globals.Set(_forms.Month, month);
+        _globals.Set(_forms.Day, day);
+        _globals.Set(_forms.DaysPassed, daysPassed);
+        _globals.Set(_forms.Hour, hour);
+        _previousHour = hour;
+        _reconcileDaysPassed = false;
     }
 
     internal void ValidateFastTravel(float hours)
@@ -175,7 +186,9 @@ internal sealed class FalloutGameTime
         }
         catch
         {
-            _globals.Restore(previousGlobals); Restore(previousClock); throw;
+            _globals.Restore(previousGlobals);
+            Restore(previousClock);
+            throw;
         }
     }
 

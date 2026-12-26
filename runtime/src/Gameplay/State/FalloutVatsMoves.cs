@@ -19,7 +19,8 @@ internal static class FalloutVatsMoves
         IReadOnlyList<Taught> taught)
     {
         if (records.IsStandaloneFallout3) return [];
-        var moves = new List<FalloutVatsMove>(); float Setting(string name) => records.NumericSettings.Float(name);
+        var moves = new List<FalloutVatsMove>();
+        float Setting(string name) => records.NumericSettings.Float(name);
         if (fists)
         {
             if (lying) moves.Add(new(FalloutGameSettingStrings.Read(records, "sVatsUnarmedAttackGround"), "attackpower", ordinaryCost, Setting("fGroundAttackVatsMultiplier"), FalloutVatsAction.SpecialUnarmed));
@@ -28,13 +29,18 @@ internal static class FalloutVatsMoves
             foreach (var move in taught)
                 moves.Add(new(NameOf(records, move.Point), move.Group, ordinaryCost * Setting("fActionPointsPowerAttackMult"), move.Share, FalloutVatsAction.SpecialUnarmed, move.Fells, move.Dazes));
         }
-        var source = records.GetEffective(weapon); var fields = source.ReadSubrecords().ToArray();
-        var own = fields.FirstOrDefault(field => field.Signature == "VATS").Data.Span; var name = fields.FirstOrDefault(field => field.Signature == "VANM").Data.Span;
+        var source = records.GetEffective(weapon);
+        var fields = source.ReadSubrecords().ToArray();
+        var own = fields.FirstOrDefault(field => field.Signature == "VATS").Data.Span;
+        var name = fields.FirstOrDefault(field => field.Signature == "VANM").Data.Span;
         if (own.Length < 18 || name.Length < 2) return moves;
-        var needed = BinaryPrimitives.ReadSingleLittleEndian(own[4..]); var share = BinaryPrimitives.ReadSingleLittleEndian(own[8..]); var cost = BinaryPrimitives.ReadSingleLittleEndian(own[12..]);
+        var needed = BinaryPrimitives.ReadSingleLittleEndian(own[4..]);
+        var share = BinaryPrimitives.ReadSingleLittleEndian(own[8..]);
+        var cost = BinaryPrimitives.ReadSingleLittleEndian(own[12..]);
         if (!float.IsFinite(needed) || !float.IsFinite(share) || !float.IsFinite(cost) || share < 0 || cost < 0) throw new InvalidDataException($"{weapon} has an invalid special attack.");
         if (skill < needed || own[17] != 0 && !modified) return moves;
-        var data = fields.Single(field => field.Signature == "DNAM").Data.Span; var animation = data.Length >= 168 ? BinaryPrimitives.ReadUInt32LittleEndian(data[164..]) : 255;
+        var data = fields.Single(field => field.Signature == "DNAM").Data.Span;
+        var animation = data.Length >= 168 ? BinaryPrimitives.ReadUInt32LittleEndian(data[164..]) : 255;
         moves.Add(new(FalloutDialogueTopic.Text(name), animation is >= 97 and <= 101 ? $"attackcustom{animation - 96}power" : "attackpower", cost, share, FalloutVatsAction.SpecialWeapon,
             Effect: source.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(own))));
         return moves;

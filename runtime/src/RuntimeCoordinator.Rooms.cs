@@ -27,17 +27,29 @@ public partial class RuntimeCoordinator
     internal void Enter(FalloutFormKey cell, FalloutTeleportDestination arrival)
     {
         if (!FlightReady) throw new InvalidOperationException("The player is on the way somewhere.");
-        RemoveMeta("opennv_room_error"); _nativePlayerMoveRead = Go();
+        RemoveMeta("opennv_room_error");
+        _nativePlayerMoveRead = Go();
         async Task Go()
         {
-            var player = _nativePlayer!; _nativeDoorLoading = true; player.SetModalInput(true);
+            var player = _nativePlayer!;
+            _nativeDoorLoading = true;
+            player.SetModalInput(true);
             try
             {
                 await ShowNativeLoadingScreens(cell);
                 await StreamNativePlayerMove(new(cell, arrival.Position, arrival.RotationRadians), TeleportTransform(arrival));
             }
-            catch (Exception error) { SetMeta("opennv_room_error", error.Message); GD.PushError($"OPENNV_ROOM_FAIL cell={cell} {error}"); }
-            finally { CloseNativeLoadingScreens(); _nativeDoorLoading = false; player.SetModalInput(false); }
+            catch (Exception error)
+            {
+                SetMeta("opennv_room_error", error.Message);
+                GD.PushError($"OPENNV_ROOM_FAIL cell={cell} {error}");
+            }
+            finally
+            {
+                CloseNativeLoadingScreens();
+                _nativeDoorLoading = false;
+                player.SetModalInput(false);
+            }
         }
     }
 
@@ -46,7 +58,8 @@ public partial class RuntimeCoordinator
     {
         if (HasMeta("opennv_room_error")) return "FAILED " + GetMeta("opennv_room_error").AsString();
         if (_nativeActiveCell?.Cell.FormKey != cell) return $"FAILED stands in {_nativeActiveCell?.Cell.FormKey}";
-        var wished = TeleportTransform(arrival).Origin; var stands = _nativePlayer!.GlobalPosition;
+        var wished = TeleportTransform(arrival).Origin;
+        var stands = _nativePlayer!.GlobalPosition;
         return stands.Y < wished.Y - 4 ? $"FAILED fell {wished.Y - stands.Y:f0}m" : _nativePlayer.IsOnFloor() ? "ok" : $"FAILED no ground off={wished.DistanceTo(stands):f1}m";
     }
 

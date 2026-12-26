@@ -74,8 +74,10 @@ internal sealed record NativeActorMovementEnvelope(float Radius, float AuthoredH
             Add(radius, Point(end, other * 2 - radius), Point(-end, other * 2 - radius));
             // The two lower supports offset source Y, including when X is
             // the selected long axis. Do not rotate this fixed source rule.
-            var positive = Point(end, lower); positive.Y -= inset;
-            var negative = Point(-end, lower); negative.Y += inset;
+            var positive = Point(end, lower);
+            positive.Y -= inset;
+            var negative = Point(-end, lower);
+            negative.Y += inset;
             Add(lowerRadius, positive + Vector3.Back * unitsToMetres, positive - Vector3.Back * unitsToMetres);
             Add(lowerRadius, negative + Vector3.Back * unitsToMetres, negative - Vector3.Back * unitsToMetres);
         }

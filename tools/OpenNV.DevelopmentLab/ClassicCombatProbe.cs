@@ -76,7 +76,8 @@ internal static class ClassicCombatProbe
             foreach (var group in level.Objects.TopLevelObjects.Where(row => row.Prototype.ObjectType == 1).GroupBy(row =>
                 (row.Elevation, row.Pid, row.ScriptId, row.Prototype.LogicalPath)))
             {
-                var row = group.First(); var bytes = catalog.Read(row.Prototype.LogicalPath!, out _);
+                var row = group.First();
+                var bytes = catalog.Read(row.Prototype.LogicalPath!, out _);
                 int Word(int offset) => BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(offset));
                 Console.WriteLine(JsonSerializer.Serialize(new { path, group.Key.Elevation, group.Key.Pid,
                     group.Key.ScriptId, script = row.ScriptId == uint.MaxValue ? null : names[level.Map.LiveScripts.Single(slot => slot.ScriptId == row.ScriptId).ScriptProgramIndex], prototypeScript = Word(28), flags = Word(44), count = group.Count(),
@@ -114,7 +115,10 @@ internal static class ClassicCombatProbe
         BinaryPrimitives.WriteInt32BigEndian(pro.AsSpan(28), -1);
         using var variation = new ClassicMapCatalog(new Variation(source, level.Path, map, target.Prototype.LogicalPath!, pro), "fallout-2");
         T Load<T>(string name, Func<JsonElement, T> parse)
-        { using var json = JsonDocument.Parse(File.ReadAllBytes("runtime/config/" + name)); return parse(json.RootElement); }
+        {
+            using var json = JsonDocument.Parse(File.ReadAllBytes("runtime/config/" + name));
+            return parse(json.RootElement);
+        }
         var random = Load("classic-retail-random-fo2-1.02-v1.json", ClassicRetailRandomContract.Parse);
         var execution = new ClassicCombatContracts(Load("classic-skill-fo2-1.02-v1.json", ClassicSkillContract.Parse));
         var first = OpenNV.Runtime.Content.ClassicPremadeReader.Load(catalog.Campaign, path => catalog.Read(path, out _))[0];
@@ -133,13 +137,17 @@ internal static class ClassicCombatProbe
             for (var steps = 0; player.Combat.Phase is ClassicCombatPhase.AttackPending or ClassicCombatPhase.ActorTurn; steps++)
             {
                 if (steps > 5000) throw new InvalidOperationException("A turn never ended.");
-                player.ActorMotion.Advance(.1); player.Combat.AdvanceAction(.1);
+                player.ActorMotion.Advance(.1);
+                player.Combat.AdvanceAction(.1);
             }
         }
         var request = player.Combat.RequestPlayerAttack(target.Serial);
         if (player.Combat.PendingStrike is null) throw new InvalidOperationException(request);
         var enemyActions = 0;
-        player.Combat.ActionChanged += message => { if (message.StartsWith("You were hit", StringComparison.Ordinal) || message.Contains(" missed You", StringComparison.Ordinal)) enemyActions++; };
+        player.Combat.ActionChanged += message =>
+        {
+            if (message.StartsWith("You were hit", StringComparison.Ordinal) || message.Contains(" missed You", StringComparison.Ordinal)) enemyActions++;
+        };
         Settle();
         for (var turn = 0; player.Combat.Active == true && turn < 200; turn++)
         {
@@ -164,8 +172,16 @@ internal static class ClassicCombatProbe
         public byte[] Read(string path, out int index)
         {
             var canonical = ClassicMapCatalog.Canonical(path);
-            if (canonical == mapPath) { index = -1; return map; }
-            if (canonical == proPath) { index = -1; return pro; }
+            if (canonical == mapPath)
+            {
+                index = -1;
+                return map;
+            }
+            if (canonical == proPath)
+            {
+                index = -1;
+                return pro;
+            }
             return source.Read(path, out index);
         }
         public IReadOnlyList<string> EffectiveLogicalPaths(string prefix, string extension) => source.EffectiveLogicalPaths(prefix, extension);

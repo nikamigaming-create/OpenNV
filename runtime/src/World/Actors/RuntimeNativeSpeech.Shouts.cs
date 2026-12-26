@@ -48,7 +48,8 @@ internal partial class RuntimeNativeSpeech
         var stack = _stack;
         _occasions = System.Threading.Tasks.Task.Run(() =>
         {
-            var wanted = Occasions.ToHashSet(StringComparer.OrdinalIgnoreCase); var found = new Dictionary<string, FalloutDialogueTopic>(StringComparer.OrdinalIgnoreCase);
+            var wanted = Occasions.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var found = new Dictionary<string, FalloutDialogueTopic>(StringComparer.OrdinalIgnoreCase);
             foreach (var record in stack.EffectiveRecords("DIAL"))
                 if (record.ReadSubrecords().FirstOrDefault(field => field.Signature == "EDID").Data is { Length: > 1 } name && FalloutDialogueTopic.Text(name.Span) is var id && wanted.Contains(id))
                     found[id] = FalloutDialogueTopic.ForSelection(stack, record.FormKey);
@@ -64,8 +65,18 @@ internal partial class RuntimeNativeSpeech
     /// <summary>Why somebody says nothing, for tools.</summary>
     internal string WhySilent(FalloutFormKey speaker, string occasion)
     {
-        var package = _currentPackage?.Invoke(speaker); var data = package is { } named ? FalloutPackageData.Read(_stack.GetEffective(named)) : default; var topic = _occasions!.Result.GetValueOrDefault(occasion);
-        string chosen; try { chosen = topic is null ? "no topic" : SelectSpeechInfo(topic, speaker, _stack.RuntimeFormKey(0x14), true)?.Record.FormKey.ToString() ?? "no line"; } catch (Exception error) { chosen = error.Message; }
+        var package = _currentPackage?.Invoke(speaker);
+        var data = package is { } named ? FalloutPackageData.Read(_stack.GetEffective(named)) : default;
+        var topic = _occasions!.Result.GetValueOrDefault(occasion);
+        string chosen;
+        try
+        {
+            chosen = topic is null ? "no topic" : SelectSpeechInfo(topic, speaker, _stack.RuntimeFormKey(0x14), true)?.Record.FormKey.ToString() ?? "no line";
+        }
+        catch (Exception error)
+        {
+            chosen = error.Message;
+        }
         return $"busy={IsDialogueBusy(speaker)} package={package} behaviour={data.BehaviorFlags:x} chosen={chosen}";
     }
 
@@ -75,7 +86,8 @@ internal partial class RuntimeNativeSpeech
         if (Error is not null || _occasions is not { IsCompletedSuccessfully: true } read || !read.Result.TryGetValue(occasion, out var topic) || topic.Infos.Count == 0) return false;
         if (IsDialogueBusy(speaker) || _shouted.TryGetValue(speaker, out var before) && before.Weight >= weight) return false;
         // To choose a line takes a while where there are thousands: one person at a time, unless it cannot wait.
-        var frame = Engine.GetProcessFrames(); if (weight < 3 && frame == _lastChosen) return false;
+        var frame = Engine.GetProcessFrames();
+        if (weight < 3 && frame == _lastChosen) return false;
         if (weight < 3 && _shouted.Count >= MostAtOnce) return false;
         try
         {
@@ -90,7 +102,8 @@ internal partial class RuntimeNativeSpeech
             if (_shouted.Remove(speaker, out var cut)) Hush(cut);
             var shouted = new Shouted(info, SpeakerIdentity(speaker), DialogueSubject(speaker), body, weight);
             if (!NextWords(shouted)) return false;
-            _shouted.Add(speaker, shouted); ++ShoutsHeard;
+            _shouted.Add(speaker, shouted);
+            ++ShoutsHeard;
             if (info.IsLimited) _said.Add(info.Record.FormKey);
             RunResults(info, shouted.Subject, true);
             if ((info.Flags & 8) != 0) RunResults(info, shouted.Subject, false);
@@ -115,10 +128,12 @@ internal partial class RuntimeNativeSpeech
             shouted.Lip = null;
             if (shouted.Face is not null && RuntimeLiveContentSource.Current!.TryRead(words.LipPath, null, out var lip, out _))
             {
-                shouted.Lip = FaceGenLipAnimation.Read(lip, _lipConfiguration); shouted.Weights = new float[shouted.Lip.TargetNames.Count];
+                shouted.Lip = FaceGenLipAnimation.Read(lip, _lipConfiguration);
+                shouted.Weights = new float[shouted.Lip.TargetNames.Count];
                 shouted.Face.ValidateSpeechFace(_lipConfiguration);
             }
-            var body = shouted.Body; shouted.Ended = false;
+            var body = shouted.Body;
+            shouted.Ended = false;
             shouted.Sound = SpatialSpeech.Recorded(this, NativeOwnedMediaLoader.LoadAudio(words.AudioPath),
                 () => !IsInstanceValid(body) || !body.IsInsideTree() ? null : (body as RuntimeNativeNpc)?.HeadTargetPoint ?? body.GlobalPosition + Vector3.Up * 1.55f, 0);
             shouted.Sound.Completed += () => shouted.Ended = true;
@@ -132,22 +147,30 @@ internal partial class RuntimeNativeSpeech
         if (_shouted.Count == 0) return;
         foreach (var (speaker, shouted) in _shouted.ToArray())
         {
-            if (!IsInstanceValid(shouted.Body) || !shouted.Body.IsInsideTree() || IsDialogueBusy(speaker)) { _shouted.Remove(speaker); Hush(shouted); continue; }
+            if (!IsInstanceValid(shouted.Body) || !shouted.Body.IsInsideTree() || IsDialogueBusy(speaker))
+            {
+                _shouted.Remove(speaker);
+                Hush(shouted);
+                continue;
+            }
             if (!shouted.Ended)
             {
                 if (shouted.Lip is null || !IsInstanceValid(shouted.Face)) continue;
-                shouted.Lip.Sample(shouted.Sound!.Seconds, shouted.Weights); shouted.Face!.ApplySpeechFace(_lipConfiguration, shouted.Weights);
+                shouted.Lip.Sample(shouted.Sound!.Seconds, shouted.Weights);
+                shouted.Face!.ApplySpeechFace(_lipConfiguration, shouted.Weights);
                 continue;
             }
             try
             {
                 if (NextWords(shouted)) continue;
-                _shouted.Remove(speaker); Hush(shouted);
+                _shouted.Remove(speaker);
+                Hush(shouted);
                 if ((shouted.Info.Flags & 8) == 0) RunResults(shouted.Info, shouted.Subject, false);
             }
             catch (Exception error) when (error is NotSupportedException or InvalidDataException or KeyNotFoundException or FileNotFoundException or InvalidOperationException)
             {
-                _shouted.Remove(speaker); Hush(shouted);
+                _shouted.Remove(speaker);
+                Hush(shouted);
                 if (_shoutsRefused.Count < 256 && _shoutsRefused.Add(error.Message)) GD.PushError($"OPENNV_SHOUT_UNBOUND speaker={speaker} info={shouted.Info.Record.FormKey} {error.Message}");
             }
         }
@@ -155,7 +178,8 @@ internal partial class RuntimeNativeSpeech
 
     private static void Hush(Shouted shouted)
     {
-        shouted.Sound?.Cancel(); shouted.Sound = null;
+        shouted.Sound?.Cancel();
+        shouted.Sound = null;
         if (IsInstanceValid(shouted.Face)) shouted.Face!.ClearSpeechFace();
     }
 

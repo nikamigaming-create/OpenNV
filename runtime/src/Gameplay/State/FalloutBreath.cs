@@ -18,8 +18,15 @@ internal sealed class FalloutBreath
     internal float Advance(FalloutNumericGameSettings settings, double seconds, bool under, float endurance)
     {
         if (!double.IsFinite(seconds) || seconds < 0) throw new ArgumentOutOfRangeException(nameof(seconds));
-        if (!under) { _held = 0; Left = null; return 0; }
-        var lasts = Lasts(settings, endurance); var before = _held; _held += seconds;
+        if (!under)
+        {
+            _held = 0;
+            Left = null;
+            return 0;
+        }
+        var lasts = Lasts(settings, endurance);
+        var before = _held;
+        _held += seconds;
         Left = (float)Math.Clamp(1 - _held / Math.Max(1e-3, lasts), 0, 1);
         return (float)Math.Max(0, _held - Math.Max(lasts, before)) * settings.Float("fActorSwimBreathDamage");
     }

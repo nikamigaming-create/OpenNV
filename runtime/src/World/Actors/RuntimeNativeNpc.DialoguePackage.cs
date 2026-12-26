@@ -42,7 +42,11 @@ internal partial class RuntimeNativeNpc
                 if (!TryBeginFurniturePackage(package, wait, _aiStack.GetEffective(wait.Base), initializing: false))
                     throw new NotSupportedException("Dialogue waiting furniture has no available source seat.");
             }
-            catch { ClearDialoguePackage(); throw; }
+            catch
+            {
+                ClearDialoguePackage();
+                throw;
+            }
             return;
         }
         var dialogue = FalloutDialoguePackage.Read(package);
@@ -56,7 +60,8 @@ internal partial class RuntimeNativeNpc
         // dialogue procedure before its movement owner is admitted. The failed
         // source selection still retains its explicit pre-begin continuation.
         if (wait is not null) RequireTravelMarker(package, wait);
-        _dialoguePackage = dialogue; _dialoguePackageRequested = restored;
+        _dialoguePackage = dialogue;
+        _dialoguePackageRequested = restored;
         _dialogueNativeMovement = wait is null;
         _dialogueWaitReached = restored || wait is null && _packageIdleSource!.LocationType != 3;
         _dialogueWaitPositionPending = !IsInsideTree() || !ResolveDialogueWaitPosition();
@@ -83,7 +88,9 @@ internal partial class RuntimeNativeNpc
             state.DialogueContinuation = null;
             if (state.ProcedureCaptureBlocker == FalloutActorDialogueContinuation.CaptureBlocker) state.ProcedureCaptureBlocker = null;
         }
-        _dialoguePackage = null; _dialoguePackageRequested = false; _dialogueNativeMovement = false;
+        _dialoguePackage = null;
+        _dialoguePackageRequested = false;
+        _dialogueNativeMovement = false;
         _dialogueTargetDestination = null;
         _dialogueWaitFloor = null;
     }
@@ -91,7 +98,11 @@ internal partial class RuntimeNativeNpc
     /// <summary>Finds where they are to wait; false while that place lies beyond a door.</summary>
     private bool ResolveDialogueWaitPosition()
     {
-        if (_packageIdleSource!.LocationType != 3) { _dialogueWaitPosition = GlobalPosition; return true; }
+        if (_packageIdleSource!.LocationType != 3)
+        {
+            _dialogueWaitPosition = GlobalPosition;
+            return true;
+        }
         var world = _aiWorld ?? throw new NotSupportedException("Dialogue editor wait has no reference placement owner.");
         var placement = world.EditorPlacement(Appearance.Reference!.Value);
         if (!world.SameTravelRegion(placement.Cell, _aiCell!.Cell.FormKey)) return false;
@@ -105,7 +116,9 @@ internal partial class RuntimeNativeNpc
         try { AdvanceDialoguePackage(delta); }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or IOException)
         {
-            Combat?.StopPackageMotion(); _aiError = error.Message; _failedPackage = _aiPackage?.FormKey;
+            Combat?.StopPackageMotion();
+            _aiError = error.Message;
+            _failedPackage = _aiPackage?.FormKey;
             GD.PushError($"OPENNV_NATIVE_DIALOGUE_PACKAGE_DIVERGENCE reference={Appearance.Reference}: {_aiError}");
         }
     }
@@ -124,7 +137,11 @@ internal partial class RuntimeNativeNpc
             }
             _dialogueWaitPositionPending = false;
         }
-        if (PackageSpeechBusy?.Invoke() == true) { Combat?.StopPackageMotion(); return; }
+        if (PackageSpeechBusy?.Invoke() == true)
+        {
+            Combat?.StopPackageMotion();
+            return;
+        }
         if (!_dialogueWaitReached)
         {
             if (_dialogueNativeMovement)

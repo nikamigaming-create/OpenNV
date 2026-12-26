@@ -40,7 +40,10 @@ internal static partial class CorpusInventoryContracts
         using (var records = FalloutPluginStack.Load(source.PluginSources))
         {
             var reads = 0;
-            source.ResourceReadObserver = (logical, _, _) => { if (logical == "textures\\shared.dds") ++reads; };
+            source.ResourceReadObserver = (logical, _, _) =>
+            {
+                if (logical == "textures\\shared.dds") ++reads;
+            };
             Require(CorpusInventory.Run(records, source, output) == 0 && reads == 1,
                 "The corpus did not perform the actual ordinary winning BSA payload read.");
             var row = Rows(output, "winning-resources.jsonl").Single(value => value.GetProperty("logical").GetString() == "textures\\shared.dds");

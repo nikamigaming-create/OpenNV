@@ -56,11 +56,17 @@ internal partial class RuntimeNativeNpc
         // Retain the selected result so random predicates are not drawn twice.
         var selected = SelectSourcePackage();
         if (_aiReferenceState is not null) ClearBindingFailure();
-        if (reset) { _aiError = null; _packageIdleError = null; }
+        if (reset)
+        {
+            _aiError = null;
+            _packageIdleError = null;
+        }
         _requestedSelection = selected with { Forced = true };
         if (_aiReferenceState is { } state) state.PendingPackageSelection = null;
-        _selectedSourcePackage = selected.Record?.FormKey; _sourceSelectionKnown = true;
-        _aiQuestRevision = -1; _aiPollRemaining = 0;
+        _selectedSourcePackage = selected.Record?.FormKey;
+        _sourceSelectionKnown = true;
+        _aiQuestRevision = -1;
+        _aiPollRemaining = 0;
         BlockSelectionCapture(OpenNV.Runtime.World.Cells.FalloutActorPendingPackageSelection.CaptureBlocker);
     }
 

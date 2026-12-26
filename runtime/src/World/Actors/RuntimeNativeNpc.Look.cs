@@ -100,7 +100,11 @@ internal partial class RuntimeNativeNpc
         _headSettings = FalloutLookSettings.Read(FalloutInstallationSettings.Read(source));
         _headTargets = new(FalloutGameSettingFloats.ReadRetained(records, "fAIHoldDefaultHeadTrackTimer", nameof(FalloutHeadTrackingState)));
         _headTargetPoint = targetPoint;
-        if (_headPart is null) { BindHeadTrackingPersistence(referenceState); return; }
+        if (_headPart is null)
+        {
+            BindHeadTrackingPersistence(referenceState);
+            return;
+        }
         var bone = Skeleton.BoneIndex(_headPart.TargetNode);
         _headPose = new(Skeleton.Node, bone, _headPart, _headSettings, Skeleton.UnitsToMetres);
         var block = Skeleton.Node.GetBoneMeta(bone, "opennv_nif_block").AsInt32();
@@ -108,7 +112,11 @@ internal partial class RuntimeNativeNpc
             .Select(value => (FalloutNifFloatExtraDataController)Skeleton.Source.ReadObject(value.Index))
             .Where(value => value.Time.Target == block).ToArray();
         if (controllers.Length > 1) throw new NotSupportedException("Head float-controller selection is ambiguous.");
-        if (controllers.SingleOrDefault() is not { } controller) { BindHeadTrackingPersistence(referenceState); return; }
+        if (controllers.SingleOrDefault() is not { } controller)
+        {
+            BindHeadTrackingPersistence(referenceState);
+            return;
+        }
         _ = Skeleton.FloatExtraData.Get(_headPart.TargetNode, controller.ExtraDataName);
         _headOverrideName = controller.ExtraDataName;
         BindHeadTrackingPersistence(referenceState);

@@ -31,28 +31,36 @@ internal static class RecordedInputProbe
                 writer.Finish(150_000);
             }
             var tape = RecordedInputTape.Read(path);
-            var delivered = new List<bool>(); var releases = 0;
+            var delivered = new List<bool>();
+            var releases = 0;
             var playback = new RecordedInputPlayback(tape, binding, 10_000);
             void Advance(long time, string scene = "cell:source") => playback.Advance(time, () => scene,
                 input => delivered.Add(input.GetProperty("pressed").GetBoolean()), () => ++releases);
-            Advance(0); Advance(99_999);
+            Advance(0);
+            Advance(99_999);
             Require(delivered.SequenceEqual([true]) && playback.Cursor == 1 && playback.Active, "An input ran before its recorded deadline.");
-            Advance(100_000); Advance(150_000); Advance(200_000);
+            Advance(100_000);
+            Advance(150_000);
+            Advance(200_000);
             Require(delivered.SequenceEqual([true, false]) && playback.Complete && releases == 1,
                 "Playback lost a key edge, repeated a completed segment or failed to release input.");
 
             foreach (var changed in new[] { binding with { CheckpointSha256 = new string('e', 64) },
                 binding with { StateKey = "cell:wrong" }, binding with { Plugins = binding.Plugins.Reverse().ToArray() } })
                 Reject(() => new RecordedInputPlayback(tape, changed, 10_000));
-            playback = new(tape, binding, 10_000); delivered.Clear(); releases = 0;
+            playback = new(tape, binding, 10_000);
+            delivered.Clear();
+            releases = 0;
             Advance(0, "cell:wrong");
             Require(playback.Error?.Contains("expected scene", StringComparison.Ordinal) == true && delivered.Count == 0 && releases == 1,
                 "Scene divergence delivered an input or concealed its failure.");
-            playback = new(tape, binding, 10_000); releases = 0;
+            playback = new(tape, binding, 10_000);
+            releases = 0;
             Advance(10_001);
             Require(playback.Error?.Contains("late", StringComparison.Ordinal) == true && releases == 1,
                 "A delayed runner silently compressed its input history.");
-            playback = new(tape, binding, 10_000); releases = 0;
+            playback = new(tape, binding, 10_000);
+            releases = 0;
             playback.Advance(0, () => binding.StateKey, _ => throw new InvalidOperationException("Observed UI no longer exists."), () => ++releases);
             Require(playback.Error == "Observed UI no longer exists." && playback.Cursor == 0 && releases == 1,
                 "Rejected delivery consumed an input or left a held control.");
@@ -70,7 +78,8 @@ internal static class RecordedInputProbe
             Reject(() => RecordedInputTape.ValidateInput(JsonSerializer.SerializeToElement(new { op = "pointer", x = 0, y = 0, pressed = true })));
             File.WriteAllText(path, original.Replace("\"key\":\"W\"", "\"key\":\"S\"", StringComparison.Ordinal));
             Reject(() => RecordedInputTape.Read(path));
-            File.WriteAllText(path, original[..original.LastIndexOf('{')]); Reject(() => RecordedInputTape.Read(path));
+            File.WriteAllText(path, original[..original.LastIndexOf('{')]);
+            Reject(() => RecordedInputTape.Read(path));
             File.Delete(path);
             using (var abandoned = new RecordedInputWriter(path, new(RecordedInputTape.Schema, "opennv", binding)))
                 abandoned.Append(0, binding.StateKey, Key(true));
@@ -106,7 +115,10 @@ internal static class RecordedInputProbe
         Console.WriteLine("OPENNV_PARITY_TOLERANCE_CONTRACT_OK exactBytesRetained=true explicitFloatRules=true " +
             "integerOutcomesExact=true missingFieldsFail=true unknownEventsFail=true");
     }
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (Exception error) when (error is InvalidDataException or JsonException) { return; }

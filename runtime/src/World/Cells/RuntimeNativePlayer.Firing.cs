@@ -114,7 +114,9 @@ internal partial class RuntimeNativePlayer
                 if (!_weaponHandling!.Drawn || !_weaponHandling.CanUse(weapon)) return;
                 if (!_weaponHandling.CanFire(weapon))
                 {
-                    _emptyTriggers++; EnsureWeaponSounds(); if (weapon.Sounds.TryGetValue("empty", out var dry)) _weaponSounds!.DispatchSound(dry);
+                    _emptyTriggers++;
+                    EnsureWeaponSounds();
+                    if (weapon.Sounds.TryGetValue("empty", out var dry)) _weaponSounds!.DispatchSound(dry);
                     return;
                 }
                 _ = PrepareAttackVariants(weapon, attackGroup);
@@ -183,7 +185,8 @@ internal partial class RuntimeNativePlayer
         }
         catch (Exception error)
         {
-            _firePreparationError = error.Message; _weaponActionError = error.Message;
+            _firePreparationError = error.Message;
+            _weaponActionError = error.Message;
             GD.PushError("OPENNV_WEAPON_FIRE_UNBOUND " + error.Message);
         }
         finally { _firePreparationMilliseconds = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds; }
@@ -209,7 +212,8 @@ internal partial class RuntimeNativePlayer
                     {
                         var used = FalloutWeaponShot.Read(_presentationRecords!, weapon.Form, _weaponHandling!.Ammunition(weapon), true, nothingLeaves: true);
                         if (!_weaponHandling.ConsumeShot(weapon, used, _presentationRecords!, PerkValue(FalloutPerkPoint.ItemWear, 1, weapon.Form), PerkValue(FalloutPerkPoint.AmmunitionReturned, 1, weapon.Form))) return;
-                        EnsureWeaponSounds(); if (weapon.Sounds.TryGetValue("shoot", out var click)) _weaponSounds!.DispatchSound(click);
+                        EnsureWeaponSounds();
+                        if (weapon.Sounds.TryGetValue("shoot", out var click)) _weaponSounds!.DispatchSound(click);
                     }
                     _presentationInventory!.AdmitInventoryWeaponFire(_presentationRecords!, weapon.Form, _presentationRecords!.RuntimeFormKey(0x14));
                     _shotsFired++;
@@ -346,7 +350,10 @@ internal partial class RuntimeNativePlayer
                 var casingDone = System.Diagnostics.Stopwatch.GetTimestamp();
                 var impactCount = damage.ImpactRequests;
                 foreach (var flight in preparedFlights)
-                { LaunchVatsProjectile(flight); PublishVatsShot(); }
+                {
+                    LaunchVatsProjectile(flight);
+                    PublishVatsShot();
+                }
                 var impactDone = System.Diagnostics.Stopwatch.GetTimestamp();
                 var lastTrace = traces.LastOrDefault(trace => trace.Collider is not null) ?? traces.LastOrDefault();
                 _lastShot = new
@@ -407,7 +414,8 @@ internal partial class RuntimeNativePlayer
             }
             catch (Exception error)
             {
-                _weaponActionError = error.Message; _firePreparationError = error.Message;
+                _weaponActionError = error.Message;
+                _firePreparationError = error.Message;
                 FailVatsFiring(error);
                 GD.PushError("OPENNV_WEAPON_SHOT_UNBOUND " + error.Message);
                 return;
@@ -418,17 +426,24 @@ internal partial class RuntimeNativePlayer
     /// <summary>Something a blast leaves standing where it struck.</summary>
     internal void LeaveBehind(FalloutFormKey what, Vector3 point)
     {
-        if (_hitReferences is not { } world || _exposureCell?.Invoke() is not { } cell) { GD.Print($"OPENNV_BLAST_LEFT_NOTHING form={what}"); return; }
-        var at = point / UnitsToMeters; var id = world.Place(what, new(cell, [at.X, -at.Z, at.Y], [0, 0, 0]));
+        if (_hitReferences is not { } world || _exposureCell?.Invoke() is not { } cell)
+        {
+            GD.Print($"OPENNV_BLAST_LEFT_NOTHING form={what}");
+            return;
+        }
+        var at = point / UnitsToMeters;
+        var id = world.Place(what, new(cell, [at.X, -at.Z, at.Y], [0, 0, 0]));
         GD.Print($"OPENNV_BLAST_LEAVES form={what} reference={id:x8}");
     }
 
     /// <summary>Where the crosshair touches something solid within so many metres.</summary>
     internal Vector3? AimedSpot(float metres)
     {
-        Node3D eye = _xr is { BoardActive: false } xr ? xr.RightAim : Camera; var from = eye.GlobalPosition;
+        Node3D eye = _xr is { BoardActive: false } xr ? xr.RightAim : Camera;
+        var from = eye.GlobalPosition;
         using var query = NativeRays.Between(from, from - eye.GlobalBasis.Orthonormalized().Z * metres, CollisionMask, SelfQueryBodies);
-        using var hit = GetWorld3D().DirectSpaceState.IntersectRay(query); return hit.Count == 0 ? null : (Vector3)hit["position"];
+        using var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+        return hit.Count == 0 ? null : (Vector3)hit["position"];
     }
 
     private Godot.Collections.Dictionary CastShotRay(Vector3 from, Vector3 to, Godot.Collections.Array<Rid>? exclusions = null)
@@ -441,7 +456,11 @@ internal partial class RuntimeNativePlayer
 
     private void TryShotEffect(string lane, Action action)
     {
-        try { action(); _shotEffectErrors.Remove(lane); }
+        try
+        {
+            action();
+            _shotEffectErrors.Remove(lane);
+        }
         catch (Exception error)
         {
             if (!_shotEffectErrors.TryGetValue(lane, out var previous) || previous != error.Message)

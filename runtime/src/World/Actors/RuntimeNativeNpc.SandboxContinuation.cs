@@ -158,11 +158,15 @@ internal partial class RuntimeNativeNpc
         _packageIdles = null;
         _sandboxPackage = FalloutSandboxPackage.Read(_aiPackage);
         _sandboxWander = null;
-        _selectedSourcePackage = saved.Package; _sourceSelectionKnown = true;
-        _failedPackage = saved.Package; _aiError = saved.Error;
+        _selectedSourcePackage = saved.Package;
+        _sourceSelectionKnown = true;
+        _failedPackage = saved.Package;
+        _aiError = saved.Error;
         _sandboxAdmissionFailure = new(saved.Package, saved.Error, saved.UnchosenMeal);
-        _aiPollRemaining = saved.PollRemaining; _aiScheduleTime = saved.ScheduleTime;
-        _aiQuestRevision = saved.QuestRevision; _aiActivityRevision = saved.ActivityRevision;
+        _aiPollRemaining = saved.PollRemaining;
+        _aiScheduleTime = saved.ScheduleTime;
+        _aiQuestRevision = saved.QuestRevision;
+        _aiActivityRevision = saved.ActivityRevision;
         _aiReferenceState!.ProcedureCaptureBlocker = FalloutSandboxPackage.CaptureBlockerPrefix + saved.Error;
     }
 

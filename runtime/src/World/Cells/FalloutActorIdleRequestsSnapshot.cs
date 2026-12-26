@@ -13,7 +13,8 @@ internal sealed record FalloutActorIdleRequestSnapshot(FalloutFormKey Idle, stri
         if (!FalloutActorFurnitureContinuation.ValidKey(Idle) || !FalloutActorFurnitureContinuation.ValidHash(IdleSha256) ||
             string.IsNullOrWhiteSpace(Owner) || State is < 1 or > 3 || SequenceState is not (0 or 1 or 2 or 3 or 5))
             throw new InvalidDataException("Saved idle request identity or lifecycle is invalid.");
-        Ease?.Validate(); SnapshotBlend?.Validate();
+        Ease?.Validate();
+        SnapshotBlend?.Validate();
         TransitionOther?.Validate();
         if (SelectionSignature is not null && (Selection is null || SelectionSignature is not ("PACK" or "IDLM")))
             throw new InvalidDataException("Saved idle request has no matching collection kind.");
@@ -71,7 +72,8 @@ internal sealed record FalloutActorIdleRequestsSnapshot(FalloutActorIdleRequestS
             throw new InvalidDataException("Saved idle request slots or pose are invalid.");
         if (!float.IsFinite(Settings.DefaultBlendSeconds) || !float.IsFinite(Settings.AnimationMultiplier) || Settings.AnimationMultiplier <= 0)
             throw new InvalidDataException("Saved idle request animation settings are invalid.");
-        Current?.Validate(records); Queued?.Validate(records);
+        Current?.Validate(records);
+        Queued?.Validate(records);
         foreach (var request in Outgoing) request.Validate(records, outgoing: true);
         Pose.Validate();
         var seen = new HashSet<FalloutFormKey>();

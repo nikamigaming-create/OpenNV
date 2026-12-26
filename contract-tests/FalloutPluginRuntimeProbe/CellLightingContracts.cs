@@ -17,7 +17,8 @@ internal static class CellLightingContracts
                 var path = Path.Combine(directory, "Lighting.esm");
                 var fields = new List<byte[]> { Field("EDID", Text("SourceLighting")), Field("DATA", [1]), Field("XCLL", lighting) };
                 if (inherit) fields.AddRange([Field("LTMP", BitConverter.GetBytes(0x200u)), Field("LNAM", BitConverter.GetBytes(0x100u))]);
-                var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+                var header = new byte[12];
+                BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
                 var bytes = Record("TES4", 0, 15, Field("HEDR", header)).Concat(Record("CELL", 0x100, version, fields.ToArray()));
                 if (inherit) bytes = bytes.Concat(Record("LGTM", 0x200, 15, Field("DATA", template ?? Lighting(40))));
                 File.WriteAllBytes(path, bytes.ToArray());
@@ -38,11 +39,17 @@ internal static class CellLightingContracts
                 "Template inheritance did not supply only the selected missing field.");
             Require(Read(Lighting(36), version: 15).FogPowerSource is null, "A modern plugin cannot retain a valid optional prefix.");
             foreach (var length in new[] { 35, 37, 39, 41 }) Reject(() => Read(new byte[length]));
-            var malformed = Lighting(40); BinaryPrimitives.WriteSingleLittleEndian(malformed.AsSpan(36), float.NaN); Reject(() => Read(malformed));
+            var malformed = Lighting(40);
+            BinaryPrimitives.WriteSingleLittleEndian(malformed.AsSpan(36), float.NaN);
+            Reject(() => Read(malformed));
             Reject(() => Read(Lighting(36), inherit: true, template: Lighting(36)));
             GrassWater(directory);
             var asked = new List<(int, int)>();
-            Require(!new FalloutGrassLandscape((x, y) => { asked.Add((x, y)); return null; }).HasGround(-1, 4096) && asked is [(-1, 1)],
+            Require(!new FalloutGrassLandscape((x, y) =>
+            {
+                asked.Add((x, y));
+                return null;
+            }).HasGround(-1, 4096) && asked is [(-1, 1)],
                 "Grass found ground beyond the last cell of a world.");
             Console.WriteLine("OPENNV_CELL_LIGHTING_CONTRACTS_PASS scope=legacy-prefix-presence-inheritance-and-fail-closed-use");
         }
@@ -86,9 +93,12 @@ internal static class CellLightingContracts
     {
         float Read(byte[] parentFlags, uint parent = 0x201, string parentType = "WRLD")
         {
-            var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
-            var defaults = new byte[8]; BinaryPrimitives.WriteSingleLittleEndian(defaults.AsSpan(4), -2300);
-            var parentDefaults = new byte[8]; BinaryPrimitives.WriteSingleLittleEndian(parentDefaults.AsSpan(4), 125);
+            var header = new byte[12];
+            BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+            var defaults = new byte[8];
+            BinaryPrimitives.WriteSingleLittleEndian(defaults.AsSpan(4), -2300);
+            var parentDefaults = new byte[8];
+            BinaryPrimitives.WriteSingleLittleEndian(parentDefaults.AsSpan(4), 125);
             var cell = Record("CELL", 0x101, 15, Field("DATA", [2]), Field("XCLW", BitConverter.GetBytes(float.MaxValue)));
             File.WriteAllBytes(Path.Combine(directory, "Water.esm"),
                 Record("TES4", 0, 15, Field("HEDR", header)).Concat(cell)
@@ -139,26 +149,43 @@ internal static class CellLightingContracts
 
     private static byte[] Lighting(int length)
     {
-        var bytes = new byte[length]; bytes[0] = 3; bytes[1] = 7; bytes[2] = 11;
-        BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(12), 40); BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(16), 400);
-        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(20), -12); BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(24), 270);
-        BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(28), 0.75f); BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(32), 800);
+        var bytes = new byte[length];
+        bytes[0] = 3;
+        bytes[1] = 7;
+        bytes[2] = 11;
+        BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(12), 40);
+        BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(16), 400);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(20), -12);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(24), 270);
+        BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(28), 0.75f);
+        BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(32), 800);
         if (length == 40) BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(36), 2.25f);
         return bytes;
     }
     private static byte[] Text(string text) => Encoding.ASCII.GetBytes(text + '\0');
     private static byte[] Field(string signature, byte[] data)
     {
-        var result = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(result, 6); return result;
+        var result = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(result, 6);
+        return result;
     }
     private static byte[] Record(string signature, uint form, ushort version, params byte[][] fields)
     {
-        var data = fields.SelectMany(field => field).ToArray(); var result = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)data.Length); BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), form);
-        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(20), version); data.CopyTo(result, 24); return result;
+        var data = fields.SelectMany(field => field).ToArray();
+        var result = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)data.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), form);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(20), version);
+        data.CopyTo(result, 24);
+        return result;
     }
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }

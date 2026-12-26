@@ -15,7 +15,8 @@ internal static class FollowPackageContracts
         Directory.CreateDirectory(directory);
         try
         {
-            var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+            var header = new byte[12];
+            BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
             File.WriteAllBytes(Path.Combine(directory, "Follow.esm"), Join(Record("TES4", 0, Field("HEDR", header)),
                 Package(1, 330), Package(2, 500), Package(3, 330, location: true), Package(4, 0), Package(5, 330, targetType: 1),
                 Package(6, 128, procedure: 7, flags: 0x04501000), Package(7, 128, procedure: 7, flags: 0x04501001),
@@ -71,7 +72,8 @@ internal static class FollowPackageContracts
             if (defensiveFollow.AllowsUnprovokedCombat(null) || defensiveFollow.AllowsUnprovokedCombat(Source(1).FormKey) ||
                 !defensiveFollow.AllowsUnprovokedCombat(defensiveFollow.Target))
                 throw new InvalidOperationException("Defensive Follow joins a fight for somebody other than the one it follows.");
-            var leader = Godot.Vector3.Zero; var goal = new Godot.Vector3(100, 0, 0);
+            var leader = Godot.Vector3.Zero;
+            var goal = new Godot.Vector3(100, 0, 0);
             var lateral = RuntimeNativeCreature.AccompanyApproach(new(100, 0, 50), leader, goal, 2);
             var behind = RuntimeNativeCreature.AccompanyApproach(new(-10, 0, 0), leader, goal, 2);
             if (lateral.Destination != leader || lateral.Distance != 2 ||
@@ -147,12 +149,16 @@ internal static class FollowPackageContracts
     private static byte[] Package(uint id, int distance, bool location = false, int targetType = 0,
         byte procedure = 1, uint flags = 0, ushort specificFlags = 0, float? radius = null)
     {
-        var data = new byte[12]; data[4] = procedure; data[11] = 0xa5;
+        var data = new byte[12];
+        data[4] = procedure;
+        data[11] = 0xa5;
         BinaryPrimitives.WriteUInt32LittleEndian(data, flags);
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(8), specificFlags);
-        var target = new byte[16]; BinaryPrimitives.WriteInt32LittleEndian(target, targetType);
+        var target = new byte[16];
+        BinaryPrimitives.WriteInt32LittleEndian(target, targetType);
         BinaryPrimitives.WriteUInt32LittleEndian(target.AsSpan(4), 0x14);
-        BinaryPrimitives.WriteInt32LittleEndian(target.AsSpan(8), distance); target[15] = 0xcc;
+        BinaryPrimitives.WriteInt32LittleEndian(target.AsSpan(8), distance);
+        target[15] = 0xcc;
         return Record("PACK", id, Field("EDID", Encoding.ASCII.GetBytes("SourceFollow\0")), Field("PKDT", data),
             Field("PTDT", target), location ? Field("PLDT", new byte[12]) : [],
             radius is { } value ? Field("PKFD", BitConverter.GetBytes(value)) : []);
@@ -160,14 +166,21 @@ internal static class FollowPackageContracts
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static void Reject(Action action)
     {

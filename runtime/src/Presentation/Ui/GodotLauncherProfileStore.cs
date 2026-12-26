@@ -117,7 +117,11 @@ internal sealed class GodotLauncherProfileStore
         var previous = SelectedGame;
         SelectedGame = campaignId;
         try { Persist(); }
-        catch { SelectedGame = previous; throw; }
+        catch
+        {
+            SelectedGame = previous;
+            throw;
+        }
     }
 
     internal bool AutomaticModOrder(string campaignId) => _profiles.GetValueOrDefault(campaignId)?.AutomaticModOrder ?? true;
@@ -131,7 +135,11 @@ internal sealed class GodotLauncherProfileStore
             ids = FalloutModLoadOrder.OrderMods(stack.Mods).Select(mod => mod.Id).ToArray();
         _profiles[campaignId] = previous with { AutomaticModOrder = automatic, EnabledMods = ids };
         try { Persist(); }
-        catch { _profiles[campaignId] = previous; throw; }
+        catch
+        {
+            _profiles[campaignId] = previous;
+            throw;
+        }
     }
 
     internal void SetEnabledMods(string campaignId, IReadOnlyList<string> ids)
@@ -146,7 +154,11 @@ internal sealed class GodotLauncherProfileStore
             throw new ArgumentException("A mod can only be enabled once.");
         _profiles[campaignId] = previous with { EnabledMods = ids.ToArray() };
         try { Persist(); }
-        catch { _profiles[campaignId] = previous; throw; }
+        catch
+        {
+            _profiles[campaignId] = previous;
+            throw;
+        }
     }
 
     internal void SetMo2Profile(string campaignId, string? directory)
@@ -162,7 +174,11 @@ internal sealed class GodotLauncherProfileStore
         }
         _profiles[campaignId] = previous with { Mo2Profile = directory };
         try { Persist(); }
-        catch { _profiles[campaignId] = previous; throw; }
+        catch
+        {
+            _profiles[campaignId] = previous;
+            throw;
+        }
     }
 
     internal FalloutModStackSelection? ModStack(string campaignId)

@@ -36,5 +36,9 @@ internal sealed class NativeCapsulePlacementQuery(CharacterBody3D body) : IDispo
             .All(index => _result.GetCollisionNormal(index).Dot(Vector3.Up) >= floorCosine);
     }
 
-    public void Dispose() { _parameters.Dispose(); _result.Dispose(); }
+    public void Dispose()
+    {
+        _parameters.Dispose();
+        _result.Dispose();
+    }
 }

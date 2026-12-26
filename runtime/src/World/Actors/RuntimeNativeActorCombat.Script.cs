@@ -20,7 +20,10 @@ internal sealed partial class RuntimeNativeActorCombat
     internal bool IdlePlaying => !Dead && _actor is RuntimeNativeNpc { ScriptIdlePlaying: true } or RuntimeNativeCreature { ScriptIdlePlaying: true };
 
     /// <summary>Ends a movement that a script or a package started.</summary>
-    internal void StopIdle() { if (_actor is RuntimeNativeNpc person) person.EndScriptIdle(); else if (_actor is RuntimeNativeCreature creature) creature.EndScriptIdle(); }
+    internal void StopIdle()
+    {
+        if (_actor is RuntimeNativeNpc person) person.EndScriptIdle(); else if (_actor is RuntimeNativeCreature creature) creature.EndScriptIdle();
+    }
 
     // The numbers the game's own scripts compare with: attacking is 2, reeling from a blow 10, a special idle 13, nothing -1.
     internal int ScriptAnimationAction => Dead ? -1 : _attackDecision is not null && _state.Engagement is not null ? 2 : _state.HitReaction is not null ? 10 : IdlePlaying ? 13 : -1;
@@ -34,7 +37,9 @@ internal sealed partial class RuntimeNativeActorCombat
         if (!Dead && !_state.KnockedDown && !_state.Unconscious)
         {
             PrepareRecovery();
-            PrepareDeath(); _state.KnockedDown = true; BeginKnockdown();
+            PrepareDeath();
+            _state.KnockedDown = true;
+            BeginKnockdown();
         }
         if (_ragdoll is { Active: true }) _ragdoll.ApplyBlast(from, force * _ragdoll.Mass);
     }
@@ -46,6 +51,10 @@ internal sealed partial class RuntimeNativeActorCombat
         _criticalRevision = _world.ScriptFactRevision;
         if (_world.ScriptFact(FalloutScriptFactKind.CriticalStage, _state.Reference) is not { Number: 2 or 4 }) return;
         _actor.Visible = false;
-        foreach (var body in _actor.FindChildren("*", "", true, false).OfType<CollisionObject3D>()) { body.CollisionLayer = 0; body.CollisionMask = 0; }
+        foreach (var body in _actor.FindChildren("*", "", true, false).OfType<CollisionObject3D>())
+        {
+            body.CollisionLayer = 0;
+            body.CollisionMask = 0;
+        }
     }
 }

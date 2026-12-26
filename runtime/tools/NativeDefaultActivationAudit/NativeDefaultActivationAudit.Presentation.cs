@@ -25,21 +25,32 @@ public partial class NativeDefaultActivationAudit
         DesktopInputMap.Configure(configuration.Player.DesktopInput);
         var settings = FalloutInstallationSettings.Read(content);
         var controls = new FalloutInputControls(name => settings.Require("Controls", name));
-        var probe = new RuntimeNativePlayer(); AddChild(probe);
+        var probe = new RuntimeNativePlayer();
+        AddChild(probe);
         var root = actor.GlobalTransform;
         var rig = actor.GetChildren().OfType<RuntimeNativeActorRagdoll>().Single();
         var bodies = rig.GetChildren().OfType<RigidBody3D>().ToArray();
         var source = bodies.Select(body => body.GlobalTransform).ToArray();
-        var calls = 0; var accepted = 0; var feedback = 0;
+        var calls = 0;
+        var accepted = 0;
+        var feedback = 0;
         StaticBody3D? blocker = null;
         try
         {
             probe.Configure(configuration, new(Basis.Identity, actor.GlobalPosition), FalloutCameraProjection.Read(settings));
             probe.ConfigureInputControls(controls, _ => false);
-            probe.SetProcess(false); probe.SetPhysicsProcess(false);
-            probe.ActivateReference = contact => { calls++; var result = events.TryActivate(contact); if (result) accepted++; return result; };
+            probe.SetProcess(false);
+            probe.SetPhysicsProcess(false);
+            probe.ActivateReference = contact =>
+            {
+                calls++;
+                var result = events.TryActivate(contact);
+                if (result) accepted++;
+                return result;
+            };
             probe.NoActivationFeedback = () => feedback++;
-            var key = controls.Get(5); if (key < 0) key = controls.Get(5, 1);
+            var key = controls.Get(5);
+            if (key < 0) key = controls.Get(5, 1);
             Require(key >= 0, "Source Activate has no admitted keyboard/mouse binding.");
             void Input()
             {
@@ -61,7 +72,9 @@ public partial class NativeDefaultActivationAudit
             Require(rig.Active && bodies.Length > 0 && bodies.All(body => body.Freeze &&
                 (body.CollisionLayer & (probe.CollisionMask | probe.CollisionLayer)) != 0),
                 "Real held source corpse colliders are not in the ordinary player ray filter.");
-            Vector3 selected = default; Vector3 observer = default; Node? hit = null;
+            Vector3 selected = default;
+            Vector3 observer = default;
+            Node? hit = null;
             Vector3[] directions = [Vector3.Right, Vector3.Left, Vector3.Forward, Vector3.Back, Vector3.Up, Vector3.Down];
             foreach (var point in rig.AimPoints)
             {
@@ -70,7 +83,10 @@ public partial class NativeDefaultActivationAudit
                     var from = point + direction * (configuration.Player.ActivationDistanceMeters * .65f);
                     View(from, point);
                     if (probe.AimedObject() is not { } candidate || !Corpse(candidate)) continue;
-                    selected = point; observer = from; hit = candidate; break;
+                    selected = point;
+                    observer = from;
+                    hit = candidate;
+                    break;
                 }
                 if (hit is not null) break;
             }
@@ -86,19 +102,25 @@ public partial class NativeDefaultActivationAudit
             var away = (observer - selected).Normalized();
             View(selected + away * (extent + configuration.Player.ActivationDistanceMeters + .25f), selected);
             Require(!Corpse(probe.AimedObject()), "Out-of-range ordinary ray still hit the source corpse.");
-            Input(); Require(calls == 0 && accepted == 0 && feedback == 1,
+            Input();
+            Require(calls == 0 && accepted == 0 && feedback == 1,
                 "Out-of-range ordinary activation reached the reference queue.");
             View(observer, selected);
             blocker = new StaticBody3D { CollisionLayer = probe.CollisionMask | probe.CollisionLayer, CollisionMask = 0 };
             blocker.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = Vector3.One * .08f } });
-            AddChild(blocker); blocker.GlobalPosition = observer.Lerp(selected, .1f);
+            AddChild(blocker);
+            blocker.GlobalPosition = observer.Lerp(selected, .1f);
             await CorpsePhysicsSync();
             Require(probe.AimedObject() == blocker, "Ordinary corpse ray bypassed the explicit diagnostic occluder.");
-            Input(); Require(calls == 1 && accepted == 0 && feedback == 2,
+            Input();
+            Require(calls == 1 && accepted == 0 && feedback == 2,
                 "Occluded ordinary activation was admitted through an unrelated collider.");
-            blocker.Free(); blocker = null; await CorpsePhysicsSync();
+            blocker.Free();
+            blocker = null;
+            await CorpsePhysicsSync();
             Require(Corpse(probe.AimedObject()), "Removing only the diagnostic occluder did not restore the actual corpse ray.");
-            Input(); Input();
+            Input();
+            Input();
             Require(calls == 3 && accepted == 1 && feedback == 3,
                 "Source-bound native input did not queue exactly once or rejected its real body/default owner.");
             Require(actor.GlobalTransform == root && bodies.Select(body => body.GlobalTransform).SequenceEqual(source),
@@ -107,7 +129,11 @@ public partial class NativeDefaultActivationAudit
                 $"sourceBodies={bodies.Length} distance={configuration.Player.ActivationDistanceMeters:R} " +
                 "outOfRangeRefused=true occlusionRefused=true actualBody=true pendingOnce=true sourcePoseUnchanged=true observerOnly=true campaign=false");
         }
-        finally { if (blocker is not null) blocker.Free(); probe.Free(); }
+        finally
+        {
+            if (blocker is not null) blocker.Free();
+            probe.Free();
+        }
     }
 
     private sealed record SkinBoneRow(string Name, int Parent, float[] Global);
@@ -126,7 +152,9 @@ public partial class NativeDefaultActivationAudit
             "Source corpse has no error-free active native skeleton publication owner.");
         // Exercise the existing publisher against the held real source body
         // transforms. Do not create a collapse, fake bone pose or alternate rig.
-        await Deferred(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); await Deferred();
+        await Deferred();
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        await Deferred();
         // Natural initial physics can advance during the waits. Publish and
         // inspect one current body generation without yielding between them.
         rig._Process(0);
@@ -171,7 +199,9 @@ public partial class NativeDefaultActivationAudit
             "Real corpse body/source-bone graph is incomplete or duplicated.");
         var bones = Enumerable.Range(0, skeleton.GetBoneCount()).Select(index =>
             new SkinBoneRow(skeleton.GetBoneName(index).ToString(), skeleton.GetBoneParent(index), Matrix(skeleton.GetBoneGlobalPose(index)))).ToArray();
-        var rows = new List<SkinMeshRow>(); var rendererRows = 0; var missing = 0;
+        var rows = new List<SkinMeshRow>();
+        var rendererRows = 0;
+        var missing = 0;
         foreach (var part in actor.Parts)
         {
             var model = part.Root.GetMeta("opennv_source_model").AsString();
@@ -185,10 +215,12 @@ public partial class NativeDefaultActivationAudit
                 var reference = mesh.GetSkinReference();
                 Require(reference is not null && reference.GetSkin().GetInstanceId() == skin.GetInstanceId(),
                     "Actual mesh has no matching registered native SkinReference.");
-                var bindNames = new string[skin.GetBindCount()]; var palette = new Transform3D[skin.GetBindCount()];
+                var bindNames = new string[skin.GetBindCount()];
+                var palette = new Transform3D[skin.GetBindCount()];
                 for (var index = 0; index < palette.Length; index++)
                 {
-                    var bone = skin.GetBindBone(index); bindNames[index] = skin.GetBindName(index).ToString();
+                    var bone = skin.GetBindBone(index);
+                    bindNames[index] = skin.GetBindName(index).ToString();
                     Require(bone >= 0 && bone < bones.Length && skeleton.GetBoneName(bone).ToString() == bindNames[index],
                         "Source palette name/index does not identify the same actual corpse bone.");
                     palette[index] = skeleton.GetBoneGlobalPose(bone) * skin.GetBindPose(index);
@@ -197,7 +229,11 @@ public partial class NativeDefaultActivationAudit
                 var count = rid.IsValid ? RenderingServer.SkeletonGetBoneCount(rid) : 0;
                 Require(count == 0 || count == palette.Length, "Renderer skeleton buffer has a different source palette extent.");
                 Transform3D[]? renderer = null;
-                if (count == 0) { missing++; Require(!requireRenderer, "Renderer skin buffer is unavailable; no renderer claim can be made."); }
+                if (count == 0)
+                {
+                    missing++;
+                    Require(!requireRenderer, "Renderer skin buffer is unavailable; no renderer claim can be made.");
+                }
                 else
                 {
                     renderer = Enumerable.Range(0, count).Select(index => RenderingServer.SkeletonBoneGetTransform(rid, index)).ToArray();
@@ -222,20 +258,26 @@ public partial class NativeDefaultActivationAudit
                     Require(map.Length == vertices.Length, "Actual partition lost its exact original vertex mapping.");
                     for (var vertex = 0; vertex < vertices.Length; vertex++)
                     {
-                        var expected = Vector3.Zero; var rendered = Vector3.Zero; var total = 0f;
+                        var expected = Vector3.Zero;
+                        var rendered = Vector3.Zero;
+                        var total = 0f;
                         for (var influence = 0; influence < influences; influence++)
                         {
-                            var offset = vertex * influences + influence; var bind = indices[offset]; var weight = weights[offset];
+                            var offset = vertex * influences + influence;
+                            var bind = indices[offset];
+                            var weight = weights[offset];
                             Require(float.IsFinite(weight) && weight >= 0 && bind >= 0 && bind < palette.Length,
                                 "Sampled source vertex has an invalid actual palette influence.");
-                            expected += (palette[bind] * vertices[vertex]) * weight; total += weight;
+                            expected += (palette[bind] * vertices[vertex]) * weight;
+                            total += weight;
                             if (renderer is not null) rendered += (renderer[bind] * vertices[vertex]) * weight;
                         }
                         Require(MathF.Abs(total - 1) < .001f && (renderer is null || rendered.DistanceTo(expected) < .0001f),
                             "Native weighted corpse vertex disagrees with its actual source palette.");
                         var world = mesh.GlobalTransform * expected;
                         Require(world.IsFinite(), "Actual source weighted corpse vertex is not finite.");
-                        minimum = minimum.Min(world); maximum = maximum.Max(world);
+                        minimum = minimum.Min(world);
+                        maximum = maximum.Max(world);
                         if (vertex == 0 || vertex == vertices.Length / 2 || vertex == vertices.Length - 1)
                             sampled.Add(new(surface, vertex, map[vertex], [world.X, world.Y, world.Z]));
                     }

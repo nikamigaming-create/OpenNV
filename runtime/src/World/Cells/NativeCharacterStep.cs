@@ -63,7 +63,8 @@ internal static partial class NativeCharacterStep
         out Vector3 destination, out string? blocked, out NativeNavigationContact? contact, bool floorSupported,
         QueryResources? resources, PhysicsTestMotionParameters3D? observedParameters, PhysicsTestMotionResult3D? observedResult)
     {
-        destination = default; contact = null;
+        destination = default;
+        contact = null;
         var floorCosine = MathF.Cos(body.FloorMaxAngle);
         blocked = "floor-support";
         if (!floorSupported)
@@ -79,7 +80,8 @@ internal static partial class NativeCharacterStep
         using var ownedParameters = resources is null ? new PhysicsTestMotionParameters3D
         { Margin = body.SafeMargin, MaxCollisions = 4 } : null;
         var parameters = resources?.MotionParameters(body) ?? ownedParameters!;
-        parameters.From = from; parameters.Motion = motion;
+        parameters.From = from;
+        parameters.Motion = motion;
         using var ownedResult = resources is null && !reuse ? new PhysicsTestMotionResult3D() : null;
         var result = reuse ? observedResult! : resources?.MotionResult(body) ?? ownedResult!;
         var rid = body.GetRid();
@@ -93,7 +95,11 @@ internal static partial class NativeCharacterStep
             var normal = result.GetCollisionNormal(index);
             if (!(normal.Dot(Vector3.Up) < floorCosine)) continue;
             var score = normal.Dot(motion);
-            if (wall < 0 || score.CompareTo(wallScore) < 0) { wall = index; wallScore = score; }
+            if (wall < 0 || score.CompareTo(wallScore) < 0)
+            {
+                wall = index;
+                wallScore = score;
+            }
         }
         blocked = "no-riser";
         if (wall < 0)
@@ -119,7 +125,8 @@ internal static partial class NativeCharacterStep
             var reach = probe == 0 ? body.SafeMargin * 4 : maximumHeight / (1 << (3 - probe));
             var ahead = point + forward * reach;
             ahead.Y = from.Origin.Y + contactOffset + maximumHeight + body.SafeMargin;
-            ray.From = ahead; ray.To = ahead - Vector3.Up * maximumHeight;
+            ray.From = ahead;
+            ray.To = ahead - Vector3.Up * maximumHeight;
             using var landing = QuerySupport(body, ray);
             if (landing.Count == 0 || landing[normalKey].AsVector3().Dot(Vector3.Up) < floorCosine) continue;
             var up = landing[positionKey].AsVector3().Y - (from.Origin.Y + contactOffset) + body.SafeMargin;
@@ -139,7 +146,10 @@ internal static partial class NativeCharacterStep
             {
                 if (!TrySlope(body, parameters.From, motion, maximumHeight - up, parameters, result,
                     out destination, out blocked, out var slopeContact))
-                { contact = slopeContact ?? contact; continue; }
+                {
+                    contact = slopeContact ?? contact;
+                    continue;
+                }
                 return true;
             }
             destination = parameters.From.Origin + motion;
@@ -162,17 +172,23 @@ internal static partial class NativeCharacterStep
         // settled root can therefore be below its supporting plane; anchor the
         // ray interval at the published collider's contact plane, not at rootY.
         var surface = from + Vector3.Up * (resources?.ContactOffset ?? RootContactOffset(body));
-        var rayFrom = surface + Vector3.Up * body.SafeMargin; var rayTo = surface - Vector3.Up * reach;
+        var rayFrom = surface + Vector3.Up * body.SafeMargin;
+        var rayTo = surface - Vector3.Up * reach;
         using var ownedRay = resources is null ? CreateSupportRay(rayFrom, rayTo, body.CollisionMask, body.GetRid()) : null;
         var ray = resources?.SupportRay(body) ?? ownedRay!;
-        if (resources is not null) { ray.From = rayFrom; ray.To = rayTo; }
+        if (resources is not null)
+        {
+            ray.From = rayFrom;
+            ray.To = rayTo;
+        }
         using var support = QuerySupport(body, ray);
         if (support.Count == 0) return false;
         using var positionKey = Variant.From("position");
         using var normalKey = Variant.From("normal");
         using var colliderKey = Variant.From("collider_id");
         using var shapeKey = Variant.From("shape");
-        var point = support[positionKey].AsVector3(); var normal = support[normalKey].AsVector3();
+        var point = support[positionKey].AsVector3();
+        var normal = support[normalKey].AsVector3();
         contact = new(checked((ulong)support[colliderKey].AsInt64()), support[shapeKey].AsInt32(),
             point, normal, ray.From, ray.To);
         return point.IsFinite() && normal.IsFinite() && normal.Dot(Vector3.Up) >= MathF.Cos(body.FloorMaxAngle);

@@ -42,22 +42,38 @@ public partial class NativeVertexFogAudit
         var unrelated = Mesh();
         try
         {
-            var early = Mesh(); first.AddChild(early);
-            var earlyEffect = Mesh(effect); first.AddChild(earlyEffect);
+            var early = Mesh();
+            first.AddChild(early);
+            var earlyEffect = Mesh(effect);
+            first.AddChild(earlyEffect);
             var preview = new SubViewport { OwnWorld3D = true };
-            var portrait = Mesh(); preview.AddChild(portrait); first.AddChild(preview);
-            AddChild(first); AddChild(second); AddChild(unrelated);
+            var portrait = Mesh();
+            preview.AddChild(portrait);
+            first.AddChild(preview);
+            AddChild(first);
+            AddChild(second);
+            AddChild(unrelated);
             Check(early, firstLighting, 8);
             Check(earlyEffect, firstLighting, 8, lit: false);
-            Unbound(portrait); Unbound(unrelated);
+            Unbound(portrait);
+            Unbound(unrelated);
 
             var attachment = new Node3D();
-            var pivot = new Node3D(); attachment.AddChild(pivot);
-            var late = Mesh(); pivot.AddChild(late); first.AddChild(attachment);
+            var pivot = new Node3D();
+            attachment.AddChild(pivot);
+            var late = Mesh();
+            pivot.AddChild(late);
+            first.AddChild(attachment);
             Check(late, firstLighting, 8);
-            var latePortrait = Mesh(); preview.AddChild(latePortrait); Unbound(latePortrait);
-            var effectPortrait = Mesh(effect); preview.AddChild(effectPortrait); Unbound(effectPortrait);
-            var lateEffect = Mesh(effect); pivot.AddChild(lateEffect); Check(lateEffect, firstLighting, 8, lit: false);
+            var latePortrait = Mesh();
+            preview.AddChild(latePortrait);
+            Unbound(latePortrait);
+            var effectPortrait = Mesh(effect);
+            preview.AddChild(effectPortrait);
+            Unbound(effectPortrait);
+            var lateEffect = Mesh(effect);
+            pivot.AddChild(lateEffect);
+            Check(lateEffect, firstLighting, 8, lit: false);
 
             attachment.Reparent(second);
             Check(late, secondLighting, 16);
@@ -65,13 +81,23 @@ public partial class NativeVertexFogAudit
             Check(early, firstLighting, 8);
 
             RemoveChild(first);
-            var detached = Mesh(); first.AddChild(detached); Unbound(detached);
-            AddChild(first); Check(detached, firstLighting, 8);
+            var detached = Mesh();
+            first.AddChild(detached);
+            Unbound(detached);
+            AddChild(first);
+            Check(detached, firstLighting, 8);
             RemoveChild(first);
-            var afterRemoval = Mesh(); second.AddChild(afterRemoval); Check(afterRemoval, secondLighting, 16);
+            var afterRemoval = Mesh();
+            second.AddChild(afterRemoval);
+            Check(afterRemoval, secondLighting, 16);
             GD.Print("OPENNV_CELL_ENVIRONMENT_LIFECYCLE_PASS lit=true noLighting=true initial=true lateAttachment=true transfer=true reentry=true previewIsolation=true removal=true");
         }
-        finally { first.Free(); second.Free(); unrelated.Free(); }
+        finally
+        {
+            first.Free();
+            second.Free();
+            unrelated.Free();
+        }
 
         static void Check(MeshInstance3D mesh, FalloutCellLighting source, float reciprocalUnits, bool lit = true)
         {

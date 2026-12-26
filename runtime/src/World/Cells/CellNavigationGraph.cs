@@ -257,7 +257,10 @@ internal sealed partial class CellNavigationGraph
             {
                 if (!closed.Add(current)) continue;
                 if (current == destination && destinationAdmitted)
-                { regionFound = true; break; }
+                {
+                    regionFound = true;
+                    break;
+                }
                 if (approachRadius > 0 && InApproachRegion(current, approachTarget, approachRadius, actorHeightProjection))
                 {
                     destination = current;
@@ -303,7 +306,10 @@ internal sealed partial class CellNavigationGraph
             // lease separate workspaces; pooling changes no graph admission.
             var retain = frontier.EnsureCapacity(0) <= 8192 && previous.EnsureCapacity(0) <= 8192 &&
                 costs.EnsureCapacity(0) <= 8192 && closed.EnsureCapacity(0) <= 8192;
-            frontier.Clear(); previous.Clear(); costs.Clear(); closed.Clear();
+            frontier.Clear();
+            previous.Clear();
+            costs.Clear();
+            closed.Clear();
             if (retain)
                 lock (_searchPoolGate)
                     if (_searchPool.Count < 4) _searchPool.Push(work);
@@ -614,8 +620,10 @@ internal sealed partial class CellNavigationGraph
             internal VerticalProjection(Vector3 first, Vector3 second, Vector3 third)
             {
                 First = first;
-                AbX = (double)second.X - first.X; AbY = (double)second.Y - first.Y;
-                AcX = (double)third.X - first.X; AcY = (double)third.Y - first.Y;
+                AbX = (double)second.X - first.X;
+                AbY = (double)second.Y - first.Y;
+                AcX = (double)third.X - first.X;
+                AcY = (double)third.Y - first.Y;
                 Determinant = AbX * AcY - AbY * AcX;
                 Normal = (second - first).Cross(third - first);
             }
@@ -624,7 +632,8 @@ internal sealed partial class CellNavigationGraph
         internal Vector3? VerticalTrianglePoint(int triangleIndex, Vector3 point)
         {
             ref readonly var projection = ref _verticalProjections.Value[triangleIndex];
-            var apX = (double)point.X - projection.First.X; var apY = (double)point.Y - projection.First.Y;
+            var apX = (double)point.X - projection.First.X;
+            var apY = (double)point.Y - projection.First.Y;
             if (projection.Determinant == 0) return null;
             var u = (apX * projection.AcY - apY * projection.AcX) / projection.Determinant;
             var v = (projection.AbX * apY - projection.AbY * apX) / projection.Determinant;

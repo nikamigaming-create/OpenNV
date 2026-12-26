@@ -13,7 +13,8 @@ internal static partial class FalloutExecutableStringTable
     internal static FalloutCompassHudDeclaration ReadCompassHudDeclaration(ReadOnlySpan<byte> code,
         Func<uint, string?> literal, Func<uint, double> scalar)
     {
-        var fractions = new List<float>(); var limits = new List<float>();
+        var fractions = new List<float>();
+        var limits = new List<float>();
         for (var at = 0; at + 5 <= code.Length; at++)
         {
             if (code[at] != 0x68 || literal(U32(code, at + 1)) is not { } name ||

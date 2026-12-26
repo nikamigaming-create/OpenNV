@@ -54,13 +54,15 @@ internal sealed class FalloutActorActivityState
     internal void SetSwimming(bool value)
     {
         if (Swimming == value) return;
-        Swimming = value; _revision++;
+        Swimming = value;
+        _revision++;
     }
 
     internal void SetForceHitReaction(bool value)
     {
         if (ForceHitReaction == value) return;
-        ForceHitReaction = value; _revision++;
+        ForceHitReaction = value;
+        _revision++;
     }
 
     internal void RetirePlantedExplosive()
@@ -80,8 +82,12 @@ internal sealed class FalloutActorActivityState
         if (_readAlerted is not null && Alerted != snapshot.Alerted)
             throw new InvalidDataException("Saved actor activity differs from its shared alert owner.");
         var revision = checked(snapshot.Revision - (_alertRevision?.Invoke() ?? 0));
-        _alerted = snapshot.Alerted; Attacked = snapshot.Attacked; WeaponDrawn = snapshot.WeaponDrawn;
-        Running = snapshot.Running; Sneaking = snapshot.Sneaking; InCombat = snapshot.InCombat;
+        _alerted = snapshot.Alerted;
+        Attacked = snapshot.Attacked;
+        WeaponDrawn = snapshot.WeaponDrawn;
+        Running = snapshot.Running;
+        Sneaking = snapshot.Sneaking;
+        InCombat = snapshot.InCombat;
         // The world owns its own alert generation. Preserve the observed total
         // without writing that owner or replaying any activity transition.
         _revision = revision;

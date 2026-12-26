@@ -120,14 +120,21 @@ internal sealed class RuntimeManualSaveRequests
         if (!Pending) return false;
         var current = Receipt!;
         if (current.Session != session || current.SourceCompatibilityId != sourceCompatibilityId)
-        { Cancel("Engine session or selected source stack changed before manual save committed."); return false; }
+        {
+            Cancel("Engine session or selected source stack changed before manual save committed.");
+            return false;
+        }
         if (phase <= current.RequestedPhase) return false;
         try
         {
-            var state = admission(); state.Validate();
+            var state = admission();
+            state.Validate();
             current = Receipt!;
             if (state.Kind == RuntimeManualSaveAdmissionKind.Refused)
-            { Fail(state.Blocker!); return false; }
+            {
+                Fail(state.Blocker!);
+                return false;
+            }
             if (state.Kind == RuntimeManualSaveAdmissionKind.FiniteSourceAudio)
             {
                 var voices = Array.AsReadOnly(state.Voices!.ToArray());
@@ -197,7 +204,12 @@ internal sealed class RuntimeManualSaveRequests
         finally
         {
             _advancingWork = false;
-            if (!Pending) { _pendingWrite = null; _pendingCapture = null; _writing = false; }
+            if (!Pending)
+            {
+                _pendingWrite = null;
+                _pendingCapture = null;
+                _writing = false;
+            }
         }
     }
 

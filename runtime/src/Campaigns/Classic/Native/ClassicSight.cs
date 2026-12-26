@@ -45,12 +45,14 @@ internal sealed class ClassicSight(ClassicPlayerSession player, IReadOnlyDiction
     /// <summary>Hexes under the straight line between two hex centers in the authored projection.</summary>
     internal static IReadOnlyList<int> Line(int from, int to)
     {
-        var start = ClassicMapProjection.HexScreen(from); var end = ClassicMapProjection.HexScreen(to);
+        var start = ClassicMapProjection.HexScreen(from);
+        var end = ClassicMapProjection.HexScreen(to);
         var steps = Math.Max(1, (int)Math.Max(Math.Abs(end.X - start.X), Math.Abs(end.Y - start.Y)));
         var line = new List<int> { from };
         for (var step = 1; step <= steps && line[^1] != to; step++)
         {
-            var x = start.X + (end.X - start.X) * step / steps; var y = start.Y + (end.Y - start.Y) * step / steps;
+            var x = start.X + (end.X - start.X) * step / steps;
+            var y = start.Y + (end.Y - start.Y) * step / steps;
             // Rows lie 12 pixels apart for a 16 pixel half width. Scaling them
             // to a regular lattice makes the nearest center the containing hex.
             double Offset(int tile)

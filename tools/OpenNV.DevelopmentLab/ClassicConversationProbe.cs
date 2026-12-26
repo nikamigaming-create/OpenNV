@@ -56,7 +56,11 @@ internal static class ClassicConversationProbe
                     {
                         var floats = player.Doors.TakeFloatingMessages();
                         var messages = player.Doors.TakeMessages();
-                        if (floats.Length == 0 && messages.Length == 0) { silent++; continue; }
+                        if (floats.Length == 0 && messages.Length == 0)
+                        {
+                            silent++;
+                            continue;
+                        }
                         speakers++;
                         Console.WriteLine($"TALK {label} floating={floats.Length} text={messages.Length}");
                         continue;
@@ -73,14 +77,22 @@ internal static class ClassicConversationProbe
                             $"answers={string.Join(',', turn.Options.Select(r => $"{r.Source.MessageId}:{r.Source.TargetProcedureIndex}"))}");
                         foreach (var r in turn.Replies)
                             _ = catalog.Speech.Decode(r.Line);
-                        try { player.Actors.Respond(turn, turn.Options.Length); throw new InvalidDataException("Invalid dialogue selection was accepted."); }
+                        try
+                        {
+                            player.Actors.Respond(turn, turn.Options.Length);
+                            throw new InvalidDataException("Invalid dialogue selection was accepted.");
+                        }
                         catch (InvalidOperationException) { }
                         if (player.Doors.Conversation != turn) throw new InvalidDataException("Rejected response advanced the dialogue.");
                         int? index = turn.Options.Length == 0 ? null :
                             (parts.Length > turnIndex + 2 ? int.Parse(parts[turnIndex + 2]) : turn.Options.Length - 1);
                         player.Actors.Respond(turn, index);
                         if (index is not null) choices++;
-                        try { player.Actors.Respond(turn, index); throw new InvalidDataException("A stale dialogue turn executed."); }
+                        try
+                        {
+                            player.Actors.Respond(turn, index);
+                            throw new InvalidDataException("A stale dialogue turn executed.");
+                        }
                         catch (InvalidOperationException) { }
                         turnIndex++;
                     }

@@ -35,7 +35,8 @@ internal sealed partial class NativeActorWeaponAttachment
         var source = FalloutNifFile.Read(bytes);
         if (FalloutNifGeometryOrder.HasSkinnedGeometry(source))
             throw new InvalidOperationException("Skinned inventory models do not attach as ordinary weapon objects.");
-        _modelResource = path; _modelSha256 = source.Sha256;
+        _modelResource = path;
+        _modelSha256 = source.Sha256;
         var targets = source.Blocks.Where(block => block.TypeName is "NiNode" or "NiTriShape" or "NiTriStrips")
             .Select(block => source.ReadObject(block.Index) is FalloutNifNode node ? node.Name : source.ReadGeometry(block.Index).Name).ToHashSet(StringComparer.Ordinal);
         Root = RuntimeNativeNifMeshBuilder.Build(source, _units, externalTransformTargets: targets, contentSource: content).Root;
@@ -44,11 +45,14 @@ internal sealed partial class NativeActorWeaponAttachment
             // The hand says how the model lies, as a reference does for one in the world. Some makers left a turn on the root itself.
             if (source.Roots.Count == 1 && Root.GetChildCount() > 0 && Root.GetChild(0) is Node3D top)
             {
-                top.SetMeta("opennv_nif_authored_root_transform", top.Transform); top.SetMeta("opennv_nif_root_transform_owner", "weapon-bone"); top.Transform = Transform3D.Identity;
+                top.SetMeta("opennv_nif_authored_root_transform", top.Transform);
+                top.SetMeta("opennv_nif_root_transform_owner", "weapon-bone");
+                top.Transform = Transform3D.Identity;
             }
             NativeNifCollisionBuilder.BindAnimatedAttachment(Root);
             Attachment = new() { Name = "EquippedWeapon", BoneName = "Weapon" };
-            skeleton.Node.AddChild(Attachment); Attachment.AddChild(Root);
+            skeleton.Node.AddChild(Attachment);
+            Attachment.AddChild(Root);
             Nodes = Root.FindChildren("*", "", true, false).OfType<Node3D>().ToArray();
             _sourceNodes = Root.FindChildren("*", "", true, false).ToArray();
             Targets = Nodes.Select(node => node.GetMeta("opennv_nif_source_name", "").AsString()).ToHashSet(StringComparer.Ordinal);
@@ -72,7 +76,9 @@ internal sealed partial class NativeActorWeaponAttachment
         catch
         {
             foreach (var part in _bodyAttachments) part.Free();
-            Root.Free(); Attachment?.Free(); throw;
+            Root.Free();
+            Attachment?.Free();
+            throw;
         }
     }
 
@@ -92,7 +98,8 @@ internal sealed partial class NativeActorWeaponAttachment
             if (parents.Length == 0 || parents is ["Weapon"]) continue;
             if (parents.Length != 1) throw new InvalidDataException("Equipped model has ambiguous anatomical parents.");
             var attachment = new BoneAttachment3D { Name = "EquippedBodyPart", BoneName = parents[0] };
-            skeleton.Node.AddChild(attachment); bodyAttachments.Add(attachment);
+            skeleton.Node.AddChild(attachment);
+            bodyAttachments.Add(attachment);
             node.Reparent(attachment, keepGlobalTransform: false);
             foreach (var mesh in node.FindChildren("*", "", true, false).OfType<GeometryInstance3D>())
                 mesh.SetMeta("opennv_weapon_body_attachment", parents[0]);
@@ -135,10 +142,16 @@ internal sealed partial class NativeActorWeaponAttachment
         if (link.ControllerType == "NiGeomMorpherController" && link.PropertyType.Length == 0 && link.Variable1.Length == 0)
         {
             // The band of the dart gun is drawn and let go this way. A part of the same name that has no second shape stays as it is.
-            var weight = new FalloutNifFloatAnimation(source, link.Interpolator); var shapes = node.GetMeta("opennv_nif_morph_targets", Array.Empty<string>()).AsStringArray();
+            var weight = new FalloutNifFloatAnimation(source, link.Interpolator);
+            var shapes = node.GetMeta("opennv_nif_morph_targets", Array.Empty<string>()).AsStringArray();
             if (node is not MeshInstance3D mesh || shapes.Length == 0) return _ => { };
-            var shape = Array.IndexOf(shapes, link.Variable2); if (shape < 0) throw new InvalidDataException($"{link.NodeName} has no shape named {link.Variable2}.");
-            return time => { var value = weight.Sample(time); if (shape > 0) mesh.SetBlendShapeValue(shape - 1, value); };
+            var shape = Array.IndexOf(shapes, link.Variable2);
+            if (shape < 0) throw new InvalidDataException($"{link.NodeName} has no shape named {link.Variable2}.");
+            return time =>
+            {
+                var value = weight.Sample(time);
+                if (shape > 0) mesh.SetBlendShapeValue(shape - 1, value);
+            };
         }
         if (link.ControllerType != "NiTransformController") return null;
         var sampler = new FalloutNifAnimationSampler(source, link.Interpolator);

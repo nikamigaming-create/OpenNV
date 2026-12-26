@@ -31,7 +31,8 @@ internal partial class RuntimeNativePlayer
     private (bool Left, bool Right) CrippledArms(GameplayVitals vitals)
     {
         var records = _limbRecords ?? throw new InvalidOperationException("Player body-part source is absent.");
-        var body = FalloutBodyPartData.Read(records.GetEffective(records.RuntimeFormKey(0x1d))); var parts = body.Parts;
+        var body = FalloutBodyPartData.Read(records.GetEffective(records.RuntimeFormKey(0x1d)));
+        var parts = body.Parts;
         var left = parts.Where(part => part.Type is 3 or 4).ToArray();
         var right = parts.Where(part => part.Type is 5 or 6).ToArray();
         if (left.Length == 0 || right.Length == 0)

@@ -18,12 +18,17 @@ internal sealed record FalloutCasino(FalloutFormKey Form, string Name, float Shu
         string One(string signature) => Paths(signature) is { Length: > 0 } values && values[^1].Length > 0 ? values[^1] : throw new InvalidDataException($"Casino {record.FormKey} has no {signature}.");
         var data = fields.Single(field => field.Signature == "DATA").Data.Span;
         if (data.Length != 56) throw new InvalidDataException("CSNO DATA extent is not 56 bytes.");
-        var stops = new int[7]; for (var index = 0; index < 7; index++) stops[index] = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(data[(8 + index * 4)..]));
+        var stops = new int[7];
+        for (var index = 0; index < 7; index++) stops[index] = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(data[(8 + index * 4)..]));
         if (stops.Sum() != Stops) throw new InvalidDataException($"The slot reels of casino {record.FormKey} do not have {Stops} stops.");
-        var shuffle = BinaryPrimitives.ReadSingleLittleEndian(data); var pays = BinaryPrimitives.ReadSingleLittleEndian(data[4..]);
+        var shuffle = BinaryPrimitives.ReadSingleLittleEndian(data);
+        var pays = BinaryPrimitives.ReadSingleLittleEndian(data[4..]);
         if (!float.IsFinite(shuffle) || !float.IsFinite(pays) || pays < 0) throw new InvalidDataException("Casino rules are not finite.");
-        var decks = BinaryPrimitives.ReadUInt32LittleEndian(data[36..]); if (decks is < 1 or > 16) throw new InvalidDataException("Casino deck count is out of range.");
-        var quest = BinaryPrimitives.ReadUInt32LittleEndian(data[48..]); var symbols = Paths("ICON"); var chips = Paths("MODL");
+        var decks = BinaryPrimitives.ReadUInt32LittleEndian(data[36..]);
+        if (decks is < 1 or > 16) throw new InvalidDataException("Casino deck count is out of range.");
+        var quest = BinaryPrimitives.ReadUInt32LittleEndian(data[48..]);
+        var symbols = Paths("ICON");
+        var chips = Paths("MODL");
         if (symbols.Length != 7 || chips.Length < 7) throw new InvalidDataException("Casino pictures are incomplete.");
         return new(record.FormKey, FalloutRecordDisplayName.Read(record), Math.Clamp(shuffle, 0, 1), pays, stops, (int)decks, checked((int)BinaryPrimitives.ReadUInt32LittleEndian(data[40..])),
             record.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(data[44..])), quest == 0 ? null : record.Plugin.AdjustFormId(quest),

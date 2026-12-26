@@ -64,11 +64,18 @@ internal partial class RuntimeNativePlayer
         var first = _firstPerson!.PrepareAction(group);
         _thirdPerson!.PrepareAction(group);
         _weaponActionKeys = ActionTimeline(first, weapon, attack: false);
-        _weaponAction = group; _weaponActionClip = first; _weaponActionSeconds = 0; _weaponActionHitCount = 0;
-        _weaponActionVariant = null; _weaponActionStartPending = true; _weaponActionLooping = false;
+        _weaponAction = group;
+        _weaponActionClip = first;
+        _weaponActionSeconds = 0;
+        _weaponActionHitCount = 0;
+        _weaponActionVariant = null;
+        _weaponActionStartPending = true;
+        _weaponActionLooping = false;
         owner.Phase = opening ? IncrementalReloadPhase.Opening : IncrementalReloadPhase.Inserting;
-        owner.Inserted = false; owner.RepeatPending = false;
-        _firstPerson.SetAction(group, 0); _thirdPerson.SetAction(group, 0);
+        owner.Inserted = false;
+        owner.RepeatPending = false;
+        _firstPerson.SetAction(group, 0);
+        _thirdPerson.SetAction(group, 0);
         _aiming = false;
     }
 

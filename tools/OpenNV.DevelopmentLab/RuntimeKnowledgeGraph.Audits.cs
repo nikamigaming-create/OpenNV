@@ -57,14 +57,20 @@ internal static partial class RuntimeKnowledgeGraph
                 var row = document.RootElement.GetProperty("statement");
                 var name = row.GetProperty("Operation").GetString()!.ToLowerInvariant();
                 if (!operations.TryGetValue(name, out var operation)) operations.Add(name, operation = new());
-                ++operation.Count; ++statements;
+                ++operation.Count;
+                ++statements;
                 var ownership = row.GetProperty("Ownership").GetString();
                 if (ownership == "unbound")
                 {
-                    ++errors; ++operation.Errors;
+                    ++errors;
+                    ++operation.Errors;
                     operation.Reasons.Add(row.GetProperty("Error").GetString()!);
                 }
-                else if (ownership == "statement-dispatch-not-inspected") { ++uninspected; ++operation.Uninspected; }
+                else if (ownership == "statement-dispatch-not-inspected")
+                {
+                    ++uninspected;
+                    ++operation.Uninspected;
+                }
                 else if (ownership is not ("expression-declarations-and-signatures" or "control-flow"))
                     throw new InvalidDataException("Unknown statement ownership disposition.");
             }

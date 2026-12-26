@@ -34,7 +34,8 @@ internal sealed record FalloutDdsMipChain(string Format, IReadOnlyList<FalloutDd
             if (extent > bytes.Length - offset) throw new InvalidDataException("DDS authored mip payload is truncated.");
             levels.Add(new(width, height, offset, (int)extent));
             offset += (int)extent;
-            width = Math.Max(1, width / 2); height = Math.Max(1, height / 2);
+            width = Math.Max(1, width / 2);
+            height = Math.Max(1, height / 2);
         }
         if (offset != bytes.Length) throw new InvalidDataException("DDS partial mip payload has unexplained trailing bytes.");
         return new(format, levels);

@@ -55,10 +55,13 @@ public partial class RuntimeCoordinator : IFalloutScriptEngine
     // How far one can go from somebody to one side before something stands in the way, in the games' own measure.
     private double NativeRoomBeside(FalloutFormKey who, Vector3 side)
     {
-        const float Furthest = 512; var units = _configuration.World.GameUnitsToMeters;
+        const float Furthest = 512;
+        var units = _configuration.World.GameUnitsToMeters;
         if ((who == NativePlayerReference ? _nativePlayer : _nativeReferencePresentation?.Nodes.GetValueOrDefault(who)) is not { } body) return 0;
-        var from = body.GlobalPosition + Vector3.Up * ShoulderMetres; var to = from + body.GlobalBasis.Orthonormalized() * side * Furthest * units;
-        var query = NativeRays.Between(from, to); if (body is CollisionObject3D own) query.Exclude = [own.GetRid()];
+        var from = body.GlobalPosition + Vector3.Up * ShoulderMetres;
+        var to = from + body.GlobalBasis.Orthonormalized() * side * Furthest * units;
+        var query = NativeRays.Between(from, to);
+        if (body is CollisionObject3D own) query.Exclude = [own.GetRid()];
         var hit = body.GetWorld3D().DirectSpaceState.IntersectRay(NativeHold.Keep(query));
         return hit.Count == 0 ? Furthest : from.DistanceTo((Vector3)hit["position"]) / units;
     }
@@ -66,16 +69,26 @@ public partial class RuntimeCoordinator : IFalloutScriptEngine
     bool IFalloutScriptEngine.Do(string operation, FalloutFormKey target, IReadOnlyList<FalloutFormKey> forms, IReadOnlyList<double> numbers)
     {
         var world = _nativeReferences ?? throw new InvalidOperationException("A script command has no world.");
-        var units = _configuration.World.GameUnitsToMeters; var player = target == NativePlayerReference;
+        var units = _configuration.World.GameUnitsToMeters;
+        var player = target == NativePlayerReference;
         switch (operation)
         {
-            case "setpcsleephours": SleepNativeByScript((int)numbers[0]); return true;
-            case "wakeuppc": WakeNativePlayer(); return true;
-            case "forceterminalback": _nativeTerminalMenu?.ForceBack(); return true;
-            case "openteammatecontainer": OpenNativeInventory(target); return true;
+            case "setpcsleephours":
+                SleepNativeByScript((int)numbers[0]);
+                return true;
+            case "wakeuppc":
+                WakeNativePlayer();
+                return true;
+            case "forceterminalback":
+                _nativeTerminalMenu?.ForceBack();
+                return true;
+            case "openteammatecontainer":
+                OpenNativeInventory(target);
+                return true;
             case "fireweapon":
                 if (!NativeScriptSceneHolds(target)) return true;
-                NativeScriptShots.Fire(forms[0], target, 1, () => NativeScriptAim(target)); return true;
+                NativeScriptShots.Fire(forms[0], target, 1, () => NativeScriptAim(target));
+                return true;
             case "useweapon":
                 if (!NativeScriptSceneHolds(target)) return true;
                 NativeScriptShots.Fire(forms[0], target, Math.Max(1, (int)numbers[0]), () =>
@@ -95,16 +108,22 @@ public partial class RuntimeCoordinator : IFalloutScriptEngine
                 return true;
             case "setcriticalstage":
                 world.SetScriptFact(FalloutScriptFactKind.CriticalStage, target, numbers[0]);
-                NativeScriptActor(target)?.ShowCriticalStage(); return true;
+                NativeScriptActor(target)?.ShowCriticalStage();
+                return true;
             // Between frames, when no script of theirs is still running on the body that goes.
-            case "resurrectactor" or "redraw": Callable.From(() => _nativeReferencePresentation?.Redraw(target)).CallDeferred(); return true;
+            case "resurrectactor" or "redraw":
+                Callable.From(() => _nativeReferencePresentation?.Redraw(target)).CallDeferred();
+                return true;
             case "setsecuritronexpression":
                 if (NativeScriptNode(forms[0]) is { } securitron) _nativeReferencePresentation!.ShowSecuritronFace(forms[0], securitron);
                 return true;
-            case "setscale": if (NativeScriptNode(target) is { } sized) RuntimeNativeReferencePresentation.Resize(sized, numbers[0]); return true;
+            case "setscale":
+                if (NativeScriptNode(target) is { } sized) RuntimeNativeReferencePresentation.Resize(sized, numbers[0]);
+                return true;
             case "damageobject":
                 if (NativeScriptNode(target)?.GetChildren().OfType<RuntimeNativeDestructible>().FirstOrDefault() is not { } broken) return false;
-                broken.Hit((float)numbers[0], null); return true;
+                broken.Hit((float)numbers[0], null);
+                return true;
             case "playmagicshadervisuals":
                 if (NativeScriptNode(target) is { } lit) RuntimeNativeEffectShader.Play(lit, FalloutEffectShader.Read(_nativePluginStack!, forms[0]), numbers.Count == 0 ? -1 : numbers[0]);
                 return true;
@@ -115,16 +134,37 @@ public partial class RuntimeCoordinator : IFalloutScriptEngine
                 if (NativeScriptNode(target) is { } faded)
                     foreach (var part in faded.FindChildren("*", "", true, false).OfType<GeometryInstance3D>()) part.Transparency = 1 - (float)Math.Clamp(numbers[0], 0, 1);
                 return true;
-            case "fadesfx": NativeSoundHush.Begin(this, (float)numbers[0]); return true;
-            case "remapwatertype": Presentation.Rendering.NativeWaterMaterial.Refresh(_nativePluginStack!, RuntimeLiveContentSource.Current!); return true;
-            case "setglobaltimemultiplier": Engine.TimeScale = Math.Clamp(numbers[0], .05, 10); return true;
-            case "exitgame": CallDeferred(Node.MethodName.SetProcess, false); GetTree().CallDeferred(SceneTree.MethodName.Quit); return true;
-            case "attachashpile": AttachNativeAshPile(target, numbers.Count == 0 ? 1 : numbers[0]); return true;
-            case "attachashpileex": AttachNativeAshPile(target, 1, forms.Count == 0 ? null : forms[0]); return true;
-            case "pushobject": PushNativeObject(target, forms.Count == 0 ? null : forms[0], numbers); return true;
-            case "showsleepwaitmenu": OpenNativeRest(null, rough: numbers[0] != 0); return true;
-            case "stopidle": NativeScriptActor(target)?.StopIdle(); return true;
-            case "togglepipboylight": _nativePlayer?.SetPipBoyLight(numbers.Count == 0 ? null : numbers[0] != 0); return true;
+            case "fadesfx":
+                NativeSoundHush.Begin(this, (float)numbers[0]);
+                return true;
+            case "remapwatertype":
+                Presentation.Rendering.NativeWaterMaterial.Refresh(_nativePluginStack!, RuntimeLiveContentSource.Current!);
+                return true;
+            case "setglobaltimemultiplier":
+                Engine.TimeScale = Math.Clamp(numbers[0], .05, 10);
+                return true;
+            case "exitgame":
+                CallDeferred(Node.MethodName.SetProcess, false);
+                GetTree().CallDeferred(SceneTree.MethodName.Quit);
+                return true;
+            case "attachashpile":
+                AttachNativeAshPile(target, numbers.Count == 0 ? 1 : numbers[0]);
+                return true;
+            case "attachashpileex":
+                AttachNativeAshPile(target, 1, forms.Count == 0 ? null : forms[0]);
+                return true;
+            case "pushobject":
+                PushNativeObject(target, forms.Count == 0 ? null : forms[0], numbers);
+                return true;
+            case "showsleepwaitmenu":
+                OpenNativeRest(null, rough: numbers[0] != 0);
+                return true;
+            case "stopidle":
+                NativeScriptActor(target)?.StopIdle();
+                return true;
+            case "togglepipboylight":
+                _nativePlayer?.SetPipBoyLight(numbers.Count == 0 ? null : numbers[0] != 0);
+                return true;
             case "drop" or "dropme": return DropByScript(operation, target, forms, numbers);
             default: return _nativeOpeningStageDriver!.DoScriptCommand(operation, target, forms, numbers);
         }
@@ -140,7 +180,8 @@ public partial class RuntimeCoordinator : IFalloutScriptEngine
         var ray = NativeRays.Between(NativeScriptPoint(from) + Vector3.Up * .5f, NativeScriptPoint(to), _configuration.Player.CollisionMask);
         ray.Exclude = [.. new[] { NativeScriptNode(from), NativeScriptNode(to) }.OfType<Node3D>().SelectMany(node =>
             node.FindChildren("*", "", true, false).Prepend(node)).OfType<CollisionObject3D>().Select(body => body.GetRid())];
-        using var hit = GetViewport().World3D.DirectSpaceState.IntersectRay(NativeHold.Keep(ray)); return hit.Count == 0;
+        using var hit = GetViewport().World3D.DirectSpaceState.IntersectRay(NativeHold.Keep(ray));
+        return hit.Count == 0;
     }
 
     private RuntimeNativeScriptShots NativeScriptShots
@@ -180,7 +221,8 @@ public partial class RuntimeCoordinator : IFalloutScriptEngine
     // What is left of somebody burnt away: the pile stands where they fell, and searching it searches them.
     private void AttachNativeAshPile(FalloutFormKey actor, double kind, FalloutFormKey? asked = null)
     {
-        var world = _nativeReferences!; var records = _nativePluginStack!;
+        var world = _nativeReferences!;
+        var records = _nativePluginStack!;
         var pile = asked is { } named ? records.GetEffective(named) : records.EffectiveRecords("ACTI").FirstOrDefault(record => record.ReadSubrecords().FirstOrDefault(field => field.Signature == "EDID").Data is { IsEmpty: false } id &&
             FalloutDialogueTopic.Text(id.Span).Equals(kind == 2 ? "DefaultAshPile2" : "DefaultAshPile1", StringComparison.OrdinalIgnoreCase)) ??
             throw new NotSupportedException("This game has no pile of ash.");

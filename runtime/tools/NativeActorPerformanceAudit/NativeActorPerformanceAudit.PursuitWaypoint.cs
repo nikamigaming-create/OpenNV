@@ -14,17 +14,21 @@ public partial class NativeActorPerformanceAudit
         var type = typeof(RuntimeNativeActorCombat);
         FieldInfo Field(string name) => type.GetField(name, flags) ?? throw new MissingFieldException(name);
         var pursuit = type.GetMethod("PursuitTarget", flags)!;
-        var fixture = new Node3D(); AddChild(fixture);
+        var fixture = new Node3D();
+        AddChild(fixture);
         var floorShape = new BoxShape3D { Size = new(12, .5f, 12) };
         var capsule = new CapsuleShape3D { Radius = .3f, Height = 1.8f };
         var floor = new StaticBody3D { Position = new(0, -.25f, 0) };
-        floor.AddChild(new CollisionShape3D { Shape = floorShape }); fixture.AddChild(floor);
+        floor.AddChild(new CollisionShape3D { Shape = floorShape });
+        fixture.AddChild(floor);
         var body = new CharacterBody3D { Position = new(0, .002f, 0), SafeMargin = .001f, FloorSnapLength = .32f };
-        body.AddChild(new CollisionShape3D { Position = new(0, .9f, 0), Shape = capsule }); fixture.AddChild(body);
+        body.AddChild(new CollisionShape3D { Position = new(0, .9f, 0), Shape = capsule });
+        fixture.AddChild(body);
         // Keep the unconfigured combat component out of the scene tree; only
         // its real body/query/waypoint owner participates in this fixture.
         var combat = new RuntimeNativeActorCombat();
-        Field("_actor").SetValue(combat, body); Field("_mover").SetValue(combat, body);
+        Field("_actor").SetValue(combat, body);
+        Field("_mover").SetValue(combat, body);
         Field("_radius").SetValue(combat, .3f);
         IEnumerator<IReadOnlyList<Vector3>?>? search = null;
         var baseline = NativeCapsuleNavigation.RegisteredSearches;
@@ -33,7 +37,8 @@ public partial class NativeActorPerformanceAudit
             for (var frame = 0; frame < 3; frame++)
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-                body.Velocity = Vector3.Down; body.MoveAndSlide();
+                body.Velocity = Vector3.Down;
+                body.MoveAndSlide();
             }
             if (!body.IsOnFloor()) throw new InvalidDataException("Pursuit fixture has no actual native floor.");
             // A supported root can be above the eventual queried landing by a
@@ -62,7 +67,8 @@ public partial class NativeActorPerformanceAudit
                     var work = NativeCapsuleNavigation.Work(search)!;
                     if (work.State != "completed" || work.GuidedSamples == 0)
                         throw new InvalidDataException("Pursuit fixture did not complete its actual supported native route.");
-                    search.Dispose(); search = null;
+                    search.Dispose();
+                    search = null;
                     return destination;
                 }
                 throw new InvalidDataException("Pursuit fixture did not complete within its native work bound.");
@@ -95,7 +101,8 @@ public partial class NativeActorPerformanceAudit
                     remaining
                 }));
             var motion = NativeCapsuleNavigation.RouteMotion(position, Vector3.Right * .05f, waypoint);
-            body.Velocity = motion * 60 + Vector3.Down; body.MoveAndSlide();
+            body.Velocity = motion * 60 + Vector3.Down;
+            body.MoveAndSlide();
             if (body.GlobalPosition.X - position.X < .01f)
                 throw new InvalidDataException("The genuine native destination did not permit actual capsule displacement.");
             if (NativeCapsuleNavigation.RegisteredSearches != baseline)
@@ -105,7 +112,11 @@ public partial class NativeActorPerformanceAudit
         }
         finally
         {
-            search?.Dispose(); combat.Free(); fixture.Free(); floorShape.Dispose(); capsule.Dispose();
+            search?.Dispose();
+            combat.Free();
+            fixture.Free();
+            floorShape.Dispose();
+            capsule.Dispose();
         }
     }
 }

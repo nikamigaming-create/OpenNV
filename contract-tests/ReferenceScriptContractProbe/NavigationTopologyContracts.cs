@@ -8,7 +8,8 @@ internal static class NavigationTopologyContracts
         for (var first = 0; first < 125; ++first)
             for (var second = 0; second < 125; ++second)
             {
-                var a = Triple(first); var b = Triple(second);
+                var a = Triple(first);
+                var b = Triple(second);
                 if (FalloutNavigationTopology.SharedVertexCount(a, b) != a.Intersect(b).Count())
                     throw new InvalidDataException("Shared-edge count changed distinct intersection semantics.");
             }

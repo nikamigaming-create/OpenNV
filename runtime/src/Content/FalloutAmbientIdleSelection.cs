@@ -21,22 +21,34 @@ internal sealed class FalloutAmbientIdleState
 {
     internal float WaitSeconds { get; private set; } = 1;
     internal FalloutIdleReplayState Replay { get; } = new();
-    private float _size; private double _sizeKept;
+    private float _size;
+    private double _sizeKept;
     /// <summary>How large the one who idles stands in the world. Measuring it walks every bone, and it hardly changes, so once a second is enough.</summary>
     internal float Size(double seconds, Func<float> measure)
     {
-        if ((_sizeKept -= seconds) <= 0) { _size = measure(); _sizeKept = 1; }
+        if ((_sizeKept -= seconds) <= 0)
+        {
+            _size = measure();
+            _sizeKept = 1;
+        }
         return _size;
     }
     private readonly Dictionary<FalloutFormKey, string> _hashes = [];
     internal void Started(FalloutPluginRecord record, ushort seconds)
-    { _hashes[record.FormKey] = FalloutActorFurnitureContinuation.RecordHash(record); Replay.Started(record.FormKey, seconds); }
+    {
+        _hashes[record.FormKey] = FalloutActorFurnitureContinuation.RecordHash(record);
+        Replay.Started(record.FormKey, seconds);
+    }
     internal bool Advance(float seconds, float waitSeconds, bool admitted)
     {
         if (!float.IsFinite(seconds) || seconds < 0 || !float.IsFinite(waitSeconds))
             throw new InvalidDataException("Automatic idle clock/settings are invalid.");
         if (!admitted) return false;
-        if (WaitSeconds < 0 && waitSeconds != 0) { WaitSeconds = waitSeconds; return true; }
+        if (WaitSeconds < 0 && waitSeconds != 0)
+        {
+            WaitSeconds = waitSeconds;
+            return true;
+        }
         WaitSeconds -= seconds;
         if (!float.IsFinite(WaitSeconds)) throw new InvalidDataException("Automatic idle countdown overflowed.");
         return false;
@@ -56,7 +68,8 @@ internal sealed class FalloutAmbientIdleState
                 throw new InvalidDataException("Automatic idle replay history differs from its source.");
             _hashes.Add(value.Idle, value.Sha256);
         }
-        WaitSeconds = saved.WaitSeconds; Replay.Restore(saved.Cooldowns.ToDictionary(value => value.Idle, value => value.Remaining));
+        WaitSeconds = saved.WaitSeconds;
+        Replay.Restore(saved.Cooldowns.ToDictionary(value => value.Idle, value => value.Remaining));
     }
 }
 

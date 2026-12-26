@@ -26,8 +26,11 @@ internal static class FalloutFacePresetOrder
                 continue;
             }
             var pivot = first + (last - first + 1) / 2;
-            Order(first, pivot); Order(first, last); Order(pivot, last);
-            var left = first; var right = last;
+            Order(first, pivot);
+            Order(first, last);
+            Order(pivot, last);
+            var left = first;
+            var right = last;
             while (true)
             {
                 if (left < pivot)
@@ -47,7 +50,10 @@ internal static class FalloutFacePresetOrder
             if (first < right) pending.Push((first, right));
             if (left < last) pending.Push((left, last));
         }
-        void Order(int first, int second) { if (compare(values[first], values[second]) > 0) Swap(first, second); }
+        void Order(int first, int second)
+        {
+            if (compare(values[first], values[second]) > 0) Swap(first, second);
+        }
         void Swap(int first, int second) => (values[first], values[second]) = (values[second], values[first]);
     }
 }

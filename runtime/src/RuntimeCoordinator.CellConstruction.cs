@@ -19,7 +19,11 @@ public partial class RuntimeCoordinator
 
     private async Task AddExteriorLandscapeResponsive(SceneGraph.NativeCellRoot root, FalloutExteriorGridScene grid)
     {
-        if (DisplayServer.GetName() == "headless") { AddExteriorLandscape(root, grid); return; }
+        if (DisplayServer.GetName() == "headless")
+        {
+            AddExteriorLandscape(root, grid);
+            return;
+        }
         var records = _nativePluginStack!;
         using var cancellation = new CancellationTokenSource();
         var token = cancellation.Token;
@@ -59,7 +63,11 @@ public partial class RuntimeCoordinator
                     var started = Stopwatch.GetTimestamp();
                     var complete = assembly.Advance();
                     maximumCellMilliseconds = Math.Max(maximumCellMilliseconds, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
-                    if (complete) { root.AddLandscape(assembly.Take()); break; }
+                    if (complete)
+                    {
+                        root.AddLandscape(assembly.Take());
+                        break;
+                    }
                     if (Stopwatch.GetElapsedTime(slice).TotalMilliseconds < 2) continue;
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     slice = Stopwatch.GetTimestamp();

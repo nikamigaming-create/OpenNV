@@ -24,10 +24,10 @@ internal sealed record TacticsLamp(Vector3 Place, Color Colour, float Radius, st
             // Some lamps take a little of one colour away. A lamp here can only add.
             colour = new(Math.Max(written.Float(), 0), Math.Max(written.Float(), 0), Math.Max(written.Float(), 0));
         }
-        var radius = entity.Has("Radius (meters)") ? new TacticsReader(entity.Values["Radius (meters)"], "Radius").Float() : UsualRadius;
+        var radius = entity.Values.Number("Radius (meters)", UsualRadius);
         var beat = entity.Has("Intensity string (a-z)") ? entity.Text("Intensity string (a-z)").ToLowerInvariant() : "";
         var wait = entity.Has("Rate of change (ms)") ? entity.Int("Rate of change (ms)") / 1000f : 0;
-        var night = entity.Has("Night Only") && entity.Values["Night Only"][0] != 0;
+        var night = entity.Values.Switch("Night Only");
         return new(TacticsFigure.PlaceOf(entity), colour, radius, wait > 0 ? beat : "", wait, night);
     }
 

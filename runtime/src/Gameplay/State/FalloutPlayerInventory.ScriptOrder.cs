@@ -14,7 +14,10 @@ internal sealed partial class FalloutPlayerInventory
     internal IReadOnlyList<FalloutPartedScript> PartedScripts => _partedScripts;
     internal FalloutPartedScript TakePartedScript()
     {
-        var first = _partedScripts[0]; _partedScripts = [.. _partedScripts.Skip(1)]; ++Revision; return first;
+        var first = _partedScripts[0];
+        _partedScripts = [.. _partedScripts.Skip(1)];
+        ++Revision;
+        return first;
     }
 
     private void PartWithWorn(FalloutCampaignItem item, IEnumerable<FalloutItemVariant> removed)
@@ -117,7 +120,11 @@ internal sealed partial class FalloutPlayerInventory
             }
             _scriptOrder = order.ToArray();
         }
-        catch { _scriptOrder = originalOrder; throw; }
+        catch
+        {
+            _scriptOrder = originalOrder;
+            throw;
+        }
     }
 
     private void ObserveScriptRemoval(FalloutCampaignItem previous, FalloutCampaignItem? next)
@@ -207,7 +214,8 @@ internal sealed partial class FalloutPlayerInventory
                     var instance = original with { Count = 1 };
                     var state = FalloutInventoryScriptState.Prepare(records, definition, instance)! with { LeveledItem = false };
                     variants.Add(instance with { ScriptState = state });
-                    created.Add(state.Identity); calls.Add(new(state.Identity, gameMode));
+                    created.Add(state.Identity);
+                    calls.Add(new(state.Identity, gameMode));
                 }
                 if (take != original.Count) variants.Add(original with { Count = original.Count - take });
                 remaining -= take;

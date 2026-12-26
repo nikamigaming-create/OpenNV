@@ -59,13 +59,19 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
         foreach (var worn in block.FindChildren("*", "MeshInstance3D", true, false).Prepend(block).OfType<MeshInstance3D>())
         {
             if (worn.Mesh is not ArrayMesh mesh || mesh.GetSurfaceCount() < 2) continue;
-            var box = mesh.GetAabb(); var shorter = NativeHold.Keep(new ArrayMesh());
+            var box = mesh.GetAabb();
+            var shorter = NativeHold.Keep(new ArrayMesh());
             for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
             {
-                using var arrays = mesh.SurfaceGetArrays(surface); var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(); var inward = surface * .0021f;
+                using var arrays = mesh.SurfaceGetArrays(surface);
+                var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                var inward = surface * .0021f;
                 for (var at = 0; at < points.Length; at++)
                     if (points[at].X < box.Position.X + .0005f) points[at].X += inward; else if (points[at].X > box.End.X - .0005f) points[at].X -= inward;
-                arrays[(int)Mesh.ArrayType.Vertex] = points; shorter.Add(mesh.SurfaceGetPrimitiveType(surface), arrays); shorter.SurfaceSetMaterial(surface, mesh.SurfaceGetMaterial(surface)); shorter.SurfaceSetName(surface, mesh.SurfaceGetName(surface));
+                arrays[(int)Mesh.ArrayType.Vertex] = points;
+                shorter.Add(mesh.SurfaceGetPrimitiveType(surface), arrays);
+                shorter.SurfaceSetMaterial(surface, mesh.SurfaceGetMaterial(surface));
+                shorter.SurfaceSetName(surface, mesh.SurfaceGetName(surface));
             }
             worn.Mesh = shorter;
         }
@@ -94,7 +100,11 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
                 ClassicTwinFaces.Part(prototype);
                 _parts.Add(name, prototype);
             }
-            catch { prototype.Free(); throw; }
+            catch
+            {
+                prototype.Free();
+                throw;
+            }
         }
         return ClassicDonorPresentation.CloneStatic(prototype);
     }
@@ -136,7 +146,9 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
                         var a = transform * triangles[i];
                         var b = transform * triangles[i + 1];
                         var c = transform * triangles[i + 2];
-                        Section(a, b); Section(b, c); Section(c, a);
+                        Section(a, b);
+                        Section(b, c);
+                        Section(c, a);
                     }
                 }
                 foreach (var child in part.GetChildren().OfType<Node3D>()) Visit(child, transform);
@@ -240,7 +252,11 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
                 _attachments.Add((binding, tile, result, mount));
             return result;
         }
-        catch { result.Free(); throw; }
+        catch
+        {
+            result.Free();
+            throw;
+        }
     }
 
     internal Dictionary<int, float> BuildRecesses(Node3D parent, IFalloutClassicOwnedSource source,
@@ -279,7 +295,10 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
                     var next = current + step;
                     var side = Math.Abs(step) == 1;
                     if ((!side || current / 100 == next / 100) && Matches(next))
-                    { open.Enqueue(next); continue; }
+                    {
+                        open.Enqueue(next);
+                        continue;
+                    }
                     var lining = Copy("masonry_course");
                     var normal = side ? Vector3.Right : Vector3.Back;
                     var outward = side ? -Math.Sign(step) : Math.Sign(step);
@@ -342,8 +361,13 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
             try
             {
                 // Goods made for a longer table stand a little closer together on a short one.
-                var goods = ClassicSceneryPlacement.Bounds(anchor); var room = Math.Min(support.Size.X / Math.Max(.01f, goods.Size.X), support.Size.Z / Math.Max(.01f, goods.Size.Z));
-                if (room is < 1 and > .55f) { mount.Scale *= room * .985f; goods = ClassicSceneryPlacement.Bounds(anchor); }
+                var goods = ClassicSceneryPlacement.Bounds(anchor);
+                var room = Math.Min(support.Size.X / Math.Max(.01f, goods.Size.X), support.Size.Z / Math.Max(.01f, goods.Size.Z));
+                if (room is < 1 and > .55f)
+                {
+                    mount.Scale *= room * .985f;
+                    goods = ClassicSceneryPlacement.Bounds(anchor);
+                }
                 mount.Position += TableOffset(support, goods);
                 anchor.SetMeta("support_top", support.End.Y);
                 placed++;
@@ -388,8 +412,12 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
             foreach (var wall in standing)
             {
                 if (wall.Blob || wall.AlongX == x) continue;
-                var across = x ? point.Z : point.X; var lateral = Math.Abs(across - Math.Clamp(across, Math.Min(wall.From, wall.To), Math.Max(wall.From, wall.To))); if (lateral > .31f) continue;
-                var normal = x ? side.X : side.Z; var correction = (wall.Across + normal * wall.Half - (x ? point.X : point.Z)) * normal + back; var score = Math.Abs(correction) + lateral * 2;
+                var across = x ? point.Z : point.X;
+                var lateral = Math.Abs(across - Math.Clamp(across, Math.Min(wall.From, wall.To), Math.Max(wall.From, wall.To)));
+                if (lateral > .31f) continue;
+                var normal = x ? side.X : side.Z;
+                var correction = (wall.Across + normal * wall.Half - (x ? point.X : point.Z)) * normal + back;
+                var score = Math.Abs(correction) + lateral * 2;
                 if (score < best) (best, shift) = (score, correction);
             }
             if (best > 1.85f)

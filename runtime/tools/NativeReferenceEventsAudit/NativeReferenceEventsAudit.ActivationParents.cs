@@ -24,7 +24,8 @@ public partial class NativeReferenceEventsAudit
             using var world = new FalloutReferenceWorld(records);
             var parentRecord = FalloutDialogueTopic.Find(records, "REFR", parentSelector);
             var childRecord = FalloutDialogueTopic.Find(records, "REFR", childSelector);
-            var parent = parentRecord.FormKey; var child = childRecord.FormKey;
+            var parent = parentRecord.FormKey;
+            var child = childRecord.FormKey;
             var declaration = FalloutActivationParents.Read(childRecord).Single(value => value.Parent == parent);
             Require(declaration.DelaySeconds > 0 && world.Get(parent).Cell == world.Get(child).Cell,
                 "Selected positive activation-parent relation requires two real references in the same source cell.");
@@ -33,13 +34,16 @@ public partial class NativeReferenceEventsAudit
             Require(references.Length == 2 && sourceCell.BaseObjects[world.Get(parent).Base].Signature == "ACTI" &&
                 sourceCell.BaseObjects[world.Get(child).Base].Signature == "DOOR" && world.Get(parent).Script is null && world.Get(child).Script is not null,
                 "Selected native relay requires its unchanged default ACTI parent and scripted DOOR child.");
-            var cell = sourceCell with { References = references }; world.LoadCell(cell);
+            var cell = sourceCell with { References = references };
+            world.LoadCell(cell);
             var sources = references.Select(reference => records.GetEffective(reference.FormKey))
                 .Concat(references.Select(reference => records.GetEffective(reference.Base)))
                 .Append(world.Get(child).Script!.Record).DistinctBy(record => record.FormKey).ToArray();
             var hashes = sources.Select(record => Convert.ToHexString(SHA256.HashData(record.ReadData()))).ToArray();
             var prototypes = new Dictionary<FalloutFormKey, RuntimeNativeNifPrototype>();
-            var resources = new List<object>(); var roots = new List<Node3D>(); var coldWorlds = new List<FalloutReferenceWorld>();
+            var resources = new List<object>();
+            var roots = new List<Node3D>();
+            var coldWorlds = new List<FalloutReferenceWorld>();
             var units = RuntimeConfiguration.Load().World.GameUnitsToMeters;
             var defaults = new List<(FalloutFormKey Reference, FalloutFormKey? Action)>();
             var interactions = 0;
@@ -48,37 +52,47 @@ public partial class NativeReferenceEventsAudit
                 GamebryoCoordinate.ConvertVector(new(reference.Position[0], reference.Position[1], reference.Position[2])) * units);
             (RuntimeNativeReferencePresentation Presentation, RuntimeNativeReferenceEvents Events) Bind(FalloutReferenceWorld owner)
             {
-                var root = new Node3D(); AddChild(root); roots.Add(root);
+                var root = new Node3D();
+                AddChild(root);
+                roots.Add(root);
                 var presentation = new RuntimeNativeReferencePresentation(owner, references, reference =>
                 {
                     if (!prototypes.TryGetValue(reference.Base, out var prototype))
                     {
                         var model = sourceCell.BaseObjects[reference.Base].ModelPath ?? throw new InvalidDataException("Selected relay has no source model.");
                         Require(content.TryRead(model, null, out var bytes, out var identity), "Selected relay model is absent.");
-                        prototype = new RuntimeNativeNifPrototype(bytes, units); prototypes.Add(reference.Base, prototype);
+                        prototype = new RuntimeNativeNifPrototype(bytes, units);
+                        prototypes.Add(reference.Base, prototype);
                         resources.Add(new { reference = reference.FormKey.ToString(), model, identity, sha256 = Convert.ToHexString(SHA256.HashData(bytes)) });
                     }
                     var node = prototype.InstantiatePlaced(Placement(reference));
-                    node.SetMeta("opennv_reference_form_key", reference.FormKey.ToString()); root.AddChild(node);
+                    node.SetMeta("opennv_reference_form_key", reference.FormKey.ToString());
+                    root.AddChild(node);
                     var controllers = NodeTraversal.SelfAndDescendants<RuntimeNifControllerPlayer>(node).ToArray();
                     RuntimeNativeDoorMotion.Attach(node, owner.Get(reference.FormKey), controllers, () => { });
                     return node;
                 });
                 root.AddChild(presentation);
                 foreach (var reference in references) _ = presentation.Resolve(reference.FormKey);
-                foreach (var node in NodeTraversal.SelfAndDescendants<Node>(root)) { node.SetProcess(false); node.SetPhysicsProcess(false); }
+                foreach (var node in NodeTraversal.SelfAndDescendants<Node>(root))
+                {
+                    node.SetProcess(false);
+                    node.SetPhysicsProcess(false);
+                }
                 var events = new RuntimeNativeReferenceEvents { ReportDivergence = error => throw new InvalidDataException(error) };
                 events.SetProcess(false);
                 events.Interact = (reference, node, signature, action) =>
                 {
                     Require(reference.FormKey == child && signature == "DOOR" && action == parent && owner.IsActivationParent(child, action),
                         "Relay interaction did not retain its actual source parent/default door action.");
-                    node!.GetChildren().OfType<RuntimeNativeDoorMotion>().Single().Activate(); interactions++;
+                    node!.GetChildren().OfType<RuntimeNativeDoorMotion>().Single().Activate();
+                    interactions++;
                 };
                 events.Configure(records, owner, new(records), cell, root, new((_, _) => false, effect =>
                 {
                     Require(effect.Kind == FalloutReferenceEffectKind.DefaultActivate, "Selected relay emitted an unsupported component effect.");
-                    var target = effect.Target ?? effect.Source; defaults.Add((target, effect.Argument));
+                    var target = effect.Target ?? effect.Source;
+                    defaults.Add((target, effect.Argument));
                     events.DefaultActivate(target, effect.Argument);
                 }), Placement, units, 1);
                 root.AddChild(events);
@@ -110,7 +124,8 @@ public partial class NativeReferenceEventsAudit
                 value.Origin.X, value.Origin.Y, value.Origin.Z];
             try
             {
-                var live = Bind(world); var liveChild = live.Presentation.Nodes[child];
+                var live = Bind(world);
+                var liveChild = live.Presentation.Nodes[child];
                 var collider = NodeTraversal.SelfAndDescendants<CollisionObject3D>(liveChild).First();
                 var closed = CollisionPose(liveChild);
                 Require(live.Events.TryActivate(collider), "Selected child's actual native collider did not admit ordinary activation.");
@@ -125,26 +140,38 @@ public partial class NativeReferenceEventsAudit
                 Pump(live.Events, declaration.DelaySeconds / 2);
                 Require(!world.Get(child).DoorOpen && interactions == 0, "Native delayed child opened before its authored threshold.");
                 var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
-                var cold = new FalloutReferenceWorld(records); coldWorlds.Add(cold); cold.Restore(saved); cold.LoadCell(cell);
-                var restored = Bind(cold); var coldChild = restored.Presentation.Nodes[child];
+                var cold = new FalloutReferenceWorld(records);
+                coldWorlds.Add(cold);
+                cold.Restore(saved);
+                cold.LoadCell(cell);
+                var restored = Bind(cold);
+                var coldChild = restored.Presentation.Nodes[child];
                 Require(Pose(coldChild) == Pose(liveChild) && JsonSerializer.Serialize(cold.Get(parent).ActivationRelay) ==
                     JsonSerializer.Serialize(world.Get(parent).ActivationRelay), "Cold source pose or parent cycle changed before delivery.");
-                Pump(live.Events, declaration.DelaySeconds / 2); Pump(restored.Events, declaration.DelaySeconds / 2);
+                Pump(live.Events, declaration.DelaySeconds / 2);
+                Pump(restored.Events, declaration.DelaySeconds / 2);
                 Require(world.Get(child).DoorOpen && cold.Get(child).DoorOpen && interactions == 2 &&
                     defaults.Where(value => value.Reference == child).All(value => value.Action == parent),
                     "Actual native child did not receive one parent action per world at the source crossing.");
-                var liveController = Controller(liveChild); var coldController = Controller(coldChild);
+                var liveController = Controller(liveChild);
+                var coldController = Controller(coldChild);
                 var admittedClock = JsonSerializer.Serialize(coldController.CaptureScriptState());
-                for (var frame = 0; frame < 4; frame++) { Pump(live.Events, 0); Pump(restored.Events, 0); }
+                for (var frame = 0; frame < 4; frame++)
+                {
+                    Pump(live.Events, 0);
+                    Pump(restored.Events, 0);
+                }
                 Require(interactions == 2 && admittedClock == JsonSerializer.Serialize(coldController.CaptureScriptState()) &&
                     cold.Get(parent).ActivationRelay is { Children.Count: 0 }, "Reentrant child Activate repeated the due relay or restarted its clock.");
-                liveController._Process(liveController.FiniteEffectDuration / 2); coldController._Process(coldController.FiniteEffectDuration / 2);
+                liveController._Process(liveController.FiniteEffectDuration / 2);
+                coldController._Process(coldController.FiniteEffectDuration / 2);
                 liveChild.GetChildren().OfType<RuntimeNativeDoorMotion>().Single().Synchronize();
                 coldChild.GetChildren().OfType<RuntimeNativeDoorMotion>().Single().Synchronize();
                 Require(Pose(liveChild) == Pose(coldChild) && CollisionPose(liveChild) == CollisionPose(coldChild) &&
                     JsonSerializer.Serialize(liveController.CaptureScriptState()) == JsonSerializer.Serialize(coldController.CaptureScriptState()),
                     "Warm/cold delivered source collision, pose or animation clock diverged.");
-                liveController._Process(liveController.FiniteEffectDuration); coldController._Process(coldController.FiniteEffectDuration);
+                liveController._Process(liveController.FiniteEffectDuration);
+                coldController._Process(coldController.FiniteEffectDuration);
                 liveChild.GetChildren().OfType<RuntimeNativeDoorMotion>().Single().Synchronize();
                 coldChild.GetChildren().OfType<RuntimeNativeDoorMotion>().Single().Synchronize();
                 Pump(restored.Events, declaration.DelaySeconds + 1);

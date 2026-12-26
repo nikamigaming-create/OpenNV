@@ -30,23 +30,29 @@ internal sealed partial class RuntimeNativeActorCombat
             friend?.Cry("DeathResponse", _state.Reference, 2);
             return;
         }
-        var health = _world.Health(_state.Reference); var left = health.Current / Math.Max(1, health.Base + health.Permanent + health.Temporary); var before = _healthBefore; _healthBefore = left;
+        var health = _world.Health(_state.Reference);
+        var left = health.Current / Math.Max(1, health.Base + health.Permanent + health.Temporary);
+        var before = _healthBefore;
+        _healthBefore = left;
         if (crippled && Cry("Crippled", attacker, 3) || knocked && Cry("KnockedBack", attacker, 3) || before > .25f && left <= .25f && Cry("HealthQuarter", attacker, 3) ||
             before > .5f && left <= .5f && Cry("HealthHalf", attacker, 3)) return;
         // A scratch is not worth a word, and the odds of one grow with what the blow took.
-        var share = before - left; var lost = share * Math.Max(1, health.Base + health.Permanent + health.Temporary);
+        var share = before - left;
+        var lost = share * Math.Max(1, health.Base + health.Permanent + health.Temporary);
         if (share > _records.NumericSettings.Float("fCombatSpeakHitThreshold") && Moods.Randf() < lost * _records.NumericSettings.Float("fCombatSpeakHitChance")) Cry("Hit", attacker, 2);
     }
 
     private void AdvanceShouts(RuntimeNativePlayer? player, double delta)
     {
         if (_world.Shout is null || player is null || Dead) return;
-        var foe = _state.Engagement?.Target; var warned = _state.AggroWarning is not null;
+        var foe = _state.Engagement?.Target;
+        var warned = _state.AggroWarning is not null;
         if (foe != _foeBefore)
         {
             if (foe is { } found && _foeBefore is null)
             {
-                Cry(_warnedBefore ? "AlertToCombat" : "NormalToCombat", found, 2); _nextCry = Between("fCombatDialogueAttack");
+                Cry(_warnedBefore ? "AlertToCombat" : "NormalToCombat", found, 2);
+                _nextCry = Between("fCombatDialogueAttack");
                 CombatActors.FirstOrDefault(other => other != this && other._state.Engagement?.Target == found && other._actor.GlobalPosition.DistanceSquaredTo(_actor.GlobalPosition) < 400)
                     ?.Cry("StartCombatResponse", _state.Reference, 1);
             }
@@ -58,20 +64,36 @@ internal sealed partial class RuntimeNativeActorCombat
         if (warned != _warnedBefore)
         {
             _warnedBefore = warned;
-            if (warned) { if (!Cry("GuardTrespass", _state.AggroWarning!.Target, 2)) Cry("NormalToAlert", _state.AggroWarning!.Target, 2); }
+            if (warned)
+            {
+                if (!Cry("GuardTrespass", _state.AggroWarning!.Target, 2)) Cry("NormalToAlert", _state.AggroWarning!.Target, 2);
+            }
             else if (foe is null) Cry("AlertToNormal", null, 1);
         }
         var flees = foe is not null && _state.Engagement?.Action == "flee";
-        if (flees != _fledBefore) { _fledBefore = flees; if (flees && Cry("Flee", foe, 3)) return; }
+        if (flees != _fledBefore)
+        {
+            _fledBefore = flees;
+            if (flees && Cry("Flee", foe, 3)) return;
+        }
         if (foe is { } enemy)
         {
             if ((_nextCry -= delta) > 0) return;
-            _nextCry = Between("fCombatDialogueAttack"); Cry(flees ? "Flee" : Astray ? "LostIdle" : "Attack", enemy, 1); return;
+            _nextCry = Between("fCombatDialogueAttack");
+            Cry(flees ? "Flee" : Astray ? "LostIdle" : "Attack", enemy, 1);
+            return;
         }
-        if (warned && (_nextCry -= delta) <= 0) { _nextCry = Between("fCombatDialogueAttack"); Cry("AlertIdle", _state.AggroWarning!.Target, 1); }
+        if (warned && (_nextCry -= delta) <= 0)
+        {
+            _nextCry = Between("fCombatDialogueAttack");
+            Cry("AlertIdle", _state.AggroWarning!.Target, 1);
+        }
         if (warned || (_nextLook -= delta) > 0) return;
-        _nextLook = .4; _nextHello -= .4; _nextChatter -= .4;
-        var away = player.GlobalPosition - _actor.GlobalPosition; var near = away.Length();
+        _nextLook = .4;
+        _nextHello -= .4;
+        _nextChatter -= .4;
+        var away = player.GlobalPosition - _actor.GlobalPosition;
+        var near = away.Length();
         if (near > 20 || player.ModalInput || _world.GetSleeping(_state.Reference) != 0) return;
         var ahead = -_actor.GlobalBasis.Z;
         // A body lying in sight is remarked on once by whoever comes across it.

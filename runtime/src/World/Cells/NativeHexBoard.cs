@@ -86,7 +86,8 @@ internal sealed partial class NativeHexBoard : IDisposable
     {
         if (!_choosing && _claims.Count == 0 && !_grid.Visible && _selected is null && _target is null && _pointerHit is null && _hover is null && Status.Length == 0) return;
         _grid.Visible = false;
-        _claims.Clear(); _reserved.Clear();
+        _claims.Clear();
+        _reserved.Clear();
         Cancel();
     }
 
@@ -200,7 +201,11 @@ internal sealed partial class NativeHexBoard : IDisposable
                     Floor.AddressFor(at) == tile.Address;
             }
         }
-        if (!free) { at = tile.Center; normal = tile.Normal; }
+        if (!free)
+        {
+            at = tile.Center;
+            normal = tile.Normal;
+        }
         if (!_support.TryGetValue(tile, out var previous) || previous.Free != free ||
             !at.IsEqualApprox(previous.Center) || !normal.IsEqualApprox(previous.Normal)) _dirty = true;
         _support[tile] = (at, normal, free);
@@ -329,7 +334,11 @@ internal sealed partial class NativeHexBoard : IDisposable
             SampleColumn(_sample++, space);
             if ((_sample & 7) == 0 && Time.GetTicksUsec() - began >= 900) break;
         }
-        if (_sample == _visible.Count) { _sample = 0; _refresh = now + 330; }
+        if (_sample == _visible.Count)
+        {
+            _sample = 0;
+            _refresh = now + 330;
+        }
     }
 
     private void RefreshContactExclusions()
@@ -502,7 +511,12 @@ internal sealed partial class NativeHexBoard : IDisposable
         _highlight.Clear();
         _dirty = true;
         _ready = false;
-        if (route is null) { Status = "No open route"; _target = null; return false; }
+        if (route is null)
+        {
+            Status = "No open route";
+            _target = null;
+            return false;
+        }
         if (_entry == origin || route.Length == 0 && Horizontal(_player.GlobalPosition, StandAt(destination)) > .03f)
             _plan.Add(origin);
         _plan.AddRange(route);
@@ -559,7 +573,11 @@ internal sealed partial class NativeHexBoard : IDisposable
                     Status = "Path blocked";
                     return false;
                 }
-                if (!Plan(origin, _target!, retry: true)) { _trialLandings.Clear(); return false; }
+                if (!Plan(origin, _target!, retry: true))
+                {
+                    _trialLandings.Clear();
+                    return false;
+                }
             }
             else
             {
@@ -584,7 +602,9 @@ internal sealed partial class NativeHexBoard : IDisposable
         var current = Floor.Near(_player.GlobalPosition, 1f);
         if (current is null || current == _plan[0] || !_rejected.Add((current, _plan[0])))
         {
-            Cancel(); Status = "Path blocked"; return;
+            Cancel();
+            Status = "Path blocked";
+            return;
         }
         Plan(current, _target);
     }
@@ -748,6 +768,10 @@ internal sealed partial class NativeHexBoard : IDisposable
         _footprint.Dispose();
         _prism.Dispose();
         _body.Dispose();
-        if (GodotObject.IsInstanceValid(_grid)) { _grid.Visible = false; _grid.QueueFree(); }
+        if (GodotObject.IsInstanceValid(_grid))
+        {
+            _grid.Visible = false;
+            _grid.QueueFree();
+        }
     }
 }

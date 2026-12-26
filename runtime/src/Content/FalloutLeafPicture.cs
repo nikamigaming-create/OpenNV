@@ -23,27 +23,34 @@ internal static class FalloutLeafPicture
     internal static byte[] Keep(byte[] dds)
     {
         if (dds.Length < Header || Number(dds, 0) != Dds || Number(dds, KindAt) is not (Dxt1 or Dxt3 or Dxt5)) return dds;
-        int wide = (int)Number(dds, WidthAt), high = (int)Number(dds, HeightAt), versions = Math.Max(1, (int)Number(dds, VersionsAt)); var kind = Number(dds, KindAt);
+        int wide = (int)Number(dds, WidthAt), high = (int)Number(dds, HeightAt), versions = Math.Max(1, (int)Number(dds, VersionsAt));
+        var kind = Number(dds, KindAt);
         var largest = Blocks(wide, high) * (kind == Dxt1 ? ColorBlock : Block);
         if (wide == 0 || high == 0 || dds.Length < Header + largest || kind == Dxt1 && !FalloutBc1Alpha.ContainsTransparency(dds.AsSpan(Header, largest), wide, high, 1)) return dds;
         // The kind without a solidity of its own can only say that a dot is there or not.
-        var whole = kind == Dxt1 ? Widened(dds.AsSpan(Header, largest)) : dds[Header..(Header + largest)]; var graded = kind != Dxt3;
-        var gaps = Count(whole, graded); var all = whole.Length / Block * 16;
+        var whole = kind == Dxt1 ? Widened(dds.AsSpan(Header, largest)) : dds[Header..(Header + largest)];
+        var graded = kind != Dxt3;
+        var gaps = Count(whole, graded);
+        var all = whole.Length / Block * 16;
         if (gaps[0] == all || gaps[255] == all) return dds;
 
         var kept = new byte[Header + Enumerable.Range(0, versions).Sum(version => Blocks(Side(wide, version), Side(high, version)) * Block)];
-        dds.AsSpan(0, Header).CopyTo(kept); BinaryPrimitives.WriteUInt32LittleEndian(kept.AsSpan(KindAt), graded ? Dxt5 : Dxt3);
+        dds.AsSpan(0, Header).CopyTo(kept);
+        BinaryPrimitives.WriteUInt32LittleEndian(kept.AsSpan(KindAt), graded ? Dxt5 : Dxt3);
         if ((Number(dds, SaysAt) & SaysHowLarge) != 0) BinaryPrimitives.WriteUInt32LittleEndian(kept.AsSpan(LargestAt), (uint)whole.Length);
         whole.CopyTo(kept, Header);
         var dots = ArrayPool<Vector4>.Shared.Rent(wide * high);
         Unpack(whole, graded, dots, wide, high);
-        var color = Average(whole, graded).Color; var begins = Header + whole.Length;
+        var color = Average(whole, graded).Color;
+        var begins = Header + whole.Length;
         for (var version = 1; version < versions; version++)
         {
-            Halve(dots, Side(wide, version - 1), Side(high, version - 1)); int across = Side(wide, version), down = Side(high, version);
+            Halve(dots, Side(wide, version - 1), Side(high, version - 1));
+            int across = Side(wide, version), down = Side(high, version);
             var solidity = Math.Min(across, down) >= LeastSide ? Matching(Count(dots.AsSpan(0, across * down)), gaps) : step => step;
             var length = Blocks(across, down) * Block;
-            Pack(dots, across, down, solidity, color, graded, kept.AsSpan(begins, length)); begins += length;
+            Pack(dots, across, down, solidity, color, graded, kept.AsSpan(begins, length));
+            begins += length;
         }
         ArrayPool<Vector4>.Shared.Return(dots);
         return kept;
@@ -55,7 +62,8 @@ internal static class FalloutLeafPicture
     /// <summary>The colour of what is not a gap, and how much of the picture that is.</summary>
     internal static (Vector3 Color, float Solid) Average(ReadOnlySpan<byte> blocks, bool graded)
     {
-        var sum = Vector4.Zero; Span<Vector4> dots = stackalloc Vector4[16];
+        var sum = Vector4.Zero;
+        Span<Vector4> dots = stackalloc Vector4[16];
         for (var at = 0; at < blocks.Length; at += Block)
         {
             Read(blocks.Slice(at, Block), graded, dots);
@@ -70,11 +78,18 @@ internal static class FalloutLeafPicture
         var wide = new byte[plain.Length * 2];
         for (var from = 0; from < plain.Length; from += ColorBlock)
         {
-            var block = plain.Slice(from, ColorBlock); var into = wide.AsSpan(from * 2, Block); block.CopyTo(into[8..]); ulong gaps = 0;
+            var block = plain.Slice(from, ColorBlock);
+            var into = wide.AsSpan(from * 2, Block);
+            block.CopyTo(into[8..]);
+            ulong gaps = 0;
             if (BinaryPrimitives.ReadUInt16LittleEndian(block) <= BinaryPrimitives.ReadUInt16LittleEndian(block[2..]))
             {
                 var dots = Number(block, 4);
-                for (var dot = 0; dot < 16; dot++) if ((dots >> dot * 2 & 3) == 3) { gaps |= 1ul << dot * 3; dots &= ~(3u << dot * 2); }
+                for (var dot = 0; dot < 16; dot++) if ((dots >> dot * 2 & 3) == 3)
+                {
+                    gaps |= 1ul << dot * 3;
+                    dots &= ~(3u << dot * 2);
+                }
                 BinaryPrimitives.WriteUInt32LittleEndian(into[12..], dots);
             }
             BinaryPrimitives.WriteUInt64LittleEndian(into, gaps << 16 | 255);
@@ -85,15 +100,18 @@ internal static class FalloutLeafPicture
     // Every dot's colour is weighed with how solid it is, so that a gap adds none of its own when dots are mixed.
     private static void Read(ReadOnlySpan<byte> block, bool graded, Span<Vector4> dots)
     {
-        Span<float> alphas = stackalloc float[16]; Alphas(block, graded, alphas);
-        var (first, second) = (Color(block, 8), Color(block, 10)); var chosen = Number(block, 12);
+        Span<float> alphas = stackalloc float[16];
+        Alphas(block, graded, alphas);
+        var (first, second) = (Color(block, 8), Color(block, 10));
+        var chosen = Number(block, 12);
         ReadOnlySpan<Vector3> colors = [first, second, (first * 2 + second) / 3, (first + second * 2) / 3];
         for (var dot = 0; dot < 16; dot++) dots[dot] = new Vector4(colors[(int)(chosen >> dot * 2 & 3)], 1) * alphas[dot];
     }
 
     private static void Unpack(ReadOnlySpan<byte> blocks, bool graded, Span<Vector4> dots, int wide, int high)
     {
-        Span<Vector4> read = stackalloc Vector4[16]; var at = 0;
+        Span<Vector4> read = stackalloc Vector4[16];
+        var at = 0;
         for (var top = 0; top < high; top += 4)
             for (var left = 0; left < wide; left += 4, at += Block)
             {
@@ -121,8 +139,14 @@ internal static class FalloutLeafPicture
     private static void Alphas(ReadOnlySpan<byte> block, bool graded, Span<float> alphas)
     {
         var dots = BinaryPrimitives.ReadUInt64LittleEndian(block);
-        if (!graded) { for (var dot = 0; dot < 16; dot++) alphas[dot] = (dots >> dot * 4 & 15) / 15f; return; }
-        float first = block[0] / 255f, second = block[1] / 255f; var steps = block[0] > block[1] ? 7 : 5; dots >>= 16;
+        if (!graded)
+        {
+            for (var dot = 0; dot < 16; dot++) alphas[dot] = (dots >> dot * 4 & 15) / 15f;
+            return;
+        }
+        float first = block[0] / 255f, second = block[1] / 255f;
+        var steps = block[0] > block[1] ? 7 : 5;
+        dots >>= 16;
         for (var dot = 0; dot < 16; dot++)
             alphas[dot] = (int)(dots >> dot * 3 & 7) switch
             {
@@ -137,7 +161,8 @@ internal static class FalloutLeafPicture
     /// <summary>How many dots there are of each solidity.</summary>
     private static int[] Count(ReadOnlySpan<byte> blocks, bool graded)
     {
-        var dots = new int[256]; Span<float> alphas = stackalloc float[16];
+        var dots = new int[256];
+        Span<float> alphas = stackalloc float[16];
         for (var at = 0; at < blocks.Length; at += Block)
         {
             Alphas(blocks.Slice(at, 8), graded, alphas);
@@ -161,21 +186,28 @@ internal static class FalloutLeafPicture
     /// </summary>
     private static Func<byte, byte> Matching(int[] from, int[] to)
     {
-        const double goldenShare = .6180339887; const int ranks = 4096;
-        var ranked = new byte[ranks]; double all = to.Sum(), reached = to[0]; var at = 0;
+        const double goldenShare = .6180339887;
+        const int ranks = 4096;
+        var ranked = new byte[ranks];
+        double all = to.Sum(), reached = to[0];
+        var at = 0;
         for (var rank = 0; rank < ranks; rank++)
         {
             while (at < 255 && reached <= (rank + .5) / ranks * all) reached += to[++at];
             ranked[rank] = (byte)at;
         }
-        var below = new int[256]; for (var step = 1; step < 256; step++) below[step] = below[step - 1] + from[step - 1];
-        var met = new int[256]; var share = ranks / (double)from.Sum();
+        var below = new int[256];
+        for (var step = 1; step < 256; step++) below[step] = below[step - 1] + from[step - 1];
+        var met = new int[256];
+        var share = ranks / (double)from.Sum();
         return step => ranked[Math.Min(ranks - 1, (int)((below[step] + met[step]++ * goldenShare % 1 * from[step]) * share))];
     }
 
     private static void Pack(ReadOnlySpan<Vector4> dots, int wide, int high, Func<byte, byte> solidity, Vector3 usual, bool graded, Span<byte> blocks)
     {
-        Span<byte> solid = stackalloc byte[16]; Span<Vector4> read = stackalloc Vector4[16]; var at = 0;
+        Span<byte> solid = stackalloc byte[16];
+        Span<Vector4> read = stackalloc Vector4[16];
+        var at = 0;
         for (var top = 0; top < high; top += 4)
             for (var left = 0; left < wide; left += 4, at += Block)
             {
@@ -192,7 +224,11 @@ internal static class FalloutLeafPicture
     private static ulong PackedAlphas(ReadOnlySpan<byte> solid, bool graded)
     {
         ulong dots = 0;
-        if (!graded) { for (var dot = 0; dot < 16; dot++) dots |= (ulong)MathF.Round(solid[dot] / 17f) << dot * 4; return dots; }
+        if (!graded)
+        {
+            for (var dot = 0; dot < 16; dot++) dots |= (ulong)MathF.Round(solid[dot] / 17f) << dot * 4;
+            return dots;
+        }
         byte least = 255, most = 0;
         foreach (var one in solid) (least, most) = (Math.Min(least, one), Math.Max(most, one));
         // Seven even steps from the most solid dot to the least; the block names the two ends first and what lies between them after.
@@ -207,18 +243,28 @@ internal static class FalloutLeafPicture
     // Three even steps between the two colours that lie furthest apart along the way the colours of the block spread.
     private static void PackColors(ReadOnlySpan<Vector4> dots, Vector3 usual, Span<byte> block)
     {
-        var sum = Vector4.Zero; foreach (var dot in dots) sum += dot;
-        var middle = sum.W > 0 ? sum.AsVector3() / sum.W : usual; Span<Vector3> colors = stackalloc Vector3[16]; var along = Vector3.One;
+        var sum = Vector4.Zero;
+        foreach (var dot in dots) sum += dot;
+        var middle = sum.W > 0 ? sum.AsVector3() / sum.W : usual;
+        Span<Vector3> colors = stackalloc Vector3[16];
+        var along = Vector3.One;
         for (var dot = 0; dot < 16; dot++) colors[dot] = dots[dot].W > 0 ? dots[dot].AsVector3() / dots[dot].W - middle : Vector3.Zero;
         for (var round = 0; round < 3; round++)
         {
-            var spread = Vector3.Zero; foreach (var color in colors) spread += color * Vector3.Dot(color, along);
+            var spread = Vector3.Zero;
+            foreach (var color in colors) spread += color * Vector3.Dot(color, along);
             if (spread.LengthSquared() < 1e-12f) break;
             along = Vector3.Normalize(spread);
         }
         along = Vector3.Normalize(along);
-        float least = 0, most = 0; foreach (var color in colors) { var far = Vector3.Dot(color, along); (least, most) = (Math.Min(least, far), Math.Max(most, far)); }
-        BinaryPrimitives.WriteUInt16LittleEndian(block, Packed(middle + along * most)); BinaryPrimitives.WriteUInt16LittleEndian(block[2..], Packed(middle + along * least));
+        float least = 0, most = 0;
+        foreach (var color in colors)
+        {
+            var far = Vector3.Dot(color, along);
+            (least, most) = (Math.Min(least, far), Math.Max(most, far));
+        }
+        BinaryPrimitives.WriteUInt16LittleEndian(block, Packed(middle + along * most));
+        BinaryPrimitives.WriteUInt16LittleEndian(block[2..], Packed(middle + along * least));
         uint chosen = 0;
         for (var dot = 0; dot < 16 && most > least; dot++)
         {

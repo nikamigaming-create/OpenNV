@@ -20,16 +20,21 @@ public partial class NativePlayerPresentationAudit
         var path = cell.BaseObjects[reference.Base].ModelPath!;
         if (!content.TryRead(path, null, out var bytes, out _)) throw new FileNotFoundException(path);
         var prototype = new RuntimeNativeNifPrototype(bytes, configuration.World.GameUnitsToMeters);
-        var scene = new Node3D(); AddChild(scene);
-        using var world = new FalloutReferenceWorld(records); world.LoadCell(cell);
+        var scene = new Node3D();
+        AddChild(scene);
+        using var world = new FalloutReferenceWorld(records);
+        world.LoadCell(cell);
         try
         {
             var placement = new Transform3D(Basis.FromEuler(new(.2f, .4f, .1f)), new(3, 8, -2));
-            var model = prototype.InstantiatePlaced(placement); scene.AddChild(model);
+            var model = prototype.InstantiatePlaced(placement);
+            scene.AddChild(model);
             var presentation = new RuntimeNativeReferencePresentation(world, cell.References, _ => throw new InvalidOperationException("Unexpected materialization."));
-            presentation.Register(reference.FormKey, model); scene.AddChild(presentation);
+            presentation.Register(reference.FormKey, model);
+            scene.AddChild(presentation);
             var body = NodeTraversal.SelfAndDescendants<RuntimeNifRigidBody>(model).Single();
-            body.LinearVelocity = new(1.3f, 2, -.7f); body.AngularVelocity = new(.4f, -.6f, .8f);
+            body.LinearVelocity = new(1.3f, 2, -.7f);
+            body.AngularVelocity = new(.4f, -.6f, .8f);
             await PhysicsFrames(12);
             var before = body.CapturePhysics();
             Require(before.Transform[9] != placement.Origin.X && !before.Sleeping, "Owned dynamic body never moved.");
@@ -39,26 +44,33 @@ public partial class NativePlayerPresentationAudit
             var preparation = new Node3D();
             try
             {
-                var preparedModel = prototype.InstantiatePlaced(placement); preparation.AddChild(preparedModel);
+                var preparedModel = prototype.InstantiatePlaced(placement);
+                preparation.AddChild(preparedModel);
                 var prepared = new RuntimeNativeReferencePresentation(world, cell.References, _ => null);
-                prepared.Register(reference.FormKey, preparedModel); preparation.AddChild(prepared);
+                prepared.Register(reference.FormKey, preparedModel);
+                preparation.AddChild(prepared);
                 Require(ReferenceEquals(world.Get(reference.FormKey).CaptureObjectPhysics, liveCapture),
                     "Detached model preparation replaced the live physical save owner.");
             }
             finally { preparation.Free(); }
             Require(ReferenceEquals(world.Get(reference.FormKey).CaptureObjectPhysics, liveCapture),
                 "Discarded model preparation retired the live physical save owner.");
-            scene.RemoveChild(presentation); presentation.Free(); model.Free();
+            scene.RemoveChild(presentation);
+            presentation.Free();
+            model.Free();
             Require(world.Get(reference.FormKey).CaptureObjectPhysics is null && world.Get(reference.FormKey).ObjectPhysics is { Count: 1 },
                 "Unloading the model did not retain its physical continuation.");
 
-            using var cold = new FalloutReferenceWorld(records); cold.Restore(saved);
+            using var cold = new FalloutReferenceWorld(records);
+            cold.Restore(saved);
             var coldScene = new Node3D();
             // Register while detached, matching source preparation before the
             // actual cell enters the tree. Restore must wait for _Ready.
-            var restoredModel = prototype.InstantiatePlaced(placement); coldScene.AddChild(restoredModel);
+            var restoredModel = prototype.InstantiatePlaced(placement);
+            coldScene.AddChild(restoredModel);
             var restored = new RuntimeNativeReferencePresentation(cold, cell.References, _ => throw new InvalidOperationException("Unexpected materialization."));
-            restored.Register(reference.FormKey, restoredModel); coldScene.AddChild(restored);
+            restored.Register(reference.FormKey, restoredModel);
+            coldScene.AddChild(restored);
             scene.AddChild(coldScene);
             var restoredBody = NodeTraversal.SelfAndDescendants<RuntimeNifRigidBody>(restoredModel).Single();
             Require(JsonSerializer.Serialize(restoredBody.CapturePhysics()) == JsonSerializer.Serialize(before),
@@ -74,7 +86,9 @@ public partial class NativePlayerPresentationAudit
             await PhysicsFrames(12);
             Require(restoredBody.GlobalPosition.DistanceTo(position) > .05f && restoredBody.LinearVelocity.Y < before.LinearVelocity[1],
                 "Cold body did not resume velocity and gravity.");
-            restoredBody.LinearVelocity = Vector3.Zero; restoredBody.AngularVelocity = Vector3.Zero; restoredBody.Sleeping = true;
+            restoredBody.LinearVelocity = Vector3.Zero;
+            restoredBody.AngularVelocity = Vector3.Zero;
+            restoredBody.Sleeping = true;
             var sleeping = restoredBody.CapturePhysics();
             restoredBody.RestorePhysics(sleeping);
             Require(restoredBody.Sleeping, "Restoring physical state woke a sleeping body.");
@@ -88,7 +102,11 @@ public partial class NativePlayerPresentationAudit
             GD.Print($"OPENNV_NATIVE_OBJECT_PHYSICS_PASS reference={reference.FormKey} source={path} " +
                 "jsonRoundtrip=true detachedRestore=true motionContinues=true sleep=true sourceDriftRefused=true unloadRetained=true postOrderRetained=true");
         }
-        finally { scene.Free(); prototype.Scene.Root.Free(); }
+        finally
+        {
+            scene.Free();
+            prototype.Scene.Root.Free();
+        }
 
         var grenade = records.GetEffective(records.RuntimeFormKey(0x1743b2));
         var grenadeCell = FalloutCellSceneReader.Read(records, FalloutCellSceneReader.ParentCell(grenade)!.Value);
@@ -97,29 +115,40 @@ public partial class NativePlayerPresentationAudit
         var grenadePath = grenadeCell.BaseObjects[placed.Base].ModelPath!;
         if (!content.TryRead(grenadePath, null, out var grenadeBytes, out _)) throw new FileNotFoundException(grenadePath);
         var grenadePrototype = new RuntimeNativeNifPrototype(grenadeBytes, configuration.World.GameUnitsToMeters);
-        var grenadeScene = new Node3D(); AddChild(grenadeScene);
-        using var grenadeWorld = new FalloutReferenceWorld(records); grenadeWorld.LoadCell(grenadeCell);
+        var grenadeScene = new Node3D();
+        AddChild(grenadeScene);
+        using var grenadeWorld = new FalloutReferenceWorld(records);
+        grenadeWorld.LoadCell(grenadeCell);
         try
         {
             var model = grenadePrototype.InstantiatePlaced(new Transform3D(Basis.Identity, new(0, 4, 0)));
             grenadeScene.AddChild(model);
             var presentation = new RuntimeNativeReferencePresentation(grenadeWorld, grenadeCell.References, _ => null);
-            presentation.Register(placed.FormKey, model); grenadeScene.AddChild(presentation);
+            presentation.Register(placed.FormKey, model);
+            grenadeScene.AddChild(presentation);
             await PhysicsFrames(3);
             var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(grenadeWorld.Capture()))!;
             Require(saved.Single().ObjectPhysics is { Count: > 0 }, "Placed grenade has no captured physical body.");
-            using var cold = new FalloutReferenceWorld(records); cold.Restore(saved);
+            using var cold = new FalloutReferenceWorld(records);
+            cold.Restore(saved);
             Require(JsonSerializer.Serialize(cold.Capture().Single().ObjectPhysics) == JsonSerializer.Serialize(saved.Single().ObjectPhysics),
                 "Placed grenade physics changed during world restoration.");
             GD.Print("OPENNV_NATIVE_PLACED_GRENADE_PHYSICS_PASS source=PGRE jsonRoundtrip=true worldRestore=true");
         }
-        finally { grenadeScene.Free(); grenadePrototype.Scene.Root.Free(); }
+        finally
+        {
+            grenadeScene.Free();
+            grenadePrototype.Scene.Root.Free();
+        }
 
         async Task PhysicsFrames(int count)
         {
             for (var index = 0; index < count; index++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         }
-        static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+        static void Require(bool condition, string message)
+        {
+            if (!condition) throw new InvalidOperationException(message);
+        }
         static void Refuses(Action action, string message)
         {
             try { action(); }

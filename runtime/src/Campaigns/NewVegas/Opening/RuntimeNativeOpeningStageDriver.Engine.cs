@@ -17,7 +17,11 @@ internal partial class RuntimeNativeOpeningStageDriver
         if (_packageEnds.Count == 0) return;
         foreach (var (actor, left) in _packageEnds.ToArray())
             if (left > seconds) _packageEnds[actor] = left - seconds;
-            else { _packageEnds.Remove(actor); EvaluateActorPackages(actor, true); }
+            else
+            {
+                _packageEnds.Remove(actor);
+                EvaluateActorPackages(actor, true);
+            }
     }
 
     internal double? AskScriptQuestion(string question, FalloutFormKey target, FalloutFormKey? form, double number)
@@ -42,7 +46,9 @@ internal partial class RuntimeNativeOpeningStageDriver
         var player = _pluginStack.RuntimeFormId(target) == 0x14;
         switch (operation)
         {
-            case "setquestdelay": _scripts.SetDelay(forms[0], numbers[0]); return true;
+            case "setquestdelay":
+                _scripts.SetDelay(forms[0], numbers[0]);
+                return true;
             case "dispel":
                 if (player) _ingestibles.Dispel(forms[0]);
                 _deliveredEffects.Dispel(target, forms[0]);
@@ -54,14 +60,27 @@ internal partial class RuntimeNativeOpeningStageDriver
                 return true;
             // The chair's menu is the race menu with everything but the hair, or the face, left alone. Nothing here narrows it yet.
             case "showbarbermenu" or "showplasticsurgeonmenu":
-                SynchronizeRaceSexEntry(sourceRequested: true, sourceCommand: "showracemenu"); return true;
-            case "showrepairmenu": OpenRepairServices(target); return true;
-            case "showblackjackmenuparams" or "sbjmp": OpenCasinoGame("blackjack", forms[0], (int)numbers[0], (int)numbers[1], (int)numbers[2]); return true;
-            case "showroulettemenuparams" or "srmp": OpenCasinoGame("roulette", forms[0], (int)numbers[0], (int)numbers[1], (int)numbers[2]); return true;
-            case "showslotmachinemenuparams" or "sslmp": OpenCasinoGame("slots", forms[0], (int)numbers[0], (int)numbers[1], (int)numbers[2]); return true;
-            case "setcasinowinningslevel": _scripts.CasinoWinnings.SetLevel(Casino(forms[0]), (int)numbers[0]); return true;
+                SynchronizeRaceSexEntry(sourceRequested: true, sourceCommand: "showracemenu");
+                return true;
+            case "showrepairmenu":
+                OpenRepairServices(target);
+                return true;
+            case "showblackjackmenuparams" or "sbjmp":
+                OpenCasinoGame("blackjack", forms[0], (int)numbers[0], (int)numbers[1], (int)numbers[2]);
+                return true;
+            case "showroulettemenuparams" or "srmp":
+                OpenCasinoGame("roulette", forms[0], (int)numbers[0], (int)numbers[1], (int)numbers[2]);
+                return true;
+            case "showslotmachinemenuparams" or "sslmp":
+                OpenCasinoGame("slots", forms[0], (int)numbers[0], (int)numbers[1], (int)numbers[2]);
+                return true;
+            case "setcasinowinningslevel":
+                _scripts.CasinoWinnings.SetLevel(Casino(forms[0]), (int)numbers[0]);
+                return true;
             // Only the player sees it.
-            case "triggerhitshader": if (player) Look(HitLook); return true;
+            case "triggerhitshader":
+                if (player) Look(HitLook);
+                return true;
             case "modweaponhealthperc" or "setweaponhealthperc" when player:
                 _inventory.SetEquippedWeaponHealthPercentage(_pluginStack, operation == "setweaponhealthperc" ? numbers[0] :
                     Math.Clamp(_inventory.EquippedWeaponHealthPercentage(_pluginStack) + numbers[0], 0, 100));
@@ -75,7 +94,10 @@ internal partial class RuntimeNativeOpeningStageDriver
                     PrepareReceivedEffects(target, forms.Count > 1 ? forms[1] : target, _pluginStack.GetEffective(forms[0]).Signature == "ENCH"
                         ? FalloutIngestible.ReadWeaponEnchantment(_pluginStack, forms[0]) : FalloutIngestible.ReadActorEffect(_pluginStack, forms[0]))();
                 }
-                catch (NotSupportedException error) { GD.PushWarning($"OPENNV_SCRIPT_EFFECT_UNBOUND target={target} effect={forms[0]} reason={error.Message}"); }
+                catch (NotSupportedException error)
+                {
+                    GD.PushWarning($"OPENNV_SCRIPT_EFFECT_UNBOUND target={target} effect={forms[0]} reason={error.Message}");
+                }
                 return true;
             case "castimmediateonself":
                 try
@@ -89,23 +111,37 @@ internal partial class RuntimeNativeOpeningStageDriver
                     GD.PushWarning($"OPENNV_SCRIPT_EFFECT_UNBOUND target={target} effect={forms[0]} reason={error.Message}");
                 }
                 return true;
-            case "addspecialpoints" or "setspecialpoints": OpenSpecialBookMenu(checked((int)numbers[0])); return true;
+            case "addspecialpoints" or "setspecialpoints":
+                OpenSpecialBookMenu(checked((int)numbers[0]));
+                return true;
             case "addtagskills":
                 if (_tagSkillEntry is not null) return false;
                 _tagMenuRequest = new(Math.Clamp(_tagSkills.Selection.Count + (int)numbers[0], 1, FalloutPlayerTagSkills.SlotCount), true);
                 SynchronizeTagSkillEntry(sourceRequested: true);
                 return true;
-            case "setlevel": _experience.SetLevel(checked((int)numbers[0])); return true;
-            case "resetxp": _experience.SetLevel(1); return true;
-            case "killplayer": _vitals.Publish(Vitals with { HitPoints = 0 }); return true;
-            case "setpackduration": _packageEnds[target] = Math.Max(0, numbers[0]); return true;
-            case "setweather" when _skyLighting is not null: _skyLighting.ForceWeather(forms[0], numbers.Count > 0 && numbers[0] != 0, atOnce: false); return true;
+            case "setlevel":
+                _experience.SetLevel(checked((int)numbers[0]));
+                return true;
+            case "resetxp":
+                _experience.SetLevel(1);
+                return true;
+            case "killplayer":
+                _vitals.Publish(Vitals with { HitPoints = 0 });
+                return true;
+            case "setpackduration":
+                _packageEnds[target] = Math.Max(0, numbers[0]);
+                return true;
+            case "setweather" when _skyLighting is not null:
+                _skyLighting.ForceWeather(forms[0], numbers.Count > 0 && numbers[0] != 0, atOnce: false);
+                return true;
             case "pipboyradio":
                 if (forms.Count == 1) Radio.SelectPipBoy(forms[0]);
                 else if (numbers[0] == 0) _scripts.References!.PipBoyRadio.Off();
                 else if (_scripts.References!.PipBoyRadio.LastStation is { } last) Radio.SelectPipBoy(last);
                 return true;
-            case "systemsave": RequestWorldSave(); return true;
+            case "systemsave":
+                RequestWorldSave();
+                return true;
             default: return false;
         }
     }

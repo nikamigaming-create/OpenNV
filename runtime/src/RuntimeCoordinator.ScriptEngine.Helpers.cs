@@ -21,17 +21,24 @@ public partial class RuntimeCoordinator
     // The force is the one a shot's record names, along the line from a point; less than nothing draws the thing there.
     private void PushNativeObject(FalloutFormKey target, FalloutFormKey? origin, IReadOnlyList<double> numbers)
     {
-        var units = _configuration.World.GameUnitsToMeters; var force = (float)numbers[3];
+        var units = _configuration.World.GameUnitsToMeters;
+        var force = (float)numbers[3];
         if (NativeScriptNode(target) is not { } node || !NativeScriptSceneHolds(target) || force == 0) return;
         var from = NativeScriptPoint(origin ?? target) + new Vector3((float)numbers[0], (float)numbers[2], -(float)numbers[1]) * units;
-        if (NativeScriptActor(target) is { } actor) { if (force > 0) actor.ShoveAway(from, force * units); return; }
+        if (NativeScriptActor(target) is { } actor)
+        {
+            if (force > 0) actor.ShoveAway(from, force * units);
+            return;
+        }
         foreach (var body in node.FindChildren("*", "", true, false).Prepend(node).OfType<RigidBody3D>().Where(body => !body.Freeze))
         {
-            var way = body.GlobalPosition - from; if (way.IsZeroApprox()) way = Vector3.Up;
+            var way = body.GlobalPosition - from;
+            if (way.IsZeroApprox()) way = Vector3.Up;
             // As for a shot that strikes it, by the same record of how heavy things give way.
             var strength = body.HasMeta("opennv_collision_havok_layer")
                 ? FalloutGameplayImpulse.Resolve(_nativePluginStack!, Math.Abs(force), body.Mass, body.GetMeta("opennv_collision_havok_layer").AsInt32()) : Math.Abs(force);
-            body.Sleeping = false; body.ApplyCentralImpulse(way.Normalized() * Math.Sign(force) * strength * 7 * units);
+            body.Sleeping = false;
+            body.ApplyCentralImpulse(way.Normalized() * Math.Sign(force) * strength * 7 * units);
         }
     }
 }

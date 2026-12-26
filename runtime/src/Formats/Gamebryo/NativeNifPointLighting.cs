@@ -20,8 +20,10 @@ internal sealed class NativeNifLightList
     /// <summary>Whether materials have to be bound anew, because there is another number of lights now.</summary>
     internal bool Write(ReadOnlySpan<NativeNifPointLight> points, ReadOnlySpan<NativeNifDirectionalLight> directional)
     {
-        var lines = points.Length + directional.Length; var size = lines * FloatsPerLight * sizeof(float);
-        var bytes = _written.Length == size ? _written : new byte[size]; var line = MemoryMarshal.Cast<byte, float>(bytes.AsSpan());
+        var lines = points.Length + directional.Length;
+        var size = lines * FloatsPerLight * sizeof(float);
+        var bytes = _written.Length == size ? _written : new byte[size];
+        var line = MemoryMarshal.Cast<byte, float>(bytes.AsSpan());
         void Put(Span<float> to, Vector3 place, float reach, Vector3 color)
         {
             if (!color.IsFinite() || color.X < 0 || color.Y < 0 || color.Z < 0) throw new InvalidDataException("A source light has no usable color.");
@@ -31,15 +33,18 @@ internal sealed class NativeNifLightList
         {
             if (!light.ViewPosition.IsFinite() || !float.IsFinite(light.Radius) || light.Radius <= 0)
                 throw new InvalidDataException("Source NiPointLight position or attenuation is invalid.");
-            Put(line, light.ViewPosition, light.Radius, light.Diffuse); line = line[FloatsPerLight..];
+            Put(line, light.ViewPosition, light.Radius, light.Diffuse);
+            line = line[FloatsPerLight..];
         }
         foreach (var light in directional)
         {
             if (!light.ViewDirection.IsFinite() || light.ViewDirection.LengthSquared() < .99f)
                 throw new InvalidDataException("Source directional light has an invalid direction.");
-            Put(line, light.ViewDirection, 0, light.Diffuse); line = line[FloatsPerLight..];
+            Put(line, light.ViewDirection, 0, light.Diffuse);
+            line = line[FloatsPerLight..];
         }
-        var resized = bytes != _written; _written = bytes;
+        var resized = bytes != _written;
+        _written = bytes;
         if (lines != 0)
         {
             using var image = Image.CreateFromData(2, lines, false, Image.Format.Rgbaf, bytes);

@@ -30,7 +30,9 @@ internal sealed partial class NativeHexBoard
     private void CloseStack()
     {
         if (_choosing) _player.StackPicker?.DismissStack();
-        _choosing = false; _choice = null; _choiceRay = null;
+        _choosing = false;
+        _choice = null;
+        _choiceRay = null;
     }
 
     private bool ChooseStack(Selection hit, NativeHexRay ray, PhysicsDirectSpaceState3D space)
@@ -73,7 +75,11 @@ internal sealed partial class NativeHexBoard
         {
             while (true)
             {
-                if (local) { probe.From = sample.From; probe.To = sample.To; }
+                if (local)
+                {
+                    probe.From = sample.From;
+                    probe.To = sample.To;
+                }
                 using var hit = local ? space.IntersectRay(probe) : CastVisible(sample, space, probe);
                 if (!hit.TryGetValue("collider", out var raw) || raw.AsGodotObject() is not CollisionObject3D shape ||
                     _player.HexAction?.Invoke(shape) is not { Present: true, Stackable: true } action) return;
@@ -82,7 +88,8 @@ internal sealed partial class NativeHexBoard
                 found.TryAdd(action.Root, new(action, action.Root.ToLocal(point)));
                 var id = shape.GetRid();
                 if (excluded.Contains(id)) return;
-                excluded.Add(id); probe.Exclude = excluded;
+                excluded.Add(id);
+                probe.Exclude = excluded;
             }
         }
 

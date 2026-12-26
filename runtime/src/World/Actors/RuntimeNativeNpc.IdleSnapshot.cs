@@ -66,7 +66,9 @@ internal partial class RuntimeNativeNpc
         {
             if (!Skeleton.TryBoneIndex(link.NodeName, out var index)) continue; // Typed ANIO targets have their own snapshot owner.
             var bone = pose.Bones[index];
-            var p = bone.Position!; var q = bone.Rotation!; var s = bone.Scale!;
+            var p = bone.Position!;
+            var q = bone.Rotation!;
+            var s = bone.Scale!;
             if (s[0] != s[1] || s[0] != s[2])
             {
                 var block = Skeleton.Node.GetBoneMeta(index, "opennv_nif_block").AsInt32();
@@ -145,8 +147,10 @@ internal partial class RuntimeNativeNpc
 
     private void ClearIdleSnapshot()
     {
-        _idleSnapshotTransition = null; _idleSnapshotAnimation = null;
-        _idleSnapshotPose = null; _idleSnapshotSamples = null;
+        _idleSnapshotTransition = null;
+        _idleSnapshotAnimation = null;
+        _idleSnapshotPose = null;
+        _idleSnapshotSamples = null;
         _idleSnapshotTargets = null;
         _idleSnapshotScalars = null;
     }

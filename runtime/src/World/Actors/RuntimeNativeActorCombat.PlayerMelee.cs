@@ -30,7 +30,9 @@ internal sealed partial class RuntimeNativeActorCombat
         foreach (var point in DetectionSightPoints.Prepend(new(torso.X, torso.Y, torso.Z)))
         {
             using var query = NativeRays.Between(origin, new(point.X, point.Y, point.Z), _layer, exclusions);
-            query.CollideWithAreas = true; query.CollideWithBodies = _ragdoll?.Active == true; query.HitFromInside = true;
+            query.CollideWithAreas = true;
+            query.CollideWithBodies = _ragdoll?.Active == true;
+            query.HitFromInside = true;
             using var hit = _actor.GetWorld3D().DirectSpaceState.IntersectRay(query);
             if (hit.Count != 0 && hit["collider"].AsGodotObject() is Node collider && Find(collider) == this)
                 return (collider, hit["position"].AsVector3(), hit["normal"].AsVector3());

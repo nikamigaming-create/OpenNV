@@ -422,7 +422,14 @@ internal sealed partial class FalloutPluginStack : IDisposable
     {
         // This source-only scalar is shared by independently owned menu and
         // restored script clocks. Reuse never outlives the original files.
-        long? Known() { lock (_sourceIndexGate) { ValidateIndexSources(cancellation); return _sharedSource?.EmbeddedQuestScripts ?? _embeddedQuestScripts; } }
+        long? Known()
+        {
+            lock (_sourceIndexGate)
+            {
+                ValidateIndexSources(cancellation);
+                return _sharedSource?.EmbeddedQuestScripts ?? _embeddedQuestScripts;
+            }
+        }
         if (Known() is { } cached) return cached;
         // Nobody else who wants an index waits while the records are looked through.
         lock (_embeddedQuestScriptTurn)
@@ -447,7 +454,8 @@ internal sealed partial class FalloutPluginStack : IDisposable
     internal T ReadSourceIndex<T>(Func<FalloutPluginStack, CancellationToken, T> prepare,
         CancellationToken cancellation = default, FalloutFormKey? scope = null) where T : class, IFalloutSourceIndex
     {
-        var key = (typeof(T), scope); object turn;
+        var key = (typeof(T), scope);
+        object turn;
         lock (_sourceIndexGate)
         {
             ValidateIndexSources(cancellation);
@@ -460,7 +468,11 @@ internal sealed partial class FalloutPluginStack : IDisposable
             lock (_sourceIndexGate) if (_sourceIndexes.TryGetValue(key, out var cached)) return (T)cached;
             var complete = prepare(this, cancellation) ?? throw new InvalidDataException("Source index preparation returned no declarations.");
             cancellation.ThrowIfCancellationRequested();
-            lock (_sourceIndexGate) { ValidateIndexSources(cancellation); _sourceIndexes.TryAdd(key, complete); }
+            lock (_sourceIndexGate)
+            {
+                ValidateIndexSources(cancellation);
+                _sourceIndexes.TryAdd(key, complete);
+            }
             return complete;
         }
     }
@@ -496,7 +508,11 @@ internal sealed partial class FalloutPluginStack : IDisposable
     internal bool TryGetEffective(FalloutFormKey key, out FalloutPluginRecord record)
     {
         if (IsPlaced(key)) return TryPlaced(key, out record);
-        if (_winners.TryGetValue(key, out record!) && !record.IsDeleted) { record = AsChanged(key, record); return true; }
+        if (_winners.TryGetValue(key, out record!) && !record.IsDeleted)
+        {
+            record = AsChanged(key, record);
+            return true;
+        }
         record = null!;
         return false;
     }
@@ -607,11 +623,26 @@ internal static class FalloutPluginRecordsAcross
     {
         var found = new T[records.Count];
         // A handful is read quicker than the others could be set to work.
-        if (records.Count < 256) { for (var index = 0; index < found.Length; index++) { cancellation.ThrowIfCancellationRequested(); found[index] = read(records[index]); } return found; }
+        if (records.Count < 256)
+        {
+            for (var index = 0; index < found.Length; index++)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                found[index] = read(records[index]);
+            }
+            return found;
+        }
         try
         {
             Parallel.ForEach(System.Collections.Concurrent.Partitioner.Create(0, Math.Max(1, records.Count)), new ParallelOptions { CancellationToken = cancellation },
-                range => { for (var index = range.Item1; index < Math.Min(range.Item2, records.Count); index++) { cancellation.ThrowIfCancellationRequested(); found[index] = read(records[index]); } });
+                range =>
+                {
+                    for (var index = range.Item1; index < Math.Min(range.Item2, records.Count); index++)
+                    {
+                        cancellation.ThrowIfCancellationRequested();
+                        found[index] = read(records[index]);
+                    }
+                });
         }
         catch (AggregateException many) { System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(many.Flatten().InnerExceptions[0]); }
         return found;

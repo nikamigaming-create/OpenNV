@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.Text.Json;
 using Godot;
 using OpenNV.Runtime.Content;
@@ -11,9 +10,11 @@ internal sealed record ClassicBeast(string Art, float Walk, float Run, float Gir
 internal sealed record ClassicPackRecipe(string[] Zones, int Critter, int Least, int Most, int Chance);
 internal sealed record ClassicWildlifeRecipe(string Schema, ClassicBeast[] Beasts, ClassicPackRecipe[] FirstGame)
 {
-    internal static ClassicWildlifeRecipe Read()
+    internal const string Path = "config/classic-wildlife-v1.json";
+
+    internal static ClassicWildlifeRecipe Read(ReadOnlySpan<byte> bytes)
     {
-        var recipe = JsonSerializer.Deserialize<ClassicWildlifeRecipe>(Godot.FileAccess.GetFileAsString("res://config/classic-wildlife-v1.json"));
+        var recipe = JsonSerializer.Deserialize<ClassicWildlifeRecipe>(bytes);
         return recipe is { Schema: "opennv-classic-wildlife/v1" } ? recipe : throw new InvalidDataException("The wildlife is absent or unsupported.");
     }
 }
@@ -108,11 +109,9 @@ internal sealed class ClassicWildPacks(ClassicMapCatalog catalog, ClassicWildlif
         if (_records.TryGetValue(critter, out var known)) return known;
         if (critter >> 24 != 1) return _records[critter] = null;
         var bytes = catalog.Read(Fallout1NativeObjectGraphReader.ResolvePrototype(catalog, critter).LogicalPath!, out _);
-        int Word(int offset) => BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(offset));
-        // A creature's statistics lie in one row, and what is added to them in another.
-        int Statistic(int index) => Word(48 + index * 4) + Word(188 + index * 4);
-        var picture = _pictures[Word(8) & 0xfff].Split(',')[0];
-        return _records[critter] = _kinds.TryGetValue(picture, out var kind) ? new(critter, kind, Statistic(7), Statistic(11), Statistic(9)) : null;
+        var definition = ClassicCritterDefinition.Read(bytes);
+        var picture = _pictures[(int)(definition.Fid & 0xfff)].Split(',')[0];
+        return _records[critter] = _kinds.TryGetValue(picture, out var kind) ? new(critter, kind, definition.Stats[7], definition.Stats[11], definition.Stats[9]) : null;
     }
 }
 
@@ -155,7 +154,11 @@ internal sealed class ClassicWildlife(Func<Vector2, Random, (string? Party, Clas
     }
 
     /// <summary>They have gone after somebody, and are here no longer.</summary>
-    internal void Leave(ClassicPack pack) { pack.Members.Clear(); _awake.Remove(pack); }
+    internal void Leave(ClassicPack pack)
+    {
+        pack.Members.Clear();
+        _awake.Remove(pack);
+    }
 
     private float Between(float least, float most) => least + _dice.NextSingle() * (most - least);
     private Vector2 Somewhere(float reach) => Vector2.FromAngle(Between(0, MathF.Tau)) * reach * MathF.Sqrt(_dice.NextSingle());
@@ -190,13 +193,31 @@ internal sealed class ClassicWildlife(Func<Vector2, Random, (string? Party, Clas
         var (party, animals) = packs(here, dice);
         if (animals.Length == 0) return null;
         var pack = new ClassicPack(here, party) { Pasture = here, Rest = Between(5, 60), Hunger = Between(5, 120) };
-        foreach (var animal in animals)
+        foreach (var record in animals)
         {
-            var slot = Somewhere(3 + 2.2f * MathF.Sqrt(animals.Length) * (1 + animal.Kind.Girth));
-            pack.Members.Add(new(animal, pack, open(here, here + slot, animal.Kind.Girth) ? here + slot : here) { Slot = slot, Heading = Vector2.FromAngle(Between(0, MathF.Tau)), Pause = Between(0, 9) });
+            var animal = new ClassicAnimal(record, pack, here) { Heading = Vector2.FromAngle(Between(0, MathF.Tau)), Pause = Between(0, 9) };
+            // Where there is no room for all of them, fewer live.
+            if (Room(animal, 3 + 2.2f * MathF.Sqrt(animals.Length) * (1 + record.Kind.Girth)) is not { } slot) continue;
+            (animal.Slot, animal.At) = (slot, here + slot);
+            pack.Members.Add(animal);
         }
-        return pack;
+        return pack.Members.Count > 0 ? pack : null;
     }
+
+    /// <summary>A place on the pack's pasture where the animal can stand and no other of its pack does, seen from the middle.</summary>
+    private Vector2? Room(ClassicAnimal animal, float reach)
+    {
+        var (pack, girth) = (animal.Pack, animal.Record.Kind.Girth);
+        for (var tries = 0; tries < 16; tries++, reach += girth * .5f)
+        {
+            var slot = Somewhere(reach);
+            var at = pack.Pasture + slot;
+            if (open(at, at, girth) && !pack.Members.Any(other => other != animal && Crowd(animal, other, at, pack.Pasture + other.Slot))) return slot;
+        }
+        return null;
+    }
+
+    private static bool Crowd(ClassicAnimal one, ClassicAnimal other, Vector2 at, Vector2 there) => at.DistanceTo(there) < 1.5f * (one.Record.Kind.Girth + other.Record.Kind.Girth);
 
     // What the pack is about: a pasture for a while, then another, and from time to time a hunt.
     private void Lead(ClassicPack pack, float seconds)
@@ -229,15 +250,25 @@ internal sealed class ClassicWildlife(Func<Vector2, Random, (string? Party, Clas
         animal.Since += seconds;
         if (Busy(animal)) return;
         var kind = animal.Record.Kind;
-        if ((animal.Fear.Left -= seconds) > 0) { Go(animal, animal.At + (animal.At - animal.Fear.From).Normalized() * 20, kind.Run, seconds); return; }
-        if (Prey(animal) is { } prey) { Hunt(animal, prey, seconds); return; }
+        if ((animal.Fear.Left -= seconds) > 0)
+        {
+            Go(animal, animal.At + (animal.At - animal.Fear.From).Normalized() * 20, kind.Run, seconds);
+            return;
+        }
+        if (Prey(animal) is { } prey)
+        {
+            Hunt(animal, prey, seconds);
+            return;
+        }
         var spot = animal.Pack.Pasture + animal.Slot;
-        if (animal.At.DistanceTo(spot) > (animal.Deed == ClassicDeed.Walk ? .6f : 5)) { if (Go(animal, spot, kind.Walk, seconds)) return; animal.Slot = Somewhere(8); }
+        var crowded = animal.Pack.Members.Any(other => other != animal && Crowd(animal, other, animal.At, other.At));
+        if (animal.At.DistanceTo(spot) > (animal.Deed == ClassicDeed.Walk || crowded ? .6f : 5) && Go(animal, spot, kind.Walk, seconds)) return;
+        if (crowded || !open(spot, spot, kind.Girth)) animal.Slot = Room(animal, 8) ?? animal.Slot;
         animal.Speed = 0;
         if ((animal.Pause -= seconds) > 0) return;
         animal.Pause = Between(4, 14);
         // Now and then it takes a few steps, or it goes on with what lies before its nose.
-        if (_dice.Next(8) == 0) { animal.Slot += Somewhere(7); animal.Slot = animal.Slot.LimitLength(6 + 2 * animal.Pack.Members.Count); }
+        if (_dice.Next(8) == 0) animal.Slot = Room(animal, 6 + 2 * animal.Pack.Members.Count) ?? animal.Slot;
         animal.Begin(_dice.Next(5) < 3 ? ClassicDeed.Browse : ClassicDeed.Stand);
     }
 
@@ -247,12 +278,22 @@ internal sealed class ClassicWildlife(Func<Vector2, Random, (string? Party, Clas
         switch (animal.Deed)
         {
             case ClassicDeed.Lie: return true;
-            case ClassicDeed.Fall: if (animal.Since > 1) animal.Begin(ClassicDeed.Lie); return true;
-            case ClassicDeed.Hurt: if (animal.Since < .5f) return true; animal.Begin(ClassicDeed.Stand); return false;
+            case ClassicDeed.Fall:
+                if (animal.Since > 1) animal.Begin(ClassicDeed.Lie);
+                return true;
+            case ClassicDeed.Hurt:
+                if (animal.Since < .5f) return true;
+                animal.Begin(ClassicDeed.Stand);
+                return false;
             case ClassicDeed.Bite:
-                if (animal.Since >= .45f && animal.Victim is { } victim) { animal.Victim = null; Strike(animal, victim); }
+                if (animal.Since >= .45f && animal.Victim is { } victim)
+                {
+                    animal.Victim = null;
+                    Strike(animal, victim);
+                }
                 if (animal.Since < 1.1f) return true;
-                animal.Begin(ClassicDeed.Stand); return false;
+                animal.Begin(ClassicDeed.Stand);
+                return false;
             default: return false;
         }
     }
@@ -261,10 +302,15 @@ internal sealed class ClassicWildlife(Func<Vector2, Random, (string? Party, Clas
 
     private void Hunt(ClassicAnimal animal, ClassicAnimal prey, float seconds)
     {
-        var far = animal.At.DistanceTo(prey.At); var kind = animal.Record.Kind; var reach = kind.Girth + prey.Record.Kind.Girth + .35f;
+        var far = animal.At.DistanceTo(prey.At);
+        var kind = animal.Record.Kind;
+        var reach = kind.Girth + prey.Record.Kind.Girth + .35f;
         if (far < reach)
         {
-            animal.Speed = 0; animal.Heading = (prey.At - animal.At).Normalized(); animal.Victim = prey; animal.Begin(ClassicDeed.Bite);
+            animal.Speed = 0;
+            animal.Heading = (prey.At - animal.At).Normalized();
+            animal.Victim = prey;
+            animal.Begin(ClassicDeed.Bite);
             return;
         }
         // It creeps up until it is noticed or near enough, and then it runs.
@@ -277,7 +323,11 @@ internal sealed class ClassicWildlife(Func<Vector2, Random, (string? Party, Clas
     // The timid run for it. The others turn on whoever is after them.
     private void Alarm(ClassicPack pack, ClassicAnimal hunter)
     {
-        if (!pack.Kind.Timid) { if (pack.Quarry is null) (pack.Quarry, pack.Breath) = (hunter.Pack, 40); return; }
+        if (!pack.Kind.Timid)
+        {
+            if (pack.Quarry is null) (pack.Quarry, pack.Breath) = (hunter.Pack, 40);
+            return;
+        }
         foreach (var animal in pack.Living.Where(animal => animal.At.DistanceTo(hunter.At) < Startle)) animal.Fear = (hunter.At, Between(2, 5));
     }
 
@@ -291,17 +341,31 @@ internal sealed class ClassicWildlife(Func<Vector2, Random, (string? Party, Clas
         {
             // Badly hurt it has had enough.
             if (victim.Health < victim.Record.Health * .35f) victim.Fear = (animal.At, Between(5, 9));
-            else if (victim.Deed != ClassicDeed.Bite && _dice.Next(3) == 0) { victim.Speed = 0; victim.Begin(ClassicDeed.Hurt); }
+            else if (victim.Deed != ClassicDeed.Bite && _dice.Next(3) == 0)
+            {
+                victim.Speed = 0;
+                victim.Begin(ClassicDeed.Hurt);
+            }
             return;
         }
-        victim.Speed = 0; victim.Begin(ClassicDeed.Fall); Kills++;
+        victim.Speed = 0;
+        victim.Begin(ClassicDeed.Fall);
+        Kills++;
         // One is enough. The others lose heart, and whoever brought it down eats.
         victim.Pack.Quarry = null;
         foreach (var other in victim.Pack.Living) (other.Victim, other.Fear) = (null, (animal.At, Between(4, 9)));
         if (!victim.Pack.Living.Any()) victim.Pack.DiedOut = _clock;
         var pack = animal.Pack;
         (pack.Quarry, pack.Pasture, pack.Rest, pack.Hunger) = (null, victim.At, Between(45, 110), Between(150, 400));
-        foreach (var hunter in pack.Members) { hunter.Victim = null; hunter.Slot = Vector2.FromAngle(Between(0, MathF.Tau)) * (hunter.Record.Kind.Girth + victim.Record.Kind.Girth + .2f); }
+        // They stand round it, as close as there is room.
+        var turn = Between(0, MathF.Tau);
+        foreach (var hunter in pack.Living)
+        {
+            var girth = hunter.Record.Kind.Girth;
+            var ring = Math.Max(girth + victim.Record.Kind.Girth + .2f, 3.2f * girth * pack.Living.Count() / MathF.Tau);
+            (hunter.Victim, hunter.Slot) = (null, Vector2.FromAngle(turn) * ring);
+            turn += MathF.Tau / pack.Living.Count();
+        }
     }
 
     /// <summary>One step towards a place, round what is in the way. False when there is no way on.</summary>
@@ -322,11 +386,16 @@ internal sealed class ClassicWildlife(Func<Vector2, Random, (string? Party, Clas
             animal.Heading = animal.Heading.Rotated(Math.Clamp(animal.Heading.AngleTo(way), -most, most));
             animal.Speed = Mathf.MoveToward(animal.Speed, pace * Math.Max(.35f, animal.Heading.Dot(way)), 7 * seconds);
             var step = animal.Heading * animal.Speed * seconds;
-            if (open(animal.At, animal.At + step, animal.Record.Kind.Girth * .6f)) { animal.At += step; animal.Gone += step.Length(); }
+            if (open(animal.At, animal.At + step, animal.Record.Kind.Girth * .6f))
+            {
+                animal.At += step;
+                animal.Gone += step.Length();
+            }
             animal.Begin(animal.Speed > (animal.Record.Kind.Walk + animal.Record.Kind.Run) / 2 ? ClassicDeed.Run : ClassicDeed.Walk);
             return true;
         }
-        animal.Speed = 0; animal.Begin(ClassicDeed.Stand);
+        animal.Speed = 0;
+        animal.Begin(ClassicDeed.Stand);
         return false;
     }
     private static readonly float[] Ways = [0, .5f, -.5f, 1, -1, 1.7f, -1.7f, 2.6f];

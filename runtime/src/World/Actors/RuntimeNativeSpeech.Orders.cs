@@ -8,7 +8,14 @@ internal partial class RuntimeNativeSpeech
     internal bool Answers(FalloutFormKey speaker, FalloutFormKey topic)
     {
         if (Error is not null) return false;
-        try { return SelectSpeechInfo(FalloutDialogueTopic.ForSelection(_stack, topic), speaker, _stack.RuntimeFormKey(0x14), npcConversation: false) is not null; }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or KeyNotFoundException) { Refuse(error); return false; }
+        try
+        {
+            return SelectSpeechInfo(FalloutDialogueTopic.ForSelection(_stack, topic), speaker, _stack.RuntimeFormKey(0x14), npcConversation: false) is not null;
+        }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or KeyNotFoundException)
+        {
+            Refuse(error);
+            return false;
+        }
     }
 }

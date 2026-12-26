@@ -12,7 +12,8 @@ internal sealed class FalloutBarterPricing
     {
         _buyBase = Setting(records, "fBarterBuyBase");
         _buyMultiplier = Setting(records, "fBarterBuyMult");
-        _scripted = scripted; _asked = asked;
+        _scripted = scripted;
+        _asked = asked;
         _sellBase = Setting(records, "fBarterSellBase");
         _sellMultiplier = Setting(records, "fBarterSellMult");
         _conditionBase = Setting(records, "fItemConditionValueBase");

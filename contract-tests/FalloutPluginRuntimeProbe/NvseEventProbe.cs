@@ -28,9 +28,12 @@ internal static partial class NvseEventProbe
             FalloutFormKey Form(uint id) => new("Events.esm", id);
             var player = records.RuntimeFormKey(0x14);
             double Value(uint index) => quests.Variable(quest.FormKey, index);
-            Initialize(); Initialize();
+            Initialize();
+            Initialize();
             Require(Value(1) == 1 && Value(2) == 0, "Restart/load calls are not consumptive per source script.");
-            events.LoadGame(); Initialize(); Initialize();
+            events.LoadGame();
+            Initialize();
+            Initialize();
             Require(Value(1) == 1 && Value(2) == 1, "Loading reset process restart consumption or repeated a load query.");
             Require(events.GetGameRestarted(Form(0x220)) && !events.GetGameRestarted(Form(0x220)) &&
                 events.GetGameLoaded(Form(0x220)) && !events.GetGameLoaded(Form(0x220)), "Independent source consumers shared lifecycle state.");
@@ -58,8 +61,10 @@ internal static partial class NvseEventProbe
             events.Advance(0.05, true, scripts.InvokeFunction);
             events.Advance(0.05, true, scripts.InvokeFunction);
             Require(Value(4) == 2 && Value(5) == 0.05, "Callbacks shared local frames or used quest cadence instead of frame cadence.");
-            events.Key(42, true, scripts.InvokeFunction); events.Key(42, true, scripts.InvokeFunction);
-            events.Key(45, true, scripts.InvokeFunction); events.Key(42, false, scripts.InvokeFunction);
+            events.Key(42, true, scripts.InvokeFunction);
+            events.Key(42, true, scripts.InvokeFunction);
+            events.Key(45, true, scripts.InvokeFunction);
+            events.Key(42, false, scripts.InvokeFunction);
             Require(Value(6) == 42 && Value(7) == 42 && !events.IsKeyPressed(42) && events.IsKeyPressed(45),
                 "Key edges, repeats, argument identity or release handling differ.");
             scripts.InvokeFunction(Form(0x229), null, [], 0);
@@ -77,7 +82,8 @@ internal static partial class NvseEventProbe
             // Surviving callbacks contain identities, never delegates to the old
             // world. A fresh executor after load must mutate only restored state.
             var saved = JsonSerializer.Deserialize<FalloutQuestSnapshot[]>(JsonSerializer.Serialize(quests.Capture()))!;
-            var restored = new FalloutQuestState(records); restored.Restore(saved);
+            var restored = new FalloutQuestState(records);
+            restored.Restore(saved);
             using var restoredWorld = new FalloutReferenceWorld(records);
             var restoredScripts = Executor(records, restoredWorld, restored, events);
             events.LoadGame();
@@ -105,7 +111,9 @@ internal static partial class NvseEventProbe
 
     private static void ReferenceTypedStrings(string directory)
     {
-        var data = new byte[8]; data[0] = 1; BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(4), 0.01f);
+        var data = new byte[8];
+        data[0] = 1;
+        BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(4), 0.01f);
         var quest = Record("QUST", 0x100, Field("EDID", Text("StringQuest"))
             .Concat(Field("DATA", data)).Concat(Field("SCRI", BitConverter.GetBytes(0x240u))).ToArray());
         var source = "string_var text\nstring_var copy\nshort result\nbegin Result\n" +
@@ -178,7 +186,8 @@ internal static partial class NvseEventProbe
         events.Advance(0.1, false, Invoke);
         Require(order.Count == 2, "Main menu retained an auto-remove callback.");
         events.SetMainLoop(form(0x231), player, true, modes: 11);
-        events.LoadGame(); events.Advance(0.1, false, Invoke);
+        events.LoadGame();
+        events.Advance(0.1, false, Invoke);
         Require(order.Count == 2, "Loading retained an auto-remove callback.");
     }
 
@@ -186,7 +195,8 @@ internal static partial class NvseEventProbe
         FalloutFormKey quest, Func<uint, FalloutFormKey> form, FalloutFormKey player)
     {
         events.SetMainLoop(form(0x233), player, true);
-        events.Advance(0.1, false, scripts.InvokeFunction); events.Advance(0.1, false, scripts.InvokeFunction);
+        events.Advance(0.1, false, scripts.InvokeFunction);
+        events.Advance(0.1, false, scripts.InvokeFunction);
         Require(quests.Variable(quest, 8) == 1 && JsonSerializer.Serialize(events.State).Contains("MissingCommand", StringComparison.Ordinal),
             "Faulted callback lost its prefix, retried or hid the error.");
         events.SetMainLoop(form(0x233), player, false);
@@ -200,7 +210,8 @@ internal static partial class NvseEventProbe
         var quests = new FalloutQuestState(records);
         var quest = new FalloutFormKey("Events.esm", 0x100);
         quests.SetVariable(quest, 3, 1); // Skip registration: this host has no world executor.
-        var events = new FalloutScriptEvents(); events.LoadGame();
+        var events = new FalloutScriptEvents();
+        events.LoadGame();
         var scripts = new FalloutQuestScripts(records, quests, new HashSet<FalloutFormKey>(), new FalloutPlayerInventory(),
             defaultProcessingDelay: 0.01f, events: events);
         for (var i = 0; i < 3; ++i) scripts.Advance(1);
@@ -236,8 +247,11 @@ internal static partial class NvseEventProbe
 
     private static byte[] Fixture()
     {
-        var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
-        var data = new byte[8]; data[0] = 1; BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(4), 0.01f);
+        var header = new byte[12];
+        BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+        var data = new byte[8];
+        data[0] = 1;
+        BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(4), 0.01f);
         var fields = Field("EDID", Text("ProbeQuest")).Concat(Field("DATA", data)).Concat(Field("SCRI", BitConverter.GetBytes(0x200u))).ToArray();
         var bytes = Record("TES4", 0, Field("HEDR", header)).Concat(Record("QUST", 0x100, fields));
         const string main = "array_var items\narray_var alias\nbegin GameMode\nif GetGameRestarted\nrestarts += 1\nendif\nif GetGameLoaded\nloads += 1\nendif\n" +
@@ -273,14 +287,16 @@ internal static partial class NvseEventProbe
     private static byte[] Script(uint id, string name, string source, string[] locals, bool quest = false,
         IReadOnlyList<uint>? referenceForms = null)
     {
-        var header = new byte[20]; BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), (uint)locals.Length);
+        var header = new byte[20];
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), (uint)locals.Length);
         if (quest) header[16] = 1;
         var fields = Field("EDID", Text(name)).Concat(Field("SCHR", header)).Concat(Field("SCTX", Text(source)));
         foreach (var form in referenceForms ?? [0x14u, 0x100u, 0x210u, 0x211u, 0x212u, 0x220u, 0x233u, 0x240u, 0x241u, 0x242u, 0x243u, 0x250u, 0x251u, 0x252u])
             fields = fields.Concat(Field("SCRO", BitConverter.GetBytes(form)));
         for (var i = 0; i < locals.Length; ++i)
         {
-            var slot = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(slot, (uint)i + 1);
+            var slot = new byte[24];
+            BinaryPrimitives.WriteUInt32LittleEndian(slot, (uint)i + 1);
             fields = fields.Concat(Field("SLSD", slot)).Concat(Field("SCVR", Text(locals[i])));
         }
         return Record("SCPT", id, fields.ToArray());
@@ -322,16 +338,25 @@ internal static partial class NvseEventProbe
     private static byte[] Text(string text) => Encoding.ASCII.GetBytes(text + '\0');
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[data.Length + 6]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[data.Length + 6];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string name, uint id, byte[] data)
     {
-        var bytes = new byte[data.Length + 24]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        var bytes = new byte[data.Length + 24];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }

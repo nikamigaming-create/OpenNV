@@ -82,24 +82,38 @@ internal sealed partial class FalloutReferenceWorld
         return new(() =>
         {
             if (!_droppedItems.TryAdd(item.Identity, item.Copy())) throw new InvalidOperationException("Dropped identity was already published.");
-            added = true; ++DroppedItemRevision;
-        }, () => { if (added) { _droppedItems.Remove(item.Identity); ++DroppedItemRevision; } });
+            added = true;
+            ++DroppedItemRevision;
+        }, () =>
+        {
+            if (added)
+            {
+                _droppedItems.Remove(item.Identity);
+                ++DroppedItemRevision;
+            }
+        });
     }
 
     internal void TakeDroppedItem(Guid identity, FalloutPlayerInventory inventory, int level,
         FalloutGlobalState? globals, FalloutInventoryChangeLease presentation)
     {
         var item = _droppedItems.GetValueOrDefault(identity) ?? throw new InvalidOperationException("Dropped item is no longer available.");
-        var player = records.RuntimeFormKey(0x14); var removed = false;
+        var player = records.RuntimeFormKey(0x14);
+        var removed = false;
         using var effects = new FalloutInventoryChangeLease(() =>
         {
             if (!_droppedItems.Remove(identity)) throw new InvalidOperationException("Dropped item changed during pickup.");
-            removed = true; ++DroppedItemRevision;
+            removed = true;
+            ++DroppedItemRevision;
             presentation.Commit();
         }, () =>
         {
             presentation.Dispose();
-            if (removed) { _droppedItems.Add(identity, item); ++DroppedItemRevision; }
+            if (removed)
+            {
+                _droppedItems.Add(identity, item);
+                ++DroppedItemRevision;
+            }
         }, presentation.Complete);
         inventory.AddWithPreparedOwner(records, item.Base, item.Item.Count, level, false, effects, globals, item.Item, told: player,
             stageAddition: staged =>

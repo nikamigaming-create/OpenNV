@@ -15,7 +15,8 @@ public static partial class HarnessProcessAudio
     private static extern void CoUninitialize();
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct Blob { internal int Length; internal IntPtr Data; }
+    private struct Blob { internal int Length;
+    internal IntPtr Data; }
     [StructLayout(LayoutKind.Explicit)]
     private struct PropVariant
     {
@@ -51,13 +52,21 @@ public static partial class HarnessProcessAudio
             return Marshal.QueryInterface(_marshaler, in iid, out instance) == 0
                 ? CustomQueryInterfaceResult.Handled : CustomQueryInterfaceResult.Failed;
         }
-        public void Dispose() { if (_marshaler != IntPtr.Zero) { Marshal.Release(_marshaler); _marshaler = IntPtr.Zero; } }
+        public void Dispose()
+        {
+            if (_marshaler != IntPtr.Zero)
+        {
+            Marshal.Release(_marshaler);
+            _marshaler = IntPtr.Zero;
+        }
+        }
         public int ActivateCompleted(IActivationOperation operation)
         {
             try
             {
                 Check(operation.GetActivateResult(out var result, out var instance));
-                Check(result); Completion.TrySetResult(instance);
+                Check(result);
+                Completion.TrySetResult(instance);
             }
             catch (Exception error) { Completion.TrySetException(error); }
             return 0;

@@ -68,7 +68,8 @@ internal sealed class FalloutHackingTransaction
         var occupied = new HashSet<int>();
         for (var index = 0; index < positions.Count; ++index)
         {
-            var word = generated.Words[index]; var position = positions[index];
+            var word = generated.Words[index];
+            var position = positions[index];
             if (position < 0 || position > display.Length - word.Length ||
                 !display.Slice(position, word.Length).SequenceEqual(word.Bytes))
                 throw new InvalidDataException("Hacking candidate does not match its source display bytes.");
@@ -76,9 +77,12 @@ internal sealed class FalloutHackingTransaction
                 if (!occupied.Add(offset)) throw new InvalidDataException("Hacking display candidates overlap.");
             _words.Add(new(word, position));
         }
-        _answer = generated.Answer; _display = display.ToArray();
-        _random = random; _alphabetic = alphabetic;
-        MaximumAttempts = generated.MaximumAttempts; RemainingAttempts = MaximumAttempts;
+        _answer = generated.Answer;
+        _display = display.ToArray();
+        _random = random;
+        _alphabetic = alphabetic;
+        MaximumAttempts = generated.MaximumAttempts;
+        RemainingAttempts = MaximumAttempts;
     }
 
     internal FalloutHackingOutcome Guess(int wordIndex)
@@ -110,7 +114,8 @@ internal sealed class FalloutHackingTransaction
                 return new(FalloutHackingSelection.Denied, 0, RemainingAttempts);
             if (!Replenished && FalloutHackingRules.Draw(_random, 4) == 0)
             {
-                RemainingAttempts = MaximumAttempts; Replenished = true;
+                RemainingAttempts = MaximumAttempts;
+                Replenished = true;
                 _usedBonuses.Add(position);
                 return new(FalloutHackingSelection.AttemptsReset, 0, RemainingAttempts);
             }
@@ -127,7 +132,8 @@ internal sealed class FalloutHackingTransaction
         {
             // RNG/classifier faults may follow consumed draws. Keep a stopped
             // transaction; a retry must not repeat that prefix or award a bonus.
-            Stage = FalloutHackingStage.Faulted; Error = error.Message;
+            Stage = FalloutHackingStage.Faulted;
+            Error = error.Message;
             throw;
         }
         finally { _selecting = false; }

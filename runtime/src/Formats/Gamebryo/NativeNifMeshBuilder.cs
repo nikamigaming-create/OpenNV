@@ -618,7 +618,8 @@ internal static partial class RuntimeNativeNifMeshBuilder
             var result = CreateNode(source.Name, source.Block.Index, source.Transform, source.Flags);
             result.SetMeta("opennv_nif_camera_frustum", new float[] { source.Left, source.Right, source.Top, source.Bottom, source.Near, source.Far });
             result.SetMeta("opennv_nif_camera_orthographic", source.Orthographic);
-            _nodes.Add(source.Block.Index, result); NodeCount++;
+            _nodes.Add(source.Block.Index, result);
+            NodeCount++;
             return result;
         }
 
@@ -1460,8 +1461,10 @@ internal static partial class RuntimeNativeNifMeshBuilder
             {
                 var nothing = CreateNode(source.Name, source.Block.Index, source.Transform, source.Flags);
                 nothing.SetMeta("opennv_nif_geometry_disposition", "authored-without-triangles");
-                _nodes.Add(source.Block.Index, nothing); NodeCount++;
-                PreserveCollisionMetadata(nothing, collision); AddCollision(nothing, collision);
+                _nodes.Add(source.Block.Index, nothing);
+                NodeCount++;
+                PreserveCollisionMetadata(nothing, collision);
+                AddCollision(nothing, collision);
                 return nothing;
             }
             var data = ReadOwnedMeshData(source);
@@ -2146,7 +2149,11 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 meshData.Vertices.Length, meshData.Colors.Length);
             if ((shader.ShaderFlags & NativeNifRefractionMaterial.Flags) != 0)
             {
-                if (result.NormalTexture is null) { result.NormalEnabled = true; result.NormalTexture = FlatNormal(); }
+                if (result.NormalTexture is null)
+                {
+                    result.NormalEnabled = true;
+                    result.NormalTexture = FlatNormal();
+                }
                 if (Part("refraction", shader.Block.Index, () => NativeNifRefractionMaterial.Build(result, shader, material, alpha)) is { } bent) return bent;
             }
             return NativeNifLightingMaterial.Build(result, shader, material, alpha, vertexColors, height);
@@ -2426,7 +2433,8 @@ internal static partial class RuntimeNativeNifMeshBuilder
             lock (ReportedParts)
             {
                 if (_flatNormal is not null && GodotObject.IsInstanceValid(_flatNormal)) return _flatNormal;
-                using var picture = new PassingPicture(Image.CreateEmpty(4, 4, false, Image.Format.Rgba8)); picture.Image.Fill(new Color(.5f, .5f, 1, 1));
+                using var picture = new PassingPicture(Image.CreateEmpty(4, 4, false, Image.Format.Rgba8));
+                picture.Image.Fill(new Color(.5f, .5f, 1, 1));
                 return _flatNormal = NativeShare.Share(ImageTexture.CreateFromImage(picture.Image));
             }
         }
@@ -2502,7 +2510,11 @@ internal static partial class RuntimeNativeNifMeshBuilder
         private Texture2D? LoadOptionalTexture(Material owner, string logicalPath)
         {
             try { return LoadTexture(logicalPath, normal: false); }
-            catch (FileNotFoundException) { owner.SetMeta("opennv_absent_texture", logicalPath); return null; }
+            catch (FileNotFoundException)
+            {
+                owner.SetMeta("opennv_absent_texture", logicalPath);
+                return null;
+            }
         }
 
         private Texture LoadEnvironmentTexture(string logicalPath)

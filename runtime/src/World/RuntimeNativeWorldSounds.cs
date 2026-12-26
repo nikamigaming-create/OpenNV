@@ -16,7 +16,14 @@ internal sealed partial class RuntimeNativeWorldSounds(FalloutPluginStack record
     private const int MostVoices = 6;
     private const float SilentDb = -60, ShareOfReach = .5f;
 
-    private sealed class Voice { internal required Node Player; internal required FalloutSoundRecord Source; internal float GainDb; internal float Level; internal bool Wanted = true; }
+    private sealed class Voice
+    {
+        internal required Node Player;
+        internal required FalloutSoundRecord Source;
+        internal float GainDb;
+        internal float Level;
+        internal bool Wanted = true;
+    }
 
     private readonly FalloutSoundRandomState _random = new((ulong)Time.GetTicksUsec() | 1);
     private readonly Dictionary<FalloutFormKey, Voice> _hums = [];
@@ -51,10 +58,15 @@ internal sealed partial class RuntimeNativeWorldSounds(FalloutPluginStack record
     {
         Fade(delta);
         if ((_look -= delta) > 0) return;
-        _look = LookSeconds; _turn += LookSeconds;
+        _look = LookSeconds;
+        _turn += LookSeconds;
         try
         {
-            if (hearing() is not { } here) { foreach (var voice in _hums.Values) voice.Wanted = false; return; }
+            if (hearing() is not { } here)
+            {
+                foreach (var voice in _hums.Values) voice.Wanted = false;
+                return;
+            }
             var room = here.Room is { } form ? Room(form) : null;
             var regions = Regions(here.Regions, here.Room);
             var listed = regions.SelectMany(region => region.Sounds).Where(sound => (sound.Weather & here.Weather) != 0 && sound.ChancePercent > 0)
@@ -69,16 +81,26 @@ internal sealed partial class RuntimeNativeWorldSounds(FalloutPluginStack record
             if (passing.Length == 0 || _passing.Count >= MostVoices) return;
             // One of them has its turn, and its chance decides.
             var (turn, chosen) = passing[_random.NextBounded((uint)passing.Length)];
-            if (_random.NextUnitFloat() * 100 < turn.ChancePercent && Start(chosen!, looping: false) is { } once) { _passing.Add(once); _heard++; }
+            if (_random.NextUnitFloat() * 100 < turn.ChancePercent && Start(chosen!, looping: false) is { } once)
+            {
+                _passing.Add(once);
+                _heard++;
+            }
         }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or IOException) { Refuse(error.Message); }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or IOException)
+        {
+            Refuse(error.Message);
+        }
     }
 
     private FalloutSoundRecord? Sound(FalloutFormKey key)
     {
         if (_sounds.TryGetValue(key, out var source)) return source;
         try { source = FalloutSoundRecordReader.Read(records, key); }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or IOException) { Refuse($"{key}: {error.Message}"); }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or IOException)
+        {
+            Refuse($"{key}: {error.Message}");
+        }
         _sounds.Add(key, source!);
         return source;
     }
@@ -107,13 +129,19 @@ internal sealed partial class RuntimeNativeWorldSounds(FalloutPluginStack record
             player.Name = "Heard_" + source.EditorId;
             AddChild(player);
             var voice = new Voice { Player = player, Source = source, GainDb = selected.GainDb, Level = looping ? 0 : 1 };
-            if (player is AudioStreamPlayer3D spatial) { Scatter(spatial, source); Place(voice, spatial); spatial.Play(); }
+            if (player is AudioStreamPlayer3D spatial)
+            {
+                Scatter(spatial, source);
+                Place(voice, spatial);
+                spatial.Play();
+            }
             else ((AudioStreamPlayer)player).Play();
             return voice;
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException)
         {
-            Refuse($"{source.EditorId}: {error.Message}"); _sounds[source.FormKey] = null!;
+            Refuse($"{source.EditorId}: {error.Message}");
+            _sounds[source.FormKey] = null!;
             return null;
         }
     }
@@ -123,8 +151,12 @@ internal sealed partial class RuntimeNativeWorldSounds(FalloutPluginStack record
         switch (stream)
         {
             case AudioStreamWav: return NativeOwnedSoundPlayback.CreateLoopStream(stream, FalloutSoundLoop.Read(source));
-            case AudioStreamMP3 mp3: mp3.Loop = true; break;
-            case AudioStreamOggVorbis ogg: ogg.Loop = true; break;
+            case AudioStreamMP3 mp3:
+                mp3.Loop = true;
+                break;
+            case AudioStreamOggVorbis ogg:
+                ogg.Loop = true;
+                break;
         }
         return stream;
     }
@@ -133,7 +165,8 @@ internal sealed partial class RuntimeNativeWorldSounds(FalloutPluginStack record
     private void Scatter(AudioStreamPlayer3D player, FalloutSoundRecord source)
     {
         float near = source.MinimumDistanceGameUnits * unitsToMetres, far = MathF.Max(near + 1, source.MaximumDistanceGameUnits * unitsToMetres * ShareOfReach);
-        var turn = _random.NextUnitFloat() * MathF.Tau; var away = Mathf.Lerp(near, far, _random.NextUnitFloat());
+        var turn = _random.NextUnitFloat() * MathF.Tau;
+        var away = Mathf.Lerp(near, far, _random.NextUnitFloat());
         player.GlobalPosition = (Ear() ?? Vector3.Zero) + new Vector3(MathF.Cos(turn) * away, 1 + _random.NextUnitFloat() * 2, MathF.Sin(turn) * away);
     }
 
@@ -145,28 +178,48 @@ internal sealed partial class RuntimeNativeWorldSounds(FalloutPluginStack record
     private double FadeSeconds(string name, double missing)
     {
         try { return Math.Max(.01, FalloutInstallationSettings.Read(content).NumericIni.Read(name)); }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or IOException) { Refuse($"{name}: {error.Message}"); return missing; }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or IOException)
+        {
+            Refuse($"{name}: {error.Message}");
+            return missing;
+        }
     }
 
     private double _in, _out;
     private void Fade(double delta)
     {
-        if (_in == 0) { _in = FadeSeconds("fRegionLoopFadeInTime:Audio", 5); _out = FadeSeconds("fRegionLoopFadeOutTime:Audio", 5); }
+        if (_in == 0)
+        {
+            _in = FadeSeconds("fRegionLoopFadeInTime:Audio", 5);
+            _out = FadeSeconds("fRegionLoopFadeOutTime:Audio", 5);
+        }
         foreach (var (key, voice) in _hums)
         {
             var level = (float)Math.Clamp(voice.Level + (voice.Wanted ? delta / _in : -delta / _out), 0, 1);
-            if (level != voice.Level) { voice.Level = level; ((AudioStreamPlayer)voice.Player).VolumeDb = level <= 0 ? SilentDb : MathF.Max(SilentDb, voice.GainDb + Mathf.LinearToDb(level)); }
+            if (level != voice.Level)
+            {
+                voice.Level = level;
+                ((AudioStreamPlayer)voice.Player).VolumeDb = level <= 0 ? SilentDb : MathF.Max(SilentDb, voice.GainDb + Mathf.LinearToDb(level));
+            }
             if (level > 0 || voice.Wanted) continue;
-            voice.Player.QueueFree(); _hums.Remove(key);
+            voice.Player.QueueFree();
+            _hums.Remove(key);
         }
         for (var index = _passing.Count - 1; index >= 0; index--)
         {
             var voice = _passing[index];
             if (voice.Player is AudioStreamPlayer3D spatial ? spatial.Playing || spatial.StreamPaused : ((AudioStreamPlayer)voice.Player) is { } flat && (flat.Playing || flat.StreamPaused))
-            { if (voice.Player is AudioStreamPlayer3D moving) Place(voice, moving); continue; }
-            voice.Player.QueueFree(); _passing.RemoveAt(index);
+            {
+                if (voice.Player is AudioStreamPlayer3D moving) Place(voice, moving);
+                continue;
+            }
+            voice.Player.QueueFree();
+            _passing.RemoveAt(index);
         }
     }
 
-    private void Refuse(string message) { if (_refused.Add(message)) GD.PushWarning($"OPENNV_WORLD_SOUND_DIVERGENCE {message}"); }
+    private void Refuse(string message)
+    {
+        if (_refused.Add(message)) GD.PushWarning($"OPENNV_WORLD_SOUND_DIVERGENCE {message}");
+    }
 }

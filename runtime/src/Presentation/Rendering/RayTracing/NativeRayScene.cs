@@ -36,7 +36,8 @@ internal sealed class NativeRayScene
         internal void StandAnew()
         {
             if (!_shown) return;
-            Show(false); Show(true);
+            Show(false);
+            Show(true);
         }
 
         /// <summary>Whether there is nothing more to wait for.</summary>
@@ -72,7 +73,10 @@ internal sealed class NativeRayScene
     {
         if (RenderingServer.GetRenderingDevice() is not { } device || !device.HasFeature(RenderingDevice.Features.RayQuery) ||
             !device.HasFeature(RenderingDevice.Features.RaytracingPipeline)) return false;
-        SceneTreeWatch.Left += node => { if (Owners.TryGetValue(node, out var owner) && !owner.GoesAlong) Drop(node); };
+        SceneTreeWatch.Left += node =>
+        {
+            if (Owners.TryGetValue(node, out var owner) && !owner.GoesAlong) Drop(node);
+        };
         return true;
     });
 
@@ -143,7 +147,11 @@ internal sealed class NativeRayScene
         if (mesh.HasMeta(FittingMark)) return;
         mesh.SetMeta(FittingMark, true);
         for (Node? above = mesh; above is not null; above = above.GetParent())
-            if (Owners.TryGetValue(above, out var owner)) { owner.StandAnew(); return; }
+            if (Owners.TryGetValue(above, out var owner))
+            {
+                owner.StandAnew();
+                return;
+            }
     }
 
     /// <summary>The rays of the loaded place something belongs to.</summary>
@@ -159,7 +167,8 @@ internal sealed class NativeRayScene
         // Behind the loading screen nobody sees any of it before the last change.
         if (NativePublicationBudget.Loading) return;
         _waiting.RemoveWhere(owner => owner.Arrived());
-        NearWorld.Publish(); Land?.Publish();
+        NearWorld.Publish();
+        Land?.Publish();
     }
 
     /// <summary>The place is gone, and everything that stood in it.</summary>

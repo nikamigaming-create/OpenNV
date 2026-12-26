@@ -43,7 +43,8 @@ internal partial class RuntimeNativeOpeningStageDriver
         var generationScience = FalloutHackingPerkEffects.ApplyScienceBonus(request.CurrentScience,
             _playerSkills.PerkEntries, PlayerExperienceCondition);
         _ = request.RequestedWords(_ => generationScience);
-        var result = -1; var fallback = 0;
+        var result = -1;
+        var fallback = 0;
         foreach (var name in new[] { "VeryEasy", "Easy", "Average", "Hard", "VeryHard" })
         {
             if (result >= 0) break;
@@ -61,7 +62,9 @@ internal partial class RuntimeNativeOpeningStageDriver
         var candidates = FalloutHackingCandidates.GenerateFromProcess(dictionary, request, _ => generationScience);
         var session = FalloutHackingLayout.CreateFromProcess(candidates)
             .CreateTransaction(value => value is >= (byte)'A' and <= (byte)'Z' or >= (byte)'a' and <= (byte)'z');
-        _hackingReference = reference; _hackingSession = session; _hackingOutcomeApplied = false;
+        _hackingReference = reference;
+        _hackingSession = session;
+        _hackingOutcomeApplied = false;
         _hackingReward = result >= 0 ? result : fallback;
         return session;
     }
@@ -89,10 +92,16 @@ internal partial class RuntimeNativeOpeningStageDriver
             {
                 _scripts.References!.SetTerminalHacked(reference, true);
                 RewardExperience(_hackingReward);
-                _scripts.MiscStatistics.Increment(5); Achieve(new(FalloutDeedKind.UseSkill) { Skill = 40 }); BrokeInto(reference);
+                _scripts.MiscStatistics.Increment(5);
+                Achieve(new(FalloutDeedKind.UseSkill) { Skill = 40 });
+                BrokeInto(reference);
             }
         }
-        catch (Exception error) { FailTerminalHacking(reference, error); throw; }
+        catch (Exception error)
+        {
+            FailTerminalHacking(reference, error);
+            throw;
+        }
     }
 
     internal void FailTerminalHacking(FalloutFormKey reference, Exception error)
@@ -105,6 +114,7 @@ internal partial class RuntimeNativeOpeningStageDriver
     internal void EndTerminalHacking(FalloutFormKey reference)
     {
         if (_hackingReference != reference) return;
-        _hackingReference = null; _hackingSession = null;
+        _hackingReference = null;
+        _hackingSession = null;
     }
 }

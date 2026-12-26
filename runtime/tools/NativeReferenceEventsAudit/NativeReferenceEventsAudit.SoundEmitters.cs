@@ -54,12 +54,17 @@ public partial class NativeReferenceEventsAudit
                 try
                 {
                     node = prototype.InstantiatePlaced(placement);
-                    node.SetMeta("opennv_reference_form_key", reference.FormKey.ToString()); AddChild(node);
+                    node.SetMeta("opennv_reference_form_key", reference.FormKey.ToString());
+                    AddChild(node);
                     foreach (var owned in NodeTraversal.SelfAndDescendants<Node>(node))
-                    { owned.SetProcess(false); owned.SetPhysicsProcess(false); }
+                    {
+                        owned.SetProcess(false);
+                        owned.SetPhysicsProcess(false);
+                    }
                     var sounds = new NativeOwnedAnimationSoundPlayer(records, content, node, units,
                         instance.SoundRandom, instance.AnimationSoundEvents);
-                    node.AddChild(sounds); sounds.SetProcess(false);
+                    node.AddChild(sounds);
+                    sounds.SetProcess(false);
                     var ledger = instance.AnimationSoundEvents;
                     var originalRecords = new[] { record, records.GetEffective(reference.Base) };
                     var hashes = originalRecords.Select(value => Convert.ToHexString(SHA256.HashData(value.ReadData()))).ToArray();
@@ -132,15 +137,18 @@ public partial class NativeReferenceEventsAudit
                     var nativeSave = pausedSave
                         ? await ProvePausedFiniteSave(records, world, sounds.ActiveNativeVoices, content.SaveCompatibilityId,
                             alreadyPaused: true, inspectSessionMenu: true) : null;
-                    node.Free(); node = null; // Genuine model retirement, before disposing its source graph.
+                    node.Free();
+                    node = null; // Genuine model retirement, before disposing its source graph.
                     var timer = Stopwatch.StartNew();
                     while (!ledger.CanCapture && timer.Elapsed.TotalSeconds < 90)
                         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                     Require(ledger.CanCapture && ledger.Events.All(entry => entry.End == FalloutAnimationSoundEnd.NativeFinished),
                         "Actual finite source playback did not finish after model retirement: " + JsonSerializer.Serialize(ledger.CaptureDiagnostic));
-                    var snapshot = ledger.Capture(); var json = JsonSerializer.Serialize(snapshot);
+                    var snapshot = ledger.Capture();
+                    var json = JsonSerializer.Serialize(snapshot);
                     var cold = new FalloutAnimationSoundEvents(reference.FormKey);
-                    cold.Restore(JsonSerializer.Deserialize<FalloutAnimationSoundEventsSnapshot>(json)!, records); cold.ValidateMedia(content);
+                    cold.Restore(JsonSerializer.Deserialize<FalloutAnimationSoundEventsSnapshot>(json)!, records);
+                    cold.ValidateMedia(content);
                     Require(JsonSerializer.Serialize(cold.Capture()) == json && records.SoundVoices.ActiveVoices == 0,
                         "Cold ended-source history changed selection/media or replayed a voice.");
                     Require(content.TryRead(model, null, out var again, out var againIdentity) && identity == againIdentity &&

@@ -15,16 +15,23 @@ internal static class MenuIncludeGraph
             .Order(StringComparer.OrdinalIgnoreCase).ToArray();
         var known = paths.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var graph = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-        var errors = new List<object>(); var edgeCount = 0;
+        var errors = new List<object>();
+        var edgeCount = 0;
         foreach (var path in paths)
         {
             graph.Add(path, []);
             if (!content.TryRead(path, null, out var bytes, out _))
-            { errors.Add(new { path, reason = "winning resource could not be read" }); continue; }
+            {
+                errors.Add(new { path, reason = "winning resource could not be read" });
+                continue;
+            }
             string text;
             try { text = new UTF8Encoding(false, true).GetString(bytes); }
             catch (DecoderFallbackException)
-            { errors.Add(new { path, reason = "menu bytes are not UTF-8" }); continue; }
+            {
+                errors.Add(new { path, reason = "menu bytes are not UTF-8" });
+                continue;
+            }
             text = Regex.Replace(text, @"<!--.*?-->", "", RegexOptions.Singleline);
             if (text.Contains("<!--", StringComparison.Ordinal) || text.Contains("-->", StringComparison.Ordinal))
                 errors.Add(new { path, reason = "unbalanced comment delimiter" });
@@ -36,9 +43,13 @@ internal static class MenuIncludeGraph
             {
                 var match = Regex.Match(include.Value, "^<\\s*include\\s+src\\s*=\\s*([\"'])([^\"']+)\\1\\s*/?\\s*>$", RegexOptions.IgnoreCase);
                 if (!match.Success)
-                { errors.Add(new { path, reason = "unrecognized include declaration", offset = include.Index }); continue; }
+                {
+                    errors.Add(new { path, reason = "unrecognized include declaration", offset = include.Index });
+                    continue;
+                }
                 var target = "menus/prefabs/" + match.Groups[2].Value.Replace('\\', '/');
-                graph[path].Add(target); ++edgeCount;
+                graph[path].Add(target);
+                ++edgeCount;
                 if (!known.Contains(target)) errors.Add(new { path, reason = "missing included resource", target });
             }
         }

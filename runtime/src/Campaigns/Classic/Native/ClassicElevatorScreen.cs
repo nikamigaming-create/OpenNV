@@ -86,7 +86,11 @@ internal sealed partial class ClassicElevatorScreen : Control
         while (_seconds >= .055)
         {
             _seconds -= .055;
-            if (_needle == _destination * Step) { Finish(_destination); return; }
+            if (_needle == _destination * Step)
+            {
+                Finish(_destination);
+                return;
+            }
             _needle += Math.Sign(_destination * Step - _needle);
             QueueRedraw();
         }
@@ -99,11 +103,21 @@ internal sealed partial class ClassicElevatorScreen : Control
         if (_destination >= 0) return;
         switch (key.Keycode)
         {
-            case Key.Escape: Finish(null); break;
-            case Key.Key1 or Key.Kp1: Choose(0); break;
-            case Key.Key2 or Key.Kp2: Choose(1); break;
-            case Key.Key3 or Key.Kp3: Choose(2); break;
-            case Key.Key4 or Key.Kp4: Choose(3); break;
+            case Key.Escape:
+                Finish(null);
+                break;
+            case Key.Key1 or Key.Kp1:
+                Choose(0);
+                break;
+            case Key.Key2 or Key.Kp2:
+                Choose(1);
+                break;
+            case Key.Key3 or Key.Kp3:
+                Choose(2);
+                break;
+            case Key.Key4 or Key.Kp4:
+                Choose(3);
+                break;
         }
     }
 

@@ -171,7 +171,10 @@ internal sealed class VoiceStudioPipe : IDisposable
         _outgoing.Writer.TryComplete();
         foreach (var (id, line) in _active)
             if (_active.TryRemove(id, out _)) line.Fail(reason);
-        try { if (!_process.HasExited) _process.Kill(entireProcessTree: true); }
+        try
+        {
+            if (!_process.HasExited) _process.Kill(entireProcessTree: true);
+        }
         catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
         _lifetime.Cancel();
     }

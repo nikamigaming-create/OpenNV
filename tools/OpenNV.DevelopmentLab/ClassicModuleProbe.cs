@@ -11,7 +11,8 @@ internal static class ClassicModuleProbe
             : Fallout1OwnedContentSource.LoadInstall(install);
         var selected = paths.Length == 0 ? Fallout1NativeLists.Read(source.Read("scripts/scripts.lst", out _))
             .Select(name => ClassicMapCatalog.Canonical("scripts/" + Path.ChangeExtension(name, ".int"))).Distinct().ToArray() : paths;
-        var passed = 0; var failures = 0;
+        var passed = 0;
+        var failures = 0;
         foreach (var path in selected)
         {
             try
@@ -43,7 +44,10 @@ internal static class ClassicModuleProbe
                 Console.WriteLine($"PASS initializer-only {path} globals={result.State.ProgramVariables.Count} exports={result.ExternalVariables.Count}");
             }
             catch (Exception error) when (error is InvalidOperationException or InvalidDataException or NotSupportedException or FileNotFoundException)
-            { failures++; Console.WriteLine($"UNBOUND initializer-only {path}: {error.Message}"); }
+            {
+                failures++;
+                Console.WriteLine($"UNBOUND initializer-only {path}: {error.Message}");
+            }
         }
         Console.WriteLine($"OWNED_MODULE_INITIALIZERS campaign={campaign} passed={passed} unbound={failures} gameplay=false");
         return failures == 0 ? 0 : 1;

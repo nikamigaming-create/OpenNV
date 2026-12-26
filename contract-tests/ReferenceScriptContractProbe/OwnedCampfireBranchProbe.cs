@@ -24,8 +24,10 @@ internal static class OwnedCampfireBranchProbe
             Hash(compiled.Span) == "1478C913B4D17B6655398B8E3DA8E44D2519C8E95BBCE8039BE09C1B861676DA",
             "Owned script differs from the qualified source/compiled control flow.");
         var bindings = new FalloutScriptBindings(records, trigger, script, fields);
-        var quest = bindings.Form("VCG03").FormKey; var player = bindings.Reference("Player");
-        var powder = bindings.Form("NVHealingPowder").FormKey; var sunny = bindings.Reference("SunnyREF");
+        var quest = bindings.Form("VCG03").FormKey;
+        var player = bindings.Reference("Player");
+        var powder = bindings.Form("NVHealingPowder").FormKey;
+        var sunny = bindings.Reference("SunnyREF");
         var start = bindings.Variable("VCG03.nHealingPowdersAtStart");
         Require(start.Owner == quest && player == records.RuntimeFormKey(0x14) &&
             powder == new FalloutFormKey("FalloutNV.esm", 0x136a1d), "Actual compiled reference/variable bindings changed.");
@@ -58,16 +60,19 @@ internal static class OwnedCampfireBranchProbe
                 "vcg03.nhealingpowdersatstart" => null, // The evaluator probes functions before bound variables.
                 "player.getitemcount" => new([FalloutScriptArgumentKind.Identifier], arguments =>
                 {
-                    Require(bindings.Form(arguments[0].Identifier!).FormKey == powder, "Wrong item-count owner."); return inventory;
+                    Require(bindings.Form(arguments[0].Identifier!).FormKey == powder, "Wrong item-count owner.");
+                    return inventory;
                 }),
                 "getquestcompleted" => new([FalloutScriptArgumentKind.Identifier], arguments =>
                 {
-                    Require(bindings.Form(arguments[0].Identifier!).FormKey == quest, "Wrong quest completion owner."); return 0;
+                    Require(bindings.Form(arguments[0].Identifier!).FormKey == quest, "Wrong quest completion owner.");
+                    return 0;
                 }),
                 "getobjectivedisplayed" => new([FalloutScriptArgumentKind.Identifier, FalloutScriptArgumentKind.Number], arguments =>
                 {
                     Require(bindings.Form(arguments[0].Identifier!).FormKey == quest && arguments[1].Number == 10,
-                        "Ignored Else payload queried objective 30."); return 1;
+                        "Ignored Else payload queried objective 30.");
+                        return 1;
                 }),
                 _ => throw new InvalidDataException("Dead tail or unknown source function queried: " + name)
             };
@@ -81,7 +86,8 @@ internal static class OwnedCampfireBranchProbe
     internal static void RunEvents(string game, string savePath)
     {
         const string boundary = "Controlled fixture has no native conversation publication.";
-        var original = File.ReadAllBytes(savePath); var originalHash = Hash(original);
+        var original = File.ReadAllBytes(savePath);
+        var originalHash = Hash(original);
         var saved = JsonSerializer.Deserialize<FalloutNativeCampaignState>(original) ?? throw new InvalidDataException("Missing genuine save.");
         RuntimeLiveContentSource.Configure(game, RuntimeLiveContentSource.FalloutNewVegasGame,
             activePlugins: RuntimeLiveContentSource.ResolveVanillaPlugins(game), includeImplicitPlugins: false);
@@ -96,8 +102,10 @@ internal static class OwnedCampfireBranchProbe
         Require(Hash(fields.Single(value => value.Signature == "SCTX").Data.Span) ==
             "93B169995D741E19142BE1DF8B6BD484136BC498CF831810BC082515D435A7CF", "Winning source changed.");
         var bindings = new FalloutScriptBindings(records, placed, script, fields);
-        var quest = bindings.Form("VCG03").FormKey; var player = bindings.Reference("Player");
-        var sunny = bindings.Reference("SunnyREF"); var powder = bindings.Form("NVHealingPowder").FormKey;
+        var quest = bindings.Form("VCG03").FormKey;
+        var player = bindings.Reference("Player");
+        var sunny = bindings.Reference("SunnyREF");
+        var powder = bindings.Form("NVHealingPowder").FormKey;
         var start = bindings.Variable("VCG03.nHealingPowdersAtStart");
         var input = saved.References!.Single(value => value.Reference == key);
         var cell = FalloutCellSceneReader.Read(records, FalloutCellSceneReader.ParentCell(placed) ?? throw new InvalidDataException("No source CELL."));
@@ -117,8 +125,10 @@ internal static class OwnedCampfireBranchProbe
         foreach (var path in new[] { "no-powder", "outer", "nested" })
         {
             using var world = new FalloutReferenceWorld(records);
-            world.Restore([input]); world.LoadCell(cell);
-            var quests = new FalloutQuestState(records); quests.Restore(saved.Quests!);
+            world.Restore([input]);
+            world.LoadCell(cell);
+            var quests = new FalloutQuestState(records);
+            quests.Restore(saved.Quests!);
             var inventory = new FalloutPlayerInventory();
             inventory.Restore(sourceInventory, saved.EquippedRuntimeFormIds, saved.InventoryRandomState);
             var commands = new FalloutInventoryCommands(records, world, inventory, () => 1);
@@ -131,7 +141,8 @@ internal static class OwnedCampfireBranchProbe
             quests.SetVariable(start.Owner, start.Index, path == "outer" ? 0 : 1);
             quests.ApplyObjective(quest, 10, true, path == "outer");
             quests.ApplyObjective(quest, 20, true, true);
-            quests.ApplyObjective(quest, 30, true, false); quests.ApplyObjective(quest, 30, false, false);
+            quests.ApplyObjective(quest, 30, true, false);
+            quests.ApplyObjective(quest, 30, false, false);
             var effects = 0;
             var scripts = Create(world, quests, commands, () => effects++);
             var contact = new FalloutReferenceScriptEvent("OnTrigger", TriggerReferences: new HashSet<FalloutFormKey> { player });
@@ -139,7 +150,11 @@ internal static class OwnedCampfireBranchProbe
             var wrong = scripts.DispatchFrame(key, [contact with { TriggerReferences = new HashSet<FalloutFormKey> { sunny } }], 0).Single();
             Require(wrong.Error is null && wrong.Blocks == 0 && effects == 0 && before == Snapshot(world, quests, inventory),
                 "Unmatched contact ran the authored player block or mutated state.");
-            try { _ = scripts.DispatchFrame(key, [contact, contact], 0); throw new InvalidOperationException("Duplicate event was admitted."); }
+            try
+            {
+                _ = scripts.DispatchFrame(key, [contact, contact], 0);
+                throw new InvalidOperationException("Duplicate event was admitted.");
+            }
             catch (InvalidDataException error) when (error.Message == "A reference frame has absent or duplicate event admission.") { }
             Require(before == Snapshot(world, quests, inventory) && effects == 0, "Duplicate frame committed effects.");
             var result = scripts.DispatchFrame(key, [contact], .1).Single();
@@ -155,12 +170,16 @@ internal static class OwnedCampfireBranchProbe
                     quests.Objective(quest, 20).Displayed == (path != "outer") &&
                     world.Get(key).Enabled == input.Enabled && !world.Get(key).DeletePending && !world.Get(key).Deleted,
                     "Actual source prefix/order changed, or fixture falsely acknowledged native conversation.");
-                var retained = world.Capture(); var questState = quests.Capture(); var itemState = inventory.Capture();
+                var retained = world.Capture();
+                var questState = quests.Capture();
+                var itemState = inventory.Capture();
                 using var cold = new FalloutReferenceWorld(records);
-                cold.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(retained))!); cold.LoadCell(cell);
+                cold.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(retained))!);
+                cold.LoadCell(cell);
                 var coldQuests = new FalloutQuestState(records);
                 coldQuests.Restore(JsonSerializer.Deserialize<FalloutQuestSnapshot[]>(JsonSerializer.Serialize(questState))!);
-                var coldItems = new FalloutPlayerInventory(); coldItems.Restore(itemState.Inventory, itemState.EquippedRuntimeFormIds, itemState.InventoryRandomState);
+                var coldItems = new FalloutPlayerInventory();
+                coldItems.Restore(itemState.Inventory, itemState.EquippedRuntimeFormIds, itemState.InventoryRandomState);
                 var coldEffects = 0;
                 var coldScripts = Create(cold, coldQuests, new(records, cold, coldItems, () => 1), () => coldEffects++);
                 var coldBefore = Snapshot(cold, coldQuests, coldItems);
@@ -183,12 +202,16 @@ internal static class OwnedCampfireBranchProbe
             {
                 Require(effect.Kind == FalloutReferenceEffectKind.Conversation && effect.Source == key && effect.Target == sunny && effect.Argument == player &&
                     state.Objective(quest, 30).Completed, "Unexpected effect or conversation before objective prefix.");
-                count(); throw new NotSupportedException(boundary);
+                count();
+                throw new NotSupportedException(boundary);
             }, Inventory: inventoryOwner));
         static string Snapshot(FalloutReferenceWorld owner, FalloutQuestState state, FalloutPlayerInventory items) =>
             JsonSerializer.Serialize(new { References = owner.Capture(), Quests = state.Capture(), Inventory = items.Capture() });
     }
 
     private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes));
-    private static void Require(bool value, string error) { if (!value) throw new InvalidDataException(error); }
+    private static void Require(bool value, string error)
+    {
+        if (!value) throw new InvalidDataException(error);
+    }
 }

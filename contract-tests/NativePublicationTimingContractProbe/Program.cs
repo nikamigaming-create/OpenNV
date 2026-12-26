@@ -31,13 +31,21 @@ Require(near.MaximumStepSource == "A", "A tied step replaced the first maximum s
 // neither execute a callback nor retry/consume its false return.
 var queue = new Queue<(string Source, Func<bool> Upload, double Elapsed)>();
 var attempts = 0;
-queue.Enqueue(("pending", () => { ++attempts; return false; }, .4));
+queue.Enqueue(("pending", () =>
+{
+    ++attempts;
+    return false;
+}, .4));
 var remaining = queue.Count;
 var charged = 0.0;
 while (remaining-- > 0 && queue.TryDequeue(out var upload))
 {
     var faulted = true;
-    try { if (!upload.Upload()) queue.Enqueue(upload); faulted = false; }
+    try
+    {
+        if (!upload.Upload()) queue.Enqueue(upload);
+        faulted = false;
+    }
     finally
     {
         charged += upload.Elapsed;

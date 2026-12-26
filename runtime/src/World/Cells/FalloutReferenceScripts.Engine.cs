@@ -57,62 +57,103 @@ internal sealed partial class FalloutReferenceScripts
         switch (operation)
         {
             case "addreputation" or "removereputation" when arguments.Count == 3:
-                if (call.Number(arguments[1]) is not (0 or 1)) { Diverges(call.Source, operation, "names a side that is neither fame nor infamy, and changes nothing"); return true; }
-                world.StepReputation(Form(0), call.Number(arguments[1]), call.Number(arguments[2]), operation == "addreputation"); return true;
+                if (call.Number(arguments[1]) is not (0 or 1))
+                {
+                    Diverges(call.Source, operation, "names a side that is neither fame nor infamy, and changes nothing");
+                    return true;
+                }
+                world.StepReputation(Form(0), call.Number(arguments[1]), call.Number(arguments[2]), operation == "addreputation");
+                return true;
             case "addreputationexact" or "removereputationexact" when arguments.Count == 3:
-                world.MoveReputation(Form(0), call.Number(arguments[1]), call.Number(arguments[2]) * (operation == "addreputationexact" ? 1 : -1)); return true;
+                world.MoveReputation(Form(0), call.Number(arguments[1]), call.Number(arguments[2]) * (operation == "addreputationexact" ? 1 : -1));
+                return true;
             // One is eaten once. Whoever sleeps through it does not wake again.
-            case "startcannibal" when arguments.Count == 1: world.SetScriptFact(FalloutScriptFactKind.Eaten, target, 1); return true;
+            case "startcannibal" when arguments.Count == 1:
+                world.SetScriptFact(FalloutScriptFactKind.Eaten, target, 1);
+                return true;
             case "startmistersandman" when arguments.Count == 1:
-                _ = world.KillActor(target, call.Reference(arguments[0]), host.PlayerLevel?.Invoke() ?? 1, host.Globals); return true;
-            case "stopcombat" when arguments.Count == 0: world.StopCombat(target); return true;
+                _ = world.KillActor(target, call.Reference(arguments[0]), host.PlayerLevel?.Invoke() ?? 1, host.Globals);
+                return true;
+            case "stopcombat" when arguments.Count == 0:
+                world.StopCombat(target);
+                return true;
             case "sendassaultalarm" or "sendtrespassalarm" when arguments.Count <= 2:
                 world.RaiseAlarm(target, arguments.Count == 0 ? records.RuntimeFormKey(0x14) : call.Reference(arguments[0]),
-                    arguments.Count == 2 ? Form(1) : null, operation == "sendassaultalarm"); return true;
+                    arguments.Count == 2 ? Form(1) : null, operation == "sendassaultalarm");
+                return true;
             case "entertrigger" when arguments.Count == 1:
                 var visitor = call.Reference(arguments[0]);
                 _ = DispatchFrameCore(world.Get(target), [new("OnTriggerEnter", visitor), new("OnTrigger", TriggerReferences: new HashSet<FalloutFormKey> { visitor })], 0);
                 return true;
-            case "addspell" or "removespell" when arguments.Count == 1: world.GrantSpell(target, Form(0), operation == "addspell"); return true;
+            case "addspell" or "removespell" when arguments.Count == 1:
+                world.GrantSpell(target, Form(0), operation == "addspell");
+                return true;
             case "setpcenemyoffaction" when arguments.Count == 2:
-                world.SetScriptFact(FalloutScriptFactKind.PlayerEnemy, Form(0), call.Flag(arguments, 1) ? 1 : 0); return true;
+                world.SetScriptFact(FalloutScriptFactKind.PlayerEnemy, Form(0), call.Flag(arguments, 1) ? 1 : 0);
+                return true;
             case "clearfactionplayerenemyflag" when arguments.Count == 1:
-                world.SetScriptFact(FalloutScriptFactKind.PlayerEnemy, Form(0), 0); return true;
+                world.SetScriptFact(FalloutScriptFactKind.PlayerEnemy, Form(0), 0);
+                return true;
             case "clearactorsfactionsplayerenemyflag" when arguments.Count == 0:
                 foreach (var faction in world.ActorFactions(target).Keys.ToArray()) world.SetScriptFact(FalloutScriptFactKind.PlayerEnemy, faction, 0);
                 return true;
-            case "removefromallfactions" when arguments.Count == 0: world.LeaveAllFactions(target); return true;
+            case "removefromallfactions" when arguments.Count == 0:
+                world.LeaveAllFactions(target);
+                return true;
             case "setactorfullname" when arguments.Count == 1:
-                world.SetScriptFact(FalloutScriptFactKind.ActorName, target, 0, Form(0)); return true;
+                world.SetScriptFact(FalloutScriptFactKind.ActorName, target, 0, Form(0));
+                return true;
             case "setcellfullname" when arguments.Count == 2:
-                world.SetScriptFact(FalloutScriptFactKind.CellName, Form(0), 0, Form(1)); return true;
+                world.SetScriptFact(FalloutScriptFactKind.CellName, Form(0), 0, Form(1));
+                return true;
             case "setcellimagespace" when arguments.Count == 2:
-                world.SetScriptFact(FalloutScriptFactKind.CellImageSpace, Form(0), 0, Form(1)); return true;
+                world.SetScriptFact(FalloutScriptFactKind.CellImageSpace, Form(0), 0, Form(1));
+                return true;
             case "setcellownership" when arguments.Count is 1 or 2:
-                world.SetScriptFact(FalloutScriptFactKind.CellOwner, Form(0), 0, arguments.Count == 2 ? Form(1) : records.RuntimeFormKey(7)); return true;
+                world.SetScriptFact(FalloutScriptFactKind.CellOwner, Form(0), 0, arguments.Count == 2 ? Form(1) : records.RuntimeFormKey(7));
+                return true;
             case "clearownership" when arguments.Count == 0:
-                world.SetScriptFact(FalloutScriptFactKind.OwnerCleared, target, 1); return true;
+                world.SetScriptFact(FalloutScriptFactKind.OwnerCleared, target, 1);
+                return true;
             case "setmerchantcontainer" when arguments.Count == 1:
-                world.SetScriptFact(FalloutScriptFactKind.MerchantContainer, target, 0, call.Reference(arguments[0])); return true;
-            case "setitemvalue" when arguments.Count == 1: world.SetItemValue(target, call.Number(arguments[0])); return true;
-            case "moddisposition" when arguments.Count == 2: world.ModDisposition(target, call.Reference(arguments[0]), call.Number(arguments[1])); return true;
+                world.SetScriptFact(FalloutScriptFactKind.MerchantContainer, target, 0, call.Reference(arguments[0]));
+                return true;
+            case "setitemvalue" when arguments.Count == 1:
+                world.SetItemValue(target, call.Number(arguments[0]));
+                return true;
+            case "moddisposition" when arguments.Count == 2:
+                world.ModDisposition(target, call.Reference(arguments[0]), call.Number(arguments[1]));
+                return true;
             case "setfactionreaction" when arguments.Count == 3:
-                world.SetScriptFact(FalloutScriptFactKind.FactionReaction, Form(0), call.Number(arguments[2]), other: Form(1)); return true;
+                world.SetScriptFact(FalloutScriptFactKind.FactionReaction, Form(0), call.Number(arguments[2]), other: Form(1));
+                return true;
             case "setzonerespawns" when arguments.Count == 2:
-                world.SetScriptFact(FalloutScriptFactKind.ZoneRespawns, Form(0), call.Flag(arguments, 1) ? 1 : 0); return true;
-            case "resetinterior" when arguments.Count == 1: world.ResetWhenVisited(Form(0)); return true;
+                world.SetScriptFact(FalloutScriptFactKind.ZoneRespawns, Form(0), call.Flag(arguments, 1) ? 1 : 0);
+                return true;
+            case "resetinterior" when arguments.Count == 1:
+                world.ResetWhenVisited(Form(0));
+                return true;
             case "enablenavmesh" or "disablenavmesh" when arguments.Count == 1:
-                world.SetScriptFact(FalloutScriptFactKind.NavMeshClosed, Form(0), operation == "disablenavmesh" ? 1 : 0); return true;
+                world.SetScriptFact(FalloutScriptFactKind.NavMeshClosed, Form(0), operation == "disablenavmesh" ? 1 : 0);
+                return true;
             case "setactorsai" when arguments.Count == 1:
-                world.SetScriptFact(FalloutScriptFactKind.ActorStopped, target, call.Flag(arguments, 0) ? 0 : 1); return true;
+                world.SetScriptFact(FalloutScriptFactKind.ActorStopped, target, call.Flag(arguments, 0) ? 0 : 1);
+                return true;
             case "setforcesneak" when arguments.Count == 1:
-                world.SetScriptFact(FalloutScriptFactKind.ForceSneak, target, call.Flag(arguments, 0) ? 1 : 0); return true;
+                world.SetScriptFact(FalloutScriptFactKind.ForceSneak, target, call.Flag(arguments, 0) ? 1 : 0);
+                return true;
             case "setpccanusepowerarmor" when arguments.Count == 1:
-                world.SetScriptFact(FalloutScriptFactKind.PowerArmorTraining, records.RuntimeFormKey(0x14), call.Flag(arguments, 0) ? 1 : 0); return true;
-            case "setangle" when arguments.Count == 2: world.SetAngle(target, Axis(arguments[0]), call.Number(arguments[1])); return true;
-            case "placeleveledactoratme" when arguments.Count is 1 or 2: _ = PlaceLeveled(target, Form(0), arguments.Count == 2 ? call.Number(arguments[1]) : null); return true;
+                world.SetScriptFact(FalloutScriptFactKind.PowerArmorTraining, records.RuntimeFormKey(0x14), call.Flag(arguments, 0) ? 1 : 0);
+                return true;
+            case "setangle" when arguments.Count == 2:
+                world.SetAngle(target, Axis(arguments[0]), call.Number(arguments[1]));
+                return true;
+            case "placeleveledactoratme" when arguments.Count is 1 or 2:
+                _ = PlaceLeveled(target, Form(0), arguments.Count == 2 ? call.Number(arguments[1]) : null);
+                return true;
             case "additemhealthpercent" when arguments.Count is 3 or 4:
-                var count = call.Whole(arguments[1]); if (count <= 0) return true;
+                var count = call.Whole(arguments[1]);
+                if (count <= 0) return true;
                 Inventory().Execute(new(FalloutInventoryCommandKind.Add, target, Item: Form(0), Count: count, Silent: call.Flag(arguments, 3),
                     Condition: (float)Share(call.Number(arguments[2]))));
                 return true;
@@ -123,7 +164,9 @@ internal sealed partial class FalloutReferenceScripts
                     Only: TypedItems(arguments.Count > 3 ? call.Whole(arguments[3]) : -1, arguments.Count > 4 && arguments[4] != "0" ? Form(4) : null)));
                 return true;
             // A note to the people who made the game, shown in their editor and never in play.
-            case "showwarning" or "showwarn": Console.WriteLine($"OPENNV_SCRIPT_WARNING source={call.Source} text={string.Join(' ', arguments)}"); return true;
+            case "showwarning" or "showwarn":
+                Console.WriteLine($"OPENNV_SCRIPT_WARNING source={call.Source} text={string.Join(' ', arguments)}");
+                return true;
             case "forceterminalback" or "dropme" or "dispelallspells" or "showbarbermenu" or "showplasticsurgeonmenu" or "systemsave" or "showrepairmenu" or "wakeuppc" when arguments.Count == 0:
                 return Do([], operation == "dropme" ? [world.Get(target).Base] : []);
             // The casino, the least and the most that may be bet, and what must have been won there before.
@@ -143,9 +186,11 @@ internal sealed partial class FalloutReferenceScripts
             // Moves something round one of its axes, by so many degrees.
             case "rotate" when arguments.Count == 2:
                 world.SetAngle(target, Axis(arguments[0]), world.Angle(target, Axis(arguments[0]), Conditions.PlayerPlacement?.Invoke(), Conditions.UnitsToMetres()) +
-                    call.Number(arguments[1])); return true;
+                    call.Number(arguments[1]));
+                return true;
             case "showtutorialmenu" when arguments.Count == 1:
-                host.Apply(new(FalloutReferenceEffectKind.Message, call.Source, Form(0))); return true;
+                host.Apply(new(FalloutReferenceEffectKind.Message, call.Source, Form(0)));
+                return true;
             case "resurrectactor" when arguments.Count <= 1:
                 if (world.Resurrect(target)) _ = host.Engine?.Do(operation, target, [], []);
                 return true;
@@ -155,17 +200,23 @@ internal sealed partial class FalloutReferenceScripts
                 if (host.Engine?.Do(operation, target, [], [call.Number(arguments[0])]) != true) world.DamageObject(target, (float)call.Number(arguments[0]));
                 return true;
             case "cleardestruction" when arguments.Count == 0:
-                world.ClearDestruction(target); _ = host.Engine?.Do("redraw", target, [], []); return true;
+                world.ClearDestruction(target);
+                _ = host.Engine?.Do("redraw", target, [], []);
+                return true;
             case "setdisposition" when arguments.Count == 2:
-                var liked = call.Reference(arguments[0]); world.ModDisposition(target, liked, call.Number(arguments[1]) - world.Disposition(target, liked)); return true;
+                var liked = call.Reference(arguments[0]);
+                world.ModDisposition(target, liked, call.Number(arguments[1]) - world.Disposition(target, liked));
+                return true;
             case "forceflee" when arguments.Count <= 2:
                 world.SetScriptFact(FalloutScriptFactKind.ForceFlee, target, 1);
                 if (!world.IsDead(target) && world.IsEnabled(target) && world.Get(target).Engagement is null) world.StartCombat(target, records.RuntimeFormKey(0x14));
                 return true;
             case "setcellpublicflag" when arguments.Count == 2:
-                world.SetScriptFact(FalloutScriptFactKind.CellPublic, Form(0), call.Flag(arguments, 1) ? 1 : 0); return true;
+                world.SetScriptFact(FalloutScriptFactKind.CellPublic, Form(0), call.Flag(arguments, 1) ? 1 : 0);
+                return true;
             case "removerecurringfromchallenge" when arguments.Count == 1:
-                (host.Challenges ?? throw new NotSupportedException("RemoveRecurringFromChallenge has no challenge owner.")).StopRecurring(Form(0)); return true;
+                (host.Challenges ?? throw new NotSupportedException("RemoveRecurringFromChallenge has no challenge owner.")).StopRecurring(Form(0));
+                return true;
             case "showallmapmarkers" when arguments.Count <= 3:
                 foreach (var marker in records.EffectiveRecords("REFR").Where(record => record.ReadSubrecords().Any(field => field.Signature == "XMRK")))
                     world.ShowMap(marker.FormKey, call.Flag(arguments, 1));
@@ -183,10 +234,13 @@ internal sealed partial class FalloutReferenceScripts
             case "setglobaltimemultiplier" when arguments.Count is 1 or 2: return Do(arguments);
             case "pipboyradio" when arguments.Count == 1: return Do(arguments);
             case "pipboyradio" when arguments.Count == 2 && arguments[0].Equals("tune", StringComparison.OrdinalIgnoreCase): return Do([], [call.Reference(arguments[1])]);
-            case "triggerscreensplatter" or "setscreensplatterfade": Diverges(call.Source, operation, "draws no blood on the screen yet"); return true;
+            case "triggerscreensplatter" or "setscreensplatterfade":
+                Diverges(call.Source, operation, "draws no blood on the screen yet");
+                return true;
             case "exitgame" when arguments.Count == 0: return Do([]);
             case "setscale" when arguments.Count == 1:
-                world.SetScriptFact(FalloutScriptFactKind.Scale, target, Math.Clamp(call.Number(arguments[0]), .01, 10)); _ = host.Engine?.Do(operation, target, [], [call.Number(arguments[0])]);
+                world.SetScriptFact(FalloutScriptFactKind.Scale, target, Math.Clamp(call.Number(arguments[0]), .01, 10));
+                _ = host.Engine?.Do(operation, target, [], [call.Number(arguments[0])]);
                 return true;
             case "disableallmines" when arguments.Count == 0:
                 foreach (var mine in records.EffectiveRecords("PGRE")) if (world.IsResident(mine.FormKey) && world.IsEnabled(mine.FormKey)) world.SetEnabled(mine.FormKey, false);
@@ -197,20 +251,27 @@ internal sealed partial class FalloutReferenceScripts
             case "resetxp" when arguments.Count == 0: return Do([]);
             case "wakeuppc" when arguments.Count == 0: return Do([]);
             case "setpcsleephours" when arguments.Count == 1: return Do(arguments);
-            case "resetquest" when arguments.Count == 1: quests.Reset(Form(0)); return true;
+            case "resetquest" when arguments.Count == 1:
+                quests.Reset(Form(0));
+                return true;
             case "setsecuritronexpression" when arguments.Count == 3:
                 world.SetScriptFact(FalloutScriptFactKind.SecuritronFace, Form(0),
                     RuntimeNativeReferencePresentation.SecuritronFace(StringArgument(arguments[1]), StringArgument(arguments[2])));
                 return Do([], [Form(0)]);
             case "setvatstarget" when arguments.Count <= 1:
                 if (target == records.RuntimeFormKey(0x14)) throw new InvalidDataException("The player cannot be aimed at.");
-                world.SetScriptFact(FalloutScriptFactKind.VatsTarget, target, call.Flag(arguments, 0, other: true) ? 1 : 0); return true;
-            case "pickidle" when arguments.Count == 0: (world.Get(target).AmbientIdle ??= new()).Hurry(); return true;
+                world.SetScriptFact(FalloutScriptFactKind.VatsTarget, target, call.Flag(arguments, 0, other: true) ? 1 : 0);
+                return true;
+            case "pickidle" when arguments.Count == 0:
+                (world.Get(target).AmbientIdle ??= new()).Hurry();
+                return true;
             case "fadesfx" when arguments.Count == 1: return Do(arguments);
             case "triggerlodapocalypse" when arguments.Count == 0:
-                world.SetScriptFact(FalloutScriptFactKind.DistantLandInRuins, records.RuntimeFormKey(0x14), 1); return true;
+                world.SetScriptFact(FalloutScriptFactKind.DistantLandInRuins, records.RuntimeFormKey(0x14), 1);
+                return true;
             case "remapwatertype" when arguments.Count == 2:
-                world.SetScriptFact(FalloutScriptFactKind.WaterChanged, Form(0), 0, Form(1)); _ = host.Engine?.Do(operation, target, [], []);
+                world.SetScriptFact(FalloutScriptFactKind.WaterChanged, Form(0), 0, Form(1));
+                _ = host.Engine?.Do(operation, target, [], []);
                 return true;
             // Only somebody who follows by just this package at this moment can be told to wait.
             case "wait" when arguments.Count == 1:
@@ -343,7 +404,8 @@ internal sealed partial class FalloutReferenceScripts
             "getplayercontrolsdisabled" => Asks([Maybe, Maybe, Maybe, Maybe, Maybe, Maybe, Maybe], arguments =>
             {
                 // Which of moving, Pip-Boy, fighting, looking, looking over the shoulder, talking and sneaking are asked about.
-                var asked = 0; for (var index = 0; index < arguments.Count; index++) if (arguments[index].Number != 0) asked |= 1 << index;
+                var asked = 0;
+                for (var index = 0; index < arguments.Count; index++) if (arguments[index].Number != 0) asked |= 1 << index;
                 return Ask(player, number: arguments.Count == 0 ? 1 : asked);
             }),
             _ => Answer(operation, target, Key),

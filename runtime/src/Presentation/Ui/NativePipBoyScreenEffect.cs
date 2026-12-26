@@ -94,7 +94,11 @@ internal sealed class NativePipBoyScreenEffect
                 _nextDistort = now + _random.Next(32768) % _distortInterval;
             }
         }
-        else if (now > _nextDistort) { _distorting = true; _distortElapsed = 0; }
+        else if (now > _nextDistort)
+        {
+            _distorting = true;
+            _distortElapsed = 0;
+        }
         Material.SetShaderParameter("source_blur_offset", new Vector2(_currentRadius / _canvas.Size.X, _currentRadius / _canvas.Size.Y));
         Material.SetShaderParameter("source_blur_intensity", _currentIntensity);
         Material.SetShaderParameter("source_disturbance_parameters", _distorting

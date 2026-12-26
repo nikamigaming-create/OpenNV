@@ -100,7 +100,8 @@ internal static class NativeNifLightingMaterial
         var key = new ShaderKey(modeText, textureRepeat, state.Blend, state.TestEnabled,
             state.TestEnabled ? state.TestFunction : (byte)0, state.TestEnabled ? state.Threshold : (byte)0);
         // Models are made on more than one thread.
-        Shader? compiled; lock (Shaders) created = !Shaders.TryGetValue(key, out compiled);
+        Shader? compiled;
+        lock (Shaders) created = !Shaders.TryGetValue(key, out compiled);
         if (created)
         {
             var code = new StringBuilder($$"""

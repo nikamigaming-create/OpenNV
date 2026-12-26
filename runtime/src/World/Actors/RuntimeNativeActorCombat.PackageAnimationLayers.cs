@@ -172,7 +172,8 @@ internal sealed partial class RuntimeNativeActorCombat
                 if (!clock.Resource.Equals(saved.Idle.Resource, StringComparison.OrdinalIgnoreCase) ||
                     !clock.Sha256.Equals(saved.Idle.Sha256, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("Retired package base clock differs from its actual family owner.");
-                _packageIdleLayer.Seconds = clock.ElapsedSeconds; _packageIdleLayer.StartPending = clock.StartPending;
+                _packageIdleLayer.Seconds = clock.ElapsedSeconds;
+                _packageIdleLayer.StartPending = clock.StartPending;
             }
         }
         else
@@ -246,7 +247,10 @@ internal sealed partial class RuntimeNativeActorCombat
             link.PropertyType.Length == 0 && link.Variable1.Length == 0 && link.Variable2.Length == 0))
         {
             if (!_skeleton.TryBoneIndex(link.NodeName, out var index)) continue;
-            var bone = data.Pose.Bones[index]; var p = bone.Position!; var q = bone.Rotation!; var scale = bone.Scale!;
+            var bone = data.Pose.Bones[index];
+            var p = bone.Position!;
+            var q = bone.Rotation!;
+            var scale = bone.Scale!;
             if (scale[0] != scale[1] || scale[0] != scale[2])
                 throw new NotSupportedException("Package snapshot controlled target has nonuniform local scale.");
             var units = _skeleton.UnitsToMetres;
@@ -258,12 +262,14 @@ internal sealed partial class RuntimeNativeActorCombat
                 new(value.Rotation[3], value.Rotation[0], value.Rotation[1], value.Rotation[2]), value.Scale))).ToArray();
         layer.Scalars = data.Scalars ?? [];
         layer.Clip.Animation.ValidateSnapshotScalars(layer.Scalars);
-        layer.Samples = samples; layer.SnapshotData = data;
+        layer.Samples = samples;
+        layer.SnapshotData = data;
     }
 
     private void BeginPackageSnapshot(PackageLayer layer, byte slot)
     {
-        var keys = PackageKeys(layer.Clip); var settings = PackageBlendSettings();
+        var keys = PackageKeys(layer.Clip);
+        var settings = PackageBlendSettings();
         if (!float.IsFinite(settings.DefaultBlendSeconds) || !float.IsFinite(settings.AnimationMultiplier) || settings.AnimationMultiplier <= 0)
             throw new InvalidDataException("Package transition requires finite animation settings and a positive multiplier.");
         var duration = (keys.Blend.Blend == 0 && keys.Blend.BlendIn == 0 ? settings.DefaultBlendSeconds :
@@ -276,13 +282,16 @@ internal sealed partial class RuntimeNativeActorCombat
         var pose = new FalloutActorResidualPose(_skeletonPath, _skeleton.Source.Sha256,
             Enumerable.Range(0, node.GetBoneCount()).Select(index =>
             {
-                var p = node.GetBonePosePosition(index); var q = node.GetBonePoseRotation(index); var s = node.GetBonePoseScale(index);
+                var p = node.GetBonePosePosition(index);
+                var q = node.GetBonePoseRotation(index);
+                var s = node.GetBonePoseScale(index);
                 return new FalloutActorResidualBonePose(index, node.GetBoneName(index).ToString(),
                     [p.X, p.Y, p.Z], [q.X, q.Y, q.Z, q.W], [s.X, s.Y, s.Z]);
             }).ToArray());
         var targets = layer.Clip.Animation.CaptureSnapshotTransforms().Select(value =>
         {
-            var p = value.Local.Translation!.Value; var q = value.Local.Rotation!.Value;
+            var p = value.Local.Translation!.Value;
+            var q = value.Local.Rotation!.Value;
             return new FalloutActorIdleSnapshotTarget(value.Target, value.Priority, [p.X, p.Y, p.Z],
                 [q.X, q.Y, q.Z, q.W], value.Local.Scale!.Value);
         }).ToArray();
@@ -295,8 +304,13 @@ internal sealed partial class RuntimeNativeActorCombat
         var fade = new FalloutIdleDeactivation(PackageKeys(selected.Clip).Blend, PackageBlendSettings(),
             incoming is null ? null : PackageKeys(incoming).Blend);
         var held = selected.Snapshot is not null;
-        selected.EaseIn = null; selected.EaseFrom = null; selected.Snapshot = null; selected.SnapshotData = null;
-        selected.Samples = null; selected.Targets = null; selected.Scalars = null;
+        selected.EaseIn = null;
+        selected.EaseFrom = null;
+        selected.Snapshot = null;
+        selected.SnapshotData = null;
+        selected.Samples = null;
+        selected.Targets = null;
+        selected.Scalars = null;
         if (!fade.Complete) _packageOutgoingLayers.Add(new(selected, fade, held, incoming, slot));
         owner = null;
     }
@@ -304,7 +318,11 @@ internal sealed partial class RuntimeNativeActorCombat
     private void SelectPackageLayer(ref PackageLayer? owner, NativeActorCombatAnimation? requested, byte slot)
     {
         if (slot == 1 && requested is not null && PackageIsIdle(requested)) requested = null;
-        if (requested is null) { StopPackageLayer(ref owner, slot); return; }
+        if (requested is null)
+        {
+            StopPackageLayer(ref owner, slot);
+            return;
+        }
         if (slot == 1 && _actor is RuntimeNativeCreature { AutomaticMovementReplacementPending: true } creature)
         {
             // The movement slot holds an incoming request while its current
@@ -320,7 +338,10 @@ internal sealed partial class RuntimeNativeActorCombat
             _packageLayerClips.TryAdd(requested.Path, requested);
             owner = BeginReplacement(requested, phase);
             if (ease.DurationSeconds > 0.009999999776482582)
-            { owner.EaseIn = ease; owner.EaseFrom = previous; }
+            {
+                owner.EaseIn = ease;
+                owner.EaseFrom = previous;
+            }
             return;
         }
         _packageLayerClips.TryAdd(requested.Path, requested);
@@ -340,10 +361,14 @@ internal sealed partial class RuntimeNativeActorCombat
                 var phase = ReplacementPhase(selected.Clip, selected.Seconds, requested, slot);
                 var ease = new FalloutIdleDeactivation(PackageKeys(selected.Clip).Blend, PackageBlendSettings(), PackageKeys(requested).Blend);
                 if (ease.DurationSeconds <= 0.009999999776482582)
-                { owner = BeginReplacement(requested, phase); return; }
+                {
+                    owner = BeginReplacement(requested, phase);
+                    return;
+                }
                 StopPackageLayer(ref owner, slot, requested);
                 owner = BeginReplacement(requested, phase);
-                owner.EaseIn = ease; owner.EaseFrom = selected.Clip;
+                owner.EaseIn = ease;
+                owner.EaseFrom = selected.Clip;
                 return;
             }
         }
@@ -357,23 +382,32 @@ internal sealed partial class RuntimeNativeActorCombat
     private void AdvanceSelectedPackageLayer(PackageLayer layer, double delta)
     {
         layer.EaseIn?.Advance(delta);
-        if (layer.EaseIn?.Complete == true) { layer.EaseIn = null; layer.EaseFrom = null; }
+        if (layer.EaseIn?.Complete == true)
+        {
+            layer.EaseIn = null;
+            layer.EaseFrom = null;
+        }
         if (layer.Snapshot is { } snapshot && !snapshot.Advance(delta))
         {
-            layer.Snapshot = null; layer.SnapshotData = null; layer.Samples = null;
-            layer.Targets = null; layer.Scalars = null;
+            layer.Snapshot = null;
+            layer.SnapshotData = null;
+            layer.Samples = null;
+            layer.Targets = null;
+            layer.Scalars = null;
         }
         if (layer.Snapshot is null) AdvancePackageLayerClock(layer, delta);
     }
 
     private void AdvancePackageLayerClock(PackageLayer layer, double delta)
     {
-        var from = layer.Seconds; var include = layer.StartPending;
+        var from = layer.Seconds;
+        var include = layer.StartPending;
         var next = include ? from : from + delta;
         _packageLayerPendingEvents.AddRange(layer.Clip.Events.Crossed(from, next, include));
         // A sequence that only now begins has covered no ground yet, whatever its last run left behind.
         if (include) layer.Clip.Animation.RestoreAccumulationTime(null);
-        layer.Seconds = next; layer.StartPending = false;
+        layer.Seconds = next;
+        layer.StartPending = false;
     }
 
     private (NativeActorCombatAnimation Clip, double From, double To) AdvancePackageAnimationLayers(
@@ -396,9 +430,11 @@ internal sealed partial class RuntimeNativeActorCombat
                     throw new InvalidDataException("Package resumed before its independent base owner returned a settled Idle0.");
                 _packageIdleLayer = idle = new(actual, clock.ElapsedSeconds, clock.StartPending);
             }
-            idle.Seconds = clock.ElapsedSeconds; idle.StartPending = clock.StartPending;
+            idle.Seconds = clock.ElapsedSeconds;
+            idle.StartPending = clock.StartPending;
         }
-        _packageIdleClockOwned = true; _packageLayersPublished = true;
+        _packageIdleClockOwned = true;
+        _packageLayersPublished = true;
         if (requestedIdle is not null) SelectPackageLayer(ref _packageIdleLayer, requestedIdle, 0);
         SelectPackageLayer(ref _packageMovementLayer, requested, 1);
         // One sequence plays once: its fading last run would count its ground against the new one.
@@ -408,11 +444,17 @@ internal sealed partial class RuntimeNativeActorCombat
         AdvanceSelectedPackageLayer(idle, delta);
         for (var index = _packageOutgoingLayers.Count - 1; index >= 0; --index)
         {
-            var fade = _packageOutgoingLayers[index]; fade.EaseOut.Advance(delta);
-            if (fade.EaseOut.Complete) { _packageOutgoingLayers.RemoveAt(index); continue; }
+            var fade = _packageOutgoingLayers[index];
+            fade.EaseOut.Advance(delta);
+            if (fade.EaseOut.Complete)
+            {
+                _packageOutgoingLayers.RemoveAt(index);
+                continue;
+            }
             if (!fade.HoldPhase) AdvancePackageLayerClock(fade.Layer, delta);
         }
-        var active = _packageMovementLayer ?? idle; var from = _packageMovementLayer is null ? idleFrom : active.Seconds;
+        var active = _packageMovementLayer ?? idle;
+        var from = _packageMovementLayer is null ? idleFrom : active.Seconds;
         if (_packageMovementLayer is { } movement) AdvanceSelectedPackageLayer(movement, delta);
         AdoptPackageBaseClock();
         return (active.Clip, from, active.Seconds);
@@ -425,7 +467,8 @@ internal sealed partial class RuntimeNativeActorCombat
 
     private Vector3 ConsumePackageAccumulation()
     {
-        _packageBlendLayers.Clear(); _packageBlendSnapshots.Clear();
+        _packageBlendLayers.Clear();
+        _packageBlendSnapshots.Clear();
         AppendPackageAnimationLayers(_packageBlendLayers, _packageBlendSnapshots);
         if (_actor is RuntimeNativeCreature creature) creature.AppendConcurrentIdleLayers(_packageBlendLayers, _packageBlendSnapshots);
         else if (_actor is RuntimeNativeNpc npc) npc.AppendConcurrentIdleLayers(_packageBlendLayers, _packageBlendSnapshots);
@@ -434,7 +477,8 @@ internal sealed partial class RuntimeNativeActorCombat
         _packageAccumulationFrame = Engine.GetPhysicsFrames();
         _packageAccumulationBlocked = result.IsZeroApprox() &&
             _packageBlendLayers.Any(layer => layer.Animation.HasAccumulationController);
-        _packageBlendLayers.Clear(); _packageBlendSnapshots.Clear();
+        _packageBlendLayers.Clear();
+        _packageBlendSnapshots.Clear();
         return result;
     }
 
@@ -483,7 +527,8 @@ internal sealed partial class RuntimeNativeActorCombat
         RuntimeNativeNifAnimation? family, float familySeconds,
         RuntimeNativeNifAnimation.ControllerSnapshot? snapshot = null, byte automaticSlot = 7)
     {
-        _packageBlendLayers.Clear(); _packageBlendSnapshots.Clear();
+        _packageBlendLayers.Clear();
+        _packageBlendSnapshots.Clear();
         if (PackageOwnsPose && _packageLayerPosePublished && _packageIdleLayer is not null)
             AppendPackageAnimationLayers(_packageBlendLayers, _packageBlendSnapshots);
         else if (family is not null) _packageBlendLayers.Add((family, familySeconds, 1));
@@ -494,7 +539,11 @@ internal sealed partial class RuntimeNativeActorCombat
             RuntimeNativeNifAnimation.ApplyControllerLayers(CollectionsMarshal.AsSpan(_packageBlendLayers),
                 CollectionsMarshal.AsSpan(_packageBlendSnapshots));
         }
-        finally { _packageBlendLayers.Clear(); _packageBlendSnapshots.Clear(); }
+        finally
+        {
+            _packageBlendLayers.Clear();
+            _packageBlendSnapshots.Clear();
+        }
     }
 
     private void DispatchPackageLayerEvents()
@@ -529,8 +578,12 @@ internal sealed partial class RuntimeNativeActorCombat
                     owner = "existing-family-procedure",
                     nativeBlendQualified = false
                 };
-                _packageIdleLayer = null; _packageMovementLayer = null; _packageOutgoingLayers.Clear();
-                _packageIdleClockOwned = false; _packageLayersPublished = false; _packageLayerPosePublished = false;
+                _packageIdleLayer = null;
+                _packageMovementLayer = null;
+                _packageOutgoingLayers.Clear();
+                _packageIdleClockOwned = false;
+                _packageLayersPublished = false;
+                _packageLayerPosePublished = false;
                 if (_state.PackageMotion is { } prior) _state.PackageMotion = prior with { AnimationLayers = null };
                 return;
             }
@@ -564,7 +617,8 @@ internal sealed partial class RuntimeNativeActorCombat
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or ArgumentException)
         {
-            Error = error.Message; _state.ScriptError ??= "Package animation continuation: " + error.Message;
+            Error = error.Message;
+            _state.ScriptError ??= "Package animation continuation: " + error.Message;
             GD.PushError($"OPENNV_PACKAGE_ANIMATION_UNBOUND reference={_state.Reference}: {error.Message}");
         }
     }

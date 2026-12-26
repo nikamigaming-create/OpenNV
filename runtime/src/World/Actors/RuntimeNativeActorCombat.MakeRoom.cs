@@ -14,9 +14,12 @@ internal sealed partial class RuntimeNativeActorCombat
     internal void MakeRoom(Vector3 from)
     {
         if (!CanMakeRoom) return;
-        var away = _actor.GlobalPosition - from; away.Y = 0;
+        var away = _actor.GlobalPosition - from;
+        away.Y = 0;
         away = away.LengthSquared() > .0001f ? away.Normalized() : _actor.GlobalBasis.Orthonormalized().Z;
-        var eye = _actor.GlobalPosition + Vector3.Up * .6f; var best = away * WallMetres; var most = 0f;
+        var eye = _actor.GlobalPosition + Vector3.Up * .6f;
+        var best = away * WallMetres;
+        var most = 0f;
         foreach (var turn in new[] { 0f, .7f, -.7f, 1.4f, -1.4f })
         {
             var way = away.Rotated(Vector3.Up, turn);
@@ -26,7 +29,8 @@ internal sealed partial class RuntimeNativeActorCombat
             var room = (hit.Count == 0 ? RoomMetres + WallMetres : eye.DistanceTo((Vector3)hit["position"])) - WallMetres;
             // To the side only where that gives clearly more room.
             if (room <= most + .5f) continue;
-            most = room; best = way * room;
+            most = room;
+            best = way * room;
         }
         var spot = _actor.GlobalPosition + best;
         if (_actor is RuntimeNativeNpc person) person.StepBack(spot); else if (_actor is RuntimeNativeCreature creature) creature.StepBack(spot);

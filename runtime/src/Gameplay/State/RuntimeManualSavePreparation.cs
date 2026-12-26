@@ -68,16 +68,19 @@ internal sealed class RuntimeManualSavePreparation
         Receipt = new(phase, milliseconds, maximumWaitMilliseconds,
             voices.Count == 0 ? RuntimeManualSavePreparationPhase.Capturing : RuntimeManualSavePreparationPhase.DrainingFiniteNativeAudio,
             voices, voices);
-        _lastPhase = phase; _lastMilliseconds = milliseconds;
+        _lastPhase = phase;
+        _lastMilliseconds = milliseconds;
     }
 
     internal RuntimeManualSaveAdmission Observe(ulong phase, ulong milliseconds,
         IReadOnlyList<FalloutFiniteSoundVoice> nativePending, RuntimeManualSaveAdmission admission)
     {
-        admission.Validate(); ValidateVoices(nativePending);
+        admission.Validate();
+        ValidateVoices(nativePending);
         if (phase < _lastPhase || milliseconds < _lastMilliseconds)
             throw new InvalidDataException("Save-preparation phase or monotonic clock regressed.");
-        _lastPhase = phase; _lastMilliseconds = milliseconds;
+        _lastPhase = phase;
+        _lastMilliseconds = milliseconds;
         if (milliseconds - Receipt.StartedMilliseconds > Receipt.MaximumWaitMilliseconds)
             return new(RuntimeManualSaveAdmissionKind.Refused, "Finite native save preparation exceeded its bounded wait; no save was committed.");
         if (nativePending.Any(voice => !Receipt.RemainingVoices.Contains(voice)))

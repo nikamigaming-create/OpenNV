@@ -63,10 +63,17 @@ internal sealed partial class FalloutReferenceWorld
         var instance = Get(reference);
         if (!CanActivate(reference)) throw new InvalidOperationException("Item is no longer available.");
         if (!IsInventoryItem(records.GetEffective(instance.Base).Signature)) throw new InvalidDataException("Reference is not an inventory item.");
-        var variant = PlacedStack(reference); var count = variant.Count; var ownership = Ownership(reference);
+        var variant = PlacedStack(reference);
+        var count = variant.Count;
+        var ownership = Ownership(reference);
         if (TakeWithInventoryEvent(reference, instance, player, level, globals, variant)) return;
         // A note is known from then on and is no thing in the bag; one that is known already is picked up all the same.
-        if (records.GetEffective(instance.Base).Signature == "NOTE") { AcquirePlayerNote(instance.Base, player.Notifications); instance.Taken = true; return; }
+        if (records.GetEffective(instance.Base).Signature == "NOTE")
+        {
+            AcquirePlayerNote(instance.Base, player.Notifications);
+            instance.Taken = true;
+            return;
+        }
         var changed = false;
         using var lease = new FalloutInventoryChangeLease(() =>
         {
@@ -74,7 +81,10 @@ internal sealed partial class FalloutReferenceWorld
                 throw new InvalidOperationException("Item or ownership changed during pickup.");
             instance.Taken = true;
             changed = true;
-        }, () => { if (changed) instance.Taken = false; });
+        }, () =>
+        {
+            if (changed) instance.Taken = false;
+        });
         player.AddWithPreparedOwner(records, instance.Base, count, level, false, lease, globals, variant, told: records.RuntimeFormKey(0x14));
     }
 

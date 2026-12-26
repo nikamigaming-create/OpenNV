@@ -74,8 +74,11 @@ internal sealed partial class FalloutSpeechCompletionEvents
     {
         var topics = checked(_completedTopics + receipt.Topics.Count);
         _completedVoices[receipt.Speaker] = receipt.Generation;
-        _completedTopics = topics; _dispatching = null;
-        Error = null; _finishedEffects = null; _finishedOriginalError = null;
+        _completedTopics = topics;
+        _dispatching = null;
+        Error = null;
+        _finishedEffects = null;
+        _finishedOriginalError = null;
     }
     internal FalloutFinishedSpeechFailureSnapshot CaptureFinishedFailure()
     {
@@ -109,7 +112,9 @@ internal sealed partial class FalloutSpeechCompletionEvents
     private void RestoreHistoryCore(long requests, long topics, long packages, Dictionary<FalloutFormKey, long> generations)
     {
         foreach (var (speaker, generation) in generations) _completedVoices.Add(speaker, generation);
-        _requests = requests; _completedTopics = topics; _completedPackages = packages;
+        _requests = requests;
+        _completedTopics = topics;
+        _completedPackages = packages;
     }
     internal void RestoreHistory(FalloutSpeechCompletionHistory snapshot, FalloutSpeechSpeakerDomain sourceSpeakers)
     {
@@ -133,7 +138,9 @@ internal sealed partial class FalloutSpeechCompletionEvents
         var receipt = snapshot.Receipt.Completion();
         RestoreHistoryCore(snapshot.Requests, snapshot.CompletedTopics, snapshot.CompletedPackages, generations);
         _dispatching = new(receipt.Speaker, new(receipt.Topics), []) { Receipt = receipt };
-        _finishedEffects = snapshot.Receipt.Source; _finishedOriginalError = snapshot.OriginalError; Error = snapshot.Error;
+        _finishedEffects = snapshot.Receipt.Source;
+        _finishedOriginalError = snapshot.OriginalError;
+        Error = snapshot.Error;
     }
     internal void ResumeFinishedFailure(Action<FalloutSpeechCompletionReceipt> resumeSource,
         Action<FalloutSpeechCompletionReceipt>? settled = null)
@@ -141,10 +148,17 @@ internal sealed partial class FalloutSpeechCompletionEvents
         if (!HasCapturableFinishedFailure) throw new NotSupportedException("Speech has no owned finished source continuation.");
         var receipt = _dispatching!.Receipt!;
         _draining = true;
-        try { resumeSource(receipt); CommitFinishedSource(receipt); }
+        try
+        {
+            resumeSource(receipt);
+            CommitFinishedSource(receipt);
+        }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or
             KeyNotFoundException or OverflowException or FileNotFoundException)
-        { Error = error.Message; throw; }
+        {
+            Error = error.Message;
+            throw;
+        }
         finally { _draining = false; }
         settled?.Invoke(receipt);
     }

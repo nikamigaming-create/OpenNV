@@ -38,7 +38,8 @@ internal sealed partial class RuntimeNativeActorCombat
         PrepareMovement();
         var forward = -_actor.GlobalBasis.Orthonormalized().Z;
         var current = MathF.Atan2(-forward.X, -forward.Z);
-        var offset = target - _actor.GlobalPosition; offset.Y = 0;
+        var offset = target - _actor.GlobalPosition;
+        offset.Y = 0;
         var desired = offset.IsZeroApprox() ? current : MathF.Atan2(-offset.X, -offset.Z);
         var turn = retained;
         if (turn is null && CirclesAround(target)) _routeFacingPending = true;
@@ -58,7 +59,9 @@ internal sealed partial class RuntimeNativeActorCombat
         }
         if (turn is null)
         {
-            continuation = null; left = false; _routeTurning = false;
+            continuation = null;
+            left = false;
+            _routeTurning = false;
             TurnToward(target, delta, stationary: false);
             return false;
         }

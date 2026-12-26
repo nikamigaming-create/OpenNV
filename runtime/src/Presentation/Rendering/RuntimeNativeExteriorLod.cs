@@ -72,12 +72,15 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
         Func<FalloutFormKey, bool, bool> stands, Func<FalloutFormKey, Func<float[]>> emittance,
         Func<FalloutPlacedReference, FalloutBaseObjectDefinition, Transform3D, RuntimeNativePlacedLight> light, Func<bool> inRuins)
     {
-        _source = source; _units = units; _records = records;
+        _source = source;
+        _units = units;
+        _records = records;
         _world = grid.Scene.Cell.Worldspace ?? throw new InvalidDataException("Exterior LOD has no worldspace.");
         var (shown, worldName) = FalloutExteriorLod.Shown(records, _world);
         _ground = new();
         _ground.Configure(records, source, _world, shown, units, _rays);
-        _shipped = (worldName, source.ResourcePathsUnder($"meshes/landscape/lod/{worldName}")); _inRuins = inRuins;
+        _shipped = (worldName, source.ResourcePathsUnder($"meshes/landscape/lod/{worldName}"));
+        _inRuins = inRuins;
         _catalog = new(_shipped.World, _shipped.Files, _inRuins());
         Name = "OwnedExteriorLod";
         _standIns = new();
@@ -135,7 +138,9 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
             throw new InvalidOperationException("Initial distant-world preparation requires the loading pause and finite destination view.");
         _loading = NativePublicationBudget.Loading = true;
         // The loading screen covers the world on a flat screen, so there is no use in drawing it before it is whole. A headset shows both.
-        var view = GetViewport(); var drawn = !view.Disable3D; view.Disable3D |= !view.UseXR;
+        var view = GetViewport();
+        var drawn = !view.Disable3D;
+        view.Disable3D |= !view.UseXR;
         try
         {
             Advance(viewPosition, 0);
@@ -194,7 +199,11 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
         if (_standIns.WholeHorizon) foreach (var tile in _tiles.Values) tile.Things.Want(false, atOnce: true);
         if (_arrived is { } arrived) Publish(arrived);
         if (Reading || !_ground.Whole) return;
-        if (_catalog.InRuins != _inRuins()) { _catalog = new(_shipped.World, _shipped.Files, !_catalog.InRuins); Want(_catalog.Finest, eye); }
+        if (_catalog.InRuins != _inRuins())
+        {
+            _catalog = new(_shipped.World, _shipped.Files, !_catalog.InRuins);
+            Want(_catalog.Finest, eye);
+        }
         else if (_wanted is null) Want(_catalog.FirstView(eye.X / _units, -eye.Z / _units), eye);
         else if (!_loading && !ReferenceEquals(_wanted, _catalog.Finest)) Want(_catalog.Finest, eye);
     }
@@ -224,7 +233,11 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
                 {
                     var built = await FalloutContentWorkers.Run(() => Build(block), token);
                     try { await line.Writer.WriteAsync(built, token); }
-                    catch (OperationCanceledException) { built.Tile.Root.Free(); throw; }
+                    catch (OperationCanceledException)
+                    {
+                        built.Tile.Root.Free();
+                        throw;
+                    }
                 });
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
@@ -236,8 +249,15 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
     {
         var root = new Node3D { Name = $"LOD_{block.Level}_{block.X}_{block.Y}" };
         var faults = new List<(string, Exception)>();
-        try { return new(block, new(root, Part(block.Terrain, land: true), !Cells(block).Any(_ground.Knows), Part(block.Objects, land: false)), faults); }
-        catch { root.Free(); throw; }
+        try
+        {
+            return new(block, new(root, Part(block.Terrain, land: true), !Cells(block).Any(_ground.Knows), Part(block.Objects, land: false)), faults);
+        }
+        catch
+        {
+            root.Free();
+            throw;
+        }
 
         Node3D? Part(string? path, bool land)
         {
@@ -250,7 +270,11 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
                 root.AddChild(built);
                 return built;
             }
-            catch (Exception error) when (error is not System.OperationCanceledException) { faults.Add((path, error)); return null; }
+            catch (Exception error) when (error is not System.OperationCanceledException)
+            {
+                faults.Add((path, error));
+                return null;
+            }
         }
     }
 
@@ -263,7 +287,8 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
     // Where the world has ground of its own, only its waters are left to take from the shipped land.
     private Node3D FarWaters(string path)
     {
-        var source = Shape(path); var waters = new Node3D();
+        var source = Shape(path);
+        var waters = new Node3D();
         foreach (var index in RuntimeNativeNifMeshBuilder.TerrainStreamRoles(source).Keys)
             if (source.ReadObject(index) is FalloutNifGeometry geometry && FarWater(source, geometry) is { } sheet) waters.AddChild(sheet);
         return waters;
@@ -271,7 +296,8 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
 
     private Node3D BuildPart(string path, bool land, List<(string, Exception)> faults)
     {
-        var source = Shape(path); var waters = new List<MeshInstance3D>();
+        var source = Shape(path);
+        var waters = new List<MeshInstance3D>();
         var built = RuntimeNativeNifMeshBuilder.Build(source, _units, contentSource: _source, unboundPropertyFreeLod: !land ? null : geometry =>
         {
             if (FarWater(source, geometry) is { } sheet) waters.Add(sheet);
@@ -287,7 +313,11 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
         var published = false;
         while (arrived.Count != 0 && NativePublicationBudget.TryBegin(true, out var started))
         {
-            if (!arrived.TryRead(out var built)) { NativePublicationBudget.Complete(started); break; }
+            if (!arrived.TryRead(out var built))
+            {
+                NativePublicationBudget.Complete(started);
+                break;
+            }
             var (block, tile, faults) = built;
             foreach (var (path, error) in faults) Report(path, error);
             if (tile.Land.Loaded || tile.Things.Loaded)
@@ -296,7 +326,11 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
                 tile.MeetRays();
                 _tiles.Add(block, tile);
             }
-            else { _failed.Add(block); tile.Root.Free(); }
+            else
+            {
+                _failed.Add(block);
+                tile.Root.Free();
+            }
             published = true;
             _uploadTiming.RecordStep(block.Terrain, NativePublicationBudget.Complete(started), faulted: false);
         }
@@ -311,7 +345,8 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
             (RuntimeNativeNifMeshBuilder.TerrainStreamRole.OrdinaryWater or RuntimeNativeNifMeshBuilder.TerrainStreamRole.ReflectiveWater) ||
             RuntimeNativeWater.Shape(source, geometry, _units) is not { } shape) return null;
         // A reflecting river was already lifted out of its tile when it was written, so it carries the tile's place itself.
-        var root = source.ReadNode(source.Roots[0]); var place = RuntimeNativeWater.Local(geometry.Transform, _units);
+        var root = source.ReadNode(source.Roots[0]);
+        var place = RuntimeNativeWater.Local(geometry.Transform, _units);
         if (geometry.Transform.Translation != root.Transform.Translation) place = RuntimeNativeWater.Local(root.Transform, _units) * place;
         return new MeshInstance3D
         {
@@ -329,7 +364,8 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
         var land = _catalog.Cover(wanted, block => _tiles.TryGetValue(block, out var tile) && tile.Land.Loaded);
         var things = _catalog.Cover(wanted, block => _tiles.TryGetValue(block, out var tile) && (tile.Things.Loaded || block.Objects is null));
         (_landWhole, _thingsWhole) = (land.Whole, things.Whole);
-        var shownLand = land.Tiles.ToHashSet(); var shownThings = things.Tiles.ToHashSet();
+        var shownLand = land.Tiles.ToHashSet();
+        var shownThings = things.Tiles.ToHashSet();
         foreach (var (block, tile) in _tiles)
         {
             if (tile.Land.Want(shownLand.Contains(block), _loading)) _fading.Add(tile.Land);
@@ -353,7 +389,11 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
     public override void _Notification(int what)
     {
         if (what != NotificationPredelete) return;
-        foreach (var tile in _tiles.Values) { tile.Land.LeaveRays(); tile.Things.LeaveRays(); }
+        foreach (var tile in _tiles.Values)
+        {
+            tile.Land.LeaveRays();
+            tile.Things.LeaveRays();
+        }
         _rays.Retire();
         _ = StopReading();
     }
@@ -366,7 +406,8 @@ internal sealed partial class RuntimeNativeExteriorLod : Node3D
 
     private Task StopReading()
     {
-        _cancellation.Cancel(); _standIns?.Stop();
+        _cancellation.Cancel();
+        _standIns?.Stop();
         return Task.WhenAll(_ground?.Stop() ?? Task.CompletedTask, Retire(_read ?? Task.CompletedTask, _arrived));
 
         // Finished tiles that were still waiting in line belong to nobody else.

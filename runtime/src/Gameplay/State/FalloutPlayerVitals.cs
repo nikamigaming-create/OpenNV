@@ -53,7 +53,11 @@ internal sealed partial class FalloutPlayerVitals
     internal Func<int, float>? Extra { get; set; }
     private double Whole(int value, double basis) => Math.Max(1, basis + Math.Truncate(Extra?.Invoke(value) ?? 0));
 
-    internal void Publish(GameplayVitals state) { state.Validate(); _state = state; }
+    internal void Publish(GameplayVitals state)
+    {
+        state.Validate();
+        _state = state;
+    }
     internal void RequireLevelUpOwner()
     {
         var current = State;
@@ -76,7 +80,8 @@ internal sealed partial class FalloutPlayerVitals
     internal void SetLevel(int level)
     {
         if (_advancing) throw new InvalidOperationException("Player level advancement is already publishing.");
-        var before = State; var derived = DerivedAt(level, ExperienceThreshold(level));
+        var before = State;
+        var derived = DerivedAt(level, ExperienceThreshold(level));
         Publish(before with
         {
             Level = level,

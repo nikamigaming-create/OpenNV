@@ -21,12 +21,16 @@ public sealed partial class ClassicMenuAudit : Node
             var args = OS.GetCmdlineUserArgs();
             if (args.Length != 5) throw new ArgumentException("Provide install, New Vegas Data or -, campaign, save and private output directory or -.");
             Directory.CreateDirectory(temporary);
-            var save = Path.Combine(temporary, "campaign.json"); File.Copy(args[3], save);
+            var save = Path.Combine(temporary, "campaign.json");
+            File.Copy(args[3], save);
             IFalloutClassicOwnedSource source = args[2] == "fallout-2" ? Fo2NativeOwnedSource.LoadInstall(args[0]) : Fallout1OwnedContentSource.LoadInstall(args[0]);
-            var browser = new ClassicWorldBrowser { ShowsFilms = false }; AddChild(browser);
+            var browser = new ClassicWorldBrowser { ShowsFilms = false };
+            AddChild(browser);
             browser.Configure(source, save, args[1] == "-" ? null : args[1], args[2]);
             async Task Settle(int frames = 6)
-            { for (var frame = 0; frame < frames; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+            {
+                for (var frame = 0; frame < frames; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
             void Press(Key key)
             {
                 foreach (var pressed in new[] { true, false })
@@ -57,39 +61,66 @@ public sealed partial class ClassicMenuAudit : Node
             await Shoot("world");
             foreach (var (key, name) in new[] { (Key.K, "skills"), (Key.U, "items"), (Key.P, "pipboy"), (Key.L, "improve"), (Key.Z, "rest") })
             {
-                Press(key); await Shoot(name);
+                Press(key);
+                await Shoot(name);
                 if (List() is null) throw new InvalidOperationException($"The {name} list did not open.");
-                Press(Key.Escape); await Settle();
+                Press(Key.Escape);
+                await Settle();
                 if (List() is not null || GetTree().Paused) throw new InvalidOperationException($"The {name} list did not close.");
             }
             // Pip-Boy, first line: the quest list.
-            Press(Key.P); await Settle(); Press(Key.Enter); await Shoot("quests");
+            Press(Key.P);
+            await Settle();
+            Press(Key.Enter);
+            await Shoot("quests");
             if (List() is null) throw new InvalidOperationException("The quest list did not follow the Pip-Boy.");
-            while (List() is not null) { Press(Key.Escape); await Settle(); }
+            while (List() is not null)
+            {
+                Press(Key.Escape);
+                await Settle();
+            }
             // Resting an hour through the list moves the campaign clock by that hour.
             var before = player.Doors.CurrentGameTime ?? 0;
-            Press(Key.Z); await Settle(); Press(Key.Key3); await Settle();
+            Press(Key.Z);
+            await Settle();
+            Press(Key.Key3);
+            await Settle();
             var passed = (player.Doors.CurrentGameTime ?? 0) - before;
             if (passed < 36000) throw new InvalidOperationException($"An hour's rest passed {passed} ticks.");
-            Press(Key.Escape); await Settle();
+            Press(Key.Escape);
+            await Settle();
             if (List() is not null) Press(Key.Escape);
             await Settle();
             var art = new ClassicArtCache(path => source.Read(path, out _));
             if (player.Level.Objects.TopLevelObjects.FirstOrDefault(row => row.Prototype.ObjectType == 1 && player.Combat.IsLivingTarget(row.Serial) && player.Inventory.Pockets(row.Serial).Count > 0) is { } trader)
             {
-                var trade = ClassicTradeScreen.Open(this, art, player, trader.Serial); await Shoot("trade");
-                Press(Key.Escape); await Settle();
+                var trade = ClassicTradeScreen.Open(this, art, player, trader.Serial);
+                await Shoot("trade");
+                Press(Key.Escape);
+                await Settle();
                 if (IsInstanceValid(trade) && !trade.IsQueuedForDeletion()) throw new InvalidOperationException("The trade screen did not close.");
             }
-            var slides = ClassicEndings.Choose(player); var finished = false;
+            var slides = ClassicEndings.Choose(player);
+            var finished = false;
             _ = ClassicEndingScreen.Open(this, art, player, slides, () => finished = true);
-            for (var index = 0; index < slides.Length; index++) { await Shoot("ending-" + slides[index].Picture); Press(Key.Space); }
+            for (var index = 0; index < slides.Length; index++)
+            {
+                await Shoot("ending-" + slides[index].Picture);
+                Press(Key.Space);
+            }
             await Settle();
             if (!finished || slides.Length < 2) throw new InvalidOperationException("The closing slides did not run to their end.");
             GD.Print($"OPENNV_CLASSIC_MENUS_PASS campaign={args[2]} map={player.MapPath} lists=6 slides={slides.Length} journey=false");
             GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
-        finally { if (Directory.Exists(temporary)) Directory.Delete(temporary, true); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
+        finally
+        {
+            if (Directory.Exists(temporary)) Directory.Delete(temporary, true);
+        }
     }
 }

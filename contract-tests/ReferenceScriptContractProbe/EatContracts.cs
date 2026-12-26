@@ -5,11 +5,17 @@ using OpenNV.Runtime.World.Cells;
 
 internal static partial class FurnitureContracts
 {
-    private static byte[] FoodHeader() { var bytes = new byte[20]; bytes[4] = 2; return bytes; }
+    private static byte[] FoodHeader()
+    {
+        var bytes = new byte[20];
+        bytes[4] = 2;
+        return bytes;
+    }
 
     private static byte[] EatFixture(uint id, int location = 0, int foodType = 2, uint food = 0, int count = 0, uint flags = 0, ushort behavior = 0)
     {
-        var data = new byte[12]; data[4] = 3;
+        var data = new byte[12];
+        data[4] = 3;
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(data, flags);
         System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(6), behavior);
         return Record("PACK", id, Field("EDID", Text("Eat" + id)), Field("PKDT", data),
@@ -19,9 +25,11 @@ internal static partial class FurnitureContracts
 
     private static void EatContracts(FalloutPluginStack records, FalloutCellScene cell)
     {
-        using var world = new FalloutReferenceWorld(records); world.LoadCell(cell);
+        using var world = new FalloutReferenceWorld(records);
+        world.LoadCell(cell);
         FalloutFormKey Key(uint id) => new("Seats.esm", id);
-        var actor = Key(0x900); var chair = Key(0x901);
+        var actor = Key(0x900);
+        var chair = Key(0x901);
         var package = records.GetEffective(new("Find.esp", 0x40c));
         var source = FalloutEatPackage.Read(package);
         var progress = new FalloutActorEatPackageProgress(cell.Cell.FormKey);
@@ -58,7 +66,11 @@ internal static partial class FurnitureContracts
             [0, 0, 0], [0, 0, 0, 1], Eat: meal, EatPackage: progress);
         motion.Validate();
         var inventoryReads = 0;
-        var action = FalloutActorEatPackageProgress.NextAction(package.FormKey, motion, false, () => { inventoryReads++; return false; });
+        var action = FalloutActorEatPackageProgress.NextAction(package.FormKey, motion, false, () =>
+        {
+            inventoryReads++;
+            return false;
+        });
         Require(action == FalloutEatContinuationAction.ResumeMeal && inventoryReads == 0 && ReferenceEquals(motion.Eat, meal) &&
             motion.Seconds == .75 && meal.Consumed, "Consumed meal with zero remaining inventory entered approach/ingestion admission again.");
         Require(FalloutActorEatPackageProgress.NextAction(package.FormKey, null, true, () => false) == FalloutEatContinuationAction.HoldOccupied &&

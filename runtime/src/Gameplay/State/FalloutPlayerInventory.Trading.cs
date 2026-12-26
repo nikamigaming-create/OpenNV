@@ -65,7 +65,8 @@ internal sealed partial class FalloutPlayerInventory
         _equipped.UnionWith(thisEquipped);
         other._equipped.Clear();
         other._equipped.UnionWith(otherEquipped);
-        MarkScriptTraversalMutation(); other.MarkScriptTraversalMutation();
+        MarkScriptTraversalMutation();
+        other.MarkScriptTraversalMutation();
         ++Revision;
         ++other.Revision;
 

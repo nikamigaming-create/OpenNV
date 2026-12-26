@@ -15,7 +15,8 @@ internal sealed partial class FalloutReferenceWorld
             return 0;
         var from = livePlacement?.Invoke(caller) ?? SpatialPlacement(caller, player, unitsToMetres, requireFacing: true);
         var to = livePlacement?.Invoke(target) ?? SpatialPlacement(target, player, unitsToMetres);
-        from.Validate(); to.Validate();
+        from.Validate();
+        to.Validate();
         var first = FalloutCellSceneReader.ReadDefinition(records, from.Cell);
         var second = FalloutCellSceneReader.ReadDefinition(records, to.Cell);
         if (from.Cell != to.Cell && (first.Worldspace is null || first.Worldspace != second.Worldspace))
@@ -161,7 +162,8 @@ internal sealed partial class FalloutReferenceWorld
             var placement = SpatialPlacement(key, player, unitsToMetres);
             var cell = FalloutCellSceneReader.ReadDefinition(records, placement.Cell);
             if (cell.Worldspace is null) return (null, cell.FormKey, 0, 0);
-            var x = placement.Position[0]; var y = placement.Position[1];
+            var x = placement.Position[0];
+            var y = placement.Position[1];
             return (cell.Worldspace, null, (int)MathF.Floor(x / 4096), (int)MathF.Floor(y / 4096));
         }
         return Location(first) == Location(second);

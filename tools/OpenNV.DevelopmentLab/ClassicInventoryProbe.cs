@@ -13,7 +13,10 @@ internal static class ClassicInventoryProbe
         var choice = new ClassicCharacterDraft(ClassicCharacterDraft.CurrentSchema, campaign, source.ProfileId,
             premade.Id, premade.GcdSha256, premade.BiographySha256, premade.PortraitSha256, premade.Character, null);
         var player = new ClassicPlayerSession(source, campaign == "fallout-1" ? "maps/v13ent.map" : "maps/artemple.map", choice);
-        void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+        void Require(bool condition, string message)
+        {
+            if (!condition) throw new InvalidOperationException(message);
+        }
         var candidates = player.Level.Objects.TopLevelObjects.Where(row => row.Prototype.ObjectType == 0 && row.Prototype.Subtype == 1 && row.Inventory.Count > 0).ToArray();
         var clock = new ClassicPlayerAnimation(path => source.Read(path, out _), choice.Character.Female, campaign);
         var tested = 0;
@@ -30,12 +33,17 @@ internal static class ClassicInventoryProbe
             var entries = player.Inventory.Contents(host.Serial).ToArray();
             foreach (var item in entries) player.Inventory.Take(host.Serial, item.Object.Serial);
             Require(player.Inventory.Contents(host.Serial).Count == 0 && player.Inventory.Carried.Count == entries.Length, "Transfer duplicated or lost a source stack.");
-            try { player.Inventory.Take(host.Serial, entries[0].Object.Serial); throw new Exception("Duplicate transfer succeeded."); }
+            try
+            {
+                player.Inventory.Take(host.Serial, entries[0].Object.Serial);
+                throw new Exception("Duplicate transfer succeeded.");
+            }
             catch (InvalidOperationException) { }
             var path = Path.Combine(Path.GetTempPath(), "opennv-classic-inventory-" + Guid.NewGuid().ToString("N") + ".json");
             try
             {
-                player.Save(path); var restored = ClassicPlayerSession.Restore(source, path);
+                player.Save(path);
+                var restored = ClassicPlayerSession.Restore(source, path);
                 Require(JsonSerializer.Serialize(restored.Inventory.Snapshot) == JsonSerializer.Serialize(player.Inventory.Snapshot), "Cold restore changed item origins.");
                 Require(restored.Inventory.Carried.Select(row => (row.Object.Pid, row.Object.Quantity, string.Join(',', row.Object.InstanceValues)))
                     .SequenceEqual(entries.Select(row => (row.Object.Pid, row.Object.Quantity, string.Join(',', row.Object.InstanceValues)))), "Item payload or ammo state changed.");

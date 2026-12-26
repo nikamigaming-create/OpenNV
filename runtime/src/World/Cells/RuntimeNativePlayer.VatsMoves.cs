@@ -12,8 +12,13 @@ internal partial class RuntimeNativePlayer
     private IReadOnlyList<FalloutVatsMove> VatsMoves(FalloutVatsSession.Target? target)
     {
         if (_firstPerson?.Weapon is not { } weapon || !IsMeleeWeapon(weapon) || _presentationRecords is not { } records || _hitReferences is not { } world || _combatActorValue is not { } value) return [];
-        var self = records.RuntimeFormKey(0x14); var fists = weapon.AnimationGroup == "h2h"; var taught = new List<FalloutVatsMoves.Taught>();
-        void Know(FalloutPerkPoint point, string group, float share, bool fells = false, double dazes = 0) { if (fists && world.Perks.Has(point, self, weapon.Form)) taught.Add(new(point, group, share, fells, dazes)); }
+        var self = records.RuntimeFormKey(0x14);
+        var fists = weapon.AnimationGroup == "h2h";
+        var taught = new List<FalloutVatsMoves.Taught>();
+        void Know(FalloutPerkPoint point, string group, float share, bool fells = false, double dazes = 0)
+        {
+            if (fists && world.Perks.Has(point, self, weapon.Form)) taught.Add(new(point, group, share, fells, dazes));
+        }
         Know(FalloutPerkPoint.ForwardMove, "attackcustom1power", FalloutMeleeRules.Heavy(records, "forward") * ChargeShare);
         Know(FalloutPerkPoint.BackMove, "attackcustom2power", FalloutMeleeRules.Heavy(records, "back"), fells: true);
         Know(FalloutPerkPoint.LeftMove, "attackcustom4power", FalloutMeleeRules.Heavy(records, "left"), dazes: DustSeconds);
@@ -45,15 +50,23 @@ internal partial class RuntimeNativePlayer
             var record = FalloutSoundRecordReader.Find(records, editorId);
             var player = NativeOwnedSoundPlayback.CreateMenu(FalloutSoundRecordReader.Read(records, record.FormKey), records, RuntimeLiveContentSource.Current!, _vatsSoundRandom);
             // Heard at its own pace, however slow the world goes.
-            player.ProcessMode = ProcessModeEnum.Always; AddChild(player); player.Finished += player.QueueFree; player.Play();
+            player.ProcessMode = ProcessModeEnum.Always;
+            AddChild(player);
+            player.Finished += player.QueueFree;
+            player.Play();
         }
-        catch (Exception error) when (error is NotSupportedException or InvalidDataException or InvalidOperationException or KeyNotFoundException or FileNotFoundException) { Godot.GD.PushWarning($"OPENNV_VATS_SOUND_UNBOUND sound={editorId} reason={error.Message}"); }
+        catch (Exception error) when (error is NotSupportedException or InvalidDataException or InvalidOperationException or KeyNotFoundException or FileNotFoundException)
+        {
+            Godot.GD.PushWarning($"OPENNV_VATS_SOUND_UNBOUND sound={editorId} reason={error.Message}");
+        }
     }
 
     /// <summary>Says why there is no aiming just now. Nothing has gone wrong then.</summary>
     private void RefuseVats(string? why)
     {
-        _vatsLastReason = why ?? "nobody-to-aim-at"; VatsSound("UIVATSEnterFail"); if (why is not null) _hitReferences?.SayOfHit?.Invoke(why);
+        _vatsLastReason = why ?? "nobody-to-aim-at";
+        VatsSound("UIVATSEnterFail");
+        if (why is not null) _hitReferences?.SayOfHit?.Invoke(why);
     }
 
     /// <summary>How whole a limb is, from none to one, or nothing for what has no limbs.</summary>
@@ -71,7 +84,15 @@ internal partial class RuntimeNativePlayer
         if (IsMeleeWeapon(weapon)) return null;
         if (weapon.IsThrownWeapon) return (_presentationInventory!.Item(weapon.Form)?.Count ?? 0) > 0 ? null : "There are none left to throw.";
         if (weapon.HasAmmunitionSource && _weaponHandling!.Ammunition(weapon) is null) return FalloutGameSettingStrings.Read(_presentationRecords!, "sVATSMessageNoAmmo");
-        try { FalloutWeaponShot.Read(_presentationRecords!, weapon.Form, _weaponHandling!.Ammunition(weapon), weapon.HasAmmunitionSource).RequireRuntimeAttackOwner(); return null; }
-        catch (NotSupportedException error) { Godot.GD.PushWarning($"OPENNV_VATS_WEAPON_REFUSED weapon={weapon.Form} {error.Message}"); return "What you hold cannot be aimed at anybody."; }
+        try
+        {
+            FalloutWeaponShot.Read(_presentationRecords!, weapon.Form, _weaponHandling!.Ammunition(weapon), weapon.HasAmmunitionSource).RequireRuntimeAttackOwner();
+            return null;
+        }
+        catch (NotSupportedException error)
+        {
+            Godot.GD.PushWarning($"OPENNV_VATS_WEAPON_REFUSED weapon={weapon.Form} {error.Message}");
+            return "What you hold cannot be aimed at anybody.";
+        }
     }
 }

@@ -35,12 +35,14 @@ internal sealed record FalloutActorResidualPose(string SkeletonResource, string 
     {
         if (string.IsNullOrWhiteSpace(SkeletonResource) || !FalloutActorFurnitureContinuation.ValidHash(SkeletonSha256) ||
             Bones is null) throw new InvalidDataException("Saved residual pose has no source skeleton.");
-        var previous = -1; var names = new HashSet<string>(StringComparer.Ordinal);
+        var previous = -1;
+        var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (var bone in Bones)
         {
             if (bone is null || bone.Index <= previous || !names.Add(bone.Name))
                 throw new InvalidDataException("Saved residual bones are duplicated or unordered.");
-            bone.Validate(); previous = bone.Index;
+            bone.Validate();
+            previous = bone.Index;
         }
     }
 

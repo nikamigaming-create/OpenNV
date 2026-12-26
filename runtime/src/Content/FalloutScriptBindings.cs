@@ -38,7 +38,12 @@ internal sealed class FalloutScriptBindings
             var form = source.Plugin.AdjustFormId(raw);
             _indexedReferences.Add((form, null));
             var index = _indexedReferences.Count;
-            if (records.RuntimeFormId(form) == 0x14) { HasPlayerReference = true; _playerReference = form; continue; }
+            if (records.RuntimeFormId(form) == 0x14)
+            {
+                HasPlayerReference = true;
+                _playerReference = form;
+                continue;
+            }
             var record = records.GetEffective(form);
             _forms[$"$scro_{index}"] = record;
             var ids = record.ReadSubrecords().Where(value => value.Signature == "EDID").ToArray();

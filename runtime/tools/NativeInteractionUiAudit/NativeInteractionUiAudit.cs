@@ -18,13 +18,15 @@ public partial class NativeInteractionUiAudit : Node
                 return;
             }
             if (args.Length is not (2 or 3)) throw new ArgumentException("Expected owned root, CELL editor ID, and optional diagnostic PNG path.");
-            var root = args[0]; var cellId = args[1];
+            var root = args[0];
+            var cellId = args[1];
             RuntimeLiveContentSource.Configure(root, RuntimeLiveContentSource.FalloutNewVegasGame);
             using var content = RuntimeLiveContentSource.Current!;
             VerifyImageColorDefaults();
             using var records = FalloutPluginStack.Load(content.PluginSources);
             var cell = FalloutCellSceneReader.Read(records, FalloutDialogueTopic.Find(records, "CELL", cellId).FormKey);
-            using var world = new FalloutReferenceWorld(records); world.LoadCell(cell);
+            using var world = new FalloutReferenceWorld(records);
+            world.LoadCell(cell);
             var globals = FalloutGlobalState.Read(records);
             var player = new FalloutPlayerInventory();
             var item = cell.References.First(reference => cell.BaseObjects[reference.Base].Signature == "MISC" && world.CanActivate(reference.FormKey));
@@ -81,7 +83,8 @@ public partial class NativeInteractionUiAudit : Node
                 System.Text.Json.JsonSerializer.Deserialize<GameplayVitals>(System.Text.Json.JsonSerializer.Serialize(damaged))!);
             restoredVitals.SetSpecial(vigor.Initial);
             if (restoredVitals.State != damaged) throw new InvalidDataException("Cold stats or repeated SPECIAL restored missing HP/AP.");
-            var hud = new NativeOwnedGameplayHud(records, "E", () => target, () => true, () => vitals.State); AddChild(hud);
+            var hud = new NativeOwnedGameplayHud(records, "E", () => target, () => true, () => vitals.State);
+            AddChild(hud);
             foreach (var action in new[] { "sTargetTypeOpenDoor", "sCloseButton", "sTargetTypeTake", "sSearch", "sTargetTypeTalk", "sTargetTypeSit", "sTargetTypeActivate", "sLocked" })
             {
                 target = new(FalloutGameSettingStrings.Read(records, action), "Source reference", null);
@@ -93,7 +96,8 @@ public partial class NativeInteractionUiAudit : Node
             if (menu.Error is not null) throw new InvalidDataException(menu.Error);
             var quantityTransfers = new FalloutPlayerInventory();
             quantityTransfers.Add(records, item.Base, 12, 1, silent: true, globals);
-            var changed = 0; var closed = false;
+            var changed = 0;
+            var closed = false;
             menu.Free();
             menu = NativeOwnedContainerMenu.CreateComponentFixture(records, player, quantityTransfers, "Quantity fixture", () => closed = true, () => changed++);
             AddChild(menu);
@@ -147,7 +151,8 @@ public partial class NativeInteractionUiAudit : Node
             var sourceRecipeInventory = new FalloutPlayerInventory();
             foreach (var ingredient in selectedRecipe.Ingredients)
                 sourceRecipeInventory.Add(records, ingredient.Form, ingredient.Count * 3, 1, silent: true, globals);
-            var recipeAmount = 0; var recipeClosed = false;
+            var recipeAmount = 0;
+            var recipeClosed = false;
             var sourceRecipeMenu = new NativeOwnedRecipeMenu(records, sourceRecipeInventory,
                 FalloutRecipeCategory.Read(records, selectedRecipe.Category!.Value), [selectedRecipe],
                 _ => throw new InvalidDataException("Condition-free recipe unexpectedly queried a condition."), _ => 100,
@@ -180,15 +185,23 @@ public partial class NativeInteractionUiAudit : Node
             GD.Print("OPENNV_NATIVE_RECIPE_INPUT_PASS sourceIdentity=true selectedRecipe=true quantityOne=true existingCallbacks=true ordinaryInput=unverified questCompletion=unverified");
             VerifyRetiredSessionMenu();
             GD.Print("OPENNV_NATIVE_INTERACTION_UI_PASS sourceTemplates=true targetActions=true containerLists=true pickupState=true ordinaryInput=unverified pixels=unverified");
-            menu.Free(); hud.Free(); GetTree().Quit();
+            menu.Free();
+            hud.Free();
+            GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError($"OPENNV_NATIVE_INTERACTION_UI_FAIL {error}"); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError($"OPENNV_NATIVE_INTERACTION_UI_FAIL {error}");
+            GetTree().Quit(1);
+        }
     }
 
     private void VerifyRetiredSessionMenu()
     {
         var catalog = new RuntimeSaveSlotCatalog(Path.Combine(Path.GetTempPath(), "opennv-session-menu-" + Guid.NewGuid().ToString("N") + ".json"), _ => { });
-        var resumed = 0; var titles = 0; var quits = 0;
+        var resumed = 0;
+        var titles = 0;
+        var quits = 0;
         var menu = new NativeGameSessionMenu(catalog, true, false, false, () => resumed++,
             () => throw new InvalidDataException("Retired menu invoked its save writer."), () => { },
             _ => throw new InvalidDataException("Retired menu invoked its load owner."), () => titles++, () => quits++, slot => slot.Id);
@@ -212,14 +225,18 @@ public partial class NativeInteractionUiAudit : Node
             menu.ShowRetiredFailure("Reload failed after actor retirement.");
             menu.Back();
             RequireRetired("Reload failed after actor retirement.");
-            Press("Title"); menu.Back(); menu.Back();
+            Press("Title");
+            menu.Back();
+            menu.Back();
             RequireRetired("Reload failed after actor retirement.");
             menu.ShowFailure("Main-menu retry failed.");
             RequireRetired("Main-menu retry failed.");
-            Press("Title"); Press("Confirm");
+            Press("Title");
+            Press("Confirm");
             if (titles != 1) throw new InvalidDataException("Retired session prevented the ordinary main-menu retry callback.");
             menu.ShowRetiredFailure("Quit preparation failed.");
-            Press("Quit"); Press("Confirm");
+            Press("Quit");
+            Press("Confirm");
             if (quits != 1 || resumed != 1) throw new InvalidDataException("Retired session prevented Quit or resumed its retired gameplay.");
             GD.Print("OPENNV_NATIVE_SESSION_FAILURE_MENU_PASS recoverableResume=true retiredResumeBlocked=true retiredSaveLoadHidden=true backBlocked=true mainMenuRetry=true quitRetry=true boundary=actual-menu-component");
         }

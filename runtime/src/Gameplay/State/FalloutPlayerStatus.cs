@@ -23,7 +23,8 @@ internal static class FalloutEffectWords
             var id => id.ToString()
         };
         if (records.EffectiveRecords("AVIF").FirstOrDefault(record => Text(record, "EDID").Equals("AV" + name, StringComparison.OrdinalIgnoreCase)) is not { } found) return null;
-        var text = Text(found, "ANAM").Trim(); if (text.Length == 0) text = Text(found, "FULL").Trim();
+        var text = Text(found, "ANAM").Trim();
+        if (text.Length == 0) text = Text(found, "FULL").Trim();
         return text.Length == 0 ? null : text;
     }
 

@@ -73,7 +73,11 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
     internal string? ExecutionError
     {
         get => _executionError;
-        private set { _executionError = value; _stageResultDriverFailure = null; }
+        private set
+        {
+            _executionError = value;
+            _stageResultDriverFailure = null;
+        }
     }
     internal string? ExecutionFault => ExecutionError ?? _speech?.Error ?? _conversation?.ExecutionFault ?? TerminalExecutionFault ?? SourceManualSaveFailure;
     internal string? BlockingExecutionError => _stageResultDriverFailure?.Error == ExecutionError ? null : ExecutionError;
@@ -117,14 +121,21 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
     internal FalloutPlayerNeedLevels Needs => _ingestibles.Needs;
     internal void DamagePlayer(FalloutWeaponDamage damage, byte part)
     {
-        LastHitBy = damage.By; ++HitsTaken;
-        _scripts.References?.PlayerStruck(damage); _scripts.References?.BeforeActorHit(_pluginStack.RuntimeFormKey(0x14));
-        var defense = ReadSharedPlayerDefense(); var amount = damage.Amount; var limb = damage.LimbMultiplier;
+        LastHitBy = damage.By;
+        ++HitsTaken;
+        _scripts.References?.PlayerStruck(damage);
+        _scripts.References?.BeforeActorHit(_pluginStack.RuntimeFormKey(0x14));
+        var defense = ReadSharedPlayerDefense();
+        var amount = damage.Amount;
+        var limb = damage.LimbMultiplier;
         FalloutStrike? strike = null;
         if (damage.By is { } attacker && _scripts.References is { } world)
         {
             var struck = world.Strike(damage, attacker, PlayerKey, damage.With, damage.Blasted, false);
-            defense = world.Against(defense, struck, PlayerKey, attacker, damage.With); amount = struck.Amount; limb = struck.LimbMultiplier; strike = struck;
+            defense = world.Against(defense, struck, PlayerKey, attacker, damage.With);
+            amount = struck.Amount;
+            limb = struck.LimbMultiplier;
+            strike = struck;
         }
         if (amount > 0) Look(HitLook);
         LastArmor = defense.Shown(_pluginStack, amount, damage.AmmoEffects);
@@ -306,7 +317,9 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
             FalloutBodyPartData.Read(pluginStack.GetEffective(pluginStack.RuntimeFormKey(0x1d))),
             _playerSkills.Value, _playerSkills.HasPerk, () => _scripts.Session.Hardcore, _playerActorValues, PlayerEffects());
         if (restore?.State.Ingestibles is { } ingestibles) _ingestibles.Restore(ingestibles);
-        BindPlayerEffects(); BindPlayerPerks(); BindDeeds();
+        BindPlayerEffects();
+        BindPlayerPerks();
+        BindDeeds();
         _player.ConfigureHitKnockback(_pluginStack, _pluginStack.GetEffective(_raceSexContract.Player), restore?.State.PlayerHitKnockback);
         _player.ConfigureExplosionExposure(() => _activeCell, amount =>
         {
@@ -496,7 +509,11 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
         {
             while (_machine.TryTakeEnteredStage(out var stage))
             {
-                if (_restoringEnteredStage) { _restoringEnteredStage = false; continue; }
+                if (_restoringEnteredStage)
+                {
+                    _restoringEnteredStage = false;
+                    continue;
+                }
                 (_stageResults ?? throw new InvalidOperationException("Quest stage owner is absent.")).Enter(stage!.Quest, stage.Stage);
             }
         }
@@ -509,7 +526,8 @@ internal partial class RuntimeNativeOpeningStageDriver : Node
 
     private void ApplyLookCommand(FalloutBoundLookCommand command)
     {
-        var body = ReferencePresentation().Nodes.GetValueOrDefault(command.Actor); var actor = body as RuntimeNativeNpc;
+        var body = ReferencePresentation().Nodes.GetValueOrDefault(command.Actor);
+        var actor = body as RuntimeNativeNpc;
         if (body is RuntimeNativeCreature creature)
         {
             // A creature has no neck that turns by itself: it looks with its whole body or not at all.

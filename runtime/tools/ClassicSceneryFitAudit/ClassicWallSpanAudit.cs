@@ -43,7 +43,9 @@ internal static class ClassicWallSpanAudit
                     var a = transform * triangles[i];
                     var b = transform * triangles[i + 1];
                     var c = transform * triangles[i + 2];
-                    Include(a, b); Include(b, c); Include(c, a);
+                    Include(a, b);
+                    Include(b, c);
+                    Include(c, a);
                 }
             }
         }
@@ -74,7 +76,8 @@ internal static class ClassicWallSpanAudit
             {
                 var pair = (sleeve.GetMeta("from_tile").AsInt32(), sleeve.GetMeta("to_tile").AsInt32());
                 var section = new Section();
-                section.Add(sleeve, meshes); joins.Add(pair, section);
+                section.Add(sleeve, meshes);
+                joins.Add(pair, section);
             }
         var samples = 0;
         var gaps = new Dictionary<(int, int), float>();

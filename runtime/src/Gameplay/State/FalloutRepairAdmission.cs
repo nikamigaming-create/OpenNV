@@ -24,13 +24,15 @@ internal static class FalloutRepairAdmission
         if (material.Signature != item.Signature || records.QuestObjects.IsQuestObject(donor)) return false;
         if (item.Signature == "WEAP")
         {
-            var a = Weapon(item); var b = Weapon(material);
+            var a = Weapon(item);
+            var b = Weapon(material);
             return (b.Span[12] & 0x80) == 0 && a.Span[0] == b.Span[0] &&
                 BinaryPrimitives.ReadUInt32LittleEndian(a.Span[104..]) == BinaryPrimitives.ReadUInt32LittleEndian(b.Span[104..]);
         }
         if (item.Signature == "ARMO")
         {
-            var a = Armor(item); var b = Armor(material);
+            var a = Armor(item);
+            var b = Armor(material);
             return (b & 0x40) == 0 && ArmorClass(a) == ArmorClass(b) && EquipType(item) == EquipType(material);
         }
         return false;

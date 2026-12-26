@@ -21,7 +21,8 @@ internal sealed class NativeWorkerBuilds<T>(Action<T> free) where T : class
     internal async Task Discard()
     {
         _cancellation.Cancel();
-        var left = _builds.Values.ToArray(); _builds.Clear();
+        var left = _builds.Values.ToArray();
+        _builds.Clear();
         foreach (var build in left)
             try { free(await build.ConfigureAwait(false)); }
             catch (OperationCanceledException) { }

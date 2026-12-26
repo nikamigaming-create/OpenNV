@@ -16,8 +16,12 @@ internal partial class RuntimeNativeNpc
     {
         var route = FalloutPatrolRoute.Read(_aiStack!, package, Appearance.Reference!.Value);
         _packageEvents!.Change(_packageIdleSource);
-        _patrol = route; _patrolProgress = null; _patrolRestored = false; _patrolDestination = null;
-        _aiPackage = package; _packageIdles = null;
+        _patrol = route;
+        _patrolProgress = null;
+        _patrolRestored = false;
+        _patrolDestination = null;
+        _aiPackage = package;
+        _packageIdles = null;
         GD.Print($"OPENNV_NATIVE_PATROL_READY reference={Appearance.Reference} package={package.FormKey} points={route.Points.Count} circular={route.Circular} repeat={route.Repeatable}");
     }
 
@@ -36,17 +40,57 @@ internal partial class RuntimeNativeNpc
             InterruptSandboxMarker();
             return;
         }
-        if (_sandboxPackage is not null || _pendingCurrentLocationSandbox is not null) { AdvanceSandbox(delta); return; }
-        if (_sleepPackage is not null || _pendingCurrentLocationSleep is not null) { AdvanceSleep(delta); return; }
-        if (_eatPackage is not null || _pendingCurrentLocationEat is not null) { AdvanceEat(delta); return; }
+        if (_sandboxPackage is not null || _pendingCurrentLocationSandbox is not null)
+        {
+            AdvanceSandbox(delta);
+            return;
+        }
+        if (_sleepPackage is not null || _pendingCurrentLocationSleep is not null)
+        {
+            AdvanceSleep(delta);
+            return;
+        }
+        if (_eatPackage is not null || _pendingCurrentLocationEat is not null)
+        {
+            AdvanceEat(delta);
+            return;
+        }
         if (_findFurniture is not null) AdvanceFindFurniture(delta);
-        if (_furnitureApproaching) { AdvanceFurnitureApproach(delta); return; }
-        if (_guardPackage is not null) { AdvanceGuard(delta); return; }
-        if (_followPackage is not null) { AdvanceFollow(delta); return; }
-        if (_dialogueNativeMovement) { AdvanceDialogueTarget(delta); return; }
-        if (_nativeMarkerTravel is not null || _pendingCurrentLocationTravel is not null) { AdvanceMarkerTravel(delta); return; }
-        if (_editorTravel is not null) { AdvanceEditorTravel(delta); return; }
-        if (_escortPackage is not null) { AdvanceEscort(delta); return; }
+        if (_furnitureApproaching)
+        {
+            AdvanceFurnitureApproach(delta);
+            return;
+        }
+        if (_guardPackage is not null)
+        {
+            AdvanceGuard(delta);
+            return;
+        }
+        if (_followPackage is not null)
+        {
+            AdvanceFollow(delta);
+            return;
+        }
+        if (_dialogueNativeMovement)
+        {
+            AdvanceDialogueTarget(delta);
+            return;
+        }
+        if (_nativeMarkerTravel is not null || _pendingCurrentLocationTravel is not null)
+        {
+            AdvanceMarkerTravel(delta);
+            return;
+        }
+        if (_editorTravel is not null)
+        {
+            AdvanceEditorTravel(delta);
+            return;
+        }
+        if (_escortPackage is not null)
+        {
+            AdvanceEscort(delta);
+            return;
+        }
         if (_patrol is not { } route || Combat is null || _aiError is not null || Combat.OwnsPose ||
             !Combat.PackageMovementReady || _conversationTarget is not null) return;
         try
@@ -65,9 +109,16 @@ internal partial class RuntimeNativeNpc
             var progress = _patrolProgress!;
             var point = route.Points[progress.Index];
             if (AdvancePackagePortal(_aiWorld!.Placement(point.Reference).Cell, route.Running, delta, () => Combat.SetPatrolProgress(progress)))
-            { _patrolStatus = "source-door-leg"; return; }
+            {
+                _patrolStatus = "source-door-leg";
+                return;
+            }
             var reference = _aiCell!.References.SingleOrDefault(value => value.FormKey == point.Reference);
-            if (reference is null) { _patrolStatus = "waiting-for-marker-residency"; return; }
+            if (reference is null)
+            {
+                _patrolStatus = "waiting-for-marker-residency";
+                return;
+            }
             var local = _referenceTransform!(reference);
             var target = GetParent<Node3D>().ToGlobal(local.Origin);
             // Markers are often authored above the walkway. Resolve their
@@ -94,7 +145,11 @@ internal partial class RuntimeNativeNpc
                 GD.Print($"OPENNV_NATIVE_PATROL_ARRIVAL reference={Appearance.Reference} marker={point.Reference} wait={point.WaitSeconds:R}");
             }
             if (next.Arrived && point.FaceHeading && !Combat.LooksWithBody) Combat.FacePackageDirection(-(GetParent<Node3D>().GlobalBasis * local.Basis.Z), delta);
-            if (next.Index != progress.Index || progress.Arrived && !next.Arrived) { CancelIdle(); _packageIdles = null; }
+            if (next.Index != progress.Index || progress.Arrived && !next.Arrived)
+            {
+                CancelIdle();
+                _packageIdles = null;
+            }
             _patrolProgress = next;
             Combat.SetPatrolProgress(next);
             _patrolStatus = next.Complete ? "complete" : next.Arrived ? "waiting" : "travelling";
@@ -104,13 +159,16 @@ internal partial class RuntimeNativeNpc
                 if (_aiWorld?.ScriptPackageDone(Appearance.Reference!.Value, _packageEvents.Active?.Form, _packageEvents.Done) == true) return;
                 // A still-valid nonrepeatable package starts again after its
                 // end event. Its source schedule is separately admitted.
-                _patrolProgress = route.Start(_ => 0); Combat.SetPatrolProgress(_patrolProgress);
-                _packageEvents.Change(null); _packageEvents.Change(_packageIdleSource);
+                _patrolProgress = route.Start(_ => 0);
+                Combat.SetPatrolProgress(_patrolProgress);
+                _packageEvents.Change(null);
+                _packageEvents.Change(_packageIdleSource);
             }
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or IOException)
         {
-            Combat.StopPackageMotion(); _aiError = error.Message;
+            Combat.StopPackageMotion();
+            _aiError = error.Message;
             _failedPackage = _aiPackage?.FormKey;
             GD.PushError($"OPENNV_NATIVE_PATROL_DIVERGENCE reference={Appearance.Reference}: {_aiError}");
         }

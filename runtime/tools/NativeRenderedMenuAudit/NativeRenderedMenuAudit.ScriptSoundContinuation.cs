@@ -41,19 +41,23 @@ public partial class NativeRenderedMenuAudit
             var tokens = sourceLine.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
             var emitterKey = bindings.Reference(tokens[0][..tokens[0].LastIndexOf('.')]);
             var descriptor = FalloutSoundRecordReader.Read(records, bindings.Form(tokens[1]).FormKey);
-            var cell = FalloutCellSceneReader.Read(records, world.Get(emitterKey).Cell); world.LoadCell(cell);
+            var cell = FalloutCellSceneReader.Read(records, world.Get(emitterKey).Cell);
+            world.LoadCell(cell);
             var placed = cell.References.Single(item => item.FormKey == emitterKey);
             var model = cell.BaseObjects[placed.Base].ModelPath ?? throw new InvalidDataException("Sound reference has no source model.");
             if (!source.TryRead(model, null, out var bytes, out _)) throw new FileNotFoundException(model);
             var units = RuntimeConfiguration.Load().World.GameUnitsToMeters;
             prototype = new(bytes, units);
-            scene = new Node3D(); AddChild(scene);
+            scene = new Node3D();
+            AddChild(scene);
             var emitter = prototype.InstantiatePlaced(new(
                 GamebryoCoordinate.ConvertReferenceEuler(new(placed.RotationRadians[0], placed.RotationRadians[1], placed.RotationRadians[2]), placed.Scale),
                 GamebryoCoordinate.ConvertVector(new(placed.Position[0], placed.Position[1], placed.Position[2])) * units));
             scene.AddChild(emitter);
-            var listener = new Camera3D { Position = emitter.GlobalPosition, Current = true }; scene.AddChild(listener);
-            var quests = new FalloutQuestState(records); quests.Restore(state.Quests!);
+            var listener = new Camera3D { Position = emitter.GlobalPosition, Current = true };
+            scene.AddChild(listener);
+            var quests = new FalloutQuestState(records);
+            quests.Restore(state.Quests!);
             var claimed = records.EffectiveRecords("QUST").Where(record => record.FormKey != quest.FormKey)
                 .Select(record => record.FormKey).ToHashSet();
             var scripts = new FalloutQuestScripts(records, quests, claimed, new FalloutPlayerInventory(), references: world);
@@ -66,7 +70,8 @@ public partial class NativeRenderedMenuAudit
             presenter = new(world.Sounds, source, world.Menus, key => key == emitterKey ? emitter :
                 throw new InvalidDataException("Original continuation requested a different emitter."), units);
             AddChild(presenter);
-            capture = new AudioEffectCapture { BufferLength = 2 }; AudioServer.AddBusEffect(0, capture);
+            capture = new AudioEffectCapture { BufferLength = 2 };
+            AudioServer.AddBusEffect(0, capture);
             var priorStage = quests.Stage(quest.FormKey);
             scripts.Advance(0);
             var resumed = scripts.Capture().Instances.Single(item => item.Quest == quest.FormKey);
@@ -86,14 +91,18 @@ public partial class NativeRenderedMenuAudit
             var start = voice.GlobalPosition;
             emitter.Position += Vector3.Right * units;
             if (Math.Abs(voice.GlobalPosition.DistanceTo(start) - units) > .0001) throw new InvalidDataException("Script sound did not follow its actual reference root.");
-            long samples = 0; var peak = 0f;
+            long samples = 0;
+            var peak = 0f;
             var deadline = Time.GetTicksMsec() + checked((ulong)((media.Duration / request.Selection.PitchScale + 3) * 1000));
             while (world.Sounds.ActiveVoices != 0 && Time.GetTicksMsec() < deadline)
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 var count = capture.GetFramesAvailable();
                 foreach (var frame in capture.GetBuffer(count))
-                { ++samples; peak = Math.Max(peak, Math.Max(Math.Abs(frame.X), Math.Abs(frame.Y))); }
+                {
+                    ++samples;
+                    peak = Math.Max(peak, Math.Max(Math.Abs(frame.X), Math.Abs(frame.Y)));
+                }
             }
             if (world.Sounds.ActiveVoices != 0 || peak <= .000001f || capture.GetDiscardedFrames() != 0)
                 throw new InvalidDataException("Positioned source sound failed completion or lost native mixer output.");
@@ -122,7 +131,9 @@ public partial class NativeRenderedMenuAudit
         }
         finally
         {
-            presenter?.Free(); scene?.Free(); prototype?.Scene.Root.Free();
+            presenter?.Free();
+            scene?.Free();
+            prototype?.Scene.Root.Free();
             if (capture is not null)
             {
                 for (var index = AudioServer.GetBusEffectCount(0) - 1; index >= 0; --index)

@@ -13,7 +13,9 @@ internal static class ClassicFo1StartingSkillsProbe
         var odd = profile with { Special = [5, 6, 5, 4, 5, 5, 10] };
         if (ClassicFo1StartingSkills.Resolve(odd, 721, ClassicSkillDifficulty.Normal)[7] != 20)
             throw new InvalidOperationException("FO1 two-stat skill did not truncate its average.");
-        var bonuses = new int[18]; bonuses[0] = 11; bonuses[13] = 11;
+        var bonuses = new int[18];
+        bonuses[0] = 11;
+        bonuses[13] = 11;
         skills = ClassicFo1StartingSkills.Resolve(profile with { SkillBonuses = bonuses }, 721, ClassicSkillDifficulty.Normal);
         if (skills[0] != 82 || skills[13] != 36) throw new InvalidOperationException("FO1 tag did not double source skill bonuses.");
         bonuses[0] = 1000;

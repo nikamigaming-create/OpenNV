@@ -58,7 +58,8 @@ internal sealed partial class FalloutReferenceScripts
             ++blocks;
             for (++blockIndex; blockIndex < source.Events.Count; ++blockIndex)
             {
-                active = source.Events[blockIndex]; activeProgram = active.Program;
+                active = source.Events[blockIndex];
+                activeProgram = active.Program;
                 if (!active.Event.Equals(frame.Event, StringComparison.OrdinalIgnoreCase)) continue;
                 if (frame.Event.Equals("SayToDone", StringComparison.OrdinalIgnoreCase) && active.Filter is not null)
                 {
@@ -73,7 +74,8 @@ internal sealed partial class FalloutReferenceScripts
             // A completed source suffix retains its historical fault receipt;
             // the now-settled invocation can never be entered twice.
             instance.CompletedScriptContinuation = frame.Copy();
-            instance.ScriptStoppedFrame = null; instance.ScriptError = null;
+            instance.ScriptStoppedFrame = null;
+            instance.ScriptError = null;
         }
         catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or KeyNotFoundException or OverflowException)
         {
@@ -84,7 +86,12 @@ internal sealed partial class FalloutReferenceScripts
                 _speechInvocation, _preparedDetection, frame.OriginalError ?? frame.Error).Copy();
             return new(receipt.Speaker, "SayToDone", blocks, failure);
         }
-        finally { _preparedDetection = null; _restoringDetection = null; _speechInvocation = previousSpeech; }
+        finally
+        {
+            _preparedDetection = null;
+            _restoringDetection = null;
+            _speechInvocation = previousSpeech;
+        }
         // GameMode had prevented entry into this completion. Its suffix is now
         // committed, so deliver SayToDone for the first time with the same receipt.
         return frame.Event.Equals("GameMode", StringComparison.OrdinalIgnoreCase) ? DispatchSpeechCompletion(receipt) :

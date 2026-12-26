@@ -16,7 +16,8 @@ internal static class HardcoreQueryContracts
                     fixture.Value(2) == (enabled ? 1 : 0), "IsHardcore did not read the actual player session.");
             }
             var snapshot = JsonSerializer.Deserialize<FalloutScriptSessionSnapshot>(JsonSerializer.Serialize(session.Capture()))!;
-            var coldSession = new FalloutScriptSession(); coldSession.Restore(snapshot);
+            var coldSession = new FalloutScriptSession();
+            coldSession.Restore(snapshot);
             using var cold = new ScriptSaveFixture("set suffix to IsHardcore", hardcore: () => coldSession.Hardcore);
             ScriptManualSaveContracts.Require(cold.Scripts.Activate(cold.Caller, cold.Player).Error is null && cold.Value(2) == 1,
                 "Cold player session lost its Hardcore query.");

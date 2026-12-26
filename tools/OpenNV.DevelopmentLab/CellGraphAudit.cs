@@ -38,7 +38,8 @@ internal static partial class CellGraphAudit
                 saved.RestoreActorOverrides(candidate.ActorOverrides);
                 saved.RestoreFactionRelations(candidate.FactionRelations);
                 checkpoint = candidate;
-                world = saved; savedWorldRestored = true;
+                world = saved;
+                savedWorldRestored = true;
             }
             catch (Exception error) { failures.Add(new { lane = "saved-reference-world", error = error.Message }); }
         }
@@ -51,7 +52,8 @@ internal static partial class CellGraphAudit
         {
             try
             {
-                var bytes = File.ReadAllBytes(snapshotPath); snapshotSha256 = Hash(bytes);
+                var bytes = File.ReadAllBytes(snapshotPath);
+                snapshotSha256 = Hash(bytes);
                 using var snapshot = JsonDocument.Parse(bytes);
                 var review = CellReview.Build(records, source.SaveCompatibilityId, snapshot.RootElement);
                 if (review.Cell != key.ToString()) throw new InvalidDataException("Snapshot is a different CELL.");
@@ -79,7 +81,10 @@ internal static partial class CellGraphAudit
             }
             catch (Exception error)
             {
-                nativeReview = null; nativeScope.Clear(); nativeFailures.Clear(); nativeActorAi.Clear();
+                nativeReview = null;
+                nativeScope.Clear();
+                nativeFailures.Clear();
+                nativeActorAi.Clear();
                 failures.Add(new { lane = "native-snapshot-binding", error = error.Message });
             }
         }
@@ -102,7 +107,8 @@ internal static partial class CellGraphAudit
             path = Canonical(path);
             if (models.TryGetValue(path, out var retained)) return retained;
             var model = auditResources.ReadModel(path);
-            models.Add(path, model); _ = Resource(path, model.Report.Kind);
+            models.Add(path, model);
+            _ = Resource(path, model.Report.Kind);
             return model;
         }
 
@@ -140,7 +146,11 @@ internal static partial class CellGraphAudit
             try { row.SourceEnabled = virgin.IsEnabled(reference.FormKey); }
             catch (Exception error) { row.Failures.Add(new { lane = "source-enable-chain", error = error.Message }); }
             if (savedWorldRestored)
-                try { row.SavedEnabled = saved.IsEnabled(reference.FormKey); row.SavedPlacement = saved.Placement(reference.FormKey); }
+                try
+                {
+                    row.SavedEnabled = saved.IsEnabled(reference.FormKey);
+                    row.SavedPlacement = saved.Placement(reference.FormKey);
+                }
                 catch (Exception error) { row.Failures.Add(new { lane = "saved-enable-placement", error = error.Message }); }
             row.Native = nativeScope.Contains(row.Identity) ? new { inSelectedResidentScope = true,
                 failures = nativeFailures.GetValueOrDefault(row.Identity) ?? [], observationDoesNotEstablishParity = true } :
@@ -182,7 +192,11 @@ internal static partial class CellGraphAudit
                     }
                     string? preparationFailure = null;
                     try { auditResources.ValidateAppearance(appearance); }
-                    catch (Exception error) { preparationFailure = error.Message; row.Failures.Add(new { lane = "humanoid-prepared-geometry", error = error.Message }); }
+                    catch (Exception error)
+                    {
+                        preparationFailure = error.Message;
+                        row.Failures.Add(new { lane = "humanoid-prepared-geometry", error = error.Message });
+                    }
                     foreach (var blocker in appearance.Blockers) row.Failures.Add(new { lane = "humanoid-appearance", error = blocker });
                     row.Actor = new { appearance.Npc, appearance.Race, appearance.Female, appearance.Height, appearance.SkeletonPath,
                         appearance.TraitsOwner, appearance.ModelOwner, appearance.InventoryOwner, appearance.EquippedArmor,

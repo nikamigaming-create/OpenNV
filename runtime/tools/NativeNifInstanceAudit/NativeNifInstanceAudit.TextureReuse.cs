@@ -15,7 +15,8 @@ public partial class NativeNifInstanceAudit
         {
             var pixels = Enumerable.Range(0, 4).SelectMany(_ => new byte[] { bytes[0], 0, 0, 255 }).ToArray();
             using var image = Image.CreateFromData(2, 2, false, Image.Format.Rgba8, pixels);
-            var texture = NativeDdsTexture.Create(image); created.Add(texture);
+            var texture = NativeDdsTexture.Create(image);
+            created.Add(texture);
             return (texture, image.GetDataSize());
         }
         try
@@ -47,7 +48,11 @@ public partial class NativeNifInstanceAudit
             if (retained.GetData()[0] != 17 || retired.GetProperty("bytes").GetInt64() != 0 ||
                 retired.GetProperty("entries").GetInt32() != 0 || !retired.GetProperty("retired").GetBoolean())
                 throw new InvalidDataException("Texture retirement retained cache storage or invalidated a live native sampler.");
-            try { cache.Get(key, payload, () => Create(payload)); throw new InvalidOperationException("Retired cache accepted publication."); }
+            try
+            {
+                cache.Get(key, payload, () => Create(payload));
+                throw new InvalidOperationException("Retired cache accepted publication.");
+            }
             catch (ObjectDisposedException) { }
             var oversized = new NativeDdsTextureCache(8);
             if (ReferenceEquals(oversized.Get(key, payload, () => Create(payload)), oversized.Get(key, payload, () => Create(payload))))

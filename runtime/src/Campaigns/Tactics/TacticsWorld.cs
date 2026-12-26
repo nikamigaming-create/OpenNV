@@ -32,12 +32,12 @@ internal sealed partial class TacticsWorld : Node3D
     };
 
     /// <summary>The rooms of a bunker have only the light their mission gives them.</summary>
-    private static Godot.Environment Rooms(TacticsShine shade) => NativeHold.Keep(new Godot.Environment
+    private static Godot.Environment Rooms(TacticsTriple shade) => NativeHold.Keep(new Godot.Environment
     {
         BackgroundMode = Godot.Environment.BGMode.Color,
         BackgroundColor = Colors.Black,
         AmbientLightSource = Godot.Environment.AmbientSource.Color,
-        AmbientLightColor = new(shade.Red, shade.Green, shade.Blue),
+        AmbientLightColor = new(shade.X, shade.Y, shade.Z),
         // Two lamps close together are brighter than a picture can be, and must not turn it white.
         TonemapMode = Godot.Environment.ToneMapper.Filmic,
         TonemapWhite = 3,
@@ -45,13 +45,13 @@ internal sealed partial class TacticsWorld : Node3D
     });
 
     /// <summary>What comes from above in such rooms. It comes through every ceiling, so it throws no shadow.</summary>
-    private static DirectionalLight3D FromAbove(TacticsDaylight light)
+    private static DirectionalLight3D FromAbove(TacticsShine light)
     {
-        var strongest = Math.Max(light.Sun.Red, Math.Max(light.Sun.Green, light.Sun.Blue));
-        var colour = strongest > 0 ? new Color(light.Sun.Red, light.Sun.Green, light.Sun.Blue) / strongest : Colors.White;
+        var strongest = Math.Max(light.Second.X, Math.Max(light.Second.Y, light.Second.Z));
+        var colour = strongest > 0 ? new Color(light.Second.X, light.Second.Y, light.Second.Z) / strongest : Colors.White;
         return new()
         {
-            Basis = Basis.LookingAt(new(light.AcrossX, light.Down, -light.AcrossZ), Vector3.Right),
+            Basis = Basis.LookingAt(new(light.Along.X, light.Along.Y, -light.Along.Z), Vector3.Right),
             LightColor = colour with { A = 1 },
             LightEnergy = strongest,
         };
@@ -85,9 +85,9 @@ internal sealed partial class TacticsWorld : Node3D
         Name = "TacticsWorld";
         Ladders = prepared.Shape.Ladders;
         Start = PlayerStart(prepared.Mission);
-        var daylight = prepared.Mission.Map.Daylight;
-        AddChild(new WorldEnvironment { Environment = prepared.UnderSky ? ClassicCountrySky.Air() : Rooms(daylight.Shade) });
-        AddChild(prepared.UnderSky ? ClassicCountrySky.Sun() : FromAbove(daylight));
+        var light = prepared.Mission.Map.Shine;
+        AddChild(new WorldEnvironment { Environment = prepared.UnderSky ? ClassicCountrySky.Air() : Rooms(light.First) });
+        AddChild(prepared.UnderSky ? ClassicCountrySky.Sun() : FromAbove(light));
         // It is day on open land, so what burns only at night stays out there.
         AddChild(new TacticsLamps(TacticsLamp.All(prepared.Mission).Where(lamp => !(lamp.NightOnly && prepared.UnderSky))));
         var sheets = prepared.Sheets.Select(TacticsSheets.Texture).ToArray();

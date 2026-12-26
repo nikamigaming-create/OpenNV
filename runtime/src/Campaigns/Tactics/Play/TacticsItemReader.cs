@@ -60,16 +60,16 @@ internal sealed class TacticsItemReader(IReadOnlyList<TacticsEntity> entities)
         return kind;
     }
 
-    private static TacticsAmmunition ReadAmmunition(IReadOnlyDictionary<string, byte[]> values) =>
+    private static TacticsAmmunition ReadAmmunition(TacticsFields values) =>
         new(values.Word("Ammo Type", TacticsWeaponTable.UsualCalibre), values.Word("Ammo Variant", TacticsWeaponTable.UsualVariant), HarmOf(values, "Base Damage Type"));
 
-    private static TacticsItemKind UsualAmmunition(TacticsWeapon gun, IReadOnlyDictionary<string, byte[]> values)
+    private static TacticsItemKind UsualAmmunition(TacticsWeapon gun, TacticsFields values)
     {
         var variant = values.Word("Default Ammo Variant", TacticsWeaponTable.UsualVariant);
         return new(gun.Calibre, "", "Ammo", 0, 0, "") { Ammunition = new(gun.Calibre, variant, gun.Harm) };
     }
 
-    private static TacticsWeapon ReadWeapon(IReadOnlyDictionary<string, byte[]> values)
+    private static TacticsWeapon ReadWeapon(TacticsFields values)
     {
         var modes = new List<TacticsWeaponMode>();
         for (var number = 0; number < MostModes; number++)
@@ -84,7 +84,7 @@ internal sealed class TacticsItemReader(IReadOnlyList<TacticsEntity> entities)
             TacticsAttributes.Read(values, "Requirements").Special(TacticsStat.Strength), modes);
     }
 
-    private static TacticsWeaponMode ReadMode(IReadOnlyDictionary<string, byte[]> mode, int critical)
+    private static TacticsWeaponMode ReadMode(TacticsFields mode, int critical)
     {
         var skill = Enum.TryParse<TacticsSkill>(mode.Word("Weapon Skill"), true, out var named) ? named : TacticsSkill.SmallGuns;
         var spread = Enum.TryParse<TacticsSpread>(mode.Word("Spread (Arc)"), true, out var wide) ? wide : TacticsSpread.Straight;
@@ -93,6 +93,6 @@ internal sealed class TacticsItemReader(IReadOnlyList<TacticsEntity> entities)
             mode.Whole("Critical Chance", critical), mode.Switch("Destroy On Use"));
     }
 
-    private static TacticsHarm HarmOf(IReadOnlyDictionary<string, byte[]> values, string name) =>
+    private static TacticsHarm HarmOf(TacticsFields values, string name) =>
         Enum.TryParse<TacticsHarm>(values.Word(name), true, out var harm) ? harm : TacticsHarm.Normal;
 }

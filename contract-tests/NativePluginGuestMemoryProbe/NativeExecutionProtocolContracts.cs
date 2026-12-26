@@ -27,7 +27,8 @@ internal static class NativeExecutionProtocolContracts
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        start.ArgumentList.Add("--generation"); start.ArgumentList.Add("900");
+        start.ArgumentList.Add("--generation");
+        start.ArgumentList.Add("900");
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Native protocol child did not start.");
         var diagnostics = process.StandardError.ReadToEndAsync();
         try
@@ -35,13 +36,19 @@ internal static class NativeExecutionProtocolContracts
             var header = Header();
             if (duplicate)
             {
-                process.StandardInput.BaseStream.Write(header); process.StandardInput.BaseStream.Flush();
+                process.StandardInput.BaseStream.Write(header);
+                process.StandardInput.BaseStream.Flush();
                 var hello = ReadFrame(process);
                 Require(BinaryPrimitives.ReadUInt32LittleEndian(hello.Header.AsSpan(8)) == (uint)NativePluginDomainMessage.Reply,
                     "Sequence fixture did not first admit a real native hello.");
             }
-            corrupt(header); process.StandardInput.BaseStream.Write(header);
-            if (truncated) { process.StandardInput.BaseStream.Write(new byte[4]); process.StandardInput.Close(); }
+            corrupt(header);
+            process.StandardInput.BaseStream.Write(header);
+            if (truncated)
+            {
+                process.StandardInput.BaseStream.Write(new byte[4]);
+                process.StandardInput.Close();
+            }
             else process.StandardInput.BaseStream.Flush();
             var failure = ReadFrame(process);
             Require(BinaryPrimitives.ReadUInt64LittleEndian(failure.Header.AsSpan(16)) == 900 &&
@@ -83,5 +90,8 @@ internal static class NativeExecutionProtocolContracts
             process.StandardOutput.BaseStream.ReadExactlyAsync(payload).AsTask().WaitAsync(TimeSpan.FromSeconds(3)).GetAwaiter().GetResult();
         return (header, payload);
     }
-    private static void Require(bool condition, string reason) { if (!condition) throw new InvalidDataException(reason); }
+    private static void Require(bool condition, string reason)
+    {
+        if (!condition) throw new InvalidDataException(reason);
+    }
 }

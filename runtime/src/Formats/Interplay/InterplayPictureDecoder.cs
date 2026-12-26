@@ -49,21 +49,56 @@ internal sealed class InterplayPictureDecoder
     {
         switch (encoding)
         {
-            case 0x0: Copy(_previous, x, y, 0, 0); break;
+            case 0x0:
+                Copy(_previous, x, y, 0, 0);
+                break;
             case 0x1: break;
-            case 0x2: CopyNearby(x, y, data.Byte(), direction: 1); break;
-            case 0x3: CopyNearby(x, y, data.Byte(), direction: -1); break;
-            case 0x4: { var offset = data.Byte(); Copy(_previous, x, y, (offset & 15) - Block, (offset >> 4) - Block); break; }
-            case 0x5: { var right = (sbyte)data.Byte(); var down = (sbyte)data.Byte(); Copy(_previous, x, y, right, down); break; }
-            case 0x7: DrawTwoColors(x, y, ref data); break;
-            case 0x8: DrawTwoColorParts(x, y, ref data); break;
-            case 0x9: DrawFourColors(x, y, ref data); break;
-            case 0xa: DrawFourColorParts(x, y, ref data); break;
-            case 0xb: DrawPixels(x, y, 1, ref data); break;
-            case 0xc: DrawPixels(x, y, 2, ref data); break;
-            case 0xd: DrawPixels(x, y, 4, ref data); break;
-            case 0xe: Fill(x, y, Block, Block, data.Byte()); break;
-            case 0xf: DrawCheckerboard(x, y, data.Take(2)); break;
+            case 0x2:
+                CopyNearby(x, y, data.Byte(), direction: 1);
+                break;
+            case 0x3:
+                CopyNearby(x, y, data.Byte(), direction: -1);
+                break;
+            case 0x4:
+                {
+                    var offset = data.Byte();
+                    Copy(_previous, x, y, (offset & 15) - Block, (offset >> 4) - Block);
+                    break;
+                }
+            case 0x5:
+                {
+                    var right = (sbyte)data.Byte();
+                    var down = (sbyte)data.Byte();
+                    Copy(_previous, x, y, right, down);
+                    break;
+                }
+            case 0x7:
+                DrawTwoColors(x, y, ref data);
+                break;
+            case 0x8:
+                DrawTwoColorParts(x, y, ref data);
+                break;
+            case 0x9:
+                DrawFourColors(x, y, ref data);
+                break;
+            case 0xa:
+                DrawFourColorParts(x, y, ref data);
+                break;
+            case 0xb:
+                DrawPixels(x, y, 1, ref data);
+                break;
+            case 0xc:
+                DrawPixels(x, y, 2, ref data);
+                break;
+            case 0xd:
+                DrawPixels(x, y, 4, ref data);
+                break;
+            case 0xe:
+                Fill(x, y, Block, Block, data.Byte());
+                break;
+            case 0xf:
+                DrawCheckerboard(x, y, data.Take(2));
+                break;
             default: throw new NotSupportedException($"Interplay MVE block encoding 0x{encoding:x} is not known.");
         }
     }
@@ -122,9 +157,15 @@ internal sealed class InterplayPictureDecoder
                 DrawPattern(x, y, Block, Half, 1, 1, colors, 2, data.Bits(8));
                 DrawPattern(x, y + Half, Block, Half, 1, 1, colors, 2, data.Bits(8));
                 break;
-            case (true, false): DrawPattern(x, y, Block, Block, 2, 2, colors, 2, data.Bits(4)); break;
-            case (false, true): DrawPattern(x, y, Block, Block, 2, 1, colors, 2, data.Bits(8)); break;
-            case (false, false): DrawPattern(x, y, Block, Block, 1, 2, colors, 2, data.Bits(8)); break;
+            case (true, false):
+                DrawPattern(x, y, Block, Block, 2, 2, colors, 2, data.Bits(4));
+                break;
+            case (false, true):
+                DrawPattern(x, y, Block, Block, 2, 1, colors, 2, data.Bits(8));
+                break;
+            case (false, false):
+                DrawPattern(x, y, Block, Block, 1, 2, colors, 2, data.Bits(8));
+                break;
         }
     }
 

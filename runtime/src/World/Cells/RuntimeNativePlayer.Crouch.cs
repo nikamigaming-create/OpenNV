@@ -31,15 +31,25 @@ internal partial class RuntimeNativePlayer
 
     private void Crouch(bool low)
     {
-        if (low) { _upright = _sourceEnvelope; _sourceEnvelope = new(UnitsToMeters * _growthScale, CrouchedBody); }
-        else { _sourceEnvelope = _upright; _upright = null; }
-        _physicalShape.Shape = _sourceEnvelope!.CreateShape(_sourceScale); RetireSurvey();
+        if (low)
+        {
+            _upright = _sourceEnvelope;
+            _sourceEnvelope = new(UnitsToMeters * _growthScale, CrouchedBody);
+        }
+        else
+        {
+            _sourceEnvelope = _upright;
+            _upright = null;
+        }
+        _physicalShape.Shape = _sourceEnvelope!.CreateShape(_sourceScale);
+        RetireSurvey();
     }
 
     // Only what the body gains by standing up needs to be free.
     private bool RoomToStand()
     {
-        var gain = UprightHeight - PhysicalHeight; using var above = new CylinderShape3D { Radius = PhysicalRadius * .75f, Height = gain };
+        var gain = UprightHeight - PhysicalHeight;
+        using var above = new CylinderShape3D { Radius = PhysicalRadius * .75f, Height = gain };
         using var query = new PhysicsShapeQueryParameters3D { Shape = above, Transform = new(Basis.Identity, GlobalPosition + Vector3.Up * (PhysicalHeight + gain / 2)), CollisionMask = CollisionMask, Exclude = SelfQueryBodies };
         return GetWorld3D().DirectSpaceState.IntersectShape(query, 1).Count == 0;
     }

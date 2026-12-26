@@ -62,33 +62,51 @@ public partial class RuntimeCoordinator
     /// <summary>What a person is made of and where each piece stands above the feet, for tools.</summary>
     internal string Pieces(string name) => _nativeReferencePresentation?.Nodes.Values.OfType<World.Actors.RuntimeNativeNpc>().FirstOrDefault(node => IsInstanceValid(node) && name.StartsWith(node.Name.ToString(), StringComparison.Ordinal)) is not { } person ? "gone" :
         string.Join(" ", person.FindChildren("*", "GeometryInstance3D", true, false).OfType<GeometryInstance3D>().Where(piece => piece.Layers != 0).Select(piece =>
-            { var box = piece.GlobalTransform * piece.GetAabb(); return $"{piece.GetParent().Name}/{piece.Name}:{(piece.IsVisibleInTree() ? "" : "HIDDEN ")}{box.GetCenter().Y - person.GlobalPosition.Y:f2}^{box.Size.Y:f2}"; }));
+            {
+                var box = piece.GlobalTransform * piece.GetAabb();
+                return $"{piece.GetParent().Name}/{piece.Name}:{(piece.IsVisibleInTree() ? "" : "HIDDEN ")}{box.GetCenter().Y - person.GlobalPosition.Y:f2}^{box.Size.Y:f2}";
+            }));
 
     /// <summary>Has forms put beside the player exactly as a script's PlaceAtMe does, for tools. What comes back finds out how they stand.</summary>
     internal Func<(string Name, string State, bool Stands)[]> PlaceBeside(IEnumerable<string> editorIds)
     {
-        var records = _nativePluginStack!; var me = records.RuntimeFormKey(0x14); var place = _nativeReferences!.PlaceAtMe(() => me, () => _nativeOpeningStageDriver!.PlayerStands, () => _configuration.World.GameUnitsToMeters); var side = 0;
+        var records = _nativePluginStack!;
+        var me = records.RuntimeFormKey(0x14);
+        var place = _nativeReferences!.PlaceAtMe(() => me, () => _nativeOpeningStageDriver!.PlayerStands, () => _configuration.World.GameUnitsToMeters);
+        var side = 0;
         var placed = editorIds.Select(name =>
         {
             var basis = new[] { "NPC_", "CREA", "ACTI", "CONT", "FURN", "AMMO", "WEAP", "MISC", "MSTT", "STAT", "LIGH", "PROJ", "EXPL" }.SelectMany(records.EffectiveRecords).First(row => row.ReadSubrecords().FirstOrDefault(field => field.Signature == "EDID") is { } id && System.Text.Encoding.ASCII.GetString(id.Data.Span).TrimEnd('\0') == name);
-            var made = place.InvokeValue([new(FalloutScriptValue.Form(records.RuntimeFormId(basis.FormKey))), new(1), new(OS.GetEnvironment("OPENNV_PLACE_FAR") is { Length: > 0 } far ? float.Parse(far, System.Globalization.CultureInfo.InvariantCulture) : 260), new(side++ % 4)]); return (Name: name + ":" + basis.Signature, Key: made.FormKey(records));
+            var made = place.InvokeValue([new(FalloutScriptValue.Form(records.RuntimeFormId(basis.FormKey))), new(1), new(OS.GetEnvironment("OPENNV_PLACE_FAR") is { Length: > 0 } far ? float.Parse(far, System.Globalization.CultureInfo.InvariantCulture) : 260), new(side++ % 4)]);
+            return (Name: name + ":" + basis.Signature, Key: made.FormKey(records));
         }).ToArray();
         return () => [.. placed.Select(one =>
         {
-            var node = _nativeReferencePresentation?.Nodes.GetValueOrDefault(one.Key); var shown = node is not null && IsInstanceValid(node) && node.IsVisibleInTree();
+            var node = _nativeReferencePresentation?.Nodes.GetValueOrDefault(one.Key);
+            var shown = node is not null && IsInstanceValid(node) && node.IsVisibleInTree();
             return (one.Name, $"{one.Key} node={node?.GetType().Name} visible={shown} away={(shown ? node!.GlobalPosition.DistanceTo(_nativePlayer!.GlobalPosition) : -1):f1} resident={_nativeReferences.IsResident(one.Key)}", shown);
         })];
     }
 
     /// <summary>Travels over the map as the Pip-Boy does and is interrupted on the way, for tools.</summary>
-    internal void TravelAndMeet(FalloutFormKey marker) { MeetSomeone = true; _nativePendingFastTravel = marker; }
-    internal void Travel(FalloutFormKey marker) { RemoveMeta("opennv_fast_travel_error"); _nativePendingFastTravel = marker; }
+    internal void TravelAndMeet(FalloutFormKey marker)
+    {
+        MeetSomeone = true;
+        _nativePendingFastTravel = marker;
+    }
+    internal void Travel(FalloutFormKey marker)
+    {
+        RemoveMeta("opennv_fast_travel_error");
+        _nativePendingFastTravel = marker;
+    }
     internal void Refresh() => _nativeOpeningStageDriver?.Refresh();
     /// <summary>What went wrong on the last journey, and whether the traveller stands where the marker leads.</summary>
     internal string Arrival(FalloutFormKey marker)
     {
         if (HasMeta("opennv_fast_travel_error")) return "FAILED " + GetMeta("opennv_fast_travel_error").AsString();
-        var wished = NativeFastTravelPlacement(marker); var at = GamebryoCoordinate.ConvertVector(new(wished.Position[0], wished.Position[1], wished.Position[2])) * _configuration.World.GameUnitsToMeters; var stands = _nativePlayer!.GlobalPosition;
+        var wished = NativeFastTravelPlacement(marker);
+        var at = GamebryoCoordinate.ConvertVector(new(wished.Position[0], wished.Position[1], wished.Position[2])) * _configuration.World.GameUnitsToMeters;
+        var stands = _nativePlayer!.GlobalPosition;
         // Some markers hang over a street or a metro shaft: where one lands below them is right, so only the way across counts.
         var off = new Vector2(at.X - stands.X, at.Z - stands.Z).Length();
         return off > 12 ? $"FAILED off={off:f0}m" : _nativePlayer.IsOnFloor() ? "ok" : $"FAILED no ground at={_nativePlayer.GlobalPosition} marked={at} paused={GetTree().Paused}";
@@ -103,7 +121,11 @@ public partial class RuntimeCoordinator
     {
         var who = _nativeReferencePresentation!.Nodes.Where(pair => IsInstanceValid(pair.Value) && pair.Value is World.Actors.RuntimeNativeNpc && pair.Value.IsVisibleInTree())
             .OrderBy(pair => pair.Value.GlobalPosition.DistanceSquaredTo(_nativePlayer!.GlobalPosition)).Select(pair => pair.Key).FirstOrDefault(NativePlayerReference);
-        try { _nativeReferenceEvents!.Say(who, line); return $"{who} ok {MenuState}"; }
+        try
+        {
+            _nativeReferenceEvents!.Say(who, line);
+            return $"{who} ok {MenuState}";
+        }
         catch (Exception error) { return $"{who} REFUSED {error.Message}"; }
     }
     internal Vector2? PanelKey(string name) => _nativeTacticalConsole?.Reach(Enum.Parse<TacticalAction>(name));
@@ -116,16 +138,20 @@ public partial class RuntimeCoordinator
         var near = _nativeReferencePresentation!.Nodes.Where(pair => IsInstanceValid(pair.Value) && pair.Value.IsVisibleInTree()).Select(pair => (pair.Key, pair.Value, Base: _nativePluginStack!.GetEffective(_nativeReferences!.Get(pair.Key).Base)))
             .Where(row => row.Base.Signature == "FURN" && FalloutDialogueTopic.Text(row.Base.ReadSubrecords().Single(field => field.Signature == "EDID").Data.Span).Contains(kind, StringComparison.OrdinalIgnoreCase))
             .OrderBy(row => row.Value.GlobalPosition.DistanceSquaredTo(_nativePlayer!.GlobalPosition)).ToArray();
-        if (near.Length == 0) return "nothing of the kind"; _nativeReferenceEvents!.ScriptActivate(near[0].Key, NativePlayerReference, true); return $"{near[0].Key} {MenuState}";
+        if (near.Length == 0) return "nothing of the kind";
+        _nativeReferenceEvents!.ScriptActivate(near[0].Key, NativePlayerReference, true);
+        return $"{near[0].Key} {MenuState}";
     }
 
     /// <summary>Stands the player a step from the nearest person, facing them, for tools.</summary>
     internal string FaceNearest(float metres, bool behind)
     {
         if (NearestPerson() is not { } who) return "nobody is here";
-        var side = who.Body.GlobalBasis.Orthonormalized() * Vector3.Forward * (behind ? -1 : 1); side.Y = 0;
+        var side = who.Body.GlobalBasis.Orthonormalized() * Vector3.Forward * (behind ? -1 : 1);
+        side.Y = 0;
         _nativePlayer!.GlobalPosition = who.Body.GlobalPosition + side.Normalized() * metres + Vector3.Up * (_configuration.Player.SpawnCenterHeightMeters + .05f);
-        _nativePlayer.LookToward(who.Body.GlobalPosition + Vector3.Up * 1.2f); return $"{who.Key}";
+        _nativePlayer.LookToward(who.Body.GlobalPosition + Vector3.Up * 1.2f);
+        return $"{who.Key}";
     }
 
     private (FalloutFormKey Key, Node3D Body)? NearestPerson() => _nativeReferencePresentation!.Nodes.Where(pair => IsInstanceValid(pair.Value) && pair.Value is World.Actors.RuntimeNativeNpc && pair.Value.IsVisibleInTree())
@@ -139,7 +165,8 @@ public partial class RuntimeCoordinator
     internal string TouchNearest()
     {
         if (NearestPerson() is not { } who) return "nobody is here";
-        var offered = _nativeOpeningStageDriver?.PerkActionOn(who.Key)?.Words; var done = _nativeReferenceEvents!.TryActivate(who.Body);
+        var offered = _nativeOpeningStageDriver?.PerkActionOn(who.Key)?.Words;
+        var done = _nativeReferenceEvents!.TryActivate(who.Body);
         return $"{who.Key} offered={offered} done={done} dead={_nativeReferences!.IsDead(who.Key)} health={_nativeReferences.Health(who.Key).Current:f0} eaten={_nativeReferences.ScriptFact(FalloutScriptFactKind.Eaten, who.Key)?.Number}";
     }
 
@@ -149,9 +176,11 @@ public partial class RuntimeCoordinator
         var near = _nativeReferencePresentation!.Nodes.Where(pair => IsInstanceValid(pair.Value) && pair.Value is World.Actors.RuntimeNativeNpc && pair.Value.IsVisibleInTree()).ToArray();
         var who = near.Where(pair => _nativeOpeningStageDriver!.Greets(pair.Key)).OrderBy(pair => pair.Value.GlobalPosition.DistanceSquaredTo(_nativePlayer!.GlobalPosition)).FirstOrDefault();
         if (who.Value is null) return $"nobody of {near.Length} greets";
-        var side = who.Value.GlobalBasis.Orthonormalized() * Vector3.Forward; side.Y = 0;
+        var side = who.Value.GlobalBasis.Orthonormalized() * Vector3.Forward;
+        side.Y = 0;
         _nativePlayer!.GlobalPosition = who.Value.GlobalPosition + side.Normalized() * 1.4f + Vector3.Up * (_configuration.Player.SpawnCenterHeightMeters + .05f);
-        _nativePlayer.LookToward(who.Value.GlobalPosition + Vector3.Up * 1.5f); return $"{who.Key} of {near.Length} busy={_nativeOpeningStageDriver!.Hello(who.Key)}";
+        _nativePlayer.LookToward(who.Value.GlobalPosition + Vector3.Up * 1.5f);
+        return $"{who.Key} of {near.Length} busy={_nativeOpeningStageDriver!.Hello(who.Key)}";
     }
     /// <summary>What the place around the player is made of and why any of it might not be drawn, for tools.</summary>
     /// <summary>Everybody within so many metres.</summary>
@@ -163,7 +192,8 @@ public partial class RuntimeCoordinator
     /// <summary>What the light and the picture's grading come to where the player stands.</summary>
     internal string LightState()
     {
-        var children = _nativeCurrentCellRoot!.GetChildren(); var sky = children.OfType<Presentation.Rendering.RuntimeNativeExteriorEnvironment>().SingleOrDefault();
+        var children = _nativeCurrentCellRoot!.GetChildren();
+        var sky = children.OfType<Presentation.Rendering.RuntimeNativeExteriorEnvironment>().SingleOrDefault();
         var frame = children.OfType<Presentation.Rendering.RuntimeNativeImageSpace>().SingleOrDefault()?.Frame;
         return $"weather={sky?.GetMeta("opennv_source_weather")} {sky?.LightState} luminance={frame?.TargetLuminance} cinematic={frame?.Cinematic} tint={frame?.Tint} fade={frame?.Fade} sun={frame?.SunlightDimmer} sky={frame?.SkyScale} "
             + $"over={string.Join(",", frame?.Active.Select(one => one.Source.EditorId) ?? [])} slots={string.Join(",", frame?.Weather?.Select(one => $"{one.Slot}:{one.Strength:f2}:{one.Source?.EditorId}") ?? [])}";
@@ -171,7 +201,8 @@ public partial class RuntimeCoordinator
 
     internal string Room()
     {
-        var eye = GetViewport().GetCamera3D(); var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        var eye = GetViewport().GetCamera3D();
+        var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
         foreach (var drawn in GetTree().Root.FindChildren("*", "GeometryInstance3D", true, false).OfType<GeometryInstance3D>())
         {
             var root = drawn.GetPath().ToString().Split('/').Skip(3).Take(2);
@@ -194,7 +225,8 @@ public partial class RuntimeCoordinator
                 FalloutReferenceWorld.IsInventoryItem(_nativePluginStack!.GetEffective(_nativeReferences!.Get(pair.Key).Base).Signature) && _nativeOpeningStageDriver!.StolenFrom(pair.Key) is not null)
             .OrderBy(pair => pair.Value.GlobalPosition.DistanceSquaredTo(_nativePlayer!.GlobalPosition)).Select(pair => (Key: (FalloutFormKey?)pair.Key, pair.Value)).FirstOrDefault();
         if (near.Key is not { } thing) return "nothing here is anybody's";
-        var owner = _nativeOpeningStageDriver!.StolenFrom(thing); return $"{thing} owner={owner} done={_nativeReferenceEvents!.TryActivate(near.Value)}";
+        var owner = _nativeOpeningStageDriver!.StolenFrom(thing);
+        return $"{thing} owner={owner} done={_nativeReferenceEvents!.TryActivate(near.Value)}";
     }
 
     /// <summary>Kills the nearest person and blows one part of them apart, for tools.</summary>
@@ -202,8 +234,10 @@ public partial class RuntimeCoordinator
     {
         if (NearestPerson() is not { } who) return "nobody is here";
         // The first time it is killed; the next, when it lies there, the part goes.
-        if (_nativeReferences!.KillActor(who.Key, NativePlayerReference, 1, _nativeGlobals)) return $"{who.Key} killed"; var limb = _nativeReferences.BodyParts(who.Key).Parts.Single(one => one.Type == part);
-        World.Actors.RuntimeNativeActorCombat.Find(who.Body)!.BurstLimb(limb); return $"{who.Key} burst={string.Join(',', _nativeReferences.Get(who.Key).Injury?.BurstParts ?? [])} severed={string.Join(',', _nativeReferences.Get(who.Key).Injury?.SeveredParts ?? [])}";
+        if (_nativeReferences!.KillActor(who.Key, NativePlayerReference, 1, _nativeGlobals)) return $"{who.Key} killed";
+        var limb = _nativeReferences.BodyParts(who.Key).Parts.Single(one => one.Type == part);
+        World.Actors.RuntimeNativeActorCombat.Find(who.Body)!.BurstLimb(limb);
+        return $"{who.Key} burst={string.Join(',', _nativeReferences.Get(who.Key).Injury?.BurstParts ?? [])} severed={string.Join(',', _nativeReferences.Get(who.Key).Injury?.SeveredParts ?? [])}";
     }
 
     /// <summary>Reads or takes something as from the Pip-Boy, for tools.</summary>
@@ -211,8 +245,11 @@ public partial class RuntimeCoordinator
     {
         var item = new[] { "BOOK", "ALCH" }.SelectMany(_nativePluginStack!.EffectiveRecords).First(row => row.ReadSubrecords().FirstOrDefault(field => field.Signature == "EDID") is { Data.Length: > 0 } name &&
             FalloutDialogueTopic.Text(name.Data.Span).Equals(id, StringComparison.OrdinalIgnoreCase));
-        var skill = FalloutSkillBook.Skill(_nativePluginStack!, item.FormKey); float Now() => skill is { } value ? _nativeReferences!.PlayerValue!(value) : 0; var before = Now();
-        _nativeOpeningStageDriver!.UseAid(item.FormKey); return $"{item.FormKey} skill={skill} from={before} to={Now()}";
+        var skill = FalloutSkillBook.Skill(_nativePluginStack!, item.FormKey);
+        float Now() => skill is { } value ? _nativeReferences!.PlayerValue!(value) : 0;
+        var before = Now();
+        _nativeOpeningStageDriver!.UseAid(item.FormKey);
+        return $"{item.FormKey} skill={skill} from={before} to={Now()}";
     }
 
     /// <summary>Sets the clock as a script's SetGameHour would; the sky, the lights and everyone's day follow it.</summary>
@@ -220,7 +257,11 @@ public partial class RuntimeCoordinator
     /// <summary>Goes on from the save this player has, as "Continue" does, instead of beginning anew.</summary>
     internal void PlayContinue() => _launcherEntry = Presentation.Ui.NativeGodotLauncherEntry.Continue;
     /// <summary>Asks for a save; true once it is written.</summary>
-    internal bool PlaySaved(bool ask) { if (ask) _nativeOpeningStageDriver!.RequestWorldSave(); return !_nativeOpeningStageDriver!.WorldSaveRequested; }
+    internal bool PlaySaved(bool ask)
+    {
+        if (ask) _nativeOpeningStageDriver!.RequestWorldSave();
+        return !_nativeOpeningStageDriver!.WorldSaveRequested;
+    }
     internal string? PlaySaveHeld => _nativeOpeningStageDriver!.WorldSaveHeldBy;
     internal void ClearEyes()
     {
@@ -230,7 +271,11 @@ public partial class RuntimeCoordinator
                 GD.Print($"OPENNV_FLIGHT_BIRTH {PlaySay(PlayKey(0x14), $"stopquest {birth.FormKey.ObjectId:x8}")} {PlaySay(PlayKey(0x14), "player.removescriptpackage")} {PlaySay(PlayKey(0x14), "enableplayercontrols")} {PlaySay(PlayKey(0x14), "setinchargen 0")}");
         foreach (var left in _nativeImageSpaceState.Active.ToArray()) _nativeImageSpaceState.Remove(left.Source.Form);
     }
-    internal void SetHour(float hour) { _nativeGameTime!.SetHour(hour); _nativeGameTime.AdvanceSimulation(0); }
+    internal void SetHour(float hour)
+    {
+        _nativeGameTime!.SetHour(hour);
+        _nativeGameTime.AdvanceSimulation(0);
+    }
 
     /// <summary>Moves the player as a script of the game would, through the same queue.</summary>
     internal void StandAt(FalloutFormKey marker) =>

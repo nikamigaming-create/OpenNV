@@ -57,7 +57,8 @@ internal static partial class NativeNavigationContracts
                            {"vertexIndices":[1,3,2],"adjacentTriangles":[-1,-1,0],"flags":0}],"externalConnections":[]}]}
             """);
         var graph = CellNavigationGraph.Load(data.RootElement, new HashSet<string> { "cell" });
-        var start = new Vector3(-2, -2, 0); var target = new Vector3(4.5f, 0, 0);
+        var start = new Vector3(-2, -2, 0);
+        var target = new Vector3(4.5f, 0, 0);
         var path = graph.FindPath(start, target, out _, out _, destinationRadiusGameUnits: 2, actorHeightProjection: true);
         var region = graph.ArrivalRegion(start, target, path[^1], 2, .01f, .6f, actorHeightProjection: true);
         if (path[^1] != new Vector3(3, 0, 100) || !region(new(2.9f, 0, 0)) || region(new(2.9f, 0, 100)))
@@ -86,11 +87,16 @@ internal static partial class NativeNavigationContracts
             throw new InvalidOperationException("Radius search stopped at a reachable but unadmitted nearest triangle.");
         void NoCandidate(CellNavigationGraph candidate)
         {
-            var refused = false; var portalQueries = 0;
+            var refused = false;
+            var portalQueries = 0;
             try
             {
                 _ = candidate.FindPath(new(30, 0, 0), Vector3.Zero, out _, out _,
-                    permittedPortal: _ => { portalQueries++; return true; }, destinationRadiusGameUnits: 4, actorHeightProjection: true);
+                    permittedPortal: _ =>
+                    {
+                        portalQueries++;
+                        return true;
+                    }, destinationRadiusGameUnits: 4, actorHeightProjection: true);
             }
             catch (InvalidOperationException) { refused = true; }
             if (!refused || portalQueries != 0)
@@ -150,11 +156,16 @@ internal static partial class NativeNavigationContracts
         {
             using var data = JsonDocument.Parse(JsonSerializer.Serialize(new { schema = "opennv-owned-cell-navigation/v1", navmeshes = meshes }));
             var graph = CellNavigationGraph.Load(data.RootElement, new HashSet<string> { "cell" });
-            var portals = 0; var disconnected = false;
+            var portals = 0;
+            var disconnected = false;
             try
             {
                 _ = graph.FindPath(new(target.X + 15, target.Y, target.Z), target, out _, out _,
-                    permittedPortal: _ => { portals++; return true; }, destinationRadiusGameUnits: 1, actorHeightProjection: true);
+                    permittedPortal: _ =>
+                    {
+                        portals++;
+                        return true;
+                    }, destinationRadiusGameUnits: 1, actorHeightProjection: true);
             }
             catch (InvalidOperationException) { disconnected = true; }
             // The candidate is source-valid but disconnected. Connectivity must
@@ -198,7 +209,8 @@ internal static partial class NativeNavigationContracts
               "triangles":[{"vertexIndices":[0,1,2],"adjacentTriangles":[-1,-1,-1],"flags":0}],"externalConnections":[]}]}
             """);
         var graph = CellNavigationGraph.Load(data.RootElement, new HashSet<string> { "cell" });
-        var start = new Vector3(-2, -2, 0); var target = new Vector3(2, 2, 0);
+        var start = new Vector3(-2, -2, 0);
+        var target = new Vector3(2, 2, 0);
         var path = graph.FindPath(start, target, out _, out var floorFactory,
             destinationRadiusGameUnits: .5f, actorHeightProjection: true);
         var floor = floorFactory(.01f, .6f);

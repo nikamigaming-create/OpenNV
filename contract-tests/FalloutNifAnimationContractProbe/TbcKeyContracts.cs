@@ -44,15 +44,20 @@ internal static class TbcKeyContracts
         foreach (var time in new[] { -1f, 1f, 10f }) Check(single.Sample(time), 2, "Single TBC key remains literal");
 
         Invalid(() => new FalloutNifAnimationSampler(fixture(controlled, vectors, 1), 0));
-        var zeroWidth = controlled.ToArray(); zeroWidth[1] = zeroWidth[1] with { Time = 0 };
+        var zeroWidth = controlled.ToArray();
+        zeroWidth[1] = zeroWidth[1] with { Time = 0 };
         Invalid(() => new FalloutNifAnimationSampler(fixture(zeroWidth, [], 0), 0));
-        var backwards = vectors.ToArray(); backwards[1] = backwards[1] with { Time = -1 };
+        var backwards = vectors.ToArray();
+        backwards[1] = backwards[1] with { Time = -1 };
         Invalid(() => new FalloutNifAnimationSampler(fixture([], backwards, 0), 0));
-        var nonfinite = controlled.ToArray(); nonfinite[0] = nonfinite[0] with { Tbc = new(float.NaN, 0, 0) };
+        var nonfinite = controlled.ToArray();
+        nonfinite[0] = nonfinite[0] with { Tbc = new(float.NaN, 0, 0) };
         Invalid(() => new FalloutNifAnimationSampler(fixture(nonfinite, [], 0), 0));
-        var absent = controlled.ToArray(); absent[0] = absent[0] with { Tbc = null };
+        var absent = controlled.ToArray();
+        absent[0] = absent[0] with { Tbc = null };
         Invalid(() => FalloutNifAnimationSampler.SampleScalar(absent, .5f));
-        var overflow = controlled.ToArray(); overflow[1] = overflow[1] with { Tbc = new(float.MaxValue, float.MaxValue, 0) };
+        var overflow = controlled.ToArray();
+        overflow[1] = overflow[1] with { Tbc = new(float.MaxValue, float.MaxValue, 0) };
         Invalid(() => FalloutNifAnimationSampler.SampleScalar(overflow, 2));
         for (var warmup = 0; warmup < 100; warmup++) _ = sampler.Sample(2);
         var allocated = GC.GetAllocatedBytesForCurrentThread();
@@ -67,7 +72,8 @@ internal static class TbcKeyContracts
     internal static void Audit(string archivePath, string member)
     {
         using var archive = new FalloutBsaArchive(archivePath);
-        var bytes = archive.Read(member); var hash = SHA256.HashData(bytes);
+        var bytes = archive.Read(member);
+        var hash = SHA256.HashData(bytes);
         var source = FalloutNifFile.Read(bytes);
         var sequences = source.Blocks.Where(block => block.TypeName == "NiControllerSequence")
             .Select(block => source.ReadControllerSequence(block.Index)).ToArray();
@@ -80,16 +86,19 @@ internal static class TbcKeyContracts
                     source.ReadObject(interpolator.Data) is FalloutNifTransformData data &&
                     (data.Translations.Any(key => key.Interpolation == 3) || data.Scales.Any(key => key.Interpolation == 3) ||
                     data.XyzRotations.Any(axis => axis.Any(key => key.Interpolation == 3)))) tbcChannels++;
-                var initial = sampler.Sample(sequence.StartTime); var changed = false;
+                var initial = sampler.Sample(sequence.StartTime);
+                var changed = false;
                 for (var tick = 0; tick <= 120; tick++)
                 {
                     var sample = sampler.Sample(sequence.StartTime + (sequence.StopTime - sequence.StartTime) * tick / 120f);
                     if (sample.Translation is { } p) Require(float.IsFinite(p.X) && float.IsFinite(p.Y) && float.IsFinite(p.Z), "Owned translation is nonfinite.");
                     if (sample.Rotation is { } q) Require(float.IsFinite(q.W) && float.IsFinite(q.X) && float.IsFinite(q.Y) && float.IsFinite(q.Z), "Owned rotation is nonfinite.");
                     if (sample.Scale is { } scale) Require(float.IsFinite(scale), "Owned scale is nonfinite.");
-                    changed |= sample != initial; samples++;
+                    changed |= sample != initial;
+                    samples++;
                 }
-                channels++; if (changed) changing++;
+                channels++;
+                if (changed) changing++;
             }
         Require(sequences.Length != 0 && tbcChannels != 0 && changing != 0, "Owned selection lacks advancing TBC controller channels.");
         Require(SHA256.HashData(archive.Read(member)).SequenceEqual(hash), "Owned animation bytes changed.");

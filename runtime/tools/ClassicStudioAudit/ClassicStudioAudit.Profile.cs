@@ -83,7 +83,10 @@ public sealed partial class ClassicStudioAudit
                         {
                             var c = image.GetPixel(x, y);
                             var rgb = new Vector3(c.R, c.G, c.B);
-                            min = min.Min(rgb); max = max.Max(rgb); sum += rgb; count++;
+                            min = min.Min(rgb);
+                            max = max.Max(rgb);
+                            sum += rgb;
+                            count++;
                         }
                     return $"{image.GetWidth()}x{image.GetHeight()} {min:F2}/{sum / count:F2}/{max:F2}";
                 }

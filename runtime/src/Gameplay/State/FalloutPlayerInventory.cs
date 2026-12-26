@@ -23,7 +23,8 @@ internal sealed partial class FalloutPlayerInventory
     {
         get
         {
-            var known = _equippedInOrder; if (known.Length == _equipped.Count && Array.TrueForAll(known, _equipped.Contains)) return known;
+            var known = _equippedInOrder;
+            if (known.Length == _equipped.Count && Array.TrueForAll(known, _equipped.Contains)) return known;
             return _equippedInOrder = [.. _equipped.Order()];
         }
     }
@@ -90,8 +91,13 @@ internal sealed partial class FalloutPlayerInventory
         ObserveScriptRemoval(source, sourceAfter);
         target.ObserveNativeAddition([form], provenance);
         target.Publish([addition]);
-        MarkScriptTraversalMutation(); target.MarkScriptTraversalMutation();
-        if (count == source.Count) { _items.Remove(form); _equipped.Remove(source.RuntimeFormId); }
+        MarkScriptTraversalMutation();
+        target.MarkScriptTraversalMutation();
+        if (count == source.Count)
+        {
+            _items.Remove(form);
+            _equipped.Remove(source.RuntimeFormId);
+        }
         else _items[form] = source with { Count = source.Count - count, Variants = remaining.Where(value => value.Count != 0).ToArray() };
         if (wornInstance is not null && selected.Any(extra => extra.Instance == wornInstance) || worn && wornInstance is null && remaining[0].Count == 0) _equipped.Remove(source.RuntimeFormId);
         foreach (var rounds in LoadedRoundTransfers(selected))
@@ -101,7 +107,11 @@ internal sealed partial class FalloutPlayerInventory
     internal void Remove(FalloutFormKey form, int count, bool silent)
     {
         if (count <= 0) throw new ArgumentOutOfRangeException(nameof(count));
-        if (Item(form) is not { } item) { MarkScriptTraversalMutation(); return; }
+        if (Item(form) is not { } item)
+        {
+            MarkScriptTraversalMutation();
+            return;
+        }
         var events = silent ? Array.Empty<FalloutHudEvent>() :
             new[] { new FalloutHudEvent(FalloutHudEventKind.ItemRemoved, form, Math.Min(count, item.Count)) };
         Notifications.RequirePublish(events);
@@ -149,7 +159,9 @@ internal sealed partial class FalloutPlayerInventory
         if (count == item.Count)
         {
             ObserveScriptRemoval(item, null);
-            _items.Remove(form); _equipped.Remove(item.RuntimeFormId); ++Revision;
+            _items.Remove(form);
+            _equipped.Remove(item.RuntimeFormId);
+            ++Revision;
             return;
         }
         variants[variantIndex] = variants[variantIndex] with { Count = variants[variantIndex].Count - count };
@@ -163,7 +175,13 @@ internal sealed partial class FalloutPlayerInventory
         MarkScriptTraversalMutation();
         if (Item(form) is not { } previous) return;
         var removed = Math.Min(count, previous.Count);
-        if (removed == previous.Count) { ObserveScriptRemoval(previous, null); _items.Remove(form); _equipped.Remove(previous.RuntimeFormId); ++Revision; }
+        if (removed == previous.Count)
+        {
+            ObserveScriptRemoval(previous, null);
+            _items.Remove(form);
+            _equipped.Remove(previous.RuntimeFormId);
+            ++Revision;
+        }
         else
         {
             var remainingCount = previous.Count - removed;
@@ -250,9 +268,14 @@ internal sealed partial class FalloutPlayerInventory
         {
             if (!nativeContainerOrder)
                 ObserveNativeAddition(replacements.Select(item => item.FormKey), records.GetEffective(form).Signature == "LVLI" ? null : false);
-            Publish(replacements); _random = random;
+            Publish(replacements);
+            _random = random;
         }
-        catch { _scriptOrder = previousOrder; throw; }
+        catch
+        {
+            _scriptOrder = previousOrder;
+            throw;
+        }
         if (!nativeContainerOrder && additions.Count != 0) MarkScriptTraversalMutation();
         Notifications.Publish(notices);
         return additions;

@@ -49,13 +49,19 @@ internal static class NativeOwnedSoundVoice
         Func<bool>? checkpointReady = null)
     {
         IDisposable? registration = null;
-        void Retire() { registration?.Dispose(); registration = null; }
+        void Retire()
+        {
+            registration?.Dispose();
+            registration = null;
+        }
         void Enter()
         {
             if (registration is not null) throw new InvalidOperationException("Native SOUN voice registered twice.");
             registration = records.SoundVoices.Register(sound, reference(), owner, playing, () =>
             {
-                stop(); Retire(); player.QueueFree();
+                stop();
+                Retire();
+                player.QueueFree();
             }, checkpointReady: checkpointReady);
         }
         player.TreeEntered += Enter;

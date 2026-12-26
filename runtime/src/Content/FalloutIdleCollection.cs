@@ -27,9 +27,14 @@ internal sealed record FalloutIdleCollection(FalloutFormKey Form, byte IdleFlags
         }
         // A marker without a list has nothing to play; some are written with no idle fields at all.
         if (!rows.Any(row => row.Signature is "IDLC" or "IDLA")) return new(record.FormKey, 0, 0, []);
-        var flags = rows.Any(row => row.Signature == "IDLF") ? Field("IDLF", 1).Span[0] : (byte)0; var count = Field("IDLC", rows.Any(row => row.Signature == "IDLC" && row.Data.Length == 4) ? 4 : 1).Span[0];
+        var flags = rows.Any(row => row.Signature == "IDLF") ? Field("IDLF", 1).Span[0] : (byte)0;
+        var count = Field("IDLC", rows.Any(row => row.Signature == "IDLC" && row.Data.Length == 4) ? 4 : 1).Span[0];
         var timer = rows.Any(row => row.Signature == "IDLT") ? BinaryPrimitives.ReadSingleLittleEndian(Field("IDLT", 4).Span) : 0;
-        if ((flags & ~5) != 0) { FalloutPackageParts.Report(record.FormKey, $"idle marker flags 0x{flags & ~5:x2}"); flags &= 5; }
+        if ((flags & ~5) != 0)
+        {
+            FalloutPackageParts.Report(record.FormKey, $"idle marker flags 0x{flags & ~5:x2}");
+            flags &= 5;
+        }
         if (!float.IsFinite(timer) || timer < 0) throw new InvalidDataException("Idle marker timer is invalid.");
         var list = count == 0 && !rows.Any(row => row.Signature == "IDLA") ? ReadOnlyMemory<byte>.Empty : Field("IDLA", count * 4);
         return new(record.FormKey, flags, timer, Enumerable.Range(0, count).Select(index =>

@@ -142,30 +142,71 @@ static byte[] EncodeBody(FalloutNifRigidBody body)
 {
     using var stream = new MemoryStream();
     using var writer = new BinaryWriter(stream);
-    void Filter(FalloutNifCollisionFilter value) { writer.Write(value.Layer); writer.Write(value.Flags); writer.Write(value.Group); }
-    void Response(FalloutNifCollisionResponse value) { writer.Write(value.Type); writer.Write(value.Unused); writer.Write(value.CallbackDelay); }
-    void Vector3(FalloutNifVector3 value) { writer.Write(value.X); writer.Write(value.Y); writer.Write(value.Z); }
-    void Vector4(FalloutNifVector4 value) { writer.Write(value.X); writer.Write(value.Y); writer.Write(value.Z); writer.Write(value.W); }
+    void Filter(FalloutNifCollisionFilter value)
+    {
+        writer.Write(value.Layer);
+        writer.Write(value.Flags);
+        writer.Write(value.Group);
+    }
+    void Response(FalloutNifCollisionResponse value)
+    {
+        writer.Write(value.Type);
+        writer.Write(value.Unused);
+        writer.Write(value.CallbackDelay);
+    }
+    void Vector3(FalloutNifVector3 value)
+    {
+        writer.Write(value.X);
+        writer.Write(value.Y);
+        writer.Write(value.Z);
+    }
+    void Vector4(FalloutNifVector4 value)
+    {
+        writer.Write(value.X);
+        writer.Write(value.Y);
+        writer.Write(value.Z);
+        writer.Write(value.W);
+    }
     writer.Write(body.Shape);
     Filter(body.Filter);
     writer.Write(body.WorldUnused);
     writer.Write(body.BroadPhaseType);
     writer.Write(body.BroadPhaseUnused);
-    writer.Write(body.Property.Data); writer.Write(body.Property.Size); writer.Write(body.Property.CapacityAndFlags);
+    writer.Write(body.Property.Data);
+    writer.Write(body.Property.Size);
+    writer.Write(body.Property.CapacityAndFlags);
     Response(body.EntityResponse);
-    writer.Write(body.InfoUnused1); Filter(body.InfoFilter); writer.Write(body.InfoUnused2);
-    Response(body.InfoResponse); writer.Write(body.InfoUnused3);
+    writer.Write(body.InfoUnused1);
+    Filter(body.InfoFilter);
+    writer.Write(body.InfoUnused2);
+    Response(body.InfoResponse);
+    writer.Write(body.InfoUnused3);
     Vector4(body.Translation);
-    writer.Write(body.Rotation.X); writer.Write(body.Rotation.Y); writer.Write(body.Rotation.Z); writer.Write(body.Rotation.W);
-    Vector4(body.LinearVelocity); Vector4(body.AngularVelocity);
-    Vector3(body.Inertia.Row0); writer.Write(body.Inertia.Padding0);
-    Vector3(body.Inertia.Row1); writer.Write(body.Inertia.Padding1);
-    Vector3(body.Inertia.Row2); writer.Write(body.Inertia.Padding2);
+    writer.Write(body.Rotation.X);
+    writer.Write(body.Rotation.Y);
+    writer.Write(body.Rotation.Z);
+    writer.Write(body.Rotation.W);
+    Vector4(body.LinearVelocity);
+    Vector4(body.AngularVelocity);
+    Vector3(body.Inertia.Row0);
+    writer.Write(body.Inertia.Padding0);
+    Vector3(body.Inertia.Row1);
+    writer.Write(body.Inertia.Padding1);
+    Vector3(body.Inertia.Row2);
+    writer.Write(body.Inertia.Padding2);
     Vector4(body.Center);
-    writer.Write(body.Mass); writer.Write(body.LinearDamping); writer.Write(body.AngularDamping);
-    writer.Write(body.Friction); writer.Write(body.Restitution);
-    writer.Write(body.MaxLinearVelocity); writer.Write(body.MaxAngularVelocity); writer.Write(body.PenetrationDepth);
-    writer.Write(body.MotionSystem); writer.Write(body.DeactivatorType); writer.Write(body.SolverDeactivation); writer.Write(body.QualityType);
+    writer.Write(body.Mass);
+    writer.Write(body.LinearDamping);
+    writer.Write(body.AngularDamping);
+    writer.Write(body.Friction);
+    writer.Write(body.Restitution);
+    writer.Write(body.MaxLinearVelocity);
+    writer.Write(body.MaxAngularVelocity);
+    writer.Write(body.PenetrationDepth);
+    writer.Write(body.MotionSystem);
+    writer.Write(body.DeactivatorType);
+    writer.Write(body.SolverDeactivation);
+    writer.Write(body.QualityType);
     foreach (var value in body.InfoUnused4) writer.Write(value);
     writer.Write(body.Constraints.Length);
     foreach (var value in body.Constraints) writer.Write(value);

@@ -49,8 +49,10 @@ internal partial class RuntimeNativeNpc
             }
         }
         if (retained is not null) _aiWorld!.ValidatePackageWander(Appearance.Reference!.Value, retained);
-        _sandboxPackage = source; _sandboxWander = retained;
-        _aiPackage = package; _packageIdles = null;
+        _sandboxPackage = source;
+        _sandboxWander = retained;
+        _aiPackage = package;
+        _packageIdles = null;
         _aiReferenceState!.ProcedureCaptureBlocker = !restoring
             ? FalloutActorPendingSandboxStart.CaptureBlocker : null;
         if (!restoring)
@@ -90,7 +92,9 @@ internal partial class RuntimeNativeNpc
             InterruptSandboxMarker();
             ClearPendingSandboxStart(clearBlocker: false);
             _sandboxAdmissionFailure = error as FalloutSandboxAdmissionException;
-            Combat.StopPackageMotion(); _aiError = error.Message; _failedPackage = _aiPackage?.FormKey;
+            Combat.StopPackageMotion();
+            _aiError = error.Message;
+            _failedPackage = _aiPackage?.FormKey;
             _aiReferenceState!.ProcedureCaptureBlocker = FalloutSandboxPackage.CaptureBlockerPrefix + error.Message;
             Godot.GD.PushError($"OPENNV_NATIVE_SANDBOX_DIVERGENCE reference={Appearance.Reference}: {_aiError}");
         }

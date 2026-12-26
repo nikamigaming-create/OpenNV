@@ -57,7 +57,9 @@ internal sealed partial class ClassicDoorWorld
         foreach (var timer in saved.Timers.Pending)
             if (!OwnsTimer(saved.Map, timer.TargetHandle))
                 throw new InvalidDataException("Saved timer has no source-bound native event owner.");
-        _timers = saved.Timers; _timerElapsed = saved.Elapsed; _timerFailure = saved.Failure;
+        _timers = saved.Timers;
+        _timerElapsed = saved.Elapsed;
+        _timerFailure = saved.Failure;
     }
 
     private void AdvanceScriptTime(double delta)
@@ -135,7 +137,11 @@ internal sealed partial class ClassicDoorWorld
         }
         if (player.Inventory.Wake(delivery)) return 1;
         // Whoever has gone since asking to be woken is not there to answer.
-        if (!_entries.TryGetValue(Key(player.MapPath, target - 1), out var entry)) { _timers = delivery.State; return 1; }
+        if (!_entries.TryGetValue(Key(player.MapPath, target - 1), out var entry))
+        {
+            _timers = delivery.State;
+            return 1;
+        }
         if (entry.Failure is not null) throw new NotSupportedException(entry.Failure);
         if (entry.State is null || entry.Definition.Program is null)
             throw new NotSupportedException("Scheduled source object has no admitted timed-event procedure.");

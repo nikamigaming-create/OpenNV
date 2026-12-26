@@ -35,7 +35,10 @@ internal static class TextKeyContracts
         Console.WriteLine("OPENNV_NIF_TEXT_KEY_TIMELINE_PASS loopBoundary=true multiLoop=true ordered=true noDuplicates=true clamp=true seek=true");
     }
 
-    private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (InvalidDataException) { return; }

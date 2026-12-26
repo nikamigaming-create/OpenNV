@@ -46,7 +46,11 @@ public partial class NativeLocomotionAudit
         player.StackPicker = picker;
         player.HexAction = shape => shape is StaticBody3D body && items.Contains(body)
             ? new(body, new("Search", "Supply crate", null), false, Stackable: true) : null;
-        player.ActivateReference = shape => { used.Add(shape); return true; };
+        player.ActivateReference = shape =>
+        {
+            used.Add(shape);
+            return true;
+        };
         void KeyPress(Key code)
         {
             foreach (var down in new[] { true, false })
@@ -67,18 +71,22 @@ public partial class NativeLocomotionAudit
         {
             await tick(5);
             await Open(2);
-            KeyPress(Key.Escape); await tick(3);
+            KeyPress(Key.Escape);
+            await tick(3);
             if (picker.Visible || used.Count != 0) throw new InvalidOperationException("Dismissal activated a container.");
             await Open(2);
-            KeyPress(Key.Key2); await tick(8);
+            KeyPress(Key.Key2);
+            await tick(8);
             if (picker.Visible || used.Count != 1 || used[0] != low)
                 throw new InvalidOperationException("The lower crate did not receive its own activation.");
             await Open(2);
-            KeyPress(Key.Key1); await tick(8);
+            KeyPress(Key.Key1);
+            await tick(8);
             if (used.Count != 2 || used[1] != high)
                 throw new InvalidOperationException("The top crate did not receive its own activation.");
             await Open(2);
-            low.Hide(); await tick(4);
+            low.Hide();
+            await tick(4);
             if (picker.Visible || used.Count != 2)
                 throw new InvalidOperationException("A stale loot stack stayed active.");
             low.Show();
@@ -89,14 +97,16 @@ public partial class NativeLocomotionAudit
             var from = player.ActivationOrigin;
             if (player.TraceStackTarget(player.HexAction(high)!, from, high.GlobalPosition - from, [high, low]) is not null)
                 throw new InvalidOperationException("Stack exclusions bypassed a solid wall.");
-            barrier.QueueFree(); await tick(4);
+            barrier.QueueFree();
+            await tick(4);
             for (var i = 0; i < 4; ++i) items.Add(Box(low.GlobalPosition, new(.42f, .36f, .39f)));
             await tick(5);
             await Open(6);
             KeyPress(Key.Pagedown);
             if (picker.ChoicePoint(5) is null || picker.ChoicePoint(0) is not null)
                 throw new InvalidOperationException("Paged stack failed to expose the sixth reference.");
-            KeyPress(Key.Key1); await tick(8);
+            KeyPress(Key.Key1);
+            await tick(8);
             if (used.Count != 3 || used[2] == high || used[2] == low || player.GlobalPosition.DistanceTo(start) > .015f)
                 throw new InvalidOperationException("Overlapping objects lost reference identity.");
             GD.Print("OPENNV_HEX_STACK_PASS upper=true lower=true dismiss=true stale=true wall=true overlap=true paging=true");
@@ -106,7 +116,8 @@ public partial class NativeLocomotionAudit
             player.ActivateReference = null;
             player.HexAction = null;
             player.StackPicker = null;
-            RemoveChild(holder); holder.Free();
+            RemoveChild(holder);
+            holder.Free();
         }
     }
 }

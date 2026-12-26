@@ -20,20 +20,23 @@ internal static class ClassicCountryWashes
         {
             if (land[cell] < Beginning || water[cell]) continue;
             // It begins as damp ground and is a bed only once more water has joined.
-            var doubled = MathF.Log2(land[cell] / Beginning); Cut(washes, width, height, cell % width, cell / width, Narrowest + Widening * doubled, Math.Min(1, .35f + doubled * .22f));
+            var doubled = MathF.Log2(land[cell] / Beginning);
+            Cut(washes, width, height, cell % width, cell / width, Narrowest + Widening * doubled, Math.Min(1, .35f + doubled * .22f));
         }
         return washes;
     }
 
     private static void Cut(float[] washes, int width, int height, int x, int y, float half, float strength)
     {
-        var reach = half * Damp; var whole = (int)reach;
+        var reach = half * Damp;
+        var whole = (int)reach;
         for (var down = Math.Max(0, y - whole); down <= Math.Min(height - 1, y + whole); down++)
             for (var across = Math.Max(0, x - whole); across <= Math.Min(width - 1, x + whole); across++)
             {
                 var far = MathF.Sqrt((across - x) * (across - x) + (down - y) * (down - y));
                 var near = far < half ? 1 - far / half * .5f : .5f * (1 - (far - half) / (reach - half));
-                var cell = down * width + across; washes[cell] = Math.Max(washes[cell], near * strength);
+                var cell = down * width + across;
+                washes[cell] = Math.Max(washes[cell], near * strength);
             }
     }
 }

@@ -22,11 +22,14 @@ internal static partial class QuestGraphAuditContracts
         Record("SCPT", 0x108, 0x20, Field("SCHR", ScriptHeader()), Field("SCTX", Text("begin GameMode\nUnknownDeletedWinner\nend"))));
     private static byte[] ScriptHeader(uint bytes = 0)
     {
-        var result = new byte[20]; BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(8), bytes); return result;
+        var result = new byte[20];
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(8), bytes);
+        return result;
     }
     private static byte[] Header(string? master = null)
     {
-        var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+        var header = new byte[12];
+        BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
         return master is null ? Record("TES4", 0, 1, Field("HEDR", header)) :
             Record("TES4", 0, 0, Field("HEDR", header), Field("MAST", Text(master)), Field("DATA", new byte[8]));
     }
@@ -34,14 +37,22 @@ internal static partial class QuestGraphAuditContracts
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
     private static byte[] Field(string signature, byte[] payload)
     {
-        var result = new byte[6 + payload.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)payload.Length)); payload.CopyTo(result, 6); return result;
+        var result = new byte[6 + payload.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)payload.Length));
+        payload.CopyTo(result, 6);
+        return result;
     }
     private static byte[] Record(string signature, uint id, uint flags, params byte[][] fields)
     {
-        var payload = Join(fields); var result = new byte[24 + payload.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)payload.Length); BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(8), flags);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id); BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(20), 15);
-        payload.CopyTo(result, 24); return result;
+        var payload = Join(fields);
+        var result = new byte[24 + payload.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)payload.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(8), flags);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(20), 15);
+        payload.CopyTo(result, 24);
+        return result;
     }
 }

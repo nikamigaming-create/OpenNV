@@ -31,15 +31,19 @@ internal static partial class BotInteractionContracts
         evidence.Finish("failed", false);
         Require(evidence.Observe("failed", closed with { TargetOutcome = "conversation" }) == 0,
             "A failed source activation or its later UI was reported successful.");
-        evidence.Begin("actor", closed); evidence.End("actor", closed with { RequestedOutcome = "conversation" }, true); evidence.Finish("actor", true);
+        evidence.Begin("actor", closed);
+        evidence.End("actor", closed with { RequestedOutcome = "conversation" }, true);
+        evidence.Finish("actor", true);
         Require(evidence.Observe("actor", closed) == 0 &&
             evidence.Observe("actor", closed with { TargetOutcome = "conversation" }) == 1,
             "A queued conversation was accepted before its target's real menu appeared.");
-        evidence.Begin("door", closed); evidence.End("door", closed with
+        evidence.Begin("door", closed);
+        evidence.End("door", closed with
         {
             RequestedOutcome = "portal:source-destination", RequestOrdinal = 1,
             RequestedOutcomeKind = BotInteractionOutcomeKind.Portal
-        }, true); evidence.Finish("door", true);
+        }, true);
+        evidence.Finish("door", true);
         Require(evidence.Observe("door", closed) == 0 &&
             evidence.Observe("door", closed with
             {
@@ -47,7 +51,8 @@ internal static partial class BotInteractionContracts
                 TargetOutcomeOrdinal = 1
             }) == 1,
             "Source portal admission and observed destination arrival were conflated.");
-        evidence.Begin("item", closed); evidence.End("item", closed with { TargetState = "taken" }, true);
+        evidence.Begin("item", closed);
+        evidence.End("item", closed with { TargetState = "taken" }, true);
         evidence.Finish("item", true);
         Require(evidence.Observe("item", closed) == 1, "An actual target mutation was ignored.");
         evidence.Begin("activator-progress", closed with { ProgressRevision = 1 });
@@ -55,23 +60,30 @@ internal static partial class BotInteractionContracts
         evidence.Finish("activator-progress", true);
         Require(evidence.Observe("activator-progress", closed with { ProgressRevision = 3 }) == 1,
             "An activation producing direct quest progress was ignored.");
-        evidence.Begin("interleaved", closed); evidence.End("interleaved", closed, true);
+        evidence.Begin("interleaved", closed);
+        evidence.End("interleaved", closed, true);
         var unrelatedMenu = closed with { Menus = [1060] };
-        evidence.Begin("interleaved", unrelatedMenu); evidence.End("interleaved", unrelatedMenu, true);
+        evidence.Begin("interleaved", unrelatedMenu);
+        evidence.End("interleaved", unrelatedMenu, true);
         evidence.Finish("interleaved", true);
         Require(evidence.Observe("interleaved", unrelatedMenu) == 0, "An unrelated menu between activation blocks became a result.");
         Require(evidence.Observe("interleaved", unrelatedMenu with { TargetOutcome = "conversation" }) == 0,
             "A later same-reference conversation without an activation-owned request became a result.");
         var alreadyRequested = closed with { RequestedOutcome = "conversation" };
-        evidence.Begin("old-request", alreadyRequested); evidence.End("old-request", alreadyRequested, true); evidence.Finish("old-request", true);
+        evidence.Begin("old-request", alreadyRequested);
+        evidence.End("old-request", alreadyRequested, true);
+        evidence.Finish("old-request", true);
         Require(evidence.Observe("old-request", alreadyRequested with { TargetOutcome = "conversation" }) == 0,
             "A conversation request predating activation completed the new interaction.");
-        evidence.Begin("wrong-outcome", closed); evidence.End("wrong-outcome", closed with { RequestedOutcome = "conversation" }, true);
+        evidence.Begin("wrong-outcome", closed);
+        evidence.End("wrong-outcome", closed with { RequestedOutcome = "conversation" }, true);
         evidence.Finish("wrong-outcome", true);
         Require(evidence.Observe("wrong-outcome", closed with { TargetOutcome = "portal:source-destination" }) == 0,
             "A different target outcome satisfied the activation's pending request.");
-        evidence.Begin("later-failure", closed); evidence.End("later-failure", unrelatedMenu, true);
-        evidence.Begin("later-failure", unrelatedMenu); evidence.Finish("later-failure", false);
+        evidence.Begin("later-failure", closed);
+        evidence.End("later-failure", unrelatedMenu, true);
+        evidence.Begin("later-failure", unrelatedMenu);
+        evidence.Finish("later-failure", false);
         Require(evidence.Observe("later-failure", unrelatedMenu) == 0, "A later block failure published an earlier activation prefix.");
         CheckSourceLinkedEffects();
         CheckBotResponse();
@@ -95,13 +107,19 @@ internal static partial class BotInteractionContracts
         var opened = linked with { DoorOpen = true, Animations = [new(1, "owned-model-hash", "Open", 0, true, null)] };
         var after = before with { TargetState = BotInteractionSourceState.StableEffects(control, opened) };
         var evidence = new BotInteractionEvidence();
-        evidence.Begin("source-control", before); evidence.End("source-control", after, true); evidence.Finish("source-control", true);
+        evidence.Begin("source-control", before);
+        evidence.End("source-control", after, true);
+        evidence.Finish("source-control", true);
         Require(evidence.Observe("source-control", after) == 1 && evidence.Observe("other-control", after) == 0,
             "A real source-linked door/sequence change was ignored or attributed to a different activator.");
-        evidence.Begin("no-op", before); evidence.End("no-op", before, true); evidence.Finish("no-op", true);
+        evidence.Begin("no-op", before);
+        evidence.End("no-op", before, true);
+        evidence.Finish("no-op", true);
         Require(evidence.Observe("no-op", after) == 0,
             "A linked target's later autonomous mutation became a no-op activation's result.");
-        evidence.Begin("failed-control", before); evidence.End("failed-control", after, false); evidence.Finish("failed-control", false);
+        evidence.Begin("failed-control", before);
+        evidence.End("failed-control", after, false);
+        evidence.Finish("failed-control", false);
         Require(evidence.Observe("failed-control", after) == 0,
             "A failed source control published a linked effect from its consumed prefix.");
     }
@@ -110,7 +128,11 @@ internal static partial class BotInteractionContracts
     {
         var evidence = new BotInteractionEvidence();
         var snapshot = new BotInteractionSnapshot("unchanged", null, []);
-        var paused = false; var stage = 40; var timer = 0; var successfulMenu = false; var activations = 0;
+        var paused = false;
+        var stage = 40;
+        var timer = 0;
+        var successfulMenu = false;
+        var activations = 0;
         var input = default(SteeringIntent);
         var bot = new ReactiveReferenceBot(reference => new("cell", Vector3.Zero, Vector3.UnitY, Vector3.UnitZ,
             Vector3.UnitZ, Vector3.One, reference, paused, true, true, true, null,
@@ -124,8 +146,11 @@ internal static partial class BotInteractionContracts
             evidence.End("book", snapshot, true);
             evidence.Finish("book", true);
         });
-        bot.Start("book", "interact", 1); bot.Tick(.016f);
-        stage++; timer++; paused = true;
+        bot.Start("book", "interact", 1);
+        bot.Tick(.016f);
+        stage++;
+        timer++;
+        paused = true;
         bot.Tick(.016f);
         Require(stage == 41 && timer == 1 && Phase(bot) == "awaiting-interaction", "Unrelated stage/timer/pause ended activation waiting.");
         bot.Tick(3.1f);
@@ -133,8 +158,12 @@ internal static partial class BotInteractionContracts
         paused = false;
         bot.Tick(3.1f);
         Require(Phase(bot) == "blocked" && activations == 1 && input == default, "No-op activation did not time out and release input.");
-        paused = false; successfulMenu = true;
-        bot.Start("book", "interact", 1); bot.Tick(.016f); paused = true; bot.Tick(.016f);
+        paused = false;
+        successfulMenu = true;
+        bot.Start("book", "interact", 1);
+        bot.Tick(.016f);
+        paused = true;
+        bot.Tick(.016f);
         Require(Phase(bot) == "interaction-observed" && activations == 2 && input == default,
             "Actual menu1060 did not end ordinary activation waiting.");
     }
@@ -147,8 +176,12 @@ internal static partial class BotInteractionContracts
         var evidence = new BotInteractionEvidence();
         var closed = new BotInteractionSnapshot("unchanged", null, []);
         var snapshot = closed;
-        var loading = false; var missingOldModel = false; string? executionFault = null;
-        var geometryQueries = 0; var activations = 0; var input = default(SteeringIntent);
+        var loading = false;
+        var missingOldModel = false;
+        string? executionFault = null;
+        var geometryQueries = 0;
+        var activations = 0;
+        var input = default(SteeringIntent);
         BotObservation Observe(string reference)
         {
             if (executionFault is not null)
@@ -173,9 +206,11 @@ internal static partial class BotInteractionContracts
             evidence.Begin("door", snapshot);
             snapshot = snapshot with { RequestedOutcome = "portal:destination", RequestOrdinal = activations,
                 RequestedOutcomeKind = BotInteractionOutcomeKind.Portal };
-            evidence.End("door", snapshot, true); evidence.Finish("door", true);
+            evidence.End("door", snapshot, true);
+            evidence.Finish("door", true);
         });
-        bot.Start("door", "interact", 1); bot.Tick(.016f);
+        bot.Start("door", "interact", 1);
+        bot.Tick(.016f);
         Require(Phase(bot) == "awaiting-interaction" && activations == 1 && geometryQueries == 1,
             "Portal fixture did not use ordinary exact-reference activation before its request.");
         loading = missingOldModel = true;
@@ -217,7 +252,9 @@ internal static partial class BotInteractionContracts
         Require(untyped.ObserveInteraction("door", snapshot with { TargetOutcomeKind = BotInteractionOutcomeKind.Other }) is
             { Revision: 1, SettledPortal: false }, "An arbitrary portal-prefixed token granted settled portal authority.");
 
-        bot.Start("door", "interact", 1); loading = true; executionFault = "source suffix failed";
+        bot.Start("door", "interact", 1);
+        loading = true;
+        executionFault = "source suffix failed";
         bot.Tick(.016f);
         using (var state = JsonDocument.Parse(JsonSerializer.Serialize(bot.State)))
             Require(Phase(bot) == "blocked" && input == default && geometryQueries == 1 &&
@@ -261,7 +298,8 @@ internal static partial class BotInteractionContracts
         // and committed CELL are unchanged. The old receipt cannot satisfy it.
         evidence.Begin(reference, Snapshot(grid));
         var next = evidence.RequestPortal(reference, destination);
-        evidence.End(reference, Snapshot(grid, loading: true), true); evidence.Finish(reference, true);
+        evidence.End(reference, Snapshot(grid, loading: true), true);
+        evidence.Finish(reference, true);
         evidence.CommitPortal(reference, request, grid);
         Require(evidence.ObserveInteraction(reference, Snapshot(grid)) is { Revision: 1, SettledPortal: false },
             "A retired native door request completed a later activation.");
@@ -270,7 +308,8 @@ internal static partial class BotInteractionContracts
             "A new committed request in the same destination lost its actual result.");
         evidence.Begin(reference, Snapshot("origin"));
         var failed = evidence.RequestPortal(reference, destination);
-        evidence.End(reference, Snapshot("origin"), true); evidence.Finish(reference, false);
+        evidence.End(reference, Snapshot("origin"), true);
+        evidence.Finish(reference, false);
         evidence.CommitPortal(reference, failed, grid);
         Require(evidence.ObserveInteraction(reference, Snapshot(grid)) is { Revision: 2, SettledPortal: false },
             "A failed source activation borrowed a subsequent committed portal result.");
@@ -286,17 +325,29 @@ internal static partial class BotInteractionContracts
         var routes = 0;
         var bot = new ReactiveReferenceBot(reference => new("cell", Vector3.Zero, Vector3.UnitY, Vector3.UnitZ,
             Vector3.UnitZ, Vector3.One, reference, defeated, true, true, true, null, outcome,
-            Defeated: defeated), (_, end, _) => { routes++; return new([end], end, end, true); },
-            (intent, activate) => { input = intent; if (activate) activations++; });
-        bot.Start("door", "interact", 1); bot.Tick(.016f);
+            Defeated: defeated), (_, end, _) =>
+            {
+                routes++;
+                return new([end], end, end, true);
+            },
+            (intent, activate) =>
+            {
+                input = intent;
+                if (activate) activations++;
+            });
+        bot.Start("door", "interact", 1);
+        bot.Tick(.016f);
         Require(activations == 1 && Phase(bot) == "awaiting-interaction", "Defeat fixture did not issue ordinary activation.");
-        defeated = true; outcome = "death-menu"; bot.Tick(.016f);
+        defeated = true;
+        outcome = "death-menu";
+        bot.Tick(.016f);
         using (var state = JsonDocument.Parse(JsonSerializer.Serialize(bot.State)))
             Require(Phase(bot) == "blocked" && !state.RootElement.GetProperty("active").GetBoolean() &&
                 state.RootElement.GetProperty("error").GetString()!.Contains("Player died", StringComparison.Ordinal) &&
                 input == default && activations == 1 && routes == 0,
                 "Death menu was mistaken for an interaction or left a paused goal/input active.");
-        bot.Start("door", "approach", 1); bot.Tick(1000);
+        bot.Start("door", "approach", 1);
+        bot.Tick(1000);
         Require(Phase(bot) == "blocked" && input == default && routes == 0,
             "A new ordinary goal on a defeated player entered navigation or an indefinite pause.");
         Console.WriteLine("Reference bot defeat: paused death menu refuses interaction and new routes, releases input, and reports recovery PASS.");
@@ -307,5 +358,8 @@ internal static partial class BotInteractionContracts
         using var state = JsonDocument.Parse(JsonSerializer.Serialize(bot.State));
         return state.RootElement.GetProperty("phase").GetString()!;
     }
-    private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidOperationException(message);
+    }
 }

@@ -417,9 +417,11 @@ public partial class RuntimeCoordinator
     {
         var content = RuntimeLiveContentSource.Current ??
             throw new InvalidOperationException("Live retail source was not configured.");
-        _nativePluginStack = FalloutPluginStack.Load(sources, out var loadMetrics); _nativePluginStack.Difficulty.Level = _settings.Difficulty;
+        _nativePluginStack = FalloutPluginStack.Load(sources, out var loadMetrics);
+        _nativePluginStack.Difficulty.Level = _settings.Difficulty;
         // The whole of the source is looked through for scripts while the rest is read.
-        var records = _nativePluginStack; var embedded = Task.Run(() => records.CountEmbeddedQuestScripts(_nativeIndexCancellation.Token));
+        var records = _nativePluginStack;
+        var embedded = Task.Run(() => records.CountEmbeddedQuestScripts(_nativeIndexCancellation.Token));
         _ = Task.Run(() => FalloutDialogueTopic.IndexTopics(records));
         var startup = FalloutStartupScripts.Start(_nativePluginStack);
         GD.Print($"OPENNV_SCRIPT_STARTUP files={startup.Files} settings={startup.Writes} " +
@@ -553,7 +555,11 @@ public partial class RuntimeCoordinator
         try
         {
             await Task.Run(() => IndexNativeLiveStack(sources));
-            if (_nativeSessionTransitioning) { CancelNativeLauncherEntry(); return; }
+            if (_nativeSessionTransitioning)
+            {
+                CancelNativeLauncherEntry();
+                return;
+            }
             var stack = _nativePluginStack ??
                 throw new InvalidOperationException("Native plugin stack was not indexed.");
             var selectedContinue = _nativeOpeningRestore is not null &&
@@ -562,7 +568,9 @@ public partial class RuntimeCoordinator
             menu.SetReady(stack, _nativeOpeningRestore is not null);
             if (_continueAfterRestart && _nativeOpeningRestore is not null)
             {
-                _continueAfterRestart = false; _nativeStartingGame = true; _nativeContinueOpening = true;
+                _continueAfterRestart = false;
+                _nativeStartingGame = true;
+                _nativeContinueOpening = true;
                 await StartNativeGameFromMenu(menu.GetParent<CanvasLayer>(), "sLoad");
             }
             else
@@ -721,7 +729,8 @@ public partial class RuntimeCoordinator
         }
         _restoredNativeCheckpoint = _pendingCheckpointRestore;
         _pendingCheckpointRestore = null;
-        _pendingSaveActivation?.Commit(); _pendingSaveActivation = null;
+        _pendingSaveActivation?.Commit();
+        _pendingSaveActivation = null;
         DismissLoadingScreen();
     }
 
@@ -916,7 +925,8 @@ public partial class RuntimeCoordinator
         if (_nativeCurrentCellRoot is not { } root || !IsInstanceValid(root) || !root.IsInsideTree()) return null;
         var name = "SoundSpot_" + reference.ToString().Replace(':', '_').Replace('.', '_');
         if (root.GetNodeOrNull<Node3D>(name) is { } known) return known;
-        var at = _nativeReferences!.Placement(reference).Position; var units = _configuration.World.GameUnitsToMeters;
+        var at = _nativeReferences!.Placement(reference).Position;
+        var units = _configuration.World.GameUnitsToMeters;
         var spot = new Node3D { Name = name, Position = new Vector3(at[0], at[2], -at[1]) * units };
         root.AddChild(spot);
         return spot;
@@ -1010,7 +1020,10 @@ public partial class RuntimeCoordinator
                     cell.BaseObjects[reference.Base].ModelPath is { } path ? preparedModels.GetValueOrDefault(path)?.Source : null);
                 var stepMilliseconds = budget.CompleteStep(step);
                 if (stepMilliseconds > maximumStepMilliseconds)
-                { maximumStepMilliseconds = stepMilliseconds; maximumStepReference = reference.FormKey; }
+                {
+                    maximumStepMilliseconds = stepMilliseconds;
+                    maximumStepReference = reference.FormKey;
+                }
                 referenceWatch.Stop();
                 if (referenceWatch.Elapsed.TotalMilliseconds > maximumReferenceMilliseconds)
                 {
@@ -1063,10 +1076,14 @@ public partial class RuntimeCoordinator
         NativePlaceBuilds? builds = null, FalloutReferencePlacement? playerArrival = null, FalloutNifFile? preparedModel = null)
     {
         var previousChildren = root.GetChildCount();
-        Node3D? copy = null; RuntimeNativeNpc? person = null; RuntimeNativeCreature.Body? creature = null;
+        Node3D? copy = null;
+        RuntimeNativeNpc? person = null;
+        RuntimeNativeCreature.Body? creature = null;
         try
         {
-            copy = builds?.Scenery.Take(reference.FormKey); person = builds?.People.Take(reference.FormKey); creature = builds?.Creatures.Take(reference.FormKey);
+            copy = builds?.Scenery.Take(reference.FormKey);
+            person = builds?.People.Take(reference.FormKey);
+            creature = builds?.Creatures.Take(reference.FormKey);
             PlaceNativeReference(root, cell, reference, preparedModel: preparedModel, preparedNpc: person, preparedStaticRoot: copy, preparedCreature: creature,
                 playerArrival: playerArrival);
         }
@@ -1077,7 +1094,12 @@ public partial class RuntimeCoordinator
             // missing in the parity denominator, never a substitute draw.
             RejectNativeCellReference(root, reference, previousChildren, error);
         }
-        finally { FreeUnplaced(copy); FreeUnplaced(person); creature?.Dispose(); }
+        finally
+        {
+            FreeUnplaced(copy);
+            FreeUnplaced(person);
+            creature?.Dispose();
+        }
     }
 
     private void CompleteNativeCellRoot(SceneGraph.NativeCellRoot root, FalloutCellScene cell, float[]? playerSourcePosition)
@@ -1164,7 +1186,8 @@ public partial class RuntimeCoordinator
         {
             RuntimeNativeNpc? actor = preparedNpc;
             var previousActor = _nativeReferencePresentation?.Nodes.GetValueOrDefault(reference.FormKey);
-            var leftOver = previousActor is null && _nativeReferences!.LeftOver(reference.FormKey); string? refused = null;
+            var leftOver = previousActor is null && _nativeReferences!.LeftOver(reference.FormKey);
+            string? refused = null;
             var launchState = _nativeReferences!.Get(reference.FormKey);
             var newLaunchProcess = launchState.MayInitializeLaunchProcess(previousActor is not null);
             var newIdleProcess = launchState.MayInitializeIdleRequestHistory(previousActor is not null);
@@ -1248,7 +1271,10 @@ public partial class RuntimeCoordinator
                 _nativeActorDivergences[reference.FormKey.ToString()] = error.Message;
                 GD.PushError($"OPENNV_NATIVE_NPC_DIVERGENCE reference={reference.FormKey}: {error.Message}");
             }
-            finally { if (actor is not null) DiscardNativeActor(actor, previousActor); }
+            finally
+            {
+                if (actor is not null) DiscardNativeActor(actor, previousActor);
+            }
             if (refused is not null) PlaceAnew(refused);
             return;
         }
@@ -1256,7 +1282,8 @@ public partial class RuntimeCoordinator
         {
             RuntimeNativeCreature? actor = null;
             var previousActor = _nativeReferencePresentation?.Nodes.GetValueOrDefault(reference.FormKey);
-            var leftOver = previousActor is null && _nativeReferences!.LeftOver(reference.FormKey); string? refused = null;
+            var leftOver = previousActor is null && _nativeReferences!.LeftOver(reference.FormKey);
+            string? refused = null;
             var launchState = _nativeReferences!.Get(reference.FormKey);
             var newLaunchProcess = launchState.MayInitializeLaunchProcess(previousActor is not null);
             var newIdleProcess = launchState.MayInitializeIdleRequestHistory(previousActor is not null);
@@ -1332,7 +1359,10 @@ public partial class RuntimeCoordinator
                 _nativeActorDivergences[reference.FormKey.ToString()] = error.Message;
                 GD.PushError($"OPENNV_NATIVE_CREATURE_DIVERGENCE reference={reference.FormKey}: {error.Message}");
             }
-            finally { if (actor is not null) DiscardNativeActor(actor, previousActor); }
+            finally
+            {
+                if (actor is not null) DiscardNativeActor(actor, previousActor);
+            }
             if (refused is not null) PlaceAnew(refused);
             return;
         }
@@ -1341,7 +1371,8 @@ public partial class RuntimeCoordinator
             var poolModel = preparedModel ?? (source.TryRead(poolPath, null, out var poolBytes, out _) ? FalloutNifFile.Read(poolBytes) :
                 throw new FileNotFoundException($"Winning model {poolPath} for {baseObject.FormKey} is missing."));
             var pool = RuntimeNativeWater.Pool(_nativePluginStack!, source, baseObject.FormKey, poolModel, _configuration.World.GameUnitsToMeters);
-            pool.Name = $"Reference_{reference.FormKey}"; pool.Transform = ReferenceTransform(reference);
+            pool.Name = $"Reference_{reference.FormKey}";
+            pool.Transform = ReferenceTransform(reference);
             pool.SetMeta("opennv_reference_form_key", reference.FormKey.ToString());
             root.AddChild(pool);
             Observe("placed-water");
@@ -1511,7 +1542,11 @@ public partial class RuntimeCoordinator
             SetMeta("opennv_door_stream_error", error.Message);
             GD.PushError($"OPENNV_NATIVE_DOOR_STREAM_FAIL {error}");
         }
-        finally { _nativeDoorLoading = false; player.SetModalInput(previousModal); }
+        finally
+        {
+            _nativeDoorLoading = false;
+            player.SetModalInput(previousModal);
+        }
     }
 
     private async System.Threading.Tasks.Task StreamNativeDoorTransition(
@@ -1589,7 +1624,8 @@ public partial class RuntimeCoordinator
         {
             regionEntry?.Dispose();
             if (targetRoot is not null) DetachDistantLand(targetRoot);
-            var retirementError = DiscardNativeStagedSubtree(targetRoot); ReturnDistantLand(current, active);
+            var retirementError = DiscardNativeStagedSubtree(targetRoot);
+            ReturnDistantLand(current, active);
             sky.Restore(previousSky);
             // The staged destination changed shared material uniforms. Restore
             // their surviving owner even when source values have not changed.
@@ -1605,7 +1641,12 @@ public partial class RuntimeCoordinator
                 throw new AggregateException("Door transfer and staged actor retirement failed after rollback.", error, retirementError);
             throw;
         }
-        finally { regionEntry?.Dispose(); scripts.ProcessMode = previousScriptMode; CloseNativeLoadingScreens(); }
+        finally
+        {
+            regionEntry?.Dispose();
+            scripts.ProcessMode = previousScriptMode;
+            CloseNativeLoadingScreens();
+        }
         foreach (var (body, mode) in arrivalCollision) body.DisableMode = mode;
         // The destination's actors have only just entered the tree. Use the
         // shared autosave owner so their first updates can publish capturable
@@ -1639,7 +1680,8 @@ public partial class RuntimeCoordinator
         {
             // A room's water reaches as far as anything stands in it; the walls hide the rest.
             var places = cell.References.Select(reference => ReferenceTransform(reference).Origin).ToArray();
-            var room = new Aabb(places[0], Vector3.Zero); foreach (var place in places) room = room.Expand(place);
+            var room = new Aabb(places[0], Vector3.Zero);
+            foreach (var place in places) room = room.Expand(place);
             RuntimeNativeWater.Lay(root, _nativePluginStack!, RuntimeLiveContentSource.Current!, [cell.Cell], _configuration.World.GameUnitsToMeters, room.Grow(12));
         }
         _nativeWalkableGrid.Clear();
@@ -1680,7 +1722,11 @@ public partial class RuntimeCoordinator
             NativeRegionEmittance, sourceModel);
         if (sourceModel is null) light.SetMeta("opennv_reference_form_key", reference.FormKey.ToString());
         try { attachment.AddChild(light); }
-        catch { light.Free(); throw; }
+        catch
+        {
+            light.Free();
+            throw;
+        }
         LampShadows.Join(light);
     }
 

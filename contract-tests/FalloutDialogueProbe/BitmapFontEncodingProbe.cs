@@ -15,17 +15,24 @@ internal static class BitmapFontEncodingProbe
         for (var slot = 0; slot < 256; ++slot)
         {
             var offset = 296 + slot * 56;
-            Float(offset + 4, slot / 256f); Float(offset + 20, slot / 256f);
-            Float(offset + 12, (slot + 1) / 256f); Float(offset + 28, (slot + 1) / 256f);
-            Float(offset + 24, 1); Float(offset + 32, 1);
-            Float(offset + 36, slot + 1); Float(offset + 40, 10);
-            Float(offset + 48, 2); Float(offset + 52, 8);
+            Float(offset + 4, slot / 256f);
+            Float(offset + 20, slot / 256f);
+            Float(offset + 12, (slot + 1) / 256f);
+            Float(offset + 28, (slot + 1) / 256f);
+            Float(offset + 24, 1);
+            Float(offset + 32, 1);
+            Float(offset + 36, slot + 1);
+            Float(offset + 40, 10);
+            Float(offset + 48, 2);
+            Float(offset + 52, 8);
         }
         // The source alphabet includes empty glyphs with authored spacing.
         var empty = 296 + 0x92 * 56;
-        source.AsSpan(empty, 56).Clear(); Float(empty + 48, 2);
+        source.AsSpan(empty, 56).Clear();
+        Float(empty + 48, 2);
         var ellipsis = 296 + 0x85 * 56;
-        source.AsSpan(ellipsis, 56).Clear(); Float(ellipsis + 48, 2);
+        source.AsSpan(ellipsis, 56).Clear();
+        Float(ellipsis + 48, 2);
         var font = FalloutBitmapFont.Read(source);
         for (var slot = 0; slot < 256; ++slot)
         {

@@ -14,7 +14,8 @@ public partial class NativeActorPerformanceAudit
     private async Task DialoguePackage(string baseRoot, string mod, string root, string actorId, string questId,
         short stage, string[] dependencies)
     {
-        var fixture = new Node3D(); AddChild(fixture);
+        var fixture = new Node3D();
+        AddChild(fixture);
         try
         {
             var installation = new FalloutModStackSelection([new(mod, root, dependencies)]).Resolve(baseRoot);
@@ -25,13 +26,17 @@ public partial class NativeActorPerformanceAudit
             using var world = new FalloutReferenceWorld(records);
             var caller = FalloutDialogueTopic.Find(records, "ACHR", actorId).FormKey;
             var quest = FalloutDialogueTopic.Find(records, "QUST", questId).FormKey;
-            var quests = new FalloutQuestState(records); quests.EnterStage(quest, stage);
+            var quests = new FalloutQuestState(records);
+            quests.EnterStage(quest, stage);
             var globals = FalloutGlobalState.Read(records);
             var clock = new FalloutGameTime(globals, FalloutGameTimeBindings.Read(records), FalloutCalendar.Read(Path.Combine(baseRoot, "FalloutNV.exe")));
-            var cell = FalloutCellSceneReader.Read(records, world.Get(caller).Cell); world.LoadCell(cell);
-            world.SetEnabled(caller, true); world.AdvanceEnableChanges(0, new(1, 1), _ => false);
+            var cell = FalloutCellSceneReader.Read(records, world.Get(caller).Cell);
+            world.LoadCell(cell);
+            world.SetEnabled(caller, true);
+            world.AdvanceEnableChanges(0, new(1, 1), _ => false);
             var placed = cell.References.Single(value => value.FormKey == caller);
-            var configuration = RuntimeConfiguration.Load(); var units = configuration.World.GameUnitsToMeters;
+            var configuration = RuntimeConfiguration.Load();
+            var units = configuration.World.GameUnitsToMeters;
             var templates = world.InitializeActorTemplates(caller, 1, globals);
             var navigation = CellNavigationGraph.LoadOwned(records, cell.Cell.FormKey);
             Vector3 Source(Vector3 value) => new Vector3(value.X, -value.Z, value.Y) / units;
@@ -46,16 +51,21 @@ public partial class NativeActorPerformanceAudit
             // Isolated collision fixture, using the owned actor, NAVM, KF,
             // materials and audio. This floor/wall is not campaign evidence.
             var floor = new StaticBody3D { Position = origin - Vector3.Up * .05f };
-            floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(100, .1f, 100) } }); fixture.AddChild(floor);
+            floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(100, .1f, 100) } });
+            fixture.AddChild(floor);
             var directionToGoal = (goal - origin).Normalized();
             var wall = new StaticBody3D
             {
                 Position = origin + directionToGoal * .8f + Vector3.Up * 2.5f,
                 Basis = Basis.LookingAt(directionToGoal, Vector3.Up)
             };
-            wall.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(100, 5, .15f) } }); fixture.AddChild(wall);
-            var player = new RuntimeNativePlayer(); fixture.AddChild(player);
-            player.Configure(configuration, new(Basis.Identity, goal)); player.SetPhysicsProcess(false); player.SetProcess(false);
+            wall.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(100, 5, .15f) } });
+            fixture.AddChild(wall);
+            var player = new RuntimeNativePlayer();
+            fixture.AddChild(player);
+            player.Configure(configuration, new(Basis.Identity, goal));
+            player.SetPhysicsProcess(false);
+            player.SetProcess(false);
             var context = new NativeActorCombatContext(() => player, () => new(1, 200, 200, 70, 70, 0, 100),
                 (_, _) => throw new InvalidDataException("Dialogue package fixture attacked its listener."),
                 (from, to) => navigation.FindPath(Source(from), Source(to)).Select(World).ToArray(),
@@ -64,7 +74,9 @@ public partial class NativeActorPerformanceAudit
                 (appearance, part, nif, geometry) => NativeNpcMaterial.Resolve(appearance, part, nif, geometry, records, new Color(.4f, .4f, .4f), content),
                 world.EquippedArmor(caller, 1, globals), templates);
             actor.Transform = new(Placement(placed).Basis, origin + Vector3.Up * .05f);
-            fixture.AddChild(actor); actor.SetProcess(false); actor.SetPhysicsProcess(false);
+            fixture.AddChild(actor);
+            actor.SetProcess(false);
+            actor.SetPhysicsProcess(false);
             actor.ConfigureAi(records, quests, cell, Placement, clock: clock, globals: globals, world: world);
             actor.Combat = RuntimeNativeActorCombat.Attach(actor, actor.Skeleton, actor.Appearance.SkeletonPath,
                 world, world.Get(caller), records, content, 2, 3, context);
@@ -82,19 +94,27 @@ public partial class NativeActorPerformanceAudit
             speech.ExecuteResults = (_, _, _) => throw new NotSupportedException("This isolated audio fixture does not execute campaign results.");
             speech.SayToCompleted += _ => throw new InvalidDataException("Package speech invented a script SayToDone event.");
             fixture.AddChild(speech);
-            var requests = 0; var completions = 0; Action? retired = null;
+            var requests = 0;
+            var completions = 0;
+            Action? retired = null;
             bool Done() => JsonSerializer.SerializeToElement(actor.AiState).GetProperty("packageEvents").GetProperty("Done").GetBoolean();
             actor.BeginPackageDialogue = (request, completed) =>
             {
                 if (request != source || !actor.IsOnFloor() || actor.GlobalPosition.DistanceTo(goal) > source.ActivationDistance * units || Done())
                     throw new InvalidDataException("Dialogue began before supported target-range arrival.");
-                requests++; retired = completed;
-                speech.StartPackageSpeech(caller, request.Target, request.Topic!.Value, () => { completed(); ++completions; });
+                requests++;
+                retired = completed;
+                speech.StartPackageSpeech(caller, request.Target, request.Topic!.Value, () =>
+                {
+                    completed();
+                    ++completions;
+                });
             };
             async Task Frame()
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-                actor._PhysicsProcess(1d / 60); actor._Process(1d / 60);
+                actor._PhysicsProcess(1d / 60);
+                actor._Process(1d / 60);
                 if (actor.AiError is not null || actor.AnimationError is not null || speech.Error is not null)
                     throw new InvalidDataException(actor.AiError ?? actor.AnimationError ?? speech.Error);
             }
@@ -126,7 +146,8 @@ public partial class NativeActorPerformanceAudit
                 throw new InvalidDataException("Completed package callback replayed its source end.");
             _ = world.Get(caller).Capture();
             // Source quest advancement replaces the dialogue procedure.
-            quests.EnterStage(quest, 80); actor.EvaluatePackages(false);
+            quests.EnterStage(quest, 80);
+            actor.EvaluatePackages(false);
             if (actor.CurrentPackage == package.FormKey || actor.AiError is not null) throw new InvalidDataException("Package replacement fixture failed source selection.");
             var pendingRevision = JsonSerializer.SerializeToElement(actor.AiState).GetProperty("packageEvents").GetProperty("Revision").GetInt64();
             retired();
@@ -143,6 +164,10 @@ public partial class NativeActorPerformanceAudit
                 "nativeCapsule=true blockedWall=true targetRange=true ownedAudio=true ownedLip=true completionAfterAudio=true eventOnce=true replacementGuard=true " +
                 "pendingSaveCold=true scriptEvent=false recording=false fixture=synthetic-floor-wall-player campaign=unverified parity=unverified");
         }
-        finally { fixture.Free(); RuntimeLiveContentSource.Clear(); }
+        finally
+        {
+            fixture.Free();
+            RuntimeLiveContentSource.Clear();
+        }
     }
 }

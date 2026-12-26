@@ -48,34 +48,55 @@ internal static class ClassicPropMaterials
         recolored.GenerateMipmaps();
         var replacement = (ShaderMaterial)shader.Duplicate();
         replacement.SetShaderParameter("base_map", NativeHold.Keep(ImageTexture.CreateFromImage(recolored)));
-        replacement.SetMeta("classic_source_palette", rule.Color); return NativeHold.Keep(replacement);
+        replacement.SetMeta("classic_source_palette", rule.Color);
+        return NativeHold.Keep(replacement);
     }
 
-    /// <summary>Gives a model the overall colour of its picture and leaves its own markings as they are.</summary>
-    internal static void Tone(Node3D root, Texture2D picture, bool[] shown)
+    /// <summary>
+    /// Gives a model the overall colour of its picture and leaves its own markings as they are.
+    /// The tint sets one of a kind apart from the others; white changes nothing.
+    /// </summary>
+    internal static void Tone(Node3D root, Texture2D picture, bool[] shown, Color? tint = null)
     {
         static Vector3 Mean(Image image, Func<int, bool> counts)
         {
             if (image.IsCompressed() && image.Decompress() != Error.Ok) throw new InvalidDataException("Classic diffuse texture cannot be decoded.");
-            image.ClearMipmaps(); image.Convert(Image.Format.Rgba8); var data = image.GetData(); var sum = Vector3.Zero; var number = 0;
+            image.ClearMipmaps();
+            image.Convert(Image.Format.Rgba8);
+            var data = image.GetData();
+            var sum = Vector3.Zero;
+            var number = 0;
             for (var pixel = 0; pixel * 4 < data.Length; pixel++)
-                if (data[pixel * 4 + 3] > 127 && counts(pixel)) { sum += new Vector3(data[pixel * 4], data[pixel * 4 + 1], data[pixel * 4 + 2]); number++; }
+                if (data[pixel * 4 + 3] > 127 && counts(pixel))
+                {
+                    sum += new Vector3(data[pixel * 4], data[pixel * 4 + 1], data[pixel * 4 + 2]);
+                    number++;
+                }
             return number == 0 ? Vector3.One : sum / number;
         }
         static float Light(Vector3 color) => Math.Max(1, color.X * .2126f + color.Y * .7152f + color.Z * .0722f);
-        using var drawn = picture.GetImage(); var wanted = Mean(drawn, pixel => shown[pixel]); var done = new Dictionary<Material, Material>();
+        using var drawn = picture.GetImage();
+        var wanted = Mean(drawn, pixel => shown[pixel]);
+        var done = new Dictionary<Material, Material>();
         foreach (var mesh in root.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().Where(mesh => mesh.Mesh is not null))
             for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)
             {
                 if (mesh.GetActiveMaterial(surface) is not ShaderMaterial source || source.GetShaderParameter("base_map").AsGodotObject() is not Texture2D texture) continue;
                 if (!done.TryGetValue(source, out var toned))
                 {
-                    using var image = texture.GetImage(); var own = Mean(image, _ => true); var light = Math.Clamp(Light(wanted) / Light(own), .75f, 1.35f);
-                    var dye = wanted / Light(wanted) / (own / Light(own)).Max(new Vector3(.05f, .05f, .05f)); dye = dye.Clamp(new Vector3(.45f, .45f, .45f), new Vector3(2, 2, 2)) * light;
+                    using var image = texture.GetImage();
+                    var own = Mean(image, _ => true);
+                    var light = Math.Clamp(Light(wanted) / Light(own), .75f, 1.35f);
+                    var dye = wanted / Light(wanted) / (own / Light(own)).Max(new Vector3(.05f, .05f, .05f));
+                    dye = dye.Clamp(new Vector3(.45f, .45f, .45f), new Vector3(2, 2, 2)) * light;
+                    if (tint is { } hide) dye *= new Vector3(hide.R, hide.G, hide.B);
                     var bytes = image.GetData();
                     for (var at = 0; at < bytes.Length; at++) if (at % 4 < 3) bytes[at] = (byte)Math.Clamp(bytes[at] * dye[at % 4], 0, 255);
-                    using var colored = Image.CreateFromData(image.GetWidth(), image.GetHeight(), false, Image.Format.Rgba8, bytes); colored.GenerateMipmaps();
-                    var copy = (ShaderMaterial)source.Duplicate(); copy.SetShaderParameter("base_map", NativeHold.Keep(ImageTexture.CreateFromImage(colored))); done.Add(source, toned = copy);
+                    using var colored = Image.CreateFromData(image.GetWidth(), image.GetHeight(), false, Image.Format.Rgba8, bytes);
+                    colored.GenerateMipmaps();
+                    var copy = (ShaderMaterial)source.Duplicate();
+                    copy.SetShaderParameter("base_map", NativeHold.Keep(ImageTexture.CreateFromImage(colored)));
+                    done.Add(source, toned = copy);
                 }
                 mesh.SetSurfaceOverrideMaterial(surface, toned);
             }

@@ -8,7 +8,8 @@ internal static partial class CellGraphAudit
     private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes));
     private static object DoorAccess(FalloutReferenceWorld world, FalloutFormKey reference)
     {
-        int? locked = null, level = null; string? lockedError = null, levelError = null;
+        int? locked = null, level = null;
+        string? lockedError = null, levelError = null;
         try { locked = world.GetLocked(reference); } catch (Exception error) { lockedError = error.Message; }
         try { level = world.GetLockLevel(reference); } catch (Exception error) { levelError = error.Message; }
         return new { reference = reference.ToString(), locked, level, lockedError, levelError, physicalActivationUnverified = true };
@@ -16,12 +17,16 @@ internal static partial class CellGraphAudit
 
     private static object EnableDomain(FalloutPluginStack records, FalloutReferenceWorld world, FalloutFormKey subject)
     {
-        var nodes = new List<object>(); var visited = new HashSet<FalloutFormKey>();
-        var current = subject; var parity = false;
+        var nodes = new List<object>();
+        var visited = new HashSet<FalloutFormKey>();
+        var current = subject;
+        var parity = false;
         while (records.RuntimeFormId(current) != 0x14)
         {
             if (!visited.Add(current)) throw new InvalidDataException("Source enable-parent cycle: " + current);
-            var record = records.GetEffective(current); var state = world.Get(current); var parent = state.EnableParent;
+            var record = records.GetEffective(current);
+            var state = world.Get(current);
+            var parent = state.EnableParent;
             nodes.Add(new { reference = current.ToString(), winner = record.Plugin.Name, sha256 = Hash(record.ReadData()),
                 parent = parent?.Reference.ToString(), opposite = parent?.Opposite, popIn = parent?.PopIn,
                 state.Enabled, state.Deleted, state.Taken, outputIfAbsentAtThisNode = parity });
@@ -31,15 +36,18 @@ internal static partial class CellGraphAudit
                 bool whenDisabled, whenEnabled;
                 try
                 {
-                    state.Enabled = false; whenDisabled = world.IsEnabled(subject);
-                    state.Enabled = true; whenEnabled = world.IsEnabled(subject);
+                    state.Enabled = false;
+                    whenDisabled = world.IsEnabled(subject);
+                    state.Enabled = true;
+                    whenEnabled = world.IsEnabled(subject);
                 }
                 finally { state.Enabled = original; }
                 return new { nodes, root = current.ToString(), rootIsEnginePlayer = false, inverted = parity,
                     domain = new[] { new { rootEnabled = false, subjectEnabled = whenDisabled }, new { rootEnabled = true, subjectEnabled = whenEnabled } },
                     validation = "Two independent root enable alternatives evaluated by the actual owner in a disposable reference world, then restored." };
             }
-            parity ^= parent.Opposite; current = parent.Reference;
+            parity ^= parent.Opposite;
+            current = parent.Reference;
         }
         return new { nodes, root = current.ToString(), rootIsEnginePlayer = true, inverted = parity,
             constantEnabled = !parity, validation = "Engine player source enable parent is a constant; no independent toggle." };
@@ -47,8 +55,10 @@ internal static partial class CellGraphAudit
 
     private static object PackageAlternatives(FalloutPluginStack records, FalloutFormKey actor)
     {
-        var owners = new Dictionary<FalloutFormKey, FalloutPluginRecord>(); var templateNodes = new List<object>();
-        var active = new HashSet<FalloutFormKey>(); var completed = new HashSet<FalloutFormKey>();
+        var owners = new Dictionary<FalloutFormKey, FalloutPluginRecord>();
+        var templateNodes = new List<object>();
+        var active = new HashSet<FalloutFormKey>();
+        var completed = new HashSet<FalloutFormKey>();
         var failures = new List<object>();
         void Walk(FalloutFormKey key)
         {
@@ -56,7 +66,8 @@ internal static partial class CellGraphAudit
             try
             {
                 if (completed.Contains(key)) return;
-                var record = records.GetEffective(key); var fields = record.ReadSubrecords().ToArray();
+                var record = records.GetEffective(key);
+                var fields = record.ReadSubrecords().ToArray();
                 if (record.Signature is "NPC_" or "CREA")
                 {
                     var acbs = fields.Where(field => field.Signature == "ACBS").ToArray();
@@ -64,14 +75,16 @@ internal static partial class CellGraphAudit
                     var flags = BinaryPrimitives.ReadUInt16LittleEndian(acbs[0].Data.Span[22..]);
                     if ((flags & 32) == 0)
                     {
-                        owners.TryAdd(key, record); templateNodes.Add(new { actor = key.ToString(), flags, packageOwner = true });
+                        owners.TryAdd(key, record);
+                        templateNodes.Add(new { actor = key.ToString(), flags, packageOwner = true });
                     }
                     else
                     {
                         var links = fields.Where(field => field.Signature == "TPLT").ToArray();
                         if (links.Length != 1 || links[0].Data.Length != 4) throw new InvalidDataException("Package template TPLT extent is invalid: " + key);
                         var target = record.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(links[0].Data.Span));
-                        templateNodes.Add(new { actor = key.ToString(), flags, template = target.ToString() }); Walk(target);
+                        templateNodes.Add(new { actor = key.ToString(), flags, template = target.ToString() });
+                        Walk(target);
                     }
                 }
                 else if (record.Signature is "LVLN" or "LVLC")
@@ -101,16 +114,23 @@ internal static partial class CellGraphAudit
         var lists = new List<object>();
         foreach (var owner in owners.Values)
         {
-            var alternatives = new List<object>(); var priority = 0;
+            var alternatives = new List<object>();
+            var priority = 0;
             foreach (var link in owner.ReadSubrecords().Where(field => field.Signature == "PKID"))
             {
-                var slot = priority++; FalloutFormKey? key = null; FalloutPluginRecord? record = null;
-                object? parsed = null; object? schedule = null; FalloutPackageData? packageData = null;
-                var conditions = new List<object>(); var errors = new List<object>();
+                var slot = priority++;
+                FalloutFormKey? key = null;
+                FalloutPluginRecord? record = null;
+                object? parsed = null;
+                object? schedule = null;
+                FalloutPackageData? packageData = null;
+                var conditions = new List<object>();
+                var errors = new List<object>();
                 try
                 {
                     if (link.Data.Length != 4) throw new InvalidDataException("PKID extent is invalid.");
-                    key = owner.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(link.Data.Span)); record = records.GetEffective(key.Value);
+                    key = owner.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(link.Data.Span));
+                    record = records.GetEffective(key.Value);
                     if (record.Signature != "PACK") throw new InvalidDataException("PKID does not bind PACK.");
                     try
                     {

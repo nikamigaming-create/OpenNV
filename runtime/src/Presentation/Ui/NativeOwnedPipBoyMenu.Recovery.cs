@@ -14,7 +14,8 @@ internal sealed partial class NativeOwnedPipBoyMenu
         try
         {
             action();
-            ActionError = null; RemoveMeta("opennv_pipboy_action_error");
+            ActionError = null;
+            RemoveMeta("opennv_pipboy_action_error");
         }
         catch (Exception error)
         {

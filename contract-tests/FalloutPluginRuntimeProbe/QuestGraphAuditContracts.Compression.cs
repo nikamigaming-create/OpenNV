@@ -14,7 +14,8 @@ internal static partial class QuestGraphAuditContracts
         var invalidWindow = framed.ToArray();
         invalidWindow[0] = 0x88;
         invalidWindow[1] = (byte)((31 - (invalidWindow[0] << 8) % 31) % 31);
-        var sourceRoot = Path.Combine(directory, "compressed-empty-inputs"); Directory.CreateDirectory(sourceRoot);
+        var sourceRoot = Path.Combine(directory, "compressed-empty-inputs");
+        Directory.CreateDirectory(sourceRoot);
         var path = Path.Combine(sourceRoot, "Source.esm");
         File.WriteAllBytes(path, Join(Header(),
             Record("FUTR", 0x400, FalloutPluginRecord.CompressedFlag, Join(new byte[4], framed)),

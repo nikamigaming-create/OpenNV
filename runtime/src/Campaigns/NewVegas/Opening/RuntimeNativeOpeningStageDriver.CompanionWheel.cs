@@ -21,7 +21,8 @@ internal partial class RuntimeNativeOpeningStageDriver
             !world.Get(companion).PlayerTeammate || world.IsDead(companion)) return false;
         try
         {
-            var standing = CompanionStanding(companion); var awake = !world.IsUnconscious(companion);
+            var standing = CompanionStanding(companion);
+            var awake = !world.IsUnconscious(companion);
             var stimpak = FalloutDefaultObjects.Read(_pluginStack, FalloutDefaultObject.Stimpak);
             var orders = Enum.GetValues<FalloutCompanionOrder>().ToDictionary(order => order, order => FalloutCompanionWheel.Topic(order, standing) is { } name ? CompanionTopic(name) : null);
             var possible = Enum.GetValues<FalloutCompanionOrder>().Where(order => order switch
@@ -34,7 +35,11 @@ internal partial class RuntimeNativeOpeningStageDriver
             }).ToHashSet();
             OpenServiceMenu(close => new NativeOwnedCompanionWheelMenu(_pluginStack, standing, possible.Contains, Remark, Give, close));
             // A wheel that cannot be drawn must not come between the player and their companion.
-            if (ServiceMenu is not null || ServiceMenuError is null) { GD.Print($"OPENNV_COMPANION_WHEEL reference={companion} {standing}"); return true; }
+            if (ServiceMenu is not null || ServiceMenuError is null)
+            {
+                GD.Print($"OPENNV_COMPANION_WHEEL reference={companion} {standing}");
+                return true;
+            }
 
             string Remark(FalloutCompanionOrder order) => order != FalloutCompanionOrder.Stimpak || stimpak is not { } item ? "" :
                 FalloutRecordDisplayName.Read(_pluginStack.GetEffective(item)) + " (" + (_inventory.Item(item)?.Count ?? 0).ToString(CultureInfo.CurrentCulture) + ")";
@@ -45,10 +50,18 @@ internal partial class RuntimeNativeOpeningStageDriver
                 {
                     switch (order)
                     {
-                        case FalloutCompanionOrder.Talk: conversation.Request(companion, _pluginStack.RuntimeFormKey(0x14), null); return;
-                        case FalloutCompanionOrder.Inventory: openInventory(); return;
-                        case FalloutCompanionOrder.BackUp: body?.MakeRoom(_player.GlobalPosition); break;
-                        case FalloutCompanionOrder.Stimpak: if (stimpak is { } item) TreatCompanion(companion, item); break;
+                        case FalloutCompanionOrder.Talk:
+                            conversation.Request(companion, _pluginStack.RuntimeFormKey(0x14), null);
+                            return;
+                        case FalloutCompanionOrder.Inventory:
+                            openInventory();
+                            return;
+                        case FalloutCompanionOrder.BackUp:
+                            body?.MakeRoom(_player.GlobalPosition);
+                            break;
+                        case FalloutCompanionOrder.Stimpak:
+                            if (stimpak is { } item) TreatCompanion(companion, item);
+                            break;
                         default:
                             if (orders[order] is { } topic) speech.SayTo(companion, _pluginStack.RuntimeFormKey(0x14), topic);
                             return;
@@ -81,6 +94,7 @@ internal partial class RuntimeNativeOpeningStageDriver
     {
         if (_inventory.Item(stimpak) is not { Count: > 0 }) return;
         var heal = PrepareReceivedEffects(companion, _pluginStack.RuntimeFormKey(0x14), FalloutIngestible.ReadAny(_pluginStack, stimpak));
-        _inventory.Remove(stimpak, 1, silent: false); heal();
+        _inventory.Remove(stimpak, 1, silent: false);
+        heal();
     }
 }

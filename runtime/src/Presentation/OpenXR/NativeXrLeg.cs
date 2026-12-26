@@ -15,7 +15,9 @@ internal sealed class NativeXrLeg
     {
         _skeleton = source.Node;
         var prefix = left ? "Bip01 L " : "Bip01 R ";
-        _thigh = source.BoneIndex(prefix + "Thigh"); _calf = source.BoneIndex(prefix + "Calf"); _foot = source.BoneIndex(prefix + "Foot");
+        _thigh = source.BoneIndex(prefix + "Thigh");
+        _calf = source.BoneIndex(prefix + "Calf");
+        _foot = source.BoneIndex(prefix + "Foot");
         _upperLength = _skeleton.GetBoneGlobalRest(_thigh).Origin.DistanceTo(_skeleton.GetBoneGlobalRest(_calf).Origin);
         _lowerLength = _skeleton.GetBoneGlobalRest(_calf).Origin.DistanceTo(_skeleton.GetBoneGlobalRest(_foot).Origin);
     }

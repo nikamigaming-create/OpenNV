@@ -19,7 +19,9 @@ internal static partial class CellGraphAuditContracts
         {
             File.WriteAllBytes(Path.Combine(data, Plugin), AnimationSoundBasePlugin());
             File.WriteAllBytes(Path.Combine(data, AnimationSoundOverride), AnimationSoundOverridePlugin());
-            var wavA = AnimationSoundWav(31); var wavB = AnimationSoundWav(43); var wavC = AnimationSoundWav(59);
+            var wavA = AnimationSoundWav(31);
+            var wavB = AnimationSoundWav(43);
+            var wavC = AnimationSoundWav(59);
             AnimationSoundInput(data, "sound/fx/variants/a.wav", wavA);
             AnimationSoundInput(data, "sound/fx/variants/c.WAV", wavC);
             AnimationSoundInput(data, "sound/fx/variants/nested/excluded.wav", wavA);
@@ -230,14 +232,17 @@ internal static partial class CellGraphAuditContracts
 
     private static byte[] AnimationSoundPluginHeader(string? master = null)
     {
-        var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+        var header = new byte[12];
+        BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
         return master is null ? Record("TES4", 0, 0, Field("HEDR", header)) :
             Record("TES4", 0, 0, Field("HEDR", header), Field("MAST", Text(master)), Field("DATA", new byte[8]));
     }
 
     private static byte[] AnimationSoundRecord(uint id, string editor, string file, uint flags = 0, bool deleted = false)
     {
-        var data = new byte[36]; data[0] = 1; data[1] = 2;
+        var data = new byte[36];
+        data[0] = 1;
+        data[1] = 2;
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), flags);
         for (var index = 0; index < 5; index++)
             BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(12 + index * 2), (short)(100 - 25 * index));
@@ -253,29 +258,56 @@ internal static partial class CellGraphAuditContracts
         {
             (Type: "NiTextKeyExtraData", Payload: Bytes(writer =>
             {
-                writer.Write(0); writer.Write((uint)keys.Length);
-                for (var index = 0; index < keys.Length; index++) { writer.Write(keys[index].Time); writer.Write(index + 2); }
+                writer.Write(0);
+                writer.Write((uint)keys.Length);
+                for (var index = 0; index < keys.Length; index++)
+                {
+                    writer.Write(keys[index].Time);
+                    writer.Write(index + 2);
+                }
             })),
             (Type: "NiControllerSequence", Payload: Bytes(writer =>
             {
-                writer.Write(1); writer.Write(0u); writer.Write(0u); writer.Write(1f); writer.Write(0);
-                writer.Write(2u); writer.Write(1f); writer.Write(0f); writer.Write(1f);
-                writer.Write(-1); writer.Write(1); writer.Write((ushort)0);
+                writer.Write(1);
+                writer.Write(0u);
+                writer.Write(0u);
+                writer.Write(1f);
+                writer.Write(0);
+                writer.Write(2u);
+                writer.Write(1f);
+                writer.Write(0f);
+                writer.Write(1f);
+                writer.Write(-1);
+                writer.Write(1);
+                writer.Write((ushort)0);
             }))
         };
         return Bytes(writer =>
         {
-            void Sized(string value) { var bytes = Encoding.UTF8.GetBytes(value); writer.Write(bytes.Length); writer.Write(bytes); }
+            void Sized(string value)
+            {
+                var bytes = Encoding.UTF8.GetBytes(value);
+                writer.Write(bytes.Length);
+                writer.Write(bytes);
+            }
             writer.Write(Encoding.ASCII.GetBytes("Gamebryo File Format, Version 20.2.0.7\n"));
-            writer.Write(FalloutNifFile.Version); writer.Write((byte)1); writer.Write(FalloutNifFile.UserVersion);
-            writer.Write(blocks.Length); writer.Write(34u); writer.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
-            writer.Write((ushort)blocks.Length); foreach (var block in blocks) Sized(block.Type);
+            writer.Write(FalloutNifFile.Version);
+            writer.Write((byte)1);
+            writer.Write(FalloutNifFile.UserVersion);
+            writer.Write(blocks.Length);
+            writer.Write(34u);
+            writer.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
+            writer.Write((ushort)blocks.Length);
+            foreach (var block in blocks) Sized(block.Type);
             for (var index = 0; index < blocks.Length; index++) writer.Write((ushort)index);
             foreach (var block in blocks) writer.Write(block.Payload.Length);
-            writer.Write((uint)strings.Length); writer.Write((uint)strings.Max(Encoding.UTF8.GetByteCount));
-            foreach (var value in strings) Sized(value); writer.Write(0u);
+            writer.Write((uint)strings.Length);
+            writer.Write((uint)strings.Max(Encoding.UTF8.GetByteCount));
+            foreach (var value in strings) Sized(value);
+            writer.Write(0u);
             foreach (var block in blocks) writer.Write(block.Payload);
-            writer.Write(1u); writer.Write(1);
+            writer.Write(1u);
+            writer.Write(1);
         });
     }
 
@@ -290,30 +322,52 @@ internal static partial class CellGraphAuditContracts
     private static void AnimationSoundInput(string root, string logical, byte[] bytes)
     {
         var path = Path.Combine(root, logical.Replace('/', Path.DirectorySeparatorChar));
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!); File.WriteAllBytes(path, bytes);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, bytes);
     }
 
     private static byte[] AnimationSoundWav(short sample)
     {
-        var bytes = new byte[52]; "RIFF"u8.CopyTo(bytes); BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), 44);
-        "WAVEfmt "u8.CopyTo(bytes.AsSpan(8)); BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(16), 16);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(20), 1); BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(22), 1);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(24), 22050); BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(28), 44100);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(32), 2); BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(34), 16);
-        "data"u8.CopyTo(bytes.AsSpan(36)); BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(40), 8);
+        var bytes = new byte[52];
+        "RIFF"u8.CopyTo(bytes);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), 44);
+        "WAVEfmt "u8.CopyTo(bytes.AsSpan(8));
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(16), 16);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(20), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(22), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(24), 22050);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(28), 44100);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(32), 2);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(34), 16);
+        "data"u8.CopyTo(bytes.AsSpan(36));
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(40), 8);
         for (var index = 0; index < 4; index++) BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(44 + index * 2), sample);
         return bytes;
     }
 
     private static void AnimationSoundArchive(string path, byte[] payload)
     {
-        var folder = Encoding.ASCII.GetBytes("sound\\fx\\variants\0"); var name = Encoding.ASCII.GetBytes("b.wav\0");
+        var folder = Encoding.ASCII.GetBytes("sound\\fx\\variants\0");
+        var name = Encoding.ASCII.GetBytes("b.wav\0");
         using var writer = new BinaryWriter(File.Create(path));
-        writer.Write(0x00415342u); writer.Write(104u); writer.Write(36u); writer.Write(3u);
-        writer.Write(1u); writer.Write(1u); writer.Write((uint)folder.Length); writer.Write((uint)name.Length); writer.Write(16u);
-        writer.Write(0ul); writer.Write(1u); writer.Write((uint)(52 + name.Length));
-        writer.Write((byte)folder.Length); writer.Write(folder);
-        writer.Write(0ul); writer.Write((uint)payload.Length); writer.Write((uint)(52 + 1 + folder.Length + 16 + name.Length));
-        writer.Write(name); writer.Write(payload);
+        writer.Write(0x00415342u);
+        writer.Write(104u);
+        writer.Write(36u);
+        writer.Write(3u);
+        writer.Write(1u);
+        writer.Write(1u);
+        writer.Write((uint)folder.Length);
+        writer.Write((uint)name.Length);
+        writer.Write(16u);
+        writer.Write(0ul);
+        writer.Write(1u);
+        writer.Write((uint)(52 + name.Length));
+        writer.Write((byte)folder.Length);
+        writer.Write(folder);
+        writer.Write(0ul);
+        writer.Write((uint)payload.Length);
+        writer.Write((uint)(52 + 1 + folder.Length + 16 + name.Length));
+        writer.Write(name);
+        writer.Write(payload);
     }
 }

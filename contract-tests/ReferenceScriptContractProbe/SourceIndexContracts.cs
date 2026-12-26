@@ -77,7 +77,8 @@ internal static class SourceIndexContracts
 
     internal static void VerifyFailure(string root, byte[] malformed, Func<FalloutPluginStack, object> read)
     {
-        var path = Path.Combine(root, "Malformed.esm"); File.WriteAllBytes(path, malformed);
+        var path = Path.Combine(root, "Malformed.esm");
+        File.WriteAllBytes(path, malformed);
         var previous = FalloutPluginRecord.ReadObserver;
         try
         {

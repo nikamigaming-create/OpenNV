@@ -31,7 +31,7 @@ internal sealed record TacticsDoorway(Vector3 Place, Vector3 Ahead, bool Slides,
     {
         var (place, ahead) = (door.Place, door.Ahead);
         var open = door.Has("sequenceIndex") && sprite.Sequences[door.Int("sequenceIndex")].Name.StartsWith("Opened", StringComparison.OrdinalIgnoreCase);
-        var locked = door.Has("Is Locked") && door.Values["Is Locked"][0] != 0;
+        var locked = door.Values.Switch("Is Locked");
         return new(new(place.X, place.Y, -place.Z), new(ahead.X, ahead.Y, -ahead.Z), door.Kind == "Door", locked, open, tile, panel, default);
     }
 

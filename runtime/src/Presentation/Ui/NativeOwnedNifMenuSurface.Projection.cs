@@ -21,11 +21,13 @@ internal sealed partial class NativeOwnedNifMenuSurface
     private string? PickProjected(Vector2 position, Func<string, MeshInstance3D, bool> active)
     {
         var picked = TargetProjection.Pick(position, _geometry.Where(item => active(item.Key, item.Value)));
-        LastPicked = picked; return picked;
+        LastPicked = picked;
+        return picked;
     }
 
     public override void _ExitTree()
     {
-        _targetProjection?.Dispose(); _targetProjection = null;
+        _targetProjection?.Dispose();
+        _targetProjection = null;
     }
 }

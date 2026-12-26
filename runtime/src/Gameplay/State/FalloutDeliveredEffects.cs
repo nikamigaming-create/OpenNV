@@ -40,9 +40,11 @@ internal sealed class FalloutDeliveredEffects
         Action<FalloutFormKey, FalloutPluginRecord, FalloutGameModeProgram, FalloutScriptEffectLocals> execute,
         FalloutDeliveredEffectsSnapshot? restore)
     {
-        _records = records; _execute = execute;
+        _records = records;
+        _execute = execute;
         if (restore is null) return;
-        Validate(restore); _generation = restore.LastGeneration;
+        Validate(restore);
+        _generation = restore.LastGeneration;
         foreach (var saved in restore.Active)
         {
             var effect = Source(saved.Source).Effects.SingleOrDefault(effect => effect.Index == saved.Ordinal) ??
@@ -63,7 +65,8 @@ internal sealed class FalloutDeliveredEffects
             winner.Effects.SingleOrDefault(actual => actual.Index == effect.Index && actual.Form == effect.Form && actual.Hash == effect.Hash) ??
                 throw new InvalidDataException("Delivered effect differs from the winning source.")).ToArray();
         if (effects.Length == 0) throw new InvalidDataException("Delivered script selection is empty.");
-        var ready = effects.Select(effect => Build(target, caster, winner, effect)).ToArray(); var used = false;
+        var ready = effects.Select(effect => Build(target, caster, winner, effect)).ToArray();
+        var used = false;
         return () =>
         {
             if (used) throw new InvalidOperationException("Prepared delivered effect is already consumed.");
@@ -122,14 +125,30 @@ internal sealed class FalloutDeliveredEffects
         foreach (var active in expired) if (_active.Contains(active)) End(active);
     }
 
-    private void End(Activation active) { if (_active.Remove(active)) Run(active, active.Definition.Finish); }
+    private void End(Activation active)
+    {
+        if (_active.Remove(active)) Run(active, active.Definition.Finish);
+    }
 
     private bool Run(Activation active, FalloutGameModeProgram? program)
     {
         if (program is null) return true;
-        try { _execute(active.State.Target, active.Definition.Script, program, active.Locals); return true; }
-        catch (Exception error) when (Failed is not null) { _active.Remove(active); Failed(active.State, error); return false; }
-        catch { _active.Remove(active); throw; }
+        try
+        {
+            _execute(active.State.Target, active.Definition.Script, program, active.Locals);
+            return true;
+        }
+        catch (Exception error) when (Failed is not null)
+        {
+            _active.Remove(active);
+            Failed(active.State, error);
+            return false;
+        }
+        catch
+        {
+            _active.Remove(active);
+            throw;
+        }
     }
 
     internal FalloutDeliveredEffectsSnapshot? Capture() => _generation == 0 ? null : new(_generation,

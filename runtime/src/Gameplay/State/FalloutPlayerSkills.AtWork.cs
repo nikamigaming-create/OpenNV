@@ -22,7 +22,10 @@ internal sealed partial class FalloutPlayerSkills
                 Add(form, [.. OwnedModifiers(form).Where(change => Applies(change.Conditions)).Select(change => (change.ActorValue, change.Amount, false)),
                     .. _abilities.Steady(form).Where(change => Applies(change.Conditions)).Select(change => (change.ActorValue, change.Amount, true))]);
             }
-            catch (Exception error) when (error is NotSupportedException or InvalidDataException or KeyNotFoundException) { unread?.Invoke(form, error); }
+            catch (Exception error) when (error is NotSupportedException or InvalidDataException or KeyNotFoundException)
+            {
+                unread?.Invoke(form, error);
+            }
         foreach (var taken in (Taken?.Invoke() ?? []).Where(row => Applies(row.Change.Conditions)).GroupBy(row => row.Change.Spell))
             Add(taken.Key, [.. taken.Select(row => (row.Change.ActorValue, row.Change.Amount, row.Steady))]);
         return result;
@@ -30,7 +33,8 @@ internal sealed partial class FalloutPlayerSkills
         void Add(FalloutFormKey form, IReadOnlyList<(int, float, bool)> works)
         {
             if (works.Count == 0) return;
-            var name = Named(form); if (name.Length == 0 && owners.TryGetValue(form, out var owner)) name = Named(owner);
+            var name = Named(form);
+            if (name.Length == 0 && owners.TryGetValue(form, out var owner)) name = Named(owner);
             if (name.Length != 0) result.Add(new(form, name, works));
         }
         string Named(FalloutFormKey form) => _records.GetEffective(form).ReadSubrecords().FirstOrDefault(field => field.Signature == "FULL").Data is { IsEmpty: false } text ? FalloutDialogueTopic.Text(text.Span) : "";

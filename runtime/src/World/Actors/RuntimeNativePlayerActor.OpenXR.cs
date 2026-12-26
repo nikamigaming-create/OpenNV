@@ -17,7 +17,10 @@ internal sealed partial class RuntimeNativePlayerActor
         : _xrLeftLeg is { FootErrorMeters: > .01f } || _xrRightLeg is { FootErrorMeters: > .01f }
             ? "Tracked pelvis exceeds a source foot target's anatomical reach." : null;
     internal void SetTrackedBodyFrame(Basis heading, Vector3 groundOrigin)
-    { _xrBodyHeading = heading; _xrGroundOrigin = groundOrigin; }
+    {
+        _xrBodyHeading = heading;
+        _xrGroundOrigin = groundOrigin;
+    }
     internal NativeXrArm XrLeftArm => _xrLeftArm ?? throw new InvalidOperationException("Left tracked arm is unbound.");
     internal NativeXrArm XrRightArm => _xrRightArm ?? throw new InvalidOperationException("Right tracked arm is unbound.");
     internal bool XrRightContactReached => _xrRightArm is { WristErrorMeters: <= .001f };
@@ -69,22 +72,38 @@ internal sealed partial class RuntimeNativePlayerActor
         // palm by its own measure is held as an assault rifle is, straight ahead of the hand.
         if (trigger is not null && (hold is "2hraim" or "2hlaim"))
         {
-            hold = "2haaim"; grip = null; if (item.GetChildCount() > 0 && item.GetChild(0) is Node3D tipped) tipped.Basis = new Basis(Vector3.Right, -Mathf.Pi / 2).Scaled(tipped.Basis.Scale);
+            hold = "2haaim";
+            grip = null;
+            if (item.GetChildCount() > 0 && item.GetChild(0) is Node3D tipped) tipped.Basis = new Basis(Vector3.Right, -Mathf.Pi / 2).Scaled(tipped.Basis.Scale);
         }
-        var pose = Clip(hold ?? "h2haim"); pose.ApplySourceTime(pose.Sequence.StartTime);
-        if (grip is not null && ClipExists(grip)) { var fingers = Clip(grip); fingers.ApplySourceTime(fingers.Sequence.StartTime); }
+        var pose = Clip(hold ?? "h2haim");
+        pose.ApplySourceTime(pose.Sequence.StartTime);
+        if (grip is not null && ClipExists(grip))
+        {
+            var fingers = Clip(grip);
+            fingers.ApplySourceTime(fingers.Sequence.StartTime);
+        }
         void Attach(string name, int at, Node3D model)
         {
-            var hand = new BoneAttachment3D { Name = name, BoneIdx = at }; Skeleton.Node.AddChild(hand); hand.AddChild(model);
+            var hand = new BoneAttachment3D { Name = name, BoneIdx = at };
+            Skeleton.Node.AddChild(hand);
+            hand.AddChild(model);
         }
-        Attach("TrackedItemSocket", bone, item); TrackedItem = item;
+        Attach("TrackedItemSocket", bone, item);
+        TrackedItem = item;
         if (other is not null) Attach("TrackedOtherSocket", Skeleton.BoneIndex("Bip01 L Hand"), other);
         if (covers) foreach (var part in FindChildren("*", "", true, false).OfType<Node3D>().Where(node => node.HasMeta("opennv_source_part")))
             if (part.GetMeta("opennv_source_part").AsString() is var role && (role == "hand-right" || role == "hand-left" && other is not null)) part.Visible = false;
-        if (hold is null) { EnableTrackedArms(); return; }
+        if (hold is null)
+        {
+            EnableTrackedArms();
+            return;
+        }
         var lies = Skeleton.Node.GetBoneGlobalPose(bone).Basis * item.Basis;
         if (item.GetChildCount() > 0 && item.GetChild(0) is Node3D inner) lies *= inner.Basis;
-        lies = lies.Orthonormalized(); var ahead = -lies.X; var up = lies.Y;
+        lies = lies.Orthonormalized();
+        var ahead = -lies.X;
+        var up = lies.Y;
         EnableTrackedArms(null, new Basis(up.Cross(ahead), up, ahead), socket == "Weapon" ? bone : null);
         // The authored hold fits another gun. This one is moved into the palm by its own measure, and the fingers close on it.
         var within = item.GetChildCount() > 0 && item.GetChild(0) is Node3D first ? first.Transform : Transform3D.Identity;
@@ -101,7 +120,11 @@ internal sealed partial class RuntimeNativePlayerActor
     internal Vector3 BestSeat(Vector3 trigger)
     {
         var inside = TrackedItem!.GetChildCount() > 0 && TrackedItem.GetChild(0) is Node3D first ? first.Transform : Transform3D.Identity;
-        var now = HeldInHand(); var axes = (now * inside).Basis.Orthonormalized(); var meshes = MeshesIn(TrackedItem).ToArray(); var best = float.MinValue; var result = Vector3.Zero;
+        var now = HeldInHand();
+        var axes = (now * inside).Basis.Orthonormalized();
+        var meshes = MeshesIn(TrackedItem).ToArray();
+        var best = float.MinValue;
+        var result = Vector3.Zero;
         for (var x = -.036f; x <= .009f; x += .006f)
             for (var y = -.01f; y <= .06f; y += .005f)
             {
@@ -110,7 +133,8 @@ internal sealed partial class RuntimeNativePlayerActor
                 for (var z = -.008f; z <= .009f; z += .004f)
                 {
                     var solid = new NativeXrSolid(meshes.Select(row => (row.Mesh, new Transform3D(Basis.Identity, axes * new Vector3(x, y, z)) * now * row.Place)));
-                    var score = _xrRightArm!.Fits(solid); if (score > best) (best, result) = (score, new(x, y, z));
+                    var score = _xrRightArm!.Fits(solid);
+                    if (score > best) (best, result) = (score, new(x, y, z));
                 }
             }
         return result;
@@ -151,7 +175,8 @@ internal sealed partial class RuntimeNativePlayerActor
             _xrEyeInActor = node.Transform * (node.GetBoneGlobalRest(Skeleton.BoneIndex("Bip01 Head")) * headFromEye).Origin;
         }
         var previous = Enumerable.Range(0, node.GetBoneCount()).Select(node.GetBonePose).ToArray();
-        var closed = Clip("h2haim"); closed.ApplySourceTime(closed.Sequence.StartTime);
+        var closed = Clip("h2haim");
+        closed.ApplySourceTime(closed.Sequence.StartTime);
         var fingers = Enumerable.Range(0, node.GetBoneCount()).Select(node.GetBonePose).ToArray();
         for (var index = 0; index < previous.Length; index++) node.SetBonePose(index, previous[index]);
         _xrLeftArm = new(Skeleton, true, fingers);
@@ -174,10 +199,16 @@ internal sealed partial class RuntimeNativePlayerActor
     // Which way the held weapon points and which side of it is up. Some makers left the mark its shots leave by lying on its side.
     private Basis HeldAim()
     {
-        var marked = ProjectileTransformInSkeleton().Basis.Orthonormalized(); var above = Skeleton.Node.GlobalBasis.Orthonormalized().Inverse() * GlobalBasis.Orthonormalized() * Vector3.Up; var ahead = -marked.Z;
+        var marked = ProjectileTransformInSkeleton().Basis.Orthonormalized();
+        var above = Skeleton.Node.GlobalBasis.Orthonormalized().Inverse() * GlobalBasis.Orthonormalized() * Vector3.Up;
+        var ahead = -marked.Z;
         // One maker turned the mark round: it lies at the far end of the gun and looks back at the hand.
         var away = ProjectileTransformInSkeleton().Origin - Skeleton.Node.GetBoneGlobalPose(Skeleton.BoneIndex("Bip01 R Hand")).Origin;
-        if (away.Length() > .1f && ahead.Dot(away.Normalized()) < -.7f) { ahead = -ahead; marked = marked.Rotated(marked.Y, Mathf.Pi); }
+        if (away.Length() > .1f && ahead.Dot(away.Normalized()) < -.7f)
+        {
+            ahead = -ahead;
+            marked = marked.Rotated(marked.Y, Mathf.Pi);
+        }
         if (marked.Y.AngleTo(above) < Mathf.Pi / 4 || ahead.Cross(above).LengthSquared() < .1f) return marked;
         return Basis.LookingAt(ahead, above);
     }
@@ -188,8 +219,11 @@ internal sealed partial class RuntimeNativePlayerActor
         // Levelled at the eye's height, held before the chest, and from the hip.
         // What lies on the shoulder is held close by it, with the forearm upright.
         var turn = Weapon?.AnimationGroup == "2hl" ? _xrRightArm!.Ease(new(.2f, -.04f, -.3f), new(.2f, -.12f, -.28f), new(.22f, -.2f, -.26f)) :
-            _xrRightArm!.Ease(new(.06f, .1f, -.42f), new(.08f, -.02f, -.4f), new(.14f, -.24f, -.32f)); if (_xrRightArm.EasedDegrees < .5f) return;
-        pose = turn * pose; _xrWeaponHold = (bone, pose); Skeleton.Node.SetBonePose(bone, pose);
+            _xrRightArm!.Ease(new(.06f, .1f, -.42f), new(.08f, -.02f, -.4f), new(.14f, -.24f, -.32f));
+        if (_xrRightArm.EasedDegrees < .5f) return;
+        pose = turn * pose;
+        _xrWeaponHold = (bone, pose);
+        Skeleton.Node.SetBonePose(bone, pose);
         if (_weaponAttachment is null || _xrRightArm.EasedDegrees < 4) return;
         // The authored fingers fitted the authored hold. These close round the gun as it lies now.
         _xrRightArm.Grasp = _xrRightArm.Close(new(MeshesIn(_weaponAttachment).Select(row => (row.Mesh, pose * row.Place))), true, ahead: _xrRightArm.HeldAhead);
@@ -224,8 +258,11 @@ internal sealed partial class RuntimeNativePlayerActor
 
     private static Vector3 Apart(Vector3 left, Transform3D right)
     {
-        const float Hands = .085f; var along = right.Basis.Orthonormalized().Y;
-        var near = Geometry3D.GetClosestPointToSegment(left, right.Origin + along * .07f, right.Origin - along * .06f); var away = left - near; var distance = away.Length();
+        const float Hands = .085f;
+        var along = right.Basis.Orthonormalized().Y;
+        var near = Geometry3D.GetClosestPointToSegment(left, right.Origin + along * .07f, right.Origin - along * .06f);
+        var away = left - near;
+        var distance = away.Length();
         return distance >= Hands ? left : near + (distance < .001f ? -right.Basis.Orthonormalized().X : away / distance) * Hands;
     }
 
@@ -241,7 +278,8 @@ internal sealed partial class RuntimeNativePlayerActor
             rightFoot = ground * _xrRightLeg!.FootInActor;
         }
         foreach (var bone in _xrTorsoBones) Skeleton.Node.SetBonePose(bone, Skeleton.Node.GetBoneRest(bone));
-        var forward = -head.Basis.Z; forward.Y = 0;
+        var forward = -head.Basis.Z;
+        forward.Y = 0;
         if (forward.LengthSquared() < .0001f) forward = -GlobalBasis.Z;
         var body = _xrBodyHeading ?? Basis.LookingAt(forward.Normalized(), Vector3.Up);
         GlobalTransform = new(body, head.Origin - body * _xrEyeInActor);
@@ -255,7 +293,8 @@ internal sealed partial class RuntimeNativePlayerActor
             GlobalPosition += Vector3.Up * _xrSpine!.PelvisHeightCorrection(worldHead);
             var drop = Math.Max(_xrLeftLeg!.RequiredPelvisDrop(groundedLeft), _xrRightLeg!.RequiredPelvisDrop(groundedRight));
             GlobalPosition -= Vector3.Up * drop;
-            _xrLeftLeg.Publish(groundedLeft); _xrRightLeg.Publish(groundedRight);
+            _xrLeftLeg.Publish(groundedLeft);
+            _xrRightLeg.Publish(groundedRight);
             _xrSpine!.Publish(worldHead);
         }
     }

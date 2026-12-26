@@ -26,7 +26,8 @@ internal sealed partial class RuntimeNativeActorCombat
         if (_present.Length == 0)
         {
             SceneTreeWatch.Observe(GetTree());
-            SceneTreeWatch.Entered += ForgetBodies; SceneTreeWatch.Left += ForgetBodies;
+            SceneTreeWatch.Entered += ForgetBodies;
+            SceneTreeWatch.Left += ForgetBodies;
         }
         _ownBodies = null;
         _present = [.. _present, this];
@@ -36,7 +37,11 @@ internal sealed partial class RuntimeNativeActorCombat
     public override void _ExitTree()
     {
         _present = [.. _present.Where(actor => actor != this)];
-        if (_present.Length == 0) { SceneTreeWatch.Entered -= ForgetBodies; SceneTreeWatch.Left -= ForgetBodies; }
+        if (_present.Length == 0)
+        {
+            SceneTreeWatch.Entered -= ForgetBodies;
+            SceneTreeWatch.Left -= ForgetBodies;
+        }
         // Whoever has taken this one's place keeps it.
         if (PresentByReference.GetValueOrDefault(_state.Reference) == this) PresentByReference.Remove(_state.Reference);
         RetireSourceBindings(leaving: true);

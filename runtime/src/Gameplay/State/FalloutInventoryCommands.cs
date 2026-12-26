@@ -35,7 +35,8 @@ internal sealed class FalloutInventoryCommands(FalloutPluginStack records, Fallo
     internal static FalloutScriptFunction Adding(Func<FalloutInventoryCommands?> commands, FalloutPluginStack records, Func<FalloutFormKey> target) =>
         FalloutScriptFunction.Typed([FalloutScriptArgumentKind.Value, FalloutScriptArgumentKind.Number, FalloutScriptArgumentKind.OptionalNumber], arguments =>
         {
-            var count = Math.Truncate(arguments[1].Number); if (!(count <= int.MaxValue)) throw new InvalidDataException("AddItem count is no number of things.");
+            var count = Math.Truncate(arguments[1].Number);
+            if (!(count <= int.MaxValue)) throw new InvalidDataException("AddItem count is no number of things.");
             if (count > 0) (commands() ?? throw new NotSupportedException("AddItem has no shared inventory owner.")).Execute(new(FalloutInventoryCommandKind.Add, target(),
                 Item: arguments[0].Value.FormKey(records), Count: (int)count, Silent: arguments.Count == 3 && arguments[2].Number != 0));
             return FalloutScriptValue.Form(0);
@@ -129,11 +130,13 @@ internal sealed class FalloutInventoryCommands(FalloutPluginStack records, Fallo
                     var source = records.GetEffective(changedItem);
                     if (source.Signature == "NOTE")
                     {
-                        world.AcquirePlayerNote(changedItem, player.Notifications); return;
+                        world.AcquirePlayerNote(changedItem, player.Notifications);
+                        return;
                     }
                     if (world.InventoryAcquisition is { } acquisition)
                     {
-                        acquisition.Add(changedItem, command.Count, command.Silent, Worn(command)); return;
+                        acquisition.Add(changedItem, command.Count, command.Silent, Worn(command));
+                        return;
                     }
                     FalloutReferenceWorld.RequirePlayerItemAcquisition(records, source, command.Target);
                 }
@@ -159,7 +162,8 @@ internal sealed class FalloutInventoryCommands(FalloutPluginStack records, Fallo
                 if (command.Destination is { } noteReceiver && IsPlayer(noteReceiver))
                     foreach (var note in inventory.Items.Where(item => item.RecordType == "NOTE" && command.Only?.Invoke(records.GetEffective(item.FormKey)) != false))
                     {
-                        world.AcquirePlayerNote(note.FormKey, player.Notifications); inventory.Remove(note.FormKey, note.Count, silent: true);
+                        world.AcquirePlayerNote(note.FormKey, player.Notifications);
+                        inventory.Remove(note.FormKey, note.Count, silent: true);
                     }
                 if (!isPlayer && world.Get(command.Target).Injury?.Dead != true) prepareActorChange?.Invoke(command.Target);
                 inventory.RemoveAll(records, isPlayer, destination, command.RetainOwnership,

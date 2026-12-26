@@ -62,8 +62,15 @@ try
         foreach (var ownedArchive in new[] { master, critter })
             foreach (var entry in ownedArchive.Entries.Values.Where(row => row.Compressed))
             {
-                try { Require(ownedArchive.Read(entry.LogicalPath).Length == entry.UncompressedBytes, "Owned block extent differs."); decoded++; }
-                catch (InvalidDataException error) { throw new InvalidDataException($"Owned {entry.LogicalPath}, stored={entry.StoredBytes}, offset={entry.StoredOffset}: {error.Message}", error); }
+                try
+                {
+                    Require(ownedArchive.Read(entry.LogicalPath).Length == entry.UncompressedBytes, "Owned block extent differs.");
+                    decoded++;
+                }
+                catch (InvalidDataException error)
+                {
+                    throw new InvalidDataException($"Owned {entry.LogicalPath}, stored={entry.StoredBytes}, offset={entry.StoredOffset}: {error.Message}", error);
+                }
             }
         Console.WriteLine($"PASS independent compressed blocks, intervening raw block, overlapping match, owned script index bindings and {decoded} compressed owned members.");
         Console.WriteLine(

@@ -134,10 +134,18 @@ internal partial class RuntimeNativePlayer
         if (!HexViewActive) return;
         switch (action)
         {
-            case TacticalAction.Options: OpenPauseMenu?.Invoke(); break;
-            case TacticalAction.Pip when HexCanInspect: OpenPipBoy?.Invoke(); break;
-            case TacticalAction.Center: ResetHexFocus(); break;
-            case TacticalAction.Grid: GridDisplay.Cycle(); break;
+            case TacticalAction.Options:
+                OpenPauseMenu?.Invoke();
+                break;
+            case TacticalAction.Pip when HexCanInspect:
+                OpenPipBoy?.Invoke();
+                break;
+            case TacticalAction.Center:
+                ResetHexFocus();
+                break;
+            case TacticalAction.Grid:
+                GridDisplay.Cycle();
+                break;
             case TacticalAction.Stats when HexCanInspect:
                 OpenPipBoyPage?.Invoke(Gameplay.State.FalloutPipBoyPage.Stats);
                 break;
@@ -147,13 +155,17 @@ internal partial class RuntimeNativePlayer
             case TacticalAction.Data when HexCanInspect:
                 OpenPipBoyPage?.Invoke(Gameplay.State.FalloutPipBoyPage.Data);
                 break;
-            case TacticalAction.Vats when HexCanTarget: OpenVats(); break;
+            case TacticalAction.Vats when HexCanTarget:
+                OpenVats();
+                break;
             case TacticalAction.Use when HexCanActivate:
                 var accepted = TryActivateLiveObject();
                 if (!accepted) RejectActivation();
                 GD.Print($"OPENNV_NATIVE_PLAYER_ACTION action=activate accepted={accepted} source=console");
                 break;
-            case TacticalAction.Eye: ToggleTacticalMode(); break;
+            case TacticalAction.Eye:
+                ToggleTacticalMode();
+                break;
         }
     }
 
@@ -185,9 +197,15 @@ internal partial class RuntimeNativePlayer
         {
             switch (key.PhysicalKeycode)
             {
-                case Key.Home: ResetHexFocus(); return true;
-                case Key.G: GridDisplay.Cycle(); return true;
-                case Key.R when key.CtrlPressed: _hexCutaway = CutHeight == float.MaxValue; return true;
+                case Key.Home:
+                    ResetHexFocus();
+                    return true;
+                case Key.G:
+                    GridDisplay.Cycle();
+                    return true;
+                case Key.R when key.CtrlPressed:
+                    _hexCutaway = CutHeight == float.MaxValue;
+                    return true;
             }
         }
         if (input is InputEventMouseMotion motion)
@@ -222,7 +240,9 @@ internal partial class RuntimeNativePlayer
                     _hexFire = mouse.ShiftPressed ? mouse.Position : null;
                 }
                 return true;
-            case MouseButton.Middle: _hexDrag = mouse.Pressed; return true;
+            case MouseButton.Middle:
+                _hexDrag = mouse.Pressed;
+                return true;
             case MouseButton.Right:
                 if (mouse.Pressed) _orbitTravel = 0;
                 else if (_hexOrbit && !_hexDrag && _orbitTravel < 3 && HexViewActive)

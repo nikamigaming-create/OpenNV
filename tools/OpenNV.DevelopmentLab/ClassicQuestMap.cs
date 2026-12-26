@@ -43,7 +43,11 @@ internal sealed class ClassicQuestMap
             {
                 var program = catalog.Script(catalog.ScriptPath(script)).Program;
                 arrivals[script] = program.Identity;
-                if (_programs.TryAdd(program.Identity, program)) { Index(program); _places.Add(program.Identity, []); }
+                if (_programs.TryAdd(program.Identity, program))
+                {
+                    Index(program);
+                    _places.Add(program.Identity, []);
+                }
             }
             catch (Exception error) when (error is FileNotFoundException or InvalidDataException or NotSupportedException or ArgumentException or IndexOutOfRangeException) { }
         // They stand wherever the program that brings them does.
@@ -66,7 +70,14 @@ internal sealed class ClassicQuestMap
         Plan.Standing.UnionWith(standing);
         var definitions = new ClassicItemDefinitions(catalog);
         for (var pid = 1; pid < 600; pid++)
-            try { if (definitions.Read(pid) is { Script: not -1, Subtype: not 1 } kind) { if (!_bound.TryGetValue(kind.Script & 0xffffff, out var pids)) _bound.Add(kind.Script & 0xffffff, pids = []); pids.Add(pid); } }
+            try
+            {
+                if (definitions.Read(pid) is { Script: not -1, Subtype: not 1 } kind)
+                {
+                    if (!_bound.TryGetValue(kind.Script & 0xffffff, out var pids)) _bound.Add(kind.Script & 0xffffff, pids = []);
+                    pids.Add(pid);
+                }
+            }
             catch (Exception error) when (error is FileNotFoundException or InvalidDataException or NotSupportedException or ArgumentException or IndexOutOfRangeException) { }
         foreach (var (script, pids) in _bound) if (arrivals.TryGetValue(script, out var used)) Plan.Bearers[used] = pids;
         foreach (var (pid, maps) in _shelves) Plan.ItemPlaces[pid] = maps;
@@ -84,8 +95,16 @@ internal sealed class ClassicQuestMap
     {
         if ((uint)thing.Pid >> 24 == 0 && thing.ScriptId != uint.MaxValue && thing.Prototype.Subtype != 1)
             foreach (var slot in level.BoundScripts.Where(row => row.ScriptId == thing.ScriptId && row.ObjectId == thing.ObjectId))
-            { if (!_bound.TryGetValue(slot.ScriptProgramIndex, out var pids)) _bound.Add(slot.ScriptProgramIndex, pids = []); pids.Add(thing.Pid); }
-        if ((uint)thing.Pid >> 24 == 0) { if (!_shelves.TryGetValue(thing.Pid, out var maps)) _shelves.Add(thing.Pid, maps = []); maps.Add(map); _authored[(map, thing.Pid)] = Authored(map, thing.Pid) + 1; }
+            {
+                if (!_bound.TryGetValue(slot.ScriptProgramIndex, out var pids)) _bound.Add(slot.ScriptProgramIndex, pids = []);
+                pids.Add(thing.Pid);
+            }
+        if ((uint)thing.Pid >> 24 == 0)
+        {
+            if (!_shelves.TryGetValue(thing.Pid, out var maps)) _shelves.Add(thing.Pid, maps = []);
+            maps.Add(map);
+            _authored[(map, thing.Pid)] = Authored(map, thing.Pid) + 1;
+        }
         foreach (var inside in thing.Inventory) Shelve(inside, map, level);
     }
 
@@ -126,7 +145,11 @@ internal sealed class ClassicQuestMap
                 var step = procedure.Instructions[index];
                 if (step.Opcode is 0x810d or 0x80ba && procedure.Instructions[index - 1].Operand is > 0 and < 1000 and var sought) Wanted.Add(sought);
                 if (step.Operand is > 0 and < 1000 and var compared && procedure.Instructions[index - 1].Opcode == 0x8100) Wanted.Add(compared);
-                if (step.Opcode == 0x80b7 && procedure.Instructions[index - 1].Operand is > 0 and var arrives) { if (!_created.TryGetValue(arrives - 1, out var makers)) _created.Add(arrives - 1, makers = []); makers.Add(program.Identity); }
+                if (step.Opcode == 0x80b7 && procedure.Instructions[index - 1].Operand is > 0 and var arrives)
+                {
+                    if (!_created.TryGetValue(arrives - 1, out var makers)) _created.Add(arrives - 1, makers = []);
+                    makers.Add(program.Identity);
+                }
                 if (step.Operand == 18 && procedure.Instructions[index - 1].Opcode == 0x80c7) _dies.Add(program.Identity);
                 if (step.Opcode == Read && procedure.Instructions[index - 1].Operand is { } asked)
                 {
@@ -140,7 +163,11 @@ internal sealed class ClassicQuestMap
                 for (var need = 1; at >= 0 && need > 0; at--)
                 {
                     var row = procedure.Instructions[at];
-                    if (row.Operand is not null) { need--; continue; }
+                    if (row.Operand is not null)
+                    {
+                        need--;
+                        continue;
+                    }
                     var (takes, gives) = row.Opcode switch
                     {
                         0x80c1 or 0x80c3 or 0x80c5 or 0x8012 or 0x8032 or 0x8045 or 0x8046 => (1, 1),
@@ -148,7 +175,11 @@ internal sealed class ClassicQuestMap
                         0x80bf or 0x80bc or 0x80f6 or 0x80ea or 0x80bd => (0, 1),
                         _ => (0, -1),
                     };
-                    if (gives < 0) { at = -1; break; }
+                    if (gives < 0)
+                    {
+                        at = -1;
+                        break;
+                    }
                     need += takes - gives;
                 }
                 if (at < 0 || procedure.Instructions[at].Operand is not { } name) continue;
@@ -181,13 +212,22 @@ internal sealed class ClassicQuestMap
         private byte[] _seen = [];
         private byte[] Seen(string program)
         {
-            if (!ReferenceEquals(program, _name)) { _name = program; _seen = map.Ran(program); }
+            if (!ReferenceEquals(program, _name))
+            {
+                _name = program;
+                _seen = map.Ran(program);
+            }
             return _seen;
         }
-        internal override void Visit(string program, int offset) { var seen = Seen(program); if (offset < seen.Length) seen[offset] |= 1; }
+        internal override void Visit(string program, int offset)
+        {
+            var seen = Seen(program);
+            if (offset < seen.Length) seen[offset] |= 1;
+        }
         internal override bool Decide(string program, int offset, bool condition)
         {
-            var seen = Seen(program); if (offset < seen.Length) seen[offset] |= (byte)(condition ? 2 : 4);
+            var seen = Seen(program);
+            if (offset < seen.Length) seen[offset] |= (byte)(condition ? 2 : 4);
             return condition;
         }
     }
@@ -198,7 +238,8 @@ internal sealed class ClassicQuestMap
         foreach (var line in File.ReadLines(path))
             if (line.Split('\t') is [var name, var text])
             {
-                var known = Ran(name); var earlier = Convert.FromBase64String(text);
+                var known = Ran(name);
+                var earlier = Convert.FromBase64String(text);
                 for (var index = 0; index < Math.Min(known.Length, earlier.Length); index++) known[index] |= earlier[index];
             }
     }
@@ -211,9 +252,18 @@ internal sealed class ClassicQuestMap
         {
             var seen = Ran(site.Program);
             var where = $"{Path.GetFileName(site.Program)}:{site.Procedure.Name}@{site.Offset:x}={site.Value?.ToString() ?? "?"} on {string.Join(',', _places[site.Program].Take(3).Select(Path.GetFileNameWithoutExtension))}";
-            if (seen[site.Offset] != 0) { yield return where + " ran"; continue; }
+            if (seen[site.Offset] != 0)
+            {
+                yield return where + " ran";
+                continue;
+            }
             var steps = site.Procedure.Instructions;
-            if (steps.All(row => seen[row.Offset] == 0)) { yield return where + " never entered"; foreach (var line in Edge(site)) yield return "    " + line; continue; }
+            if (steps.All(row => seen[row.Offset] == 0))
+            {
+                yield return where + " never entered";
+                foreach (var line in Edge(site)) yield return "    " + line;
+                continue;
+            }
             var gate = -1;
             for (var index = 0; index < steps.Count && steps[index].Offset < site.Offset; index++)
                 if (steps[index].Opcode is If or While && (seen[steps[index].Offset] & 1) != 0 && (seen[steps[index].Offset] & 6) is 2 or 4) gate = index;
@@ -224,8 +274,12 @@ internal sealed class ClassicQuestMap
     // Where the way to a procedure nobody ever entered begins: the last lines that ran, and what held them back.
     private IEnumerable<string> Edge(Setter site)
     {
-        var program = _programs[site.Program]; var order = program.ProcedureOrder.ToList(); var seen = Ran(site.Program);
-        var known = new HashSet<int> { order.IndexOf(site.Procedure) }; var wave = new Queue<int>(known); var told = 0;
+        var program = _programs[site.Program];
+        var order = program.ProcedureOrder.ToList();
+        var seen = Ran(site.Program);
+        var known = new HashSet<int> { order.IndexOf(site.Procedure) };
+        var wave = new Queue<int>(known);
+        var told = 0;
         while (wave.TryDequeue(out var index) && told < 6)
             for (var from = 0; from < order.Count; from++)
             {
@@ -233,8 +287,17 @@ internal sealed class ClassicQuestMap
                 for (var at = 0; at < steps.Count; at++)
                 {
                     if (ClassicQuestPlan.Called(steps, at) != index) continue;
-                    if (seen[steps[at].Offset] != 0) { told++; yield return $"{order[from].Name}@{steps[at].Offset:x} offered {order[index].Name}, never taken"; continue; }
-                    if (seen[steps[0].Offset] == 0) { if (known.Add(from)) wave.Enqueue(from); continue; }
+                    if (seen[steps[at].Offset] != 0)
+                    {
+                        told++;
+                        yield return $"{order[from].Name}@{steps[at].Offset:x} offered {order[index].Name}, never taken";
+                        continue;
+                    }
+                    if (seen[steps[0].Offset] == 0)
+                    {
+                        if (known.Add(from)) wave.Enqueue(from);
+                        continue;
+                    }
                     var gate = -1;
                     for (var step = 0; step < at; step++)
                         if (steps[step].Opcode is If or While && (seen[steps[step].Offset] & 1) != 0 && (seen[steps[step].Offset] & 6) is 2 or 4) gate = step;

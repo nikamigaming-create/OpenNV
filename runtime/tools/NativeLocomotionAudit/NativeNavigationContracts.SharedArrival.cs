@@ -25,7 +25,8 @@ internal static partial class NativeNavigationContracts
             },
             externalConnections = Array.Empty<object>()
         }]);
-        var origin = new Vector3(.25f, .25f, 0); var far = new Vector3(2.75f, .25f, 0);
+        var origin = new Vector3(.25f, .25f, 0);
+        var far = new Vector3(2.75f, .25f, 0);
         foreach (var disabled in new[] { false, true })
         {
             var graph = Bridge(disabled);
@@ -51,9 +52,12 @@ internal static partial class NativeNavigationContracts
         var directed = Graph([Mesh("a", 0, 0, ["b", "c"]), Mesh("b", 10, 0, []),
             Mesh("c", 0, 10, ["e"]), Mesh("d", 20, 0, ["b"]),
             Mesh("e", 0, 20, ["f"]), Mesh("f", 0, 30, [])]);
-        var a = new Vector3(1, 1, 0); var b = new Vector3(11, 1, 0);
-        var c = new Vector3(1, 11, 0); var d = new Vector3(21, 1, 0);
-        var e = new Vector3(1, 21, 0); var f = new Vector3(1, 31, 0);
+        var a = new Vector3(1, 1, 0);
+        var b = new Vector3(11, 1, 0);
+        var c = new Vector3(1, 11, 0);
+        var d = new Vector3(21, 1, 0);
+        var e = new Vector3(1, 21, 0);
+        var f = new Vector3(1, 31, 0);
         _ = directed.FindPath(a, b, out _, out var floors);
         var orderedFloor = floors(.01f, .6f);
         if (!orderedFloor(c) || !orderedFloor(e) || !orderedFloor(f) || orderedFloor(d) ||

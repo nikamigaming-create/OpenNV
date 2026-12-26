@@ -26,7 +26,8 @@ internal sealed class ModelGunBody : GunBody
 
     internal ModelGunBody(Node3D model, GunHandling how)
     {
-        var meshes = model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().ToArray(); _how = how;
+        var meshes = model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().ToArray();
+        _how = how;
         _model = meshes.FirstOrDefault(mesh => mesh.GetChildren().OfType<MeshInstance3D>().Any()) ?? throw new InvalidDataException("This gun has no loose pieces.");
         foreach (var name in how.Pieces)
         {
@@ -41,10 +42,16 @@ internal sealed class ModelGunBody : GunBody
 
     internal override Node3D Copy(bool full)
     {
-        var root = new Node3D(); var grab = GunHandling.Three(_how.Feed.Grab);
+        var root = new Node3D();
+        var grab = GunHandling.Three(_how.Feed.Grab);
         foreach (var name in _how.Feed.Kind == "magazine" && _how.Round is { } round && full ? new[] { _how.Feed.Piece, round } : [_how.Feed.Piece])
         {
-            var (node, home) = _pieces[name]; var copy = (Node3D)node.Duplicate(); copy.Visible = true; copy.Transform = home; copy.Position -= grab; root.AddChild(copy);
+            var (node, home) = _pieces[name];
+            var copy = (Node3D)node.Duplicate();
+            copy.Visible = true;
+            copy.Transform = home;
+            copy.Position -= grab;
+            root.AddChild(copy);
         }
         return root;
     }
@@ -56,8 +63,11 @@ internal sealed class ModelGunBody : GunBody
         if (_how.Spin is { } spin)
         {
             // They take a moment to come up to speed, and run on for a while.
-            var turning = trigger >= .5f && gun.Ready; _speed = Mathf.MoveToward(_speed, turning ? 60 : 0, (float)seconds * (turning ? 150 : 45)); _turned = (_turned + _speed * (float)seconds) % MathF.Tau;
-            var (node, home) = _pieces[spin.Piece]; var line = GunHandling.Three(spin.Pivot);
+            var turning = trigger >= .5f && gun.Ready;
+            _speed = Mathf.MoveToward(_speed, turning ? 60 : 0, (float)seconds * (turning ? 150 : 45));
+            _turned = (_turned + _speed * (float)seconds) % MathF.Tau;
+            var (node, home) = _pieces[spin.Piece];
+            var line = GunHandling.Three(spin.Pivot);
             node.Transform = new Transform3D(new Basis(Vector3.Right, _turned), line) * new Transform3D(Basis.Identity, -line) * home;
         }
         if (_how.Work is { } work)
@@ -65,20 +75,23 @@ internal sealed class ModelGunBody : GunBody
             var (node, home) = _pieces[work.Piece];
             if (work.Degrees != 0)
             {
-                var pivot = GunHandling.Three(work.Pivot!); var turn = new Transform3D(new Basis(GunHandling.Three(work.Axis!).Normalized(), Mathf.DegToRad(work.Degrees) * gun.Open), Vector3.Zero);
+                var pivot = GunHandling.Three(work.Pivot!);
+                var turn = new Transform3D(new Basis(GunHandling.Three(work.Axis!).Normalized(), Mathf.DegToRad(work.Degrees) * gun.Open), Vector3.Zero);
                 node.Transform = new Transform3D(Basis.Identity, pivot) * turn * new Transform3D(Basis.Identity, -pivot) * home;
             }
             else if (work.Lift != 0)
             {
                 // First the handle goes up, then the bolt comes back.
-                var middle = GunHandling.Three(work.Pivot!); var turn = new Basis(Vector3.Right, Mathf.DegToRad(work.Lift) * Math.Min(1, gun.Open / .2f));
-                node.Transform = new Transform3D(Basis.Identity, middle + GunHandling.Three(work.Way) * Math.Max(0, (gun.Open - .2f) / .8f)) * new Transform3D(turn, Vector3.Zero) * new Transform3D(Basis.Identity, -middle) * home;
+                var middle = GunHandling.Three(work.Pivot!);
+                var turn = new Basis(Vector3.Right, Mathf.DegToRad(work.Lift) * Math.Min(1, gun.Open / GunWork.LiftShare));
+                node.Transform = new Transform3D(Basis.Identity, middle + GunHandling.Three(work.Way) * Math.Max(0, (gun.Open - GunWork.LiftShare) / (1 - GunWork.LiftShare))) * new Transform3D(turn, Vector3.Zero) * new Transform3D(Basis.Identity, -middle) * home;
             }
             else node.Transform = home.Translated(GunHandling.Three(work.Way) * gun.Open);
         }
         if (_how.Trigger is { } pull)
         {
-            var (node, home) = _pieces["trigger"]; var pivot = GunHandling.Three(pull.Pivot);
+            var (node, home) = _pieces["trigger"];
+            var pivot = GunHandling.Three(pull.Pivot);
             node.Transform = new Transform3D(Basis.Identity, pivot) * new Transform3D(new Basis(Vector3.Back, -Mathf.DegToRad(pull.Degrees) * Math.Clamp(trigger, 0, 1)), Vector3.Zero) * new Transform3D(Basis.Identity, -pivot) * home;
         }
         var magazine = _how.Feed.Kind == "magazine";

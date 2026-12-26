@@ -79,7 +79,11 @@ public sealed partial class ClassicSceneryFitAudit
                 catch (Exception error) when (error is not OutOfMemoryException) { ErrorRow(floor, error); }
                 finally
                 {
-                    if (world is not null) { RemoveChild(world); world.Free(); }
+                    if (world is not null)
+                    {
+                        RemoveChild(world);
+                        world.Free();
+                    }
                 }
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             }

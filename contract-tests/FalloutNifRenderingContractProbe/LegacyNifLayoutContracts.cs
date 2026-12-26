@@ -12,21 +12,45 @@ internal static partial class LegacyNifLayoutContracts
             var noLighting = NoLighting(version);
             var transform = Bytes(w =>
             {
-                w.Write(3); w.Write(7U); w.Write(.25f); w.Write(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
+                w.Write(3);
+                w.Write(7U);
+                w.Write(.25f);
+                w.Write(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
                 Matrix(w);
             });
             var phantom = Bytes(w =>
             {
-                w.Write(4); w.Write((byte)12); w.Write((byte)0xa5); w.Write((ushort)0x1234);
-                w.Write(0x98765432U); w.Write((byte)2); w.Write(new byte[] { 4, 5, 6 });
-                w.Write(7U); w.Write(8U); w.Write(0x80000009U);
-                w.Write(new byte[] { 9, 10, 11, 12, 13, 14, 15, 16 }); Matrix(w);
+                w.Write(4);
+                w.Write((byte)12);
+                w.Write((byte)0xa5);
+                w.Write((ushort)0x1234);
+                w.Write(0x98765432U);
+                w.Write((byte)2);
+                w.Write(new byte[] { 4, 5, 6 });
+                w.Write(7U);
+                w.Write(8U);
+                w.Write(0x80000009U);
+                w.Write(new byte[] { 9, 10, 11, 12, 13, 14, 15, 16 });
+                Matrix(w);
             });
             (string, byte[])[] blocks = [("NiNode", node), ("NiMaterialProperty", material),
                 ("BSShaderNoLightingProperty", noLighting), ("bhkBoxShape", Bytes(w =>
-                { w.Write(7U); w.Write(.25f); w.Write(new byte[8]); w.Write(2f); w.Write(3f); w.Write(4f); w.Write(.5f); })),
+                {
+                    w.Write(7U);
+                    w.Write(.25f);
+                    w.Write(new byte[8]);
+                    w.Write(2f);
+                    w.Write(3f);
+                    w.Write(4f);
+                    w.Write(.5f);
+                })),
                 ("bhkTransformShape", transform), ("bhkSimpleShapePhantom", phantom),
-                ("bhkSPCollisionObject", Bytes(w => { w.Write(0); w.Write((ushort)1); w.Write(5); }))];
+                ("bhkSPCollisionObject", Bytes(w =>
+                {
+                    w.Write(0);
+                    w.Write((ushort)1);
+                    w.Write(5);
+                }))];
             var reads = new List<FalloutNifReadRange>();
             var nif = FalloutNifFile.Read(File(version, blocks), reads.Add);
             foreach (var block in nif.Blocks)
@@ -82,7 +106,8 @@ internal static partial class LegacyNifLayoutContracts
                 malformed[index] = (blocks[index].Item1, [.. blocks[index].Item2, 0]);
                 Reject(() => FalloutNifFile.Read(File(version, malformed)).ReadObject(index));
             }
-            var wrongWidth = blocks.ToArray(); wrongWidth[0] = ("NiNode", Node(version <= 26 ? 34U : 21U));
+            var wrongWidth = blocks.ToArray();
+            wrongWidth[0] = ("NiNode", Node(version <= 26 ? 34U : 21U));
             Reject(() => FalloutNifFile.Read(File(version, wrongWidth)).ReadNode(0));
         }
         Reject(() => FalloutNifFile.Read(File(22, [("NiNode", Node(21))])));
@@ -96,7 +121,10 @@ internal static partial class LegacyNifLayoutContracts
         Net(w);
         if (version <= 26) w.Write((ushort)0xa50e); else w.Write(0x1234a50eU);
         foreach (var value in new float[] { 10, -20, 30, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1.25f }) w.Write(value);
-        w.Write(0U); w.Write(6); w.Write(0U); w.Write(0U);
+        w.Write(0U);
+        w.Write(6);
+        w.Write(0U);
+        w.Write(0U);
     });
     private static byte[] Material(uint version) => Bytes(w =>
     {
@@ -107,33 +135,63 @@ internal static partial class LegacyNifLayoutContracts
     });
     private static byte[] NoLighting(uint version) => Bytes(w =>
     {
-        Net(w); w.Write((ushort)1); w.Write(33U); w.Write(0x82000000U); w.Write(1U); w.Write(1f); w.Write(2U); w.Write(0U);
+        Net(w);
+        w.Write((ushort)1);
+        w.Write(33U);
+        w.Write(0x82000000U);
+        w.Write(1U);
+        w.Write(1f);
+        w.Write(2U);
+        w.Write(0U);
         if (version > 26) foreach (var value in new[] { .8f, .2f, .75f, .25f }) w.Write(value);
     });
     private static void Matrix(BinaryWriter w)
     {
         foreach (var value in new float[] { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, -7, 9, 1 }) w.Write(value);
     }
-    private static void Net(BinaryWriter w) { w.Write(0); w.Write(0U); w.Write(-1); }
+    private static void Net(BinaryWriter w)
+    {
+        w.Write(0);
+        w.Write(0U);
+        w.Write(-1);
+    }
     private static byte[] Bytes(Action<BinaryWriter> write)
     {
-        using var stream = new MemoryStream(); using var writer = new BinaryWriter(stream);
-        write(writer); return stream.ToArray();
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        write(writer);
+        return stream.ToArray();
     }
     private static byte[] File(uint version, (string Type, byte[] Payload)[] blocks) => Bytes(w =>
     {
-        void Text(string text) { w.Write(text.Length); w.Write(Encoding.ASCII.GetBytes(text)); }
+        void Text(string text)
+        {
+            w.Write(text.Length);
+            w.Write(Encoding.ASCII.GetBytes(text));
+        }
         w.Write(Encoding.ASCII.GetBytes("Gamebryo File Format, Version 20.2.0.7\n"));
-        w.Write(FalloutNifFile.Version); w.Write((byte)1); w.Write(FalloutNifFile.UserVersion);
-        w.Write(blocks.Length); w.Write(version); w.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
-        w.Write((ushort)blocks.Length); foreach (var block in blocks) Text(block.Type);
+        w.Write(FalloutNifFile.Version);
+        w.Write((byte)1);
+        w.Write(FalloutNifFile.UserVersion);
+        w.Write(blocks.Length);
+        w.Write(version);
+        w.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
+        w.Write((ushort)blocks.Length);
+        foreach (var block in blocks) Text(block.Type);
         for (var index = 0; index < blocks.Length; index++) w.Write((ushort)index);
         foreach (var block in blocks) w.Write(block.Payload.Length);
-        w.Write(1U); w.Write(7U); Text("fixture"); w.Write(0U);
+        w.Write(1U);
+        w.Write(7U);
+        Text("fixture");
+        w.Write(0U);
         foreach (var block in blocks) w.Write(block.Payload);
-        w.Write(1U); w.Write(0);
+        w.Write(1U);
+        w.Write(0);
     });
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action read)
     {
         try { read(); } catch (Exception failure) when (failure is InvalidDataException or NotSupportedException) { return; }

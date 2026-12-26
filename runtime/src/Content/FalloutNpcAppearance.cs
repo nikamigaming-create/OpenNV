@@ -184,9 +184,18 @@ internal static class FalloutNpcAppearanceResolver
                 sectionFemale = row.Signature == "FNAM";
                 continue;
             }
-            if (row.Signature is "HNAM" or "ENAM") { section = "face"; sectionFemale = null; continue; }
+            if (row.Signature is "HNAM" or "ENAM")
+            {
+                section = "face";
+                sectionFemale = null;
+                continue;
+            }
             if (sectionFemale != female) continue;
-            if (section == "face" && row.Signature is "FGGS" or "FGGA" or "FGTS") { faceRows.Add(row); continue; }
+            if (section == "face" && row.Signature is "FGGS" or "FGGA" or "FGTS")
+            {
+                faceRows.Add(row);
+                continue;
+            }
             if (row.Signature != "INDX" || section is not ("NAM0" or "NAM1")) continue;
             var partIndex = UInt32(row.Data.Span, race, "INDX");
             var roles = section == "NAM0" ? HeadRoles : BodyRoles;
@@ -248,7 +257,11 @@ internal static class FalloutNpcAppearanceResolver
     private static void CollectPossibleArmor(FalloutPluginStack stack, FalloutPluginRecord record,
         List<FalloutFormKey> result, HashSet<string> ancestors)
     {
-        if (record.Signature == "ARMO") { result.Add(record.FormKey); return; }
+        if (record.Signature == "ARMO")
+        {
+            result.Add(record.FormKey);
+            return;
+        }
         if (record.Signature != "LVLI") return;
         if (!ancestors.Add(record.FormKey.ToString())) throw Error(record, "leveled inventory cycle");
         foreach (var row in record.ReadSubrecords().Where(row => row.Signature == "LVLO"))
@@ -323,11 +336,15 @@ internal static class FalloutNpcAppearanceResolver
         {
             var start = offset;
             if (data.Length - offset < 4) throw Error(owner, "alternate texture name length is absent");
-            var length = BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]); offset += 4;
+            var length = BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]);
+            offset += 4;
             if (length > data.Length - offset - 8) throw Error(owner, "alternate texture entry is truncated");
-            var name = Encoding.UTF8.GetString(data.Slice(offset, checked((int)length))).TrimEnd('\0'); offset += (int)length;
-            var textureKey = owner.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(data[offset..])); offset += 4;
-            var shapeIndex = BinaryPrimitives.ReadInt32LittleEndian(data[offset..]); offset += 4;
+            var name = Encoding.UTF8.GetString(data.Slice(offset, checked((int)length))).TrimEnd('\0');
+            offset += (int)length;
+            var textureKey = owner.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]));
+            offset += 4;
+            var shapeIndex = BinaryPrimitives.ReadInt32LittleEndian(data[offset..]);
+            offset += 4;
             var texture = Require(stack, textureKey, "TXST");
             var paths = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var row in texture.ReadSubrecords().Where(row => row.Signature.StartsWith("TX0", StringComparison.Ordinal)))
@@ -344,7 +361,8 @@ internal static class FalloutNpcAppearanceResolver
     internal static FalloutNpcFaceGen ReadRaceFaceGen(FalloutPluginRecord race, bool female)
     {
         if (race.Signature != "RACE") throw new InvalidDataException("Face geometry default is not RACE.");
-        bool? section = null; var faces = new List<FalloutPluginSubrecord>();
+        bool? section = null;
+        var faces = new List<FalloutPluginSubrecord>();
         foreach (var field in race.ReadSubrecords())
         {
             if (field.Signature is "MNAM" or "FNAM") section = field.Signature == "FNAM";

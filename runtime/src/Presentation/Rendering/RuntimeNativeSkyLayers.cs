@@ -57,8 +57,12 @@ internal partial class RuntimeNativeSkyLayers : Node3D
                     throw new NotSupportedException($"Sky surface in {path} has no source sky shader.");
                 switch (material.GetMeta("opennv_sky_object_type").AsUInt32())
                 {
-                    case 2: _atmosphere.Add(material); break;
-                    case 5: _stars.Add(material); break;
+                    case 2:
+                        _atmosphere.Add(material);
+                        break;
+                    case 5:
+                        _stars.Add(material);
+                        break;
                     case 3:
                         if (mesh.Mesh.GetSurfaceCount() != 1) throw new NotSupportedException("Cloud layer has multiple material surfaces.");
                         if (source.Roots.Count() != 1)
@@ -99,7 +103,8 @@ internal partial class RuntimeNativeSkyLayers : Node3D
     private Clouds CloudsOf(FalloutPluginStack records, FalloutFormKey weather)
     {
         if (_weathers.TryGetValue(weather, out var known)) return known;
-        var record = records.GetEffective(weather); var fields = record.ReadSubrecords().ToArray();
+        var record = records.GetEffective(weather);
+        var fields = record.ReadSubrecords().ToArray();
         return _weathers[weather] = new([.. CloudSlots.Select(slot => Picture(fields.SingleOrDefault(field => field.Signature == slot).Data))],
             fields.Single(field => field.Signature == "PNAM").Data,
             FalloutWeatherMotion.Read(record, FalloutGameSettingFloats.ReadRetained(records, "fWeatherCloudSpeedMax", nameof(RuntimeNativeSkyLayers))));
@@ -116,8 +121,15 @@ internal partial class RuntimeNativeSkyLayers : Node3D
 
     internal void Sample(FalloutPluginStack records, FalloutSkyLightingState sky, float hour, float multiplier)
     {
-        Vector3 Color(int kind) { var rgb = sky.SampleColor(kind, hour); return new(rgb[0], rgb[1], rgb[2]); }
-        var upper = Color(0); var lower = Color(7); var horizon = Color(8); var stars = Color(6);
+        Vector3 Color(int kind)
+        {
+            var rgb = sky.SampleColor(kind, hour);
+            return new(rgb[0], rgb[1], rgb[2]);
+        }
+        var upper = Color(0);
+        var lower = Color(7);
+        var horizon = Color(8);
+        var stars = Color(6);
         foreach (var material in _atmosphere)
         {
             material.SetShaderParameter("sky_upper_encoded", upper);
@@ -129,7 +141,8 @@ internal partial class RuntimeNativeSkyLayers : Node3D
         var night = (weights.First == 3 ? weights.FirstWeight : 0) + (weights.Second == 3 ? weights.SecondWeight : 0);
         foreach (var material in _stars) material.SetShaderParameter("stars_encoded", new Vector4(stars.X, stars.Y, stars.Z, night));
 
-        var change = sky.Change; var (old, next) = (CloudsOf(records, change.From.Form), CloudsOf(records, change.To.Form));
+        var change = sky.Change;
+        var (old, next) = (CloudsOf(records, change.From.Form), CloudsOf(records, change.To.Form));
         for (var layer = 0; layer < _cloudRates.Length; layer++)
             _cloudRates[layer] = Mathf.Lerp(old.Motion.CloudUvPerSecond[layer], next.Motion.CloudUvPerSecond[layer], change.Share);
         SetMeta("opennv_source_wind_speed", next.Motion.WindSpeed);
@@ -138,7 +151,8 @@ internal partial class RuntimeNativeSkyLayers : Node3D
         {
             Vector3 Tint(Clouds clouds, FalloutWeatherLighting weather)
             {
-                var rgb = weather.SampleCloud(clouds.Colors.Span, sky.TimeOf(weather, hour), layer); return new(rgb[0], rgb[1], rgb[2]);
+                var rgb = weather.SampleCloud(clouds.Colors.Span, sky.TimeOf(weather, hour), layer);
+                return new(rgb[0], rgb[1], rgb[2]);
             }
             var (before, after) = (old.Pictures[layer], next.Pictures[layer]);
             mesh.Visible = (before ?? after) is not null;

@@ -42,7 +42,11 @@ internal partial class RuntimeNativeOpeningStageDriver
                     "owner=shared-inventory;misc-statistic;source-challenges parity=unverified");
             });
         // The game says this in just these words, which no setting holds.
-        if (session.PlayerCurrency == 0) { SayPlainly("You do not have funds to play Caravan."); return; }
+        if (session.PlayerCurrency == 0)
+        {
+            SayPlainly("You do not have funds to play Caravan.");
+            return;
+        }
         var path = FalloutExecutableStringTable.ReadCaravanMenuPath(source.FalloutExecutablePath);
         var seat = new NativeCaravanSeat(opponentName, PlayerName, () => (_scripts.MiscStatistics.TryRead(statistics.Won) ?? 0, _scripts.MiscStatistics.TryRead(statistics.Lost) ?? 0), MenuSound);
         OpenServiceMenu(close => new NativeCaravanMenu(_pluginStack, path, session, seat, close));

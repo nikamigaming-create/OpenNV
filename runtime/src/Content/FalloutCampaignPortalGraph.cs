@@ -228,7 +228,8 @@ internal sealed class FalloutCampaignPortalGraph
 
         IReadOnlyList<Link> Walk(IReadOnlyDictionary<Region, IReadOnlyList<Link>> links, IReadOnlyDictionary<Region, IReadOnlyList<Failure>> issues)
         {
-            var fromRegion = Scope(fromCell); var targetRegion = Scope(targetCell);
+            var fromRegion = Scope(fromCell);
+            var targetRegion = Scope(targetCell);
             if (RegionComparer.Instance.Equals(fromRegion, targetRegion)) return [];
             var visited = new HashSet<Region>(RegionComparer.Instance) { fromRegion };
             var previous = new Dictionary<Region, Link>(RegionComparer.Instance);

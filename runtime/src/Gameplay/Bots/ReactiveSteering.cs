@@ -17,7 +17,11 @@ internal sealed class ReactiveSteering
         var dt = Math.Min(seconds, .05f);
         var direction = lookAt - camera;
         var horizontal = MathF.Sqrt(direction.X * direction.X + direction.Z * direction.Z);
-        if (horizontal < .001f) { Reset(); return default; }
+        if (horizontal < .001f)
+        {
+            Reset();
+            return default;
+        }
         var yawError = Wrap(MathF.Atan2(direction.X, direction.Z) - MathF.Atan2(forward.X, forward.Z));
         var pitchError = MathF.Atan2(direction.Y, horizontal) - MathF.Asin(Math.Clamp(forward.Y, -1, 1));
         var yaw = Turn(yawError, dt, ref _yawVelocity, 2.1f);

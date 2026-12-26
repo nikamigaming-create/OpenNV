@@ -20,7 +20,8 @@ internal static class NativeNifEnvironmentTexture
             texture.SetMeta("opennv_environment_texture_kind", "2D");
             return texture;
         }
-        var images = Faces(payload, source); PassingPicture[] passing = [.. images.Select(image => new PassingPicture(image))];
+        var images = Faces(payload, source);
+        PassingPicture[] passing = [.. images.Select(image => new PassingPicture(image))];
         try
         {
             NativeDdsTexture.PreserveCubeAlpha(images);
@@ -34,7 +35,10 @@ internal static class NativeNifEnvironmentTexture
             texture.SetMeta("opennv_environment_texture_kind", "cube");
             return texture;
         }
-        finally { foreach (var picture in passing) picture.Dispose(); }
+        finally
+        {
+            foreach (var picture in passing) picture.Dispose();
+        }
     }
 
     internal static bool IsCube(byte[] payload) => payload.Length > 128 && BinaryPrimitives.ReadUInt32LittleEndian(payload.AsSpan(112)) == 0xfe00;

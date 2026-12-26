@@ -146,7 +146,11 @@ internal static class FalloutNpcFaceMaterial
         foreach (var raw in lines)
         {
             var line = raw.Split(';', '#')[0].Trim();
-            if (line.StartsWith('[') && line.EndsWith(']')) { section = line[1..^1].Trim(); continue; }
+            if (line.StartsWith('[') && line.EndsWith(']'))
+            {
+                section = line[1..^1].Trim();
+                continue;
+            }
             if (!section.Equals("General", StringComparison.OrdinalIgnoreCase)) continue;
             var separator = line.IndexOf('=');
             if (separator <= 0) continue;
@@ -206,8 +210,10 @@ internal static class FalloutNpcFaceMaterial
         var pixels = new byte[32 * 32 * 4];
         for (var offset = 0; offset < pixels.Length; offset += 4)
         {
-            pixels[offset] = red; pixels[offset + 1] = green;
-            pixels[offset + 2] = blue; pixels[offset + 3] = alpha;
+            pixels[offset] = red;
+            pixels[offset + 1] = green;
+            pixels[offset + 2] = blue;
+            pixels[offset + 3] = alpha;
         }
         return new FalloutFaceGenTextureInput(name, null, 32, 32, pixels);
     }

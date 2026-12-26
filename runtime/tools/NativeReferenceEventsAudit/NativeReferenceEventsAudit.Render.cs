@@ -19,7 +19,11 @@ public partial class NativeReferenceEventsAudit
         var root = new Node3D { ProcessMode = ProcessModeEnum.Always };
         var preDraw = false;
         long draws = 0;
-        void Before() { preDraw = true; ++draws; }
+        void Before()
+        {
+            preDraw = true;
+            ++draws;
+        }
         void After() => preDraw = false;
         RenderingServer.FramePreDraw += Before;
         RenderingServer.FramePostDraw += After;

@@ -19,8 +19,16 @@ internal sealed partial class RuntimeNativePlayer
         _lastPlace = GlobalPosition;
         if (IsOnFloor())
         {
-            if (_footing is not { } known) { _footing = (GlobalPosition, GlobalPosition); _footingAge = 0; }
-            else if ((_footingAge += delta) >= FootingSeconds) { _footing = (known.Newer, GlobalPosition); _footingAge = 0; }
+            if (_footing is not { } known)
+            {
+                _footing = (GlobalPosition, GlobalPosition);
+                _footingAge = 0;
+            }
+            else if ((_footingAge += delta) >= FootingSeconds)
+            {
+                _footing = (known.Newer, GlobalPosition);
+                _footingAge = 0;
+            }
             return;
         }
         if (_footing is not { } last || Activity.Swimming || last.Newer.Y - GlobalPosition.Y < LostFallMetres) return;
@@ -28,6 +36,8 @@ internal sealed partial class RuntimeNativePlayer
         below.Exclude = [GetRid()];
         if (GetWorld3D().DirectSpaceState.IntersectRay(below).Count != 0) return;
         GD.PushWarning($"OPENNV_PLAYER_LEFT_THE_WORLD at={GlobalPosition} stood={last.Older}");
-        GlobalPosition = _lastPlace = last.Older; Velocity = Vector3.Zero; ResetPhysicsInterpolation();
+        GlobalPosition = _lastPlace = last.Older;
+        Velocity = Vector3.Zero;
+        ResetPhysicsInterpolation();
     }
 }

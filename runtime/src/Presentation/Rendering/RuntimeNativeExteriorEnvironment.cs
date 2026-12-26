@@ -48,7 +48,12 @@ internal partial class RuntimeNativeExteriorEnvironment : Node
     {
         if (!float.IsFinite(shadowDistance) || shadowDistance <= 0)
             throw new InvalidDataException("Exterior shadow distance must cover a positive finite region.");
-        _records = records; _sky = sky; _hour = hour; _units = units; _sceneRoot = sceneRoot; _shadowDistance = shadowDistance;
+        _records = records;
+        _sky = sky;
+        _hour = hour;
+        _units = units;
+        _sceneRoot = sceneRoot;
+        _shadowDistance = shadowDistance;
         _sunSource = FalloutExteriorSun.Read(records);
         // Whoever steps outside finds the weather as it is.
         sky.Change.Settle(sky.ActiveWeather);
@@ -82,16 +87,21 @@ internal partial class RuntimeNativeExteriorEnvironment : Node
     // The room somebody is about to walk into is built while the land outside is still there, and is none of its business.
     private bool InAnotherCell(Node node)
     {
-        var top = node; while (top.GetParent() is { } above && above != _scene) top = above;
+        var top = node;
+        while (top.GetParent() is { } above && above != _scene) top = above;
         return top != GetParent() && top.Name.ToString().StartsWith(CellRoot, StringComparison.Ordinal);
     }
     internal const string CellRoot = "NativeCell_";
 
-    private void RemoveSurface(Node node) { if (node is GeometryInstance3D mesh) _meshes.Remove(mesh); }
+    private void RemoveSurface(Node node)
+    {
+        if (node is GeometryInstance3D mesh) _meshes.Remove(mesh);
+    }
 
     public override void _Ready()
     {
-        _scene = _sceneRoot ?? GetParent(); _tree = GetTree();
+        _scene = _sceneRoot ?? GetParent();
+        _tree = GetTree();
         SceneGraph.SceneTreeWatch.Observe(_tree);
         SceneGraph.SceneTreeWatch.Entered += BindAdded;
         SceneGraph.SceneTreeWatch.Left += RemoveSurface;
@@ -147,7 +157,8 @@ internal partial class RuntimeNativeExteriorEnvironment : Node
         NativeRayScene.GivenUp -= TakeAllIntoShadowMaps;
         SceneGraph.SceneTreeWatch.Entered -= BindAdded;
         SceneGraph.SceneTreeWatch.Left -= RemoveSurface;
-        _tree = null; _meshes.Clear();
+        _tree = null;
+        _meshes.Clear();
     }
 
     public override void _Process(double delta)
@@ -161,8 +172,13 @@ internal partial class RuntimeNativeExteriorEnvironment : Node
     private void Sample(bool force = false)
     {
         var hour = _lastHour = _hour();
-        Color ColorAt(int kind) { var rgb = _sky.SampleColor(kind, hour); return new(rgb[0], rgb[1], rgb[2]); }
-        var ambient = ColorAt(3); var fog = ColorAt(1);
+        Color ColorAt(int kind)
+        {
+            var rgb = _sky.SampleColor(kind, hour);
+            return new(rgb[0], rgb[1], rgb[2]);
+        }
+        var ambient = ColorAt(3);
+        var fog = ColorAt(1);
         _layers.Sample(_records, _sky, hour, _skyScale ?? ImageSpace?.RawTraits[8] ?? 1f);
         var ray = _sunSource.RayDirection(_sky.Climate, hour);
         var direction = -GamebryoCoordinate.ConvertVector(new Vector3(ray.X, ray.Y, ray.Z));
@@ -178,10 +194,14 @@ internal partial class RuntimeNativeExteriorEnvironment : Node
         _environment.FogDepthCurve = nextRange.Z;
         var nextAmbient = new Vector3(ambient.R, ambient.G, ambient.B);
         var nextFog = new Vector3(fog.R, fog.G, fog.B);
-        var high = ColorAt(0); _above = new(high.R, high.G, high.B);
+        var high = ColorAt(0);
+        _above = new(high.R, high.G, high.B);
         if (force || !_lightingBound || _ambient != nextAmbient || _fog != nextFog || _range != nextRange)
         {
-            _ambient = nextAmbient; _fog = nextFog; _range = nextRange; _lightingBound = true;
+            _ambient = nextAmbient;
+            _fog = nextFog;
+            _range = nextRange;
+            _lightingBound = true;
             NativeNifMaterialEnvironment.PublishExterior(_ambient, _fog, _range, _units, _above);
         }
         SetMeta("opennv_source_weather", _sky.ActiveWeather.Form.ToString());

@@ -13,10 +13,16 @@ public partial class NativeLandscapeTransportAudit
 
     private async Task RunManyThreadsAsync(string[] args)
     {
-        if (args is [_, "left-out" or "given", _]) { await RunSurfacesAsync(args[1] == "given", int.Parse(args[2])); return; }
+        if (args is [_, "left-out" or "given", _])
+        {
+            await RunSurfacesAsync(args[1] == "given", int.Parse(args[2]));
+            return;
+        }
         if (args is not [_, "plain" or "shared", var turns]) throw new ArgumentException("Expected plain or shared, and how many turns.");
-        var shared = args[1] == "shared"; var count = int.Parse(turns);
-        var texture = Upload(shared); if (shared) NativeShare.Share(texture);
+        var shared = args[1] == "shared";
+        var count = int.Parse(turns);
+        var texture = Upload(shared);
+        if (shared) NativeShare.Share(texture);
         using var together = new Barrier(Threads);
         var threads = Task.WhenAll(Enumerable.Range(0, Threads).Select(_ => Task.Factory.StartNew(PutOnAndOff, TaskCreationOptions.LongRunning)));
         while (!threads.IsCompleted) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -29,8 +35,10 @@ public partial class NativeLandscapeTransportAudit
             using var material = new StandardMaterial3D();
             for (var turn = 0; turn < count; turn++)
             {
-                together.SignalAndWait(); material.AlbedoTexture = texture;
-                together.SignalAndWait(); material.AlbedoTexture = null;
+                together.SignalAndWait();
+                material.AlbedoTexture = texture;
+                together.SignalAndWait();
+                material.AlbedoTexture = null;
                 if (turn % 16 == 0) Upload(shared).Dispose();
                 if (turn % 256 == 0) CheckLinks();
             }
@@ -41,11 +49,17 @@ public partial class NativeLandscapeTransportAudit
     // processors have some of them stopped midway.
     private async Task RunSurfacesAsync(bool given, int count)
     {
-        var made = 0; var ending = false;
-        var tidying = Task.Factory.StartNew(() => { while (!Volatile.Read(ref ending)) GC.Collect(0, GCCollectionMode.Forced, true); }, TaskCreationOptions.LongRunning);
+        var made = 0;
+        var ending = false;
+        var tidying = Task.Factory.StartNew(() =>
+        {
+            while (!Volatile.Read(ref ending)) GC.Collect(0, GCCollectionMode.Forced, true);
+        }, TaskCreationOptions.LongRunning);
         var threads = Task.WhenAll(Enumerable.Range(0, Threads * 12).Select(thread => Task.Factory.StartNew(() =>
         {
-            using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max); arrays[(int)Mesh.ArrayType.Vertex] = new Vector3[300];
+            using var arrays = new Godot.Collections.Array();
+            arrays.Resize((int)Mesh.ArrayType.Max);
+            arrays[(int)Mesh.ArrayType.Vertex] = new Vector3[300];
             for (var turn = 0; turn < count; turn++)
             {
                 using var mesh = new ArrayMesh();
@@ -55,7 +69,9 @@ public partial class NativeLandscapeTransportAudit
             }
         }, TaskCreationOptions.LongRunning)));
         while (!threads.IsCompleted) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        Volatile.Write(ref ending, true); await tidying; await threads;
+        Volatile.Write(ref ending, true);
+        await tidying;
+        await threads;
         GD.Print($"OPENNV_SURFACES_PASS given={given} made={made}");
     }
 

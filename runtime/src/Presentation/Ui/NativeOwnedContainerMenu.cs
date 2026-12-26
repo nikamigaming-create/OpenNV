@@ -55,9 +55,15 @@ internal partial class NativeOwnedContainerMenu : Control
         Func<FalloutCampaignItem, IReadOnlyList<FalloutInventoryInstance>, ContainerItemCard?>? itemCard, bool componentFixture,
         Action<int, IReadOnlyList<FalloutInventoryTransfer>>? transferWithEvents = null)
     {
-        Name = "OwnedContainerMenu"; ProcessMode = ProcessModeEnum.Always;
-        _records = records; _inventories = [player, container]; _close = close; _changed = changed;
-        _burden = burden; _itemCard = itemCard; _transferWithEvents = transferWithEvents;
+        Name = "OwnedContainerMenu";
+        ProcessMode = ProcessModeEnum.Always;
+        _records = records;
+        _inventories = [player, container];
+        _close = close;
+        _changed = changed;
+        _burden = burden;
+        _itemCard = itemCard;
+        _transferWithEvents = transferWithEvents;
         if (componentFixture)
         {
             SetMeta("opennv_component_fixture", true);
@@ -97,7 +103,11 @@ internal partial class NativeOwnedContainerMenu : Control
     public override void _Ready()
     {
         try { Refresh(); }
-        catch (Exception error) { _layoutError = error.Message; GD.PushError($"OPENNV_CONTAINER_UI_FAIL {error.Message}"); }
+        catch (Exception error)
+        {
+            _layoutError = error.Message;
+            GD.PushError($"OPENNV_CONTAINER_UI_FAIL {error.Message}");
+        }
     }
     private NativeViewportLayout? _viewportLayout;
     public override void _EnterTree() => _viewportLayout = new(this, Layout);
@@ -106,7 +116,9 @@ internal partial class NativeOwnedContainerMenu : Control
     {
         var font = _tiles.Font(tile.DescendantsAndSelf("text").FirstOrDefault() ?? tile);
         var button = new NativeBitmapMenuButton(font.Font, font.Atlas, _tiles.Color) { Text = label, DrawText = false };
-        button.Pressed += activate; AddChild(button); _targets.Add((tile, button));
+        button.Pressed += activate;
+        AddChild(button);
+        _targets.Add((tile, button));
     }
     /// <summary>What is on offer, where not everything is. By side, the player's first.</summary>
     internal Func<int, FalloutCampaignItem, bool>? Offers { get; init; }
@@ -118,18 +130,33 @@ internal partial class NativeOwnedContainerMenu : Control
             if (value is not null && _tiles.Root.DescendantsAndSelf().FirstOrDefault(tile => (string?)tile.Attribute("name") == "CM_Subtitle") is { } line) _tiles.BindText(line, "string", value);
         }
     }
-    private void Close() { if (_closed) return; _closed = true; _close(); }
+    private void Close()
+    {
+        if (_closed) return;
+        _closed = true;
+        _close();
+    }
     private void Move(int side, FalloutCampaignItem item)
     {
         if (_closed || _quantity is not null) return;
         if (!FalloutInventoryAccess.CanTransfer(_records, _records.GetEffective(item.FormKey), side == 0)) return;
         var available = _inventories[side].Item(item.FormKey)?.Count ?? 0;
-        if (available == 0) { Refresh(); return; }
-        if (available < _askQuantityAt || available == 1) { Transfer(side, item.FormKey, 1); return; }
+        if (available == 0)
+        {
+            Refresh();
+            return;
+        }
+        if (available < _askQuantityAt || available == 1)
+        {
+            Transfer(side, item.FormKey, 1);
+            return;
+        }
         _quantity = new(_records, available, count =>
         {
-            var menu = _quantity!; _quantity = null;
-            RemoveChild(menu); menu.QueueFree();
+            var menu = _quantity!;
+            _quantity = null;
+            RemoveChild(menu);
+            menu.QueueFree();
             if (count is { } selected) Transfer(side, item.FormKey, selected);
         });
         AddChild(_quantity);
@@ -138,12 +165,17 @@ internal partial class NativeOwnedContainerMenu : Control
     {
         // Recheck after the modal choice; another authoritative action may
         // have changed this inventory while the quantity menu was open.
-        if ((_inventories[side].Item(form)?.Count ?? 0) < count) { Refresh(); return; }
+        if ((_inventories[side].Item(form)?.Count ?? 0) < count)
+        {
+            Refresh();
+            return;
+        }
         ApplyTransfer(() =>
         {
             if (_transferWithEvents is { } transfer)
             {
-                transfer(side, [new(form, count)]); return;
+                transfer(side, [new(form, count)]);
+                return;
             }
             FalloutReferenceWorld.RequirePlayerItemAcquisition(_records, _records.GetEffective(form),
                 side == 1 ? _records.RuntimeFormKey(0x14) : null);
@@ -161,7 +193,8 @@ internal partial class NativeOwnedContainerMenu : Control
             var items = TransferableItems(1);
             if (_transferWithEvents is { } transfer)
             {
-                transfer(1, items.Select(item => new FalloutInventoryTransfer(item.FormKey, item.Count)).ToArray()); return;
+                transfer(1, items.Select(item => new FalloutInventoryTransfer(item.FormKey, item.Count)).ToArray());
+                return;
             }
             foreach (var item in items) FalloutReferenceWorld.RequirePlayerItemAcquisition(_records, _records.GetEffective(item.FormKey), _records.RuntimeFormKey(0x14));
             var notices = items.Select(item => new FalloutHudEvent(FalloutHudEventKind.ItemAdded, item.FormKey, item.Count)).ToArray();
@@ -184,8 +217,10 @@ internal partial class NativeOwnedContainerMenu : Control
             GD.PushError($"OPENNV_CONTAINER_TRANSFER_REFUSED {error.Message}");
             return;
         }
-        TransferError = null; _transferStatus.Visible = false;
-        _changed(); Refresh();
+        TransferError = null;
+        _transferStatus.Visible = false;
+        _changed();
+        Refresh();
     }
     private FalloutCampaignItem[] TransferableItems(int side) => FalloutSourceMenuTextOrder.Order(_inventories[side].Items
         .Where(item => Offers?.Invoke(side, item) != false && FalloutInventoryAccess.TryDisplayName(_records.GetEffective(item.FormKey), out _) &&
@@ -202,14 +237,21 @@ internal partial class NativeOwnedContainerMenu : Control
     private void Refresh()
     {
         _tiles.Forget(_rows.Select(row => row.Tile));
-        foreach (var (tile, button) in _rows) { tile.Remove(); RemoveChild(button); button.QueueFree(); }
-        _rows.Clear(); _rowSelection.Clear();
+        foreach (var (tile, button) in _rows)
+        {
+            tile.Remove();
+            RemoveChild(button);
+            button.QueueFree();
+        }
+        _rows.Clear();
+        _rowSelection.Clear();
         var discarded = new List<XElement>();
         if (_selection is { } selected && !TransferableItems(selected.Side).Any(item => item.FormKey == selected.Form))
             _selection = null;
         for (var side = 0; side < 2; side++)
         {
-            var items = TransferableItems(side); var list = _lists[side];
+            var items = TransferableItems(side);
+            var list = _lists[side];
             _offsets[side] = Math.Clamp(_offsets[side], 0, Math.Max(0, items.Length - 1));
             var viewport = _tiles.Number(list, "height");
             var unit = _tiles.Number(list, "_scroll_delta");
@@ -218,12 +260,15 @@ internal partial class NativeOwnedContainerMenu : Control
             var scrollbar = list.Elements().Single(tile => (string?)tile.Attribute("name") == "lb_scrollbar");
             var marker = scrollbar.Descendants().Single(tile => (string?)tile.Attribute("name") == "scrollbar_vert_marker");
             _tiles.Bind(scrollbar, "_SetInCode", 1);
-            _tiles.Bind(marker, "dragy", 0); _tiles.Bind(marker, "dragoffsety", 0);
+            _tiles.Bind(marker, "dragy", 0);
+            _tiles.Bind(marker, "dragoffsety", 0);
             var extent = 0f;
             var entries = new List<(FalloutCampaignItem Item, int Index, XElement Tile, XElement Text, string Label, float Y, float Height)>();
             foreach (var (item, index) in items.Select((item, index) => (item, index)))
             {
-                var tile = new XElement(_template); tile.SetAttributeValue("name", $"Item_{side}_{index}"); list.Add(tile);
+                var tile = new XElement(_template);
+                tile.SetAttributeValue("name", $"Item_{side}_{index}");
+                list.Add(tile);
                 _tiles.Bind(tile, "listindex", index);
                 var text = tile.Descendants("text").Single(value => (string?)value.Attribute("name") == "ListItemText");
                 var label = InventoryLabel(item);
@@ -231,7 +276,8 @@ internal partial class NativeOwnedContainerMenu : Control
                 var height = _tiles.Number(text, "height") + _tiles.Number(tile, "_VerticalSpacing");
                 if (!float.IsFinite(height) || height <= 0 || height > viewport)
                     throw new InvalidDataException("Container source row does not fit its source viewport.");
-                entries.Add((item, index, tile, text, label, extent, height)); extent += height;
+                entries.Add((item, index, tile, text, label, extent, height));
+                extent += height;
             }
             var maximumScroll = Math.Max(0, extent - viewport);
             var maximumIndex = entries.FindIndex(entry => entry.Y >= maximumScroll);
@@ -242,16 +288,27 @@ internal partial class NativeOwnedContainerMenu : Control
             foreach (var (item, index, tile, text, label, y, height) in entries)
             {
                 if (y + height <= offset || y >= offset + viewport)
-                { discarded.Add(tile); tile.Remove(); continue; }
-                _tiles.Bind(tile, "height", height); _tiles.Bind(tile, "_y", y);
+                {
+                    discarded.Add(tile);
+                    tile.Remove();
+                    continue;
+                }
+                _tiles.Bind(tile, "height", height);
+                _tiles.Bind(tile, "_y", y);
                 var font = _tiles.Font(text);
                 var button = new NativeBitmapMenuButton(font.Font, font.Atlas, _tiles.Color) { Text = label, DrawText = false };
-                var selectedSide = side; button.SetMeta("opennv_container_row", $"{side} {item.FormKey}");
-                button.Pressed += () => { SelectRow(tile); Move(selectedSide, item); };
+                var selectedSide = side;
+                button.SetMeta("opennv_container_row", $"{side} {item.FormKey}");
+                button.Pressed += () =>
+                {
+                    SelectRow(tile);
+                    Move(selectedSide, item);
+                };
                 button.MouseEntered += () => SelectRow(tile);
                 button.FocusEntered += () => SelectRow(tile);
                 _rowSelection.Add(tile, (side, item.FormKey, y - offset, height));
-                AddChild(button); _rows.Add((tile, button));
+                AddChild(button);
+                _rows.Add((tile, button));
                 if (y >= offset && y + height <= offset + viewport) count++;
             }
             _pageSizes[side] = Math.Max(1, count);
@@ -270,14 +327,19 @@ internal partial class NativeOwnedContainerMenu : Control
     {
         var row = _rowSelection[tile];
         if (_selection is { } selected && selected.Side == row.Side && selected.Form == row.Form) return;
-        _side = row.Side; _selection = (row.Side, row.Form);
-        BindSelection(); Layout();
+        _side = row.Side;
+        _selection = (row.Side, row.Form);
+        BindSelection();
+        Layout();
     }
 
     private void BindSelection()
     {
         foreach (var list in _lists)
-        { _tiles.Bind(list, "_highlight_y", -1); _tiles.Bind(list, "_selected_height", 0); }
+        {
+            _tiles.Bind(list, "_highlight_y", -1);
+            _tiles.Bind(list, "_selected_height", 0);
+        }
         foreach (var (tile, row) in _rowSelection)
         {
             var chosen = _selection is { } selection && selection.Side == row.Side && selection.Form == row.Form;
@@ -308,7 +370,10 @@ internal partial class NativeOwnedContainerMenu : Control
         if (item is null) return;
         var icon = _records.GetEffective(item.FormKey).ReadSubrecords().SingleOrDefault(field => field.Signature == "ICON").Data;
         if (!icon.IsEmpty)
-        { _tiles.SetFilename(Tile("CM_ItemIcon"), FalloutDialogueTopic.Text(icon.Span)); _tiles.Bind(Tile("CM_ItemIcon"), "visible", 1); }
+        {
+            _tiles.SetFilename(Tile("CM_ItemIcon"), FalloutDialogueTopic.Text(icon.Span));
+            _tiles.Bind(Tile("CM_ItemIcon"), "visible", 1);
+        }
         var card = _itemCard?.Invoke(item, _inventories[_selection!.Value.Side].Instances(item.FormKey));
         SetMeta("opennv_container_item_card_owner", card is null ? "unbound-native-numeric-policy" : "provided-numeric-variant-owner");
         if (card is null) return;
@@ -322,15 +387,21 @@ internal partial class NativeOwnedContainerMenu : Control
     {
         if (!IsInsideTree()) return;
         var scale = GetViewportRect().Size.Y / 960;
-        Scale = Vector2.One * scale; Size = _tiles.Screen = GetViewportRect().Size / scale; _tiles.ResolutionConverter = 1 / scale;
+        Scale = Vector2.One * scale;
+        Size = _tiles.Screen = GetViewportRect().Size / scale;
+        _tiles.ResolutionConverter = 1 / scale;
         foreach (var (tile, button) in _targets.Concat(_rows))
-        { button.Position = _tiles.Position(tile); button.Size = new(_tiles.Number(tile, "width"), _tiles.Number(tile, "height")); }
+        {
+            button.Position = _tiles.Position(tile);
+            button.Size = new(_tiles.Number(tile, "width"), _tiles.Number(tile, "height"));
+        }
         foreach (var (tile, button) in _rows)
         {
             var list = _lists[_rowSelection[tile].Side];
             var bounds = new Rect2(_tiles.Position(list), new(_tiles.Number(list, "width"), _tiles.Number(list, "height")));
             var clipped = new Rect2(button.Position, button.Size).Intersection(bounds);
-            button.Position = clipped.Position; button.Size = clipped.Size;
+            button.Position = clipped.Position;
+            button.Size = clipped.Size;
         }
         _tiles.ValidateDrawing();
         _transferStatus.Position = new(24, Math.Max(24, Size.Y - 160));
@@ -342,18 +413,38 @@ internal partial class NativeOwnedContainerMenu : Control
         if (_quantity is not null || _closed) return;
         if (inputEvent is InputEventKey { Pressed: true, Echo: false } key)
         {
-            if (key.PhysicalKeycode is Key.E or Key.Escape) { Close(); GetViewport().SetInputAsHandled(); }
-            else if (key.PhysicalKeycode == Key.A) { TakeAll(); GetViewport().SetInputAsHandled(); }
+            if (key.PhysicalKeycode is Key.E or Key.Escape)
+            {
+                Close();
+                GetViewport().SetInputAsHandled();
+            }
+            else if (key.PhysicalKeycode == Key.A)
+            {
+                TakeAll();
+                GetViewport().SetInputAsHandled();
+            }
             else if (key.PhysicalKeycode is Key.Pageup or Key.Pagedown)
-            { _offsets[_side] += key.PhysicalKeycode == Key.Pageup ? -_pageSizes[_side] : _pageSizes[_side]; Refresh(); GetViewport().SetInputAsHandled(); }
+            {
+                _offsets[_side] += key.PhysicalKeycode == Key.Pageup ? -_pageSizes[_side] : _pageSizes[_side];
+                Refresh();
+                GetViewport().SetInputAsHandled();
+            }
         }
         if (inputEvent is InputEventMouseButton { Pressed: true } mouse && mouse.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
-        { _offsets[_side] += mouse.ButtonIndex == MouseButton.WheelUp ? -1 : 1; Refresh(); GetViewport().SetInputAsHandled(); }
+        {
+            _offsets[_side] += mouse.ButtonIndex == MouseButton.WheelUp ? -1 : 1;
+            Refresh();
+            GetViewport().SetInputAsHandled();
+        }
     }
     public override void _Draw()
     {
         if (_layoutError is not null) return;
         try { _tiles.Draw(this); }
-        catch (Exception error) { _layoutError = error.Message; GD.PushError($"OPENNV_CONTAINER_UI_FAIL {error.Message}"); }
+        catch (Exception error)
+        {
+            _layoutError = error.Message;
+            GD.PushError($"OPENNV_CONTAINER_UI_FAIL {error.Message}");
+        }
     }
 }

@@ -16,7 +16,8 @@ public sealed partial class ClassicWorldAudit : Node
         AddChild(new OpenNV.Runtime.Formats.Gamebryo.RuntimeNifApplicationClock());
         try
         {
-            var args = OS.GetCmdlineUserArgs(); var args2 = args;
+            var args = OS.GetCmdlineUserArgs();
+            var args2 = args;
             var inspectViews = args.Contains("--views", StringComparer.Ordinal);
             var donor = args.FirstOrDefault(argument => argument.StartsWith("--assets=", StringComparison.Ordinal))?[9..];
             var sheet = args.FirstOrDefault(argument => argument.StartsWith("--sheet=", StringComparison.Ordinal))?[8..];
@@ -33,29 +34,35 @@ public sealed partial class ClassicWorldAudit : Node
             if (args2.FirstOrDefault(argument => argument.StartsWith("--match=", StringComparison.Ordinal))?[8..] is { } candidates)
             {
                 await Match(source, donor ?? throw new ArgumentException("A match needs --assets."), candidates, args[2]);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args2.FirstOrDefault(argument => argument.StartsWith("--people=", StringComparison.Ordinal))?[9..] is { } folk)
             {
                 await People(source, donor ?? throw new ArgumentException("A comparison needs --assets."), args[2], folk);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args2.FirstOrDefault(argument => argument.StartsWith("--pairs=", StringComparison.Ordinal))?[8..] is { } some)
             {
                 await Pairs(source, donor ?? throw new ArgumentException("A comparison needs --assets."), args[2], some);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args2.FirstOrDefault(argument => argument.StartsWith("--around=", StringComparison.Ordinal))?[9..] is { } only)
             {
                 await Around(donor ?? throw new ArgumentException("A look around needs --assets."), args[2], only);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (sheet is not null)
             {
                 await Sheet(source, donor ?? throw new ArgumentException("A sheet needs --assets."), sheet, args[1].Split(','));
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
-            var failures = new List<string>(); var elevations = 0;
+            var failures = new List<string>();
+            var elevations = 0;
             if (args.Length == 6) throw new ArgumentException("Candidate recipe and model root must be supplied together.");
             using var authored = args.Length > 6 ? new ClassicAuthoredScenery(
                 JsonSerializer.Deserialize<ClassicAuthoredSceneryRecipe>(File.ReadAllText(args[5])) ??
@@ -82,8 +89,10 @@ public sealed partial class ClassicWorldAudit : Node
                                     if (selected.Length == 0) throw new InvalidDataException("Requested authored model group is absent.");
                                     var bounds = ClassicSceneryPlacement.Bounds(selected[0]);
                                     foreach (var node in selected.Skip(1)) bounds = bounds.Merge(ClassicSceneryPlacement.Bounds(node));
-                                    world.Camera.StopShot(); world.Camera.Pitch = .65f;
-                                    world.Camera.FrameLevel(bounds); world.Camera.SaveView();
+                                    world.Camera.StopShot();
+                                    world.Camera.Pitch = .65f;
+                                    world.Camera.FrameLevel(bounds);
+                                    world.Camera.SaveView();
                                     if (inspectViews)
                                     {
                                         InspectFloors(source, map, elevation, bounds, args[2]);
@@ -93,12 +102,17 @@ public sealed partial class ClassicWorldAudit : Node
                                             ("overhead", 0, 1.55f), ("low-oblique", .4f, .28f) };
                                         var distance = world.Camera.Distance;
                                         foreach (var view in views)
-                                        { world.Camera.InspectOrbit(view.Yaw, view.Pitch); world.Camera.FrameLevel(bounds); distance = Math.Max(distance, world.Camera.Distance); }
+                                        {
+                                            world.Camera.InspectOrbit(view.Yaw, view.Pitch);
+                                            world.Camera.FrameLevel(bounds);
+                                            distance = Math.Max(distance, world.Camera.Distance);
+                                        }
                                         Directory.CreateDirectory(args[2]);
                                         var poses = new List<object>();
                                         foreach (var view in views)
                                         {
-                                            world.Camera.Distance = distance; world.Camera.InspectOrbit(view.Yaw, view.Pitch);
+                                            world.Camera.Distance = distance;
+                                            world.Camera.InspectOrbit(view.Yaw, view.Pitch);
                                             for (var frame = 0; frame < 4; frame++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                                             using var capture = GetViewport().GetTexture().GetImage();
                                             if (capture.SavePng(Path.Combine(args[2], view.Name + ".png")) != Error.Ok) throw new IOException("Inspection capture failed.");
@@ -141,7 +155,11 @@ public sealed partial class ClassicWorldAudit : Node
                             GD.Print($"OPENNV_CLASSIC_WALL_PRESENTATION sourceWallHexes={world.WallHexes} visibleSourceWalls={world.VisibleWallObjects} shell={walls is not null}");
                             elevations++;
                         }
-                        finally { RemoveChild(world); world.Free(); }
+                        finally
+                        {
+                            RemoveChild(world);
+                            world.Free();
+                        }
                         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                     }
                 }
@@ -151,7 +169,11 @@ public sealed partial class ClassicWorldAudit : Node
             GD.Print($"OPENNV_CLASSIC_WORLD_AUDIT maps={maps.Count} elevations={elevations} failures={failures.Count} gameplay=false parity=unverified");
             GetTree().Quit(failures.Count == 0 ? 0 : 1);
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
     }
 
     private static void InspectFloors(IFalloutClassicOwnedSource source, Fallout1NativeMap map,
@@ -208,12 +230,15 @@ public sealed partial class ClassicWorldAudit : Node
             var edges = new Dictionary<(int, int), int>();
             for (var at = 0; at < indices.Length; at += 3)
             {
-                var a = points[indices[at]]; var b = points[indices[at + 1]]; var c = points[indices[at + 2]];
+                var a = points[indices[at]];
+                var b = points[indices[at + 1]];
+                var c = points[indices[at + 2]];
                 if (!a.IsFinite() || !b.IsFinite() || !c.IsFinite() || (b - a).Cross(c - a).LengthSquared() < 1e-12f)
                     throw new InvalidDataException("Joined wall shell contains an invalid triangle.");
                 for (var side = 0; side < 3; side++)
                 {
-                    var first = indices[at + side]; var second = indices[at + (side + 1) % 3];
+                    var first = indices[at + side];
+                    var second = indices[at + (side + 1) % 3];
                     var edge = first < second ? (first, second) : (second, first);
                     edges[edge] = edges.GetValueOrDefault(edge) + 1;
                 }

@@ -38,7 +38,11 @@ internal sealed class FalloutGrassLandscape(Func<int, int, FalloutLandscapeTrans
             foreach (var candidate in new[] { s.Second, s.Third })
             {
                 var next = Distance(candidate);
-                if (next < distance) { vertex = candidate; distance = next; }
+                if (next < distance)
+                {
+                    vertex = candidate;
+                    distance = next;
+                }
             }
         }
         var offset = vertex * 3;

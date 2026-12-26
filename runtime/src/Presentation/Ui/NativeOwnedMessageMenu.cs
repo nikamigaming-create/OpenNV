@@ -24,9 +24,14 @@ internal sealed partial class NativeOwnedMessageMenu : Control
         var menu = FalloutMenuXml.Expand(FalloutMenuXml.Read("menus/message_menu.xml")).Elements("menu").Single();
         _tiles = new(menu);
         XElement Named(string name) => menu.DescendantsAndSelf().Single(tile => (string?)tile.Attribute("name") == name);
-        _panel = Named("MM_MainRect"); _title = Named("MM_Title"); _body = Named("MM_MessageText"); _list = Named("MM_ButtonList");
-        _tiles.Text[_title] = message.Title; _tiles.Text[_body] = message.Text;
-        _tiles.Bind(_title, "justify", 1); _tiles.Bind(_body, "justify", 1);
+        _panel = Named("MM_MainRect");
+        _title = Named("MM_Title");
+        _body = Named("MM_MessageText");
+        _list = Named("MM_ButtonList");
+        _tiles.Text[_title] = message.Title;
+        _tiles.Text[_body] = message.Text;
+        _tiles.Bind(_title, "justify", 1);
+        _tiles.Bind(_body, "justify", 1);
         _tiles.Bind(_title, "visible", message.Title.Length == 0 ? 0 : 1);
         var labels = message.Buttons.Count == 0 ? new[] { FalloutMessageMenuDefaults.Button() } : message.Buttons;
         var template = Named("MM_ButtonTemplate").Elements().Single();
@@ -46,9 +51,22 @@ internal sealed partial class NativeOwnedMessageMenu : Control
             button.SetMeta("opennv_source_choice_kind", "message");
             button.SetMeta("opennv_source_choice_id", sourceIndex);
             button.SetMeta("opennv_source_choice_menu", message.Form.ToString());
-            button.Pressed += () => { if (_submitted) return; _submitted = true; selected(sourceIndex); };
-            button.MouseEntered += () => { Select(tile); QueueRedraw(); };
-            button.FocusEntered += () => { Select(tile); QueueRedraw(); };
+            button.Pressed += () =>
+            {
+                if (_submitted) return;
+                _submitted = true;
+                selected(sourceIndex);
+            };
+            button.MouseEntered += () =>
+            {
+                Select(tile);
+                QueueRedraw();
+            };
+            button.FocusEntered += () =>
+            {
+                Select(tile);
+                QueueRedraw();
+            };
             AddChild(button);
             _buttons.Add((tile, button));
         }
@@ -294,7 +312,11 @@ internal sealed class NativeOwnedMenuTree
             foreach (var word in paragraph.Split(' '))
             {
                 var next = line.Length == 0 ? word : line + " " + word;
-                if (line.Length != 0 && Font(tile).Font.Measure(next) > width) { lines.Add(line); line = word; }
+                if (line.Length != 0 && Font(tile).Font.Measure(next) > width)
+                {
+                    lines.Add(line);
+                    line = word;
+                }
                 else line = next;
             }
             lines.Add(line);
@@ -405,7 +427,10 @@ internal sealed class NativeOwnedMenuTree
         var errors = new List<string>();
         void Validate(XElement tile)
         {
-            try { if (Number(tile, "visible") == 0) return; }
+            try
+            {
+                if (Number(tile, "visible") == 0) return;
+            }
             catch (Exception error) { errors.Add($"{(string?)tile.Attribute("name")}: {error.Message}"); }
             try
             {
@@ -413,11 +438,19 @@ internal sealed class NativeOwnedMenuTree
                 if (tile.Element("filename") is not null)
                 {
                     _ = Art(tile);
-                    _ = Number(tile, "width"); _ = Number(tile, "height");
-                    _ = Number(tile, "brightness"); _ = Number(tile, "alpha");
+                    _ = Number(tile, "width");
+                    _ = Number(tile, "height");
+                    _ = Number(tile, "brightness");
+                    _ = Number(tile, "alpha");
                     _ = DrawingColor(tile);
                 }
-                if (tile.Name == "text") { _ = Font(tile); _ = Lines(tile); _ = Number(tile, "justify"); _ = DrawingColor(tile); }
+                if (tile.Name == "text")
+                {
+                    _ = Font(tile);
+                    _ = Lines(tile);
+                    _ = Number(tile, "justify");
+                    _ = DrawingColor(tile);
+                }
             }
             catch (Exception error) { errors.Add($"{(string?)tile.Attribute("name")}: {error.Message}"); }
             foreach (var child in tile.Elements().Where(child => child.Attribute("name") is not null && child.Name != "template")) Validate(child);

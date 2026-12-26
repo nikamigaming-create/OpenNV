@@ -28,7 +28,8 @@ internal partial class RuntimeNativeDroppedItems(FalloutPluginStack records, Fal
         using var effects = new FalloutInventoryChangeLease(() =>
         {
             publication.Commit();
-            Attach(physical); attached = true;
+            Attach(physical);
+            attached = true;
         }, () =>
         {
             if (attached) Retire(item.Identity);
@@ -56,8 +57,16 @@ internal partial class RuntimeNativeDroppedItems(FalloutPluginStack records, Fal
         var physical = _physical[picked.Item.Identity];
         releaseGrab(physical.Root);
         using var presentation = new FalloutInventoryChangeLease(
-            () => { physical.Root.Visible = false; physical.Root.ProcessMode = ProcessModeEnum.Disabled; },
-            () => { physical.Root.Visible = true; physical.Root.ProcessMode = ProcessModeEnum.Inherit; },
+            () =>
+            {
+                physical.Root.Visible = false;
+                physical.Root.ProcessMode = ProcessModeEnum.Disabled;
+            },
+            () =>
+            {
+                physical.Root.Visible = true;
+                physical.Root.ProcessMode = ProcessModeEnum.Inherit;
+            },
             () => Retire(picked.Item.Identity));
         world.TakeDroppedItem(picked.Item.Identity, inventory, playerLevel(), globals, presentation);
         return true;
@@ -148,7 +157,11 @@ internal partial class RuntimeNativeDroppedItems(FalloutPluginStack records, Fal
             }
             return new(item, root, bodies, Capture);
         }
-        catch { root.Free(); throw; }
+        catch
+        {
+            root.Free();
+            throw;
+        }
     }
 
     private void Attach(Physical physical)
@@ -158,7 +171,8 @@ internal partial class RuntimeNativeDroppedItems(FalloutPluginStack records, Fal
         {
             AddChild(physical.Root);
             _ = physical.Capture();
-            _physical.Add(physical.Item.Identity, physical); added = true;
+            _physical.Add(physical.Item.Identity, physical);
+            added = true;
             world.BindDroppedCapture(physical.Item.Identity, physical.Capture);
         }
         catch

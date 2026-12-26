@@ -253,7 +253,11 @@ internal sealed class Fo2NativeOwnedSource : IFalloutClassicOwnedSource
     public byte[] Read(string logicalPath, out int archiveIndex)
     {
         var canonical = Fo2Dat2Archive.CanonicalPath(logicalPath);
-        if (_loose.TryGetValue(canonical, out var loose)) { archiveIndex = -1; return File.ReadAllBytes(loose); }
+        if (_loose.TryGetValue(canonical, out var loose))
+        {
+            archiveIndex = -1;
+            return File.ReadAllBytes(loose);
+        }
         for (var index = 0; index < _precedence.Count; ++index)
             if (_precedence[index].Contains(canonical))
             {

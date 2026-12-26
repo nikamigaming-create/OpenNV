@@ -43,8 +43,13 @@ internal sealed partial class RuntimeNativeActorCombat
     {
         // In a fight the hands change over at the next free moment, as when a
         // weapon breaks. Out of one, what is held is put away and chosen anew.
-        if (_state.Engagement is not null && _engagementPrepared) { _weaponChanged = true; return; }
-        RetireCombatWeaponPresentation(); _engagementPrepared = false;
+        if (_state.Engagement is not null && _engagementPrepared)
+        {
+            _weaponChanged = true;
+            return;
+        }
+        RetireCombatWeaponPresentation();
+        _engagementPrepared = false;
     }
 
     private void PreparePackageWeapon(FalloutPluginRecord package, bool drawn, bool sneaking)
@@ -91,6 +96,7 @@ internal sealed partial class RuntimeNativeActorCombat
                 _content, _skeleton, _packageWeapon, true);
             _packageAimSneaking = sneaking;
         }
-        _packageWeapon?.Root.Show(); Activity.SetWeaponDrawn(selected is not null);
+        _packageWeapon?.Root.Show();
+        Activity.SetWeaponDrawn(selected is not null);
     }
 }

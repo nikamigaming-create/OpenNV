@@ -25,20 +25,25 @@ internal sealed class FalloutActorAnimationState
         if (Resource.Length != 0 && (!Resource.Equals(resource, StringComparison.OrdinalIgnoreCase) ||
             !Sha256.Equals(sha256, StringComparison.OrdinalIgnoreCase)))
             throw new NotSupportedException("Saved actor animation differs from the winning source; state migration is unresolved.");
-        Resource = resource; Sha256 = sha256;
+        Resource = resource;
+        Sha256 = sha256;
     }
 
     internal void Advance(double delta)
     {
         if (Resource.Length == 0 || !double.IsFinite(delta) || delta < 0 || !double.IsFinite(ElapsedSeconds + delta))
             throw new InvalidDataException("Actor animation has an invalid advancement.");
-        ElapsedSeconds += delta; StartPending = false;
+        ElapsedSeconds += delta;
+        StartPending = false;
     }
 
     internal void Change(string resource, string sha256)
     {
         Validate(new(resource, sha256, 0, true));
-        Resource = resource; Sha256 = sha256; ElapsedSeconds = 0; StartPending = true;
+        Resource = resource;
+        Sha256 = sha256;
+        ElapsedSeconds = 0;
+        StartPending = true;
     }
 
     internal void StartAmbientLoop(FalloutFormKey reference, double duration)
@@ -59,7 +64,9 @@ internal sealed class FalloutActorAnimationState
     internal FalloutActorAnimationSnapshot? Capture() => Resource.Length == 0 ? null : new(Resource, Sha256, ElapsedSeconds, StartPending);
     internal void Restore(FalloutActorAnimationSnapshot snapshot)
     {
-        Validate(snapshot); Bind(snapshot.Resource, snapshot.Sha256);
-        ElapsedSeconds = snapshot.ElapsedSeconds; StartPending = snapshot.StartPending;
+        Validate(snapshot);
+        Bind(snapshot.Resource, snapshot.Sha256);
+        ElapsedSeconds = snapshot.ElapsedSeconds;
+        StartPending = snapshot.StartPending;
     }
 }

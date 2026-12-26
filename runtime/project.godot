@@ -18,6 +18,8 @@ config/features=PackedStringArray("4.8", "C#", "Forward Plus")
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
+window/size/viewport_width.movie=1920
+window/size/viewport_height.movie=1080
 
 [dotnet]
 

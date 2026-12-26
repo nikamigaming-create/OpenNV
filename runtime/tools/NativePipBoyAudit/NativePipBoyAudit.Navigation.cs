@@ -31,7 +31,9 @@ public partial class NativePipBoyAudit
         using var press = new InputEventMouseButton { Position = map.Size / 2, ButtonIndex = MouseButton.Left, Pressed = true };
         using var drag = new InputEventMouseMotion { Position = map.Size / 2 + new Vector2(30, 20), Relative = new(30, 20), ButtonMask = MouseButtonMask.Left };
         using var release = new InputEventMouseButton { Position = drag.Position, ButtonIndex = MouseButton.Left };
-        map._GuiInput(press); map._GuiInput(drag); map._GuiInput(release);
+        map._GuiInput(press);
+        map._GuiInput(drag);
+        map._GuiInput(release);
         var expected = map.CaptureView();
         menu.Select(FalloutPipBoyPage.Data, 1);
         map = menu.GetChildren().OfType<NativeOwnedWorldMap>().Single();

@@ -24,7 +24,8 @@ internal static class ConversationSpeakerAdmissionContracts
                     (info, _) => calls.Add(info.Record.FormKey), said);
                 void Select(uint topic, uint info, HashSet<FalloutFormKey>? said = null)
                 {
-                    var conversation = Conversation(said); conversation.Start(Key(0x900), Key(topic));
+                    var conversation = Conversation(said);
+                    conversation.Start(Key(0x900), Key(topic));
                     Require(conversation.Info!.Record.FormKey == Key(info) && conversation.Phase == "speaking",
                         "Source speaker admission selected another INFO or fabricated a transition.");
                 }
@@ -37,7 +38,9 @@ internal static class ConversationSpeakerAdmissionContracts
                 Select(0xa01, 0xb03, [Key(0xb02)]);
                 Select(0xa02, 0xb05);
                 Select(0xa08, 0xb14);
-                quests.SetRunning(Key(0x801), false); Select(0xa08, 0xb15); quests.SetRunning(Key(0x801), true);
+                quests.SetRunning(Key(0x801), false);
+                Select(0xa08, 0xb15);
+                quests.SetRunning(Key(0x801), true);
 
                 // No global missing/deleted-owner filter is permitted. These
                 // lines remain potentially eligible and must fault before any
@@ -51,7 +54,8 @@ internal static class ConversationSpeakerAdmissionContracts
                 float KnownFalseTrait(FalloutCondition condition)
                 {
                     if (condition.Function != 69) return Unknown(condition);
-                    traitQueries++; return 0;
+                    traitQueries++;
+                    return 0;
                 }
                 Failure<KeyNotFoundException>(() => new(records, quests, KnownFalseTrait,
                     (info, _) => calls.Add(info.Record.FormKey)), 0xa0b, "No record exists for Speakers.esm:0008ff", calls);
@@ -59,7 +63,8 @@ internal static class ConversationSpeakerAdmissionContracts
                 float KnownTrueTrait(FalloutCondition condition)
                 {
                     if (condition.Function != 69) return Unknown(condition);
-                    traitQueries++; return 1;
+                    traitQueries++;
+                    return 1;
                 }
                 Failure<KeyNotFoundException>(() => new(records, quests, KnownTrueTrait,
                     (info, _) => calls.Add(info.Record.FormKey)), 0xa0c, "No record exists for Speakers.esm:0008ff", calls);
@@ -86,13 +91,16 @@ internal static class ConversationSpeakerAdmissionContracts
                 var first = topic.Infos[0];
                 Require(first.Quest == Key(0x800) && FalloutCondition.Read(first.Record).Single().FormArgument1 == Key(0x900),
                     "Quest/speaker references used absolute load order instead of the declaring MAST table.");
-                var quests = new FalloutQuestState(records); var said = new HashSet<FalloutFormKey>();
+                var quests = new FalloutQuestState(records);
+                var said = new HashSet<FalloutFormKey>();
                 var effects = new List<FalloutFormKey>();
                 FalloutConversation Conversation() => new(records, quests, Unknown, (info, _) => effects.Add(info.Record.FormKey), said);
-                var initial = Conversation(); initial.Start(Key(0x900), Key(0xa00));
+                var initial = Conversation();
+                initial.Start(Key(0x900), Key(0xa00));
                 Require(initial.Info!.Record.FormKey == inserted && said.SetEquals([inserted]),
                     "Equal quest priority ignored source PNAM order or lost SayOnce ownership.");
-                var again = Conversation(); again.Start(Key(0x900), Key(0xa00));
+                var again = Conversation();
+                again.Start(Key(0x900), Key(0xa00));
                 Require(again.Info!.Record.FormKey == Key(0xb00) && effects.SequenceEqual([inserted, Key(0xb00)]),
                     "SayOnce reselected a consumed INFO or dropped the unrelated missing source row.");
             }
@@ -172,7 +180,8 @@ internal static class ConversationSpeakerAdmissionContracts
     private static void Failure<T>(Func<FalloutConversation> create, uint topic, string diagnosis, List<FalloutFormKey> effects)
         where T : Exception
     {
-        var before = effects.Count; var conversation = create();
+        var before = effects.Count;
+        var conversation = create();
         Reject<T>(() => conversation.Start(Key(0x900), Key(topic)), diagnosis);
         Require(conversation.Phase == "failed" && conversation.Info is null && conversation.Response is null &&
             effects.Count == before && conversation.Error!.Contains(diagnosis, StringComparison.Ordinal),
@@ -190,7 +199,9 @@ internal static class ConversationSpeakerAdmissionContracts
         throw new InvalidDataException($"Expected {typeof(T).Name} source refusal: {diagnosis}");
     }
     private static void Require(bool pass, string diagnosis)
-    { if (!pass) throw new InvalidDataException(diagnosis); }
+    {
+        if (!pass) throw new InvalidDataException(diagnosis);
+    }
 
     private static byte[] Base() => Join(Header(),
         Record("NPC_", 0x900, 0, Field("EDID", Text("AuthoredSpeaker"))),
@@ -213,41 +224,58 @@ internal static class ConversationSpeakerAdmissionContracts
         Topic(0xa0c, Info(0xb19, 0x8ff, 0, Condition(72, 0x901, 1, flags: 1), Condition(69, 0, 1))));
     private static byte[] Header(params string[] masters)
     {
-        var data = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(data, 1.34f);
+        var data = new byte[12];
+        BinaryPrimitives.WriteSingleLittleEndian(data, 1.34f);
         return Record("TES4", 0, 0, [Field("HEDR", data), .. masters.SelectMany(master => new[] { Field("MAST", Text(master)), Field("DATA", new byte[8]) })]);
     }
     private static byte[] Topic(uint id, params byte[][] infos) => Join(
         Record("DIAL", id, 0, Field("EDID", Text($"AuthoredTopic{id:x}")), Field("DATA", [0, 0])), Group(id, infos));
     private static byte[] Group(uint parent, params byte[][] records)
     {
-        var body = Join(records); var bytes = new byte[24 + body.Length];
-        "GRUP"u8.CopyTo(bytes); BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)bytes.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), parent); BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(12), 7);
-        body.CopyTo(bytes, 24); return bytes;
+        var body = Join(records);
+        var bytes = new byte[24 + body.Length];
+        "GRUP"u8.CopyTo(bytes);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)bytes.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), parent);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(12), 7);
+        body.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Info(uint id, uint quest, byte flags, params byte[][] fields)
     {
-        var response = new byte[24]; response[12] = 1;
+        var response = new byte[24];
+        response[12] = 1;
         return Record("INFO", id, 0, [Field("DATA", [0, 0, flags, 0]), Field("QSTI", U32(quest)),
             Field("TRDT", response), Field("NAM1", Text("Authored response")), .. fields]);
     }
     private static byte[] Condition(ushort function, uint argument, float comparison, byte flags = 0, uint runOn = 0)
     {
-        var bytes = new byte[28]; bytes[0] = flags;
-        BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(4), comparison); BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(8), function);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), argument); BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(20), runOn);
+        var bytes = new byte[28];
+        bytes[0] = flags;
+        BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(4), comparison);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(8), function);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), argument);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(20), runOn);
         return Field("CTDA", bytes);
     }
     private static byte[] Record(string signature, uint id, uint flags, params byte[][] fields)
     {
-        var body = Join(fields); var bytes = new byte[24 + body.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)body.Length); BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), flags);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); body.CopyTo(bytes, 24); return bytes;
+        var body = Join(fields);
+        var bytes = new byte[24 + body.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)body.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), flags);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        body.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Field(string signature, byte[] bytes)
     {
-        var result = new byte[6 + bytes.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)bytes.Length)); bytes.CopyTo(result, 6); return result;
+        var result = new byte[6 + bytes.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)bytes.Length));
+        bytes.CopyTo(result, 6);
+        return result;
     }
     private static byte[] U32(uint value) => BitConverter.GetBytes(value);
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');

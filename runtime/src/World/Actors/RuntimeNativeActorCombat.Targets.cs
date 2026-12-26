@@ -96,8 +96,11 @@ internal sealed partial class RuntimeNativeActorCombat
             _pursuitCursor = 0;
         }
         CaptureEngagement();
-        _state.Engagement = null; ForgetFight();
-        Activity.SetCombat(false); Activity.SetAlerted(false); Activity.SetWeaponDrawn(false);
+        _state.Engagement = null;
+        ForgetFight();
+        Activity.SetCombat(false);
+        Activity.SetAlerted(false);
+        Activity.SetWeaponDrawn(false);
         Activity.SetMovement(false, false);
         if (_actor is CharacterBody3D body) body.Velocity = Vector3.Zero;
         _previousKnockbackVertical = 0;
@@ -108,9 +111,14 @@ internal sealed partial class RuntimeNativeActorCombat
     private void StopCombat()
     {
         ClearRadiusWarning();
-        _routeSearch?.Dispose(); _routeSearch = null;
-        _pursuitPath = []; _pursuitCursor = 0; _routeDoor = null;
-        _routeClock = 0; _routeFailures = 0; _routeError = null;
+        _routeSearch?.Dispose();
+        _routeSearch = null;
+        _pursuitPath = [];
+        _pursuitCursor = 0;
+        _routeDoor = null;
+        _routeClock = 0;
+        _routeFailures = 0;
+        _routeError = null;
         _opponent = null;
         EndEngagement();
     }
@@ -213,7 +221,11 @@ internal sealed partial class RuntimeNativeActorCombat
         var displacement = target - origin;
         var length = displacement.Length();
         var halfAngle = MathF.Abs(launchExtentRadians);
-        if (halfAngle >= MathF.PI / 2) { _friendlySpreadBlocker = "unbounded-spread"; return true; }
+        if (halfAngle >= MathF.PI / 2)
+        {
+            _friendlySpreadBlocker = "unbounded-spread";
+            return true;
+        }
         const int sides = 16;
         // Circumscribe the complete possible source spread, before drawing any
         // shot randomness or consuming ammunition. The native actor volumes
@@ -238,16 +250,26 @@ internal sealed partial class RuntimeNativeActorCombat
             Exclude = CollisionRids
         };
         var contacts = _actor.GetWorld3D().DirectSpaceState.IntersectShape(query, 128);
-        if (contacts.Count == 128) { _friendlySpreadBlocker = "contact-query-saturated"; return true; }
+        if (contacts.Count == 128)
+        {
+            _friendlySpreadBlocker = "contact-query-saturated";
+            return true;
+        }
         foreach (var hit in contacts)
         {
             if (hit["collider"].AsGodotObject() is not Node collider) continue;
             if (player is not null && (collider == player || player.IsAncestorOf(collider)) && _state.PlayerTeammate)
-            { _friendlySpreadBlocker = "player"; return true; }
+            {
+                _friendlySpreadBlocker = "player";
+                return true;
+            }
             var other = Find(collider);
             if (other is null || other == this || other == _opponent || other.Dead || !_world.IsEnabled(other._state.Reference)) continue;
             if (_state.PlayerTeammate && other._state.PlayerTeammate || _world.ActorRelation(_state.Reference, other._state.Reference) >= 2)
-            { _friendlySpreadBlocker = other._state.Reference.ToString(); return true; }
+            {
+                _friendlySpreadBlocker = other._state.Reference.ToString();
+                return true;
+            }
         }
         return false;
     }

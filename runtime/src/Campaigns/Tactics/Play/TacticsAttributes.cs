@@ -50,12 +50,9 @@ internal sealed class TacticsAttributes
     }
 
     /// <summary>Reads one of the lists of numbers an entity has. An entity without the list has nothing in it.</summary>
-    internal static TacticsAttributes Read(IReadOnlyDictionary<string, byte[]> values, string name)
+    internal static TacticsAttributes Read(TacticsFields values, string name)
     {
-        if (!values.Inner(name).TryGetValue("esbin", out var bytes) || bytes.Length <= sizeof(int)) return None;
-        var reader = new TacticsReader(bytes, name);
-        // Its length, which is also known from the value itself.
-        reader.Int();
+        if (values.Inner(name).Inside(TacticsFields.Packed) is not { Left: > 0 } reader) return None;
         if (reader.Part(Label) != 3) throw reader.Wrong("the numbers have an unknown version");
         return new(reader.Take(reader.Left).ToArray());
     }

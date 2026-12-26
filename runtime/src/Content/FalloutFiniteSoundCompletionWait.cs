@@ -32,7 +32,10 @@ internal sealed class FalloutFiniteSoundCompletionWait
         receipt.Validate();
         if (voice == 0 || playback == 0 || stream == 0)
             throw new InvalidDataException("Finite completion wait lacks its actual native voice, playback or stream.");
-        _receipt = receipt; _voice = voice; _playback = playback; _stream = stream;
+        _receipt = receipt;
+        _voice = voice;
+        _playback = playback;
+        _stream = stream;
     }
 
     internal FalloutFiniteSoundVoice? Observe(FalloutFiniteSoundVoice receipt, ulong voice, ulong playback, ulong stream,
@@ -50,7 +53,8 @@ internal sealed class FalloutFiniteSoundCompletionWait
             return _receipt;
         }
         if (!_observedPlaying) return null;
-        _sincePhase ??= nativePhase; _sinceMilliseconds ??= milliseconds;
+        _sincePhase ??= nativePhase;
+        _sinceMilliseconds ??= milliseconds;
         if (nativePhase < _sincePhase.Value || milliseconds < _sinceMilliseconds.Value)
             return Refuse("Finite native completion wait clock regressed.");
         if (nativePhase - _sincePhase.Value > MaximumNativePhases ||
@@ -72,5 +76,9 @@ internal sealed class FalloutFiniteSoundCompletionWait
             Observe(receipt, voice, playback, stream, playing, nativePhase, milliseconds);
     }
 
-    private FalloutFiniteSoundVoice? Refuse(string error) { Error = error; return null; }
+    private FalloutFiniteSoundVoice? Refuse(string error)
+    {
+        Error = error;
+        return null;
+    }
 }

@@ -16,14 +16,16 @@ internal static class QuestScriptSaveProbe
         quests.Restore(save.Quests ?? throw new InvalidDataException("Owned save has no quest state."));
         var originalQuests = JsonSerializer.Serialize(quests.Capture());
         FalloutQuestScripts Scripts() => new(records, quests, new HashSet<FalloutFormKey>(), new());
-        var scripts = Scripts(); scripts.Restore(snapshot);
+        var scripts = Scripts();
+        scripts.Restore(snapshot);
         var restored = scripts.Capture();
         var owners = restored.Instances.ToDictionary(instance => instance.Quest);
         foreach (var original in snapshot.Instances)
             if (!owners.TryGetValue(original.Quest, out var current) ||
                 JsonSerializer.Serialize(current) != JsonSerializer.Serialize(original))
                 throw new InvalidOperationException($"Owned quest script state changed on restore: {original.Quest}.");
-        var cold = Scripts(); cold.Restore(restored);
+        var cold = Scripts();
+        cold.Restore(restored);
         if (JsonSerializer.Serialize(cold.Capture()) != JsonSerializer.Serialize(restored) ||
             JsonSerializer.Serialize(quests.Capture()) != originalQuests)
             throw new InvalidOperationException("Owned quest/script state changed on cold restoration.");

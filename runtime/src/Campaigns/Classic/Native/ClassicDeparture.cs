@@ -20,11 +20,15 @@ internal sealed partial class ClassicDeparture : Node
     /// <summary><c>follow</c> gets how far along it is, where the traveller is and which way they face.</summary>
     internal void Configure(Node3D[] moving, Vector3 pivot, Vector3 heading, float turn, float reach, float span, Action<float, Vector3, Vector3> follow, Action left)
     {
-        Name = "ClassicDeparture"; ProcessMode = ProcessModeEnum.Always;
+        Name = "ClassicDeparture";
+        ProcessMode = ProcessModeEnum.Always;
         (_moving, _pivot, _heading, _turn, _reach, _span, _follow, _left) = (moving, pivot, heading.Normalized(), turn, reach, span, follow, left);
         _placed = [.. moving.Select(node => node.Transform)];
-        var layer = new CanvasLayer { Layer = 9 }; AddChild(layer);
-        _shade = new ColorRect { Color = Colors.Transparent, MouseFilter = Control.MouseFilterEnum.Ignore }; layer.AddChild(_shade); _shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        var layer = new CanvasLayer { Layer = 9 };
+        AddChild(layer);
+        _shade = new ColorRect { Color = Colors.Transparent, MouseFilter = Control.MouseFilterEnum.Ignore };
+        layer.AddChild(_shade);
+        _shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
     }
 
     public override void _Process(double delta)
@@ -36,10 +40,14 @@ internal sealed partial class ClassicDeparture : Node
             if (_shade.Color.A <= 0) QueueFree();
             return;
         }
-        _gone += (float)delta; var share = Math.Clamp(_gone / _span, 0, 1);
+        _gone += (float)delta;
+        var share = Math.Clamp(_gone / _span, 0, 1);
         // Gathers speed, and turns in within the first half.
-        var far = _reach * share * share * (1.6f - .6f * share); var turned = _turn * Mathf.SmoothStep(0, Turning, share);
-        var course = _heading.Rotated(Vector3.Up, turned * .5f); var facing = _heading.Rotated(Vector3.Up, turned); var place = _pivot + course * far;
+        var far = _reach * share * share * (1.6f - .6f * share);
+        var turned = _turn * Mathf.SmoothStep(0, Turning, share);
+        var course = _heading.Rotated(Vector3.Up, turned * .5f);
+        var facing = _heading.Rotated(Vector3.Up, turned);
+        var place = _pivot + course * far;
         for (var index = 0; index < _moving.Length; index++)
             if (IsInstanceValid(_moving[index]))
                 _moving[index].Transform = new Transform3D(new Basis(Vector3.Up, turned), place) * new Transform3D(Basis.Identity, -_pivot) * _placed[index];
@@ -51,13 +59,15 @@ internal sealed partial class ClassicDeparture : Node
     public override void _Input(InputEvent input)
     {
         if (_over || _gone < .4f || input is not (InputEventKey { Pressed: true, Echo: false } or InputEventMouseButton { Pressed: true })) return;
-        GetViewport().SetInputAsHandled(); Finish();
+        GetViewport().SetInputAsHandled();
+        Finish();
     }
 
     private void Finish()
     {
         if (_over) return;
-        _over = true; _shade.Color = Colors.Black;
+        _over = true;
+        _shade.Color = Colors.Black;
         // Should leaving fail, everything stands where it was.
         for (var index = 0; index < _moving.Length; index++) if (IsInstanceValid(_moving[index])) _moving[index].Transform = _placed[index];
         _left();
@@ -68,7 +78,8 @@ internal sealed partial class ClassicDeparture : Node
     {
         float Clear(float turn)
         {
-            var course = heading.Normalized().Rotated(Vector3.Up, turn); var clear = 0f;
+            var course = heading.Normalized().Rotated(Vector3.Up, turn);
+            var clear = 0f;
             for (var far = 4f; far <= most; far += .5f)
             {
                 var tile = Fo1HexMath.NearestTile(from + course * far);

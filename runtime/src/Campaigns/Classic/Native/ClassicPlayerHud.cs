@@ -33,7 +33,11 @@ internal sealed partial class ClassicPlayerHud : Control
 
     internal void Configure(ClassicArtCache art, ClassicPlayerSession player, ClassicWorldPreview world)
     {
-        Name = "ClassicPlayerHud"; _art = art; _player = player; _world = world; Size = new(640, 100);
+        Name = "ClassicPlayerHud";
+        _art = art;
+        _player = player;
+        _world = world;
+        Size = new(640, 100);
         TextureFilter = TextureFilterEnum.Nearest;
         _switches = new(art);
         _font = new(art.Read("font1.aaf"), art.Read("color.pal"), 992);
@@ -43,12 +47,15 @@ internal sealed partial class ClassicPlayerHud : Control
         Button("PlayerPipBoy", "pipup.frm", "pipdn.frm", new(526, 78), () => PipBoyRequested?.Invoke(), "Pip-Boy · P");
         Button("PlayerMap", "mapup.frm", "mapdn.frm", new(526, 40), () => FocusRequested?.Invoke(), "Center on player");
         Button("PlayerOptions", "optiup.frm", "optidn.frm", new(210, 62), () => MenuRequested?.Invoke(), "Menu · Escape");
-        _models = new ClassicInventoryModels(); AddChild(_models); _models.Configure(_font);
+        _models = new ClassicInventoryModels();
+        AddChild(_models);
+        _models.Configure(_font);
         Message($"{player.Choice.Character.Name}\nV changes view.\nSpace stops. F5 saves.");
         _player.Changed += Refresh;
         _player.Inventory.Changed += RefreshInventory;
         _world.RepresentationChanged += RefreshInventory;
-        GetViewport().SizeChanged += Resize; Resize();
+        GetViewport().SizeChanged += Resize;
+        Resize();
     }
 
     private void Button(string name, string up, string down, Vector2 at, Action action, string tooltip)
@@ -63,14 +70,16 @@ internal sealed partial class ClassicPlayerHud : Control
         };
         button.ButtonDown += () => _switches.Play(this, 1, true);
         button.ButtonUp += () => _switches.Play(this, 1, false);
-        AddChild(button); button.Pressed += action;
+        AddChild(button);
+        button.Pressed += action;
     }
 
     private void Resize()
     {
         var viewport = ClassicCanvas.Bounds(this).Size;
         var scale = Math.Min(viewport.X / 640, Math.Max(1, viewport.Y / 480));
-        Scale = new(scale, scale); Position = new((viewport.X - 640 * scale) / 2, viewport.Y - 100 * scale);
+        Scale = new(scale, scale);
+        Position = new((viewport.X - 640 * scale) / 2, viewport.Y - 100 * scale);
         RefreshInventory();
     }
 
@@ -78,7 +87,8 @@ internal sealed partial class ClassicPlayerHud : Control
     {
         _history.AddRange(_font.Wrap(text, 167).Select(line => line.Text));
         if (_history.Count > 1000) _history.RemoveRange(0, _history.Count - 1000);
-        _historyOffset = 0; QueueRedraw();
+        _historyOffset = 0;
+        QueueRedraw();
     }
 
     public override void _GuiInput(InputEvent input)
@@ -88,7 +98,8 @@ internal sealed partial class ClassicPlayerHud : Control
             wheel.ButtonIndex is not (MouseButton.WheelUp or MouseButton.WheelDown)) return;
         _historyOffset = Math.Clamp(_historyOffset + (wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1),
             0, Math.Max(0, _history.Count - VisibleHistoryLines));
-        AcceptEvent(); QueueRedraw();
+        AcceptEvent();
+        QueueRedraw();
     }
     private void Refresh() => QueueRedraw();
     private void RefreshInventory()
@@ -104,7 +115,8 @@ internal sealed partial class ClassicPlayerHud : Control
         if (!_showControls) return;
         DrawTexture(_art.Frame("art/intrface/iface.frm").Texture, Vector2.Zero);
         DrawTexture(_art.Frame("art/intrface/sattkbup.frm").Texture, new(267, 26));
-        Number(_player.HitPoints, new(473, 40)); Number(_player.ArmorClass, new(473, 75));
+        Number(_player.HitPoints, new(473, 40));
+        Number(_player.ArmorClass, new(473, 75));
         // Exploration does not spend combat AP. Its combat owner will supply
         // remaining AP when restored; never drain this for ordinary walking.
         var dot = _art.Frame("art/intrface/hlgrn.frm").Texture;
@@ -145,14 +157,22 @@ internal sealed partial class ClassicPlayerHud : Control
             $"\n\nHit points {_player.HitPoints}/{_player.Stats.HitPoints}  ·  Armor class {_player.ArmorClass}\n" +
             $"Action points {_player.Stats.ActionPoints}  ·  Experience {_player.Experience}\n\nTags: " + string.Join(", ", profile.TaggedSkills.Select(value => Content.ClassicCharacterProfile.SkillNames[value])) +
             "\nTraits: " + string.Join(", ", profile.Traits.Select(value => Content.ClassicCharacterProfile.TraitNames[value]));
-        var previousPause = GetTree().Paused; GetTree().Paused = true;
-        AddChild(panel); panel.TreeExiting += () => GetTree().Paused = previousPause;
-        panel.CloseRequested += panel.QueueFree; panel.Confirmed += panel.QueueFree; panel.PopupCentered();
+        var previousPause = GetTree().Paused;
+        GetTree().Paused = true;
+        AddChild(panel);
+        panel.TreeExiting += () => GetTree().Paused = previousPause;
+        panel.CloseRequested += panel.QueueFree;
+        panel.Confirmed += panel.QueueFree;
+        panel.PopupCentered();
     }
 
     public override void _ExitTree()
     {
-        if (_player is not null) { _player.Changed -= Refresh; _player.Inventory.Changed -= RefreshInventory; }
+        if (_player is not null)
+        {
+            _player.Changed -= Refresh;
+            _player.Inventory.Changed -= RefreshInventory;
+        }
         if (_world is not null) _world.RepresentationChanged -= RefreshInventory;
         GetViewport().SizeChanged -= Resize;
     }

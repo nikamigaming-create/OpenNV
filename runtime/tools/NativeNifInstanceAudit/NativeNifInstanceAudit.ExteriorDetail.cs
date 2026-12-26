@@ -13,39 +13,52 @@ public partial class NativeNifInstanceAudit
                 NativeExteriorDetailBlend.NearFragment + " ALBEDO = vec3(1.0); }"
         };
         using var material = new ShaderMaterial { Shader = shader, ResourceName = NativeNifLightingMaterial.ResourceIdentity };
-        var terrain = Create(); var objects = Create(); var ordinary = Create();
+        var terrain = Create();
+        var objects = Create();
+        var ordinary = Create();
         try
         {
             NativeExteriorDetailBlend.MarkLand(MeshOf(terrain));
             NativeExteriorDetailBlend.Mark(MeshOf(objects), NativeExteriorDetailBlend.NearOnly);
             // Everything here lies outside the full world. Land stays until there is distant land under all of it.
-            var reach = new NativeExteriorDetailBlend.Reach(); var everywhere = new Vector4(-9999, -9999, 9999, 9999);
+            var reach = new NativeExteriorDetailBlend.Reach();
+            var everywhere = new Vector4(-9999, -9999, 9999, 9999);
             foreach (var landCovered in new[] { false, true })
             {
-                reach.Publish(new(100, 0, 100), 1, 3, everywhere, landCovered, 0, .1f, true); await Drawn();
+                reach.Publish(new(100, 0, 100), 1, 3, everywhere, landCovered, 0, .1f, true);
+                await Drawn();
                 Require(Visible(terrain) == !landCovered, "Land gave way where nothing takes its place, or stayed where something does.");
                 Require(!Visible(objects), "Something beyond the full world was drawn.");
                 Require(Visible(ordinary), "Something that never gives way disappeared at the edge of the full world.");
             }
             // The full world shows as far as it is loaded, and no farther.
-            reach.Publish(Vector3.Zero, 10, 3, everywhere, true, 0, .1f, true); await Drawn();
+            reach.Publish(Vector3.Zero, 10, 3, everywhere, true, 0, .1f, true);
+            await Drawn();
             Require(Visible(terrain) && Visible(objects), "The full world is missing around the eye.");
-            reach.Publish(Vector3.Zero, 10, 3, new(5, -9999, 9999, 9999), true, 0, .1f, true); await Drawn();
+            reach.Publish(Vector3.Zero, 10, 3, new(5, -9999, 9999, 9999), true, 0, .1f, true);
+            await Drawn();
             Require(!Visible(terrain) && !Visible(objects), "Something was drawn beyond the loaded land.");
             // What comes along from outdoors is gone while it is far from where the land is drawn, and back once there is no land.
             NativeExteriorDetailBlend.Mark(MeshOf(ordinary), NativeExteriorDetailBlend.NearOnly);
-            reach.Publish(new(1000, 0, 1000), 10, 2, everywhere, true, 0, .1f, true); await Drawn();
+            reach.Publish(new(1000, 0, 1000), 10, 2, everywhere, true, 0, .1f, true);
+            await Drawn();
             Require(!Visible(ordinary), "Something far beyond the full world was drawn.");
-            reach.Leave(); await Drawn();
+            reach.Leave();
+            await Drawn();
             Require(Visible(ordinary) && Visible(terrain) && Visible(objects), "Indoors something was dissolved for a place outdoors.");
             GD.Print("OPENNV_EXTERIOR_DETAIL_PIXELS_PASS indoorsWhole=true landWaitsForCover=true endsWithLoadedLand=true ordinaryRetained=true synthetic=true retailParity=unverified");
         }
         finally
         {
-            terrain.Free(); objects.Free(); ordinary.Free();
+            terrain.Free();
+            objects.Free();
+            ordinary.Free();
         }
 
-        async Task Drawn() { for (var frame = 0; frame < 4; frame++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); }
+        async Task Drawn()
+        {
+            for (var frame = 0; frame < 4; frame++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        }
 
         static MeshInstance3D MeshOf(SubViewport view) => view.GetChild<MeshInstance3D>(2);
 
@@ -66,6 +79,9 @@ public partial class NativeNifInstanceAudit
             using var image = view.GetTexture().GetImage();
             return image.GetPixel(32, 32).R > .5f;
         }
-        static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+        static void Require(bool condition, string message)
+        {
+            if (!condition) throw new InvalidDataException(message);
+        }
     }
 }

@@ -13,9 +13,14 @@ public partial class RuntimeCoordinator
 
     private NativeOwnedLocalMap CreateNativeLocalMap(RuntimeNativePlayer player, Color color)
     {
-        var records = _nativePluginStack!; var references = _nativeReferences!;
+        var records = _nativePluginStack!;
+        var references = _nativeReferences!;
         var cell = _nativeActiveCell!.Cell;
-        if (!ReferenceEquals(_localMapViewOwner, references)) { _localMapViews.Clear(); _localMapViewOwner = references; }
+        if (!ReferenceEquals(_localMapViewOwner, references))
+        {
+            _localMapViews.Clear();
+            _localMapViewOwner = references;
+        }
         var scope = cell.Worldspace ?? cell.FormKey;
         if (!_localMapViews.TryGetValue(scope, out var view)) _localMapViews.Add(scope, view = new());
         var source = ReadNativeLocalMapSource(records, references, cell.FormKey, NativePipBoyMapPosition(player), player.UnitsToMeters);

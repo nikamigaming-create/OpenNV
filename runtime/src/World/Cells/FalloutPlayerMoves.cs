@@ -46,7 +46,8 @@ internal sealed class FalloutPlayerMoves
     internal void Recover(FalloutPlayerMove move)
     {
         if (Error is null || !_pending.TryPeek(out var failed) || !ReferenceEquals(failed, move)) throw new InvalidOperationException("Player MoveTo recovery has a different request owner.");
-        Error = null; _pending.Dequeue();
+        Error = null;
+        _pending.Dequeue();
     }
 
     internal void Fail(FalloutPlayerMove move, Exception error)
@@ -61,5 +62,9 @@ internal sealed class FalloutPlayerMoves
             throw new NotSupportedException("Saving pending or failed player movement requires its continuation state.");
     }
 
-    internal void Clear() { _pending.Clear(); Error = null; }
+    internal void Clear()
+    {
+        _pending.Clear();
+        Error = null;
+    }
 }

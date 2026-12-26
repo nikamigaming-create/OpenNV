@@ -23,8 +23,10 @@ internal partial class RuntimeNativePlayer
 
     private void DiscoverVatsThings()
     {
-        _vatsThings.Clear(); if (_firstPerson?.Weapon is not { } weapon || IsMeleeWeapon(weapon) || weapon.IsThrownWeapon) return;
-        var records = _presentationRecords!; var loose = 0u;
+        _vatsThings.Clear();
+        if (_firstPerson?.Weapon is not { } weapon || IsMeleeWeapon(weapon) || weapon.IsThrownWeapon) return;
+        var records = _presentationRecords!;
+        var loose = 0u;
         FalloutFormKey Loose() => new(LooseThing, ++loose);
         void Add(Node3D node, FalloutFormKey reference, FalloutFormKey source, Func<bool> whole, Action? setOff)
         {
@@ -37,11 +39,14 @@ internal partial class RuntimeNativePlayer
             switch (node)
             {
                 case RuntimeNativePlacedMine mine:
-                    Add(mine.Body, mine.Identity.Source ?? Loose(), mine.Source.Projectile.Form, () => mine.CanBeSetOff, mine.SetOff); break;
+                    Add(mine.Body, mine.Identity.Source ?? Loose(), mine.Source.Projectile.Form, () => mine.CanBeSetOff, mine.SetOff);
+                    break;
                 case RuntimeNativeProjectileFlight flight when flight.CanBeSetOff:
-                    Add(flight, Loose(), flight.Source, () => flight.CanBeSetOff, flight.SetOff); break;
+                    Add(flight, Loose(), flight.Source, () => flight.CanBeSetOff, flight.SetOff);
+                    break;
                 case RuntimeNativeDestructible thing when RuntimeNativePlacedMine.Find(thing) is null && (thing.Aimable || _vatsAllowed.GetValueOrDefault(thing.Reference)):
-                    Add(thing.Body, thing.Reference, thing.Source, () => !thing.State.Destroyed, null); break;
+                    Add(thing.Body, thing.Reference, thing.Source, () => !thing.State.Destroyed, null);
+                    break;
             }
         foreach (var reference in _vatsAllowed.Where(entry => entry.Value).Select(entry => entry.Key))
             if (!_vatsActors.ContainsKey(reference) && _hitReferences!.IsResident(reference) && PlacedBody?.Invoke(reference) is { } body)
@@ -55,19 +60,27 @@ internal partial class RuntimeNativePlayer
     {
         Aabb? all = null;
         foreach (var mesh in node.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().Where(mesh => mesh.Mesh is not null && mesh.IsVisibleInTree()))
-        { var box = mesh.GlobalTransform * mesh.GetAabb(); all = all is { } known ? known.Merge(box) : box; }
+        {
+            var box = mesh.GlobalTransform * mesh.GetAabb();
+            all = all is { } known ? known.Merge(box) : box;
+        }
         return all ?? new Aabb(node.GlobalPosition - Vector3.One * .05f, Vector3.One * .1f);
     }
 
     /// <summary>The share of something that is in plain sight, from looks at its middle and at points inside its edges.</summary>
     private float ThingSeen(VatsThing thing, Camera3D camera)
     {
-        var box = ThingBounds(thing.Node); var centre = box.GetCenter(); var half = box.Size * .35f; var seen = 0; var view = camera.GetViewport().GetVisibleRect();
+        var box = ThingBounds(thing.Node);
+        var centre = box.GetCenter();
+        var half = box.Size * .35f;
+        var seen = 0;
+        var view = camera.GetViewport().GetVisibleRect();
         Vector3[] points = [centre, centre + Vector3.Right * half.X, centre - Vector3.Right * half.X, centre + Vector3.Up * half.Y, centre - Vector3.Up * half.Y, centre + Vector3.Back * half.Z, centre - Vector3.Back * half.Z];
         foreach (var point in points)
         {
             if (camera.IsPositionBehind(point) || !view.HasPoint(camera.UnprojectPosition(point))) continue;
-            using var hit = CastShotRay(camera.GlobalPosition, point); var collider = hit.TryGetValue("collider", out var value) ? value.AsGodotObject() as Node : null;
+            using var hit = CastShotRay(camera.GlobalPosition, point);
+            var collider = hit.TryGetValue("collider", out var value) ? value.AsGodotObject() as Node : null;
             if (collider is null || collider == thing.Node || thing.Node.IsAncestorOf(collider)) seen++;
         }
         return seen / (float)points.Length;
@@ -75,7 +88,9 @@ internal partial class RuntimeNativePlayer
 
     private FalloutVatsSession.Target MeasureThing(VatsThing thing, float cost, Func<float, float, float, float> chance)
     {
-        var box = ThingBounds(thing.Node); var distance = DetectionOrigin.DistanceTo(box.GetCenter()) / UnitsToMeters; var seen = ThingSeen(thing, _xr?.Camera ?? _camera);
+        var box = ThingBounds(thing.Node);
+        var distance = DetectionOrigin.DistanceTo(box.GetCenter()) / UnitsToMeters;
+        var seen = ThingSeen(thing, _xr?.Camera ?? _camera);
         return new(thing.Reference, 0, thing.Name, thing.Name, Math.Clamp(chance(distance, Math.Max(1, box.Size.Length() / UnitsToMeters), seen), 0, 100), cost, seen > 0, thing.Base, -1);
     }
 

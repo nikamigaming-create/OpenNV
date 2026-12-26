@@ -108,7 +108,10 @@ internal sealed class ClassicObjectAnimation(ClassicPlayerSession player)
     }
 
     /// <summary>Starts the scripts of scenery that appeared since the map was entered.</summary>
-    internal void Forget(string map) { foreach (var key in _entries.Keys.Where(key => key.StartsWith(map + ":", StringComparison.Ordinal)).ToArray()) _entries.Remove(key); }
+    internal void Forget(string map)
+    {
+        foreach (var key in _entries.Keys.Where(key => key.StartsWith(map + ":", StringComparison.Ordinal)).ToArray()) _entries.Remove(key);
+    }
 
     internal void EnterCreated()
     {
@@ -208,7 +211,11 @@ internal sealed class ClassicObjectAnimation(ClassicPlayerSession player)
         if (Way(serial) is { } way && (!_entries.TryGetValue(Key(player.MapPath, serial), out var program) || program.Failure is null && (program.Definition is null ||
             !ClassicIntEvents.HasHandler(program.Definition.Program, player.Choice.Campaign, examine ? 3 : 6))))
         {
-            if (examine) { player.Doors.DescribeScenery(way); return; }
+            if (examine)
+            {
+                player.Doors.DescribeScenery(way);
+                return;
+            }
             if (player.Moving || ClassicHexGrid.Distance(player.Tile, way.Tile) > 1) throw new InvalidOperationException("Move next to the control first.");
             player.Climb(way);
             return;
@@ -276,7 +283,8 @@ internal sealed class ClassicObjectAnimation(ClassicPlayerSession player)
                 case 1:
                     if (command.Parameter != 1 || registering)
                         throw new NotSupportedException("Animation registration flags or nested registration are not owned.");
-                    registering = true; pending = null;
+                    registering = true;
+                    pending = null;
                     // Admitted requests are ordinary unreserved source sequences.
                     refused = next.Values.Count(row => row.Level.Path == player.MapPath && row.Pose.Repeating) >= 20;
                     break;
@@ -284,7 +292,11 @@ internal sealed class ClassicObjectAnimation(ClassicPlayerSession player)
                     {
                         var key = Key(player.MapPath, command.Parameter - 1);
                         // Clearing anything else stops whatever its own owner is playing.
-                        if (!next.TryGetValue(key, out var target) || target.Definition is null) { player.Sequences.Stop(command.Parameter); break; }
+                        if (!next.TryGetValue(key, out var target) || target.Definition is null)
+                        {
+                            player.Sequences.Stop(command.Parameter);
+                            break;
+                        }
                         next[key] = target with { Pose = target.Pose with { Repeating = false, Elapsed = 0 } };
                         break;
                     }
@@ -309,7 +321,9 @@ internal sealed class ClassicObjectAnimation(ClassicPlayerSession player)
                         var target = next[pending];
                         next[pending] = target with { Pose = new(0, 0, true) };
                     }
-                    registering = false; pending = null; refused = false;
+                    registering = false;
+                    pending = null;
+                    refused = false;
                     break;
                 default: throw new NotSupportedException("Animation command has no native owner.");
             }

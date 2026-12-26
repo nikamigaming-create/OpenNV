@@ -34,7 +34,9 @@ public partial class NativeReferenceEventsAudit
             {
                 var other = new RuntimeNifControllerPlayer { SourceController = 10, SourceSha256 = new('a', 64) };
                 other.Configure([new("Auxiliary", 2, 1, 0, .2f, [])]);
-                other.SetProcess(false); native.Root.AddChild(other); nodes.Add(other);
+                other.SetProcess(false);
+                native.Root.AddChild(other);
+                nodes.Add(other);
             }
             if (attached) AddChild(native.Root);
             return (native.Root, controller);
@@ -83,11 +85,16 @@ public partial class NativeReferenceEventsAudit
             // A door built to go round stops at its end like any other.
             using (var turning = RuntimeNativeDoorMotion.Attach(looping.Root, state, [looping.Controller], () => { })) turning.Free();
 
-            var singleRoot = new Node3D(); roots.Add(singleRoot); nodes.Add(singleRoot); AddChild(singleRoot);
+            var singleRoot = new Node3D();
+            roots.Add(singleRoot);
+            nodes.Add(singleRoot);
+            AddChild(singleRoot);
             var single = new RuntimeNifControllerPlayer
             { SourceController = first.Controller.SourceController, SourceSha256 = first.Controller.SourceSha256 };
             single.Configure([new("Open", 2, 1, 0, .2f, [])]);
-            single.SetProcess(false); singleRoot.AddChild(single); nodes.Add(single);
+            single.SetProcess(false);
+            singleRoot.AddChild(single);
+            nodes.Add(single);
             Refuse(singleRoot, [single], "Door has no unique source Open/Close controller.");
 
             var clock = new FalloutObjectAnimationSnapshot(first.Controller.SourceController,
@@ -96,7 +103,8 @@ public partial class NativeReferenceEventsAudit
             Refuse(first.Root, [first.Controller], "Saved door motion differs from its winning model controller.");
             Saved(clock with { Sha256 = new('c', 64) });
             Refuse(first.Root, [first.Controller], "Saved door motion differs from its winning model controller.");
-            Saved(clock); state.ObjectAnimations = [];
+            Saved(clock);
+            state.ObjectAnimations = [];
             Refuse(first.Root, [first.Controller], "Saved door motion has no retained source animation clock.");
             Saved(clock with { ElapsedSeconds = -1 });
             Refuse(first.Root, [first.Controller], "Saved object animation state is invalid.");
@@ -107,7 +115,8 @@ public partial class NativeReferenceEventsAudit
 
             // A detached model receives no source initialization before Ready.
             var auxiliaryClock = new FalloutObjectAnimationSnapshot(10, new('a', 64), "Auxiliary", .04, false);
-            state.DoorMotion = null; state.ObjectAnimations = [auxiliaryClock];
+            state.DoorMotion = null;
+            state.ObjectAnimations = [auxiliaryClock];
             var detached = Build(attached: false, auxiliary: true);
             var warm = RuntimeNativeDoorMotion.Attach(detached.Root, state,
                 NodeTraversal.SelfAndDescendants<RuntimeNifControllerPlayer>(detached.Root).ToArray(), () => changes++);
@@ -115,7 +124,9 @@ public partial class NativeReferenceEventsAudit
             Require(state.DoorMotion is null && detached.Controller.CaptureScriptState() is null &&
                 detached.Controller.TextKeyCount == 0 && !warm.IsNodeReady(),
                 "Detached door attachment initialized its source state before Ready.");
-            AddChild(detached.Root); warm.SetProcess(false); detached.Controller.SetProcess(false);
+            AddChild(detached.Root);
+            warm.SetProcess(false);
+            detached.Controller.SetProcess(false);
             Require(state.DoorMotion?.OpenState == 3 && !detached.Controller.Playing && warm.IsNodeReady() &&
                 detached.Controller.TextKeyCount == 0 && changes == 0,
                 "Ready door initialization changed its retained endpoint or replayed source keys.");
@@ -139,7 +150,9 @@ public partial class NativeReferenceEventsAudit
             var resumed = Build(auxiliary: true);
             var resumedMotion = RuntimeNativeDoorMotion.Attach(resumed.Root, state,
                 NodeTraversal.SelfAndDescendants<RuntimeNifControllerPlayer>(resumed.Root).ToArray(), () => changes++);
-            nodes.Add(resumedMotion); resumedMotion.SetProcess(false); resumed.Controller.SetProcess(false);
+            nodes.Add(resumedMotion);
+            resumedMotion.SetProcess(false);
+            resumed.Controller.SetProcess(false);
             var stagedDoorClock = staged.ObjectAnimations!.Single(value => value.Controller == resumed.Controller.SourceController);
             Require(resumed.Controller.CaptureObjectState() == stagedDoorClock &&
                 state.Capture().ObjectAnimations!.Single(value => value.Controller == 10) == auxiliaryClock &&
@@ -161,7 +174,9 @@ public partial class NativeReferenceEventsAudit
             Saved(clock);
             var expectedSaved = JsonSerializer.Serialize(state.Capture());
             var restored = RuntimeNativeDoorMotion.Attach(first.Root, state, [first.Controller], () => changes++);
-            nodes.Add(restored); restored.SetProcess(false); first.Controller.SetProcess(false);
+            nodes.Add(restored);
+            restored.SetProcess(false);
+            first.Controller.SetProcess(false);
             Require(JsonSerializer.Serialize(state.Capture()) == expectedSaved &&
                 first.Controller.CaptureScriptState() == clock && first.Controller.TextKeyCount == 0 && changes == 0,
                 "Native door restoration changed its original fractional clock or emitted source completion.");

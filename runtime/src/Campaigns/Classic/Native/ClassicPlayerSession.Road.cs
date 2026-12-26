@@ -57,7 +57,8 @@ internal sealed partial class ClassicPlayerSession
     // One step on foot over the ground it is taken on.
     private int StepTicks((int X, int Y) at)
     {
-        var land = _catalog.Overland.Cost(at.X, at.Y); var known = Math.Clamp(Progress.Perks.GetValueOrDefault(Pathfinder), 0, 3);
+        var land = _catalog.Overland.Cost(at.X, at.Y);
+        var known = Math.Clamp(Progress.Perks.GetValueOrDefault(Pathfinder), 0, 3);
         var pace = First ? 864000 / (int)(Math.Min(SkillOf(Outdoorsman), 100) / 100.0 * 60 + 60) : 18000;
         return pace * land * (4 - known) / 4;
     }
@@ -71,22 +72,33 @@ internal sealed partial class ClassicPlayerSession
         Combat.RequireExploration();
         var land = _catalog.Overland;
         if (x < 0 || y < 0 || x >= land.Columns * ClassicOverland.Square || y >= land.Rows * ClassicOverland.Square) throw new InvalidDataException("That is off the world map.");
-        var to = (X: x, Y: y); var from = WorldPosition ?? TownPosition ?? to; var end = to; ClassicRoadMeeting? meeting = null;
+        var to = (X: x, Y: y);
+        var from = WorldPosition ?? TownPosition ?? to;
+        var end = to;
+        ClassicRoadMeeting? meeting = null;
         var steps = Math.Max(Math.Abs(from.X - x), Math.Abs(from.Y - y));
         if (meetings && RandomContract is not null && CampaignRandom is not null)
         {
-            var dice = new ClassicDice(this); var watch = First ? 0 : Progress.Driving ? Lookout * Engine().Pace : Lookout; double day = 0;
+            var dice = new ClassicDice(this);
+            var watch = First ? 0 : Progress.Driving ? Lookout * Engine().Pace : Lookout;
+            double day = 0;
             for (var step = 1; step < steps && meeting is null; step++)
             {
                 var at = Along(from, to, step, steps);
-                if (First) { day += StepTicks(at) / (double)TicksPerDay; if (day < 1) continue; day -= 1; }
+                if (First)
+                {
+                    day += StepTicks(at) / (double)TicksPerDay;
+                    if (day < 1) continue;
+                    day -= 1;
+                }
                 else if (step % watch != 0) continue;
                 meeting = First ? MeetFirst(dice, at) : MeetSecond(dice, at);
                 if (meeting is not null) end = at;
             }
             dice.Commit();
         }
-        Cross(from, end); _worldPosition = end;
+        Cross(from, end);
+        _worldPosition = end;
         Road(Journey(from, end));
         Changed?.Invoke();
         return new(end, Finished || PendingTravel is not null ? null : meeting, Finished || PendingTravel is not null);
@@ -102,7 +114,8 @@ internal sealed partial class ClassicPlayerSession
     {
         Combat.RequireExploration();
         if (Moving || HitPoints <= 0) throw new InvalidOperationException("Nobody can set out now.");
-        _road = _afield = true; _worldPosition = at;
+        _road = _afield = true;
+        _worldPosition = at;
     }
 
     /// <summary>How many steps of the world map pass between two looks at the clock and the car's cells.</summary>
@@ -113,12 +126,23 @@ internal sealed partial class ClassicPlayerSession
     {
         if (!_afield || _worldPosition is not { } from) throw new InvalidOperationException("The player is not out in the country.");
         if (to == from || Finished || PendingTravel is not null) return null;
-        ClassicRoadMeeting? meeting = null; var steps = Math.Max(Math.Abs(from.X - to.X), Math.Abs(from.Y - to.Y));
-        var driving = Progress.Driving; var watch = Lookout * (driving ? Engine().Pace : 1);
-        Cross(from, to); _worldPosition = to; var ticks = Journey(from, to); Road(ticks);
+        ClassicRoadMeeting? meeting = null;
+        var steps = Math.Max(Math.Abs(from.X - to.X), Math.Abs(from.Y - to.Y));
+        var driving = Progress.Driving;
+        var watch = Lookout * (driving ? Engine().Pace : 1);
+        Cross(from, to);
+        _worldPosition = to;
+        var ticks = Journey(from, to);
+        Road(ticks);
         if (Finished || PendingTravel is not null || RandomContract is null || CampaignRandom is null) return null;
         _marched += First ? ticks / (double)TicksPerDay : steps / (double)watch;
-        if (_marched >= 1) { _marched -= 1; var dice = new ClassicDice(this); meeting = First ? MeetFirst(dice, to) : MeetSecond(dice, to); dice.Commit(); }
+        if (_marched >= 1)
+        {
+            _marched -= 1;
+            var dice = new ClassicDice(this);
+            meeting = First ? MeetFirst(dice, to) : MeetSecond(dice, to);
+            dice.Commit();
+        }
         Changed?.Invoke();
         return meeting;
     }
@@ -126,7 +150,8 @@ internal sealed partial class ClassicPlayerSession
     /// <summary>The ways into a town that lies at a spot of the map: those known, or the one found by walking up to it.</summary>
     internal ClassicTravelStop[] WaysInto(ClassicCountryPlace place)
     {
-        var at = ((int)place.At.X, (int)place.At.Y); var known = KnownStops().Where(stop => (stop.X, stop.Y) == ((int?)at.Item1, (int?)at.Item2) && stop.AreaId >= 0).ToArray();
+        var at = ((int)place.At.X, (int)place.At.Y);
+        var known = KnownStops().Where(stop => (stop.X, stop.Y) == ((int?)at.Item1, (int?)at.Item2) && stop.AreaId >= 0).ToArray();
         return known.Length != 0 ? known : [.. place.Ways.Where(stop => !stop.Area.Contains("crater", StringComparison.OrdinalIgnoreCase)).Take(1)];
     }
 
@@ -138,7 +163,11 @@ internal sealed partial class ClassicPlayerSession
     {
         if (!_afield) throw new InvalidOperationException("The player is not out in the country.");
         if (stop.AreaId >= 0 && !First) Progress = Progress with { Areas = Merge(Progress.Areas, [("0:" + stop.AreaId, 1)]) };
-        if (stop is { X: { } x, Y: { } y }) { Cross((x, y), (x, y)); _worldPosition = (x, y); }
+        if (stop is { X: { } x, Y: { } y })
+        {
+            Cross((x, y), (x, y));
+            _worldPosition = (x, y);
+        }
         _chosenStop = stop;
     }
 
@@ -148,12 +177,13 @@ internal sealed partial class ClassicPlayerSession
         int Three() => dice.Roll(1, 6, "road") + dice.Roll(1, 6, "road") + dice.Roll(1, 6, "road");
         var land = _catalog.Overland;
         if (Three() > land.Chance(at.X, at.Y, 0) || land.Towns.Any(town => town.Column == at.X / ClassicOverland.Square && town.Row == at.Y / ClassicOverland.Square)) return null;
-        var rare = ClassicOverland.Rare.Where(row => !Progress.Met.ContainsKey(row.Map) && MapCalled(row.Map) is not null).ToArray();
+        var rare = ClassicOverland.Rare.Where(row => !Progress.Met.ContainsKey(row.Map) && _catalog.MapCalled(row.Map) is not null).ToArray();
         if (rare.Length != 0 && Three() + Stats.Special[6] - 5 + 2 * Progress.Perks.GetValueOrDefault(Explorer) >= 18)
         {
-            var drawn = dice.Roll(1, rare.Sum(row => row.Share), "road"); var index = 0;
+            var drawn = dice.Roll(1, rare.Sum(row => row.Share), "road");
+            var index = 0;
             while (drawn > rare[index].Share) drawn -= rare[index++].Share;
-            return new(MapCalled(rare[index].Map)!, new(rare[index].Map, 0, 1, true, null, [], null, [], 0), null, land.Zone(at.X, at.Y));
+            return new(_catalog.MapCalled(rare[index].Map)!, new(rare[index].Map, 0, 1, true, null, [], null, [], 0), null, land.Zone(at.X, at.Y));
         }
         var places = FirstGrounds(at);
         return places.Length == 0 ? null : new(places[dice.Roll(0, places.Length - 1, "road")], null, null, land.Zone(at.X, at.Y));
@@ -189,7 +219,8 @@ internal sealed partial class ClassicPlayerSession
         var maps = chosen.Map is { } only ? only == MapPath ? [] : [only] : SecondGrounds(at, table);
         if (maps.Length == 0) return null;
         // Whoever knows the wild sees them first and can go round.
-        var skill = Math.Min(95, SkillOf(Outdoorsman)) + land.Difficulty(at.X, at.Y); string? sight = null;
+        var skill = Math.Min(95, SkillOf(Outdoorsman)) + land.Difficulty(at.X, at.Y);
+        string? sight = null;
         if (dice.Roll(1, 100, "road") < skill)
         {
             if (skill < 100) AwardCombatExperience(100 - skill);
@@ -213,14 +244,8 @@ internal sealed partial class ClassicPlayerSession
         return new(map, null, null, First ? Nobodys : _catalog.Overland.Zone(at.X, at.Y)) { Beasts = beasts };
     }
 
-    private string? MapCalled(string name) => _catalog.Maps.FirstOrDefault(path => Path.GetFileNameWithoutExtension(path).Equals(name, StringComparison.OrdinalIgnoreCase));
-
     // The maps that look like the country there.
-    private string[] FirstGrounds((int X, int Y) at)
-    {
-        var stem = _catalog.Overland.Ground(at.X, at.Y) switch { "Mountain" => "mountn", "City" => "city", "Coast" => "coast", _ => "desert" };
-        return [.. Enumerable.Range(1, 3).Select(number => MapCalled(stem + number)).OfType<string>().Where(path => path != MapPath)];
-    }
+    private string[] FirstGrounds((int X, int Y) at) => [.. _catalog.Overland.Maps(_catalog.Overland.Ground(at.X, at.Y)).Where(path => path != MapPath)];
     private string[] SecondGrounds((int X, int Y) at, ClassicRoadTable table) =>
         [.. (table.Maps.Length != 0 ? table.Maps : _catalog.Overland.Maps(_catalog.Overland.Ground(at.X, at.Y))).Where(path => path != MapPath)];
 
@@ -233,9 +258,12 @@ internal sealed partial class ClassicPlayerSession
         _meeting = meeting;
         if (First) Record("WORLD_TERRAIN", int.Parse(meeting.Zone, System.Globalization.CultureInfo.InvariantCulture));
         if (meeting.Event is { Uses: > 0 } rare) Progress = Progress with { Met = Merge(Progress.Met, [(rare.Key, Progress.Met.GetValueOrDefault(rare.Key) + 1)]) };
-        var map = _catalog.Load(meeting.Map).Map; var starts = _catalog.RandomStarts(meeting.Map);
+        var map = _catalog.Load(meeting.Map).Map;
+        var starts = _catalog.RandomStarts(meeting.Map);
         if (starts.Length == 0) return new(meeting.Map, map.EnteringElevation, map.EnteringTile, map.EnteringRotation);
-        var dice = new ClassicDice(this); var start = starts[dice.Roll(0, starts.Length - 1, "road")]; dice.Commit();
+        var dice = new ClassicDice(this);
+        var start = starts[dice.Roll(0, starts.Length - 1, "road")];
+        dice.Commit();
         return new(meeting.Map, start.Elevation, start.Tile, map.EnteringRotation is >= 0 and < 6 ? map.EnteringRotation : 0);
     }
 
@@ -244,8 +272,13 @@ internal sealed partial class ClassicPlayerSession
     {
         if (map == MapPath) return;
         _leftMaps.Remove(map);
-        Doors.Forget(map); CampaignEvents.Forget(map); Animations.Forget(map); Spatial.Forget(map); Inventory.Forget(map);
-        var level = Residents.Load(map); var kept = Progress.PartyTrail.SelectMany(row => row).Concat(Progress.Party).ToHashSet(StringComparer.Ordinal);
+        Doors.Forget(map);
+        CampaignEvents.Forget(map);
+        Animations.Forget(map);
+        Spatial.Forget(map);
+        Inventory.Forget(map);
+        var level = Residents.Load(map);
+        var kept = Progress.PartyTrail.SelectMany(row => row).Concat(Progress.Party).ToHashSet(StringComparer.Ordinal);
         foreach (var resident in level.Residents.Where(row => !kept.Contains($"{map}:{row.Object.Serial}"))) Actors.Discard(level, resident.Object);
     }
 
@@ -254,14 +287,24 @@ internal sealed partial class ClassicPlayerSession
     {
         if (_meeting is not { } meeting) return;
         _meeting = null;
-        if (meeting.Beasts.Length != 0) { Surround(meeting.Beasts); return; }
+        if (meeting.Beasts.Length != 0)
+        {
+            Surround(meeting.Beasts);
+            return;
+        }
         if (meeting.Event is not { Groups.Length: > 0 } scene) return;
-        var dice = new ClassicDice(this); var heading = dice.Roll(0, 5, "road"); var taken = new HashSet<int> { Tile }; var firsts = new List<int?>();
+        var dice = new ClassicDice(this);
+        var heading = dice.Roll(0, 5, "road");
+        var taken = new HashSet<int> { Tile };
+        var firsts = new List<int?>();
         var attacks = new List<(int Attacker, int Target)>();
         foreach (var group in scene.Groups)
         {
-            var party = _catalog.Overland.Party(group.Party); var count = dice.Roll(group.Least, group.Most, "road") + (Progress.Party.Length > 2 ? 2 : 0);
-            var bodies = new List<ClassicRoadBody>(); var fallen = new List<bool>(); var place = 0;
+            var party = _catalog.Overland.Party(group.Party);
+            var count = dice.Roll(group.Least, group.Most, "road") + (Progress.Party.Length > 2 ? 2 : 0);
+            var bodies = new List<ClassicRoadBody>();
+            var fallen = new List<bool>();
+            var place = 0;
             foreach (var member in party.Members)
             {
                 if (member.Pid >> 24 != 1 || !member.Conditions.All(row => Holds(row, dice))) continue;
@@ -270,10 +313,15 @@ internal sealed partial class ClassicPlayerSession
                     var spot = Stand(party, member.Distance ?? party.Distance, heading, place++, dice, taken);
                     if (spot < 0) continue;
                     var items = member.Items.Select(item => (item.Pid, Quantity: dice.Roll(item.Least, item.Most, "road"), item.Worn)).Where(item => item.Quantity > 0).ToArray();
-                    bodies.Add(new(member.Pid, spot, Elevation, Toward(spot), member.Script, items)); fallen.Add(member.Dead);
+                    bodies.Add(new(member.Pid, spot, Elevation, Toward(spot), member.Script, items));
+                    fallen.Add(member.Dead);
                 }
             }
-            if (bodies.Count == 0) { firsts.Add(null); continue; }
+            if (bodies.Count == 0)
+            {
+                firsts.Add(null);
+                continue;
+            }
             var serials = Residents.Meet(MapPath, [.. bodies]);
             RefreshResidents();
             if (party.Team is { } team) Actors.PrepareTraits([.. serials.Select(serial => new ClassicIntTraitAssignment(serial + 1, 1, 6, team))])();
@@ -287,7 +335,8 @@ internal sealed partial class ClassicPlayerSession
             var target = after < firsts.Count ? firsts[after] + 1 : Dude;
             for (var index = 0; index < after; index++) if (firsts[index] is { } attacker && target is { } victim) attacks.Add((attacker + 1, victim));
         }
-        Actors.EnterCreated(); RefreshNavigation();
+        Actors.EnterCreated();
+        RefreshNavigation();
         foreach (var (attacker, victim) in attacks) Combat.RequestAttack(attacker, victim);
     }
 
@@ -314,12 +363,25 @@ internal sealed partial class ClassicPlayerSession
     // Around the player or drawn up in front of them, on the nearest free hex.
     private int Stand(ClassicRoadParty party, int? distance, int heading, int place, ClassicDice dice, HashSet<int> taken)
     {
-        int Go(int tile, int direction, int steps) { for (; steps > 0; steps--) { var next = ClassicHexGrid.Neighbor(tile, (direction % 6 + 6) % 6); if (next < 0) break; tile = next; } return tile; }
-        var reach = distance ?? Math.Max(1, Stats.Special[1] + dice.Roll(-2, 2, "road")); var gap = Math.Max(1, party.Spacing); int spot;
+        int Go(int tile, int direction, int steps)
+        {
+            for (; steps > 0; steps--)
+            {
+                var next = ClassicHexGrid.Neighbor(tile, (direction % 6 + 6) % 6);
+                if (next < 0) break;
+                tile = next;
+            }
+            return tile;
+        }
+        var reach = distance ?? Math.Max(1, Stats.Special[1] + dice.Roll(-2, 2, "road"));
+        var gap = Math.Max(1, party.Spacing);
+        int spot;
         if (party.Formation == "surrounding") spot = Go(Go(Tile, place, reach), dice.Roll(0, 5, "road"), dice.Roll(0, gap, "road"));
         else
         {
-            var head = Go(Tile, heading, reach); var side = (place + 1) / 2 * gap; var left = place % 2 == 0;
+            var head = Go(Tile, heading, reach);
+            var side = (place + 1) / 2 * gap;
+            var left = place % 2 == 0;
             spot = party.Formation switch
             {
                 "straight_line" => Go(head, heading + (left ? 2 : 4), side),
@@ -334,7 +396,11 @@ internal sealed partial class ClassicPlayerSession
         for (var step = 0; step < 12; step++)
         {
             var free = ring.Order().FirstOrDefault(tile => Walkable.Contains(tile) && !taken.Contains(tile), -1);
-            if (free >= 0) { taken.Add(free); return free; }
+            if (free >= 0)
+            {
+                taken.Add(free);
+                return free;
+            }
             ring = [.. ring.SelectMany(ClassicHexGrid.Neighbors)];
         }
         return -1;
@@ -346,14 +412,25 @@ internal sealed partial class ClassicPlayerSession
     internal void Passed(long before, long after)
     {
         if (Finished) return;
-        if (!First) { VillageCalls(before / TicksPerDay, after / TicksPerDay); return; }
+        if (!First)
+        {
+            VillageCalls(before / TicksPerDay, after / TicksPerDay);
+            return;
+        }
         for (var day = before / TicksPerDay; day < after / TicksPerDay; day++)
         {
             if (!VaultNeedsWater || Fact("VAULT_WATER") is not (> 0 and var left)) return;
             Record("VAULT_WATER", --left);
-            if (left is 100 or 50) { PendingFilms.Enqueue(left == 100 ? 11 : 12); Doors.Notify($"Vault 13 has water for {left} more days."); }
+            if (left is 100 or 50)
+            {
+                PendingFilms.Enqueue(left == 100 ? 11 : 12);
+                Doors.Notify($"Vault 13 has water for {left} more days.");
+            }
             if (left != 0) continue;
-            PendingFilms.Enqueue(6); Doors.Notify("The water has run out. Vault 13 is lost."); Finished = true; return;
+            PendingFilms.Enqueue(6);
+            Doors.Notify("The water has run out. Vault 13 is lost.");
+            Finished = true;
+            return;
         }
     }
 
@@ -364,8 +441,12 @@ internal sealed partial class ClassicPlayerSession
         void Gone(string countdown, string blown, string quest, int film, int renown, int? message)
         {
             if (Fact(countdown) is not (not 0 and var started) || unchecked(ClassicIntTimerOwner.ScriptTime(Doors.CurrentGameTime ?? 0) - started) <= 2400) return;
-            PendingFilms.Enqueue(film); Record(quest, 2); Record("PLAYER_REPUATION", Math.Clamp(Fact("PLAYER_REPUATION") + renown, -100, 100));
-            Record(countdown, 0); Record(blown, 1); AwardCombatExperience(10000);
+            PendingFilms.Enqueue(film);
+            Record(quest, 2);
+            Record("PLAYER_REPUATION", Math.Clamp(Fact("PLAYER_REPUATION") + renown, -100, 100));
+            Record(countdown, 0);
+            Record(blown, 1);
+            AwardCombatExperience(10000);
             if (message is { } line && _catalog.Said("worldmap", line) is { } text) Doors.Notify(text);
         }
         Gone("VATS_COUNTDOWN", "VATS_BLOWN", "DESTROY_MASTER_4", 3, 5, 500);
@@ -373,7 +454,8 @@ internal sealed partial class ClassicPlayerSession
         if (Fact("VATS_BLOWN") == 0 || Fact("MASTER_BLOWN") == 0 || PendingTravel is not null || MapPath == _catalog.StartingMap) return;
         // Both are gone. The way leads home.
         var home = _catalog.Destinations.First(stop => stop.MapPath == _catalog.StartingMap);
-        _worldPosition = (home.X!.Value, home.Y!.Value); Record("LOAD_MAP_INDEX", home.Entry);
+        _worldPosition = (home.X!.Value, home.Y!.Value);
+        Record("LOAD_MAP_INDEX", home.Entry);
         PendingTravel = home.Resolve(_catalog);
     }
 }

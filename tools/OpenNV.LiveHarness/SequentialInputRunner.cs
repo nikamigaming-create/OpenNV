@@ -34,7 +34,11 @@ internal static class SequentialInputRunner
         result = 0;
         if (args is not ["--record-retail-input" or "--replay-input" or "--replay-unjoined-input" or "--send-ordinary-input", _]) return false;
         using var cancellation = new CancellationTokenSource();
-        ConsoleCancelEventHandler handler = (_, eventArgs) => { eventArgs.Cancel = true; cancellation.Cancel(); };
+        ConsoleCancelEventHandler handler = (_, eventArgs) =>
+        {
+            eventArgs.Cancel = true;
+            cancellation.Cancel();
+        };
         Console.CancelKeyPress += handler;
         try
         {
@@ -98,7 +102,8 @@ internal static class SequentialInputRunner
     {
         Validate(configuration);
         using var bounded = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-        bounded.CancelAfter(configuration.MaximumDurationMilliseconds); cancellation = bounded.Token;
+        bounded.CancelAfter(configuration.MaximumDurationMilliseconds);
+        cancellation = bounded.Token;
         var clockOrigin = Stopwatch.GetTimestamp();
         var clock = Stopwatch.StartNew();
         long Microseconds() => checked((long)((decimal)(Stopwatch.GetTimestamp() - clockOrigin) * 1_000_000 / Stopwatch.Frequency));
@@ -155,7 +160,8 @@ internal static class SequentialInputRunner
                 while (await file.ReadLineAsync(cancellation).ConfigureAwait(false) is { } line)
                 {
                     if (line.Length is < 1 or > 8192) throw new InvalidDataException("The ordinary action row is empty or exceeds its bounded extent.");
-                    using var parsed = JsonDocument.Parse(line); RecordedInputTape.RequireUniqueFields(parsed.RootElement);
+                    using var parsed = JsonDocument.Parse(line);
+                    RecordedInputTape.RequireUniqueFields(parsed.RootElement);
                     var action = configuration.ActionsPath == "-" && parsed.RootElement.TryGetProperty("op", out _)
                         ? new ScheduledOrdinaryInput(SegmentClock(), parsed.RootElement.Clone())
                         : parsed.RootElement.Deserialize<ScheduledOrdinaryInput>(RecordedInputTape.Json)
@@ -171,7 +177,10 @@ internal static class SequentialInputRunner
                     await Deliver(action.Input, command, action.Microseconds).ConfigureAwait(false);
                 }
             }
-            finally { if (!ReferenceEquals(file, Console.In)) file.Dispose(); }
+            finally
+            {
+                if (!ReferenceEquals(file, Console.In)) file.Dispose();
+            }
             // Normal completion explicitly retires every held key through the
             // same actual adapter. Lease expiry is still independently native.
             foreach (var input in held.Values.ToArray())
@@ -188,11 +197,18 @@ internal static class SequentialInputRunner
         catch (Exception failure)
         {
             Exception retained = failure;
-            try { retail.RequestStop(); journal.Append("stop-requested", SegmentClock(), new { actualInputRetirement = "unobserved" }); }
+            try
+            {
+                retail.RequestStop();
+                journal.Append("stop-requested", SegmentClock(), new { actualInputRetirement = "unobserved" });
+            }
             catch (Exception cleanup) { retained = new AggregateException(retained, cleanup); }
             try { writer.Finish(SegmentClock(), retained.ToString()); }
             catch (Exception footer) { retained = new AggregateException(retained, footer); }
-            try { journal.Finish(SegmentClock(), retained.ToString(), new { acknowledgedInputs = completed, held = held.ToArray(), retry = "refused" }); }
+            try
+            {
+                journal.Finish(SegmentClock(), retained.ToString(), new { acknowledgedInputs = completed, held = held.ToArray(), retry = "refused" });
+            }
             catch (Exception footer) { retained = new AggregateException(retained, footer); }
             throw new InvalidOperationException("The input segment retains its actual acknowledged prefix and refuses replay as complete.", retained);
         }
@@ -218,7 +234,8 @@ internal static class SequentialInputRunner
             // evidence-window refusal retains this genuine committed prefix.
             if (receipt.Delivered)
             {
-                writer.Append(recorded, before, input); ++completed;
+                writer.Append(recorded, before, input);
+                ++completed;
                 if (input.GetProperty("op").GetString() is "key" or "mouse")
                 {
                     var operation = input.GetProperty("op").GetString()!;
@@ -247,7 +264,8 @@ internal static class SequentialInputRunner
     {
         Validate(configuration);
         using var bounded = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-        bounded.CancelAfter(configuration.MaximumDurationMilliseconds); cancellation = bounded.Token;
+        bounded.CancelAfter(configuration.MaximumDurationMilliseconds);
+        cancellation = bounded.Token;
         var tape = RecordedInputTape.Read(configuration.InputTapePath);
         var diagnostic = tape.Unjoined;
         if (diagnosticSelection is { } selected && selected != diagnostic)
@@ -274,7 +292,8 @@ internal static class SequentialInputRunner
                 await Send(new { op = "checkpoint.load", id = checkpoint.ToString("N"), pauseAfterLoad = false }).ConfigureAwait(false);
                 while (true)
                 {
-                    cancellation.ThrowIfCancellationRequested(); Deadline(clock, configuration.MaximumDurationMilliseconds);
+                    cancellation.ThrowIfCancellationRequested();
+                    Deadline(clock, configuration.MaximumDurationMilliseconds);
                     var state = opennv.ReadState();
                     if (!state.GetProperty("checkpointTransitioning").GetBoolean() &&
                         state.TryGetProperty("checkpointRestored", out var restored) && restored.ValueKind == JsonValueKind.Object &&
@@ -295,7 +314,8 @@ internal static class SequentialInputRunner
             JsonElement playback;
             while (true)
             {
-                cancellation.ThrowIfCancellationRequested(); Deadline(clock, configuration.MaximumDurationMilliseconds);
+                cancellation.ThrowIfCancellationRequested();
+                Deadline(clock, configuration.MaximumDurationMilliseconds);
                 var state = opennv.ReadState();
                 var owner = state.GetProperty("recordedInput");
                 if (owner.GetProperty("replayRequest").GetInt64() == start.Request && owner.TryGetProperty("playback", out playback) &&
@@ -318,7 +338,11 @@ internal static class SequentialInputRunner
         catch (Exception failure)
         {
             Exception retained = failure;
-            try { opennv.RequestStop(); journal.Append("stop-requested", Microseconds(), new { actualInputRetirement = "unobserved" }); }
+            try
+            {
+                opennv.RequestStop();
+                journal.Append("stop-requested", Microseconds(), new { actualInputRetirement = "unobserved" });
+            }
             catch (Exception cleanup) { retained = new AggregateException(retained, cleanup); }
             try { journal.Finish(Microseconds(), retained.ToString()); }
             catch (Exception footer) { retained = new AggregateException(retained, footer); }
@@ -433,7 +457,9 @@ internal static class SequentialInputRunner
             await Task.Delay((int)Math.Clamp((target - clock()) / 1000, 1, 10), cancellation).ConfigureAwait(false);
     }
     private static void Deadline(Stopwatch clock, int milliseconds)
-    { if (clock.ElapsedMilliseconds >= milliseconds) throw new TimeoutException("The sequential input segment exceeded its real wall-clock deadline."); }
+    {
+        if (clock.ElapsedMilliseconds >= milliseconds) throw new TimeoutException("The sequential input segment exceeded its real wall-clock deadline.");
+    }
     private static string ActualProcessExecutable(int id)
     {
         using var process = Process.GetProcessById(id);
@@ -446,15 +472,21 @@ internal static class SequentialInputRunner
         return Convert.ToHexString(SHA256.HashData(source));
     }
     private static void Absolute(string path)
-    { if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path)) throw new ArgumentException("Sequential input paths must be absolute private paths."); }
+    {
+        if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path)) throw new ArgumentException("Sequential input paths must be absolute private paths.");
+    }
     private static void Fresh(string path)
-    { Absolute(path); if (File.Exists(path) || System.IO.Directory.Exists(path)) throw new IOException("Input evidence never overwrites an existing path."); }
+    {
+        Absolute(path);
+        if (File.Exists(path) || System.IO.Directory.Exists(path)) throw new IOException("Input evidence never overwrites an existing path.");
+    }
 
     private static void Validate(RetailInputRecordConfiguration value)
     {
         foreach (var path in new[] { value.RetailCommandDirectory, value.RetailExecutablePath }) Absolute(path);
         if (value.ActionsPath != "-") Absolute(value.ActionsPath);
-        Fresh(value.InputTapePath); Fresh(value.ReceiptJournalPath);
+        Fresh(value.InputTapePath);
+        Fresh(value.ReceiptJournalPath);
         if (!value.InputTapePath.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("Recorded input requires a private .jsonl tape path.");
         if (value.RetailCheckpointPath is { } checkpoint) Absolute(checkpoint);
@@ -473,7 +505,10 @@ internal static class SequentialInputRunner
     }
     private static void Validate(GodotInputReplayConfiguration value)
     {
-        Absolute(value.OpenNvCommandDirectory); Absolute(value.InputTapePath); Fresh(value.TransportJournalPath); Fresh(value.DeliveryJournalPath);
+        Absolute(value.OpenNvCommandDirectory);
+        Absolute(value.InputTapePath);
+        Fresh(value.TransportJournalPath);
+        Fresh(value.DeliveryJournalPath);
         DistinctPaths(value.InputTapePath, value.TransportJournalPath, value.DeliveryJournalPath);
         Limits(value.MaximumDurationMilliseconds, value.MaximumLatenessMicroseconds, value.ReceiptTimeoutMilliseconds);
     }
@@ -505,7 +540,8 @@ internal static class SequentialInputRunner
         while (reader.ReadLine() is { } line)
         {
             if (footer) throw new InvalidDataException("Delivery journal has trailing bytes after retirement.");
-            using var parsed = JsonDocument.Parse(line); var value = parsed.RootElement;
+            using var parsed = JsonDocument.Parse(line);
+            var value = parsed.RootElement;
             RecordedInputTape.RequireUniqueFields(value);
             if (value.TryGetProperty("complete", out var complete))
             {

@@ -23,7 +23,8 @@ internal static class CreatureSoundGraph
                     return matches.Length == 0 ? null : source.Plugin.AdjustOptionalFormId(
                         BinaryPrimitives.ReadUInt32LittleEndian(matches[0].Data.Span));
                 }
-                var sound = Link("CSCR"); var template = Link("TPLT");
+                var sound = Link("CSCR");
+                var template = Link("TPLT");
                 FalloutPluginRecord? Target(FalloutFormKey? key) => key is null ? null : records.GetEffective(key.Value);
                 var acbs = fields.Where(value => value.Signature == "ACBS").ToArray();
                 if (acbs.Length != 1 || acbs[0].Data.Length != 24)
@@ -31,8 +32,10 @@ internal static class CreatureSoundGraph
                 var types = fields.Where(value => value.Signature == "CSDT").Select(value =>
                     value.Data.Length == 4 ? BinaryPrimitives.ReadUInt32LittleEndian(value.Data.Span) :
                     throw new InvalidDataException("Invalid CSDT extent.")).ToArray();
-                var soundTarget = Target(sound); var templateTarget = Target(template);
-                var soundSignature = soundTarget?.Signature; var templateSignature = templateTarget?.Signature;
+                var soundTarget = Target(sound);
+                var templateTarget = Target(template);
+                var soundSignature = soundTarget?.Signature;
+                var templateSignature = templateTarget?.Signature;
                 if (soundSignature is not (null or "CREA") || templateSignature is not (null or "CREA" or "LVLC"))
                     throw new InvalidDataException("Sound or actor template has an unexpected winning record type.");
                 static string Hash(FalloutPluginRecord record) => Convert.ToHexString(SHA256.HashData(record.ReadData()));

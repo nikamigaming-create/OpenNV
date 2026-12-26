@@ -46,10 +46,26 @@ public sealed partial class PlayAudit : Node
         if (n is NativeOwnedLoveTesterMenu tester) _tester = tester;
         if (n is RuntimeNativePlayer player) _player = player;
         if (n is RuntimeNativeOpeningStageDriver stage) _opening = stage;
-        if (n is NativeOwnedMessageMenu menu) { _message = menu; _messageSince = Time.GetTicksMsec(); }
-        if (n is NativeOwnedNameMenu name) { _name = name; _nextMenu = Time.GetTicksMsec() + 1400; }
-        if (n is NativeOwnedRaceSexMenu race) { _race = race; _nextMenu = Time.GetTicksMsec() + 1700; }
-        if (n is NativeGamebryoMovie movie) { _movie = movie; _skipRequested = false; }
+        if (n is NativeOwnedMessageMenu menu)
+        {
+            _message = menu;
+            _messageSince = Time.GetTicksMsec();
+        }
+        if (n is NativeOwnedNameMenu name)
+        {
+            _name = name;
+            _nextMenu = Time.GetTicksMsec() + 1400;
+        }
+        if (n is NativeOwnedRaceSexMenu race)
+        {
+            _race = race;
+            _nextMenu = Time.GetTicksMsec() + 1700;
+        }
+        if (n is NativeGamebryoMovie movie)
+        {
+            _movie = movie;
+            _skipRequested = false;
+        }
         if (n is LoadingScreen loading) _loading = loading;
     }
 

@@ -42,7 +42,11 @@ internal partial class RuntimeNativeNpc
     internal bool HasSpeechShapes => _faceTargets.ContainsKey("Aah") && _faceTargets.ContainsKey("Oh");
     internal void AnimateSpeechEnvelope(Presentation.Speech.SpeechShape shape)
     {
-        if (shape == default) { ClearSpeechFace(); return; }
+        if (shape == default)
+        {
+            ClearSpeechFace();
+            return;
+        }
         void Set(string name, float value)
         {
             if (_faceTargets.ContainsKey(name)) _speechFaceWeights[name] = value;
@@ -97,7 +101,8 @@ internal partial class RuntimeNativeNpc
 
     private void PublishFace()
     {
-        _wantedFace.Clear(); _boneFace.Clear();
+        _wantedFace.Clear();
+        _boneFace.Clear();
         // Whatever was shown before and is not asked for any more goes back.
         foreach (var name in _faceWeights.Keys) _wantedFace[name] = 0;
         foreach (var (name, (shown, _)) in _expression) _wantedFace[name] = shown;

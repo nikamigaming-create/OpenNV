@@ -55,10 +55,14 @@ internal sealed class NativeToddlerRig
                 joints.Add(name, joint);
                 fitted.AddBind(joint.Id, new Transform3D(joint.Rest, joint.Position).AffineInverse());
             }
-            _pelvis = joints["Hip"]; _waist = joints["Waist"]; _chest = joints["Chest"]; _neck = joints["Collar"];
+            _pelvis = joints["Hip"];
+            _waist = joints["Waist"];
+            _chest = joints["Chest"];
+            _neck = joints["Collar"];
             _neckTop = Resolve("Neck1", _neck.Position + Vector3.Up * .021f);
             _head = Resolve("Head", new(0, 1.501f, -.041f));
-            _left = Limb("L", -1); _right = Limb("R", 1);
+            _left = Limb("L", -1);
+            _right = Limb("R", 1);
             Garment = new MeshInstance3D
             {
                 Name = "PlaySuit",

@@ -6,7 +6,12 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 /// <summary>The air and light over the open land, the same as over the towns that lie in it.</summary>
 internal static class ClassicCountrySky
 {
-    internal static Godot.Environment Air() { var air = Clear(); Haze(air); return air; }
+    internal static Godot.Environment Air()
+    {
+        var air = Clear();
+        Haze(air);
+        return air;
+    }
     private static Godot.Environment Clear() => NativeHold.Keep(new Godot.Environment()
     {
         BackgroundMode = Godot.Environment.BGMode.Sky,
@@ -33,8 +38,17 @@ internal static class ClassicCountrySky
     /// <summary>Dust in the air between here and the far hills.</summary>
     internal static void Haze(Godot.Environment air)
     {
-        air.FogEnabled = true; air.FogMode = Godot.Environment.FogModeEnum.Depth; air.FogDepthBegin = 60; air.FogDepthEnd = 5200; air.FogDepthCurve = .62f; air.FogDensity = .82f;
-        air.FogLightColor = new Color(.60f, .50f, .41f); air.FogAerialPerspective = .35f; air.FogSkyAffect = 0; air.FogSunScatter = .12f; air.VolumetricFogEnabled = false;
+        air.FogEnabled = true;
+        air.FogMode = Godot.Environment.FogModeEnum.Depth;
+        air.FogDepthBegin = 60;
+        air.FogDepthEnd = 5200;
+        air.FogDepthCurve = .62f;
+        air.FogDensity = .82f;
+        air.FogLightColor = new Color(.60f, .50f, .41f);
+        air.FogAerialPerspective = .35f;
+        air.FogSkyAffect = 0;
+        air.FogSunScatter = .12f;
+        air.VolumetricFogEnabled = false;
     }
 
     internal static DirectionalLight3D Sun() => ShadeAll(new()
@@ -52,7 +66,9 @@ internal static class ClassicCountrySky
     /// <summary>Shadows reach as far as the land does. Each of the four pictures of them covers five times what the one before does.</summary>
     internal static DirectionalLight3D ShadeAll(DirectionalLight3D sun)
     {
-        sun.DirectionalShadowMaxDistance = 6000; sun.DirectionalShadowFadeStart = 1; sun.DirectionalShadowBlendSplits = true;
+        sun.DirectionalShadowMaxDistance = 6000;
+        sun.DirectionalShadowFadeStart = 1;
+        sun.DirectionalShadowBlendSplits = true;
         (sun.DirectionalShadowSplit1, sun.DirectionalShadowSplit2, sun.DirectionalShadowSplit3) = (.007f, .035f, .18f);
         return sun;
     }

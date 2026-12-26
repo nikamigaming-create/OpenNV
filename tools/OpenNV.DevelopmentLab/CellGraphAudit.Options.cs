@@ -78,8 +78,10 @@ internal static partial class CellGraphAudit
                 ? arguments[index] : throw new ArgumentException("Missing value for " + option);
             switch (option)
             {
-                case "--seed": seed = Value(); break;
-                case "--compress-reports": compressReports = true; break;
+                case "--seed": seed = Value();
+                break;
+                case "--compress-reports": compressReports = true;
+                break;
                 case "--scope":
                     completeSource = Value() switch
                     {
@@ -87,17 +89,22 @@ internal static partial class CellGraphAudit
                         _ => throw new ArgumentException("Cell-graph scope must be all or component."),
                     };
                     break;
-                case "--runtime-config": configuration = Value(); break;
-                case "--metadata": metadata = Value(); break;
-                case "--checkpoint": checkpoint = Value(); break;
-                case "--snapshot": snapshot = Value(); break;
+                case "--runtime-config": configuration = Value();
+                break;
+                case "--metadata": metadata = Value();
+                break;
+                case "--checkpoint": checkpoint = Value();
+                break;
+                case "--snapshot": snapshot = Value();
+                break;
                 case "--sample-native":
                     sample = new(float.Parse(Value(), CultureInfo.InvariantCulture), float.Parse(Value(), CultureInfo.InvariantCulture),
                         float.Parse(Value(), CultureInfo.InvariantCulture));
                     if (!sample.Value.IsFinite()) throw new ArgumentException("Native sample must be finite.");
                     break;
                 case "--mod" or "--mod-stack" or "--mod-order":
-                    DevelopmentLabSource.ReadOption(arguments, ref index, sourceOptions); break;
+                    DevelopmentLabSource.ReadOption(arguments, ref index, sourceOptions);
+                    break;
                 default: throw new ArgumentException("Unknown cell-graph option: " + option);
             }
         }

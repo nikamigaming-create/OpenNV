@@ -42,8 +42,12 @@ public partial class RuntimeCoordinator
             if (origin is RuntimeManualSaveOrigin.PlayerInput or RuntimeManualSaveOrigin.DiagnosticCheckpoint && (_nativePlayer.ModalInput || GetTree().Paused) ||
                 origin == RuntimeManualSaveOrigin.SessionMenu && _nativeSessionMenu is null)
                 throw new InvalidOperationException("Manual save input has no matching player or session-menu owner.");
-            var player = _nativePlayer; var driver = _nativeOpeningStageDriver; var records = _nativePluginStack;
-            var world = _nativeReferences; var root = _nativeCurrentCellRoot; var cell = _nativeActiveCell.Cell;
+            var player = _nativePlayer;
+            var driver = _nativeOpeningStageDriver;
+            var records = _nativePluginStack;
+            var world = _nativeReferences;
+            var root = _nativeCurrentCellRoot;
+            var cell = _nativeActiveCell.Cell;
             // A streamed boundary keeps the same world, session and root. Only
             // follow it before acquiring the paused snapshot, never across a door.
             bool SameSaveLocation()
@@ -125,7 +129,8 @@ public partial class RuntimeCoordinator
             {
                 _nativeManualSaveStatusLayer = new CanvasLayer { Name = "ManualSaveStatusLayer", Layer = 151, ProcessMode = ProcessModeEnum.Always };
                 _nativeManualSaveStatus = new(CancelNativeManualSaveFromInput, CloseNativeManualSaveStatus);
-                AddChild(_nativeManualSaveStatusLayer); _nativeManualSaveStatusLayer.AddChild(_nativeManualSaveStatus);
+                AddChild(_nativeManualSaveStatusLayer);
+                _nativeManualSaveStatusLayer.AddChild(_nativeManualSaveStatus);
             }
             _nativeManualSaveStatus.ShowReceipt(receipt);
         }
@@ -155,14 +160,24 @@ public partial class RuntimeCoordinator
     {
         if (!_nativeManualSaves.Pending) return;
         if (_nativeManualSavePreparation is { } preparation) preparation.Cancel(reason);
-        else { _nativeManualSaves.Cancel(reason); PublishNativeManualSave(_nativeManualSaves.Receipt!); }
+        else
+        {
+            _nativeManualSaves.Cancel(reason);
+            PublishNativeManualSave(_nativeManualSaves.Receipt!);
+        }
         GD.Print($"OPENNV_NATIVE_MANUAL_SAVE_CANCELLED generation={_nativeManualSaves.Receipt!.Generation} reason={reason}");
     }
 
     private void CloseNativeManualSaveStatus()
     {
-        if (_nativeManualSaves.Pending) { CancelNativeManualSaveFromInput(); return; }
-        _nativeManualSaveStatusLayer?.QueueFree(); _nativeManualSaveStatusLayer = null; _nativeManualSaveStatus = null;
+        if (_nativeManualSaves.Pending)
+        {
+            CancelNativeManualSaveFromInput();
+            return;
+        }
+        _nativeManualSaveStatusLayer?.QueueFree();
+        _nativeManualSaveStatusLayer = null;
+        _nativeManualSaveStatus = null;
     }
 
     private string? NativeSourceManualSaveBlocker()

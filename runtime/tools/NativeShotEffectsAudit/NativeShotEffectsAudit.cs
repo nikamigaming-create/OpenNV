@@ -27,18 +27,21 @@ public partial class NativeShotEffectsAudit : Node3D
             CheckGrowFade();
             CheckProjectilePreparation(records, content, units);
             await CheckImpactMaterials(content, units);
-            var camera = new Camera3D { Position = new(0, 1.7f, 0) }; AddChild(camera);
+            var camera = new Camera3D { Position = new(0, 1.7f, 0) };
+            AddChild(camera);
             async Task<long[]> ExerciseMuzzle(double[] steps)
             {
                 if (!content.TryRead(shot.Projectile.MuzzleFlash!, null, out var bytes, out _)) throw new FileNotFoundException("Muzzle model missing.");
-                var root = NativeNifMeshBuilder.Build(bytes, units).Root; AddChild(root);
+                var root = NativeNifMeshBuilder.Build(bytes, units).Root;
+                AddChild(root);
                 root.SetMeta("opennv_reference_form_key", records.RuntimeFormKey(0x14).ToString());
                 var events = new FalloutAnimationSoundEvents(records.RuntimeFormKey(0x14), () => root.IsInsideTree());
                 var sounds = new NativeOwnedAnimationSoundPlayer(records, content, root, units, new FalloutSoundRandomState(1), events);
                 AddChild(sounds);
                 try
                 {
-                    var clock = new NativeNifEffectPlayback(root, shot.Projectile.MuzzleSeconds, false, sounds); clock.Start();
+                    var clock = new NativeNifEffectPlayback(root, shot.Projectile.MuzzleSeconds, false, sounds);
+                    clock.Start();
                     if (clock.AudioError is { } audioError)
                         throw new InvalidDataException($"Source muzzle audio failed: {audioError}; {JsonSerializer.Serialize(sounds.State)}");
                     foreach (var step in steps) clock.Advance(step);
@@ -56,7 +59,12 @@ public partial class NativeShotEffectsAudit : Node3D
                     GD.Print($"OPENNV_MUZZLE_AUDIO_LIFETIME_PASS events={events.EventCount} remainingVoices=0 partialMixLanes={string.Join(',', events.OwnedLanes)}");
                     return births;
                 }
-                finally { sounds.RetirePlayback(); sounds.Free(); root.Free(); }
+                finally
+                {
+                    sounds.RetirePlayback();
+                    sounds.Free();
+                    root.Free();
+                }
             }
             var regular = await ExerciseMuzzle(Enumerable.Repeat(1.0 / 120, 30).ToArray());
             var hitch = await ExerciseMuzzle([.25]);
@@ -67,11 +75,13 @@ public partial class NativeShotEffectsAudit : Node3D
                 field.Signature == "EDID" && FalloutDialogueTopic.Text(field.Data.Span) == "BloodSpoutRedDataSet"));
             var spout = FalloutImpact.Resolve(records, spoutSet.FormKey, 6)!;
             if (!content.TryRead(spout.Model!, null, out var spoutBytes, out _)) throw new FileNotFoundException("Sever spray is absent.");
-            var spoutRoot = NativeNifMeshBuilder.Build(spoutBytes, units).Root; AddChild(spoutRoot);
+            var spoutRoot = NativeNifMeshBuilder.Build(spoutBytes, units).Root;
+            AddChild(spoutRoot);
             try
             {
                 var clock = new NativeNifEffectPlayback(spoutRoot, spout.Duration, false);
-                clock.Start(); clock.Advance(.2);
+                clock.Start();
+                clock.Advance(.2);
                 if (clock.Particles.Length != 2 || clock.Particles.Any(p => p.BirthCount == 0))
                     throw new InvalidDataException("The reached sever event did not activate its dormant source emitters.");
                 var initial = clock.Particles.Single(p => JsonSerializer.SerializeToElement(p.Observation).GetProperty("worldSpace").GetBoolean());
@@ -79,7 +89,8 @@ public partial class NativeShotEffectsAudit : Node3D
                     .Single(row => row.GetProperty("Name").GetString()!.Contains("Emitter", StringComparison.Ordinal));
                 if (sample.GetProperty("speed").GetSingle() >= 189.58f)
                     throw new InvalidDataException("Source sever emission speed did not follow its declining curve.");
-                spoutRoot.Position += Vector3.Right * .1f; clock.Advance(.1);
+                spoutRoot.Position += Vector3.Right * .1f;
+                clock.Advance(.1);
                 clock.Advance(10);
                 if (clock.Active || clock.Particles.Any(p => p.ActiveCount != 0)) throw new InvalidDataException("Sever spray failed to drain.");
                 GD.Print("OPENNV_SEVER_SPRAY_PASS dormantClocks=event-activated speedCurve=true parentMotion=true emitted=true expired=true pixels=separate");
@@ -87,10 +98,12 @@ public partial class NativeShotEffectsAudit : Node3D
             finally { spoutRoot.Free(); }
             if (!content.TryRead(blood.Model!, null, out var bloodBytes, out _)) throw new FileNotFoundException("Blood impact model missing.");
             var bloodRoot = NativeNifMeshBuilder.Build(bloodBytes, units).Root;
-            bloodRoot.Position = new(0, 0, -2); AddChild(bloodRoot);
+            bloodRoot.Position = new(0, 0, -2);
+            AddChild(bloodRoot);
             try
             {
-                var playback = new NativeNifEffectPlayback(bloodRoot, blood.Duration, false); playback.Start();
+                var playback = new NativeNifEffectPlayback(bloodRoot, blood.Duration, false);
+                playback.Start();
                 playback.Advance(.1);
                 if (playback.Particles.Length == 0 || playback.Particles.Sum(particle => particle.ActiveCount) == 0)
                     throw new InvalidDataException("Owned blood effect did not emit its particles.");
@@ -107,18 +120,25 @@ public partial class NativeShotEffectsAudit : Node3D
                 if (playback.Active) throw new InvalidDataException("Blood particles did not expire.");
                 var births = playback.Particles.Select(particle => particle.BirthCount).ToArray();
                 bloodRoot.Position = new(8, 0, 0);
-                playback.RestartCompleted(); playback.Advance(.1);
+                playback.RestartCompleted();
+                playback.Advance(.1);
                 if (!births.SequenceEqual(playback.Particles.Select(particle => particle.BirthCount)) ||
                     playback.Particles.Any(particle => particle.Positions.Any(point => point.X < 4)))
                     throw new InvalidDataException("Recycled blood retained an old emission remainder, count or world position.");
-                try { playback.RestartCompleted(); throw new InvalidDataException("Live particles were recycled."); }
+                try
+                {
+                    playback.RestartCompleted();
+                    throw new InvalidDataException("Live particles were recycled.");
+                }
                 catch (InvalidOperationException) { }
                 playback.Advance(10);
                 GD.Print($"OPENNV_BLOOD_PARTICLES_PASS form={blood.Form} sourceSize=true tail=true expired=true pixels=separate");
             }
             finally { bloodRoot.Free(); }
-            var shooter = new CharacterBody3D(); AddChild(shooter);
-            var effects = new RuntimeNativeShotEffects(records, content, units, shooter, 1); AddChild(effects);
+            var shooter = new CharacterBody3D();
+            AddChild(shooter);
+            var effects = new RuntimeNativeShotEffects(records, content, units, shooter, 1);
+            AddChild(effects);
             try
             {
                 try { effects.PrepareImpactDataSet(shot.ImpactDataSet!.Value); }
@@ -159,7 +179,9 @@ public partial class NativeShotEffectsAudit : Node3D
                     GD.Print($"OPENNV_THROWN_IMPACTS_PASS weapon={thrown.Form} sourceMaterials={count} reservedFlags=retained pixels=separate");
                 }
                 for (var frame = 0; frame < 3; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                var pool = new RuntimeNativeShotEffects(records, content, units, shooter, 1); AddChild(pool); pool.SetProcess(false);
+                var pool = new RuntimeNativeShotEffects(records, content, units, shooter, 1);
+                AddChild(pool);
+                pool.SetProcess(false);
                 try
                 {
                     // Isolate recycling from wall-clock audio completion. The
@@ -189,7 +211,8 @@ public partial class NativeShotEffectsAudit : Node3D
                     var decals = pool.GetChildren().OfType<RuntimeNativeImpactDecals>().Single();
                     if (decals.Count != 2 || blood.Decal is null) throw new InvalidDataException("Shot impacts lost their source decal owner.");
                     var attached = decals.GetChildren().OfType<Decal>().Last();
-                    shooter.Position += Vector3.Right; decals._Process(.1);
+                    shooter.Position += Vector3.Right;
+                    decals._Process(.1);
                     if (attached.GlobalPosition.DistanceTo(new(9, 0, 0)) > .0001f)
                         throw new InvalidDataException("Impact decal stayed in world space while the struck body moved.");
                     Node3D[] Instances() => pool.GetChildren().OfType<Node3D>().Where(node => node is not NativeOwnedAnimationSoundPlayer).ToArray();
@@ -220,13 +243,23 @@ public partial class NativeShotEffectsAudit : Node3D
                 }
                 finally { pool.Free(); }
             }
-            finally { effects.Free(); shooter.Free(); camera.Free(); }
-            GC.Collect(); GC.WaitForPendingFinalizers();
+            finally
+            {
+                effects.Free();
+                shooter.Free();
+                camera.Free();
+            }
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             GD.Print("OPENNV_NATIVE_SHOT_EFFECTS_AUDIT_PASS visual-acceptance=separate gameplay=separate");
             GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
     }
 
     private void CheckProjectilePreparation(FalloutPluginStack records, RuntimeLiveContentSource content, float units)
@@ -298,12 +331,21 @@ public partial class NativeShotEffectsAudit : Node3D
             var actual = RuntimeNifParticleSystem.GrowFadeScale(source, age, life, generation);
             if (MathF.Abs(actual - expected) > .000001f) throw new InvalidDataException($"Particle scale {actual} differs from {expected}.");
         }
-        Require(.0001f, 0, 10); Require(.5f, 1, 10); Require(1, 3, 10);
+        Require(.0001f, 0, 10);
+        Require(.5f, 1, 10);
+        Require(1, 3, 10);
         Require(.75f, 1.5f, 5); // overlapping ramps choose the smaller, not their product
-        Require(.25f, 9, 10); Require(.0001f, 10, 10); Require(1, 0, 10, 1);
-        source = source with { Scale = .3f }; Require(.3f, 0, 10); Require(.65f, 1, 10);
-        source = source with { Scale = 1 }; Require(1, 0, 10); Require(1, 9, 10);
-        source = source with { Scale = 0, Grow = 0, Fade = 0 }; Require(1, 0, 10);
+        Require(.25f, 9, 10);
+        Require(.0001f, 10, 10);
+        Require(1, 0, 10, 1);
+        source = source with { Scale = .3f };
+        Require(.3f, 0, 10);
+        Require(.65f, 1, 10);
+        source = source with { Scale = 1 };
+        Require(1, 0, 10);
+        Require(1, 9, 10);
+        source = source with { Scale = 0, Grow = 0, Fade = 0 };
+        Require(1, 0, 10);
         GD.Print("OPENNV_PARTICLE_SCALE_CONTRACT_PASS zeroBase=true baseEndpoint=true overlappingEnvelopes=true generation=true minimum=true");
     }
 
@@ -316,7 +358,8 @@ public partial class NativeShotEffectsAudit : Node3D
             throw new InvalidOperationException("Packed material ranges lost source triangles or accepted an ambiguous face.");
         const string model = "meshes/architecture/NCR/SpinningWindmill.NIF";
         if (!content.TryRead(model, null, out var bytes, out _)) throw new FileNotFoundException(model);
-        var root = NativeNifMeshBuilder.Build(bytes, units).Root; AddChild(root);
+        var root = NativeNifMeshBuilder.Build(bytes, units).Root;
+        AddChild(root);
         try
         {
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
@@ -331,7 +374,9 @@ public partial class NativeShotEffectsAudit : Node3D
                 {
                     var expected = materials[face];
                     if (expected < 0 || measured.Contains((uint)expected)) continue;
-                    var a = shape.ToGlobal(faces[face * 3]); var b = shape.ToGlobal(faces[face * 3 + 1]); var c = shape.ToGlobal(faces[face * 3 + 2]);
+                    var a = shape.ToGlobal(faces[face * 3]);
+                    var b = shape.ToGlobal(faces[face * 3 + 1]);
+                    var c = shape.ToGlobal(faces[face * 3 + 2]);
                     var normal = (b - a).Cross(c - a).Normalized();
                     if (normal.LengthSquared() < .99f) continue;
                     var center = (a + b + c) / 3;

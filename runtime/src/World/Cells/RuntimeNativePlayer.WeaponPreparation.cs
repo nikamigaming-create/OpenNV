@@ -72,7 +72,9 @@ internal partial class RuntimeNativePlayer
     private void PrepareWeaponMuzzle(FalloutProjectile projectile)
     {
         if (_muzzleOwner == _firstPerson!.GetInstanceId() && _muzzleProjectile == projectile.Form) return;
-        _muzzleOwner = _firstPerson.GetInstanceId(); _muzzleProjectile = projectile.Form; _muzzleError = null;
+        _muzzleOwner = _firstPerson.GetInstanceId();
+        _muzzleProjectile = projectile.Form;
+        _muzzleError = null;
         try
         {
             if (_weaponSoundOwner is not null) EnsureWeaponSounds();

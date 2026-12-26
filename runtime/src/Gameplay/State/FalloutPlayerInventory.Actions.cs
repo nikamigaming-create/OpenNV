@@ -131,7 +131,8 @@ internal sealed partial class FalloutPlayerInventory
         var minimum = records.NumericSettings.Float("fRepairMin");
         var maximum = records.NumericSettings.Float("fRepairMax");
         var scavenge = records.NumericSettings.Float("fRepairScavengeMult");
-        var a = (selected.Condition ?? 1) * 10; var b = (donor.Condition ?? 1) * 10;
+        var a = (selected.Condition ?? 1) * 10;
+        var b = (donor.Condition ?? 1) * 10;
         var condition = Math.Clamp((Math.Max(a, b) + minimum + (maximum - minimum) * Math.Clamp(skill, 0, 100) / 100 + Math.Min(a, b) * scavenge) / 10, .05f, 1);
         if (!float.IsFinite(condition) || condition <= (selected.Condition ?? 1))
             throw new InvalidOperationException("This repair would not improve the selected item.");
@@ -154,7 +155,8 @@ internal sealed partial class FalloutPlayerInventory
     internal void RepairForMoney(FalloutFormKey target, int variant, float condition, FalloutFormKey money, int price, long revision)
     {
         RequireRevision(revision);
-        var selected = Instances(target)[variant].Extra; if (!(condition > (selected.Condition ?? 1)) || condition > 1) throw new InvalidOperationException("This repair would not improve the selected item.");
+        var selected = Instances(target)[variant].Extra;
+        if (!(condition > (selected.Condition ?? 1)) || condition > 1) throw new InvalidOperationException("This repair would not improve the selected item.");
         if (price < 0 || (Item(money)?.Count ?? 0) < price) throw new InvalidOperationException("The player cannot pay for this repair.");
         ApplyRemovalTransaction(null, (staged, _) =>
         {
@@ -239,7 +241,13 @@ internal sealed partial class FalloutPlayerInventory
         if (worn is not null && next.All(extra => extra.Instance != worn)) _equipped.Remove(item.RuntimeFormId);
         var count = next.Sum(extra => extra.Count);
         if (count != item.Count) MarkScriptTraversalMutation();
-        if (count == 0) { ObserveScriptRemoval(item, null); _items.Remove(form); _equipped.Remove(item.RuntimeFormId); ++Revision; }
+        if (count == 0)
+        {
+            ObserveScriptRemoval(item, null);
+            _items.Remove(form);
+            _equipped.Remove(item.RuntimeFormId);
+            ++Revision;
+        }
         else Publish([item with { Count = count, Variants = next }]);
     }
 }

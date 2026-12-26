@@ -63,7 +63,8 @@ internal partial class RuntimeNativePlayer
                 Math.Abs(difference.Y) > 2.1f) return null;
             if (action.Root == selected.Root) return shape;
             if (!peers.Contains(action.Root) || excluded.Contains(shape.GetRid())) return null;
-            excluded.Add(shape.GetRid()); probe.Exclude = excluded;
+            excluded.Add(shape.GetRid());
+            probe.Exclude = excluded;
         }
     }
 

@@ -78,7 +78,11 @@ internal sealed partial class FalloutReferenceWorld
         var falls = !explosion && HitRoll() < Perks.Apply(FalloutPerkPoint.KnockdownChance, 0, attacker, weapon, target);
         // An aimed bare fist can leave somebody unable to move.
         if (!explosion && player && damage.Aimed && UsesFists(weapon) && Perks.Has(FalloutPerkPoint.ParalyzingPalm, attacker) &&
-            HitRoll() < records.NumericSettings.Float("fVATSParalyzePalmChance") && DefaultObject(5) is { } palm) { effects.Add((palm, false)); Tally?.Invoke("Paralyzing Punches", 1); }
+            HitRoll() < records.NumericSettings.Float("fVATSParalyzePalmChance") && DefaultObject(5) is { } palm)
+        {
+            effects.Add((palm, false));
+            Tally?.Invoke("Paralyzing Punches", 1);
+        }
         if (explosion || critical is null) return new(amount, limb, passed, false, false, falls, effects);
         var unseen = player && unaware && PlayerSneaking?.Invoke() == true;
         var chance = Perks.Apply(FalloutPerkPoint.CriticalChance, player ? PlayerValue?.Invoke(14) ?? 0 : ActorCriticalChance(attacker), attacker, weapon, target) * critical.Multiplier;

@@ -21,9 +21,13 @@ public sealed partial class ClassicRoadAudit : Node
         {
             var args = OS.GetCmdlineUserArgs();
             if (args.Length != 6) throw new ArgumentException("Provide install, campaign, New Vegas Data, output folder, town and legs.");
-            Directory.CreateDirectory(temporary); Directory.CreateDirectory(args[3]); var campaign = args[1]; var save = Path.Combine(temporary, "campaign.json");
+            Directory.CreateDirectory(temporary);
+            Directory.CreateDirectory(args[3]);
+            var campaign = args[1];
+            var save = Path.Combine(temporary, "campaign.json");
             IFalloutClassicOwnedSource Source() => campaign == "fallout-1" ? Fallout1OwnedContentSource.LoadInstall(args[0]) : Fo2NativeOwnedSource.LoadInstall(args[0]);
-            var config = ProjectSettings.GlobalizePath("res://config/"); JsonElement Rules(string name) => JsonDocument.Parse(File.ReadAllBytes(Path.Combine(config, name))).RootElement;
+            var config = ProjectSettings.GlobalizePath("res://config/");
+            JsonElement Rules(string name) => JsonDocument.Parse(File.ReadAllBytes(Path.Combine(config, name))).RootElement;
             using (var source = Source()) using (var catalog = new ClassicMapCatalog(source, campaign))
             {
                 var premade = ClassicPremadeReader.Load(campaign, path => catalog.Read(path, out var _))[0];
@@ -31,15 +35,27 @@ public sealed partial class ClassicRoadAudit : Node
                     ClassicRetailRandomContract.Parse(Rules(campaign == "fallout-1" ? "classic-retail-random-fo1-v1.json" : "classic-retail-random-fo2-1.02-v1.json")),
                     combatContracts: campaign == "fallout-1" ? null : new(ClassicSkillContract.Parse(Rules("classic-skill-fo2-1.02-v1.json"))));
                 // The second game opens inside a trial; its first way out into the world is past the bridge.
-                if (campaign == "fallout-2") { var bridge = catalog.Load("maps/arbridge.map").Map; begun.ChangeLevel("maps/arbridge.map", bridge.EnteringElevation, bridge.EnteringTile, bridge.EnteringRotation); }
+                if (campaign == "fallout-2")
+                {
+                    var bridge = catalog.Load("maps/arbridge.map").Map;
+                    begun.ChangeLevel("maps/arbridge.map", bridge.EnteringElevation, bridge.EnteringTile, bridge.EnteringRotation);
+                }
                 begun.Save(save);
             }
-            var browser = new ClassicWorldBrowser { ShowsFilms = false }; AddChild(browser);
+            var browser = new ClassicWorldBrowser { ShowsFilms = false };
+            AddChild(browser);
             browser.Configure(Source(), save, args[2] == "-" ? null : args[2], campaign);
-            async Task Frames(int frames) { for (var frame = 0; frame < frames; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+            async Task Frames(int frames)
+            {
+                for (var frame = 0; frame < frames; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
             async Task Until(Func<bool> done, int frames, string what)
             {
-                for (var frame = 0; frame < frames; frame++) { if (done()) return; await Frames(1); }
+                for (var frame = 0; frame < frames; frame++)
+                {
+                    if (done()) return;
+                    await Frames(1);
+                }
                 throw new InvalidOperationException(what);
             }
             void Press(Key key)
@@ -49,14 +65,19 @@ public sealed partial class ClassicRoadAudit : Node
             // Some keys are read as held down.
             async Task Hold(Key key)
             {
-                foreach (var pressed in new[] { true, false }) { Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = pressed }); await Frames(2); }
+                foreach (var pressed in new[] { true, false })
+                {
+                    Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = pressed });
+                    await Frames(2);
+                }
             }
             var shots = 0;
             async Task Shot(string name)
             {
                 if (DisplayServer.GetName() == "headless") return;
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                using var picture = GetViewport().GetTexture().GetImage(); picture.SaveJpg(Path.Combine(args[3], $"{++shots:00}-{name}.jpg"), .85f);
+                using var picture = GetViewport().GetTexture().GetImage();
+                picture.SaveJpg(Path.Combine(args[3], $"{++shots:00}-{name}.jpg"), .85f);
             }
             T? Shown<T>() where T : Node => FindChildren("*", "", true, false).OfType<T>().FirstOrDefault(row => !row.IsQueuedForDeletion());
             await Frames(6);
@@ -66,22 +87,29 @@ public sealed partial class ClassicRoadAudit : Node
                 if (resume.Disabled) throw new InvalidOperationException("The new campaign cannot be continued.");
                 resume.EmitSignal(BaseButton.SignalName.Pressed);
             }
-            await Until(() => browser.PlayerController is not null, 600, "The campaign did not open."); await Frames(40);
+            await Until(() => browser.PlayerController is not null, 600, "The campaign did not open.");
+            await Frames(40);
             ClassicPlayerSession Player() => browser.PlayerController?.Player ?? throw new InvalidOperationException("Nobody is playing.");
             // Both looks of everything on the map stand where they stood after a change and back, and the player never notices.
             async Task Switch(string when)
             {
-                var world = Shown<ClassicWorldPreview>()!; var player = Player();
+                var world = Shown<ClassicWorldPreview>()!;
+                var player = Player();
                 Dictionary<ulong, Transform3D> Places() => world.FindChildren("*", "Node3D", true, false).OfType<Node3D>().Where(node => node.HasMeta("source_serial") && node.GetMeta("source_serial").AsInt32() is var serial && serial >= 0 &&
                     player.Level.Objects.TopLevelObjects.Any(row => row.Serial == serial && row.Prototype.ObjectType != 1)).ToDictionary(node => node.GetInstanceId(), node => node.GlobalTransform);
-                var tile = player.Tile; var focus = world.Camera.GlobalTransform; var models = world.ShowModels; var before = Places(); var goal = player.Moving;
+                var tile = player.Tile;
+                var focus = world.Camera.GlobalTransform;
+                var models = world.ShowModels;
+                var before = Places();
+                var goal = player.Moving;
                 await Hold(Key.F4);
                 if (world.ShowModels == models) throw new InvalidOperationException($"The view did not change {when}.");
                 await Shot(when + (models ? "-pictures" : "-models"));
                 var changed = Places();
                 await Hold(Key.F4);
                 if (world.ShowModels != models) throw new InvalidOperationException($"The view did not change back {when}.");
-                var after = Places(); var moved = before.Count(row => !after.TryGetValue(row.Key, out var place) || !place.IsEqualApprox(row.Value) || changed.TryGetValue(row.Key, out var between) && !between.IsEqualApprox(row.Value));
+                var after = Places();
+                var moved = before.Count(row => !after.TryGetValue(row.Key, out var place) || !place.IsEqualApprox(row.Value) || changed.TryGetValue(row.Key, out var between) && !between.IsEqualApprox(row.Value));
                 if (moved != 0 || !goal && (player.Tile != tile || !world.Camera.GlobalTransform.IsEqualApprox(focus))) throw new InvalidOperationException($"Changing the view {when} moved {moved} things.");
                 GD.Print($"OPENNV_CLASSIC_ROAD_VIEW when={when} things={before.Count} moved=0 walking={goal}->{player.Moving}");
             }
@@ -101,11 +129,13 @@ public sealed partial class ClassicRoadAudit : Node
                     await Frames(1);
                 }
             }
-            await Shot("start"); await Switch("standing");
+            await Shot("start");
+            await Switch("standing");
             var clock = Player().Doors.CurrentGameTime ?? 0;
             for (var leg = 0; leg < int.Parse(args[5]); leg++)
             {
-                var player = Player(); var from = player.MapPath;
+                var player = Player();
+                var from = player.MapPath;
                 for (var step = 0; step < 6 && Shown<ClassicWorldTravelScreen>() is null; step++)
                 {
                     var exits = player.Level.Objects.TopLevelObjects.Where(row => row.Elevation == player.Elevation && (row.Flags & 1) == 0 && Fallout1NativeObjectGraphReader.IsExitGrid(row.Prototype) &&
@@ -115,26 +145,61 @@ public sealed partial class ClassicRoadAudit : Node
                     await Fight(player);
                     if (player.HitPoints <= 0) break;
                     if (!player.RequestMove(way[^1])) throw new InvalidOperationException("The walk out was refused: " + player.Status);
-                    await Frames(20); if (player.Moving) await Switch("walking");
+                    await Frames(20);
+                    if (player.Moving) await Switch("walking");
                     for (var frame = 0; frame < 3000 && player.Moving && player.Combat.Active != true && Shown<ClassicWorldTravelScreen>() is null; frame++) await Frames(1);
-                    await Frames(10); if (player.HitPoints <= 0) { GD.Print($"OPENNV_CLASSIC_ROAD_DIED on={from}"); GetTree().Quit(); return; }
+                    await Frames(10);
+                    if (player.HitPoints <= 0)
+                    {
+                        GD.Print($"OPENNV_CLASSIC_ROAD_DIED on={from}");
+                        GetTree().Quit();
+                        return;
+                    }
                 }
                 await Until(() => Shown<ClassicWorldTravelScreen>() is not null, 60, $"The edge of {from} did not open the world map: {player.Status}");
-                await Frames(20); await Shot("map");
-                var stops = player.WorldDestinations(); var wanted = Math.Max(0, Array.FindIndex(stops, row => row.Area.Contains(args[4], StringComparison.OrdinalIgnoreCase))); var out_ = player.WorldPosition;
-                for (var step = 0; step < wanted; step++) { Press(Key.Down); await Frames(2); }
+                await Frames(20);
+                await Shot("map");
+                var stops = player.WorldDestinations();
+                var wanted = Math.Max(0, Array.FindIndex(stops, row => row.Area.Contains(args[4], StringComparison.OrdinalIgnoreCase)));
+                var out_ = player.WorldPosition;
+                for (var step = 0; step < wanted; step++)
+                {
+                    Press(Key.Down);
+                    await Frames(2);
+                }
                 Press(Key.Enter);
-                await Frames(25); await Shot("leaving"); await Frames(25);
-                await Until(() => Shown<ClassicWorldDrive>() is not null, 1500, "The walk over the map was not shown."); await Frames(70); await Shot("road");
+                await Frames(25);
+                await Shot("leaving");
+                await Frames(25);
+                await Until(() => Shown<ClassicWorldDrive>() is not null, 1500, "The walk over the map was not shown.");
+                await Frames(70);
+                await Shot("road");
                 await Until(() => player.MapPath != from || Shown<ClassicChoiceScreen>() is not null, 6000, "The journey did not end.");
-                if (Shown<ClassicChoiceScreen>() is not null) { await Frames(5); await Shot("asked"); Press(Key.Enter); await Until(() => player.MapPath != from, 1200, "Those met were never reached."); }
-                await Until(() => browser.PlayerController is not null && Shown<ClassicWorldPreview>() is not null, 1200, "The new place did not open."); await Frames(50);
-                player = Player(); await Shot("there"); await Switch("arrived");
+                if (Shown<ClassicChoiceScreen>() is not null)
+                {
+                    await Frames(5);
+                    await Shot("asked");
+                    Press(Key.Enter);
+                    await Until(() => player.MapPath != from, 1200, "Those met were never reached.");
+                }
+                await Until(() => browser.PlayerController is not null && Shown<ClassicWorldPreview>() is not null, 1200, "The new place did not open.");
+                await Frames(50);
+                player = Player();
+                await Shot("there");
+                await Switch("arrived");
                 GD.Print($"OPENNV_CLASSIC_ROAD_LEG {leg} from={from} at={out_} to={player.MapPath} at={player.WorldPosition} people={player.Level.Residents.Count} drawn={Shown<ClassicWorldPreview>()!.FindChildren("*", "Node3D", true, false).Count(node => node.HasMeta("source_serial"))} days={((player.Doors.CurrentGameTime ?? 0) - clock) / 864000.0:f1} fight={player.Combat.Active}");
             }
-            GD.Print("OPENNV_CLASSIC_ROAD_PASS"); GetTree().Quit();
+            GD.Print("OPENNV_CLASSIC_ROAD_PASS");
+            GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
-        finally { if (Directory.Exists(temporary)) Directory.Delete(temporary, true); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
+        finally
+        {
+            if (Directory.Exists(temporary)) Directory.Delete(temporary, true);
+        }
     }
 }

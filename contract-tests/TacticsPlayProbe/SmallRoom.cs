@@ -123,7 +123,7 @@ internal static class SmallRoom
             Tile(new(0, 1, Wall), new(DoorFrom, 11, Wall + 2)),
             Tile(new(DoorTo, 1, Wall), new(Side, 11, Wall + 2)),
         ];
-        return new(default, new(Side, 20, Side), [], [], default, tiles, default!);
+        return new(default, new(Side, 20, Side), [], [], default, tiles, default);
     }
 
     private static TacticsPlacement Tile(TacticsPoint from, TacticsPoint to) => new(1, default, from, to, 0);

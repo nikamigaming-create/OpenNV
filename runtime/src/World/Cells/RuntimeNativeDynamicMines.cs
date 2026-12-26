@@ -63,9 +63,11 @@ internal sealed partial class RuntimeNativeDynamicMines(FalloutPluginStack recor
         using var effects = new FalloutInventoryChangeLease(() =>
         {
             allocation.Commit();
-            world.PublishDynamicMine(state); published = true;
+            world.PublishDynamicMine(state);
+            published = true;
             root.Transform = release;
-            var physical = Attach(state, root, body, context.Player()); attached = true;
+            var physical = Attach(state, root, body, context.Player());
+            attached = true;
             body.LinearVelocity = -release.Basis.Z.Normalized() * speed * units;
             if (shot.Projectile is { HasExplicitRotation: true, Rotation: var spin }) body.AngularVelocity = release.Basis.Orthonormalized() * new Vector3(spin.X, spin.Z, -spin.Y);
             body.Sleeping = false;
@@ -81,7 +83,10 @@ internal sealed partial class RuntimeNativeDynamicMines(FalloutPluginStack recor
             inventory.ConsumeDeployedWeapon(shot.Weapon, item, revision, effects);
             return state.Saved.RuntimeId;
         }
-        finally { if (!attached && GodotObject.IsInstanceValid(root)) root.Free(); }
+        finally
+        {
+            if (!attached && GodotObject.IsInstanceValid(root)) root.Free();
+        }
     }
 
     internal static Node3D Build(FalloutProjectile projectile, RuntimeLiveContentSource content, float units)
@@ -96,7 +101,11 @@ internal sealed partial class RuntimeNativeDynamicMines(FalloutPluginStack recor
             bodies[0].ContinuousCd = true;
             return root;
         }
-        catch { root.Free(); throw; }
+        catch
+        {
+            root.Free();
+            throw;
+        }
     }
 
     private Physical Attach(FalloutDynamicMineReference state, Node3D root, RuntimeNifRigidBody body, PhysicsBody3D? creator)
@@ -127,7 +136,8 @@ internal sealed partial class RuntimeNativeDynamicMines(FalloutPluginStack recor
         }
         catch
         {
-            state.Resident = false; state.CapturePhysical = null;
+            state.Resident = false;
+            state.CapturePhysical = null;
             _physical.Remove(id);
             if (GodotObject.IsInstanceValid(root)) root.Free();
             throw;
@@ -143,14 +153,20 @@ internal sealed partial class RuntimeNativeDynamicMines(FalloutPluginStack recor
             {
                 var state = physical.State;
                 if (state.Mine.Error is not null) continue;
-                if (state.Taken) { Retire(state.Saved.RuntimeId); continue; }
+                if (state.Taken)
+                {
+                    Retire(state.Saved.RuntimeId);
+                    continue;
+                }
                 state.AgeSeconds += delta;
                 if (state.AgeSeconds > 1 && physical.CreatorBody is { } creator && GodotObject.IsInstanceValid(creator))
                     physical.Body.RemoveCollisionExceptionWith(creator);
                 var maxAge = records.NumericSettings.Float("fMineAgeMax");
                 if (maxAge > 0 && state.AgeSeconds > maxAge)
                 {
-                    state.Taken = true; Retire(state.Saved.RuntimeId); continue;
+                    state.Taken = true;
+                    Retire(state.Saved.RuntimeId);
+                    continue;
                 }
                 if (!resident(physical.Capture().Placement)) Retire(state.Saved.RuntimeId);
             }
@@ -190,7 +206,8 @@ internal sealed partial class RuntimeNativeDynamicMines(FalloutPluginStack recor
         if (!_physical.TryGetValue(id, out var physical)) return;
         if (capture) _ = physical.State.Capture();
         _physical.Remove(id);
-        physical.State.CapturePhysical = null; physical.State.Resident = false;
+        physical.State.CapturePhysical = null;
+        physical.State.Resident = false;
         physical.Root.Free();
     }
 

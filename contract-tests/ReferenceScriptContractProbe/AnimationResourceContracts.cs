@@ -100,20 +100,26 @@ internal static class AnimationResourceContracts
             [namedMovement + "/locomotion/1hmforwardwalk.kf"] = ["Forward"],
             [namedMovement + "/locomotion/forwardwalk.kf"] = ["Forward"],
         };
-        var enumerations = 0; var reads = 0;
+        var enumerations = 0;
+        var reads = 0;
         var owner = new FalloutActorAnimationResources(files.ContainsKey, folder =>
         {
             enumerations++;
             return files.Keys.Where(path => path.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase))
                 .Select(path => path.Replace('/', '\\').ToUpperInvariant()).ToArray();
-        }, path => { reads++; return files[path]; });
+        }, path =>
+        {
+            reads++;
+            return files[path];
+        });
         var movementPath = owner.Find(movement, "locomotion/mtforward");
         Require(movementPath == movement + "/locomotion/mtfoward.kf" && owner.SelectedGroup(movementPath) == "Forward",
             "A unique exported movement group did not resolve a differently named source file.");
         Reject(() => owner.Find(ambiguousMovement, "locomotion/mtforward"));
         Require(owner.Find(namedMovement, "locomotion/mtforward") == namedMovement + "/locomotion/forwardwalk.kf",
             "The file named after the motion did not win over the one named after a weapon.");
-        reads = 0; enumerations = 0;
+        reads = 0;
+        enumerations = 0;
         Require(owner.Require(first.ToUpperInvariant(), "2hrHandGrip2").Equals(first + "/2hrhandgrip2_variant.kf", StringComparison.OrdinalIgnoreCase),
             "Authored variant lost its group/resource suffix or case-insensitive namespace.");
         Require(reads == 1 && enumerations == 1, "Variant selection scanned or read unrelated groups.");
@@ -140,7 +146,11 @@ internal static class AnimationResourceContracts
         before = enumerations;
         Require(owner.Find(first, "2hrhandgrip7") is null && owner.Find(first, "2hrhandgrip7") is null && enumerations == before,
             "Absent group was fabricated or repeatedly rescanned.");
-        try { owner.Require(first, "2hrhandgrip7"); throw new InvalidOperationException("Missing resource did not fail."); }
+        try
+        {
+            owner.Require(first, "2hrhandgrip7");
+            throw new InvalidOperationException("Missing resource did not fail.");
+        }
         catch (FileNotFoundException error)
         {
             Require(error.Message.Contains("2hrhandgrip7", StringComparison.Ordinal) && error.FileName!.Contains("2hrhandgrip7", StringComparison.Ordinal),
@@ -195,7 +205,10 @@ internal static class AnimationResourceContracts
         Console.WriteLine("OPENNV_ACTOR_ANIMATION_RESOURCE_PASS authoredVariants=true exportedGroups=true exactPriority=true folderIsolation=true caseInsensitive=true cached=true ambiguousRefused=true malformedRefused=true missingPath=true baseGroupVariants=true exactVariantPriority=true explicitGroupBinding=true partialCatalogRefused=true sourceDeclarations=true directionalIsolation=true defaultPistolGroup=true");
     }
 
-    private static void Require(bool valid, string error) { if (!valid) throw new InvalidDataException(error); }
+    private static void Require(bool valid, string error)
+    {
+        if (!valid) throw new InvalidDataException(error);
+    }
     private static void Reject(Action action)
     {
         try { action(); }

@@ -27,7 +27,8 @@ public partial class NativeLandscapeTransportAudit
         var source = FalloutLandscapeTransportResolver.ResolveCell(records, cell, persistent);
         if (source is null) throw new InvalidDataException("Selected impact audit CELL has no authored LAND geometry.");
         var units = RuntimeConfiguration.Load().World.GameUnitsToMeters;
-        var sourceX = point.X / units; var sourceY = -point.Z / units;
+        var sourceX = point.X / units;
+        var sourceY = -point.Z / units;
         var (quadrant, vertex) = FalloutLandscapeImpactMaterial.Vertex(source.ActiveCoordinates, sourceX, sourceY);
         var basis = source.BaseLayers.Single(layer => layer.Quadrant == quadrant);
         var layers = source.AlphaLayers.Where(layer => layer.Quadrant == quadrant).OrderBy(layer => layer.LayerIndex).ToArray();
@@ -43,7 +44,8 @@ public partial class NativeLandscapeTransportAudit
         {
             using var assembly = new RuntimeNativeLandscapeTransportBuilder.Assembly(source, units);
             while (!assembly.Advance()) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            land = assembly.Take(); AddChild(land);
+            land = assembly.Take();
+            AddChild(land);
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             using var query = NativeRays.Between(point + Vector3.Up * 2, point + Vector3.Down * 2, 1);

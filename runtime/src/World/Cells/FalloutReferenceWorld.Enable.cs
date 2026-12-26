@@ -46,7 +46,8 @@ internal sealed partial class FalloutReferenceWorld
     /// <summary>A reference and all that come and go with it, near or through others.</summary>
     internal IReadOnlyCollection<FalloutFormKey> WithDependants(FalloutFormKey reference)
     {
-        var found = new HashSet<FalloutFormKey> { reference }; var open = new Queue<FalloutFormKey>(found);
+        var found = new HashSet<FalloutFormKey> { reference };
+        var open = new Queue<FalloutFormKey>(found);
         while (open.TryDequeue(out var parent))
             foreach (var child in _enableChildren.GetValueOrDefault(parent) ?? [])
                 if (found.Add(child.Reference)) open.Enqueue(child.Reference);
@@ -55,17 +56,22 @@ internal sealed partial class FalloutReferenceWorld
 
     internal bool IsEnabled(FalloutFormKey reference)
     {
-        HashSet<FalloutFormKey>? visiting = null;
         var opposite = false;
+        // Asked for hundreds of things in every frame, so no list is kept of who was passed on the way up. Now and then somebody on the
+        // way is remembered, and whoever meets them again goes round in circles.
+        var landmark = reference;
+        int steps = 0, nextLandmark = 1;
         while (reference != _enginePlayer)
         {
             var instance = Get(reference);
             if (instance.Deleted || instance.Taken) return opposite;
             if (instance.EnableParent is not { } parent) return instance.Enabled != opposite;
-            visiting ??= [];
-            if (!visiting.Add(reference)) throw new InvalidDataException($"Enable-parent cycle reaches {reference}.");
             opposite ^= parent.Opposite;
             reference = parent.Reference;
+            if (reference == landmark) throw new InvalidDataException($"Enable-parent cycle reaches {reference}.");
+            if (++steps != nextLandmark) continue;
+            landmark = reference;
+            nextLandmark *= 2;
         }
         return !opposite;
     }

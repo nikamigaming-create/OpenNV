@@ -79,29 +79,36 @@ internal static class PlayerFatigueKnockoutContracts
 
         static byte[] Condition(ushort function, float comparison, byte flags = 0)
         {
-            var bytes = new byte[28]; bytes[0] = flags;
+            var bytes = new byte[28];
+            bytes[0] = flags;
             BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(4), comparison);
             BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(8), function);
             return Field("CTDA", bytes);
         }
         static byte[] Idle(uint id, string model, uint parent, uint previous, params byte[][] conditions)
         {
-            var links = new byte[8]; BinaryPrimitives.WriteUInt32LittleEndian(links, parent);
+            var links = new byte[8];
+            BinaryPrimitives.WriteUInt32LittleEndian(links, parent);
             BinaryPrimitives.WriteUInt32LittleEndian(links.AsSpan(4), previous);
             return Record("IDLE", id, Join(Field("EDID", Encoding.ASCII.GetBytes("Synthetic" + id + "\0")),
                 Field("MODL", Encoding.ASCII.GetBytes(model + "\0")), Join(conditions), Field("ANAM", links), Field("DATA", new byte[6])));
         }
         static byte[] Field(string tag, byte[] bytes)
         {
-            var field = new byte[6 + bytes.Length]; Encoding.ASCII.GetBytes(tag).CopyTo(field, 0);
-            BinaryPrimitives.WriteUInt16LittleEndian(field.AsSpan(4), checked((ushort)bytes.Length)); bytes.CopyTo(field, 6);
+            var field = new byte[6 + bytes.Length];
+            Encoding.ASCII.GetBytes(tag).CopyTo(field, 0);
+            BinaryPrimitives.WriteUInt16LittleEndian(field.AsSpan(4), checked((ushort)bytes.Length));
+            bytes.CopyTo(field, 6);
             return field;
         }
         static byte[] Record(string tag, uint id, params byte[][] fields)
         {
-            var bytes = Join(fields); var record = new byte[24 + bytes.Length]; Encoding.ASCII.GetBytes(tag).CopyTo(record, 0);
+            var bytes = Join(fields);
+            var record = new byte[24 + bytes.Length];
+            Encoding.ASCII.GetBytes(tag).CopyTo(record, 0);
             BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(4), (uint)bytes.Length);
-            BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(12), id); bytes.CopyTo(record, 24);
+            BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(12), id);
+            bytes.CopyTo(record, 24);
             return record;
         }
         static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();

@@ -13,7 +13,11 @@ internal sealed partial class ClassicCombatEncounter
     {
         var member = _order[_turn];
         var self = Fighter(member.Handle);
-        if (!self.Conscious || member.ActionPoints <= 0) { NextTurn(); return; }
+        if (!self.Conscious || member.ActionPoints <= 0)
+        {
+            NextTurn();
+            return;
+        }
         var packet = Packet(self);
         if (_player.Actors.Trait(_player.MapPath, member.Handle - 1, ClassicIntScriptEffects.FleeTrait, 0) != 0 ||
             self.HitPoints < packet.Number("min_hp") || (self.Results & packet.Unbearable) != 0)
@@ -22,7 +26,12 @@ internal sealed partial class ClassicCombatEncounter
             return;
         }
         if (Mend(self, member, packet)) return;
-        if (Choose(self, member, packet) is not { } target) { Update(member.Handle, row => row with { Fighting = false, Target = 0 }); NextTurn(); return; }
+        if (Choose(self, member, packet) is not { } target)
+        {
+            Update(member.Handle, row => row with { Fighting = false, Target = 0 });
+            NextTurn();
+            return;
+        }
         Update(member.Handle, row => row with { Target = target.Handle, Fighting = true });
         Fight(self, _order[_turn], target, packet);
     }
@@ -52,14 +61,30 @@ internal sealed partial class ClassicCombatEncounter
         var clear = !Sheltered(self.Tile, target.Tile, self.Elevation);
         var held = self.Held;
         var arm = Arm(self, target, packet, distance);
-        if (arm?.Id != held?.Id) { _player.Inventory.WieldResident(self.Handle - 1, arm?.Id); self = Fighter(self.Handle); }
+        if (arm?.Id != held?.Id)
+        {
+            _player.Inventory.WieldResident(self.Handle - 1, arm?.Id);
+            self = Fighter(self.Handle);
+        }
         var options = self.Options(self.Held).ToArray();
         if (options.Length == 0) options = [.. self.Options(null)];
-        if (options.Length == 0) { Flee(self, member, packet); return; }
+        if (options.Length == 0)
+        {
+            Flee(self, member, packet);
+            return;
+        }
         if (options.All(row => !row.Loaded))
         {
-            if (member.ActionPoints < 2) { NextTurn(); return; }
-            if (!_player.Inventory.ReloadResident(self.Handle - 1, self.Held!)) { _player.Inventory.WieldResident(self.Handle - 1, null); return; }
+            if (member.ActionPoints < 2)
+            {
+                NextTurn();
+                return;
+            }
+            if (!_player.Inventory.ReloadResident(self.Handle - 1, self.Held!))
+            {
+                _player.Inventory.WieldResident(self.Handle - 1, null);
+                return;
+            }
             Update(member.Handle, row => row with { ActionPoints = row.ActionPoints - (options[0].Perk == 65 ? 1 : 2) });
             return;
         }
@@ -152,7 +177,11 @@ internal sealed partial class ClassicCombatEncounter
         var threat = member.Target != 0 ? Fighter(member.Target) : Fighter(PlayerHandle);
         var distance = ClassicHexGrid.Distance(self.Tile, threat.Tile);
         if (distance >= Math.Max(1, packet.Number("max_dist", 10)) && !Notices(threat, self))
-        { Update(member.Handle, row => row with { Fighting = false, Target = 0 }); NextTurn(); return; }
+        {
+            Update(member.Handle, row => row with { Fighting = false, Target = 0 });
+            NextTurn();
+            return;
+        }
         var clearance = _player.ActorMotion.Clearance(self.Source!);
         var steps = member.ActionPoints / StepCost(self.Results);
         var away = ClassicMapProjection.RotationToward(threat.Tile, self.Tile);

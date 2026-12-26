@@ -199,15 +199,19 @@ internal sealed partial class FalloutQuestState(FalloutPluginStack stack, Fallou
         // Native failure does not turn a previously completed quest into failure.
         // Its running bit and source objectives have independent owners.
         if (state.Completed) return;
-        state.Failed = true; state.Completed = true;
-        ++Revision; ++ProgressRevision;
+        state.Failed = true;
+        state.Completed = true;
+        ++Revision;
+        ++ProgressRevision;
     }
 
     internal void ClearActive(FalloutFormKey quest)
     {
         var state = Require(quest);
         if (!state.Active) return;
-        state.Active = false; ++Revision; ++ProgressRevision;
+        state.Active = false;
+        ++Revision;
+        ++ProgressRevision;
     }
 
     internal static IReadOnlyList<FalloutQuestObjectiveCommand> ReadObjectiveCommands(string source)
@@ -303,7 +307,8 @@ internal sealed partial class FalloutQuestState(FalloutPluginStack stack, Fallou
         var selected = Require(quest);
         if (selected.Active) return;
         foreach (var state in _states.Values) state.Active = false;
-        selected.Active = true; ++Revision;
+        selected.Active = true;
+        ++Revision;
         ProgressRevision++;
     }
     internal void SetNextQuest(FalloutFormKey quest, FalloutFormKey next)
@@ -324,8 +329,11 @@ internal sealed partial class FalloutQuestState(FalloutPluginStack stack, Fallou
     /// <summary>Puts a quest back to how the game's file begins it: its stages, objectives and variables, and whether it runs.</summary>
     internal void Reset(FalloutFormKey quest)
     {
-        _ = Require(quest); _states.Remove(quest); _ = Require(quest);
-        Revision++; ProgressRevision++;
+        _ = Require(quest);
+        _states.Remove(quest);
+        _ = Require(quest);
+        Revision++;
+        ProgressRevision++;
     }
 
     internal bool StageDone(FalloutFormKey quest, short stage) => Require(quest).Stages.Contains(stage);

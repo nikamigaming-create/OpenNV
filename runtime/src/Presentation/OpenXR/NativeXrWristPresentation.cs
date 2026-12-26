@@ -65,7 +65,12 @@ internal sealed class NativeXrWristPresentation : IDisposable
 
     internal void Publish(Transform3D head)
     {
-        if (_focus == 0) { _pivot.Transform = Transform3D.Identity; _roll = 0; return; }
+        if (_focus == 0)
+        {
+            _pivot.Transform = Transform3D.Identity;
+            _roll = 0;
+            return;
+        }
         // Only pronation/supination is permitted. Neither the screen normal nor
         // the reader can pitch, yaw or translate the cuff away from its socket.
         var toward = (_attachment.GlobalTransform.AffineInverse() * head.Origin - CuffCenter).Slide(CuffAxis);
@@ -92,16 +97,27 @@ internal sealed class NativeXrWristPresentation : IDisposable
     {
         if (vertices.Count < 3 || vertices.Count != uvs.Count)
             throw new InvalidDataException("Wrist screen has no matching positions and UVs.");
-        var center = Vector3.Zero; var uvCenter = Vector2.Zero;
-        for (var i = 0; i < vertices.Count; i++) { center += vertices[i]; uvCenter += uvs[i]; }
-        center /= vertices.Count; uvCenter /= vertices.Count;
-        var uPosition = Vector3.Zero; var vPosition = Vector3.Zero;
+        var center = Vector3.Zero;
+        var uvCenter = Vector2.Zero;
+        for (var i = 0; i < vertices.Count; i++)
+        {
+            center += vertices[i];
+            uvCenter += uvs[i];
+        }
+        center /= vertices.Count;
+        uvCenter /= vertices.Count;
+        var uPosition = Vector3.Zero;
+        var vPosition = Vector3.Zero;
         float uu = 0, vv = 0, uv = 0;
         for (var i = 0; i < vertices.Count; i++)
         {
-            var p = vertices[i] - center; var t = uvs[i] - uvCenter;
-            uPosition += p * t.X; vPosition += p * t.Y;
-            uu += t.X * t.X; vv += t.Y * t.Y; uv += t.X * t.Y;
+            var p = vertices[i] - center;
+            var t = uvs[i] - uvCenter;
+            uPosition += p * t.X;
+            vPosition += p * t.Y;
+            uu += t.X * t.X;
+            vv += t.Y * t.Y;
+            uv += t.X * t.Y;
         }
         var determinant = uu * vv - uv * uv;
         if (!float.IsFinite(determinant) || determinant < 1e-8f)

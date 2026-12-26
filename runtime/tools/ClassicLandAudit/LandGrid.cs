@@ -57,7 +57,8 @@ internal sealed class LandGrid
         var numbers = new HashSet<int>();
         foreach (var part in words[(Word.Length + 1)..].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            var ends = part.Split('-'); int from = Number(ends[0]), to = Number(ends[^1]);
+            var ends = part.Split('-');
+            int from = Number(ends[0]), to = Number(ends[^1]);
             if (ends.Length > 2 || from < 1 || to > Squares.Length || from > to) throw new ArgumentException($"There are no squares '{part}': they run from 1 to {Squares.Length}.");
             numbers.UnionWith(Enumerable.Range(from, to - from + 1));
         }

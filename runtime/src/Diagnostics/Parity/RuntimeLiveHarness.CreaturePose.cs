@@ -80,25 +80,34 @@ internal sealed class RuntimeCreaturePoseObservation
 
     internal RuntimeCreaturePoseObservation(CharacterBody3D actor, double seconds, Action<object> publish)
     {
-        _actor = actor; _seconds = seconds; _publish = publish; _bodyRid = actor.GetRid().Id;
+        _actor = actor;
+        _seconds = seconds;
+        _publish = publish;
+        _bodyRid = actor.GetRid().Id;
         switch (actor)
         {
             case RuntimeNativeCreature creature:
                 _reference = creature.Appearance.Reference!.Value.ToString();
                 _baseSource = creature.Appearance.Creature.ToString();
-                _actorKind = "CREA"; _skeletonPath = creature.Appearance.SkeletonPath;
-                _skeleton = () => creature.Skeleton; _owners = () => creature.PoseOwners;
+                _actorKind = "CREA";
+                _skeletonPath = creature.Appearance.SkeletonPath;
+                _skeleton = () => creature.Skeleton;
+                _owners = () => creature.PoseOwners;
                 break;
             case RuntimeNativeNpc npc:
                 _reference = npc.Appearance.Reference!.Value.ToString();
                 _baseSource = npc.Appearance.Npc.ToString();
-                _actorKind = "NPC_"; _skeletonPath = npc.Appearance.SkeletonPath;
-                _skeleton = () => npc.Skeleton; _owners = () => npc.PoseOwners;
+                _actorKind = "NPC_";
+                _skeletonPath = npc.Appearance.SkeletonPath;
+                _skeleton = () => npc.Skeleton;
+                _owners = () => npc.PoseOwners;
                 break;
             default: throw new NotSupportedException("Pose observation requires an actual NPC or creature owner.");
         }
         var skeleton = _skeleton().Node;
-        _actorInstance = actor.GetInstanceId(); _skeletonInstance = skeleton.GetInstanceId(); _units = _skeleton().UnitsToMetres;
+        _actorInstance = actor.GetInstanceId();
+        _skeletonInstance = skeleton.GetInstanceId();
+        _units = _skeleton().UnitsToMetres;
         _bones = Enumerable.Range(0, skeleton.GetBoneCount()).Select(index => skeleton.GetBoneName(index).ToString()).ToArray();
         if (_bones.Length == 0) throw new NotSupportedException("Actual actor skeleton has no bones to observe.");
         _boneParents = Enumerable.Range(0, _bones.Length).Select(skeleton.GetBoneParent).ToArray();
@@ -122,14 +131,19 @@ internal sealed class RuntimeCreaturePoseObservation
 
     internal void Start(Node root)
     {
-        _started = Stopwatch.GetTimestamp(); Active = true;
+        _started = Stopwatch.GetTimestamp();
+        Active = true;
         _actor.TreeExiting += ActorExiting;
         _observer.TreeExiting += ObserverExiting;
         root.AddChild(_observer);
     }
 
     private void ActorExiting() => Stop("actor-unloaded");
-    private void ObserverExiting() { _observerExiting = true; Stop("observer-owner-retired"); }
+    private void ObserverExiting()
+    {
+        _observerExiting = true;
+        Stop("observer-owner-retired");
+    }
     private void CheckDeadline()
     {
         if (Active && Stopwatch.GetElapsedTime(_started).TotalSeconds >= _seconds) Stop("completed");
@@ -137,9 +151,21 @@ internal sealed class RuntimeCreaturePoseObservation
     private void Observe(string step)
     {
         if (!Active) return;
-        if (!GodotObject.IsInstanceValid(_actor) || !_actor.IsInsideTree() || _actor.IsQueuedForDeletion()) { Stop("actor-unloaded"); return; }
-        if (_samples.Count >= _sampleLimit) { Stop("sample-memory-limit"); return; }
-        if (Stopwatch.GetElapsedTime(_started).TotalSeconds >= _seconds) { Stop("completed"); return; }
+        if (!GodotObject.IsInstanceValid(_actor) || !_actor.IsInsideTree() || _actor.IsQueuedForDeletion())
+        {
+            Stop("actor-unloaded");
+            return;
+        }
+        if (_samples.Count >= _sampleLimit)
+        {
+            Stop("sample-memory-limit");
+            return;
+        }
+        if (Stopwatch.GetElapsedTime(_started).TotalSeconds >= _seconds)
+        {
+            Stop("completed");
+            return;
+        }
         var started = Stopwatch.GetTimestamp();
         try
         {
@@ -154,14 +180,20 @@ internal sealed class RuntimeCreaturePoseObservation
                 WriteMatrix(skeleton.GetBonePose(index), matrices.AsSpan(index * 12, 12));
                 WriteMatrix(skeleton.GetBoneGlobalPose(index), globals.AsSpan(index * 12, 12));
             }
-            var body = new float[12]; WriteMatrix(_actor.GlobalTransform, body);
-            var skeletonWorld = new float[12]; WriteMatrix(skeleton.GlobalTransform, skeletonWorld);
+            var body = new float[12];
+            WriteMatrix(_actor.GlobalTransform, body);
+            var skeletonWorld = new float[12];
+            WriteMatrix(skeleton.GlobalTransform, skeletonWorld);
             if (matrices.Any(value => !float.IsFinite(value)) || globals.Any(value => !float.IsFinite(value)) ||
                 body.Any(value => !float.IsFinite(value)) || skeletonWorld.Any(value => !float.IsFinite(value)))
                 throw new InvalidDataException("Actor pose contains a nonfinite matrix.");
             var ownerBytes = JsonSerializer.SerializeToUtf8Bytes(_owners(), OwnerJson);
             var bytes = checked((matrices.Length + globals.Length + body.Length + skeletonWorld.Length) * sizeof(float) + ownerBytes.Length);
-            if (bytes > MaximumPoseBytes - _poseBytes) { Stop("sample-memory-limit"); return; }
+            if (bytes > MaximumPoseBytes - _poseBytes)
+            {
+                Stop("sample-memory-limit");
+                return;
+            }
             using var owners = JsonDocument.Parse(ownerBytes);
             _samples.Add(new(Stopwatch.GetElapsedTime(_started).TotalMilliseconds, step, checked((ulong)Engine.GetFramesDrawn()), Engine.GetPhysicsFrames(),
                 _observer.GetTree().Paused, _actor.IsProcessing(), _actor.IsPhysicsProcessing(), _actor.IsOnFloor(), _actor.IsVisibleInTree(),
@@ -176,7 +208,9 @@ internal sealed class RuntimeCreaturePoseObservation
     {
         if (!Active) return;
         Active = false;
-        _observer.Physics = null; _observer.Render = null; _observer.Heartbeat = null;
+        _observer.Physics = null;
+        _observer.Render = null;
+        _observer.Heartbeat = null;
         if (GodotObject.IsInstanceValid(_actor)) _actor.TreeExiting -= ActorExiting;
         _observer.TreeExiting -= ObserverExiting;
         try
@@ -232,9 +266,17 @@ internal sealed class RuntimeCreaturePoseObservation
 
     private static void WriteMatrix(Transform3D matrix, Span<float> result)
     {
-        result[0] = matrix.Basis.X.X; result[1] = matrix.Basis.X.Y; result[2] = matrix.Basis.X.Z;
-        result[3] = matrix.Basis.Y.X; result[4] = matrix.Basis.Y.Y; result[5] = matrix.Basis.Y.Z;
-        result[6] = matrix.Basis.Z.X; result[7] = matrix.Basis.Z.Y; result[8] = matrix.Basis.Z.Z;
-        result[9] = matrix.Origin.X; result[10] = matrix.Origin.Y; result[11] = matrix.Origin.Z;
+        result[0] = matrix.Basis.X.X;
+        result[1] = matrix.Basis.X.Y;
+        result[2] = matrix.Basis.X.Z;
+        result[3] = matrix.Basis.Y.X;
+        result[4] = matrix.Basis.Y.Y;
+        result[5] = matrix.Basis.Y.Z;
+        result[6] = matrix.Basis.Z.X;
+        result[7] = matrix.Basis.Z.Y;
+        result[8] = matrix.Basis.Z.Z;
+        result[9] = matrix.Origin.X;
+        result[10] = matrix.Origin.Y;
+        result[11] = matrix.Origin.Z;
     }
 }

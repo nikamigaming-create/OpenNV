@@ -30,7 +30,10 @@ internal sealed partial class NativeGamebryoLoadingBackground : Control
         _slides = [Slide("loading_tile_slide_01", initial), Slide("loading_tile_slide_02", initial)];
         foreach (var slide in _slides) AddChild(slide);
         _slides[1].Modulate = new Color(1, 1, 1, 0);
-        Resized += () => { foreach (var slide in _slides) slide.Size = Size; };
+        Resized += () =>
+        {
+            foreach (var slide in _slides) slide.Size = Size;
+        };
         SetMeta("opennv_loading_selection_alignment", "unmatched: retail RNG seed/order has not been observed");
     }
 
@@ -67,7 +70,11 @@ internal sealed partial class NativeGamebryoLoadingBackground : Control
         _slides[_current].Modulate = new Color(1, 1, 1, (int)(255 * (1 - fraction)) / 255.0f);
         _slides[1 - _current].Modulate = new Color(1, 1, 1, (int)(255 * fraction) / 255.0f);
         SetMeta("opennv_loading_transition_fraction", fraction);
-        if (fraction >= 1) { _current = 1 - _current; _transition = false; }
+        if (fraction >= 1)
+        {
+            _current = 1 - _current;
+            _transition = false;
+        }
     }
 
     private void SetTexture(int slide, FalloutLoadingScreen screen)

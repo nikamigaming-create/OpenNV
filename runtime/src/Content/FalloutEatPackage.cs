@@ -24,7 +24,10 @@ internal sealed record FalloutEatPackage(FalloutFormKey Form, uint Flags, Fallou
         var searchLocation = creature ? CreatureSearchLocation(record) : null;
         var target = fields.Any(field => field.Signature == "PTDT") ? FalloutPackageTarget.Read(record) : null;
         if (target is not null && target is not ({ Type: 1, Form: not null } or { Type: 2, RawTarget: 0 or 18 }))
-        { FalloutPackageParts.Report(record.FormKey, $"eating only food of target kind {target.Type}/{(target.Type == 2 ? target.RawTarget : 0)}"); target = null; }
+        {
+            FalloutPackageParts.Report(record.FormKey, $"eating only food of target kind {target.Type}/{(target.Type == 2 ? target.RawTarget : 0)}");
+            target = null;
+        }
         if (target is { CountOrDistance: not 0 }) FalloutPackageParts.Report(record.FormKey, "eating a set number of meals");
         if (location.Type == 1 && location.Form is null)
             throw new InvalidDataException("In-cell Eat has no source CELL.");

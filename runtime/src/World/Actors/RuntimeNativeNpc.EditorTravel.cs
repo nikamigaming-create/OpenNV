@@ -45,9 +45,12 @@ internal partial class RuntimeNativeNpc
             BeginMarkerTravel(package, initializing);
             return;
         }
-        _editorTravel = source; _editorTravelProgress = progress; _editorTravelDestination = null;
+        _editorTravel = source;
+        _editorTravelProgress = progress;
+        _editorTravelDestination = null;
         _editorTravelStatus = restored is null ? "pending-native-observation" : "restored";
-        _aiPackage = package; BreakOffTravel();
+        _aiPackage = package;
+        BreakOffTravel();
         world.Get(actor).ProcedureCaptureBlocker = restored is null
             ? "Editor travel has started but its native motion snapshot is not initialized." : null;
         if (restored is null) _packageEvents!.Change(_packageIdleSource);
@@ -69,7 +72,8 @@ internal partial class RuntimeNativeNpc
                 progress.Complete ? 0 : radius, source.Running, delta, source.WeaponDrawn, requireArrivalHeight: true);
             var complete = reached && !progress.Complete;
             if (complete) progress = progress with { Complete = true };
-            _editorTravelProgress = progress; Combat.SetEditorTravelProgress(progress);
+            _editorTravelProgress = progress;
+            Combat.SetEditorTravelProgress(progress);
             _aiWorld!.Get(Appearance.Reference!.Value).ProcedureCaptureBlocker = null;
             _editorTravelStatus = progress.Complete ? "complete" : "travelling";
             // Publish arrival before source results can select a new package.
@@ -77,7 +81,9 @@ internal partial class RuntimeNativeNpc
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or IOException)
         {
-            Combat.StopPackageMotion(); _aiError = error.Message; _failedPackage = _aiPackage?.FormKey;
+            Combat.StopPackageMotion();
+            _aiError = error.Message;
+            _failedPackage = _aiPackage?.FormKey;
             GD.PushError($"OPENNV_NATIVE_EDITOR_TRAVEL_DIVERGENCE reference={Appearance.Reference}: {_aiError}");
         }
     }

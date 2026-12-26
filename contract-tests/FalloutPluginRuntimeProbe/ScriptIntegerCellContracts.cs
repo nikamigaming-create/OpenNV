@@ -14,19 +14,27 @@ internal static class ScriptIntegerCellContracts
         {
             byte[] Field(string name, byte[] payload)
             {
-                var bytes = new byte[payload.Length + 6]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+                var bytes = new byte[payload.Length + 6];
+                Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
                 BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), (ushort)payload.Length);
-                payload.CopyTo(bytes, 6); return bytes;
+                payload.CopyTo(bytes, 6);
+                return bytes;
             }
             byte[] Record(string name, uint id, params byte[][] fields)
             {
                 var payload = fields.SelectMany(value => value).ToArray();
-                var bytes = new byte[payload.Length + 24]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+                var bytes = new byte[payload.Length + 24];
+                Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
                 BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)payload.Length);
-                BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); payload.CopyTo(bytes, 24); return bytes;
+                BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+                payload.CopyTo(bytes, 24);
+                return bytes;
             }
-            var integer = new byte[24]; integer[0] = 1; integer[16] = 1;
-            var floating = new byte[24]; floating[0] = 2;
+            var integer = new byte[24];
+            integer[0] = 1;
+            integer[16] = 1;
+            var floating = new byte[24];
+            floating[0] = 2;
             var data = Record("TES4", 0, Field("HEDR", new byte[12])).Concat(Record("SCPT", 1,
                 Field("SLSD", integer), Field("SCVR", Encoding.ASCII.GetBytes("counter\0")),
                 Field("SLSD", floating), Field("SCVR", Encoding.ASCII.GetBytes("fraction\0")),
@@ -83,7 +91,8 @@ internal static class ScriptIntegerCellContracts
         using var content = RuntimeLiveContentSource.Open(installation, DevelopmentLabSource.Campaign(installation),
             activePlugins: RuntimeLiveContentSource.ResolveVanillaPlugins(installation), includeImplicitPlugins: false);
         using var records = FalloutPluginStack.Load(content.PluginSources);
-        var scripts = 0; var locals = 0;
+        var scripts = 0;
+        var locals = 0;
         foreach (var script in records.EffectiveRecords("SCPT"))
         {
             var fields = script.ReadSubrecords().ToArray();
@@ -96,7 +105,11 @@ internal static class ScriptIntegerCellContracts
                 .Select(pair => pair.Key).ToArray();
             if (names.Length == 0) continue;
             var hash = SHA256.HashData(script.ReadData());
-            foreach (var name in names) { Check(script, name); ++locals; }
+            foreach (var name in names)
+            {
+                Check(script, name);
+                ++locals;
+            }
             Require(hash.SequenceEqual(SHA256.HashData(script.ReadData())), "Owned integer audit changed a script.");
             ++scripts;
         }

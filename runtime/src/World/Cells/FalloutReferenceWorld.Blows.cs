@@ -8,7 +8,8 @@ internal sealed partial class FalloutReferenceWorld
     /// <summary>Wears what somebody has on where a blow met them.</summary>
     internal void WearArmor(FalloutFormKey reference, byte part, float faced, int level, FalloutGlobalState? globals)
     {
-        var worn = EquippedArmor(reference, level, globals); var inventory = Inventory(reference, level, globals).Contents;
+        var worn = EquippedArmor(reference, level, globals);
+        var inventory = Inventory(reference, level, globals).Contents;
         if (FalloutArmorWear.Struck(records, inventory, worn, part, faced) is not { } piece) return;
         inventory.Publish([piece]);
         // What has fallen to pieces is worn no longer.

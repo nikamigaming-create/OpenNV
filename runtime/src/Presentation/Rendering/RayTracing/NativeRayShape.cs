@@ -60,7 +60,9 @@ internal sealed partial class NativeRayShape : RefCounted
         RenderingServer.CallOnRenderThread(Callable.From(() =>
         {
             if (RenderingServer.GetRenderingDevice() is not { } device) return;
-            device.FreeRid(structure); device.FreeRid(vertices); device.FreeRid(indices);
+            device.FreeRid(structure);
+            device.FreeRid(vertices);
+            device.FreeRid(indices);
         }));
     }
 }

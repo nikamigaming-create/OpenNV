@@ -17,7 +17,8 @@ public partial class NativePlayerPresentationAudit
                 .Where(key => records.GetEffective(key).Signature == "ARMO").ToArray(),
             appearanceState: FalloutNativeCharacterCreation.ActorState(records, player, saved.Character));
         using var writer = new StreamWriter(output, false);
-        var total = 0; var failed = 0;
+        var total = 0;
+        var failed = 0;
         foreach (var record in records.EffectiveRecords("WEAP").Where(record => !record.IsDeleted))
         {
             var failures = new List<object>();
@@ -44,7 +45,11 @@ public partial class NativePlayerPresentationAudit
                             shot = FalloutWeaponShot.Read(records, source.Form, ammo, source.HasAmmunitionSource);
                             shot.RequireRuntimeAttackOwner();
                         }
-                        catch (Exception failure) { error = failure.Message; failures.Add(new { stage = "projectile", ammo = ammo?.ToString(), error }); }
+                        catch (Exception failure)
+                        {
+                            error = failure.Message;
+                            failures.Add(new { stage = "projectile", ammo = ammo?.ToString(), error });
+                        }
                         pairs.Add(new { ammo = ammo?.ToString(), projectile = shot?.Projectile, error });
                     }
             }
@@ -116,7 +121,9 @@ public partial class NativePlayerPresentationAudit
                 failures,
                 boundary = "source-and-native-animation-coverage;ordinary-input-contact-damage-persistence-separate"
             }));
-            writer.Flush(); total++; if (failures.Count != 0) failed++;
+            writer.Flush();
+            total++;
+            if (failures.Count != 0) failed++;
             if (total % 25 == 0) GD.Print($"OPENNV_WEAPON_COVERAGE_PROGRESS weapons={total} withFailures={failed}");
         }
         GD.Print($"OPENNV_WEAPON_COVERAGE_COMPLETE weapons={total} withFailures={failed} gameplayAcceptance=false output={output}");

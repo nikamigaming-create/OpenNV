@@ -43,7 +43,10 @@ public partial class NativeReferenceEventsAudit
             FalloutReferenceLockState state;
             try { state = world.RequirePickLock(record.FormKey); }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException)
-            { refused[error.Message] = refused.GetValueOrDefault(error.Message) + 1; continue; }
+            {
+                refused[error.Message] = refused.GetValueOrDefault(error.Message) + 1;
+                continue;
+            }
             if (state.FailedPickAttempts != 0 || state.PickRewardCount != 0) continue;
             var admission = FalloutLockpickSession.Admission(records, state.Level, 100);
             var manual = FalloutLockpickSession.ManualSettings(records, admission.Class, 100);
@@ -62,7 +65,8 @@ public partial class NativeReferenceEventsAudit
                 vitals.State.ExperiencePoints == initialXp + admission.Reward && random.Observation.Draws >= 1,
                 "Owned manual session failed authoritative unlock/source reward.");
             var snapshot = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
-            using var cold = new FalloutReferenceWorld(records); cold.Restore(snapshot);
+            using var cold = new FalloutReferenceWorld(records);
+            cold.Restore(snapshot);
             Require(cold.GetLocked(record.FormKey) == 0 && cold.Get(record.FormKey).LockState!.PickRewardCount == 1,
                 "Owned canonical cold continuation lost the completed lock receipt.");
             GD.Print($"OPENNV_OWNED_LOCKPICK_CASE type={basis.Signature} reference={record.FormKey} sourceSha256={Convert.ToHexString(SHA256.HashData(record.ReadData()))} " +
