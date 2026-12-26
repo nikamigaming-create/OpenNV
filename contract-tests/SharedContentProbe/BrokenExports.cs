@@ -23,7 +23,7 @@ internal sealed class BrokenExports(Scratch scratch)
         Refused("is missing.", folder => File.Delete(Path.Combine(folder, Described)));
         Refused("is not the file that was exported.", folder => File.AppendAllText(Path.Combine(folder, Rifle), " "));
         Refused("belongs to nothing.", folder => File.WriteAllText(Path.Combine(folder, "people", "left.json"), "{}"));
-        Refused("is listed twice.", folder => EditManifest(folder, manifest => manifest with { Models = [.. manifest.Models, manifest.Models[0]] }));
+        Refused("is listed as two different files.", folder => EditManifest(folder, manifest => manifest with { Models = [.. manifest.Models, manifest.Models[0] with { Bytes = 1 }] }));
         Refused("The module people is listed twice.", folder => EditManifest(folder, manifest => manifest with { Modules = [.. manifest.Modules, manifest.Modules[0]] }));
         Refused($"names {Rifle}, which is not in the export.", folder =>
         {

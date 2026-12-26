@@ -35,10 +35,13 @@ internal sealed partial class ClassicPlayerController
         layer.AddChild(_talk);
         _talk.TreeExiting += layer.QueueFree;
         var speaker = _speaker = SpeakerBody(serial);
+        var portrait = _trackedView || _world.Camera.FirstPerson ? null
+            : ClassicTalkingHead.Of(speaker, _body?.FacePosition ?? _position.GlobalPosition, GetViewport().GetCamera3D());
+        if (portrait is not null) _talk.Show(portrait, _art.Frame("art/intrface/alltlk.frm").Texture);
         _talk.Animate = delta =>
         {
             if (!IsInstanceValid(speaker as Node)) return;
-            var eye = _world.Camera.FirstPerson ? _world.Camera.GlobalPosition :
+            var eye = portrait is not null ? portrait.Eye : _world.Camera.FirstPerson ? _world.Camera.GlobalPosition :
                 _body?.FacePosition ?? _position.GlobalPosition + Vector3.Up * 1.56f;
             speaker!.AttendTo(eye, delta);
             _body?.AttendTo(speaker.FacePosition, delta);

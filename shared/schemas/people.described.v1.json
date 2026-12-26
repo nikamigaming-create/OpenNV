@@ -108,6 +108,14 @@
       ],
       "default": null
      },
+     "Head": {
+      "description": "A model of their head, with hair and headgear, that takes the place of the face described here.",
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
      "Voice": {
       "description": "How they sound, for whoever makes them a voice.",
       "type": [

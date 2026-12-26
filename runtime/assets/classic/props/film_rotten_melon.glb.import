@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cty0f5f40fc0u"
-path="res://.godot/imported/master.glb-3f28cdde84a61495aa8d3b32700ce13b.scn"
+uid="uid://26u2fcn3o3ud"
+path="res://.godot/imported/film_rotten_melon.glb-d60874e0d36eef8df72bce5758cc53c8.scn"
 
 [deps]
 
-source_file="res://assets/classic/creatures/master.glb"
-dest_files=["res://.godot/imported/master.glb-3f28cdde84a61495aa8d3b32700ce13b.scn"]
+source_file="res://assets/classic/props/film_rotten_melon.glb"
+dest_files=["res://.godot/imported/film_rotten_melon.glb-d60874e0d36eef8df72bce5758cc53c8.scn"]
 
 [params]
 

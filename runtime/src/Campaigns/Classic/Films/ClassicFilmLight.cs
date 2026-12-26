@@ -63,6 +63,17 @@ internal static class ClassicFilmLight
         foreach (var (mesh, index) in Surfaces(model, surface)) mesh.SetSurfaceOverrideMaterial(index, look);
     }
 
+    /// <summary>Gives a painted surface of a model another tone and leaves its wear as it is.</summary>
+    internal static void Tone(Node3D model, string surface, Color tone)
+    {
+        foreach (var (mesh, index) in Surfaces(model, surface))
+        {
+            var paint = (ShaderMaterial)mesh.GetActiveMaterial(index).Duplicate();
+            paint.SetShaderParameter("base_factor", new Vector4(tone.R, tone.G, tone.B, 1));
+            mesh.SetSurfaceOverrideMaterial(index, NativeHold.Keep(paint));
+        }
+    }
+
     /// <summary>Lets the light that falls on the back of a surface come through it.</summary>
     internal static void Thin(Node3D model, string surface, Color through)
     {
@@ -79,6 +90,36 @@ internal static class ClassicFilmLight
         from index in Enumerable.Range(0, mesh.Mesh.GetSurfaceCount())
         where mesh.Mesh.SurfaceGetMaterial(index)?.ResourceName.Split('.')[0] == surface
         select (mesh, index);
+
+    // How a bright lamp breaks in the glass of a wide lens: a burning core, a long level streak and a faint ring.
+    private const string Broken = """
+        shader_type spatial;
+        render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, fog_disabled;
+        uniform vec3 own : source_color;
+        uniform float power = 0.;
+        uniform float slender;
+        void vertex() {
+            MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+        }
+        void fragment() {
+            vec2 at = UV * 2. - 1.;
+            float along = 1. - abs(at.x);
+            float streak = pow(along, 2.5) * exp(-abs(at.y) * 60.);
+            float away = length(at * vec2(slender, 1.));
+            float core = exp(-away * 16.) * 3.;
+            float ring = .035 * exp(-pow((away - .72) * 14., 2.));
+            ALBEDO = (own * (streak + ring) + vec3(core)) * power;
+        }
+        """;
+
+    /// <summary>What the lens makes of a lamp that shines straight into it. The <c>power</c> of its material says how strongly.</summary>
+    internal static MeshInstance3D Flare(Vector3 at, float wide, float tall, Color colour)
+    {
+        var look = NativeHold.Keep(new ShaderMaterial { Shader = NativeHold.Keep(new Shader { Code = Broken }) });
+        look.SetShaderParameter("own", colour);
+        look.SetShaderParameter("slender", wide / tall);
+        return new() { Position = at, Mesh = NativeHold.Keep(new QuadMesh { Size = new(wide, tall), Material = look }), MaterialOverride = look };
+    }
 
     // A round patch of light, bright in the middle.
     private static StandardMaterial3D Glimmer(Color colour, BaseMaterial3D.BlendModeEnum blend)
@@ -237,7 +278,7 @@ internal static class ClassicFilmLight
     /// <summary>What is thrown up when something heavy falls into a fluid. It starts with <c>Restart</c>.</summary>
     internal static GpuParticles3D Splash(Vector3 at, float around, float throws, Material look)
     {
-        var drops = Beads(at, 260, 1.5f, .03f, look, new()
+        var drops = Beads(at, 700, 1.5f, .03f, look, new()
         {
             EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Ring,
             EmissionRingAxis = Vector3.Up,
@@ -249,8 +290,8 @@ internal static class ClassicFilmLight
             InitialVelocityMin = throws * .25f,
             InitialVelocityMax = throws,
             Gravity = Vector3.Down * 9.8f,
-            ScaleMin = .15f,
-            ScaleMax = 1.1f,
+            ScaleMin = .07f,
+            ScaleMax = .75f,
         });
         (drops.OneShot, drops.Emitting, drops.Preprocess, drops.Explosiveness) = (true, false, 0, .9f);
         return drops;

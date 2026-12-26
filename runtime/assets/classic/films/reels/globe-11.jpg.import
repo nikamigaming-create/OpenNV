@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://by2cd6d7gj0am"
-path="res://.godot/imported/globe-11.jpg-5ee1d07f7ee24ad11123218611a49b1f.ctex"
+path.bptc="res://.godot/imported/globe-11.jpg-5ee1d07f7ee24ad11123218611a49b1f.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/classic/films/reels/globe-11.jpg"
-dest_files=["res://.godot/imported/globe-11.jpg-5ee1d07f7ee24ad11123218611a49b1f.ctex"]
+dest_files=["res://.godot/imported/globe-11.jpg-5ee1d07f7ee24ad11123218611a49b1f.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -20,7 +20,9 @@ public sealed partial class ClassicFilmAudit : Node
     private const double SkipAt = 8;
     // A film may take this much longer than its pictures: the start, and what the sound card holds back.
     private const double Patience = 2;
-    private const string Credits = "credits", Stage = "--stage=";
+    private const string Credits = "credits", Stage = "--stage=", Stills = "--stills=";
+    /// <summary>For so long a moment runs before its still is taken, so that light and dust have settled.</summary>
+    private const int SettlingFrames = 60;
     private const double StagedPictureEvery = 1;
     private const double CreditsPictureAt = 14, CreditsSkipAt = 16;
     // Quieter than this counts as silence, for the file as for the mixer.
@@ -44,15 +46,16 @@ public sealed partial class ClassicFilmAudit : Node
     {
         try
         {
-            var args = OS.GetCmdlineUserArgs().Where(arg => !arg.StartsWith(Stage, StringComparison.Ordinal)).ToArray();
-            var look = OS.GetCmdlineUserArgs().FirstOrDefault(arg => arg.StartsWith(Stage, StringComparison.Ordinal))?[Stage.Length..];
+            var args = OS.GetCmdlineUserArgs().Where(arg => !arg.StartsWith("--", StringComparison.Ordinal)).ToArray();
+            var (look, stills) = (Option(Stage), Option(Stills));
             if (args.Length < 4) throw new ArgumentException("Provide install, campaign, private output directory or -, and film names.");
             using IFalloutClassicOwnedSource source = args[1] == "fallout-2" ? Fo2NativeOwnedSource.LoadInstall(args[0]) : Fallout1OwnedContentSource.LoadInstall(args[0]);
             using var catalog = new ClassicMapCatalog(source, args[1]);
             using var assets = look is null ? null : new ClassicOwnedWorldAssets(look);
             if (assets is not null) _set = new(catalog, assets, new ClassicArtCache(path => catalog.Read(path, out _)), () => _country ??= Land(catalog, assets), null);
             foreach (var film in args[3..])
-                if (film == Credits) await Roll(catalog, args[2]);
+                if (stills is not null) await Take(catalog, film, args[2], [.. stills.Split(',').Select(double.Parse)]);
+                else if (film == Credits && _set is null) await Roll(catalog, args[2]);
                 else await Watch(catalog, film, args[2], skip: _set is null && film == args[^1] && !Recorded);
             GD.Print($"OPENNV_CLASSIC_FILM_AUDIT_PASS campaign={args[1]} films={args.Length - 3}");
             GetTree().Quit();
@@ -62,6 +65,28 @@ public sealed partial class ClassicFilmAudit : Node
             GD.PushError($"OPENNV_CLASSIC_FILM_AUDIT_FAIL {error}");
             GetTree().Quit(1);
         }
+    }
+
+    private static string? Option(string name) =>
+        OS.GetCmdlineUserArgs().FirstOrDefault(arg => arg.StartsWith(name, StringComparison.Ordinal))?[name.Length..];
+
+    /// <summary>Goes straight to some seconds of a staged film and takes a still of each, without its sound.</summary>
+    private async Task Take(ClassicMapCatalog catalog, string film, string output, double[] seconds)
+    {
+        var staged = _set is null ? null : ClassicStagedFilms.Open(catalog.Campaign, film, _set);
+        if (staged is null) throw new ArgumentException($"{film} is not staged.");
+        AddChild(staged);
+        foreach (var second in seconds)
+        {
+            for (var frame = SettlingFrames; frame >= 0; frame--)
+            {
+                staged.Show(TimeSpan.FromSeconds(Math.Max(0, second - frame / 60.0)));
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
+            await Keep($"{film}-{second:000.0}", output);
+        }
+        staged.Strike();
+        staged.QueueFree();
     }
 
     private async Task Watch(ClassicMapCatalog catalog, string film, string output, bool skip)
@@ -81,7 +106,8 @@ public sealed partial class ClassicFilmAudit : Node
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             recorded += GetProcessDeltaTime();
             var now = Now();
-            (slowest, last) = (Math.Max(slowest, now - last), now);
+            // What happens before the first picture is only a dark screen.
+            (slowest, last) = (seen is null ? 0 : Math.Max(slowest, now - last), now);
             if (over) break;
             var screen = Screen();
             if (screen?.Failure is { } why) throw new InvalidOperationException($"{film} cannot be shown: {why}");
@@ -101,7 +127,7 @@ public sealed partial class ClassicFilmAudit : Node
         var took = Now();
         if (skip && took > SkipAt + Patience) throw new InvalidOperationException($"The key does not end {film}.");
         if (!skip && took < length) throw new InvalidOperationException($"{film} took {took:0.0} of {length:0.0} seconds.");
-        GD.Print($"OPENNV_CLASSIC_FILM_AUDIT film={film} length={length:0.0} took={took:0.0} skipped={skip} soundAfterPicture={heard - seen:0.00} inFile={firstSound:0.00} slowestFrame={slowest * 1000:0}ms");
+        GD.Print($"OPENNV_CLASSIC_FILM_AUDIT film={film} length={length:0.0} opening={seen:0.0} took={took:0.0} skipped={skip} soundAfterPicture={heard - seen:0.00} inFile={firstSound:0.00} slowestFrame={slowest * 1000:0}ms");
     }
 
     private async Task Roll(ClassicMapCatalog catalog, string output)

@@ -25,6 +25,7 @@ internal sealed partial class ClassicFilmScreen : Control
     private ClassicOwnedFont? _font;
     private ClassicStagedFilm? _staged;
     private SubViewport? _stage;
+    private Queue<TimeSpan> _rehearsal = [];
     private ImageTexture? _picture;
     private TimeSpan _ends;
     private int _number;
@@ -76,6 +77,7 @@ internal sealed partial class ClassicFilmScreen : Control
         _stage = new SubViewport { OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
         _stage.AddChild(_staged);
         AddChild(_stage);
+        _rehearsal = new(_staged.Rehearsal);
     }
 
     public override void _Process(double delta)
@@ -94,6 +96,11 @@ internal sealed partial class ClassicFilmScreen : Control
             _film = _loading.GetAwaiter().GetResult();
             _font = new(_catalog.Read("font1.aaf", out _), _film.SubtitlePalette, colorTableIndex: 32767);
             _reel = new(_film);
+        }
+        if (_rehearsal.TryDequeue(out var moment))
+        {
+            _staged!.Show(moment);
+            return;
         }
         if (_sound is null && !Start(_reel)) return;
         TakeSound(_reel);

@@ -1,0 +1,20 @@
+using OpenNV.Runtime.Campaigns.Classic.Native;
+using OpenNV.Runtime.Tools.SharedContent;
+
+namespace OpenNV.SharedContent;
+
+/// <summary>Maps, the open land and what they are made of. The running game builds them.</summary>
+internal sealed class WorldModule : IContentModule
+{
+    public string Name => WorldParts.Module;
+
+    public int Version => 1;
+
+    public IReadOnlyList<string> Parts(ExportJob job)
+    {
+        using var catalog = new ClassicMapCatalog(job.Owned, job.Game);
+        return WorldParts.Names(catalog);
+    }
+
+    public void Write(ExportJob job, IReadOnlyList<string> parts) => GodotParts.Write(job, this, parts);
+}

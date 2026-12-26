@@ -62,7 +62,7 @@ internal sealed partial class ClassicVatFluid(int fineness) : MeshInstance3D
             float rolls = (layers(dragged(p * 1.5), 4) - .5) * .085;
             // Where something stands the fluid is watched closely, and there only small bubbles come up.
             float quiet = 1. - stands.z;
-            return rolls + rings(p, fell) + about(p, stands) + bubbles(p, .30, 0.) * quiet * .7 + bubbles(p, .13, 31.) * .8;
+            return rolls + rings(p, fell) + about(p, stands) + bubbles(p, .30, 0.) * quiet * .7 + bubbles(p, .13, 31.) * mix(.8, .3, stands.z);
         }
         void vertex() {
             at = VERTEX.xz;
@@ -84,7 +84,7 @@ internal sealed partial class ClassicVatFluid(int fineness) : MeshInstance3D
             vec3 shine = mix(deep, bright, smoothstep(.28, .72, body + raised * .4));
             shine = mix(shine, vec3(.50, .85, .30), hot * .45);
             shine *= mix(1., .34, scum) * mix(.55, 1., edge);
-            ALBEDO = mix(deep, bright, .4) * .30;
+            ALBEDO = mix(mix(deep, bright, .4), shine, .4) * .27;
             EMISSION = shine * power * (1. + .7 * hot);
             ROUGHNESS = mix(.10, .45, scum);
             SPECULAR = .6;
@@ -126,5 +126,5 @@ internal sealed partial class ClassicVatFluid(int fineness) : MeshInstance3D
     }
 
     /// <summary>A drop of the fluid, for what drips and splashes.</summary>
-    internal static StandardMaterial3D Drop() => new() { AlbedoColor = new("2f8a18"), Roughness = .12f, EmissionEnabled = true, Emission = new("2fa81a"), EmissionEnergyMultiplier = .5f };
+    internal static StandardMaterial3D Drop() => new() { AlbedoColor = new("2f8a18"), Roughness = .12f, EmissionEnabled = true, Emission = new("2fa81a"), EmissionEnergyMultiplier = .30f };
 }
