@@ -2,7 +2,8 @@
 
 OpenNV owns the content of Fallout, Fallout 2 and Fallout Tactics: who is who, what things look like, how they move and
 what happens. T4WVR turns the same content into worlds for New Vegas in VR. This page is the contract between them. What
-is done and what comes next stands in `docs/plan.md`.
+is done and what comes next stands in `docs/plan.md`. Version 1 is a draft until T4WVR has held it against what its
+compiler reads.
 
 ```
 owned games + authored content -> OpenNV runtime -> Godot

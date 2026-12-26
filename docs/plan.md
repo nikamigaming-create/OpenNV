@@ -58,7 +58,9 @@ has moved.
 | Levelling up in the running New Vegas | The skill and perk pages open, fit the screen and take the choice; the experience meter shows a kill |
 | How people of Fallout and Fallout 2 talk, from their files | All 1,601 and 1,029 mouth movement files read. People in Fallout can be asked about what the player has heard of: 497 of 500 recorded answers can be reached, and no name leads to the other three. Moods open and change as the scripts say. Gestures by mood, creatures that turn and open their jaws, and the look of all of it have not been seen in a running game yet |
 | Films of Fallout and Fallout 2, the originals | All 26 decode to their end. Every picture is the same as in a second decoder, and so is the sound of 23 of the 24 that have any; the last starts its sound twice, and we keep it with the pictures. They are hooked up at the start, before a new game, to scripts, to the water running out, to the village's dreams, to death and to the endings; which film comes on which day was counted without the game. Six were seen in the running program, outside a campaign; none has been seen coming up in play. The campaign clock now holds more than thirteen years, and counted without the game the film for them comes on day 4,748. The credits roll after the last film, read from the installed game |
-| The same films as 3D scenes | Two of 26 are staged and were seen from start to end in pictures: the walk into the desert, on the real land with the player's own character, and the vault suit in the Temple of Trials. Every other film still plays as the original |
+| The same films as 3D scenes | Seventeen of 26 have a scene. Seen in pictures from start to end: the walk into the desert, the vault suit, the three water films and two of the five dreams. The Overseer, the fall of the vault, the Elder, the Cathedral, the eighty days and the other dreams run in code only. All are now held against the original second by second, and none counts as finished until it stands up to that |
+| Music and surrounding noises of Fallout and Fallout 2 | Every map's song and noises are read from the owned games, for all 72 and 155 maps, and play. Not yet heard in the running game. The pause between two noises is our own rule, and four maps stay silent because the game's own list misspells their songs |
+| Everybody of note in Fallout and Fallout 2, photographed | 175 and 303 people stood before the camera in the running program, whole and from close by, and nobody was missing. Faults found there were put right, but for the robe of the talking deathclaw and the models of Frank Horrigan and the Master, which are being made again |
 | Hex view panels of both later games | One plain worn bar each, laid out like the panels of Fallout and Fallout 2 and faced with sheet metal read from the installed game. Every key was clicked in both running games and does its work, except Use and V.A.T.S., which were clicked with nobody to use them on |
 | Every dialogue line of both later games, asked whether the engine would let it be said | 23,247 and 28,515, none refused; about 2,000 were. This does not show that somebody is there to say it |
 | Crime, karma and rewards, tried in both running games | Pass: stealing, picking pockets, being caught, experience for a kill, tallies. Karma for murder seen in New Vegas. Not yet tried: losing reputation when seen, a planted grenade, a challenge's reward in play. Warnings before an alarm and some amounts are our own |
@@ -142,8 +144,9 @@ own that suits the character and imitates no actor.
 
 Every film of both games is to be staged again in 3D, as an own staging of the same moments, with its
 original voices and sound. The option to watch the original film stays, and the
-original plays wherever no finished 3D one exists. One is finished and judged
-before the others are begun. **Open.**
+original plays wherever no finished 3D one exists. Each is shown beside the
+original, second by second, and light, camera, faces and body language are
+worked on until somebody who does not know which is which would pick ours. **Open.**
 
 What is placed by hand in the connected land has to tell a story that can be
 read by looking: who was there and what went wrong. No scene comes twice. Each

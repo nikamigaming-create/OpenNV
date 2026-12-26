@@ -14,6 +14,9 @@ internal sealed partial class ClassicPlayerBody
     private Node3D? _left;
     private int _rest = -1;
 
+    /// <summary>How each joint is turned at this moment besides, for somebody who acts a part.</summary>
+    internal Func<string, Vector3>? Bearing { get; set; }
+
     /// <summary>Stance names the pose in which somebody holds themselves whatever they do, when it is not that of everybody else.</summary>
     internal void ConfigureActions(IReadOnlyList<ClassicBodyAction> actions, Dictionary<string, ClassicBodyPose> poses, Func<string, Node3D> remains, int rest, string? stance = null)
     {
@@ -51,7 +54,8 @@ internal sealed partial class ClassicPlayerBody
         if (!_actor.Visible) return;
         if (_act is not { } act)
         {
-            if (_stance is { } own) Turn(own.Turn, own.Shift);
+            if (_stance is null && Bearing is null) return;
+            Turn(bone => (_stance?.Turn(bone) ?? Vector3.Zero) + (Bearing?.Invoke(bone) ?? Vector3.Zero), _stance?.Shift ?? Vector3.Zero);
             return;
         }
         var steps = _actions[act.Animation].Steps; var next = Array.FindIndex(steps, step => step.At >= act.Phase); if (next < 0) next = steps.Length - 1;
@@ -67,12 +71,7 @@ internal sealed partial class ClassicPlayerBody
 
     private void Turn(Func<string, Vector3> turn, Vector3 shift)
     {
-        var node = _actor.Skeleton.Node;
-        var after = ClassicBodyPose.Set(node, Transform3D.Identity, turn, shift);
-        for (var bone = 0; bone < after.Length; bone++)
-        {
-            var parent = node.GetBoneParent(bone); _unposed.Add(bone, node.GetBonePose(bone));
-            node.SetBonePose(bone, parent < 0 ? after[bone] : after[parent].AffineInverse() * after[bone]);
-        }
+        var before = ClassicBodyPose.Hold(_actor.Skeleton.Node, turn, shift);
+        for (var bone = 0; bone < before.Length; bone++) _unposed.Add(bone, before[bone]);
     }
 }

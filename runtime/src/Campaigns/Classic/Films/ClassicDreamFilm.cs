@@ -17,15 +17,9 @@ internal sealed partial class ClassicDreamFilm(ClassicFilmSet set, float length,
     private const float Moon = 4.2f;
     private static readonly Vector3 Face = new(0, 1.62f, 0);
 
-    // Smoke seen from one side: noise that is bent by more noise, thinning out towards the edge of its sheet.
-    private const string Clouds = """
+    private const string Noise = """
         shader_type spatial;
         render_mode unshaded, cull_disabled, depth_draw_never;
-        uniform vec3 deep : source_color;
-        uniform vec3 pale : source_color;
-        uniform float thick;
-        uniform float pace;
-        uniform vec2 from;
         float spot(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
         float grain(vec2 p) {
             vec2 c = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -36,25 +30,70 @@ internal sealed partial class ClassicDreamFilm(ClassicFilmSet set, float length,
             for (int turn = 0; turn < layers; turn++) { sum += grain(p) * share; p = mat2(vec2(.8, .6), vec2(-.6, .8)) * p * 2.03 + 7.; share *= .5; }
             return sum;
         }
+        """;
+
+    // Banks of cloud drawn out by the wind, heavy on the side the light comes from and torn open on the other. Where a cloud is
+    // thinner toward the light than here, the light reaches it.
+    private const string Sky = Noise + """
+        uniform vec3 deep : source_color;
+        uniform vec3 pale : source_color;
+        uniform vec3 shade : source_color;
+        float cloud(vec2 at) {
+            vec2 bend = vec2(smoke(at * 1.7 + 3.1, 3), smoke(at * 1.7 + 8.4, 3));
+            float open = .43 + .13 * smoothstep(2.2, 3.6, at.x - TIME * .035);
+            return smoothstep(open, open + .34, smoke(at + bend * .9, 6));
+        }
         void fragment() {
-            vec2 at = UV * vec2(4.2, 2.6) + from; float time = TIME * pace;
-            vec2 bend = vec2(smoke(at + time * .23, 2), smoke(at + 5.2 - time * .17, 2));
-            float cloud = smoke(at + bend * 1.6 + vec2(time * .12, 0.), 5);
-            vec2 edge = smoothstep(vec2(0.), vec2(.28), UV) * smoothstep(vec2(1.), vec2(.72), UV);
-            ALBEDO = mix(deep, pale, smoothstep(.50, .92, cloud + bend.x * .25));
-            ALPHA = smoothstep(.40, .80, cloud) * thick * edge.x * edge.y;
+            vec2 at = UV * vec2(5., 7.5) + vec2(TIME * .035, 0.);
+            float here = cloud(at), toward = cloud(at + vec2(-.16, -.24));
+            float lit = clamp(.16 + (here - toward) * 1.9, 0., 1.);
+            vec3 open = deep * mix(.5, 1.5, UV.y);
+            ALBEDO = mix(open, mix(shade, pale, lit * lit), here * .94);
+        }
+        """;
+
+    // Mist that drifts before the speaker. It takes his shoulders and the ends of his horns, and leaves his face alone.
+    private const string Mist = Noise + """
+        uniform vec3 pale : source_color;
+        uniform float thick;
+        void fragment() {
+            vec2 at = UV * vec2(3.4, 2.4), wind = vec2(TIME * .06, TIME * .012);
+            float bend = smoke(at * 1.3 - wind, 3);
+            float mist = smoothstep(.38, .82, smoke(at + bend * 1.3 + wind, 5));
+            float face = smoothstep(.13, .36, length((UV - vec2(.5, .47)) * vec2(1.25, 1.)));
+            vec2 edge = smoothstep(vec2(0.), vec2(.2), UV) * smoothstep(vec2(1.), vec2(.8), UV);
+            ALBEDO = pale;
+            ALPHA = mist * thick * face * edge.x * edge.y;
         }
         """;
 
     protected override ClassicShot[] Shots { get; } =
         [new(0, Dream, Face + new Vector3(.10f, -.05f, .92f), Face + new Vector3(.01f, .015f, 0), Face + new Vector3(-.05f, -.02f, .78f - .08f * need), Face + new Vector3(0, .02f, 0), 24)];
 
-    // The ends of his horns and antlers, which shine in the dream.
-    private static readonly Vector3[] Tips = [new(-.19f, .09f, .02f), new(.24f, .09f, .02f), new(-.21f, .01f, 0), new(-.27f, -.02f, 0), new(.22f, -.01f, 0), new(.28f, -.02f, 0)];
+    // The ends of his horns and antlers, which shine in the dream, from the joint that carries them.
+    private static readonly (string Joint, Vector3 From)[] Tips =
+    [
+        ("Bip01 Head", new(-.21f, .19f, 0)), ("Bip01 Head", new(.21f, .19f, 0)),
+        ("Bip01 Neck", new(-.21f, .16f, 0)), ("Bip01 Neck", new(-.27f, .13f, 0)), ("Bip01 Neck", new(.21f, .16f, 0)), ("Bip01 Neck", new(.27f, .13f, 0)),
+    ];
+
+    // More of how he always holds himself: bent over whom he speaks to, the head low and a little aside. The words push it forward.
+    private static readonly ClassicBearing[] Looming =
+    [
+        new("Bip01 Spine", new(-3, 0, 0), Wanders: new(1, 0, 1.6f)),
+        new("Bip01 Spine1", new(-3, 2, 0), Stresses: new(-2, 0, 0), Wanders: new(1, 2, 1)),
+        new("Bip01 Spine2", new(-4, 3, -1), Stresses: new(-3, 0, 0), Wanders: new(1.4f, 2, 1)),
+        new("Bip01 L Clavicle", new(0, 0, -3)),
+        new("Bip01 R Clavicle", new(0, 0, 2)),
+        new("Bip01 Neck", new(-3, -2, 1), Stresses: new(-4, 0, 0), Wanders: new(1, 3, 1)),
+        new("Bip01 Head", new(6, -2, 2), Stresses: new(-7, 2, 0), Wanders: new(2.5f, 5, 3.5f)),
+    ];
 
     private readonly ClassicFilmVoice _voice = new();
     private ClassicPlayerBody _shaman = null!;
     private SpotLight3D _moon = null!;
+    private ClassicActing _acting = null!;
+    private Vector3? _stands;
     private float _shown;
 
     internal override void Hear(ReadOnlySpan<short> sound, InterplaySoundFormat format) => _voice.Hear(sound, format);
@@ -62,33 +101,36 @@ internal sealed partial class ClassicDreamFilm(ClassicFilmSet set, float length,
     protected override void Build()
     {
         var air = Indoors(new Color("5f86bd"), .24f - .04f * need);
-        // The sky between the clouds, and the shine that things have in dreams.
-        air.BackgroundColor = new Color("1d5fae").Lerp(new Color("0c0504"), need);
-        (air.GlowIntensity, air.GlowBloom) = (.7f, .12f);
+        // Everything has a shine about it in a dream, and its colours are not quite those of the day.
+        (air.GlowIntensity, air.GlowBloom, air.AdjustmentSaturation) = (.8f, .16f, .85f);
         var scene = Place(Dream, air);
         _shaman = Person("fallout-2", "ahhakun", "art/critters/narobeaa.frm");
         scene.AddChild(_shaman);
         _shaman.Publish(false, 0, Vector3.Back);
-        var night = new Color("0c3a7c").Lerp(new Color("0c0807"), need);
-        var glow = new Color("b9d3ec").Lerp(new Color("4c2a1a"), need);
-        foreach (var (z, wide, thick, seed) in new[] { (-3.6f, 9f, 1f, 0f), (-1.5f, 5.2f, .75f, 11f), (-.5f, 3.4f, .4f, 23f), (.42f, 1.7f, .2f + .1f * need, 37f) })
-            scene.AddChild(Sheet(new(0, Face.Y, z), wide, night, glow, thick, seed));
+        _acting = new(_shaman, Looming);
+        var pale = new Color("c3d6de").Lerp(new Color("8a4326"), need);
+        var sky = Sheet(scene, Sky, new(0, Face.Y, -3.6f), wide: 4.4f);
+        sky.SetShaderParameter("deep", new Color("123f78").Lerp(new Color("170906"), need));
+        sky.SetShaderParameter("pale", pale);
+        sky.SetShaderParameter("shade", new Color("2f5068").Lerp(new Color("1d0f0c"), need));
+        foreach (var (z, wide, thick) in new[] { (-.35f, 1.9f, .34f), (.3f, .92f, .2f) })
+        {
+            var mist = Sheet(scene, Mist, new(0, Face.Y, z), wide);
+            mist.SetShaderParameter("pale", pale);
+            mist.SetShaderParameter("thick", thick);
+        }
         scene.AddChild(_moon = Beam(Face + new Vector3(-1.45f, 1.35f, .72f), Face, new Color("fff0d2").Lerp(new Color("bcd4ff"), need), energy: Moon, angle: 26, haze: .4f));
         scene.AddChild(Beam(Face + new Vector3(1.2f, .5f, -1.4f), Face + Vector3.Up * .05f, new Color("cfe2ff").Lerp(new Color("d8553c"), need), energy: 1.8f + 2 * need, angle: 30, haze: .8f));
         var shine = new Color("ffdcd2").Lerp(new Color("ff5a30"), need);
-        foreach (var tip in Tips) scene.AddChild(Halo(Face + tip, size: .17f, shine with { A = .16f }));
-        scene.AddChild(Sparkles(Face + new Vector3(0, .02f, .05f), around: new(.42f, .2f, .2f), shine with { A = .9f }));
+        foreach (var (joint, from) in Tips) _shaman.Wear(Halo(Vector3.Zero, size: .13f, shine with { A = .3f }), joint, Basis.Identity, from);
+        scene.AddChild(Sparkles(Face + new Vector3(0, .02f, .05f), around: new(.40f, .2f, .15f), shine));
     }
 
-    private static MeshInstance3D Sheet(Vector3 at, float wide, Color deep, Color pale, float thick, float seed)
+    private static ShaderMaterial Sheet(Node3D scene, string code, Vector3 at, float wide)
     {
-        var look = NativeHold.Keep(new ShaderMaterial { Shader = NativeHold.Keep(new Shader { Code = Clouds }) });
-        look.SetShaderParameter("deep", deep);
-        look.SetShaderParameter("pale", pale);
-        look.SetShaderParameter("thick", thick);
-        look.SetShaderParameter("pace", .5f);
-        look.SetShaderParameter("from", new Vector2(seed, seed * .7f));
-        return new() { Position = at, Mesh = NativeHold.Keep(new QuadMesh { Size = new(wide, wide * .625f), Material = look }), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        var look = NativeHold.Keep(new ShaderMaterial { Shader = NativeHold.Keep(new Shader { Code = code }) });
+        scene.AddChild(new MeshInstance3D { Position = at, Mesh = NativeHold.Keep(new QuadMesh { Size = new(wide, wide * .625f), Material = look }), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        return look;
     }
 
     internal override void Show(TimeSpan at)
@@ -100,9 +142,12 @@ internal sealed partial class ClassicDreamFilm(ClassicFilmSet set, float length,
         // Far lightning, more of it the worse things are.
         var storm = MathF.Pow(Math.Max(0, Mathf.Sin(seconds * 1.31f) * Mathf.Sin(seconds * 2.17f + 1)), 14);
         _moon.LightEnergy = Moon * (.92f + .08f * Mathf.Sin(seconds * 1.1f)) + 8 * need * storm;
+        _acting.Play(seconds, seconds < Lasts - 1.5f ? _voice.Loudness(at) : 0);
         _shaman.AttendTo(Camera.Position, passed);
         _shaman.Say(seconds < Lasts - 1.5f ? seconds : null, Lasts);
         _shaman.Shape(_voice.At(at));
-        _shaman.Position = new(.012f * Mathf.Sin(seconds * .8f), .010f * Mathf.Sin(seconds * .55f), 0);
+        // Bent forward, he stands so much farther back that the camera finds his face where it looks.
+        _stands ??= Face + Vector3.Down * .02f - (_shaman.FacePosition - _shaman.Position);
+        _shaman.Position = _stands.Value;
     }
 }

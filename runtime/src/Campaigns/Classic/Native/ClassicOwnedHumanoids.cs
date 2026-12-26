@@ -84,10 +84,11 @@ internal sealed partial class ClassicOwnedHumanoids : IDisposable
         try
         {
             body.Configure(_source, _records, dressed.Appearance, dressed.Palette, idle ?? binding.Idle, dressed.Ours, person?.Glows, person?.Paint, Sculpture(person));
-            if (binding.Station is not null)
+            // Only somebody of a map sits at their place there. In a film the scene gives them their seat.
+            if (binding.Station is not null && (placed is not null || who is null))
             {
-                if (binding.Idle is null || placed is null) throw new InvalidDataException("Station requires an actor and seated pose.");
-                body.SetMeta("station_model", binding.Station);
+                if (placed is null) throw new InvalidDataException("Station requires an actor.");
+                body.Station = binding.Station;
             }
             if (choice?.Appearance is null) body.ConfigureShape(dressed.Shoulders, dressed.Waist, binding.Build);
             if (dressed.Held is { } held) body.BindHeldItem(_source, held, _own);

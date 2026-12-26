@@ -73,6 +73,7 @@ public sealed partial class ClassicCastAudit : Node3D
         AddChild(body);
         try
         {
+            if (body is ClassicPlayerBody { Station.Length: > 0 } seated) assets.Seat(seated);
             body.Position = Vector3.Zero;
             if (body is ClassicPlayerBody person) person.Publish(false, 0, Vector3.Back);
             else if (body is ClassicCreatureBody creature) creature.Face(Vector3.Back);

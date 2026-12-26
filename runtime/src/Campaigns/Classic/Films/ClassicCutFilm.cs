@@ -1,18 +1,22 @@
 using Godot;
 using OpenNV.Runtime.Campaigns.Classic.Native;
+using OpenNV.Runtime.Content;
 using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Films;
 
 /// <summary>Where the camera is and what it looks at, as two moments it moves between until the next shot begins.</summary>
-internal readonly record struct ClassicShot(float From, string Place, Vector3 Eye, Vector3 Aim, Vector3 LastEye, Vector3 LastAim, float Fov);
+/// <param name="Dissolves">For how many seconds the shot before still shines through this one. 0 is a plain cut.</param>
+internal readonly record struct ClassicShot(float From, string Place, Vector3 Eye, Vector3 Aim, Vector3 LastEye, Vector3 LastAim, float Fov, float Dissolves = 0);
 
 /// <summary>A staged film of several shots in several places. Only the place that the camera is in is seen.</summary>
 internal abstract partial class ClassicCutFilm(ClassicFilmSet set, float length, float darkens) : ClassicStagedFilm
 {
     private readonly Dictionary<string, (Node3D Scene, Godot.Environment Air, bool Outside)> _places = [];
     private readonly WorldEnvironment _surroundings = new();
+    private Fallout1NativeMapObject[]? _garrison;
     private ClassicFilmLand? _land;
+    private ClassicFilmDissolve? _dissolve;
 
     protected ClassicFilmSet Stage { get; } = set;
     protected float Lasts { get; } = length;
@@ -25,6 +29,7 @@ internal abstract partial class ClassicCutFilm(ClassicFilmSet set, float length,
         AddChild(_surroundings);
         AddChild(Camera);
         Build();
+        if (Array.Exists(Shots, shot => shot.Dissolves > 0)) AddChild(_dissolve = new());
         Camera.MakeCurrent();
         Show(TimeSpan.Zero);
     }
@@ -66,6 +71,7 @@ internal abstract partial class ClassicCutFilm(ClassicFilmSet set, float length,
         Camera.Fov = shot.Fov;
         Camera.Position = shot.Eye.Lerp(shot.LastEye, way) + breath;
         Camera.LookAt(shot.Aim.Lerp(shot.LastAim, way));
+        _dissolve?.Show(shot.Dissolves > 0 ? Math.Max(0, 1 - (seconds - shot.From) / shot.Dissolves) : 0);
     }
 
     protected Node3D Stand(Node3D scene, string name, Vector3 at, float turn)
@@ -82,6 +88,21 @@ internal abstract partial class ClassicCutFilm(ClassicFilmSet set, float length,
         var known = ClassicPeople.Known.First(person => person.Campaign == campaign && person.Script == script);
         return Stage.Assets.Humanoid(art, who: new(script, 0, known.Female, known.Female ? ClassicKind.Woman : ClassicKind.Man, known.Age == "old", known), idle: idle)
             ?? throw new InvalidOperationException($"Nobody plays {known.Who}.");
+    }
+
+    /// <summary>One of the mutants with miniguns who keep the Military Base, as they stand there.</summary>
+    protected ClassicCreatureBody Guard(int number)
+    {
+        const int Minigun = 9, People = 1;
+        _garrison ??=
+        [
+            .. Stage.Catalog.Load("maps/mbstrg12.map").Objects.TopLevelObjects
+                .Where(row => row.Prototype.ObjectType == People && ((row.Fid >> 12) & 0xf) == Minigun)
+                .Where(row => Stage.Art.Critter(row.Fid, row.Frame).Path.Contains("mamtn", StringComparison.OrdinalIgnoreCase)),
+        ];
+        var placed = _garrison[number % _garrison.Length];
+        var (path, _) = Stage.Art.Critter(placed.Fid, placed.Frame);
+        return Stage.Assets.Creature(path, Stage.Art, placed, ClassicWorldPreview.ReadPolicy()) ?? throw new InvalidOperationException("The mutants have no bodies.");
     }
 
     protected static Godot.Environment Indoors(Color ambient, float energy) => new()

@@ -129,7 +129,7 @@ public partial class NativeReferencePresentationAudit : Node3D
                 Target(first).GetActiveMaterial(0) != replacement)
                 throw new InvalidOperationException("Boundary reversal lost the original instance or its material state.");
             projection.SetResidency([], _ => null, _ => false);
-            if (projection.WarmNodeCount != 0 || projection.HasPrepared(cards[0].FormKey) || !first.IsQueuedForDeletion())
+            if (projection.WarmNodeCount != 0 || projection.HasPrepared(cards[0].FormKey) || GodotObject.IsInstanceValid(first))
                 throw new InvalidOperationException("Expired warm 3D was not evicted.");
             var failedMaterializations = 0;
             projection.SetResidency(cards, _ => { failedMaterializations++; return null; });

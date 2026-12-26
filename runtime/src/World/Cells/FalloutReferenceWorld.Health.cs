@@ -182,7 +182,7 @@ internal sealed partial class FalloutReferenceWorld
         actor.FatigueKnockout = null; actor.HitReaction = null; actor.HitKnockback = null; actor.KnockedDown = false; actor.CorpseEquipment = null;
         actor.ActorValues["health"] = Health(reference) with { Damage = 0 };
         actor.Injury = new(false, null, new Dictionary<byte, float>());
-        actor.PlacementRevision = ++PlacementRevision;
+        MarkMoved(actor);
         return true;
     }
 

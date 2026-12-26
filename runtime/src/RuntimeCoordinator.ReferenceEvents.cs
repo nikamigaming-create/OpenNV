@@ -54,40 +54,7 @@ public partial class RuntimeCoordinator
         if (_nativeDeathPresented) return;
         AdvanceNativeExteriorStreaming(delta);
         AdvanceNativeRoutines(delta);
-        if (_nativeReferences is { } world && world.PlacementRevision != _nativePlacementRevision &&
-            _nativeCurrentCellRoot is { } root && _nativeActiveCell is { } scene && !_nativeDoorLoading)
-        {
-            var committing = world.PlacementRevision;
-            var moved = world.MovedSince(_nativePlacementRevision);
-            var cells = scene.Cell.Worldspace is null ? [] : NativeExteriorCells(root).ToArray();
-            var updated = world.ComposeResidency(scene, _configuration.World.GameUnitsToMeters,
-                cells.Length == 0 ? null : cells, _nativePlacementRevision);
-            world.ReplaceResidentCell(updated);
-            _nativeActiveCell = updated;
-            DiscoverNativeCellReferences(updated);
-            _nativeReferencePresentation!.SetResidency(updated.References, reference => MaterializeNativeReference(root, updated, reference));
-            _nativeReferenceEvents!.SetResidency(updated, root);
-            foreach (var instance in moved.Where(instance => world.IsResident(instance.Reference)))
-            {
-                var reference = updated.References.FirstOrDefault(value => value.FormKey == instance.Reference);
-                if (reference is null) continue;
-                if (_nativeReferencePresentation.Nodes.GetValueOrDefault(instance.Reference) is { } node ||
-                    world.IsEnabled(instance.Reference) && (node = _nativeReferencePresentation.Resolve(instance.Reference)) is not null)
-                {
-                    var pendingSandboxPlacement = instance.SandboxAdmissionFailure is { SourcePlacement: not null } pending ? pending : null;
-                    var previous = node.Position;
-                    node.Transform = ReferenceTransform(reference);
-                    GD.Print($"OPENNV_NATIVE_PLACEMENT reference={instance.Reference} revision={instance.PlacementRevision} " +
-                        $"previous={previous} applied={node.Position} package={instance.PackageMotion?.Package}");
-                    if (pendingSandboxPlacement is not null && node is RuntimeNativeNpc npc)
-                        npc.AcknowledgeSandboxPlacement(pendingSandboxPlacement);
-                    if (node is CharacterBody3D body) body.Velocity = Vector3.Zero;
-                }
-            }
-            ObserveNativeResidentReferences(updated);
-            foreach (var actor in _nativeReferencePresentation.Actors) actor.UpdateResidentScene(updated);
-            _nativePlacementRevision = committing;
-        }
+        FollowNativePlacements();
         if (_nativeReferenceEvents?.IsProcessing() != true || GetTree().Paused) return;
         _nativeReferences?.AdvanceDetection(checked((float)delta));
         AdvanceNativePursuers(delta);
@@ -97,6 +64,47 @@ public partial class RuntimeCoordinator
             presentation.Advance(delta);
         }
         catch (Exception error) { GD.PushError($"OPENNV_NATIVE_REFERENCE_PRESENTATION_DIVERGENCE {error}"); }
+    }
+
+    /// <summary>Shows whatever was put elsewhere since the last frame where it stands now. The rest of the place is left alone.</summary>
+    private void FollowNativePlacements()
+    {
+        if (_nativeReferences is not { } world || world.PlacementRevision == _nativePlacementRevision ||
+            _nativeCurrentCellRoot is not { } root || _nativeActiveCell is not { } scene || _nativeDoorLoading) return;
+        var committing = world.PlacementRevision;
+        var moved = world.MovedSince(_nativePlacementRevision);
+        var cells = scene.Cell.Worldspace is null ? null : NativeExteriorCells(root);
+        var change = world.CompareResidency(scene, _configuration.World.GameUnitsToMeters, cells, _nativePlacementRevision);
+        var updated = change.Scene;
+        world.FollowResidency(change);
+        _nativeActiveCell = updated;
+        DiscoverNativeCellReferences(updated);
+        _nativeReferencePresentation!.FollowResidency(change, reference => MaterializeNativeReference(root, updated, reference));
+        _nativeReferenceEvents!.FollowResidency(change, root);
+        foreach (var instance in moved)
+        {
+            if (change.Placed.TryGetValue(instance.Reference, out var reference)) ApplyNativePlacement(world, instance, reference);
+            // A model that was kept for its return stands where it no longer belongs.
+            else _nativeReferencePresentation.Forget(instance.Reference);
+        }
+        ObserveNativeResidentReferences(updated);
+        foreach (var actor in _nativeReferencePresentation.Actors) actor.UpdateResidentScene(updated);
+        _nativePlacementRevision = committing;
+    }
+
+    private void ApplyNativePlacement(FalloutReferenceWorld world, FalloutReferenceInstance instance, FalloutPlacedReference reference)
+    {
+        var node = _nativeReferencePresentation!.Nodes.GetValueOrDefault(instance.Reference) ??
+            (world.IsEnabled(instance.Reference) ? _nativeReferencePresentation.Resolve(instance.Reference) : null);
+        if (node is null) return;
+        var pendingSandboxPlacement = instance.SandboxAdmissionFailure is { SourcePlacement: not null } pending ? pending : null;
+        var previous = node.Position;
+        node.Transform = ReferenceTransform(reference);
+        GD.Print($"OPENNV_NATIVE_PLACEMENT reference={instance.Reference} revision={instance.PlacementRevision} " +
+            $"previous={previous} applied={node.Position} package={instance.PackageMotion?.Package}");
+        if (pendingSandboxPlacement is not null && node is RuntimeNativeNpc npc)
+            npc.AcknowledgeSandboxPlacement(pendingSandboxPlacement);
+        if (node is CharacterBody3D body) body.Velocity = Vector3.Zero;
     }
 
     private void BindNativeReferenceEvents(Node3D root, FalloutCellScene cell)

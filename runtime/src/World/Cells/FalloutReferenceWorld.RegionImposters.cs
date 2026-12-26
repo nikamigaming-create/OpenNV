@@ -82,7 +82,7 @@ internal sealed partial class FalloutReferenceWorld
                 placement.Validate();
                 instance.Placement = placement;
                 instance.RegionCellAttached = true;
-                instance.PlacementRevision = ++PlacementRevision;
+                MarkMoved(instance);
             }
             return entry;
         }
@@ -116,7 +116,7 @@ internal sealed partial class FalloutReferenceWorld
                 instance.Placement = placement;
                 instance.RegionCellAttached = attached;
                 instance.RegionImposterRole = role;
-                instance.PlacementRevision = ++_world.PlacementRevision;
+                _world.MarkMoved(instance);
             }
         }
     }

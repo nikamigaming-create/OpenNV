@@ -205,9 +205,11 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer : Node3D
     public override void _Process(double delta)
     {
         using var frameWork = OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Measure(OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Owner.AnimationAudio);
-        foreach (var (voice, selected) in _spatial.Where(pair => _voices[pair.Key].Attachment is null))
+        foreach (var (voice, selected) in _spatial)
         {
-            PublishMappedVoicePosition(voice, _voices[voice]);
+            var state = _voices[voice];
+            if (state.Attachment is not null) continue;
+            PublishMappedVoicePosition(voice, state);
             ApplyListener(voice, selected);
         }
     }

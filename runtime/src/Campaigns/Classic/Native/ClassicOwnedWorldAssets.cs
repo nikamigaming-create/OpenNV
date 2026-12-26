@@ -148,11 +148,20 @@ internal sealed partial class ClassicOwnedWorldAssets : IDisposable
         if (OwnStation(path) is not { } model) return null;
         var held = new Node3D { Name = "OwnWeapon" }; model.Basis = turn; held.AddChild(model); return held;
     }
-    /// <summary>The chair, desk or other seat that belongs to one person's picture.</summary>
+    /// <summary>The chair, desk or other seat that belongs to one person's picture. One that starts with "=" is laid out from several models.</summary>
     internal Node3D? OwnStation(string name)
     {
+        if (name.StartsWith('=')) return Placed(name);
         if (!name.StartsWith("own:", StringComparison.Ordinal)) return null;
         var model = ClassicAuthoredScenery.LoadModel($"res://assets/classic/props/{name[4..]}.glb"); Finish(model); Portray(name[4..], model); return model;
+    }
+
+    /// <summary>Gives somebody the seat that belongs to them. Without a model of ours the room itself has to have it: then this says no.</summary>
+    internal bool Seat(ClassicPlayerBody body)
+    {
+        if (OwnStation(body.Station) is not { } seat) return false;
+        body.AttachStation(seat);
+        return true;
     }
 
     internal StandardMaterial3D Material(ClassicSurfaceProfile profile)

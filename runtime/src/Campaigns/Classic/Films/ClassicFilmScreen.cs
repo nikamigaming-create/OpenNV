@@ -61,6 +61,9 @@ internal sealed partial class ClassicFilmScreen : Control
     /// <summary>The number of the picture on the screen, 0 before the first.</summary>
     internal int Picture => _number;
 
+    /// <summary>Why the film cannot be shown, if it cannot.</summary>
+    internal string? Failure => _failure;
+
     public override void _Ready()
     {
         _paused = GetTree().Paused;

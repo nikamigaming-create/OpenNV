@@ -57,6 +57,12 @@ internal static class ClassicFilmLight
         }
     }
 
+    /// <summary>Gives one surface of a model another look altogether.</summary>
+    internal static void Dress(Node3D model, string surface, Material look)
+    {
+        foreach (var (mesh, index) in Surfaces(model, surface)) mesh.SetSurfaceOverrideMaterial(index, look);
+    }
+
     /// <summary>Lets the light that falls on the back of a surface come through it.</summary>
     internal static void Thin(Node3D model, string surface, Color through)
     {
@@ -90,7 +96,7 @@ internal static class ClassicFilmLight
         };
     }
 
-    private static GpuParticles3D Drift(Vector3 at, int amount, float lifetime, Vector2 size, StandardMaterial3D look, ParticleProcessMaterial moves, float reach = 12) => new()
+    private static GpuParticles3D Drift(Vector3 at, int amount, float lifetime, Vector2 size, Material look, ParticleProcessMaterial moves, float reach = 12) => new()
     {
         Position = at,
         Amount = amount,
@@ -150,7 +156,7 @@ internal static class ClassicFilmLight
     });
 
     /// <summary>Points of light that flare up in the air and are gone again.</summary>
-    internal static GpuParticles3D Sparkles(Vector3 at, Vector3 around, Color colour) => Drift(at, 60, 2.4f, new(.017f, .017f), Glimmer(colour, BaseMaterial3D.BlendModeEnum.Add), new()
+    internal static GpuParticles3D Sparkles(Vector3 at, Vector3 around, Color colour) => Drift(at, 26, 2.4f, new(.055f, .055f), Glint(colour), new()
     {
         EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box,
         EmissionBoxExtents = around,
@@ -159,9 +165,37 @@ internal static class ClassicFilmLight
         InitialVelocityMin = .01f,
         InitialVelocityMax = .05f,
         Gravity = Vector3.Zero,
-        ScaleMin = .3f,
-        ScaleCurve = Swells((0, 0), (.4f, .5f), (.5f, 1), (.6f, .5f), (1, 0)),
+        ScaleMin = .15f,
+        ScaleCurve = Swells((0, 0), (.4f, .35f), (.5f, 1), (.6f, .35f), (1, 0)),
     });
+
+    // A star as the eye sees it: a hard point with four fine rays.
+    private static ShaderMaterial Glint(Color colour)
+    {
+        var look = new ShaderMaterial
+        {
+            Shader = NativeHold.Keep(new Shader
+            {
+                Code = """
+                    shader_type spatial;
+                    render_mode unshaded, blend_add, depth_draw_never, shadows_disabled;
+                    uniform vec3 colour : source_color;
+                    void vertex() {
+                        float size = length(MODEL_MATRIX[0].xyz);
+                        MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * size, INV_VIEW_MATRIX[1] * size, INV_VIEW_MATRIX[2] * size, MODEL_MATRIX[3]);
+                    }
+                    void fragment() {
+                        vec2 from = abs(UV - .5) * 2.;
+                        float point = exp(-dot(from, from) * 90.) * 3. + exp(-dot(from, from) * 9.) * .16;
+                        float rays = exp(-from.x * 60.) * exp(-from.y * 5.) + exp(-from.y * 60.) * exp(-from.x * 5.);
+                        ALBEDO = colour * (point + rays) * (1. - smoothstep(.7, 1., max(from.x, from.y)));
+                    }
+                    """,
+            }),
+        };
+        look.SetShaderParameter("colour", colour);
+        return look;
+    }
 
     /// <summary>A soft shine that hangs about something, breathing slowly.</summary>
     internal static GpuParticles3D Halo(Vector3 at, float size, Color colour) => Drift(at, 5, 5, new(size, size), Glimmer(colour, BaseMaterial3D.BlendModeEnum.Add), new()
@@ -172,6 +206,111 @@ internal static class ClassicFilmLight
         ScaleCurve = Swells((0, .6f), (1, 1.2f)),
         AlphaCurve = Swells((0, 0), (.5f, 1), (1, 0)),
     });
+
+    /// <summary>Vapour that hangs over something warm and climbs slowly.</summary>
+    /// <param name="around">Half the size of the place it rises from.</param>
+    internal static GpuParticles3D Vapour(Vector3 at, Vector3 around, float size, Color colour) => Drift(at, 22, 9, new(size, size), Glimmer(colour, BaseMaterial3D.BlendModeEnum.Mix), new()
+    {
+        EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box,
+        EmissionBoxExtents = around,
+        Direction = Vector3.Up,
+        Spread = 35,
+        InitialVelocityMin = .06f,
+        InitialVelocityMax = .22f,
+        Gravity = Vector3.Zero,
+        ScaleMin = .6f,
+        ScaleMax = 1.3f,
+        ScaleCurve = Swells((0, .5f), (1, 1.5f)),
+        AlphaCurve = Swells((0, 0), (.3f, 1), (1, 0)),
+    });
+
+    /// <summary>Thick drops that let go one after another and fall.</summary>
+    /// <param name="falls">For how many seconds a drop is seen.</param>
+    internal static GpuParticles3D Drops(Vector3 at, float around, float falls, Material look) => Beads(at, 5, falls, .016f, look, new()
+    {
+        EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Sphere,
+        EmissionSphereRadius = around,
+        Gravity = Vector3.Down * 9.8f,
+        ScaleMin = .5f,
+    });
+
+    /// <summary>What is thrown up when something heavy falls into a fluid. It starts with <c>Restart</c>.</summary>
+    internal static GpuParticles3D Splash(Vector3 at, float around, float throws, Material look)
+    {
+        var drops = Beads(at, 260, 1.5f, .03f, look, new()
+        {
+            EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Ring,
+            EmissionRingAxis = Vector3.Up,
+            EmissionRingRadius = around,
+            EmissionRingInnerRadius = around * .3f,
+            EmissionRingHeight = .05f,
+            Direction = Vector3.Up,
+            Spread = 26,
+            InitialVelocityMin = throws * .25f,
+            InitialVelocityMax = throws,
+            Gravity = Vector3.Down * 9.8f,
+            ScaleMin = .15f,
+            ScaleMax = 1.1f,
+        });
+        (drops.OneShot, drops.Emitting, drops.Preprocess, drops.Explosiveness) = (true, false, 0, .9f);
+        return drops;
+    }
+
+    /// <summary>Glowing splinters that a blast throws about. They start with <c>Restart</c>.</summary>
+    internal static GpuParticles3D Sparks(Vector3 at, float throws)
+    {
+        var look = Glimmer(new Color(6, 2.6f, .7f), BaseMaterial3D.BlendModeEnum.Add);
+        look.BillboardMode = BaseMaterial3D.BillboardModeEnum.Disabled;
+        var sparks = Drift(at, 170, 2.2f, new(.035f, .30f), look, new()
+        {
+            EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Sphere,
+            EmissionSphereRadius = .5f,
+            Direction = Vector3.Up,
+            Spread = 95,
+            InitialVelocityMin = throws * .2f,
+            InitialVelocityMax = throws,
+            DampingMin = .4f,
+            DampingMax = 1.6f,
+            Gravity = Vector3.Down * 7,
+            ScaleMin = .4f,
+            AlphaCurve = Swells((0, 1), (.6f, .8f), (1, 0)),
+        }, reach: 30);
+        sparks.TransformAlign = GpuParticles3D.TransformAlignEnum.ZBillboardYToVelocity;
+        (sparks.OneShot, sparks.Emitting, sparks.Preprocess, sparks.Explosiveness) = (true, false, 0, .95f);
+        return sparks;
+    }
+
+    /// <summary>Broken laths and bars that a blast throws about, black before its light. They start with <c>Restart</c>.</summary>
+    /// <param name="around">Half the size of what they were part of.</param>
+    internal static GpuParticles3D Splinters(Vector3 at, Vector3 around, float throws, float size)
+    {
+        var look = new StandardMaterial3D { AlbedoColor = new Color("17130f"), Roughness = 1 };
+        var bits = Drift(at, 420, 4, Vector2.One, look, new()
+        {
+            EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box,
+            EmissionBoxExtents = around,
+            Direction = Vector3.Up,
+            Spread = 80,
+            InitialVelocityMin = throws * .25f,
+            InitialVelocityMax = throws,
+            Gravity = Vector3.Down * 9.8f,
+            ScaleMin = .3f,
+            ScaleMax = 1.6f,
+        }, reach: throws * 6);
+        bits.DrawPass1 = NativeHold.Keep(new BoxMesh { Size = new Vector3(.07f, .8f, .11f) * size, Material = look });
+        bits.TransformAlign = GpuParticles3D.TransformAlignEnum.YToVelocity;
+        (bits.OneShot, bits.Emitting, bits.Preprocess, bits.Explosiveness) = (true, false, 0, .9f);
+        return bits;
+    }
+
+    // Drops are longer than they are wide while they fall.
+    private static GpuParticles3D Beads(Vector3 at, int amount, float lifetime, float size, Material look, ParticleProcessMaterial moves)
+    {
+        var beads = Drift(at, amount, lifetime, Vector2.One, look, moves);
+        beads.DrawPass1 = NativeHold.Keep(new SphereMesh { Radius = size, Height = size * 3.2f, RadialSegments = 10, Rings = 6, Material = NativeHold.Keep(look) });
+        beads.TransformAlign = GpuParticles3D.TransformAlignEnum.YToVelocity;
+        return beads;
+    }
 
     /// <summary>One ball of fire, so many metres wide. It starts with <c>Restart</c>.</summary>
     internal static GpuParticles3D Burst(Vector3 at, float size, Color colour) => Once(at, 90, 1.6f, size,

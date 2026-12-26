@@ -19,6 +19,10 @@ internal sealed partial class ClassicCreatureBody : Node3D
     private bool _staticSourceIdle;
     private float _size = 1, _foot, _girth, _fallen, _thrown;
     internal float PresentationHeight { get; private set; }
+
+    /// <summary>How each joint is turned at this moment besides, for something that acts a part.</summary>
+    internal Func<string, Vector3>? Bearing { get; set; }
+    private Transform3D[] _straight = [];
     private int _missing;
     private Vector3 _root;
 
@@ -138,9 +142,18 @@ internal sealed partial class ClassicCreatureBody : Node3D
         var sequence = _animation.Sequence;
         var seconds = sequence.StartTime + (float)_phase * (sequence.StopTime - sequence.StartTime);
         _face?.Restore();
+        Straighten();
         _animation.ApplySourceTime(seconds);
+        if (Bearing is not null) _straight = ClassicBodyPose.Hold(_skeleton.Node, Bearing, Vector3.Zero);
         _face?.Apply();
         SetMeta("owned_animation_seconds", seconds);
+    }
+
+    // The next moment of a clip goes on from where the clip left the bones, not from where somebody's bearing did.
+    private void Straighten()
+    {
+        for (var bone = 0; bone < _straight.Length; bone++) _skeleton.Node.SetBonePose(bone, _straight[bone]);
+        _straight = [];
     }
 
     private void Stand(Vector3 facing)
@@ -168,6 +181,7 @@ internal sealed partial class ClassicCreatureBody : Node3D
             // An action can omit bones animated by its predecessor. Restore
             // the source bind pose before applying the next clip's channels.
             _face?.Restore();
+            Straighten();
             _skeleton.ResetSourceBonePoses();
             ClearRoot(next.Sequence);
             _animation = next;

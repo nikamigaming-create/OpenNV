@@ -6,7 +6,7 @@ using OpenNV.Runtime.SharedContent;
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 /// <summary>The owned model a creature with a name of its own stands in, with the pieces that go onto it.</summary>
-internal sealed record ClassicPersonBody(string Model, string[]? Parts = null, ClassicOwnOutfit? Ours = null, string[]? Without = null, string? Hide = null);
+internal sealed record ClassicPersonBody(string Model, string[]? Parts = null, ClassicOwnOutfit? Ours = null, string[]? Without = null, string? Hide = null, ClassicCreatureSpeech? Speech = null);
 
 /// <summary>
 /// How somebody sounds where the original has no recording, in our own words. Like names the authored voice that comes nearest

@@ -83,7 +83,9 @@ public sealed partial class ClassicFilmAudit : Node
             var now = Now();
             (slowest, last) = (Math.Max(slowest, now - last), now);
             if (over) break;
-            if (Screen() is { Picture: > 0 }) seen ??= now;
+            var screen = Screen();
+            if (screen?.Failure is { } why) throw new InvalidOperationException($"{film} cannot be shown: {why}");
+            if (screen is { Picture: > 0 }) seen ??= now;
             var ready = seen ?? now;
             if (Loudness() > Audible) heard ??= now;
             if (now > ready + length + Patience) throw new InvalidOperationException($"{film} does not come to its end.");

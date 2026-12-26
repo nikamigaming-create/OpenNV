@@ -24,6 +24,19 @@ internal sealed record ClassicBodyPose(Dictionary<string, float[]> Bones, string
         }
         return after;
     }
+    /// <summary>Puts every bone where the turns bring it, and tells how each was posed before.</summary>
+    internal static Transform3D[] Hold(Skeleton3D node, Func<string, Vector3> turn, Vector3 move)
+    {
+        var after = Set(node, Transform3D.Identity, turn, move);
+        var before = new Transform3D[after.Length];
+        for (var bone = 0; bone < after.Length; bone++)
+        {
+            var parent = node.GetBoneParent(bone);
+            before[bone] = node.GetBonePose(bone);
+            node.SetBonePose(bone, parent < 0 ? after[bone] : after[parent].AffineInverse() * after[bone]);
+        }
+        return before;
+    }
     internal Vector3 Turn(string bone) => Bones.TryGetValue(bone, out var way) ? new(way[0], way[1], way[2]) : Vector3.Zero;
     internal Vector3 Shift => Move is { } way ? new(way[0], way[1], way[2]) : Vector3.Zero;
 }
