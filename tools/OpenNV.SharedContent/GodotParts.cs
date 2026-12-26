@@ -5,8 +5,8 @@ using OpenNV.Runtime.SharedContent;
 namespace OpenNV.SharedContent;
 
 /// <summary>
-/// Has Godot make parts whose rooms and scenes only exist while the game runs. Godot is started once, without a window, for
-/// all the parts asked for. Its scene reads the request and makes each part with a <see cref="SharedPart"/>, as the modules here do.
+/// Has Godot make parts whose rooms and scenes only exist while the game runs. Godot is started once for all the
+/// parts asked for, silent and in a small window: without one it forgets where the many copies of a shape stand. Its scene reads the request and makes each part with a <see cref="SharedPart"/>, as the modules here do.
 /// </summary>
 internal static class GodotParts
 {
@@ -22,7 +22,7 @@ internal static class GodotParts
             Path.GetFullPath(job.Request.Stage), module.Name, [.. parts], folder), SharedDocument.Spelling));
 
         var start = new ProcessStartInfo(godot) { UseShellExecute = false };
-        foreach (var argument in new[] { "--headless", "--path", Path.Combine(job.Repository, "runtime"), Scene, "--", request })
+        foreach (var argument in new[] { "--xr-mode", "off", "--audio-driver", "Dummy", "--resolution", "64x64", "--path", Path.Combine(job.Repository, "runtime"), Scene, "--", request })
             start.ArgumentList.Add(argument);
         using var running = Process.Start(start) ?? throw new InvalidOperationException("Godot did not start.");
         running.WaitForExit();

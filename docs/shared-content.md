@@ -92,7 +92,7 @@ dotnet run --project tools/OpenNV.SharedContent -c Release -- export fallout-1 -
 ```
 
 A second run only writes what changed. Each part remembers the hashes of everything it was made from: owned files,
-configuration, models and the exporter's own version. `world` and `films` start Godot without a window for the time of the
+configuration, models and the exporter's own version. `world` and `films` start Godot in a small window for the time of the
 export, because the rooms and scenes they describe are built there. A model that is missing is reported with the person or
 thing that needs it, and an export that fails leaves the older one as it was.
 

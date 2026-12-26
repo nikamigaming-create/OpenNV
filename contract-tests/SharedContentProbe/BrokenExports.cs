@@ -16,6 +16,7 @@ internal sealed class BrokenExports(Scratch scratch)
         broken.Origins();
         broken.Documents();
         broken.Identities();
+        broken.Scenes();
     }
 
     private void Files()
@@ -62,6 +63,16 @@ internal sealed class BrokenExports(Scratch scratch)
         File.WriteAllBytes(Path.Combine(shared, "retired.json"), SharedDocument.Write(new RetiredIdentities([new("fallout-1/person/tandi", "A try.")])));
         var complaints = new ExportCheck(KeptFiles.Fixture, shared).Run();
         Expect.That(complaints is [var only] && only.Contains("was retired"), "A retired identity came back unnoticed.");
+    }
+
+    private void Scenes()
+    {
+        const string room = "world/maps/sample.json", film = "films/sample.json";
+        Refused("asks for more than", folder => EditDocument(folder, room, map => map["Scene"]!["Places"]!["Count"] = 1000));
+        Refused(".Ground is missing.", folder => EditDocument(folder, room, map => map["Floors"]![0]!.AsObject().Remove("Ground")));
+        Refused("speaks of fallout-1/map/nowhere, who is not there.", folder => EditDocument(folder, room, map => map["Floors"]![0]!["Ways"]![1]!["To"]!["Map"] = "fallout-1/map/nowhere"));
+        Refused(".Keys is missing.", folder => EditDocument(folder, film, scene => scene["Nodes"]![1]!["At"]!.AsObject().Remove("Keys")));
+        Refused("which is not in the export.", folder => EditDocument(folder, film, scene => scene["Samples"]!["File"] = "films/elsewhere.bin"));
     }
 
     private void Refused(string complaint, Action<string> damage, bool forPackage = false)

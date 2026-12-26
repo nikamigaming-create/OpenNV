@@ -158,7 +158,20 @@
        "Pictures": {
         "type": "array",
         "items": {
-         "type": "string"
+         "type": "object",
+         "properties": {
+          "Picture": {
+           "type": "string"
+          },
+          "Wild": {
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "Picture",
+          "Wild"
+         ],
+         "additionalProperties": false
         }
        }
       },
