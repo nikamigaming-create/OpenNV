@@ -7,6 +7,7 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Play;
 internal sealed class TacticsTrade(TacticsPlay play, TacticsSoldier buyer, TacticsSoldier trader, params TacticsGearKind[] money)
 {
     private const float MostAsked = 1.5f, LeastPaid = .25f, MostPaid = .5f;
+    private const float MasterPays = .75f;
     private const int GoodBarter = 100;
 
     private readonly float _skill = Math.Clamp(buyer.Sheet.Skill(TacticsSkill.Barter), 0, GoodBarter) / (float)GoodBarter;
@@ -26,7 +27,7 @@ internal sealed class TacticsTrade(TacticsPlay play, TacticsSoldier buyer, Tacti
     internal int Worth => _given.Sum(gear => IsMoney(gear) ? gear.Count : (int)(gear.Kind.Value * gear.Count * float.Lerp(LeastPaid, MostPaid, _skill)));
 
     /// <summary>What the trader asks for what is wanted of them.</summary>
-    internal int Price => _wanted.Sum(gear => IsMoney(gear) ? gear.Count : Math.Max(1, (int)MathF.Ceiling(gear.Kind.Value * gear.Count * float.Lerp(MostAsked, 1, _skill))));
+    internal int Price => _wanted.Sum(gear => IsMoney(gear) ? gear.Count : Math.Max(1, (int)MathF.Ceiling(gear.Kind.Value * gear.Count * Asked)));
 
     /// <summary>Changes the things on the table over if the trader agrees. Says no when they do not, or when it is too much to carry.</summary>
     internal bool Offer()
@@ -48,6 +49,9 @@ internal sealed class TacticsTrade(TacticsPlay play, TacticsSoldier buyer, Tacti
         Hand(_given, buyer);
         Hand(_wanted, trader);
     }
+
+    /// <summary>How many times its value a thing costs.</summary>
+    private float Asked => float.Lerp(MostAsked, 1, _skill) * (buyer.Sheet.Rank("masterTrader") > 0 ? MasterPays : 1);
 
     private static void Hand(List<TacticsGear> things, TacticsSoldier owner)
     {

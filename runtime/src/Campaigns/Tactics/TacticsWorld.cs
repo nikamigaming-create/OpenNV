@@ -35,6 +35,8 @@ internal sealed partial class TacticsWorld : Node3D
     }
 
     private readonly TacticsPaints _paints;
+    private readonly Godot.Environment _air;
+    private readonly bool _underSky;
     private readonly Dictionary<int, TacticsDoor> _doors = [];
 
     /// <summary>The doors by the numbers of their entities.</summary>
@@ -59,7 +61,9 @@ internal sealed partial class TacticsWorld : Node3D
     {
         Name = "TacticsWorld";
         var light = prepared.Mission.Map.Shine;
-        AddChild(new WorldEnvironment { Environment = prepared.UnderSky ? ClassicCountrySky.Air() : Rooms(light.First) });
+        _underSky = prepared.UnderSky;
+        _air = _underSky ? ClassicCountrySky.Air() : Rooms(light.First);
+        AddChild(new WorldEnvironment { Environment = _air });
         AddChild(prepared.UnderSky ? ClassicCountrySky.Sun() : FromAbove(light));
         // It is day on open land, so what burns only at night stays out there.
         AddChild(new TacticsLamps(TacticsLamp.All(prepared.Mission).Where(lamp => !(lamp.NightOnly && prepared.UnderSky))));
@@ -77,6 +81,15 @@ internal sealed partial class TacticsWorld : Node3D
             _doors[doorway.Slot] = door;
             AddChild(door);
         }
+    }
+
+    /// <summary>Whoever looks down from above sees nothing beyond the edges of the land and in its chasms. At eye level there is a sky.</summary>
+    internal void ShowSky(bool shown)
+    {
+        var background = shown && _underSky ? Godot.Environment.BGMode.Sky : Godot.Environment.BGMode.Color;
+        if (_air.BackgroundMode == background) return;
+        _air.BackgroundColor = Colors.Black;
+        _air.BackgroundMode = background;
     }
 
     /// <summary>Leaves out everything above a height, so that one can look into a house from above. Null shows all of it.</summary>

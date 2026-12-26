@@ -15,6 +15,7 @@ internal sealed class TacticsKeeper(IReadOnlyDictionary<int, TacticsGear> gear)
     internal static TacticsSavedSoldier Write(TacticsSoldier soldier) => new()
     {
         Slot = soldier.Slot,
+        Numbers = soldier.Sheet.Player == TacticsPlay.Human ? soldier.Sheet.Numbers : null,
         Foothold = soldier.Foothold,
         Spot = soldier.Spot,
         Ahead = soldier.Ahead,
@@ -46,6 +47,7 @@ internal sealed class TacticsKeeper(IReadOnlyDictionary<int, TacticsGear> gear)
 
     internal void Restore(TacticsSoldier soldier, TacticsSavedSoldier saved)
     {
+        if (saved.Numbers is { } numbers) soldier.Sheet = soldier.Sheet with { Numbers = numbers };
         (soldier.Foothold, soldier.Spot, soldier.Ahead, soldier.Home) = (saved.Foothold, saved.Spot, saved.Ahead, saved.Home);
         soldier.Before = soldier.Spot;
         (soldier.Stance, soldier.Sentry, soldier.LeastChance) = (saved.Stance, saved.Sentry, saved.LeastChance);

@@ -20,7 +20,7 @@ internal sealed partial class TacticsLoot : TacticsPane
         _body = body;
         Put(new TacticsPack(pieces, haul, shelf, new(TacticsInventory.Field.Position + Across, TacticsInventory.Field.Size), _ => { }, _ => { }));
         _weight = Put(new TacticsLine(pieces.Art.Type(TacticsFace.Monitor), new(TacticsInventory.WeightField.Position + Across, TacticsInventory.WeightField.Size), TacticsInks.Screen));
-        if (body is not null) Put(new TacticsDoll(pieces.Art, new(102, 126))).Show(body.Sheet.Sprite);
+        if (body is not null) Put(new TacticsDoll(pieces.Art, new(99, 139))).Show(body.Sheet.Sprite);
         if (takeAll is not null) Put(pieces.Knob("med", 28, 190, pieces.Text("equipMenu_takeAll"), takeAll));
     }
 

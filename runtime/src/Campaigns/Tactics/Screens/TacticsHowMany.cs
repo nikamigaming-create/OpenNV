@@ -37,7 +37,7 @@ internal sealed partial class TacticsHowMany : TacticsPane
 
     private void Key(string picture, string word, Vector2 at, Action pressed)
     {
-        var button = Put(Pieces.Button(picture, at.X, at.Y, "Number", pressed, new TacticsLabel(Pieces.Art.Type(TacticsFace.Large), word, new(picture == "roundsm" ? 19 : 38, 2), TacticsInks.Plate, Centred: true)));
+        var button = Put(Pieces.Button(picture, at.X, at.Y, "Number", pressed, new TacticsLabel(Pieces.Art.Type(TacticsFace.Large), word, new(picture == "roundsm" ? 19 : 38, 2), TacticsInks.Key, Centred: true)));
         button.ActionMode = BaseButton.ActionModeEnum.Press;
     }
 

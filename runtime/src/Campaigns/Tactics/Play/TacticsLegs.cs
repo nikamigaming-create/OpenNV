@@ -14,9 +14,9 @@ internal sealed class TacticsLegs(TacticsPlay play)
     /// <param name="nearEnough">How far from it the way may end, in units.</param>
     internal bool Send(TacticsSoldier soldier, TacticsSpot target, float nearEnough, bool runs, TacticsTask? after = null)
     {
-        // Nobody runs or sneaks both, and nobody runs on their knees.
+        // Nobody runs on their knees.
         runs &= play.Board.TryStand(soldier.Foothold.X, soldier.Foothold.Z, soldier.Foothold.Y, TacticsBearing.Of(TacticsStance.Stand).Height, out _);
-        if (runs) (soldier.Stance, soldier.Sneaking) = (TacticsStance.Stand, false);
+        if (runs) soldier.GetUpToRun();
         var way = play.Ways.Find(soldier.Foothold, target, nearEnough, Needs(soldier));
         if (way is null)
         {
@@ -41,7 +41,7 @@ internal sealed class TacticsLegs(TacticsPlay play)
     internal void Walk(TacticsSoldier soldier, TacticsWalk walk, float seconds)
     {
         soldier.IsMoving = true;
-        var left = (walk.Runs ? TacticsBearing.RunMetresPerSecond : soldier.Bearing.MetresPerSecond) * seconds / TacticsPoint.Metres;
+        var left = soldier.MetresPerSecond(walk.Runs) * seconds / TacticsPoint.Metres;
         while (left > 0 && walk.Way.TryPeek(out var next))
         {
             if (!IsFree(soldier, walk, next)) return;
@@ -96,7 +96,7 @@ internal sealed class TacticsLegs(TacticsPlay play)
     internal void Steer(TacticsSoldier soldier, TacticsSteer steer, float seconds)
     {
         soldier.Ahead = steer.Ahead;
-        var metres = steer.Runs && soldier.Stance == TacticsStance.Stand ? TacticsBearing.RunMetresPerSecond : soldier.Bearing.MetresPerSecond;
+        var metres = soldier.MetresPerSecond(steer.Runs && soldier.Stance == TacticsStance.Stand);
         var step = steer.Way * (metres * seconds / TacticsPoint.Metres);
         soldier.IsMoving = step.Flat > 0 && play.Turns.CanGo(soldier, step.Flat, steer.Runs) && (TryStep(soldier, step) || TryStep(soldier, step with { Z = 0 }) || TryStep(soldier, step with { X = 0 }));
     }

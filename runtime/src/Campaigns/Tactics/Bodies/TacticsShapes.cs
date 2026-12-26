@@ -19,22 +19,32 @@ internal static class TacticsShapes
     }
 
     /// <summary>Stands a model in a box of this size, turned by so many degrees. The box may stretch it.</summary>
-    internal static Node3D Fitted(Node3D model, TacticsFit fit, float degrees, Vector3 box)
+    /// <param name="looksLeft">Whether something as deep as it is wide was painted with its front to the lower left.</param>
+    internal static Node3D Fitted(Node3D model, TacticsFit fit, float degrees, Vector3 box, bool looksLeft)
     {
         var size = ClassicSceneryPlacement.Bounds(model).Size;
+        if (IsAcross(size, box, looksLeft))
+        {
+            degrees -= 90;
+            size = new(size.Z, size.Y, size.X);
+        }
         var turn = new Basis(Vector3.Up, Mathf.DegToRad(degrees));
         var scale = Vector3.One;
         if (fit == TacticsFit.Height) scale *= box.Y / size.Y;
-        if (fit == TacticsFit.Box)
-        {
-            if (size.X > size.Z != box.X > box.Z)
-            {
-                turn *= new Basis(Vector3.Up, Mathf.Pi / 2);
-                size = new(size.Z, size.Y, size.X);
-            }
-            scale = box / size;
-        }
+        if (fit == TacticsFit.Box) scale = box / size;
         return Grounded(model, Basis.FromScale(scale) * turn);
+    }
+
+    /// <summary>
+    /// Nothing that stands in a mission is turned: the same thing was painted twice, with its front to the lower right, as our models
+    /// stand, or to the lower left. Its box tells which of the two it is, unless it is square.
+    /// </summary>
+    private static bool IsAcross(Vector3 size, Vector3 box, bool looksLeft)
+    {
+        const float Oblong = 1.2f;
+        if (Mathf.IsEqualApprox(box.X, box.Z)) return looksLeft;
+        // A model that is much deeper than wide lies along the box with its depth.
+        return size.Z > size.X * Oblong != box.Z > box.X;
     }
 
     /// <summary>Lays a weapon flat on the ground.</summary>

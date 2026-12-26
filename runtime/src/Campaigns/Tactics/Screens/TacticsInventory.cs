@@ -28,7 +28,7 @@ internal sealed partial class TacticsInventory : TacticsPane
         _statistics = Put(new TacticsStatistics(pieces, soldier, nameOf));
         _pack = Put(new TacticsPack(pieces, haul, new TacticsPackShelf(play, soldier) { Owner = owner }, Field, _statistics.Describe, Use));
         _weight = Put(new TacticsLine(pieces.Art.Type(TacticsFace.Monitor), WeightField, TacticsInks.Screen));
-        Put(new TacticsLine(pieces.Art.Type(TacticsFace.Large), new(226, 302, 130, 28), TacticsInks.Plate, HorizontalAlignment.Center) { Text = pieces.Text("equipMenu_armor") });
+        Put(new TacticsLine(pieces.Art.Type(TacticsFace.Large), new(228, 302, 130, 28), TacticsInks.Plate, HorizontalAlignment.Center) { Text = pieces.Text("equipMenu_armor") });
         _worn = Put(new TacticsWorn(pieces, haul) { Shelf = new TacticsArmourShelf(soldier) { Owner = owner } });
         Put(pieces.Knob("small", 220, 432, pieces.Text("genericGui_done"), done));
     }

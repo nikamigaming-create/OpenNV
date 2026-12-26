@@ -75,8 +75,7 @@ internal sealed class TacticsSquad(TacticsPlay play)
     internal void Steer(TacticsSoldier soldier, TacticsSpot way, TacticsSpot ahead, bool runs)
     {
         if (!soldier.IsHere || !play.Turns.MayAct(soldier) || soldier.Task is TacticsWalk || soldier.Task is not (null or TacticsSteer) && way.Flat == 0) return;
-        if (runs && way.Flat > 0 && play.Board.TryStand(soldier.Foothold.X, soldier.Foothold.Z, soldier.Foothold.Y, TacticsBearing.Of(TacticsStance.Stand).Height, out _))
-            (soldier.Stance, soldier.Sneaking) = (TacticsStance.Stand, false);
+        if (runs && way.Flat > 0 && play.Board.TryStand(soldier.Foothold.X, soldier.Foothold.Z, soldier.Foothold.Y, TacticsBearing.Of(TacticsStance.Stand).Height, out _)) soldier.GetUpToRun();
         soldier.Task = new TacticsSteer(way, ahead, runs);
     }
 
@@ -152,7 +151,7 @@ internal sealed class TacticsSquad(TacticsPlay play)
             play.Tell(new TacticsRefused(soldier.Slot, TacticsRefusal.WrongStance));
             return;
         }
-        if (soldier.Stance == stance || !play.Turns.TryPay(soldier, TacticsTurns.StancePoints)) return;
+        if (soldier.Stance == stance || !play.Turns.TryPay(soldier, TacticsTurns.StancePoints / (1f + soldier.Sheet.Rank("flexible")))) return;
         soldier.Stance = stance;
         // Their way may lead where they fit no longer, or only now.
         if (soldier.Task is TacticsWalk walk) play.Legs.Send(soldier, walk.Target, Apart * 2, walk.Runs && stance == TacticsStance.Stand, walk.After);
@@ -163,7 +162,7 @@ internal sealed class TacticsSquad(TacticsPlay play)
         foreach (var soldier in Chosen)
         {
             soldier.Sneaking = sneaks;
-            if (sneaks && soldier.Task is TacticsWalk { Runs: true } walk) soldier.Task = walk with { Runs = false };
+            if (sneaks && soldier.Task is TacticsWalk { Runs: true } walk && soldier.Sheet.Rank("silentRunning") == 0) soldier.Task = walk with { Runs = false };
         }
     }
 

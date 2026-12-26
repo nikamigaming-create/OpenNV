@@ -53,7 +53,7 @@ internal sealed class TacticsPackShelf(TacticsPlay play, TacticsSoldier soldier)
     internal override void Remove(TacticsGear gear) => soldier.Pack.Remove(gear);
 }
 
-/// <summary>One of somebody's hands. Rounds that are laid on a gun in it go into the gun.</summary>
+/// <summary>One of somebody's hands. A gun is loaded when it is taken, and with the rounds that are laid on it.</summary>
 internal sealed class TacticsHandShelf(TacticsPlay play, TacticsSoldier soldier, int hand) : TacticsShelf
 {
     internal override IReadOnlyList<TacticsGear> Things => soldier.Hands[hand] is { } held ? [held] : [];
@@ -75,6 +75,7 @@ internal sealed class TacticsHandShelf(TacticsPlay play, TacticsSoldier soldier,
         }
         if (soldier.Hands[hand] is { } before) soldier.Stow(before);
         soldier.Hands[hand] = gear;
+        play.Fight.LoadFromPack(soldier, gear);
     }
 
     internal override void Remove(TacticsGear gear) => soldier.Hands[hand] = null;

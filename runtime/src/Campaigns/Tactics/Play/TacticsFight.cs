@@ -8,7 +8,11 @@ internal sealed class TacticsFight(TacticsPlay play)
     // The manual gives one part in four of harming one's own people.
     private const int FriendlyFire = 25;
     private const int ReloadPoints = 2;
-    private const float CriticalTimes = 2;
+    // What Fallout 2 gives most critical hits on the body.
+    private const float CriticalTimes = 1.5f, BetterCriticalTimes = 2;
+    // What the manual gives those who have learned something special.
+    private const float EachRangedDamage = .15f;
+    private const int LivingAnatomy = 5;
 
     /// <summary>Gives back action points as time goes by.</summary>
     internal static void Rest(TacticsSoldier soldier, float seconds)
@@ -45,7 +49,7 @@ internal sealed class TacticsFight(TacticsPlay play)
             if (attacker.ActionPoints >= ReloadPoints) Reload(attacker);
             return;
         }
-        var points = mode.ActionPoints + (attack.Part == TacticsBodyPart.Torso ? 0 : 1);
+        var points = TacticsFightRules.PointsOf(attacker, mode, attack.Part);
         if (attacker.ActionPoints < points) return;
         attacker.ActionPoints -= points;
         // In turns every blow is thought about.
@@ -90,9 +94,21 @@ internal sealed class TacticsFight(TacticsPlay play)
     private int Harm(TacticsSoldier attacker, TacticsSoldier target, TacticsArms kind, TacticsArmsMode mode, TacticsAmmunition? loaded, bool critical)
     {
         var blow = play.Dice.Roll(kind.Least, Math.Max(kind.Least, kind.Most));
-        if (mode.Skill is TacticsSkill.Unarmed or TacticsSkill.MeleeWeapons) blow += play.Dice.Roll(1, attacker.Sheet.MeleeDamage);
-        blow = (int)(blow * mode.DamageTimes * (critical ? CriticalTimes : 1));
+        var byHand = TacticsFightRules.IsByHand(mode);
+        if (byHand) blow += play.Dice.Roll(1, attacker.Sheet.MeleeDamage + attacker.Fury);
+        var times = mode.DamageTimes;
+        if (critical) times *= attacker.Sheet.Rank("betterCriticals") > 0 ? BetterCriticalTimes : CriticalTimes;
+        if (!byHand) times *= 1 + EachRangedDamage * attacker.Sheet.Rank("bonusRangedDamage");
+        else if (attacker.Sneaking && attacker.Sheet.Rank("silentDeath") > 0 && IsBehind(attacker, target)) times *= 2;
+        blow = (int)(blow * times);
+        if (attacker.Sheet.Rank("livingAnatomy") > 0 && !target.Sheet.Is("Robot")) blow += LivingAnatomy;
         return TacticsFightRules.Harm(blow, target, loaded?.Harm ?? kind.Harm, loaded?.Variant ?? TacticsWeaponTable.UsualVariant, critical);
+    }
+
+    private static bool IsBehind(TacticsSoldier attacker, TacticsSoldier target)
+    {
+        var way = attacker.Spot - target.Spot;
+        return way.X * target.Ahead.X + way.Z * target.Ahead.Z < 0;
     }
 
     /// <summary>Everybody near what goes off is harmed, less the farther they are. Walls keep it away.</summary>
@@ -104,7 +120,7 @@ internal sealed class TacticsFight(TacticsPlay play)
             var metres = other.Spot.MetresTo(target.Spot);
             if (metres > kind.BlastMetres || !play.Board.IsClear(middle, other.Eyes)) continue;
             if (other.Sheet.Player == attacker.Sheet.Player && other != attacker && !play.Dice.Hits(FriendlyFire)) continue;
-            var harm = (int)(Harm(attacker, other, kind, mode, loaded, critical: false) * (1 - metres / kind.BlastMetres / 2));
+            var harm = (int)(Harm(attacker, other, kind, mode, loaded, critical: false) * (1 - metres / kind.BlastMetres / 2) / (1 + other.Sheet.Rank("hitTheDeck")));
             play.Tell(new TacticsBlasted(attacker.Slot, other.Slot, harm));
             Hurt(other, harm, attacker);
         }
@@ -133,7 +149,7 @@ internal sealed class TacticsFight(TacticsPlay play)
     {
         by.Kills++;
         target.Killer = by.Sheet.Player;
-        if (by.Sheet.Player == TacticsPlay.Human && target.Sheet.Player != TacticsPlay.Human) play.Story.Experience += target.Sheet.Experience;
+        if (by.Sheet.Player == TacticsPlay.Human && target.Sheet.Player != TacticsPlay.Human) play.Growth.Learn(target.Sheet.Experience);
     }
 
     /// <summary>Takes the strongest weapon from the pack when the one in the hand is none or has no rounds left.</summary>
@@ -169,6 +185,12 @@ internal sealed class TacticsFight(TacticsPlay play)
     /// <summary>Whether rounds go into a gun. It holds one kind at a time.</summary>
     internal static bool Takes(TacticsGear weapon, TacticsGear rounds) =>
         weapon.Kind.Weapon?.Calibre == rounds.Kind.Ammunition!.Calibre && (weapon.Left == 0 || weapon.Loaded?.Ammunition == rounds.Kind.Ammunition);
+
+    /// <summary>Fills a gun that has nothing in it with what is in somebody's pack, if anything fits.</summary>
+    internal void LoadFromPack(TacticsSoldier soldier, TacticsGear gear)
+    {
+        if (gear is { Left: 0, Kind.Weapon.Calibre.Length: > 0 } && Rounds(soldier, gear) is { } rounds) Load(soldier, gear, rounds);
+    }
 
     /// <summary>Puts as many rounds out of somebody's pack into a gun as fit.</summary>
     internal void Load(TacticsSoldier soldier, TacticsGear weapon, TacticsGear rounds)

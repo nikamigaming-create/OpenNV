@@ -57,6 +57,14 @@ internal sealed class TacticsBodyMaker : IDisposable
     internal Node3D ForFixture(TacticsFixture fixture) => fixture.Placed.Sprite is { Length: > 0 } sprite
         ? Noted(_things.Of(sprite, fixture.Placed.Sequence, TacticsColours.Of(fixture.Dyes))) : new Node3D();
 
+    /// <summary>What a door is instead of its painted panel, in a box of this size. Null while nobody has made a model of it.</summary>
+    internal Node3D? ForDoor(string sprite, Vector3 box)
+    {
+        var model = _things.Door(sprite, box);
+        if (model is null) StillMissing.Add($"door {TacticsLooks.Plain(sprite)}");
+        return model;
+    }
+
     public void Dispose() => _assets?.Dispose();
 
     private TacticsBody Make(TacticsActor actor, string sprite, TacticsWho who)

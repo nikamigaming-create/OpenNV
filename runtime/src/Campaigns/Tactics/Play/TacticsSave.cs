@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using OpenNV.Runtime.Formats.Tactics;
 
 namespace OpenNV.Runtime.Campaigns.Tactics.Play;
 
@@ -47,6 +48,8 @@ internal sealed record TacticsSavedGear(int Slot, int Count, int Left, int Mode,
 internal sealed record TacticsSavedSoldier
 {
     public required int Slot { get; init; }
+    /// <summary>What they can do by now, for those who learn. The mission says it of all others.</summary>
+    public required TacticsAttributes? Numbers { get; init; }
     public required TacticsFoothold Foothold { get; init; }
     public required TacticsSpot Spot { get; init; }
     public required TacticsSpot Ahead { get; init; }
@@ -107,6 +110,7 @@ internal sealed record TacticsSavedStory
     public required IReadOnlyList<string> Unsupported { get; init; }
     public required string? DeathText { get; init; }
     public required int Experience { get; init; }
+    public required int Unshared { get; init; }
     public required int Reputation { get; init; }
     public required bool ExitsOpen { get; init; }
     public required string? End { get; init; }
