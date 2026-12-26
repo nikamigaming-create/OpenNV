@@ -1409,7 +1409,7 @@ public partial class RuntimeCoordinator
         // explicit source playback retain their independent ownership.
         // The same startup selector applies to every placed record class.
         var instance = preparedStaticRoot is not null
-            ? RuntimeNativeNifPrototype.PlaceOwnedRoot(preparedStaticRoot, _nativeNifPrototypes[baseObject.ModelPath].Source, ReferenceTransform(reference))
+            ? _nativeNifPrototypes[baseObject.ModelPath].PlaceCopy(preparedStaticRoot, ReferenceTransform(reference))
             : _nativeNifPrototypes[baseObject.ModelPath].InstantiatePlaced(ReferenceTransform(reference),
                 autoStartManagedLoops: false);
         instance.Name = $"Reference_{reference.FormKey}";

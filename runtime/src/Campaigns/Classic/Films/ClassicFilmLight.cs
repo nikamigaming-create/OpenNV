@@ -303,6 +303,25 @@ internal static class ClassicFilmLight
         return bits;
     }
 
+    /// <summary>Glowing specks that a great fire sends up and that the wind carries about.</summary>
+    /// <param name="around">Half the size of the place they rise from.</param>
+    internal static GpuParticles3D Embers(Vector3 at, Vector3 around, float size) => Drift(at, 170, 5, new(size, size), Glimmer(new Color(6, 2, .4f), BaseMaterial3D.BlendModeEnum.Add), new()
+    {
+        EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box,
+        EmissionBoxExtents = around,
+        Direction = new(.5f, 1, .3f),
+        Spread = 50,
+        InitialVelocityMin = .5f,
+        InitialVelocityMax = 2.4f,
+        Gravity = Vector3.Up * .3f,
+        TurbulenceEnabled = true,
+        TurbulenceNoiseStrength = 1.2f,
+        TurbulenceNoiseScale = 3,
+        ScaleMin = .3f,
+        ScaleMax = 1.4f,
+        AlphaCurve = Swells((0, 0), (.1f, 1), (.6f, .8f), (1, 0)),
+    }, reach: 40);
+
     // Drops are longer than they are wide while they fall.
     private static GpuParticles3D Beads(Vector3 at, int amount, float lifetime, float size, Material look, ParticleProcessMaterial moves)
     {

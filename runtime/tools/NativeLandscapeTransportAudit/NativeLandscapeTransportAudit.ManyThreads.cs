@@ -14,6 +14,7 @@ public partial class NativeLandscapeTransportAudit
     private async Task RunManyThreadsAsync(string[] args)
     {
         if (args is [_, "left-out" or "given", _]) { await RunSurfacesAsync(args[1] == "given", int.Parse(args[2])); return; }
+        if (args is [_, "solid" or "bodiless", _]) { await RunCopiesAsync(args[1] == "bodiless", int.Parse(args[2])); return; }
         if (args is not [_, "plain" or "shared", var turns]) throw new ArgumentException("Expected plain or shared, and how many turns.");
         var shared = args[1] == "shared"; var count = int.Parse(turns);
         var texture = Upload(shared); if (shared) NativeShare.Share(texture);
@@ -35,6 +36,36 @@ public partial class NativeLandscapeTransportAudit
                 if (turn % 256 == 0) CheckLinks();
             }
         }
+    }
+
+    // Copies of one wall, made and freed on all threads at once, with the shape they share or without it until the game's thread adds it.
+    private async Task RunCopiesAsync(bool bodiless, int count)
+    {
+        using var shape = new BoxShape3D();
+        var wall = new StaticBody3D();
+        var solid = new CollisionShape3D { Shape = bodiless ? null : shape };
+        wall.AddChild(solid);
+        var made = new System.Collections.Concurrent.ConcurrentQueue<Node>();
+        var threads = Task.WhenAll(Enumerable.Range(0, Threads).Select(_ => Task.Factory.StartNew(() =>
+        {
+            for (var turn = 0; turn < count; turn++)
+            {
+                var copy = wall.Duplicate();
+                if (turn % 2 == 0) copy.Free(); else made.Enqueue(copy);
+            }
+        }, TaskCreationOptions.LongRunning)));
+        while (!threads.IsCompleted || !made.IsEmpty)
+        {
+            for (var taken = 0; taken < 2000 && made.TryDequeue(out var copy); taken++)
+            {
+                if (bodiless) copy.GetChild<CollisionShape3D>(0).Shape = shape;
+                copy.Free();
+            }
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+        await threads;
+        wall.Free();
+        GD.Print($"OPENNV_COPIES_PASS bodiless={bodiless} made={count * Threads}");
     }
 
     // Surfaces sent to the card with whatever is left out of the call left to the engine's C# layer, or given by us. Far more threads than

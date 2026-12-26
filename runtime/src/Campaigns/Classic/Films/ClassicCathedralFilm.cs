@@ -116,6 +116,10 @@ internal sealed partial class ClassicCathedralFilm(ClassicFilmSet set, ClassicCo
         _windows.SetShaderParameter("white", early ? 0 : grows);
         _roof.Visible = early;
         _under.LightEnergy = early ? 60 * Pulse(seconds - FirstBlast, 1.8f) : 5 * grows * Flicker(seconds * 1.7f) + 420 * Pulse(seconds - LastBlast, 2.6f);
+        // What is left goes on burning, and lights the rubble before the eye.
+        var burns = Mathf.SmoothStep(LastBlast + .8f, LastBlast + 2.4f, seconds);
+        _under.LightEnergy += 55 * burns * Flicker(seconds);
+        _under.LightColor = Bomb.Lerp(Ember, burns);
         _under.OmniRange = early ? 60 : 190;
         // The flash is more than the eye can bear.
         _air.TonemapExposure = 1.1f * (1 + (early ? .9f * Pulse(seconds - FirstBlast, .9f) : 9 * Pulse(seconds - LastBlast - .35f, .9f)));
@@ -173,7 +177,7 @@ internal sealed partial class ClassicCathedralFilm(ClassicFilmSet set, ClassicCo
             Burn(scene, _foot + at, blaze, FirstBlast, light, Soot, SootLit);
         foreach (var (at, blaze, late) in new (Vector3, ClassicBlaze, float)[]
         {
-            (new(0, 6, -9), new(Wide: 40, Bursts: 1.1f, Cools: 3.6f, Climbs: 7), 0),
+            (new(0, 6, -9), new(Wide: 40, Bursts: 1.1f, Cools: 6, Climbs: 7), 0),
             (new(-14, 4, -2), new(Wide: 24, Bursts: .9f, Cools: 2.4f, Climbs: 4), .12f),
             (new(17, 5, -12), new(Wide: 26, Bursts: 1, Cools: 2.6f, Climbs: 5), .2f),
             (new(2, 40, -10), new(Wide: 27, Bursts: 1.3f, Cools: 4, Climbs: 9), .35f),
@@ -189,6 +193,9 @@ internal sealed partial class ClassicCathedralFilm(ClassicFilmSet set, ClassicCo
         _roof = Splinters(_foot + new Vector3(1, 27, -8), around: new(8, 5, 6), throws: 26, size: 1);
         Cloud(scene, _roof, FirstBlast);
         Cloud(scene, Splinters(_foot + new Vector3(0, 22, -9), around: new(10, 20, 9), throws: 52, size: 3.4f), LastBlast + .1f);
+        var embers = Embers(Land.Foot(new(-34, 0, 42)) + Vector3.Up * 3, around: new(11, 3.5f, 11), size: .09f);
+        (embers.Emitting, embers.Preprocess) = (false, 0);
+        Cloud(scene, embers, LastBlast + 1);
     }
 
     private void Entrance(Node3D scene)

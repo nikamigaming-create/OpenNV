@@ -6,7 +6,7 @@ namespace OpenNV.Runtime.Campaigns.Classic.Films;
 
 /// <summary>
 /// The end of the first game: whoever saved the vault is sent away from it and walks into the desert. It is the player's
-/// own character, seen by one camera that stays behind.
+/// own character, seen by one camera that stays behind, and later follows a little way and sinks to the ground.
 /// </summary>
 internal sealed partial class ClassicWalkFilm(ClassicFilmSet set, bool female) : ClassicStagedFilm
 {
@@ -15,6 +15,9 @@ internal sealed partial class ClassicWalkFilm(ClassicFilmSet set, bool female) :
     private const float Pace = .92f, Stride = 1.5f, FeetApart = .25f, SetsOff = 2, GetsGoing = 1.5f, Stops = 1.3f, LooksBackFor = 2.1f;
     private const int StepsBeforeRest = 9;
     private const float RestsAt = SetsOff + GetsGoing / 2 + StepsBeforeRest * Stride / 2 / Pace - Stops / 2;
+    // Where the eye stands, how far it follows, and how low it is in the end.
+    private const float EyeHigh = 1.42f, EyeLow = .62f, Follows = 14, FollowsFor = 21, Behind = .62f, Tips = -4.2f, TipsLow = .4f;
+    private const float FollowPace = .40f, GetsFollowing = 5;
     private static readonly ClassicEvening Morning = new(High: new("26323f"), Low: new("a3abb0"), Glow: new("d3bd9c"), Shaded: new("6f7780"), Lit: new("b3b0a8"), Cover: .22f);
 
     // Shoulders that hang, a head held low against the sun. What a loud word does to others, the look back does here.
@@ -70,12 +73,14 @@ internal sealed partial class ClassicWalkFilm(ClassicFilmSet set, bool female) :
     private ClassicPlayerBody _hero = null!;
     private ClassicActing _acting = null!;
     private ClassicDryLake _lake = null!;
+    private GpuParticles3D _kicked = null!;
+    private Camera3D _eye = null!;
 
     public override void _Ready()
     {
         // A low sun from the left: it draws every crack of the ground, and a long shadow beside whoever walks.
         var sun = ClassicCountrySky.Sun();
-        (sun.RotationDegrees, sun.LightColor, sun.LightEnergy, sun.ShadowBlur) = (new(-21, -74, 0), new("ffdcb4"), 2.4f, .7f);
+        (sun.RotationDegrees, sun.LightColor, sun.LightEnergy, sun.ShadowBlur) = (new(-16.5f, -80, 0), new("ffdcb4"), 2.5f, .7f);
         (sun.DirectionalShadowMaxDistance, sun.DirectionalShadowSplit1, sun.DirectionalShadowSplit2, sun.DirectionalShadowSplit3) = (220, .02f, .08f, .3f);
         AddChild(sun);
         AddChild(new WorldEnvironment { Environment = Air(sun) });
@@ -90,10 +95,10 @@ internal sealed partial class ClassicWalkFilm(ClassicFilmSet set, bool female) :
             AddChild(rolls);
             _bushes.Add(rolls);
         }
-        AddChild(Dust());
-        var camera = new Camera3D { Position = new(-.05f, 1.42f, .62f), RotationDegrees = new(-4.2f, 0, 0), Fov = 40, Near = .03f, Far = 9000 };
-        AddChild(camera);
-        camera.MakeCurrent();
+        AddChild(Veils());
+        AddChild(_kicked = Kicked());
+        AddChild(_eye = new() { Fov = 40, Near = .03f, Far = 9000 });
+        _eye.MakeCurrent();
     }
 
     private static Godot.Environment Air(DirectionalLight3D sun)
@@ -101,7 +106,7 @@ internal sealed partial class ClassicWalkFilm(ClassicFilmSet set, bool female) :
         var air = ClassicCountrySky.Air();
         air.Sky = ClassicFilmSky.Evening(Morning, sun.Basis.Z);
         (air.AmbientLightColor, air.AmbientLightEnergy) = (new("8c97a6"), .36f);
-        (air.FogLightColor, air.FogDepthBegin, air.FogDepthEnd, air.FogDensity, air.FogDepthCurve) = (new("8c949b"), 12, 1000, .72f, .6f);
+        (air.FogLightColor, air.FogDepthBegin, air.FogDepthEnd, air.FogDensity, air.FogDepthCurve) = (new("858f99"), 8, 1000, .66f, .42f);
         (air.AdjustmentSaturation, air.AdjustmentContrast) = (.95f, 1.08f);
         return air;
     }
@@ -135,7 +140,19 @@ internal sealed partial class ClassicWalkFilm(ClassicFilmSet set, bool female) :
         _hero.Bearing = joint => rests(joint) + (joint == "Bip01 Spine" ? new Vector3(1.2f * sinks, 0, 2.2f * side) : joint == "Bip01 Neck" ? new Vector3(1.6f * sinks, 0, -1.4f * side) : Vector3.Zero);
         _hero.Position = _lake.Foot(Away * gone);
         _hero.Publish(true, step, Away);
+        // Every foot that comes down throws up a little dust. Whoever stands throws up none.
+        _kicked.Position = _hero.Position + Vector3.Up * .05f;
+        _kicked.AmountRatio = Gone(seconds + .1f) > gone + .02f ? .25f + .75f * Math.Max(0, sinks) : 0;
+        Look(seconds);
         foreach (var (bush, rolls) in Bushes.Zip(_bushes)) Roll(bush, rolls, seconds - bush.Begins);
+    }
+
+    private void Look(float seconds)
+    {
+        var sunk = Mathf.SmoothStep(Follows, Follows + FollowsFor, seconds);
+        var ground = _lake.Foot(new(-.05f, 0, Behind - FollowPace * Eased(seconds - Follows, GetsFollowing)));
+        _eye.Position = ground + Vector3.Up * Mathf.Lerp(EyeHigh, EyeLow, sunk);
+        _eye.RotationDegrees = new(Mathf.Lerp(Tips, TipsLow, sunk), 0, 0);
     }
 
     // It leaps and lands, turns as far as it rolls, and gusts push it now more and now less.
@@ -150,44 +167,64 @@ internal sealed partial class ClassicWalkFilm(ClassicFilmSet set, bool female) :
         rolls.Basis = new Basis(Vector3.Forward, far / radius) * new Basis(Vector3.Right, far * .23f) * Basis.FromScale(Vector3.One * bush.Size);
     }
 
-    // Thin veils of dust, low over the ground.
-    private static GpuParticles3D Dust()
+    // Thin veils of dust that the wind drives low over the ground.
+    private static GpuParticles3D Veils()
+    {
+        var veils = Clouds(amount: 170, lasts: 7, wide: new(5, 1.1f), thick: .12f, new()
+        {
+            EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box,
+            EmissionBoxExtents = new(26, .2f, 20),
+            Direction = Vector3.Right,
+            Spread = 6,
+            InitialVelocityMin = 1.6f,
+            InitialVelocityMax = 3.4f,
+            Gravity = Vector3.Zero,
+            ScaleMin = .6f,
+            ScaleMax = 1.7f,
+        });
+        (veils.Position, veils.Preprocess) = (new(-8, .25f, -24), veils.Lifetime);
+        return veils;
+    }
+
+    // What a boot throws up hangs for a while, and the wind takes it along.
+    private static GpuParticles3D Kicked() => Clouds(amount: 60, lasts: 2.4f, wide: new(.55f, .36f), thick: .22f, new()
+    {
+        EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Sphere,
+        EmissionSphereRadius = .12f,
+        Direction = new(.6f, .5f, .4f),
+        Spread = 40,
+        InitialVelocityMin = .15f,
+        InitialVelocityMax = .55f,
+        Gravity = new(.25f, .02f, 0),
+        ScaleMin = .5f,
+        ScaleMax = 1.5f,
+    });
+
+    /// <param name="thick">How much of what lies behind one cloud it hides.</param>
+    private static GpuParticles3D Clouds(int amount, float lasts, Vector2 wide, float thick, ParticleProcessMaterial moves)
     {
         var fade = NativeHold.Keep(new Gradient { Offsets = [0, .5f, 1], Colors = [new(1, 1, 1, .5f), new(1, 1, 1, .16f), new(1, 1, 1, 0)] });
-        var veil = NativeHold.Keep(new StandardMaterial3D
+        var look = NativeHold.Keep(new StandardMaterial3D
         {
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles,
             VertexColorUseAsAlbedo = true,
-            AlbedoColor = new Color(.86f, .72f, .54f, .08f),
+            AlbedoColor = new Color(.86f, .74f, .60f, thick),
             AlbedoTexture = NativeHold.Keep(new GradientTexture2D { Gradient = fade, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new(.5f, .5f), FillTo = new(1, .5f), Width = 64, Height = 64 }),
             ProximityFadeEnabled = true,
-            ProximityFadeDistance = .6f,
+            ProximityFadeDistance = wide.Y / 2,
         });
         var comes = NativeHold.Keep(new Curve());
         foreach (var (at, value) in new[] { (0f, 0f), (.25f, 1f), (.7f, .8f), (1f, 0f) }) comes.AddPoint(new(at, value));
+        moves.AlphaCurve = NativeHold.Keep(new CurveTexture { Curve = comes });
         return new()
         {
-            Amount = 130,
-            Lifetime = 7,
-            Preprocess = 7,
-            Position = new(-8, .25f, -24),
+            Amount = amount,
+            Lifetime = lasts,
             VisibilityAabb = new(new(-60, -5, -60), new(120, 20, 120)),
-            DrawPass1 = NativeHold.Keep(new QuadMesh { Size = new(5, 1.1f), Material = veil }),
-            ProcessMaterial = NativeHold.Keep(new ParticleProcessMaterial
-            {
-                EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box,
-                EmissionBoxExtents = new(26, .2f, 20),
-                Direction = Vector3.Right,
-                Spread = 6,
-                InitialVelocityMin = 1.6f,
-                InitialVelocityMax = 3.4f,
-                Gravity = Vector3.Zero,
-                ScaleMin = .6f,
-                ScaleMax = 1.7f,
-                AlphaCurve = NativeHold.Keep(new CurveTexture { Curve = comes }),
-            }),
+            DrawPass1 = NativeHold.Keep(new QuadMesh { Size = wide, Material = look }),
+            ProcessMaterial = NativeHold.Keep(moves),
         };
     }
 

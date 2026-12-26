@@ -10,7 +10,8 @@ namespace OpenNV.Runtime.Campaigns.Classic.Films;
 internal sealed partial class ClassicWaterFilm(ClassicFilmSet set, float left) : ClassicCutFilm(set, length: 10, darkens: .4f)
 {
     private const string Plant = "Plant";
-    private const float Night = .22f;
+    // The passage is all but black. Only the screens and the lamp over them stand against that.
+    private const float Night = .2f, Dark = .74f;
     private static readonly Vector3 Window = new(0, 1.65f, -9);
     private static readonly Color Lamp = new("e9e4d2"), Brass = new("ffae52");
 
@@ -24,14 +25,14 @@ internal sealed partial class ClassicWaterFilm(ClassicFilmSet set, float left) :
     {
         var air = Air();
         (air.AmbientLightEnergy, air.VolumetricFogDensity, air.GlowIntensity) = (.04f, .02f, .7f);
-        (air.TonemapExposure, air.AdjustmentEnabled, air.AdjustmentSaturation, air.AdjustmentContrast) = (1, true, .86f, 1.08f);
+        (air.TonemapExposure, air.AdjustmentEnabled, air.AdjustmentSaturation, air.AdjustmentContrast) = (Dark, true, .86f, 1.08f);
         var scene = Place(Plant, air);
         scene.AddChild(_room = new(Stage, left, Night));
         scene.AddChild(_watch = new(Stage, left));
         // A lamp over the watch throws a cone into the haze; another one behind the eye finds the tanks.
-        scene.AddChild(Beam(new(-.15f, 2.85f, -6.5f), new(-.1f, 0, -6.3f), Lamp, energy: 1.5f, angle: 30, haze: 4));
-        scene.AddChild(Beam(new(-.7f, 2.62f, -.9f), new(1.55f, 1.2f, -3.0f), Brass, energy: 2.6f, angle: 24, haze: .15f));
-        scene.AddChild(Beam(new(1.2f, 2.5f, 1.4f), new(-1.8f, 1.1f, -1.2f), Brass, energy: 1.0f, angle: 26, haze: .1f));
+        scene.AddChild(Beam(new(-.15f, 2.85f, -6.5f), new(-.1f, 0, -6.3f), Lamp, energy: 2.1f, angle: 30, haze: 4));
+        scene.AddChild(Beam(new(-.7f, 2.62f, -.9f), new(1.55f, 1.2f, -3.0f), Brass, energy: 1.9f, angle: 24, haze: .15f));
+        scene.AddChild(Beam(new(1.2f, 2.5f, 1.4f), new(-1.8f, 1.1f, -1.2f), Brass, energy: .8f, angle: 26, haze: .1f));
     }
 
     internal override void Show(TimeSpan at)

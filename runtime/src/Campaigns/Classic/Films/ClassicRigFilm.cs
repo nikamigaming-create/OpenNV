@@ -38,7 +38,7 @@ internal sealed partial class ClassicRigFilm(ClassicFilmSet set) : ClassicCutFil
     private ShaderMaterial _spray = null!;
     private Node3D _ship = null!, _rig = null!;
 
-    protected override ClassicShot[] Shots { get; } = [new(0, Sea, new(0, 13, 0), new(0, 178, -2100), new(0, 13, 0), new(0, 235, -2100), 30)];
+    protected override ClassicShot[] Shots { get; } = [new(0, Sea, new(0, 13, 0), new(0, 178, -2100), new(0, 13, 0), new(0, 335, -2100), 31)];
 
     protected override void Build()
     {

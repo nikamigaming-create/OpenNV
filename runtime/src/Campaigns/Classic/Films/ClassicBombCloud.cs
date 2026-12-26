@@ -44,8 +44,8 @@ internal sealed partial class ClassicBombCloud(float tall) : MeshInstance3D
             float joined = clamp(.5 + (stem - cap) * 4., 0., 1.);
             float body = min(mix(stem, cap, joined) - .12 * joined * (1. - joined), skirt);
             inner = max(waist * .9 - out_, 0.) / waist;
-            // The cap rolls: what is outside sinks, what is inside rises. Toward the stem the rolling turns into plain rising.
-            float roll = age * .16 * smoothstep(top - thick * 2.2, top - thick * .4, p.y);
+            // The cap rolls: what is outside sinks, what is inside rises. The rolling dies down, and toward the stem it turns into plain rising.
+            float roll = 2.1 * (1. - exp(-age / 13.)) * smoothstep(top - thick * 2.2, top - thick * .4, p.y);
             vec2 rolled = mat2(vec2(cos(roll), sin(roll)), vec2(-sin(roll), cos(roll))) * ring - ring;
             vec2 outward = p.xz / max(out_, .001);
             vec3 lumps = vec3(p.x + outward.x * rolled.x, p.y * .9 + rolled.y - age * .03, p.z + outward.y * rolled.x) * mix(7.5, 4.2, grown);

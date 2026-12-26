@@ -13,7 +13,7 @@ internal sealed partial class ClassicWaterWatch(ClassicFilmSet set, float left) 
     private static readonly Color Paper = new("dbe8f2"), Alarm = new("ff2a16"), FromBelow = new("2f7fe6");
     // The desk stands a little askew, so that its screens are seen from the passage.
     private static readonly Vector3 Looks = new Vector3(1, 0, -.42f).Normalized(), Chair = new(.28f, 0, -5.2f);
-    private const float DeskFrom = .40f, DeskAside = .10f, AlarmBegins = 5.8f;
+    private const float DeskFrom = .40f, DeskAside = .10f, AlarmBegins = 5.8f, Glows = 1.4f;
 
     // Bent to the lower screen, both hands at the keys.
     private static readonly ClassicBearing[] Works =
@@ -97,8 +97,8 @@ internal sealed partial class ClassicWaterWatch(ClassicFilmSet set, float left) 
         furniture.GetNode<Node3D>("chair").Transform = new(turn, Chair);
         var desk = new Transform3D(turn, Chair + turn * new Vector3(DeskAside, 0, -DeskFrom));
         foreach (var part in new[] { "desk", "screen_low", "screen_high" }) furniture.GetNode<Node3D>(part).Transform = desk;
-        Dress(furniture, "screen_high", Glass(pace: 1.2f, power: 1.5f));
-        Dress(furniture, "screen_low", _low = Glass(pace: 3.4f, power: 1.5f));
+        Dress(furniture, "screen_high", Glass(pace: 1.2f, power: 2));
+        Dress(furniture, "screen_low", _low = Glass(pace: 3.4f, power: 2));
         AddChild(_lowShine = Shine(desk * new Vector3(-.10f, 1.00f, -.02f)));
         AddChild(Shine(desk * new Vector3(-.10f, 1.45f, -.02f)));
         _watcher = set.Assets.Humanoid(Trade, who: new("film-watcher", 5, false, ClassicKind.Man, false, null), idle: Seated) ?? throw new InvalidOperationException("Nobody watches the water.");
@@ -117,7 +117,7 @@ internal sealed partial class ClassicWaterWatch(ClassicFilmSet set, float left) 
         _watcher.Publish(false, 0, Looks, passed);
         var alarm = left < 1 && seconds > AlarmBegins ? Mathf.SmoothStep(-.7f, -.2f, Mathf.Sin((seconds - AlarmBegins) * 5.2f)) : 0;
         _low.SetShaderParameter("alarm", alarm);
-        (_lowShine.LightColor, _lowShine.LightEnergy) = (Paper.Lerp(Alarm, alarm), 1.1f + 1.6f * alarm);
+        (_lowShine.LightColor, _lowShine.LightEnergy) = (Paper.Lerp(Alarm, alarm), Glows + 2.1f * alarm);
         for (var lamp = 0; lamp < _below.Count; lamp++) _below[lamp].LightEnergy = (.55f + .55f * left) * (.9f + .1f * Mathf.Sin(seconds * 1.6f + lamp * 1.9f));
     }
 
@@ -130,7 +130,7 @@ internal sealed partial class ClassicWaterWatch(ClassicFilmSet set, float left) 
         return look;
     }
 
-    private static OmniLight3D Shine(Vector3 at) => new() { Position = at, LightColor = Paper, LightEnergy = 1.1f, OmniRange = 2.6f, ShadowEnabled = true, LightVolumetricFogEnergy = .6f };
+    private static OmniLight3D Shine(Vector3 at) => new() { Position = at, LightColor = Paper, LightEnergy = Glows, OmniRange = 2.6f, ShadowEnabled = true, LightVolumetricFogEnergy = .6f };
 
     // The channel under the floor leads to the tank: blue light stands in it and shines up through the grating.
     private void Below()

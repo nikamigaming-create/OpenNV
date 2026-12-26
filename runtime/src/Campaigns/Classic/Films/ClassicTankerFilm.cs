@@ -10,9 +10,9 @@ namespace OpenNV.Runtime.Campaigns.Classic.Films;
 /// </summary>
 internal sealed partial class ClassicTankerFilm(ClassicFilmSet set) : ClassicCutFilm(set, Length, darkens: 1.2f)
 {
-    private const string Bridge = "bridge", Evening = "evening", Night = "night", Deep = "deep", Rig = "rig";
+    private const string Bridge = "bridge", Quay = "quay", Evening = "evening", Night = "night", Deep = "deep", Rig = "rig";
     private const float Length = 144.1f;
-    private const float Desk = 14.2f, Helm = 19.6f, Doll = 28.1f, Leaves = 37.2f, Sunset = 57.5f, Bow = 79, Screw = 87, Masts = 94.6f, Dock = 110, Clamps = 118, Welcome = 131.5f;
+    private const float Desk = 14.2f, Helm = 19.6f, Doll = 28.1f, Leaves = 37.2f, Along = 41.2f, Above = 47, Sunset = 57.5f, Bow = 79, Screw = 87, Masts = 94.6f, Dock = 110, Clamps = 118, Welcome = 131.5f;
     /// <summary>When the cabin light fails, and when the evening sun comes in instead.</summary>
     private const float Fails = 23.2f, Sun = 24.3f;
     /// <summary>When the first line of the ship is drawn on her screen, and when the doll loses its hold.</summary>
@@ -48,6 +48,9 @@ internal sealed partial class ClassicTankerFilm(ClassicFilmSet set) : ClassicCut
         new(Desk, Bridge, new(3.72f, 1.62f, .02f), new(4.86f, 1.18f, .92f), new(3.86f, 1.52f, .12f), new(4.86f, 1.16f, .98f), 40),
         new(Helm, Bridge, new(1.52f, 1.36f, -.55f), new(.52f, 1.26f, 1.4f), new(1.44f, 1.36f, -.42f), new(.44f, 1.28f, 1.4f), 42),
         new(Doll, Bridge, Sits + new Vector3(-.42f, .06f, -.62f), Sits + new Vector3(0, .03f, 0), Sits + new Vector3(-.34f, -.02f, -.56f), Sits + new Vector3(0, .0f, 0), 34),
+        new(Leaves, Quay, new(3.7f, 5.7f, -30.2f), new(1.0f, 5.5f, -37.5f), new(3.5f, 5.6f, -30.9f), new(.7f, 5.6f, -37.5f), 42),
+        new(Along, Quay, new(6.6f, 6.3f, -20), new(3.4f, 7.2f, -52), new(6.2f, 6.2f, -23), new(2.2f, 7.4f, -54), 40),
+        new(Above, Quay, new(-4, 50, -6), new(-4, 0, -6.6f), new(-4, 47, -13), new(-4, 0, -13.6f), 46),
         new(Sunset, Evening, new(0, 5.2f, 0), new(-14, 13, -100), new(0, 5.6f, 0), new(-6, 13, -100), 34, Dissolves: 1.6f),
         new(Bow, Night, new(1.5f, 1.8f, 0), new(0, 12, 60), new(1.5f, 1.8f, 0), new(0, 22, 40), 44),
         new(Screw, Deep, new(4.2f, -9.4f, 0), new(-.6f, -4.4f, 30), new(4.2f, -9.4f, 0), new(-.4f, -3.4f, 20), 50),
@@ -60,6 +63,7 @@ internal sealed partial class ClassicTankerFilm(ClassicFilmSet set) : ClassicCut
     protected override void Build()
     {
         Cabin(Place(Bridge, Indoors(new Color("5a6488"), .10f)));
+        Alongshore();
         Harbour();
         Stars();
         Below();
@@ -92,16 +96,20 @@ internal sealed partial class ClassicTankerFilm(ClassicFilmSet set) : ClassicCut
     /// <summary>The harbour's mouth, with the sun going down straight ahead of her.</summary>
     private void Harbour()
     {
+        var scene = AtSundown(Evening);
+        scene.AddChild(_evening);
+        _sailing = Ship(scene, Vector3.Zero, Mathf.Pi);
+    }
+
+    private Node3D AtSundown(string place)
+    {
         var sun = new DirectionalLight3D { LightColor = Amber, LightEnergy = 2.2f, ShadowEnabled = true, DirectionalShadowMaxDistance = 700 };
         sun.LookAtFromPosition(new Vector3(.02f, .075f, -1), Vector3.Zero);
         var air = Open(ClassicFilmSky.Evening(new(High: new("22386a"), Low: new("c25a1c"), Glow: new("ffb04a"), Shaded: new("4a2a24"), Lit: new("e07a34"), Cover: .72f), sun.Basis.Z), haze: .0005f, new Color("d0702c"));
         (air.AmbientLightEnergy, air.TonemapExposure, air.GlowIntensity) = (.22f, .85f, 1.1f);
-        var scene = Place(Evening, air);
+        var scene = Place(place, air);
         scene.AddChild(sun);
-        scene.AddChild(_evening);
-        _sailing = Stand(scene, "film_tanker", Vector3.Zero, Mathf.Pi);
-        // The other ships are copies of this one as it came, before anything on it is lit.
-        _ship = (Node3D)_sailing.Duplicate();
+        return scene;
     }
 
     private void Stars()
@@ -223,6 +231,7 @@ internal sealed partial class ClassicTankerFilm(ClassicFilmSet set) : ClassicCut
         Cut(seconds);
         Wake(seconds);
         Tumble(seconds - Slips);
+        CastOff(seconds - Leaves);
         Sail(seconds);
         Swing(seconds - Masts);
         Moor(seconds);
