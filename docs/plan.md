@@ -142,6 +142,23 @@ lands only. People and creatures still come from records and encounters.
   They are built for the ways out marked on the map and not yet all looked at.
 - Flyovers of all four games from the running game, once they pass that tour.
 
+## Private flat-game recordings
+
+The [private session guide](../tools/OpenNV.FlatCapture/README.md) and
+[project skill](../skills/fnv-headless/SKILL.md) cover the Win32 tool.
+A real flat TTW session accepted live travel, view and observation requests
+in the Mojave and Capital Wasteland under one process ID. Both passive
+intervals recorded zero frames. The requested tests yielded 150 and 120
+distinct renders. The portable profile and saves matched after shutdown.
+
+The selected full-frame film contains eight verified readings out of 34.
+The final batch accepted six of eleven attempted conversations. Loading
+the Overseer then failed to allocate a vertex buffer with 115 MiB of
+address space free. The earlier accepted Decker and Harold readings remain
+in the film. The next work is to bound retained geometry, verify sustained
+dialogue frame rates and record the remaining 26 performances. The
+34-entry offline exercise covers command order and failure handling only.
+
 ## The cast and the films of Fallout and Fallout 2
 
 **Partial.** The 32 supplied portrait sets have skinned Blender studies,

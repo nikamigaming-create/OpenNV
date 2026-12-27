@@ -1,0 +1,8 @@
+[
+  {"action":"world","id":"WastelandNV","x":-17,"y":-2},
+  {"action":"look","yaw":106,"pitch":1.5},
+  {"action":"watch","seconds":3},
+  {"action":"world","id":"Wasteland","x":-2,"y":-3},
+  {"action":"watch","seconds":3},
+  {"action":"finish"}
+]

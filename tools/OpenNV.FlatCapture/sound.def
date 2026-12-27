@@ -1,0 +1,3 @@
+LIBRARY dsound
+EXPORTS
+    DirectSoundCreate8=_DirectSoundCreate8@12 @11

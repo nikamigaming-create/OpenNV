@@ -56,6 +56,15 @@ a user-owned Fallout installation directly. Every task starts by reading
   or selected diagnostics still needed for an active investigation. Do not
   accumulate recording sessions, proof archives or duplicate generated caches.
 
+## Private flat New Vegas runs
+
+- For scripted batches, live inspection, and bounded capture without taking
+  the user's display, read [the project skill](skills/fnv-headless/SKILL.md).
+  The launcher is in `tools/OpenNV.FlatCapture`. Run its preflight before
+  a new capture session. Keep the private game directory and media local.
+- Distinguish an observed session, a diagnostic setup, and ordinary gameplay
+  in all results. Never switch to the private desktop or send desktop input.
+
 ## Retail comparison boundary
 
 - Retail FNV is WOW64/x86. Private live observation uses the Win32 Ghidrust MCP
