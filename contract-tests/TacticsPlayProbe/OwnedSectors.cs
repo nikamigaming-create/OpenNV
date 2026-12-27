@@ -127,8 +127,14 @@ internal static class OwnedSectors
             foreach (var part in parts) part.Measure(board);
             writer.WriteLine(JsonSerializer.Serialize(new
             {
-                Mission = name.Replace('\\', '/'), Visible = visible, Invisible = map.Placements.Count - visible,
-                ZeroArea = zeroArea, Missing = missing, Unknown = unknown, Pending = pending, Sectors = parts,
+                Mission = name.Replace('\\', '/'),
+                Visible = visible,
+                Invisible = map.Placements.Count - visible,
+                ZeroArea = zeroArea,
+                Missing = missing,
+                Unknown = unknown,
+                Pending = pending,
+                Sectors = parts,
             }));
             tested += parts.Sum(part => (long)part.Feet);
             totalSectors += parts.Length;

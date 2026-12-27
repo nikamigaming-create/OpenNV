@@ -3,11 +3,18 @@ using OpenNV.TacticsPlayProbe;
 // Without arguments: plays in a small room made here. With the folder of an installed game: plays in its missions, or only in those that are named.
 SmallRoom.Run();
 CountryTests.Run();
+LayoutTests.Run();
 PerimeterTests.Run();
 SculptureTests.Run();
 if (args.Length is 2 or 3 && args[0] == "--ground")
 {
     CountryTests.Inspect(args[1], args.Length == 3 ? args[2] : null);
+    return;
+}
+
+if (args.Length == 2 && args[0] == "--survey")
+{
+    PlaceSurvey.Run(args[1]);
     return;
 }
 
