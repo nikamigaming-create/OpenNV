@@ -8,7 +8,15 @@ internal sealed record TacticsStretch(string Name, IReadOnlyList<string> Towns, 
     /// <summary>What the names of these begin with where a save counts them among the missions.</summary>
     private const string Prefix = "country/";
 
-    internal static IReadOnlyList<TacticsStretch> Built { get; } = [new(Prefix + "st. louis", ["mission09", "mission07"], ["bunker03"])];
+    internal static IReadOnlyList<TacticsStretch> Built { get; } =
+    [
+        new(Prefix + "st. louis", ["mission09", "mission07"], ["bunker03"]),
+        // Where the campaign begins, with the bunker that takes its recruits in.
+        new(Prefix + "brahmin wood", ["mission01"], ["bunker01"]),
+    ];
+
+    /// <summary>Its name alone.</summary>
+    internal string Title => Name[Prefix.Length..];
 
     internal static TacticsStretch? Named(string name) => Built.FirstOrDefault(stretch => stretch.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 

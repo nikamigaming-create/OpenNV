@@ -26,13 +26,20 @@ internal sealed class TacticsRoads
     private const float Astray = 450;
     // Going along a road that is there already costs that much of what a new one does.
     private const float AlongRoad = .8f;
+    // St. Louis lies on the great road through the continent. The first mission has a way out of its own, so that nobody has to
+    // cross half the land for one, and so has the last town before the mountains.
     private static readonly (string Name, string From, Vector2 Way)[] Out =
-        [("West", "mission09", new(-1, 1)), ("East", "mission09", new(1, 0))];
+    [
+        ("West", "mission09", new(-1, 1)),
+        ("East", "mission09", new(1, 0)),
+        ("Northeast", "mission01", new(1, 0)),
+        ("Mountains", "mission22", new(-1, 0)),
+    ];
 
     private readonly TacticsProvince _country;
     internal TacticsProvince Country => _country;
     internal TacticsRoad[] Links { get; }
-    /// <summary>The two roads out of St. Louis on which one leaves for the west and the east of the continent.</summary>
+    /// <summary>The roads on which one leaves for the other lands of the continent.</summary>
     internal TacticsWayOut[] WaysOut { get; }
 
     internal TacticsRoads(TacticsProvince country)

@@ -17,6 +17,9 @@ internal static class LayoutTests
     private const int Beneath = 5;
     private const int Columns = 65, Rows = 34, SquareSide = 75;
 
+    private static readonly (string Name, string From, Vector2 Way)[] Out =
+        [("West", "mission09", new(-1, 1)), ("East", "mission09", new(1, 0)), ("Northeast", "mission01", new(1, 0)), ("Mountains", "mission22", new(-1, 0))];
+
     internal static void Run()
     {
         Require(TacticsSurvey.Places.Count == Missions + Bunkers + Others, "the survey does not have every place of the campaign");
@@ -60,14 +63,14 @@ internal static class LayoutTests
         foreach (var place in Enumerable.Range(0, land.Places.Length))
             Require(roads.Links.Any(road => road.A == place || road.B == place), $"no road goes to {land.Places[place].Survey.Mission}");
 
-        Require(roads.WaysOut.Select(way => way.Name).SequenceEqual(["West", "East"]), "the roads to the other lands are missing");
+        Require(roads.WaysOut.Select(way => (way.Name, land.Places[way.From].Survey.Mission)).SequenceEqual(Out.Select(way => (way.Name, way.From))), "the roads to the other lands are missing");
         foreach (var way in roads.WaysOut)
         {
             var (from, end) = (land.Places[way.From], way.Course[^1]);
-            Require(from.Survey.Mission == "mission09" && IsPassable(land, way.Course), $"the road out to the {way.Name} cannot be walked");
+            Require(IsPassable(land, way.Course), $"the road out to the {way.Name} cannot be walked");
             Require(end.X <= 0 || end.Y <= 0 || end.X >= land.Width || end.Y >= land.Depth, $"the road out to the {way.Name} ends in the land");
             Require(IsDoor(from, way.Course[0]) || roads.Links.Any(road => (road.A == way.From || road.B == way.From) && road.Course.Contains(way.Course[0])), $"the road out to the {way.Name} begins nowhere");
-            Require(way.Name == "West" ? end.X < from.Centre.X && end.Y > from.Centre.Y : end.X > from.Centre.X, $"the road out to the {way.Name} goes the wrong way");
+            Require(Vector2.Dot(end - from.Centre, Out.Single(known => known.Name == way.Name).Way) > 0, $"the road out to the {way.Name} goes the wrong way");
         }
         Console.WriteLine($"OPENNV_TACTICS_LAYOUT places={land.Places.Length} beneath={land.Places.Count(place => place.IsBeneath)} nearest={nearest:f0}m roads={roads.Links.Length} out={string.Join(' ', roads.WaysOut.Select(way => $"{way.Name}@{End(way)}"))}");
         static string End(TacticsWayOut way) => $"{TacticsProvince.Locate(way.Course[^1]).X:f0},{TacticsProvince.Locate(way.Course[^1]).Y:f0}";
