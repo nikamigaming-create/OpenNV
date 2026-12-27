@@ -475,6 +475,10 @@ Two facts shape the joining:
 8. No stutter, nothing popping in, and a save that reloads.
 9. Pictures judged by somebody who did not build it, as in the grids of the older games.
 
+**Where the stop is.** Just outside St. Louis on old Route 66 in Missouri, square D8, unless the owner chooses another place. The main road, the
+north and the bayou meet there, so every land is a real drive away. It is the first square to be built, with the kennel
+and the Brotherhood of Tactics close by. The vault below is one more reason to finish this square before any other.
+
 **One person, one save, and the road decides.** The owner's rules of 27 December 2026:
 
 - There is one character in one save, through every land. The origin starts on foot with nothing.
