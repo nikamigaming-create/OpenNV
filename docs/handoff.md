@@ -6,7 +6,9 @@ hands were and what to do next. Delete it when its list is done.
 ## Where things are
 
 - Branch `codex/opennv-unified` holds everything that is safe. `main` is older. Pull request 366 is a draft.
-- The full gate last passed at `20b3469d`. Everything after that is unproven by the gate.
+- The full gate passed at `b94cccb5` on 26 December 2026, start menus and rooms included. It proves that things
+  build, load and keep their contracts. It does not judge how the new land looks.
+- After new models come in, the first gate run may fail while it imports their pictures. Run it again before looking for a fault.
 - The one Windows build (`tmp/development-runtime/windows/OpenNV.exe`) is from 24 December. None of
   the later work is in it.
 - Notes of each helper lie in `local/handoff/`, one file each, with files, faults and next step.
@@ -46,8 +48,7 @@ hands were and what to do next. Delete it when its list is done.
    - fighting rules, `worktree-agent-a311cf85590d9657d`: do NOT merge `7e5610ff` yet. With it mission 2 is lost
      for want of ammunition; without it that mission was won.
 8. Films: `cathexp`, `elder`, `vsuit`, `timeout`, both intros and the credits still need a last look.
-9. Shared content: rebuild `tools/OpenNV.SharedContent`, run `schemas` and `fixture`, commit `shared/`, then the
-   parked `14s-*` jobs and `check`. See `shared-content.md`.
+9. Shared content: schemas and samples are up to date. Run the parked `14s-*` jobs, then `check`. See `shared-content.md`.
 10. Gate, push, make pull request 366 ready, merge into `main`, remove the merged branches, then make the one
     Windows build again and try it.
 
