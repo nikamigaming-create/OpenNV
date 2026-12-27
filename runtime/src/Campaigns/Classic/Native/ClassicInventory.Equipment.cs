@@ -12,7 +12,7 @@ internal sealed partial class ClassicInventory
             throw new InvalidOperationException("Shot identity, quantity or magazine is invalid.");
         var loaded = entry.Object.InstanceValues[0];
         var pid = weapon.Rounds(entry.Object.InstanceValues[1]);
-        if (loaded < rounds || loaded > weapon.Capacity || !Fits(weapon, pid))
+        if (loaded < rounds || loaded > weapon.Capacity || !Holds(entry.Origin, pid))
             throw new InvalidOperationException("The held magazine lacks compatible rounds.");
         return new(actionSequence, entry.Id, entry.Origin, pid, loaded, rounds);
     }
@@ -40,7 +40,12 @@ internal sealed partial class ClassicInventory
         }
     }
 
-    private bool Fits(ClassicWeaponDefinition weapon, int rounds) => rounds < 0 ? weapon.Charged : weapon.Takes(Definition(rounds).Ammo);
+    // A weapon also keeps whatever rounds its map put in it, right caliber or not.
+    private bool Holds(ClassicItemOrigin origin, int rounds)
+    {
+        var weapon = Definition(origin.Pid).Weapon!;
+        return rounds < 0 ? weapon.Charged : weapon.Takes(Definition(rounds).Ammo) || rounds == weapon.Rounds(Initial(origin).InstanceValues[1]);
+    }
 
     internal void PublishShot() => Changed?.Invoke();
 
@@ -94,7 +99,7 @@ internal sealed partial class ClassicInventory
         ArgumentOutOfRangeException.ThrowIfNegative(keep);
         if (values[0] <= keep) return 0;
         var definition = Definition(values[1]);
-        if (!weapon.Takes(definition.Ammo)) throw new InvalidDataException("Weapon ammunition is incompatible.");
+        if (!Holds(entry.Origin, values[1])) throw new InvalidDataException("Weapon ammunition is incompatible.");
         var before = State;
         var rounds = values[0] - keep;
         try

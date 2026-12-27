@@ -147,6 +147,7 @@ if (args[0] == "classic-script")
         {
             procedure.Name,
             procedure.BodyOffset,
+            procedure.ArgumentCount,
             procedure.CanonicalEpilogueOffset,
             count = procedure.Instructions.Count,
             instructions = args.Length < 4 ? null : procedure.Instructions

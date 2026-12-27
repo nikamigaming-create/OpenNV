@@ -226,6 +226,8 @@ internal sealed partial class ClassicCombatEncounter
 
     private void Provoke(int handle, int target)
     {
+        // A blow may have ended the fight through the program of whoever took it.
+        if (Active != true) return;
         if (_order.All(row => row.Handle != handle)) _order.Add(new(handle, 0, target, true));
         else Update(handle, member => member with { Target = target, Fighting = true });
     }
@@ -388,7 +390,10 @@ internal sealed partial class ClassicCombatEncounter
                 return;
             }
             Phase = ClassicCombatPhase.ActorTurn;
-            if (Notify(member.Handle, 13, 4) || !Fighter(member.Handle).Living || !_order[_turn].Fighting)
+            var handled = Notify(member.Handle, 13, 4);
+            // Its own script may have called the fight off.
+            if (Active != true) return;
+            if (handled || !Fighter(member.Handle).Living || !_order[_turn].Fighting)
             {
                 if (!Advanceable()) return;
                 continue;

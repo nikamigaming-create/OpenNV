@@ -87,7 +87,7 @@ internal sealed partial class ClassicInventory
                     throw new InvalidDataException("Saved item stack identity/quantity is invalid.");
                 var original = Original(stack.Origin).Object;
                 var definition = Definition(stack.AmmoPid ?? original.Pid);
-                if (stack.AmmoPid is not null && originalDefinition.Weapon?.Takes(definition.Ammo) != true)
+                if (stack.AmmoPid is not null && (originalDefinition.Weapon is null || !Holds(stack.Origin, stack.AmmoPid.Value)))
                     throw new InvalidDataException("Unloaded ammunition has no compatible source weapon origin.");
                 if (stack.InstanceValues.Length != (stack.AmmoPid is null ? original.InstanceValues.Count : 1)) throw new InvalidDataException("Item instance payload size changed.");
                 if (definition.Weapon is { } weapon && (stack.InstanceValues.Length != 2 || stack.InstanceValues[0] < 0 || stack.InstanceValues[0] > weapon.Capacity))
@@ -95,7 +95,7 @@ internal sealed partial class ClassicInventory
                 if (definition.Weapon is { } loadedWeapon)
                 {
                     var rounds = loadedWeapon.Rounds(stack.InstanceValues[1]);
-                    if (stack.InstanceValues[0] > 0 && !Fits(loadedWeapon, rounds)) throw new InvalidDataException("Loaded ammunition has the wrong caliber.");
+                    if (stack.InstanceValues[0] > 0 && !Holds(stack.Origin, rounds)) throw new InvalidDataException("Loaded ammunition has the wrong caliber.");
                     Ammunition(rounds, (long)stack.InstanceValues[0] * stack.Amount);
                 }
                 else if (stack.AmmoPid is null && !stack.InstanceValues.SequenceEqual(initial.InstanceValues)) throw new InvalidDataException("Unsupported item payload change.");
@@ -132,7 +132,7 @@ internal sealed partial class ClassicInventory
         {
             if (spent.ActionSequence <= previousAction || spent.Rounds <= 0 ||
                 !_changes.ContainsKey(Key(spent.Origin)) || !spent.WeaponId.StartsWith(Key(spent.Origin) + ":", StringComparison.Ordinal) ||
-                Definition(spent.Origin.Pid).Weapon is not { } weapon || !Fits(weapon, spent.AmmoPid))
+                Definition(spent.Origin.Pid).Weapon is null || !Holds(spent.Origin, spent.AmmoPid))
                 throw new InvalidDataException("Saved shot expenditure has no ordered compatible source weapon.");
             previousAction = spent.ActionSequence;
             Ammunition(spent.AmmoPid, spent.Rounds);

@@ -10,8 +10,11 @@ internal static class ClassicFightProbe
     {
         Charges();
         UnnamedRounds();
+        MismatchedRounds();
+        CalledOff(ClassicInventedGame.Peacemaker, striking: false);
+        CalledOff(ClassicInventedGame.Yielding, striking: true);
         Death();
-        Console.WriteLine("OPENNV_CLASSIC_FIGHT_PASS charges=true unnamedRounds=true saves=true death=true");
+        Console.WriteLine("OPENNV_CLASSIC_FIGHT_PASS charges=true unnamedRounds=true mismatchedRounds=true calledOff=true saves=true death=true");
     }
 
     // A creature's fiery breath has a magazine and no ammunition: nothing to look up, load or take out.
@@ -49,6 +52,47 @@ internal static class ClassicFightProbe
         Settle(player);
         if (Held(player, foe).Object.InstanceValues is not [< 6, var kind] || kind != rounds)
             throw new InvalidOperationException("The guard's shots were not taken from the rounds its gun holds.");
+        Reloaded(player, restore);
+    }
+
+    // A map may hand out a gun with rounds of another caliber in it. Those are fired, and nothing like them goes in after.
+    private static void MismatchedRounds()
+    {
+        var game = new ClassicInventedGame();
+        var rounds = game.AddAmmunition(Caliber, pack: 10);
+        var others = game.AddAmmunition(Caliber + 1, pack: 10);
+        var gun = game.AddGun(Caliber, rounds, capacity: 6, damage: 1);
+        var guard = game.AddCreature(hitPoints: 60, skill: 200);
+        game.Place(guard, Start + 5, team: 1, hitPoints: 60, gun, rounds: 6, loaded: others);
+        var player = game.Begin(Start, out var restore);
+        var foe = player.Level.Objects.TopLevelObjects.Single().Serial;
+        player.Combat.RequestAttack(foe + 1, ClassicFighter.Player);
+        Settle(player);
+        if (Held(player, foe).Object.InstanceValues is not [< 6, var kind] || kind != others)
+            throw new InvalidOperationException("The guard did not fire the rounds that came in its gun.");
+        Reloaded(player, restore);
+        var mine = player.Inventory.Give(gun, 1);
+        var wrong = player.Inventory.Give(others, 10);
+        if (Refusal(() => player.Inventory.Reload(mine, wrong)) is null) throw new InvalidOperationException("Rounds of another caliber went into a gun.");
+    }
+
+    // A character's own program may end the fight, when its turn comes or when it is hurt.
+    private static void CalledOff(int program, bool striking)
+    {
+        var game = new ClassicInventedGame();
+        var guard = game.AddCreature(hitPoints: 60, skill: 200);
+        game.Place(guard, Start + 1, team: 1, hitPoints: 60, program: program);
+        var player = game.Begin(Start, out var restore);
+        var foe = player.Level.Objects.TopLevelObjects.Single().Serial;
+        player.Combat.RequestAttack(foe + 1, ClassicFighter.Player);
+        Settle(player);
+        for (var deed = 0; deed < 40 && player.Combat.Phase == ClassicCombatPhase.PlayerTurn; deed++)
+        {
+            if (!striking || player.Combat.RequestPlayerAttack(foe) is not null) player.Combat.EndTurn();
+            Settle(player);
+        }
+        if (player.Combat.Active != false || player.Combat.Members.Count != 0 || !player.Combat.IsLivingTarget(foe))
+            throw new InvalidOperationException("A fight went on after it was called off.");
         Reloaded(player, restore);
     }
 

@@ -12,11 +12,17 @@ using OpenNV.Runtime.Content;
 internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
 {
     internal const int Weapon = 3, Ammunition = 4;
-    private const int Creature = 0x01000000, LocalStats = 35, FloorTiles = 10000;
+    /// <summary>The program of somebody who calls off any fight when its turn comes.</summary>
+    internal const int Peacemaker = 1;
+    /// <summary>The program of somebody who calls off any fight on being hurt.</summary>
+    internal const int Yielding = 2;
+    private const ushort EndCombat = 0x8153;
+    private const int Creature = 0x01000000, LocalStats = 35, FloorTiles = 10000, ScriptWords = 16, ScriptBlock = 16;
     private static readonly string[] CreatureArt = ["aa", "ab", "an", "ao", "aq", "ar", "as", "at", "ba", "bb", "bo", "bp", "ra", "rb", "ro", "rp", "ch", "cj"];
     private readonly Dictionary<string, byte[]> _files = new(StringComparer.Ordinal);
     private readonly List<string> _items = [], _creatures = [];
     private readonly List<byte[]> _placed = [];
+    private readonly List<int[]> _scripts = [];
     private readonly StringBuilder _minds = new();
 
     internal ClassicInventedGame()
@@ -31,9 +37,12 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
         _files["art/critters/critters.lst"] = Text("beast,0,0\r\n");
         _files["art/inven/inven.lst"] = _files["art/items/items.lst"] = Text("thing.frm\r\n");
         _files["text/english/game/pro_item.msg"] = _files["text/english/game/pro_crit.msg"] = _files["text/english/game/pro_scen.msg"] = Text("{100}{}{A thing}\r\n{101}{}{Made up.}\r\n");
-        _files["data/vault13.gam"] = Text("GAME_GLOBAL_VARS:\r\nGVAR_NOTHING := 0;\r\n");
-        _files["scripts/scripts.lst"] = Text("quiet.int\r\n");
-        _files["scripts/quiet.int"] = QuietProgram();
+        _files["text/english/game/scrname.msg"] = Text("{101}{}{A guard}\r\n{102}{}{A peacemaker}\r\n{103}{}{A coward}\r\n");
+        _files["data/vault13.gam"] = Text("GAME_GLOBAL_VARS:\r\nGVAR_NOTHING := 0;\r\nGVAR_LOAD_MAP_INDEX := 0;\r\n");
+        _files["scripts/scripts.lst"] = Text("quiet.int\r\npeace.int\r\nyield.int\r\n");
+        _files["scripts/quiet.int"] = Program(("start", []), ("map_enter_p_proc", []));
+        _files["scripts/peace.int"] = Program(("start", []), ("combat_p_proc", [EndCombat]));
+        _files["scripts/yield.int"] = Program(("start", []), ("damage_p_proc", [EndCombat]));
         _files["data/maps.txt"] = Text($"[Map 000]\r\nlookup_name=Floor\r\nmap_name={Path.GetFileNameWithoutExtension(MapName)}\r\n");
         _files["data/city.txt"] = Text("[Area 0]\r\narea_name=Floor\r\nstart_state=On\r\nworld_pos=8,12\r\nentrance_0=On,1,1,Floor,-1,-1,0\r\n");
     }
@@ -74,10 +83,17 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
         return pid;
     }
 
-    /// <summary>Puts a creature on the floor with a loaded weapon in its hand.</summary>
-    internal void Place(int creature, int tile, int team, int hitPoints, int? gun = null, int rounds = 0, int loaded = -1)
+    /// <summary>Puts a creature on the floor with a loaded weapon in its hand, and perhaps a program that speaks for it.</summary>
+    internal void Place(int creature, int tile, int team, int hitPoints, int? gun = null, int rounds = 0, int loaded = -1, int? program = null)
     {
-        var body = Placed(creature, tile, Creature, 0, gun is null ? 0 : 1).Concat(Words([0, 0, 0, 8, 0, creature - Creature, team, -1, hitPoints, 0, 0]));
+        const int creatureScript = 0x04000000;
+        var script = -1;
+        if (program is { } index)
+        {
+            script = creatureScript + _scripts.Count;
+            _scripts.Add([script, -1, 0, index, 0, _placed.Count + 1, .. new int[ScriptWords - 6]]);
+        }
+        var body = Placed(creature, tile, Creature, 0, gun is null ? 0 : 1, script).Concat(Words([0, 0, 0, 8, 0, creature - Creature, team, -1, hitPoints, 0, 0]));
         if (gun is { } held) body = body.Concat(Words([1])).Concat(Placed(held, -1, 0, 0x02000000, 0)).Concat(Words([0, rounds, loaded]));
         _placed.Add([.. body]);
     }
@@ -85,10 +101,12 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
     /// <summary>Starts a new game with everything placed so far.</summary>
     internal ClassicPlayerSession Begin(int tile, out Func<string, ClassicPlayerSession> restore)
     {
-        // Scripts are kept in five lists, all empty here.
+        // Scripts are kept in five lists. Those of creatures are the last, in one block of sixteen.
+        if (_scripts.Count > ScriptBlock) throw new InvalidOperationException("The invented game has room for sixteen scripts.");
+        int[] scripts = _scripts.Count == 0 ? [0] : [_scripts.Count, .. _scripts.SelectMany(row => row), .. Enumerable.Repeat(-1, (ScriptBlock - _scripts.Count) * ScriptWords), _scripts.Count, 0];
         const int withoutUpperFloors = 0xc;
         _files["maps/" + MapName] = [.. Words([20]), .. Encoding.ASCII.GetBytes(MapName.PadRight(16, '\0')),
-            .. Words([tile, 0, 0, 0, 1, withoutUpperFloors, 0, 0, 0, 0]), .. new byte[0xec - 60], .. new byte[FloorTiles * 4], .. Words(new int[5]),
+            .. Words([tile, 0, 0, 0, 1, withoutUpperFloors, 0, 0, 0, 0]), .. new byte[0xec - 60], .. new byte[FloorTiles * 4], .. Words([0, 0, 0, 0, .. scripts]),
             .. Words([_placed.Count, _placed.Count]), .. _placed.SelectMany(row => row), .. Words([0, 0])];
         var catalog = new ClassicMapCatalog(this, Campaign);
         var premade = ClassicPremadeReader.Load(Campaign, path => catalog.Read(path, out var _))[0];
@@ -117,8 +135,8 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
         return pid;
     }
 
-    private byte[] Placed(int pid, int tile, int fid, int flags, int carried) =>
-        Words([_placed.Count + 1, tile, 0, 0, 0, 0, 0, 0, fid, flags, 0, pid, 0, 0, 0, 0, -1, -1, carried, carried, 0]);
+    private byte[] Placed(int pid, int tile, int fid, int flags, int carried, int script = -1) =>
+        Words([_placed.Count + 1, tile, 0, 0, 0, 0, 0, 0, fid, flags, 0, pid, 0, 0, 0, 0, script, -1, carried, carried, 0]);
 
     private static byte[] Character()
     {
@@ -146,14 +164,14 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
         return bytes;
     }
 
-    // A program whose procedures all return at once.
-    private static byte[] QuietProgram()
+    // A program whose procedures run a few commands that take no arguments, and return. The first one starts it.
+    private static byte[] Program(params (string Name, ushort[] Commands)[] procedures)
     {
         const ushort frame = 0x802c, push = 0xc001, jump = 0x8004, leave = 0x801c;
         const int header = 46, entry = 24, startup = 2 + 6 + 6 + 2;
-        string[] procedures = ["..............", "start", "map_enter_p_proc"];
-        var names = Encoding.ASCII.GetBytes(string.Concat(procedures.Select(name => name + "\0")));
-        var body = header + procedures.Length * entry + 4 + names.Length + 8 + startup;
+        procedures = [("..............", []), .. procedures];
+        var names = Encoding.ASCII.GetBytes(string.Concat(procedures.Select(row => row.Name + "\0")));
+        var main = header + procedures.Length * entry + 4 + names.Length + 8 + startup;
         using var stream = new MemoryStream();
         void Op(ushort code, params int[] operand)
         {
@@ -162,20 +180,25 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
         }
         stream.Write(new byte[header - 4]);
         stream.Write(Words([procedures.Length]));
-        var name = 4;
+        var (name, body) = (4, main);
         foreach (var procedure in procedures)
         {
             stream.Write(Words([name, 0, 0, 0, body, 0]));
-            name += procedure.Length + 1;
+            name += procedure.Name.Length + 1;
+            body += (procedure.Commands.Length + 1) * sizeof(ushort);
         }
         stream.Write(Words([names.Length]));
         stream.Write(names);
         stream.Write(Words([-1, -1]));
         Op(frame);
         Op(push, 0);
-        Op(push, body);
+        Op(push, main + sizeof(ushort));
         Op(jump);
-        Op(leave);
+        foreach (var procedure in procedures)
+        {
+            foreach (var command in procedure.Commands) Op(command);
+            Op(leave);
+        }
         return stream.ToArray();
     }
 

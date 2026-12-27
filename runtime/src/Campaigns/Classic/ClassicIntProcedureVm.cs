@@ -2137,8 +2137,8 @@ internal static class ClassicIntProcedureVm
                             procedureIndex >= program.ProcedureOrder.Count)
                             throw Failure(program, procedure, offset, "call-target");
                         var called = program.ProcedureOrder[procedureIndex];
-                        if (called.ArgumentCount != argumentCount || called.Instructions.Count == 0 ||
-                            argumentCount < 0 || stack.Count < argumentCount)
+                        // The caller says how many arguments it hands over, whatever the procedure declares.
+                        if (called.Instructions.Count == 0 || argumentCount < 0 || stack.Count < argumentCount)
                             throw Failure(program, procedure, offset, "call-arguments");
                         if (!addressStack.TryPop(out var returnOffset) ||
                             returnOffset != next)
