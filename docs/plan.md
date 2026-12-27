@@ -16,7 +16,7 @@ One rule holds for every game: our tool reads the player's own copy and builds o
 what we made ourselves, free of charge, and nothing taken from a game or built out of one.
 
 The public name is "OpenNV by Filthy Casuals". Names of games only say which games a player has to own. The land between
-the games is ours and gets a name of its own that borrows nothing; until the owner picks one it is "the road".
+the games is ours and is called "The Long Haul".
 
 ## What done means
 
@@ -332,7 +332,7 @@ Two facts shape the joining:
 8. No stutter, nothing popping in, and a save that reloads.
 9. Pictures judged by somebody who did not build it, as in the grids of the older games.
 
-**A new way each time.** Hubs, kennel, dogs, friends and what was unlocked stay. The road between them is dealt anew on
+**The Long Haul, a new way each time.** Hubs, kennel, dogs, friends and what was unlocked stay. The road between them is dealt anew on
 each run: which squares, which stops, who is on them, what lies there, what weather.
 
 | Way | Squares | Ground in the games' own words |
