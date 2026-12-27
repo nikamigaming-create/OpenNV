@@ -388,13 +388,19 @@ comes from, and nothing else begins until it is chosen.
 | Arroyo | Fallout 2's own: the Temple of Trials | That world is installed |
 | The Brotherhood of the Midwest | Tactics' own first missions | That world is installed |
 
+**The map is the front menu.** The first thing seen, every time, is our own map of America: the table from the pitch film, made by
+us, with each land lit on it and the ways of The Long Haul drawn between. New Game picks the origin on it; the ways can
+be seen and not picked. Continue, Load, Settings and Quit stay where a player expects them. Lands that are not installed are
+there but dark. It is the same map in the headset and in OpenNV's own program, and it shows where a loaded character has been.
+
 - **Everybody plays the beginning.** We make no beginnings of our own and skip none: each is the one its game has.
 - **Then they can go anywhere.** Each land has a way onto The Long Haul that can be found soon after its beginning.
 - **The Long Haul is never an origin.** It is what lies between the lands, met only by travelling. It does not wait until a
   character is ready: somebody fresh can try it and will feel it.
 - Race is chosen in that same beginning, once. The main story of another land starts when the character gets there.
 
-Still to be shown: the question itself, in a list that holds only what is installed; starting Tale of Two Wastelands in the
+Still to be shown: how much of a living map New Vegas's own front menu can carry, first as a plain picture with places to pick; that it
+holds only what is installed; starting Tale of Two Wastelands in the
 Mojave from it; making a character in the beginnings of the three older games; and one save that holds several main stories.
 
 ## America, square by square
