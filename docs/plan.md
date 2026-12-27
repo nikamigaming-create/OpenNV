@@ -289,6 +289,26 @@ table has 50 placements awaiting body models and 9,595 without a rule. It
 identifies 245 wall markings. In the first three missions, 21 of 22 found an
 actual wall surface. Investigate missing supports and incomplete coverage.
 
+## A proper New Vegas mod
+
+What players expect of any good mod, checked before each release:
+
+| Point | Rule | On 27 December 2026 |
+| --- | --- | --- |
+| Mod Organizer 2 | One folder for each mod, switched on and off with a tick. Nothing is ever written into the game's folder | The builder does this. Final builds not yet tried in the owner's organizer |
+| MCM, the menu of settings | Our settings stand there when MCM is installed. Without it everything runs with sensible values | Missing. No mod of ours has such a menu |
+| Requirements | xNVSE and JIP LN NVSE, named on the page and checked at start with a plain message | In the guide; a check at start is open |
+| Load order | Works where the usual sorting puts it. No changes to records of the game that other mods also change, or a small patch | Open: list every such change |
+| Master flag | Large lands with people and paths are safer as master files (`.esm`): paths and faces are known to fail otherwise | All three are plain `.esp`. Try both and compare |
+| Archives | Models, pictures and sounds packed in `.bsa`, for speed and to keep the folder clean | Fallout has them; the last Fallout 2 build had loose files |
+| Saves | Can be added to a running game. The page says plainly whether it can be taken out again | Adding is untested |
+| Other mods | Runs with the common base of fixes most players use | Untested |
+| Errors | Loads in xEdit with no errors and no accidental edits | Untested |
+| The page | What it is, requirements, install steps, known faults, credits, pictures of real play | Nothing written |
+
+First settings for the menu: how hard the haul is hunted, how fast loads spoil, fuel on or off, subtitles for the old voices, and a
+button that brings a stuck player back to the last hub.
+
 ## The Filthy Casuals features
 
 The owner's decision of 27 December 2026: what is made for the headset stays with the headset. Hands, wrist, wheels,
