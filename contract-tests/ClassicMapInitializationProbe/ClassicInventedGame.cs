@@ -131,7 +131,7 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
         return bytes;
     }
 
-    // One pixel, one frame, all six ways.
+    // One pixel, one frame, all six ways. Whoever walks with it covers half a hex each time it shows.
     private static byte[] Picture()
     {
         var bytes = new byte[0x3e + 13];
@@ -142,6 +142,7 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
         BinaryPrimitives.WriteInt16BigEndian(bytes.AsSpan(0x3e), 1);
         BinaryPrimitives.WriteInt16BigEndian(bytes.AsSpan(0x40), 1);
         BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(0x42), 1);
+        BinaryPrimitives.WriteInt16BigEndian(bytes.AsSpan(0x46), 8);
         return bytes;
     }
 

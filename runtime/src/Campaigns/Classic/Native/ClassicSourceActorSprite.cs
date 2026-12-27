@@ -147,7 +147,7 @@ internal sealed partial class ClassicSourceActorSprite : Sprite3D
             if (near) _stroll = null;
             return;
         }
-        _stroll = new(_world.MapName, "", _placed.Serial, _placed.Pid, _placed.Fid, at, _placed.Elevation, _stroll?.Rotation ?? _placed.Rotation, way2[^1], path!, "", way2, 0, 0, 0, null, true);
+        _stroll = new(_world.MapName, "", _placed.Serial, _placed.Pid, _placed.Fid, at, _placed.Elevation, _stroll?.Rotation ?? _placed.Rotation, way2[^1], path!, "", way2, 0, 0, 0, true);
     }
     internal int Home => _placed.Tile;
     internal int Looks => _stroll?.Rotation ?? _placed.Rotation;
@@ -200,7 +200,7 @@ internal sealed partial class ClassicSourceActorSprite : Sprite3D
         var action = _combat?.PresentedPose(_placed.Serial);
         if (_motion is null) Stroll(delta, away); else _stroll = null;
         var walk = _motion?.Pose(_placed.Serial) ?? _stroll;
-        var walking = walk is { Remaining.Length: > 0, Failure: null } && action is null;
+        var walking = walk is { Remaining.Length: > 0 } && action is null;
         if (!walking && _wasWalking)
         {
             _frame = 0;

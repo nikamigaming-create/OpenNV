@@ -213,7 +213,7 @@ internal static class ClassicInteractionProbe
                 throw new InvalidDataException(string.Join(", ", player.Doors.Failures));
         }
         var walks = player.ActorMotion.Save();
-        Console.WriteLine($"CONTROL_CLOCK time={player.Doors.CurrentGameTime} actors={walks.Length} busy={player.ActorMotion.BusyRequests} refused={walks.Count(move => move.Failure is not null)}");
+        Console.WriteLine($"CONTROL_CLOCK time={player.Doors.CurrentGameTime} actors={walks.Length} busy={player.ActorMotion.BusyRequests} refused={player.ActorMotion.UnreachableRequests}");
         foreach (var contact in player.ActorMotion.ObstacleContacts)
         {
             var blocker = player.Level.Objects.TopLevelObjects.Single(obstacle => obstacle.Serial == contact.ObstacleSerial);
@@ -231,8 +231,6 @@ internal static class ClassicInteractionProbe
             if (JsonSerializer.Serialize(player.ActorMotion.ObstacleContacts) != JsonSerializer.Serialize(restored.ActorMotion.ObstacleContacts))
                 throw new InvalidDataException("A recorded collision changed across cold restore.");
         }
-        foreach (var row in walks.Where(row => row.Failure is not null).Take(4))
-            Console.WriteLine($"BLOCKED actor={row.Serial} source={row.Tile} target={row.Destination} reason={row.Failure}");
         if (start is null || player.Doors.CurrentGameTime != start + 1200 || !walks.Any(row =>
             row.Tile != player.Level.Objects.TopLevelObjects.Single(item => item.Serial == row.Serial).Tile) ||
             walks.Any(row => row.Tile == player.Tile && row.Elevation == player.Elevation) || walks.Length == 0 || player.Actors.Failures.Any())
