@@ -289,6 +289,22 @@ table has 50 placements awaiting body models and 9,595 without a rule. It
 identifies 245 wall markings. In the first three missions, 21 of 22 found an
 actual wall surface. Investigate missing supports and incomplete coverage.
 
+## Two homes
+
+The owner's decision of 27 December 2026:
+
+| GitHub | What lives there |
+| --- | --- |
+| `filthy-casual-ttr` | Filthy Casuals: everything the player does or carries, flat and in the headset. Shipped in modules, each when it is proven |
+| `OpenNV` | Building worlds and building the engine: the old worlds, Tactics, The Long Haul, America, all our own models, OpenNV's own runtime |
+
+- The builder of the old worlds and The Long Haul still sits in the other project, in its `wastes` folder. It moves here with its
+  history, into `worlds`, at that thread's next resting point. The old place is emptied only once the new one builds the same files.
+- That builder is made of scripts our gate forbids in the product. The gate will allow them in `worlds` alone: they make mods for New
+  Vegas and are never part of OpenNV's own program.
+- Neither side needs the other to start. What both use is copied by a named version, never by reaching into the other folder.
+- Both are public. What goes up is looked through first; nothing built from game files goes to either.
+
 ## A proper New Vegas mod
 
 What players expect of any good mod, checked before each release:
