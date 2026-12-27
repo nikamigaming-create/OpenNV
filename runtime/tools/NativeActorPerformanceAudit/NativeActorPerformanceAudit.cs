@@ -150,6 +150,12 @@ public partial class NativeActorPerformanceAudit : Node
                 GetTree().Quit();
                 return;
             }
+            if (args is ["--guard-relieved", var relievedGame, var relievedActor, var relievedPost])
+            {
+                GuardRelieved(relievedGame, relievedActor, relievedPost);
+                GetTree().Quit();
+                return;
+            }
             if (args is ["--guard-approach", var guardGame, var guardMod, var guardRoot, var guardActor,
                 var guardQuest, var guardStage, .. var guardDependencies])
             {
