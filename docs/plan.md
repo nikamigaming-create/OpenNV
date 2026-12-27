@@ -388,7 +388,8 @@ comes from, and nothing else begins until it is chosen.
 | Arroyo | Fallout 2's own: the Temple of Trials | That world is installed |
 | The Brotherhood of the Midwest | Tactics' own first missions | That world is installed |
 
-**The front menu is a place: our own vault under a roadside stop.** It is the first thing seen and the home a character comes back to. Above
+**A new game starts in a place: our own vault under a roadside stop.** It is the first thing seen after New, and then it is lost: it has to be reached
+again on the road. Above
 lies a small worn stop on The Long Haul, made by hand down to the last bolt: a tall rusted pole with THE LONG HAUL in failing neon, seen from far
 down the road, a truck out front, a counter, junk with stories behind it. Below it, behind a way down that has to be found, lies the big vault. It needs the
 base game alone, so it works in New Vegas with or without Tale of Two Wastelands, flat and in the headset.
@@ -396,10 +397,12 @@ base game alone, so it works in New Vegas with or without Tale of Two Wastelands
 - **The map room.** In the middle our map of America as real land in miniature, and it lives: trucks crawl along the ways, lamps burn
   where people hold out. Over it burns the sign "OpenNV by Filthy Casuals". A round door of our own design leads out.
 - **The opening.** On the first visit the eye sweeps over the map from coast to coast while towns rise out of it. It can be skipped,
-  and seen again from the room at any time. In the headset the map moves and the player does not.
+  and seen again in the room by whoever is standing there. In the headset the map moves and the player does not.
 - **Picking.** A new game picks its origin on the map. The ways can be seen and not picked. Continue, Load, Settings and
-  Quit stay where a player expects them. Lands that are not installed are there but dark.
-- **The way back.** From the road one can come home to the vault, and the map shows it: lands visited are lit, hauls made are drawn.
+  Quit are the game's own. Lands that are not installed are there but dark.
+- **The way back is made in the game, and there is no other.** The owner's rule of 27 December 2026. Continue and Load go to where the
+  character was, never through the vault. No menu, key or fast travel leads to it: one drives there and walks in. Then the map shows
+  the life so far: lands visited are lit, hauls made are drawn, and from there one picks the next way.
 - **It grows with what is brought home.** Sealed doors open one by one: the truck needs a garage, the dogs a kennel, the crew a
   room, and each brings something to do: mend the rig, train the dogs, take a load, play, sleep. What was brought stays there.
 
@@ -409,8 +412,8 @@ base game alone, so it works in New Vegas with or without Tale of Two Wastelands
   character is ready: somebody fresh can try it and will feel it.
 - Race is chosen in that same beginning, once. The main story of another land starts when the character gets there.
 
-Still to be shown: the vault opening from the front menu before a game is chosen; coming back to it in the middle of a game without harm
-to the save; that it holds only what is installed; starting Tale of Two Wastelands in the Mojave from it; making a character in
+Still to be shown: the vault as the first thing after New, before a beginning is chosen; reaching it again by road, as an ordinary
+place that the save remembers; that it holds only what is installed; starting Tale of Two Wastelands in the Mojave from it; making a character in
 the beginnings of the three older games; and one save that holds several main stories.
 
 ## What New Vegas can carry, and what waits for OpenNV
@@ -424,7 +427,7 @@ are marked as such; a trial replaces them.
 | Tactics as one land | Expected; not yet built for it | A squad walks the first of it |
 | America as many lands with the road between | Shown small: gates and a first road work | Expected |
 | Origin stories | Expected; the start itself is unproven | Expected, without limits |
-| Map as front menu | The vault with the living map: being built. A picture with places to pick is the fallback | Living map |
+| Map that picks the origin | The vault with the living map, first thing after New: being built. A picture with places to pick is the fallback | Living map |
 | Races, people, voices, quests | Shown in part | Expected; the original quests run in part |
 | One truck with crew, dog and load | Cars and passengers shown in the headset, not flat | Expected |
 | Trailer, shooting from a moving truck, enemies that drive | Doubtful until each is tried | Expected, all to be made |
@@ -503,7 +506,7 @@ To be proven: driving flat, a tank that empties, and one save that carries the s
 - From then on they want to get home. That is the thread through every land: find a way onto the road, find a car, find fuel,
   get closer, be thrown somewhere else.
 - Reaching the stop again is the first big win. It opens the vault, and from there the character chooses where to go.
-- So the vault is seen from the start as the front menu, and has to be earned as a place to walk in.
+- So the vault is seen once, when a life starts, and has to be earned as a place to come back to.
 
 The drive at the start waits until driving works flat. Until then it opens with the wreck.
 
