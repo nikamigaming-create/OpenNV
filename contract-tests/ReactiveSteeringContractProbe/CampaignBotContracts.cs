@@ -291,6 +291,8 @@ internal static class CampaignBotContracts
         Require(followCommand.Mode == "follow" && followCommand.Distance == 1.5f,
             "Campaign follow left the player outside ordinary actor interaction distance.");
 
+        LeavesPeopleToGetOn();
+
         var alternatives = new ReactiveCampaignBot();
         alternatives.Start();
         var sites = State() with
@@ -313,6 +315,24 @@ internal static class CampaignBotContracts
             alternatives.Phase == "executing-skill", "Crossing a cell retried a failed target and interrupted its alternative.");
         Require(alternatives.Tick(crossedCell with { Sample = 4 }, noResponse, .2f).Kind == BotCampaignCommandKind.Pause && !alternatives.Active,
             "Exhausting objective targets hid the actual no-response failure.");
+    }
+
+    private static void LeavesPeopleToGetOn()
+    {
+        var bot = new ReactiveCampaignBot();
+        bot.Start();
+        BotCampaignObservation Seen(int sample, float walked) => State(sample) with
+        {
+            Goals = [new("friend", "active-quest", 5, "friend", "friend", "interact", 1000, Whereabouts: new(walked, 0, 0)),
+                new("road", "other-quest", 1, "road", "road", "travel", 10)]
+        };
+        var done = new BotCampaignSkill(false, "interaction-observed", null, null);
+        var walking = new BotCampaignSkill(true, "approaching", null, null);
+        Require(bot.Tick(Seen(1, 0), Idle, .2f).Reference == "friend", "The active quest's person was not visited first.");
+        Require(bot.Tick(Seen(2, 0), done, .2f).Reference == "road", "A spoken-to person was visited again without having moved.");
+        Require(bot.Tick(Seen(3, 2), walking, .2f).Kind == BotCampaignCommandKind.None,
+            "Somebody just spoken to called the player back from the next goal.");
+        Require(bot.Tick(Seen(4, 20), walking, .2f).Reference == "friend", "Somebody who had walked on was not followed up.");
     }
 
     private static void SourceMenus()

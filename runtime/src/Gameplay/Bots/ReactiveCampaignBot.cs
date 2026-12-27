@@ -1,7 +1,10 @@
+using System.Numerics;
+
 namespace OpenNV.Runtime.Gameplay.Bots;
 
 internal sealed record BotCampaignGoal(string Identity, string Quest, uint Objective, string Target,
-    string Reference, string Mode, int Priority, string? Error = null, string? ObjectiveText = null);
+    string Reference, string Mode, int Priority, string? Error = null, string? ObjectiveText = null,
+    Vector3? Whereabouts = null);
 
 internal sealed record BotCampaignChoice(string Identity, string Path, string Text, string Kind,
     string Menu, bool Goodbye = false, IReadOnlyList<string>? SourceNames = null);
@@ -26,7 +29,9 @@ internal sealed record BotCampaignCommand(BotCampaignCommandKind Kind, string? R
 internal sealed class ReactiveCampaignBot
 {
     internal const float ProgressLimitSeconds = 90;
-    private readonly Dictionary<string, long> _attemptedGoals = new(StringComparer.Ordinal);
+    // Somebody who has walked this far since is worth another visit.
+    private const float MovedOnMetres = 8;
+    private readonly Dictionary<string, (long Progress, Vector3? Whereabouts)> _attemptedGoals = new(StringComparer.Ordinal);
     private readonly Dictionary<(string Quest, uint Objective, string Target), long> _failedActivations = [];
     private readonly HashSet<string> _choices = new(StringComparer.Ordinal);
     private readonly HashSet<(long Progress, string Topic)> _dialogueChoices = [];
@@ -195,7 +200,7 @@ internal sealed class ReactiveCampaignBot
             var alternative = noResponse &&
                 observation.Goals.Any(candidate => candidate.Quest == failed.Quest && candidate.Objective == failed.Objective &&
                     candidate.Target != failed.Target && candidate.Error is null && !ActivationFailed(candidate, observation.Progress) &&
-                    (!_attemptedGoals.TryGetValue(candidate.Identity, out var tried) || tried != observation.Progress));
+                    !Attempted(candidate, observation.Progress));
             if (!alternative) return Fail(skill.FailureKind ?? "bot-policy", skillError, !observation.Paused);
             _goal = null;
         }
@@ -211,11 +216,13 @@ internal sealed class ReactiveCampaignBot
                 Phase = "executing-skill";
                 return new(BotCampaignCommandKind.None);
             }
-            var highestGoal = observation.Goals.Where(value => !ActivationFailed(value, observation.Progress))
-                .OrderByDescending(value => value.Priority).FirstOrDefault();
             var currentAction = _goal is null ? null : observation.Goals.FirstOrDefault(value =>
                 value.Quest == _goal.Quest && value.Objective == _goal.Objective && value.Target == _goal.Target &&
                 value.Reference == _goal.Reference && value.Mode == _goal.Mode && value.Error is null);
+            // Whoever has just been spoken to is left to get on with it, however much the quest cares about them.
+            var highestGoal = observation.Goals.Where(value => !ActivationFailed(value, observation.Progress) &&
+                    (value == currentAction || !Attempted(value, observation.Progress)))
+                .OrderByDescending(value => value.Priority).FirstOrDefault();
             var highestIsCurrent = highestGoal is not null && currentAction is not null &&
                 highestGoal.Quest == currentAction.Quest && highestGoal.Objective == currentAction.Objective &&
                 highestGoal.Target == currentAction.Target && highestGoal.Reference == currentAction.Reference && highestGoal.Mode == currentAction.Mode;
@@ -225,7 +232,7 @@ internal sealed class ReactiveCampaignBot
                 if (string.IsNullOrWhiteSpace(highestGoal.Reference) || highestGoal.Mode is not ("interact" or "travel" or "approach" or "shoot" or "follow" or "combat"))
                     return Fail("observation-loss", "Source campaign goal has no supported ordinary reference action.");
                 _goal = highestGoal;
-                _attemptedGoals[highestGoal.Identity] = observation.Progress;
+                _attemptedGoals[highestGoal.Identity] = (observation.Progress, highestGoal.Whereabouts);
                 ++_goalAttempts;
                 Phase = "starting-source-goal";
                 var preemptDistance = GoalDistance(highestGoal.Mode);
@@ -361,8 +368,7 @@ internal sealed class ReactiveCampaignBot
             return new(BotCampaignCommandKind.Save);
         }
         var goal = observation.Goals.OrderByDescending(value => value.Priority).FirstOrDefault(value =>
-            !ActivationFailed(value, observation.Progress) &&
-            (!_attemptedGoals.TryGetValue(value.Identity, out var previous) || previous != observation.Progress));
+            !ActivationFailed(value, observation.Progress) && !Attempted(value, observation.Progress));
         if (goal is null)
         {
             Phase = observation.Goals.Count == 0 ? "awaiting-source-objective" : "awaiting-source-progress";
@@ -372,12 +378,16 @@ internal sealed class ReactiveCampaignBot
         if (string.IsNullOrWhiteSpace(goal.Reference) || goal.Mode is not ("interact" or "travel" or "approach" or "shoot" or "follow" or "combat"))
             return Fail("observation-loss", "Source campaign goal has no supported ordinary reference action.");
         _goal = goal;
-        _attemptedGoals[goal.Identity] = observation.Progress;
+        _attemptedGoals[goal.Identity] = (observation.Progress, goal.Whereabouts);
         ++_goalAttempts;
         Phase = "starting-source-goal";
         var distance = GoalDistance(goal.Mode);
         return new(BotCampaignCommandKind.Reference, goal.Reference, goal.Mode, Distance: distance);
     }
+
+    private bool Attempted(BotCampaignGoal goal, long progress) =>
+        _attemptedGoals.TryGetValue(goal.Identity, out var attempt) && attempt.Progress == progress &&
+        !(attempt.Whereabouts is { } then && goal.Whereabouts is { } now && Vector3.Distance(then, now) > MovedOnMetres);
 
     private static float GoalDistance(string mode) => mode == "travel" ? .5f : mode is "shoot" or "combat" ? 6f : 1.5f;
 

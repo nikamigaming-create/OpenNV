@@ -122,7 +122,8 @@ public partial class RuntimeCoordinator
                             else if (mode != "follow" && !world.IsResident(target.Reference) && placement.Cell != current.FormKey) mode = "travel";
                             var identity = quest.Quest + ":" + target.Objective + ":" + target.Ordinal + ":" + mode + ":" + scene;
                             goals.Add(new(identity, quest.Quest.ToString(), target.Objective, target.Reference.ToString(),
-                                action.ToString(), mode, targetPriority, ObjectiveText: objectiveText));
+                                action.ToString(), mode, targetPriority, ObjectiveText: objectiveText,
+                                Whereabouts: actorTarget ? new System.Numerics.Vector3(placement.Position) * _configuration.World.GameUnitsToMeters : null));
                         }
                         catch (Exception targetError) when (targetError is InvalidDataException or
                             InvalidOperationException or NotSupportedException or KeyNotFoundException)
