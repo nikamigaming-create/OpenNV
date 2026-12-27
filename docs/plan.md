@@ -464,13 +464,13 @@ place worth going to; all others belong to the road.
 | Fallout Tactics | 2197 | C8 to D4 | Separate missions. One land is being laid out, St. Louis first |
 | New Vegas | 2281 | D2, with Zion in D3 | Finished by its makers. Used as it is |
 | Fallout 3 | 2277 | D10, with C10 and D11 | Finished by its makers. Used through Tale of Two Wastelands |
-| Fallout 4 | 2287 | B11, with B12 | Later. Finished by its makers for a newer engine: its land has to be built for New Vegas on the player's PC. Its license was read only in part; read the rest before starting |
-| None: ours | after 2281 | D9 and the rest | The mountain country around D9 and every square not named here. Our own names, people and quests, nothing taken from a game |
+| None: ours | after 2281 | The East Coast (B11, B12 and its neighbours), D9 and the rest | The East Coast beyond the Capital Wasteland, the mountain country around D9 and every square not named here. Our own names, places, people and stories, nothing taken from a game |
 
 Two facts shape the joining:
 
-- The Mojave, the Capital Wasteland and the land of Fallout 4 are drawn far larger than 1 to 180. As lands of their own they
-  may be: only the road keeps to the grid.
+- The Mojave and the Capital Wasteland are drawn far larger than 1 to 180. As lands of their own they may be: only the road
+  keeps to the grid.
+- Fallout 4 and Fallout 76 are not part of this, in any form. The owner's decision of 27 December 2026.
 - The games lie up to 126 years apart. America itself is set after New Vegas. Fallout, Fallout 2 and Tactics keep their
   own years behind their gates, and their squares outside show what became of them.
 
