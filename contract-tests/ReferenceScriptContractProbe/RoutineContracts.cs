@@ -113,7 +113,7 @@ internal static class RoutineContracts
     // Where they are is told by the fight or by the body.
     private static void NotYetSetOut(FalloutPluginStack records, FalloutCellScene home, FalloutActorPackageAssignment post)
     {
-        const string blocker = FalloutGuardPackage.CaptureBlocker;
+        const string blocker = FalloutScriptPackage.NotSetOutBlocker;
         var actor = new FalloutFormKey("Hours.esm", 0x92);
         using var world = new FalloutReferenceWorld(records);
         world.LoadCell(home);

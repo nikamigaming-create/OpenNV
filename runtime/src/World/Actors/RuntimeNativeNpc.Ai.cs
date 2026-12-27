@@ -639,8 +639,6 @@ internal partial class RuntimeNativeNpc
                 _patrolProgress = null;
                 _guardPackage = null;
                 _guardProgress = null;
-                if (_aiReferenceState?.ProcedureCaptureBlocker == FalloutGuardPackage.CaptureBlocker)
-                    _aiReferenceState.ProcedureCaptureBlocker = null;
                 _sandboxPackage = null;
                 _sandboxWander = null;
                 _pendingCurrentLocationSandbox = null;
@@ -669,7 +667,7 @@ internal partial class RuntimeNativeNpc
                 _nativeMarkerTravelDestination = null;
                 _nativeMarkerTravelRestored = false;
                 _pendingCurrentLocationTravel = null;
-                if (_aiReferenceState?.ProcedureCaptureBlocker == MarkerTravelCaptureBlocker)
+                if (_aiReferenceState?.ProcedureCaptureBlocker == FalloutScriptPackage.NotSetOutBlocker)
                     _aiReferenceState.ProcedureCaptureBlocker = null;
             }
             if (selected is null) return;

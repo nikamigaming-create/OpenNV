@@ -41,7 +41,7 @@ internal sealed partial class RuntimeNativeCreature
         _travelPackage = source;
         _travelProgress = progress;
         _travelDestination = null;
-        _aiState!.ProcedureCaptureBlocker = retained is null || arrivedThroughPortal ? "Travel has started without its first native motion observation." : null;
+        _aiState!.ProcedureCaptureBlocker = retained is null || arrivedThroughPortal ? FalloutScriptPackage.NotSetOutBlocker : null;
     }
 
     /// <summary>Where a journey goes on to that no fight interrupts, and whether a door stands there.</summary>
