@@ -19,6 +19,14 @@ internal sealed partial class TacticsCountryView : Node3D
     private readonly Godot.Environment _air = ClassicCountrySky.Air();
     private readonly ClassicCountryLand _land = new();
     private readonly ClassicCountryGrowth _growth = new();
+    private readonly List<Node3D> _doors = [];
+
+    internal ClassicCountryLand Land => _land;
+    internal ClassicCountryGrowth Growth => _growth;
+    /// <summary>What shows of the places that lie under the land.</summary>
+    internal IReadOnlyList<Node3D> Doors => _doors;
+    /// <summary>What may grow here.</summary>
+    internal static IReadOnlyList<ClassicCountryKind> Kinds { get; } = [.. ClassicCountryKind.All.Where(kind => !Foreign.Any(kind.Model.Contains))];
 
     internal TacticsCountryside Side { get; }
 
@@ -36,9 +44,8 @@ internal sealed partial class TacticsCountryView : Node3D
     /// <summary>What still has to be done before it can be seen, in steps.</summary>
     internal IEnumerable<Action> Furnish(TacticsBodyMaker maker, ClassicOwnedWorldAssets assets)
     {
-        yield return () => _land.Configure(Side.Ground, assets);
-        yield return () => Plant(maker, assets);
-        foreach (var (_, place) in Side.Doors) yield return () => AddChild(ClassicCountry.WayIn(place, assets));
+        foreach (var step in Raise(assets)) yield return step;
+        foreach (var what in _growth.Missing) maker.StillMissing.Add(what);
         foreach (var (town, world) in _towns)
         {
             foreach (var step in world.Furnish(maker, town.Setup.Mission.Fixtures)) yield return step;
@@ -46,11 +53,24 @@ internal sealed partial class TacticsCountryView : Node3D
         }
     }
 
-    private void Plant(TacticsBodyMaker maker, ClassicOwnedWorldAssets assets)
+    /// <summary>The land alone, without its towns, in steps.</summary>
+    internal IEnumerable<Action> Raise(ClassicOwnedWorldAssets assets)
     {
-        _growth.Configure(Side.Ground, assets, [], [.. ClassicCountryKind.All.Where(kind => !Foreign.Any(kind.Model.Contains))]);
+        yield return () => _land.Configure(Side.Ground, assets);
+        yield return () => Plant(assets);
+        foreach (var (_, place) in Side.Doors) yield return () => Open(ClassicCountry.WayIn(place, assets));
+    }
+
+    private void Plant(ClassicOwnedWorldAssets assets)
+    {
+        _growth.Configure(Side.Ground, assets, [], Kinds);
         Side.Blocks = _growth.Blocks;
-        foreach (var what in _growth.Missing) maker.StillMissing.Add(what);
+    }
+
+    private void Open(Node3D door)
+    {
+        AddChild(door);
+        _doors.Add(door);
     }
 
     private void ShowSeam(TacticsTown town, TacticsWorld world)

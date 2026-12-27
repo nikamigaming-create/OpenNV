@@ -23,15 +23,22 @@ internal sealed class TacticsCountryGround : ClassicCountryTerrain
     private readonly TacticsProvince _province;
     private readonly Vector2I _corner;
     private readonly TacticsTown[] _towns;
-    private readonly bool[] _covered;
+    private readonly IReadOnlyList<TacticsLot> _lots;
+
+    /// <summary>The dot of the map at which it begins.</summary>
+    internal Vector2I Corner => _corner;
+
+    /// <summary>The cells over which the ground of a town or its seam lies.</summary>
+    internal bool[] Covered { get; }
 
     /// <param name="corner">The dot of the map at which it begins.</param>
     /// <param name="side">How many dots it goes on, to the east and to the south.</param>
     /// <param name="painted">The colours of the painted map there: red, green, blue and a fourth for each dot.</param>
     /// <param name="doors">The places that lie beneath the land here.</param>
-    internal TacticsCountryGround(TacticsRoads roads, Vector2I corner, int side, byte[] painted, TacticsTown[] towns, IEnumerable<TacticsDistrict> doors)
+    /// <param name="lots">What is kept level and free.</param>
+    internal TacticsCountryGround(TacticsRoads roads, Vector2I corner, int side, byte[] painted, TacticsTown[] towns, IEnumerable<TacticsDistrict> doors, IReadOnlyList<TacticsLot> lots)
     {
-        (_province, _corner, _towns, Width, Height, Colours) = (roads.Country, corner, towns, side, side, painted);
+        (_province, _corner, _towns, _lots, Width, Height, Colours) = (roads.Country, corner, towns, lots, side, side, painted);
         CheckTowns();
         var cells = side * side;
         if (painted.Length != cells * 4) throw new InvalidDataException("The painted map does not cover the land.");
@@ -45,13 +52,14 @@ internal sealed class TacticsCountryGround : ClassicCountryTerrain
         Array.Fill(Road, RoadReach);
         var courses = roads.Links.Select(link => link.Course).Concat(roads.WaysOut.Select(way => way.Course)).Select(course => course.Select(Dot).ToArray()).ToArray();
         foreach (var course in courses) Pave(course);
-        _covered = new bool[cells];
+        Covered = new bool[cells];
         var settled = new bool[cells];
         Parallel.For(0, cells, cell =>
         {
             var near = towns.Length == 0 ? float.PositiveInfinity : towns.Min(town => town.Distance(Ground(new(cell % side, cell / side))));
-            (_covered[cell], settled[cell]) = (near < Seam, near < Seam + 2 * Metres);
+            (Covered[cell], settled[cell]) = (near < Seam, near < Seam + 2 * Metres);
         });
+        foreach (var lot in lots) Level(lot, settled);
         ClassicRoadProfile.Grade(Width, Metres, Heights, Road, settled);
         Places = [.. doors.Select(DoorOf)];
         foreach (var door in Places) Open(door, courses);
@@ -105,13 +113,30 @@ internal sealed class TacticsCountryGround : ClassicCountryTerrain
         }
     }
 
+    /// <summary>Lays a lot at the height its ground has on the whole, before the road beside it is graded.</summary>
+    private void Level(TacticsLot lot, bool[] settled)
+    {
+        // The ground bends between cells, so that those next to the lot have to be level too.
+        const float Rim = 1.5f * Metres;
+        var near = Enumerable.Range(0, Heights.Length).AsParallel().AsOrdered()
+            .Select(cell => (Cell: cell, Metres: lot.Distance(Ground(new(cell % Width, cell / Width)), _corner))).Where(spot => spot.Metres < Rim + TacticsLot.Apron).ToArray();
+        var level = near.Where(spot => spot.Metres == 0).Average(spot => Heights[spot.Cell]);
+        foreach (var (cell, metres) in near)
+        {
+            var share = 1 - Mathf.SmoothStep(Rim, Rim + TacticsLot.Apron, metres);
+            Heights[cell] = Mathf.Lerp(Heights[cell], level, share);
+            Rugged[cell] *= 1 - share;
+            settled[cell] |= metres <= Rim;
+        }
+    }
+
     private bool IsWithin(int x, int y) => x >= 0 && y >= 0 && x < Width && y < Height;
 
     /// <summary>The land as it is drawn. Under the towns and their seams it only has to stay out of sight.</summary>
     internal override float Cell(int x, int y)
     {
         var height = Bare(x, y);
-        return IsWithin(x, y) && _covered[y * Width + x] ? height - Beneath : height;
+        return IsWithin(x, y) && Covered[y * Width + x] ? height - Beneath : height;
     }
 
     private float Bare(int x, int y) => IsWithin(x, y) ? Heights[y * Width + x] : Sample(x, y).Height - Lowered;
@@ -151,5 +176,5 @@ internal sealed class TacticsCountryGround : ClassicCountryTerrain
         return null;
     }
 
-    internal override bool IsTaken(Vector2 at, float room) => _towns.Any(town => town.Distance(Ground(at)) < room);
+    internal override bool IsTaken(Vector2 at, float room) => _towns.Any(town => town.Distance(Ground(at)) < room) || _lots.Any(lot => lot.Distance(Ground(at), _corner) < room);
 }

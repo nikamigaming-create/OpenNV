@@ -26,6 +26,7 @@ internal static class TacticsCountryProbe
             var land = TacticsCountryside.Read(content, roads, stretch, table, (_, side) => new byte[side * side * 4]);
             Console.WriteLine($"TACTICS_COUNTRY {stretch.Name} read={clock.ElapsedMilliseconds}ms");
             foreach (var town in land.Towns) CheckSeam(land, town);
+            foreach (var lot in stretch.Lots) CheckLot(land.Ground, lot);
             Walk(content, land, roads);
         }
         Console.WriteLine("OPENNV_TACTICS_COUNTRY_PASS");
@@ -59,6 +60,25 @@ internal static class TacticsCountryProbe
         }
     }
 
+    /// <summary>What is kept free is level, dry and beside a road, but no part of one.</summary>
+    private static void CheckLot(TacticsCountryGround ground, TacticsLot lot)
+    {
+        const float Each = 1.5f, Uneven = .01f, Beside = 30;
+        var middle = ClassicCountryTerrain.Ground(lot.Dot - ground.Corner);
+        var level = ground.HeightOn(middle);
+        var road = float.PositiveInfinity;
+        for (var x = -lot.Side / 2; x <= lot.Side / 2; x += Each)
+            for (var z = -lot.Side / 2; z <= lot.Side / 2; z += Each)
+            {
+                var spot = middle + new Vector2(x, z);
+                var at = ClassicCountryTerrain.Map(spot);
+                if (Math.Abs(ground.HeightOn(spot) - level) > Uneven || !ground.Dry(at)) throw new InvalidDataException($"{lot.Name} is not level at {spot}.");
+                road = Math.Min(road, ground.Road[(int)at.Y * ground.Width + (int)at.X] * ClassicCountryTerrain.Metres);
+            }
+        Console.WriteLine($"TACTICS_COUNTRY_LOT {lot.Name} dot={lot.Dot} middle={middle} level={level:0.00} side={lot.Side:0.0} road={road:0.0}");
+        if (road is < 5 or > Beside) throw new InvalidDataException($"{lot.Name} does not lie beside a road.");
+    }
+
     /// <summary>What is drawn round a town looks up everywhere and lies where people walk, so that nobody sinks into it or falls through.</summary>
     private static void CheckStrip(TacticsCountryside land, TacticsTown town)
     {
@@ -82,6 +102,7 @@ internal static class TacticsCountryProbe
         foreach (var link in links) Follow(link.Course, $"{Name(link.A)}-{Name(link.B)}");
         foreach (var way in roads.WaysOut.Where(way => IsHere(way.From))) Follow(way.Course, $"{Name(way.From)}-{way.Name}");
         foreach (var town in land.Towns) Enter(town);
+        foreach (var lot in land.Stretch.Lots) Visit(lot);
 
         bool IsHere(int place) => land.Stretch.HasTown(roads.Country.Places[place].Node.File) || land.Stretch.HasDoor(roads.Country.Places[place].Node.File);
         string Name(int place) => roads.Country.Places[place].Survey.Mission;
@@ -115,6 +136,15 @@ internal static class TacticsCountryProbe
         {
             var ground = ClassicCountryTerrain.Ground(at);
             return new Vector3(ground.X, land.Ground.HeightAt(at), ground.Y).Units();
+        }
+
+        // From the nearest spot of a road.
+        void Visit(TacticsLot lot)
+        {
+            var middle = new Vector2(lot.Dot.X, lot.Dot.Y) - land.Ground.Corner;
+            var road = roads.Links.Select(link => link.Course).Concat(roads.WaysOut.Select(way => way.Course)).SelectMany(Along).Select(land.Ground.Dot).MinBy(spot => spot.DistanceTo(middle));
+            var play = TacticsAfield.Begin(land.Board(), squad, [At(OnLand(road))], 7);
+            if (!play.Legs.Send(play.Command.Members[0], OnLand(middle), 2, runs: true)) throw new InvalidDataException($"Nobody gets from the road to {lot.Name}.");
         }
 
         // Through one of its ways into the middle of the town, as far as its own map lets one go.

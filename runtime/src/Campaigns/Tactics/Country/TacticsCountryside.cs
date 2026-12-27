@@ -3,6 +3,7 @@ using OpenNV.Runtime.Campaigns.Classic.Native;
 using OpenNV.Runtime.Campaigns.Tactics.Content;
 using OpenNV.Runtime.Campaigns.Tactics.Play;
 using OpenNV.Runtime.Campaigns.Tactics.Scenery;
+using OpenNV.Runtime.Campaigns.Tactics.Screens;
 using OpenNV.Runtime.Formats.Tactics;
 
 namespace OpenNV.Runtime.Campaigns.Tactics.Country;
@@ -35,7 +36,17 @@ internal sealed class TacticsCountryside
     private TacticsCountryside(TacticsStretch stretch, TacticsCountryGround ground, IReadOnlyList<TacticsTown> towns, IEnumerable<TacticsDistrict> doors) =>
         (Stretch, Ground, Towns, Doors, Seams) = (stretch, ground, towns, [.. doors.Zip(ground.Places)], towns.AsParallel().ToDictionary(town => town, town => TacticsSeam.Of(ground, town)));
 
-    /// <summary>All of this can be done away from the main thread.</summary>
+    /// <summary>The same with the colours of the painted map. It can be done away from the main thread.</summary>
+    internal static TacticsCountryside Read(TacticsContent content, TacticsRoads roads, TacticsStretch stretch, TacticsSceneryTable scenery)
+    {
+        using var painting = TacticsAtlas.Paint(content.Install, content.Campaign.File);
+        return Read(content, roads, stretch, scenery, (corner, length) =>
+        {
+            using var piece = painting.GetRegion(new(corner, Vector2I.One * length));
+            return piece.GetData();
+        });
+    }
+
     /// <param name="painted">Cuts a piece out of the painted world map: from which dot on, and how many to the east and to the south.</param>
     internal static TacticsCountryside Read(TacticsContent content, TacticsRoads roads, TacticsStretch stretch, TacticsSceneryTable scenery, Func<Vector2I, int, byte[]> painted)
     {
@@ -43,17 +54,17 @@ internal sealed class TacticsCountryside
         var standing = districts.Where(district => stretch.HasTown(district.Node.File)).ToArray();
         var beneath = districts.Where(district => stretch.HasDoor(district.Node.File)).ToArray();
         if (standing.Length != stretch.Towns.Count || beneath.Length != stretch.Doors.Count) throw new InvalidDataException($"Not every place of {stretch.Name} is on the world map.");
-        var corner = CornerOf([.. standing, .. beneath]);
+        var corner = CornerOf(roads.Country, stretch);
         var beginning = TacticsProvince.ToScene(new System.Numerics.Vector2(corner.X, corner.Y) * TacticsProvince.Scale);
         var towns = standing.AsParallel().AsOrdered()
             .Select(district => TacticsTown.Of(district, TacticsMissionSetup.Read(content, district.Node.File, [], scenery, standsInLand: true), new(beginning.X, beginning.Y))).ToArray();
-        return new(stretch, new(roads, corner, Side, painted(corner, Side), towns, beneath), towns, beneath);
+        return new(stretch, new(roads, corner, Side, painted(corner, Side), towns, beneath, stretch.Lots), towns, beneath);
     }
 
-    /// <summary>The dot of the map at which the land begins, so that its places lie around its middle.</summary>
-    private static Vector2I CornerOf(TacticsDistrict[] places)
+    /// <summary>The dot of the map at which the land of a stretch begins, so that its places lie around its middle.</summary>
+    internal static Vector2I CornerOf(TacticsProvince country, TacticsStretch stretch)
     {
-        var dots = places.Select(place => new Vector2(place.Survey.Place.X, place.Survey.Place.Y)).ToArray();
+        var dots = country.Places.Where(place => stretch.HasTown(place.Node.File) || stretch.HasDoor(place.Node.File)).Select(place => new Vector2(place.Survey.Place.X, place.Survey.Place.Y)).ToArray();
         var middle = (dots.Aggregate((one, other) => one.Min(other)) + dots.Aggregate((one, other) => one.Max(other))) / 2;
         return (Vector2I)middle.Round() - Vector2I.One * (Side / 2);
     }

@@ -5,15 +5,21 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Country;
 /// <param name="Doors">The places that lie under it. One goes in by a door in the hills.</param>
 internal sealed record TacticsStretch(string Name, IReadOnlyList<string> Towns, IReadOnlyList<string> Doors)
 {
+    /// <summary>Two by two cells of the later game, whose side is 4096 of its units at 70 to a metre.</summary>
+    private const float TwoCells = 2 * 4096 / 70f;
+
     /// <summary>What the names of these begin with where a save counts them among the missions.</summary>
     private const string Prefix = "country/";
 
     internal static IReadOnlyList<TacticsStretch> Built { get; } =
     [
-        new(Prefix + "st. louis", ["mission09", "mission07"], ["bunker03"]),
+        new(Prefix + "st. louis", ["mission09", "mission07"], ["bunker03"]) { Lots = [new("The Long Haul", new(3677, 1820), TwoCells)] },
         // Where the campaign begins, with the bunker that takes its recruits in.
         new(Prefix + "brahmin wood", ["mission01"], ["bunker01"]),
     ];
+
+    /// <summary>What is kept free in it.</summary>
+    internal IReadOnlyList<TacticsLot> Lots { get; private init; } = [];
 
     /// <summary>Its name alone.</summary>
     internal string Title => Name[Prefix.Length..];

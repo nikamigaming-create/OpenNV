@@ -57,15 +57,7 @@ internal sealed partial class TacticsTour
         if (_country is null)
         {
             var roads = await Roads();
-            var side = await Task.Run(() =>
-            {
-                using var painting = TacticsAtlas.Paint(_content.Install, _content.Campaign.File);
-                return TacticsCountryside.Read(_content, roads, stretch, _scenery!, (corner, length) =>
-                {
-                    using var piece = painting.GetRegion(new(corner, Vector2I.One * length));
-                    return piece.GetData();
-                });
-            });
+            var side = await Task.Run(() => TacticsCountryside.Read(_content, roads, stretch, _scenery!));
             _afield = await Task.Run(() => TacticsAfieldSetup.Read(_content, side));
             AddChild(_country = new(side));
             await Carry(_country.Furnish(_maker, _maker.Assets!), MillisecondsBehindCurtain);
