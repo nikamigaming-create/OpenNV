@@ -415,6 +415,11 @@ base game alone, so it works in New Vegas with or without Tale of Two Wastelands
   character is ready: somebody fresh can try it and will feel it.
 - Race is chosen in that same beginning, once. The main story of another land starts when the character gets there.
 
+**How a new game gets there.** On New the game runs the quest that its setting `SCharGenQuest` names. In New Vegas its first stage plays
+the film and moves the player to Doc Mitchell's house. Our quest takes that place and leads to the vault. When the Mojave is picked,
+the quest that stood there before is started as if nothing had happened. So no quest of the game is changed, and other mods that
+change them keep working. To be proven in the game, and with Tale of Two Wastelands.
+
 Still to be shown: the vault as the first thing after New, before a beginning is chosen; reaching it again by road, as an ordinary
 place that the save remembers; fast travel to it from another land, which the game's own map does not offer between lands; that it holds only what is installed; starting Tale of Two Wastelands in the Mojave from it; making a character in
 the beginnings of the three older games; and one save that holds several main stories.
