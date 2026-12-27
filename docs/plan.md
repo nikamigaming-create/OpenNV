@@ -375,19 +375,43 @@ controller profiles, panels beside the speaker, reload switch and reload lessons
   builder has to make them on the player's PC, and that part of it does not exist yet.
 - No feature may depend on a named land, so that it works in each new world.
 
+## Where a character comes from
+
+The owner's decision of 27 December 2026. A new game first asks for an **origin story**. It decides where the character
+comes from, and nothing else begins until it is chosen.
+
+| Origin | Beginning | Offered when |
+| --- | --- | --- |
+| The Mojave | New Vegas's own: shot, buried, woken in Goodsprings | Always |
+| The Capital Wasteland | Fallout 3's own: born and raised in Vault 101 | Tale of Two Wastelands is installed |
+| Vault 13 | Fallout's own: sent out for a water chip | That world is installed |
+| Arroyo | Fallout 2's own: the Temple of Trials | That world is installed |
+| The Brotherhood of the Midwest | Tactics' own first missions | That world is installed |
+
+- **Everybody plays the beginning.** We make no beginnings of our own and skip none: each is the one its game has.
+- **Then they can go anywhere.** Each land has a way onto The Long Haul that can be found soon after its beginning.
+- **The Long Haul is never an origin.** It is what lies between the lands, met only by travelling. It does not wait until a
+  character is ready: somebody fresh can try it and will feel it.
+- Race is chosen in that same beginning, once. The main story of another land starts when the character gets there.
+
+Still to be shown: the question itself, in a list that holds only what is installed; starting Tale of Two Wastelands in the
+Mojave from it; making a character in the beginnings of the three older games; and one save that holds several main stories.
+
 ## America, square by square
 
-One America with every known game in its place, and a finished place in each square between them. This is the goal, not
-the state: today there are the separate lands and a first version of one road, about 22 km long.
+One America that feels whole and is not one map. It is made of big places, each finished by hand or by its own game, and The Long Haul
+runs between them. Nobody fills every mile: the road, its stops and its dangers stand for the rest. This is the goal, not the
+state: today there are the separate lands and a first version of one road, about 22 km long.
 
 **Size.** 1 to 180. The country is then 25.5 km wide and 15.8 km deep, with 246 square kilometres of land: about 72,000 of
 New Vegas's own map cells. Towns keep nearly their real size; the empty miles shrink. A square of the grid is 400 real
 km, 2.2 km here, or 38 by 38 cells. Rows run A to H from north to south, columns 1 to 12 from west to east. 57 squares are at
 least a quarter land.
 
-**Unproven: one world.** Nobody has shown that New Vegas can hold this land in one piece. An empty test land of the full
-size decides it: walk, drop things, save and reload at its corners. If it fails, America becomes several lands joined
-by gates.
+**Many lands, not one.** The owner's decision of 27 December 2026. Each big place is a land of its own, left and entered by
+the road, so no single map has to hold the country and the test of a full-sized land is no longer needed. The grid stays as
+the map: it says where a place lies, who its neighbours are, how far the road is. A square is built when it is a
+place worth going to; all others belong to the road.
 
 | Game | Year | Squares | What there is |
 | --- | --- | --- | --- |
@@ -401,14 +425,14 @@ by gates.
 
 Two facts shape the joining:
 
-- The Mojave, the Capital Wasteland and the land of Fallout 4 are drawn far larger than 1 to 180, so they do not fit
-  inside their squares. They stay lands of their own, entered at the edge of their square.
+- The Mojave, the Capital Wasteland and the land of Fallout 4 are drawn far larger than 1 to 180. As lands of their own they
+  may be: only the road keeps to the grid.
 - The games lie up to 126 years apart. America itself is set after New Vegas. Fallout, Fallout 2 and Tactics keep their
   own years behind their gates, and their squares outside show what became of them.
 
 **What a finished square has.** Each line is checked by itself:
 
-1. Land and roads that meet all neighbours without a step, seen from 3 km up and from the street.
+1. Whole land up to its edges, with the road leaving on each side it has a neighbour, seen from the air and from the street.
 2. One place worth the trip, built from our own models, and at least two smaller ones on the way.
 3. Whoever holds it, with a reason to be there and a stance towards the neighbours.
 4. People of our own, made in Blender, each with a face, clothes and a voice.
@@ -455,7 +479,7 @@ First haul: water from the Mojave to St. Louis along the main road, with one gan
 
 **Order.** D8, St. Louis, comes first and is finished completely: main road, Tactics and the kennel meet there with a
 Brotherhood bunker. It sets the standard and tells how long a square takes. Then D7 to D4 with Tactics, the rest of
-the main road, the north, the bayou, Mexico, and the squares between.
+the main road, the north, the bayou, Mexico. Which further squares become places is decided one by one.
 
 ## Work order
 
