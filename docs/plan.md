@@ -479,6 +479,10 @@ Two facts shape the joining:
 north and the bayou meet there, so every land is a real drive away. It is the first square to be built, with the kennel
 and the Brotherhood of Tactics close by. The vault below is one more reason to finish this square before any other.
 
+A level lot of 117 by 117 m is kept free for it beside the west road, about 520 m from the edge of St. Louis. It is the entry
+"The Long Haul" in the Sites of `st_louis.json`, on the branch `claude/tactics-one-land-61c5c6`. The country probe finds it level,
+dry and reachable from the road. It has not been seen in a game yet.
+
 **One person, one save, and the road decides.** The owner's rules of 27 December 2026:
 
 - There is one character in one save, through every land. The origin starts on foot with nothing.
