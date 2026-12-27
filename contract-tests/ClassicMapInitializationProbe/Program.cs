@@ -8,6 +8,12 @@ if (args.Length >= 3 && args[0] == "--tactics-terrain")
     return;
 }
 
+if (args.Length == 3 && args[0] == "--tactics-country")
+{
+    TacticsCountryProbe.Owned(args[1], args[2]);
+    return;
+}
+
 if (args.Length == 2 && args[0] == "--tactics-shape-view")
 {
     TacticsFittingProbe.Inspect(args[1]);

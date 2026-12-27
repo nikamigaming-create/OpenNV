@@ -18,10 +18,11 @@ internal sealed record TacticsSetup(string Name, TacticsContent Content, Tactics
 
     /// <summary>All of this can be done away from the main thread.</summary>
     /// <param name="scenery">What the tiles are in three dimensions, or null to show them as they were painted.</param>
-    internal static TacticsSetup Read(TacticsContent content, string name, IReadOnlyList<TacticsTraveller> squad, TacticsSceneryTable? scenery)
+    /// <param name="standsInLand">Whether real land lies around it.</param>
+    internal static TacticsSetup Read(TacticsContent content, string name, IReadOnlyList<TacticsTraveller> squad, TacticsSceneryTable? scenery, bool standsInLand = false)
     {
         var mission = content.Mission(name);
-        return new(name, content, mission, content.Voices(mission), TacticsWorld.Prepare(content.Install, mission.File, scenery), new(mission.File.Map), squad);
+        return new(name, content, mission, content.Voices(mission), TacticsWorld.Prepare(content.Install, mission.File, scenery, standsInLand), new(mission.File.Map), squad);
     }
 
     /// <param name="missing">Hears what could not be set up, in words.</param>

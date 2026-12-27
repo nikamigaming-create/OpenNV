@@ -14,6 +14,8 @@ internal sealed class TacticsPathfinder
     private const float ClimbCost = 2;
     // About four hundred metres of ground on every side. Who has not got there by then is not going to.
     private const int MostLooks = 400_000;
+    // Open land has no edge near, and nobody knows beforehand whether there is a way. Nobody shall wait long for that.
+    private const int MostLooksAfield = 60_000;
     // Once the way ends near enough, only so much is spent on ending it nearer.
     private const int LooksForNearer = 300;
 
@@ -27,19 +29,20 @@ internal sealed class TacticsPathfinder
 
     private readonly TacticsBoard _board;
     private readonly ILookup<TacticsFoothold, TacticsClimb> _climbs;
-    private readonly TacticsRooms _rooms;
+    // Null on open land, which is one whole.
+    private readonly TacticsRooms? _rooms;
 
     internal TacticsPathfinder(TacticsBoard board)
     {
         _board = board;
         _climbs = TacticsClimb.All(board).ToLookup(climb => climb.From);
-        _rooms = new(board, _climbs);
+        _rooms = board.IsOpenLand ? null : new(board, _climbs);
     }
 
     internal IEnumerable<TacticsClimb> Climbs => _climbs.SelectMany(climbs => climbs);
 
     /// <summary>Learns which parts of the mission hang together around a place, so that nobody waits for it later.</summary>
-    internal void Know(TacticsFoothold place) => _rooms.Know(place);
+    internal void Know(TacticsFoothold place) => _rooms?.Know(place);
 
     private sealed record Step(TacticsFoothold Place, Step? Before, float Cost);
 
@@ -51,13 +54,13 @@ internal sealed class TacticsPathfinder
     {
         var near = Math.Max(nearEnough, Stride);
         // The room index is made for a crawling person. Smaller animals can pass through lower gaps.
-        if (needs.Height >= TacticsBearing.Of(TacticsStance.Prone).Height && !_rooms.MayReach(from, to, (int)MathF.Ceiling(near), needs.CanOpen)) return null;
+        if (needs.Height >= TacticsBearing.Of(TacticsStance.Prone).Height && _rooms is not null && !_rooms.MayReach(from, to, (int)MathF.Ceiling(near), needs.CanOpen)) return null;
         var open = new PriorityQueue<Step, float>();
         var best = new Dictionary<TacticsFoothold, float> { [from] = 0 };
         var nearest = new Step(from, null, 0);
         var nearestGap = Gap(from, to);
         open.Enqueue(nearest, 0);
-        var most = MostLooks;
+        var most = _board.IsOpenLand ? MostLooksAfield : MostLooks;
         for (var looks = 0; looks < most && open.TryDequeue(out var step, out _); looks++)
         {
             if (step.Cost > best[step.Place]) continue;

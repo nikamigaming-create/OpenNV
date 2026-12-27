@@ -8,7 +8,7 @@ internal readonly record struct TacticsFoothold(int X, int Y, int Z)
     internal TacticsSpot Spot => new(X, Y, Z);
 }
 
-/// <summary>Where people can stand, walk and look in a mission: its scenery, and the doors that open and close in it.</summary>
+/// <summary>Where people can stand, walk and look in a mission or on open land: what is solid, and the doors that open and close in it.</summary>
 internal sealed class TacticsBoard
 {
     // Half a metre up or down is a step. People drop a metre without being told to jump.
@@ -17,15 +17,23 @@ internal sealed class TacticsBoard
     // side of the foot, up to but not into the next column, just like TacticsBox and map placements.
     private const int Reach = 1;
 
-    private readonly TacticsSolids _solids;
+    private readonly ITacticsColumns _solids;
     private readonly TacticsPlacement[] _exits;
 
     internal IReadOnlyList<TacticsLadder> Ladders { get; }
     internal IReadOnlyList<TacticsGate> Gates { get; }
 
-    internal TacticsBoard(TacticsMap map, IReadOnlyList<TacticsGate> gates)
+    /// <summary>Whether it goes on for so long that nobody can know all of it beforehand.</summary>
+    internal bool IsOpenLand => _solids is TacticsOpenLand;
+
+    internal TacticsBoard(TacticsOpenLand land) => (_solids, Ladders, _exits, Gates) = (land, [], [], []);
+
+    internal TacticsBoard(TacticsMap map, IReadOnlyList<TacticsGate> gates) : this(map, new(map), gates) { }
+
+    /// <param name="solids">What is solid in the map. Whoever begins a mission more than once needs to look it up only once.</param>
+    internal TacticsBoard(TacticsMap map, TacticsSolids solids, IReadOnlyList<TacticsGate> gates)
     {
-        _solids = new(map);
+        _solids = solids;
         Ladders = TacticsLadder.All(map);
         _exits = map.Placements.Where(placed => placed.Traits.HasFlag(TacticsTraits.Exit)).ToArray();
         Gates = gates;
@@ -37,6 +45,26 @@ internal sealed class TacticsBoard
     /// <summary>The first ground at or below a spot, however far down, as when a mission sets somebody a little above the floor.</summary>
     internal bool TryLand(TacticsSpot spot, int height, out TacticsFoothold foothold) =>
         TryStand((int)MathF.Round(spot.X), (int)MathF.Round(spot.Z), (int)MathF.Round(spot.Y), short.MaxValue, height, out foothold);
+
+    /// <summary>Finds the nearest place for somebody around a spot that nobody else has taken.</summary>
+    internal bool TryFindRoom(TacticsSpot spot, int height, IReadOnlyList<TacticsFoothold> taken, out TacticsFoothold foothold)
+    {
+        const int Apart = 2, Farthest = 40;
+        var (x, y, z) = ((int)MathF.Round(spot.X), (int)MathF.Round(spot.Y), (int)MathF.Round(spot.Z));
+        for (var ring = 0; ring <= Farthest; ring += Apart)
+            for (var side = -ring; side <= ring; side += Apart)
+                foreach (var (across, along) in ((int, int)[])[(side, -ring), (side, ring), (-ring, side), (ring, side)])
+                    if (TryStand(x + across, z + along, y + ring, Drop + ring * 2, height, out foothold) && !IsTaken(foothold, taken)) return true;
+        foothold = default;
+        return false;
+    }
+
+    private static bool IsTaken(TacticsFoothold place, IReadOnlyList<TacticsFoothold> taken)
+    {
+        foreach (var other in taken)
+            if (Math.Abs(other.X - place.X) < 2 * Reach && Math.Abs(other.Z - place.Z) < 2 * Reach) return true;
+        return false;
+    }
 
     private bool TryStand(int x, int z, int nearY, int drop, int height, out TacticsFoothold foothold)
     {

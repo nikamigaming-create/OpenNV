@@ -28,7 +28,7 @@ internal sealed partial class TacticsMinimap : Control
     internal TacticsMinimap(TacticsPieces pieces, TacticsChart chart, Rect2 field)
     {
         (_chart, Position, Size, ClipContents) = (chart, field.Position, field.Size, true);
-        (_map, _dot) = (NativeHold.Keep(ImageTexture.CreateFromImage(chart.Picture)), pieces.Art.Picture("misc/mmap/circle1"));
+        (_map, _dot) = (NativeHold.Keep(ImageTexture.CreateFromImage(chart.Picture())), pieces.Art.Picture("misc/mmap/circle1"));
         AddChild(Key(pieces, "+", 4, () => Zoom(1)));
         AddChild(Key(pieces, "-", field.Size.Y - 11, () => Zoom(-1)));
     }

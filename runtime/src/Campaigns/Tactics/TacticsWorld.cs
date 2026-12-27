@@ -51,7 +51,8 @@ internal sealed partial class TacticsWorld : Node3D
     internal sealed record Prepared(TacticsMission Mission, bool UnderSky, IReadOnlyList<byte[]> Sheets, TacticsWorldShape Shape, IReadOnlyList<TacticsDoorway> Doorways, TacticsScenery? Scenery);
 
     /// <param name="table">What the tiles are in three dimensions. Null without the later game, which lends what they are made of: then they stay painted.</param>
-    internal static Prepared Prepare(TacticsInstall install, TacticsMission mission, TacticsSceneryTable? table)
+    /// <param name="standsInLand">Whether real land lies around it, so that none has to be made up.</param>
+    internal static Prepared Prepare(TacticsInstall install, TacticsMission mission, TacticsSceneryTable? table, bool standsInLand = false)
     {
         var seen = mission.Map.Placements.Where(placed => !placed.Traits.HasFlag(TacticsTraits.Invisible)).Select(placed => placed.Tile).Distinct();
         var tiles = seen.AsParallel().ToDictionary(number => number, number => TacticsTile.Read(install.Read(mission.Map.Names[number]), mission.Map.Names[number]));
@@ -60,7 +61,7 @@ internal sealed partial class TacticsWorld : Node3D
         var sheets = new TacticsSheets();
         var places = sheets.Lay(tiles);
         var ground = new TacticsGround(mission.Map);
-        var scenery = table is null ? null : new TacticsScenery(table, mission.Map, ground, TacticsLamp.All(mission).Select(lamp => lamp.Place), tiles, places, install);
+        var scenery = table is null ? null : new TacticsScenery(table, mission.Map, ground, TacticsLamp.All(mission).Select(lamp => lamp.Place), tiles, places, install, standsInLand);
         var shape = new TacticsWorldShape(mission.Map, ground, tiles, places, placed => scenery is null || !scenery.Has(placed));
         if (scenery is not null) foreach (var mark in scenery.Masonry.Paint.Marks) shape.Paint(mark);
         return new(mission, ground.UnderSky, sheets.Sheets, shape, doorways.ConvertAll(doorway => doorway with { Picture = places[doorway.Tile] }), scenery);
