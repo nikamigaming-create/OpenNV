@@ -490,6 +490,26 @@ and the Brotherhood of Tactics close by. The vault below is one more reason to f
 
 To be proven: driving flat, a tank that empties, and one save that carries the stories of all lands.
 
+**Why one person can begin again and again.** First draft of 27 December 2026, for the owner to change. The Long Haul is not quite real.
+It lies on no other map, it has no year, and nobody at the stop will say how long they have been there. What is known:
+
+- **Nobody arrives alive.** Whatever happens on the way kills the character. The vault under the stop keeps the pattern of
+  everyone who ever slept there, and makes them again. The road puts that new body where a life is just beginning.
+- **Every game's own beginning is that waking.** In the Mojave one is dug out of a grave. In the Capital Wasteland one is born. At Vault 13 a
+  door shuts behind one, beside the bones of whoever was sent before. Arroyo and the Brotherhood take in somebody who has to prove
+  they are fit. No beginning is changed for this; only what comes before it is ours.
+- **The pattern stays, the body is new.** Race, name and face are the same everywhere. Goods stay in the vault's locker or lie
+  where the character fell. What was learned sleeps through the beginning and comes back on the first step outside.
+- **A beginning is lived once.** Whoever returns to a land wakes near its road, in the life they have there.
+- **Each land has its own year,** and its clock starts when the character first wakes there. That is how 2161 and 2281 fit into one save.
+- **The dead stay where they fell.** On a later trip one can find one's own body beside the road, with the load it was carrying.
+- **What it really is, nobody tells.** Signs add up instead: the same waitress at every stop, a radio with tomorrow's news, one's own name in an old
+  guest book, a grave with today's date. Different finds support different answers, and none is confirmed.
+
+To be proven, one by one: giving a grown character Vault 101's birth and childhood in Tale of Two Wastelands without harm to its quests; taking
+goods and skills away and giving them back whole; starting the Mojave's own beginning in a running game; a clock for each land. Where a
+beginning cannot be entered from a running game, the character wakes just after it.
+
 **The Long Haul, a new way each time.** Hubs, kennel, dogs, friends and what was unlocked stay. The road between them is dealt anew on
 each run: which squares, which stops, who is on them, what lies there, what weather.
 
