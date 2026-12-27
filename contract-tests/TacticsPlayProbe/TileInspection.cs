@@ -21,16 +21,7 @@ internal static class TileInspection
             for (var i = 3; i < p.Rgba.Length; i += 4) if (p.Rgba[i] >= 128) count++;
             Console.WriteLine(JsonSerializer.Serialize(new
             {
-                name,
-                p.Width,
-                p.Height,
-                s.Left,
-                s.Top,
-                s.Size,
-                s.Kind,
-                s.Matter,
-                s.Traits,
-                count,
+                name, p.Width, p.Height, s.Left, s.Top, s.Size, s.Kind, s.Matter, s.Traits, count,
                 pixels = picture ? p.Rgba : null,
             }));
         }
