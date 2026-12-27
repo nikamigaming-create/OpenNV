@@ -149,7 +149,6 @@ internal static class ClassicIntInjury
 
 internal interface IClassicIntActorQueries
 {
-    bool Sheltered(int fromTile, int toTile, int elevation) => false;
     bool CanHear(int observer, int target) => throw new NotSupportedException("This owner has no hearing query.");
     bool CanSee(int observerHandle, int targetHandle);
 }

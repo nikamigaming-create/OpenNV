@@ -167,7 +167,7 @@ internal sealed class ClassicMapResidents(ClassicMapCatalog catalog)
                 !program.Instructions.TryGetValue(request.InstructionOffset, out var source) || source.Opcode != 0x80b7))
                 throw new InvalidDataException("An actor creation is missing its source instruction.");
             var handle = checked(_firstHandle + _requests.Count);
-            if (handle >= int.MaxValue - 1) throw new InvalidDataException("No free resident handles.");
+            if (handle >= ClassicDoorWorld.Explosion) throw new InvalidDataException("No free resident handles.");
             var type = (uint)request.Source.Pid >> 24;
             if (type == 0) _itemHandles.Add(handle, _items.Create(request));
             else if (type is 2 or 5) RequirePlainScenery(request.Source.Pid);
@@ -194,7 +194,7 @@ internal sealed class ClassicMapResidents(ClassicMapCatalog catalog)
 
         private void RequireBody(int handle)
         {
-            if (!_requests.TryGetValue(handle, out var request) || (uint)request.Source.Pid >> 24 is not (1 or 2))
+            if (!_requests.TryGetValue(handle, out var request) || (uint)request.Source.Pid >> 24 is not (1 or 2 or 5))
                 throw new NotSupportedException("Effect targets an existing object rather than one this event created.");
         }
 

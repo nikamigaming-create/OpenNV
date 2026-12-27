@@ -16,7 +16,18 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
     internal const int Peacemaker = 1;
     /// <summary>The program of somebody who calls off any fight on being hurt.</summary>
     internal const int Yielding = 2;
-    private const ushort EndCombat = 0x8153;
+    /// <summary>The program of somebody who writes down what kind of damage hurt it.</summary>
+    internal const int Witness = 3;
+    /// <summary>The program of somebody who sets off a blast of one point where it stands, and writes down like a witness what it does.</summary>
+    internal const int Bomber = 4;
+    /// <summary>The program of somebody who leaves a marker beside it and turns the marker around.</summary>
+    internal const int Trapper = 5;
+    /// <summary>The campaign variable a witness writes to.</summary>
+    internal const int Seen = 0;
+    internal const int Marker = 0x05000001, MarkerTile = 20310;
+    private const int Wall = 0x03000001;
+    private const ushort EndCombat = 0x8153, Self = 0x80bc, Target = 0x80be, TileOf = 0x80d4, Explosion = 0x811a, Metarule = 0x810b, SetGlobal = 0x80c6, CreateObject = 0x80b7, Animate = 0x810c;
+    private const int DamageTypeOf = 49, Turn = 1000;
     private const int Creature = 0x01000000, LocalStats = 35, FloorTiles = 10000, ScriptWords = 16, ScriptBlock = 16;
     private static readonly string[] CreatureArt = ["aa", "ab", "an", "ao", "aq", "ar", "as", "at", "ba", "bb", "bo", "bp", "ra", "rb", "ro", "rp", "ch", "cj"];
     private readonly Dictionary<string, byte[]> _files = new(StringComparer.Ordinal);
@@ -37,12 +48,22 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
         _files["art/critters/critters.lst"] = Text("beast,0,0\r\n");
         _files["art/inven/inven.lst"] = _files["art/items/items.lst"] = Text("thing.frm\r\n");
         _files["text/english/game/pro_item.msg"] = _files["text/english/game/pro_crit.msg"] = _files["text/english/game/pro_scen.msg"] = Text("{100}{}{A thing}\r\n{101}{}{Made up.}\r\n");
-        _files["text/english/game/scrname.msg"] = Text("{101}{}{A guard}\r\n{102}{}{A peacemaker}\r\n{103}{}{A coward}\r\n");
+        _files["text/english/game/scrname.msg"] = Text("{101}{}{A guard}\r\n{102}{}{A peacemaker}\r\n{103}{}{A coward}\r\n{104}{}{A witness}\r\n{105}{}{A bomber}\r\n{106}{}{A trapper}\r\n");
         _files["data/vault13.gam"] = Text("GAME_GLOBAL_VARS:\r\nGVAR_NOTHING := 0;\r\nGVAR_LOAD_MAP_INDEX := 0;\r\n");
-        _files["scripts/scripts.lst"] = Text("quiet.int\r\npeace.int\r\nyield.int\r\n");
+        _files["scripts/scripts.lst"] = Text("quiet.int\r\npeace.int\r\nyield.int\r\nwitness.int\r\nbomber.int\r\ntrapper.int\r\n");
         _files["scripts/quiet.int"] = Program(("start", []), ("map_enter_p_proc", []));
         _files["scripts/peace.int"] = Program(("start", []), ("combat_p_proc", [EndCombat]));
         _files["scripts/yield.int"] = Program(("start", []), ("damage_p_proc", [EndCombat]));
+        Command[] witness = [Push(Seen), Push(DamageTypeOf), Target, Metarule, SetGlobal];
+        _files["scripts/witness.int"] = Program(("start", []), ("damage_p_proc", witness));
+        _files["scripts/bomber.int"] = Program(("start", []), ("map_enter_p_proc", [Self, TileOf, Push(0), Push(1), Explosion]), ("damage_p_proc", witness));
+        _files["scripts/trapper.int"] = Program(("start", []), ("map_enter_p_proc", [Push(Marker), Push(MarkerTile), Push(0), Push(-1), CreateObject, Push(Turn), Push(3), Animate]));
+        _files["proto/walls/walls.lst"] = Text("00000001.pro\r\n");
+        _files["proto/walls/00000001.pro"] = Words([Wall, 100, Wall - 1, 0, 0, 0, 0, 0, 0]);
+        _files["proto/misc/misc.lst"] = Text("00000001.pro\r\n");
+        _files["proto/misc/00000001.pro"] = Words([Marker, 100, Marker - 1, 0, 0, 0, 0]);
+        _files["art/misc/misc.lst"] = Text("thing.frm\r\n");
+        _files["text/english/game/pro_misc.msg"] = Text("{100}{}{A marker}\r\n{101}{}{Made up.}\r\n");
         _files["data/maps.txt"] = Text($"[Map 000]\r\nlookup_name=Floor\r\nmap_name={Path.GetFileNameWithoutExtension(MapName)}\r\n");
         _files["data/city.txt"] = Text("[Area 0]\r\narea_name=Floor\r\nstart_state=On\r\nworld_pos=8,12\r\nentrance_0=On,1,1,Floor,-1,-1,0\r\n");
     }
@@ -62,8 +83,8 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
     public void Dispose() { }
 
     /// <summary>A single-shot gun. A negative <paramref name="ammunition"/> makes it run on charges of its own.</summary>
-    internal int AddGun(int caliber, int ammunition, int capacity, int damage, int range = 20) =>
-        AddItem(Weapon, 0x6, [0, damage, damage, 0, range, 0, -1, 0, 4, 0, 0, -1, 0, caliber, ammunition, capacity], extra: 1);
+    internal int AddGun(int caliber, int ammunition, int capacity, int damage, int range = 20, int damageType = 0) =>
+        AddItem(Weapon, 0x6, [0, damage, damage, damageType, range, 0, -1, 0, 4, 0, 0, -1, 0, caliber, ammunition, capacity], extra: 1);
 
     internal int AddAmmunition(int caliber, int pack) => AddItem(Ammunition, 0, [caliber, pack, 0, 0, 1, 1]);
 
@@ -97,6 +118,9 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
         if (gun is { } held) body = body.Concat(Words([1])).Concat(Placed(held, -1, 0, 0x02000000, 0)).Concat(Words([0, rounds, loaded]));
         _placed.Add([.. body]);
     }
+
+    /// <summary>Stands a piece of wall on the floor that nobody can enter.</summary>
+    internal void Block(int tile) => _placed.Add([.. Placed(Wall, tile, Wall - 1, 0, 0), .. Words([0])]);
 
     /// <summary>Starts a new game with everything placed so far.</summary>
     internal ClassicPlayerSession Begin(int tile, out Func<string, ClassicPlayerSession> restore)
@@ -164,10 +188,20 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
         return bytes;
     }
 
-    // A program whose procedures run a few commands that take no arguments, and return. The first one starts it.
-    private static byte[] Program(params (string Name, ushort[] Commands)[] procedures)
+    /// <summary>One step of a program: a command, or a number for the commands after it.</summary>
+    private readonly record struct Command(ushort Code, int? Operand = null)
     {
-        const ushort frame = 0x802c, push = 0xc001, jump = 0x8004, leave = 0x801c;
+        internal int Length => sizeof(ushort) + (Operand is null ? 0 : sizeof(int));
+        public static implicit operator Command(ushort code) => new(code);
+    }
+
+    private const ushort PushNumber = 0xc001;
+    private static Command Push(int number) => new(PushNumber, number);
+
+    // A program whose procedures run a few commands and return. The first one starts it.
+    private static byte[] Program(params (string Name, Command[] Commands)[] procedures)
+    {
+        const ushort frame = 0x802c, jump = 0x8004, leave = 0x801c;
         const int header = 46, entry = 24, startup = 2 + 6 + 6 + 2;
         procedures = [("..............", []), .. procedures];
         var names = Encoding.ASCII.GetBytes(string.Concat(procedures.Select(row => row.Name + "\0")));
@@ -185,18 +219,22 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
         {
             stream.Write(Words([name, 0, 0, 0, body, 0]));
             name += procedure.Name.Length + 1;
-            body += (procedure.Commands.Length + 1) * sizeof(ushort);
+            body += procedure.Commands.Sum(row => row.Length) + sizeof(ushort);
         }
         stream.Write(Words([names.Length]));
         stream.Write(names);
         stream.Write(Words([-1, -1]));
         Op(frame);
-        Op(push, 0);
-        Op(push, main + sizeof(ushort));
+        Op(PushNumber, 0);
+        Op(PushNumber, main + sizeof(ushort));
         Op(jump);
         foreach (var procedure in procedures)
         {
-            foreach (var command in procedure.Commands) Op(command);
+            foreach (var command in procedure.Commands)
+            {
+                if (command.Operand is { } number) Op(command.Code, number);
+                else Op(command.Code);
+            }
             Op(leave);
         }
         return stream.ToArray();

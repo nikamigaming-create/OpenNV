@@ -574,6 +574,8 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
     // Source map scripts have an internal system-script object, not a
     // presented actor or hand-placed gameplay entity.
     internal const int MapController = int.MaxValue - 1;
+    // What an explosion is to the scripts of whatever it damages.
+    internal const int Explosion = int.MaxValue - 2;
     // Both games start on the middle of three settings, and there is no menu to change it yet.
     private const int NormalDifficulty = 1;
 
@@ -582,6 +584,15 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
 
     /// <summary>What is being used on what while a use event runs.</summary>
     internal (int Target, int Item, int Skill)? Applied { get; set; }
+
+    /// <summary>Lets a program answer a blow, told what the blow was made with or, when it struck the blow itself, whom it hit.</summary>
+    internal void AnswerBlow(int target, Action answer)
+    {
+        var applied = Applied;
+        Applied = (target, 0, -1);
+        try { answer(); }
+        finally { Applied = applied; }
+    }
 
     internal void Notify(string message) => _pendingMessages.Enqueue(message);
 

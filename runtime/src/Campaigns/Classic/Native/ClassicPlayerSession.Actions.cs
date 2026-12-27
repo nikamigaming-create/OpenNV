@@ -41,7 +41,7 @@ internal sealed partial class ClassicPlayerSession
                 continue;
             }
             Combat.RecordHealth(MapPath, body.Handle - 1, null, left, 20);
-            _consequences.Enqueue((MapPath, body.Handle - 1, blast.Source, force, left == 0));
+            _consequences.Enqueue((MapPath, body.Handle - 1, blast.Source, force, left == 0, true));
             if (left == 0 && blast.Source == Dude) experience += body.Experience;
         }
         dice.Commit();
@@ -51,8 +51,8 @@ internal sealed partial class ClassicPlayerSession
             try
             {
                 if (Actors.Destroyed(MapPath, row.Serial)) continue;
-                if (Animations.Contains(row.Serial)) Animations.Damage(row.Serial, BlastSource);
-                else if (Doors.Program(row.Serial) is not null) Doors.Send(row.Serial, 14, BlastSource);
+                if (Animations.Contains(row.Serial)) Doors.AnswerBlow(ClassicDoorWorld.Explosion, () => Animations.Damage(row.Serial, BlastSource));
+                else if (Doors.Program(row.Serial) is not null) Doors.AnswerBlow(ClassicDoorWorld.Explosion, () => Doors.Send(row.Serial, 14, BlastSource));
             }
             catch (Exception error) when (OwnFault(error)) { Doors.Notify(error.Message); }
     }

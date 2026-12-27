@@ -317,20 +317,13 @@ internal static class ClassicIntCampaignCommands
             case 0x814e: // gdialog_set_barter_mod(modifier)
                 run.Effects = run.Effects with { BarterModifier = run.Pop() };
                 return true;
-            case 0x811a: // explosion(tile, elevation, damage)
+            case 0x811a: // explosion(tile, elevation, damage), which goes off once this event is over
                 {
                     var damage = run.Pop();
                     var elevation = run.Pop();
                     var tile = run.Pop();
                     if (tile == -1) return true;
                     run.Effects = run.Effects with { Explosions = [.. run.Effects.Explosions, new(tile, elevation, run.Game.SelfObject, Math.Max(0, damage))] };
-                    // The blast reaches two hexes and every wall or door on the way stops it.
-                    foreach (var target in run.Objects.Where(row => row.Visible && row.Elevation == elevation && row.Tile >= 0 && run.Critter(row.Handle) &&
-                        ClassicHexGrid.Distance(row.Tile, tile) <= BlastRadius).OrderBy(row => row.Handle).ToArray())
-                    {
-                        if (run.Dead(target.Handle) || run.Game.ActorQueries?.Sheltered(tile, target.Tile, elevation) == true) continue;
-                        Hurt(run, target.Handle, Armored(run, target.Handle, run.Roll(Math.Min(1, damage), damage), ExplosionDamage));
-                    }
                     return true;
                 }
             case 0x812c: // inven_unwield
@@ -360,7 +353,6 @@ internal static class ClassicIntCampaignCommands
         }
     }
 
-    private const int BlastRadius = 2, ExplosionDamage = 6;
 
     /// <summary>A percent roll with its critical band. The first campaign day has no criticals.</summary>
     internal static int Check(ClassicIntCommandFrame run, int chance, int critical)

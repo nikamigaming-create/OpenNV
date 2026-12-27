@@ -241,7 +241,8 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
                 Fraction = 0,
                 Frame = 0,
                 FrameSeconds = 0,
-                Started = false
+                Started = false,
+                ObstacleSerial = null
             };
             return () =>
             {
@@ -427,8 +428,9 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
     {
         foreach (var stored in saved)
         {
-            // Games saved before walks could end early name a place that was never reached.
-            var row = stored is { Remaining.Length: 0, ObstacleSerial: null } ? stored with { Destination = stored.Tile } : stored;
+            // Older games name a place that was never reached, or what blocked a walk that was called off since.
+            var over = stored.Remaining is { Length: 0 } && (stored.ObstacleSerial is null || stored.Destination == stored.Tile);
+            var row = over ? stored with { Destination = stored.Tile, ObstacleSerial = null } : stored;
             var level = player.Residents.Load(row.Map);
             var source = level.Objects.TopLevelObjects.Single(item => item.Serial == row.Serial);
             var frames = Frames(row.Path, row.PathSha256);

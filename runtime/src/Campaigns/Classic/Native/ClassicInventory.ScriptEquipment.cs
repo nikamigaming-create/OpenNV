@@ -15,7 +15,7 @@ internal sealed partial class ClassicInventory
     /// </summary>
     // Use a separate domain for stack references. A stack may have
     // crossed maps or split since the source serial was assigned.
-    private static int StackHandle(string id) => 0x40000000 |
+    internal static int StackHandle(string id) => 0x40000000 |
         (BinaryPrimitives.ReadInt32LittleEndian(SHA256.HashData(Encoding.UTF8.GetBytes(id))) & 0x3fffffff);
 
     // Weapons, armor and drugs change how a character fights. Anything else in
@@ -30,7 +30,7 @@ internal sealed partial class ClassicInventory
         private int Handle(ClassicInventoryEntry item)
         {
             var handle = StackHandle(item.Id);
-            if (handle >= int.MaxValue - 1 || _known.TryGetValue(handle, out var other) && other.Id != item.Id)
+            if (handle >= ClassicDoorWorld.Explosion || _known.TryGetValue(handle, out var other) && other.Id != item.Id)
                 throw new InvalidDataException("INT inventory stack identities collide.");
             _known[handle] = item;
             return handle;
@@ -89,7 +89,7 @@ internal sealed partial class ClassicInventory
 
         public ClassicIntWorldObject? Find(int handle)
         {
-            if (handle < 0x40000000 || handle >= int.MaxValue - 1) return null;
+            if (handle < 0x40000000 || handle >= ClassicDoorWorld.Explosion) return null;
             if (!_known.ContainsKey(handle))
             {
                 // Rebind a retained script reference after a turn/save.

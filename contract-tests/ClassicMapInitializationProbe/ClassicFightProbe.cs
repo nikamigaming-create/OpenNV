@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OpenNV.Runtime.Campaigns.Classic;
 using OpenNV.Runtime.Campaigns.Classic.Native;
 
 /// <summary>Fights in the made-up game, played with the player's own commands.</summary>
@@ -13,8 +14,11 @@ internal static class ClassicFightProbe
         MismatchedRounds();
         CalledOff(ClassicInventedGame.Peacemaker, striking: false);
         CalledOff(ClassicInventedGame.Yielding, striking: true);
+        BlowsAndBlasts();
+        Traps();
+        CalledOffWalk();
         Death();
-        Console.WriteLine("OPENNV_CLASSIC_FIGHT_PASS charges=true unnamedRounds=true mismatchedRounds=true calledOff=true saves=true death=true");
+        Console.WriteLine("OPENNV_CLASSIC_FIGHT_PASS charges=true unnamedRounds=true mismatchedRounds=true calledOff=true damageType=true blast=true trap=true calledOffWalk=true saves=true death=true");
     }
 
     // A creature's fiery breath has a magazine and no ammunition: nothing to look up, load or take out.
@@ -96,6 +100,65 @@ internal static class ClassicFightProbe
         Reloaded(player, restore);
     }
 
+    // Whoever is hurt can ask what did it: the weapon of a blow, or an explosion. A blast hurts once.
+    private static void BlowsAndBlasts()
+    {
+        const int laser = 1, explosion = 6, health = 60;
+        var fight = new ClassicInventedGame();
+        var rounds = fight.AddAmmunition(Caliber, pack: 10);
+        var gun = fight.AddGun(Caliber, rounds, capacity: 6, damage: 1, damageType: laser);
+        fight.Place(fight.AddCreature(health, skill: 200), Start + 5, team: 1, health, program: ClassicInventedGame.Witness);
+        var player = fight.Begin(Start, out _);
+        var foe = player.Level.Objects.TopLevelObjects.Single().Serial;
+        player.Inventory.Give(gun, 1);
+        player.Inventory.Give(rounds, 10);
+        var held = player.Inventory.Carried.First(row => row.Object.Pid == gun).Id;
+        player.Inventory.Equip(held, "right");
+        if (player.Inventory.Held!.Object.InstanceValues[0] == 0) player.Inventory.Reload(held);
+        player.Combat.RequestPlayerAttack(foe);
+        for (var turn = 0; turn < 60 && !player.Dead && player.Combat.HitPointsOf(foe + 1) == health; turn++)
+        {
+            Settle(player);
+            if (player.Combat.Phase == ClassicCombatPhase.PlayerTurn && player.Combat.RequestPlayerAttack(foe) is not null) player.Combat.EndTurn();
+        }
+        Settle(player);
+        if (player.Doors.Globals.GetValueOrDefault(ClassicInventedGame.Seen) != laser) throw new InvalidOperationException("Nobody could tell what a weapon hurt them with.");
+
+        var blast = new ClassicInventedGame();
+        blast.Place(blast.AddCreature(health, skill: 0), Start + 20, team: 1, health, program: ClassicInventedGame.Bomber);
+        player = blast.Begin(Start, out _);
+        Idle(player);
+        var bomber = player.Level.Objects.TopLevelObjects.Single().Serial;
+        if (player.Combat.HitPointsOf(bomber + 1) != health - 1) throw new InvalidOperationException("A blast of one point did not hurt by one point.");
+        if (player.Doors.Globals.GetValueOrDefault(ClassicInventedGame.Seen) != explosion) throw new InvalidOperationException("Nobody could tell that a blast hurt them.");
+    }
+
+    // A trap leaves the thing it shoots on the map and turns it to face its victim.
+    private static void Traps()
+    {
+        var game = new ClassicInventedGame();
+        game.Place(game.AddCreature(hitPoints: 60, skill: 0), Start + 20, team: 1, hitPoints: 60, program: ClassicInventedGame.Trapper);
+        var player = game.Begin(Start, out _);
+        Idle(player);
+        if (player.Doors.Failures.Concat(player.Actors.Failures).FirstOrDefault() is { } fault) throw new InvalidOperationException("A trap failed: " + fault);
+        if (player.Level.Objects.TopLevelObjects.SingleOrDefault(row => row.Pid == ClassicInventedGame.Marker) is not { Rotation: 3 }) throw new InvalidOperationException("The thing a trap left does not face its victim.");
+    }
+
+    // Somebody whose way was blocked, and who then gave up, comes back from a save like anybody else.
+    private static void CalledOffWalk()
+    {
+        const int home = Start + 20, wall = home + 1, begin = 1, end = 3, clear = 2;
+        var game = new ClassicInventedGame();
+        game.Place(game.AddCreature(hitPoints: 60, skill: 0), home, team: 1, hitPoints: 60);
+        game.Block(wall);
+        var player = game.Begin(Start, out var restore);
+        var walker = player.Level.Objects.TopLevelObjects.First(row => row.Prototype.ObjectType == 1).Serial + 1;
+        player.ActorMotion.Prepare([new(walker, home, wall, 0) { PriorAnimationCommands = 1 }], [new(begin, 1), new(end, 0)])();
+        if (!player.ActorMotion.ObstacleContacts.Any()) throw new InvalidOperationException("A wall did not stop a walk.");
+        player.ActorMotion.Prepare([], [new(clear, walker)])();
+        Reloaded(player, restore);
+    }
+
     // A lost fight leaves the last save alone, however the player gets out of it.
     private static void Death()
     {
@@ -132,11 +195,22 @@ internal static class ClassicFightProbe
         for (var ticks = 0; ticks == 0 || player.Combat.Phase is ClassicCombatPhase.AttackPending or ClassicCombatPhase.ActorTurn; ticks++)
         {
             if (ticks > 5000) throw new InvalidOperationException("A turn never ended.");
-            player.Doors.Advance(tick);
-            player.ActorMotion.Advance(tick);
-            player.Animations.Advance(tick);
-            player.Combat.AdvanceAction(tick);
+            Pass(player, tick);
         }
+    }
+
+    /// <summary>Lets a few quiet seconds go by.</summary>
+    private static void Idle(ClassicPlayerSession player)
+    {
+        for (var tick = 0; tick < 30; tick++) Pass(player, .1);
+    }
+
+    private static void Pass(ClassicPlayerSession player, double seconds)
+    {
+        player.Doors.Advance(seconds);
+        player.ActorMotion.Advance(seconds);
+        player.Animations.Advance(seconds);
+        player.Combat.AdvanceAction(seconds);
     }
 
     private static ClassicPlayerSession Reloaded(ClassicPlayerSession player, Func<string, ClassicPlayerSession> restore)
