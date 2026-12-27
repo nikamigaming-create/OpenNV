@@ -470,7 +470,8 @@ Two facts shape the joining:
 
 - The Mojave and the Capital Wasteland are drawn far larger than 1 to 180. As lands of their own they may be: only the road
   keeps to the grid.
-- Fallout 4 and Fallout 76 are not part of this, in any form. The owner's decision of 27 December 2026.
+- Fallout 4 and Fallout 76 are not part of this, in any form. The owner's decision of 27 December 2026. We keep to what
+  New Vegas's engine and we know: Fallout 4 would be another level of work altogether. Tactics fits right in.
 - The games lie up to 126 years apart. America itself is set after New Vegas. Fallout, Fallout 2 and Tactics keep their
   own years behind their gates, and their squares outside show what became of them.
 
