@@ -309,6 +309,27 @@ What players expect of any good mod, checked before each release:
 First settings for the menu: how hard the haul is hunted, how fast loads spoil, fuel on or off, subtitles for the old voices, and a
 button that brings a stuck player back to the last hub.
 
+## One setup to test in, flat or VR
+
+The owner tests everything in one profile of Mod Organizer 2, named OpenNV: Tale of Two Wastelands, all worlds, The Long Haul and
+Filthy Casuals. Ticking Kupo's newest VR mod is the only step into the headset, unticking it the only step back.
+
+- His mod brings no plugin file of its own, so the load order stays the same and one set of saves can serve both. Its
+  distant land is a mod of its own and stays on in both.
+- Our worlds come straight from the current build, so the profile always has the newest one.
+- One character goes everywhere: Mojave, Capital, both old worlds and The Long Haul, there and back, without a new game.
+
+| Check | State on 27 December 2026 |
+| --- | --- |
+| Profile made beside the older ones; every file and what it needs is there, in order | Checked |
+| It starts flat | Open |
+| Save flat, tick VR, load, save, untick, load flat again: same place, things, quests and health | Open. This is the test that counts |
+| The same from each world | Open |
+| The newest VR version taken in without touching ours | Open |
+
+Saves hold only while the plugin files keep their names and order. The new name of The Long Haul breaks older test saves once,
+so real play starts after it.
+
 ## The Filthy Casuals features
 
 The owner's decision of 27 December 2026: what is made for the headset stays with the headset. Hands, wrist, wheels,
