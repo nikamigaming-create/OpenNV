@@ -388,8 +388,10 @@ comes from, and nothing else begins until it is chosen.
 | Arroyo | Fallout 2's own: the Temple of Trials | That world is installed |
 | The Brotherhood of the Midwest | Tactics' own first missions | That world is installed |
 
-**The front menu is a place: our own small vault.** It is the first thing seen and the home a character comes back to. It needs
-the base game alone, so it works in New Vegas with or without Tale of Two Wastelands, flat and in the headset.
+**The front menu is a place: our own vault under a roadside stop.** It is the first thing seen and the home a character comes back to. Above
+lies a small worn stop on The Long Haul, made by hand down to the last bolt: a tall rusted pole with THE LONG HAUL in failing neon, seen from far
+down the road, a truck out front, a counter, junk with stories behind it. Below it, behind a way down that has to be found, lies the big vault. It needs the
+base game alone, so it works in New Vegas with or without Tale of Two Wastelands, flat and in the headset.
 
 - **The map room.** In the middle our map of America as real land in miniature, and it lives: trucks crawl along the ways, lamps burn
   where people hold out. Over it burns the sign "OpenNV by Filthy Casuals". A round door of our own design leads out.
@@ -472,6 +474,17 @@ Two facts shape the joining:
 7. Fights, goods and weather of its own for the runs that come through.
 8. No stutter, nothing popping in, and a save that reloads.
 9. Pictures judged by somebody who did not build it, as in the grids of the older games.
+
+**One person, one save, and the road decides.** The owner's rules of 27 December 2026:
+
+- There is one character in one save, through every land. The origin starts on foot with nothing.
+- The stop always has a car waiting. Fuel is scarce: found, traded for or taken, and it runs out on the way.
+- The map in the vault offers a land to try for, or **no aim at all**: then the road decides alone.
+- Something happens on every trip: an ambush, a wreck, a storm, a bridge that is gone. The character comes to wherever that leaves
+  them, near the land they wanted or far from it. No two trips go the same.
+- What is lost on the way is lost. The vault, those who live there and what was unlocked stay.
+
+To be proven: driving flat, a tank that empties, and one save that carries the stories of all lands.
 
 **The Long Haul, a new way each time.** Hubs, kennel, dogs, friends and what was unlocked stay. The road between them is dealt anew on
 each run: which squares, which stops, who is on them, what lies there, what weather.
