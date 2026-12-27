@@ -403,6 +403,23 @@ Still to be shown: how much of a living map New Vegas's own front menu can carry
 holds only what is installed; starting Tale of Two Wastelands in the
 Mojave from it; making a character in the beginnings of the three older games; and one save that holds several main stories.
 
+## What New Vegas can carry, and what waits for OpenNV
+
+Everything is made for New Vegas first. Only what a trial shows to be impossible there waits for OpenNV's own program. Expectations
+are marked as such; a trial replaces them.
+
+| Part | In New Vegas | In OpenNV's own program |
+| --- | --- | --- |
+| Lands of Fallout and Fallout 2 | Seen loading with Tale of Two Wastelands; plain New Vegas under test | Play in part |
+| Tactics as one land | Expected; not yet built for it | A squad walks the first of it |
+| America as many lands with the road between | Shown small: gates and a first road work | Expected |
+| Origin stories | Expected; the start itself is unproven | Expected, without limits |
+| Map as front menu | A picture with places to pick: expected. A living map in 3D: doubtful | Living map |
+| Races, people, voices, quests | Shown in part | Expected; the original quests run in part |
+| One truck with crew, dog and load | Cars and passengers shown in the headset, not flat | Expected |
+| Trailer, shooting from a moving truck, enemies that drive | Doubtful until each is tried | Expected, all to be made |
+| Hundreds of people at once, a whole country in view | No: the old program runs out of memory | Expected, to be measured |
+
 ## America, square by square
 
 One America that feels whole and is not one map. It is made of big places, each finished by hand or by its own game, and The Long Haul
