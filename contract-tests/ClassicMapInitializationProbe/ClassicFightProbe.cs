@@ -10,7 +10,8 @@ internal static class ClassicFightProbe
     {
         Charges();
         UnnamedRounds();
-        Console.WriteLine("OPENNV_CLASSIC_FIGHT_PASS charges=true unnamedRounds=true saves=true");
+        Death();
+        Console.WriteLine("OPENNV_CLASSIC_FIGHT_PASS charges=true unnamedRounds=true saves=true death=true");
     }
 
     // A creature's fiery breath has a magazine and no ammunition: nothing to look up, load or take out.
@@ -49,6 +50,32 @@ internal static class ClassicFightProbe
         if (Held(player, foe).Object.InstanceValues is not [< 6, var kind] || kind != rounds)
             throw new InvalidOperationException("The guard's shots were not taken from the rounds its gun holds.");
         Reloaded(player, restore);
+    }
+
+    // A lost fight leaves the last save alone, however the player gets out of it.
+    private static void Death()
+    {
+        var game = new ClassicInventedGame();
+        var rounds = game.AddAmmunition(Caliber, pack: 10);
+        var gun = game.AddGun(Caliber, rounds, capacity: 6, damage: 500);
+        var guard = game.AddCreature(hitPoints: 60, skill: 200);
+        game.Place(guard, Start + 5, team: 1, hitPoints: 60, gun, rounds: 6);
+        var player = game.Begin(Start, out var restore);
+        var path = Path.Combine(Path.GetTempPath(), "opennv-fight-probe-" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            player.Save(path);
+            player.Combat.RequestAttack(player.Level.Objects.TopLevelObjects.Single().Serial + 1, ClassicFighter.Player);
+            for (var turn = 0; turn < 40 && !player.Dead; turn++)
+            {
+                Settle(player);
+                if (player.Combat.Phase == ClassicCombatPhase.PlayerTurn) player.Combat.EndTurn();
+            }
+            if (!player.Dead || player.HitPoints != 0) throw new InvalidOperationException("The player outlived a deadly fight.");
+            if (Refusal(() => player.Save(path)) is null) throw new InvalidOperationException("A dead player was saved over the last game.");
+            if (restore(path) is not { Dead: false, HitPoints: > 0 }) throw new InvalidOperationException("The last game did not outlive the player.");
+        }
+        finally { File.Delete(path); }
     }
 
     private static ClassicInventoryEntry Held(ClassicPlayerSession player, int serial) =>

@@ -512,12 +512,15 @@ internal sealed partial class ClassicPlayerSession
         if (!Moving) Arrived?.Invoke();
     }
 
+    internal bool Dead => Combat.Phase == ClassicCombatPhase.Defeated;
+
     internal void Save(string path)
     {
         if (Doors.Conversation is not null) throw new InvalidOperationException("Finish this conversation before saving.");
         if (Spatial.Elevator is not null) throw new InvalidOperationException("Finish elevator selection before saving.");
         if (Moving) throw new InvalidOperationException("Finish the current walk before saving.");
         SettleConsequences();
+        if (Dead) throw new InvalidOperationException("You have died. The game goes on from where it was last saved.");
         var save = new ClassicPlayerSave(SaveSchema, Choice.Campaign, Choice.ClassicProfileId, MapPath, _mapSha256,
             Elevation, Choice, Tile, Rotation, HitPoints, CompletedSteps, Items: Inventory.State, InitializationHash: Initialization?.Identity, Doors: Doors.Save(), Animations: Animations.Save(),
             Combat: Combat.Save(), CampaignEvents: CampaignEvents.Save(), CampaignRandom: CampaignRandom, Experience: Experience, ActorScripts: Actors.Save(), Spatial: Spatial.Save(),
