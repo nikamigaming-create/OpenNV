@@ -128,7 +128,7 @@ class File:
         out+=P('<II',len(self.strings),max([len(s) for s in self.strings]+[0]))+b''.join(P('<I',len(s))+s.encode('cp1252') for s in self.strings)+P('<I',0)
         return bytes(out+b''.join(r for _,r in self.blocks)+P('<Ii',1,0))
 
-def static(name,meshes,solid=None,material=0):
+def static(name,meshes,solid=None,material=0,seats=()):
     """One still model. ``solid`` is (vertices, triangles) of what stops people and cars."""
     f=File();f.blocks.append(None);children=[];shine={}
     pieces=[p for m in meshes if len(m.t) for p in split(m)]
@@ -137,15 +137,16 @@ def static(name,meshes,solid=None,material=0):
         s=m.skin;key=repr(s)
         if key not in shine:
             textures=[s.diffuse,s.normal,s.diffuse if any(s.glow) else '','','','']
-            tex=f.add('BSShaderTextureSet',P('<I',6)+b''.join(P('<I',len(x))+x.encode('cp1252') for x in textures))
-            flags=0x82000000|(1 if s.shine else 0);more=1|(0x20 if s.colours else 0)|(8 if s.blend and s.colours else 0)
-            look=f.add('BSShaderPPLightingProperty',P('<iIi',-1,0,-1)+P('<HIIIfIififf',1,1,flags,more,1.,3,tex,0.,0,4.,1.))
-            stuff=f.add('NiMaterialProperty',P('<iIi',-1,0,-1)+P('<3f3f3f',*([s.shine]*3),*s.glow,s.gloss,1.,1.))
-            props=[stuff,look]
-            if s.blend:props.append(f.add('NiAlphaProperty',P('<iIiHB',-1,0,-1,4845,max(0,s.alpha))))
-            elif s.alpha>=0:props.append(f.add('NiAlphaProperty',P('<iIiHB',-1,0,-1,4844,s.alpha)))
-            shine[key]=props
-        props=shine[key];data=f.add('NiTriShapeData',shape_data(m))
+            shine[key]=f.add('BSShaderTextureSet',P('<I',6)+b''.join(P('<I',len(x))+x.encode('cp1252') for x in textures))
+        # Shapes may share textures, but the game keeps what it has to draw on the shader property: of two shapes that
+        # share one property, it draws one.
+        flags=0x82000000|(1 if s.shine else 0);more=1|(0x20 if s.colours else 0)|(8 if s.blend and s.colours else 0)
+        look=f.add('BSShaderPPLightingProperty',P('<iIi',-1,0,-1)+P('<HIIIfIififf',1,1,flags,more,1.,3,shine[key],0.,0,4.,1.))
+        stuff=f.add('NiMaterialProperty',P('<iIi',-1,0,-1)+P('<3f3f3f',*([s.shine]*3),*s.glow,s.gloss,1.,1.))
+        props=[stuff,look]
+        if s.blend:props.append(f.add('NiAlphaProperty',P('<iIiHB',-1,0,-1,4845,max(0,s.alpha))))
+        elif s.alpha>=0:props.append(f.add('NiAlphaProperty',P('<iIiHB',-1,0,-1,4844,s.alpha)))
+        data=f.add('NiTriShapeData',shape_data(m))
         head=P('<iIiHH',f.text(f'{name}:{i}'),0,-1,14,8)+P('<12ff',0,0,0,1,0,0,0,1,0,0,0,1,1)+P('<I',len(props))+b''.join(P('<i',p) for p in props)+P('<i',-1)
         children.append(f.add('NiTriShape',head+P('<iiIiB',data,-1,0,-1,0)))
     hit=-1
@@ -159,6 +160,8 @@ def static(name,meshes,solid=None,material=0):
             hit=f.add('bhkCollisionObject',P('<iHi',0,1,four))
     root=P('<i',f.text(name));extra=[]
     if hit>=0:extra=[f.add('BSXFlags',P('<iI',f.text('BSX'),2))]
+    # Where to stand to sit down on it: place, way (thousandths of a turn's angle) and which side that is.
+    if seats:extra.append(f.add('BSFurnitureMarker',P('<iI',f.text('FRN'),len(seats))+b''.join(P('<3fHBB',*at,way,side,side) for at,way,side in seats)))
     root+=P('<I',len(extra))+b''.join(P('<i',x) for x in extra)+P('<iHH',-1,14,8)+P('<12ff',0,0,0,1,0,0,0,1,0,0,0,1,1)+P('<Ii',0,hit)
     f.blocks[0]=('BSFadeNode',root+P('<I',len(children))+b''.join(P('<i',x) for x in children)+P('<I',0))
     return f.bytes()

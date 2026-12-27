@@ -3,18 +3,19 @@ import ctypes,functools,subprocess
 from pathlib import Path
 import numpy as np
 from .source import M,ROOT
-HERE=Path(__file__).with_suffix('.cpp');LIB=ROOT/'build/classic/thin.dll'
+HERE=Path(__file__).with_suffix('.cpp');PACKED=Path(__file__).with_suffix('.dll');LIB=PACKED if PACKED.is_file() else ROOT/'build/classic/thin.dll'
+VSWHERE=r'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe'
 
 def compile():
-    """Once, with the compiler that builds everything else here."""
-    LIB.parent.mkdir(parents=True,exist_ok=True);where=subprocess.run([r'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe','-latest','-products','*','-property','installationPath'],capture_output=True,text=True,check=True).stdout.strip()
+    """Once, with the compiler that builds everything else here. A packed copy of the builder has it ready."""
+    LIB.parent.mkdir(parents=True,exist_ok=True);where=subprocess.run([VSWHERE,'-latest','-products','*','-property','installationPath'],capture_output=True,text=True,check=True).stdout.strip()
     bat=LIB.with_name('thin.cmd');bat.write_text(f'@call "{where}\\VC\\Auxiliary\\Build\\vcvars64.bat" >nul\n@cl /nologo /O2 /EHsc /std:c++17 /LD "{HERE}" /Fe:"{LIB}" /Fo:"{LIB.with_suffix(".obj")}"\n')
     r=subprocess.run(['cmd','/c',str(bat)],capture_output=True,text=True)
     if r.returncode:raise RuntimeError(r.stdout+r.stderr)
 
 @functools.lru_cache(None)
 def lib():
-    if not LIB.is_file() or LIB.stat().st_mtime<HERE.stat().st_mtime:compile()
+    if LIB!=PACKED and (not LIB.is_file() or LIB.stat().st_mtime<HERE.stat().st_mtime):compile()
     f=ctypes.CDLL(str(LIB)).thin;f.argtypes=[ctypes.c_void_p]*4+[ctypes.c_int]+[ctypes.c_void_p]*3+[ctypes.c_int]*2+[ctypes.c_double]*2;return f
 
 def budget(size):

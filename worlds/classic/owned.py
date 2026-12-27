@@ -41,6 +41,9 @@ def _values(root,path):
     try:key=winreg.OpenKey(root,path)
     except OSError:return []
     with key:return [(n.lower(),v) for n,v,_ in (winreg.EnumValue(key,i) for i in range(winreg.QueryInfoKey(key)[1]))]
+def shop(*names):
+    """A game's folder by the names the shops give it."""
+    return next((p for n in names for p in _places() if p.name.lower()==n.lower()),None)
 @lru_cache(None)
 def home(campaign):
     """The player's own copy. FC_FALLOUT_1 or FC_FALLOUT_2 names the folder when it is somewhere no shop knows of."""

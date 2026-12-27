@@ -1,8 +1,9 @@
 """Plants, rocks and wrecks of the open country, all from the player's own New Vegas by reference."""
-import json
 import numpy as np
-from ..crosscountry.records import sources,fields,body,text,WORK
+from ..crosscountry.records import text
+from . import standins
 from .source import M
+from .target import remembered,sources
 def many(where,every,least,most,sink,*models):return [(m,where,every*len(models)**.5,least,most,sink) for m in models]
 # The same mix OpenNV grows here. ``every`` is one chance in each square of so many metres beside a road; wild land gets fewer.
 KINDS=[*many('open',15,.6,1.5,.05,'clutter/creosotebush/creosotebushlg','clutter/creosotebush/creosotebushsm','landscape/plants/nvsagebrush'),
@@ -18,16 +19,18 @@ KINDS=[*many('open',15,.6,1.5,.05,'clutter/creosotebush/creosotebushlg','clutter
 
 def forms():
     """Which record of the player's load order draws a model."""
-    path=WORK/'models.json'
-    if not path.is_file():
-        found={}
-        for src in sources():
-            for tag in (b'STAT',b'TREE',b'MSTT',b'SCOL'):
-                for i,row in src.named(tag):
-                    m=text(dict(row).get(b'MODL',b'')).lower().replace('\\','/')
-                    if m:found.setdefault(m,(i,tag.decode()))
-        path.parent.mkdir(parents=True,exist_ok=True);path.write_text(json.dumps(found))
-    return json.loads(path.read_text())
+    return remembered('models.json',drawn)
+
+def drawn():
+    found={}
+    for src in sources():
+        for tag in (b'STAT',b'TREE',b'MSTT',b'SCOL'):
+            for i,row in src.named(tag):
+                m=text(dict(row).get(b'MODL',b'')).lower().replace('\\','/')
+                if m:found.setdefault(m,(i,tag.decode()))
+    for name,row in standins.RECORDS.items():
+        found.setdefault(name+'.nif',row)
+    return standins.fill(found,'.nif')
 
 def plant(g,used):
     """Yield (form, x, y, z, yaw, scale). ``used`` answers whether something stands within some metres of a spot."""

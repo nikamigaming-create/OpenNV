@@ -9,7 +9,8 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 class Memory(ctypes.Structure):_fields_=[('n',ctypes.c_ulong),('load',ctypes.c_ulong)]+[(k,ctypes.c_ulonglong) for k in ('all','free','page','pagefree','virt','virtfree','ext')]
 def free():
-    m=Memory();m.n=ctypes.sizeof(m);ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m));return m.free/2**30
+    """Free memory in GB, or what Windows can still promise when that is less: it refuses a big model by the second number."""
+    m=Memory();m.n=ctypes.sizeof(m);ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m));return min(m.free,m.pagefree)/2**30
 def record(listing,minutes):
     sys.path.insert(0,str(ROOT));from wastes.crosscountry import booth
     refs=booth.prepare();rows=[r for r in json.loads(Path(listing).read_text(encoding='utf8')) if not Path(r['path']).is_file()]
@@ -20,6 +21,7 @@ def record(listing,minutes):
     voice=VoxCPM(str(booth.STUDIO/'Vox'),enable_denoiser=False,zipenhancer_model_path=None,optimize=False,device='cuda');rate=voice.tts_model.sample_rate;begin=time.monotonic();said=0;done=0
     with torch.inference_mode():
         for r in rows:
+            torch.cuda.empty_cache()      # What the last line left behind is ours, not somebody else's.
             if time.monotonic()-begin>minutes*60 or free()<1.5 or torch.cuda.mem_get_info()[0]<.7*2**30:print('stopping early to leave room');break
             ref=str(booth.CAST/(r['voice']+'.wav'));random.seed(r['seed']);np.random.seed(r['seed']);torch.manual_seed(r['seed'])
             y=np.asarray(voice.generate(text=r['text'],reference_wav_path=ref,prompt_wav_path=ref,prompt_text=refs[r['voice']]['text'],cfg_value=2.,inference_timesteps=12,max_len=max(260,len(r['text'])*3),retry_badcase=False)).reshape(-1)

@@ -2,8 +2,9 @@
 import json,math,sys
 import numpy as np
 from .source import Land,Export,EXPORT,M,TURN
+from .target import notes
 def views(campaign,town=None):
-    land=Land(campaign);built=json.loads((EXPORT/campaign/'built.json').read_text()) if (EXPORT/campaign/'built.json').is_file() else {'spots':{}};middle=np.array(land.said['middle']);out={}
+    land=Land(campaign);built=json.loads((notes(campaign)/'built.json').read_text()) if (notes(campaign)/'built.json').is_file() else {'spots':{}};middle=np.array(land.said['middle']);out={}
     for i,place in enumerate(land.said['places']):
         if place['under'] or not place['ways'] or town and place['name']!=town:continue
         stem=place['ways'][0]['map'].split('/')[-1].split('.')[0];files=sorted((EXPORT/campaign/'maps').glob(stem+'-*.json'))

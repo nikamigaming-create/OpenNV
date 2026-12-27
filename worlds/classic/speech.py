@@ -27,6 +27,18 @@ ASIDE={'get_stuff_from_safe','put_stuff_in_safe','sleeping'}
 OWN={56:('DogTags','Killian\'s dog tags'),57:('Bug','Listening bug'),104:('Recorder','Tape recorder')}
 MAPS={'junkent':10,'junkcsno':11,'junkkill':12}
 
+# The old games note how each answer is taken: 49 pleased, 50 even, 51 annoyed. New Vegas has faces and body language for
+# the same: a kind of feeling and how strongly it shows.
+MOOD={49:(5,35),50:(0,50),51:(1,45)}
+# Its own gestures, for the lines that call for one. The rest it chooses by itself from the feeling.
+NOD,SHAKE,SHRUG,WARN,LAUGH,SELF_=0x1e60c,0x1e60d,0x89446,0x89439,0x5943c,0x89444
+def gesture(text,feeling):
+    t=text.lower()
+    if re.match(r"(ha[ ,!.]*){2,}|heh",t):return LAUGH
+    if re.match(r"(no|nope|nah|never)\b",t):return SHAKE
+    if re.match(r"(yes|yeah|yep|sure|right|okay|ok|good|fine|deal)\b",t):return NOD
+    if feeling==1 and re.search(r"\b(don't|better|warn\w*|last time|get out|stay away)\b",t):return WARN
+    if re.search(r"\b(don't know|no idea|who knows|not sure|dunno|can't say)\b",t):return SHRUG
 # How much health is missing.
 HURT=(('-',('get_critter_stat',('dude',),7),('get_critter_stat',('dude',),35)),)
 
@@ -54,7 +66,7 @@ class Code:
 class Speech:
     def __init__(self,campaign,key,own,items,things):
         self.campaign,self.key,self.own=campaign,key,own;self.items,self.things=items,things
-        self.vars={};self.dials={};self.queue=[];self.hello=bytearray();self.rest=bytearray();self.others=bytearray();self.lost=Counter();self.lines=[];self.count=Counter();self.notes={};self.sources=defaultdict(set)
+        self.vars={};self.dials={};self.moods={};self.queue=[];self.hello=bytearray();self.rest=bytearray();self.others=bytearray();self.lost=Counter();self.lines=[];self.count=Counter();self.notes={};self.sources=defaultdict(set)
         self.info=own|0x3b0000;self.topic=own|0x3a0000;self.quest=own|0x380000;self.name=key+'Talk01';assert len(self.name)==10;self.factions={};self.own_items={};self.barks={}
         for n,(pid,(ed,title)) in enumerate(OWN.items()):self.own_items[pid]=(own|0x380010+n,key+ed,title)
         self.files=owned.programs(campaign);self.dice=self.var('Dice',50);self.ten=self.var('Ten',5);self.shifts={}
@@ -331,7 +343,7 @@ class Speech:
             i=self.topic;self.topic+=1;self.dials[k]=(i,f'{self.key}T{len(self.dials):010}',iq);self.queue.append(k)
         return self.dials[k][0]
     def inline(self,name):return name.lower() not in STEPS|ASIDE
-    def response(self,topic,conditions,parts,options,now,after,bye):
+    def response(self,topic,conditions,parts,options,now,after,bye,mood=50,rage=False):
         """One INFO: what is said, when, and what one can answer."""
         self.recorded=getattr(self,'recorded',set());self.marks=getattr(self,'marks',set());said=[]
         for text,key in parts or [('',None)]:
@@ -342,7 +354,8 @@ class Speech:
             if len(marks)==2*len(stems) and not marks&self.marks:break
         self.marks|=marks;data=sub('DATA',bytes([0,0,1 if bye else 0,0]))+sub('QSTI',self.quest)
         for n,((piece,key),stem) in enumerate(zip(said,stems),1):
-            data+=sub('TRDT',P('<IIIB3xIB3x',0,30,0,n,0,1))+sub('NAM1',piece or ' ')+sub('NAM2','')+sub('NAM3','');self.lines.append((stem,self.script,piece,key))
+            feeling,much=(1,80) if rage else MOOD.get(mood,MOOD[50]);much=min(100,much+15*('!' in piece));self.count['lines with a feeling']+=feeling>0;g=gesture(piece,feeling)
+            data+=sub('TRDT',P('<IIIB3xIB3x',feeling,much,0,n,0,1))+sub('NAM1',piece or ' ')+sub('NAM2','')+sub('NAM3','')+(sub('SNAM',g) if g else b'');self.count['gestures']+=bool(g);self.lines.append((stem,self.script,piece,key))
         data+=self.test(MEMBER,self.faction(self.script),'==',1.,0)+b''.join(conditions)+b''.join(sub('TCLT',o) for o in dict.fromkeys(options))
         self.count['responses']+=1;return rec('INFO',i,data+now.data()+sub('NEXT',b'')+after.data(),0x2000 if now.code or after.code else 0)  # Without the mark the game never looks for a script.
     def ways(self,topic,proc,first=(),stop=()):
@@ -353,18 +366,19 @@ class Speech:
         for p in found:
             conditions=self.when(p.when)
             if conditions is None:continue
-            spoken=[[([],'',None)]];options=[]
+            spoken=[[([],'',None)]];options=[];mood=self.moods.get(topic,50);rage=any(t[0]=='attack' and ('dude',) in t[1:3] for t in p.then)
             for t in p.then:
                 if t[0] in ('gsay_reply','gsay_message'):spoken.append(self.words(t[2] if isinstance(t[2],tuple) else ('msg',t[1],t[2])))
-                elif t[0]=='float_msg' and t[1]==('self',):spoken.append(self.words(t[2]))
-                elif t[0]=='giq_option':options+=self.choice(t[3],t[2],t[4],t[1])
-                elif t[0]=='gsay_option':options+=self.choice(t[2],t[1],t[3],0)
+                if t[0]=='gsay_message' and len(t)>3 and t[3] in (49,51):mood=t[3]
+                if t[0]=='float_msg' and t[1]==('self',):spoken.append(self.words(t[2]))
+                elif t[0]=='giq_option':options+=self.choice(t[3],t[2],t[4],t[1],t[5])
+                elif t[0]=='gsay_option':options+=self.choice(t[2],t[1],t[3],0,t[4])
             if topic=='GREETING' and not options and not any(w[1] for s in spoken for w in s):continue
             now,after=self.follow(p.then,p)
             for extra,parts in several(spoken):
                 key=(tuple(conditions+extra),tuple(parts),tuple(options),now.code,after.code)
                 if key in seen:continue
-                seen.add(key);made=self.response(topic,list(first)+conditions+extra,parts,options+(self.asks(options) if parts else []),now,after,not options);out+=made
+                seen.add(key);made=self.response(topic,list(first)+conditions+extra,parts,options+(self.asks(options) if parts else []),now,after,not options,mood,rage);out+=made
         return out
     def bark(self,script,file,n):
         """One line somebody says without being spoken to. Answers the topic's name."""
@@ -374,11 +388,14 @@ class Speech:
             body=self.response(name,[],[(self.said(file,n),(file,n))],[],Code(),Code(),False);self.script=was
             self.rest+=rec('DIAL',i,sub('EDID',name)+sub('QSTI',self.quest)+sub('FULL',name)+sub('PNAM',P('<f',50))+sub('DATA',bytes([1,0])))+group(i,7,body)
         return self.barks[k]
-    def choice(self,message,file,target,iq):
+    def choice(self,message,file,target,iq,mood=50):
         if isinstance(target,tuple):target=self.program.index.get(str(target[-1]).lower(),-1)
         name=self.program.procs[target][0] if isinstance(target,int) and 0<=target<len(self.program.procs) else None
         if name is None:self.lost['choice']+=1;return []
-        return [self.dial(t,name,iq) for _,t,_ in self.words(message if isinstance(message,tuple) else ('msg',file,message))[:1] if t]
+        out=[]
+        for _,t,_ in self.words(message if isinstance(message,tuple) else ('msg',file,message))[:1]:
+            if t:out.append(self.dial(t,name,iq));self.moods.setdefault(self.dials[self.script,t,name,iq][1],mood)
+        return out
     def asks(self,options):
         """The old game's 'Tell me about', offered wherever there is a real choice of things to ask."""
         return [self.dial('Tell me about . . .','*ask',0)] if self.subjects and len(options)>3 else []

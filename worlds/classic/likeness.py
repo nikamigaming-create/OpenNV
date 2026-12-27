@@ -4,6 +4,7 @@ The head, its shape sliders and the portrait are all read from the player's game
 slider numbers for one person, in the form both games already store for everybody.
 """
 import io,struct,time
+from functools import lru_cache
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -11,8 +12,8 @@ time.clock=time.perf_counter  # PyFFI 2.2.3
 from pyffi.formats.nif import NifFormat as N
 from ..cinematic.crossing_assets import BSA
 from ..crosscountry import records as R
-
-HOME=Path(next(iter(R.sources())).path).parent
+from .target import DATA as HOME,sources
+EVEN=50
 _mesh=None
 def mesh():
     global _mesh
@@ -55,10 +56,11 @@ def draw(points,faces,uv=None,skin=None,size=420,spin=np.eye(3),scale=None,light
 SPOTS={'top':149,'brow':62,'browOL':505,'browIL':463,'eyeOL':None,'eyeIL':None,'tip':710,'base':709,'alaL':None,'mouthL':None,'lipT':None,'lipB':584,'chin':35}
 # A brow or a smile in a portrait is a look on the face, not its shape.
 SURE={'browO':.25,'browI':.25,'mouth':.45,'lip':.6}
+@lru_cache(None)
 def population():
     """What the shape of a real person in the game is made of, by sex: a race's numbers and the person's own."""
     race={};out={'m':[],'f':[]}
-    for src in R.sources():
+    for src in sources():
         for i,r in src.named(b'RACE'):
             sex=None
             for k,v in r:
@@ -66,7 +68,7 @@ def population():
                 if k in (b'FGGS',b'FGGA',b'FGTS') and sex:race.setdefault(i,{}).setdefault(sex,{})[k]=np.frombuffer(v,'<f4').astype(float)
             race.setdefault(i,{})['name']=R.text(dict(r)[b'EDID'])
         break
-    for i,r in next(iter(R.sources())).named(b'NPC_'):
+    for i,r in next(sources()).named(b'NPC_'):
         d=dict(r)
         if b'TPLT' in d or b'FGGS' not in d or b'RNAM' not in d:continue
         sex='f' if R.ui(d[b'ACBS'][:4])&1 else 'm';k=race.get(R.ui(d[b'RNAM'][:4]),{})
@@ -95,6 +97,12 @@ def fit(head,marks,people,weight=1.,steps=40):
         x=x+.7*np.linalg.solve(J.T@J+1e-6*np.eye(len(x)),-J.T@r)
     q=place(x);off=np.linalg.norm(q[[ids[k] for k in names]]-goal,axis=1)/unit
     return mean+x[6:]@basis,x,dict(zip(names,off.round(1))),float(np.sqrt((x[6:]**2).mean()))
+def fitted(who,race):
+    """One person's face as the shared cast writes it: the sliders on top of those of their race."""
+    from .portraits import MARKS
+    sex,_,marks=MARKS[who];races,people=population();numbers=fit(Head(),marks,people[sex],.6)[0]
+    plain=next(r for r in races.values() if r['name']==race)[sex];own=(numbers-np.concatenate([plain[b'FGGS'],plain[b'FGGA']])).round(4).tolist()
+    return dict(Even=own[:EVEN],Uneven=own[EVEN:])
 _ids=None
 def points(head):
     global _ids

@@ -6,9 +6,11 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from ..crosscountry import distance,horizon
+from . import standins
 from .source import M,ROOT
+from .target import CACHE,archives
 from .thin import thin
-CELL=4096;KEEP=ROOT/'build/classic/far.pickle'
+CELL=4096;KEEP=CACHE/'far.pickle'
 
 def nif_rows(d):
     """(points, normals, picture, wear, triangles, texture) of one of our own model files."""
@@ -67,15 +69,15 @@ def open_one(job):
     except Exception as e:print('  no distant shape for',n,type(e).__name__,str(e)[:80]);return n,[]
 
 def stock(names,workers=5):
-    """Shapes and colours of models from the player's New Vegas and Fallout 3."""
+    """Shapes and colours of models from the player's own games."""
     names=[n for n in sorted(set(names))];keep=pickle.loads(KEEP.read_bytes()) if KEEP.is_file() else {};want=[n for n in names if n not in keep]
     if want:
         from concurrent.futures import ProcessPoolExecutor
         sys.path.insert(0,str(ROOT/'tools/object-gallery'));import convert
-        key=lambda n:'meshes\\'+n.replace('/','\\')+'.nif';raw=convert.archives({key(n) for n in want});KEEP.parent.mkdir(parents=True,exist_ok=True)
+        key=lambda n:'meshes\\'+standins.model(n).replace('/','\\')+'.nif';raw=convert.archives({key(n) for n in want},archives());KEEP.parent.mkdir(parents=True,exist_ok=True)
         with ProcessPoolExecutor(workers) as pool:shapes=dict(pool.map(open_one,[(n,raw[key(n)]) for n in want if key(n) in raw]))
         for f in KEEP.parent.glob('one-*.nif'):f.unlink()
-        files={s[3] for r in shapes.values() for s in r if s[3]};pictures=convert.archives(files);tone={f:mean(pictures[f]) for f in files if f in pictures}
+        files={s[3] for r in shapes.values() for s in r if s[3]};pictures=convert.archives(files,archives());tone={f:mean(pictures[f]) for f in files if f in pictures}
         for n in want:keep[n]=small([(v,m,t,tuple(np.array(tone.get(f,(.42,.4,.36)))*c)) for v,m,t,f,c in shapes.get(n,())])
         KEEP.write_bytes(pickle.dumps(keep,5))
     return {n:gutted(n,keep[n]) if '/bgbld' in n and keep.get(n) else lean(keep.get(n)) for n in names}
@@ -119,7 +121,7 @@ class Raw:
     """Lets the converter open bytes as if they were a file."""
     def __init__(self,d):self.d=d
     def __fspath__(self):
-        p=ROOT/'build/classic'/f'one-{os.getpid()}.nif';p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(self.d);return str(p)
+        p=CACHE/f'one-{os.getpid()}.nif';p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(self.d);return str(p)
 
 def ours(paths,data):
     """The same for the town models that were just built. Kept until a model changes."""

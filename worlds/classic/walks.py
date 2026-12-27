@@ -39,7 +39,6 @@ def check(plugin):
     print(plugin.name,len(mesh),'meshes',sum(len(m[1]) for m in mesh.values()),'triangles',{k:n for k,n in bad.items() if n} or 'all links good',ex_);return not any(bad.values())
 
 if __name__=='__main__':
-    from pathlib import Path
-    OUT=Path(__file__).resolve().parents[2]/'build/worlds'
+    from .source import output
     names={'fallout-1':'FCFallout1.esp','fallout-2':'FCFallout2.esp'}
-    sys.exit(not all([check(OUT/c/'Data'/names[c]) for c in sys.argv[1:]]))
+    sys.exit(not all([check(output(c)/names[c]) for c in sys.argv[1:]]))

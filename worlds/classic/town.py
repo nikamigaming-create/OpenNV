@@ -124,6 +124,7 @@ class Stand:
                 for row,tone in zip(rows,tones):squares[int(round(float(tone[0])*100))+100*int(round(float(tone[1])*100))]=(row,v,t.get('name',''))
         if not squares:return
         tiles=self.painter.pixels(x,next(iter(squares.values()))[1]['source_tiles'])[...,:3];side=tiles.shape[0]//100;wild=self._wild(x)
+        if not side:raise ValueError('the picture of the floors is empty: the exporter ran without a window')
         squares={k:r for k,r in squares.items() if 0<=k<10000 and (r[0][:3]**2).sum()>.5}
         low={k:float((shape[0]@r[0][:3]+r[0][3])[:,1].min()) for k,r in squares.items()};sunk={k for k,h in low.items() if h<-.15}
         near={k+a+100*b for k in sunk for a in (-1,0,1) for b in (-1,0,1)}

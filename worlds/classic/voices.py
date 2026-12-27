@@ -1,39 +1,49 @@
 """Give the people of the old towns their voices: python -m wastes.classic.voices fallout-1 [--people killian ...]
 
 Whoever was recorded for the old game speaks with that recording, read from the player's own copy. Everybody else, who
-only ever had text, gets one of our own made voices. Both are made on this computer and stay on it.
+only ever had text, gets one of our own made voices. Both are made on this computer and stay on it. Without the voice
+model those lines are silent for as long as they take to read.
 """
 import argparse,hashlib,json,re,subprocess,sys
 from concurrent.futures import ProcessPoolExecutor
+from importlib.util import find_spec
 from pathlib import Path
+import numpy as np
 from . import core,owned
 from .archive import write
 from .build import output
-from .source import EXPORT
+from .source import EXPORT,ROOT
 
 FOLDER={0x2d:'MaleAdult01Default',0x2e:'FemaleAdult01Default'}
 # Quick stand-ins for the voices of the shared cast, until a line has been recorded in the studio: two blended, how much of the second, the pace.
 QUICK={'journey':('af_nicole','af_kore',.75,.97),'button':('af_heart','af_sky',.4,1.),'wrench':('am_puck','am_liam',.55,1.06),'silt':('am_liam','am_puck',.3,1.03),'relay':('bm_daniel','am_echo',.5,.92),
  'circuit':('af_alloy','af_river',.5,1.),'ash':('am_santa','am_onyx',.4,.9),'willow':('af_nova','af_alloy',.5,1.04)}
-RATE=24000;engine=None
+RATE=24000;engine=cast=None;MODEL=ROOT/'build/waste-tools'
+READ=.36     # seconds somebody needs for one word
 
 def start():
     global engine,cast
-    sys.argv=sys.argv[:1];from ..crosscountry import cast
+    sys.argv=sys.argv[:1]
+    if not able():return
+    from ..crosscountry import cast
     engine=cast.actor()
+def able():
+    """Whether the voice model and what runs it are here."""
+    return all((MODEL/n).is_file() for n in ('kokoro-v1.0.onnx','voices-v1.0.bin')) and all(find_spec(n) for n in ('kokoro_onnx','onnxruntime'))
 def spoken(text):
     """What is said aloud: no stage directions, no spaced dots."""
     text=re.sub(r'\[[^\]]*\]','',text).replace('$','');text=re.sub(r'(\s*\.){2,}','...',text);return re.sub(r'\s+',' ',text).strip(' "')
 def finish(y,cues,path):
-    np=cast.np;y=np.concatenate([np.zeros(1200),y,np.zeros(3600)])
+    y=np.concatenate([np.zeros(1200),y,np.zeros(3600)])
     subprocess.run(['ffmpeg','-nostdin','-v','error','-y','-f','f32le','-ar',str(RATE),'-ac','1','-i','pipe:0','-map_metadata','-1','-c:a','libvorbis','-q:a','4',str(path)+'.ogg'],input=y.astype('<f4').tobytes(),check=True)
     try:mouth=cast.lip(y*1.5,[(a+.05,b+.05,i,w) for a,b,i,w in cues]) if cues else b''
     except Exception:mouth=b''
     Path(str(path)+'.lip').write_bytes(mouth);return round(len(y)/RATE,2)
 def one(job):
-    path,campaign,role,take,text,recording=job;np=cast.np;said=spoken(text)
+    path,campaign,role,take,text,recording=job;said=spoken(text)
     if not re.search('[a-zA-Z0-9]',said):return finish(np.zeros(RATE//4),[],path)
-    phones=engine.tokenizer.phonemize(said,'en-us');index=lambda p:next((i for i,l in cast.MOUTH.items() if p in l),0)
+    if not engine and not recording and not take:return finish(np.zeros(int(RATE*READ*(1+len(said.split())))),[],path)
+    phones=engine.tokenizer.phonemize(said,'en-us') if engine else '';index=lambda p:next((i for i,l in cast.MOUTH.items() if p in l),0)
     if recording:
         # The old files call themselves stereo, yet hold one voice at 22050 a second. Played as marked they run twice too fast.
         raw=owned.read(campaign,recording);got=subprocess.run(['ffmpeg','-nostdin','-v','error','-f','acm','-i','pipe:0','-f','s16le','pipe:1'],input=raw,capture_output=True)
@@ -46,7 +56,7 @@ def one(job):
     else:
         a,b,blend,speed=QUICK.get(role) or cast.STREET[role]
         y,rate,timing=engine.create_timed(phones,engine.voices[a]*(1-blend)+engine.voices[b]*blend,speed=speed,is_phonemes=True,lang='en-us');y=np.asarray(y).reshape(-1).astype(float);assert rate==RATE
-    cues=[(s,e,index(p),1. if index(p)==2 else .84) for p,s,e in cast.cues_for(engine,phones,y,timing) if index(p) and p.strip()]
+    cues=[(s,e,index(p),1. if index(p)==2 else .84) for p,s,e in cast.cues_for(engine,phones,y,timing) if index(p) and p.strip()] if engine else []
     loud=np.sqrt(np.mean(y[np.abs(y)>.01]**2)) if np.any(np.abs(y)>.01) else .1;return finish(np.tanh(.17*y/max(.015,loud))*.62,cues,path)
 
 def take(store,role,text):
@@ -66,7 +76,7 @@ def make(campaign,people=(),workers=5):
         kinds=sorted({(v,s) for v,s,_ in want['voices'].get(script,[[0x2d,0,'']])});use=real.get(tuple(key)) if key else None
         for voice,sex in kinds:
             role=core.voice(campaign,script,sex);wav=take(store,role,text);wav=wav if wav.is_file() and not use else None
-            tag=hashlib.sha1(repr((None if use else role,text,(use,'mono') if use else None,bool(wav))).encode()).hexdigest()[:20];links.append((store/tag,FOLDER.get(voice,'MaleAdult01Default'),stem))
+            tag=hashlib.sha1(repr((None if use else role,text,(use,'mono') if use else None,bool(wav),*(() if able() else ('no model',)))).encode()).hexdigest()[:20];links.append((store/tag,FOLDER.get(voice,'MaleAdult01Default'),stem))
             if not (store/(tag+'.lip')).is_file() and (not people or script in people):jobs[tag]=(str(store/tag),campaign,role,str(wav) if wav else None,text,use)
     print(len({l[0] for l in links}),'different lines,',len(jobs),'to make,',sum(1 for j in jobs.values() if j[5]),'recorded for the old game,',sum(1 for j in jobs.values() if j[3]),'in the studio',flush=True);done=0;length=0
     if jobs:

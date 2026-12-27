@@ -4,11 +4,11 @@ import numpy as np
 from pathlib import Path
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
-from ..crosscountry import records as R
 from ..crosscountry.records import sub,rec,group,ref,marker,children,P
 from .source import Land,Export,EXPORT,M,PX,output
+from .target import MASTERS,OWN as SELF,notes
 from .ground import ground,distant,join,CELL,SEA
-from . import california,gates,pipboy,far as sky
+from . import alive,california,gates,pipboy,far as sky
 from .litter import scatter,arrival
 from .wild import Wild,outskirts,pockets,country,lines
 from .paint import Painter
@@ -21,12 +21,15 @@ from .paths import Paths
 from .chart import header,draw
 from ..crosscountry.navigation import index
 BOOKS={'fallout-1':('FCFallout1.esp','FCF1','Southern California','The Hub'),'fallout-2':('FCFallout2.esp','FCF2','New California','NCR')}
-# Where the road from The Waste comes in: on the old interstate east of the Hub, and past Vault 15 on the way to NCR.
+# Where the road from the Mojave comes in: on the old interstate east of the Hub, and past Vault 15 on the way to NCR.
 GATES={'fallout-1':(1385,700),'fallout-2':(1390,1430)}
-MASTERS=(*R.MASTERS,R.ESP);SELF=len(MASTERS)<<24
 WORLD,ROOTCELL,CELLS,MODELS,REFS=SELF|0x1000,SELF|0x1001,SELF|0x2000,SELF|0x10000,SELF|0x40000
 
-def plugin(data,next_id,description):
+def described(title):
+    """What the mod manager shows about the plugin."""
+    return f"{title} | An optional road out of the Mojave. Made from your own copy of the game."
+
+def plugin(data,next_id,description,masters=MASTERS):
     def count(a,b):
         n=0
         while a<b:
@@ -35,7 +38,7 @@ def plugin(data,next_id,description):
             else:a+=24+size
         assert a==b;return n
     h=sub('HEDR',P('<fII',1.34,count(0,len(data)),next_id))+sub('CNAM','Filthy Casuals')+sub('SNAM',description)
-    for m in MASTERS:h+=sub('MAST',m)+sub('DATA',bytes(8))
+    for m in masters:h+=sub('MAST',m)+sub('DATA',bytes(8))
     return rec('TES4',0,h)+data
 
 def worldspace(key,title,g,world,cells,fixed,loose):
@@ -131,16 +134,16 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     for n,place in enumerate(land.said['places']):
         x,y=arrival(paths,streets,place['name'],land.world(place['at']));z=float(g.z(x,y))+40;fixed+=marker(spots+n,place['name'],(x,y,z),icon=1 if not place['under'] else 5,name=f'{key}Mark{n:02}')
     valley=california.build(road,strip,SELF|0x210000)
-    variables,scripts,acts,yard,held=gates.records(road,ways,SELF,len(MASTERS));gates.functions(road,valley,DATA,esp,ways)
-    said=junktown.speak(talk,junk,DATA,esp) if junk and junk.where else {}
-    if said:fixed+=b''.join(junk.people);junktown.keep(junk,EXPORT/campaign,dict(GLOB=variables,CONT=bytes(folk.boxes)),SELF)
+    variables,scripts,acts,yard,held=gates.records(road,ways,SELF,strip);gates.functions(road,valley,DATA,esp)
+    said=junktown.speak(talk,junk,DATA,esp) if junk and junk.where else {};needs=alive.records(key,title,SELF|0xc00)
+    if said:fixed+=b''.join(junk.people);junktown.keep(junk,notes(campaign),dict(GLOB=variables+needs['GLOB'],CONT=bytes(folk.boxes),QUST=needs['QUST']),SELF)
     side=defaultdict(bytearray)
     for x,y,raw in valley.loose:side[(math.floor(x/CELL),math.floor(y/CELL))]+=raw
     worlds=yard+worldspace(road.world,road.title,strip,SELF|0x200000,SELF|0x201000,valley.fixed+held[road.world],side)+worldspace(key,title,g,WORLD,CELLS,fixed+held[key],loose)
     if valley.missing:print('  not in this load order:',sorted(valley.missing))
-    data=b''.join(group(t,0,d) for t,d in (('GLOB',variables+said.get('GLOB',b'')),('FACT',said.get('FACT',b'')),('SCPT',scripts),('ACTI',acts),('CONT',bytes(folk.boxes)+said.get('CONT',b'')),('MISC',said.get('MISC',b'')),('STAT',bytes(stats)),('NPC_',bytes(folk.npcs)),('CREA',bytes(folk.beasts)),('WRLD',worlds),('NAVI',index(listed)),('DIAL',said.get('DIAL',b'')),('QUST',said.get('QUST',b''))) if d)
+    data=b''.join(group(t,0,d) for t,d in (('GLOB',variables+needs['GLOB']+said.get('GLOB',b'')),('FACT',said.get('FACT',b'')),('RACE',folk.own_records['RACE']),('SCPT',scripts+needs['SCPT']),('ACTI',acts),('ARMO',folk.own_records['ARMO']),('CONT',bytes(folk.boxes)+said.get('CONT',b'')),('MISC',said.get('MISC',b'')),('STAT',bytes(stats)),('FURN',folk.own_records['FURN']),('LIGH',folk.own_records['LIGH']),('NPC_',bytes(folk.npcs)),('CREA',bytes(folk.beasts)),('WRLD',worlds),('NAVI',index(listed)),('DIAL',said.get('DIAL',b'')),('QUST',needs['QUST']+said.get('QUST',b'')),('PACK',folk.own_records['PACK']),('MESG',needs['MESG'])) if d)
     serial=max(serial,valley.next,SELF|0x342000,*folk.next.values(),talk.info if talk else 0)
-    (DATA/esp).write_bytes(plugin(data,(serial&0xffffff)+1,f'{title} | An optional road out of The Waste. Made from your own copy of the game.'))
+    (DATA/esp).write_bytes(plugin(data,(serial&0xffffff)+1,described(title)))
     pipboy.write(land,key,title,DATA);draw(g,key,title,DATA);draw(strip,road.world,road.title,DATA)
     # Distant shapes: everything big enough to be seen past the loaded squares.
     big={n:folder/(n+'.nif') for n,(_,_,b) in stand.jobs.items() if '_floor_' not in n and '_cell_' not in n and b[5]-b[2]>1.6*M and max(b[3]-b[0],b[4]-b[1],b[5]-b[2])>3.2*M};own=sky.ours(big,DATA);theirs=sky.stock([q[6] for q in wild.refs if q[6] and not re.search('trees/|effects/|fence/|playground/|streetdressing/',q[6])]+['architecture/suburban/houseruined01'])
@@ -150,6 +153,6 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     report=dict(world=key,plugin=esp,towns=built,meshes=len(stand.jobs),placed=serial-REFS,triangles=tris,no_collision=faults,left_out=dict(stand.skipped),bytes=(DATA/esp).stat().st_size,
                 spots={p['name']:[*land.world(p['at']),float(g.z(*land.world(p['at'])))] for p in land.said['places']})
     bundle(campaign)
-    (EXPORT/campaign/'built.json').write_text(json.dumps(report,indent=1));print(f"  {esp} {report['bytes']/1e6:.1f} MB, done in {time.time()-clock:.0f}s",flush=True)
+    (notes(campaign)/'built.json').write_text(json.dumps(report,indent=1));print(f"  {esp} {report['bytes']/1e6:.1f} MB, done in {time.time()-clock:.0f}s",flush=True)
 if __name__=='__main__':
     a=argparse.ArgumentParser();a.add_argument('campaign',choices=BOOKS);a.add_argument('towns',nargs='*');a.add_argument('--workers',type=int,default=3);a.add_argument('--near',action='store_true');a.add_argument('--keep',action='store_true',help='keep meshes that are already built');a.add_argument('--look',type=float,help='only draw a rough picture this many units wide');a=a.parse_args();build(a.campaign,a.towns or None,not a.near,workers=a.workers,keep=a.keep,look={'span':a.look} if a.look else None)

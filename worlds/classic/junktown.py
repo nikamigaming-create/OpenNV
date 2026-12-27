@@ -324,7 +324,7 @@ if IsModLoaded "FCFallout1.esp"
     endif
 endif''')
 GOALS=((10,'Look for Killian Darkwater in his store at the north end of Junktown.','killian'),(20,'Stop the man who came to kill Killian.','kenji'),(30,'Talk to Killian.','killian'),
- (40,'Get proof against Gizmo. Carry the recorder and make him talk, or slip the bug into his pocket.','gizmo'),(50,'Take the proof to Killian.','killian'),(60,'Go to Lars, by the gate.','lars'),
+ (40,'Get proof against Gizmo. Carry the recorder and make him talk, or slip the bug into his pocket.','gizmo'),(50,'Take the proof to Killian.','killian'),(60,'Find Lars at the guards\' post.','lars'),
  (70,'Help Lars and his men take Gizmo\'s casino.','gizmo'),(80,'Gizmo wants Killian dead. Bring his dog tags as proof.','killian'),(90,'Take the dog tags to Gizmo.','gizmo'))
 
 def recordings(talk,script):
@@ -335,13 +335,11 @@ def recordings(talk,script):
 def speak(talk,junk,data,esp,box=None):
     """Run every conversation in town and write the scripts around them. Answers the records to add to the plugin."""
     import json
-    from ..crosscountry import records as R
+    from .target import greeting,notes,sources
     models={}
-    for src in R.sources():
-        for i,row in src.named(b'MISC'):
-            for name,form in (('dogtag',0x123054),('bug',0x22109),('tape',0x6ca30)):
-                if i==form and name not in models:models[name]=dict(row)[b'MODL'].strip(b'\0').decode('cp1252')
-        break
+    for i,row in next(sources()).named(b'MISC'):
+        for name,form in (('dogtag',0x123054),('bug',0x22109),('tape',0x6ca30)):
+            if i==form and name not in models:models[name]=dict(row)[b'MODL'].strip(b'\0').decode('cp1252')
     box=box or junk.extra();done=[]
     for stem in MAPS:
         for script in dict.fromkeys(s for s in junk.voices if s!='kenji'):
@@ -351,8 +349,8 @@ def speak(talk,junk,data,esp,box=None):
         if len(made)>24000 or any(len(l)>440 for l in made.splitlines()):raise ValueError(name)
         path.write_bytes((made+'\n').replace('\n','\r\n').encode('cp1252'))
     junk.functions(lambda name,text:save('NVSE/user_defined_functions/FCWorlds',name,text));register(talk.key,save,'')
-    misc,facts,page=junk.records(models);raw=(R.DATA/R.ESP).read_bytes();greeting=next(list(R.fields(R.body(raw,fl,p,n))) for t,i,fl,p,n,_ in R.records(raw,tops=(b'DIAL',)) if t==b'DIAL' and i==0xc8)
-    out=talk.records(greeting);out['FACT']+=facts;out['QUST']+=page;out['MISC']=misc;out['CONT']=box;junk.box_=box
+    misc,facts,page=junk.records(models)
+    out=talk.records(greeting());out['FACT']+=facts;out['QUST']+=page;out['MISC']=misc;out['CONT']=box;junk.box_=box
     (data.parent/'voices.json').write_text(json.dumps(dict(esp=esp,campaign=talk.campaign,lines=talk.lines,voices=junk.voices,files=talk.files,spoken=[[*k,v] for s in junk.voices for k,v in recordings(talk,s).items()]),indent=0),encoding='utf8')
     print('  Junktown:',dict(talk.count),len(talk.vars),'remembered,',len({(a[1],a[2]) for a in talk.lines}),'different lines; not carried over:',dict(talk.lost.most_common(14)),flush=True)
     return out
@@ -367,18 +365,18 @@ def again(campaign=TOWN):
     """Only the conversations and the town's scripts, put into the world that is already built: a few seconds."""
     import pickle,struct
     from types import SimpleNamespace
-    from .build import BOOKS,output,plugin
+    from .build import BOOKS,described,output,plugin
     from ..crosscountry.records import group
     from .people import THINGS
     from .speech import Speech
-    from .source import EXPORT
-    esp,key=BOOKS[campaign][:2];data=output(campaign);was=pickle.loads((EXPORT/campaign/'junktown.pickle').read_bytes());talk=Speech(campaign,key,was['own'],was['items'],THINGS);talk.factions.update(was['ranks'])
+    from .target import notes
+    esp,key=BOOKS[campaign][:2];data=output(campaign);was=pickle.loads((notes(campaign)/'junktown.pickle').read_bytes());talk=Speech(campaign,key,was['own'],was['items'],THINGS);talk.factions.update(was['ranks'])
     junk=Junktown(talk,SimpleNamespace(items=was['items']),was['own']);junk.__dict__.update(was['state']);out=speak(talk,junk,data,esp,junk.box_);raw=(data/esp).read_bytes();p=24+struct.unpack_from('<I',raw,4)[0];head=raw[:p];parts=[];seen=set()
     while p<len(raw):
         size,=struct.unpack_from('<I',raw,p+4);tag=raw[p+8:p+12].decode();body=raw[p+24:p+size];p+=size;seen.add(tag)
         if tag in out:body=was['before'].get(tag,b'')+out[tag]
         parts.append(group(tag,0,body))
     assert set(out)<=seen,set(out)-seen
-    last,=struct.unpack_from('<I',head,24+6+8);(data/esp).write_bytes(plugin(b''.join(parts),max(last,(talk.info&0xffffff)+1),f'{BOOKS[campaign][2]} | An optional road out of The Waste. Made from your own copy of the game.'))
+    last,=struct.unpack_from('<I',head,24+6+8);(data/esp).write_bytes(plugin(b''.join(parts),max(last,(talk.info&0xffffff)+1),described(BOOKS[campaign][2])))
     return talk,junk
 if __name__=='__main__':again()

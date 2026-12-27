@@ -1,12 +1,10 @@
 """Read the neutral export. Metres, Y up, the scene turned 30 degrees from the map."""
 import json,math
 from functools import cached_property
-from pathlib import Path
 import numpy as np
-ROOT=Path(__file__).resolve().parents[2]
-EXPORT=ROOT/'work/worlds'
+from .target import BUILT,EXPORT,ROOT
 # Never inside The Waste's own Data folder, which is what gets packaged.
-def output(campaign):return ROOT/'build/worlds'/campaign/'Data'
+def output(campaign):return BUILT/campaign/'Data'
 M=70.            # game units in a metre
 PX=3*M           # game units in one step of the world map
 # From the scene (x, y up, z) to the game's axes with the map's east as +X and its north as +Y.

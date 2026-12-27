@@ -8,8 +8,10 @@ from collections import defaultdict,Counter
 import numpy as np
 from ..crosscountry import records as R
 from ..crosscountry.records import sub,rec,ref,ui,u,text,P
-from . import core,owned
-from .source import TURN,M
+from . import bulk,core,desk,owned
+from .source import TURN,M,output
+from .standins import clothes
+from .target import sources
 WASTELANDER,RAIDER,BRAHMIN,SANDBOX,GUARD=0x41e7d,0x21476,0x21472,0x18e6a,0x200d5
 BEASTS={'mabrom':'CrBrahmin','maddog':'CrDog','mamtnt':'CrSuperMutant1GunA','mamtn2':'CrSuperMutant2GunA','mamurt':'CrMoleRat','magcko':'CrGecko'}
 HOSTILE_TOWNS={'raiders','mbent','mbclose'}
@@ -28,10 +30,10 @@ def pick(row,*key):return row[int(hashlib.sha1(repr(key).encode()).hexdigest()[:
 
 class Folk:
     def __init__(self,campaign,key,own):
-        self.campaign,self.key,self.own=campaign,key,own;self.npcs=bytearray();self.beasts=bytearray();self.boxes=bytearray();self.loose=[];self.count=Counter();self.lost=Counter();self.names={}
+        self.campaign,self.key,self.own=campaign,key,own;self.npcs=bytearray();self.beasts=bytearray();self.boxes=bytearray();self.loose=[];self.heavy={};self.own_records={k:b'' for k in ('RACE','ARMO','FURN','LIGH','PACK')};self.count=Counter();self.lost=Counter();self.names={}
         self.things=THINGS;self.next={'npc':own|0x300000,'beast':own|0x310000,'box':own|0x320000};self.items={};self.faces=defaultdict(list);self.base={};race={};want=set(THINGS.values())|set(FOOD.values())|{a for c in core.cast().values() for a in c.get('Arms',())};self.cast={k:v for k,v in core.cast().items() if k[0]==campaign};self.dress=core.clothes();self.worn={};self.hair={};self.beards={};self.donors={};self.whiskers=set()
-        wear={n.lower() for b in self.dress.values() for n in (b['Outfit'],b.get('Helmet'),*b.get('Outfits',())) if n}|{p[k].lower() for p in self.cast.values() for k in ('Outfit','Helmet') if p.get(k)};donors={p['FaceDonor'] for p in self.cast.values()}
-        for n,src in enumerate(R.sources()):
+        wear={clothes(n).lower() for b in self.dress.values() for n in (b['Outfit'],b.get('Helmet'),*b.get('Outfits',())) if n}|{clothes(p[k]).lower() for p in self.cast.values() for k in ('Outfit','Helmet') if p.get(k)};donors={p['FaceDonor'] for p in self.cast.values()}
+        for n,src in enumerate(sources()):
             if n==0:
                 for i,r in src.named(b'RACE'):race[i]=text(dict(r)[b'EDID'])
                 for i,r in src.named(b'CREA'):
@@ -50,16 +52,13 @@ class Folk:
                     if kind=='Ghoul':self.faces['ghoul'].append((i,r))
                     elif kind.endswith('Child'):self.faces['child'].append((i,r))
                     elif kind.endswith(('Old','OldAged')):self.faces['old'+sex].append((i,r))
-            for i,r in src.named(b'CREA'):
-                e=text(dict(r).get(b'EDID',b''))
-                if e=='FFEU255Dogmeat' and e not in self.base and 'CrDog' in self.base:
-                    # His own coat on New Vegas's dog: the names of the shapes are all that is taken from the other record.
-                    d=dict(r);self.base[e]=(self.base['CrDog'][0],[(k,d[k]) if k in (b'NIFZ',b'NIFT') else (k,v) for k,v in self.base['CrDog'][1]])
             for tag in (b'ALCH',b'WEAP',b'AMMO',b'MISC',b'BOOK',b'ARMO'):
                 for i,r in src.named(tag):
                     e=text(dict(r).get(b'EDID',b''))
                     if e in want:self.items.setdefault(e,i)
                     if tag==b'ARMO' and e.lower() in wear:self.worn.setdefault(e.lower(),i)
+        # New Vegas has never met him, so he is one of its own dogs.
+        self.base.setdefault('FFEU255Dogmeat',self.base['CrDog'])
         self.missing=sorted(want-set(self.items))+sorted(wear-set(self.worn))+[hex(d) for d in donors-set(self.donors)]
     def id(self,kind):i=self.next[kind];self.next[kind]+=1;return i
     def goods(self,rows,scale=1):
@@ -75,8 +74,10 @@ class Folk:
         if star:row=self.donors[star['FaceDonor']];kind='ghoul' if star['Race']=='Ghoul' else 'any'+sex
         else:
             pool=self.faces['old'+sex] if kind=='old' else self.faces[kind] if kind in ('child','ghoul') else [q for r in who.get('Races',('any',)) for q in self.faces[r+sex]];row=pick(pool,*seed)[1]
-        d=dict(row);female=ui(d[b'ACBS'][:4])&1;suit=star.get('Outfit') or pick(who.get('Outfits') or [who['Outfit']],*seed,'suit');hat=star.get('Helmet') if star else who.get('Helmet')
+        d=dict(row);female=ui(d[b'ACBS'][:4])&1;suit=clothes(star.get('Outfit')) or pick(who.get('Outfits') or [who['Outfit']],*seed,'suit');hat=star.get('Helmet') if star else who.get('Helmet')
         items=[(self.worn[n.lower()],1) for n in (suit,hat) if n]+[(self.items[a],1) for a in star.get('Arms',()) if a in self.items]+([] if kind=='child' else self.goods(o['inventory']))
+        big=bulk.dress(self,star['Script'],star,output(self.campaign)/'meshes/FCWorlds/people') if star and star['Script'] in bulk.HEAVY else None
+        if big:items[0]=(big[1],1)
         for w,a in FOOD.items():
             if kind!='child' and any(i==self.items.get(w) for i,_ in items) and not any(i==self.items.get(a) for i,_ in items):items.append((self.items[a],24))
         keep={b'OBND',b'MODL',b'ACBS',b'VTCK',b'RNAM',b'EAMT',b'AIDT',b'CNAM',b'DATA',b'DNAM',b'PNAM',b'HNAM',b'LNAM',b'ENAM',b'HCLR',b'FGGS',b'FGGA',b'FGTS',b'NAM5',b'NAM6',b'NAM7'}
@@ -86,15 +87,19 @@ class Folk:
             if star and k==b'HNAM':continue
             # The face somebody borrows may be a bald one, so hair is put in and not only changed.
             if star and star['Hair'] and k in (b'LNAM',b'ENAM',b'HCLR') and not cut:out+=sub('HNAM',u(self.hair[star['Hair']]));cut=True
+            if k==b'RNAM' and big:v=u(big[0])
             if k==b'HCLR' and star:v=bytes.fromhex(star['HairColor'])+b'\0'
             if k==b'NAM6' and star:v=P('<f',star.get('Height',1.))
             if k==b'PNAM' and 'Beard' in star and ui(v[:4]) in self.whiskers:continue
             if k in (b'FGGS',b'FGGA') and 'Shape' in star:v=np.array(star['Shape']['Even' if k==b'FGGS' else 'Uneven'],'<f4').tobytes()
             if k==b'ACBS':v=u(female|0x10)+v[4:8]+P('<H',6)+v[10:16]+bytes(4)+v[20:22]+bytes(2)
             if k==b'VTCK':v=u(0x2d+female) if kind not in ('ghoul','child') else v;self.voice=(ui(v),female,kind)
+            # Some whose faces are borrowed have no health of their own, which would leave ours next to dead.
+            if k==b'DATA':v=P('<i',max(40,int.from_bytes(v[:4],'little',signed=True)))+v[4:]
             if k==b'AIDT':
                 for i,n in items:out+=sub('CNTO',P('<Ii',i,n))
                 v=bytes([2 if hostile else 0,3 if hostile or ranks or look in ('cmbt','powr','metl','bmet') else 2,50,50,0,0,0,0])+u(sells)+v[12:14]+bytes([1 if ranks else 0])+bytes(5)
+            if k==b'CNAM' and star and star.get('Script') in desk.DESKS:out+=sub('PKID',desk.ids(self.own)[1])
             if k==b'CNAM':out+=sub('PKID',GUARD if look=='powr' else SANDBOX)
             out+=sub(k.decode(),v)
             if k==b'OBND':out+=sub('FULL',name)
@@ -134,7 +139,9 @@ class Folk:
             if not made:self.lost[art]+=1;continue
             if own:known.append(own)
             spot=TURN@(np.array(o['at'],'f8')-middle)*M+origin;dx,dz=STEP[o['rotation']%6];way=TURN@np.array([dx,0,dz])
-            if ranks:town.stand(made[0],script,(float(spot[0]),float(spot[1]),float(spot[2])+6),math.degrees(math.atan2(way[0],way[1]))%360,made[1]);town.heard(script,self.voice if made[1]=='ACHR' else (0x2d,0,'beast'));self.count['people' if made[1]=='ACHR' else 'creatures']+=1;continue
+            at,yaw=(float(spot[0]),float(spot[1]),float(spot[2])+6),math.degrees(math.atan2(way[0],way[1]))%360
+            if ranks and star and script in desk.DESKS:at,yaw=desk.furnish(self,script,town,at,output(self.campaign))
+            if ranks:town.stand(made[0],script,at,yaw,made[1]);town.heard(script,self.voice if made[1]=='ACHR' else (0x2d,0,'beast'));self.count['people' if made[1]=='ACHR' else 'creatures']+=1;continue
             self.loose.append((made[0],(float(spot[0]),float(spot[1]),float(spot[2])+6),math.degrees(math.atan2(way[0],way[1]))%360,made[1],ed+'Ref' if own else ''));self.count['people' if made[1]=='ACHR' else 'creatures']+=1
         return known
     def cupboards(self,x):

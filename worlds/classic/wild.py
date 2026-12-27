@@ -3,11 +3,13 @@
 Everything stands on a reference to the player's own New Vegas and Fallout 3, so nothing here is anybody's art. The old
 maps keep their ground: nothing is set inside a town, on a road, in water or on top of something else.
 """
-import json,math,zlib
+import math,zlib
 from collections import defaultdict
 import numpy as np
-from ..crosscountry.records import sources,text,WORK
+from ..crosscountry.records import text
+from . import standins
 from .source import M
+from .target import remembered,sources
 import struct
 U,W='architecture/urban/','architecture/wasteland/'
 LOW=[U+'oldtown/'+n for n in ('rowhouse01','rowhouse02','rowhouse03','rowhouse04','otbldg01','otbldg02','otbldg03','otbldg04')]+[U+'artdeco/'+n for n in ('artdeco01','artdeco02','artdeco03','artdeco04','artdecocor01','artdecocor02')]
@@ -43,16 +45,17 @@ FENCE=['clutter/fence/fencepickburntmid01','clutter/fence/fencepickburntmid01','
 SINK={**{n:.3 for n in CLIFF},**{n:.32 for n in PEAK+GIANT},**{n:.03 for n in RUBBLE}}
 
 def boxes():
-    path=WORK/'sizes.json'
-    if not path.is_file():
-        out={}
-        for src in sources():
-            for tag in (b'STAT',b'MSTT',b'SCOL',b'TREE',b'ACTI'):
-                for i,row in src.named(tag):
-                    r=dict(row);o=r.get(b'OBND');m=text(r.get(b'MODL',b'')).lower().replace('\\','/')
-                    if o and len(o)==12 and m:out.setdefault(m[:-4],struct.unpack('<6h',o))
-        path.parent.mkdir(parents=True,exist_ok=True);path.write_text(json.dumps(out))
-    return json.loads(path.read_text())
+    """How big every model is."""
+    return remembered('sizes.json',measured)
+
+def measured():
+    out={}
+    for src in sources():
+        for tag in (b'STAT',b'MSTT',b'SCOL',b'TREE',b'ACTI'):
+            for i,row in src.named(tag):
+                r=dict(row);o=r.get(b'OBND');m=text(r.get(b'MODL',b'')).lower().replace('\\','/')
+                if o and len(o)==12 and m:out.setdefault(m[:-4],struct.unpack('<6h',o))
+    return standins.fill(out)
 
 class Wild:
     def __init__(self,g,known,seed,taken=()):
