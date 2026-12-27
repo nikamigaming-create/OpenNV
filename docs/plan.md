@@ -490,6 +490,19 @@ and the Brotherhood of Tactics close by. The vault below is one more reason to f
 
 To be proven: driving flat, a tank that empties, and one save that carries the stories of all lands.
 
+**How it starts, and what one wants.** The owner's idea of 27 December 2026.
+
+- The character is a trucker. The stop is their place, and a long haul is about to begin. The origin is picked on the map as the run's
+  destination.
+- Something goes wrong on the way, and the origin decides what: robbed and shot on the road to the Mojave, for one. The character
+  wakes in that land's own beginning with nothing.
+- From then on they want to get home. That is the thread through every land: find a way onto the road, find a car, find fuel,
+  get closer, be thrown somewhere else.
+- Reaching the stop again is the first big win. It opens the vault, and from there the character chooses where to go.
+- So the vault is seen from the start as the front menu, and has to be earned as a place to walk in.
+
+The drive at the start waits until driving works flat. Until then it opens with the wreck.
+
 **Why one person can begin again and again.** First draft of 27 December 2026, for the owner to change. The Long Haul is not quite real.
 It lies on no other map, it has no year, and nobody at the stop will say how long they have been there. What is known:
 
