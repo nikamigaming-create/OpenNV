@@ -272,6 +272,8 @@ internal sealed partial class FalloutReferenceWorld
     internal string? PutAway(FalloutFormKey actor, string? lost)
     {
         var state = Get(actor);
+        // Nobody is left to take the first step that would lift this, and the fight may end while they are out of sight.
+        if (state.UnbegunGuardCaptureReady) state.ProcedureCaptureBlocker = null;
         if (state.Injury?.Dead == true || state.Ragdoll is not null) return lost;
         if (lost is null && PendingProcedureCapture(state) && state.DeferredPackageContinuation?.CanCapture(state) != true) lost = state.ProcedureCaptureBlocker ?? "a gesture in mid-course";
         if (lost is null) return null;

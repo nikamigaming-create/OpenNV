@@ -31,7 +31,7 @@ internal partial class RuntimeNativeNpc
         _aiPackage = package;
         _travelProgress?.Cancel();
         world.Get(actor).ProcedureCaptureBlocker = retained is null
-            ? "Guard approach has no first native motion observation." : null;
+            ? FalloutGuardPackage.CaptureBlocker : null;
         if (retained is null) _packageEvents!.Change(_packageIdleSource);
         else _packageEvents!.Restore(_packageIdleSource!, false);
     }
@@ -51,7 +51,7 @@ internal partial class RuntimeNativeNpc
         _nativeMarkerTravelRestored = false;
         _guardPackage = source;
         _guardProgress = source.Start(_aiStack!, world, actor);
-        world.Get(actor).ProcedureCaptureBlocker = "Guard approach has no first native motion observation.";
+        world.Get(actor).ProcedureCaptureBlocker = FalloutGuardPackage.CaptureBlocker;
         Godot.GD.Print($"OPENNV_GUARD_REACHES_REGION reference={actor} package={package.FormKey}");
     }
 

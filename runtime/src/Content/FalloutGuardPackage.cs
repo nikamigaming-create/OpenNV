@@ -7,6 +7,8 @@ namespace OpenNV.Runtime.Content;
 internal sealed record FalloutGuardPackage(FalloutFormKey Form, uint Flags, int LocationType,
     FalloutFormKey? Reference, int Radius, FalloutFormKey? Target, int? TargetRadius, bool RemainNearReference)
 {
+    /// <summary>Holds up a save from the choice of a post until the first step towards it tells where the guard stands.</summary>
+    internal const string CaptureBlocker = "Guard approach has no first native motion observation.";
     internal int? TargetKind { get; init; }
     internal bool Running => (Flags & 0x2000) != 0;
     internal bool WeaponDrawn => (Flags & 0x800000) != 0;

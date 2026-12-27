@@ -639,6 +639,8 @@ internal partial class RuntimeNativeNpc
                 _patrolProgress = null;
                 _guardPackage = null;
                 _guardProgress = null;
+                if (_aiReferenceState?.ProcedureCaptureBlocker == FalloutGuardPackage.CaptureBlocker)
+                    _aiReferenceState.ProcedureCaptureBlocker = null;
                 _sandboxPackage = null;
                 _sandboxWander = null;
                 _pendingCurrentLocationSandbox = null;
