@@ -4,6 +4,20 @@ This is the only plan. It replaces every earlier plan, status page, audit note
 and checklist; those remain in Git history before this file appeared.
 All work is on one branch, `codex/opennv-unified`, since 27 December 2026.
 
+## What comes first
+
+The owner's order since 27 December 2026:
+
+1. **Mods for New Vegas.** Every world runs in New Vegas's own engine, on plain New Vegas or Tale of Two Wastelands,
+   flat and, through Tale of Two Wastelands in VR, in a headset. This is what people get first.
+2. **OpenNV's own runtime** plays the same worlds straight from the player's game folders. It comes last.
+
+One rule holds for every game: our tool reads the player's own copy and builds on the player's PC. We share the tool and
+what we made ourselves, free of charge, and nothing taken from a game or built out of one.
+
+The public name is "OpenNV by Filthy Casuals". Names of games only say which games a player has to own. The land between
+the games is ours and gets a name of its own that borrows nothing; until the owner picks one it is "the road".
+
 ## What done means
 
 Fallout, Fallout 2, Fallout Tactics, Fallout 3, New Vegas and Tale of Two
@@ -26,7 +40,8 @@ The builder for the last two lives in the T4WVR repository. It reads what
 `runtime/tools/ClassicLandExport` or the shared export writes out here. Built
 worlds hold the original games' words, voices and maps, so they stay on the
 player's PC. Fallout and Fallout 2 are built for Tale of Two Wastelands only so
-far. Tactics still has separate missions and no plan yet for its one land.
+far; the builder for plain New Vegas is being tested. Tactics still has separate
+missions.
 
 The work ends with a film: one montage of real play showing the start, the
 middle and the ending of every game, in every view that game offers, including
@@ -44,7 +59,7 @@ has moved.
 
 | Check | Result |
 | --- | --- |
-| Isolated local branch | Release and Debug builds, formatting, contract probes including the shared export and Tactics, launcher tests, native Godot load and git diff check all passed on 26 December. The small export uses Ian, Katja and one Gizmo sculpt shared by two modules. Private artwork stays in the working directory. |
+| Isolated local branch | Release and Debug builds, formatting, contract probes including the shared export and Tactics, launcher tests, native Godot load and git diff check all passed on 26 December. The small export uses Ian, Katja and one Gizmo sculpt shared by two modules. |
 | Every Fallout and Fallout 2 floor built and counted | Every person and creature has a posed 3D body. Every prop has a 3D model except two animated casino pieces in San Francisco. 94 painted floor markers in one map and 51 tables with goods over the edge remain |
 | Fallout and Fallout 2 weapons as our own models | 94 models cover 98 weapons, with their own worn metal, wood and cloth, shaded after the installed game's own picture. 77 were looked at in the hand beside the original. The other 17, worn on the fist or thrown, now show in the hand too, gloves on both. Barrels the old pictures show coming towards you are straight again, and the wear was judged beside New Vegas's own weapons. The 57 that take ammunition and are held as guns have a magazine, slide, bolt, cylinder or hatch that moves, and the barrels of the miniguns turn. About 10 creature and turret weapons still use other models |
 | Hand loading in VR, every gun with ammunition in all four games | 57 guns of Fallout and Fallout 2, 109 of New Vegas and 39 of Fallout 3 with their add-ons, passed by a scripted pair of controllers without a headset: from empty, shot dry, with fumbles, a magazine picked up again and other ammunition chosen; no round lost. How it feels in a headset is unknown. The Tesla Cannon is loaded by the button with the original's own movement, because its cell sits behind the shoulder. Ripper, prods and power fists take cells by the button only. What a wrist cannot turn, the gun turns in the fist, so it always points where the controller does. Launchers lie on the shoulder with the hand on their own handle. A few steps still ask the left wrist for more than a person has, and that hand then stops short |
@@ -201,7 +216,7 @@ The native expression check found no reversed or collapsed faces among
 
 **Partial.** The 32 supplied portrait sets have skinned Blender studies,
 five-angle views and a private viewer with facial controls, source comparisons and an in-engine wardrobe review.
-These private models stay on the owner's PC. The Master attaches at the fixed
+These models are our own and go out with the others. The Master attaches at the fixed
 root. A rooted plant exercises idle and attack in the rig check. Compare each
 revised speaker in motion with the equipped outfit, original line and lighting.
 Facial proportions, hair, some collars and expression timing remain open.
@@ -273,6 +288,63 @@ shrink the turret without resolving the original collision rule. The scenery
 table has 50 placements awaiting body models and 9,595 without a rule. It
 identifies 245 wall markings. In the first three missions, 21 of 22 found an
 actual wall surface. Investigate missing supports and incomplete coverage.
+
+## America, square by square
+
+One America with every known game in its place, and a finished place in each square between them. This is the goal, not
+the state: today there are the separate lands and a first version of one road, about 22 km long.
+
+**Size.** 1 to 180. The country is then 25.5 km wide and 15.8 km deep, with 246 square kilometres of land: about 72,000 of
+New Vegas's own map cells. Towns keep nearly their real size; the empty miles shrink. A square of the grid is 400 real
+km, 2.2 km here, or 38 by 38 cells. Rows run A to H from north to south, columns 1 to 12 from west to east. 57 squares are at
+least a quarter land.
+
+**Unproven: one world.** Nobody has shown that New Vegas can hold this land in one piece. An empty test land of the full
+size decides it: walk, drop things, save and reload at its corners. If it fails, America becomes several lands joined
+by gates.
+
+| Game | Year | Squares | What there is |
+| --- | --- | --- | --- |
+| Fallout | 2161 | D1, E1 | One land of 4.2 by 4.5 km. Needs its square-by-square review |
+| Fallout 2 | 2241 | B1 to D1 | The same. It shares ground with Fallout, 80 years later |
+| Fallout Tactics | 2197 | C8 to D4 | Separate missions. One land is being laid out, St. Louis first |
+| New Vegas | 2281 | D2, with Zion in D3 | Finished by its makers. Used as it is |
+| Fallout 3 | 2277 | D10, with C10 and D11 | Finished by its makers. Used through Tale of Two Wastelands |
+| Fallout 4 | 2287 | B11, with B12 | Later. Finished by its makers for a newer engine: its land has to be built for New Vegas on the player's PC. Its license was read only in part; read the rest before starting |
+| None: ours | after 2281 | D9 and the rest | The mountain country around D9 and every square not named here. Our own names, people and quests, nothing taken from a game |
+
+Two facts shape the joining:
+
+- The Mojave, the Capital Wasteland and the land of Fallout 4 are drawn far larger than 1 to 180, so they do not fit
+  inside their squares. They stay lands of their own, entered at the edge of their square.
+- The games lie up to 126 years apart. America itself is set after New Vegas. Fallout, Fallout 2 and Tactics keep their
+  own years behind their gates, and their squares outside show what became of them.
+
+**What a finished square has.** Each line is checked by itself:
+
+1. Land and roads that meet all neighbours without a step, seen from 3 km up and from the street.
+2. One place worth the trip, built from our own models, and at least two smaller ones on the way.
+3. Whoever holds it, with a reason to be there and a stance towards the neighbours.
+4. People of our own, made in Blender, each with a face, clothes and a voice.
+5. One long quest with more than one ending and three short ones, all spoken, playable from start to end.
+6. Something strange that exists in this square only.
+7. Fights, goods and weather of its own for the runs that come through.
+8. No stutter, nothing popping in, and a save that reloads.
+9. Pictures judged by somebody who did not build it, as in the grids of the older games.
+
+**A new way each time.** Hubs, kennel, dogs, friends and what was unlocked stay. The road between them is dealt anew on
+each run: which squares, which stops, who is on them, what lies there, what weather.
+
+| Way | Squares | Ground in the games' own words |
+| --- | --- | --- |
+| Main road | D2, E4, E5, E6, D8, D9, D10 | First version exists |
+| North | D2, D3, C3, B4, B6, C8, C10, D10 | New Canaan and its caravans, Montana, the lost Brotherhood of Chicago, the Pitt |
+| Mexico | D2, E3, south from E3 | Raul's home, the rangers from Baja, the Legion's Arizona |
+| Bayou | F6, F8, E8, D8 | Nothing found in the text of Fallout 3 and New Vegas: our own story |
+
+**Order.** D8, St. Louis, comes first and is finished completely: main road, Tactics and the kennel meet there with a
+Brotherhood bunker. It sets the standard and tells how long a square takes. Then D7 to D4 with Tactics, the rest of
+the main road, the north, the bayou, Mexico, and the squares between.
 
 ## Work order
 

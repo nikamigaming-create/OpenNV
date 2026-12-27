@@ -36,7 +36,11 @@
 !.env.example
 *.blend1
 
-# Godot unpacks these from the people's models when it imports them.
+# Our own models lie in a GitHub release. art/models.json lists them and scripts/Get-Models.ps1 fetches them.
+/runtime/assets/**/*.glb
+/art/**/*.blend
+
+# Godot unpacks the pictures inside the models when it imports them.
 /runtime/assets/classic/people/*_colour.jpg*
 /runtime/assets/classic/people/*_normal.jpg*
 /runtime/assets/classic/people/*_orm.jpg*
@@ -58,6 +62,16 @@
 /runtime/assets/tactics/*/*_orm.jpg*
 /runtime/assets/tactics/*/*_glow.jpg*
 /runtime/assets/tactics/*/*.webp*
+/runtime/assets/classic/heads/*.jpg*
+/runtime/assets/classic/heads/*.png*
+/runtime/assets/classic/people/*.jpg*
+/runtime/assets/classic/people/*.png*
+/runtime/assets/classic/creatures/*.jpg*
+/runtime/assets/classic/creatures/*.png*
+/runtime/assets/classic/props/*_skin.jpg*
+/runtime/assets/classic/props/*_spine.jpg*
+/runtime/assets/classic/props/*_stone.jpg*
+/runtime/assets/classic/props/*_crown.jpg*
 
 # Local capture scripts. The product tree holds no scripts of this kind; the last tracked copy is in 7c65fed5.
 /tools/OpenNV.FlatCapture/*.py

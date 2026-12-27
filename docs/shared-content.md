@@ -17,11 +17,12 @@ the game asks a class of ours, the export asks the same class. Whoever reads an 
 
 | Origin | What | Where it may be |
 | --- | --- | --- |
-| `authored` | Made by us: models, casting, site recipes, camera work, handling of weapons, voices of our own | In Git and in packages |
+| `authored` | Made by us: models, heads and faces, casting, site recipes, camera work, handling of weapons, voices of our own | In Git, in releases and in packages |
 | `local` | Made on the player's computer from the player's own games: maps, land, texts, scripts, recordings, clothes and faces that start from owned files | On that computer only |
 
 Every file of an export says which it is. A package may hold `authored` files only, and the check refuses anything else.
-A face fitted to an original portrait is `local`, also when only its numbers are kept.
+A head we modelled ourselves is `authored`, also when an original portrait was looked at for it. A face that a program fitted
+to an original portrait is `local`, also when only its numbers are kept.
 
 ## Layout
 

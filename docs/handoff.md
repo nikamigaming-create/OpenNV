@@ -7,9 +7,10 @@ hands were and what to do next. Delete it when its list is done.
 
 - Since 27 December 2026 branch `codex/opennv-unified` holds all work, `codex/local-cast-rigs` and the helpers' branches
   included. `main` is older. Pull request 366 is a draft.
-- Models made since 26 December are not in Git. `runtime/config` already names them, so a fresh checkout reports them as
-  missing. They lie in `local/cast-runtime`, and a copy of that whole checkout is kept under
-  `refs/local-safety/cast-runtime-2026-12-27`. That ref holds private artwork: never push it.
+- Our models lie in a GitHub release. `art/models.json` lists them and `scripts/Get-Models.ps1` fetches them, with
+  `-Sources` the Blender files too. After changing one, run `scripts/Publish-Models.ps1` for a new release.
+- The whole older checkout `local/cast-runtime` is kept under `refs/local-safety/cast-runtime-2026-12-27`. It also holds
+  things that are not ours: never push that ref.
 - After new models come in, the first gate run may fail while it imports their pictures. Run it again before looking for a fault.
 - The one Windows build (`tmp/development-runtime/windows/OpenNV.exe`) is from 24 December. None of
   the later work is in it.
