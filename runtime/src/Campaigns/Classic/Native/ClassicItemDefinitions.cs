@@ -8,7 +8,16 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 internal sealed record ClassicArmorDefinition(int ArmorClass, int[] Resistance, int[] Threshold, int Perk, int MaleArt, int FemaleArt);
 internal sealed record ClassicWeaponDefinition(int Animation, int MinimumDamage, int MaximumDamage, int DamageType,
     int PrimaryRange, int SecondaryRange, int ProjectilePid, int MinimumStrength, int PrimaryAp, int SecondaryAp,
-    int CriticalFailure, int Perk, int BurstRounds, int Caliber, int AmmoPid, int Capacity, byte Sound);
+    int CriticalFailure, int Perk, int BurstRounds, int Caliber, int AmmoPid, int Capacity, byte Sound)
+{
+    /// <summary>Runs on charges of its own, like a creature's fiery breath or a turret's cannon. No ammunition goes into it or comes out.</summary>
+    internal bool Charged => Capacity > 0 && AmmoPid < 0;
+
+    /// <summary>The kind of rounds in the magazine of one that says <paramref name="loaded"/>, or a negative number for charges.</summary>
+    internal int Rounds(int loaded) => loaded >= 0 ? loaded : AmmoPid;
+
+    internal bool Takes(ClassicAmmoDefinition? ammunition) => !Charged && ammunition is not null && ammunition.Caliber == Caliber;
+}
 internal sealed record ClassicAmmoDefinition(int Caliber, int PackSize, int ArmorClassModifier, int ResistanceModifier, int Multiplier, int Divisor);
 internal sealed record ClassicDrugDefinition(int[] Stats, int[] Immediate, int FirstDelay, int[] FirstEffect,
     int SecondDelay, int[] SecondEffect, int AddictionChance, int AddictionPerk, int AddictionDelay);

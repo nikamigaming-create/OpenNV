@@ -540,6 +540,7 @@ ClassicScriptSoundsProbe.Run();
 ClassicComparisonProbe.Run(gameContext);
 ClassicFo1StartingSkillsProbe.Run(gameContext);
 ClassicItemTransferProbe.Run(gameContext);
+ClassicFightProbe.Run();
 
 var procedureProgram = ClassicIntProcedureVm.Parse(
     intDocument.RootElement.GetProperty("liveScriptSlots")[0]

@@ -69,7 +69,7 @@ internal sealed partial class ClassicInventory
         void Ammunition(int pid, long amount)
         {
             if (amount == 0) return;
-            if (Definition(pid).Ammo is null) throw new InvalidDataException("Loaded rounds have no ammunition prototype.");
+            if (pid >= 0 && Definition(pid).Ammo is null) throw new InvalidDataException("Loaded rounds have no ammunition prototype.");
             ammunitionBalance[pid] = checked(ammunitionBalance.GetValueOrDefault(pid) + amount);
         }
         foreach (var change in _changes.Values)
@@ -80,23 +80,23 @@ internal sealed partial class ClassicInventory
             if (total > initial.Amount || originalDefinition.Ammo is null && total != initial.Amount)
                 throw new InvalidDataException("Saved item quantities do not conserve their original source stack.");
             if (originalDefinition.Ammo is not null) Ammunition(change.Origin.Pid, -initial.Amount);
-            if (originalDefinition.Weapon is not null) Ammunition(initial.InstanceValues[1], -(long)initial.InstanceValues[0] * initial.Amount);
+            if (originalDefinition.Weapon is { } source) Ammunition(source.Rounds(initial.InstanceValues[1]), -(long)initial.InstanceValues[0] * initial.Amount);
             foreach (var stack in change.Stacks)
             {
                 if (stack.Origin != change.Origin || stack.Amount <= 0 || !ids.Add(stack.Id) || string.IsNullOrWhiteSpace(stack.Id))
                     throw new InvalidDataException("Saved item stack identity/quantity is invalid.");
                 var original = Original(stack.Origin).Object;
                 var definition = Definition(stack.AmmoPid ?? original.Pid);
-                if (stack.AmmoPid is not null && (originalDefinition.Weapon is not { } sourceWeapon || definition.Ammo?.Caliber != sourceWeapon.Caliber))
+                if (stack.AmmoPid is not null && originalDefinition.Weapon?.Takes(definition.Ammo) != true)
                     throw new InvalidDataException("Unloaded ammunition has no compatible source weapon origin.");
                 if (stack.InstanceValues.Length != (stack.AmmoPid is null ? original.InstanceValues.Count : 1)) throw new InvalidDataException("Item instance payload size changed.");
                 if (definition.Weapon is { } weapon && (stack.InstanceValues.Length != 2 || stack.InstanceValues[0] < 0 || stack.InstanceValues[0] > weapon.Capacity))
                     throw new InvalidDataException("Weapon magazine state is invalid.");
                 if (definition.Weapon is { } loadedWeapon)
                 {
-                    if (stack.InstanceValues[0] > 0 && Definition(stack.InstanceValues[1]).Ammo?.Caliber != loadedWeapon.Caliber)
-                        throw new InvalidDataException("Loaded ammunition has the wrong caliber.");
-                    Ammunition(stack.InstanceValues[1], (long)stack.InstanceValues[0] * stack.Amount);
+                    var rounds = loadedWeapon.Rounds(stack.InstanceValues[1]);
+                    if (stack.InstanceValues[0] > 0 && !Fits(loadedWeapon, rounds)) throw new InvalidDataException("Loaded ammunition has the wrong caliber.");
+                    Ammunition(rounds, (long)stack.InstanceValues[0] * stack.Amount);
                 }
                 else if (stack.AmmoPid is null && !stack.InstanceValues.SequenceEqual(initial.InstanceValues)) throw new InvalidDataException("Unsupported item payload change.");
                 if (definition.Ammo is not null) Ammunition(definition.Pid, stack.Amount);
@@ -132,7 +132,7 @@ internal sealed partial class ClassicInventory
         {
             if (spent.ActionSequence <= previousAction || spent.Rounds <= 0 ||
                 !_changes.ContainsKey(Key(spent.Origin)) || !spent.WeaponId.StartsWith(Key(spent.Origin) + ":", StringComparison.Ordinal) ||
-                Definition(spent.Origin.Pid).Weapon is not { } weapon || Definition(spent.AmmoPid).Ammo?.Caliber != weapon.Caliber)
+                Definition(spent.Origin.Pid).Weapon is not { } weapon || !Fits(weapon, spent.AmmoPid))
                 throw new InvalidDataException("Saved shot expenditure has no ordered compatible source weapon.");
             previousAction = spent.ActionSequence;
             Ammunition(spent.AmmoPid, spent.Rounds);

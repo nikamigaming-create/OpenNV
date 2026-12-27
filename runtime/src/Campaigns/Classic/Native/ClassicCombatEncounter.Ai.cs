@@ -127,7 +127,7 @@ internal sealed partial class ClassicCombatEncounter
         if ((self.Flags & 0x80) != 0 || preference == "never") return self.Held;
         var carried = self.Carried;
         bool Ready(ClassicInventoryEntry row) => row.Definition.Weapon is { } gun && self.Options(row).Any() &&
-            (gun.Capacity <= 0 || row.Object.InstanceValues is [> 0, _] || row.Amount == 1 && carried.Any(ammo => ammo.Definition.Ammo?.Caliber == gun.Caliber));
+            (gun.Capacity <= 0 || row.Object.InstanceValues is [> 0, _] || row.Amount == 1 && carried.Any(ammo => gun.Takes(ammo.Definition.Ammo)));
         int Rank(ClassicInventoryEntry? row)
         {
             var type = row is null ? ClassicAttackOption.Punch : self.Options(row).First().Type;
