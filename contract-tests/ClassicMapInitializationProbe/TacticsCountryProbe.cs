@@ -40,7 +40,8 @@ internal static class TacticsCountryProbe
         for (var x = field.Position.X; x <= field.End.X; x += Each) Out(new(x, field.Position.Y), Vector2.Up, new(x, field.End.Y), Vector2.Down);
         for (var y = field.Position.Y; y <= field.End.Y; y += Each) Out(new(field.Position.X, y), Vector2.Left, new(field.End.X, y), Vector2.Right);
         if (worst > .01f) throw new InvalidDataException($"The land lies {worst:0.00} m off the rim of {town.District.Node.File}.");
-        Console.WriteLine($"TACTICS_COUNTRY_SEAM {town.District.Node.File} field={field} steepest={steepest:0.00}");
+        CheckStrip(land, town);
+        Console.WriteLine($"TACTICS_COUNTRY_SEAM {town.District.Node.File} field={field} steepest={steepest:0.00} madeUp={town.Rim.MadeUp.Count} triangles={land.Seams[town].Triangles}");
 
         void Out(Vector2 one, Vector2 way, Vector2 other, Vector2 back)
         {
@@ -55,6 +56,20 @@ internal static class TacticsCountryProbe
                     last = next;
                 }
             }
+        }
+    }
+
+    /// <summary>What is drawn round a town looks up everywhere and lies where people walk, so that nobody sinks into it or falls through.</summary>
+    private static void CheckStrip(TacticsCountryside land, TacticsTown town)
+    {
+        const float Dip = .05f;
+        var strip = land.Seams[town];
+        if (strip.Triangles == 0 || strip.Normals().Any(normal => !normal.IsFinite() || normal.Y <= 0)) throw new InvalidDataException($"The strip round {town.District.Node.File} is not whole.");
+        for (var point = 0; point < strip.Count; point++)
+        {
+            var place = strip[point] + town.Metres;
+            var ground = new Vector2(place.X, place.Z);
+            if (town.Distance(ground) > 0 && Math.Abs(land.Ground.HeightOn(ground) - place.Y) > Dip) throw new InvalidDataException($"The strip round {town.District.Node.File} lies off the ground at {place}.");
         }
     }
 
@@ -75,7 +90,7 @@ internal static class TacticsCountryProbe
         void Follow(System.Numerics.Vector2[] course, string name)
         {
             var spots = Along(course).Select(land.Ground.Dot).Where(IsInside).Select(OnLand).ToArray();
-            var play = TacticsAfield.Begin(land.Board(), squad, [spots[0]], 7);
+            var play = TacticsAfield.Begin(land.Board(), squad, [At(spots[0])], 7);
             var clock = Stopwatch.StartNew();
             var slowest = 0L;
             var first = play.Command.Members[0];
@@ -109,7 +124,7 @@ internal static class TacticsCountryProbe
             foreach (var door in town.District.Doors)
             {
                 var at = land.Ground.Dot(door);
-                var play = TacticsAfield.Begin(land.Board(), squad, [OnLand(at)], 7);
+                var play = TacticsAfield.Begin(land.Board(), squad, [At(OnLand(at))], 7);
                 var first = play.Command.Members[0];
                 var centre = town.Field.GetCenter();
                 var inwards = (new Vector2(first.Spot.Metres().X, first.Spot.Metres().Z)).DirectionTo(centre) * 24;
@@ -120,6 +135,8 @@ internal static class TacticsCountryProbe
             if (entered == 0) throw new InvalidDataException($"Nobody can go into {town.District.Node.File} from the land.");
         }
     }
+
+    private static TacticsArrival At(TacticsSpot spot) => new(spot, new(0, 0, 1), TacticsStance.Stand);
 
     private static bool IsInside(Vector2 at) => at.X > 10 && at.Y > 10 && at.X < TacticsCountryside.Side - 10 && at.Y < TacticsCountryside.Side - 10;
 
@@ -139,7 +156,7 @@ internal static class TacticsCountryProbe
     {
         var written = JsonSerializer.SerializeToUtf8Bytes(play.Save(land.Stretch.Name, squad), TacticsSave.Options);
         var read = JsonSerializer.Deserialize<TacticsSave>(written, TacticsSave.Options) ?? throw new InvalidDataException("The save is empty.");
-        var again = TacticsAfield.Begin(land.Board(), read.Squad, [play.Command.Members[0].Spot], 11);
+        var again = TacticsAfield.Begin(land.Board(), read.Squad, [At(play.Command.Members[0].Spot)], 11);
         again.Restore(read);
         if (TacticsStretch.Named(read.Mission) != land.Stretch || !again.Command.Members.Select(member => (member.Spot, member.HitPoints, member.Sheet.Name))
             .SequenceEqual(play.Command.Members.Select(member => (member.Spot, member.HitPoints, member.Sheet.Name))))

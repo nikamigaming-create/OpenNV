@@ -1,6 +1,7 @@
 using Godot;
 using OpenNV.Runtime.Campaigns.Tactics.Bodies;
 using OpenNV.Runtime.Campaigns.Tactics.Content;
+using OpenNV.Runtime.Campaigns.Tactics.Country;
 using OpenNV.Runtime.Campaigns.Tactics.People;
 using OpenNV.Runtime.Campaigns.Tactics.Play;
 using OpenNV.Runtime.Campaigns.Tactics.Screens;
@@ -14,8 +15,7 @@ internal sealed partial class TacticsScene : Node3D
     // A slow picture must not let the mission jump ahead.
     private const double LongestStep = .2;
 
-    private readonly TacticsSetup _setup;
-    private readonly TacticsWorld _world;
+    private readonly ITacticsSurroundings _world;
     private readonly TacticsPeople _people = new() { Name = "People" };
     private readonly TacticsFittings _fittings = new() { Name = "Fittings" };
     private readonly TacticsMarks _marks = new() { Name = "Marks" };
@@ -32,6 +32,8 @@ internal sealed partial class TacticsScene : Node3D
     private bool _paused;
     private int _toldExperience;
 
+    internal TacticsSetup Setup { get; private set; }
+    /// <summary>Null until the squad is here.</summary>
     internal TacticsPlay? Play { get; private set; }
     internal TacticsHand Hand { get; }
     internal TacticsPeople People => _people;
@@ -40,12 +42,15 @@ internal sealed partial class TacticsScene : Node3D
     /// <summary>The player wants something that goes beyond this mission: save, load, again, finish or leave.</summary>
     internal event Action<string>? Asked;
 
+    /// <summary>Whether time stands still, whatever the player wants.</summary>
+    internal bool IsHeld { get; set; }
+
+    /// <param name="world">What stands around the squad here.</param>
     /// <param name="journey">What went before, and what hears of everything that matters beyond this mission.</param>
-    internal TacticsScene(TacticsSetup setup, TacticsJourney journey, TacticsDesk desk, bool atEyeLevel)
+    internal TacticsScene(TacticsSetup setup, ITacticsSurroundings world, TacticsJourney journey, TacticsDesk desk, bool atEyeLevel)
     {
-        (_setup, _journey, _desk) = (setup, journey, desk);
+        (Setup, _world, _journey, _desk) = (setup, world, journey, desk);
         _actors = setup.Mission.Actors.ToDictionary(actor => actor.Placed.Slot);
-        _world = new(setup.World);
         _people.Ground = _fittings.Ground = _world.Ground;
         _sounds = new(setup, _people);
         Windows = new(setup, _sounds, journey, desk.Pieces);
@@ -56,8 +61,13 @@ internal sealed partial class TacticsScene : Node3D
         Windows.Asked += Do;
         Hand = new(_controls, TacticsKeys.Read(setup.Content.Install), atEyeLevel);
         Windows.Sought += spot => Hand.LookAt(spot.Metres());
-        foreach (var part in new Node[] { _world, _fittings, _people, _marks, _sounds, Hand }) AddChild(part);
-        foreach (var part in new Control[] { _floats, Windows }) desk.Frame.AddChild(part);
+        foreach (var part in new Node[] { _fittings, _people, _marks, _sounds, Hand }) AddChild(part);
+        foreach (var part in new Control[] { _floats, Windows })
+        {
+            // They come up with the squad.
+            (part.Visible, part.ProcessMode) = (false, ProcessModeEnum.Disabled);
+            desk.Frame.AddChild(part);
+        }
     }
 
     public override void _ExitTree()
@@ -66,42 +76,59 @@ internal sealed partial class TacticsScene : Node3D
         foreach (var part in new Control[] { _floats, Windows }) part.QueueFree();
     }
 
-    internal TacticsSetup Setup => _setup;
-
     /// <summary>Does what a key or a button asks for, by the name the game has for it.</summary>
     internal void Do(string function) => _controls.Do([function]);
 
-    /// <summary>Gives everybody a body and begins, or goes on where the mission was saved. Bodies take long, so somebody can be told how far it is.</summary>
-    internal async Task Begin(TacticsBodyMaker maker, Action<int, int> progress, TacticsSave? saved)
+    /// <summary>Gives everybody a body, in steps. Whoever is in the squad has to be among them.</summary>
+    internal IEnumerable<Action> Embody(TacticsBodyMaker maker, TacticsPlay play)
     {
-        const ulong MillisecondsEachPicture = 60;
         _maker = maker;
-        var play = NewPlay();
-        var steps = _world.Furnish(maker).Concat(_setup.Mission.Fixtures.Select(fixture => (Action)(() => _fittings.Add(maker, fixture)))).Concat(_world.Doors.Values.Select(door => (Action)(() => door.Take(maker)))).Concat(play.Soldiers.Select(soldier => (Action)(() => Embody(maker, soldier)))).ToArray();
-        var begun = Time.GetTicksMsec();
-        for (var step = 0; step < steps.Length; step++)
-        {
-            steps[step]();
-            if (Time.GetTicksMsec() - begun < MillisecondsEachPicture) continue;
-            progress(step, steps.Length);
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            begun = Time.GetTicksMsec();
-        }
-        foreach (var what in maker.StillMissing) GD.Print($"OPENNV_TACTICS_NO_MODEL {what}");
-        if (saved is not null)
-        {
-            GoOn(saved);
-            return;
-        }
-        _journey.Arrive(play, _setup.Name);
+        return play.Soldiers.Select(soldier => (Action)(() => Embody(maker, soldier)));
+    }
+
+    /// <summary>Begins for a squad that comes from the world map.</summary>
+    internal void Start(TacticsPlay play)
+    {
+        _journey.Arrive(play, Setup.Name);
         Take(play);
+        Windows.Brief();
+    }
+
+    /// <summary>Shows everybody but the squad as they stand before anything begins. Nobody looks at them from here yet.</summary>
+    internal void Await(TacticsPlay play)
+    {
+        foreach (var soldier in play.Squad) soldier.IsAway = true;
+        _people.Take(play);
+    }
+
+    /// <summary>The same for each picture, as somebody sees them who is on the way.</summary>
+    internal void AdvanceWaiting(double delta, TacticsHand hand)
+    {
+        // From above one sees only whom the squad knows of.
+        _people.Visible = !hand.IsAbove;
+        if (_people.Visible) _people.Advance(delta, hand.Camera, null);
+    }
+
+    /// <summary>The squad walks in from another space, and the player goes on as they did there.</summary>
+    /// <param name="moved">Where the beginning of that space lies here.</param>
+    internal void ComeIn(TacticsSetup setup, TacticsPlay play, TacticsScene from, Vector3 moved)
+    {
+        Setup = setup;
+        _people.Visible = true;
+        _journey.Arrive(play, setup.Name);
+        Take(play);
+        var chosen = from.Play!.Command.Chosen;
+        var known = from.Play.Command.Members.Where(soldier => soldier.IsHere).ToArray();
+        play.Command.Choose(play.Command.Members.TakeLast(setup.Squad.Count).Where((_, number) => number < known.Length && chosen.Contains(known[number])));
+        _people.Advance(0, Hand.Camera, null);
+        Hand.GoOnFrom(from.Hand, moved);
         Windows.Brief();
     }
 
     /// <summary>Whoever is in the squad looks the same in every mission. The others are described by the mission itself.</summary>
     private void Embody(TacticsBodyMaker maker, TacticsSoldier soldier)
     {
-        var actor = soldier.Sheet.Player == TacticsPlay.Human ? _setup.Content.Actor(soldier.Sheet.File) : _actors[soldier.Slot];
+        var actor = soldier.Sheet.Player == TacticsPlay.Human ? Setup.Content.Actor(soldier.Sheet.File) : _actors[soldier.Slot];
         if (soldier.Sheet.Player == TacticsPlay.Human) actor = actor with { Placed = actor.Placed with { Slot = 0 } };
         _people.Add(soldier, maker.For(actor), actor.Hands.Armour?.Placed.Sprite);
     }
@@ -110,7 +137,7 @@ internal sealed partial class TacticsScene : Node3D
     internal void Restart()
     {
         var play = NewPlay();
-        _journey.Arrive(play, _setup.Name);
+        _journey.Arrive(play, Setup.Name);
         Take(play);
     }
 
@@ -122,9 +149,12 @@ internal sealed partial class TacticsScene : Node3D
         Take(play);
     }
 
-    private TacticsPlay NewPlay()
+    internal TacticsPlay NewPlay() => NewPlay(Setup);
+
+    /// <summary>Another play of this mission, with nobody in it whom anybody sees yet. It can be made away from the main thread.</summary>
+    internal TacticsPlay NewPlay(TacticsSetup setup)
     {
-        var play = _setup.Begin((ulong)DateTime.UtcNow.Ticks, what => GD.PushWarning($"OPENNV_TACTICS_MISSING {what}"));
+        var play = setup.Begin((ulong)DateTime.UtcNow.Ticks, what => GD.PushWarning($"OPENNV_TACTICS_MISSING {what}"));
         play.Command.Choose(play.Command.Members);
         play.Turns.Choose(_journey.FightMode);
         return play;
@@ -134,6 +164,7 @@ internal sealed partial class TacticsScene : Node3D
     private void Take(TacticsPlay play)
     {
         (Play, _toldExperience) = (play, play.Story.Experience);
+        foreach (var part in new Control[] { _floats, Windows }) (part.Visible, part.ProcessMode) = (true, ProcessModeEnum.Inherit);
         _floats.Clear();
         _sounds.Hush();
         _people.Take(play);
@@ -148,16 +179,15 @@ internal sealed partial class TacticsScene : Node3D
     public override void _Process(double delta)
     {
         if (Play is null) return;
-        if (!_paused && !Windows.IsOpen) Play.Advance(Math.Min(delta, LongestStep));
-        _journey.Listen(Play, _setup.Name);
+        if (!_paused && !IsHeld && !Windows.IsOpen) Play.Advance(Math.Min(delta, LongestStep));
+        _journey.Listen(Play, Setup.Name);
         foreach (var happening in Play.TakeHappenings()) Hear(Play, happening);
         TellExperience(Play);
         Windows.Advance(Hand.Outlook(), _controls.Aims, _paused);
         // A window may have begun the mission again or loaded another.
         var play = Play;
         Hand.Advance(delta, !Windows.IsOpen);
-        _world.Show(Hand.IsAbove, Hand.CutHeight);
-        _world.ShowSky(!Hand.IsAbove);
+        _world.Show(Hand.Camera.GlobalPosition, Hand.IsAbove, Hand.CutHeight);
         _fittings.CutAbove(Hand.CutHeight);
         _maker.PoseFixtures(play.Seconds + play.Between * TacticsPlay.Tick);
         _sounds.Advance();
@@ -193,7 +223,7 @@ internal sealed partial class TacticsScene : Node3D
         if (_chronicle.Of(play, happening) is { } told) Tell(play, told);
         switch (happening)
         {
-            case TacticsSpoke spoke when play.Soldier(spoke.Soldier) is { } speaker && _people.IsShown(speaker): _floats.Speak(_people.PlaceOf(speaker), _setup.TextOf(spoke.Text)); break;
+            case TacticsSpoke spoke when play.Soldier(spoke.Soldier) is { } speaker && _people.IsShown(speaker): _floats.Speak(_people.PlaceOf(speaker), Setup.TextOf(spoke.Text)); break;
             case TacticsGateMoved moved when _world.Doors.TryGetValue(moved.Gate, out var door): door.Move(moved.Open, Nearest(play, door.Place)); break;
             case TacticsSearched searched:
                 _fittings.Show(_maker, play);
@@ -227,6 +257,8 @@ internal sealed partial class TacticsScene : Node3D
             case "pause": _paused = !_paused; return true;
             case "skilldex": Windows.ToggleSkilldex(); return true;
             case "pipboy": Windows.Toggle(function, () => Windows.OpenPipboy()); return true;
+            // The only map there is of open land is that of the world.
+            case "pipboyMap" when Setup is TacticsAfieldSetup: Asked?.Invoke("finish"); return true;
             case "pipboyMap": Windows.Toggle(function, () => Windows.OpenPipboy().ShowMap()); return true;
             case "toggleMinimap": Windows.Display.Toggle(); return true;
             case "zoomInMinimap": Windows.Display.Map.Zoom(1); return true;

@@ -111,7 +111,8 @@ internal sealed class TacticsRim
                 _heights[Index(corner.X, corner.Y)] = Beside(corner).Where(IsWithin).Select(beside => _heights[Index(beside.X, beside.Y)]).Where(float.IsFinite).DefaultIfEmpty().Average();
     }
 
-    private bool IsWithin(Vector2I corner) => corner.X >= Bounds.Position.X && corner.Y >= Bounds.Position.Y && corner.X <= Bounds.End.X && corner.Y <= Bounds.End.Y;
+    /// <summary>Whether a corner belongs to the field, the last ones included.</summary>
+    internal bool IsWithin(Vector2I corner) => corner.X >= Bounds.Position.X && corner.Y >= Bounds.Position.Y && corner.X <= Bounds.End.X && corner.Y <= Bounds.End.Y;
 
     /// <summary>One corner of the field: its height in the mission's own metres, and what lies there.</summary>
     internal (float Height, TacticsSoil Soil) this[Vector2I corner] => (_heights[Index(corner.X, corner.Y)], _soils[Index(corner.X, corner.Y)]);

@@ -23,6 +23,9 @@ internal sealed class TacticsCountryside
     internal TacticsCountryGround Ground { get; }
     internal IReadOnlyList<TacticsTown> Towns { get; }
 
+    /// <summary>What lies between each of the towns and the open land.</summary>
+    internal IReadOnlyDictionary<TacticsTown, TacticsLandFabric> Seams { get; }
+
     /// <summary>The places that lie under the land, and where their doors are.</summary>
     internal IReadOnlyList<(TacticsDistrict District, ClassicCountryPlace Place)> Doors { get; }
 
@@ -30,7 +33,7 @@ internal sealed class TacticsCountryside
     internal Func<Vector2, float, bool> Blocks { get; set; } = (_, _) => false;
 
     private TacticsCountryside(TacticsStretch stretch, TacticsCountryGround ground, IReadOnlyList<TacticsTown> towns, IEnumerable<TacticsDistrict> doors) =>
-        (Stretch, Ground, Towns, Doors) = (stretch, ground, towns, [.. doors.Zip(ground.Places)]);
+        (Stretch, Ground, Towns, Doors, Seams) = (stretch, ground, towns, [.. doors.Zip(ground.Places)], towns.AsParallel().ToDictionary(town => town, town => TacticsSeam.Of(ground, town)));
 
     /// <summary>All of this can be done away from the main thread.</summary>
     /// <param name="painted">Cuts a piece out of the painted world map: from which dot on, and how many to the east and to the south.</param>
@@ -43,7 +46,7 @@ internal sealed class TacticsCountryside
         var corner = CornerOf([.. standing, .. beneath]);
         var beginning = TacticsProvince.ToScene(new System.Numerics.Vector2(corner.X, corner.Y) * TacticsProvince.Scale);
         var towns = standing.AsParallel().AsOrdered()
-            .Select(district => TacticsTown.Of(district, TacticsSetup.Read(content, district.Node.File, [], scenery, standsInLand: true), new(beginning.X, beginning.Y))).ToArray();
+            .Select(district => TacticsTown.Of(district, TacticsMissionSetup.Read(content, district.Node.File, [], scenery, standsInLand: true), new(beginning.X, beginning.Y))).ToArray();
         return new(stretch, new(roads, corner, Side, painted(corner, Side), towns, beneath), towns, beneath);
     }
 
@@ -98,10 +101,22 @@ internal sealed class TacticsCountryside
     /// <summary>Where those stand who have just come out of a door.</summary>
     internal TacticsSpot Before(string mission)
     {
-        var (_, place) = Doors.Single(door => door.District.Node.File.Equals(mission, StringComparison.OrdinalIgnoreCase));
+        var place = DoorOf(mission);
         var ground = ClassicCountryTerrain.Ground(place.At) + place.Opens * Forecourt;
         return new Vector3(ground.X, Ground.HeightOn(ground), ground.Y).Units();
     }
+
+    /// <summary>Which way those look who have just come out of it.</summary>
+    internal TacticsSpot AwayFrom(string mission)
+    {
+        var opens = DoorOf(mission).Opens;
+        return new Vector3(opens.X, 0, opens.Y).Way();
+    }
+
+    private ClassicCountryPlace DoorOf(string mission) => Doors.Single(door => door.District.Node.File.Equals(mission, StringComparison.OrdinalIgnoreCase)).Place;
+
+    /// <summary>Where somebody stands whom nothing has led here.</summary>
+    internal TacticsSpot Start => Before(Doors[0].District.Node.File);
 
     internal TacticsTown? TownOf(string mission) => Towns.FirstOrDefault(town => town.District.Node.File.Equals(mission, StringComparison.OrdinalIgnoreCase));
 }

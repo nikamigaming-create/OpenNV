@@ -11,6 +11,10 @@ internal sealed partial class TacticsSceneryView : Node3D
     private readonly TacticsCrowds _crowds = new() { Name = "Things" };
     private readonly Node3D _ceiling = new() { Name = "Ceiling" };
     private float? _cut;
+    private float _raised;
+
+    /// <summary>What the land is made of, once it is shown.</summary>
+    internal TacticsStuffs? LandStuffs { get; private set; }
 
     public TacticsSceneryView()
     {
@@ -38,12 +42,14 @@ internal sealed partial class TacticsSceneryView : Node3D
     }
 
     /// <summary>Shows it to somebody who looks from above and may cut it off at a height, or to somebody who stands in it.</summary>
+    /// <param name="height">In the mission's own metres.</param>
     internal void Show(bool isFromAbove, float? height)
     {
         _ceiling.Visible = !isFromAbove;
-        if (height == _cut) return;
-        _cut = height;
-        foreach (var surface in _surfaces) TacticsSurfaces.CutAbove(surface, height);
+        var raised = GlobalPosition.Y;
+        if (height == _cut && raised == _raised) return;
+        (_cut, _raised) = (height, raised);
+        foreach (var surface in _surfaces) TacticsSurfaces.CutAbove(surface, height + raised);
         _crowds.CutAbove(height);
     }
 
@@ -67,7 +73,8 @@ internal sealed partial class TacticsSceneryView : Node3D
     private void ShowLand(TacticsScenery scenery, ClassicOwnedWorldAssets assets)
     {
         if (scenery.Land.Stuffs.Count == 0) return;
-        var material = TacticsSurfaces.OfLand(StuffsOf(scenery, scenery.Land.Stuffs, assets));
+        LandStuffs = StuffsOf(scenery, scenery.Land.Stuffs, assets);
+        var material = TacticsSurfaces.OfLand(LandStuffs);
         _surfaces.Add(material);
         foreach (var piece in scenery.Land.Fabrics) AddChild(new MeshInstance3D { Mesh = piece.Mesh(material) });
         // Far hills throw no shadow anybody would miss.

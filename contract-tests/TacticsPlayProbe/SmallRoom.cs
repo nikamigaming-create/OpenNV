@@ -6,7 +6,7 @@ namespace OpenNV.TacticsPlayProbe;
 /// <summary>Two rooms with a door between them. A soldier stands in one, and a target with nothing to defend itself in the other.</summary>
 internal static class SmallRoom
 {
-    private const int Side = 60, Wall = 30, DoorFrom = 28, DoorTo = 34, Soldier = 1, Target = 2, Door = 3, Chest = 4, Bystander = 5;
+    internal const int Side = 60, Wall = 30, DoorFrom = 28, DoorTo = 34, Soldier = 1, Target = 2, Door = 3, Chest = 4, Bystander = 5;
 
     internal static void Run()
     {
@@ -461,7 +461,7 @@ internal static class SmallRoom
     }
 
     /// <summary>The seven numbers everybody is made of, written as a file has them.</summary>
-    private static TacticsAttributes Abilities(params int[] numbers)
+    internal static TacticsAttributes Abilities(params int[] numbers)
     {
         var file = new MemoryStream();
         var writer = new BinaryWriter(file);
@@ -505,7 +505,7 @@ internal static class SmallRoom
         return soldier;
     }
 
-    private static TacticsMap Map()
+    internal static TacticsMap Map()
     {
         TacticsPlacement[] tiles =
         [

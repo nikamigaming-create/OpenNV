@@ -2,6 +2,7 @@ using OpenNV.TacticsPlayProbe;
 
 // Without arguments: plays in a small room made here. With the folder of an installed game: plays in its missions, or only in those that are named.
 SmallRoom.Run();
+AfieldTests.Run();
 CountryTests.Run();
 LayoutTests.Run();
 PerimeterTests.Run();

@@ -142,6 +142,8 @@ internal sealed class TacticsCountryGround : ClassicCountryTerrain
     /// <summary>How much of the ground at a spot belongs to a town: all of it at its rim, nothing where the seam ends.</summary>
     internal static float Near(TacticsTown town, Vector2 ground) => 1 - Mathf.SmoothStep(0, Seam, town.Distance(ground));
 
+    internal TacticsTown? TownNearest(Vector2 ground) => _towns.MinBy(town => town.Distance(ground));
+
     internal TacticsTown? TownAt(Vector2 ground)
     {
         foreach (var town in _towns)

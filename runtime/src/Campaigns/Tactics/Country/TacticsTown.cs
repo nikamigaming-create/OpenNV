@@ -7,10 +7,10 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Country;
 
 /// <summary>A mission as it stands in the land, with its ground, its houses and all that goes on in it.</summary>
 /// <param name="Shift">Where in the land the beginning of the mission's own space lies, in whole units, so that the squares of both agree.</param>
-internal sealed record TacticsTown(TacticsDistrict District, TacticsSetup Setup, TacticsRim Rim, TacticsPoint Shift)
+internal sealed record TacticsTown(TacticsDistrict District, TacticsMissionSetup Setup, TacticsRim Rim, TacticsPoint Shift)
 {
     /// <param name="corner">Where the land begins, in metres of the scene.</param>
-    internal static TacticsTown Of(TacticsDistrict district, TacticsSetup setup, Vector2 corner)
+    internal static TacticsTown Of(TacticsDistrict district, TacticsMissionSetup setup, Vector2 corner)
     {
         var land = setup.World.Scenery?.Land ?? throw new InvalidDataException($"{district.Node.File} has no ground of its own.");
         var beginning = district.World(default);
@@ -55,15 +55,16 @@ internal sealed record TacticsTown(TacticsDistrict District, TacticsSetup Setup,
         return x >= Map.From.X + deep && x <= Map.To.X - deep && z >= Map.From.Z + deep && z <= Map.To.Z - deep;
     }
 
+    /// <summary>The spot in that part which is nearest to one, both in the mission's own units.</summary>
+    internal TacticsSpot Inside(TacticsSpot spot, int deep) =>
+        spot with { X = Math.Clamp(spot.X, Map.From.X + deep, Map.To.X - deep), Z = Math.Clamp(spot.Z, Map.From.Z + deep, Map.To.Z - deep) };
+
     /// <summary>How many metres somebody has to go to get into it.</summary>
     internal float MetresTo(TacticsSpot spot)
     {
         var (x, z) = (spot.X - Shift.X, spot.Z - Shift.Z);
         return new Vector2(x - Math.Clamp(x, Map.From.X, Map.To.X), z - Math.Clamp(z, Map.From.Z, Map.To.Z)).Length() * TacticsPoint.Metres;
     }
-
-    internal TacticsSpot Within(TacticsSpot spot) => spot - new TacticsSpot(Shift.X, Shift.Y, Shift.Z);
-    internal TacticsSpot Afield(TacticsSpot spot) => spot + new TacticsSpot(Shift.X, Shift.Y, Shift.Z);
 
     private TacticsSolids? _solids;
 

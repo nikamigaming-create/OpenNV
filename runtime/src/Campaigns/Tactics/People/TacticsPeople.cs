@@ -22,6 +22,8 @@ internal sealed partial class TacticsPeople : Node3D
     /// <summary>Whose eyes the player looks through. They do not see their own body.</summary>
     internal int? Within { get; set; }
 
+    internal bool IsEmpty => _people.Count == 0;
+
     internal void Add(TacticsSoldier soldier, ITacticsBody body, string? worn)
     {
         _people[soldier.Slot] = new(body, soldier, worn);
@@ -57,7 +59,7 @@ internal sealed partial class TacticsPeople : Node3D
             var node = person.Body.Node;
             var place = node.Position;
             node.Visible = person.Soldier.Slot != Within && IsShown(person.Soldier) && place.Y < (cut ?? float.PositiveInfinity);
-            var near = node.Visible && camera.GlobalPosition.DistanceSquaredTo(place) < SeenBreathing * SeenBreathing && camera.IsPositionInFrustum(place + Vector3.Up);
+            var near = node.Visible && camera.GlobalPosition.DistanceSquaredTo(ToGlobal(place)) < SeenBreathing * SeenBreathing && camera.IsPositionInFrustum(ToGlobal(place) + Vector3.Up);
             person.Show(delta, _play.Between, near);
             node.Position = Ground(node.Position);
         }
