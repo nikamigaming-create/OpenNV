@@ -11,7 +11,7 @@ internal sealed record ClassicInteriorBinding(int Type, string Art, string Model
     float Yaw = 0, float Width = 1, float Depth = 1, float Height = 1, int Frames = 1, bool Sconce = false,
     ClassicMovingPart[]? Parts = null, bool Water = false, bool Structural = true, string? Joint = "masonry_course", string? LoweredFloor = null,
     float? Back = null, string? Follows = null, float[]? Extension = null, int Aperture = 0,
-    int? TableMate = null, bool OnTable = false, float? PlaqueSlope = null, float[]? Cycle = null);
+    int? TableMate = null, bool OnTable = false, float? PlaqueSlope = null, float[]? Cycle = null, string? SocketFinish = null, bool Freestanding = false, bool Twin = false);
 internal sealed record ClassicMovingPart(string Model, float X = 0, float Y = 0, float Z = 0,
     float Pitch = 0, float Yaw = 0, float HingeX = 0, float HingeY = 0, float HingeZ = 0, float Roll = 0);
 internal sealed record ClassicInteriorRecipe(string Schema, ClassicInteriorBinding[] Bindings);
@@ -234,6 +234,12 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
             }
             result.SetMeta("physical_item_anchor", true);
             result.SetMeta("authored_model", "architecture/" + binding.Model);
+            // Keep the logical assembly key for scenery counts and lighting. Only
+            // the leaves are repository models. A plaque comes from the FRM.
+            if (binding.Parts is { } parts)
+                result.SetMeta("authored_sources", parts.Select(part => "architecture/" + part.Model).ToArray());
+            else if (binding.PlaqueSlope is not null)
+                result.SetMeta("authored_sources", Array.Empty<string>());
             if (binding.Water)
             {
                 // The FRM pivot is down the shaft. Attach the sill to the
@@ -377,6 +383,24 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
         parent.SetMeta("supported_goods", placed);
     }
 
+    private readonly List<(ClassicInteriorBinding Binding, int Tile, Node3D Anchor, Node3D Mount)> _inserts = [];
+
+    /// <summary>Do this after the housing has been aligned and cleared of the surrounding walls.</summary>
+    internal void SeatInserts(Node3D parent, Action<string> failure)
+    {
+        foreach (var (binding, tile, anchor, mount) in _inserts)
+        {
+            if (binding.Twin)
+            {
+                if (!ClassicTwinMount.Place(parent, anchor, mount))
+                    failure($"No supports for both ends of {binding.Model} on tile {tile}.");
+            }
+            else if (!ClassicSurfaceSocket.Seat(parent, tile, anchor, mount, binding.SocketFinish!))
+                failure($"No {binding.Follows} socket for {binding.Model} on tile {tile}.");
+        }
+        _inserts.Clear();
+    }
+
     internal void MountEquipment(Node3D parent, Func<int, ClassicGroundBinding?> ground, Action<string> failure, IReadOnlyList<ClassicWallClosure.Leg> standing)
     {
         var offsets = new Dictionary<(int, string), Vector3>();
@@ -422,6 +446,19 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
             }
             if (best > 1.85f)
             {
+                if (binding.Twin)
+                {
+                    _inserts.Add((binding, tile, anchor, mount));
+                    continue;
+                }
+                if (binding.Freestanding && ground(tile) is not null && ClassicSceneryPlacement.Extent(anchor) is { } bounds &&
+                    Math.Abs(bounds.Position.Y - anchor.Position.Y) <= .015f)
+                {
+                    mount.Position -= Vector3.Up * (bounds.Position.Y - anchor.Position.Y);
+                    mount.SetMeta("floor_supported", true);
+                    count++;
+                    continue;
+                }
                 failure($"No backing wall for {binding.Model} on tile {tile}.");
                 continue;
             }
@@ -430,11 +467,12 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
             mount.SetMeta("wall_offset", shift);
             count++;
         }
-        foreach (var (binding, tile, _, mount) in _attachments)
+        foreach (var (binding, tile, anchor, mount) in _attachments)
         {
             if (binding.Follows is not { } host) continue;
             if (offsets.TryGetValue((tile, host), out var delta))
                 mount.Position += delta;
+            else if (binding.SocketFinish is not null) _inserts.Add((binding, tile, anchor, mount));
             else failure($"No {host} socket for {binding.Model} on tile {tile}.");
         }
         parent.SetMeta("mounted_fittings", count);

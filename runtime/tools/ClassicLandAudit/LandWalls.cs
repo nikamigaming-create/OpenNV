@@ -2,6 +2,12 @@ using Godot;
 
 namespace OpenNV.Runtime.Tools;
 
+internal sealed record LandWallEnd(int Tile, int Serial, float[]? Footprint)
+{
+    internal static LandWallEnd From(LandThing wall) => new(wall.Tile, wall.Serial, wall.Footprint);
+}
+internal sealed record LandWallPair(LandWallEnd First, LandWallEnd Next);
+
 /// <summary>
 /// Looks for daylight between walls. Level rays, a hand apart, run through the square a metre above the foot of what they
 /// meet. A ray is followed the whole way through, so that the one from the north is also the one from the south and the
@@ -32,7 +38,18 @@ internal static class LandWalls
         Search(fromNorth, (ray, depth, height) => new(ray, height, depth));
         Search(fromWest, (ray, depth, height) => new(depth, height, ray));
         var square = new Rect2(Vector2.Zero, metres);
-        return gaps.Values.Where(gap => square.HasPoint(new(gap.At.X, gap.At.Z)));
+        if (gaps.Count == 0) return [];
+        var bounds = new List<(Aabb, Transform3D, Mesh)>();
+        foreach (var piece in built.SelectMany(thing => thing.Pieces))
+        {
+            var pose = toSquare * piece.At;
+            if (Math.Abs(pose.Basis.Determinant()) > 1e-12f) bounds.Add((pose * piece.Mesh.GetAabb(), pose, piece.Mesh));
+        }
+        return gaps.Values.Where(gap => square.HasPoint(new(gap.At.X, gap.At.Z))).Select(gap =>
+        {
+            var across = gap.ViewAxis.Z == 0 ? gap.Size.Z : gap.Size.X;
+            return gap with { ClearRays = ClearRays(gap.At, gap.ViewAxis, (across - Step) * .31f, bounds, shapes) };
+        });
 
         void Search(List<Hit>[] rays, Func<float, float, float, Vector3> spot)
         {
@@ -44,21 +61,66 @@ internal static class LandWalls
                     {
                         if (Next(rays, ray + farther, end) is not { } other) continue;
                         // A gap in one and the same wall is painted that way. A gap that a post or a door fills is none.
-                        if (other.Thing != end.Thing && built[other.Thing].IsWall && !IsFence(built[other.Thing])) Note(end, other, spot(ray * Step, end.Depth, end.Height), spot((ray + farther) * Step, other.Depth, other.Height));
+                        if (other.Thing != end.Thing && built[other.Thing].IsWall && !IsFence(built[other.Thing])) Note(end, other, spot(ray * Step, end.Depth, end.Height), spot((ray + farther) * Step, other.Depth, other.Height), spot(0, 1, 0));
                         break;
                     }
                 }
         }
 
         // Seen aslant a gap looks wider than it is, so the narrowest view of it counts.
-        void Note(Hit end, Hit other, Vector3 from, Vector3 to)
+        void Note(Hit end, Hit other, Vector3 from, Vector3 to, Vector3 axis)
         {
             var pair = (Math.Min(end.Thing, other.Thing), Math.Max(end.Thing, other.Thing));
             var wide = from.DistanceTo(to) - Step;
             if (wide > Widest || gaps.TryGetValue(pair, out var known) && known.Metres <= wide) return;
             var wall = built[end.Thing];
-            gaps[pair] = new("gap", wall.Place, wall.Name, wall.Model, (from + to) / 2, (to - from).Abs(), wide, $"{built[other.Thing].Name} {built[other.Thing].Model}".Trim());
+            gaps[pair] = new("gap", wall.Place, wall.Name, wall.Model, (from + to) / 2, (to - from).Abs(), wide, $"{built[other.Thing].Name} {built[other.Thing].Model}".Trim())
+            {
+                ViewAxis = axis,
+                Walls = new(LandWallEnd.From(wall), LandWallEnd.From(built[other.Thing])),
+            };
         }
+    }
+
+    // Test the opening itself against triangles. A projected break in one surface can have a
+    // second wall, jamb or post immediately behind it. Count unobstructed paths at three heights.
+    private static int ClearRays(Vector3 at, Vector3 axis, float span, List<(Aabb Bounds, Transform3D At, Mesh Mesh)> bounds, LandShapes shapes)
+    {
+        var horizontal = axis.Cross(Vector3.Up);
+        var window = new Aabb(at - Vector3.One * 1.6f, Vector3.One * 3.2f);
+        var candidates = bounds.Where(row => window.Intersects(row.Bounds)).Select(row =>
+            (Local: row.At.AffineInverse(), Face: shapes.Corners(row.Mesh))).ToArray();
+        var mask = 0;
+        for (var level = 0; level < 3; level++)
+            for (var place = -1; place <= 1; place++)
+            {
+                var middle = at + horizontal * (place * span) + Vector3.Up * (level == 0 ? -.55f : level == 2 ? .65f : 0f);
+                if (!candidates.Any(row => Obscured(row.Local * (middle - axis * 1.5f), row.Local * (middle + axis * 1.5f), row.Face)))
+                    mask |= 1 << (level * 3 + place + 1);
+            }
+        return mask;
+    }
+
+    internal static bool Obscured(Vector3 start, Vector3 stop, Vector3[] corners)
+    {
+        // Segment-triangle intersection. Two sided, and the segment has finite length.
+        var direction = stop - start;
+        for (var i = 0; i + 2 < corners.Length; i += 3)
+        {
+            var one = corners[i + 1] - corners[i];
+            var two = corners[i + 2] - corners[i];
+            var cross = direction.Cross(two);
+            var div = one.Dot(cross);
+            if (Math.Abs(div) < 1e-9f) continue;
+            var relative = start - corners[i];
+            var u = relative.Dot(cross) / div;
+            if (u < 0 || u > 1) continue;
+            var back = relative.Cross(one);
+            var v = direction.Dot(back) / div;
+            if (v < 0 || u + v > 1) continue;
+            if (two.Dot(back) / div is >= 0 and <= 1) return true;
+        }
+        return false;
     }
 
     // Fences, of wire or of wood, are made of gaps.

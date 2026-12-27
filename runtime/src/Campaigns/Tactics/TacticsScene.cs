@@ -47,7 +47,7 @@ internal sealed partial class TacticsScene : Node3D
         _actors = setup.Mission.Actors.ToDictionary(actor => actor.Placed.Slot);
         _world = new(setup.World);
         _people.Ground = _fittings.Ground = _world.Ground;
-        _sounds = new(setup);
+        _sounds = new(setup, _people);
         Windows = new(setup, _sounds, journey, desk.Pieces);
         _chronicle = new(setup);
         _floats = new(desk.Pieces.Art);
@@ -135,6 +135,7 @@ internal sealed partial class TacticsScene : Node3D
     {
         (Play, _toldExperience) = (play, play.Story.Experience);
         _floats.Clear();
+        _sounds.Hush();
         _people.Take(play);
         _controls.Take(play);
         Windows.Take(play);
@@ -158,6 +159,8 @@ internal sealed partial class TacticsScene : Node3D
         _world.Show(Hand.IsAbove, Hand.CutHeight);
         _world.ShowSky(!Hand.IsAbove);
         _fittings.CutAbove(Hand.CutHeight);
+        _maker.PoseFixtures(play.Seconds + play.Between * TacticsPlay.Tick);
+        _sounds.Advance();
         _people.Advance(delta, Hand.Camera, Hand.CutHeight);
         _marks.Advance(play, _people, Hand.IsAbove, FoePointedAt(play));
         _floats.Advance(delta);

@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Campaigns.Classic.Native;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Tactics.Scenery;
 
@@ -25,6 +26,8 @@ internal sealed partial class TacticsSceneryView : Node3D
         foreach (var what in scenery.Missing) missing(what);
         yield return () => ShowLand(scenery, assets);
         yield return () => ShowWalls(scenery, sheets, assets);
+        foreach (var model in scenery.Carvings) yield return () => ShowCarved(model);
+        _crowds.Receiver = scenery.ModelPaint;
         foreach (var step in _crowds.Steps(scenery.Standing.Things, assets, missing)) yield return step;
         if (scenery.Ceiling is not { } ceiling) yield break;
         var lamp = scenery.Table.Rows.Rooms.Lamp;
@@ -44,6 +47,23 @@ internal sealed partial class TacticsSceneryView : Node3D
         _crowds.CutAbove(height);
     }
 
+    private void ShowCarved(TacticsCarvedObject item)
+    {
+        var page = item.Page;
+        using var image = Image.CreateFromData(page.Width, page.Height, false, Image.Format.Rgba8, page.Rgba);
+        image.GenerateMipmaps();
+        var skin = TacticsSurfaces.OfCarving(NativeHold.Keep(ImageTexture.CreateFromImage(image)));
+        _surfaces.Add(skin);
+        var crowd = NativeHold.Keep(new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            Mesh = item.Fabric.Mesh(skin),
+            InstanceCount = item.Places.Count,
+        });
+        for (var i = 0; i < item.Places.Count; i++) crowd.SetInstanceTransform(i, item.Places[i].Pose);
+        AddChild(new MultiMeshInstance3D { Multimesh = crowd });
+    }
+
     private void ShowLand(TacticsScenery scenery, ClassicOwnedWorldAssets assets)
     {
         if (scenery.Land.Stuffs.Count == 0) return;
@@ -56,6 +76,13 @@ internal sealed partial class TacticsSceneryView : Node3D
 
     private void ShowWalls(TacticsScenery scenery, IReadOnlyList<ImageTexture> sheets, ClassicOwnedWorldAssets assets)
     {
+        if (scenery.Power.Parts.Count > 0)
+        {
+            var light = TacticsSurfaces.OfPower();
+            _surfaces.Add(light);
+            foreach (var part in scenery.Power.Parts.Values)
+                AddChild(new MeshInstance3D { Mesh = part.Mesh(light), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        }
         if (scenery.Stuffs.Count == 0) return;
         var stuffs = StuffsOf(scenery, scenery.Stuffs, assets);
         var materials = sheets.Select(sheet => TacticsSurfaces.OfSolids(stuffs, sheet)).ToArray();

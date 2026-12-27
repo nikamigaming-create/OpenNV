@@ -2,7 +2,78 @@ using System.Text.Json;
 using OpenNV.Runtime.Campaigns.Classic;
 using OpenNV.Runtime.Campaigns.Classic.Native;
 
+if (args.Length >= 3 && args[0] == "--tactics-terrain")
+{
+    TacticsTerrainProbe.Owned(args[1], args[2], args[3..]);
+    return;
+}
+
+if (args.Length == 2 && args[0] == "--tactics-shape-view")
+{
+    TacticsFittingProbe.Inspect(args[1]);
+    return;
+}
+
+if (args.Length == 3 && args[0] == "--tactics-fittings")
+{
+    TacticsFittingProbe.Owned(args[1], args[2]);
+    return;
+}
+
+if (args.Length == 3 && args[0] == "--tactics-power")
+{
+    TacticsPowerProbe.Owned(args[1], args[2]);
+    return;
+}
+
+if (args.Length >= 3 && args[0] == "--tactics-craters")
+{
+    TacticsCraterProbe.Owned(args[1], args[2], args[3..]);
+    return;
+}
+
+if (args.Length >= 3 && args[0] == "--tactics-walls")
+{
+    TacticsWallProbe.Owned(args[1], args[2], args[3..]);
+    return;
+}
+
+if (args.Length > 1 && args[0] == "--lamp-materials")
+{
+    ClassicSignProbe.CheckMaterials(args[1..]);
+    return;
+}
+
+if (args.Length == 2 && args[0] == "--ridges")
+{
+    ClassicRidgeProbe.Run(args[1]);
+    return;
+}
+
+if (args.Length != 0 && args[0] == "--outline")
+{
+    ClassicOutlineProbe.Run(args);
+    return;
+}
+
+if (args.Length != 0 && args[0] == "--passage")
+{
+    ClassicPassageProbe.Run(args);
+    return;
+}
+
+if (args.Length != 0 && args[0] == "--approaches")
+{
+    ClassicApproachProbe.Run(args);
+    return;
+}
+
+ClassicPaintProbe.Run();
+ClassicSignProbe.Run();
+ClassicCanvasProbe.Run();
 ClassicSpatialProbe.Run();
+ClassicRoadProbe.Run();
+ClassicSupportProbe.Run();
 const string cities = """
     [Area 0]
     area_name = West
@@ -461,6 +532,10 @@ ClassicWildlifeProbe.Run();
 ClassicLandmarkProbe.Run();
 ClassicSiteProbe.Run();
 TacticsSceneryProbe.Check();
+TacticsTerrainProbe.Check();
+TacticsCraterProbe.Check();
+TacticsPowerProbe.Check();
+TacticsFittingProbe.Check();
 ClassicScriptSoundsProbe.Run();
 ClassicComparisonProbe.Run(gameContext);
 ClassicFo1StartingSkillsProbe.Run(gameContext);

@@ -10,7 +10,8 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Scenery;
 /// <param name="Laid">Whether it was laid in rows, such as planks. Everything else lies in patches that repeat nowhere.</param>
 /// <param name="Paved">Whether people made it, so that it is even and has true edges.</param>
 /// <param name="Guided">How far the painted colours of a tile show through.</param>
-internal sealed record TacticsStuff(string Picture, float[] Metres, float[]? Part = null, string? Bumps = null, string? Colour = null, float Rough = .95f, float Metal = 0, float Relief = 1, bool Laid = false, bool Paved = false, float Guided = .9f);
+/// <param name="Contrast">The share of fine albedo variation a ground surface retains over its painted base.</param>
+internal sealed record TacticsStuff(string Picture, float[] Metres, float[]? Part = null, string? Bumps = null, string? Colour = null, float Rough = .95f, float Metal = 0, float Relief = 1, bool Laid = false, bool Paved = false, float Guided = .9f, float Contrast = 1);
 
 /// <summary>What grows on a kind of ground.</summary>
 /// <param name="Each">How many stand on one tile.</param>
@@ -34,6 +35,16 @@ internal enum TacticsShape
     Ladder,
     /// <summary>A fence of iron bars.</summary>
     Bars,
+    RotaryVent,
+    Hood,
+    Breather,
+    Grille,
+    Blower,
+    MeshScreen,
+    ElectricFence,
+    ElectricPost,
+    ElectricCorner,
+    ElectricTower,
 }
 
 /// <summary>Pieces of buildings: walls, caps, steps and built floors.</summary>
@@ -41,7 +52,14 @@ internal enum TacticsShape
 /// <param name="Breaks">Whether the piece ends where its picture does. Otherwise it is whole.</param>
 /// <param name="Thick">How thick it is, in units, where its tile takes more room than the piece itself: a sheet of iron, or cloth. It stands in the middle of that room.</param>
 /// <param name="Profile">The shape of both faces from the bottom to the top: how high, as a share, and how far they stand back, in metres.</param>
-internal sealed record TacticsSolidRow(string[] Tiles, string Face, string? Core = null, bool Breaks = false, float? Thick = null, TacticsShape Shape = TacticsShape.Block, float[][]? Profile = null);
+/// <param name="Ground">Materials to use for a continuous pour where the same tile lies flat at outdoor grade.</param>
+internal sealed record TacticsSolidRow(string[] Tiles, string Face, string? Core = null, bool Breaks = false, float? Thick = null, TacticsShape Shape = TacticsShape.Block, float[][]? Profile = null, string[]? Ground = null)
+{
+    internal bool Fitted => Shape is TacticsShape.RotaryVent or TacticsShape.Hood or TacticsShape.Breather or
+        TacticsShape.Grille or TacticsShape.Blower or TacticsShape.MeshScreen or TacticsShape.ElectricFence or
+        TacticsShape.ElectricPost or TacticsShape.ElectricCorner or TacticsShape.ElectricTower;
+    internal int Quarter { get; init; }
+}
 
 /// <summary>What closes the rooms of a bunker above the walls. The game shows them only from above and has nothing there.</summary>
 /// <param name="Beam">What the beams under the ceiling are made of.</param>
@@ -61,7 +79,16 @@ internal sealed record TacticsMissingRow(string[] Tiles, string What);
 /// <summary>Paint that belongs to a wall, including writing that spans several different tiles.</summary>
 internal sealed record TacticsWallPaintRow(string[] Tiles);
 
+/// <summary>An electric discharge along a wall or across a passage.
+/// One-cell lengths need the axis from the source orientation.</summary>
+internal sealed record TacticsPowerRow(string[] Tiles, bool AlongZ);
+
+internal enum TacticsCraterPart { Base, Segment, Rim, Lip }
+
+/// <summary>One radial course drawn in pieces in a blast hollow.</summary>
+internal sealed record TacticsCraterRow(string[] Tiles, TacticsCraterPart Part);
+
 /// <param name="Hidden">Tiles that only covered seams of the painted ground, or are part of a neighbour.</param>
 /// <remarks>Tiles are given by patterns of their names. Of all rows, in the order written here, the first that fits counts.</remarks>
 internal sealed record TacticsSceneryRows(string Schema, Dictionary<string, TacticsStuff> Stuffs, TacticsRoomsRow Rooms, string[] Hidden, TacticsMissingRow[] Missing, TacticsThingRow[] Things, TacticsGroundRow[] Grounds, TacticsSolidRow[] Solids,
-    TacticsWallPaintRow? WallPaint = null);
+    TacticsWallPaintRow? WallPaint = null, TacticsCraterRow[]? Craters = null, TacticsPowerRow[]? Power = null);

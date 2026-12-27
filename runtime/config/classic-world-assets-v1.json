@@ -9,8 +9,8 @@
   "StalagmiteModel": "meshes/dungeons/caves/rocks/cavestalagmite05.nif",
   "GroundSinkFraction": 0.08,
   "WallFinishes": [
-    {"Pattern": "^(ylf|yar)", "Albedo": "textures/architecture/wasteland/ghtarp.dds", "Normal": "textures/architecture/wasteland/ghtarp_n.dds", "RepeatMeters": 1.9, "Weight": 0.5, "Relief": 0.9},
-    {"Pattern": "^ybk", "Albedo": "textures/architecture/wasteland/ghtarp.dds", "Normal": "textures/architecture/wasteland/ghtarp_n.dds", "RepeatMeters": 1.9, "Weight": 0.35, "Relief": 0.8},
+    {"Pattern": "^(ylf|yar)", "Albedo": "textures/architecture/wasteland/ghtarp.dds", "Normal": "textures/architecture/wasteland/ghtarp_n.dds", "RepeatMeters": 1.9, "Weight": 0.5, "Relief": 0.9, "Canvas": true},
+    {"Pattern": "^ybk", "Albedo": "textures/architecture/wasteland/ghtarp.dds", "Normal": "textures/architecture/wasteland/ghtarp_n.dds", "RepeatMeters": 1.9, "Weight": 0.35, "Relief": 0.8, "Canvas": true},
     {"Pattern": "^(jas|jds|jbs|jdd|jad|jcd|jaw|cni|cnx|corn|pbc|pac|paf)", "Albedo": "textures/architecture/urban/farmwood01.dds", "Normal": "textures/architecture/urban/farmwood01_n.dds", "RepeatMeters": 1.4, "Weight": 0.42, "Relief": 1},
     {"Pattern": "^(jcs|jcw|ware)", "Albedo": "textures/dungeons/industrial/metalbasecorrugated.dds", "Normal": "textures/dungeons/industrial/metalbasecorrugated_n.dds", "RepeatMeters": 1.7, "Weight": 0.35, "Relief": 1},
     {"Pattern": "^temple", "Albedo": "textures/architecture/urban/stonebldg01.dds", "Normal": "textures/architecture/urban/stonebldg01_n.dds", "RepeatMeters": 2.3, "Weight": 0.35, "Relief": 1},

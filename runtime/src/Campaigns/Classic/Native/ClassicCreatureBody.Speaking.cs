@@ -3,7 +3,7 @@ using Godot;
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 /// <summary>Talking and listening with a body the later games gave nothing to say.</summary>
-internal sealed partial class ClassicCreatureBody : IClassicSpeaker
+internal sealed partial class ClassicCreatureBody : IClassicPortraitActor
 {
     private const float TurnPerSecond = 2.6f;
 
@@ -22,6 +22,34 @@ internal sealed partial class ClassicCreatureBody : IClassicSpeaker
     public ClassicFraming Framing { get; internal set; } = new();
 
     public Vector3 Facing => (GlobalBasis * _facing).Slide(Vector3.Up).Normalized();
+    private ClassicPortraitPose? _framed;
+    private double _unframedPhase;
+    private ClassicPortraitDirection _direction;
+    private Basis _portraitLens;
+    public ClassicPortraitStep PortraitStep { get; set; }
+    public int? MouthPicture { get; set; }
+    public ClassicMood PortraitMood => _demeanour.Mood;
+
+    public void BeginPortrait(Vector3 from, float size, ClassicFraming camera)
+    {
+        if (camera.Pose is null || _face is null) return;
+        _unframedPhase = _phase;
+        _direction = ClassicPortraitDirection.At(camera, size);
+        _portraitLens = Basis.LookingAt(-from);
+        _framed = camera.Pose;
+    }
+
+    public void EndPortrait()
+    {
+        if (_framed is null) return;
+        _framed = null;
+        _face!.ReleasePortrait();
+        _phase = _unframedPhase;
+        PortraitStep = default;
+        MouthPicture = null;
+        if (_own is null) Publish();
+        else PassIdle(0);
+    }
 
     public void AttendTo(Vector3 target, double delta)
     {
@@ -33,6 +61,17 @@ internal sealed partial class ClassicCreatureBody : IClassicSpeaker
             if (direction.LengthSquared() > .0001f) TurnTo(direction, delta);
         }
         _face?.LookAt(_demeanour.LookingFrom(FacePosition, target), delta, _demeanour.Mood);
+        if (_framed is not null)
+        {
+            _face!.Direct(_framed, _portraitLens, _direction.Head(PortraitStep.Head, Vector3.Zero), PortraitStep);
+            if (_own is not null) Seek("idle", 0);
+            else
+            {
+                _phase = 0;
+                Publish();
+            }
+            return;
+        }
         if (_own is not null)
         {
             PassIdle(delta);
@@ -44,13 +83,17 @@ internal sealed partial class ClassicCreatureBody : IClassicSpeaker
         Publish();
     }
 
-    public void TurnAway() => _demeanour.Forget();
+    public void TurnAway()
+    {
+        EndPortrait();
+        _demeanour.Forget();
+    }
     public void Feel(ClassicMood mood) => _demeanour.Feel(mood);
     public void Say(double? seconds, double length) => _demeanour.Speaking = seconds is not null;
     public void Shape(ClassicMouth mouth)
     {
         if (_face is null) return;
-        _face.Mouth = mouth;
+        _face.Mouth = mouth.ForPortrait(_framed is null ? null : MouthPicture);
         _face.Apply();
     }
 

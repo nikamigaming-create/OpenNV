@@ -8,7 +8,7 @@ using OpenNV.SharedContent.Missions;
 using OpenNV.SharedContent.People;
 using OpenNV.SharedContent.Talk;
 
-IContentModule[] classicModules = [new PeopleModule(), new ItemsModule(), new CreaturesModule(), new TalkModule(), new WorldModule(), new FilmModule()], tacticsModules = [new MissionsModule()];
+IContentModule[] classicModules = [new PeopleModule(), new ItemsModule(), new CreaturesModule(), new TalkModule(), new WorldModule(), new FilmModule()], tacticsModules = [new MissionsModule(), new DistrictModule()];
 
 try
 {
@@ -35,8 +35,9 @@ try
             Console.Error.WriteLine("""
                 Shares OpenNV's content with other engines; docs/shared-content.md is the contract. Owned games are only read.
                 export <fallout-1|fallout-2> --install <folder> --stage <New Vegas data> --to <folder>
-                       [--only <module>[/<part>],...] [--godot <program>] [--local-faces <file>]
-                export fallout-tactics --install <folder> --to <folder> [--only missions[/<part>],...]
+                       [--only <module>[/<part>],...] [--force] [--godot <program>] [--local-faces <file>]
+                export fallout-tactics --install <folder> --to <folder> [--only <module>[/<part>],...] [--force]
+                       [--stage <New Vegas data> --godot <program> for districts]
                 check <folder> [--partial] [--package]
                 compare <older folder> <newer folder>
                 local-faces <older cast of T4WVR> <new local file outside this repository's Git>
@@ -56,16 +57,17 @@ void Export(string game, Options options)
 {
     var isTactics = game == TacticsSource.Game;
     var modules = isTactics ? tacticsModules : classicModules;
-    // Only the two older games are dressed with the data of New Vegas.
-    var stage = isTactics ? "" : options.Required("--stage");
+    var stage = isTactics ? options.Value("--stage") ?? "" : options.Required("--stage");
     var request = new ExportRequest(game, options.Required("--install"), stage, options.Required("--to"),
         options.Value("--godot"), options.Value("--local-faces"));
     var choices = options.Value("--only") is { } only
-        ? only.Split(',').Select(ExportChoice.Parse).ToArray() : [.. modules.Select(module => new ExportChoice(module.Name))];
+        ? only.Split(',').Select(ExportChoice.Parse).ToArray() : [.. modules.Where(module => module is not DistrictModule || stage.Length != 0).Select(module => new ExportChoice(module.Name))];
+    if (isTactics && stage.Length == 0 && choices.Any(choice => choice.Module == "districts"))
+        throw new ArgumentException("Tactics districts need the New Vegas data folder with --stage.");
     var unknown = choices.Select(choice => choice.Module).Except(modules.Select(module => module.Name)).ToArray();
     if (unknown.Length > 0) throw new ArgumentException($"There is no module {string.Join(", ", unknown)}.");
     using var job = new ExportJob(request, OurRepository.Root);
-    new Exporter(job, modules).Run(choices, SourceRevision());
+    new Exporter(job, modules, options.Has("--force")).Run(choices, SourceRevision());
 }
 
 // The folder may be one game's export or hold one for each game.

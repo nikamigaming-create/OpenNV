@@ -34,7 +34,9 @@ internal sealed class LandShapes
 
     private static Vector3[] Spread(Vector3[] corners, float grain)
     {
-        var points = new HashSet<Vector3I>();
+        // Index by box for reuse, but keep a real point of the surface. Rounding the position itself
+        // can lift a base into the air or drive it through a roof by more than a hand.
+        var points = new Dictionary<Vector3I, Vector3>();
         for (var at = 0; at + 2 < corners.Length; at += 3)
         {
             Vector3 from = corners[at], one = corners[at + 1] - from, other = corners[at + 2] - from;
@@ -42,8 +44,11 @@ internal sealed class LandShapes
             var steps = Math.Clamp((int)MathF.Ceiling(longest / grain), 1, MostSteps);
             for (var along = 0; along <= steps; along++)
                 for (var across = 0; across <= steps - along; across++)
-                    points.Add((Vector3I)((from + one * along / steps + other * across / steps) / grain).Round());
+                {
+                    var point = from + one * along / steps + other * across / steps;
+                    points.TryAdd((Vector3I)(point / grain).Round(), point);
+                }
         }
-        return [.. points.Select(point => (Vector3)point * grain)];
+        return [.. points.Values];
     }
 }

@@ -1,28 +1,107 @@
 using Godot;
+using OpenNV.Runtime.Campaigns.Classic.Native;
 using OpenNV.Runtime.Campaigns.Tactics.People;
 using OpenNV.Runtime.Campaigns.Tactics.Play;
 
 namespace OpenNV.Runtime.Campaigns.Tactics.Bodies;
 
-/// <summary>Something that cannot move of itself, such as a target. It only falls over.</summary>
+/// <summary>A resting body can either topple as one piece or have its own idle and collapse clips.</summary>
 internal sealed partial class TacticsStillBody : TacticsBody
 {
     private const float Over = 1.45f;
 
     private readonly string? _missing;
+    private readonly AnimationPlayer? _player;
+    private readonly double _cycle;
+    private double _elapsed;
 
-    internal TacticsStillBody(TacticsMotions motions, Node3D model, string? missing = null) : base(motions)
+    internal TacticsStillBody(TacticsMotions motions, Node3D model, string? missing = null, bool animate = false) : base(motions)
     {
         _missing = missing;
+        if (animate)
+        {
+            _player = model.FindChildren("*", nameof(AnimationPlayer), true, false).OfType<AnimationPlayer>().FirstOrDefault(player =>
+                player.HasAnimation("idle") && player.HasAnimation("death")) ?? throw new InvalidDataException($"{model.Name} has no standing and falling clips.");
+            _player.CallbackModeProcess = AnimationMixer.AnimationCallbackModeProcess.Manual;
+            _cycle = motions.Find("StandBreathe", "default")?.Seconds ?? 0;
+            if (_cycle <= 0) throw new InvalidDataException($"{model.Name} has no resting sequence.");
+        }
         AddChild(model);
     }
 
     public override string? Missing => _missing;
 
+    public override void Wait(double delta)
+    {
+        base.Wait(delta);
+        _elapsed += delta;
+    }
+
+    protected override void Begin() => _elapsed = 0;
+
     protected override void Show(Vector3 facing, float metresPerSecond, double delta)
     {
+        if (_player is not null)
+        {
+            _elapsed += delta;
+            var name = Course.Death is null ? "idle" : "death";
+            var at = Course.Death is null ? _elapsed / _cycle % 1 : Course.Share;
+            if (_player.CurrentAnimation != name) _player.Play(name);
+            _player.Seek(at * _player.GetAnimation(name).Length, update: true);
+            GetChild<Node3D>(0).Basis = Basis.LookingAt(facing, Vector3.Up);
+            return;
+        }
         var share = Course.Death is null ? 0 : (float)Course.Share;
         GetChild<Node3D>(0).Basis = Basis.LookingAt(facing, Vector3.Up) * new Basis(Vector3.Right, share * share * Over);
+    }
+}
+
+/// <summary>Follows the placement and facing of a moving actor while seeking its measured height and excursions.</summary>
+internal sealed partial class TacticsFloatingBody : TacticsBody
+{
+    private readonly TacticsFloatingMotion _flight;
+    private readonly TacticsMotions _motions;
+    private readonly Node3D _pivot = new();
+    private readonly Vector3 _size;
+    private double _elapsed;
+
+    internal TacticsFloatingBody(TacticsMotions motions, Node3D model, TacticsFloatingMotion flight) : base(motions)
+    {
+        (_flight, _motions) = (flight, motions);
+        var bounds = ClassicSceneryPlacement.Bounds(model);
+        if (bounds.Size.X <= 0) throw new InvalidDataException($"{model.Name} is empty.");
+        model.Position -= bounds.GetCenter();
+        _pivot.AddChild(model);
+        AddChild(_pivot);
+        _size = Vector3.One * (flight.Diameter / bounds.Size.X);
+    }
+
+    public override Vector3 FacePosition => _pivot.GlobalPosition;
+
+    public override void Wait(double delta)
+    {
+        base.Wait(delta);
+        _elapsed += delta;
+    }
+
+    protected override void Begin() => _elapsed = 0;
+
+    protected override void Show(Vector3 facing, float metresPerSecond, double delta)
+    {
+        _elapsed += delta;
+        var idle = _motions.Find(TacticsMotionNames.Idle(Stance, Family))!;
+        var moving = metresPerSecond > 0 ? _motions.Find(TacticsMotionNames.Going(Stance, Family, metresPerSecond > 3)) : null;
+        var acting = Course.Motion is not null;
+        var name = Course.Motion ?? moving?.Name ?? idle.Name;
+        var step = (acting ? Course.Share * Course.Length : _elapsed) * TacticsMotions.PicturesPerSecond;
+        var at = _flight.At(name, step, !acting);
+        var forward = Basis.LookingAt(facing, Vector3.Up);
+        _pivot.Position = forward * new Vector3(at.Right, at.Up, -at.Forward);
+        // Look into the next part of the path. Horizontal movement still belongs to the mission.
+        var next = _flight.At(name, step + .5, !acting);
+        var pitch = Math.Clamp((next.Up - at.Up) * 1.8f, -.6f, .6f);
+        var yaw = Math.Clamp((at.Right - next.Right) * 2f, -.47f, .47f);
+        _pivot.Basis = forward * Basis.FromEuler(new Vector3(pitch, yaw, 0)) * Basis.FromScale(_size);
     }
 }
 
@@ -30,12 +109,17 @@ internal sealed partial class TacticsStillBody : TacticsBody
 internal sealed partial class TacticsMachineBody : TacticsBody
 {
     private const string Idle = "idle", Walk = "walk", Run = "run", Turn = "turn", Attack = "attack", Hit = "hit", Death = "death";
+    private const string Speak = "speak";
     private const double Soon = .15;
 
     private readonly Node3D _model;
     private readonly AnimationPlayer _player;
     private readonly Node3D? _muzzle;
     private readonly TacticsRig _rig;
+    private readonly bool _speaks;
+    private readonly ClassicCreatureFace? _jaw;
+    private readonly List<(MeshInstance3D Mesh, int Index, int Channel)> _mouth = [];
+    private double? _speech;
     private Vector3 _heading;
     private double _idled, _gone, _turn, _transition, _duration;
 
@@ -49,6 +133,24 @@ internal sealed partial class TacticsMachineBody : TacticsBody
         foreach (var name in look.Movements)
             if (!_player.HasAnimation(name) || _player.GetAnimation(name) is not { Length: > 0 } movement || movement.GetTrackCount() == 0)
                 throw new InvalidDataException($"{look.Model} has no movement called {name}.");
+        _speaks = _player.HasAnimation(Speak) && _player.GetAnimation(Speak) is { Length: > 0 } talk && talk.GetTrackCount() > 0;
+        if (look.SpeechFace)
+        {
+            var channels = default(ClassicMouth).Shapes;
+            foreach (var part in model.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>())
+            {
+                if (part.Mesh is not ArrayMesh surface) continue;
+                for (var index = 0; index < surface.GetBlendShapeCount(); index++)
+                {
+                    var name = surface.GetBlendShapeName(index).ToString();
+                    var channel = Array.FindIndex(channels, row => row.Shape == name);
+                    if (channel >= 0) _mouth.Add((part, index, channel));
+                }
+            }
+            if (_mouth.Select(row => row.Channel).Distinct().Count() != channels.Length)
+                throw new InvalidDataException($"{look.Model} lost its speaking shapes.");
+        }
+        else if (look.Rig == TacticsRig.Animal) _jaw = JawOf(model);
         _player.PlaybackDefaultBlendTime = Soon;
         // Time goes by only as the mission lets it.
         _player.CallbackModeProcess = AnimationMixer.AnimationCallbackModeProcess.Manual;
@@ -57,7 +159,61 @@ internal sealed partial class TacticsMachineBody : TacticsBody
         _idled = number * .41;
     }
 
+    private ClassicCreatureFace? JawOf(Node3D model)
+    {
+        const string Head = "head", Jaw = "jaw";
+        var bones = model.FindChildren("*", nameof(Skeleton3D), true, false).OfType<Skeleton3D>()
+            .SingleOrDefault(skeleton => skeleton.FindBone(Jaw) >= 0);
+        if (bones is null) return null;
+        var joint = bones.FindBone(Jaw);
+        if (bones.FindBone(Head) < 0 || bones.GetBoneParent(joint) != bones.FindBone(Head))
+            throw new InvalidDataException($"{model.Name} has no head carrying its jaw.");
+        static System.Numerics.Quaternion Rotation(Quaternion value) => new(value.X, value.Y, value.Z, value.W);
+        IEnumerable<System.Numerics.Quaternion> Keys(string name)
+        {
+            var clip = _player.GetAnimation(name);
+            for (var track = 0; track < clip.GetTrackCount(); track++)
+            {
+                if (clip.TrackGetType(track) != Animation.TrackType.Rotation3D) continue;
+                using var path = clip.TrackGetPath(track);
+                if (path.GetSubNameCount() != 1 || path.GetSubName(0).ToString() != Jaw) continue;
+                for (var key = 0; key < clip.TrackGetKeyCount(track); key++)
+                    yield return Rotation(clip.TrackGetKeyValue(track, key).AsQuaternion());
+            }
+        }
+        var rest = bones.GetBoneRest(joint).Basis.Orthonormalized().GetRotationQuaternion();
+        var swing = TacticsSpeechClock.JawTravel(Rotation(rest), Keys(Idle), Keys(Attack));
+        return new(bones, Vector3.Back, new([Head], [new(Jaw, [swing.X, swing.Y, swing.Z])]), axis => axis, model);
+    }
+
     public override Vector3 Muzzle => _muzzle?.GlobalPosition ?? base.Muzzle;
+    public override Vector3 FacePosition => _jaw?.Position ?? base.FacePosition;
+    public override string SpeaksWith => _mouth.Count > 0 ? "face" : _jaw is not null ? "jaw" : _speaks ? "body" : base.SpeaksWith;
+
+    public override void Shape(ClassicMouth mouth)
+    {
+        if (_jaw is not null)
+        {
+            _jaw.Restore();
+            _jaw.Mouth = mouth;
+            return;
+        }
+        if (_mouth.Count == 0) return;
+        var values = mouth.Shapes;
+        foreach (var (mesh, index, channel) in _mouth)
+            mesh.SetBlendShapeValue(index, values[channel].Weight);
+    }
+
+    public override void Say(double? seconds, double length)
+    {
+        if (!_speaks) return;
+        _speech = seconds is { } time && length > 0 ? Math.Clamp(time / length, 0, 1) : null;
+        if (_speech is null && _player.CurrentAnimation == Speak)
+        {
+            _player.Stop();
+            Play(Idle, _idled / _player.GetAnimation(Idle).Length % 1, 0);
+        }
+    }
 
     protected override void Change(TacticsStance before, double seconds)
     {
@@ -108,15 +264,20 @@ internal sealed partial class TacticsMachineBody : TacticsBody
             _gone += metresPerSecond * delta / (_player.GetAnimation(name).Length * speed);
             Play(name, _gone % 1, delta);
         }
+        else if (_speech is { } saying) Play(Speak, saying, delta);
         else if (_turn > 0) Play(Turn, 1 - _turn / _player.GetAnimation(Turn).Length, delta);
         else Play(Idle, _idled / _player.GetAnimation(Idle).Length % 1, delta);
     }
 
     private void Play(string name, double share, double delta)
     {
+        // Restore the previous unmodified pose before the animation mixer
+        // evaluates its next sample. A bite or a hit always owns the jaw.
+        _jaw?.Restore();
         if (_player.CurrentAnimation != name) _player.Play(name);
         _player.Advance(delta);
         _player.Seek(share * _player.GetAnimation(name).Length, update: true);
+        if (name == Idle && _jaw is { Mouth.Jaw: > 0 }) _jaw.Apply();
     }
 }
 

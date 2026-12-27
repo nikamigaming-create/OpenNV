@@ -14,7 +14,7 @@ internal sealed class PeopleModule : IContentModule
 
     public string Name => "people";
 
-    public int Version => 2;
+    public int Version => 3;
 
     public IReadOnlyList<string> Parts(ExportJob job) => [Described, Moves, Looks, .. new ClassicMapCatalog(job.Owned, job.Game).Maps.Select(SharedIdentity.MapName)];
 

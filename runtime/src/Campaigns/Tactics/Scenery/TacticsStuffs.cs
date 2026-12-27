@@ -19,7 +19,7 @@ internal sealed class TacticsStuffs
         _bumps = Layers(stuffs, stuff => assets.Dots(stuff.Bumps ?? stuff.Picture.Replace(".dds", "_n.dds")), stuff => stuff.Part);
         // A part of a larger picture ends hard, so it is folded back. That is told by a width below nothing.
         _ways = stuffs.Select(stuff => new Vector4(stuff.Part is null ? stuff.Metres[0] : -stuff.Metres[0], stuff.Metres[1], stuff.Rough, stuff.Metal)).ToArray();
-        _habits = stuffs.Select(stuff => new Vector4(stuff.Relief, stuff.Laid ? 1 : 0, stuff.Guided, 0)).ToArray();
+        _habits = stuffs.Select(stuff => new Vector4(stuff.Relief, stuff.Laid ? 1 : 0, stuff.Guided, stuff.Contrast)).ToArray();
     }
 
     internal void Lend(ShaderMaterial material)

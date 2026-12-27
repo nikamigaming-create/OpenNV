@@ -14,6 +14,7 @@ internal static class OwnedMissions
     {
         using var install = new TacticsInstall(folder);
         var content = new TacticsContent(install);
+        FixtureTests.Owned(content);
         foreach (var name in Names) Survey(Begin(content, name), name);
         FirstTutorial.Play(Begin(content, "tutorials/tut1"));
         Fights.Training(content, ["tut2a", "tut2b", "tut2c"]);
@@ -27,6 +28,7 @@ internal static class OwnedMissions
         using var install = new TacticsInstall(folder);
         var content = new TacticsContent(install);
         if (what == "list") List(content, names[0], names.ElementAtOrDefault(1));
+        else if (what == "fixtures") FixtureTests.Owned(content);
         else if (what == "standing") Standing(content, names);
         else if (what == "survey") Survey(Begin(content, names[0]), names[0]);
         else if (what == "save") Fights.SaveAndLoad(content);

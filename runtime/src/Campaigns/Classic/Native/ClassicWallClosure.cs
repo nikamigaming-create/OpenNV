@@ -84,7 +84,18 @@ internal static class ClassicWallClosure
     [ThreadStatic] private static Planes? _planes;
     [ThreadStatic] private static Dictionary<string, Shape?>? _shapes;
 
-    internal static IReadOnlyList<Leg> Close(Node3D parent, IReadOnlyList<(Node3D Root, int Tile)> walls, uint layers, IReadOnlyList<(Node3D Root, int Tile)>? sleeves = null)
+    internal static IEnumerable<int> Span(int tile, IReadOnlySet<int> barriers)
+    {
+        for (var direction = 0; direction < 6; direction++)
+        {
+            var middle = ClassicHexGrid.Neighbor(tile, direction);
+            if (middle < 0 || !barriers.Contains(middle)) continue;
+            var end = ClassicHexGrid.Neighbor(middle, direction);
+            if (end > tile) yield return end;
+        }
+    }
+
+    internal static IReadOnlyList<Leg> Close(Node3D parent, IReadOnlyList<(Node3D Root, int Tile)> walls, uint layers, IReadOnlyList<(Node3D Root, int Tile)>? sleeves = null, IReadOnlySet<int>? barriers = null)
     {
         _planes = new();
         var links = new Dictionary<int, List<Leg>>();
@@ -107,6 +118,7 @@ internal static class ClassicWallClosure
                 Math.Min(width, depth) > Slender, ClassicSceneryPlacement.Bounds(root).End.Y);
             if (!home.TryGetValue(tile, out var here)) home.Add(tile, here = []);
             here.Add(leg);
+            root.SetMeta("wall_footprint", new float[] { box.X0, box.X1, box.Z0, box.Z1, leg.Top });
         }
         // A sleeve between two blocks of masonry already closes what is between them.
         foreach (var (root, tile) in sleeves ?? [])
@@ -137,7 +149,26 @@ internal static class ClassicWallClosure
                         }
                     }
             }
+        if (barriers is { Count: > 0 })
+            foreach (var tile in home.Keys.Order())
+                foreach (var next in Span(tile, barriers).Where(home.ContainsKey))
+                    foreach (var a in home[tile].Where(Original).ToArray())
+                        foreach (var b in home[next].Where(Original).ToArray())
+                        {
+                            // Span only a short, structurally blocked seam between two
+                            // original panels. A window in one panel is never a candidate.
+                            if (a.Blob || b.Blob || a.Apart(b) is < Touching or > .9f ||
+                                Math.Abs(a.Top - b.Top) > .35f || Joined(home, links, tile, a, b)) continue;
+                            foreach (var (leg, from, to, turned) in Join(a, b))
+                            {
+                                var at = leg == a ? tile : next;
+                                foreach (var (start, end) in Open(Near(home, links, at), leg, from, to, turned))
+                                    home[at].Add(Carry(parent, leg, start, end, turned, at, layers));
+                            }
+                        }
         return [.. home.Values.SelectMany(legs => legs)];
+
+        static bool Original(Leg leg) => leg.Root.HasMeta("source_serial");
     }
 
     // Whether one can go from one wall to the other along walls within arm's reach.
@@ -174,7 +205,7 @@ internal static class ClassicWallClosure
     }
 
     /// <summary>The stretches that bring two walls together, each named by the wall that is carried on.</summary>
-    private static IEnumerable<(Leg Leg, float From, float To, float? Turned)> Join(Leg a, Leg b)
+    internal static IEnumerable<(Leg Leg, float From, float To, float? Turned)> Join(Leg a, Leg b)
     {
         static IEnumerable<(Leg, float, float, float?)> Until(Leg leg, float low, float high)
         {
@@ -194,17 +225,19 @@ internal static class ClassicWallClosure
         var gap = second.From - first.To;
         var aside = Math.Abs(a.Across - b.Across);
         // Two walls side by side are two walls.
-        if (gap < -.3f || aside > Reach) return [];
-        if (aside <= Beside)
+        if (gap < -.3f || gap > Reach || aside > Reach) return [];
+        // Parallel sheets can be very thin. Even a small offset requires a
+        // return if their actual thicknesses do not meet.
+        if (aside <= Math.Min(Beside, a.Half + b.Half))
         {
             // The lower one, or else the longer one, has the more to repeat. A post stays a single post.
             float rise = first.Top - second.Top, longer = first.To - first.From - (second.To - second.From);
-            return gap > Reach ? [] : [((Math.Abs(rise) > .08f ? rise < 0 : longer >= 0) ? first : second, first.To, second.From, null)];
+            return gap <= 0 ? [] : [((Math.Abs(rise) > .08f ? rise < 0 : longer >= 0) ? first : second, first.To, second.From, null)];
         }
         // A step: across from one line to the other where the second begins.
         var near = Math.Min(a.Across - a.Half, b.Across - b.Half);
         var beyond = Math.Max(a.Across + a.Half, b.Across + b.Half);
-        return gap > Touching ? [(first, first.To, second.From + first.Half, null), (first, near, beyond, second.From + first.Half)] : [(first, near, beyond, Math.Max(first.From, second.From) + first.Half)];
+        return gap > 0 ? [(first, first.To, second.From + first.Half, null), (first, near, beyond, second.From + first.Half)] : [(first, near, beyond, Math.Max(first.From, second.From) + first.Half)];
     }
 
     /// <summary>The walls the original left out, made of the ones it drew, all the way round to where they began.</summary>

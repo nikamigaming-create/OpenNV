@@ -37,6 +37,89 @@ internal sealed class TacticsLand
 
     internal TacticsLand(TacticsSceneryTable table, IReadOnlyDictionary<int, TacticsTile> tiles) => (_table, _tiles) = (table, tiles);
 
+    internal TacticsCraters Craters { get; } = new();
+    // Refine only the quarter-tiles which intersect a crater. The outside
+    // edge remains on the original straight terrain edge at every vertex.
+    private const int Divisions = 6;
+    private readonly Dictionary<(int X, int Z), List<float[,]>> _detail = [];
+
+    private void Bases()
+    {
+        Craters.Assemble(Half);
+        // Floor tiles are occasionally offset by one unit. Select the
+        // largest footprint at a shared level rather than drawing that cell
+        // four times. A buried substrate under a rim is not a second slab.
+        foreach (var ((x, z), floors) in _floors)
+        {
+            if (floors.Count < 2 || !Craters.Near(x * Halves, z * Halves)) continue;
+            int Area(Floor part)
+            {
+                var at = part.Placed;
+                return (Math.Min(at.To.X, (x + 1) * Cell) - Math.Max(at.From.X, x * Cell)) *
+                    (Math.Min(at.To.Z, (z + 1) * Cell) - Math.Max(at.From.Z, z * Cell));
+            }
+            var levels = floors.GroupBy(part => part.Placed.To.Y).Select(row => row.MaxBy(Area)).ToArray();
+            floors.Clear();
+            foreach (var part in levels)
+                if (!levels.Any(other => Craters.RisesToRim(x * Halves + 1, z * Halves + 1, part.Placed.To.Y, other.Placed.To.Y)))
+                    floors.Add(part);
+        }
+        // Sometimes the object itself is the only floor of the depression.
+        // Keep its real footprint. Do not introduce a floor for partial cells.
+        foreach (var patch in Craters.Bases)
+            for (int x = (patch.From.X + Cell - 1) / Cell; x < patch.To.X / Cell; x++)
+                for (int z = (patch.From.Z + Cell - 1) / Cell; z < patch.To.Z / Cell; z++)
+                {
+                    if (!_floors.TryGetValue((x, z), out var layers)) _floors[(x, z)] = layers = [];
+                    if (layers.Exists(f => Math.Abs(f.Placed.To.Y - patch.To.Y) <= Step)) continue;
+                    layers.Add(new(patch, new([], ["gravel"])));
+                }
+    }
+
+    private void Refine((TacticsLandFabric Fabric, Dictionary<Vector3, int> Points) piece, int x, int z, int height)
+    {
+        var a = JointAt(x, z, height);
+        var b = JointAt(x + 1, z, height);
+        var c = JointAt(x, z + 1, height);
+        var d = JointAt(x + 1, z + 1, height);
+        float[,] heights = new float[Divisions + 1, Divisions + 1];
+        int[,] corners = new int[Divisions + 1, Divisions + 1];
+        for (int i = 0; i <= Divisions; i++)
+            for (int j = 0; j <= Divisions; j++)
+            {
+                var u = (float)i / Divisions;
+                var v = (float)j / Divisions;
+                // Preserve the coarse mesh diagonal outside the displaced area.
+                float wa = 1 - Math.Max(u, v), wd = Math.Min(u, v);
+                float wb = u - wd, wc = v - wd;
+                var point = TacticsWorldShape.Metres(x * Half + u * Half,
+                    (a.Place.Y * wa + b.Place.Y * wb + c.Place.Y * wc + d.Place.Y * wd) / TacticsPoint.Metres,
+                    z * Half + v * Half);
+                var soil = a.Soil * wa + b.Soil * wb + c.Soil * wc + d.Soil * wd;
+                var result = Craters.Sculpt(x, z, a with { Place = point, Soil = soil }, true);
+                heights[i, j] = result.Place.Y;
+                corners[i, j] = Weld(piece, result.Place, result.Soil);
+                if (i == 0 || j == 0) continue;
+                piece.Fabric.Square(corners[i - 1, j - 1], corners[i - 1, j], corners[i, j], corners[i, j - 1]);
+            }
+        if (!_detail.TryGetValue((x, z), out var layers)) _detail[(x, z)] = layers = [];
+        layers.Add(heights);
+    }
+
+    internal static float Sample(float[,] heights, float across, float back)
+    {
+        var u = across * Divisions;
+        var v = back * Divisions;
+        var i = Math.Clamp(Mathf.FloorToInt(u), 0, Divisions - 1);
+        var j = Math.Clamp(Mathf.FloorToInt(v), 0, Divisions - 1);
+        u -= i;
+        v -= j;
+        var low = heights[i, j];
+        var high = heights[i + 1, j + 1];
+        return low * (1 - Math.Max(u, v)) + high * Math.Min(u, v)
+            + (u > v ? heights[i + 1, j] * (u - v) : heights[i, j + 1] * (v - u));
+    }
+
     internal void Add(TacticsPlacement placed, TacticsGroundRow row)
     {
         for (var x = placed.From.X / Cell; x <= (placed.To.X - 1) / Cell; x++)
@@ -50,17 +133,22 @@ internal sealed class TacticsLand
     /// <param name="bottom">How deep a cliff goes where the mission has nothing below it.</param>
     internal void Build(int bottom)
     {
+        Bases();
         foreach (var (cell, floors) in _floors)
             foreach (var floor in floors) Tell(cell, floor);
         foreach (var (corner, said) in _said) _joints[corner] = Agree(corner, said);
         _said.Clear();
         _joints = new TacticsLandForm(_joints, Stuffs.ConvertAll(stuff => _table.Rows.Stuffs[stuff].Paved), Step, Half).Made();
+        Craters.Aprons(_joints, Half);
+        _perimeter = null;
         foreach (var (cell, floors) in _floors)
             foreach (var floor in floors)
             {
                 Cover(cell, floor.Placed.To.Y);
                 foreach (var (outX, outZ) in ((int, int)[])[(1, 0), (-1, 0), (0, 1), (0, -1)]) Fall(cell, floor, outX, outZ, bottom);
             }
+        foreach (var fabric in Fabrics) fabric.JoinFaces();
+        Craters.Finish();
     }
 
     /// <summary>From where to where the land reaches, counted in half cells. Null when there is none.</summary>
@@ -75,18 +163,17 @@ internal sealed class TacticsLand
         }
     }
 
-    /// <summary>What the land is like at a place counted in half cells. Where it has a gap, it is as on the way to its middle.</summary>
-    internal (Vector3 Place, TacticsSoil Soil) Nearest(int x, int z, Rect2I bounds)
+    private TacticsPerimeter? _perimeter;
+
+    /// <summary>Continue the closest actual land height and material beyond a missing edge cell.</summary>
+    internal (Vector3 Place, TacticsSoil Soil) Nearest(int x, int z)
     {
-        var (from, middle) = (new Vector2(x, z), (Vector2)bounds.GetCenter());
-        var steps = Math.Max(bounds.Size.X, bounds.Size.Y);
-        for (var step = 0; step <= steps; step++)
+        if (!_joints.TryGetValue((x, z), out var joints))
         {
-            var at = (Vector2I)from.Lerp(middle, step / (float)steps).Round();
-            if (!_joints.TryGetValue((at.X, at.Y), out var joints)) continue;
-            return (TacticsWorldShape.Metres(x * Half, 0, z * Half) with { Y = joints[^1].Place.Y }, joints[^1].Soil);
+            _perimeter ??= new TacticsPerimeter(_joints.Keys);
+            joints = _joints[_perimeter.Closest(x, z)];
         }
-        throw new InvalidDataException("The land of the mission has no middle.");
+        return (TacticsWorldShape.Metres(x * Half, 0, z * Half) with { Y = joints[^1].Place.Y }, joints[^1].Soil);
     }
 
     /// <summary>How high the land lies near a place somebody stands on, or null where they stand on something else.</summary>
@@ -96,6 +183,11 @@ internal sealed class TacticsLand
         const float Near = .45f;
         var (x, z) = (near.X / TacticsPoint.Metres / Half, -near.Z / TacticsPoint.Metres / Half);
         var (left, front) = (Mathf.FloorToInt(x), Mathf.FloorToInt(z));
+        if (_detail.TryGetValue((left, front), out var layers))
+        {
+            var at = layers.Select(layer => Sample(layer, x - left, z - front)).MinBy(y => Math.Abs(near.Y - y));
+            return Math.Abs(near.Y - at) <= Near ? at : null;
+        }
         if (At(0, 0) is not { } a || At(1, 0) is not { } b || At(0, 1) is not { } c || At(1, 1) is not { } d) return null;
         return Mathf.Lerp(Mathf.Lerp(a, b, x - left), Mathf.Lerp(c, d, x - left), z - front);
 
@@ -107,12 +199,13 @@ internal sealed class TacticsLand
         }
     }
 
-    /// <summary>The number of a stuff in this land. One too many counts as the first.</summary>
+    /// <summary>Index in the terrain texture array. Each material must retain its own weights.</summary>
     internal int NumberOf(string stuff)
     {
         var known = Stuffs.IndexOf(stuff);
         if (known >= 0) return known;
-        if (Stuffs.Count == TacticsSoil.Most) return 0;
+        if (Stuffs.Count == TacticsSoil.Most)
+            throw new InvalidDataException($"Terrain cannot represent {stuff} alongside {string.Join(", ", Stuffs)}.");
         Stuffs.Add(stuff);
         return Stuffs.Count - 1;
     }
@@ -173,14 +266,15 @@ internal sealed class TacticsLand
     }
 
     /// <summary>Floors that meet at a corner in small steps agree on one height. Others above them stay by themselves.</summary>
-    private static TacticsLandJoint[] Agree((int X, int Z) corner, List<Say> said)
+    private TacticsLandJoint[] Agree((int X, int Z) corner, List<Say> said)
     {
         said.Sort((one, other) => one.Height.CompareTo(other.Height));
         var joints = new List<TacticsLandJoint>();
         for (var first = 0; first < said.Count;)
         {
             var last = first;
-            while (last + 1 < said.Count && said[last + 1].Height - said[last].Height <= Step) last++;
+            while (last + 1 < said.Count && (said[last + 1].Height - said[last].Height <= Step ||
+                Craters.RisesToRim(corner.X, corner.Z, said[last].Height, said[last + 1].Height))) last++;
             var (height, soil, share) = (0f, default(TacticsSoil), 1f / (last - first + 1));
             for (var one = first; one <= last; one++)
             {
@@ -210,6 +304,11 @@ internal sealed class TacticsLand
         for (var x = cell.X * Halves; x < (cell.X + 1) * Halves; x++)
             for (var z = cell.Z * Halves; z < (cell.Z + 1) * Halves; z++)
             {
+                if (Craters.Near(x, z))
+                {
+                    Refine(piece, x, z, height);
+                    continue;
+                }
                 int At(int right, int back)
                 {
                     var joint = JointAt(x + right, z + back, height);
@@ -232,6 +331,10 @@ internal sealed class TacticsLand
         // Seen from outside, right is where Z turned by a quarter points.
         var (alongX, alongZ) = (-outZ, outX);
         var (startX, startZ) = (cell.X * Halves + (outX > 0 || alongX < 0 ? Halves : 0), cell.Z * Halves + (outZ > 0 || alongZ < 0 ? Halves : 0));
+        // The lip of a blast and its bed share one sloping surface, even when
+        // the nominal level difference exceeds the usual ground step.
+        if (beside is not null && beside.Exists(other => Craters.RisesToRim(startX, startZ, other.Placed.To.Y, height) &&
+            Craters.RisesToRim(startX + alongX * Halves, startZ + alongZ * Halves, other.Placed.To.Y, height))) return;
         var piece = PieceOf(cell);
         var stone = NumberOf(floor.Row.Cliff);
         for (var part = 0; part < Halves; part++)
@@ -249,7 +352,7 @@ internal sealed class TacticsLand
         var rows = Math.Max(2, Mathf.CeilToInt((left.Place.Y - foot) / Rise));
         for (var row = 0; row < rows; row++)
             for (var part = 0; part < Across; part++)
-                piece.Fabric.Square(At(part, row), At(part + 1, row), At(part + 1, row + 1), At(part, row + 1));
+                piece.Fabric.Square(At(part, row), At(part + 1, row), At(part + 1, row + 1), At(part, row + 1), cliff: true);
 
         int At(int part, int row)
         {

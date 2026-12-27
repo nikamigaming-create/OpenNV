@@ -22,6 +22,7 @@ internal sealed partial class TacticsTour : Node
     private readonly TacticsWait _curtain;
     private TacticsSavedJourney _before;
     private Texture2D? _map;
+    private TacticsRoads? _roads;
     private bool _changes;
 
     /// <summary>The mission that is played. Null on the world map.</summary>
@@ -83,7 +84,8 @@ internal sealed partial class TacticsTour : Node
             using var painting = await Task.Run(() => TacticsAtlas.Paint(_content.Install, _content.Campaign.File));
             _map = ImageTexture.CreateFromImage(painting);
         }
-        Atlas = new(_desk.Pieces, _journey, _map, pointer => _desk.Pointing = pointer, OpenMenu);
+        _roads ??= await Task.Run(() => new TacticsRoads(TacticsProvince.Read(_content.Install, _content.Campaign)));
+        Atlas = new(_desk.Pieces, _journey, _roads, _map, pointer => _desk.Pointing = pointer, OpenMenu);
         Atlas.Arrived += place => Do(() => Enter(place.File, null));
         _desk.Pages.Show(Atlas);
         _curtain.Hide();

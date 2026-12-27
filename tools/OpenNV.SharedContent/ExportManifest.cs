@@ -21,7 +21,8 @@ internal sealed record ExportedFile(string Path, long Bytes, string Sha256, Shar
 }
 
 /// <summary>One part: its files, the models it names, everything it was made from, and how much it could not say.</summary>
-internal sealed record ExportedPart(string Name, ExportedFile[] Files, string[] Models, SharedInput[] MadeFrom, int Unsupported);
+internal sealed record ExportedPart(string Name, ExportedFile[] Files, string[] Models, SharedInput[] MadeFrom, int Unsupported,
+    int? ModuleVersion = null);
 
 /// <summary>One module. Missing names the parts the game has that this export does not hold.</summary>
 internal sealed record ExportedModule(string Name, int Version, ExportedPart[] Parts, string[] Missing);

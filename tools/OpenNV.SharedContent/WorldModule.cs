@@ -8,7 +8,9 @@ internal sealed class WorldModule : IContentModule
 {
     public string Name => WorldParts.Module;
 
-    public int Version => 1;
+    // Physical-size shells replace full sculpt meshes on instanced gravel.
+    // Older scenes can expand to hundreds of millions of native triangles.
+    public int Version => 4;
 
     public IReadOnlyList<string> Parts(ExportJob job)
     {

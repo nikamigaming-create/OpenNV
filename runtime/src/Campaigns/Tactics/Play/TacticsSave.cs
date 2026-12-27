@@ -25,6 +25,8 @@ internal sealed record TacticsSave
     public required IReadOnlyList<TacticsSavedGate> Gates { get; init; }
     /// <summary>The numbers of the switches, lamps and machines that are on.</summary>
     public required IReadOnlyList<int> ThingsOn { get; init; }
+    /// <summary>Fixtures destroyed since the mission began. Earlier saves have no damage record.</summary>
+    public IReadOnlyList<int> DestroyedFixtures { get; init; } = [];
     /// <summary>What came into the mission after it had begun.</summary>
     public required IReadOnlyDictionary<int, TacticsGearKind> Brought { get; init; }
     public required IReadOnlyList<TacticsSavedCommand> Commands { get; init; }

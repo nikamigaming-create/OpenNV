@@ -66,6 +66,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
     internal int VisibleWallObjects { get; private set; }
     internal string SourceSha256 { get; private set; } = "";
     internal string MapName { get; private set; } = "";
+    internal int MapElevation { get; private set; }
     internal IReadOnlyList<string> Unresolved => _unresolved;
     internal int SpriteFallbackObjects => _spriteGaps.Values.Sum();
     internal int MissingModels => SpriteFallbackObjects + _groundVisuals.Values.Count(row => row.Model is null) + (_playerModelMissing ? 1 : 0);
@@ -171,6 +172,30 @@ internal sealed partial class ClassicWorldPreview : Node3D
         _analogs.Add((sprite, model));
     }
 
+    // A script may belong to an animated slice of a multipart facade.
+    // Resolve after all the actual assemblies have been built, regardless
+    // of the iteration order of objects in the map.
+    private readonly List<(ClassicScenerySprite Sprite, string Path, string Whole, Vector3 Anchor)> _animatedSlices = [];
+
+    private void BindSlices(float reach)
+    {
+        foreach (var (sprite, path, whole, anchor) in _animatedSlices)
+        {
+            try
+            {
+                sprite.BindLights(CompoundParent(whole, anchor, reach), Policy.PixelsPerMeter);
+                Layer(sprite, SpriteLayer);
+            }
+            catch (Exception error) when (error is NotSupportedException or InvalidDataException)
+            {
+                sprite.Layers = SharedLayer;
+                _spriteGaps[path] = _spriteGaps.GetValueOrDefault(path) + 1;
+                _unresolved.Add($"Animated slice {path} of {whole}: {error.Message}");
+            }
+        }
+        _animatedSlices.Clear();
+    }
+
     private Sprite3D PairOriginal(Node3D model, ClassicArtCache art, Fallout1NativeMapObject placed,
         string path, int frame, Vector3 anchor)
     {
@@ -224,6 +249,12 @@ internal sealed partial class ClassicWorldPreview : Node3D
             }
             if (placed.ScriptId != uint.MaxValue && !ClassicDoorWorld.IsDoor(placed) && decoded.Frame.FramesPerDirection > 1)
             {
+                if (decoded.Frame.FramesPerDirection == 2 && ClassicOwnedWorldAssets.PartOf(path) is { } whole)
+                {
+                    _animatedSlices.Add((scenery, path, whole, anchor));
+                    RegisterPair(sprite, model);
+                    return sprite;
+                }
                 if (model.HasMeta("source_animated_overlay"))
                 {
                     try
@@ -375,7 +406,9 @@ internal sealed partial class ClassicWorldPreview : Node3D
         }
         var place = model.GetMeta("hangs").AsVector3();
         var wide = place.Z > 0;
-        ClassicDrawnProp.Hang(model, new(wide, wide ? place.Y : place.X, wide ? place.X : place.Y, true, (wide ? ClassicSceneryPlacement.Bounds(model).Size.X : ClassicSceneryPlacement.Bounds(model).Size.Z) / 2), _paintable, anchor);
+        var size = ClassicSceneryPlacement.Bounds(model).Size;
+        ClassicDrawnProp.Hang(model, new(wide, wide ? place.Y : place.X, wide ? place.X : place.Y, true,
+            (wide ? size.X : size.Z) / 2, wide ? size.Z : size.X), _paintable, anchor);
     }
     // A frame is a little lower than the opening that was drawn for it. A board in the thickness of the wall closes the slit.
     private void CloseOverDoors(List<Node3D> doors, List<(Vector2 From, Vector2 To, float Height)> walls)
@@ -517,7 +550,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
         country.ProcessMode = Outdoors ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
         if (!Outdoors) return;
         Unpaint();
-        country.Lay(place, at, true, Gorge, _yard);
+        country.Lay(place, at, true, _yard);
         Wear(country, country.Position);
         if (_air?.Environment is { } air) ClassicCountrySky.Haze(air);
         Camera.Far = 9000;
@@ -530,11 +563,17 @@ internal sealed partial class ClassicWorldPreview : Node3D
     private List<ShaderMaterial> _dressed = [];
     private ClassicCountry? _worn;
     private Vector3 _wornAt;
+    private Vector3 _townOrigin;
     internal ClassicCountryYard? Yard => _yard;
     /// <summary>Ground that nobody made looks like the land the map lies on, wherever that lies now.</summary>
     internal void Wear(ClassicCountry? country, Vector3 from)
     {
-        if (_yard is null || country == _worn && from == _wornAt) return;
+        if (Gorge is not null)
+        {
+            if (country != _worn) ReleaseCut();
+            country?.Land.Cut(Gorge, !_gone || _standing ? Position - from : null);
+        }
+        if (_yard is null || country == _worn && from == _wornAt && Position == _townOrigin) return;
         foreach (var floor in _dressed)
         {
             if (country != _worn)
@@ -547,9 +586,11 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 }
             }
             floor.SetShaderParameter("land_from", from);
+            floor.SetShaderParameter("town_origin", Position);
         }
         _worn = country;
         _wornAt = from;
+        _townOrigin = Position;
     }
 
     /// <summary>The map is gone from sight: under the ground, or too far behind. Its player and view go on in the open.</summary>
@@ -578,6 +619,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
     internal void Vanish(Node3D player)
     {
         _standing = false;
+        ReleaseCut();
         foreach (var child in GetChildren().OfType<Node3D>()) if (child != player && child != Camera && child != _sun) child.Visible = false;
     }
     private bool _standing;
@@ -703,6 +745,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
         {
             Name = "ClassicOwnedWorld",
             MapName = map.Name,
+            MapElevation = elevation,
             SourceSha256 = level?.Sha256 ?? ClassicPremadeReader.Hash(resource!),
             Policy = policy,
             Navigation = new(map, graph, elevation)
@@ -755,13 +798,16 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 catch (Exception error) when (error is FileNotFoundException or InvalidDataException or NotSupportedException)
                 { return false; } // The source placement loop below reports the exact unresolved FID.
             }
+            var barriers = new HashSet<int>();
             bool VisibleWall(Fallout1NativeMapObject row)
             {
                 if (row.Tile < 0 || (row.Flags & 1) != 0) return false;
                 try
                 {
                     var path = Fallout1NativePrototypeReader.ResolveArt(source, row.Fid);
-                    return art.Frame(path, row.Rotation, row.Frame).Frame.PaletteIndexes.Any(index => index != 0);
+                    var painted = art.Frame(path, row.Rotation, row.Frame).Frame.PaletteIndexes.Any(index => index != 0);
+                    if (!painted && (row.Flags & 0x10) == 0) barriers.Add(row.Tile);
+                    return painted;
                 }
                 catch (Exception error) when (error is FileNotFoundException or InvalidDataException or NotSupportedException)
                 { return false; }
@@ -769,6 +815,11 @@ internal sealed partial class ClassicWorldPreview : Node3D
             // Transparent collision markers such as block.frm are part of
             // navigation, not the room's visible material population.
             var visibleWalls = levelWalls.Where(VisibleWall).ToArray();
+            // One confirmed collision marker can continue the material of its two
+            // neighbours. Never infer a barrier from a missing frame, door or exit.
+            barriers.ExceptWith(visibleWalls.Select(row => row.Tile));
+            barriers.ExceptWith(graph.TopLevelObjects.Where(row => row.Elevation == elevation &&
+                (row.Prototype.ObjectType == 2 || Fallout1NativeObjectGraphReader.IsExitGrid(row.Prototype))).Select(row => row.Tile));
             result.VisibleWallObjects = visibleWalls.Length;
             var tileNames = Fallout1NativeLists.Read(art.Read("art/tiles/tiles.lst"));
             var floorIds = tiles.Select(value => (int)(value & 0xfff)).ToArray();
@@ -1007,6 +1058,20 @@ internal sealed partial class ClassicWorldPreview : Node3D
                         result.PresentedObjects++;
                         continue;
                     }
+                    if (result._assets is not null && ClassicDoorWorld.IsDoor(placed) &&
+                        ClassicOwnedWorldAssets.Hinge(path.Item1) is { } hinge)
+                    {
+                        var parentArt = ClassicOwnedWorldAssets.PartOf(path.Item1)
+                            ?? throw new InvalidDataException("A fitted door has no parent art.");
+                        var point = Fo1HexMath.Center(placed.Tile) + new Vector3((float)sourceOffset.X, 0, (float)sourceOffset.Z);
+                        var leaf = result.Entrance(hinge, parentArt, point, path.Item2, decoded.Frame.FramesPerDirection);
+                        leaf.Name = $"SourceFitting_{placed.Serial}";
+                        result.AddChild(leaf);
+                        var original = (ClassicScenerySprite)result.PairOriginal(leaf, art, placed, path.Item1, path.Item2, point);
+                        result._entranceDoors.Add(placed.Serial, (original, leaf));
+                        result.PresentedObjects++;
+                        continue;
+                    }
                     if (result._assets is not null && placed.Prototype.ObjectType is 2 or 3 && ClassicOwnedWorldAssets.PartOf(path.Item1) is { } whole && wholes[whole].Any(at => at.DistanceTo(Fo1HexMath.Center(placed.Tile)) < longest))
                     {
                         // The classic picture still shows its own slice.
@@ -1169,6 +1234,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                     result._unresolved.Add($"serial={placed.Serial} fid={placed.Fid:x8}: {error.Message}");
                 }
             }
+            result.BindSlices(longest);
             drawn.Build();
             if (drawn.BuiltRuns > 0) GD.Print($"OPENNV_CLASSIC_TOWN_WALLS built={drawn.BuiltRuns}");
             var roofHeight = result._interior?.Cover(result, corbels, surfaceDetail, drops?.Keys) ?? 0;
@@ -1204,7 +1270,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
             foreach (var wall in result.GetChildren().OfType<Node3D>().Where(node => node is not Sprite3D && (node.HasMeta("wall_piece") || node.HasMeta("source_art") && node.GetMeta("source_art").AsString().Contains("walls", StringComparison.OrdinalIgnoreCase) && !node.HasMeta("hangs"))))
                 if (!wall.Name.ToString().StartsWith("SourceWall_", StringComparison.Ordinal) && ClassicSceneryPlacement.Extent(wall) is { } room) drawn.Stand(room);
             result._paintable = drawn;
-            result._roofs!.Settle(drawn.Tops);
+            drawn.Fasten(result._roofs!.Settle(drawn.Tops));
             foreach (var paint in result._paints) paint.Settle(drawn);
             foreach (var (thing, anchor, frame) in result._hangings) thing.Hang(drawn, anchor, frame);
             result.CloseOverDoors(doors, drawn.Tops);
@@ -1218,7 +1284,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 var kinds = graph.TopLevelObjects.Where(row => row.Elevation == elevation && row.Prototype.ObjectType == 3 && !ClassicDoorWorld.IsDoor(row)).Select(row => row.Serial).ToHashSet();
                 var upright = result.GetChildren().OfType<Node3D>().Where(node => node is not Sprite3D && node.HasMeta("source_serial") && node.HasMeta("source_tile") && kinds.Contains(node.GetMeta("source_serial").AsInt32()))
                     .Select(node => (node, node.GetMeta("source_tile").AsInt32())).ToArray();
-                standing = ClassicWallClosure.Close(result, upright, ModelLayer, [.. (result.GetNodeOrNull("SourceMasonryJoints")?.GetChildren() ?? []).OfType<Node3D>().Select(node => (node, node.GetMeta("from_tile").AsInt32()))]);
+                standing = ClassicWallClosure.Close(result, upright, ModelLayer, [.. (result.GetNodeOrNull("SourceMasonryJoints")?.GetChildren() ?? []).OfType<Node3D>().Select(node => (node, node.GetMeta("from_tile").AsInt32()))], barriers);
                 if (hall is not null) standing = [.. standing, .. ClassicWallClosure.Finish(result, standing, hall, ModelLayer)];
                 standing = [.. standing, .. ClassicWallClosure.Back(result, standing, ClassicOpenBacks.Of(map, graph, elevation).Sides, ModelLayer)];
             }
@@ -1235,6 +1301,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 var loose = graph.TopLevelObjects.Where(row => row.Elevation == elevation && row.Prototype.ObjectType is 0 or 2 && !ClassicDoorWorld.IsDoor(row)).Select(row => row.Serial).ToHashSet();
                 ClassicPropClearance.Clear(result.GetChildren().OfType<Node3D>().Where(node => node is not Sprite3D and not Light3D && node.HasMeta("source_serial") && loose.Contains(node.GetMeta("source_serial").AsInt32())), standing);
             }
+            result._interior?.SeatInserts(result, result._unresolved.Add);
             // Neighbouring pieces of one wall overlap at their tops too. Their faces have been set apart where the walls were closed.
             foreach (var wall in result.GetChildren().OfType<Node3D>().Where(node => node is not Sprite3D and not Light3D && node.HasMeta("source_tile") && (node.HasMeta("wall_piece") || node.HasMeta("source_art") && node.GetMeta("source_art").AsString().Contains("walls", StringComparison.OrdinalIgnoreCase))))
             {
@@ -1245,6 +1312,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 // Pieces painted all black only fill the back of the wall before them, and keep behind it.
                 if (Path.GetFileName(wall.GetMeta("source_art", "").AsString().Replace('\\', '/')).StartsWith("black", StringComparison.OrdinalIgnoreCase)) wall.Position += new Vector3(.03f, -.03f, -.03f);
             }
+            result.BindEntrances(longest);
             var shadows = new ClassicTownShadows();
             result.AddChild(shadows);
             shadows.Join([.. result.GetChildren().OfType<Node3D>().Where(node => node is not Sprite3D and not Light3D && (node.HasMeta("wall_piece") || node.HasMeta("source_art") && node.GetMeta("source_art").AsString().Contains("walls", StringComparison.OrdinalIgnoreCase)))], ModelLayer);
@@ -1433,6 +1501,12 @@ internal sealed partial class ClassicWorldPreview : Node3D
         }
     }
 
+    private void ReleaseCut()
+    {
+        if (Gorge is not null && _worn is not null && IsInstanceValid(_worn.Land))
+            _worn.Land.Cut(Gorge, null);
+    }
+
     public override void _ExitTree() => Release();
     /// <summary>Does away with a map that never came into the scene.</summary>
     internal void Discard()
@@ -1445,6 +1519,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
     {
         if (_released) return;
         _released = true;
+        ReleaseCut();
         if (_air is not null && _air.GetParent() is null) _air.Free();
         _interior?.Dispose();
         if (_ownsAssets) _assets?.Dispose();

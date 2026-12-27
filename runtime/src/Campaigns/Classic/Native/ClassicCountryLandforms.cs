@@ -185,13 +185,29 @@ internal sealed class ClassicCountryLandforms
         {
             var own = Own(x, y);
             var half = Recipe.Wide * Recipe.Long;
-            var ends = 1 - Mathf.SmoothStep(.55f, 1, Math.Abs(own.X) / half);
-            var across = own.Y + (Noise(own.X, 0, .008f, 2, 1) - .5f) * Recipe.Wide * 1.2f + (Noise(x, y, .06f, 3, 3) - .5f) * 16;
-            // Water has found a way through here and there.
-            var gaps = Mathf.SmoothStep(.3f, .44f, Noise(own.X, 7, .011f, 2, 5));
-            var teeth = .62f + .76f * Noise(own.X, 3, .024f, 3, 7);
-            var side = across < 0 ? 1 - Mathf.SmoothStep(0, Recipe.High * .75f, -across) : Math.Max(0, 1 - across / Recipe.Wide);
-            return Recipe.High * ends * gaps * teeth * side;
+            var width = Recipe.Wide;
+            if (Math.Abs(own.X) >= half || Math.Abs(own.Y) > 2.5f * width) return 0;
+            var ends = 1 - Mathf.SmoothStep(.52f, 1, Math.Abs(own.X) / half);
+            var bend = (Noise(own.X, 0, .008f, 2, 1) - .5f) * width * 1.1f;
+            var joints = Noise(x, y, .048f, 3, 3) - .5f;
+            var across = own.Y + bend + joints * Math.Min(13, .27f * width);
+
+            // Tributaries turn on their way down either flank. Applying a
+            // single notch at every distance from the crest cuts a straight
+            // vertical face through both slopes and through the debris below.
+            var fan = Math.Min(1, Math.Abs(across) / width);
+            var channel = own.X + across * (.16f + .52f * (Noise(x, y, .031f, 2, 8) - .5f))
+                + (Noise(x, y, .018f, 3, 9) - .5f) * width * .34f;
+            var wear = Noise(channel, 7 + across * .46f, .011f, 2, 5);
+            var pass = Mathf.SmoothStep(.225f, .515f, wear);
+            var teeth = .65f + .71f * Noise(own.X, 3 + across * .32f, .022f, 3, 7);
+            var dip = across < 0 ? Math.Max(Recipe.High * .90f, width * .48f) : width;
+            var distance = Math.Abs(across) / dip;
+            var rock = across < 0 ? 1 - Mathf.SmoothStep(0, 1, distance)
+                : MathF.Pow(Math.Max(0, 1 - distance), 1.32f);
+            var apron = 1 - Mathf.SmoothStep(0, 1.49f, distance);
+            var debris = apron * (.11f + .05f * joints) * Mathf.SmoothStep(.12f, .49f, wear + fan * .11f);
+            return Recipe.High * ends * teeth * (.88f * rock * pass + debris);
         }
 
         private float Cone(float x, float y)

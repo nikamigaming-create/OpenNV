@@ -21,7 +21,7 @@ internal static class LandStance
         internal LandFinding Finding(string kind, float metres) => new(kind, Thing.Place, Thing.Name, Thing.Model, Box.GetCenter(), Box.Size, metres);
     }
 
-    internal static IEnumerable<LandFinding> Faults(IReadOnlyCollection<LandThing> things, LandGround ground, Vector2 metres, Transform3D toSquare, LandShapes shapes)
+    internal static IEnumerable<LandFinding> Faults(IReadOnlyCollection<LandThing> things, LandGround ground, Vector2 metres, Transform3D toSquare, LandShapes shapes, List<LandFinding> checks)
     {
         // The engine is asked for the shapes from here alone; only the measuring is shared out.
         var solids = things.Select(thing => (Thing: thing, Solid: thing.Pieces.Select(piece => (shapes.Points(piece), toSquare * piece.At)).ToArray())).ToArray();
@@ -29,6 +29,21 @@ internal static class LandStance
         var square = new Rect2(Vector2.Zero, metres);
         bool Within(Stance stance) => square.HasPoint(new(stance.Box.GetCenter().X, stance.Box.GetCenter().Z));
 
+        // A requested instance remains visible in the next survey after its
+        // defect has been resolved. This only selects additional diagnostics.
+        var track = (System.Environment.GetEnvironmentVariable("OPENNV_LAND_CONTACTS") ?? "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.Ordinal);
+        foreach (var stance in stances.Where(Within).Where(s => track.Contains(s.Thing.Name) || track.Contains(s.Thing.Model)))
+            checks.Add(stance.Finding("contact", stance.Lowest));
+
+        // A repaired item no longer appears in the failure list. Keep a fresh pair
+        // of views and an independent base measurement for suspended lines and large vehicles.
+        foreach (var stance in stances.Where(Within).Where(row => row.Thing.Built &&
+            (OpenNV.Runtime.Campaigns.Classic.Native.ClassicSiteSupport.Suspended(row.Thing.Model) ||
+             row.Thing.Model.StartsWith("meshes/clutter/skeleton/", StringComparison.OrdinalIgnoreCase) ||
+             row.Thing.Model.StartsWith("meshes/vehicles/", StringComparison.OrdinalIgnoreCase)
+            && row.Box.Size.LengthSquared() >= 90)))
+            checks.Add(stance.Finding("contact", stance.Lowest));
         foreach (var stance in Unborne(stances).Where(Within)) yield return stance.Finding("hanging", stance.Lowest);
         foreach (var stance in stances.Where(Within))
             if (!Stone(stance.Thing) && stance.Box.Size.Y > Flat && stance.Highest < Math.Max(LeastShown, stance.Box.Size.Y * LeastShare)) yield return stance.Finding("sunk", stance.Box.Size.Y - Math.Max(0, stance.Highest));

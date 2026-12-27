@@ -157,7 +157,7 @@ internal sealed partial class ClassicCreatureBody : Node3D
 
     public override void _Process(double delta)
     {
-        if (!_idle) return;
+        if (!_idle || _framed is not null) return;
         if (_own is not null)
         {
             PublishOwn(null, 0);

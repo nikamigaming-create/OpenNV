@@ -22,7 +22,7 @@ internal sealed class LandTowns(Node3D scene, ClassicCountry country, ClassicMap
     /// <summary>Has every town that reaches into a square stand there whole, on the land as it lies in the scene now.</summary>
     internal async Task Raise(LandSquare square)
     {
-        var wanted = country.Map.Places.Where(place => !place.Under && !place.AtSea && !_unfit.Contains(place) && square.Meets(place)).ToArray();
+        var wanted = country.Map.Places.Where(place => !place.Under && !place.AtSea && !_unfit.Contains(place) && (square.Meets(place) || square.NearRoads(place))).ToArray();
         var missing = wanted.Where(place => !_whole.ContainsKey(place)).ToArray();
         var spare = _whole.Keys.Except(wanted).OrderByDescending(place => place.At.DistanceTo(square.Middle)).ToArray();
         foreach (var place in spare.Take(_whole.Count + missing.Length - Most)) Drop(place);
@@ -34,6 +34,26 @@ internal sealed class LandTowns(Node3D scene, ClassicCountry country, ClassicMap
             town.Wear(country, country.Position);
         }
         country.FarTowns.Advance(Settled, _whole.ContainsKey);
+    }
+
+    // Is this particular blocked hex accounted for by one movable source
+    // object? Retain all the other objects, walls, closed backs and floor rules.
+    internal LandRoads.Gate? Occupant(ClassicWorldPreview town, int tile)
+    {
+        var place = _whole.First(pair => ReferenceEquals(pair.Value, town)).Key;
+        var level = catalog.Load(place.Ways[0].MapPath);
+        if (level.Map.Name != town.MapName) return null;
+        var elevation = town.MapElevation;
+        foreach (var row in level.Objects.TopLevelObjects)
+        {
+            if (row.Elevation != elevation || row.Tile != tile || (row.Flags & 0x11) != 0 || (row.Flags & 0x800) != 0) continue;
+            var actor = row.Prototype.ObjectType == 1;
+            if (!actor && !ClassicDoorWorld.IsDoor(row)) continue;
+            var rest = new ClassicMapNavigation(level.Map, level.Objects, elevation, other => other.Serial == row.Serial ? false : null);
+            if (rest.Walkable.Contains(tile))
+                return new(level.Path, elevation, tile, row.Serial, actor ? "actor" : "door");
+        }
+        return null;
     }
 
     private void Drop(ClassicCountryPlace place)

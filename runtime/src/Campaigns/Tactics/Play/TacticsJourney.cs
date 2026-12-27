@@ -20,10 +20,11 @@ internal sealed record TacticsSavedJourney(TacticsPlaceOnMap Place, IReadOnlyDic
 {
     /// <summary>The films that have been shown. Older saves do not have them.</summary>
     public IReadOnlyList<string> Films { get; init; } = [];
+    public TacticsTrip? Trip { get; init; }
 }
 
 /// <summary>The campaign between its missions: who is in the squad, where they can go, and what the world remembers of them.</summary>
-internal sealed class TacticsJourney
+internal sealed partial class TacticsJourney
 {
     /// <summary>As many as the game lets come along.</summary>
     internal const int MostInSquad = 6;
@@ -223,7 +224,7 @@ internal sealed class TacticsJourney
 
     internal TacticsSavedJourney Save() => new(Place, new Dictionary<string, TacticsKnown>(_known), [.. _completed], new Dictionary<string, string>(_variables), [.. _squad], [.. _reserve], [.. _newcomers], [.. _fallen],
         new Dictionary<string, IReadOnlyList<TacticsLuggage>>(_wares), [.. _heard], [.. _coming], [.. _offers], new Dictionary<string, bool>(_forces), [.. _seen], Experience, Reputation, FightMode)
-    { Films = [.. Films] };
+    { Films = [.. Films], Trip = _trip };
 
     /// <summary>Goes on with a journey that was written down, and forgets this one.</summary>
     internal void Restore(TacticsSavedJourney saved)
@@ -241,6 +242,9 @@ internal sealed class TacticsJourney
         Fill(Films, saved.Films);
         Fill(_squad, saved.Squad);
         Fill(_reserve, saved.Reserve);
+        _trip = saved.Trip;
+        HeadingFor = _trip is null ? null : Open.SingleOrDefault(place => AnyCase.Equals(place.File, _trip.Destination))
+            ?? throw new InvalidDataException("The saved journey has an unknown destination.");
         Fill(_newcomers, saved.Newcomers);
         (Place, Experience, Reputation, FightMode, Next) = (saved.Place, saved.Experience, saved.Reputation, saved.FightMode, null);
     }

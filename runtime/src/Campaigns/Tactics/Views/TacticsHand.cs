@@ -33,7 +33,8 @@ internal sealed partial class TacticsHand : Node3D
     internal float? CutHeight { get; private set; }
     internal TacticsPointed Pointed { get; private set; }
     internal Vector2 PointedAt => IsAbove ? GetViewport().GetMousePosition() : GetViewport().GetVisibleRect().Size / 2;
-    internal Camera3D Camera => IsAbove ? _overhead.Camera : _eyes.Camera;
+    internal Camera3D? Observer { get; set; }
+    internal Camera3D Camera => Observer ?? (IsAbove ? _overhead.Camera : _eyes.Camera);
 
     internal TacticsHand(TacticsControls controls, TacticsKeys keys, bool atEyeLevel)
     {
@@ -96,6 +97,14 @@ internal sealed partial class TacticsHand : Node3D
     /// <param name="free">Whether nothing lies between the player and the world.</param>
     internal void Advance(double delta, bool free)
     {
+        // A detached observer follows the running mission without taking the mouse,
+        // assigning a squad member to the first-person view or sending movement.
+        if (Observer is not null)
+        {
+            _isFree = false;
+            _held.Clear();
+            return;
+        }
         _isFree = free;
         if (!free) _held.Clear();
         if (IsAbove) AdvanceAbove(delta);

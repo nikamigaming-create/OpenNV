@@ -44,7 +44,7 @@ internal sealed class TacticsLandForm(Dictionary<(int X, int Z), TacticsLandJoin
     {
         var share = 0f;
         for (var stuff = 0; stuff < paved.Count; stuff++)
-            if (paved[stuff]) share += stuff < 4 ? soil.First[stuff] : soil.Second[stuff - 4];
+            if (paved[stuff]) share += soil.Share(stuff);
         return share;
     }
 

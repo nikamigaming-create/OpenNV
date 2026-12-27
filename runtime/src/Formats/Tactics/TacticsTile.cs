@@ -45,12 +45,12 @@ internal readonly record struct TacticsTileShape(TacticsPoint Size, int Left, in
 /// <summary>One piece of the game's scenery with its picture.</summary>
 internal sealed record TacticsTile(TacticsTileShape Shape, TacticsPicture Picture)
 {
-    internal static TacticsTile Read(byte[] bytes, string name)
+    internal static TacticsTile Read(byte[] bytes, string name, bool shadows = true)
     {
         var reader = new TacticsReader(bytes, name);
         var shape = TacticsTileShape.Read(reader);
         reader.Part("<tiledata>");
         if (reader.Int() < 1) throw reader.Wrong("the tile has no picture");
-        return new(shape, TacticsPicture.Read(reader));
+        return new(shape, TacticsPicture.Read(reader, shadows));
     }
 }

@@ -8,6 +8,7 @@ internal partial class RuntimeNativeNpc
     private readonly Dictionary<string, List<(MeshInstance3D Mesh, int Index)>> _faceTargets = new(StringComparer.Ordinal);
     private readonly Dictionary<string, float> _faceWeights = new(StringComparer.Ordinal);
     private readonly Dictionary<string, float> _speechFaceWeights = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, float> _directedFaceWeights = new(StringComparer.Ordinal);
     private FalloutFaceBlink? _blink;
     internal float BlinkWeight => _blink?.Weight ?? 0;
     internal float FaceWeight(string name) => _faceWeights.GetValueOrDefault(name);
@@ -69,6 +70,22 @@ internal partial class RuntimeNativeNpc
         PublishFace();
     }
 
+    /// <summary>
+    /// A recorded performance can supply its own eyelid and expression cues. Keep the
+    /// procedural state advancing underneath and release it by passing an empty span.
+    /// </summary>
+    internal void DirectFace(ReadOnlySpan<(string Shape, float Weight)> shapes)
+    {
+        if (_directedFaceWeights.Count == 0 && shapes.IsEmpty) return;
+        _directedFaceWeights.Clear();
+        foreach (var (shape, value) in shapes)
+        {
+            if (!(value >= 0 && value <= 1)) throw new InvalidDataException("Invalid directed face weight.");
+            if (_faceTargets.ContainsKey(shape)) _directedFaceWeights.Add(shape, value);
+        }
+        PublishFace();
+    }
+
     private const float ExpressionChangePerSecond = 1.6f;
     private readonly Dictionary<string, (float Shown, float Wanted)> _expression = new(StringComparer.Ordinal);
 
@@ -108,6 +125,7 @@ internal partial class RuntimeNativeNpc
         foreach (var (name, (shown, _)) in _expression) _wantedFace[name] = shown;
         foreach (var (name, weight) in _speechFaceWeights) _wantedFace[name] = weight;
         if (_blink is not null) _wantedFace["BlinkLeft"] = _wantedFace["BlinkRight"] = _blink.Weight;
+        foreach (var (name, weight) in _directedFaceWeights) _wantedFace[name] = weight;
         // Native FaceGen copies the procedural channel group, then applies
         // nonzero authored animation channels at their full selected weight.
         foreach (var (_, name, weight) in Skeleton.NamedMorphWeights)

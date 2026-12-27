@@ -85,6 +85,16 @@ internal sealed class TacticsRods : ITacticsForm
         return new([new(best, least * .96f, true)]);
     }
 
+    // Scenery is built off the engine thread. Stay in value types, including
+    // the end-on case in which a projected rod shrinks to one dot.
+    internal static float SegmentDistanceSquared(Vector2 dot, Vector2 start, Vector2 end)
+    {
+        var delta = end - start;
+        var length = delta.LengthSquared();
+        var t = length == 0 ? 0 : Math.Clamp((dot - start).Dot(delta) / length, 0, 1);
+        return dot.DistanceSquaredTo(start + delta * t);
+    }
+
     private static float Likeness(TacticsTile tile, Vector3[] way, float thick)
     {
         // A ball of one unit is as wide as this on the picture.
@@ -93,7 +103,7 @@ internal sealed class TacticsRods : ITacticsForm
         return TacticsGuess.Likeness(tile, dot =>
         {
             for (var part = 0; part + 1 < dots.Length; part++)
-                if (Geometry2D.GetClosestPointToSegment(dot, dots[part], dots[part + 1]).DistanceSquaredTo(dot) <= reach * reach) return true;
+                if (SegmentDistanceSquared(dot, dots[part], dots[part + 1]) <= reach * reach) return true;
             return false;
         });
     }

@@ -21,7 +21,7 @@ internal sealed partial class TacticsTerrain : Control
     private Vector2 _position;
 
     /// <summary>Where the squad is going.</summary>
-    internal TacticsNode? Goal { private get; set; }
+    private TacticsNode? Goal => _journey.HeadingFor;
 
     internal TacticsTerrain(TacticsJourney journey, TacticsArt art, Texture2D map, Func<TacticsNode, string> nameOf, Rect2 hole, Action<TacticsNode> picked)
     {
@@ -30,7 +30,11 @@ internal sealed partial class TacticsTerrain : Control
         LookAt(journey.Place);
     }
 
-    internal void LookAt(TacticsPlaceOnMap place) => Look(new Vector2(place.X, place.Y) - Size / 2);
+    internal void LookAt(TacticsPlaceOnMap place)
+    {
+        Look(new Vector2(place.X, place.Y) - Size / 2);
+        QueueRedraw(); // The squad keeps moving when the map reaches its edge.
+    }
 
     /// <summary>Moves the view by so many dots.</summary>
     internal void Push(Vector2 dots) => Look(_position + dots);
@@ -60,6 +64,20 @@ internal sealed partial class TacticsTerrain : Control
     {
         DrawTextureRectRegion(_map, new(Vector2.Zero, Size), new(_corner, Size));
         DrawUnseen();
+        if (Goal is not null)
+        {
+            var from = InView(_journey.Place);
+            foreach (var waypoint in _journey.Ahead)
+            {
+                var to = InView(waypoint);
+                if (to != from)
+                {
+                    DrawLine(from, to, new Color(0, 0, 0, .74f), 4, true);
+                    DrawLine(from, to, new Color(TacticsInks.Start, .94f), 1.5f, true);
+                }
+                from = to;
+            }
+        }
         foreach (var place in _journey.Done) DrawPlace(place, Gone);
         foreach (var place in _journey.Open) DrawPlace(place, TacticsInks.Start);
         if (Goal is { Place: { } goal }) DrawMark("dest", InView(goal), TacticsInks.Hurt);

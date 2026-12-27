@@ -106,8 +106,10 @@ internal sealed class TacticsDeeds(TacticsPlay play, TacticsConditions condition
                 break;
             case TacticsAction.GiveItem gift: return Give(gift);
             case TacticsAction.Kill kill:
-                foreach (var soldier in play.Tagged(kill.Tag ?? "").ToArray()) play.Fight.Hurt(soldier, soldier.HitPoints, null);
-                return play.Set(kill.Tag ?? "", false) || play.Tagged(kill.Tag ?? "").Any();
+                if (string.IsNullOrEmpty(kill.Tag)) return false;
+                foreach (var soldier in play.Tagged(kill.Tag).ToArray()) play.Fight.Hurt(soldier, soldier.HitPoints, null);
+                foreach (var fixture in play.Durable(kill.Tag)) fixture.Destroyed = true;
+                return play.Set(kill.Tag, false) || play.Tagged(kill.Tag).Any() || play.Durable(kill.Tag).Any();
             case TacticsAction.KillInZone { Zone: { } name } zone when play.Zone(name) is { } area:
                 foreach (var soldier in play.Soldiers.Where(soldier => soldier.IsHere && area.Contains(soldier.Spot) != (zone.Outside ?? false)).ToArray()) play.Fight.Hurt(soldier, soldier.HitPoints, null);
                 break;

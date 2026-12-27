@@ -43,22 +43,10 @@ internal sealed partial class ClassicDrawnProp : MeshInstance3D
     /// <summary>The same for a model that stands for a flat thing.</summary>
     internal static void Hang(Node3D thing, ClassicPanel panel, ClassicDrawnWall walls, Vector3 anchor)
     {
-        var along = (panel.AlongX ? anchor.X : anchor.Z) + panel.Middle;
-        var across = (panel.AlongX ? anchor.Z : anchor.X) + panel.Face;
-        // A long board lies on whatever stands out furthest behind it, such as the frame of a door.
-        float? front = null;
-        for (var part = -1; part <= 1; part++)
-            if (walls.Face(panel.AlongX, along + part * panel.Half * .85f, across, 1.25f) is { } face && (front is not { } best || (panel.AlongX ? face > best : face < best))) front = face;
-        if (front is not { } wall) return;
-        // How far the front stands clear of the wall. Towards the viewer is +Z on one wall and -X on the other.
-        var proud = panel.AlongX ? across - wall : wall - across;
-        if (proud is > .02f and < .12f || proud >= .12f && !panel.Raised) return;
-        // Along the line of sight a metre up is 2.69 towards +Z and 1.56 towards -X.
-        var step = (Proud - proud) / (panel.AlongX ? 2.6944f : 1.5556f);
-        thing.Position += new Vector3(-1.5556f, 1, 2.6944f) * step;
-        thing.SetMeta("hung_on_wall", step);
+        if (panel.Seat(walls, anchor) is not { } offset) return;
+        thing.Position += offset;
+        thing.SetMeta("hung_on_wall", offset.Y);
     }
-    private const float Proud = .055f;
 
     internal void Show(int frame)
     {
@@ -80,7 +68,27 @@ internal sealed partial class ClassicDrawnProp : MeshInstance3D
 }
 
 /// <summary>A picture that is one upright board: the way it runs, where its face is, its middle, and whether it is off the ground, and half its length.</summary>
-internal readonly record struct ClassicPanel(bool AlongX, float Face, float Middle, bool Raised, float Half = 0);
+internal readonly record struct ClassicPanel(bool AlongX, float Face, float Middle, bool Raised, float Half = 0, float Depth = 0)
+{
+    /// <summary>Translate a hanging along its original sightline until its back enters the wall.</summary>
+    internal Vector3? Seat(ClassicDrawnWall walls, Vector3 anchor)
+    {
+        var along = (AlongX ? anchor.X : anchor.Z) + Middle;
+        var across = (AlongX ? anchor.Z : anchor.X) + Face;
+        // A drawn panel gives its front. A finished mesh gives the centre of its thickness.
+        var proud = Depth > 0 ? Depth / 2 - Math.Min(.015f, Depth * .17f) : .055f;
+        float? front = null;
+        for (var part = -1; part <= 1; part++)
+            if (walls.Face(AlongX, along + part * Half * .85f, across, 1.25f, proud) is { } face &&
+                (front is not { } best || (AlongX ? face > best : face < best))) front = face;
+        if (front is not { } wall) return null;
+        var gap = AlongX ? across - wall : wall - across;
+        if (Math.Abs(proud - gap) < .001f || gap > proud && !Raised) return null;
+        // These are the same horizontal and vertical pixel slopes as the drawn wall.
+        var direction = walls.Sightline;
+        return direction * ((proud - gap) / (AlongX ? direction.Z : -direction.X));
+    }
+}
 
 /// <summary>
 /// Finds the simplest box on the ground whose outline in the original view is the picture's own, cuts everything
@@ -355,6 +363,17 @@ internal sealed class Faces
     private readonly List<Vector3> _points = [], _normals = [];
     private readonly List<Vector2> _picture = [];
     private readonly List<int> _order = [];
+
+    internal void Triangle(Vector3 a, Vector3 b, Vector3 c, Vector3 normal, Vector2 at, Vector2 bt, Vector2 ct)
+    {
+        var face = (c - a).Cross(b - a);
+        if (face.LengthSquared() <= 1e-16f) return;
+        var start = _points.Count;
+        _points.AddRange([a, b, c]);
+        _normals.AddRange([normal, normal, normal]);
+        _picture.AddRange([at, bt, ct]);
+        _order.AddRange(face.Dot(normal) > 0 ? [start, start + 1, start + 2] : [start, start + 2, start + 1]);
+    }
 
     internal void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, Vector2 at = default, Vector2 bt = default, Vector2 ct = default, Vector2 dt = default)
     {

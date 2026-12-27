@@ -149,7 +149,7 @@ internal sealed partial class TacticsWindows : Control
             return;
         }
         Open(new TacticsTalk(_pieces, SpeakerOf(window), TextOf(window), CloseWindow));
-        if (window.Texts is [var first, ..]) _sounds.Say(first);
+        if (window.Texts is [var first, ..]) _sounds.Say(first, window.Speaker);
     }
 
     private void CloseWindow()

@@ -12,6 +12,7 @@ internal sealed class TacticsStage
     internal TacticsBrightness Brightness { get; init; } = TacticsBrightness.Daylight;
     internal IReadOnlyList<TacticsStore> Stores { get; init; } = [];
     internal IReadOnlyList<TacticsThing> Things { get; init; } = [];
+    internal IReadOnlyList<TacticsDurability> Durability { get; init; } = [];
     internal IReadOnlyList<TacticsArea> Areas { get; init; } = [];
     internal IReadOnlyDictionary<string, SortedDictionary<int, TacticsPost>> Routes { get; init; } = new Dictionary<string, SortedDictionary<int, TacticsPost>>();
     internal Dictionary<int, TacticsCommand> Commands { get; init; } = [];
@@ -33,6 +34,7 @@ internal sealed class TacticsPlay
     private readonly Dictionary<int, TacticsStore> _stores;
     private readonly Dictionary<int, TacticsThing> _things;
     private readonly ILookup<string, TacticsSoldier> _tagged;
+    private readonly ILookup<string, TacticsDurability> _durable;
     private readonly List<TacticsHappening> _happened = [];
     private readonly TacticsMinds _minds;
     private readonly TacticsScript _script;
@@ -49,6 +51,7 @@ internal sealed class TacticsPlay
         _stores = stage.Stores.ToDictionary(store => store.Slot);
         _things = stage.Things.ToDictionary(thing => thing.Slot);
         _tagged = stage.Soldiers.ToLookup(soldier => soldier.Sheet.Tag, StringComparer.OrdinalIgnoreCase);
+        _durable = stage.Durability.ToLookup(fixture => fixture.Tag, StringComparer.OrdinalIgnoreCase);
         (Legs, Fight) = (new(this), new(this));
         Handwork = new(this, Legs);
         Command = new(this);
@@ -90,6 +93,7 @@ internal sealed class TacticsPlay
     internal TacticsThing? Thing(int slot) => _things.GetValueOrDefault(slot);
     internal TacticsGate? Gate(int slot) => Board.Gates.FirstOrDefault(gate => gate.Slot == slot);
     internal IEnumerable<TacticsSoldier> Tagged(string tag) => _tagged[tag];
+    internal IEnumerable<TacticsDurability> Durable(string tag) => _durable[tag];
     internal TacticsArea? Zone(string name) => _stage.Areas.FirstOrDefault(area => area.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 
     internal TacticsCommand CommandOf(int player)
@@ -178,6 +182,7 @@ internal sealed class TacticsPlay
         Stores = [.. _stores.Values.Select(TacticsKeeper.Write)],
         Gates = [.. Board.Gates.Select(gate => new TacticsSavedGate(gate.Slot, gate.IsOpen, gate.IsLocked))],
         ThingsOn = [.. _things.Values.Where(thing => thing.IsOn).Select(thing => thing.Slot)],
+        DestroyedFixtures = [.. _stage.Durability.Where(fixture => fixture.Destroyed).Select(fixture => fixture.Slot)],
         Brought = _brought,
         Commands = [.. _stage.Commands.Select(command => command.Value.Save(command.Key))],
         Feelings = Feelings.Save(),
@@ -191,6 +196,10 @@ internal sealed class TacticsPlay
     /// <summary>Goes on where a save was made. The mission has to have just been set up, with the same people.</summary>
     internal void Restore(TacticsSave save)
     {
+        var destroyed = save.DestroyedFixtures.ToHashSet();
+        if (destroyed.Count != save.DestroyedFixtures.Count || _stage.Durability.Count(fixture => destroyed.Contains(fixture.Slot)) != destroyed.Count)
+            throw new InvalidDataException("The save names an unknown or duplicate destroyed fixture.");
+        foreach (var fixture in _stage.Durability) fixture.Destroyed = destroyed.Contains(fixture.Slot);
         _brought.Clear();
         foreach (var (slot, kind) in save.Brought) _brought[slot] = kind;
         _lowest = _brought.Keys.Append(_lowest).Min();

@@ -14,7 +14,7 @@ internal sealed record ClassicTownAhead(ClassicCountryPlace Place, ClassicTravel
 /// </summary>
 internal sealed partial class ClassicPlayerController
 {
-    private const float Pace = 4.6f, Run = 9.5f, Steepest = 1.15f, Near = 240;
+    private const float Pace = 4.6f, Run = 9.5f, Near = 240;
     private ClassicCountry? _country;
     private Vector3 _feet, _facing = Vector3.Forward;
     private Vector3? _goal;
@@ -137,7 +137,7 @@ internal sealed partial class ClassicPlayerController
         var scene = _world.ToGlobal(to);
         var at = _country!.MapPoint(scene);
         return $"dry={_country.Map.Dry(at)} thing={_country.Blocks(at, .35f)} climb={(_country.Map.HeightAt(at) - _country.Map.HeightAt(_country.MapPoint(_world.ToGlobal(_feet)))) / .4f:f2} " +
-            $"left={(Standing(to, out var tile) && !_world.Gone && _world.Outdoors ? _world.Navigation.Blocked.Contains(tile) : null)} ahead={(_ahead is { } town && Standing(scene, out var there) ? town.World.Navigation.Blocked.Contains(there) : null)} place={_ahead?.Place.Name} asking={_asking} left={_left} paused={GetTree().Paused}";
+            $"left={(Standing(to, out var tile) && !_world.Gone && _world.Outdoors ? ClassicCountryStreets.Blocks(_here?.Streets, _world, tile) : null)} ahead={(_ahead is { } town && Standing(scene, out var there) ? ClassicCountryStreets.Blocks(town.Place.Streets, town.World, there) : null)} place={_ahead?.Place.Name} asking={_asking} left={_left} paused={GetTree().Paused}";
     }
 
     // A stretch of ground nobody can cross: too steep, under water, or with something solid on it.
@@ -145,16 +145,14 @@ internal sealed partial class ClassicPlayerController
     {
         var scene = _world.ToGlobal(to);
         var at = _country!.MapPoint(scene);
-        var map = _country.Map;
-        if (at.X < 6 || at.Y < 6 || at.X > map.Width - 7 || at.Y > map.Height - 7 || !map.Dry(at) || _country.Blocks(at, girth)) return false;
         var way = new Vector2(to.X - from.X, to.Z - from.Z).Length();
-        if (way > .001f && (map.HeightAt(at) - map.HeightAt(_country.MapPoint(_world.ToGlobal(from)))) / way > Steepest) return false;
+        if (_country.Passage(_country.MapPoint(_world.ToGlobal(from)), at, way, girth) != ClassicCountry.Obstruction.None) return false;
         // The walls and rocks of the map left behind, and of the one ahead.
-        if (Standing(to, out var tile) && _world.Outdoors && !_world.Gone && Player.Walkable is var walkable && !walkable.Contains(tile) && _world.Navigation.Blocked.Contains(tile)) return false;
+        if (Standing(to, out var tile) && _world.Outdoors && !_world.Gone && Player.Walkable is var walkable && !walkable.Contains(tile) && ClassicCountryStreets.Blocks(_here?.Streets, _world, tile)) return false;
         if (!_world.Gone && _world.Gorge?.Open(to) == true || _ahead?.World.Gorge?.Open(scene) == true) return false;
-        return _ahead is not { } town || town.Place.Under || !Standing(scene, out var there) || !town.World.Navigation.Blocked.Contains(there);
+        return _ahead is not { } town || town.Place.Under || !Standing(scene, out var there) || !ClassicCountryStreets.Blocks(town.Place.Streets, town.World, there);
     }
-    private static bool Standing(Vector3 at, out int tile)
+    internal static bool Standing(Vector3 at, out int tile)
     {
         tile = -1;
         if (at.X > .4f || at.X < -Fo1HexMath.Width * Fo1HexMath.ColumnSpacingMeters + .4f || at.Z < .5f || at.Z > Fo1HexMath.Height - 1) return false;

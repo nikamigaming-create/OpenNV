@@ -29,6 +29,13 @@ internal sealed partial class ClassicConversationScreen : Control
     private static readonly Rect2I Cabinet = new(80, 0, Width, 227), Glass = new(127, 12, 388, 202);
     private Texture2D? _set;
     private SubViewport? _portrait;
+    private static readonly Rect2 ViewButton = new(218, 2, 145, 20);
+    private ClassicTalkingHead? Views => _portrait is ClassicTalkingHead { Switchable: true } head ? head : null;
+    private void NextView()
+    {
+        Views?.NextPortrait();
+        QueueRedraw();
+    }
 
     /// <summary>Puts a picture behind the glass of the set above the words.</summary>
     internal void Show(SubViewport portrait, Texture2D set)
@@ -55,7 +62,9 @@ internal sealed partial class ClassicConversationScreen : Control
 
     public override void _Process(double delta)
     {
-        if (_running) Animate?.Invoke(delta);
+        if (!_running) return;
+        Animate?.Invoke(delta);
+        if (Views is { Style: ClassicPortraitStyle.Original }) QueueRedraw();
     }
 
     internal void Configure(ClassicArtCache art) =>
@@ -149,13 +158,26 @@ internal sealed partial class ClassicConversationScreen : Control
         if (_portrait is not null && _set is not null)
         {
             var above = new Vector2I(Cabinet.Position.X, Cabinet.Size.Y);
-            DrawTextureRect(_portrait.GetTexture(), new Rect2(Glass.Position - above, Glass.Size), false);
+            var glass = new Rect2(Glass.Position - above, Glass.Size);
+            if (_portrait is ClassicTalkingHead { Style: ClassicPortraitStyle.Original } original)
+                original.DrawOriginal(this, glass);
+            else
+            {
+                if (_portrait is ClassicTalkingHead { Backdrop: { } backdrop }) DrawTextureRect(backdrop, glass, false);
+                DrawTextureRect(_portrait.GetTexture(), glass, false);
+            }
             DrawTextureRectRegion(_set, new Rect2(0, -Cabinet.Size.Y, Cabinet.Size), Cabinet);
         }
         DrawRect(new Rect2(10, 0, Width - 20, y + 9), new Color("0d1514f4"));
         DrawRect(new Rect2(10, 0, Width - 20, y + 9), new Color("847557"), false);
-        Text(_beforeReview is null ? _speaker : "Conversation   [Tab]   Back", 25, 7, 236, _cream);
+        Text(_beforeReview is null ? _speaker : "Conversation   [Tab]   Back", 25, 7, Views is null ? 236 : 191, _cream);
         if (_ask is not null && _beforeReview is null) Text("Ask about: " + _question + "_", 260, 7, Width - 285, _cream, HorizontalAlignment.Right);
+        else if (_beforeReview is null && Views is { } available)
+        {
+            Text("[F6] " + available.Label, 218, 7, 145, _green, HorizontalAlignment.Center);
+            Text(_words.Length > 8 ? $"Page {_offset / 8 + 1} / {(_words.Length + 7) / 8}" : "[Tab] Review",
+                364, 7, Width - 387, _dim, HorizontalAlignment.Right);
+        }
         else Text(_words.Length > 8 ? $"Page {_offset / 8 + 1} / {(_words.Length + 7) / 8}" : _note + "   [Tab] Review",
             260, 7, Width - 285, _dim, HorizontalAlignment.Right);
         for (var n = 0; n < 8 && n + _offset < _words.Length; n++)
@@ -229,6 +251,11 @@ internal sealed partial class ClassicConversationScreen : Control
         {
             if (header)
             {
+                if (Views is not null && _ask is null && ViewButton.HasPoint(button.Position))
+                {
+                    NextView();
+                    return;
+                }
                 if (_words.Length > 8) Page(_offset + 8 < _words.Length ? 1 : -_words.Length); else _replay?.Invoke();
                 return;
             }
@@ -272,6 +299,9 @@ internal sealed partial class ClassicConversationScreen : Control
                 break;
             case Key.Pagedown:
                 Page(1);
+                break;
+            case Key.F6 when Views is not null:
+                NextView();
                 break;
             case Key.R:
                 _replay?.Invoke();

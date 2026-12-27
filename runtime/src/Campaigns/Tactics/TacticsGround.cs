@@ -41,6 +41,21 @@ internal sealed class TacticsGround
         UnderSky = _floors.Count > space * ShareOfLand;
     }
 
+    // Estimate the outdoor datum from the most common exposed base level.
+    // Roofs above a second floor and partial panels must keep their mesh.
+    private int? _grade;
+
+    internal bool AtGrade(TacticsPlacement floor)
+    {
+        if (!UnderSky || floor.To - floor.From != new TacticsPoint(Cell, 1, Cell) ||
+            floor.From.X % Cell != 0 || floor.From.Z % Cell != 0 ||
+            !_floors.TryGetValue((floor.From.X / Cell, floor.From.Z / Cell), out var stack) ||
+            !stack.Contains(floor) || stack.Any(other => other != floor && other.To.Y <= floor.To.Y)) return false;
+        _grade ??= _floors.Values.Select(group => group.Min(value => value.To.Y))
+            .GroupBy(y => y).OrderByDescending(group => group.Count()).ThenBy(group => group.Key).First().Key;
+        return floor.To.Y == _grade;
+    }
+
     /// <summary>The height of the highest floor of every cell that has one, in units.</summary>
     internal Dictionary<(int X, int Z), int> Highest => _floors.ToDictionary(row => row.Key, row => row.Value.Max(floor => floor.To.Y));
 

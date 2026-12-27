@@ -9,7 +9,7 @@ internal sealed record TacticsMotion(string Name, double Seconds, IReadOnlyList<
 /// <summary>How long everything takes that a sprite can do, and when in it something happens. Our bodies keep that time, whatever they look like.</summary>
 internal sealed class TacticsMotions
 {
-    private const double PicturesPerSecond = 10;
+    internal const double PicturesPerSecond = 10;
     // The signs between the pictures.
     private const int LeftFoot = -40, RightFoot = -41, BlowLands = -42, ShotLeaves = -43, MakesSound = -44, TakesUp = -45;
 

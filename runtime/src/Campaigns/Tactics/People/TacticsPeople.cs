@@ -37,6 +37,9 @@ internal sealed partial class TacticsPeople : Node3D
         foreach (var soldier in play.Soldiers) _people[soldier.Slot] = new(_people[soldier.Slot].Body, soldier, _people[soldier.Slot].Worn);
     }
 
+    internal ITacticsBody? Speaker(int slot) =>
+        _people.TryGetValue(slot, out var person) && !person.Soldier.IsDead && !person.Soldier.IsAway ? person.Body : null;
+
     internal bool IsShown(TacticsSoldier soldier) => !soldier.IsAway && (!OnlySeen || soldier.IsDead || soldier.Sheet.Player == TacticsPlay.Human || _seen.Contains(soldier.Slot));
 
     /// <summary>The place of somebody as they are shown, on the ground.</summary>

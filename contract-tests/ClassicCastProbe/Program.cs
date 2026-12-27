@@ -89,7 +89,11 @@ internal static class InTheirGame
     internal static void Check(IFalloutClassicOwnedSource source, string campaign, string companion)
     {
         using var catalog = new ClassicMapCatalog(source, campaign);
-        if (Environment.GetEnvironmentVariable("OPENNV_AUDIT_SPEECH") == "1") RecordedSpeech.Check(source, campaign);
+        if (Environment.GetEnvironmentVariable("OPENNV_AUDIT_SPEECH") == "1")
+        {
+            RecordedSpeech.Check(source, campaign);
+            RecordedPortraits.Check(source, catalog, campaign);
+        }
         MapSounds.Check(catalog);
         var known = ClassicPeople.Known.Where(person => person.Campaign == campaign).ToArray();
         var scripts = Fallout1NativeLists.Read(catalog.Read("scripts/scripts.lst", out _))

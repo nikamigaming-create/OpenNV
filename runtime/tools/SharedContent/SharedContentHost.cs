@@ -46,6 +46,7 @@ public sealed partial class SharedContentHost : Node3D
     private IPartMaker Maker(SharedRequest request) => request.Module switch
     {
         WorldParts.Module => new WorldParts(request, this),
+        DistrictParts.Module => new DistrictParts(request),
         FilmParts.Module => new FilmParts(request, this),
         _ => throw new NotSupportedException($"{request.Module} is not made here."),
     };

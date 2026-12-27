@@ -19,6 +19,7 @@ internal static class ClassicGroundLayers
         uniform bool in_country = false;
         uniform sampler2D made_ground : hint_default_white, filter_linear, repeat_disable;
         uniform vec3 land_from = vec3(0.);
+        uniform vec3 town_origin = vec3(0.);
         uniform sampler2D contact_map : hint_default_black, filter_linear_mipmap, repeat_disable;
         uniform float contact_width = 1.;
         uniform vec2 contact_origin = vec2(0.);
@@ -50,7 +51,10 @@ internal static class ClassicGroundLayers
             palette_uv = INSTANCE_CUSTOM.xy + UV * INSTANCE_CUSTOM.zw;
         }
         void fragment() {
-            if (texture(gorge, (ground_position.xz - gorge_origin) / gorge_width).r > .5) discard;
+            // The two masks follow this MAP even before the player has crossed
+            // its boundary. The country and town have different origins.
+            vec2 local_xz = ground_position.xz - town_origin.xz;
+            if (texture(gorge, (local_xz - gorge_origin) / gorge_width).r > .5) discard;
             vec2 ground_uv = ground_position.xz / repeat_meters;
             // A bias alone still magnifies the original pixels at eye level.
             // Choose a minimum footprint for the colour layer while retaining
@@ -92,7 +96,7 @@ internal static class ClassicGroundLayers
                 textureLod(source_tiles, palette_uv + vec2(0,texel.y), lod).g -
                 textureLod(source_tiles, palette_uv - vec2(0,texel.y), lod).g);
             if (!loose) slope += slope_source * (1.-finish_weight) * 2.9;
-            float contact = texture(contact_map, (ground_position.xz - contact_origin) / contact_width).r;
+            float contact = texture(contact_map, (local_xz - contact_origin) / contact_width).r;
             // Dust gathers in joints and sheltered corners. Worn high points
             // of steel grating return sharper highlights than painted recesses.
             float dust = clamp(1.8*contact + (1.-smoothstep(.035,.18,soil.g))*.52, 0., 1.);

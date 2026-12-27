@@ -22,6 +22,21 @@ internal sealed record LandSquare(int Number, Rect2 Cells)
         return new(new Basis(LandGrid.East, Vector3.Up, LandGrid.South), country + new Vector3(corner.X, 0, corner.Y));
     }
 
+    /// <summary>Intersect the rotated town and the expanded survey rectangle
+    /// on all four separating axes. A town beyond the grid edge can still
+    /// obstruct a road approach or a wide detour.</summary>
+    internal bool NearRoads(ClassicCountryPlace place)
+    {
+        var half = Metres * .5f + Vector2.One * LandRoads.Reach;
+        var delta = (place.At - Middle).Abs() * ClassicCountryMap.Metres;
+        var east = ClassicCountryMap.East.Abs();
+        var south = ClassicCountryMap.South.Abs();
+        if (delta.X > half.X + east.Dot(place.Half) || delta.Y > half.Y + south.Dot(place.Half)) return false;
+        var gap = ClassicCountryMap.Ground(place.At - Middle).Abs() - place.Half;
+        var size = east * half.X + south * half.Y;
+        return gap.X <= size.X && gap.Y <= size.Y;
+    }
+
     /// <summary>Whether some of the level ground of a place lies in the square.</summary>
     internal bool Meets(ClassicCountryPlace place) => ClassicCountryMap.Outside(place, place.At.Clamp(Cells.Position, Cells.End)) < 10;
 }

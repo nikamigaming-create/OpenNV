@@ -23,15 +23,35 @@ internal sealed class SharedPictures(SharedPart part, StageFiles stage)
 
     private readonly Dictionary<ulong, int?> _known = [];
     private readonly Dictionary<string, int> _same = [];
-    private readonly List<Texture2D> _held = [];
+    private readonly List<Texture> _held = [];
+    private readonly Dictionary<ulong, SharedPictureNumber[]> _layers = [];
     internal List<SharedPicture> All { get; } = [];
 
     /// <summary>The number of a picture, or nothing where it holds none.</summary>
+    internal int Number(Image image) => Copied(image, string.Empty);
+
     internal int? Number(Texture2D texture)
     {
         if (_known.TryGetValue(texture.GetInstanceId(), out var known)) return known;
         _held.Add(texture);
         return _known[texture.GetInstanceId()] = texture is ViewportTexture ? Seen(texture) : Owned(texture) is { } path ? Named(texture, path) : Copied(texture);
+    }
+
+    /// <summary>Array samplers address the individual pictures by layer, including repeated layers.</summary>
+    internal SharedPictureNumber[] Layers(TextureLayered texture)
+    {
+        if (_layers.TryGetValue(texture.GetInstanceId(), out var known)) return known;
+        _held.Add(texture);
+        var layers = new SharedPictureNumber[texture.GetLayers()];
+        if (layers.Length == 0) throw new InvalidDataException($"Empty layered texture {texture.ResourcePath}.");
+        for (var i = 0; i < layers.Length; i++)
+        {
+            using var image = texture.GetLayerData(i);
+            if (image is null || image.IsEmpty() || image.GetWidth() != texture.GetWidth() || image.GetHeight() != texture.GetHeight())
+                throw new InvalidDataException($"Missing layer {i} of {texture.ResourcePath}.");
+            layers[i] = new(Copied(image, texture.ResourcePath));
+        }
+        return _layers[texture.GetInstanceId()] = layers;
     }
 
     private int Seen(Texture2D view) => Once($"view {view.GetInstanceId()}", () => new(view.GetWidth(), view.GetHeight()));
@@ -46,10 +66,32 @@ internal sealed class SharedPictures(SharedPart part, StageFiles stage)
     {
         using var image = texture.GetImage();
         if (image is null || image.IsEmpty()) return null;
-        var hash = Convert.ToHexStringLower(SHA256.HashData(image.GetData()))[..20];
-        return Once(hash, () => new(image.GetWidth(), image.GetHeight(),
-            File: part.File($"pictures/{hash}{(image.IsCompressed() ? ".dds" : ".png")}", image.IsCompressed() ? image.SaveDdsToBuffer() : image.SavePngToBuffer(), SharedOrigin.Local),
-            Asset: texture.ResourcePath.StartsWith(OurAssets, StringComparison.Ordinal) ? texture.ResourcePath[OurAssets.Length..] : null));
+        return Copied(image, texture.ResourcePath);
+    }
+
+    private int Copied(Image image, string resourcePath)
+    {
+        var data = image.GetData();
+        var hash = Convert.ToHexStringLower(SHA256.HashData(data))[..20];
+        // A projected material uses signed depth in metres. The background
+        // sentinel and negative depths would both become black in a PNG.
+        var depth = image.GetFormat() == Image.Format.Rf;
+        var dds = image.IsCompressed() || depth;
+        var key = depth ? $"{hash}-{image.GetWidth()}x{image.GetHeight()}-depth" : hash;
+        return Once(key, () => new(image.GetWidth(), image.GetHeight(),
+            File: part.File($"pictures/{key}{(dds ? ".dds" : ".png")}", dds ? Dds() : image.SavePngToBuffer(), SharedOrigin.Local),
+            Asset: resourcePath.StartsWith(OurAssets, StringComparison.Ordinal) ? resourcePath[OurAssets.Length..] : null));
+
+        byte[] Dds()
+        {
+            var bytes = image.SaveDdsToBuffer();
+            if (bytes.Length < 128 || !bytes.AsSpan(0, 4).SequenceEqual("DDS "u8))
+                throw new InvalidDataException($"Invalid DDS for {resourcePath}.");
+            var offset = bytes.AsSpan(84, 4).SequenceEqual("DX10"u8) ? 148 : 128;
+            if (depth && (bytes.Length != offset + data.Length || !bytes.AsSpan(offset).SequenceEqual(data)))
+                throw new InvalidDataException($"Lost projection depth for {resourcePath}.");
+            return bytes;
+        }
     }
 
     private int Once(string key, Func<SharedPicture> make)

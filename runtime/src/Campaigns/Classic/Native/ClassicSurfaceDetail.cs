@@ -10,13 +10,29 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 /// </summary>
 internal sealed class ClassicSurfaceDetail
 {
-    private readonly record struct Batch(int X, int Z, int Shape, bool Wall);
+    private readonly record struct Batch(int X, int Z, string Level, int Shape, bool Wall);
     private readonly Dictionary<Batch, List<Transform3D>> _batches = [];
+
+    // The shared scene exporter expands MultiMeshes into individual triangles.
+    // Select a sampled shell by physical size before batching, independent of
+    // camera distance. The detailed sculpt remains available for large pieces.
+    internal static string StoneLevel(Vector3 radii)
+    {
+        if (!radii.IsFinite() || radii.X <= 0 || radii.Y <= 0 || radii.Z <= 0)
+            throw new InvalidDataException("Surface detail needs positive finite radii.");
+        return Math.Max(radii.X, Math.Max(radii.Y, radii.Z)) switch
+        {
+            <= .09f => "grain",
+            <= .26f => "chip",
+            <= .82f => "fragment",
+            _ => "shard"
+        };
+    }
 
     private void Fragment(Random random, Vector3 center, Vector3 radii, bool wall = false)
     {
         const int chunkSize = 24;
-        var chunk = new Batch(Mathf.FloorToInt(center.X / chunkSize), Mathf.FloorToInt(center.Z / chunkSize), random.Next(4), wall);
+        var chunk = new Batch(Mathf.FloorToInt(center.X / chunkSize), Mathf.FloorToInt(center.Z / chunkSize), StoneLevel(radii), random.Next(4), wall);
         if (!_batches.TryGetValue(chunk, out var transforms)) _batches.Add(chunk, transforms = []);
         var orientation = new Basis(Vector3.Up, Mathf.Tau * random.NextSingle());
         transforms.Add(new(orientation * Basis.FromScale(radii), center));
@@ -113,18 +129,18 @@ internal sealed class ClassicSurfaceDetail
         if (_batches.Count == 0) return;
         var group = new Node3D { Name = "ClassicSurfaceRelief" };
         parent.AddChild(group);
-        var shapes = new Dictionary<int, Mesh>();
+        var shapes = new Dictionary<(string Level, int Shape), Mesh>();
         foreach (var (key, instances) in _batches)
         {
-            if (!shapes.TryGetValue(key.Shape, out var mesh))
+            if (!shapes.TryGetValue((key.Level, key.Shape), out var mesh))
             {
-                var model = ClassicAuthoredScenery.LoadModel($"res://assets/classic/geology/shard_{key.Shape + 1}.glb");
+                var model = ClassicAuthoredScenery.LoadModel($"res://assets/classic/geology/{key.Level}_{key.Shape + 1}.glb");
                 try
                 {
                     var shape = model.FindChildren("*", "MeshInstance3D", true, false).Prepend(model).OfType<MeshInstance3D>().Single();
                     if (!shape.Transform.IsEqualApprox(Transform3D.Identity))
                         throw new InvalidDataException("Stone fragment must be exported in local meters.");
-                    shapes.Add(key.Shape, mesh = shape.Mesh);
+                    shapes.Add((key.Level, key.Shape), mesh = shape.Mesh);
                 }
                 finally { model.Free(); }
             }

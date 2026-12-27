@@ -17,6 +17,7 @@ internal sealed class TacticsThings(TacticsInstall install, TacticsLooks looks, 
     private const int BytesBeforePictures = 1 << 17;
 
     private readonly Dictionary<string, TacticsSprite> _beginnings = [];
+    private readonly List<TacticsParts.Motion> _motions = [];
     private readonly Dictionary<(string Sprite, int Sequence, TacticsColours Colours), ArrayMesh> _cards = [];
 
     internal Node3D Of(string sprite, int sequence = 0, TacticsColours colours = default)
@@ -26,7 +27,7 @@ internal sealed class TacticsThings(TacticsInstall install, TacticsLooks looks, 
         {
             TacticsOrigin.Invisible => new Node3D(),
             TacticsThingLook look when look.Model.StartsWith("res://assets/tactics/props/", StringComparison.Ordinal) && Model(look.Model) is { } own =>
-                Begun(own, sprite, sequence, look.Fit, look.Turn),
+                Begun(own, sprite, sequence, look.Fit, look.Turn, look.BySequence),
             TacticsThingLook look when Model(look.Model) is { } model => TacticsShapes.Fitted(model, look.Fit, look.Turn + Ahead(sprite), BoxOf(sprite), LooksLeft(sprite)),
             TacticsArmsLook look when Weapon(look.Model) is { } model => TacticsShapes.Laid(model),
             TacticsMissingLook { Model: { } path } when IsThere(path) => Begun(Model(path)!, sprite, sequence),
@@ -46,14 +47,33 @@ internal sealed class TacticsThings(TacticsInstall install, TacticsLooks looks, 
         _ => null,
     };
 
-    private Node3D Begun(Node3D model, string sprite, int sequence, TacticsFit fit = TacticsFit.None, float turn = 0)
+    private Node3D Begun(Node3D model, string sprite, int sequence, TacticsFit fit = TacticsFit.None, float turn = 0, bool bySequence = false)
     {
-        TacticsParts.Begin(model, isOff: Beginning(sprite).Sequences[sequence].Name.Equals("off", StringComparison.OrdinalIgnoreCase));
+        if (TacticsParts.Begin(model, WithAnimations(sprite), sequence, bySequence) is { } motion) _motions.Add(motion);
         return TacticsShapes.Fitted(model, fit, turn + Ahead(sprite), BoxOf(sprite), LooksLeft(sprite));
     }
 
     /// <summary>What was painted from several sides can be turned. It then looks along its way, and our models look against it.</summary>
-    private float Ahead(string sprite) => Beginning(sprite).Animations is [{ Directions: > 1 }, ..] ? 180 : 0;
+    private float Ahead(string sprite) => WithAnimations(sprite).Animations is [{ Directions: > 1 }, ..] ? 180 : 0;
+
+    internal void Pose(double seconds)
+    {
+        for (var index = _motions.Count - 1; index >= 0; index--)
+            if (!_motions[index].Pose(seconds)) _motions.RemoveAt(index);
+    }
+
+    // ReadBeginning stops before directions and frame counts. The outlines follow it, still before any pixel data.
+    internal TacticsSprite WithAnimations(string sprite)
+    {
+        var name = TacticsLooks.Plain(sprite);
+        if (_beginnings.TryGetValue(name, out var known) && known.Animations.Count > 0) return known;
+        var header = install.ReadBeginning(sprite, BytesBeforePictures);
+        try { return _beginnings[name] = TacticsSprite.Read(new(header, sprite)); }
+        catch (InvalidDataException) when (header.Length == BytesBeforePictures)
+        {
+            return _beginnings[name] = TacticsSprite.Read(new(install.Read(sprite), sprite));
+        }
+    }
 
     private static bool LooksLeft(string sprite)
     {

@@ -29,10 +29,22 @@ internal sealed class ClassicCreatureFace
     private float _expression;
     private double _clock;
     private float _blink;
+    private ClassicPortraitPose? _portrait;
+    private Basis _aim;
+    private ClassicPortraitExpression? _directed;
+    private float _bank;
+    private readonly int _chest;
+    private readonly int _neck;
+    private readonly int _upperNeck;
+    private readonly int[] _collarBones;
 
     internal ClassicCreatureFace(Skeleton3D skeleton, Vector3 forward, ClassicCreatureSpeech speech, Func<Vector3, Vector3> axes, Node3D body)
     {
         _skeleton = skeleton;
+        _chest = skeleton.FindBone("Bip01 Spine2");
+        _neck = skeleton.FindBone("Bip01 Neck");
+        _upperNeck = skeleton.FindBone("Bip01 Neck1");
+        _collarBones = [.. new[] { "Bip01 L Clavicle", "Bip01 R Clavicle" }.Select(name => skeleton.FindBone(name)).Where(bone => bone >= 0)];
         _forward = forward;
         _heads = speech.Heads.Select(Find).Select(bone => (bone, skeleton.GetBoneGlobalRest(bone).Basis.Orthonormalized().Inverse() * forward)).ToArray();
         if (_heads.Length == 0) throw new InvalidDataException("A creature that speaks has no head.");
@@ -79,15 +91,56 @@ internal sealed class ClassicCreatureFace
         _before.Clear();
     }
 
+    internal void Direct(ClassicPortraitPose pose, Basis lens, Basis motion, ClassicPortraitStep step)
+    {
+        var local = _skeleton.GlobalBasis.Orthonormalized().Inverse() * lens;
+        _aim = local * motion * local.Inverse();
+        _bank = step.Chest.Roll;
+        _directed = step.Expression;
+        _portrait = pose;
+    }
+
+    internal void ReleasePortrait()
+    {
+        Restore();
+        _portrait = null;
+        _directed = null;
+    }
+
+    private void Align(int bone, Basis attitude)
+    {
+        var rest = _skeleton.GetBoneGlobalRest(bone).Basis.Orthonormalized();
+        Turn(bone, InParent(bone, (attitude * rest).Orthonormalized().GetRotationQuaternion()));
+    }
+
     internal void Apply()
     {
         Restore();
-        if (_target is { } target)
+        if (_portrait is { } frame)
+        {
+            var head = Basis.FromEuler(new Vector3(-Mathf.DegToRad(frame.Nod), Mathf.DegToRad(frame.Turn), Mathf.DegToRad(frame.Roll)));
+            if (_chest >= 0)
+            {
+                var shoulders = Basis.FromEuler(new Vector3(-Mathf.DegToRad(frame.Bend), Mathf.DegToRad(frame.Chest), Mathf.DegToRad(frame.Bank + _bank)));
+                Align(_chest, shoulders);
+                if ((frame.NeckBend != 0 || frame.Bend != 0) && _neck >= 0)
+                {
+                    var share = Mathf.SmoothStep(0, 50, Math.Abs(frame.Bend));
+                    Align(_neck, ClassicPortraitDirection.Neck(shoulders, _aim * head, frame.NeckBend, .24f * share));
+                    if (_upperNeck >= 0)
+                        Align(_upperNeck, ClassicPortraitDirection.Neck(shoulders, _aim * head, frame.NeckBend, .48f * share));
+                }
+                foreach (var bone in _collarBones) Align(bone, ClassicPortraitDirection.Clavicle(_skeleton, bone, shoulders, frame.Shrug));
+            }
+            foreach (var (bone, _) in _heads) Align(bone, _aim * head);
+        }
+        else if (_target is { } target)
             foreach (var (bone, forward) in _heads) Turn(bone, Towards(bone, forward, target));
-        Set("Happy", Math.Max(0, _expression) * .5f);
-        Set("Anger", Math.Max(0, -_expression) * .8f);
-        Set("BlinkLeft", _blink);
-        Set("BlinkRight", _blink);
+        var expression = _directed ?? new ClassicPortraitExpression(_expression, _blink);
+        Set("Happy", expression.Happy);
+        Set("Anger", expression.Anger);
+        Set("BlinkLeft", expression.Blink);
+        Set("BlinkRight", expression.Blink);
         if (HasLips)
         {
             foreach (var (name, weight) in Mouth.Shapes) Set(name, weight);

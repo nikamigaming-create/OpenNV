@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using Godot;
+using OpenNV.Runtime.Campaigns.Classic.Native;
 using OpenNV.Runtime.Campaigns.Tactics;
 using OpenNV.Runtime.Campaigns.Tactics.Content;
 using OpenNV.Runtime.Campaigns.Tactics.Bodies;
@@ -27,6 +28,7 @@ public sealed partial class TacticsPlayAudit : Node3D
     private TacticsTour _tour = null!;
     private string? _pictures;
     private Vector2 _mouse;
+    private Action? _observeTalk;
 
     public override async void _Ready()
     {
@@ -78,6 +80,7 @@ public sealed partial class TacticsPlayAudit : Node3D
     private void EndOfScripts()
     {
         if (_tour?.Scene?.Play is null) return;
+        _observeTalk?.Invoke();
         _scripts.Add(Stopwatch.GetElapsedTime(_begun).TotalMilliseconds);
         _drawing.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid()));
     }
@@ -133,6 +136,7 @@ public sealed partial class TacticsPlayAudit : Node3D
             case "door": UseDoor(); break;
             case "see": See(); break;
             case "time": Time(step[1]); break;
+            case "track": await Track(); break;
             case "hide":
                 var part = Game.FindChild(step[1], recursive: true, owned: false) as Node3D ?? throw new ArgumentException($"There is no {step[1]}.");
                 part.Visible = false;
@@ -145,6 +149,168 @@ public sealed partial class TacticsPlayAudit : Node3D
     }
 
     /// <summary>What a mission shows at its beginning comes a moment after the last window is closed.</summary>
+    private async Task Track()
+    {
+        if (_pictures is null) throw new InvalidDataException("No campaign camera file.");
+        var talk = await RequestTalk();
+        var hand = Game.Hand;
+        var wasAbove = hand.IsAbove;
+        var screen = GetViewport();
+        var layers = screen.CanvasCullMask;
+        var viewer = new Camera3D { Near = .07f, Far = 4000 };
+        AddChild(viewer);
+        try
+        {
+            if (wasAbove) hand.SwitchView();
+            hand.Observer = viewer;
+            screen.CanvasCullMask = 0;
+            foreach (var soldier in Game.Play!.Squad)
+                GD.Print($"OPENNV_CAMERA_MEMBER slot={soldier.Slot} body={Game.People.PlaceOf(soldier)}");
+            if (talk is not null) _observeTalk = () => talk.Observe(viewer);
+            await RegionalCamera.Run(_pictures, viewer, Vector3.Zero);
+            talk?.Finish();
+        }
+        finally
+        {
+            _observeTalk = null;
+            hand.Observer = null;
+            screen.CanvasCullMask = layers;
+            if (wasAbove) hand.SwitchView();
+            hand.Camera.MakeCurrent();
+            viewer.QueueFree();
+        }
+    }
+
+    /// <summary>
+    /// The optional dialogue shot starts with the same order as "talk SLOT". The speech
+    /// name asserts what that actor offers right now. It cannot fire a trigger, change an
+    /// assignment or select a response from several alternatives.
+    /// </summary>
+    private async Task<TalkObservation?> RequestTalk()
+    {
+        var slotText = System.Environment.GetEnvironmentVariable("OPENNV_TACTICS_TALK_SLOT");
+        var speech = System.Environment.GetEnvironmentVariable("OPENNV_TACTICS_TALK_SPEECH");
+        if (string.IsNullOrEmpty(slotText) && string.IsNullOrEmpty(speech)) return null;
+        if (!int.TryParse(slotText, NumberStyles.None, CultureInfo.InvariantCulture, out var slot) || slot <= 0 || string.IsNullOrWhiteSpace(speech))
+            throw new InvalidDataException("The talk shot requires a positive OPENNV_TACTICS_TALK_SLOT and OPENNV_TACTICS_TALK_SPEECH.");
+        var scene = Game;
+        var setup = scene.Setup;
+        var play = scene.Play!;
+        static bool Same(string? a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+        if (scene.Windows.IsOpen || play.Story.Windows.Count != 0 || play.Story.End is not null)
+            throw new InvalidOperationException("The mission is still in a window or has already ended.");
+        var resident = setup.Mission.Actors.SingleOrDefault(a => a.Placed.Slot == slot)?.Placed;
+        if (resident is null || play.Soldier(slot) is not { IsHere: true } target || target.Sheet.Player == TacticsPlay.Human ||
+            !Same(target.SaysWhenAsked, speech) || scene.People.Speaker(slot) is not { } body)
+            throw new InvalidOperationException($"{setup.Name} slot {slot} does not currently offer {speech}.");
+        var row = setup.Voices.Speeches.SingleOrDefault(s => Same(s.Speech.Name, speech));
+        if (row is not { Speech.InWindow: true, Lines: [{ Voice: { Length: > 0 } file } line] } ||
+            !row.Speakers.Any(speaker => Same(resident.Tag ?? resident.Name, speaker)) ||
+            !Same(setup.VoiceOf(line.Key), file) || !setup.Content.Install.Has(file))
+            throw new InvalidDataException($"{setup.Name} slot {slot} has no unambiguous recorded response for {speech}.");
+        var members = play.Command.Members.Where(member => member.IsHere).ToArray();
+        if (members.Length == 0 || members.Any(member => play.AreEnemies(member, target)))
+            throw new InvalidOperationException("A squad member cannot approach this actor as a friend.");
+        var stage = scene.GetChildren().OfType<TacticsSoundstage>().Single();
+        // The permanent player is added in TacticsSoundstage._Ready. Other effects
+        // are transient, autoplaying children, and never count as a voice here.
+        var voice = stage.GetChildren().OfType<AudioStreamPlayer>().Single(player => !player.Autoplay);
+        GD.Print($"OPENNV_TALK_ORDER mission={setup.Name} slot={slot} actor={resident.Name} speech={speech} key={line.Key} voice={file} source={body.SpeaksWith} feet={body.Node.GlobalPosition}");
+        play.Command.Choose(members);
+        play.Command.Touch(slot);
+        var start = play.Seconds;
+        for (var frame = 0; frame < 5400; frame++)
+        {
+            await Pictures(1);
+            if (Game != scene || scene.Play != play || !target.IsHere || !Same(target.SaysWhenAsked, speech) || scene.People.Speaker(slot) != body)
+                throw new InvalidOperationException("The mission, speaker or available response changed during the approach.");
+            if (scene.Windows.IsOpen)
+            {
+                if (!play.Story.Windows.TryPeek(out var window) || window.Kind != TacticsWindowKind.Speech ||
+                    window.Speaker != slot || window.Texts is not [var spoken] || !Same(spoken, line.Key))
+                    throw new InvalidOperationException($"Another interaction opened before slot {slot} said {line.Key}.");
+                GD.Print($"OPENNV_TALK_WINDOW mission={setup.Name} slot={slot} key={spoken} draw={Engine.GetFramesDrawn()} position={body.Node.GlobalPosition} face={body.FacePosition} direction={body.Facing}");
+                return new(scene, body, slot, voice, file);
+            }
+            if (play.Seconds - start > 90 || play.Story.End is not null || frame > 5 && members.All(m => m.Task is null)) break;
+        }
+        throw new InvalidOperationException($"The squad could not reach slot {slot} for {speech}.");
+    }
+
+    /// <summary>Read the selected body's rendered mouth and actual audio clock after
+    /// the game's scripts. No speech is synthesized or replayed by the audit.</summary>
+    private sealed class TalkObservation(TacticsScene scene, ITacticsBody body, int slot, AudioStreamPlayer voice, string file)
+    {
+        private readonly (MeshInstance3D Part, int Channel)[] _mouth = MouthOf(body);
+        private readonly double _latency = AudioServer.GetOutputLatency();
+        private string? _failure;
+        private AudioStreamMP3? _source;
+        private double _elapsed, _heard;
+        private int _frames, _audible, _visible, _moving;
+        private float _peak, _last;
+        private bool _ended;
+
+        private static (MeshInstance3D, int)[] MouthOf(ITacticsBody actor)
+        {
+            var names = default(ClassicMouth).Shapes.Select(row => row.Shape).ToHashSet(StringComparer.Ordinal);
+            return [.. from part in actor.Node.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>()
+                       where part.Mesh is ArrayMesh
+                       from channel in Enumerable.Range(0, part.GetBlendShapeCount())
+                       where names.Contains(((ArrayMesh)part.Mesh).GetBlendShapeName(channel).ToString())
+                       select (part, channel)];
+        }
+
+        internal void Observe(Camera3D camera)
+        {
+            if (_failure is not null || _ended) return;
+            try
+            {
+                if (scene.People.Speaker(slot) != body || scene.Play?.Story.Windows.FirstOrDefault()?.Speaker != slot)
+                    throw new InvalidDataException("The selected speaker left the active conversation.");
+                if (!voice.Playing)
+                {
+                    _ended = _source is not null;
+                    return;
+                }
+                var mixed = voice.GetPlaybackPosition();
+                var heard = mixed + AudioServer.GetTimeSinceLastMix() - _latency;
+                if (_source is null)
+                {
+                    if (voice.Stream is not AudioStreamMP3 mp3 || !mp3.Data.AsSpan().SequenceEqual(scene.Setup.Content.Install.Read(file)))
+                        throw new InvalidDataException("The playing voice does not match this mission's recorded line.");
+                    _source = mp3;
+                    GD.Print(FormattableString.Invariant($"OPENNV_TALK_AUDIO slot={slot} frame={_frames} draw={Engine.GetFramesDrawn()} mixed={mixed:F6} latency={_latency:F6} length={mp3.GetLength():F6}"));
+                }
+                if (voice.Stream != _source || !double.IsFinite(heard)) throw new InvalidDataException("The recorded voice changed during the shot.");
+                if (heard < 0) return;
+                _heard = Math.Max(_heard, heard);
+                if (_audible++ == 0)
+                    GD.Print(FormattableString.Invariant($"OPENNV_TALK_ONSET slot={slot} frame={_frames} draw={Engine.GetFramesDrawn()} audioAtFrame={_heard:F6} startOffset={_elapsed - _heard:F6}"));
+                if (!body.Node.IsVisibleInTree() || !camera.IsPositionInFrustum(body.FacePosition)) return;
+                _visible++;
+                var peak = 0f;
+                foreach (var (part, channel) in _mouth)
+                    if (part.IsVisibleInTree()) peak = Math.Max(peak, Math.Abs(part.GetBlendShapeValue(channel)));
+                _peak = Math.Max(_peak, peak);
+                if (Math.Abs(peak - _last) > .001f && _moving++ == 0)
+                    GD.Print(FormattableString.Invariant($"OPENNV_TALK_MOUTH slot={slot} frame={_frames} draw={Engine.GetFramesDrawn()} audio={_heard:F6} peak={peak:F4}"));
+                _last = peak;
+            }
+            catch (Exception error) { _failure = error.Message; }
+            finally { _frames++; _elapsed += camera.GetProcessDeltaTime(); }
+        }
+
+        internal void Finish()
+        {
+            GD.Print(FormattableString.Invariant($"OPENNV_TALK_END mission={scene.Setup.Name} slot={slot} voice={file} source={body.SpeaksWith} frames={_frames} audible={_audible} inFrame={_visible} changedMouth={_moving} peak={_peak:F4} audio={_heard:F6}"));
+            if (_failure is not null) throw new InvalidDataException(_failure);
+            if (_visible == 0 || _audible == 0 || _heard <= 0)
+                throw new InvalidDataException("No tracked frames with both the actor and the recorded line.");
+            if (body.SpeaksWith == "face" && _moving == 0)
+                throw new InvalidDataException("The speaker exposes a face but no visible mouth movement was measured.");
+        }
+    }
+
     private async Task Clear()
     {
         const int Most = 200, Quiet = 60;

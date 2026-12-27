@@ -51,7 +51,7 @@ internal sealed partial class ClassicCountryLand : Node3D
         using var ways = Image.CreateFromData(map.Width, map.Height, false, Image.Format.Rgba8, marks);
         Set("paint", NativeHold.Keep(ImageTexture.CreateFromImage(paint)));
         Set("marks", NativeHold.Keep(ImageTexture.CreateFromImage(ways)));
-        using var covers = Image.CreateFromData(map.Width, map.Height, false, Image.Format.Rg8, Covers(map));
+        using var covers = Image.CreateFromData(map.Width, map.Height, false, Image.Format.Rgba8, Covers(map));
         Set("covers", NativeHold.Keep(ImageTexture.CreateFromImage(covers)));
         Set("extent", new Vector2(map.Width, map.Height));
         Set("sea", ClassicCountryMap.Sea);
@@ -72,20 +72,21 @@ internal sealed partial class ClassicCountryLand : Node3D
         LayBeyond();
     }
 
-    // In red the crust of dry lakes, in green blown sand.
+    // Dry lake crust, blown sand and distance to placed road surfaces.
     private static byte[] Covers(ClassicCountryMap map)
     {
-        var covers = new byte[map.Width * map.Height * 2];
+        var covers = new byte[map.Width * map.Height * 4];
         Parallel.For(0, map.Height, y =>
         {
             for (var x = 0; x < map.Width; x++)
             {
                 var (crust, sand) = map.Cover(x, y);
-                var at = (y * map.Width + x) * 2;
+                var at = (y * map.Width + x) * 4;
                 covers[at] = (byte)(crust * 255);
                 covers[at + 1] = (byte)(sand * 255);
             }
         });
+        ClassicSitePaving.Shoulders(covers, map.Width, map.Height, map.Sites.SelectMany(site => site.Paving));
         return covers;
     }
 
@@ -106,18 +107,58 @@ internal sealed partial class ClassicCountryLand : Node3D
     }
 
     /// <summary>The whole land has been moved in the world. Heaped earth still has the colours of the spot on the map it lies at.</summary>
-    internal void Moved(Vector3 origin) => Drift().SetShaderParameter("country", origin);
+    internal void Moved(Vector3 origin)
+    {
+        Drift().SetShaderParameter("country", origin);
+        _ground.SetShaderParameter("country_origin", new Vector2(origin.X, origin.Z));
+    }
+
+    // A fully drawn town can already be visible while the player is still in the
+    // countryside. Its void moves with the town, independent of the active MAP.
+    private readonly Dictionary<ClassicGorge, Vector2> _cuts = [];
+
+    internal void Cut(ClassicGorge gorge, Vector3? relative)
+    {
+        if (relative is { } spot)
+        {
+            var at = ClassicGorge.Origin + new Vector2(spot.X, spot.Z);
+            if (_cuts.TryGetValue(gorge, out var prior) && prior.DistanceSquaredTo(at) < 1e-6f) return;
+            _cuts[gorge] = at;
+        }
+        else if (!_cuts.Remove(gorge)) return;
+
+        _ground.SetShaderParameter("gorge_count", _cuts.Count);
+        if (_cuts.Count == 0)
+        {
+            _ground.SetShaderParameter("gorge", default);
+            _ground.SetShaderParameter("banks", default);
+            return;
+        }
+        _ground.SetShaderParameter("gorge_width", ClassicGorge.MaskWidth);
+        using var banks = Image.CreateEmpty(_cuts.Count, 1, false, Image.Format.Rgf);
+        var index = 0;
+        foreach (var at in _cuts.Values) banks.SetPixel(index++, 0, new Color(at.X, at.Y, 0));
+        _ground.SetShaderParameter("banks", NativeHold.Keep(ImageTexture.CreateFromImage(banks)));
+        if (_cuts.Count == 1)
+        {
+            _ground.SetShaderParameter("gorge", _cuts.Keys.First().Mask);
+            return;
+        }
+        // Pack only the active cuts. There is no campaign or map-specific slot.
+        const int side = ClassicGorge.MaskSide;
+        using var atlas = Image.CreateEmpty(side * _cuts.Count, side, false, Image.Format.L8);
+        index = 0;
+        foreach (var cut in _cuts.Keys)
+        {
+            using var mask = cut.Mask.GetImage();
+            atlas.BlitRect(mask, new(0, 0, side, side), new(index++ * side, 0));
+        }
+        _ground.SetShaderParameter("gorge", NativeHold.Keep(ImageTexture.CreateFromImage(atlas)));
+    }
 
     /// <summary>Where a map lies on the land, the land lies a little lower.</summary>
-    internal void Under(bool here, ClassicGorge? gorge = null)
+    internal void Under(bool here)
     {
-        _ground.SetShaderParameter("gorge_on", here && gorge is not null);
-        if (gorge is not null)
-        {
-            _ground.SetShaderParameter("gorge", gorge.Mask);
-            _ground.SetShaderParameter("gorge_origin", ClassicGorge.Origin);
-            _ground.SetShaderParameter("gorge_width", ClassicGorge.MaskWidth);
-        }
         _ground.SetShaderParameter("here_on", here);
         _ground.SetShaderParameter("here_middle", new Vector2(ClassicCountry.Middle.X, ClassicCountry.Middle.Z));
         _ground.SetShaderParameter("here_half", new Vector2(ClassicCountryMap.HalfAcross, ClassicCountryMap.HalfAlong));
@@ -278,6 +319,10 @@ internal sealed partial class ClassicCountryLand : Node3D
         void land_look(vec2 at, float high, vec3 up, float away, out vec3 ground, out vec3 relief) {
             // Beyond the edge the land takes on the look of open hills, in the colours that edge has on the whole.
             vec2 metres = at * 3., inside = clamp(at, vec2(1.), extent - 2.), where = (inside + .5) / extent; float past = length(at - inside); float slope = 1. - up.y; mat2 steps = mat2(dFdx(metres), dFdy(metres));
+            vec3 terrain = vec3(metres.x, high, metres.y);
+            vec3 dpdx = dFdx(terrain), dpdy = dFdy(terrain);
+            vec3 plane = abs(cross(dpdx, dpdy));
+            plane /= max(.000000001, length(plane));
             vec4 mark = mix(texture(marks, where), vec4(1., .6, 0., .5), smoothstep(0., 24., past)); float road = mark.r * 16. * 3.; float wild = mark.g;
             float patches = field(metres * .021), fine = field(metres * .17), silt = grain(metres * 1.3) * .5 + grain(metres * 3.1) * .5; Patches from = patches_at(metres);
             // What lies where follows the water: scrub in the hollows and along the washes, bare stones on the brows, sand and gravel where it runs.
@@ -315,7 +360,8 @@ internal sealed partial class ClassicCountryLand : Node3D
             // The floor of every open map of both games is one warm earth; the land leans that way too.
             tint = mix(tint, vec3(1.32, .9, .62), .35); ground *= mix(vec3(1), tint, .5) * mix(1., clamp(light * 5.2, .62, 1.35), .5);
             // The bed of a dry lake is one pale crust, split into plates and those into smaller ones. Blown sand is ribbed by the wind.
-            vec2 cover = texture(covers, where).rg * (1. - smoothstep(0., 24., past)); cover *= mix(vec2(1.), smoothstep(vec2(.2), vec2(.75), cover + (fine - .5) * .6), step(cover, vec2(.98)));
+            vec3 deposits = texture(covers, where).rgb * (1. - smoothstep(0., 24., past));
+            vec2 cover = deposits.rg; cover *= mix(vec2(1.), smoothstep(vec2(.2), vec2(.75), cover + (fine - .5) * .6), step(cover, vec2(.98)));
             if (cover.r > .003) {
                 vec3 crust = mix(bare, vec3(dot(bare, vec3(.3, .59, .11))), .55) * vec3(1.62, 1.52, 1.33) * mix(.84, 1.12, patches) * mix(vec3(1.), tint, .2);
                 // Ridges in the silt deflect the faults. The thinnest plates crumble into the surrounding soil.
@@ -334,15 +380,30 @@ internal sealed partial class ClassicCountryLand : Node3D
             // Bare rock in its beds where it is steep, laid on from the side it faces.
             float steep = smoothstep(.17, .25, slope + (fine - .5) * .16 + (patches - .5) * .08) * (1. - cover.g);
             if (steep > .003) {
-                vec2 faces = abs(vec2(dot(up.xz, vec2(.8660254, .5)), dot(up.xz, vec2(-.5, .8660254)))); float beside = smoothstep(.42, .58, faces.x / max(.001, faces.x + faces.y));
-                vec3 stone = vec3(0.), bumps = vec3(0.); float shape = 0.;
-                for (int side = 0; side < 2; side++) {
-                    float share = side == 0 ? beside : 1. - beside; if (share < .003) continue;
-                    vec2 face = vec2(side == 0 ? metres.y : metres.x, -high); mat2 face_steps = mat2(dFdx(face), dFdy(face)); Patches face_from = patches_at(face * .3); face_from.turn_one = face_from.turn_two = face_from.turn_three = mat2(1.); // The beds of a rock lie level.
-                    stone += lay(rock, face, face_steps, 11., face_from) * share; bumps += lay(rock_n, face, face_steps, 11., face_from) * share;
-                    // The same rock again, many times larger: whole walls have cracks and beds of their own.
-                    vec2 whole = face / vec2(67., 43.); shape += dot(texture(rock, whole + .37).rgb, vec3(.3, .59, .11)) * share;
+                // A smoothed normal on a shelf can still point towards the adjoining cliff.
+                // Weight each projection by the area of the actual triangle it can cover.
+                // In particular a vertical projection gets no weight on a horizontal ledge.
+                vec3 surface = vec3(dot(up.xz, vec2(.8660254, .5)), up.y, dot(up.xz, vec2(-.5, .8660254)));
+                vec3 weights = plane * plane * (abs(surface) + plane * .5);
+                weights /= max(.000001, weights.x + weights.y + weights.z);
+                vec3 stone = vec3(0.), delta = vec3(0.); float shape = 0.;
+                for (int side = 0; side < 3; side++) {
+                    float share = weights[side]; if (share < .002) continue;
+                    vec3 east = side == 0 ? vec3(0.,0.,1.) : vec3(1.,0.,0.);
+                    vec3 down = side == 1 ? vec3(0.,0.,1.) : vec3(0.,-1.,0.);
+                    vec2 face = vec2(dot(terrain, east), dot(terrain, down));
+                    mat2 face_steps = mat2(vec2(dot(dpdx, east), dot(dpdx, down)), vec2(dot(dpdy, east), dot(dpdy, down)));
+                    Patches face_from = patches_at(face * .3);
+                    face_from.turn_one = face_from.turn_two = face_from.turn_three = mat2(1.);
+                    stone += lay(rock, face, face_steps, 11., face_from) * share;
+                    vec2 slope_xy = lay(rock_n, face, face_steps, 11., face_from).xy * 2. - 1.;
+                    delta += (east * slope_xy.x - down * slope_xy.y) * share;
+                    vec2 scale = vec2(67., 43.);
+                    shape += dot(textureGrad(rock, face / scale + .37, face_steps[0] / scale, face_steps[1] / scale).rgb, vec3(.3, .59, .11)) * share;
                 }
+                vec3 across = normalize(vec3(1.,0.,0.) - surface * surface.x);
+                vec3 along = cross(surface, across);
+                vec3 bumps = vec3(.5 + .5 * dot(delta, across), .5 + .5 * dot(delta, along), 1.);
                 // Some beds are darker than others, and all of them have bent.
                 float layer = field(vec2(high * .11 + patches * 2.5, metres.x * .004 + metres.y * .003));
                 stone *= clamp(shape * 16., .45, 1.7);
@@ -357,12 +418,24 @@ internal sealed partial class ClassicCountryLand : Node3D
             // What is left of the road: broken asphalt with dirt washed over it.
             float broken = field(metres * .33 + 11.); float edge = 4.1 + (broken - .5) * 2.6; float tarred = smoothstep(edge + .35, edge - .35, road) * mix(.6, 1., smoothstep(.78, .62, patches * .3 + broken * .7));
             float track = smoothstep(9.5, 3.6, road + (fine - .5) * 7. + (broken - .5) * 3.); if (track > .003) ground = mix(ground, lay(dirt, metres, steps, 3.3, from) * .9 * mix(vec3(1), tint, .5), track * .6);
+            float highway = tarred;
+            // A collapsed shoulder has grit and flecks of aggregate close to
+            // the pavement. Use the nearest surface, even at staggered joints.
+            if (deposits.b > .06) {
+                float spill = deposits.b + deposits.b * ((fine - .5) * .52 + (silt - .5) * .29 + (broken - .5) * .68);
+                float dust = smoothstep(.18, .85, spill);
+                float bits = smoothstep(.6, 1.04, spill + (silt - .5) * .52);
+                vec3 ballast = lay(stony, metres, steps, 3.1, from) * vec3(.87, .79, .69);
+                ground = mix(ground, ballast, dust * .68);
+                relief = mix(relief, lay_bumps(stony_n, metres, steps, 3.1, from), dust * .62);
+                tarred = max(tarred, bits * .76);
+            }
             if (tarred > .003) {
                 // The sun has bleached the tar.
                 vec3 tar = lay(asphalt, metres, steps, 3.6, from); ground = mix(ground, mix(vec3(dot(tar, vec3(.3, .59, .11))), tar, .3) * vec3(1.32, 1.24, 1.12), tarred * .93);
                 relief = mix(relief, lay_bumps(asphalt_n, metres, steps, 3.6, from), tarred);
             }
-            float stripe = smoothstep(.17, .10, abs(road - .22)) * smoothstep(.38, .55, broken); ground = mix(ground, vec3(.36, .25, .07), stripe * tarred * .55);
+            float stripe = smoothstep(.17, .10, abs(road - .22)) * smoothstep(.38, .55, broken); ground = mix(ground, vec3(.36, .25, .07), stripe * highway * .55);
             ground *= mix(1., .45, smoothstep(sea + .5, sea - .2, high));
             ground *= .92;
         }
@@ -378,9 +451,10 @@ internal sealed partial class ClassicCountryLand : Node3D
         uniform bool here_on = false;
         uniform vec2 here_middle;
         uniform vec2 here_half;
-        uniform bool gorge_on = false;
+        uniform int gorge_count = 0;
+        uniform vec2 country_origin;
+        uniform sampler2D banks : filter_nearest, repeat_disable;
         uniform sampler2D gorge : hint_default_black, filter_linear, repeat_disable;
-        uniform vec2 gorge_origin;
         uniform float gorge_width = 1.;
 
         void vertex() {
@@ -390,7 +464,13 @@ internal sealed partial class ClassicCountryLand : Node3D
         }
 
         void fragment() {
-            if (gorge_on && texture(gorge, (world.xz - gorge_origin) / gorge_width).r > .5) discard;
+            for (int i = 0; i < gorge_count; i++) {
+                vec2 offset = texelFetch(banks, ivec2(i, 0), 0).rg;
+                vec2 uv = (world.xz - country_origin - offset) / gorge_width;
+                if (min(uv.x, uv.y) < 0. || max(uv.x, uv.y) >= 1.) continue;
+                vec2 cell = clamp(uv, vec2(.0005), vec2(.9995));
+                if (textureLod(gorge, vec2((float(i) + cell.x) / float(gorge_count), cell.y), 0.).r > .5) discard;
+            }
             float away = clamp(length(VERTEX) / 260., 0., 1.); vec3 ground, relief; land_look(at, high, normalize(lie), away, ground, relief);
             ALBEDO = ground; NORMAL_MAP = relief; NORMAL_MAP_DEPTH = mix(.65, .12, sqrt(away)); ROUGHNESS = .95; SPECULAR = .18;
         }
@@ -424,7 +504,7 @@ internal sealed partial class ClassicCountryLand : Node3D
         shader_type spatial;
         render_mode cull_disabled;
         uniform sampler2D waves : filter_linear_mipmap_anisotropic, repeat_enable;
-        uniform sampler2D bed : filter_linear, repeat_disable;
+        uniform sampler2D bed : filter_nearest, repeat_disable;
         uniform vec2 east;
         uniform vec2 south;
         uniform vec2 centre;
@@ -435,7 +515,17 @@ internal sealed partial class ClassicCountryLand : Node3D
         void fragment() {
             vec2 cells = vec2(dot(sea_position, east), dot(sea_position, south));
             vec2 size = vec2(textureSize(bed, 0));
-            float bottom = texture(bed, (cells + .5) / size).r;
+            // Follow the same diagonal and two planes as the land and player collision.
+            vec2 on_map = clamp(cells, vec2(0.), size - 1.);
+            ivec2 base = ivec2(min(floor(on_map), size - 2.));
+            vec2 uv = on_map - vec2(base);
+            float northwest = texelFetch(bed, base, 0).r;
+            float northeast = texelFetch(bed, base + ivec2(1,0), 0).r;
+            float southwest = texelFetch(bed, base + ivec2(0,1), 0).r;
+            float southeast = texelFetch(bed, base + ivec2(1,1), 0).r;
+            float bottom = uv.x + uv.y <= 1.
+                ? northwest + (northeast - northwest) * uv.x + (southwest - northwest) * uv.y
+                : southeast + (southwest - southeast) * (1. - uv.x) + (northeast - southeast) * (1. - uv.y);
             float outside = length(cells - clamp(cells, vec2(0.), size - 1.));
             float depth = mix(max(0., sea_level - bottom), 12., smoothstep(0., 25., outside));
             float distance_fade = smoothstep(65., 650., length(VERTEX));

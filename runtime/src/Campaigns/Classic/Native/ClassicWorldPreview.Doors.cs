@@ -15,6 +15,16 @@ internal sealed partial class ClassicWorldPreview
         var definition = player.Doors.Definition(serial);
         var placed = definition.Object;
         if (placed.Elevation != player.Elevation || (placed.Flags & 1) != 0) return;
+        if (_entranceDoors.TryGetValue(serial, out var entrance))
+        {
+            var state = player.Doors.Pose(serial);
+            entrance.Sprite.ShowDoor(state.Frame);
+            entrance.Leaf.SetMeta("source_door_frame", state.Frame);
+            entrance.Leaf.SetMeta("source_door_open", state.Open);
+            entrance.Leaf.SetMeta("source_door_locked", state.Locked);
+            RepresentationChanged?.Invoke();
+            return;
+        }
         if (_doors.Remove(serial, out var previous))
         {
             RemovePair(previous.Sprite);

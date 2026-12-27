@@ -12,11 +12,22 @@ internal sealed record ClassicRecordedLine(string Path, int SampleRate, byte[] P
         internal SpeechEnvelope? Envelope { get; set; }
     }
 
-    private Piece[] Pieces { get; init; } = [new(0, Pcm.Length, Lip)];
+    private Piece[] Pieces { get; init; } = [new(0, Pcm.Length, Lip?.ForPlayback(Pcm, SampleRate))];
+    internal int Retimed => Lip is not null && Pieces.Length == 1 && !ReferenceEquals(Pieces[0].Track, Lip) ? 1 : 0;
     internal int Tracked => Pieces.Count(part => part.Track is not null);
     internal int Clips => Pieces.Length;
 
     internal double Seconds => Pcm.Length / (SampleRate * 2.0);
+
+    internal int? PictureAt(double seconds)
+    {
+        if (!double.IsFinite(seconds) || seconds < 0 || seconds >= Seconds) return null;
+        var position = seconds * SampleRate * 2;
+        foreach (var piece in Pieces)
+            if (position >= piece.Start && position < piece.Start + piece.Length)
+                return piece.Track?.PictureAt((position - piece.Start) / (SampleRate * 2.0));
+        return null;
+    }
 
     /// <summary>Each cue keeps its own sample clock. Only an untracked cue uses its voice as a guide.</summary>
     internal ClassicMouth MouthAt(double seconds)

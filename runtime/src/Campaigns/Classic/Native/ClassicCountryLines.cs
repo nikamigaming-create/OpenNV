@@ -58,7 +58,7 @@ internal sealed partial class ClassicCountryLines : Node3D
         var right = walk.Right(far);
         var ground = walk.At(far) + right * aside;
         var at = ClassicCountryMap.Map(ground);
-        if (!_map.Dry(at) || _map.Places.Any(place => ClassicCountryMap.Outside(place, at) < 14) || _map.Sites.Any(site => site.Holds(at, 1.5f))) return null;
+        if (!_map.Dry(at) || !_map.ClearOfRoad(at, mast == Pole ? .5f : 3) || _map.Places.Any(place => ClassicCountryMap.Outside(place, at) < 14) || _map.Sites.Any(site => site.Holds(at, 1.5f))) return null;
         var foot = _map.HeightAt(at);
         var whole = Dice(0) >= mast.Lost;
         var lean = whole ? .035f : Dice(1) < .5f ? .3f : 1.45f;

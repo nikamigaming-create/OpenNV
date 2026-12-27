@@ -7,7 +7,7 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Scenery;
 /// <summary>One thing that stands in a mission: which model, on what spot, and in how large a box.</summary>
 /// <param name="Turn">In degrees, for what is painted from behind or was turned by nature.</param>
 /// <param name="Size">How much larger than usual it is.</param>
-internal readonly record struct TacticsStandingThing(string Model, TacticsThingRow Row, Vector3 Foot, Vector3 Box, bool LooksLeft, float Turn, float Size);
+internal readonly record struct TacticsStandingThing(string Model, TacticsThingRow Row, Vector3 Foot, Vector3 Box, bool LooksLeft, float Turn, float Size, TacticsPlacement? Origin = null);
 
 /// <summary>Gathers everything in a mission that is a model, and what goes on growing around it.</summary>
 internal sealed partial class TacticsStanding
@@ -25,7 +25,7 @@ internal sealed partial class TacticsStanding
         var model = row.Models[(int)(Chance(from, 1) * row.Models.Length) % row.Models.Length];
         var (looksLeft, looksAway) = WayOf(tile);
         var turn = row.Loose ? Chance(from, 2) * 360 : looksAway ? 180 : 0;
-        Things.Add(new(model, row, foot, box, looksLeft, turn, row.Loose ? Mathf.Lerp(.82f, 1.22f, Chance(from, 3)) : 1));
+        Things.Add(new(model, row, foot, box, looksLeft, turn, row.Loose ? Mathf.Lerp(.82f, 1.22f, Chance(from, 3)) : 1, placed));
     }
 
     /// <summary>Lets something grow on a piece of ground.</summary>

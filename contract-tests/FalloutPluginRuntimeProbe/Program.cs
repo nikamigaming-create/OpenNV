@@ -7,6 +7,12 @@ using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.World.Cells;
 
+if (args is ["--audit-selected-meshes", var meshGame, var meshCampaign, var meshPlugins, var meshIni, .. var meshLayers])
+{
+    SelectedMeshContracts.Run(meshGame, meshCampaign, meshPlugins, meshIni, meshLayers);
+    return;
+}
+
 if (args is ["--test-runtime-knowledge"])
 {
     RuntimeKnowledgeGraphContracts.Run();

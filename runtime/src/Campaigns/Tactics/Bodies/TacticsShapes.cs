@@ -9,6 +9,8 @@ internal static class TacticsShapes
     /// <summary>The end of a long thing that is farthest on this way, in the world.</summary>
     internal static Vector3 FarEnd(Node3D thing, Vector3 way)
     {
+        // Authored tools can have a bipod, magazine or blade extending beyond the firing point.
+        if (thing.FindChild("barrel_tip", true, false) is Node3D socket) return socket.GlobalPosition;
         var bounds = ClassicSceneryPlacement.Bounds(thing);
         var half = Vector3.Zero;
         var axis = (int)bounds.GetLongestAxisIndex();

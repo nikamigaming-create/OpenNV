@@ -46,7 +46,7 @@ internal sealed partial class ClassicCountry : Node3D
         }
         var (scenes, craters) = ClassicSiteRecipes.Of(catalog.Campaign);
         var plan = ClassicLandformRecipes.Of(catalog.Campaign);
-        Map = new(picture.GetData(), picture.GetWidth(), picture.GetHeight(), catalog.Overland, Places(catalog, art, assets), scenes, craters, plan);
+        Map = new(picture.GetData(), picture.GetWidth(), picture.GetHeight(), catalog.Overland, Places(catalog, art, assets, picture.GetWidth(), picture.GetHeight(), scenes), scenes, craters, plan);
         var raised = Lap();
         Land = new();
         AddChild(Land);
@@ -90,12 +90,12 @@ internal sealed partial class ClassicCountry : Node3D
     }
 
     /// <summary>Lays the map of a place, or of a chance meeting where the traveller stands, over its ground.</summary>
-    internal void Lay(ClassicCountryPlace? place, Vector2 at, bool here, ClassicGorge? gorge = null, ClassicCountryYard? yard = null)
+    internal void Lay(ClassicCountryPlace? place, Vector2 at, bool here, ClassicCountryYard? yard = null)
     {
         Clear(place is null ? at : null);
         if (yard is not null) Growth.Yard((place ?? Map.Clearing)!, yard);
         Anchor(place?.At ?? at, Middle + Vector3.Down * MapAbove, (place ?? Map.Clearing)!.Level);
-        Land.Under(here, gorge);
+        Land.Under(here);
         Look(Middle);
     }
 
@@ -114,10 +114,10 @@ internal sealed partial class ClassicCountry : Node3D
         Growth.Finish();
     }
 
-    internal ClassicCountryPlace? PlaceAt((int X, int Y)? at) => at is { } spot ? Map.Places.FirstOrDefault(place => place.At == new Vector2(spot.X, spot.Y)) : null;
+    internal ClassicCountryPlace? PlaceAt((int X, int Y)? at) => at is { } spot ? Map.Places.FirstOrDefault(place => place.Address == new Vector2(spot.X, spot.Y)) : null;
 
     // One place for every town with a spot on the map. Craters stand where the town was; meetings on the road stand nowhere.
-    internal static ClassicCountryPlace[] Places(ClassicMapCatalog catalog, ClassicArtCache art, ClassicOwnedWorldAssets assets)
+    internal static ClassicCountryPlace[] Places(ClassicMapCatalog catalog, ClassicArtCache art, ClassicOwnedWorldAssets assets, int width, int height, ClassicSiteRecipe[] scenes)
     {
         ClassicCountryPlace[] places = [.. catalog.Destinations.Where(stop => stop is { X: not null, Y: not null } && stop.AreaId >= 0 &&
             !stop.Area.Equals("Random", StringComparison.OrdinalIgnoreCase) && !stop.Area.StartsWith("Special", StringComparison.OrdinalIgnoreCase) && !stop.Area.StartsWith("Fake", StringComparison.OrdinalIgnoreCase) &&
@@ -125,8 +125,9 @@ internal sealed partial class ClassicCountry : Node3D
         .GroupBy(stop => (stop.X!.Value, stop.Y!.Value)).Select(group => new ClassicCountryPlace(group.First().AreaId, group.First().Area, new(group.Key.Item1, group.Key.Item2), [.. group]) { Under = ClassicWorldPreview.Enclosed(catalog, art, assets, group.First().MapPath) })
         // Places left out of the game share a map with others that were left out.
         .Where(place => catalog.Destinations.Where(stop => stop.MapPath == place.Ways[0].MapPath).Select(stop => stop.AreaId).Distinct().Count() is 1 or 2 && !place.Ways[0].MapPath.Contains("/desert"))];
+        ClassicCountryPlots.Separate(places, width, height, scenes);
         var names = OpenNV.Runtime.Content.Fallout1NativeLists.Read(art.Read("art/tiles/tiles.lst"));
-        return [.. places.Select(place => place.Under ? place : place with { Streets = new(catalog, assets, names, place) })];
+        return [.. places.Select(place => place.Under ? place : place with { Streets = new(catalog, assets, names, place, art) })];
     }
 
     /// <summary>Puts a spot of the world map, at the height of its ground, under a point of the scene.</summary>
@@ -159,6 +160,18 @@ internal sealed partial class ClassicCountry : Node3D
     }
 
     internal bool Blocks(Vector2 at, float girth) => Growth.Blocks(at, girth) || Sites.Blocks(at, girth) || Lines.Blocks(at);
+    // Shared by the controller and the road survey. Town navigation and the gorge are checked by the caller.
+    internal enum Obstruction { None, Boundary, Water, Solid, Climb, Town, Chasm }
+
+    internal Obstruction Passage(Vector2 from, Vector2 to, float run, float girth)
+    {
+        const float steepest = 1.15f;
+        if (to.X < 6 || to.Y < 6 || to.X > Map.Width - 7 || to.Y > Map.Height - 7) return Obstruction.Boundary;
+        if (!Map.Dry(to)) return Obstruction.Water;
+        if (Blocks(to, girth)) return Obstruction.Solid;
+        return run > .001f && (Map.HeightAt(to) - Map.HeightAt(from)) / run > steepest ? Obstruction.Climb : Obstruction.None;
+    }
+
     internal void Look(Vector3 from)
     {
         if (IsInsideTree()) ClassicCountrySky.AboveGround(GetWorld3D().Environment, from.Y - Foot(from).Y);

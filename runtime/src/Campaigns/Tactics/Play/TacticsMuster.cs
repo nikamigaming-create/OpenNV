@@ -31,6 +31,7 @@ internal sealed class TacticsMuster(TacticsMissionContent mission, TacticsBoard 
         Soldiers = [.. Soldiers(), .. Arrivals(squad)],
         Stores = Stores(),
         Things = Things(),
+        Durability = [.. Durability()],
         Routes = Routes(),
         Commands = Commands(),
         Areas = mission.File.Zones.Select(TacticsArea.Of).ToArray(),
@@ -119,6 +120,25 @@ internal sealed class TacticsMuster(TacticsMissionContent mission, TacticsBoard 
         foreach (var item in mission.Items)
             if (item.Placed.Stand is { } stand) stores.Add(new(item.Placed.Slot, item.Placed.Tag ?? "", Spot(stand.Place), lies: true) { Items = [_gear.Gear(item)!] });
         return stores;
+    }
+
+    private IEnumerable<TacticsDurability> Durability()
+    {
+        foreach (var fixture in mission.Fixtures)
+        {
+            if (fixture.Placed.Stand is not { } stand) continue;
+            int? health;
+            int maximum;
+            switch (fixture.Part)
+            {
+                case TacticsBreakable item: (health, maximum) = (item.Now?.Health, item.Abilities["maxHitPoints"]); break;
+                case TacticsVehicle vehicle: (health, maximum) = (vehicle.Now?.Health, vehicle.Abilities["maxHitPoints"]); break;
+                default: continue;
+            }
+            // Some missions write current hit points above the nominal maximum, others omit the maximum entirely.
+            if (health is null && maximum > 0) health = maximum;
+            yield return new(fixture.Placed.Slot, fixture.Placed.Tag ?? "", Spot(stand.Place), health);
+        }
     }
 
     private List<TacticsThing> Things()

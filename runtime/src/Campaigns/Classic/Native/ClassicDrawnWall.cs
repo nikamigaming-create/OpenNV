@@ -45,10 +45,17 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
     private readonly Dictionary<(string, int, int, int, int, int, int), ArrayMesh> _meshes = [];
     private readonly Dictionary<(string, int), (Material Face, Material Edge)> _surfaces = [];
     private readonly List<Wall> _walls = [];
+    private readonly List<Action<ClassicCanvasCover>> _skirts = [];
+    internal void Fasten(ClassicCanvasCover cover)
+    {
+        foreach (var fit in _skirts) fit(cover);
+        _skirts.Clear();
+    }
+
     private ClassicWireFence? _wire;
     private Material? _town;
     internal int BuiltRuns { get; private set; }
-    private readonly List<(bool Shallow, float Across, float From, float To)> _faces = [];
+    private readonly List<(bool Shallow, float Across, float From, float To, float Front, float Low, float High)> _faces = [];
 
     /// <summary>The upper edges of the finished walls: their line on the ground, and how high they are.</summary>
     internal List<(Vector2 From, Vector2 To, float Height)> Tops { get; } = [];
@@ -60,25 +67,79 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
         var heart = box.GetCenter();
         Tops.Add(box.Size.X >= box.Size.Z ? (new(box.Position.X, heart.Z), new(box.End.X, heart.Z), box.End.Y) : (new(heart.X, box.Position.Z), new(heart.X, box.End.Z), box.End.Y));
         // The visible faces look towards +Z and towards -X.
-        if (box.Size.X >= box.Size.Z * .85f) _faces.Add((true, box.End.Z, box.Position.X, box.End.X));
-        if (box.Size.Z >= box.Size.X * .85f) _faces.Add((false, box.Position.X, box.Position.Z, box.End.Z));
+        if (box.Size.X >= box.Size.Z * .85f) _faces.Add((true, box.End.Z, box.Position.X, box.End.X, box.End.Z, box.Position.Y, box.End.Y));
+        if (box.Size.Z >= box.Size.X * .85f) _faces.Add((false, box.Position.X, box.Position.Z, box.End.Z, box.Position.X, box.Position.Y, box.End.Y));
     }
 
+    /// <summary>Direction towards the original eye with no change in screen position.</summary>
+    internal Vector3 Sightline => new(-1, 16 * MathF.Sqrt(3) / policy.PixelsPerMeter, MathF.Sqrt(3));
+
     /// <summary>The face of the finished wall that runs this way past this place, if one stands close by.</summary>
-    internal float? Face(bool shallow, float along, float across, float reach = 1.3f)
+    internal float? Face(bool shallow, float along, float across, float reach = 1.3f, float? standOff = null)
     {
-        var near = _faces.Where(face => face.Shallow == shallow && along > face.From - .02f && along < face.To + .02f && Math.Abs(face.Across - across) < reach).Select(face => face.Across).ToArray();
-        return near.Length == 0 ? null : near.MinBy(face => Math.Abs(face - across));
+        float? best = null;
+        foreach (var face in _faces)
+        {
+            if (face.Shallow != shallow) continue;
+            var plane = standOff.HasValue ? face.Front : face.Across;
+            var step = plane - across;
+            if (Math.Abs(step) >= reach) continue;
+            var hit = along;
+            if (standOff is { } clearance)
+            {
+                var move = step + (shallow ? clearance : -clearance);
+                hit -= shallow ? move / MathF.Sqrt(3) : move * MathF.Sqrt(3);
+            }
+            if (hit <= face.From - .02f || hit >= face.To + .02f) continue;
+            best = plane;
+            reach = Math.Abs(step);
+        }
+        return best;
+    }
+
+    /// <summary>Finds the plane that supports the greatest number of visible strokes across adjacent segments.</summary>
+    internal float? PaintedFace(bool shallow, float across, IReadOnlyList<Vector2> strokes, Vector2 drift, float reach = 1.3f)
+    {
+        if (strokes.Count == 0) return null;
+        var low = strokes.Min(p => p.X) - Math.Abs(drift.X) * reach - .02f;
+        var high = strokes.Max(p => p.X) + Math.Abs(drift.X) * reach + .02f;
+        var nearby = _faces.Where(f => f.Shallow == shallow && Math.Abs(f.Front - across) < reach && f.From < high && f.To > low).ToArray();
+        float? best = null;
+        var count = 0;
+        foreach (var front in nearby.Select(f => f.Front).Distinct().OrderBy(z => Math.Abs(z - across)))
+        {
+            var shift = drift * (front - across);
+            // Adjacent pieces of plaster need not be exactly flush.
+            var row = nearby.Where(f => Math.Abs(f.Front - front) < .12f).ToArray();
+            var seen = 0;
+            foreach (var point in strokes)
+            {
+                var hit = point + shift;
+                foreach (var panel in row)
+                {
+                    if (hit.X < panel.From - .02f || hit.X > panel.To + .02f ||
+                        hit.Y < panel.Low - .02f || hit.Y > panel.High + .02f) continue;
+                    seen++;
+                    break;
+                }
+            }
+            if (seen <= count) continue;
+            (best, count) = (front, seen);
+            if (count == strokes.Count) break;
+        }
+        return best;
     }
 
     /// <summary>Takes on one wall. It is built once every wall of the floor is known.</summary>
     internal bool Add(string key, Fallout1NativeFrmFrame frame, Texture2D picture, Vector3 anchor, Action<Node3D> place)
     {
-        if (!_drawings.TryGetValue(key, out var drawing)) _drawings.Add(key, drawing = Read(frame, picture, fence: ClassicWireFence.Is(key[..key.IndexOf(':')])));
+        if (!_drawings.TryGetValue(key, out var drawing)) _drawings.Add(key, drawing = Read(frame, picture, fence: ClassicWireFence.Is(key[..key.IndexOf(':')]), cloth: IsCloth(key)));
         if (drawing is null) return false;
         _walls.Add(new Wall { Drawing = drawing, Key = key, Frame = frame, Picture = picture, Anchor = anchor, Place = place });
         return true;
     }
+
+    private bool IsCloth(string key) => finishes?.Of(key[..key.IndexOf(':')])?.Canvas == true;
 
     // A post looks the same from both sides. The walls next to it tell which way the row runs.
     private void Agree()
@@ -94,7 +155,7 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
             var slope = beside == past ? run.Slope : beside ? Steep : Shallow;
             if (slope == run.Slope) continue;
             wall.Key += ">" + slope;
-            if (!_drawings.TryGetValue(wall.Key, out var other)) _drawings.Add(wall.Key, other = Read(wall.Frame, wall.Picture, slope, ClassicWireFence.Is(wall.Key[..wall.Key.IndexOf(':')])));
+            if (!_drawings.TryGetValue(wall.Key, out var other)) _drawings.Add(wall.Key, other = Read(wall.Frame, wall.Picture, slope, ClassicWireFence.Is(wall.Key[..wall.Key.IndexOf(':')]), IsCloth(wall.Key)));
             wall.Drawing = other ?? wall.Drawing;
         }
     }
@@ -190,7 +251,6 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
             Vector3 a = Point(line.Wall.Drawing, run, run.From - .5f, run.Foot) + line.Wall.Anchor, b = Point(line.Wall.Drawing, run, run.To - .5f, run.Foot) + line.Wall.Anchor;
             return (line.Wall, line.Index, line.Shallow, Across: line.Across + shift, From: line.Shallow ? a.X : a.Z, To: line.Shallow ? b.X : b.Z, Run: run);
         }).ToArray();
-        _faces.AddRange(spans.Where(span => !span.Run.Open).Select(span => (span.Shallow, span.Across, Math.Min(span.From, span.To), Math.Max(span.From, span.To))));
         var same = spans.GroupBy(span => (span.Shallow, Cell: (int)Math.Floor(span.Across))).ToDictionary(group => group.Key, group => group.ToArray());
         var turned = spans.GroupBy(span => (span.Shallow, Cell: (int)Math.Floor(span.From / 4))).ToDictionary(group => group.Key, group => group.ToArray());
         var fitted = new Dictionary<(Wall, int), (int Before, int After, int Top)>();
@@ -219,6 +279,9 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
         foreach (var span in spans.Where(span => !span.Run.Open))
         {
             var height = FamilyOf(span.Wall.Key, span.Run)?.Height ?? fitted[(span.Wall, span.Index)].Top / policy.PixelsPerMeter;
+            var front = span.Across + (span.Shallow ? .5f : -.5f) * policy.VaultWallThickness;
+            _faces.Add((span.Shallow, span.Across, Math.Min(span.From, span.To), Math.Max(span.From, span.To),
+                front, span.Wall.Anchor.Y, span.Wall.Anchor.Y + height));
             Tops.Add(span.Shallow ? (new(span.From, span.Across), new(span.To, span.Across), height)
                 : (new(span.Across, span.From), new(span.Across, span.To), height));
         }
@@ -238,6 +301,17 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
                     continue;
                 }
                 var family = FamilyOf(wall.Key, run);
+                if (family is null && IsCloth(wall.Key))
+                {
+                    // Geometry depends on this tent's canopy, even when another
+                    // tent uses the same painted panel and map orientation.
+                    var cloth = new MeshInstance3D();
+                    root!.AddChild(cloth);
+                    var slot = index;
+                    _skirts.Add(cover => cloth.Mesh = Shape(wall.Key, slot, wall.Drawing, run,
+                        lift / 16f, before / 8f, after / 8f, top, null, 0, cover, wall.Anchor));
+                    continue;
+                }
                 if (family is not null) BuiltRuns++;
                 // Vary the construction independently of load order, while sharing meshes on large maps.
                 var number = family is null ? 0 : (int)(8 * ClassicCountryMap.Hash(
@@ -259,7 +333,7 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
         return new((float)ground.X, height / policy.PixelsPerMeter, (float)ground.Z);
     }
 
-    private static Drawing? Read(Fallout1NativeFrmFrame frame, Texture2D picture, float? along = null, bool fence = false)
+    private static Drawing? Read(Fallout1NativeFrmFrame frame, Texture2D picture, float? along = null, bool fence = false, bool cloth = false)
     {
         int width = frame.Width, height = frame.Height;
         using var image = picture.GetImage();
@@ -328,7 +402,7 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
             if (feet.Count == 0) continue;
             feet.Sort();
             // Rails carry their painted shadow along; the light throws a real one. Wire is as dark as a shadow all over.
-            var open = fence || filled < .62f * (part.To - part.From) * (low - top);
+            var open = fence || !cloth && filled < .62f * (part.To - part.From) * (low - top);
             var bright = 0;
             for (var x = part.From; open && x < part.To; x++) for (var y = 0; y < height; y++) if (pixels[x, y].A != 0 && pixels[x, y].Luminance >= Shade) bright++;
             var wire = open && (fence || bright < filled * .5f);
@@ -397,7 +471,7 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
     private ClassicTownWall? FamilyOf(string key, Run run) =>
         finishes is null || run.Wire ? null : ClassicTownWalls.Of(key[..key.IndexOf(':')]);
 
-    private ArrayMesh Shape(string key, int index, Drawing drawing, Run run, float lift, float before, float after, int height, ClassicTownWall? family, int number)
+    private ArrayMesh Shape(string key, int index, Drawing drawing, Run run, float lift, float before, float after, int height, ClassicTownWall? family, int number, ClassicCanvasCover? cover = null, Vector3 anchor = default)
     {
         if (run.Open && finishes is not null && ClassicWireFence.Is(key[..key.IndexOf(':')]))
             return (_wire ??= new ClassicWireFence()).Build(run.Picture, run.Foot - run.Lowest, policy.PixelsPerMeter, (x, y) => Point(drawing, run, run.From + x - .5f, run.Foot + lift, run.Foot - run.Lowest - y));
@@ -445,8 +519,9 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
             if (finishes is not null)
             {
                 // Rails, wire and signs keep their own paint; what is not known gets the plain finish of the list.
-                finishes.Apply(surface.Face, run.Wire ? null : finish);
-                finishes.Apply(surface.Edge, run.Wire ? null : finish);
+                var cloth = finish?.Canvas == true;
+                finishes.Apply(surface.Face, run.Wire && !cloth ? null : finish);
+                finishes.Apply(surface.Edge, run.Wire && !cloth ? null : finish);
             }
             _surfaces.Add((key, index), surface);
         }
@@ -470,6 +545,11 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
                 }
         loops = [.. loops.Select(ClassicOutline.Slitless).Where(loop => loop.Length > 2)];
         Vector2 Spot(float across, float along) => new(Math.Clamp(across / width, .5f / width, 1 - .5f / width), Math.Clamp(along / rows, .5f / rows, 1 - .5f / rows));
+        if (cover != null && loops.Count > 0)
+        {
+            Vector3 Foot(float x) => anchor + Point(drawing, run, run.From + x - .5f, foot);
+            return ClassicCanvasPanels.Hang(cover, loops, Foot, Spot, normal, anchor, policy.RoofSoffit, surface.Face);
+        }
         foreach (var (left, right, above, below) in ClassicOutline.Pieces(loops))
             foreach (var side in new[] { -1, 1 })
                 face.Quad(At(left, above.X) + half * side, At(right, above.Y) + half * side, At(right, below.Y) + half * side, At(left, below.X) + half * side,

@@ -17,7 +17,7 @@ internal static partial class ClassicRoofSurface
     /// A mesh around the building's own first tile, or nothing when none of it is drawn. The drawn edge stands wherever the picture
     /// was cut; the walls that carry it say where it really ends and how high it lies, and what is open above a low one is closed.
     /// </summary>
-    internal static (ArrayMesh Mesh, Vector3 At, int Carried)? Build(IReadOnlyList<int> squares, IReadOnlyList<(Vector2 From, Vector2 To, float Height)> walls, float usual, Func<int, string> path, ClassicArtCache art, ClassicFinishes finishes, StandardMaterial3D lining, float radius)
+    internal static (ArrayMesh Mesh, Vector3 At, int Carried)? Build(IReadOnlyList<int> squares, IReadOnlyList<(Vector2 From, Vector2 To, float Height)> walls, float usual, Func<int, string> path, ClassicArtCache art, ClassicFinishes finishes, StandardMaterial3D lining, float radius, ClassicCanvasCover cover)
     {
         int left = squares.Min(index => index % 100), right = squares.Max(index => index % 100), top = squares.Min(index => index / 100), bottom = squares.Max(index => index / 100), wide = right - left + 1, deep = bottom - top + 1;
         // A cell more on every side, so that every edge is an edge.
@@ -130,6 +130,12 @@ internal static partial class ClassicRoofSurface
                 if (!up.IsFinite() || up == Vector3.Zero) up = Vector3.Up;
                 var over = Vector3.Up * thick;
                 above.Quad(p + over, q + over, r + over, s + over, up, Spot(a.X, a.Y), Spot(b.X, b.Y), Spot(c.X, c.Y), Spot(d.X, d.Y));
+                if (canvas)
+                {
+                    var start = origin + Vector3.Up * level;
+                    cover.Add(start + p, start + q, start + r);
+                    cover.Add(start + p, start + r, start + s);
+                }
                 below.Quad(p, q, r, s, -up, Spot(a.X, a.Y), Spot(b.X, b.Y), Spot(c.X, c.Y), Spot(d.X, d.Y));
             }
         }

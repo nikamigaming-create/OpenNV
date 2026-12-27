@@ -150,7 +150,7 @@ internal sealed partial class ClassicPlayerSession
     /// <summary>The ways into a town that lies at a spot of the map: those known, or the one found by walking up to it.</summary>
     internal ClassicTravelStop[] WaysInto(ClassicCountryPlace place)
     {
-        var at = ((int)place.At.X, (int)place.At.Y);
+        var at = ((int)place.Address.X, (int)place.Address.Y);
         var known = KnownStops().Where(stop => (stop.X, stop.Y) == ((int?)at.Item1, (int?)at.Item2) && stop.AreaId >= 0).ToArray();
         return known.Length != 0 ? known : [.. place.Ways.Where(stop => !stop.Area.Contains("crater", StringComparison.OrdinalIgnoreCase)).Take(1)];
     }

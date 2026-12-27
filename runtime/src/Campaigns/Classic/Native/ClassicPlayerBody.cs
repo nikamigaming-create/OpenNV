@@ -35,6 +35,7 @@ internal sealed partial class ClassicPlayerBody : Node3D
         SetMeta("classic_body_proportions", new Vector2(shoulders, waist));
     }
     internal RuntimeNativeNpc Actor => _actor;
+    internal ClassicSkin? Skin { get; private set; }
     internal ClassicWalkSounds CreateWalkSounds(ClassicSoundSettings mix) => new(this, _source, _walk, mix);
 
     internal RuntimeNativePlayerActor TrackedArms() =>
@@ -80,7 +81,12 @@ internal sealed partial class ClassicPlayerBody : Node3D
         AddChild(_actor);
         _actor.SetProcess(false);
         if (sculpted is not null) _actor.ReplaceBody(sculpted(_actor.Skeleton));
-        if (head is not null) _actor.ReplaceHead(head(_actor.Skeleton));
+        if (head is not null)
+        {
+            var fitted = head(_actor.Skeleton);
+            _actor.ReplaceHead(fitted, [.. default(ClassicMouth).Shapes.Select(row => row.Shape)]);
+            Skin = ClassicSkin.For(fitted);
+        }
         _actor.ConfigureFaceAnimation(records);
         _headSetup = () => _actor.ConfigureHeadTracking(records, source, _ => null);
         ClassicDonorPresentation.BindEnvironment(_actor, new Vector3(0.22f, 0.24f, 0.22f));
@@ -119,6 +125,7 @@ internal sealed partial class ClassicPlayerBody : Node3D
     internal void Wait(double delta) => _idleSeconds += delta;
     internal void Publish(bool moving, double phase, Vector3 facing, double? talkDelta = null)
     {
+        RestorePortrait();
         _actor.RestoreAuthoredHeadPose();
         Unblend();
         Unpose();
@@ -129,10 +136,11 @@ internal sealed partial class ClassicPlayerBody : Node3D
         if (moving) _idleSeconds = 0;
         else if (IsInsideTree()) _idleSeconds += talkDelta ?? GetProcessDeltaTime();
         var seconds = animation.Sequence.StartTime + (moving ? (float)(phase % 1) * duration : (float)(_idleSeconds % duration));
+        if (SittingForPortrait && !moving && talkDelta.HasValue) seconds = animation.Sequence.StartTime;
         Layer(animation, seconds, moving);
         var lies = Gait == ClassicGait.Lie;
         if (lies) Straighten(moving, phase);
-        Gesture(moving || lies);
+        Gesture(moving || lies || SittingForPortrait);
         _shape?.Apply();
         Pose();
         Blend(talkDelta ?? (IsInsideTree() ? GetProcessDeltaTime() : 0));

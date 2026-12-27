@@ -58,7 +58,7 @@ internal sealed class TacticsWorldShape
     /// <summary>The game's Z axis points the other way than Godot's.</summary>
     internal static Vector3 Metres(float x, float y, float z) => new Vector3(x, y, -z) * TacticsPoint.Metres;
 
-    private static TacticsLook LookOf(TacticsTile tile)
+    internal static TacticsLook LookOf(TacticsTile tile)
     {
         if (tile.Shape.Kind == TacticsTileKind.Object && Fill(tile) < FillOfBox) return TacticsLook.Card;
         return HasHoles(tile) ? TacticsLook.Holed : TacticsLook.Whole;
@@ -140,7 +140,7 @@ internal sealed class TacticsWorldShape
         }
     }
 
-    private static void AddCard(TacticsSurface surface, TacticsPlacement placed, TacticsSheetPlace place)
+    internal static void AddCard(TacticsSurface surface, TacticsPlacement placed, TacticsSheetPlace place)
     {
         // Along the ground a unit is the root of 72 dots wide when it lies across the view.
         const float DotsAcross = 8.485281f;

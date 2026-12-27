@@ -18,16 +18,17 @@ internal sealed partial class TacticsAtlas : TacticsPane
     private readonly TacticsTerrain _terrain;
     private readonly TacticsRows _places;
     private readonly Action<TacticsPointing> _point;
-    private TacticsNode? _goal;
+    private readonly TacticsRoads _roads;
 
     /// <summary>The squad has come to a place and goes in.</summary>
     internal event Action<TacticsNode>? Arrived;
 
     /// <param name="map">The painted map, as <see cref="Paint"/> made it.</param>
     /// <param name="point">Tells what the mouse means.</param>
-    internal TacticsAtlas(TacticsPieces pieces, TacticsJourney journey, Texture2D map, Action<TacticsPointing> point, Action openMenu) : base(pieces, "back/WorldMap", 0, 0, openMenu)
+    internal TacticsAtlas(TacticsPieces pieces, TacticsJourney journey, TacticsRoads roads, Texture2D map, Action<TacticsPointing> point, Action openMenu) : base(pieces, "back/WorldMap", 0, 0, openMenu)
     {
-        (_journey, _point) = (journey, point);
+        (_journey, _roads, _point) = (journey, roads, point);
+        journey.CheckTrip(roads);
         _terrain = Put(new TacticsTerrain(journey, pieces.Art, map, NameOf, new(26, 15, 605, 565), Go));
         foreach (var (corner, left, top) in new[] { ("tl", 24, 13), ("tr", 587, 13), ("bl", 24, 539), ("br", 587, 539) }) Put(pieces.Picture("back/wm_" + corner, left, top));
         _places = Put(new TacticsRows(pieces, new(656, 128, 126, 240), 11, 0, topic => Go(_journey.Open.First(place => place.Name == topic.Key))));
@@ -57,12 +58,13 @@ internal sealed partial class TacticsAtlas : TacticsPane
 
     private string NameOf(TacticsNode place) => Pieces.Text(Names, place.Name!);
 
-    private void ListPlaces() => _places.Show([.. _journey.Open.Select(place => new TacticsRow(new(Names, place.Name!), NameOf(place), IsSpecial: place == _goal))]);
+    private void ListPlaces() => _places.Show([.. _journey.Open.Select(place => new TacticsRow(new(Names, place.Name!), NameOf(place), IsSpecial: place == _journey.HeadingFor))]);
 
     /// <summary>Sends the squad on its way.</summary>
     internal void Go(TacticsNode place)
     {
-        (_goal, _terrain.Goal) = (place, place);
+        _journey.BeginTrip(_roads, place);
+        _terrain.QueueRedraw();
         ListPlaces();
     }
 
@@ -70,21 +72,17 @@ internal sealed partial class TacticsAtlas : TacticsPane
     {
         var edge = EdgeUnderMouse();
         _point(edge == Vector2I.Zero ? TacticsPointing.Plain : TacticsGlance.Pushing(edge));
-        if (_goal is null) _terrain.Push((Keys() + edge) * PushedEachSecond * (float)delta);
-        else Travel(_goal, DotsEachSecond * (float)delta);
+        if (_journey.HeadingFor is null) _terrain.Push((Keys() + edge) * PushedEachSecond * (float)delta);
+        else Travel(DotsEachSecond * TacticsProvince.Scale * delta);
     }
 
     public override void _ExitTree() => _point(TacticsPointing.Plain);
 
-    private void Travel(TacticsNode goal, float dots)
+    private void Travel(double metres)
     {
-        var there = new Vector2(goal.Place!.Value.X, goal.Place.Value.Y);
-        var next = new Vector2(_journey.Place.X, _journey.Place.Y).MoveToward(there, dots);
-        _journey.MoveTo(new(next.X, next.Y));
+        var arrived = _journey.AdvanceTrip(metres);
         _terrain.LookAt(_journey.Place);
-        if (next != there) return;
-        (_goal, _terrain.Goal) = (null, null);
-        Arrived?.Invoke(goal);
+        if (arrived is not null) Arrived?.Invoke(arrived);
     }
 
     private static Vector2 Keys() => new(Held(Key.Right) - Held(Key.Left), Held(Key.Down) - Held(Key.Up));

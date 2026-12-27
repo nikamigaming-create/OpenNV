@@ -23,3 +23,14 @@ internal interface IClassicSpeaker
     void Say(double? seconds, double length);
     void Shape(ClassicMouth mouth);
 }
+
+/// <summary>A rig with the readable source performances of a classic dialogue head.</summary>
+internal interface IClassicPortraitActor : IClassicSpeaker
+{
+    void BeginPortrait(Vector3 from, float size, ClassicFraming camera);
+    void EndPortrait();
+    ClassicPortraitStep PortraitStep { get; set; }
+    ClassicMood PortraitMood { get; }
+    int? MouthPicture { get; set; }
+    Vector3 PortraitTravel => Vector3.Zero;
+}

@@ -79,6 +79,65 @@ internal sealed class ClassicLipTrack
         return starts;
     }
 
+    /// <summary>
+    /// A recording can be shorter than both byte clocks after a rest was
+    /// shortened. Keep the source intact. Change the playback clock only
+    /// when one internal rest uniquely explains the missing samples and
+    /// agrees with the actual voiced and quiet portions of the recording.
+    /// </summary>
+    internal ClassicLipTrack ForPlayback(ReadOnlySpan<byte> pcm, int sampleRate)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
+        if ((pcm.Length & 1) != 0) throw new InvalidDataException("Speech requires whole 16-bit samples.");
+        double absent = (AudioBytes - pcm.Length) / (sampleRate * 2.0);
+        if (absent < .2 || Math.Abs(AudioBytes / (sampleRate * 2.0) - Seconds) > .035 || Padded != 0) return this;
+        var rests = Enumerable.Range(1, Math.Max(Sounds - 2, 0)).Where(i =>
+            _pictures[i] == 0 && _starts[i + 1] - _starts[i] > absent + .1).ToArray();
+        if (rests.Length == 0) return this;
+        var block = Math.Max(1, sampleRate / 100);
+        var energy = new double[pcm.Length / (block * 2)];
+        if (energy.Length < 50) return this;
+        for (int i = 0, j = 0; i < energy.Length; i++)
+            for (var k = 0; k < block; k++, j += 2)
+            {
+                double v = BinaryPrimitives.ReadInt16LittleEndian(pcm[j..]);
+                energy[i] += v * v;
+            }
+        double threshold = energy.Order().ElementAt((int)(energy.Length * .87)) * .037 * .037;
+        if (threshold <= 0) return this;
+        var standard = Agreement(-1);
+        double best = standard, second = standard;
+        int winner = -1;
+        foreach (int rest in rests)
+        {
+            var score = Agreement(rest);
+            if (score > best)
+            {
+                second = best;
+                best = score;
+                winner = rest;
+            }
+            else second = Math.Max(second, score);
+        }
+        if (winner < 0 || best < .84 || best - standard < .06 || best - second < .035) return this;
+        var repaired = (double[])_starts.Clone();
+        for (var i = winner + 1; i < repaired.Length; i++) repaired[i] -= absent;
+        return new(_pictures, repaired, AudioBytes, Padded);
+
+        double Agreement(int rest)
+        {
+            int next = 0, agree = 0;
+            for (int i = 0; i < energy.Length; i++)
+            {
+                double t = i * (double)block / sampleRate;
+                while (next < _starts.Length && _starts[next] - (rest >= 0 && next > rest ? absent : 0) <= t) next++;
+                bool moving = next > 0 && next <= Sounds && _pictures[next - 1] != 0;
+                if (moving == (energy[i] > threshold)) agree++;
+            }
+            return (double)agree / energy.Length;
+        }
+    }
+
     /// <summary>These mouth movements and then others that begin at a later moment, with the mouth at rest in between.</summary>
     internal ClassicLipTrack Then(ClassicLipTrack next, double from)
     {
@@ -88,6 +147,16 @@ internal sealed class ClassicLipTrack
     }
 
     private static int Number(ReadOnlySpan<byte> file, int offset) => BinaryPrimitives.ReadInt32BigEndian(file[offset..]);
+
+    /// <summary>The original discrete picture before interpolation into the speaker's expression.</summary>
+    internal int PictureAt(double seconds)
+    {
+        if (!double.IsFinite(seconds) || seconds < _starts[0] || seconds >= Seconds) return 0;
+        var i = Array.BinarySearch(_starts, seconds);
+        if (i < 0) i = ~i - 1;
+        while (i + 1 < _pictures.Length && _starts[i + 1] <= seconds) i++;
+        return _pictures[i];
+    }
 
     /// <summary>The mouth at a moment of the recording: every picture shown around then, each for its share of the time.</summary>
     internal ClassicMouth At(double seconds)

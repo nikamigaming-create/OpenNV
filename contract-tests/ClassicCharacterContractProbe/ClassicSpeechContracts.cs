@@ -10,10 +10,29 @@ internal static class ClassicSpeechContracts
     internal static void Run()
     {
         Lips();
+        Sets();
         Topics();
         Moods();
         Gestures();
-        Console.WriteLine("OPENNV_CLASSIC_SPEECH_CONTRACT_PASS lips=11 topics=13 moods=9 gestures=6");
+        Console.WriteLine("OPENNV_CLASSIC_SPEECH_CONTRACT_PASS lips=12 topics=13 moods=9 gestures=6 sets=4");
+    }
+
+    private static void Sets()
+    {
+        static byte[] Read(string path) => path switch
+        {
+            "art/heads/heads.lst" => "reser\r\nface,1,2,3\r\n"u8.ToArray(),
+            "art/backgrnd/backgrnd.lst" => "reserved.frm\nroom.frm\nCave02.FRM ; cold\n../oops.frm"u8.ToArray(),
+            _ => throw new InvalidDataException(path)
+        };
+        Require(ClassicPortraitSet.Find(Read, 1, 2) == "art/backgrnd/cave02.frm", "Portrait set used the wrong list or slot.");
+        Require(ClassicPortraitSet.Find(Read, -1, 2) is null && ClassicPortraitSet.Find(Read, 1, 0) is null, "The reserved picture was drawn.");
+        foreach (var slot in new[] { 3, 7 })
+        {
+            try { ClassicPortraitSet.Find(Read, 1, slot); }
+            catch (InvalidDataException) { continue; }
+            throw new InvalidOperationException("A missing or unsafe background was accepted.");
+        }
     }
 
     private static void Lips()
@@ -25,9 +44,23 @@ internal static class ClassicSpeechContracts
         Require(lip.At(.25) == default && lip.At(-1) == default && lip.At(9) == default, "A mouth at rest moved.");
         Require(lip.At(.75).Open == 1 && lip.At(.75).Jaw > .9f, "An open sound did not open the mouth.");
         Require(lip.At(.5).Open is > .4f and < .6f, "One mouth picture does not run into the next.");
+        Require(lip.PictureAt(.4999) == 0 && lip.PictureAt(.5) == 1 && lip.PictureAt(1) == 0 &&
+            lip.PictureAt(lip.Seconds) == 0 && lip.PictureAt(double.NaN) == 0, "A discrete lip picture crossed its sample boundary.");
+        Require(lip.At(.4999).ForPortrait(lip.PictureAt(.4999)) == default &&
+            lip.At(.5).ForPortrait(lip.PictureAt(.5)).Open == 1 && lip.At(.5).ForPortrait(null) == lip.At(.5),
+            "A portrait anticipated its mouth picture, or an untracked sound lost its interpolation.");
         Require(lip.At(1.25) == default, "Padding moved the mouth.");
         var both = lip.Then(lip, 2);
         Require(both.At(.75).Open == 1 && both.At(1.75) == default && both.At(2.75).Open == 1 && both.Seconds == 3.5, "Joined recordings lost their mouths.");
+        var trimmed = ClassicLipTrack.Read(Lip([2, 0, 2, 0, 2], [0, 800, 2400, 3600, 4500, 5500], 5500), Rate);
+        var pcm = new byte[4700];
+        for (var i = 0; i < pcm.Length; i += 2)
+            if (i < 800 || i is >= 1600 and < 2800 || i >= 3700) BinaryPrimitives.WriteInt16LittleEndian(pcm.AsSpan(i), 900);
+        var playback = trimmed.ForPlayback(pcm, Rate);
+        Require(playback.PictureAt(.88) == 1 && trimmed.PictureAt(.88) == 0 && playback.PictureAt(1.61) == 0 &&
+            playback.PictureAt(2.11) == 1 && playback.Seconds == 2.35, "An edited rest pulled the adjacent speech off the sample clock.");
+        Require(ReferenceEquals(trimmed.ForPlayback(new byte[4700], Rate), trimmed) &&
+            ReferenceEquals(trimmed.ForPlayback(new byte[5500], Rate), trimmed), "An uncertain edit changed the source cues.");
         Reject(file[..^1]);
         Reject(file[..20]);
         Reject(With(file, 0, 1));

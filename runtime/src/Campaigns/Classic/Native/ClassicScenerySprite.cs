@@ -18,6 +18,15 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
     private ProcessModeEnum _previousMode;
     private bool _autonomous;
     private ShaderMaterial? _overlay;
+    private ClassicSignBank? _lampBank;
+    internal void BindLights(Node3D assembly, float pixelsPerMetre)
+    {
+        var art = _art ?? throw new InvalidOperationException("Scenery must be configured before its lights.");
+        var signal = new ClassicSignFrames(art.Frame(_path, _rotation, 0).Frame, art.Frame(_path, _rotation, 1).Frame,
+            art.Read("color.pal"));
+        _lampBank = ClassicSignBank.Bind(assembly, signal, _serial, pixelsPerMetre);
+        _lampBank.Show(_frame);
+    }
     private ClassicInteriorAssembly? _assembly;
 
     private ClassicDrawnProp? _solid;
@@ -153,6 +162,13 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
         Publish(owner.Frame(_serial));
     }
 
+    internal void ShowDoor(int frame)
+    {
+        if (_assembly is null || _autonomous || _owner is not null || _lidDestination is not null)
+            throw new InvalidOperationException("A door must have a single pose owner.");
+        Publish(frame);
+    }
+
     private void Publish(int frame)
     {
         if (_art is null) return;
@@ -163,6 +179,7 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
             image.Frame.Height / 2f - image.Frame.DirectionY - image.Frame.FrameY);
         _assembly?.Pose(_frame, image.Frame.FramesPerDirection);
         _solid?.Show(_frame);
+        _lampBank?.Show(_frame);
         _moving?.Pose(_frame, image.Frame.FramesPerDirection);
         if (_overlay is not null)
         {

@@ -27,7 +27,7 @@ internal readonly record struct ClassicFootprint(Vector2 Mark, Vector2 Centre, V
 
     /// <summary>Fit the ground under whole floors, after erosion. A margin covers the cells interpolated under
     /// the last course of masonry. Adjacent foundations share the transition without moving each other's survey marks.</summary>
-    internal static void Grade(ClassicCountryMap map, IReadOnlyDictionary<string, ClassicFoundation> plans)
+    internal static void Grade(ClassicCountryMap map, IReadOnlyDictionary<string, ClassicFoundation> plans, bool[] fixedGround)
     {
         var levels = new Dictionary<int, (float Height, float Weight)>();
         foreach (var site in map.Sites)
@@ -55,6 +55,7 @@ internal readonly record struct ClassicFootprint(Vector2 Mark, Vector2 Centre, V
         {
             map.Heights[index] = Mathf.Lerp(map.Heights[index], result.Height, result.Weight);
             map.Washes[index] *= 1 - result.Weight;
+            if (result.Weight == 1) fixedGround[index] = true;
             if (result.Weight == 1 && result.Height > ClassicCountryMap.Sea) map.Water[index] = false;
         }
     }

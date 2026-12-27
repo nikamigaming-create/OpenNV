@@ -19,9 +19,11 @@ internal sealed class TacticsBodyMaker : IDisposable
     private const string Hidden = "OutfitWasteland01";
 
     private readonly TacticsLooks _looks = TacticsLooks.Read(Godot.FileAccess.GetFileAsBytes("res://" + TacticsLooks.Path));
+    private readonly TacticsClothing _clothing;
     private readonly TacticsLikeness _likeness = TacticsLikeness.Read(Godot.FileAccess.GetFileAsBytes("res://" + TacticsLikeness.Path));
     private readonly ClassicOwnedWorldAssets? _assets;
     private readonly TacticsInstall _install;
+    private readonly IReadOnlyList<TacticsRace> _races;
     private readonly TacticsThings _things;
     private readonly TacticsPainter _painter;
     private readonly TacticsHandling? _hands;
@@ -30,8 +32,10 @@ internal sealed class TacticsBodyMaker : IDisposable
 
     internal TacticsBodyMaker(TacticsContent content, string? newVegasRoot)
     {
+        _clothing = TacticsClothing.Read(Godot.FileAccess.GetFileAsBytes("res://" + TacticsClothing.Path), _looks);
         _assets = newVegasRoot is null ? null : new(newVegasRoot);
         _install = content.Install;
+        _races = content.Tables.Races;
         _things = new(content.Install, _looks, _assets);
         _painter = new(content.Install);
         _hands = _assets is null ? null : new(_looks, _assets);
@@ -68,6 +72,8 @@ internal sealed class TacticsBodyMaker : IDisposable
         return model;
     }
 
+    internal void PoseFixtures(double seconds) => _things.Pose(seconds);
+
     public void Dispose() => _assets?.Dispose();
 
     private TacticsBody Make(TacticsActor actor, string sprite, TacticsWho who)
@@ -75,10 +81,14 @@ internal sealed class TacticsBodyMaker : IDisposable
         if (!_install.Has(sprite))
         {
             var absent = TacticsThings.Absent(sprite);
-            if (_looks.SealedSuit(actor.Hands.Armour?.Placed.Sprite, who.Female) is not { } suit || !_install.Has(SpriteFile(suit)))
-                return new TacticsStillBody(TacticsMotions.None, new Node3D(), absent);
-            StillMissing.Add(absent);
-            sprite = SpriteFile(suit);
+            var suit = _looks.SealedSuit(actor.Hands.Armour?.Placed.Sprite, who.Female);
+            var equipped = suit is not null && _install.Has(SpriteFile(suit)) ? SpriteFile(suit) : null;
+            var resolved = equipped ??
+                TacticsRaceSprite.Of(_races, _looks, _install.Has, sprite, actor.Race, actor.Gender, actor.Hands.Armour is not null);
+            if (resolved is null) return new TacticsStillBody(TacticsMotions.None, new Node3D(), absent);
+            var source = equipped is null ? "race table" : "equipped suit";
+            StillMissing.Add($"{absent}. Using {TacticsLooks.Plain(resolved)} from the {source}.");
+            sprite = resolved;
         }
         var motions = MotionsOf(sprite);
         switch (_looks.Of(sprite))
@@ -89,7 +99,13 @@ internal sealed class TacticsBodyMaker : IDisposable
             case TacticsBeastLook look when _assets is not null:
                 return new TacticsBeastBody(motions, _looks, look, _assets, who.Number);
             case TacticsThingLook look when _things.Model(look.Model) is { } model:
-                return new TacticsStillBody(motions, model);
+                return look.Motion switch
+                {
+                    TacticsStandingMotion.Still => new TacticsStillBody(motions, model),
+                    TacticsStandingMotion.Animated => new TacticsStillBody(motions, model, animate: true),
+                    TacticsStandingMotion.Floating => new TacticsFloatingBody(motions, model, new(_things.WithAnimations(sprite))),
+                    _ => throw new InvalidDataException($"Unsupported standing motion {look.Motion}."),
+                };
             case TacticsRigLook look when !TacticsThings.IsThere(look.Model):
                 throw new FileNotFoundException($"Missing Tactics rig for {sprite}.", look.Model);
             case TacticsRigLook { Rig: TacticsRig.Humanoid } look when _assets is not null:
@@ -133,11 +149,16 @@ internal sealed class TacticsBodyMaker : IDisposable
             if (clothing is TacticsRigLook { Rig: TacticsRig.Suit } suit) return Sculpted(suit, who);
             if (clothing is not TacticsPeopleLook look) return null;
             var binding = BindingOf(look, row, who);
-            if (who.Known is { } known) return _assets!.Described(binding, who.Number, _hands!.Poses, crowd => Describe(known, crowd, binding, who.Female));
-            var taken = others.ToHashSet();
-            var body = _assets!.Stranger(binding, who.Number, taken, _hands!.Poses, who.HairColor);
-            _facesTaken.UnionWith(taken);
-            return body;
+            ClassicPlayerBody body;
+            if (who.Known is { } known)
+                body = _assets!.Described(binding, who.Number, _hands!.Poses, crowd => Describe(known, crowd, binding, who.Female));
+            else
+            {
+                var taken = others.ToHashSet();
+                body = _assets!.Stranger(binding, who.Number, taken, _hands!.Poses, who.HairColor);
+                _facesTaken.UnionWith(taken);
+            }
+            return TacticsDress.Apply(body, _clothing.Of(dressed, worn), actor.Dyes, _assets!);
         }
     }
 
@@ -162,7 +183,9 @@ internal sealed class TacticsBodyMaker : IDisposable
     {
         if (!TacticsThings.IsThere(look.Model)) throw new FileNotFoundException("Missing Tactics sculpture.", look.Model);
         var binding = new ClassicHumanBinding([look.Model], Female: look.Rig == TacticsRig.Suit && who.Female, Hidden, FaceDonor: 0, Remaining: "", VaryResidents: true, Scale: look.Scale);
-        return _assets!.Stranger(binding, who.Number, taken: [], _hands!.Poses, sculpture: _assets.OwnModel(look.Model));
+        var actor = _assets!.Stranger(binding, who.Number, taken: [], _hands!.Poses, sculpture: _assets.OwnModel(look.Model));
+        if (look.SpeechFace && actor.SpeaksWith != "face") throw new InvalidDataException($"{look.Model} lost its speaking shapes.");
+        return actor;
     }
 
     private static bool FallsForward(TacticsWho who) => who.Number % 3 == 0;

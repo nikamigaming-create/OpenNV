@@ -29,7 +29,7 @@ internal sealed record TacticsBeastHold(string Aim, string Attack, string? Reloa
 internal enum TacticsRig { Humanoid, Mobile, Fixed, Retractable, Animal, Suit }
 
 /// <summary>A skinned model of ours made for the game. A muzzle is an actual bone or attachment on a ranged machine.</summary>
-internal sealed record TacticsRigLook(string[] Sprites, string Model, TacticsRig Rig, bool Muzzle = false, float Scale = 1, string? Remaining = null)
+internal sealed record TacticsRigLook(string[] Sprites, string Model, TacticsRig Rig, bool Muzzle = false, float Scale = 1, string? Remaining = null, bool SpeechFace = false)
 {
     internal string[] Movements => Rig switch
     {
@@ -45,13 +45,15 @@ internal sealed record TacticsRigLook(string[] Sprites, string Model, TacticsRig
 /// <summary>How a model of another size is brought to the size of the painted thing.</summary>
 internal enum TacticsFit { None, Height, Box }
 
-/// <summary>Everything painted with one of these sprites is that model, which does not move by itself.</summary>
+internal enum TacticsStandingMotion { Still, Animated, Floating }
+
+/// <summary>A mission fixture. Some use the sequence of the original sprite to time an articulated model.</summary>
 /// <param name="Turn">In degrees, for models that look another way than the painted thing.</param>
-internal sealed record TacticsThingLook(string[] Sprites, string Model, TacticsFit Fit = TacticsFit.None, float Turn = 0, string? Remaining = null);
+internal sealed record TacticsThingLook(string[] Sprites, string Model, TacticsFit Fit = TacticsFit.None, float Turn = 0, string? Remaining = null, bool BySequence = false, TacticsStandingMotion Motion = TacticsStandingMotion.Still);
 
 /// <summary>What a weapon looks like, in the hand and on the ground.</summary>
 /// <param name="Hold">How it is held. In the palm it lies as At and Size say.</param>
-internal sealed record TacticsArmsLook(string[] Sprites, string Model, string Hold, float[]? At = null, float Size = 1, bool Covers = false, string? Remaining = null);
+internal sealed record TacticsArmsLook(string[] Sprites, string Model, string Hold, float[]? At = null, float Size = 1, bool Covers = false, string? Remaining = null, bool Barrel = false);
 
 /// <summary>What the arms of somebody lying on their belly do with a weapon: point it ahead with both hands or one, or only keep it.</summary>
 internal enum TacticsLying { Aims, OneHand, OnElbows }

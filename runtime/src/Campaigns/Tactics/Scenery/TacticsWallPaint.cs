@@ -19,15 +19,28 @@ internal sealed class TacticsWallPaint
 
         /// <summary>The painter looks at the front of a wall from decreasing X or Z. The paint tile
         /// occupies the last unit before that face. Some designs spread over more than one wall tile.</summary>
+        internal bool Near(TacticsPlacement wall)
+        {
+            if (placed.To.Y <= wall.From.Y || placed.From.Y >= wall.To.Y) return false;
+            return _across
+                ? placed.To.X > wall.From.X && placed.From.X < wall.To.X && Math.Abs(placed.To.Z - wall.From.Z) <= 1
+                : placed.To.Z > wall.From.Z && placed.From.Z < wall.To.Z && Math.Abs(placed.To.X - wall.From.X) <= 1;
+        }
+
+        internal TacticsSheetPlace Picture => picture;
+
+        internal void OnTriangle(Vector3 a, Vector3 b, Vector3 c, Vector3 normal)
+        {
+            var facing = _across ? Vector3.Back : Vector3.Left;
+            if (normal.Dot(facing) < .7f) return;
+            var plane = -(_across ? placed.To.Z : placed.To.X) * TacticsPoint.Metres;
+            if (Math.Abs(plane - facing.Dot((a + b + c) / 3)) > .38f) return;
+            Cut(a, b, c, normal);
+        }
+
         internal void On(TacticsPlacement wall, TacticsFabric mesh, int begin)
         {
-            if (placed.To.Y <= wall.From.Y || placed.From.Y >= wall.To.Y) return;
-            if (_across)
-            {
-                if (placed.To.X <= wall.From.X || placed.From.X >= wall.To.X || Math.Abs(placed.To.Z - wall.From.Z) > 1) return;
-            }
-            else if (placed.To.Z <= wall.From.Z || placed.From.Z >= wall.To.Z || Math.Abs(placed.To.X - wall.From.X) > 1) return;
-
+            if (!Near(wall)) return;
             var normal = _across ? Vector3.Back : Vector3.Left;
             for (var at = begin; at < mesh.CornerCount; at += 3)
             {

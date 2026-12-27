@@ -30,6 +30,16 @@ public sealed partial class ClassicLandAudit
         var view = new Camera3D { Fov = 55, Far = 12000, CullMask = towns.Values.First().EyeMask };
         AddChild(view);
         view.MakeCurrent();
+        if (asked == $"flight:{places[0].Name}:track")
+        {
+            var town = towns[places.Single()];
+            await RegionalCamera.Run(folder, view, town.Position, eye =>
+            {
+                country.Look(eye);
+                country.FarTowns.Advance((float)GetProcessDeltaTime(), towns.ContainsKey);
+            });
+            return;
+        }
         var over = country.Scene(middle);
         var (eye, aim) = (over + new Vector3(0, 3300, 2700), over + new Vector3(0, 0, 150));
         var kept = 0;

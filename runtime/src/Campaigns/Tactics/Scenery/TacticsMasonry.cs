@@ -13,7 +13,7 @@ internal sealed class TacticsMasonry
     private const int PieceSide = 128;
     private static readonly float[][] Straight = [[0, 0], [1, 0]];
 
-    internal readonly record struct Piece(int X, int Z, int Sheet);
+    internal readonly record struct Piece(int X, int Z, int Sheet, bool Solid);
 
     private readonly record struct Block(TacticsPlacement Placed, TacticsSolidRow Row, TacticsTile Tile, TacticsSheetPlace Picture, TacticsOutline Outline)
     {
@@ -87,13 +87,15 @@ internal sealed class TacticsMasonry
             TacticsShape.Truss => TacticsRods.Truss(size),
             TacticsShape.Ladder => TacticsRods.Ladder(size),
             TacticsShape.Bars => TacticsRods.Bars(size),
+            _ when block.Row.Fitted => new TacticsFitting(block.Row, size),
             _ => throw new InvalidDataException($"A tile cannot be shaped as {block.Row.Shape}."),
         };
     }
 
     private TacticsFabric FabricOf(Block block)
     {
-        var piece = new Piece(block.Placed.From.X / PieceSide, block.Placed.From.Z / PieceSide, block.Picture.Sheet);
+        var piece = new Piece(block.Placed.From.X / PieceSide, block.Placed.From.Z / PieceSide, block.Picture.Sheet,
+            !block.Placed.Traits.HasFlag(TacticsTraits.Ethereal));
         if (!Fabrics.TryGetValue(piece, out var fabric)) Fabrics[piece] = fabric = new();
         return fabric;
     }

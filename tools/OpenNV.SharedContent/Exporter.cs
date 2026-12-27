@@ -8,7 +8,7 @@ namespace OpenNV.SharedContent;
 /// Makes the parts that are asked for and out of date, and collects them. Every part is first made in a folder of its own. Only
 /// when all are complete do they take the place of the older ones, so that a run that fails leaves the export as it was.
 /// </summary>
-internal sealed class Exporter(ExportJob job, IReadOnlyList<IContentModule> modules)
+internal sealed class Exporter(ExportJob job, IReadOnlyList<IContentModule> modules, bool force = false)
 {
     /// <summary>Raised when the exporter itself writes the same content differently.</summary>
     internal const int Version = 1;
@@ -26,12 +26,33 @@ internal sealed class Exporter(ExportJob job, IReadOnlyList<IContentModule> modu
         foreach (var (made, place) in _finished)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(place)!);
-            File.Move(made, place, overwrite: true);
+            Publish(made, place);
         }
         var models = CopyModels(exported);
         var manifest = new ExportManifest(job.Game, Version, sourceRevision, exported, models);
         manifest.Write(job.Folder);
         RemoveLeftovers(older, manifest);
+    }
+
+    // Windows denies replacement during even a short read of a mapped
+    // buffer by a second tool. Keep the staged file and retry only transient
+    // sharing/access errors. A persistent lock still fails the export.
+    private static void Publish(string made, string place)
+    {
+        for (int attempt = 0; ; ++attempt)
+        {
+            try
+            {
+                File.Move(made, place, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when (OperatingSystem.IsWindows() && attempt < 8 &&
+                (ex is IOException or UnauthorizedAccessException) && (ex.HResult & 0xffff) is 5 or 32 or 33 &&
+                File.Exists(made) && File.Exists(place))
+            {
+                Thread.Sleep(Math.Min(1000, 50 << attempt));
+            }
+        }
     }
 
     /// <summary>The module after this run: chosen parts are made where they are out of date, the others stay as they are.</summary>
@@ -46,8 +67,12 @@ internal sealed class Exporter(ExportJob job, IReadOnlyList<IContentModule> modu
         if (unknown.Length > 0) throw new ArgumentException($"{module.Name} has no part {string.Join(", ", unknown)}.");
         var wanted = chosen.Any(choice => choice.Part is null) ? all : [.. chosen.Select(choice => choice.Part!).Distinct()];
 
-        var kept = (before?.Parts ?? []).Where(part => all.Contains(part.Name)).ToDictionary(part => part.Name);
-        var stale = wanted.Where(name => !IsCurrent(kept.GetValueOrDefault(name), before, module, older)).ToArray();
+        // A partial export can leave older parts in place. Record their
+        // actual version before the enclosing module advances.
+        var kept = (before?.Parts ?? []).Where(part => all.Contains(part.Name))
+            .Select(part => part.ModuleVersion is null && before?.Version != module.Version ? part with { ModuleVersion = before?.Version } : part)
+            .ToDictionary(part => part.Name);
+        var stale = wanted.Where(name => force || !IsCurrent(kept.GetValueOrDefault(name), before, module, older)).ToArray();
         if (stale.Length > 0) module.Write(job, stale);
         foreach (var name in stale) kept[name] = Collect(module, name);
 
@@ -57,7 +82,7 @@ internal sealed class Exporter(ExportJob job, IReadOnlyList<IContentModule> modu
     }
 
     private bool IsCurrent(ExportedPart? part, ExportedModule? before, IContentModule module, ExportManifest? older) =>
-        part is not null && older!.Exporter == Version && before!.Version == module.Version
+        part is not null && older!.Exporter == Version && (part.ModuleVersion ?? before!.Version) == module.Version
         && job.Hashes.AreUnchanged(part.MadeFrom) && part.Files.All(file => file.IsIntact(job.Folder));
 
     /// <summary>Looks through a finished part and has its files wait until the others are finished too.</summary>

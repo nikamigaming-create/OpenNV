@@ -94,6 +94,8 @@ internal static class WrittenContent
         var campaign = TacticsCampaign.Read(new(CampaignFile(), "written campaign"));
         Expect(campaign is { Columns: 2, Rows: 3, SquareSide: 75, First: "first.mis", Squares: [{ Forces: [0], Specials: [], Landscapes: [] }, ..] }, "a world map of six squares");
         Expect(campaign.Squares.Select(square => square.Forces[0]).SequenceEqual([0, 3, 1, 4, 2, 5]), "a file that goes down the columns, read into rows");
+        Expect(campaign.Ground is { Width: 3, Height: 2, Indices: [1, 1, 0, 0, 1, 0] } picture && picture.At(0, 0) > .99 && picture.At(0, 1) == 0,
+            "bottom-up rows and pad bytes of the campaign's indexed mask");
         Expect(campaign.Start is { View.X: 1, Squad.Y: 4 }, "where the squad begins");
         Expect(TacticsNode.Read(campaign.Missions[0]) is { Name: "a_place", File: "first.mis", Place: { X: 20, Y: 30 }, Radius: 0, NotUnderstood.Count: 0 }, "a mission on the map");
         Expect(campaign.Forces is [{ Name: "Rats", Least: 2, Most: 4, Members: [{ Entity: "rat.ent", Level: 1, Chance: 10 }], Stage: "A" }], "a force to meet");
@@ -151,14 +153,18 @@ internal static class WrittenContent
     /// <summary>A picture of a single grey dot.</summary>
     private static void WriteGround(BinaryWriter file)
     {
-        const int HeaderLength = 54;
+        const int HeaderLength = 54, PaletteBytes = 8, Pixels = 8;
         file.Write((byte)1);
         var header = new byte[HeaderLength];
         "BM"u8.CopyTo(header);
-        header[10] = HeaderLength;
-        (header[18], header[22], header[28]) = (1, 1, 8);
+        header[2] = HeaderLength + PaletteBytes + Pixels;
+        header[10] = HeaderLength + PaletteBytes;
+        header[14] = 40;
+        (header[18], header[22], header[26], header[28]) = (3, 2, 1, 8);
+        (header[34], header[46]) = (Pixels, 2);
         file.Write(header);
-        file.Write(new byte[4]);
+        file.Write(new byte[] { 0, 0, 0, 0, 255, 255, 255, 0 });
+        file.Write(new byte[] { 0, 1, 0, 255, 1, 1, 0, 255 });
     }
 
     private static void WriteForce(BinaryWriter file)

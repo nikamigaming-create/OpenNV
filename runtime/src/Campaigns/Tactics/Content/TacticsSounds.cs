@@ -24,5 +24,53 @@ internal sealed record TacticsSounds(IReadOnlyDictionary<string, IReadOnlyList<s
     /// <summary>The sounds for something, such as a weapon and what happens to it.</summary>
     internal IReadOnlyList<string> For(string maker, string happening) => Effects.TryGetValue(maker + happening, out var sounds) ? sounds : [];
 
+    /// <summary>A direct sprite name wins. The installed effects also abbreviate several race and sprite names.
+    /// Require the corresponding record and body together, since even non-turret objects can be GunTurret01.</summary>
+    internal TacticsCry Cry(IReadOnlyList<TacticsRace> races, string race, string sprite, bool female, int slot, string how)
+    {
+        var path = sprite.Replace('\\', '/').ToLowerInvariant();
+        if (path.StartsWith("sprites/", StringComparison.Ordinal)) path = path["sprites/".Length..];
+        var name = Path.GetFileNameWithoutExtension(path);
+        if (name.Length > 0 && For(name, how) is { Count: > 0 } exact) return new(name, exact);
+
+        var kind = races.FirstOrDefault(row => row.Name.Equals(race, StringComparison.OrdinalIgnoreCase));
+        var group = (kind?.Name, path) switch
+        {
+            ("RobotHumanoid", "robots/humanoid.spr") => "RBThum",
+            ("RobotPacification", "robots/pacification.spr") => "RBTpac",
+            ("RobotLifter", "robots/loadlifter.spr") => "RBTload",
+            ("RobotHover", "robots/smallhover.spr") => "RBThov",
+            ("RobotTank", "robots/mtt.spr") => "RBTmtt",
+            ("RobotBehemoth", "robots/behemoth.spr") => "RBTbeh",
+            ("RobotSecurity", "robots/security.spr") => "RBTsec",
+            ("RobotScurry", "robots/scurry.spr") => "RBTscur",
+            ("GunTurret01", "robots/robotturrets/popupturret.spr") => "RBTPopUpTurret",
+            ("GunTurret01", "robots/robotturrets/genericturret.spr" or "robots/robotturrets/roboturret.spr") => "Turret",
+            ("DeathclawBaby", "critters/deathclawbaby.spr") => "babdeathclaw",
+            ("Dog", "critters/mutantdog.spr") => "Dog",
+            ("Rat", "critters/giantrat.spr") => "Rat",
+            ("Brahmin", "critters/twoheadedbrahmin.spr") => "Brahmin",
+            // Actors with this variant also carry the Is Tippable Brahmin flag in the installed missions.
+            ("UniqueOther", "critters/brahmintippable.spr") => "Brahmin",
+            ("Radscorpion", "critters/radscorpion.spr") => "Scorpion",
+            ("Komodo", "critters/mutantlizard.spr") => "Lizard",
+            ("UniqueHumanoid", _) when name == "cyborggeneral" => "CyborgGen",
+            // The slot keeps one voice for the same person across different sounds and a reload.
+            ("Ghoul", "characters/ghoul.spr" or "characters/ghoularmour.spr") when !female => $"GhoulM{1 + (uint)slot % 2}",
+            ("Mutant", "characters/mutant.spr" or "characters/mutantarmour.spr") when !female => $"MutantM{1 + (uint)slot % 2}",
+            _ when Human(kind, race, path) => female ? $"NormalF{1 + (uint)slot % 4}" : $"NormalM{2 + (uint)slot % 7}",
+            _ => null,
+        };
+        return new(group, group is null ? [] : For(group, how));
+    }
+
+    // The recruiter calls an omitted race Human. Do not put a human voice on a dummy or an unknown creature.
+    private static bool Human(TacticsRace? kind, string race, string path) =>
+        path.StartsWith("characters/", StringComparison.Ordinal) &&
+        (kind is { Body: "Humanoid", Traits: "Human", Name: not "Dummy" } || race.Equals("Human", StringComparison.OrdinalIgnoreCase));
+
     private static string Purpose(string name) => Path.GetFileNameWithoutExtension(name).TrimEnd("0123456789".ToCharArray());
 }
+
+/// <summary>No group means an unrecognised actor. A known group may lack the particular effect.</summary>
+internal readonly record struct TacticsCry(string? Group, IReadOnlyList<string> Files);

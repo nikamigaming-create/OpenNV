@@ -82,6 +82,15 @@ internal sealed partial class LandPictures : SubViewport
         return await Take();
     }
 
+    internal async Task<Image> Detail(string label, Vector3 eye, Vector3 target)
+    {
+        _caption.Text = label;
+        _camera.Projection = Camera3D.ProjectionType.Perspective;
+        _camera.Fov = FieldOfView;
+        _camera.LookAtFromPosition(eye, target);
+        return await Take();
+    }
+
     /// <summary>What the scan found: its chart of the ground, each finding by its number, and the first of them in words.</summary>
     internal async Task<Image> Findings(LandSquare square, Image chart, IReadOnlyList<LandFinding> findings)
     {
@@ -107,7 +116,7 @@ internal sealed partial class LandPictures : SubViewport
         return picture;
     }
 
-    private static Color Shade(string kind) => kind switch { "hole" => Colors.Magenta, "hanging" => Colors.Cyan, "sunk" => Colors.LightGreen, "gap" => Colors.Red, "step" => Colors.Orange, _ => Colors.Yellow };
+    private static Color Shade(string kind) => kind switch { "terrain-hole" or "height" or "hole" => Colors.Magenta, "hanging" => Colors.Cyan, "sunk" => Colors.LightGreen, "road" or "gap" => Colors.Red, "centreline" => Colors.CornflowerBlue, "step" => Colors.Orange, _ => Colors.Yellow };
 
     // Straight down, north up, so that so many metres of the land are as high as the picture.
     private void LookDown(Vector3 middle, float high, float metres)

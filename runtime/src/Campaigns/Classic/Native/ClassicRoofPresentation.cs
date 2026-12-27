@@ -10,7 +10,7 @@ internal sealed partial class ClassicRoofPresentation : Node3D
 {
     private readonly Dictionary<int, Node3D> _byTile = [];
     private readonly List<Node3D> _buildings = [];
-    private readonly List<Action<IReadOnlyList<(Vector2 From, Vector2 To, float Height)>>> _raise = [];
+    private readonly List<Action<IReadOnlyList<(Vector2 From, Vector2 To, float Height)>, ClassicCanvasCover>> _raise = [];
     private Node3D? _cutaway;
     private bool _enabled = true;
 
@@ -63,9 +63,9 @@ internal sealed partial class ClassicRoofPresentation : Node3D
                 IReadOnlyList<int> under = masked ? [.. hall!.Squares] : group;
                 string Cover(int index) => PathFor(Art(masked ? group[0] : index));
                 var ceiling = assets.Recipe.RoofLining ?? throw new InvalidDataException("Missing town roof lining.");
-                _raise.Add(walls =>
+                _raise.Add((walls, canopy) =>
                 {
-                    if (ClassicRoofSurface.Build(under, walls, policy.RoofSoffit, Cover, art, finishes!, assets.Material(ceiling), policy.WallCutawayRadius) is not var (shell, place, carried)) return;
+                    if (ClassicRoofSurface.Build(under, walls, policy.RoofSoffit, Cover, art, finishes!, assets.Material(ceiling), policy.WallCutawayRadius, canopy) is not var (shell, place, carried)) return;
                     var roof = new MeshInstance3D { Name = "RoofShell", Mesh = shell, Position = place, Layers = ClassicWorldPreview.ModelLayer | ClassicWorldPreview.CaveCeilingLayer };
                     roof.SetMeta("roof_level", place.Y);
                     roof.SetMeta("roof_walls", carried);
@@ -114,10 +114,12 @@ internal sealed partial class ClassicRoofPresentation : Node3D
     }
 
     /// <summary>A roof lies on the walls that carry it, however high they were built.</summary>
-    internal void Settle(IReadOnlyList<(Vector2 From, Vector2 To, float Height)> walls)
+    internal ClassicCanvasCover Settle(IReadOnlyList<(Vector2 From, Vector2 To, float Height)> walls)
     {
-        foreach (var raise in _raise) raise(walls);
+        var canopy = new ClassicCanvasCover();
+        foreach (var raise in _raise) raise(walls, canopy);
         _raise.Clear();
+        return canopy;
     }
 
     internal static void SetOverhead(Node3D building, bool draw)

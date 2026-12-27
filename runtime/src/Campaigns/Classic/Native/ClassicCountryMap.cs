@@ -5,6 +5,8 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 /// <summary>A town, vault or other place standing in the land. Its own map, laid square to the hexes, fills the level ground around it.</summary>
 internal sealed record ClassicCountryPlace(int Area, string Name, Vector2 At, ClassicTravelStop[] Ways)
 {
+    /// <summary>Original campaign marker, independent of the fitted physical plot.</summary>
+    internal Vector2 Address { get; init; } = At;
     internal float Level;
     /// <summary>It stands out at sea, where neither road nor foot goes.</summary>
     internal bool AtSea;
@@ -43,8 +45,12 @@ internal sealed class ClassicCountryMap
     internal List<Vector2[]> Roads { get; } = [];
 
     /// <summary>From the map to the ground, in metres from the map's corner.</summary>
-    internal static Vector2 Ground(Vector2 at) => (East * at.X + South * at.Y) * Metres;
-    internal static Vector2 Map(Vector2 ground) => new Vector2(ground.Dot(East), ground.Dot(South)) / Metres;
+    // Rounding both rotated axes before multiplying by the scale costs several
+    // millimetres of vertical agreement on a steep face kilometres from the origin.
+    // Round once when handing each coordinate to the single-precision scene.
+    private const double Cosine = .86602540378443864676, Sine = .5;
+    internal static Vector2 Ground(Vector2 at) => new((float)((Cosine * at.X - Sine * at.Y) * Metres), (float)((Sine * at.X + Cosine * at.Y) * Metres));
+    internal static Vector2 Map(Vector2 ground) => new((float)((Cosine * ground.X + Sine * ground.Y) / Metres), (float)((Cosine * ground.Y - Sine * ground.X) / Metres));
 
     /// <param name="colours">The painted map: red, green, blue and a fourth for each cell, which says from now on how little of its ground is burnt.</param>
     internal ClassicCountryMap(byte[] colours, int width, int height, ClassicOverland land, ClassicCountryPlace[] places, ClassicSiteRecipe[]? sites = null, ClassicCrater[]? craters = null, ClassicCountryPlan? plan = null)
@@ -62,6 +68,9 @@ internal sealed class ClassicCountryMap
         Rugged = Roughness(land);
         _shore = Soft(Soft([.. Water.Select(wet => wet ? 1f : 0)], 6), 6);
         for (var cell = 0; cell < _shore.Length; cell++) _shore[cell] += (Fractal(cell % Width * .05f, cell / Width * .05f, 4, 71) - .5f) * 3.2f * _shore[cell] * (1 - _shore[cell]);
+        // Smooth the short waves of the shoreline before building both the water mask and
+        // the floor. A single jagged sample otherwise cuts a whole three metre bite out of a beach.
+        _shore = Soft(_shore, 1);
         Water = [.. _shore.Select(wet => wet > .5f)];
         _painted = Painted();
         _ranges = new(Width, Height, Outskirts, Rise, Sunk);
@@ -70,7 +79,7 @@ internal sealed class ClassicCountryMap
         Road = new float[Width * Height];
         Array.Fill(Road, 16);
         Level();
-        Lay();
+        Lay(new(Width, Height, sites ?? [], plan?.Foundations));
         foreach (var street in plan?.Streets ?? []) Pave(street);
         Level();
         foreach (var crater in craters ?? []) Blast(crater);
@@ -82,9 +91,36 @@ internal sealed class ClassicCountryMap
             if (Washes[cell] > 0) foreach (var place in Places) if (!place.Under) Washes[cell] *= Mathf.SmoothStep(5, 70, Outside(place, new(cell % Width, cell / Width)) * (.45f + 1.1f * Fractal(cell % Width * .05f, cell / Width * .05f, 3, 91)));
         });
         Dig();
-        if (plan?.Foundations is { Count: > 0 } foundations) ClassicFootprint.Grade(this, foundations);
+        var fixedGround = new bool[Heights.Length];
+        if (plan?.Foundations is { Count: > 0 } foundations) ClassicFootprint.Grade(this, foundations, fixedGround);
+        GradeRoads(fixedGround);
         var around = Soft(Soft(Heights, 9), 9);
         Hollow = [.. around.Zip(Heights, (whole, here) => whole - here)];
+    }
+
+    private void GradeRoads(bool[] fixedGround)
+    {
+        // Keep the planes under towns, entrances and building floors. A set built around a survey
+        // mark also keeps its pad. The ground between that pad and the road is free to slope.
+        foreach (var site in Sites.Where(site => !site.Recipe.Follow))
+        {
+            var reach = site.Recipe.Clear / Metres;
+            for (var y = Math.Max(0, (int)(site.At.Y - reach)); y <= Math.Min(Height - 1, site.At.Y + reach); y++)
+                for (var x = Math.Max(0, (int)(site.At.X - reach)); x <= Math.Min(Width - 1, site.At.X + reach); x++)
+                    if (site.Far(new(x, y)) <= site.Recipe.Clear) fixedGround[y * Width + x] = true;
+        }
+        for (var i = 0; i < Heights.Length; i++)
+        {
+            if (fixedGround[i] || Road[i] > 7) continue;
+            var spot = new Vector2(i % Width, i / Width);
+            foreach (var place in Places)
+                if (Outside(place, spot) <= Metres)
+                {
+                    fixedGround[i] = true;
+                    break;
+                }
+        }
+        ClassicRoadProfile.Grade(Width, Metres, Heights, Road, fixedGround);
     }
 
     // Running water has cut each wash into the ground: a bank at both sides, a flat bed, and a deeper line where the last of it ran.
@@ -204,6 +240,18 @@ internal sealed class ClassicCountryMap
     }
 
     internal float Slope(Vector2 at) => new Vector2(HeightAt(at + Vector2.Right * .5f) - HeightAt(at - Vector2.Right * .5f), HeightAt(at + Vector2.Down * .5f) - HeightAt(at - Vector2.Down * .5f)).Length() / Metres;
+    /// <summary>Clearance from the paved line, including the radius of the object.
+    /// Distance to a polyline changes by at most the distance travelled. Subtract the
+    /// actual offset to each cell corner before accepting an off-centre position.</summary>
+    internal bool ClearOfRoad(Vector2 at, float radius)
+    {
+        int x = Mathf.FloorToInt(at.X), y = Mathf.FloorToInt(at.Y);
+        for (var i = x; i <= x + 1; i++)
+            for (var j = y; j <= y + 1; j++)
+                if ((Road[Index(i, j)] - at.DistanceTo(new(i, j))) * Metres >= radius + 1.05f) return true;
+        return false;
+    }
+
     internal bool Dry(Vector2 at) => HeightAt(at) > Sea + .35f;
 
     /// <summary>How far a spot is from the level ground of a place, in metres.</summary>
@@ -565,9 +613,14 @@ internal sealed class ClassicCountryMap
     private static float Coast(float height, float shore, float x, float y)
     {
         var inland = (.5f - shore) * 2;
-        if (inland <= 0) return Sea - 9 * MathF.Pow(-inland, .8f);
+        if (inland <= -.36f) return Sea - 9 * MathF.Pow(-inland, .8f);
         var steep = Mathf.Lerp(.3f, 1.7f, Mathf.SmoothStep(.3f, .7f, Fractal(x * .011f, y * .011f, 3, 17)));
-        return Sea + (Math.Max(Sea + 2.4f, height) - Sea) * MathF.Pow(inland, steep);
+        var rise = Math.Max(2.4f, height - Sea);
+        var relief = inland < 0 ? -9 * MathF.Pow(-inland, .8f) : rise * MathF.Pow(inland, steep);
+        // Use a common tangent on both sides of the water line. A flat beach against
+        // a steep underwater shelf otherwise makes the edge follow individual triangles.
+        var tangent = Math.Clamp(rise * MathF.Pow(.32f, steep - 1), 1.8f, 18);
+        return Sea + Mathf.Lerp(tangent * inland, relief, Mathf.SmoothStep(.09f, .36f, Math.Abs(inland)));
     }
 
     private float[] Raise()
@@ -650,26 +703,32 @@ internal sealed class ClassicCountryMap
     }
 
     // Every place is joined to the rest by the shortest set of roads, and to near neighbours besides.
-    private void Lay()
+    private void Lay(ClassicStreetLots lots)
     {
         var ashore = Enumerable.Range(0, Places.Length).Where(at => !Places[at].AtSea).ToArray();
+        foreach (var place in ashore.Select(i => Places[i]).Where(place => place.Streets is { Sealed: true }))
+            Lost.Add($"No open street approach to {place.Name}");
+        // The campaign markers decide which towns connect. The physical
+        // plots decide where each road starts and how its surface bends.
         var joined = new HashSet<int> { ashore[0] };
         var ways = new HashSet<(int, int)>();
         while (joined.Count < ashore.Length)
         {
-            var (from, to) = (from one in joined from other in ashore where !joined.Contains(other) select (one, other)).MinBy(pair => Places[pair.one].At.DistanceTo(Places[pair.other].At));
+            var (from, to) = (from one in joined from other in ashore where !joined.Contains(other) select (one, other)).MinBy(pair => Places[pair.one].Address.DistanceTo(Places[pair.other].Address));
             joined.Add(to);
             ways.Add((Math.Min(from, to), Math.Max(from, to)));
         }
         foreach (var one in ashore)
             foreach (var other in ashore.Where(other => other > one))
             {
-                var direct = Places[one].At.DistanceTo(Places[other].At);
-                if (direct < 330 && !Enumerable.Range(0, Places.Length).Any(by => by != one && by != other && Places[one].At.DistanceTo(Places[by].At) + Places[by].At.DistanceTo(Places[other].At) < direct * 1.25f)) ways.Add((one, other));
+                var direct = Places[one].Address.DistanceTo(Places[other].Address);
+                if (direct < 330 && !Enumerable.Range(0, Places.Length).Any(by => by != one && by != other && Places[one].Address.DistanceTo(Places[by].Address) + Places[by].Address.DistanceTo(Places[other].Address) < direct * 1.25f)) ways.Add((one, other));
             }
         var laid = new Vector2[ways.Count][];
         var list = ways.ToArray();
-        Parallel.For(0, list.Length, index => laid[index] = Joined(Way(Places[list[index].Item1].At, Places[list[index].Item2].At), Places[list[index].Item1], Places[list[index].Item2]));
+        Parallel.For(0, list.Length, index => laid[index] = Joined(Way(Places[list[index].Item1].At, Places[list[index].Item2].At, lots), Places[list[index].Item1], Places[list[index].Item2]));
+        for (var i = 0; i < laid.Length; i++)
+            if (laid[i].Length < 2) Lost.Add($"No clear crossing from {Places[list[i].Item1].Name} to {Places[list[i].Item2].Name}");
         // Where stretches of road lie near each other each has its say in the height of the ground, the more the nearer it is, so that no step is left between two.
         const float wide = 16;
         var beds = new float[Heights.Length];
@@ -740,23 +799,32 @@ internal sealed class ClassicCountryMap
     // there to the middle, are streets already and not laid.
     private static Vector2[] Joined(Vector2[] way, ClassicCountryPlace from, ClassicCountryPlace to)
     {
+        if (way.Length < 2) return [];
         const float before = 26;
         int first = Array.FindIndex(way, spot => Outside(from, spot) > before), last = Array.FindLastIndex(way, spot => Outside(to, spot) > before);
-        if (first < 0 || last < 0) return way;
-        if (first > last)
+        if (first < 0 || last < 0 || first > last)
         {
             // Two that lie side by side are joined where their ways in come nearest to each other.
             Vector2[] near = from.Streets?.From(to.At).Reverse().ToArray() ?? [from.At], far = to.Streets?.From(from.At) ?? [to.At];
-            var (one, other) = (from a in Enumerable.Range(0, near.Length) from b in Enumerable.Range(0, far.Length) select (a, b)).MinBy(pair => near[pair.a].DistanceTo(far[pair.b]) * 1.5f + (pair.a + far.Length - pair.b) * .4f);
-            return [from.At, .. near[..(one + 1)], .. far[other..], to.At];
+            var crossings = from a in Enumerable.Range(0, near.Length)
+                            from b in Enumerable.Range(0, far.Length)
+                            orderby near[a].DistanceTo(far[b]) * 1.5f + (a + far.Length - b) * .4f
+                            select (a, b);
+            foreach (var (one, other) in crossings)
+            {
+                if (from.Streets?.ClearChord(near[one], far[other]) == false ||
+                    to.Streets?.ClearChord(near[one], far[other]) == false) continue;
+                return [from.At, .. near[..(one + 1)], .. far[other..], to.At];
+            }
+            return [];
         }
         Vector2[] head = from.Streets is { } away ? [from.At, .. away.From(way[first]).Reverse()] : way[..first], tail = to.Streets is { } in_ ? [.. in_.From(way[last]), to.At] : way[(last + 1)..];
         return [.. head, .. way[first..(last + 1)], .. tail];
     }
 
-    private Vector2[] Way(Vector2 start, Vector2 goal)
+    private Vector2[] Way(Vector2 start, Vector2 goal, ClassicStreetLots lots)
     {
-        const int grid = 5;
+        const int grid = ClassicStreetLots.Step;
         int columns = Width / grid, rows = Height / grid;
         int Node(Vector2 at) => Math.Clamp((int)at.Y / grid, 0, rows - 1) * columns + Math.Clamp((int)at.X / grid, 0, columns - 1);
         int from = Node(start), to = Node(goal);
@@ -776,6 +844,7 @@ internal sealed class ClassicCountryMap
                 for (var u = -1; u <= 1; u++)
                 {
                     if ((u, v) == (0, 0) || x + u < 0 || y + v < 0 || x + u >= columns || y + v >= rows) continue;
+                    if (lots.Shut(node, u, v)) continue;
                     var next = (y + v) * columns + x + u;
                     var length = MathF.Sqrt(u * u + v * v);
                     var climb = Math.Abs(High(next) - High(node)) / (length * grid * Metres);
@@ -786,6 +855,7 @@ internal sealed class ClassicCountryMap
                     open.Enqueue(next, price + (new Vector2(x + u, y + v) - new Vector2(to % columns, to / columns)).Length());
                 }
         }
+        if (from != to && before[to] == -1) return [];
         var path = new List<Vector2> { goal };
         for (var node = before[to]; node >= 0 && node != from; node = before[node]) path.Add(new(node % columns * grid + 2, node / columns * grid + 2));
         path.Add(start);
@@ -799,7 +869,9 @@ internal sealed class ClassicCountryMap
                 round.Add(path[at].Lerp(path[at + 1], .75f));
             }
             round.Add(path[^1]);
-            path = pass < 2 ? round : [.. round.Where((_, at) => at % 2 == 0 || at == round.Count - 1)];
+            List<Vector2> smoothed = pass < 2 ? round : [.. round.Where((_, at) => at % 2 == 0 || at == round.Count - 1)];
+            if (!lots.Clear(smoothed)) break;
+            path = smoothed;
         }
         return [.. path];
     }

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using OpenNV.Runtime.Formats.Tactics;
 
 namespace OpenNV.Runtime.Campaigns.Tactics.Scenery;
 
@@ -25,6 +26,8 @@ internal sealed class TacticsSceneryTable
         Rows = rows;
         Know(rows.Hidden, Hidden);
         if (rows.WallPaint is { } paint) Know(paint.Tiles, paint);
+        foreach (var row in rows.Craters ?? []) Know(row.Tiles, row);
+        foreach (var row in rows.Power ?? []) Know(row.Tiles, row);
         foreach (var row in rows.Missing) Know(row.Tiles, row);
         foreach (var row in rows.Things) Know(row.Tiles, row);
         foreach (var row in rows.Grounds) Know(row.Tiles, row);
@@ -38,9 +41,27 @@ internal sealed class TacticsSceneryTable
     internal object? Of(string tile)
     {
         var name = tile.Replace('\\', '/');
-        foreach (var (tiles, row) in _rows) if (tiles.IsMatch(name)) return row;
+        foreach (var (tiles, row) in _rows)
+        {
+            if (!tiles.IsMatch(name)) continue;
+            if (row is not TacticsSolidRow { Fitted: true } part) return row;
+            var stem = System.IO.Path.GetFileNameWithoutExtension(name);
+            var quarter = stem[(stem.LastIndexOf('_') + 1)..].ToUpperInvariant() switch
+            {
+                "SE" => 0,
+                "SW" => 1,
+                "NW" => 2,
+                "NE" => 3,
+                _ => throw new InvalidDataException($"Cannot orient {name}."),
+            };
+            return part with { Quarter = quarter };
+        }
         return null;
     }
+
+    internal static object? Surface(TacticsGround site, TacticsPlacement placed, object? row) =>
+        row is TacticsSolidRow { Ground: { } mixes } solid && site.AtGrade(placed)
+            ? new TacticsGroundRow(solid.Tiles, mixes) : row;
 
     private void Know(string[] tiles, object row)
     {

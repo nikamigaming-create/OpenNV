@@ -41,6 +41,11 @@ internal sealed partial class WorldFloorLook
         List<WorldSeen> seen = [];
         foreach (var node in _nodes.Where(node => node.Visible))
         {
+            if (node is ClassicWallPaint paint)
+            {
+                if (Paint(paint) is { } strokes) seen.Add(strokes);
+                continue;
+            }
             if (node is Sprite3D { Layers: ClassicWorldPreview.SharedLayer }) Say(Thing(node) ?? Here, "OpenNV has only the original's flat picture of it.");
             if (Shape(node) is { } shape) seen.Add(new(Kind(node), shape, _book.Shapes.Place(node.Transform), Thing(node), Models(node)));
         }
@@ -98,7 +103,8 @@ internal sealed partial class WorldFloorLook
         var models = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var made in node.FindChildren("*", "Node3D", true, false).Append(node))
         {
-            if (made.HasMeta("authored_model")) models.Add(Ours(made.GetMeta("authored_model").AsString()));
+            if (made.HasMeta("authored_sources")) models.UnionWith(made.GetMeta("authored_sources").AsStringArray().Select(Ours));
+            else if (made.HasMeta("authored_model")) models.Add(Ours(made.GetMeta("authored_model").AsString()));
             if (!made.HasMeta("owned_model")) continue;
             // One of our recipes may put several models together.
             var recipe = made.GetMeta("owned_model").AsString();

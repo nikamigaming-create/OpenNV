@@ -6,7 +6,7 @@
  "Modules": [
   {
    "Name": "people",
-   "Version": 2,
+   "Version": 3,
    "Parts": [
     {
      "Name": "described",

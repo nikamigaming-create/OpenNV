@@ -49,7 +49,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 for (var i = 0; i < normals.Length; i++) normals[i] = ConvertVector(data.Normals[i]).Normalized();
                 return new(vertices, normals, data.Tangents.Length == 0 ? [] : BuildTangents(data),
                     data.Colors.Length == 0 ? [] : VertexColors(geometry, data),
-                    data.TextureCoordinates.Length == 1 ? data.TextureCoordinates[0].Select(uv => new Vector2(uv.U, uv.V)).ToArray() : [],
+                    data.PrimaryCoordinates().Select(uv => new Vector2(uv.U, uv.V)).ToArray(),
                     FalloutNifTriangleWinding.ToGodotIndices(data.Triangles));
             }
         }

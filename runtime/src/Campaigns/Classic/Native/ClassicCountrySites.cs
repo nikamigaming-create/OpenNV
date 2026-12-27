@@ -64,7 +64,9 @@ internal sealed partial class ClassicCountrySites : Node3D
         Drop(stand);
         stand.Root = new Node3D { Name = "Site" };
         AddChild(stand.Root);
-        for (var index = 0; index < stand.Site.Things.Length; index++)
+        // Resolve load-bearing parts before attachments regardless of the order in the recipe.
+        foreach (var index in Enumerable.Range(0, stand.Site.Things.Length)
+            .OrderBy(i => ClassicSiteSupport.Suspended(stand.Site.Things[i].Model)))
         {
             if (Cleared(stand.Site.Spot(stand.Site.Things[index]).Ground)) continue;
             stand.Awaited++;
@@ -115,12 +117,19 @@ internal sealed partial class ClassicCountrySites : Node3D
     {
         using var assets = _assets.Again();
         var shapes = new Dictionary<string, ClassicSiteSurface>(StringComparer.OrdinalIgnoreCase);
+        Node3D? previous = null;
+        var support = new ClassicSiteSupport();
         float Ground(Vector2 spot) => _map.HeightAt(ClassicCountryMap.Map(spot));
         try
         {
             foreach (var (stand, root, index) in _asked.GetConsumingEnumerable(_over.Token))
             {
                 if (stand.Root != root) continue;
+                if (previous != root)
+                {
+                    previous = root;
+                    support = new();
+                }
                 var thing = stand.Site.Things[index];
                 var model = thing.Model;
                 Node3D? made = null;
@@ -133,13 +142,30 @@ internal sealed partial class ClassicCountrySites : Node3D
                     var open = model.Contains("/plants/", StringComparison.Ordinal) || model.Contains("/flags/", StringComparison.Ordinal);
                     if (!shapes.TryGetValue(model, out var shape))
                         shapes.Add(model, shape = new(ClassicSceneryPlacement.Bounds(made), open ? [] : Faces(made)));
-                    var (ground, yaw) = stand.Site.Spot(thing);
+                    Aabb Extent(ClassicSiteThing other)
+                    {
+                        if (shapes.TryGetValue(other.Model, out var existing)) return existing.Bounds;
+                        var sample = assets.Placed(other.Model);
+                        try { return ClassicSceneryPlacement.Bounds(sample); }
+                        finally { sample.Free(); }
+                    }
+                    var (ground, yaw) = ClassicSitePaving.Align(stand.Site, thing, shape.Bounds, Extent);
                     var turn = new Basis(Vector3.Up, yaw) * Basis.FromEuler(new(Mathf.DegToRad(thing.Value(5)), 0, Mathf.DegToRad(thing.Value(6))));
                     var scale = thing.Value(4, 1);
                     var basis = turn * Basis.FromScale(Vector3.One * scale);
                     var rise = shape.Foot(thing, ground, basis, Ground) + thing.Value(3);
-                    made.Transform = new(basis, new(ground.X, rise, ground.Y));
+                    made.Transform = support.Place(thing, shape, new(basis, new(ground.X, rise, ground.Y)), Ground);
+                    var paving = ClassicSitePaving.IsCourse(thing);
+                    if (paving || model == "own:hoist_ropes")
+                    {
+                        if (paving) ClassicSitePaving.Fit(made, stand.Site, thing, shape.Bounds, _map);
+                        else support.Rig(made, shape, made.Transform, Ground);
+                        var actual = Faces(made);
+                        if (actual.Length == 0) throw new InvalidDataException("A fitted assembly was empty.");
+                        shape = new(actual.Aggregate(new Aabb(actual[0], Vector3.Zero), (box, point) => box.Expand(point)), actual);
+                    }
                     var solid = shape.Solid(made.Transform, _map.Cell);
+                    support.Add(shape, made.Transform);
                     _built.Enqueue(new(stand, root, index, made, shape.Bounds.Size.Length() * scale, solid, null));
                     if (clock.ElapsedMilliseconds > 250) GD.Print($"OPENNV_CLASSIC_SITE_SLOW {model} {clock.ElapsedMilliseconds}ms");
                 }

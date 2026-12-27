@@ -106,19 +106,37 @@ internal sealed class ClassicCountrySite
     internal float Level { get; }
     internal ClassicSiteThing[] Things { get; }
     private ClassicFootprint[] _floors = [];
+    private readonly Dictionary<ClassicSiteThing, ClassicFootprint> _paving = [];
+
+    internal IEnumerable<ClassicFootprint> Paving => _paving.Values;
+    internal bool Paved(Vector2 ground, float margin, ClassicSiteThing? except = null)
+    {
+        if (_paving.Count == 0 || ground.DistanceSquaredTo(ClassicCountryMap.Ground(At)) > (Reach + margin) * (Reach + margin)) return false;
+        foreach (var (piece, floor) in _paving)
+            if (piece != except && floor.Outside(ground) <= margin) return true;
+        return false;
+    }
     /// <summary>How far from its middle the last thing or its foundation reaches, in metres.</summary>
     internal float Reach { get; private set; }
 
     internal ClassicFootprint[] Measure(IReadOnlyDictionary<string, ClassicFoundation> plans)
     {
         var floors = new List<ClassicFootprint>();
+        _paving.Clear();
+        Aabb Plan(ClassicSiteThing thing)
+        {
+            if (!plans.TryGetValue(thing.Model, out var entry)) return default;
+            return new(new(entry.X - entry.Width / 2, 0, entry.Z - entry.Depth / 2), new(entry.Width, 0, entry.Depth));
+        }
         foreach (var thing in Things)
         {
             if (!plans.TryGetValue(thing.Model, out var plan)) continue;
-            var (spot, yaw) = Spot(thing);
+            var (spot, yaw) = ClassicSitePaving.Align(this, thing, Plan(thing), Plan);
             var floor = plan.Put(spot, yaw, thing.Value(4, 1));
             Reach = Math.Max(Reach, floor.Centre.DistanceTo(ClassicCountryMap.Ground(At)) + floor.Half.Length());
-            floors.Add(floor);
+            // The road adapts to the earth instead of levelling its whole footprint.
+            if (ClassicSitePaving.IsCourse(thing)) _paving.Add(thing, floor);
+            else floors.Add(floor);
         }
         return _floors = [.. floors];
     }
@@ -151,6 +169,7 @@ internal sealed class ClassicCountrySite
         if (far < Recipe.Clear + 1 + room) return true;
         if (far > Reach + Room + room) return false;
         var ground = ClassicCountryMap.Ground(at);
+        if (Paved(ground, room)) return true;
         foreach (var floor in _floors) if (floor.Outside(ground) < room + Room) return true;
         return _spots.Any(spot => spot.DistanceTo(ground) < Room + room);
     }
@@ -191,6 +210,23 @@ internal sealed class ClassicCountrySiting(ClassicCountryMap map)
         if (start is not { } far) return (null, $"the road never goes so far from {first}");
         if (recipe.Follow) return (new(recipe, ClassicCountryMap.Map(walk.At(far)), 0, map.HeightAt(ClassicCountryMap.Map(walk.At(far))), walk, far), null);
         var site = Beside(recipe, walk, far, 0);
+        // The signed offset is perpendicular to one tangent only. On the inside of
+        // a bend a different part of the same road may pass right through the pad.
+        // Keep an off-road layout intact, finding the nearest clear placement on
+        // its own side. Sites extending across the road intentionally are unchanged.
+        var setback = Math.Abs(recipe.Aside) - recipe.Clear;
+        if (setback >= 3 && recipe.Clear < 40 && !map.ClearOfRoad(site.At, recipe.Clear + 1))
+        {
+            var around = from along in Enumerable.Range(-12, 25)
+                         where recipe.Out is null || along == 0
+                         from extra in Enumerable.Range(0, 13)
+                         where far + along * 2 > 0 && far + along * 2 < walk.Length
+                         orderby along * along + extra * extra, extra
+                         select Beside(recipe, walk, far + along * 2, extra * 2);
+            var fit = around.FirstOrDefault(candidate => !Taken(recipe, candidate.At) && !Crowded(recipe, candidate.At) &&
+                map.ClearOfRoad(candidate.At, recipe.Clear + 1));
+            if (fit is not null) return (fit, null);
+        }
         if (recipe.Out is not null || !Taken(recipe, site.At)) return (site, null);
         // Where a town has taken the spot, the nearest free one along the same road does, or one farther from its edge.
         var others = from farther in new[] { 0f, 30, 60, 90 }
@@ -233,6 +269,11 @@ internal sealed class ClassicCountrySiting(ClassicCountryMap map)
                 var share = 1 - Mathf.SmoothStep(clear, clear * 2.3f, site.Far(new(x, y)));
                 if (share <= 0) continue;
                 var index = y * map.Width + x;
+                // The shoulder of a pad must not undo the road section underneath it.
+                // Keep the pad itself fixed and fade only the overlap between the two shoulders.
+                var off = site.Far(new(x, y)) - clear;
+                if (off > 0) share *= 1 - Mathf.SmoothStep(0, 2 * ClassicCountryMap.Metres, off) *
+                    (1 - Mathf.SmoothStep(1.6f, 4.5f, map.Road[index]));
                 map.Heights[index] = Mathf.Lerp(map.Heights[index], site.Level, share);
                 if (share > .5f) map.Water[index] = false;
             }

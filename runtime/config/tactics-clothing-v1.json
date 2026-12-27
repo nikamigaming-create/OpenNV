@@ -1,0 +1,16 @@
+{
+  "Schema": "opennv-tactics-clothing/v1",
+  "Outfits": [
+    {"Sprites": ["characters/raidermale.spr", "characters/raidermalelarge.spr", "characters/raidermalehuge.spr"], "Layer": "Team", "Model": "road_mask"},
+    {"Sprites": ["characters/raiderfemale.spr", "characters/leathermale.spr", "characters/leatherfemale.spr", "characters/metalmale.spr", "characters/metalfemale.spr"], "Layer": "Team"},
+    {"Sprites": ["characters/citizenalpha.spr", "characters/citizenthinmale.spr", "characters/citizenmediummale.spr", "characters/citizenthinfemale.spr", "characters/citizenmediumfemale.spr", "characters/ghoul.spr"], "Layer": "Team"},
+    {"Sprites": ["characters/bosscribe.spr"], "Layer": "Base", "Model": "field_optic"},
+    {"Sprites": ["characters/boselder.spr"], "Layer": "Base", "Model": "elder_cowl", "CoversHair": true},
+    {"Sprites": ["characters/ghoularmour.spr"], "Layer": "Team", "Model": "scrap_guard"},
+    {"Sprites": ["characters/tribalmale.spr", "characters/tribalmalelarge.spr", "characters/tribalfemale.spr"], "Layer": "Team", "Model": "prairie_tokens"},
+    {"Sprites": ["characters/vaultmale.spr"], "Layer": "None", "Model": "shelter_coveralls", "CoversBody": true, "CoversHair": true},
+    {"Sprites": ["characters/vaultfemale.spr"], "Layer": "None", "Model": "shelter_coveralls_w", "CoversBody": true, "CoversHair": true},
+    {"Sprites": ["characters/metalmale.spr", "characters/metalfemale.spr"], "Armour": "armour/tesla armour.spr", "Layer": "Team", "Model": "induction_harness"},
+    {"Sprites": ["characters/sarge.spr"], "Layer": "None", "Model": "prairie_plate_open", "CoversBody": true}
+  ]
+}

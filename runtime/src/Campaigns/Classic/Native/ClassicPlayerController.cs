@@ -14,6 +14,7 @@ internal sealed partial class ClassicPlayerController : Node3D
     internal HexStackFan StackPicker { get; } = new(false);
     private ClassicWorldPreview _world = null!;
     private ClassicArtCache _art = null!;
+    private Lazy<HashSet<string>> _headFiles = null!;
     private ClassicPlayerAnimation _animation = null!;
     private ClassicPlayerBody? _body;
     private Sprite3D? _sprite;
@@ -45,6 +46,8 @@ internal sealed partial class ClassicPlayerController : Node3D
         Player = player;
         _savePath = savePath;
         _art = new(path => source.Read(path, out _));
+        _headFiles = new(() => source.EffectiveLogicalPaths("art/heads/", ".frm")
+            .Select(ClassicMapCatalog.Canonical).ToHashSet(StringComparer.OrdinalIgnoreCase));
         _animation = new(path => source.Read(path, out _), player.Choice.Character.Female, player.Choice.Campaign, player.Inventory);
         _position = new Node3D { Name = "ClassicPlayerPosition" };
         AddChild(_position);

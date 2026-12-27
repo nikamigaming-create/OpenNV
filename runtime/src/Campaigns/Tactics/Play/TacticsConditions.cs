@@ -22,7 +22,7 @@ internal sealed class TacticsConditions(TacticsPlay play)
         TacticsCondition.ThingIs thing => play.IsOn(thing.Tag ?? "") == (thing.On ?? true),
         TacticsCondition.PlayerHas player => _census.Holds(Of(player.Player), player.Count),
         TacticsCondition.TeamHas team => _census.Holds(play.Soldiers.Where(soldier => play.Feelings.IsTeam(soldier.Sheet.Player, team.Team ?? "")), team.Count),
-        TacticsCondition.UnitHas unit => _census.Holds(play.Tagged(unit.Tag ?? ""), unit.Count),
+        TacticsCondition.UnitHas unit => _census.Holds(unit),
         TacticsCondition.PlayerKilled killed => TacticsCensus.Fits(Of(killed.Of).Count(victim => victim.IsDead && victim.Killer is { } killer && IsOf(killed.Player, killer)), killed.Amount),
         TacticsCondition.SkillUsed used => play.Story.HasHappened(TacticsStory.SkillEvent(used.Tag ?? "", used.Skill ?? "", used.On ?? ""), since),
         TacticsCondition.Said said => play.Story.HasHappened(TacticsStory.SpeechEvent(said.Event ?? ""), since),

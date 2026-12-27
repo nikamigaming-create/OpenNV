@@ -58,3 +58,7 @@
 /runtime/assets/tactics/*/*_orm.jpg*
 /runtime/assets/tactics/*/*_glow.jpg*
 /runtime/assets/tactics/*/*.webp*
+
+# Local capture scripts. The product tree holds no scripts of this kind; the last tracked copy is in 7c65fed5.
+/tools/OpenNV.FlatCapture/*.py
+/art/classic/geology/fragment_levels.py

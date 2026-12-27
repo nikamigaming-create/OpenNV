@@ -35,14 +35,34 @@ internal sealed partial class ClassicPlayerController
         layer.AddChild(_talk);
         _talk.TreeExiting += layer.QueueFree;
         var speaker = _speaker = SpeakerBody(serial);
-        var portrait = _trackedView || _world.Camera.FirstPerson ? null
-            : ClassicTalkingHead.Of(speaker, _body?.FacePosition ?? _position.GlobalPosition, GetViewport().GetCamera3D());
-        if (portrait is not null) _talk.Show(portrait, _art.Frame("art/intrface/alltlk.frm").Texture);
+        var closeup = !_trackedView && !_world.Camera.FirstPerson && speaker is not null;
+        var scriptHead = closeup && opened.Start.Head > 0 ? ClassicPortraitSet.Head(_art.Read, opened.Start.Head) : null;
+        var path = closeup ? ClassicPortraitSet.Find(_art.Read, opened.Start.Head, opened.Start.Background) : null;
+        var portrait = !closeup ? null
+            : ClassicTalkingHead.Of(speaker, _body?.FacePosition ?? _position.GlobalPosition, GetViewport().GetCamera3D(), scriptHead, Path.GetFileNameWithoutExtension(path));
+        if (portrait is not null)
+        {
+            try
+            {
+                if (path is not null)
+                    portrait.UseSet(path, _art);
+                if (scriptHead is not null && portrait.Framing.Pose is not null)
+                    portrait.Track(new(_art.Read, _headFiles.Value, scriptHead));
+                portrait.SelectPortrait(ClassicPortraitPreference.Read());
+                _talk.Show(portrait, _art.Frame("art/intrface/alltlk.frm").Texture);
+            }
+            catch
+            {
+                if (portrait.GetParent() is null) portrait.Free();
+                throw;
+            }
+        }
         _talk.Animate = delta =>
         {
             if (!IsInstanceValid(speaker as Node)) return;
             var eye = portrait is not null ? portrait.Eye : _world.Camera.FirstPerson ? _world.Camera.GlobalPosition :
                 _body?.FacePosition ?? _position.GlobalPosition + Vector3.Up * 1.56f;
+            portrait?.AdvancePerformance(delta);
             speaker!.AttendTo(eye, delta);
             _body?.AttendTo(speaker.FacePosition, delta);
         };

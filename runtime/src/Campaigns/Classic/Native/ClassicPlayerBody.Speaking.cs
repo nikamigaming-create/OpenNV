@@ -3,7 +3,7 @@ using Godot;
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 /// <summary>Talking and listening: the eyes on whom this body talks with, the mouth on the words, the hands and the face on the mood.</summary>
-internal sealed partial class ClassicPlayerBody : IClassicSpeaker
+internal sealed partial class ClassicPlayerBody : IClassicPortraitActor
 {
     /// <summary>How long the head and the face take to go back to what they did before, in seconds.</summary>
     private const double LettingGo = 1.2;
@@ -40,7 +40,7 @@ internal sealed partial class ClassicPlayerBody : IClassicSpeaker
         _headSetup?.Invoke();
         _headSetup = null;
         _demeanour.Advance(delta);
-        if (withHands && !Rooted) Gesturing().Attend(_demeanour.Mood);
+        if (withHands && !Rooted && !SittingForPortrait) Gesturing().Attend(_demeanour.Mood);
         var direction = GlobalBasis.Inverse() * (target - GlobalPosition);
         direction.Y = 0;
         // A seated/anchored animation is local to its station. Never swing
@@ -48,12 +48,14 @@ internal sealed partial class ClassicPlayerBody : IClassicSpeaker
         if (!Rooted && _station is null && direction.LengthSquared() > .0001f) _turning = true;
         else direction = -_actor.Basis.Z;
         Publish(false, 0, direction, delta);
-        _actor.PublishHeadTarget(_demeanour.LookingFrom(FacePosition, target));
+        if (SittingForPortrait) DirectPortrait();
+        else _actor.PublishHeadTarget(_demeanour.LookingFrom(FacePosition, target));
         _letGo = LettingGo;
     }
 
     public void TurnAway()
     {
+        EndPortrait();
         _demeanour.Forget();
         _actor.Express(NoExpression);
         _gesturing?.Release();
@@ -68,12 +70,12 @@ internal sealed partial class ClassicPlayerBody : IClassicSpeaker
     public void Say(double? seconds, double length)
     {
         _demeanour.Speaking = seconds is not null;
-        if (Rooted) return;
+        if (Rooted || SittingForPortrait) return;
         if (seconds is { } said) Gesturing().Say(length - said);
         else _gesturing?.Say(null);
     }
 
-    public void Shape(ClassicMouth mouth) => _actor.ShapeMouth(mouth.Shapes);
+    public void Shape(ClassicMouth mouth) => _actor.ShapeMouth(mouth.ForPortrait(SittingForPortrait ? MouthPicture : null).Shapes);
 
     /// <summary>Lays the gestures of a conversation over the idle, for the time since they were last seen.</summary>
     private void Gesture(bool moving)

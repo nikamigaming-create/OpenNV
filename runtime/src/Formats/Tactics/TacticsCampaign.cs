@@ -1,5 +1,3 @@
-using System.Buffers.Binary;
-
 namespace OpenNV.Runtime.Formats.Tactics;
 
 /// <summary>One square of the world map: what can happen to the squad there, each with its chance.</summary>
@@ -51,12 +49,12 @@ internal sealed record TacticsOffer(string Tag, string Entity, string Operation)
 
 /// <summary>A campaign: its world map, its missions and everybody and everything that joins it on the way.</summary>
 /// <param name="Squares">The squares of the map, row by row from its upper left corner.</param>
-/// <param name="GroundAt">Where in the file the grey picture of the map begins, whose shades are not understood yet.</param>
+/// <param name="Ground">The campaign bitmap with its original colour table. The gameplay meaning of the shades remains unknown.</param>
 /// <param name="First">The mission it begins with.</param>
 /// <param name="Start">Two places on the map at the beginning: that of the view and that of the squad.</param>
 /// <param name="Missions">The missions of the story, and the bunkers. Which values there are is known by the reader of the content.</param>
 /// <param name="Tail">The last bytes, which are not understood.</param>
-internal sealed record TacticsCampaign(int Columns, int Rows, int SquareSide, IReadOnlyList<TacticsSquare> Squares, int GroundAt, string First, (TacticsPlaceOnMap View, TacticsPlaceOnMap Squad) Start,
+internal sealed record TacticsCampaign(int Columns, int Rows, int SquareSide, IReadOnlyList<TacticsSquare> Squares, TacticsCampaignMask Ground, string First, (TacticsPlaceOnMap View, TacticsPlaceOnMap Squad) Start,
     IReadOnlyList<TacticsFields> Missions, IReadOnlyList<TacticsFields> Specials, IReadOnlyList<TacticsForce> Forces, IReadOnlyList<string> Landscapes, IReadOnlyList<string> Characters,
     IReadOnlyList<TacticsSupply> Supplies, IReadOnlyList<TacticsOffer> Offers, byte[] Tail)
 {
@@ -74,8 +72,7 @@ internal sealed record TacticsCampaign(int Columns, int Rows, int SquareSide, IR
             for (var row = 0; row < rows; row++)
                 squares[row * columns + column] = TacticsSquare.Read(reader);
         if (reader.Byte() != 1) throw reader.Wrong("the world map has no ground");
-        var ground = reader.Position;
-        SkipGround(reader);
+        var ground = TacticsCampaignMask.Read(reader);
         if (reader.Int() != columns || reader.Int() != rows) throw reader.Wrong("the world map has two sizes");
         // Which squares the squad has seen: none.
         reader.Nothing(squares.Length * sizeof(int));
@@ -94,18 +91,6 @@ internal sealed record TacticsCampaign(int Columns, int Rows, int SquareSide, IR
         var offers = reader.List(12, () => new TacticsOffer(reader.Text(), reader.Text(), reader.Text()));
         if (reader.Left != TailLength) throw reader.Wrong("the campaign ends in an unknown way");
         return new(columns, rows, side, squares, ground, first, start, missions, specials, forces, landscapes, characters, supplies, offers, reader.Take(TailLength).ToArray());
-    }
-
-    /// <summary>A common picture file of one byte for each dot, in rows of whole fours of bytes.</summary>
-    private static void SkipGround(TacticsReader reader)
-    {
-        const int HeaderLength = 54;
-        var header = reader.Take(HeaderLength);
-        if (!header.StartsWith("BM"u8) || header[28] != 8) throw reader.Wrong("the ground is no picture of one byte for each dot");
-        var dotsAt = BinaryPrimitives.ReadInt32LittleEndian(header[10..]);
-        var (width, height) = (BinaryPrimitives.ReadInt32LittleEndian(header[18..]), BinaryPrimitives.ReadInt32LittleEndian(header[22..]));
-        reader.Take(dotsAt - HeaderLength);
-        reader.Take(checked((width + 3) / 4 * 4 * height));
     }
 }
 

@@ -572,8 +572,8 @@ internal static partial class RuntimeNativeNifMeshBuilder
             }
             if (data.TextureCoordinates.Length > 0)
             {
-                RequireAttributeCount(data.TextureCoordinates[0].Length, data.Vertices.Length, "UVs", data.Block.Index);
-                arrays[(int)Mesh.ArrayType.TexUV] = map.Select(index => data.TextureCoordinates[0][index])
+                var coordinates = data.PrimaryCoordinates();
+                arrays[(int)Mesh.ArrayType.TexUV] = map.Select(index => coordinates[index])
                     .Select(uv => new Vector2(uv.U, uv.V)).ToArray();
             }
             arrays[(int)Mesh.ArrayType.Bones] = partition.BoneIndices;
@@ -1934,7 +1934,25 @@ internal static partial class RuntimeNativeNifMeshBuilder
                         break;
                     case FalloutNifWaterShaderProperty:
                         return PlacedWater();
-                    case FalloutNifShaderProperty value when shader is null:
+                    case FalloutNifShaderProperty value when value.Lighting83 is { } baked && shader is null && material is null:
+                        // The later static format stores lighting on the shape rather than
+                        // in a second property. Translate only ordinary lit shadow casters.
+                        const uint receiveAndCast = (1u << 8) | (1u << 9);
+                        const uint staticFlags = ShaderFlagZBufferTest | ShaderFlagRemappableTextures;
+                        if (value.ShaderType != 0 || (value.ShaderFlags & receiveAndCast) != receiveAndCast ||
+                            (value.ShaderFlags & ~(receiveAndCast | staticFlags)) != 0 ||
+                            (value.ShaderFlags2 & ~(ShaderFlagZBufferWrite | ShaderFlagEnvironmentMapLightFade)) != 0 ||
+                            value.RefractionStrength != 0)
+                            throw new NotSupportedException($"Unbound version 83 shader variant on {value.Block.Index}.");
+                        shader = value with
+                        {
+                            ShaderType = SupportedShaderType,
+                            ShaderFlags = value.ShaderFlags & staticFlags
+                        };
+                        material = new(value.Block, value.Name, [], -1, baked.Specular, baked.Emission,
+                            baked.Gloss, baked.Alpha, baked.EmissionStrength);
+                        break;
+                    case FalloutNifShaderProperty value when shader is null && value.Lighting83 is null:
                         shader = value;
                         break;
                     case FalloutNifMaterialProperty value when material is null:
@@ -2060,6 +2078,8 @@ internal static partial class RuntimeNativeNifMeshBuilder
             var result = NativeHold.Keep(new StandardMaterial3D
             {
                 TextureRepeat = Repeats(shader.TextureClampMode, shader.Block.Index),
+                Uv1Scale = shader.Lighting83 is { } scaled ? new Vector3(scaled.Scale.U, scaled.Scale.V, 1) : Vector3.One,
+                Uv1Offset = shader.Lighting83 is { } moved ? new Vector3(moved.Offset.U, moved.Offset.V, 0) : Vector3.Zero,
                 Metallic = 0.0f,
                 SpecularMode = (shader.ShaderFlags & ShaderFlagSpecular) == 0
                     ? BaseMaterial3D.SpecularModeEnum.Disabled

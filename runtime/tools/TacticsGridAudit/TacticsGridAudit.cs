@@ -34,13 +34,20 @@ public sealed partial class TacticsGridAudit : Node3D
         {
             var arguments = OS.GetCmdlineUserArgs();
             var (mission, folder) = (arguments[2], arguments[3]);
-            GetWindow().Size = View;
+            var travel = arguments.ElementAtOrDefault(4) == "track";
+            if (!travel) GetWindow().Size = View;
             using var install = new TacticsInstall(arguments[0]);
             var content = new TacticsContent(install);
             using var maker = new TacticsBodyMaker(content, arguments[1]);
             var file = content.Mission(mission).File;
             var paint = Furnish(install, file, maker);
-            if (arguments.ElementAtOrDefault(4) == "paint") await Paint(paint, folder);
+            if (travel)
+            {
+                _made.Show(false, null);
+                _made.ShowSky(true);
+                await RegionalCamera.Run(folder, _camera, Vector3.Zero);
+            }
+            else if (arguments.ElementAtOrDefault(4) == "paint") await Paint(paint, folder);
             else
             {
                 _sight = new(file.Map);
@@ -88,7 +95,14 @@ public sealed partial class TacticsGridAudit : Node3D
             if (Time.GetTicksMsec() - start > 100) GD.Print($"TACTICS_GRID_SLOW_STEP {Time.GetTicksMsec() - start} ms");
         }
         GD.Print($"TACTICS_GRID_FURNISHED {Time.GetTicksMsec() - began} ms");
-        return scene.Scenery!.Masonry.Paint;
+        var detail = scene.Scenery!;
+        GD.Print($"TACTICS_GRID_TERRAIN layers={detail.Land.Stuffs.Count} materials={string.Join(",", detail.Land.Stuffs)}");
+        var marks = detail.Masonry.Paint.Marks.ToArray();
+        var hanging = marks.Count(mark => mark.Surface.Corners.Count == 0);
+        var attached = marks.Count(mark => detail.ModelPaint.Pending(mark.Placed) && mark.Surface.Corners.Count > 0);
+        GD.Print($"TACTICS_GRID_SURFACES marks={marks.Length} onModels={attached} unsupported={hanging} " +
+            $"bowls={detail.Land.Craters.Count} parts={detail.Land.Craters.Pieces} unjoined={detail.Land.Craters.Pending.Count()}");
+        return detail.Masonry.Paint;
     }
 
     private async Task Paint(TacticsWallPaint paint, string folder)
@@ -98,7 +112,7 @@ public sealed partial class TacticsGridAudit : Node3D
         var number = 0;
         foreach (var mark in paint.Marks)
         {
-            if (!paint.Has(mark.Placed)) continue;
+            if (mark.Surface.Corners.Count == 0) continue;
             var bounds = new Aabb(mark.Surface.Corners[0], Vector3.Zero);
             foreach (var vertex in mark.Surface.Corners) bounds = bounds.Expand(vertex);
             var normal = mark.Surface.Normals[0];

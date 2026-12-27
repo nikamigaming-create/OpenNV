@@ -7,13 +7,13 @@ internal sealed record TacticsPicture(int Width, int Height, byte[] Rgba)
     // The lowest two bits say what a run of dots is made of, the others how long it is.
     private const int Clear = 0, Coloured = 1, ThinlyColoured = 2, Shaded = 3;
 
-    internal static TacticsPicture Read(TacticsReader reader)
+    internal static TacticsPicture Read(TacticsReader reader, bool shadows = true)
     {
         var (version, width, height) = ReadSize(reader);
         if (reader.Byte() != 1) throw reader.Wrong("the picture has no colours of its own");
         var colours = reader.Take(reader.Count(4) * 4);
         var shade = version == 4 ? reader.Byte() : (byte)0;
-        return new(width, height, Unpack(reader, reader.Take(reader.Count(1)), colours, shade, width * height));
+        return new(width, height, Unpack(reader, reader.Take(reader.Count(1)), colours, shadows ? shade : null, width * height));
     }
 
     /// <summary>Goes past a picture with its own colours without unpacking it.</summary>

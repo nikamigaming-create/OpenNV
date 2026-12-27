@@ -60,7 +60,7 @@ internal sealed partial class TacticsWorld : Node3D
         var sheets = new TacticsSheets();
         var places = sheets.Lay(tiles);
         var ground = new TacticsGround(mission.Map);
-        var scenery = table is null ? null : new TacticsScenery(table, mission.Map, ground, TacticsLamp.All(mission).Select(lamp => lamp.Place), tiles, places);
+        var scenery = table is null ? null : new TacticsScenery(table, mission.Map, ground, TacticsLamp.All(mission).Select(lamp => lamp.Place), tiles, places, install);
         var shape = new TacticsWorldShape(mission.Map, ground, tiles, places, placed => scenery is null || !scenery.Has(placed));
         if (scenery is not null) foreach (var mark in scenery.Masonry.Paint.Marks) shape.Paint(mark);
         return new(mission, ground.UnderSky, sheets.Sheets, shape, doorways.ConvertAll(doorway => doorway with { Picture = places[doorway.Tile] }), scenery);
@@ -97,8 +97,23 @@ internal sealed partial class TacticsWorld : Node3D
     }
 
     /// <summary>What still has to be done with the models of the later game, in steps that take little time each.</summary>
-    internal IEnumerable<Action> Furnish(TacticsBodyMaker maker) =>
-        _scenery is null || maker.Assets is not { } assets ? [] : _view.Steps(_scenery, _sheets, assets, what => maker.StillMissing.Add(what));
+    internal IEnumerable<Action> Furnish(TacticsBodyMaker maker)
+    {
+        if (_scenery is null || maker.Assets is not { } assets) yield break;
+        void Missing(string what) => maker.StillMissing.Add(what);
+        foreach (var step in _view.Steps(_scenery, _sheets, assets, Missing)) yield return step;
+        if (_scenery.ModelPaint.Count == 0) yield break;
+        yield return () =>
+        {
+            foreach (var (sheet, look, surface) in _scenery.ModelPaint.Finish(Missing))
+                AddChild(new MeshInstance3D
+                {
+                    Mesh = Mesh(surface, _paints.Of(sheet, look)),
+                    CastShadow = look == TacticsLook.WallPaint ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
+                    ExtraCullMargin = look == TacticsLook.Card ? 12 : 0,
+                });
+        };
+    }
 
     /// <summary>From above one can look into a house, for everything above a height is left out. Null shows all of it.</summary>
     internal void Show(bool isFromAbove, float? height)

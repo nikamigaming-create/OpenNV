@@ -1,49 +1,59 @@
 using Godot;
+using OpenNV.Runtime.Campaigns.Tactics.Bodies;
+using OpenNV.Runtime.Campaigns.Tactics.People;
 using OpenNV.Runtime.Campaigns.Tactics.Play;
+using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Presentation.Speech;
 using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Tactics;
 
 /// <summary>Lets a mission be heard: shots, blows, doors, cries and voices, each from its own place.</summary>
-internal sealed partial class TacticsSoundstage(TacticsSetup setup) : Node3D
+internal sealed partial class TacticsSoundstage(TacticsSetup setup, TacticsPeople people) : Node3D
 {
     private const float HeardFrom = 60, AtFullStrength = 8;
 
     private readonly RandomNumberGenerator _chance = new();
     private readonly AudioStreamPlayer _voice = new();
-    // A voice that was still being read when another one began is not said any more.
-    private int _voices;
+    private readonly TacticsSpeechClock _clock = new();
+    private readonly HashSet<string> _missing = new(StringComparer.OrdinalIgnoreCase);
+    private double _latency;
 
     public override void _Ready() => AddChild(_voice);
+
+    public override void _ExitTree() => Hush();
 
     internal void Hear(TacticsHappening happening, TacticsPlay play)
     {
         switch (happening)
         {
             case TacticsAttacked attack:
-                Sound(attack.Weapon.Sound, attack.Mode.Movement, PlaceOf(play, attack.Attacker));
-                if (attack.Harm > 0) Cry(play.Soldier(attack.Target)!, "hit");
+                if (TacticsReaction.Attack(attack, play, setup.Content) is { } voice) Cry(voice);
+                else Sound(attack.Weapon.Sound, attack.Mode.Movement, PlaceOf(play, attack.Attacker));
                 break;
-            case TacticsDied died: Cry(play.Soldier(died.Soldier)!, "death"); break;
             case TacticsReloaded reloaded: SoundOfWeapon(play, reloaded.Soldier, "Reload"); break;
             case TacticsRefused { Why: TacticsRefusal.NoAmmunition } refused: SoundOfWeapon(play, refused.Soldier, "OutOfAmmo"); break;
             case TacticsGateMoved moved when play.Gate(moved.Gate) is { } gate: Sound(gate.Sound, moved.Open ? "Open" : "Close", gate.Box.From.Metres()); break;
             case TacticsSounded sounded: _ = Start(sounded.File, play.Tagged(sounded.AtTag).FirstOrDefault()?.Spot.Metres()); break;
-            case TacticsSpoke spoke: Say(spoke.Text); break;
+            case TacticsSpoke spoke: Say(spoke.Text, spoke.Soldier); break;
         }
+        if (TacticsReaction.From(happening, play, setup.Content) is { } reaction) Cry(reaction);
     }
 
     private static Vector3 PlaceOf(TacticsPlay play, int soldier) => play.Soldier(soldier)!.Spot.Metres() + Vector3.Up;
 
     private void SoundOfWeapon(TacticsPlay play, int soldier, string happening) => Sound(play.Soldier(soldier)!.Weapon?.Kind.Weapon?.Sound ?? "", happening, PlaceOf(play, soldier));
 
-    /// <summary>Animals and robots cry like the sprite they were painted as, and people with one of the many voices of people.</summary>
-    private void Cry(TacticsSoldier soldier, string how)
+    private void Cry(TacticsReaction reaction)
     {
-        var body = Path.GetFileNameWithoutExtension(soldier.Sheet.Sprite);
-        var human = soldier.Sheet.Female ? $"normalf{1 + soldier.Slot % 4}" : $"normalm{2 + soldier.Slot % 7}";
-        // The names of the sounds end where their numbers begin, so the number of a voice is a part of its name.
-        Sound(setup.Content.Sounds.For(body, how).Count > 0 ? body : human, how, soldier.Spot.Metres() + Vector3.Up);
+        var soldier = reaction.Speaker;
+        if (reaction.Cry.Files is { Count: > 0 } sounds)
+        {
+            _ = Start(sounds[_chance.RandiRange(0, sounds.Count - 1)], soldier.Spot.Metres() + Vector3.Up);
+            return;
+        }
+        var reason = $"race={soldier.Sheet.Race} sprite={soldier.Sheet.Sprite} group={reaction.Cry.Group ?? "unknown"} event={reaction.How}";
+        if (_missing.Add(reason)) GD.PushWarning($"OPENNV_TACTICS_NO_REACTION {reason}");
     }
 
     private void Sound(string maker, string happening, Vector3 place)
@@ -53,24 +63,60 @@ internal sealed partial class TacticsSoundstage(TacticsSetup setup) : Node3D
     }
 
     /// <summary>Says a line of the mission, if anybody recorded it. One voice at a time.</summary>
-    internal void Say(string key)
+    internal void Say(string key, int? speaker = null)
     {
         Hush();
-        if (setup.VoiceOf(key) is { } file) _ = Speak(file);
+        if (setup.VoiceOf(key) is { } file) _ = Speak(file, speaker);
     }
 
     internal void Hush()
     {
-        _voices++;
-        _voice.Stop();
+        _clock.Hush();
+        if (IsInstanceValid(_voice)) _voice.Stop();
     }
 
-    private async Task Speak(string file)
+    internal void Advance()
     {
-        var number = _voices;
-        if (await Load(file) is not { } stream || !IsInstanceValid(this) || number != _voices) return;
+        if (_clock.Speaker is not { } slot) return;
+        if (!_voice.Playing || people.Speaker(slot) is null)
+        {
+            Hush();
+            return;
+        }
+        _clock.Advance(_voice.GetPlaybackPosition(), AudioServer.GetTimeSinceLastMix(), _latency);
+    }
+
+    private async Task Speak(string file, int? speaker)
+    {
+        var number = _clock.Version;
+        if (await Load(file) is not { } stream || !IsInstanceValid(this) || !IsInsideTree() || number != _clock.Version) return;
+        if (speaker is { } slot && people.Speaker(slot) is { } body && body.SpeaksWith != "nothing")
+        {
+            var speech = body.SpeaksWith is "face" or "jaw" ? Analyse(stream, file) : null;
+            _latency = AudioServer.GetOutputLatency();
+            _clock.Begin(number, slot, stream.GetLength(), speech, (seconds, length, mouth) =>
+            {
+                if (!IsInstanceValid(body.Node)) return;
+                body.Say(seconds, length);
+                body.Shape(mouth);
+            });
+        }
         _voice.Stream = stream;
         _voice.Play();
+    }
+
+    private static SpeechEnvelope? Analyse(AudioStream stream, string file)
+    {
+        try
+        {
+            var pcm = new NativeOwnedPcmData(stream);
+            return TacticsSpeechClock.Analyse(pcm.Rate, pcm.Channels, pcm.Samples);
+        }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException)
+        {
+            GD.PushWarning($"OPENNV_TACTICS_SPEECH {file}: {error.Message}");
+            return null;
+        }
     }
 
     private async Task Start(string file, Vector3? place)

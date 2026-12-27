@@ -17,7 +17,7 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 /// </summary>
 internal sealed record ClassicMatchedProp(string Art, string? Model = null, float Yaw = 0, float[]? Scale = null, float[]? At = null,
     float[]? Dye = null, float Match = 0, bool Hidden = false, string? With = null, string? InSecond = null, bool Wall = false,
-    float[]? Hole = null, float Below = 0, float[]? High = null);
+    float[]? Hole = null, float Below = 0, float[]? High = null, ClassicEntranceLeaf? Leaf = null);
 internal sealed record ClassicMatchedRecipe(string Schema, ClassicMatchedProp[] Props, Dictionary<string, ClassicFinishBinding>? Finishes = null,
     Dictionary<string, ClassicBodyPose>? Poses = null, Dictionary<string, string>? Portraits = null)
 {
@@ -48,6 +48,9 @@ internal sealed partial class ClassicOwnedWorldAssets
 
     internal static bool NeverShown(string artPath) =>
         MatchedArts.Value.TryGetValue(Path.GetFileNameWithoutExtension(Filename(artPath)), out var row) && row.Hidden;
+
+    internal static ClassicEntranceLeaf? Hinge(string artPath) =>
+        MatchedArts.Value.TryGetValue(Path.GetFileNameWithoutExtension(Filename(artPath)), out var row) ? row.Leaf : null;
 
     /// <summary>The first picture of the whole that this one is a slice of, or nothing when it stands alone.</summary>
     internal static string? PartOf(string artPath) =>
@@ -245,14 +248,14 @@ internal sealed partial class ClassicOwnedWorldAssets
             for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)
             {
                 if (mesh.GetActiveMaterial(surface) is not StandardMaterial3D plain) continue;
-                // A skinned, textured model can carry additional authored colour on the vertices
-                // (skin markings, hair roots and lips). Those are part of its material, not prop shade.
+                // On a skinned mesh vertex colour can be the entire albedo of a surface,
+                // or modulate its texture. Explicit surface recipes still apply to untextured parts.
                 if (mesh.Skin is not null && plain.AlbedoTexture is not null && plain.VertexColorUseAsAlbedo) continue;
                 var name = plain.ResourceName.Split('.')[0];
                 if (MatchedRecipe.Value.Finishes?.GetValueOrDefault(name) is not { } finish)
                 {
                     // Glass and lamps keep their plain colour. The model's shade is not paint.
-                    if (plain.VertexColorUseAsAlbedo)
+                    if (mesh.Skin is null && plain.VertexColorUseAsAlbedo)
                     {
                         var bare = (StandardMaterial3D)plain.Duplicate();
                         bare.VertexColorUseAsAlbedo = false;

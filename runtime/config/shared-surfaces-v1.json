@@ -2,6 +2,8 @@
   "Kinds": [
     { "Kind": "plain", "Marks": ["(no program)"],
       "Words": "Colour x Tint (x vertex colour where vertex_colour is true), Bumps with relief, Roughness, Metallic, light of its own in glow. Where laid_on is \"world\" or \"model\" the pictures are laid on from three sides, scale times in each metre of that; otherwise the uvs count, times scale." },
+    { "Kind": "town", "Marks": ["colours", "reliefs", "repeat_metres", "shown", "reveal_player"],
+      "Words": "Walls and roofs. The first component of UV2 selects a colour and a relief from the two matching picture arrays. The second selects a horizontal offset in metres. Add the instance origin X for 1 or Z for 2 to U. Sample at (U, -V) divided by repeat_metres. Colour alpha gives roughness. Relief stores normal XY, occlusion and metal. Vertex colour multiplies paint and vertex alpha scales occlusion." },
     { "Kind": "skin", "Marks": ["base_map", "base_mod_map", "detail_mod_map"], "Colour": "base_map", "Bumps": "normal_map",
       "Words": "Skin of the later games. Colour = (base_map + 2 (base_mod_map - 0.5)) x 4 x detail_mod_map, all three as they are stored, then from sRGB to light. The alpha of normal_map says how much it shines. skin_glow, where it is not black, makes torn and thin places shine in that colour. skin_paint lies over the skin where it is solid." },
     { "Kind": "plant", "Marks": ["base_map", "normal_map", "leaf_dye"], "Colour": "base_map", "Bumps": "normal_map", "Glow": "emissive_map", "Tint": "base_factor",

@@ -111,8 +111,8 @@ internal sealed class SharedPieces(SharedPart part, SharedArrays own)
 }
 
 [Description("A piece and what it is made of. It stands in Count places, which are rows of the scene's Places from the row Place on, within the shape. Where Tones is given, it is " +
-    "the first of as many rows of the scene's Tones: four numbers for each place that the surface asks for.")]
-internal sealed record SharedLayer(int Piece, int Place, int? Surface = null, int Count = 1, int? Tones = null);
+    "the first of as many rows of the scene's Tones. Custom marks shader data such as an atlas rectangle. Otherwise these are instance colours. When both streams are present, Colours gives the additional colour rows.")]
+internal sealed record SharedLayer(int Piece, int Place, int? Surface = null, int Count = 1, int? Tones = null, bool? Custom = null, int? Colours = null);
 
 /// <summary>Collects whole things. A thing that stands in several places is one shape.</summary>
 /// <param name="shown">The render layers of what is seen. Whatever lies only on others belongs to the old pictures or to a tool.</param>
@@ -180,22 +180,30 @@ internal sealed class SharedShapes(SharedPieces pieces, SharedSurfaces surfaces,
         int place = _places.Count / SharedNumbers.PlaceLength, tones = _tones.Count / SharedNumbers.ToneLength;
         _places.AddRange(layer.Places);
         _tones.AddRange(layer.Tones);
-        return new(layer.Piece, place, layer.Surface, layer.Places.Length / SharedNumbers.PlaceLength, layer.Tones.Length == 0 ? null : tones);
+        int? colours = null;
+        if (layer.Colours.Length > 0)
+        {
+            colours = _tones.Count / SharedNumbers.ToneLength;
+            _tones.AddRange(layer.Colours);
+        }
+        return new(layer.Piece, place, layer.Surface, layer.Places.Length / SharedNumbers.PlaceLength,
+            layer.Tones.Length == 0 ? null : tones, layer.Custom ? true : null, colours);
     }
 
     private IEnumerable<Layer> Layers(GeometryInstance3D drawn, Transform3D at) => drawn switch
     {
         MeshInstance3D { Mesh: { } mesh } one => Of(mesh, surface => one.MaterialOverride ?? one.GetActiveMaterial(surface), at.Row(), []),
-        MultiMeshInstance3D { Multimesh: { Mesh: { } mesh } many } crowd => Of(mesh, surface => crowd.MaterialOverride ?? mesh.SurfaceGetMaterial(surface), PlacesOf(many, at), TonesOf(many)),
+        MultiMeshInstance3D { Multimesh: { Mesh: { } mesh } many } crowd => Of(mesh, surface => crowd.MaterialOverride ?? mesh.SurfaceGetMaterial(surface), PlacesOf(many, at), TonesOf(many), many.UseCustomData, AdditionalColours(many)),
         _ => [],
     };
 
-    private IEnumerable<Layer> Of(Mesh mesh, Func<int, Material?> look, float[] places, float[] tones)
+    private IEnumerable<Layer> Of(Mesh mesh, Func<int, Material?> look, float[] places, float[] tones,
+        bool custom = false, float[]? colours = null)
     {
         if (places.Length == 0) yield break;
         for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
             if (pieces.Number(mesh, surface) is { } piece)
-                yield return new(piece, look(surface) is { } material ? surfaces.Number(material) : null, places, tones);
+                yield return new(piece, look(surface) is { } material ? surfaces.Number(material) : null, places, tones, custom, colours ?? []);
     }
 
     private static int Count(MultiMesh many) => many.VisibleInstanceCount < 0 ? many.InstanceCount : many.VisibleInstanceCount;
@@ -206,10 +214,13 @@ internal sealed class SharedShapes(SharedPieces pieces, SharedSurfaces surfaces,
     private static float[] TonesOf(MultiMesh many) => !many.UseCustomData && !many.UseColors ? []
         : [.. Enumerable.Range(0, Count(many)).SelectMany(index => (many.UseCustomData ? many.GetInstanceCustomData(index) : many.GetInstanceColor(index)).Row())];
 
+    private static float[] AdditionalColours(MultiMesh many) => !many.UseCustomData || !many.UseColors ? []
+        : [.. Enumerable.Range(0, Count(many)).SelectMany(index => many.GetInstanceColor(index).Row())];
+
     /// <summary>A layer whose rows are not in the scene yet.</summary>
-    private readonly record struct Layer(int Piece, int? Surface, float[] Places, float[] Tones)
+    private readonly record struct Layer(int Piece, int? Surface, float[] Places, float[] Tones, bool Custom, float[] Colours)
     {
         // A tenth of a millimetre makes no other thing of it.
-        internal string Name => $"{Piece}:{Surface}:{Convert.ToHexString(SHA256.HashData(MemoryMarshal.AsBytes<float>([.. Places.Select(value => MathF.Round(value, 4) + 0f), .. Tones])))}";
+        internal string Name => $"{Piece}:{Surface}:{Custom}:{Places.Length}:{Tones.Length}:{Convert.ToHexString(SHA256.HashData(MemoryMarshal.AsBytes<float>([.. Places.Select(value => MathF.Round(value, 4) + 0f), .. Tones, .. Colours])))}";
     }
 }

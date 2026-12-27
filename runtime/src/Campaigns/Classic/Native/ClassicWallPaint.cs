@@ -69,8 +69,13 @@ internal sealed partial class ClassicWallPaint : Decal
         var found = false;
         if (walls is not null)
         {
-            var middle = On(0, _frame.Width / 2f, _frame.Height / 2f).X + (_alongX ? _anchor.X : _anchor.Z);
-            if (walls.Face(_alongX, middle, home) is { } face) (plane, found) = (face - home, true);
+            var strokes = new List<Vector2>();
+            var origin = new Vector2(_alongX ? _anchor.X : _anchor.Z, 0);
+            for (var y = 0; y < _frame.Height; ++y)
+                for (var x = 0; x < _frame.Width; ++x)
+                    if (_frame.PaletteIndexes[y * _frame.Width + x] != 0) strokes.Add(origin + On(0, x + .5f, y + .5f));
+            var slope = On(1, 0, 0) - On(0, 0, 0);
+            if (walls.PaintedFace(_alongX, home, strokes, slope) is { } face) (plane, found) = (face - home, true);
         }
         Vector2 low = Vector2.Inf, high = -Vector2.Inf;
         foreach (var corner in new[] { On(plane, 0, 0), On(plane, _frame.Width, 0), On(plane, 0, _frame.Height), On(plane, _frame.Width, _frame.Height) })

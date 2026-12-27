@@ -9,13 +9,11 @@ internal static class LandThings
     /// <summary>What a player in the open can see: everything but the pictures of the original.</summary>
     internal const uint Seen = ClassicWorldPreview.SharedLayer | ClassicWorldPreview.ModelView | ClassicWorldPreview.CaveCeilingLayer;
 
-    /// <summary>The land itself without its sea, and the floors of the whole towns on it.</summary>
-    internal static IEnumerable<LandPiece> Ground(ClassicCountry country, LandTowns towns)
-    {
-        var land = country.Land.GetChildren().OfType<Node3D>().Where(node => node.Name != "Sea");
-        var floors = towns.Whole.Values.SelectMany(town => town.GetChildren().OfType<Node3D>()).Where(IsFloor);
-        return land.Concat(floors).SelectMany(Pieces);
-    }
+    internal static IEnumerable<LandPiece> Terrain(ClassicCountry country) =>
+        Children(country.Land).Where(node => node.Name != "Sea").SelectMany(Pieces);
+
+    internal static IEnumerable<LandPiece> Floors(LandTowns towns) =>
+        towns.Whole.Values.SelectMany(Children).Where(IsFloor).SelectMany(Pieces);
 
     private static bool IsFloor(Node3D node)
     {
@@ -38,16 +36,21 @@ internal static class LandThings
         var sites = Children(country.Sites).SelectMany(Children).Select(node => Thing(Said(node, "source_site"), node));
         var signs = Children(country.Signs).Select(node => Thing("roadside", node));
         var mouths = Children(country).Where(node => node.Name.ToString().StartsWith("WayIn", StringComparison.Ordinal)).Select(node => Thing("way underground", node));
-        var town = towns.Whole.SelectMany(row => Children(row.Value).Where(node => node is not Camera3D && !IsFloor(node))
+        var town = towns.Whole.SelectMany(row => Children(row.Value).Where(node => node is not Camera3D && !IsFloor(node) && node != row.Value.Gorge?.Landform)
             .SelectMany(node => node is ClassicRoofPresentation ? Children(node) : [node]).Select(node => Thing(row.Key.Name, node)));
         return sites.Concat(signs).Concat(mouths).Concat(town).Where(thing => thing.Pieces.Length != 0);
     }
 
     private static IEnumerable<Node3D> Children(Node node) => node.GetChildren().OfType<Node3D>();
-    private static LandThing Thing(string place, Node3D node) => new(place, node.Name, Said(node, "source_model", "source_art", "authored_model"), [.. Pieces(node)]);
+    private static LandThing Thing(string place, Node3D node) => new(place, node.Name, Said(node, "source_model", "source_art", "authored_model"), [.. Pieces(node)])
+    {
+        Tile = node.HasMeta("source_tile") ? node.GetMeta("source_tile").AsInt32() : -1,
+        Serial = node.HasMeta("source_serial") ? node.GetMeta("source_serial").AsInt32() : -1,
+        Footprint = node.HasMeta("wall_footprint") ? node.GetMeta("wall_footprint").AsFloat32Array() : null,
+    };
     private static string Said(Node node, params string[] names) => names.Where(name => node.HasMeta(name)).Select(name => node.GetMeta(name).AsString()).FirstOrDefault("");
 
-    private static IEnumerable<LandPiece> Pieces(Node3D root) => root.FindChildren("*", nameof(GeometryInstance3D), true, false).Prepend(root).OfType<GeometryInstance3D>()
+    internal static IEnumerable<LandPiece> Pieces(Node3D root) => root.FindChildren("*", nameof(GeometryInstance3D), true, false).Prepend(root).OfType<GeometryInstance3D>()
         .Where(node => (node.Layers & Seen) != 0 && node.CastShadow != GeometryInstance3D.ShadowCastingSetting.ShadowsOnly && node.IsVisibleInTree()).SelectMany(Shapes);
 
     // The mesh of a body lies where it was modelled and not where its bones carry it, so bodies are left out.

@@ -9,10 +9,19 @@
   <ItemGroup>
     <Compile Include="..\..\runtime\src\Formats\Tactics\*.cs" />
     <Compile Include="..\..\runtime\src\Campaigns\Tactics\Content\*.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\TacticsGround.cs" />
     <Compile Include="..\..\runtime\src\Campaigns\Tactics\Play\TacticsStance.cs" />
     <Compile Include="..\..\runtime\src\Campaigns\Tactics\Bodies\TacticsLookRows.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Bodies\TacticsSpeechClock.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Bodies\TacticsFixtureClock.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Bodies\TacticsRaceSprite.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Bodies\TacticsFloatingMotion.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Classic\Native\ClassicHeardVoice.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Classic\Native\ClassicMouth.cs" />
+    <Compile Include="..\..\runtime\src\Presentation\Speech\SpeechEnvelope.cs" />
     <Compile Include="..\..\runtime\src\Campaigns\Tactics\Bodies\TacticsLooks.cs" />
     <Compile Include="..\..\runtime\src\Campaigns\Tactics\Bodies\TacticsLikeness.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Bodies\TacticsClothing.cs" />
     <Compile Include="..\..\runtime\src\Campaigns\Tactics\Bodies\TacticsDeed.cs" />
     <Compile Include="..\..\runtime\src\Campaigns\Tactics\Bodies\TacticsMotions.cs" />
     <Compile Include="..\..\runtime\src\Campaigns\Tactics\Bodies\TacticsMotionNames.cs" />

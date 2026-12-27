@@ -42,6 +42,7 @@ internal sealed class ClassicCountryPlanting(ClassicCountryMap map, IReadOnlyLis
         if (Dice(3) >= chance || !Room(at, kind, model)) return null;
 
         var size = Mathf.Lerp(kind.Least, kind.Most, Dice(4));
+        if (kind.Solid > 0 && !map.ClearOfRoad(at, Math.Max(kind.Solid, model.Half) * size)) return null;
         return Stood(at, kind, model, size, new Basis(Vector3.Up, turn)) is { } place ? new(place, at, kind.Solid * size) : null;
     }
 
@@ -86,12 +87,18 @@ internal sealed class ClassicCountryPlanting(ClassicCountryMap map, IReadOnlyLis
     {
         var ruin = kind.Ground == ClassicCountryGround.Ruin;
         var road = Road(at);
+        // Candidate position is fractional. Interpolate the setback instead of
+        // using the distance at the north-west corner, up to 4.24 metres away.
+        var u = at.X - (int)at.X;
+        var v = at.Y - (int)at.Y;
+        road = Mathf.Lerp(Mathf.Lerp(road, Road(at + Vector2.Right), u),
+            Mathf.Lerp(Road(at + Vector2.Down), Road(at + Vector2.One), u), v);
         if (road > (ruin ? 60 : kind.Every * .9f) || road < .1f) return 0;
         var cell = Cell(at);
         var away = new Vector2(map.Road[cell + 1] - map.Road[cell - 1], map.Road[cell + map.Width] - map.Road[cell - map.Width]);
         if (away.LengthSquared() < .01f) return 0;
         away = away.Normalized();
-        var aside = ruin ? 17 + 14 * dice(5) : kind.Board ? 11 : dice(5) < .3f ? 2.6f : 5 + 3 * dice(5);
+        var aside = ruin ? 17 + 14 * dice(5) : kind.Board ? 11 : dice(5) < .3f ? 4.2f : 5 + 3 * dice(5);
         at += away * (aside - road) / ClassicCountryMap.Metres;
         if (!Within(at) || !map.Dry(at) || map.Slope(at) > .28f) return 0;
 
@@ -110,6 +117,7 @@ internal sealed class ClassicCountryPlanting(ClassicCountryMap map, IReadOnlyLis
         if (!grass && map.Sites.Any(site => site.Holds(at, kind.Solid))) return false;
         // Boards have to be read, so whatever is higher than grass keeps away from them.
         var ground = ClassicCountryMap.Ground(at);
+        if (grass && map.Sites.Any(site => site.Paved(ground, Math.Clamp(model.Half * .4f, .08f, .85f)))) return false;
         var clear = kind.Solid > 0 || model.Box.End.Y > .7f ? 15 : 2.2f;
         if (boards.Any(board => board.DistanceSquaredTo(ground) < clear * clear)) return false;
         return !map.Places.Any(place => Taken(place, at, kind, model.Half)) && !(map.Clearing is { } here && Taken(here, at, kind, model.Half));

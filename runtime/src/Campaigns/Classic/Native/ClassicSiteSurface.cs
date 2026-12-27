@@ -8,6 +8,7 @@ internal sealed class ClassicSiteSurface(Aabb bounds, Vector3[] faces)
     internal const float Cell = .25f;
     private const float Knee = .45f, Head = 1.75f;
     internal Aabb Bounds => bounds;
+    internal Vector3[] Faces => faces;
 
     /// <summary>At a laid-out model the origin is the survey mark. An explicit rise sets the pivot of a tilted model.
     /// Otherwise an overturned object rests on its actual surface, which may be far from its former feet.</summary>

@@ -23,6 +23,8 @@ internal sealed class ClassicGorge
 
     /// <summary>The part of the ground the bridge covers.</summary>
     internal Rect2 Bridge { get; private set; }
+    internal Node3D? Landform { get; private set; }
+    internal Node3D? Span { get; private set; }
     internal ImageTexture Mask { get; private set; } = null!;
     internal static Vector2 Origin => new(Left, Front);
     internal const int MaskSide = 1024;
@@ -51,7 +53,7 @@ internal sealed class ClassicGorge
     internal bool Covers(Vector3 spot) => Inside(spot) > -.4f || Bridge.Size.X > 0 && Bridge.Grow(1.6f).HasPoint(new(spot.X, spot.Z));
     internal bool Open(Vector3 spot) => Inside(spot) > 0 && !Bridge.HasPoint(new(spot.X, spot.Z));
 
-    internal static ClassicGorge? Find(ClassicGorgeBinding? binding, int[] tiles, IReadOnlyList<string> names, ClassicArtCache art, ClassicMapNavigation ways)
+    internal static ClassicGorge? Find(ClassicGorgeBinding? binding, int[] tiles, IReadOnlyList<string> names, ClassicArtCache art, ClassicMapNavigation ways, bool profileOnly = false)
     {
         if (binding is null) return null;
         bool Named(int id, string pattern) => id != 1 && id < names.Count && Regex.IsMatch(names[id], pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -176,6 +178,7 @@ internal sealed class ClassicGorge
             var end = Enumerable.Range(-3, 7).Max(off => result._far[Math.Clamp(middle + off, 0, Across - 1)]);
             result.Bridge = new(low, start - .5f, high - low, end - start + 1);
         }
+        if (profileOnly) return result;
         for (var index = 0; index < tiles.Length; index++) if (gorge.Contains(index)) tiles[index] = 1;
         GD.Print($"OPENNV_CLASSIC_GORGE squares={gorge.Count} columns={result._first}..{result._last} bridge={result.Bridge} crossing={crossing.Length}");
         using var mask = Image.CreateEmpty(MaskSide, MaskSide, false, Image.Format.L8);
@@ -265,6 +268,7 @@ internal sealed class ClassicGorge
         _sag = binding.BridgeSag;
         var root = new Node3D { Name = "Gorge" };
         parent.AddChild(root);
+        Landform = root;
         root.AddChild(new MeshInstance3D { Name = "Rock", Mesh = NativeHold.Keep(NativeHold.Keep(tool).Commit()), Layers = ClassicWorldPreview.ModelLayer });
         // Fallen rocks along the edges, on the ledges and all over the bed.
         var random = new RandomNumberGenerator { Seed = 4711 };
@@ -298,6 +302,7 @@ internal sealed class ClassicGorge
             var bridge = NativeHold.Keep(ResourceLoader.Load<PackedScene>(binding.Bridge)).Instantiate<Node3D>();
             bridge.Name = "Bridge";
             root.AddChild(bridge);
+            Span = bridge;
             bridge.Position = new(Bridge.GetCenter().X, 0, Bridge.GetCenter().Y);
             foreach (var mesh in bridge.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
             {

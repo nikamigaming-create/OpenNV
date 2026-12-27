@@ -129,6 +129,7 @@ internal sealed partial class SharedSurfaces(SharedPictures pictures)
         Variant.Type.Color => value.AsColor().Row(),
         Variant.Type.Transform3D => value.AsTransform3D().Row(),
         Variant.Type.PackedVector4Array => value.AsVector4Array().Select(SharedNumbers.Row).ToArray(),
+        Variant.Type.Object when value.AsGodotObject() is TextureLayered layered => pictures.Layers(layered),
         Variant.Type.Object when value.AsGodotObject() is Texture2D picture && pictures.Number(picture) is { } number => new SharedPictureNumber(number),
         _ => null,
     };
@@ -139,6 +140,14 @@ internal sealed partial class SharedSurfaces(SharedPictures pictures)
         if (plain.Uv1Triplanar) values["laid_on"] = plain.Uv1WorldTriplanar ? "world" : "model";
         if (plain.Uv1Offset != Vector3.Zero) values["offset"] = plain.Uv1Offset.Row();
         if (plain.VertexColorUseAsAlbedo) values["vertex_colour"] = true;
+        if (plain.HasMeta("source_lamp_serial"))
+        {
+            values["source_lamp_serial"] = plain.GetMeta("source_lamp_serial").AsInt32();
+            values["source_bright_frame"] = plain.GetMeta("source_bright_frame").AsInt32();
+            values["source_lamp_fps"] = plain.GetMeta("source_lamp_fps").AsInt32();
+            values["source_lamp_albedo"] = plain.GetMeta("source_lamp_albedo").AsColor().Row();
+            values["source_lamp_emission"] = (plain.Emission.SrgbToLinear() * plain.GetMeta("source_lamp_energy").AsSingle()).Row()[..3];
+        }
         if (plain.NormalEnabled) values["relief"] = plain.NormalScale;
         if (plain.EmissionEnabled) values["glow"] = (plain.Emission.SrgbToLinear() * plain.EmissionEnergyMultiplier).Row()[..3];
         if (plain.BacklightEnabled) values["shines_through"] = plain.Backlight.Light();

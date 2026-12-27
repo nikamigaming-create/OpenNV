@@ -53,12 +53,15 @@ internal sealed class PlacedPeopleWriter
         var picture = Path.GetFileNameWithoutExtension(path).ToLowerInvariant();
         var voice = ClassicVoices.For(_job.Game, who);
         var isCreature = _creatures.Binding(picture) is not null;
-        var dressed = isCreature ? null : Dress(id, path, placed, who);
+        // A picture can be shared by creatures and people with an authored
+        // face. Let ClassicDressing evaluate its KnownOnly rule for the latter.
+        // If no human binding applies, the creature still owns this picture.
+        var dressed = isCreature && who.Person?.Face is null ? null : Dress(id, path, placed, who);
         return new(id, placed.Elevation, placed.Serial, placed.ObjectId, placed.Tile, placed.Rotation, Position(placed), Turn(placed.Rotation),
             SharedIdentity.Critter(_job.Game, placed.Pid), picture[..^2], who.Kind, who.Female, who.Old, who.Key, new(voice.Id, voice.Pitch, voice.Seed), IsHidden(placed),
             [.. placed.Inventory.Select(Carried)],
             who.Person?.Identity,
-            isCreature ? SharedIdentity.Creature(_job.Game, picture[..^2]) : null,
+            isCreature && dressed is null ? SharedIdentity.Creature(_job.Game, picture[..^2]) : null,
             dressed is null || dressed.Person is not null ? null : _stage.Writer.Human(dressed),
             dressed is null ? null : Stance(dressed, id),
             _catalog.People.Script(level, placed) is { } script ? SharedIdentity.Talk(_job.Game, script.ToLowerInvariant()) : null,

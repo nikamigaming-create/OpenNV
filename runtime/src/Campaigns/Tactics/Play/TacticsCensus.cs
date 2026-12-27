@@ -8,6 +8,51 @@ internal sealed class TacticsCensus(TacticsPlay play)
     // The editor's first choice, which no file writes down: there is none of it.
     private static readonly TacticsAmount None = new(TacticsComparison.LessThan, 1, 1);
 
+    /// <summary>A unit tag may identify people, vehicles, breakables or a mixture of them.</summary>
+    internal bool Holds(TacticsCondition.UnitHas unit)
+    {
+        var tag = unit.Tag ?? "";
+        var people = play.Tagged(tag);
+        var fixtures = play.Durable(tag);
+        if (tag.Length == 0 || (!people.Any() && !fixtures.Any()))
+        {
+            play.Story.Unsupported.Add($"counting the unit {tag}, which has no people, vehicles or breakables");
+            return false;
+        }
+
+        var count = unit.Count;
+        var area = count.Zone is { } name ? play.Zone(name) : null;
+        if (count.Zone is not null && area is null)
+        {
+            play.Story.Unsupported.Add($"the zone {count.Zone}, which does not exist");
+            return false;
+        }
+
+        if (!fixtures.Any()) return Holds(people, count);
+        var kind = count.Of?.Kind ?? "Alive";
+        if (kind is not ("Alive" or "Deaths"))
+        {
+            play.Story.Unsupported.Add($"counting {kind} on fixtures tagged {tag}");
+            return false;
+        }
+
+        // Those who come later live already. The spot of somebody taken away is where they were last.
+        bool Within(TacticsSpot spot) => area is null || area.Contains(spot) == (count.Inside ?? true);
+        var dead = kind == "Deaths";
+        var number = people.Count(person => Within(person.Spot) && person.IsDead == dead);
+        foreach (var fixture in fixtures)
+        {
+            if (!Within(fixture.Spot)) continue;
+            if (fixture.HitPoints is not { } health)
+            {
+                play.Story.Unsupported.Add($"counting {tag} without hit points at slot {fixture.Slot}");
+                return false;
+            }
+            if ((health <= 0) == dead) number++;
+        }
+        return Fits(number, count.Amount);
+    }
+
     internal bool Holds(IEnumerable<TacticsSoldier> people, TacticsCondition.Counted count)
     {
         var asked = count.Of ?? new TacticsQuantity("Alive", "");

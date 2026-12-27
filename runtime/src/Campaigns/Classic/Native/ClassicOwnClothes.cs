@@ -87,6 +87,7 @@ internal sealed class ClassicOwnClothes(ClassicOwnOutfit[] outfits)
         var skin = piece.Skin ?? throw new InvalidDataException($"{piece.Name} does not say which bones it follows.");
         var modelled = piece.GetNode<Skeleton3D>(piece.Skeleton);
         var bones = Enumerable.Range(0, skin.GetBindCount()).Select(bind => modelled.GetBoneName(Follows(skin, bind, modelled)));
+        ClassicOwnSkin.SurfaceResponse(piece);
         var materials = Enumerable.Range(0, piece.Mesh.GetSurfaceCount()).Select(piece.GetActiveMaterial);
         return new(piece.Mesh, [.. bones], [.. materials]);
     }

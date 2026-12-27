@@ -39,6 +39,7 @@ internal static class RecordedSpeech
         var tracked = 0;
         var different = 0;
         var overrun = 0;
+        var retimed = 0;
         var measured = 0;
         var longest = 0d;
         var untracked = new List<string>();
@@ -58,6 +59,8 @@ internal static class RecordedSpeech
                 Written.Require(line.Seconds > 0 && double.IsFinite(line.Seconds), $"Invalid length for {group.Key}");
                 samples += line.Pcm.Length / 2;
                 decoded++;
+                retimed += line.Retimed;
+                if (line.Retimed > 0) Console.WriteLine($"OPENNV_CAST_REST campaign={campaign} cue={group.Key} difference={line.Lip!.Seconds - line.Seconds:F3}");
                 if (line.Lip is { } track)
                 {
                     motions.Remove(Path.ChangeExtension(line.Path, ".lip"));
@@ -84,7 +87,7 @@ internal static class RecordedSpeech
         }
         static string Folders(IEnumerable<string> paths) => string.Join(",", paths.GroupBy(Path.GetDirectoryName)
             .OrderBy(group => group.Key, StringComparer.Ordinal).Select(group => $"{Path.GetFileName(group.Key)}={group.Count()}"));
-        Console.WriteLine($"OPENNV_CAST_MOTION campaign={campaign} overrun={overrun} longest={longest:F3} fromAudio={measured} untrackedByFolder={Folders(untracked)} unmatchedByFolder={Folders(motions)}");
+        Console.WriteLine($"OPENNV_CAST_MOTION campaign={campaign} overrun={overrun} longest={longest:F3} retimed={retimed} fromAudio={measured} untrackedByFolder={Folders(untracked)} unmatchedByFolder={Folders(motions)}");
         Console.WriteLine($"OPENNV_CAST_AUDIO campaign={campaign} decoded={decoded} samples={samples} tracked={tracked} noTrack={decoded - tracked} " +
             $"byteLengthDiffers={different} unmatchedLip={motions.Count} ambiguous={ambiguous} failed={failures.Count}");
         Written.Require(decoded > 0 && failures.Count == 0 && ambiguous == 0, string.Join(Environment.NewLine, failures.Take(12)));

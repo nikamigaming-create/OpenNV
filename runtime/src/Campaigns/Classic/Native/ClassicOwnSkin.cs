@@ -27,7 +27,7 @@ internal static class ClassicOwnSkin
                 worn.AddChild(mesh);
                 mesh.Transform = Transform3D.Identity;
                 mesh.Skeleton = new NodePath("../..");
-                SoftenStrands((ArrayMesh)mesh.Mesh);
+                SurfaceResponse(mesh);
             }
             return worn;
         }
@@ -39,15 +39,44 @@ internal static class ClassicOwnSkin
         finally { model.Free(); }
     }
 
-    // Strands of hair are thinner than a dot of the screen: they cover their share of it, where a hard cut would leave specks.
-    private static void SoftenStrands(ArrayMesh mesh)
+    // A glTF roughness map sets the spread of the highlight. Treat its strength
+    // separately so that black wool and dark hair keep their colour in a hard key.
+    internal static void SurfaceResponse(MeshInstance3D mesh)
     {
-        for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
+        for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)
         {
-            if (mesh.SurfaceGetMaterial(surface) is not BaseMaterial3D { Transparency: BaseMaterial3D.TransparencyEnum.AlphaScissor } strands) continue;
-            strands.AlphaScissorThreshold = .2f;
+            // A shared mesh can have a distinct fabric on each instance. Style the active material.
+            if (mesh.GetActiveMaterial(surface) is not BaseMaterial3D strands) continue;
+            var finish = strands.ResourceName;
+            // Blender numbers additional swatches of a named fabric within one wardrobe.
+            if (finish.Length > 4 && finish[^4] == '.' && finish.AsSpan()[^3..].IndexOfAnyExceptInRange('0', '9') < 0)
+                finish = finish[..^4];
+            if (finish.EndsWith("_head", StringComparison.Ordinal))
+                strands.MetallicSpecular = .247f;
+            else if (finish.StartsWith("Left eye ", StringComparison.Ordinal) || finish.StartsWith("Right eye ", StringComparison.Ordinal))
+            {
+                // The cornea and iris share one surface. A broad close light can cover
+                // the whole pupil on this scale. Keep the glint tight, preserving any
+                // additional roughness on opaque or injured eyes.
+                strands.MetallicSpecular = .072f;
+                strands.Roughness = Math.Max(strands.Roughness, .184f);
+            }
+            else if (finish == "Ground glass")
+                strands.MetallicSpecular = .095f;
+            else if (finish.EndsWith("_hair", StringComparison.Ordinal) ||
+                finish is "Pomade" or "Locks" or "Grizzled beard" or "Brow fibres")
+                strands.MetallicSpecular = .078f;
+            else if (finish is "Charcoal jersey" or "Rib knit" or "Inside collar" or "Worn twill" or "Underlayer" or "Heavy sleeve" or
+                "Heavy linen" or "Lining" or "Chafed fold" or "Waxed cord" or "Denim" or "Hem")
+                strands.MetallicSpecular = .041f;
+            else if (finish is "Old ochre leather" or "Leather in shadow" or "Worn calf edge" or "Worked leather" or "Bound edge" or
+                "Under belt" or "Turned edges" or "Suede")
+                strands.MetallicSpecular = .116f;
+            // Subpixel strands use fractional coverage instead of a hard silhouette.
+            if (strands.Transparency != BaseMaterial3D.TransparencyEnum.AlphaScissor) continue;
+            strands.AlphaScissorThreshold = .12f;
             strands.AlphaAntialiasingMode = BaseMaterial3D.AlphaAntiAliasing.AlphaToCoverage;
-            strands.AlphaAntialiasingEdge = .35f;
+            strands.AlphaAntialiasingEdge = .18f;
         }
     }
 

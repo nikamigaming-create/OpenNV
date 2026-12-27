@@ -23,6 +23,7 @@ internal sealed partial class ClassicPlayerController
         {
             if (!IsInstanceValid(speaker as Node)) return;
             speaker.Say(seconds, length);
+            if (speaker is IClassicPortraitActor portrait) portrait.MouthPicture = seconds is { } at && recording is not null ? recording.PictureAt(at) : null;
             if (recording is not null) speaker.Shape(seconds is { } now ? recording.MouthAt(now) : default);
         });
         if (recording is null) speech.BindFace(voice =>

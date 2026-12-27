@@ -13,6 +13,10 @@ internal readonly record struct ClassicMouth(float Open, float Teeth, float Smil
 
     internal static ClassicMouth Picture(int number) => Pictures[number];
 
+    // The speaking picture and the expression must be the same exposure.
+    // Keep continuous interpolation for unframed speech and untracked audio.
+    internal ClassicMouth ForPortrait(int? picture) => picture is { } index ? Picture(index) : this;
+
     /// <summary>How far the lower jaw is down, for a face that has nothing else to move.</summary>
     internal float Jaw => .95f * Open + .25f * Teeth + .5f * Smile + .12f * Lip + .45f * Tongue + Round + .35f * Small;
 

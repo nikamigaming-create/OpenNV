@@ -32,6 +32,7 @@ internal static class SmallRoom
         ReadsWaypointNumbers();
         StandsBesideTheWall();
         FitsTheActor();
+        FixtureTests.Run(Strangers());
     }
 
     private static void FitsTheActor()

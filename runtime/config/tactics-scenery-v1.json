@@ -97,17 +97,35 @@
    "Rough": 0.9,
    "Paved": true
   },
+  "light_concrete": {
+   "Picture": "textures/landscape/pavement.dds",
+   "Metres": [2.6, 2.6],
+   "Colour": "#7d7a72",
+   "Rough": 0.9,
+   "Paved": true,
+   "Relief": 0.4,
+   "Contrast": 0.29
+  },
+  "dark_concrete": {
+   "Picture": "textures/landscape/asphaltwasteland02.dds",
+   "Metres": [3.2, 3.2],
+   "Colour": "#4e4b46",
+   "Rough": 0.9,
+   "Paved": true,
+   "Relief": 0.37,
+   "Contrast": 0.26
+  },
   "slabs": {
    "Picture": "textures/architecture/citadel/citadelsidewalkquad01.dds",
    "Metres": [
-    2.4,
-    2.4
+    3,
+    1.5
    ],
    "Part": [
-    0.02,
-    0.01,
-    0.74,
-    0.49
+    0.001953125,
+    0.001953125,
+    0.748046875,
+    0.373046875
    ],
    "Colour": "#cbc0ab",
    "Laid": true,
@@ -530,17 +548,27 @@
   "mountain_wall_stone_rockruff",
   "floor_gravel_slope\\w*top"
  ],
+ "Power": [
+  {"Tiles": ["_metal_electricity_o[2-4]_[0-9]+_sw[.]til$"], "AlongZ": true},
+  {"Tiles": ["_metal_electricity_o[2-4]_[0-9]+_se[.]til$"], "AlongZ": false}
+ ],
+ "Craters": [
+  {"Tiles": ["_gravel_cratertilebase_o4_"], "Part": "Base"},
+  {"Tiles": ["_gravel_cratersegment_o3_"], "Part": "Segment"},
+  {"Tiles": ["_gravel_craterrim_o2_"], "Part": "Rim"},
+  {"Tiles": ["_gravel_craterlip_o1_"], "Part": "Lip"}
+ ],
  "WallPaint": {
   "Tiles": [
-   "graffiti"
+   "graffiti",
+   "_antighoulgraffitti_o[0-9]+_",
+   "_object_(wood|stone)_(bos)?poster(dam)?_o[0-9]+_"
   ]
  },
  "Missing": [
   {
-   "Tiles": [
-    "barrelguts|object_wood_body_"
-   ],
-   "What": "bodies"
+   "Tiles": ["_metal_truckcab_"],
+   "What": "The truck cab requires separate wheels and chassis."
   },
   {
    "Tiles": [
@@ -1269,13 +1297,126 @@
   },
   {
    "Tiles": [
-    "object_wood_guts|bodypile"
+    "object_wood_body_o11_01_"
    ],
    "Models": [
-    "meshes/gore/goretorsosbgore.nif",
-    "meshes/gore/goreintestine01.nif"
+    "own:tac_remains_1"
    ],
-   "Loose": true
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_body_o11_02_"
+   ],
+   "Models": [
+    "own:tac_remains_2"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bodypile"
+   ],
+   "Models": [
+    "own:tac_remains_3"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "barrelguts_o2_01_"
+   ],
+   "Models": [
+    "own:tac_drum_waste_1"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "barrelguts_o2_02_"
+   ],
+   "Models": [
+    "own:tac_drum_waste_2"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "barrelguts_o2_03_"
+   ],
+   "Models": [
+    "own:tac_drum_waste_3"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_guts_o1_01_"
+   ],
+   "Models": [
+    "own:tac_spill_1"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_guts_o1_02_"
+   ],
+   "Models": [
+    "own:tac_spill_2"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_guts_o2_03_"
+   ],
+   "Models": [
+    "own:tac_spill_3"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_guts_o1_04_"
+   ],
+   "Models": [
+    "own:tac_spill_4"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_guts_o1_05_"
+   ],
+   "Models": [
+    "own:tac_spill_5"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_guts_o10_06_"
+   ],
+   "Models": [
+    "own:tac_spill_6"
+   ]
+  },
+  {
+   "Tiles": [
+    "object_wood_guts_o9_07_"
+   ],
+   "Models": [
+    "own:tac_spill_7"
+   ]
+  },
+  {
+   "Tiles": [
+    "object_wood_guts_o10_08_"
+   ],
+   "Models": [
+    "own:tac_spill_8"
+   ]
   },
   {
    "Tiles": [
@@ -2064,6 +2205,17 @@
   }
  ],
  "Solids": [
+  {"Tiles": ["_metal_electricfencetower_"], "Shape": "ElectricTower", "Face": "rusty_plate"},
+  {"Tiles": ["_metal_electricfence_a_(?:1|03|05|07)_"], "Shape": "ElectricPost", "Face": "rusty_plate"},
+  {"Tiles": ["_metal_electricfence_c_"], "Shape": "ElectricCorner", "Face": "rusty_plate"},
+  {"Tiles": ["_metal_electricfence_[abd]_"], "Shape": "ElectricFence", "Face": "rusty_plate"},
+  {"Tiles": ["robot_object_metal_smallvent2_o2_"], "Shape": "Breather", "Face": "steel"},
+  {"Tiles": ["robot_object_metal_smallvent_o1_"], "Shape": "Grille", "Face": "steel"},
+  {"Tiles": ["robot_object_metal_vent_o3_"], "Shape": "Blower", "Face": "steel"},
+  {"Tiles": ["industrial_object_metal_spinning vent (?:small|large)_"], "Shape": "RotaryVent", "Face": "steel"},
+  {"Tiles": ["industrial_object_metal_box vent (?:small|large) rusty_"], "Shape": "Hood", "Face": "rusty_plate"},
+  {"Tiles": ["industrial_object_metal_box vent (?:small|large)_"], "Shape": "Hood", "Face": "steel"},
+  {"Tiles": ["industrial_object_metal_screen_o1_"], "Shape": "MeshScreen", "Face": "rusty_plate"},
   {
    "Tiles": [
     "ladder"
@@ -2502,6 +2654,23 @@
     "_floor_metal_externalplate|rustyplate"
    ],
    "Face": "rusty_plate"
+  },
+  {
+   "Tiles": [
+    "industrial_floor_stone_plainconcrete_f_"
+   ],
+   "Face": "concrete",
+   "Ground": ["light_concrete"]
+  },
+  {
+   "Tiles": ["industrial_floor_stone_darkconcrete_f_"],
+   "Face": "concrete",
+   "Ground": ["dark_concrete"]
+  },
+  {
+   "Tiles": ["industrial_floor_metal_paneltodirt(?:side|concave|convex)_f_"],
+   "Face": "rusty_plate",
+   "Ground": ["dirt", "light_concrete"]
   },
   {
    "Tiles": [

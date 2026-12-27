@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.Campaigns.Classic.Native;
 
 namespace OpenNV.Runtime.Tools;
 
@@ -6,10 +7,15 @@ namespace OpenNV.Runtime.Tools;
 /// Something the scan of a square found wrong. <c>At</c> is its middle and <c>Size</c> its extent in the square's own
 /// measure; <c>Metres</c> says how wide, high or deep the fault is, and <c>Beside</c> what stands on its other side.
 /// </summary>
-internal sealed record LandFinding(string Kind, string Place, string Name, string Model, Vector3 At, Vector3 Size, float Metres, string? Beside = null);
+internal sealed record LandFinding(string Kind, string Place, string Name, string Model, Vector3 At, Vector3 Size, float Metres, string? Beside = null)
+{
+    internal Vector3 ViewAxis { get; init; }
+    internal int? ClearRays { get; init; }
+    internal LandWallPair? Walls { get; init; }
+}
 
 /// <summary>The ground of a square as rays from straight above meet it, one every half metre, and what is wrong with it.</summary>
-internal sealed class LandGround
+internal sealed partial class LandGround
 {
     // The rays go on past the edge of the square, for what stands across it.
     private const float Step = .5f, Margin = 24;
@@ -32,13 +38,61 @@ internal sealed class LandGround
         _rows = Mathf.CeilToInt((metres.Y + 2 * Margin) / Step);
         _heights = new float[_columns * _rows];
         Array.Fill(_heights, float.NaN);
+        Add(toSquare, ground, shapes);
+    }
+
+    internal void Add(Transform3D toSquare, IEnumerable<LandPiece> ground, LandShapes shapes)
+    {
         foreach (var piece in ground)
         {
             var at = toSquare * piece.At;
-            if (!Reaches(metres, at, piece.Mesh)) continue;
+            if (!Reaches(_metres, at, piece.Mesh)) continue;
             var corners = shapes.Corners(piece.Mesh);
             for (var corner = 0; corner + 2 < corners.Length; corner += 3) Meet(at * corners[corner], at * corners[corner + 1], at * corners[corner + 2]);
         }
+    }
+
+    // The ray test is on rendered triangles, before a street, platform or raised floor can hide the terrain.
+    // Compare with the actual player height at the same point, including both halves of each cell diagonal.
+    internal sealed record Agreement(int Rays, int Missing, int Mismatched, int EdgeRays, int EdgeFaults, float PeakMm, float RmsMm);
+    internal Agreement Check(ClassicCountryMap map, LandSquare square, List<LandFinding> findings)
+    {
+        const float tolerance = .003f;
+        int checkedRays = 0, missing = 0, wrong = 0, edge = 0, badEdge = 0;
+        var errors = new float[_heights.Length];
+        float peak = 0;
+        double sum = 0;
+        for (var row = Ray(0, _rows); Spot(row) < _metres.Y; row++)
+            for (var column = Ray(0, _columns); Spot(column) < _metres.X; column++)
+            {
+                checkedRays++;
+                var ray = row * _columns + column;
+                var spot = new Vector2(Spot(column), Spot(row));
+                var rim = spot.X < Step || spot.Y < Step || _metres.X - spot.X <= Step || _metres.Y - spot.Y <= Step;
+                if (rim) edge++;
+                var expected = map.HeightAt(square.Cells.Position + spot / ClassicCountryMap.Metres);
+                var error = Math.Abs(_heights[ray] - expected);
+                errors[ray] = error;
+                if (!float.IsFinite(error))
+                {
+                    missing++;
+                    if (rim) badEdge++;
+                    continue;
+                }
+                peak = Math.Max(peak, error);
+                sum += (double)error * error;
+                if (error <= tolerance) continue;
+                wrong++;
+                if (rim) badEdge++;
+            }
+        if (missing != 0)
+            foreach (var hole in Patches(ray => !float.IsFinite(errors[ray]), 1))
+                findings.Add(Fault("terrain-hole", hole, Math.Max(hole.Size.X, hole.Size.Y)));
+        if (wrong != 0)
+            foreach (var patch in Patches(ray => errors[ray] > tolerance, 1))
+                findings.Add(Fault("height", patch, patch.Rays.Max(ray => errors[ray])));
+        return new(checkedRays, missing, wrong, edge, badEdge, peak * 1000,
+            (float)Math.Sqrt(sum / Math.Max(1, checkedRays - missing)) * 1000);
     }
 
     // A square used to read back and rasterise every terrain tile and piece of every site, even
@@ -126,6 +180,8 @@ internal sealed class LandGround
     private IEnumerable<Patch> Patches(Func<int, bool> holds, int least)
     {
         int left = Ray(0, _columns), right = Ray(_metres.X, _columns), top = Ray(0, _rows), bottom = Ray(_metres.Y, _rows);
+        if (Spot(right) < _metres.X) right++;
+        if (Spot(bottom) < _metres.Y) bottom++;
         var seen = new bool[_heights.Length];
         for (var row = top; row < bottom; row++)
             for (var column = left; column < right; column++)

@@ -25,7 +25,7 @@ has shown it working. Earlier notes describe longer play sessions; they are
 leads to reproduce, not proof, because their captures are gone and the source
 has moved.
 
-## Checked through 26 December 2026
+## Checked through 27 December 2026
 
 | Check | Result |
 | --- | --- |
@@ -161,6 +161,29 @@ dialogue frame rates and record the remaining 26 performances. The
 
 ## The cast and the films of Fallout and Fallout 2
 
+**Partial.** The private OpenNV portrait reel contains 34 readings covering
+32 characters and two appearances in other scenes. Its 4,169 frames share
+the same dialogue clock as the 34 source portraits. The audio check samples
+the beginning, middle and end of each line. Editable Blender rigs and the
+original archive frames are separate camera sources. Check the live flat
+TTW footage for each reading against the same sound and actor reference.
+The private diagnostic topic requests a line without advancing a quest.
+Reaching each scene through ordinary gameplay remains open.
+
+The local flat Fallout build reads back 1,095 mapped residents including
+364 creatures. All 21 portrait placements have an approach candidate. The
+Overseer needs a seated idle because the console blocks chair entry. The
+casino desk has one clear chair entrance. Verify these poses in play.
+The private flat profile now mounts both populated campaigns. The Fallout 2
+plugin readback found 1,672 human and 779 creature
+references. All 2,451 placements have navigation beneath them. The placement
+check found four possible visitor positions per portrait for 13 readings.
+Check lines of sight, conversation startup, appearance and speech in the
+flat game. The native health floor changes 302 Fallout and five Fallout 2
+starting health values. Test the affected combat rules separately.
+The native expression check found no reversed or collapsed faces among
+5,942 morph targets across 245 mesh files. It does not check likeness.
+
 **Partial.** The 32 supplied portrait sets have skinned Blender studies,
 five-angle views and a private viewer with facial controls, source comparisons and an in-engine wardrobe review.
 These private models stay on the owner's PC. The Master attaches at the fixed
@@ -210,6 +233,22 @@ and 12 abrupt steps, and 8 and 17 possible unsupported objects respectively.
 Resolve these against the actual meshes. Repeat affected squares after changes
 to the land and buildings. Full-country unload checks now report zero leaked
 nodes in both games.
+
+The Tactics actor audit covers 2,593 mission placements. It found body
+bindings for 2,546. The 47 unresolved placements request the same missing
+mission Z27 entity. In the separate template inventory the Brain sprite is
+missing. The gameplay sound check resolved 2,164 hit and 2,470 death cues.
+Orders and combat in the owned probes exercise speech, reactions and jaw
+release. Check visible mouth motion against the running audio clock, and
+trace the unobserved actions of initially inactive robots to their triggers.
+
+The installed Tactics play probe checked 38 fixture conditions in ten maps
+and preserved all four scripted destruction targets after a reload. One
+waypoint condition remains unsupported. All nine combat tutorial trials
+passed. In three trials the squad completed mission one, traded at the
+bunker and entered mission two with six people. These runs used 47 reloads
+across the three trials. The game reported an absent `smokeGrenade.ent`.
+Verify the rest of mission two and trace the rejected routes in tutorial 2c.
 
 The Tactics grid audit checks whether its eye view starts on a floor where a
 soldier can stand. Review each warning alongside the owned placement. Of 2,063

@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Godot;
 using OpenNV.Runtime.SceneGraph;
 
@@ -11,6 +12,12 @@ internal sealed class TacticsFabric
     private readonly List<Vector2> _dots = [];
     private readonly List<Vector2> _stuffs = [];
     private readonly List<int> _corners = [];
+
+    internal ReadOnlySpan<int> Indices => CollectionsMarshal.AsSpan(_corners);
+    internal ReadOnlySpan<Vector3> Vertices => CollectionsMarshal.AsSpan(_points);
+    internal ReadOnlySpan<Vector3> Normals => CollectionsMarshal.AsSpan(_normals);
+    internal ReadOnlySpan<Vector2> Dots => CollectionsMarshal.AsSpan(_dots);
+    internal ReadOnlySpan<Vector2> Materials => CollectionsMarshal.AsSpan(_stuffs);
 
     internal bool IsEmpty => _corners.Count == 0;
     internal int CornerCount => _corners.Count;
@@ -27,6 +34,14 @@ internal sealed class TacticsFabric
         _dots.Add(dot);
         _stuffs.Add(new(stuff, shade));
         return _points.Count - 1;
+    }
+
+    /// <summary>For luminous surfaces the two UV channels hold emitted sRGB and peak intensity.</summary>
+    internal int Light(Vector3 point, Vector3 normal, Vector3 srgb, float intensity)
+    {
+        var index = Point(point, normal, new(srgb.X, srgb.Y), 0);
+        _stuffs[index] = new(srgb.Z, intensity);
+        return index;
     }
 
     /// <summary>Adds a triangle whose corners go round with the clock for whoever sees its front.</summary>

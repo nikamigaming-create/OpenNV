@@ -31,6 +31,8 @@ public sealed partial class ClassicCastAudit : Node3D
             using var assets = new ClassicOwnedWorldAssets(args[2]);
             var art = new ClassicArtCache(path => catalog.Read(path, out _));
             var verify = args[3] == "--verify";
+            if (!verify && OS.GetEnvironment("OPENNV_CAST_REEL") is { Length: > 0 } reel)
+                _reel = new CastReel(source, reel);
             if (!verify) Directory.CreateDirectory(args[3]);
             AddChild(new RuntimeNifApplicationClock());
             Studio();
@@ -98,6 +100,11 @@ public sealed partial class ClassicCastAudit : Node3D
                 return speaker.SpeaksWith;
             }
             await Settle();
+            if (_reel is not null)
+            {
+                await Record(_reel, art, speaker, who.Person!.Script, file);
+                return speaker.SpeaksWith;
+            }
             if (OS.GetEnvironment("OPENNV_CAST_PORTRAIT").Length > 0)
             {
                 await Portrait(body, speaker, file);
