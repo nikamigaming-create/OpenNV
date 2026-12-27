@@ -400,9 +400,12 @@ base game alone, so it works in New Vegas with or without Tale of Two Wastelands
   and seen again in the room by whoever is standing there. In the headset the map moves and the player does not.
 - **Picking.** A new game picks its origin on the map. The ways can be seen and not picked. Continue, Load, Settings and
   Quit are the game's own. Lands that are not installed are there but dark.
-- **The way back is made in the game, and there is no other.** The owner's rule of 27 December 2026. Continue and Load go to where the
-  character was, never through the vault. No menu, key or fast travel leads to it: one drives there and walks in. Then the map shows
-  the life so far: lands visited are lit, hauls made are drawn, and from there one picks the next way.
+- **The way back is earned once, then it is fast travel.** The owner's rules of 27 December 2026. Continue and Load go to where the
+  character was, never through the vault. The first time one has to drive there and walk in. From then on THE LONG HAUL stands on
+  the map of every land and can be travelled to from everywhere, under the game's own rules for fast travel. The map in the vault shows the
+  life so far: lands visited are lit, hauls made are drawn, and from there one picks the next way.
+- **Going home is free, going out is not** (first draft). A land never reached costs fuel and the dangers of the road. One already
+  reached can be travelled to straight from the vault.
 - **It grows with what is brought home.** Sealed doors open one by one: the truck needs a garage, the dogs a kennel, the crew a
   room, and each brings something to do: mend the rig, train the dogs, take a load, play, sleep. What was brought stays there.
 
@@ -413,7 +416,7 @@ base game alone, so it works in New Vegas with or without Tale of Two Wastelands
 - Race is chosen in that same beginning, once. The main story of another land starts when the character gets there.
 
 Still to be shown: the vault as the first thing after New, before a beginning is chosen; reaching it again by road, as an ordinary
-place that the save remembers; that it holds only what is installed; starting Tale of Two Wastelands in the Mojave from it; making a character in
+place that the save remembers; fast travel to it from another land, which the game's own map does not offer between lands; that it holds only what is installed; starting Tale of Two Wastelands in the Mojave from it; making a character in
 the beginnings of the three older games; and one save that holds several main stories.
 
 ## What New Vegas can carry, and what waits for OpenNV
@@ -506,7 +509,7 @@ To be proven: driving flat, a tank that empties, and one save that carries the s
 - From then on they want to get home. That is the thread through every land: find a way onto the road, find a car, find fuel,
   get closer, be thrown somewhere else.
 - Reaching the stop again is the first big win. It opens the vault, and from there the character chooses where to go.
-- So the vault is seen once, when a life starts, and has to be earned as a place to come back to.
+- So the vault is seen once, when a life starts, and has to be earned as a place to come back to. Once earned, it stays a fast travel away.
 
 The drive at the start waits until driving works flat. Until then it opens with the wreck.
 
