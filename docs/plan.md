@@ -332,15 +332,32 @@ so real play starts after it.
 
 ## The Filthy Casuals features
 
-The owner's decision of 27 December 2026: what is made for the headset stays with the headset. Hands, wrist, wheels,
-holsters, pool, archery and the like are fitted to Kupo's VR work and are not rebuilt for flat play. From the source: each
-program part of T4WVR looks for the VR program when it starts and stays off without it, which is right for them.
+The owner's decision of 27 December 2026: what is made for the headset stays there, fitted to Kupo's VR work. Whatever is not about
+hands or headset works flat too. This sort covers every choice of the 1.3.1 installer and was made from its list and the
+source. **Nothing of it has been tried flat.** Our program parts stay off without the VR program, so whatever leans on one
+needs that part to start flat as well.
 
-| What | Where it has to work |
+**Flat first.** Not about hands at all:
+
+| What | What flat still needs |
 | --- | --- |
-| Playable races, bottles and glass | Flat and in the headset, on New Vegas alone. The files need nothing more; not yet tried flat |
-| The Long Haul's rig, load and crew | Flat and in the headset, on New Vegas alone. The land's file still asks for all of Tale of Two Wastelands |
-| Everything made for the headset | In the headset, in every new world as it is added. No feature may depend on a named land |
+| Playable races: ghouls, super mutants, robots, 18 looks | Choosing at New Game comes with the game's own menu. Our looks in it, changing later, mutant kit and loot and robot repair hang on our program part; changing later also hangs on the wrist menu. First-person arms and armour have to be seen flat |
+| Empty bottles, glass and its breaking | The program part started flat |
+| Saloon recipes | Nothing known: a plugin file alone |
+| Easy Pete the robot | His program part started flat |
+| Friends and dogs as passengers in cars | The program part started flat. The cars themselves are a flat mod already |
+| The Long Haul, old worlds, cutscenes, the old Pip-Boy | Made for both from the start |
+
+**Flat later.** The idea works flat, the controls have to be made: riding creatures, settlements with city plans, recruits and troop
+orders, pool guests and nine-ball, the eyebot camera, bows, the head lamp, Dead Ringers.
+
+**Headset only.** Both wheels, mouth use, holster previews, fingers, seated height, grip pressure, walking stick response,
+controller profiles, panels beside the speaker, reload switch and reload lessons, the physical cockpit and steering wheel.
+
+- Settings that live on the wrist menu get a second home in MCM, so flat players reach them.
+- Races, the mechanical horse and the motorcycle are reshaped from the game's own models. They are never shared as files; the
+  builder has to make them on the player's PC, and that part of it does not exist yet.
+- No feature may depend on a named land, so that it works in each new world.
 
 ## America, square by square
 
