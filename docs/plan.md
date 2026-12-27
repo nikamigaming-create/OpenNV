@@ -399,8 +399,8 @@ there but dark. It is the same map in the headset and in OpenNV's own program, a
   character is ready: somebody fresh can try it and will feel it.
 - Race is chosen in that same beginning, once. The main story of another land starts when the character gets there.
 
-Still to be shown: how much of a living map New Vegas's own front menu can carry, first as a plain picture with places to pick; that it
-holds only what is installed; starting Tale of Two Wastelands in the
+Still to be shown: the map in 3D as a room of its own that opens from the front menu, before a game is
+chosen, flat and in the headset; that it holds only what is installed; starting Tale of Two Wastelands in the
 Mojave from it; making a character in the beginnings of the three older games; and one save that holds several main stories.
 
 ## What New Vegas can carry, and what waits for OpenNV
@@ -414,7 +414,7 @@ are marked as such; a trial replaces them.
 | Tactics as one land | Expected; not yet built for it | A squad walks the first of it |
 | America as many lands with the road between | Shown small: gates and a first road work | Expected |
 | Origin stories | Expected; the start itself is unproven | Expected, without limits |
-| Map as front menu | A picture with places to pick: expected. A living map in 3D: doubtful | Living map |
+| Map as front menu | A living map in 3D: expected, as a small room of our own with the map table in it, entered straight from the front menu. A picture with places to pick is the fallback | Living map |
 | Races, people, voices, quests | Shown in part | Expected; the original quests run in part |
 | One truck with crew, dog and load | Cars and passengers shown in the headset, not flat | Expected |
 | Trailer, shooting from a moving truck, enemies that drive | Doubtful until each is tried | Expected, all to be made |
