@@ -111,6 +111,13 @@
         },
         "Unsupported": {
          "type": "integer"
+        },
+        "ModuleVersion": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "default": null
         }
        },
        "required": [

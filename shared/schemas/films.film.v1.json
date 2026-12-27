@@ -1179,7 +1179,7 @@
      "items": {
       "type": "array",
       "items": {
-       "description": "A piece and what it is made of. It stands in Count places, which are rows of the scene\u0027s Places from the row Place on, within the shape. Where Tones is given, it is the first of as many rows of the scene\u0027s Tones: four numbers for each place that the surface asks for.",
+       "description": "A piece and what it is made of. It stands in Count places, which are rows of the scene\u0027s Places from the row Place on, within the shape. Where Tones is given, it is the first of as many rows of the scene\u0027s Tones. Custom marks shader data such as an atlas rectangle. Otherwise these are instance colours. When both streams are present, Colours gives the additional colour rows.",
        "type": "object",
        "properties": {
         "Piece": {
@@ -1200,6 +1200,20 @@
          "default": 1
         },
         "Tones": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "default": null
+        },
+        "Custom": {
+         "type": [
+          "boolean",
+          "null"
+         ],
+         "default": null
+        },
+        "Colours": {
          "type": [
           "integer",
           "null"

@@ -2,7 +2,7 @@
 
 This is the only plan. It replaces every earlier plan, status page, audit note
 and checklist; those remain in Git history before this file appeared.
-Integration of the three older games is active in an isolated local checkout.
+All work is on one branch, `codex/opennv-unified`, since 27 December 2026.
 
 ## What done means
 
@@ -12,6 +12,21 @@ ordinary controls and reloadable saves. Each game offers the hex view and an
 eye-level view. Fallout Tactics gets what the first two games have: a real body
 for every person, creature, vehicle and thing, and one land that can be crossed. Fallout 3
 and New Vegas also play in a headset. One runtime owns all of it.
+
+Fallout, Fallout 2 and Tactics each become one continuous world, and each has to
+hold up in three places:
+
+| Place | How the world gets there |
+| --- | --- |
+| OpenNV, flat and in a headset | Read straight from the player's own game folders. Never a conversion |
+| New Vegas or Tale of Two Wastelands, flat | Mods for Mod Organizer 2, built on the player's PC from their own games |
+| Tale of Two Wastelands in VR | The same mods |
+
+The builder for the last two lives in the T4WVR repository. It reads what
+`runtime/tools/ClassicLandExport` or the shared export writes out here. Built
+worlds hold the original games' words, voices and maps, so they stay on the
+player's PC. Fallout and Fallout 2 are built for Tale of Two Wastelands only so
+far. Tactics still has separate missions and no plan yet for its one land.
 
 The work ends with a film: one montage of real play showing the start, the
 middle and the ending of every game, in every view that game offers, including

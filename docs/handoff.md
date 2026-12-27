@@ -5,9 +5,11 @@ hands were and what to do next. Delete it when its list is done.
 
 ## Where things are
 
-- Branch `codex/opennv-unified` holds everything that is safe. `main` is older. Pull request 366 is a draft.
-- The full gate passed at `b94cccb5` on 26 December 2026, start menus and rooms included. It proves that things
-  build, load and keep their contracts. It does not judge how the new land looks.
+- Since 27 December 2026 branch `codex/opennv-unified` holds all work, `codex/local-cast-rigs` and the helpers' branches
+  included. `main` is older. Pull request 366 is a draft.
+- Models made since 26 December are not in Git. `runtime/config` already names them, so a fresh checkout reports them as
+  missing. They lie in `local/cast-runtime`, and a copy of that whole checkout is kept under
+  `refs/local-safety/cast-runtime-2026-12-27`. That ref holds private artwork: never push it.
 - After new models come in, the first gate run may fail while it imports their pictures. Run it again before looking for a fault.
 - The one Windows build (`tmp/development-runtime/windows/OpenNV.exe`) is from 24 December. None of
   the later work is in it.
@@ -42,11 +44,7 @@ hands were and what to do next. Delete it when its list is done.
    far towns can be the real ones.
 6. Finish the models that are half made: Brotherhood bunker and Shady Sands (`a7097.md`), white deathclaws
    (`a83e0.md`), Tactics props (`a9d0c.md`), Tactics robots (`ae92a.md`).
-7. Tactics, three branches that are not merged:
-   - interface, `worktree-agent-a3da0b83ce03a6dbb`: merge `024c6282`. The tip does not build.
-   - scenery, `worktree-agent-a8ff0ac31e89f0675`: `a12fb807` built. The tip has not been built.
-   - fighting rules, `worktree-agent-a311cf85590d9657d`: do NOT merge `7e5610ff` yet. With it mission 2 is lost
-     for want of ammunition; without it that mission was won.
+7. Tactics: interface, scenery and fighting rules are merged. The second mission was won with them on 26 December.
 8. Films: `cathexp`, `elder`, `vsuit`, `timeout`, both intros and the credits still need a last look.
 9. Shared content: schemas and samples are up to date. Run the parked `14s-*` jobs, then `check`. See `shared-content.md`.
 10. Gate, push, make pull request 366 ready, merge into `main`, remove the merged branches, then make the one
