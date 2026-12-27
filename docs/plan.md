@@ -335,6 +335,31 @@ Two facts shape the joining:
 **The Long Haul, a new way each time.** Hubs, kennel, dogs, friends and what was unlocked stay. The road between them is dealt anew on
 each run: which squares, which stops, who is on them, what lies there, what weather.
 
+**The haul.** A run is a job: take a load across America in one big rig and get it there. This is what the land is
+named for. The mood is a chase across dead country, told straight and not as a joke. Rigs, gangs, names and words are our
+own; nothing is copied from any film or game.
+
+- **The board.** A hub offers a few loads, each with its giver, pay, deadline, and somebody who wants it stopped. The
+  player takes one, or walks the road without any.
+- **The load matters.** Each kind changes how the run is played: clean water that leaks when hit, medicine that spoils in the heat,
+  seed and breeding stock that must live, people who talk and have to eat, fuel that burns, a sealed box nobody explains.
+  Some loads can be opened, kept, sold elsewhere or set free, and the hubs remember it.
+- **The rig.** One truck of our own that stays with the player: plating, ram, tank, lamps, gun mounts, a bunk and a place for
+  the dog. It is mended with what the road gives, and its scars stay.
+- **The crew.** Friends and dogs from the hubs ride along: one drives while another shoots, one mends, one knows the way.
+- **The chase.** Each faction hunts in its own manner: some block the road, some board, some follow for a whole square. Slowing
+  down, leaving the road or giving up part of the load are fair answers.
+- **The choice of way.** Main road, north, Mexico or bayou: short and hunted, or long and hungry.
+- **The end of a run.** Whatever arrives is paid and changes the hub it was for. A lost rig ends the run, not the game: rig and
+  crew are brought back to the last hub, the load is gone.
+
+What there is: the vehicle add-on of T4WVR has cars and a truck that drive in the headset, on top of a separate driving mod that players
+install themselves. Whether they drive flat with it is still to be checked. **Open:** a rig with a trailer, people shooting from a moving truck, and enemies that drive.
+None of the three has been shown in New Vegas. If driving enemies fail there, chases become blockades, beasts, riders and
+flyers, which the game can already move.
+
+First haul: water from the Mojave to St. Louis along the main road, with one gang, one blockade, one way round and two endings.
+
 | Way | Squares | Ground in the games' own words |
 | --- | --- | --- |
 | Main road | D2, E4, E5, E6, D8, D9, D10 | First version exists |
