@@ -503,6 +503,27 @@ To be proven: driving flat, a tank that empties, and one save that carries the s
 
 The drive at the start waits until driving works flat. Until then it opens with the wreck.
 
+**The death is acted, and the character knows.** The owner's wish of 27 December 2026: it has to be truly tragic. It is a played scene of
+two to four minutes, not a message, seen through the character's own eyes, with voices, faces and hands.
+
+- **Somebody to lose.** One voice rides along from the first minute: Wren, who runs the stop, on the radio, and the dog on the seat. Both are plain
+  and warm before anything goes wrong. No line says that it will be sad.
+- **It could have gone otherwise.** The player does something small and decent, and that is what kills them. They are never tricked or mocked.
+- **They know.** There is a moment, after it is too late, when the character understands. It is quiet. The hands stop working, the
+  radio still talks. Wren asks for an answer and the player can press the key, or not.
+- **Then the beginning.** The last sound of the scene turns into the first sound of the land.
+
+| Origin | What happens | Last sound, first sound |
+| --- | --- | --- |
+| The Mojave | Stops for a stranded man with a child. The child was hired. Shot beside the open truck, watching the dog refuse to leave | A shovel; Goodsprings |
+| The Capital Wasteland | Carries a woman in labour to a doctor through the ash. The truck goes off a bridge; she lives, the driver does not | A heartbeat; the birth |
+| Vault 13 | Brings water to a door that never opens. Gives the last of it to somebody worse off and sits down against the steel | Knocking; the vault door |
+| Arroyo | Fever on the north road. Burns the load, so that nobody catches it from the truck, and stays with the fire | Fire; the temple's torches |
+| The Brotherhood | Turns back for a crew that everybody else left behind. Gets them out, all but one | Engines; the recruits' roll call |
+
+First draft; the owner decides on names and stories. The scenes are written, cast and acted with our own people and voices, one first and finished
+before the next. Shown to somebody who was told nothing: if they feel nothing, it is written again.
+
 **Why one person can begin again and again.** First draft of 27 December 2026, for the owner to change. The Long Haul is not quite real.
 It lies on no other map, it has no year, and nobody at the stop will say how long they have been there. What is known:
 
