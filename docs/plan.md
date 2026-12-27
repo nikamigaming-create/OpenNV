@@ -289,6 +289,18 @@ table has 50 placements awaiting body models and 9,595 without a rule. It
 identifies 245 wall markings. In the first three missions, 21 of 22 found an
 actual wall surface. Investigate missing supports and incomplete coverage.
 
+## The Filthy Casuals features
+
+The owner's decision of 27 December 2026: what is made for the headset stays with the headset. Hands, wrist, wheels,
+holsters, pool, archery and the like are fitted to Kupo's VR work and are not rebuilt for flat play. From the source: each
+program part of T4WVR looks for the VR program when it starts and stays off without it, which is right for them.
+
+| What | Where it has to work |
+| --- | --- |
+| Playable races, bottles and glass | Flat and in the headset, on New Vegas alone. The files need nothing more; not yet tried flat |
+| The Long Haul's rig, load and crew | Flat and in the headset, on New Vegas alone. The land's file still asks for all of Tale of Two Wastelands |
+| Everything made for the headset | In the headset, in every new world as it is added. No feature may depend on a named land |
+
 ## America, square by square
 
 One America with every known game in its place, and a finished place in each square between them. This is the goal, not
