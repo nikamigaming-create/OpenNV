@@ -341,7 +341,7 @@ needs that part to start flat as well.
 
 | What | What flat still needs |
 | --- | --- |
-| Playable races: ghouls, super mutants, robots, 18 looks | Choosing at New Game comes with the game's own menu. Our looks in it, changing later, mutant kit and loot and robot repair hang on our program part; changing later also hangs on the wrist menu. First-person arms and armour have to be seen flat |
+| Playable races: ghouls, super mutants, robots, 18 looks | Chosen once, at the start of a game, on the Reflectron or Fallout 3's Gene Projector, and never changed after. The change on the wrist menu goes, in the headset too. Our looks in the game's own menu, mutant kit and loot and robot repair hang on our program part, which has to start flat. First-person arms and armour have to be seen flat |
 | Empty bottles, glass and its breaking | The program part started flat |
 | Saloon recipes | Nothing known: a plugin file alone |
 | Easy Pete the robot | His program part started flat |
