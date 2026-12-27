@@ -25,6 +25,12 @@ public partial class NativeLocomotionAudit : Node3D
                 GetTree().Quit();
                 return;
             }
+            if (arguments is ["--descent"])
+            {
+                await CheckDescent();
+                GetTree().Quit();
+                return;
+            }
             if (arguments is ["--extended-detour"])
             {
                 await CheckExtendedDetour();
@@ -153,6 +159,7 @@ public partial class NativeLocomotionAudit : Node3D
             await CheckRoundedLandingContact();
             await CheckUnsupportedLandingContact();
             await CheckWalkableContactGapSupport();
+            await CheckDescent();
             await Check(.2f, false, true, standardHumanoid: true);
             await Check(.7f, false, false, standardHumanoid: true);
             await Check(.3f, false, true);
