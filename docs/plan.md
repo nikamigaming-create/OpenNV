@@ -388,11 +388,18 @@ comes from, and nothing else begins until it is chosen.
 | Arroyo | Fallout 2's own: the Temple of Trials | That world is installed |
 | The Brotherhood of the Midwest | Tactics' own first missions | That world is installed |
 
-**The map is the front menu, and it is a place.** A small world of its own holds our map of America as real land in
-miniature, and it lives: trucks crawl along the ways, dust and storms cross it, lamps burn where people hold out, night falls. The first thing seen, every time, is our own map of America: the table from the pitch film, made by
-us, with each land lit on it and the ways of The Long Haul drawn between. New Game picks the origin on it; the ways can
-be seen and not picked. Continue, Load, Settings and Quit stay where a player expects them. Lands that are not installed are
-there but dark. It is the same map in the headset and in OpenNV's own program, and it shows where a loaded character has been.
+**The front menu is a place: our own small vault.** It is the first thing seen and the home a character comes back to. It needs
+the base game alone, so it works in New Vegas with or without Tale of Two Wastelands, flat and in the headset.
+
+- **The map room.** In the middle our map of America as real land in miniature, and it lives: trucks crawl along the ways, lamps burn
+  where people hold out. Over it burns the sign "OpenNV by Filthy Casuals". A round door of our own design leads out.
+- **The opening.** On the first visit the eye sweeps over the map from coast to coast while towns rise out of it. It can be skipped,
+  and seen again from the room at any time. In the headset the map moves and the player does not.
+- **Picking.** A new game picks its origin on the map. The ways can be seen and not picked. Continue, Load, Settings and
+  Quit stay where a player expects them. Lands that are not installed are there but dark.
+- **The way back.** From the road one can come home to the vault, and the map shows it: lands visited are lit, hauls made are drawn.
+- **It grows with what is brought home.** Sealed doors open one by one: the truck needs a garage, the dogs a kennel, the crew a
+  room, and each brings something to do: mend the rig, train the dogs, take a load, play, sleep. What was brought stays there.
 
 - **Everybody plays the beginning.** We make no beginnings of our own and skip none: each is the one its game has.
 - **Then they can go anywhere.** Each land has a way onto The Long Haul that can be found soon after its beginning.
@@ -400,9 +407,9 @@ there but dark. It is the same map in the headset and in OpenNV's own program, a
   character is ready: somebody fresh can try it and will feel it.
 - Race is chosen in that same beginning, once. The main story of another land starts when the character gets there.
 
-Still to be shown: the map in 3D as a small world of its own that opens from the front menu, before a game is
-chosen, flat and in the headset; that it holds only what is installed; starting Tale of Two Wastelands in the
-Mojave from it; making a character in the beginnings of the three older games; and one save that holds several main stories.
+Still to be shown: the vault opening from the front menu before a game is chosen; coming back to it in the middle of a game without harm
+to the save; that it holds only what is installed; starting Tale of Two Wastelands in the Mojave from it; making a character in
+the beginnings of the three older games; and one save that holds several main stories.
 
 ## What New Vegas can carry, and what waits for OpenNV
 
@@ -415,7 +422,7 @@ are marked as such; a trial replaces them.
 | Tactics as one land | Expected; not yet built for it | A squad walks the first of it |
 | America as many lands with the road between | Shown small: gates and a first road work | Expected |
 | Origin stories | Expected; the start itself is unproven | Expected, without limits |
-| Map as front menu | A living map in 3D: expected, as a small world of our own with the living map in it, entered straight from the front menu. A picture with places to pick is the fallback | Living map |
+| Map as front menu | The vault with the living map: being built. A picture with places to pick is the fallback | Living map |
 | Races, people, voices, quests | Shown in part | Expected; the original quests run in part |
 | One truck with crew, dog and load | Cars and passengers shown in the headset, not flat | Expected |
 | Trailer, shooting from a moving truck, enemies that drive | Doubtful until each is tried | Expected, all to be made |
