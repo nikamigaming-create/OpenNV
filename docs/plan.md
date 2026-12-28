@@ -369,6 +369,11 @@ game first: a restock of a shop may remove Buttercup's parts for good, and parts
   of a second one of the same.
 - Nothing is given unasked, and the menu never nags about cheating.
 
+**A bonus for whoever has Kupo's headset mod: his backpack, in the flat game too.** The owner's wish of 28 December 2026: it may lead more people to that mod.
+Our mod sees that it is there and then offers the backpack. Whoever does not have it uses the game's own inventory and misses nothing. How it works sits inside
+the headset program; only the look of the pack is a file of its own. So the flat game needs controls of ours, and shows the pack from the player's own
+copy. We pass on none of Kupo's files, and Kupo is asked first. To be found out: how the flat game runs while that mod is switched on.
+
 **Optional is only what can never fit.** It is listed after the pass, each piece with its own switch, and each says whether it can be switched at any time or
 only for a new game. Switching off takes nothing out of a save that is already there: things in the bag stay, and quests begun can
 be finished.
