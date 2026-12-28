@@ -74,7 +74,8 @@ LOCKED = sub('XLOC', P('<B19x', 255))
 
 # What the small people are heard with, in the order of War::Sound: the game's own sounds, quieter, since it is a toy war. File and decibels.
 SOUNDS = (('wpn\\riflemarksmancarbine\\fire_3d_dist\\', 5), ('wpn\\rifleantimaterial\\fire_3d\\', 4), ('wpn\\riflelaser\\fire_3d_dist\\', 3), ('wpn\\pistol_9mm\\fire_3d_dist\\', 5),
-          ('fx\\explosion\\artillery\\near\\', 3), ('fx\\explosion\\fx_explosion_nukebig_demo.wav', 15), ('qst\\kimble\\sfx_kimblecrowd_crowdaward.wav', 0))
+          ('fx\\explosion\\artillery\\near\\', 3), ('fx\\explosion\\fx_explosion_nukebig_demo.wav', 15), ('qst\\kimble\\sfx_kimblecrowd_crowdaward.wav', 0),
+          ('drs\\drs_mechanist_gears_lpm.wav', 6), ('obj\\obj_vaultgearconsole_unlock.wav', 4))      # these two: a place is wound up out of the table, and clicks into its place
 # What plays under the opening, in the order of Scenery::Music: the game's own pieces by their names, and decibels. Without a name: silence.
 MUSIC = ((r'LOC\Mountain\mus_LOC_Mountain_Night_1Low.mp3', -8), (r'SCR\mus_SCR_Muzak.mp3', -7), (r'BTTL\Evil1\mus_BTTL_Lp_Evil1_City_Perc.mp3', -8), None, (r'OLD\FO1\mus_FO1_MetallicMonks.mp3', -7), (r'OLD\FO1\mus_FO1_DesertWind.mp3', -5))
 
@@ -157,5 +158,5 @@ if __name__ == '__main__':
     (out / 'nvse/plugins/scripts/gr_FCVaultRides.txt').write_text(folk.rides()); (out / 'nvse/user_defined_functions/FCVault/ShopOpen.txt').write_text(folk.shops()); (out / 'nvse/user_defined_functions/FCVault/Places.txt').write_text(places.script())
     supplies.written(out / 'nvse/user_defined_functions/FCVault', out / 'nvse/plugins/scripts/gr_FCVaultRides.txt')
     stand.made(out); own, plugins = Path(__file__).with_name('stage'), out / 'nvse/plugins'; shutil.rmtree(plugins / 'OpenNVStage', ignore_errors=True); (plugins / 'OpenNVStage').mkdir(parents=True)
-    shutil.copy2(own / 'obj/OpenNVStage.dll', plugins); shutil.copy2(own / 'Ground.bin', plugins / 'OpenNVStage'); shutil.copytree(own / 'plays', plugins / 'OpenNVStage/plays')
+    shutil.copy2(own / 'obj/OpenNVStage.dll', plugins); shutil.copy2(own / 'Ground.bin', plugins / 'OpenNVStage'); shutil.copytree(own / 'plays', plugins / 'OpenNVStage/plays'); shutil.copytree(own / 'tales', plugins / 'OpenNVStage/tales')
     plugin(out, [(name, *TABLE, 0, 0, 1.) for name in PARTS] + SIGNS + [('Names', *TABLE, 0, 0, 1.)], np.load(made.parent / 'out/map.npz')['label plate|v'][:, :3] / begins.M, np.load(made.parent / 'out/map.npz')['land|v'][:, :3].astype(float))

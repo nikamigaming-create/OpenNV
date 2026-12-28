@@ -52,7 +52,8 @@ shutil.rmtree(WIRE, ignore_errors=True)
 for name in ('in', 'out'): (WIRE / name).mkdir(parents=True)
 flat.clean(flat.HOME)
 worn = headset() if VR else {}; kept = STATE.read_bytes() if VR and STATE.is_file() else None
-mods = {'Wire': HERE / 'mod', **({'OpenNV': mod} if mod else {}), **({'Ray Tracing': WIRE / 'settings', 'TTWVR 1.3.1': TTWVR} if VR else {})}
+also = {Path(folder).name: Path(folder) for folder in os.environ.get('ALSO', '').split(';') if folder}        # ALSO: folders of other mods of ours, with ; between
+mods = {'Wire': HERE / 'mod', **also, **({'OpenNV': mod} if mod else {}), **({'Ray Tracing': WIRE / 'settings', 'TTWVR 1.3.1': TTWVR} if VR else {})}
 try:
     flat.organizer(target, mods, ['OpenNV.esp'] if mod else [], {}, {}, size=(2944, 2208) if VR else (1600, 900), wishes=[('bMultiThreadAudio', 0), ('bFull Screen', 1), ('iPresentInterval', 0)] * VR + ([('SCharGenQuest', f'{len(flat.MASTERS[target]):02X}000B00')] if mod and sys.argv[4:] != ['game'] and not os.environ.get('BARE') else []))
     for save in (HERE / 'saves').glob('FCStart.*') if VR else (): shutil.copy2(save, flat.HOME / 'profiles' / target / 'saves')       # TTWVR draws on only in a game that was loaded

@@ -2,8 +2,10 @@
 // played with New Vegas's own people, very small, and *FCPlaying is 1 until it is over. Nothing of it is ever saved.
 #include "doll.hpp"
 #include "play.hpp"
+#include "tale.hpp"
 #include <array>
 #include <memory>
+#include <unordered_map>
 
 namespace {
 using namespace stage;
@@ -11,7 +13,8 @@ using script::log;
 
 constexpr int Places = 96, Bombs = 8;
 constexpr unsigned FirstMusic = 0x950;          // in the order of Scenery::Music
-constexpr unsigned FirstSound = 0x940;          // in the order of War::Sound
+constexpr unsigned FirstSound = 0x940;          // in the order of War::Sound, and then these two
+constexpr unsigned Winding = 0x947, Clicking = 0x948;
 constexpr unsigned StageNumber = 0x932;         // the stage's own number in OpenNV.esp
 const char* const PictureNames[Picture::KindCount] = {"Fire", "Smoke", "Dust", "Flash", "Tracer"};
 
@@ -76,6 +79,7 @@ public:
     Wardrobe wardrobe;
 
     bool here() const { return root != nullptr; }
+    void* node() const { return root; }
     scene::Vec origin() const { return scene::world(root).p; }
 
     // The game builds the room when somebody comes in and drops it when they go.
@@ -318,6 +322,172 @@ void finish() {
     for (const auto& fault : play->faults) log("  %s", fault.c_str());
     stand.empty();
 }
+// ---------------------------------------------------------------- how far the stories of the lands have come
+
+// tales/<land>.txt says what is to be seen and when. What the player saw last is kept in the save, an ending in endings.txt beside
+// it: the game goes back to before the last battle once its film is over, and the ending would be forgotten with it.
+class Lands {
+    struct Land { std::string name; Tale tale; std::vector<Script*> when, lost; std::vector<void*> spots; };
+    struct Wish { std::size_t land, beat, model; };
+    std::vector<Land> lands;
+    std::vector<Wish> wishes;                                       // still to be hung up, one in every frame
+    std::vector<std::string> endings;                               // "<life> <land> <ending>"
+    Script *life{}, *seen{}, *keep{};
+    void* table = nullptr;
+    float waits = 0, asks = 0;
+    std::size_t moving = std::size_t(-1);
+    int beat = -1;
+
+    std::string ending(const std::string& who, const std::string& land) const {
+        for (auto line = endings.rbegin(); line != endings.rend(); ++line) {
+            std::istringstream in(*line);
+            std::string whose, where, what;
+            if (in >> whose >> where >> what && whose == who && where == land) return what;
+        }
+        return {};
+    }
+    std::string whose() const { return std::to_string(int(script::number(life))); }
+    void ask() {
+        const std::string who = whose();
+        for (Land& land : lands) {
+            std::vector<int> now;
+            for (std::size_t k = 0; k < land.tale.beats.size(); ++k)
+                now.push_back(land.lost[k] && script::number(land.lost[k]) ? 2 : land.when[k] && script::number(land.when[k]) ? 1 : 0);
+            land.tale.know(now, ending(who, land.name));
+        }
+    }
+    static Transform upright(const Beat& b, float high) {
+        const float turn = -b.facing * .0174533f, tilt = b.tilt * .0174533f, c = std::cos(turn), s = std::sin(turn), cc = std::cos(tilt), ss = std::sin(tilt);
+        Transform t{};
+        t.r[0][0] = c, t.r[0][1] = -s * cc, t.r[0][2] = s * ss, t.r[1][0] = s, t.r[1][1] = c * cc, t.r[1][2] = -c * ss, t.r[2][1] = ss, t.r[2][2] = cc;
+        t.p = {b.at.x, b.at.y, high}, t.scale = b.size;
+        return t;
+    }
+    void place(Land& land, std::size_t k) {
+        const Beat& b = land.tale.beats[k];
+        void* const node = land.spots[k];
+        const float out = b.risen(), ground_ = ground.high(b.at.x, b.at.y);
+        constexpr float Deep = 40, Around = 100;                    // the Lucky 38 is the tallest; everything turns while it is wound up
+        Beat now = b;
+        now.facing -= (1 - out) * Around;
+        const float tall = b.tilt || b.ending ? 24 : heights[std::make_pair(&land - lands.data(), k)];
+        scene::local(node) = upright(now, ground_ - (1 - out) * (tall > 0 ? tall + 2 : Deep));
+        scene::update(node), native::hide(node, out <= 0);
+    }
+    struct Pair { std::size_t operator()(const std::pair<std::ptrdiff_t, std::size_t>& p) const { return std::size_t(p.first) * 64 + p.second; } };
+    std::unordered_map<std::pair<std::ptrdiff_t, std::size_t>, float, Pair> heights;
+
+    void hang(const Wish& wish) {
+        Land& land = lands[wish.land];
+        const Beat& b = land.tale.beats[wish.beat];
+        void* const spot = land.spots[wish.beat];
+        void* const original = stand.wardrobe.model(b.models[wish.model].path.c_str());
+        void* const model = original ? native::copyOf(original) : nullptr;
+        if (!model) { log("  missing: %s", b.models[wish.model].path.c_str()); return; }
+        scene::retain(model), native::everything(model, native::withoutBody);
+        void* const plain = reinterpret_cast<void*(__cdecl*)()>(0xA5F030)();
+        Transform at{};
+        at.r[0][0] = at.r[1][1] = at.r[2][2] = at.scale = 1;
+        const V from = b.models[wish.model].at;
+        at.p = {from.x, from.y, from.z};
+        scene::local(plain) = at, scene::moveParent(plain, spot);
+        native::moveChildren(model, plain);
+        scene::release(model);
+        native::meetTheLamps(plain), native::everything(plain, [](void* shape) { native::glow(shape, Doll::Glow); });
+        // How tall it is, so that it comes out of the ground from the first moment on.
+        scene::update(spot);
+        std::vector<scene::Box> shapes;
+        scene::boxes(plain, shapes);
+        const auto world = scene::world(spot);
+        float& tall = heights[std::make_pair(std::ptrdiff_t(wish.land), wish.beat)];
+        for (const auto& shape : shapes) for (int k = 0; k < 8; ++k) {
+            const auto t = scene::world(shape.node);
+            const scene::Vec v = t.p + scene::rotate(t, {k & 1 ? shape.hi.x : shape.lo.x, k & 2 ? shape.hi.y : shape.lo.y, k & 4 ? shape.hi.z : shape.lo.z}) * t.scale;
+            tall = std::max(tall, v.z - world.p.z);
+        }
+        place(land, wish.beat);
+    }
+
+public:
+    void read() {
+        WIN32_FIND_DATAA one{};
+        const HANDLE all = FindFirstFileA((folder + "tales\\*.txt").c_str(), &one);
+        if (all != INVALID_HANDLE_VALUE) {
+            do {
+                Land land;
+                land.name = one.cFileName, land.name.resize(land.name.size() - 4);
+                if (!land.tale.read(folder + "tales\\" + one.cFileName)) { log("%s", land.tale.fault.c_str()); continue; }
+                for (const Beat& b : land.tale.beats) land.when.push_back(b.when.empty() ? nullptr : script::scripts->expression(b.when.c_str())), land.lost.push_back(b.lost.empty() ? nullptr : script::scripts->expression(b.lost.c_str()));
+                lands.push_back(std::move(land));
+            } while (FindNextFileA(all, &one));
+            FindClose(all);
+        }
+        std::ifstream file(folder + "endings.txt");
+        for (std::string line; std::getline(file, line);) endings.push_back(line);
+        life = script::compile("life", "float fLife\nbegin function {}\nlet fLife := player.AuxVarGetFlt \"*FCLife\"\nif fLife == 0\nlet fLife := 1 + (Rand 0 1000000)\nlet fLife := Floor fLife\nplayer.AuxVarSetFlt \"*FCLife\" fLife\nendif\nSetFunctionValue fLife\nend");
+        seen = script::compile("seen", "string_var sLand\nbegin function {sLand}\nSetFunctionValue (player.AuxVarGetStr $sLand)\nend");
+        keep = script::compile("keep", "string_var sLand\nstring_var sWhat\nbegin function {sLand, sWhat}\nplayer.AuxVarSetStr $sLand $sWhat\nend");
+        log("%u lands have a story.", unsigned(lands.size()));
+    }
+    // Wherever the player is: an ending is written down in the moment it comes.
+    void watch(float passed) {
+        if ((asks -= passed) > 0) return;
+        asks = 2;
+        const std::string who = whose();
+        for (const Land& land : lands) for (std::size_t k = 0; k < land.tale.beats.size(); ++k) {
+            const Beat& b = land.tale.beats[k];
+            if (!b.ending || !land.when[k] || !script::number(land.when[k]) || ending(who, land.name) == b.name) continue;
+            endings.push_back(who + " " + land.name + " " + b.name);
+            std::ofstream(folder + "endings.txt", std::ios::app) << endings.back() << "\n";
+            log("The story of %s is over: %s.", land.name.c_str(), b.name.c_str());
+            waits = 0;
+        }
+    }
+    void leave() {
+        for (Land& land : lands) { for (void* const node : land.spots) scene::release(node); land.spots.clear(); }
+        table = nullptr, wishes.clear();
+    }
+    // ``root``: the stage's own model, there while the player is in the room.
+    void show(void* root, bool warOnIt, float passed) {
+        if (root != table) {
+            leave(), table = root;
+            if (!root) return;
+            ask();
+            for (std::size_t l = 0; l < lands.size(); ++l) {
+                Land& land = lands[l];
+                land.tale.recall(script::text(seen, ("*FCTale" + land.name).c_str()));
+                for (std::size_t k = 0; k < land.tale.beats.size(); ++k) {
+                    void* const node = reinterpret_cast<void*(__cdecl*)()>(0xA5F030)();
+                    scene::retain(node), scene::moveParent(node, root), land.spots.push_back(node), place(land, k);
+                    for (std::size_t m = 0; m < land.tale.beats[k].models.size(); ++m) if (land.tale.beats[k].to > 0 || land.tale.beats[k].out > 0) wishes.push_back({l, k, m});
+                }
+            }
+            waits = 2.5f, beat = -1;
+        }
+        if (!root) return;
+        if (!wishes.empty()) { hang(wishes.front()), wishes.erase(wishes.begin()); return; }
+        if (warOnIt) { for (Land& land : lands) for (void* const node : land.spots) native::hide(node, true); hidden = true; return; }
+        if (hidden) { hidden = false; for (Land& land : lands) for (std::size_t k = 0; k < land.spots.size(); ++k) place(land, k); }
+        if ((waits -= passed) > 0) return;
+        for (std::size_t l = 0; l < lands.size(); ++l) {
+            Land& land = lands[l];
+            const int now = land.tale.tick(passed);
+            if (now < 0) continue;
+            if (now != beat || l != moving) beat = now, moving = l, script::number(calls.sound, int(Winding));
+            const Beat& b = land.tale.beats[std::size_t(now)];
+            place(land, std::size_t(now));
+            if (b.out == b.to) {
+                script::number(calls.sound, int(Clicking)), beat = -1, waits = .4f;
+                if (land.tale.still()) script::number(keep, ("*FCTale" + land.name).c_str(), land.tale.remember().c_str()), log("%s: %s", land.name.c_str(), land.tale.remember().c_str());
+            }
+            return;
+        }
+    }
+
+private:
+    bool hidden = false;
+} lands;
+
 std::vector<std::pair<int, Kind>> cast;
 std::vector<std::string> models;
 bool dressed = false;
@@ -349,11 +519,15 @@ void frame() {
     const double now = seconds();
     const float whole = float(now - last), passed = std::min(whole, .05f);
     last = now;
-    if (!script::number(calls.inWorld)) { stand.leave(), film.forget(), playing = false; return; }
+    if (!script::number(calls.inWorld)) { lands.leave(), stand.leave(), film.forget(), playing = false; return; }
+    lands.watch(passed);
     Form* const ref = script::form(calls.stage, int(StageNumber));
-    stand.attach(ref ? scene::root(ref) : nullptr);
+    void* const model = ref ? scene::root(ref) : nullptr;
+    if (model != stand.node()) lands.leave();
+    stand.attach(model);
     if (!stand.here()) { if (playing) film.forget(), playing = false; return; }
     if (script::number(calls.menu)) return;
+    lands.show(stand.node(), playing, passed);
     const std::string asked = script::text(calls.asked);
     if (!asked.empty()) begin(asked);
     if (!playing) return;
@@ -376,12 +550,12 @@ void __cdecl heard(Message* message) {
     switch (message->type) {
     case DeferredInit:
         worn = GetModuleHandleW(L"TTWVR.dll") != nullptr;
-        compileCalls();
+        compileCalls(), lands.read();
         ready = ground.read(folder + "Ground.bin") && room.read(folder + "room.txt");
         war = std::make_unique<War>(ground), play = std::make_unique<Play>(ground);
         log("%s %s", ready ? "Ready." : "Ground.bin or room.txt cannot be read.", worn ? "In a headset." : "Flat.");
         break;
-    case PreLoadGame: case ExitMenu: case ExitGame: case ExitGameConsole: stand.leave(), film.forget(), playing = false; break;
+    case PreLoadGame: case ExitMenu: case ExitGame: case ExitGameConsole: lands.leave(), stand.leave(), film.forget(), playing = false; break;
     case MainLoop: if (ready) frame(); break;
     default: break;
     }

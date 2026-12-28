@@ -39,11 +39,28 @@ A script starts a story, and can see when it is over:
 
 In a headset the camera stays with the player's own head.
 
+## How far a land's story has come
+
+`tales/<land>.txt`. Each place of the story lies in the table until it is reached, then it is wound up out of it. The next one looks out halfway: that is
+where the player has to go. When the story is over, the land keeps its ending. Only what changed since the last visit moves.
+
+| Words | |
+|---|---|
+| `beat <name> <x> <y> <size> <facing>` | a place, in the order of the story |
+| `ending <name> <x> <y> <size> <facing> <tilt>` | what stands there in the end; one of them at most |
+| `when <question>` | any question of New Vegas's own script, such as `GetQuestCompleted VMQ01` |
+| `lost <question>` | the place sinks again, but not all the way |
+| `model <path> <x> <y> <z>` | its models, placed among themselves as the game places them |
+
+What the player saw last is in the save (`*FCTale<land>`). Endings are in `endings.txt` beside the plugin, each with the number of the character
+(`*FCLife`), because New Vegas goes back to before its last battle and would forget them.
+
 ## Building
 
     python ground.py [look]        where the small people can walk, from the finished map
     build.cmd                      the plugin and the rehearsal
     obj/rehearse Ground.bin plays/first-war.txt obj/out.txt
+    obj/tell tales/mojave.txt      tries a land's story: what rises, what sinks, which ending stands
     python sketch.py obj/out.txt obj/out.jpg 2       a rough look at a story without the game
 
 `hall.py` puts all of it into the mod. The same orders give the same battle everywhere, so that two tables can later play one war.
