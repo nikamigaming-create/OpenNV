@@ -3,6 +3,8 @@ import math
 import struct
 import zlib
 
+import numpy as np
+
 P = struct.pack
 OWN = 1 << 24                 # the first byte of every form of ours
 CELL = 4096                   # units along one side of an outdoor cell
@@ -44,19 +46,21 @@ def flat_ground(height, soil):
     return said + b''.join(field('BTXT', P('<IBBH', soil, quarter, 0, 0xffff)) for quarter in range(4))
 
 
-def hilly_ground(heights, normals, soil, cover, shown):
-    """The LAND of one cell. ``heights``: 33 rows from south to north of whole steps of 8 units. ``cover``: another soil that lies on the
-    first where ``shown`` (0 to 1) says so."""
+def hilly_ground(heights, normals, colours, soil, covers):
+    """The LAND of one cell. ``heights``: 33 rows from south to north of whole steps of 8 units. ``colours``: how much light each place gives
+    back, 0 to 1 for red, green and blue. ``covers``: [(another soil, where it lies on the first, 0 to 1)], the last on top."""
     first, steps = heights[0, 0], heights.copy()
     steps[:, 1:] -= heights[:, :-1]
     steps[1:, 0] -= heights[:-1, 0]
     steps[0, 0] = 0
     said = field('DATA', 31) + field('VNML', normals.astype('i1').tobytes()) + field('VHGT', P('<f', float(first)) + steps.astype('i1').tobytes() + bytes(3))
+    said += field('VCLR', np.uint8(np.clip(colours, 0, 1) * 255).tobytes())
     half = POINTS // 2
     for quarter in range(4):
-        part = shown[quarter // 2 * half:, quarter % 2 * half:][:half + 1, :half + 1].ravel()
         said += field('BTXT', P('<IBBH', soil, quarter, 0, 0xffff))
-        if part.max() > 0: said += field('ATXT', P('<IBBH', cover, quarter, 0, 0)) + field('VTXT', b''.join(P('<HHf', n, 0, float(v)) for n, v in enumerate(part) if v > .01))
+        parts = [(cover, shown[quarter // 2 * half:, quarter % 2 * half:][:half + 1, :half + 1].ravel()) for cover, shown in covers]
+        for layer, (cover, part) in enumerate((cover, part) for cover, part in parts if part.max() > .01):
+            said += field('ATXT', P('<IBBH', cover, quarter, 0, layer)) + field('VTXT', b''.join(P('<HHf', n, 0, float(v)) for n, v in enumerate(part) if v > .01))
     return said
 
 

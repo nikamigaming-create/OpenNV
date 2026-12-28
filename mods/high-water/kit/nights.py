@@ -10,11 +10,12 @@ LOOPS, SMALL = 0x10, 0x1000               # a sound that runs on; one that comes
 def colour(rgb): return bytes((*rgb, 0))
 
 
-def weather(form, name, colours, clear, thick, clouds, cloud_colours, wind=20):
-    """``colours``: {of SKY: (r, g, b)}. ``clear`` and ``thick``: units at which the fog begins and hides everything."""
+def weather(form, name, colours, clear, thick, clouds, cloud_colours, wind=20, rise=1.5):
+    """``colours``: {of SKY: (r, g, b)}. ``clear`` and ``thick``: units at which the fog begins and hides everything.
+    ``rise``: below 1 most of the fog lies near, above 1 far away."""
     said = field('EDID', name) + b''.join(field(tag, picture) for tag, picture in zip(('DNAM', 'CNAM', 'ANAM', 'BNAM'), clouds)) + field('LNAM', 4)
     said += field('ONAM', bytes((14, 22, 0, 0))) + field('PNAM', b''.join(colour(c) * TIMES for c in cloud_colours)) + field('NAM0', b''.join(colour(colours.get(k, (0, 0, 0))) * TIMES for k in SKY))
-    said += field('FNAM', P('<6f', clear, thick, clear, thick, 1.5, 1.5)) + field('INAM', P('<76f', *(1.,) * 76))
+    said += field('FNAM', P('<6f', clear, thick, clear, thick, rise, rise)) + field('INAM', P('<76f', *(1.,) * 76))
     return record('WTHR', form, said + field('DATA', bytes((wind, 40, 40, 0, 0, 0, 0, 0, 0, 255, 1, 0, 0, 0, 0))))
 
 

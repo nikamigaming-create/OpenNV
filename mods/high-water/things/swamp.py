@@ -90,6 +90,40 @@ def stem(b, material, rows, shade=1.):
     b.points(material, rows.reshape(-1, 3), n.reshape(-1, 3), uv.reshape(-1, 2), lattice(*rows.shape[:2]), np.broadcast_to(np.asarray(shade).reshape(-1, 1) if np.ndim(shade) else shade, rows.shape[:2]).reshape(-1))
 
 
+def limb(b, at, aim, long, thick, chance, forks=2):
+    """A bare branch that claws upward and splits again and again."""
+    line = [np.asarray(at, float)]
+    for _ in range(6):
+        aim = aim + chance.normal(0, .17, 3) + (0, 0, .07)
+        aim = aim / np.linalg.norm(aim)
+        line.append(line[-1] + aim * long / 6)
+    b.rod('bark', line, thick * np.linspace(1, .5 if forks else .12, 7), 7 if forks > 1 else 5, .72, caps=False)
+    if not forks: return
+    for n, off in zip((3, 5, 6), (1, -1, .3)):
+        aside = np.cross(aim, chance.normal(0, 1, 3))
+        limb(b, line[n], aim + aside / np.linalg.norm(aside) * off * chance.uniform(.7, 1.2), long * chance.uniform(.45, .68), thick * .5, chance, forks - 1)
+
+
+def claw(seed, high=13., foot=1.5):
+    """A cypress that has been dead for a hundred years and still stands: no leaf, no bark to speak of, only arms."""
+    b, chance = cypress(seed, high, foot, dead=True), np.random.default_rng(seed + 1)
+    for z in np.linspace(high * .36, high * .93, 9):
+        way = chance.uniform(0, 2 * np.pi)
+        limb(b, (0, 0, z), np.array((np.cos(way), np.sin(way), chance.uniform(.1, .6))), chance.uniform(2.8, 4.6), .15, chance)
+    return b
+
+
+def shelf(b, at, way, wide):
+    """Foxfire: a fungus that grows on dead wood like a small shelf, and glows."""
+    a, r = np.radians(np.linspace(-90, 90, 8)) + way, np.array((0., .7, 1., .8, 0.))
+    lift = np.array((.30, .24, .03, -.05, 0.)) * wide
+    ring = 1 + .10 * np.sin(5 * a + at[2] * 9)
+    points = np.stack([at[0] + wide * r[:, None] * ring * np.cos(a), at[1] + wide * r[:, None] * ring * np.sin(a), at[2] + np.repeat(lift[:, None], 8, 1)], -1)
+    normal = np.stack([np.cos(a) * r[:, None], np.sin(a) * r[:, None], np.repeat(np.sign(lift + 1e-6)[:, None], 8, 1)], -1)
+    normal /= np.linalg.norm(normal, axis=2, keepdims=True)
+    b.points('foxfire', points.reshape(-1, 3), normal.reshape(-1, 3), (points[..., :2] / .4).reshape(-1, 2), lattice(5, 8), np.repeat((.55, .7, 1.1, 1.1, .7), 8))
+
+
 def drape(b, at, way, chance, long):
     """Moss that hangs from a branch."""
     turned = np.radians(way + chance.normal(0, 25))
@@ -103,26 +137,27 @@ def cypress(seed, high=17., foot=1.15, dead=False):
     b, chance = Build(seed), np.random.default_rng(seed)
     heights = np.r_[np.linspace(-2.6, 0, 6)[:-1], np.linspace(0, 1, 9)[:-1] ** 1.3 * 3.4, np.linspace(3.4, high, 11)]
     angle = np.linspace(0, 2 * np.pi, 41)
+    trunk = .30 * foot                                                     # its half width above the foot
     folds, phase, size = chance.integers(6, 9), chance.uniform(0, 6, 3), chance.uniform(.6, 1.2, 3)
     lean = np.cumsum(chance.normal(0, .10, (len(heights), 2)), 0) * np.clip(heights / 6, 0, 1.4)[:, None]
     rows = []
     for z, off in zip(heights, lean):
-        down = np.exp(-max(z, 0) / 1.35)
+        down = np.exp(-max(z, 0) / (1.17 * foot))
         ridge = np.abs(np.sin(folds / 2 * angle + phase[0] + .25 * np.sin(2 * angle + phase[1]))) ** .8 * size[0] + .35 * np.sin(3 * angle + phase[2])
-        r = (.34 * (1 - .72 * max(z, 0) / high) + .02 * np.sin(5 * angle + z)) + (foot - .34) * down * (.55 + .55 * ridge) * (1 + .18 * max(0, -z))
+        r = (trunk * (1 - .72 * max(z, 0) / high) + .02 * np.sin(5 * angle + z)) + (foot - trunk) * down * (.55 + .55 * ridge) * (1 + .18 * max(0, -z))
         rows.append(np.c_[off[0] + r * np.cos(angle), off[1] + r * np.sin(angle), np.full(41, z)])
     if dead:                                                               # the wind has broken it off: splinters
         rows[-1][:, 2] += chance.uniform(-.9, .9, 41) * np.r_[np.ones(40), 0]
         rows[-1][-1] = rows[-1][0]
     stem(b, 'bark', rows, np.clip(.62 + .16 * np.maximum(heights, -1), .45, 1))
     middle = lambda z: np.array((*(np.interp(z, heights, lean[:, k]) for k in (0, 1)), z))
-    for z in np.linspace(high * (.34 if dead else .40), high * .97, 7 if dead else 17):
+    for z in np.linspace(high * (.34 if dead else .40), high * .97, 7 if dead else round(high)):
         way, part = chance.uniform(0, 360), z / high
         long = chance.uniform(1.0, 2.6) if dead else chance.uniform(2.6, 4.2) * (.75 + .5 * part)
         t = np.linspace(0, 1, 7)
         aim = np.array((np.cos(np.radians(way)), np.sin(np.radians(way)), 0))
         line = middle(z) + aim * (t * long)[:, None] + np.c_[np.zeros((7, 2)), .30 * long * t - .42 * long * t ** 2] + np.r_[[(0, 0, 0)], np.cumsum(chance.normal(0, .05, (6, 3)), 0)] * long / 3
-        b.rod('bark', line, .085 * (1 - .8 * t) * (1.2 - .4 * part), 6, .8, caps=False)
+        b.rod('bark', line, .074 * foot * (1 - .8 * t) * (1.2 - .4 * part), 6, .8, caps=False)
         aside = np.cross((0, 0, 1.), aim)
         if not dead:
             for n in range(1, 7):
@@ -136,7 +171,7 @@ def cypress(seed, high=17., foot=1.15, dead=False):
             n = chance.integers(1, 7)
             drape(b, line[n] - (0, 0, .02), way, chance, chance.uniform(.8, 2.7))
     ring = np.linspace(0, 2 * np.pi, 9)[:-1]                               # people and gators bump against a plain post
-    for low, top, wide in ((-2.6, .9, foot * .82), (.9, 5., .42)):
+    for low, top, wide in ((-2.6, .9, foot * .82), (.9, 5., trunk * 1.25)):
         p = np.r_[np.c_[wide * np.cos(ring), wide * np.sin(ring), np.full(8, low)], np.c_[wide * np.cos(ring) * .8, wide * np.sin(ring) * .8, np.full(8, top)]]
         b.solids.append((p, np.array([f for k in range(8) for f in ((k, (k + 1) % 8, k + 8), ((k + 1) % 8, (k + 1) % 8 + 8, k + 8))] + [(8, 8 + k, 9 + k) for k in range(1, 7)])))
     return b
@@ -158,6 +193,16 @@ def sawgrass(b, at, high, chance):
         card(b, 'blades', np.asarray(at) - (0, 0, .12), (chance.normal(0, .10), chance.normal(0, .10), high), side, bend=chance.normal(0, .22), shade=(.45, 1.1), light=(.25, -.2, 1))
 
 
+def fern(b, at, chance):
+    """Leaves that arch out of one foot."""
+    long, first = chance.uniform(.55, 1.15), chance.uniform(0, 360)
+    for n in range(chance.integers(5, 9)):
+        a, rise = np.radians(first + 47 * n + chance.normal(0, 9)), chance.uniform(.55, 1.25)
+        aim = np.array((np.cos(a), np.sin(a), rise)) * long / np.hypot(1, rise)
+        side = np.array((np.sin(a), -np.cos(a), 0)) * long * .26
+        card(b, 'fern', np.asarray(at) - (0, 0, .04), aim, side, (.22, 0, .78, 1), bend=chance.uniform(.22, .5) * long, rows=5, shade=(.45, 1.1), light=(.2, -.2, 1))
+
+
 def floats(b, material, at, half, chance, z, places=(0, 0, 1, 1), shade=1.):
     a = chance.uniform(0, 2 * np.pi)
     up, side = np.array((np.cos(a), np.sin(a), 0)) * half, np.array((np.sin(a), -np.cos(a), 0)) * half
@@ -170,11 +215,12 @@ def trees():
     for _ in range(6000):
         x, y = chance.uniform(-HALF + 4, HALF - 4, 2)
         z, far = ground(x, y), np.hypot(x, y - 5)
-        if len(found) >= 150: break
-        if not -1.4 < z < .75 or far < 21 or np.hypot(x - HUT[0], y - HUT[1]) < 12 or np.hypot(x - CAMP[0], y - CAMP[1]) < 7: continue
-        if beside(x, y, WAY_IN) < 7 or min(np.hypot(x - t[1], y - t[2]) for t in found) < (5.5 if far > 45 else 7.5): continue
+        if len(found) >= 260: break
+        if not -1.4 < z < .75 or far < 17 or np.hypot(x - HUT[0], y - HUT[1]) < 12 or np.hypot(x - CAMP[0], y - CAMP[1]) < 7: continue
+        kind = int(chance.choice(6, p=(.27, .24, .20, .08, .11, .10)))
+        if beside(x, y, WAY_IN) < 6.5 or min(np.hypot(x - t[1], y - t[2]) - (2.2 if 4 in (kind, t[0]) else 0) for t in found) < (4.6 if far > 45 else 6.): continue
         if lumps(x, y, 26, 7) < -.25 and far < 80: continue
-        found.append((int(chance.choice((0, 1, 2, 3), p=(.33, .30, .27, .10))), x, y, chance.uniform(0, 360), chance.uniform(.8, 1.25)))
+        found.append((kind, x, y, chance.uniform(0, 360), chance.uniform(.8, 1.25)))
     return found
 
 
@@ -184,10 +230,25 @@ def trees_beyond():
     near = [t for t in trees() if max(abs(t[1]), abs(t[2])) > HALF - 15]
     for _ in range(4000):
         x, y = chance.uniform(-end, end, 2)
-        if len(found) == 130: break
+        if len(found) == 210: break
         if max(abs(x), abs(y)) < HALF or not -1.4 < ground(x, y) < .75 or beside(x, y, CHANNEL) < 7: continue
-        if min(np.hypot(x - t[1], y - t[2]) for t in near + found) < 7: continue
-        found.append((int(chance.integers(0, 3)), x, y, chance.uniform(0, 360), chance.uniform(.8, 1.25)))
+        if min(np.hypot(x - t[1], y - t[2]) for t in near + found) < 5.5: continue
+        found.append((int(chance.choice((0, 1, 2, 4, 5))), x, y, chance.uniform(0, 360), chance.uniform(.8, 1.25)))
+    return found
+
+
+CYPRESSES = (301, 17., 1.15), (302, 14.5, .95), (303, 19., 1.3), (304, 9., 1., True), (305, 26., 2.7)      # the last is the grandmother; after her comes the claw
+
+
+def kinds(): return [cypress(*kind) for kind in CYPRESSES] + [claw(306)]
+
+
+def fallen():
+    """Where dead trunks lie, between those that stand: (x, y, turn, size)."""
+    chance, found = np.random.default_rng(79), []
+    for _, x, y, _, _ in trees()[6:]:
+        p, q = x + chance.normal(0, 3), y + chance.normal(0, 3)
+        if len(found) < 26 and chance.random() < .16 and -.7 < ground(p, q) < .5 and beside(p, q, WAY_IN) > 7 and np.hypot(p - CAMP[0], q - CAMP[1]) > 8: found.append((p, q, chance.uniform(0, 360), chance.uniform(.65, 1.5)))
     return found
 
 
@@ -201,9 +262,21 @@ def undergrowth():
     piece = lambda x, y: made.setdefault((int((x + HALF) // wide), int((y + HALF) // wide)), Build(1))
     inside = lambda x, y: abs(x) < HALF - 1 and abs(y) < HALF - 1
     clear = lambda x, y: np.hypot((x - NEST[0]) / 1.2, y - NEST[1] + 2) > 6.5 and np.hypot(x - HUT[0], y - HUT[1]) > 6.2 and np.hypot(x - CAMP[0], y - CAMP[1]) > 5.6
-    for _, x, y, _, size in trees():
+    for kind, x, y, _, size in trees():
+        foot = size * (CYPRESSES[kind][2] if kind < 5 else 1.5)
+        if chance.random() < (.8 if kind in (3, 5) else .16) and inside(x, y):       # foxfire winds up a trunk, on dead ones most
+            way, high = chance.uniform(0, 2 * np.pi), float(ground(x, y)) + chance.uniform(.7, 1.2)
+            for n in range(chance.integers(5, 15)):
+                up = high + .19 * n + chance.normal(0, .05)
+                out = foot * (.30 + .50 * np.exp(-(up - ground(x, y)) / (1.17 * foot)))
+                turned = way + .22 * n + chance.normal(0, .25)
+                shelf(piece(x, y), (x + out * np.cos(turned), y + out * np.sin(turned), up), turned, chance.uniform(.07, .19))
+        for _ in range(chance.integers(6, 14)):                            # ferns in its shade
+            a, r = chance.uniform(0, 2 * np.pi), foot + chance.uniform(.2, 3.2)
+            p, q = x + r * np.cos(a), y + r * np.sin(a)
+            if inside(p, q) and ground(p, q) > -.06 and clear(p, q): fern(piece(p, q), (p, q, float(ground(p, q))), chance)
         for _ in range(chance.integers(4, 11)):
-            a, r = chance.uniform(0, 2 * np.pi), chance.uniform(1.3, 3.6) * size
+            a, r = chance.uniform(0, 2 * np.pi), foot + chance.uniform(.2, 2.5) * size
             p, q = x + r * np.cos(a), y + r * np.sin(a)
             z = float(ground(p, q))
             if inside(p, q) and z > -1.1 and clear(p, q): knee(piece(p, q), (p, q, z), max(.22, -z) + chance.uniform(.15, .75), chance)
@@ -336,7 +409,7 @@ def stand():
     for sheet, (u0, u1, slip, tilt) in enumerate(((-3.9, -1.9, 0, 0), (-1.95, .1, .12, .8), (.05, 2.1, 0, -.5), (2.05, 4.9, .05, .4))):
         u, v = np.linspace(u0, u1, 65), np.linspace(-2.0 - slip, 3.9 - slip, 9)
         height = lambda x, y: top + .82 - .155 * (y + 2.0) + .022 * np.sin(2 * np.pi * x / .125) + np.radians(tilt) * (x - u0) + .03 * np.sin(1.7 * y + sheet)
-        b.sheet('rust', np.stack([np.repeat(u[None], 9, 0), np.repeat(v[:, None], 65, 1), height(u[None], v[:, None])], -1), .95)
+        b.sheet('tin', np.stack([np.repeat(u[None], 9, 0), np.repeat(v[:, None], 65, 1), height(u[None], v[:, None])], -1), 1. - .08 * (sheet % 2), at=(.37 * sheet, .61 * sheet))
     for y in (-1.8, .6, 3.5): b.box('planks', (-3.9, y - .05, top + .60 - .155 * (y + 2)), (4.8, y + .05, top + .74 - .155 * (y + 2)), .01, .6)
     for x in (-3.6, 4.2): b.rod('bark', [(x, -1.8, DECK), (x, -1.8, top + .66)], .055, 8, .85)
     b.solid_box((-3.9, -2.0, top + .5), (4.9, 3.9, top + .6), turn('x', -8.8))
@@ -388,9 +461,9 @@ def boat():
 
 def everything():
     b = Build(1)
-    kinds = [cypress(301), cypress(302, 14.5, .95), cypress(303, 19., 1.3), cypress(304, 9., 1., True)]
+    stand_of = kinds()
     for which, x, y, way, size in trees():
-        if np.hypot(x, y) < 60: b.add(kinds[which], (x, y, float(ground(x, y)) + .15), turn('z', way), size)
+        if np.hypot(x, y) < 60: b.add(stand_of[which], (x, y, float(ground(x, y)) + .15), turn('z', way), size)
     for part in undergrowth().values(): b.add(part)
     line = np.linspace(-60, 60, 81)
     x, y = np.meshgrid(line, line)

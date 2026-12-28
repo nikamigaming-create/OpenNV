@@ -13,7 +13,7 @@ FOLDER = 'textures\\highwater\\'
 SHINE = {'glass': (.9, 60.), 'hull': (.8, 40.), 'steel': (.6, 30.), 'turquoise': (.5, 25.), 'red': (.6, 30.), 'tiles': (.8, 50.), 'slime': (.7, 30.), 'leather': (.4, 20.), 'tar': (.5, 25.), 'plastic': (.5, 30.), 'yolk': (.5, 30.), 'mud': (.8, 40.), 'bark': (.15, 10.)}
 
 
-LEAVES = 'needles', 'beard', 'blades', 'pads', 'weed', 'litter'      # cards with holes, from leaves.py
+LEAVES = 'fern', 'needles', 'beard', 'blades', 'pads', 'weed', 'litter'      # cards with holes, from leaves.py
 
 
 def skin(material):
@@ -188,8 +188,9 @@ class Build:
             uv = np.stack([np.tile(angle / (2 * np.pi) * around, 2), np.repeat((0, np.hypot(*(b - a)) / metres), sides + 1)], 1)
             self.points(material, np.r_[ring(a), ring(b)] @ m.T + np.asarray(at), np.r_[n, n] @ m.T, uv, lattice(2, sides + 1), shade)
 
-    def sheet(self, material, grid, shade=1., both=True, thick=0.):
-        """A bent sheet given as rows of places, seen from the side from which its rows run against the clock."""
+    def sheet(self, material, grid, shade=1., both=True, thick=0., at=(0, 0)):
+        """A bent sheet given as rows of places, seen from the side from which its rows run against the clock.
+        ``at``: where on the picture it begins."""
         grid = np.asarray(grid, float)
         rows, columns = grid.shape[:2]
         n = np.cross(np.gradient(grid, axis=1), np.gradient(grid, axis=0))
@@ -197,7 +198,7 @@ class Build:
         metres = MATERIALS[material][1]
         along = np.cumsum(np.r_[0, np.linalg.norm(np.diff(grid[rows // 2], axis=0), axis=1)]) / metres
         down = np.cumsum(np.r_[0, np.linalg.norm(np.diff(grid[:, columns // 2], axis=0), axis=1)]) / metres
-        uv = np.stack(np.broadcast_arrays(along[None], down[:, None]), -1).reshape(-1, 2)
+        uv = np.stack(np.broadcast_arrays(along[None], down[:, None]), -1).reshape(-1, 2) + at
         faces = lattice(rows, columns)
         shade = np.broadcast_to(shade, (rows, columns)).reshape(-1)
         self.points(material, grid.reshape(-1, 3), n.reshape(-1, 3), uv, faces, shade)

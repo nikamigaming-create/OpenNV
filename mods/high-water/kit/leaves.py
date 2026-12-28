@@ -157,7 +157,22 @@ def litter():
     return card.done()
 
 
-LEAVES = {'needles': needles, 'beard': beard, 'blades': blades, 'pads': pads, 'weed': weed, 'litter': litter}
+def fern():
+    """One leaf of a swamp fern: a rib with a narrow leaflet on each side of every joint."""
+    card = Card((.12, .17, .06), 11)
+    rib = bent((.5, 0), 90, .97, 7, 40)
+    for k in range(3, 39):
+        long = .27 * np.sin(np.pi * (k / 39) ** .72) ** .8 + .012
+        for side in (-1, 1):
+            if card.chance.random() < .04: continue                        # something has eaten it
+            old = card.chance.beta(.5, 2.4)
+            colour = mixed((.14, .23, .07), (.36, .24, .09), old) * card.chance.uniform(.75, 1.25)
+            card.leaf(bent(rib[k], 90 + side * card.chance.normal(68 - .5 * k, 4), long * card.chance.uniform(.85, 1.08), -side * card.chance.uniform(5, 24), 8), .030 * (1 - .012 * k), colour, .25)
+    card.leaf(rib, .010, (.20, .17, .08))
+    return card.done()
+
+
+LEAVES = {'fern': fern, 'needles': needles, 'beard': beard, 'blades': blades, 'pads': pads, 'weed': weed, 'litter': litter}
 
 
 def drawn(name): return LEAVES[name]()

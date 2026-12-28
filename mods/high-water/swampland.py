@@ -16,13 +16,14 @@ WIDE, SEA_LEVEL = 2 * REACH, 1.
 # Forms. Places are REFS + their row, so new ones go to the end of their list.
 WORLD, PERSISTENT, WEATHER, CLIMATE, WATER, TONE = (OWN | n for n in range(0x1400, 0x1406))
 MUD, MUD_PICTURES, MOSS, MOSS_PICTURES, LANTERN, SHINE = (OWN | n for n in range(0x1408, 0x140e))
+DUFF, DUFF_PICTURES = OWN | 0x140e, OWN | 0x140f
 THINGS, REFS, TILES = OWN | 0x1410, OWN | 0x1420, OWN | 0x1500
 CELLS, MESHES, GROUNDS = (OWN | n for n in (0x1600, 0x1620, 0x1640))
-SCATTERED, NEXT = OWN | 0x1700, 0x2000
+SCATTERED, NEXT = OWN | 0x2000, 0x2400
 LYING, SKINNERS = OWN | 0x1900, OWN | 0x1b00
-BEYOND, FARTHER = OWN | 0x1830, OWN | 0x1d20     # trees and cells past the edge of what is walked
+BEYOND, FARTHER = OWN | 0x1700, OWN | 0x1d20     # trees and cells past the edge of what is walked
 
-GLOWS = {name: Skin(f'{FOLDER}{name}.dds', f'{FOLDER}{name}_n.dds', shine=.6, gloss=40., glow=glow) for name, glow in (('egg', (.66, .85, .14)), ('flame', (1., .62, .25)))}
+GLOWS = {name: Skin(f'{FOLDER}{name}.dds', f'{FOLDER}{name}_n.dds', shine=.6, gloss=40., glow=glow) for name, glow in (('egg', (.66, .85, .14)), ('flame', (1., .62, .25)), ('foxfire', (.42, .80, .26)))}
 
 
 @dataclass
@@ -41,18 +42,17 @@ def number(cell): return (cell[1] + REACH) * WIDE + cell[0] + REACH
 
 def looks():
     """A low sun in green fog, the hour in which everything that eats comes out."""
-    colours = dict(high=(46, 62, 66), fog=(150, 134, 88), cloud=(126, 122, 92), shade=(104, 112, 94), light=(255, 204, 128), sun=(255, 206, 130), low=(150, 134, 88), horizon=(150, 134, 88), far=(92, 100, 78))
+    colours = dict(high=(46, 62, 66), fog=(163, 145, 92), cloud=(126, 122, 92), shade=(104, 112, 94), light=(255, 204, 128), sun=(255, 206, 130), low=(150, 134, 88), horizon=(150, 134, 88), far=(92, 100, 78))
     clouds = ('sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\NVCloudlight.dds')
-    return {'IMGS': nights.tone(TONE, KEY + 'Tone', (.86, 1., .72), .10, 1.08), 'WTHR': nights.weather(WEATHER, KEY + 'Haze', colours, 500., nights.HIDDEN, clouds, [(150, 140, 100)] * 4, wind=8),
+    return {'IMGS': nights.tone(TONE, KEY + 'Tone', (.86, 1., .72), .10, 1.08), 'WTHR': nights.weather(WEATHER, KEY + 'Haze', colours, 500., nights.HIDDEN, clouds, [(150, 140, 100)] * 4, wind=8, rise=.8),
             'CLMT': nights.climate(CLIMATE, KEY + 'Climate', [(WEATHER, 100)]), 'WATR': nights.water(WATER, KEY + 'Water', (34, 34, 18), (9, 10, 5), (92, 98, 74), murk=110.),
-            **{kind: a + b for kind, a, b in zip(('LTEX', 'TXST'), soil(MUD, KEY + 'Mud', MUD_PICTURES, 'mud'), soil(MOSS, KEY + 'Moss', MOSS_PICTURES, 'moss'))}}
+            **{kind: b''.join(parts) for kind, *parts in zip(('LTEX', 'TXST'), soil(MUD, KEY + 'Mud', MUD_PICTURES, 'mud'), soil(MOSS, KEY + 'Moss', MOSS_PICTURES, 'moss'), soil(DUFF, KEY + 'Duff', DUFF_PICTURES, 'duff'))}}
 
 
 def things(out):
     """Every thing with its bounds, in the order of their forms."""
     mound, eggs = swamp.nest()
-    cypresses = (301, 17., 1.15), (302, 14.5, .95), (303, 19., 1.3), (304, 9., 1., True)
-    made = {**{f'Cypress{n}': swamp.cypress(*kind) for n, kind in enumerate(cypresses)}, 'Nest': mound, 'Eggs': eggs, 'Stand': swamp.stand(), 'Log': swamp.log(), 'SunkBoat': swamp.boat()}
+    made = {**{f'Cypress{n}': tree for n, tree in enumerate(swamp.kinds())}, 'Nest': mound, 'Eggs': eggs, 'Stand': swamp.stand(), 'Log': swamp.log(), 'SunkBoat': swamp.boat()}
     return {name: write(out, KEY, name, build, skins=GLOWS) for name, build in made.items()}
 
 
@@ -93,7 +93,8 @@ def places(forms, gator, frogs):
 
 
 def grounds():
-    """The heights of all cells together, those of the rim too, in whole steps of 8 units, with their normals and where moss lies on the mud."""
+    """The heights of all cells together, those of the rim too, in whole steps of 8 units, with their normals, how light
+    they are, and what lies on the mud. Whatever is large and uneven is put here, because the pictures of the ground repeat."""
     line = (np.arange((WIDE + 2 * RIM) * CELL // SPACING + 1) * SPACING - (REACH + RIM) * CELL) / UNIT
     x, y = np.meshgrid(line, line)
     steps = np.round(swamp.ground(x, y) * UNIT / 8).astype(int)
@@ -101,7 +102,15 @@ def grounds():
     normals = np.dstack([-east, -south, np.ones_like(east)])
     normals = np.round(127 * normals / np.linalg.norm(normals, axis=2, keepdims=True))
     dry = steps * 8 / UNIT
-    return x, y, steps, normals, np.clip((dry - .22) / .3, 0, 1) * np.clip(.62 + .9 * swamp.lumps(x, y, 6, 11), 0, 1)
+    uneven = lambda *sizes: sum(swamp.lumps(x, y, wide, 30 + n) for n, wide in enumerate(sizes)) / len(sizes)
+    moss = np.clip((dry - .12) / .3, 0, 1) * np.clip(.55 + 1.3 * uneven(9, 5), 0, 1)
+    under = np.zeros(x.shape)
+    for kind, tx, ty, _, size in swamp.trees() + swamp.trees_beyond(): under = np.maximum(under, np.exp(-((x - tx) ** 2 + (y - ty) ** 2) / (3.4 * size * (1.7 if kind == 4 else 1)) ** 2))
+    duff = np.clip(1.5 * under + .55 * uneven(13, 6, 4) - .22, 0, 1) * np.clip((dry + .25) / .3, 0, 1)
+    wet = np.exp(-((dry - .02) / .13) ** 2)
+    light = .80 + .30 * uneven(24, 10) + .16 * uneven(5, 4) - .26 * wet - .22 * np.clip(-dry / .8, 0, 1)
+    warm = .07 * uneven(17, 8)
+    return x, y, steps, normals, light[..., None] * np.dstack([1 + warm, np.ones_like(x), 1 - warm]), ((MOSS, moss), (DUFF, duff))
 
 
 def blocked(x, y, stands):
@@ -132,12 +141,13 @@ def build(out, still, animals, frogs):
         middle = (column + .5) * wide - swamp.HALF, (row + .5) * wide - swamp.HALF
         part = swamp.Build(1)
         part.add(low, (-middle[0], -middle[1], 0))
-        still['STAT'] += said(KEY, f'Low{n}', 'STAT', TILES + n, write(out, KEY, f'Low{n}', part, solid=False))
+        still['STAT'] += said(KEY, f'Low{n}', 'STAT', TILES + n, write(out, KEY, f'Low{n}', part, solid=False, skins=GLOWS))
         lay(len(trees) + n, TILES + n, (*middle, 0))
+    for n, (tx, ty, way, size) in enumerate(swamp.fallen()): lay(len(trees) + swamp.TILES ** 2 + n, forms['Log'], on(tx, ty, -.05), way, size)
 
     for cell, rows in theirs.laid(belongings(), LYING, UNIT, REACH).items(): lying[cell] = lying.get(cell, b'') + rows
 
-    x, y, steps, normals, moss = grounds()
+    x, y, steps, normals, light, covers = grounds()
     stands = [(tx, ty, 1.2 * size) for _, tx, ty, _, size in trees] + [(*swamp.NEST, 2.6), (*swamp.CAMP, 1.)]
     inner = slice(RIM * (POINTS - 1), (RIM + WIDE) * (POINTS - 1) + 1), slice(RIM * (POINTS - 1), (RIM + WIDE) * (POINTS - 1) + 1)
     paths, listed = walkable(hills(steps[inner] * 8, (-REACH * CELL,) * 2, blocked(x[inner], y[inner], stands)), WORLD, lambda c: CELLS + number(c), lambda c: MESHES + number(c))
@@ -145,7 +155,7 @@ def build(out, still, animals, frogs):
         """The LAND of a cell, of the rim too."""
         column, row = ((v + REACH + RIM) * (POINTS - 1) for v in cell)
         part = slice(row, row + POINTS), slice(column, column + POINTS)
-        return hilly_ground(steps[part], normals[part], MUD, MOSS, moss[part])
+        return hilly_ground(steps[part], normals[part], light[part], MUD, [(cover, shown[part]) for cover, shown in covers])
     whole = [(x, y) for y in range(-REACH, REACH) for x in range(-REACH, REACH)]
     cells = {cell: (CELLS + number(cell), record('LAND', GROUNDS + number(cell), ground(cell), packed=True) + paths.get(cell, b'')) for cell in whole}
     cells.update(rim(REACH, FARTHER, ground))
