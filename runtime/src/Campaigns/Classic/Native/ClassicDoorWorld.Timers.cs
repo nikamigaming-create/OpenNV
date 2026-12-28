@@ -135,6 +135,11 @@ internal sealed partial class ClassicDoorWorld
             if (!(target == MapController ? player.CampaignEvents.DispatchTimer(delivery) : player.Animations.DispatchTimer(delivery))) _timers = delivery.State;
             return 1;
         }
+        if (player.Spatial.Owner(target) is { } tripwire)
+        {
+            if (!player.Spatial.DispatchTimer(tripwire, delivery)) _timers = delivery.State;
+            return 1;
+        }
         if (player.Inventory.Wake(delivery)) return 1;
         // Whoever has gone since asking to be woken is not there to answer.
         if (!_entries.TryGetValue(Key(player.MapPath, target - 1), out var entry))

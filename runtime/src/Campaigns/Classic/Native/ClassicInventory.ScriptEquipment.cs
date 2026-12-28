@@ -30,7 +30,7 @@ internal sealed partial class ClassicInventory
         private int Handle(ClassicInventoryEntry item)
         {
             var handle = StackHandle(item.Id);
-            if (handle >= ClassicDoorWorld.Explosion || _known.TryGetValue(handle, out var other) && other.Id != item.Id)
+            if (handle >= ClassicDoorWorld.FirstTripwire || _known.TryGetValue(handle, out var other) && other.Id != item.Id)
                 throw new InvalidDataException("INT inventory stack identities collide.");
             _known[handle] = item;
             return handle;
@@ -89,7 +89,7 @@ internal sealed partial class ClassicInventory
 
         public ClassicIntWorldObject? Find(int handle)
         {
-            if (handle < 0x40000000 || handle >= ClassicDoorWorld.Explosion) return null;
+            if (handle < 0x40000000 || handle >= ClassicDoorWorld.FirstTripwire) return null;
             if (!_known.ContainsKey(handle))
             {
                 // Rebind a retained script reference after a turn/save.

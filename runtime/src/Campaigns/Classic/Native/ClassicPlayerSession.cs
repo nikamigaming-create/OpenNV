@@ -193,6 +193,7 @@ internal sealed partial class ClassicPlayerSession
         Combat = new ClassicCombatEncounter(this, freshCampaign);
         CombatActive = combatActive ?? (() => Combat.Active);
         Inventory = new ClassicInventory(this);
+        Spatial = new(this);
         Doors = new ClassicDoorWorld(this);
         if (savedDoors is null) Doors.Enter(); else Doors.Restore(savedDoors);
         Actors = new ClassicActorScripts(this);
@@ -205,7 +206,6 @@ internal sealed partial class ClassicPlayerSession
         if (savedCombat is not null) Combat.Restore(savedCombat);
         Animations = new ClassicObjectAnimation(this);
         if (savedAnimations is null) Animations.Enter(); else Animations.Restore(savedAnimations);
-        Spatial = new(this);
         CampaignEvents = new ClassicCampaignEvents(this);
         if (_earlyLight is { } light) SetMapLight(light);
         if (savedCampaignEvents is not null) CampaignEvents.Restore(savedCampaignEvents);

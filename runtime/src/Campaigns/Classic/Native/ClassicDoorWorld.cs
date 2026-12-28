@@ -275,9 +275,10 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
     }
 
     internal ClassicIntProcedureResult SpatialEvent(ClassicSpatialSite site, ClassicIntProgram program,
-        ClassicIntProcedureState state, bool initialize, Action<int> request, int action = 2) =>
+        ClassicIntProcedureState state, bool initialize, Action<int> request, int action = 2, ClassicIntTimerDelivery? timer = null) =>
         WorldScriptEvent(player.Level, null, program, state, action, initialize, player.CombatActive?.Invoke(),
-            player.Animations.AcceptEventCommands, spatial: site, requestElevator: request);
+            player.Animations.AcceptEventCommands, fixedParameter: timer?.Event.FixedParameter, sourceObject: timer is null ? int.MaxValue : 0,
+            timerState: timer?.State, spatial: site, requestElevator: request);
 
     internal ClassicIntProcedureResult SceneryEvent(ClassicMapLevel level, Fallout1NativeMapObject row,
         ClassicIntProgram program, ClassicIntProcedureState state, int action, bool initializeModule,
@@ -384,7 +385,8 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
         objects.Add(dude, new(dude, 0x01000000, player.Tile, player.Elevation, true));
         // Entry procedures receive whether this is the map's first run.
         if (action == 15) fixedParameter ??= player.FirstVisit ? 1 : 0;
-        if (row is null) objects.Add(MapController, new(MapController, -1, spatial?.Tile ?? 1, spatial?.Elevation ?? 0, false));
+        var self = row is not null ? row.Serial + 1 : spatial is not null ? Tripwire(spatial.Slot.ScriptId) : MapController;
+        if (row is null) objects.Add(self, new(self, -1, spatial?.Tile ?? 1, spatial?.Elevation ?? 0, false));
         // Item containers share lock and lid operations with doors.
         var doors = new Dictionary<int, ClassicIntDoorObjectState>(census.Lids);
         foreach (var key in DoorKeys(level.Path))
@@ -402,10 +404,10 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
                     player.Combat.Injuries(player.MapPath, actor.Serial), stats[(handle, 35)], (int)((actor.Fid >> 16) & 0xff)) : null);
 
         var metarules = Metarules(census);
-        var use = row is not null && IsDoor(row) ? new UseTransaction(this, level.Path) : new UseTransaction(this, level.Path, row is null ? MapController : row.Serial + 1);
+        var use = row is not null && IsDoor(row) ? new UseTransaction(this, level.Path) : new UseTransaction(this, level.Path, self);
         var births = new ClassicMapResidents.EventCreation(player, program, player.Inventory.CreateScriptItems());
         var context = new ClassicIntExpressionContext(state.ProgramVariables, state.LocalVariables, state.ScriptLocalVariables,
-            state.MapVariables, state.GlobalVariables, dude, row is null ? MapController : row.Serial + 1, NormalDifficulty, NormalDifficulty,
+            state.MapVariables, state.GlobalVariables, dude, self, NormalDifficulty, NormalDifficulty,
             stats, metarules, new Dictionary<int, int>(), new Dictionary<(int, int), int>(),
             _externals, TimerContract is null ? null : ClassicIntTimerOwner.ScriptTime(_timers.CurrentTick),
             TimerContract is { } clock ? ClassicIntTimerOwner.GameTimeHour(clock, _timers.CurrentTick) : null, Today?.Month,
@@ -445,7 +447,7 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
         ClassicConversation? dialogue = null;
         ClassicIntProcedureResult result;
         if (talking)
-            (result, dialogue) = ClassicConversation.Execute(row?.Serial ?? MapController - 1, player.Choice.Campaign, program, state, context,
+            (result, dialogue) = ClassicConversation.Execute(self - 1, player.Choice.Campaign, program, state, context,
                 world, player.RandomContract, _messages, stats[(dude, 4)], Conversation, dialogueChoice, action, initializeModule);
         else
             result = ClassicIntEvents.Execute(program, player.Choice.Campaign, action, state, context, world, player.RandomContract,
@@ -576,6 +578,11 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
     internal const int MapController = int.MaxValue - 1;
     // What an explosion is to the scripts of whatever it damages.
     internal const int Explosion = int.MaxValue - 2;
+    // Every tripwire is an object of its own to its script. Its handle comes from its number on the map, so that a save can name it.
+    private const int MostTripwires = 4096;
+    internal const int FirstTripwire = Explosion - MostTripwires;
+    internal static int Tripwire(uint script) => (script & 0xffffff) is var number && number < MostTripwires ? FirstTripwire + (int)number
+        : throw new InvalidDataException($"Tripwire {script:x8} has a number beyond the {MostTripwires} a map can hold.");
     // Both games start on the middle of three settings, and there is no menu to change it yet.
     private const int NormalDifficulty = 1;
 
@@ -685,6 +692,7 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
         if (handle == MapController) return true;
         var level = player.Level;
         if (level.Path != map) return false;
+        if (player.Spatial.Owner(handle) is not null) return true;
         if (!ReferenceEquals(_timerLevel, level))
         {
             var slots = level.BoundScripts.Select(slot => (slot.ScriptId, slot.ObjectId)).ToHashSet();

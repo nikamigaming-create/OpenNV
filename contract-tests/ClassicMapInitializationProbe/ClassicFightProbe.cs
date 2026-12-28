@@ -16,9 +16,10 @@ internal static class ClassicFightProbe
         CalledOff(ClassicInventedGame.Yielding, striking: true);
         BlowsAndBlasts();
         Traps();
+        Tripwires();
         CalledOffWalk();
         Death();
-        Console.WriteLine("OPENNV_CLASSIC_FIGHT_PASS charges=true unnamedRounds=true mismatchedRounds=true calledOff=true damageType=true blast=true trap=true calledOffWalk=true saves=true death=true");
+        Console.WriteLine("OPENNV_CLASSIC_FIGHT_PASS charges=true unnamedRounds=true mismatchedRounds=true calledOff=true damageType=true blast=true trap=true tripwire=true calledOffWalk=true saves=true death=true");
     }
 
     // A creature's fiery breath has a magazine and no ammunition: nothing to look up, load or take out.
@@ -142,6 +143,26 @@ internal static class ClassicFightProbe
         Idle(player);
         if (player.Doors.Failures.Concat(player.Actors.Failures).FirstOrDefault() is { } fault) throw new InvalidOperationException("A trap failed: " + fault);
         if (player.Level.Objects.TopLevelObjects.SingleOrDefault(row => row.Pid == ClassicInventedGame.Marker) is not { Rotation: 3 }) throw new InvalidOperationException("The thing a trap left does not face its victim.");
+    }
+
+    // A tripwire that takes the controls away has to hear its own timer to give them back, also after a save in between.
+    private static void Tripwires()
+    {
+        const int moment = 2;
+        var game = new ClassicInventedGame();
+        game.Trip(Start + 1);
+        var player = game.Begin(Start, out var restore);
+        Idle(player);
+        player.RequestMove(Start + 1);
+        for (var step = 0; step < moment && player.Tile == Start; step++) player.Advance(1);
+        if (player.Spatial.Failures.FirstOrDefault() is { } fault) throw new InvalidOperationException("A tripwire failed: " + fault);
+        if (!player.Progress.InterfaceDisabled) throw new InvalidOperationException("A tripwire did not take the controls away.");
+        var restored = Reloaded(player, restore);
+        foreach (var waiting in new[] { player, restored })
+        {
+            Idle(waiting);
+            if (waiting.Progress.InterfaceDisabled) throw new InvalidOperationException("A tripwire never gave the controls back.");
+        }
     }
 
     // Somebody whose way was blocked, and who then gave up, comes back from a save like anybody else.

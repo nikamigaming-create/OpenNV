@@ -60,6 +60,17 @@ internal sealed class ClassicSpatialTriggers(ClassicPlayerSession player)
         if (_entries[(player.MapPath, script)].Failure is { } failure) throw new NotSupportedException(failure);
     }
 
+    /// <summary>The tripwire on this map that a script object handle stands for.</summary>
+    internal ClassicSpatialSite? Owner(int handle) => Current.FirstOrDefault(site => ClassicDoorWorld.Tripwire(site.Slot.ScriptId) == handle);
+
+    /// <summary>Wakes a tripwire that asked for it. False when it has nothing to say to that, or could not.</summary>
+    internal bool DispatchTimer(ClassicSpatialSite site, ClassicIntTimerDelivery timer)
+    {
+        if (!ClassicIntEvents.HasHandler(Program(site).Program, player.Choice.Campaign, 22)) return false;
+        Deliver(site, 22, timer);
+        return _entries[(player.MapPath, site.Slot.ScriptId)].Failure is null;
+    }
+
     internal bool Step()
     {
         foreach (var site in Current.Where(site => site.Elevation == player.Elevation &&
@@ -67,7 +78,7 @@ internal sealed class ClassicSpatialTriggers(ClassicPlayerSession player)
         return Elevator is not null;
     }
 
-    private void Deliver(ClassicSpatialSite site, int action)
+    private void Deliver(ClassicSpatialSite site, int action, ClassicIntTimerDelivery? timer = null)
     {
         {
             var key = (player.MapPath, site.Slot.ScriptId);
@@ -84,7 +95,7 @@ internal sealed class ClassicSpatialTriggers(ClassicPlayerSession player)
                         throw new NotSupportedException("Concurrent elevator signals need a request queue.");
                     pending = ResolveElevator(site, type);
                 }
-                var result = player.Doors.SpatialEvent(site, program, entry.State, entry.Activations == 0, Request, action);
+                var result = player.Doors.SpatialEvent(site, program, entry.State, entry.Activations == 0, Request, action, timer);
                 _entries[key] = entry with { Activations = checked(entry.Activations + 1), State = result.State };
                 player.Doors.Keep(state => _entries[key] = _entries[key] with { State = state });
                 if (pending is not null) Elevator = pending;

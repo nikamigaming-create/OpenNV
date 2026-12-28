@@ -22,18 +22,21 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
     internal const int Bomber = 4;
     /// <summary>The program of somebody who leaves a marker beside it and turns the marker around.</summary>
     internal const int Trapper = 5;
+    /// <summary>The program of a tripwire that takes the controls away and gives them back a moment later.</summary>
+    private const int Tripwire = 6;
     /// <summary>The campaign variable a witness writes to.</summary>
     internal const int Seen = 0;
     internal const int Marker = 0x05000001, MarkerTile = 20310;
     private const int Wall = 0x03000001;
-    private const ushort EndCombat = 0x8153, Self = 0x80bc, Target = 0x80be, TileOf = 0x80d4, Explosion = 0x811a, Metarule = 0x810b, SetGlobal = 0x80c6, CreateObject = 0x80b7, Animate = 0x810c;
+    private const ushort EndCombat = 0x8153, Self = 0x80bc, Target = 0x80be, TileOf = 0x80d4, Explosion = 0x811a, Metarule = 0x810b, SetGlobal = 0x80c6, CreateObject = 0x80b7, Animate = 0x810c,
+        TakeControls = 0x8133, GiveControls = 0x8134, WakeLater = 0x80f0;
     private const int DamageTypeOf = 49, Turn = 1000;
-    private const int Creature = 0x01000000, LocalStats = 35, FloorTiles = 10000, ScriptWords = 16, ScriptBlock = 16;
+    private const int Creature = 0x01000000, LocalStats = 35, FloorTiles = 10000, ScriptWords = 16, ScriptBlock = 16, TripwireWords = 18;
     private static readonly string[] CreatureArt = ["aa", "ab", "an", "ao", "aq", "ar", "as", "at", "ba", "bb", "bo", "bp", "ra", "rb", "ro", "rp", "ch", "cj"];
     private readonly Dictionary<string, byte[]> _files = new(StringComparer.Ordinal);
     private readonly List<string> _items = [], _creatures = [];
     private readonly List<byte[]> _placed = [];
-    private readonly List<int[]> _scripts = [];
+    private readonly List<int[]> _scripts = [], _tripwires = [];
     private readonly StringBuilder _minds = new();
 
     internal ClassicInventedGame()
@@ -48,9 +51,9 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
         _files["art/critters/critters.lst"] = Text("beast,0,0\r\n");
         _files["art/inven/inven.lst"] = _files["art/items/items.lst"] = Text("thing.frm\r\n");
         _files["text/english/game/pro_item.msg"] = _files["text/english/game/pro_crit.msg"] = _files["text/english/game/pro_scen.msg"] = Text("{100}{}{A thing}\r\n{101}{}{Made up.}\r\n");
-        _files["text/english/game/scrname.msg"] = Text("{101}{}{A guard}\r\n{102}{}{A peacemaker}\r\n{103}{}{A coward}\r\n{104}{}{A witness}\r\n{105}{}{A bomber}\r\n{106}{}{A trapper}\r\n");
+        _files["text/english/game/scrname.msg"] = Text("{101}{}{A guard}\r\n{102}{}{A peacemaker}\r\n{103}{}{A coward}\r\n{104}{}{A witness}\r\n{105}{}{A bomber}\r\n{106}{}{A trapper}\r\n{107}{}{A tripwire}\r\n");
         _files["data/vault13.gam"] = Text("GAME_GLOBAL_VARS:\r\nGVAR_NOTHING := 0;\r\nGVAR_LOAD_MAP_INDEX := 0;\r\n");
-        _files["scripts/scripts.lst"] = Text("quiet.int\r\npeace.int\r\nyield.int\r\nwitness.int\r\nbomber.int\r\ntrapper.int\r\n");
+        _files["scripts/scripts.lst"] = Text("quiet.int\r\npeace.int\r\nyield.int\r\nwitness.int\r\nbomber.int\r\ntrapper.int\r\ntripwire.int\r\n");
         _files["scripts/quiet.int"] = Program(("start", []), ("map_enter_p_proc", []));
         _files["scripts/peace.int"] = Program(("start", []), ("combat_p_proc", [EndCombat]));
         _files["scripts/yield.int"] = Program(("start", []), ("damage_p_proc", [EndCombat]));
@@ -58,6 +61,7 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
         _files["scripts/witness.int"] = Program(("start", []), ("damage_p_proc", witness));
         _files["scripts/bomber.int"] = Program(("start", []), ("map_enter_p_proc", [Self, TileOf, Push(0), Push(1), Explosion]), ("damage_p_proc", witness));
         _files["scripts/trapper.int"] = Program(("start", []), ("map_enter_p_proc", [Push(Marker), Push(MarkerTile), Push(0), Push(-1), CreateObject, Push(Turn), Push(3), Animate]));
+        _files["scripts/tripwire.int"] = Program(("start", []), ("spatial_p_proc", [TakeControls, Self, Push(0), Push(0), WakeLater]), ("timed_event_p_proc", [GiveControls]));
         _files["proto/walls/walls.lst"] = Text("00000001.pro\r\n");
         _files["proto/walls/00000001.pro"] = Words([Wall, 100, Wall - 1, 0, 0, 0, 0, 0, 0]);
         _files["proto/misc/misc.lst"] = Text("00000001.pro\r\n");
@@ -122,15 +126,28 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
     /// <summary>Stands a piece of wall on the floor that nobody can enter.</summary>
     internal void Block(int tile) => _placed.Add([.. Placed(Wall, tile, Wall - 1, 0, 0), .. Words([0])]);
 
+    /// <summary>Stretches a tripwire over one hex.</summary>
+    internal void Trip(int tile)
+    {
+        const int tripwireScript = 0x01000000;
+        _tripwires.Add([tripwireScript + _tripwires.Count, -1, tile, 0, 0, Tripwire, .. new int[TripwireWords - 6]]);
+    }
+
+    // A list of scripts is their number and then blocks of sixteen, each followed by how many of it are in use. A free place is as long as the script of a creature.
+    private static int[] ScriptList(List<int[]> rows)
+    {
+        if (rows.Count > ScriptBlock) throw new InvalidOperationException("The invented game has room for sixteen scripts of a kind.");
+        return rows.Count == 0 ? [0] : [rows.Count, .. rows.SelectMany(row => row), .. Enumerable.Repeat(-1, (ScriptBlock - rows.Count) * ScriptWords), rows.Count, 0];
+    }
+
     /// <summary>Starts a new game with everything placed so far.</summary>
     internal ClassicPlayerSession Begin(int tile, out Func<string, ClassicPlayerSession> restore)
     {
-        // Scripts are kept in five lists. Those of creatures are the last, in one block of sixteen.
-        if (_scripts.Count > ScriptBlock) throw new InvalidOperationException("The invented game has room for sixteen scripts.");
-        int[] scripts = _scripts.Count == 0 ? [0] : [_scripts.Count, .. _scripts.SelectMany(row => row), .. Enumerable.Repeat(-1, (ScriptBlock - _scripts.Count) * ScriptWords), _scripts.Count, 0];
+        // Scripts are kept in five lists. The second is of tripwires and the last of creatures.
+        int[] scripts = [0, .. ScriptList(_tripwires), 0, 0, .. ScriptList(_scripts)];
         const int withoutUpperFloors = 0xc;
         _files["maps/" + MapName] = [.. Words([20]), .. Encoding.ASCII.GetBytes(MapName.PadRight(16, '\0')),
-            .. Words([tile, 0, 0, 0, 1, withoutUpperFloors, 0, 0, 0, 0]), .. new byte[0xec - 60], .. new byte[FloorTiles * 4], .. Words([0, 0, 0, 0, .. scripts]),
+            .. Words([tile, 0, 0, 0, 1, withoutUpperFloors, 0, 0, 0, 0]), .. new byte[0xec - 60], .. new byte[FloorTiles * 4], .. Words(scripts),
             .. Words([_placed.Count, _placed.Count]), .. _placed.SelectMany(row => row), .. Words([0, 0])];
         var catalog = new ClassicMapCatalog(this, Campaign);
         var premade = ClassicPremadeReader.Load(Campaign, path => catalog.Read(path, out var _))[0];
