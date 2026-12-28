@@ -7397,158 +7397,158 @@
                   {
                       "Name":  "blender-files.zip",
                       "Sources":  true,
-                      "Size":  1825606026,
-                      "Sha256":  "663a19e3f5f286e310fdb3fe7b4c76ed915ac41ab062c072bb1727babcc42c86",
+                      "Size":  1808376914,
+                      "Sha256":  "22ca977abe95f773d64b8ab94ad1333195af57a66931812480453e311c7707c8",
                       "Models":  [
                                      {
                                          "Path":  "art/classic/architecture/cathedral.blend",
-                                         "Size":  3813308,
-                                         "Sha256":  "845b80397604c5fb42ff0568a88550d00d9b8991112388e9844448e72387fa7c"
+                                         "Size":  3765466,
+                                         "Sha256":  "1b2e58a75c5bdd2ffae684666dde224611ef67c0b9d425d7e7b62b650b311a04"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/clinic.blend",
-                                         "Size":  362264,
-                                         "Sha256":  "c234ace25442ca6cf7631e9f2601ec6c750c6833f044bdf07541beeefd4b8727"
+                                         "Size":  360037,
+                                         "Sha256":  "b0e2a78c80b41deb2db01b79bd0e1cb14a034039bfe65becaefc29099a8b9a3a"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/gym.blend",
-                                         "Size":  363076,
-                                         "Sha256":  "5421c8868e88175d05a6ff800daa9da1eb46bce00cf0df936ecc3ac24d354066"
+                                         "Size":  359576,
+                                         "Sha256":  "d5263f960f20f64a3a3ebac4bdaeb00cc4e4a59440e6db0f1a7b4f5b956d0564"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/industrial.blend",
-                                         "Size":  349192,
-                                         "Sha256":  "6393992b721a6d27e458dd8887da0f1e509241d58b203ea1f9c52fa237529e1d"
+                                         "Size":  344649,
+                                         "Sha256":  "525a7ceb4925e4542e3241973f11b1c38d5733fa0803d00f3e82c009c2f7f285"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/lodgings.blend",
-                                         "Size":  734075,
-                                         "Sha256":  "85a3b712745fd737c390735b093fd0178ae426f334bc92450ec1c1c22179efec"
+                                         "Size":  660477,
+                                         "Sha256":  "1c35ff946c3651a5ceffc687e7fba8a1ad36b1403c22afb054f5ad96c7f930ae"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/masonry.blend",
-                                         "Size":  760261,
-                                         "Sha256":  "fe95440e919c78d845cc9fb7588af8347dae8b0e5a81c49e6c651b4738547d3f"
+                                         "Size":  724642,
+                                         "Sha256":  "65ab72e13089b8f19af379e2ff592dec9e999572269d2e60a77a71eb0fc45a54"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/pipes.blend",
-                                         "Size":  563238,
-                                         "Sha256":  "d19fbc36fa6914f15ed8bcc4ea9c623e4d134dc8f0c2ac5432b9fdba8d60494e"
+                                         "Size":  541411,
+                                         "Sha256":  "eda9579ff3de638db6884f68322ed30106db3dab1c09a68553b0df391f1ed5e8"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/pressure_hatch.blend",
-                                         "Size":  474683,
-                                         "Sha256":  "8350b96a33cb6de324bb980bdbbce1fe2a4463db6303cb20b5e31f8e8708f0bb"
+                                         "Size":  473738,
+                                         "Sha256":  "e2b62797f7c5accafcc41fa2c9ca3796621e53393fee1836a88a7e246abdc461"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/ruin_arcade.blend",
-                                         "Size":  1296646,
-                                         "Sha256":  "5364b10f8383e79e6b117b354de54a97f87cc2a928aebd0e1f4b3f249bb4abf5"
+                                         "Size":  1291443,
+                                         "Sha256":  "2d9a11462bb6de4f31d0530397da492d88d9f1b1b5d5af514308c33cd13a8280"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/ruin_bank.blend",
-                                         "Size":  1710754,
-                                         "Sha256":  "a1d5b10cbb00f3f6ba26b6f53dda430c3d69e260a96677f88d0456ad1fddc3d3"
+                                         "Size":  1716836,
+                                         "Sha256":  "2484652a8f1016cdbf957b754f01d6a0f197eb126a9353d8045e878026ee714e"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/ruin_lot_hall.blend",
-                                         "Size":  676861,
-                                         "Sha256":  "3953b181bb4aa1262785ca74d060cfbcbf5d7e62e71385b511cf44782f3cf180"
+                                         "Size":  673728,
+                                         "Sha256":  "80878db363b7d69e22a14dd763f8ad0f1a7713a71b539776fe22f85ff039b912"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/ruin_lot_row.blend",
-                                         "Size":  652179,
-                                         "Sha256":  "45cde99bfe5d7f66e0e400da533ef3d51f07547a16877d3b59bb482a0e2876a4"
+                                         "Size":  649195,
+                                         "Sha256":  "91ebb2f1ff145941ce19eba4719b1ae3d6ca520960dfd4e0dbedc983ee33622a"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/ruin_low_block.blend",
-                                         "Size":  1425926,
-                                         "Sha256":  "ef012a31c5aede1cc73867b85f3b4edef0112ab9d13fdc60f8b1ebf8fbf8a373"
+                                         "Size":  1422688,
+                                         "Sha256":  "bc0c00cb24b37d0c998e0f7fedf64b276eca0136793e1231f4705af451c535af"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/ruin_offices_corner.blend",
-                                         "Size":  1373125,
-                                         "Sha256":  "f11ae23bc26b9bef4185652a2efd28d807d791c86a0abce134ad61242df1363c"
+                                         "Size":  1371057,
+                                         "Sha256":  "d6f58e1cb247f8389e4fdb958fc8ab9198d7265b88408c670526291d8ea0f3b6"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/ruin_offices_slab.blend",
-                                         "Size":  1426684,
-                                         "Sha256":  "bc5fcf418e66271040be6f1dd253cdbda8ce86af1c97c96cdc9f25f202069480"
+                                         "Size":  1425603,
+                                         "Sha256":  "fbd1b293eb2a5f6544a3254e7648e8fd39b9f8747752a8bddbbbe2bf1528232d"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/ruin_picture_house.blend",
-                                         "Size":  1391023,
-                                         "Sha256":  "ef361febcab3af0a0c7b5a3857d30d7a62ccd05c118e1e10ddc028b22f5a92f5"
+                                         "Size":  1386347,
+                                         "Sha256":  "6a4011b0f172a4bb9e77ff5d007aab3b7c62bc79b09a65a3e6af472379ef5bcd"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/ruin_street.blend",
-                                         "Size":  5523086,
-                                         "Sha256":  "34634d773bc61100535273682e409fa8a8f2281219ba8a2f6c5e524ffa8f7bf5"
+                                         "Size":  5460849,
+                                         "Sha256":  "c39c2a59b9f3a91061fbb7325572bce9d4a57a21e7485d05391bbb3a4b074ff6"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/ruin_tenements.blend",
-                                         "Size":  1418351,
-                                         "Sha256":  "da13b7c3cbe3f732b41ee3770f01a3fa7b6790b7a71e9140307ca4134a6df4be"
+                                         "Size":  1414882,
+                                         "Sha256":  "7d5d2018dff42a11875cbf762441d4da807852feb16c991218439e61b48bdfe7"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/ruin_tower_art_deco.blend",
-                                         "Size":  2409755,
-                                         "Sha256":  "6b3f6e3d438450baf968ff2533dd8ee4895af30b1d20b3f3d3d4ce06509c8603"
+                                         "Size":  2382060,
+                                         "Sha256":  "1aa77d8d23efffcb95e75ae855299b4906d045eea53a903a614f3ebeec679663"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/ruin_tower_fallen.blend",
-                                         "Size":  2455442,
-                                         "Sha256":  "3658781d8a4cc1c6a39f909c7621a0493419c1b2573102079b789666d6c407cf"
+                                         "Size":  2445126,
+                                         "Sha256":  "55caedaf8b2e5ec2a3866351db684224321cf17ac04fb029a9d4f6e66f798708"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/ruin_tower_frame.blend",
-                                         "Size":  1524536,
-                                         "Sha256":  "32b2baf89335b876016b4568c038af14d5537ef660416887b444eeb0c3af783e"
+                                         "Size":  1527210,
+                                         "Sha256":  "5d521a4d3cdde0b03ff9b8c9c91fd2867c7d0a9370167d8d39b7ceda6bbf7b79"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/ruin_tower_glass.blend",
-                                         "Size":  2172040,
-                                         "Sha256":  "8560321dd406e8b4356f84854a1b90e778109e8dd52f6eb333b3d842e2ea9514"
+                                         "Size":  2123258,
+                                         "Sha256":  "09881385e01bdee9239f3f3f1f26ac59eca32c4d1843bca2aa170aad78d02d63"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/ruin_tower_pyramid.blend",
-                                         "Size":  2436583,
-                                         "Sha256":  "1f7ba27d7335a1ceb7b465b1e3aecb66655003459ce7e3e71c1c7d29c164211f"
+                                         "Size":  2422863,
+                                         "Sha256":  "c9b63945056be17d18a6fa42409bb536126189bad97f21427e5d02362a903685"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/ruin_warehouse.blend",
-                                         "Size":  800279,
-                                         "Sha256":  "e26fb17de47b4e2b8f40dbacce0cc648d56688c56406f1af250357ca2f1229ce"
+                                         "Size":  793622,
+                                         "Sha256":  "d5e4d58eb554ea9763bfe1142f45b8e4ad7473d8d99a20705b13135ad3fcb23b"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/services.blend",
-                                         "Size":  637727,
-                                         "Sha256":  "26b353629a4a400c53f1f6ce2b854c27a98bb66c1db2a5990b6b845cf0133c34"
+                                         "Size":  611696,
+                                         "Sha256":  "343e197bbeb23e127c96c0befca6afb81a66b033fdf44c014e3228f0e5cef024"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/stations.blend",
-                                         "Size":  411259,
-                                         "Sha256":  "146f52b40cd6cc7599448c769be3e7cde2510d216c850ef67b0a822330c34f7b"
+                                         "Size":  406907,
+                                         "Sha256":  "0e0617654cc677ef4ef757731520a179a7957ef050576671717a52850e6b6c14"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/steel.blend",
-                                         "Size":  594878,
-                                         "Sha256":  "c1c0c9bd651eebd4c2bc8f95aa19a73a5ebc60d4aafcc2f228070faee06fce77"
+                                         "Size":  458242,
+                                         "Sha256":  "382de8b9a43d61b26ab222640d766c7596d4ff8dfc19fd023918d9f6f92625ee"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/street.blend",
-                                         "Size":  710889,
-                                         "Sha256":  "505f1ef5d345769b90b1b0e6cfe312917dc8009c4818b1f4e808ffb98bc668d4"
+                                         "Size":  659982,
+                                         "Sha256":  "e1edb2bcfee661d67ca918ec91c2487a4beccb360ea5845b865814eb0b05395f"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/terrace.blend",
-                                         "Size":  1073238,
-                                         "Sha256":  "f035622f1e045a04c2336ab157cdb3c8f4297a16f6a35ae91ad973b059d6106d"
+                                         "Size":  1058425,
+                                         "Sha256":  "2a1730664b61d69f78709989f2843d5ca8a7bc4a7820531954d6f4716c4330bb"
                                      },
                                      {
                                          "Path":  "art/classic/architecture/workshop.blend",
-                                         "Size":  613368,
-                                         "Sha256":  "051c702feb4ea021959bba70bc1b7b2b69065cbc02043d12e4d413540c6b2ca9"
+                                         "Size":  607548,
+                                         "Sha256":  "a24e48378447853299444edc8f3d7635260f9fcc9e3bda6342ba770ccaa9f7e8"
                                      },
                                      {
                                          "Path":  "art/classic/arroyo/arroyo_corrected_fragments_v5.blend",
@@ -7562,13 +7562,13 @@
                                      },
                                      {
                                          "Path":  "art/classic/arroyo/rope_bridge.blend",
-                                         "Size":  4267031,
-                                         "Sha256":  "68d020f5622422dfcd7fec4db68d58cf7d0b75f67727a149a2f3b212f3b1379f"
+                                         "Size":  4094067,
+                                         "Sha256":  "ac66ca7a4a925c83d8896773a9bde339eb6b7f793b76f1b07db5ac03e962d881"
                                      },
                                      {
                                          "Path":  "art/classic/arroyo/skull_standard.blend",
-                                         "Size":  498314,
-                                         "Sha256":  "2d0352809ae867fc6d9fad7eab83315bdab334abe101a7343ae5eb909a3a4f43"
+                                         "Size":  493636,
+                                         "Sha256":  "14dde5d3aad5ae62e5bf1e864dc2eec634d9e242b082f721e33719553ae908a0"
                                      },
                                      {
                                          "Path":  "art/classic/arroyo/skullpole_original_corrected_v5.blend",
@@ -7577,623 +7577,623 @@
                                      },
                                      {
                                          "Path":  "art/classic/creatures/claw_egg.blend",
-                                         "Size":  4608562,
-                                         "Sha256":  "187733436bff54574a6db909d38936538ecced62a52de1eef0236d5cb558d92e"
+                                         "Size":  4604492,
+                                         "Sha256":  "a17302f35b469e411bfd26df87450d8b4198dee7e1f5effe548426af7934292c"
                                      },
                                      {
                                          "Path":  "art/classic/creatures/creatures.blend",
-                                         "Size":  4961293,
-                                         "Sha256":  "3760209e4fe0606665b178dbf782d1a4ca14dcba9a5435ac23ac06720c147afb"
+                                         "Size":  4942998,
+                                         "Sha256":  "f049d7fe7b6ba4bab4dc56fcc17a4b18d6164d87af4cd100b9dcb01f4245b53a"
                                      },
                                      {
                                          "Path":  "art/classic/creatures/drum_turret.blend",
-                                         "Size":  6655618,
-                                         "Sha256":  "d5d5db679bc6450d80190504da1bc7627f2d6dae2160f975a4e3b02f7d7c81a9"
+                                         "Size":  6626191,
+                                         "Sha256":  "b51fc564de2ab12c4f16202b78e748179cf0d078dd207fc643a1388cf15da9a3"
                                      },
                                      {
                                          "Path":  "art/classic/creatures/floater.blend",
-                                         "Size":  4997557,
-                                         "Sha256":  "539de9bc38e62542f50a6eb2c36a3d63f018603c9020e42526d1cad3b13c13b6"
+                                         "Size":  4994656,
+                                         "Sha256":  "b39e3795f44b79c7ba35cf59f53fd74911c9202f28c520af3af010825179a963"
                                      },
                                      {
                                          "Path":  "art/classic/creatures/gizmo.blend",
-                                         "Size":  24296219,
-                                         "Sha256":  "384aaf016f056d5703da734e0e0a05599d8188cf8f9793565827cb172a2a5b78"
+                                         "Size":  22641011,
+                                         "Sha256":  "831ea79c0fd427804b9a26a46d4724fb6a1445cd3d5ad603b92101bd172d57f6"
                                      },
                                      {
                                          "Path":  "art/classic/creatures/hakunin.blend",
-                                         "Size":  48029533,
-                                         "Sha256":  "c41e263d6a514185f4e054a6694465eb881b93cf45a235304fd64d5bac511f0a"
+                                         "Size":  46565932,
+                                         "Sha256":  "d1225cc52dc512f2e1b2f98c55e793b91ab5ce3892bffbaaf4d636cf7ba78d4f"
                                      },
                                      {
                                          "Path":  "art/classic/creatures/harold.blend",
-                                         "Size":  24067115,
-                                         "Sha256":  "5a210ca08d75b1bff8cef6fff5301a2d7c9070019d23213b6604257cfceeabc7"
+                                         "Size":  22552798,
+                                         "Sha256":  "757dd643d1ad1307b01db3c6930229baa858ca10b24e73af544f6481aacd96cc"
                                      },
                                      {
                                          "Path":  "art/classic/creatures/harold_grown.blend",
-                                         "Size":  23858176,
-                                         "Sha256":  "906977c17d43f70062baf179424af82daaac15196508bd736143971a0d052fba"
+                                         "Size":  22273611,
+                                         "Sha256":  "2772838c5192f51206a902f5f5c2e91996bf952a8d778a6edfed3ec1b664050d"
                                      },
                                      {
                                          "Path":  "art/classic/creatures/harry.blend",
-                                         "Size":  95044907,
-                                         "Sha256":  "512ca51dbd748b7566d5d839bc36cb92f3336a501e7897e8fcbdda099d56661a"
+                                         "Size":  93593899,
+                                         "Sha256":  "6ae5b7d690af110bab7f1edb5b791a06fc90368bec20f861f1cbc16084e1ad2d"
                                      },
                                      {
                                          "Path":  "art/classic/creatures/jaw_robot.blend",
-                                         "Size":  7946664,
-                                         "Sha256":  "8aece77069c25f066670d57beec0c6f4c0247f0c0400068cfababcbabbbddbf7"
+                                         "Size":  7906767,
+                                         "Sha256":  "df9fe8561031d21cc6d9a6b8a8886bf736b983597ed6cbc359386af60597ec1a"
                                      },
                                      {
                                          "Path":  "art/classic/creatures/lieutenant.blend",
-                                         "Size":  41005610,
-                                         "Sha256":  "583bdaa31aaa20396e2d53e6068f6c1e1691a96459faf1999bc8b1ea768a32a8"
+                                         "Size":  39595747,
+                                         "Sha256":  "b4f6a0042491869f128a95f5ce833873327cc9d034351f5a4fd94e0d520c9146"
                                      },
                                      {
                                          "Path":  "art/classic/creatures/marcus.blend",
-                                         "Size":  100197938,
-                                         "Sha256":  "97fa6d0ff3042823e56a6ba3f0597e27b31c71b71b4d3428ea66c774b46674de"
+                                         "Size":  98919689,
+                                         "Sha256":  "c599b3b6e077845cdff632bc84553082d842e78164b5cdb95dbed1a801ea785a"
                                      },
                                      {
                                          "Path":  "art/classic/creatures/mister_handy.blend",
-                                         "Size":  8565271,
-                                         "Sha256":  "4f120df65b8eef873f5037655ad23fb951c644ab52b0caef5bc1957570089a65"
+                                         "Size":  8556125,
+                                         "Sha256":  "47ee252790e10993f35dc78cdac1aa9a2f63704ae3862cf188ccfb0097806ab2"
                                      },
                                      {
                                          "Path":  "art/classic/creatures/pilgrim.blend",
-                                         "Size":  9301063,
-                                         "Sha256":  "bc97b54ac30b57b028c67b37c84b75cc153ceb4f456ef5962a9a1d96f82378c7"
+                                         "Size":  9170093,
+                                         "Sha256":  "3404549245be43302f734231549be32a9be07dc590562a7af97fa50fdd38d44e"
                                      },
                                      {
                                          "Path":  "art/classic/creatures/post_turret.blend",
-                                         "Size":  6434306,
-                                         "Sha256":  "ed2ed1bbadbd57106e8497d1ed07c642eaf89bc6dddaa7adb5cc8900e416a187"
+                                         "Size":  6408348,
+                                         "Sha256":  "b9f3043a815b0f9f41dc0bae4a1fb8305a319e7d77b81a143819f9fff0837324"
                                      },
                                      {
                                          "Path":  "art/classic/creatures/wanamingo.blend",
-                                         "Size":  4933062,
-                                         "Sha256":  "3023cbb2e9cd4756be5eacc4ce54311b5b77fccb331a71c9d4e9aec1110d1bbe"
+                                         "Size":  4926869,
+                                         "Sha256":  "3f377ec4ec0df29da7dc0a1f2baaee8a833e133d7512d3d7b6441c7953e14cc0"
                                      },
                                      {
                                          "Path":  "art/classic/creatures/wanamingo_mother.blend",
-                                         "Size":  5299510,
-                                         "Sha256":  "3423367106cda29526fe8e64e3f8c13623a241ce5f72f2d009bce650f6d32607"
+                                         "Size":  5288953,
+                                         "Sha256":  "c4811f38b6ece6c272e35db596bcd04508aeb55b5e662fe5b6a5bffb7a4516c1"
                                      },
                                      {
                                          "Path":  "art/classic/fauna/small_mammals.blend",
-                                         "Size":  372538,
-                                         "Sha256":  "255f2799571f1d1bf3d2dad5a3226a368256a65c96c91bdfca07f99f812d53b8"
+                                         "Size":  369481,
+                                         "Sha256":  "a5a523167b550eeaa795c4ddb52c88e81bf614f602f0bdd502bbf15ac767883d"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_bomber.blend",
-                                         "Size":  121805,
-                                         "Sha256":  "7e50e97453bdbb6032fe8c0c53d6b5c100ea24a681016eace998423069149ead"
+                                         "Size":  118874,
+                                         "Sha256":  "38ab729d10293d4827e63bbe29c4ab6a059353ae3cf0b5b7f5c4bed95d83d9f2"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_bone_chair.blend",
-                                         "Size":  7454103,
-                                         "Sha256":  "fe635eb880a3edf08fb61e9d73f1b59c3d59bcd0244459a2ae338ce3a5483440"
+                                         "Size":  7451720,
+                                         "Sha256":  "9c59e9fa0b1663219b29b663f4a0a24e6281c3560962101b7dc0a920cf30f48c"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_broken_road.blend",
-                                         "Size":  358929,
-                                         "Sha256":  "5a39c015cdff2d600b2b8a7f95c6c72ff5ceaf24a36c25a90e4d7bcca9ca2428"
+                                         "Size":  355932,
+                                         "Sha256":  "12762140791ee714cbcb2c3bd31870795c66cc94eea0397ad269553226711db8"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_canyon.blend",
-                                         "Size":  9821297,
-                                         "Sha256":  "d71f1ebe8aa30e81287428fe689cbd5864a21078122031a214a49b2572efd3e8"
+                                         "Size":  9875158,
+                                         "Sha256":  "b011859c0a67e0a4eb90b0797aad23c4a0292d8e76e4d4bb775ac16fcc517a9e"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_cathedral_burst.blend",
-                                         "Size":  9938921,
-                                         "Sha256":  "b3080313bb91e2e0b3dd729f7b354cf66aed80693e41ff0baf4c956a0be7c5a1"
+                                         "Size":  9767258,
+                                         "Sha256":  "5565d79713039fdf02171e197c9cad53e06477e7f3acda59ca1923592773e75b"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_cathedral_door.blend",
-                                         "Size":  3328886,
-                                         "Sha256":  "f639fe2e276dbc88aff21619365111bd2777831dcf61c2d1c51f463294ef2ce2"
+                                         "Size":  3292193,
+                                         "Sha256":  "fe4ff6317d586e2d4ed6ef857ecf44401c0c7546b9b3f4ef67652927cc8af0a0"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_cathedral_nave.blend",
-                                         "Size":  5699977,
-                                         "Sha256":  "1426bc6d7502cb8d8c7736eefa7593bcb0cacdf69e739c4cf426e0986d235873"
+                                         "Size":  5602616,
+                                         "Sha256":  "1e76c470d87bf64515e030157c02fa24a2821b41490604c723f318f385b1af32"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_cinema.blend",
-                                         "Size":  12176248,
-                                         "Sha256":  "f9c37b6451e14c231f53bd6f428c7051d0e213aa2006256560a2c8c8c6b6591b"
+                                         "Size":  12088267,
+                                         "Sha256":  "bf941d09789d12afb60ad61c9c0866d1f4306c6bc4d6469fe0cd1ff3dc9cd4e1"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_cliff.blend",
-                                         "Size":  6090035,
-                                         "Sha256":  "9993baca9d3bbfe6af94907c77cf970ee8dfdf9d6d2773b74b42f9a994c146b1"
+                                         "Size":  6114553,
+                                         "Sha256":  "a4fe98c54cb33605e79c8722ac88597eb41680b536c99e0869f9a7ef867f41a4"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_command_hall.blend",
-                                         "Size":  9947250,
-                                         "Sha256":  "dfd8f5a42963530d0cb06d5ebbab88fd552df50331d6921651ef6bb9c9e0e956"
+                                         "Size":  9912084,
+                                         "Sha256":  "0c6423a247731111e6852a8e169fb6b26fd877e239062712c66f66932ae078c2"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_dead_garden.blend",
-                                         "Size":  13347329,
-                                         "Sha256":  "53292bf481341954666bf5ff09ac8728a06b3a79a0122e3a3b7a20d3f0df38d0"
+                                         "Size":  13309865,
+                                         "Sha256":  "e0e60b575ec96af5dfa3c7064d5e3655363e01c08bac7ba2295cea17cd843d26"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_door_panel.blend",
-                                         "Size":  572172,
-                                         "Sha256":  "1d68870219209d34b763c1e153a402580d9983ae8251149670cc89d36bad8b9f"
+                                         "Size":  567647,
+                                         "Sha256":  "78004083ec83f09fc5bad100e4615b0e94e1c6ed8bc2b9164f2c38fa26190d07"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_dry_lake.blend",
-                                         "Size":  14783777,
-                                         "Sha256":  "5c1b5302f9b25db67938cf41d49620a99fd27bab54e91ff428d05358fa300401"
+                                         "Size":  14622042,
+                                         "Sha256":  "931ddb6edf9e0e831ccab49bc9f1840a45ae418113fafcd71e933464a93f13dc"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_elder_tent.blend",
-                                         "Size":  14559979,
-                                         "Sha256":  "4a06e895a9d157f4f923c7208491092bd7d0bf76c77d45a229e7c814f9e3c16d"
+                                         "Size":  14553298,
+                                         "Sha256":  "d9e8e1a7e2a6b59f4ed47ca7d6689fff3476814603c363098dd4b53250a7ffa1"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_flattened_city.blend",
-                                         "Size":  19197862,
-                                         "Sha256":  "6e8a34e59ad54379e39fccf3d14b76e63d03e6f6386cb3ee93d1950723de164f"
+                                         "Size":  19176500,
+                                         "Sha256":  "2d6ca413925e80ac23f59872d73a52fbe28b4a2d6629f7ec794b9bc2c5582451"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_garden_kit.blend",
-                                         "Size":  5841375,
-                                         "Sha256":  "c369a3e814b0ee8add787180c974ace2141d4d37748f0a0129c8ea786622f249"
+                                         "Size":  5871295,
+                                         "Sha256":  "f359eaaf212c87712d6fbba4082ef37e1b65cf9cf41f108f48e61ba2b764aa5a"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_gear_hall.blend",
-                                         "Size":  2098951,
-                                         "Sha256":  "2b7c1fc8eb2d55b035d45fa498a3e32c388487845cc5aeba83af040dfa117e06"
+                                         "Size":  2038771,
+                                         "Sha256":  "e7ada13a899f4d0bd1c1700a1a3c1f3c25ee7e03d18e49c5192b42b967716118"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_hanging_suit.blend",
-                                         "Size":  11285028,
-                                         "Sha256":  "0daf8d1837d41447ca60e6429e8914180ab481b3a22c0a8a071e41129a998bcc"
+                                         "Size":  11279763,
+                                         "Sha256":  "87d6b80924333b05a1c1f4c40e42fa0e56c05081013aab77e0caa7f25bedd54d"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_head_cloth.blend",
-                                         "Size":  1319878,
-                                         "Sha256":  "d9a74f55fa9f7428769b166524f118d9fb3d8d784d96715b53fc685a363f48c4"
+                                         "Size":  1319544,
+                                         "Sha256":  "4a09a6fb8d26ab5b85bc24bd8bcc04f886e984bf82636aa8216557860aebf5b1"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_hip_holster.blend",
-                                         "Size":  4345910,
-                                         "Sha256":  "9cd674e9bc05077fd3db47ad9cdca4c2c2728ffe7c58c854d919f5c695d7b3a2"
+                                         "Size":  4344072,
+                                         "Sha256":  "d9178206774529bcf05660b74d490b6dab563a7ed5b68ce11963971ca82b14ed"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_lap_blanket.blend",
-                                         "Size":  10842068,
-                                         "Sha256":  "f4dcc40ca98cc2100d87a9fcbdda21b7d5f2efb9c0227ca3f688d9599622fea4"
+                                         "Size":  10840458,
+                                         "Sha256":  "e431295b07328d689b39dc998af001dafb26a38e55f6604e94ed32f81d424e72"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_low_table.blend",
-                                         "Size":  14245706,
-                                         "Sha256":  "4243e6f825be12548856b16b960d91fa71ca2332550c6e5ff686966eda075753"
+                                         "Size":  14246630,
+                                         "Sha256":  "5a0ab05fe635bd6c4dc43307b957c8122ddf7cf4937340f12ded84970b56de17"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_map_console.blend",
-                                         "Size":  479837,
-                                         "Sha256":  "4b36501480b4b99a6bb0cda8e0f2bb73fb9c08ce0d80b8abbceb7c221e6412a4"
+                                         "Size":  477227,
+                                         "Sha256":  "beee53cd7533099b04eac69c54291dd98175204ae43eec8b858944dcd0773b3c"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_news_street.blend",
-                                         "Size":  872239,
-                                         "Sha256":  "a51efb113505a7dfe7e1cd629a0a8cd720f1842049dec2e7bf28b6b40a1478b0"
+                                         "Size":  858338,
+                                         "Sha256":  "c9f2ffa8b653903a9c423d404a5d3ff77aef69b0e87f7b1813044234d11c1285"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_notice_cabinet.blend",
-                                         "Size":  1231867,
-                                         "Sha256":  "c6d6c5ed46dabba562c8f2d3efba8bc3e946f9f512facc32461baa2560936c27"
+                                         "Size":  1226182,
+                                         "Sha256":  "8231fd7fcf829786a7bc7a6f5caacf81fe7779a3cd487cde7940148d7eb6e78f"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_overseer_corridor.blend",
-                                         "Size":  5797203,
-                                         "Sha256":  "359bd17505b9541e8b21082035329daa3472222b565c9989e5daebb7279a2765"
+                                         "Size":  5738390,
+                                         "Sha256":  "fbb1c33a2d64b1bd761784cc46a5904687ee9404e09dcbfa03c45142188a50c2"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_photo_arch.blend",
-                                         "Size":  2624319,
-                                         "Sha256":  "65ac58e87c1944f24be2a8759d85620b1880f717f19e371a794a5b180ab862d2"
+                                         "Size":  2539490,
+                                         "Sha256":  "905a2b6e94d5228b19dab2cbb7d1c533221120f3a839a53cda857db445ebd458"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_photo_city.blend",
-                                         "Size":  8553426,
-                                         "Sha256":  "10f68b01faf3df9a8aa1265d983a7b897e0c7f0a67aea084a0c60eba1dafacb8"
+                                         "Size":  8493944,
+                                         "Sha256":  "a762f6fd8246f0f4680983e73b1102129477132f4fe638d3077328b1021840ea"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_photo_dome.blend",
-                                         "Size":  979894,
-                                         "Sha256":  "2c3dfaeb5f8d967d9c1ef6891e7902127fe204eee00898060c7942f96019b10e"
+                                         "Size":  977556,
+                                         "Sha256":  "802d98805251fdd873d7682dd88578fe8fbcd2ac92dfa096013f8d7449a4bb0c"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_photo_gadget.blend",
-                                         "Size":  1751535,
-                                         "Sha256":  "8643bde7d38ff3ffd53a119728a1cb2cac145dd00c99cbda93619679ebab73f4"
+                                         "Size":  1725036,
+                                         "Sha256":  "8be7cd93c78915c01fe4f150260db615bef831defa6057c64122d9cc23320837"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_photo_parliament.blend",
-                                         "Size":  2827108,
-                                         "Sha256":  "175c5c8ec476bcf28312a2bde2565bf491c042f817ab9ddce2c56782332a0eb8"
+                                         "Size":  2785330,
+                                         "Sha256":  "c3ad3a4825ec14fa93f5f728fa1aede6f89cd071038d65c2910a019b55d1bc8d"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_port.blend",
-                                         "Size":  5988664,
-                                         "Sha256":  "450349644af606ab5407fec1566f6edc69df868f99c43f6822bcd5ac9a5dc6f2"
+                                         "Size":  5981309,
+                                         "Sha256":  "447442b321c68b6091b80148e2d3fe984af71b5325a71580d0472a460ca6f0d8"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_quay.blend",
-                                         "Size":  19312273,
-                                         "Sha256":  "556b671c36fc393f65e6ed9b5e0fb35c434bd6dd8e24fe450202731d9753ce59"
+                                         "Size":  19207168,
+                                         "Sha256":  "878d88aa51f4e850179b80d0d90bf5dd97b1478ffdc0a66896e45d3d3785cb43"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_rig.blend",
-                                         "Size":  3579772,
-                                         "Sha256":  "15db0570d59632c1a8da5bae1fd0a80e157226cf7a5c28e7a8bd3a00192eccf4"
+                                         "Size":  3529885,
+                                         "Sha256":  "cc642462265766060c7d8efec62b9ee3cf9386fe24e753c583e4a989a90eda56"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_rig_dock.blend",
-                                         "Size":  12063720,
-                                         "Sha256":  "f7fd145de88932dfef01459bfc78b0650cde61639d92576ae2f1ff5f6a779c0d"
+                                         "Size":  11866538,
+                                         "Sha256":  "6950a2a0e08c50676d2191964d79f6868843d2b4c8ef534922910402ab18744d"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_rotten_melon.blend",
-                                         "Size":  12185824,
-                                         "Sha256":  "02203a1f1b8bfdfbb483abf1650e195dc4c9a1937614f4199daff6589b34f629"
+                                         "Size":  12040048,
+                                         "Sha256":  "b157e762fc362922143676832570bdd21a612aa5f5a9efba61bb06a488532c4b"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_ruined_room.blend",
-                                         "Size":  19941591,
-                                         "Sha256":  "840b8bffeeda123916e7c0bc3ec675720bb8fb3ec83a626ceceb471e84d420a0"
+                                         "Size":  19807262,
+                                         "Sha256":  "4119606b327691bba35d6d34360896114a504f237f5e2bf74d790aa80face649"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_ruined_room_city.blend",
-                                         "Size":  10095785,
-                                         "Sha256":  "0ed28556ef18dbc0062e954656eef13fea9990488cf8aa07397b7c1de879a699"
+                                         "Size":  10059338,
+                                         "Sha256":  "a4c29d66cc6ce8608a71ac2797f5db5553e5aa86f4a9198d63fdde6b5da219db"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_ship_bridge.blend",
-                                         "Size":  8620265,
-                                         "Sha256":  "43beebe33ad25668ce76d97b680c6bac2e91d1691fefaf0e11edfe62046717aa"
+                                         "Size":  8570757,
+                                         "Sha256":  "1e5ad991f0a28a87fe727df2e7d14c6ffcfa4cd4bece635c526dce7b9f81aee4"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_shoulder_pad.blend",
-                                         "Size":  4132798,
-                                         "Sha256":  "f4fe15d2cbf5c62bd72c026ce0adce813b3bb7998b3899260ee90bf899afdbea"
+                                         "Size":  4130726,
+                                         "Sha256":  "ccb6123209aca6a7edc93327509a042195a5fc2f3ac8352e6912cf7b6906c430"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_slide_door.blend",
-                                         "Size":  446961,
-                                         "Sha256":  "b21ba1aa327c25f38cd11b3c39d694d6752e7e3551804da6324aed2453f6b381"
+                                         "Size":  443597,
+                                         "Sha256":  "0f080f49230ee581c4caee5a81f69c1ad2bcef574eebf06533d0258e12abdb20"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_stone_arch.blend",
-                                         "Size":  17802931,
-                                         "Sha256":  "88b00157220459a086030d0058dc2821357167bcd384dd5abd94b359cb54d62b"
+                                         "Size":  17802439,
+                                         "Sha256":  "9dbef95a2b1bf4a17d5a52355d88373e65b0288ae48de76eaa850d557c333dfb"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_suit_altar.blend",
-                                         "Size":  18210374,
-                                         "Sha256":  "67c41fa47f058bcf3c5973062f028b615bbd45327b67c9444e9a40087c69a314"
+                                         "Size":  17996349,
+                                         "Sha256":  "a8bca757b4a4e77dcbb2df6217e4c548d535e865730681d0e67d4b95ec5d518e"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_tanker.blend",
-                                         "Size":  18519235,
-                                         "Sha256":  "7bf9f6786eeb7ca74b7544368bb7abde11b8ffe5e934c91f349192f5fc6eb092"
+                                         "Size":  18482704,
+                                         "Sha256":  "c01134046d588773ca045861b0b42e282cd782d69000bfcf94a563b85ce7481f"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_temple_gate.blend",
-                                         "Size":  19361912,
-                                         "Sha256":  "f109d18e468379c472d86a50641a4e6609933102ebce32821dd8104addf7e46f"
+                                         "Size":  19318040,
+                                         "Sha256":  "f72ead787229fa6ab988403ca521bfa67f01c0c73c3496d5b8fc4c6272a85997"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_temple_hall.blend",
-                                         "Size":  14317577,
-                                         "Sha256":  "79d7935af5d4ed1ba023f7286192e6f05efa7c95d2059854113d36467a9f5062"
+                                         "Size":  14191750,
+                                         "Sha256":  "bba8b721f2f5416b9cf89ec4e95c12531e684d2292f2c639b83ae36f4c78dc6d"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_vat_bound.blend",
-                                         "Size":  10811732,
-                                         "Sha256":  "fc328d1a08622f3dd85427cf77a72f55374915dbe2227462ae75747f666b406c"
+                                         "Size":  10823022,
+                                         "Sha256":  "ae8ae74543c0310125049a8bd6c1902f76bceea058be6d912b3996071ce5de57"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_vat_gallery.blend",
-                                         "Size":  383063,
-                                         "Sha256":  "c2a0d22c5cc72e94eb5540b6cc758bae4223843410e6024e6cc1ca26ac8eeb34"
+                                         "Size":  381715,
+                                         "Sha256":  "a8bc061eeb57b4143ff79927891032b8e6fa6463c53cbe6482547f393a6ec36d"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_vat_hall.blend",
-                                         "Size":  10715632,
-                                         "Sha256":  "af6bebe74eb9027b971e59b9ef32922c0b631146fdcc9415bd3aaf2c3bf9a879"
+                                         "Size":  10449358,
+                                         "Sha256":  "4d82a1ce410ff699fa72dd80771f3990195add72a4dc80a55cb1518b86af3f70"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_vat_hand.blend",
-                                         "Size":  15493772,
-                                         "Sha256":  "d77ef09bbbf9bc5446ac187c74c3eed221f2068127cf10117c767aa40e7db57a"
+                                         "Size":  15493457,
+                                         "Sha256":  "005dd9771eb78bf775c714a3a927acef1c189d4ff4d92b8797ecb50e0ebbd429"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_vat_rigging.blend",
-                                         "Size":  493773,
-                                         "Sha256":  "113b90349c439b6aab35c11e514962af95881d71e0b3e3e52ee11e4b147f931e"
+                                         "Size":  491028,
+                                         "Sha256":  "ecb097f97b4f479ed9de183e58cd56118e507b6e28231e94201c74626c0c49d5"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_vault_entrance.blend",
-                                         "Size":  8983258,
-                                         "Sha256":  "085e2a95f758377cd8a7024f3f31e7dc68b8d6a00c385708488bef7b89aed693"
+                                         "Size":  8933239,
+                                         "Sha256":  "ab546fa487f43a2e7905a94d8e095a1311278137517b48385fff5225714f1ffb"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_watch_desk.blend",
-                                         "Size":  3953340,
-                                         "Sha256":  "8a9ff326e5baa6c3caf1f92490fea004d17462f3b8aaa7d65d49bc69713b5f72"
+                                         "Size":  3947528,
+                                         "Sha256":  "e3a05eb51409a5cff697deca6fbf73ad5ebf25240e05e376ce11c9a87956aaba"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_watched_passage.blend",
-                                         "Size":  526039,
-                                         "Sha256":  "b93e0747f1f40ee57479068103a40e18488c5df0477b0e18d99f2d5a826d20a2"
+                                         "Size":  523771,
+                                         "Sha256":  "61c23b27cb09832eb1257b190c536bd9b314f920b771b49cb453dc1aa5060af6"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_watched_room.blend",
-                                         "Size":  1754338,
-                                         "Sha256":  "d1537cffa8235effea2b6c65d730d74a14782caf94a937e2a0aaded34771ff54"
+                                         "Size":  1719886,
+                                         "Sha256":  "e23c0177d56e3a3b8d61d2fd5c29695fe6b572fac477e528bf9d12ab7c00b91f"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_water_chip.blend",
-                                         "Size":  2410338,
-                                         "Sha256":  "19046a8af576c17523954e2e647d676d0735c5243d8d1e4c08edcc12c99ad5b4"
+                                         "Size":  2350397,
+                                         "Sha256":  "56ad532cff83e04c066e35d86ec2a137bc7bbb7e3bff67d42ad44105f03473eb"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_water_pipe.blend",
-                                         "Size":  11546918,
-                                         "Sha256":  "c7ce2e1ecf95864b9d2500fec7e64a12665623dced38685d7273c8ebbf17e35a"
+                                         "Size":  11546382,
+                                         "Sha256":  "c7ab6ae1b7e84155f393ef89527dd18f9c0cdf0c74e30b3ee77441261ad2af3c"
                                      },
                                      {
                                          "Path":  "art/classic/films/film_water_room.blend",
-                                         "Size":  10028554,
-                                         "Sha256":  "03e00a585c321dc33abb0ed95ddfa666138e4d993bb78b4c4f185e9e21b2e32c"
+                                         "Size":  10003089,
+                                         "Sha256":  "086828954e442c35ee513f8c890f01cf280d0ae411311046922a9f26d06627b8"
                                      },
                                      {
                                          "Path":  "art/classic/geology/flowstone.blend",
-                                         "Size":  211303,
-                                         "Sha256":  "ffee0bfae7a52f9ef4cdb0d1f7a02e689cddaebfecf467d6d8be8d409ed92284"
+                                         "Size":  208441,
+                                         "Sha256":  "19ab699f16e64ab28d5df3b97e8aeee091fe8da2696e23caa7d4ffac77a58e3a"
                                      },
                                      {
                                          "Path":  "art/classic/geology/scree.blend",
-                                         "Size":  1578794,
-                                         "Sha256":  "cd46e9e42791bd13c87f0663dbc68b5995a0d0f23717cc97a745d0767e37c1f6"
+                                         "Size":  1430251,
+                                         "Sha256":  "d97a9262ba3e520af0510d4ebca4869f34b183f88d6addbeb2686bf4217568c4"
                                      },
                                      {
                                          "Path":  "art/classic/people/arroyo.blend",
-                                         "Size":  40076897,
-                                         "Sha256":  "c8fe261d19295f637b5f1cdf2cbb4ef6fdd3be46fbf77413dd3d0ece00f94f05"
+                                         "Size":  40015852,
+                                         "Sha256":  "383688942dc0e47822ef12efdb9e4bb7efd4e1bffed6fb54b97f9c8edd9b0b47"
                                      },
                                      {
                                          "Path":  "art/classic/people/brotherhood_leather.blend",
-                                         "Size":  14305100,
-                                         "Sha256":  "188c5c24696dcdc8b5dcaef66da2e72715b91e75247024c8ab99a9b860d6d16e"
+                                         "Size":  14295201,
+                                         "Sha256":  "0772dd1b4144318dcd2df427880897d9ad01ba45bce9a8f729dfa9871d162dd3"
                                      },
                                      {
                                          "Path":  "art/classic/people/bunker_plate.blend",
-                                         "Size":  63370530,
-                                         "Sha256":  "c2f01fc7c8e8ea55ecb2f35d3bf832b19233aabd9aa03a72a3ca7bf8720354fd"
+                                         "Size":  63009707,
+                                         "Sha256":  "b63164112fe577952aa3ecc25a5c81c754a5818e3d49ce398478faf7adc7bef5"
                                      },
                                      {
                                          "Path":  "art/classic/people/elder.blend",
-                                         "Size":  26648074,
-                                         "Sha256":  "88ef2f57b0ae1aafe705e663f8a32ece5daf3c967a9389d8c291a253178b0d3f"
+                                         "Size":  26635382,
+                                         "Sha256":  "b4eaa0948e95f5cf3d28eeed1f7e7615b750b2b63afa19802327966dc81d4a6b"
                                      },
                                      {
                                          "Path":  "art/classic/people/elder_hood.blend",
-                                         "Size":  4369258,
-                                         "Sha256":  "62db02b32cce6ee2a7ce1635af82ac570744f745653ad6760738a8972184830d"
+                                         "Size":  4364876,
+                                         "Sha256":  "cdde2d895ea2caef11f2d33540f817a6d063df6371d84352b9857664445d9d2d"
                                      },
                                      {
                                          "Path":  "art/classic/people/gear.blend",
-                                         "Size":  9134772,
-                                         "Sha256":  "6793bee5f08ff4451768f25ce0f1dfbdc2c45c0c7c70f2435064cb58039f16b2"
+                                         "Size":  9121679,
+                                         "Sha256":  "87b67380633fb60d453c14f4a193ea3a8e81a3ee30b6400587f9b4070a0d74bc"
                                      },
                                      {
                                          "Path":  "art/classic/people/mark1.blend",
-                                         "Size":  17797874,
-                                         "Sha256":  "109469a8256d28e8aa1ad15794c813291c1182393c2cf4d0d654aa97c999dd4d"
+                                         "Size":  17772049,
+                                         "Sha256":  "210cb77141904be1a49f35663e64372082233eb408eca8d998ea85c304e18b3b"
                                      },
                                      {
                                          "Path":  "art/classic/people/mutant.blend",
-                                         "Size":  3459439,
-                                         "Sha256":  "4ad9ce83b3d753637ec6e74f134f9c318f10fc09cb563c7fc0bee178b7995293"
+                                         "Size":  3458342,
+                                         "Sha256":  "b31b9724a2563dfa1cbabbd076949eeb2f8966335d0661d0f83f11cc46d801af"
                                      },
                                      {
                                          "Path":  "art/classic/people/navarro_drill.blend",
-                                         "Size":  17555424,
-                                         "Sha256":  "c44885d1cc05a9911eec1763b7ab5ceb8c3886e7a1dbf3f1c4b9b9388d51a9e7"
+                                         "Size":  17546814,
+                                         "Sha256":  "b13546490343f3c15fbcbd5cd572431cdb954db221d62751dadef919fb11a6d5"
                                      },
                                      {
                                          "Path":  "art/classic/people/presidential_guard.blend",
-                                         "Size":  18071580,
-                                         "Sha256":  "4ab4e8707357a5a528abbda92a1721491b0b0ba15e5ae0efe04dbc91d983ecea"
+                                         "Size":  18058679,
+                                         "Sha256":  "eea18ecad47791948f233e72e78c862095da7c2049970d6a27c04045d9dbb6a8"
                                      },
                                      {
                                          "Path":  "art/classic/people/town_cloth.blend",
-                                         "Size":  50093758,
-                                         "Sha256":  "42723d2907c0eed64bcfddec9a03485d5c72d26468477c969f4235a9a7132cf9"
+                                         "Size":  49989613,
+                                         "Sha256":  "298311f3116607af3096c6924028c7984e765c26280926c7ec720ebe31cac90d"
                                      },
                                      {
                                          "Path":  "art/classic/people/vault_worn.blend",
-                                         "Size":  10097339,
-                                         "Sha256":  "7cdcb3fb86a534e585efff82e5cb883573aa4faff84419821143083308415d9c"
+                                         "Size":  10070759,
+                                         "Sha256":  "e30361f8772bf951dbb2cd0b90ad8e117b0e8058cb68bb56c6c7c18e024d6b01"
                                      },
                                      {
                                          "Path":  "art/classic/props/barrel_cactus.blend",
-                                         "Size":  592782,
-                                         "Sha256":  "6c5f9912e1e848ad484e5a2e78cfb93410f14b2654d5786b4c64d4d09a914188"
+                                         "Size":  590306,
+                                         "Sha256":  "43ce5f6a0929d76f24f8cd61257ca9e3cf7d27a7e661b05b2ad38eae555ea1a0"
                                      },
                                      {
                                          "Path":  "art/classic/props/barrel_flower.blend",
-                                         "Size":  756482,
-                                         "Sha256":  "fea143e719cae3533362b0e390ea14cafab8b1d31b217931dfe0ce82c2b7851a"
+                                         "Size":  753833,
+                                         "Sha256":  "02287676df55a4301699af046806730769e631d376908258d086dcf162fb5f43"
                                      },
                                      {
                                          "Path":  "art/classic/props/barrel_twins.blend",
-                                         "Size":  670020,
-                                         "Sha256":  "4c8d109f65e2b4968299c120809c40bcff87580bc49dd51594042ab574d5bb4e"
+                                         "Size":  668502,
+                                         "Sha256":  "1413b6fcadde043763ab3e1fafa1096bbf9ddeff2cbc79c581c8cc6e05e5fa55"
                                      },
                                      {
                                          "Path":  "art/classic/props/billboards.blend",
-                                         "Size":  3138849,
-                                         "Sha256":  "3180bccfed1e80f27fd387dc53a3e05759201410ad63c35eac4320f3f4ebd7cc"
+                                         "Size":  3061621,
+                                         "Sha256":  "643ffd0a4464f956ac7dfeb7138aa790a5257fec072b3af1ceeac1cd76970c5d"
                                      },
                                      {
                                          "Path":  "art/classic/props/boards.blend",
-                                         "Size":  2452657,
-                                         "Sha256":  "cb52c8e0c9831da4d3bbef4fe21c568de59452db996bfa3909b42fa2eb456717"
+                                         "Size":  2422233,
+                                         "Sha256":  "4431a27efea0ab9caca5ec576ee319735839724b661521138698e698ca0604c3"
                                      },
                                      {
                                          "Path":  "art/classic/props/church.blend",
-                                         "Size":  112847,
-                                         "Sha256":  "714dbd7cf2f55a6b6612549c3535e08df976a376eab5e00944d5cb9d049f1d26"
+                                         "Size":  109440,
+                                         "Sha256":  "39b48eca736c9f6a452eb77a5f54bbd55aed6149422efe6c72ff884dc3059865"
                                      },
                                      {
                                          "Path":  "art/classic/props/cyber_hand.blend",
-                                         "Size":  1500035,
-                                         "Sha256":  "e5713e02b4cec31a0405926619a0458cff210743d955bac4c8f4b0243f866fc6"
+                                         "Size":  1497946,
+                                         "Sha256":  "a059ef1da68613b596309164f77d91f264ff1dbb2e0e1f52c45bf88ee94d2727"
                                      },
                                      {
                                          "Path":  "art/classic/props/drum_yellow.blend",
-                                         "Size":  1340229,
-                                         "Sha256":  "b84b79edb58aa677281e19d82eda58cbf43547b0c7fd8df23cd3eccaebd000b9"
+                                         "Size":  1335942,
+                                         "Sha256":  "25f7f99909572258433cccd34e39749c7ad64ad501ff3aada3c8515b61539592"
                                      },
                                      {
                                          "Path":  "art/classic/props/electric_motor.blend",
-                                         "Size":  954892,
-                                         "Sha256":  "e3174a8e625f3877620adcdbc96a53bb67118381a9c25e1c116331503bee7f1f"
+                                         "Size":  952563,
+                                         "Sha256":  "acb9ed0f2e37ee07ea4782a1a7cad99a7a96370b7b211f0529e8a8ec6908d7c8"
                                      },
                                      {
                                          "Path":  "art/classic/props/electronic_lockpick.blend",
-                                         "Size":  733826,
-                                         "Sha256":  "99161cffe24431a33f9fbd27ee3e7dfbfebd95496bc4cb202bf48e4347054943"
+                                         "Size":  732167,
+                                         "Sha256":  "b350da474c3eab298eeea242ce0e61f06bfb0f6de1ea011d2642a2acd6e55124"
                                      },
                                      {
                                          "Path":  "art/classic/props/excavator_chip.blend",
-                                         "Size":  1820849,
-                                         "Sha256":  "cd2b340d0c0f3afbd1b327ff8a581fb054ad7739e6c0e527be162a1e87a8396b"
+                                         "Size":  1813784,
+                                         "Sha256":  "d518f9d2970750844752ef1541115dbd190f52657fe48df47a4ac2833e90fcc1"
                                      },
                                      {
                                          "Path":  "art/classic/props/fittings.blend",
-                                         "Size":  900875,
-                                         "Sha256":  "d21de19bbad5e73cc8cbe488388a39292e387af66be15e483b14b72aea42af3c"
+                                         "Size":  893513,
+                                         "Sha256":  "468e1d231d7ab98bd02cfd855335559deed126f34b5a0c6ea35944669f485923"
                                      },
                                      {
                                          "Path":  "art/classic/props/fuel_tank.blend",
-                                         "Size":  754952,
-                                         "Sha256":  "6b8426bf3a7451544c9df7ada658da8a2e1e0bd3989bede7d6dde8389d45215f"
+                                         "Size":  751487,
+                                         "Sha256":  "c6c64237479390eb6bd4e9ecab7f8a9e5a3de7e53d87ebc1cbd274b2f2f36d57"
                                      },
                                      {
                                          "Path":  "art/classic/props/furniture.blend",
-                                         "Size":  1538128,
-                                         "Sha256":  "55af458d0dca6edff967af893ee782ee5a7dd2384e2764b6bc9dc7769a3ec7d9"
+                                         "Size":  1523500,
+                                         "Sha256":  "0b6d65274e3330f12a562546948c8abe0ebf3fa023c30548531f408d1546ae1d"
                                      },
                                      {
                                          "Path":  "art/classic/props/geiger_counter.blend",
-                                         "Size":  930769,
-                                         "Sha256":  "1e54c0c3d3add13a81d192f1f5192192c2804ed5933721a77e4285b2343c1325"
+                                         "Size":  927618,
+                                         "Sha256":  "efa1c5f2c91b1ac4747da9d623065cee55cf5441d126f6ce7b00cd83948d07f3"
                                      },
                                      {
                                          "Path":  "art/classic/props/great_works.blend",
-                                         "Size":  6723854,
-                                         "Sha256":  "8237e36e3142299a43262c52bb220e6116657769328f499e1f1d6d1b624656fc"
+                                         "Size":  6680615,
+                                         "Sha256":  "60463520d1d9568e719fe3bde505905b4e4f7fe7580a32ad5e49e0ddae9ae11c"
                                      },
                                      {
                                          "Path":  "art/classic/props/landmarks.blend",
-                                         "Size":  2367535,
-                                         "Sha256":  "e47f03702772eb9449577930e3be95654988e91cc6862045691d7b2b1b65c4a4"
+                                         "Size":  2360835,
+                                         "Sha256":  "d3c02fbd77968672207ec71d303fef56f2dd39cca8376efe7f99eace0ac4cf20"
                                      },
                                      {
                                          "Path":  "art/classic/props/leather_briefcase.blend",
-                                         "Size":  696819,
-                                         "Sha256":  "9ca6a5c98c275a1e75ec38c611b472d791410bf545a6cc542e77550973b0b0c4"
+                                         "Size":  693216,
+                                         "Sha256":  "dfc6507607a4d669578470642b532271cd5e3102b3d6faaeda2effbced2ad7c3"
                                      },
                                      {
                                          "Path":  "art/classic/props/mended.blend",
-                                         "Size":  273324,
-                                         "Sha256":  "2edba4d4ce4c0b9115c75e84f711faac94f6048583524a551dee4cad40e08b4a"
+                                         "Size":  269849,
+                                         "Sha256":  "54879697c6913cfbe07b8cb87836128b2bec4f4cc6ba6f320b2de3a013da0269"
                                      },
                                      {
                                          "Path":  "art/classic/props/monument_chunk.blend",
-                                         "Size":  1662867,
-                                         "Sha256":  "fb7d863ccc8fd191f4f4c4e320d67f0312ea6b36d734e64fa6a9a47186ba1dd6"
+                                         "Size":  1658402,
+                                         "Sha256":  "4bc376a761694b60fb362cf4ea4a05a442b195e5aa3e4b4b65c09fec7c67b646"
                                      },
                                      {
                                          "Path":  "art/classic/props/oddities.blend",
-                                         "Size":  4946424,
-                                         "Sha256":  "4a8ccdff78d57d13fc98583d05f201c5d21f274a4823589183e251ff7e3c8719"
+                                         "Size":  4943023,
+                                         "Sha256":  "ad1605ac798c5ae19c3e59df0fb2e7e730453ec6cc640b12786ed4c43c94237a"
                                      },
                                      {
                                          "Path":  "art/classic/props/opening.blend",
-                                         "Size":  12302205,
-                                         "Sha256":  "edd8fdce21ada6c7df8a3d7d13fb036ea8ce1a74b829ed0c97c972d12f564b4a"
+                                         "Size":  11743453,
+                                         "Sha256":  "1a45fd67260107a2c90052fcc91ae2df825b7e2d705b5d283ceffe6c862b68c0"
                                      },
                                      {
                                          "Path":  "art/classic/props/openings.blend",
-                                         "Size":  2895292,
-                                         "Sha256":  "bdb579e0117aa7a4948b9e7fe25c6c4d52b10d028851929d2bcc316d2642eca8"
+                                         "Size":  2847969,
+                                         "Sha256":  "c6f3876f0f46d37039052e725ddb409cc3b99e3a82d580efd9c53c3053fc8d42"
                                      },
                                      {
                                          "Path":  "art/classic/props/organ_pipe.blend",
-                                         "Size":  661036,
-                                         "Sha256":  "3b8eb41801b5b64c59d19ede482cc55a13b3e709f88d8f4b88c81329ea034239"
+                                         "Size":  658270,
+                                         "Sha256":  "12eba76ee51dd6bff496aaf3819c895ea3b7500ffd259995260b4568766c9a64"
                                      },
                                      {
                                          "Path":  "art/classic/props/plants.blend",
-                                         "Size":  877283,
-                                         "Sha256":  "9d9b6ab7421682275004cd54d57014bd8b487aa9f53113e13d5b8185cc56aed2"
+                                         "Size":  857200,
+                                         "Sha256":  "a3137ed830510b08811f345ba74ee3704e74106d0befce518e08d05bca5ac107"
                                      },
                                      {
                                          "Path":  "art/classic/props/rebuilt.blend",
-                                         "Size":  5135275,
-                                         "Sha256":  "61d55108151734646a281d81b5ba78b2067e44830dd52e7fbf85b90379b64e01"
+                                         "Size":  5045511,
+                                         "Sha256":  "57e525039945b342ff26d8fdbcacf11162326f9f1569c6811e6b1d661b3f681c"
                                      },
                                      {
                                          "Path":  "art/classic/props/relics.blend",
-                                         "Size":  999901,
-                                         "Sha256":  "f874f9c6add19b1ee79ed67b52ba4430e371eab171ec5d54d950f1981083876d"
+                                         "Size":  991425,
+                                         "Sha256":  "5f4ddd75cacb8f2fab230eb09c3e2ed782f41d99764dde040131c2b65ac62c7d"
                                      },
                                      {
                                          "Path":  "art/classic/props/remade.blend",
-                                         "Size":  1575443,
-                                         "Sha256":  "c06d632366576d0fdc935de0a18c64e4f230dfeeb7cbc536de233ba529056dd8"
+                                         "Size":  1564828,
+                                         "Sha256":  "b000e9bfdf83f0d5782697114b7d39d73d50fc899bacc9c0565688bb17939c87"
                                      },
                                      {
                                          "Path":  "art/classic/props/rooms.blend",
-                                         "Size":  1465748,
-                                         "Sha256":  "c9c15d8082f0241cacd25f8e5bea8c9fcc7c302f21e10f20ef7b6826c3a101b5"
+                                         "Size":  1411459,
+                                         "Sha256":  "b60e4c59519104a101b7f7b2cb64a2bff514a5f80f5fd3761bfe4f3d5a0b0b1b"
                                      },
                                      {
                                          "Path":  "art/classic/props/saguaro.blend",
-                                         "Size":  665630,
-                                         "Sha256":  "11eb7a5c2d669ccf75af2a579ff8e78624acb42138e08120e27947d8c01efab6"
+                                         "Size":  661921,
+                                         "Sha256":  "3572ef8c181571e66bc07e2f4cade1c9c6a67240d5007621aaada36ef4017f2b"
                                      },
                                      {
                                          "Path":  "art/classic/props/scorpion_pincers.blend",
-                                         "Size":  1217617,
-                                         "Sha256":  "614ff113034ad88a75097d410f3ec34e0e6396f518ad636ecdc8ce82ebe324a7"
+                                         "Size":  1212411,
+                                         "Sha256":  "ec30c87bc4bae3d4da5dbdc1d34bd0fa17668a0fa27471b5e9e8e9bfe0a7cf1b"
                                      },
                                      {
                                          "Path":  "art/classic/props/scorpion_tail.blend",
-                                         "Size":  1167790,
-                                         "Sha256":  "02f029905c48e07a8412a392ed24e1628a2d516ae37d9429ab4ed8f8e2f811f8"
+                                         "Size":  1164639,
+                                         "Sha256":  "0c5a058b99a9c16b21b4163dd2249cf27b602df280daa260cf802a5be475de42"
                                      },
                                      {
                                          "Path":  "art/classic/props/signs.blend",
-                                         "Size":  1412147,
-                                         "Sha256":  "eb304ea9517040e4337004f9286cbd130df7982f1e5d953c09d8ccb8fb8a143f"
+                                         "Size":  1373093,
+                                         "Sha256":  "1483597f4e6960cb4218ea316e167297fc10a90a394f1f5655606c9711bfca69"
                                      },
                                      {
                                          "Path":  "art/classic/props/small_saguaro.blend",
-                                         "Size":  617907,
-                                         "Sha256":  "2f65a44a6f15a2bb5e2c5608b05d387bf4d5cb7d442f5ce199a0af577d806c6d"
+                                         "Size":  614444,
+                                         "Sha256":  "7a71641aa54e83bd06e9b0526036fc2e9b0ce1752445ae2069522f73cb1b4594"
                                      },
                                      {
                                          "Path":  "art/classic/props/steel_bunker.blend",
@@ -8202,198 +8202,198 @@
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_bunk_1.blend",
-                                         "Size":  353884,
-                                         "Sha256":  "259db0272e9b47734c4cfbe32a2a65eec2b59dcbe42569d52767e6c1e3dba88b"
+                                         "Size":  353312,
+                                         "Sha256":  "b4464672b28357e7b53784a73e5448da0883a46cade9c3a81005383531b464d1"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_bunk_2.blend",
-                                         "Size":  380320,
-                                         "Sha256":  "a5a04f4a95d778cdbe9daaee02b00c1bc7406cdbcf94ab50af710790f6049c51"
+                                         "Size":  378203,
+                                         "Sha256":  "3759952d1824c175e38b9ba2796bde1b74622524402627219ae6457a67efbf8b"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_bunk_3.blend",
-                                         "Size":  343063,
-                                         "Sha256":  "881548cef057a2811bffd8b4eda93f038cb4f64ed5f1a674caff89691108f6de"
+                                         "Size":  340690,
+                                         "Sha256":  "1a46e4c2ecc4f8e5af93ace85bebd61b62916dada1a4998d74a1892b5701cc78"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_bunk_4.blend",
-                                         "Size":  388733,
-                                         "Sha256":  "86f481a84492fd92fdae885a02dc07c8e2bd3f872af25f6e6dff438c92d20116"
+                                         "Size":  385450,
+                                         "Sha256":  "36d08a0cc4419ef2f0763c1793dd551f9b9efa8d6815a7a5623500a0d4f8b686"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_bunk_5.blend",
-                                         "Size":  364932,
-                                         "Sha256":  "2a182af4c107f06b1199bebe0d824a119ef99bc314bda091b9fbb96a4ec7a4b1"
+                                         "Size":  362724,
+                                         "Sha256":  "37601a6de758b122ee6a13d18364787a389ed8be3540cc8a98433eb72af81c5a"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_bunk_6.blend",
-                                         "Size":  388917,
-                                         "Sha256":  "bf6c1d80d8e9a000585be3bf5fd088e4377840fb8b348ea349c6e41b58d45e81"
+                                         "Size":  387578,
+                                         "Sha256":  "fe3565412957076fe4b56faaac13917fe0925f84bb1a12ae396ecb7753c9ca3b"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_bunk_7.blend",
-                                         "Size":  389520,
-                                         "Sha256":  "203e97ee3e0d3d08ecc158ba3a15ddf3b58e5047a2c088cb96b61a67739a9730"
+                                         "Size":  387820,
+                                         "Sha256":  "b5d919107f1be4476ca333a891ccd5f639a65ffb9f1b984a41da1036a802d224"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_bunk_8.blend",
-                                         "Size":  364075,
-                                         "Sha256":  "9b6fe310acea78011db0d86783754404c0cad5f6e9f0b01e68fb98e04f895eda"
+                                         "Size":  363138,
+                                         "Sha256":  "1635dd84fb44e8a2b4759eb220dd8d31a6a63e674f08b74c938ff9704709fe7b"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_cot_1_1.blend",
-                                         "Size":  297432,
-                                         "Sha256":  "158dd672e2de848c42a5f841a712310797776968db1cfa8aa3a0f87f9eff94be"
+                                         "Size":  295477,
+                                         "Sha256":  "6d8821ad22bbfd78321e97bec53409f5479c1cb1bcc0b05ca9143322ac315e76"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_cot_1_6.blend",
-                                         "Size":  142296,
-                                         "Sha256":  "0f14b0e5f6424dd1f2d927579ceb9e2d89e2d7f6ee0769123b1812a6c8efee26"
+                                         "Size":  139157,
+                                         "Sha256":  "c73dc601bffb06d5487bfedb810c1471699584fd27e94adac8a1b6649c1ae807"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_cot_2_2.blend",
-                                         "Size":  289349,
-                                         "Sha256":  "d7e5b9bfb63a9223f21187c60391342d52d1120fbe6814d34e7d2eee1162cf0f"
+                                         "Size":  286774,
+                                         "Sha256":  "fab3f5b0e2add0b221d4ac1e7916a16a90e18286d4025923fcf2756e89041e76"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_cot_2_3.blend",
-                                         "Size":  285819,
-                                         "Sha256":  "7d1935c4122b7d029ff1e692c06ee5481f83c4ee5fa2d119bf70c586611d312e"
+                                         "Size":  283352,
+                                         "Sha256":  "d95971cd0d2f789c7e59ca76e375184fbf09d27b3ec23dd6d3a09e14d3953f1f"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_cot_2_4.blend",
-                                         "Size":  289502,
-                                         "Sha256":  "f2d7b604025d55f400557080297426d0a8c846478590fc1f05a626502ed8d1e0"
+                                         "Size":  286688,
+                                         "Sha256":  "2c408fc0d5f0111d7296bb222b8a428e595cf7fd989bdf0a99fd80d32869faaf"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_cot_2_5.blend",
-                                         "Size":  285795,
-                                         "Sha256":  "be082b1c282833d6f5e944374988df794973b0a31899677e9089666f4a1ac627"
+                                         "Size":  283391,
+                                         "Sha256":  "da2c1d0e8f90d71a2ef80ff8cb4d87020398ee19567083e08131b2f28b7d6238"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_cot_6_1.blend",
-                                         "Size":  177955,
-                                         "Sha256":  "57593c8726981d2a52816e244a9f4dbcbd5bcd7d5df6aedb583de87e18569445"
+                                         "Size":  176148,
+                                         "Sha256":  "6db452c7ff65a8f8950a0a170f35faa2729e63d8c30d24e8b1188906d0b7820f"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_drum_waste_1.blend",
-                                         "Size":  401330,
-                                         "Sha256":  "7da09582ebd94669bfcfe167732ccef383a7b238ee7f1266cc35331d8282de90"
+                                         "Size":  399315,
+                                         "Sha256":  "292e0bacf79e1f16519de6cf14de4f21b9eb53cf62c9512003dfc6aedaec72ef"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_drum_waste_2.blend",
-                                         "Size":  371261,
-                                         "Sha256":  "52b6ca6d5e8822b855d4bd51814cb9f7bbc12f8897e38c34dc814d6c23e351f5"
+                                         "Size":  369256,
+                                         "Sha256":  "1121bfccb578cb502dc798f3ae267daf7b8b0f7f6fc8c65e2dafccf132809d0a"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_drum_waste_3.blend",
-                                         "Size":  356747,
-                                         "Sha256":  "e865c877c0656a02e5df244f6257e22d8d46a823f42b297b252a571fa8383b63"
+                                         "Size":  353854,
+                                         "Sha256":  "c033905688811a137a149112ddec5be184de9f2d8af43d7d045be1269d263df7"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_remains_1.blend",
-                                         "Size":  404664,
-                                         "Sha256":  "08dabb3d7e9acbc51805ebf73c5e2abfd5f6e01ed1bd975bc9de2ddc79d68ebb"
+                                         "Size":  401576,
+                                         "Sha256":  "4b7423b059b1556783f2f33922f100a3166eb39976b779bad97222b5d47feb3f"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_remains_2.blend",
-                                         "Size":  403919,
-                                         "Sha256":  "eb0a266db59d13b095f99cda8ae3913ce039c352f9018c0b37f1e71562db7f84"
+                                         "Size":  401170,
+                                         "Sha256":  "e083273a95f6a82e8380b67529bb64bff329d642021c177cce40d934c1142ea0"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_remains_3.blend",
-                                         "Size":  954995,
-                                         "Sha256":  "fa5cd3de087a6b313c7900eff6e19476c6e8cce224cc8458c423f218340b3ff9"
+                                         "Size":  951729,
+                                         "Sha256":  "5f3cced4a4f4acd9bce93e4680489dd8401bb3c5d2584a4ed6623f6fd895ef15"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_spill_1.blend",
-                                         "Size":  381471,
-                                         "Sha256":  "096e38944d69325cb44fe3bd9e902ce30feb93b86be4f50db729ad2b164713e2"
+                                         "Size":  378838,
+                                         "Sha256":  "ab1f6f4d8637704478022cbf86131a712a272337997af37f87bb4162d04326fd"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_spill_2.blend",
-                                         "Size":  388322,
-                                         "Sha256":  "9767b734d175378ac1005fefd5e43ca4c63a72398e06b3e3e0ad3c9107d75f6f"
+                                         "Size":  385971,
+                                         "Sha256":  "f5a28df13c40fd9200c944c9b79c1e5ad372388b3c026c8931cdc292a26fa521"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_spill_3.blend",
-                                         "Size":  187317,
-                                         "Sha256":  "e0ff6f2d92f79ed91f75a2e76ebd9bfc05baff0d2842f67690f806f9867b3179"
+                                         "Size":  182720,
+                                         "Sha256":  "d8c9324d4b541f1a595ffe89596d21059eaeb8b71fef562039f57fd370188a5e"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_spill_4.blend",
-                                         "Size":  425899,
-                                         "Sha256":  "7694056ed54c6866f3d63400622d069d1ec336bc31ae1933aedda5f58d1850e0"
+                                         "Size":  422320,
+                                         "Sha256":  "66294a9053de957c1c59a75daea7c612e82db6c0104898596d4b062aa047e830"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_spill_5.blend",
-                                         "Size":  431368,
-                                         "Sha256":  "3c066d097fe52970206c543bc884ae5637ff23d53de61c2448fd3ea526d0a97f"
+                                         "Size":  428379,
+                                         "Sha256":  "6b6c1616764e4b34f188b301b08aaf33064e138384286ccbbcd35dfafd2a06c7"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_spill_6.blend",
-                                         "Size":  163647,
-                                         "Sha256":  "991f81d3daca5bf766105057bb93d5c130db720b176efc8055bd337046090385"
+                                         "Size":  161006,
+                                         "Sha256":  "f936cd8ade769dc56068012e09de3644776dc20bb764c849d920d445493bdac1"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_spill_7.blend",
-                                         "Size":  134503,
-                                         "Sha256":  "98a1ffc6a3b851bb73959e2978919b088a9a95974dad2a394bdbae5a79a8258d"
+                                         "Size":  132335,
+                                         "Sha256":  "4166d36534d9f0ac204b400dd7977cc8fe25e5e6df206622cc35699a52f69271"
                                      },
                                      {
                                          "Path":  "art/classic/props/tac_spill_8.blend",
-                                         "Size":  176697,
-                                         "Sha256":  "715ec5cdc6d0929fcc951fd7737d271e3c2e7b2fef99e174b514dcf26d93be1c"
+                                         "Size":  173719,
+                                         "Sha256":  "2144ae64409383b88e5a9014ee8962b03ebfcfe77b46bac51882277cfd493afa"
                                      },
                                      {
                                          "Path":  "art/classic/props/tool_kit.blend",
-                                         "Size":  783286,
-                                         "Sha256":  "6653a72b6b4b218ba52b71e00a3cf4627a4991834e62f8ed712aabf3558250cf"
+                                         "Size":  781339,
+                                         "Sha256":  "4135e2be4c43ffbca5db4eb56121c0db0f812c2b7e639a4e164dbf989fe4efef"
                                      },
                                      {
                                          "Path":  "art/classic/props/trophy_cup.blend",
-                                         "Size":  683410,
-                                         "Sha256":  "4e79259011046a4a79f0440724bf8a129f6e0127e115b58930c28de319856717"
+                                         "Size":  679702,
+                                         "Sha256":  "5f8f1a506b5c6b6574a0c926fdd1126296d9b72655aa06a7fe682b8570f2bd6f"
                                      },
                                      {
                                          "Path":  "art/classic/props/water_chip.blend",
-                                         "Size":  2167794,
-                                         "Sha256":  "4045189af2387db87a9a1450c9a2dbdd313623b7561ea36fdf12a7dc2162aac8"
+                                         "Size":  2157020,
+                                         "Sha256":  "1acd89c9875b580cd1fdf4df2002bc6a84d48fc94c64e14d9452318d98a9a45d"
                                      },
                                      {
                                          "Path":  "art/classic/props/wreck_wall_parts.blend",
-                                         "Size":  503733,
-                                         "Sha256":  "89c398bee9c61d7788486c8b78ae9bfed9e52fa04d48ac0e77e482b34f4a3fca"
+                                         "Size":  500398,
+                                         "Sha256":  "9dc7b62dd1e001cea40a940df700ee02a24ca4836cc9207d1b42735135e24831"
                                      },
                                      {
                                          "Path":  "art/classic/props/yard.blend",
-                                         "Size":  4870098,
-                                         "Sha256":  "92b2907c49be2e049931da7bb6917459aeef2a42f60204fb1d85f90e1d46b1ab"
+                                         "Size":  4762554,
+                                         "Sha256":  "9a81123d2c6e9a9deb8cbba93fd04cfd7d1a215d6f5fdcd557858f4e63783b3f"
                                      },
                                      {
                                          "Path":  "art/classic/props/young_saguaro.blend",
-                                         "Size":  633253,
-                                         "Sha256":  "8340036d813bdb34707f21e3aad771718de84682cbcab434188e44a3c01cc923"
+                                         "Size":  631388,
+                                         "Sha256":  "8d8ecc107d615ffa7be3ceafa93bcf73014089599a6e2f5d842e989e5a7281cc"
                                      },
                                      {
                                          "Path":  "art/classic/vehicles/vehicles.blend",
-                                         "Size":  950115,
-                                         "Sha256":  "157b4a19f37c4ff787d2a0250d523cf59b4a6393ddb95286f9ed7b9cb3734af1"
+                                         "Size":  842720,
+                                         "Sha256":  "13a08c58c9bedc7a554ddc820404919955117e33199c0cdae1e56948f643f5ab"
                                      },
                                      {
                                          "Path":  "art/classic/weapons/weapons.blend",
-                                         "Size":  70085854,
-                                         "Sha256":  "0cc4d41024d91fe0055a18a429c3e4f39f3e66fae243775c29fed9d32c09b3cb"
+                                         "Size":  69793483,
+                                         "Sha256":  "8102112b1ed389a535037f683fbf95ea7cbf949478af37b9de2e36e81aead80a"
                                      },
                                      {
                                          "Path":  "art/interface/capital.blend",
-                                         "Size":  729883,
-                                         "Sha256":  "7637d39be64f913f6a20da96ed92229c4c32e7768830267503c837ac19f76060"
+                                         "Size":  689213,
+                                         "Sha256":  "7615b81660855a18c27c2e6af41192c2c19d17ea33afec8ba34c571e59f4b9e9"
                                      },
                                      {
                                          "Path":  "art/interface/mojave.blend",
-                                         "Size":  761068,
-                                         "Sha256":  "830875792b9ef9959ed3e5e7c2e0c385678502ca4008388884c2464b59549c39"
+                                         "Size":  719040,
+                                         "Sha256":  "aedd46028f8ad9210a265ea3bc4793f84e482dccb382e71188d04aceab21fd35"
                                      },
                                      {
                                          "Path":  "art/launcher/device/launcher_device.blend",
@@ -8402,773 +8402,773 @@
                                      },
                                      {
                                          "Path":  "art/player/coverall.blend",
-                                         "Size":  487932,
-                                         "Sha256":  "b9fb735f24a20f9fa2b11a6c556afec7356db8c6307f8a9c261b8cf25132b630"
+                                         "Size":  482544,
+                                         "Sha256":  "2832847d69a0cfa9536ba4f5ba4d257b5a9599cff0bd00041b9e7acb0742828b"
                                      },
                                      {
                                          "Path":  "art/tactics/armour/environmental.blend",
-                                         "Size":  3404671,
-                                         "Sha256":  "60c06538cbdf653c1a671d630472512d37b66e93d9401ee6e6a01624afbe2714"
+                                         "Size":  3389177,
+                                         "Sha256":  "6348ce7bf339679acc41cba87b945a9856db2cce8f4d2bad4d8cf85ecf7ed564"
                                      },
                                      {
                                          "Path":  "art/tactics/armour/reaver_man.blend",
-                                         "Size":  3857504,
-                                         "Sha256":  "430c9c9b2272eafd444adaa5bd31aea3ae2bafdbe449dd4c42e03661bdcaa12e"
+                                         "Size":  3817505,
+                                         "Sha256":  "e3bba266c8247faf0ee3904bafcfbbb1746bb0803826b3ed776e0c9bea0a5862"
                                      },
                                      {
                                          "Path":  "art/tactics/armour/reaver_woman.blend",
-                                         "Size":  3817697,
-                                         "Sha256":  "8895098e30d46f2c6338212ae595100c4e7c1891d0e0278e83cb97d47a4a8a34"
+                                         "Size":  3783611,
+                                         "Sha256":  "54c5027317ea81239d938391f741c7453115dcffab9572d9d42817baf2abaaf8"
                                      },
                                      {
                                          "Path":  "art/tactics/characters/antler_regalia.blend",
-                                         "Size":  10909405,
-                                         "Sha256":  "9fdff2c32bcd5dc4af38829592a81e3441ff93aedb73c01836683b136f06d757"
+                                         "Size":  10899360,
+                                         "Sha256":  "a9fae0066bd5b55c21d991059fa9c5c7300df036daff141529c15d5b0e3f86a0"
                                      },
                                      {
                                          "Path":  "art/tactics/characters/bottle_courier.blend",
-                                         "Size":  13132026,
-                                         "Sha256":  "4e71d694e51c34b6bd38f7a803e387907e003e4b6df2abc299c6664bdabdddf3"
+                                         "Size":  12956752,
+                                         "Sha256":  "4483c560f697913eec21d57ed15f99f1b0ef333b55c8d7a7ff0a6a682583c791"
                                      },
                                      {
                                          "Path":  "art/tactics/characters/captive_generator.blend",
-                                         "Size":  11726412,
-                                         "Sha256":  "b879b7a16ac7695b835ec52469b4d76ee9af0f368c5475207947952eddb38404"
+                                         "Size":  11431635,
+                                         "Sha256":  "494631c91bfa778f3c34a9b1335b9db9d274dbf43bf7010665b197f3ac19baa3"
                                      },
                                      {
                                          "Path":  "art/tactics/characters/command_chassis.blend",
-                                         "Size":  8591488,
-                                         "Sha256":  "acc5dd41ef04105fb7def6979eca11d9270613ffa0a773f1185b225be0d9be8f"
+                                         "Size":  8591068,
+                                         "Sha256":  "be3832accab1226048676f338844cd7a3bd012bed77f7dad89460eac567feb8f"
                                      },
                                      {
                                          "Path":  "art/tactics/characters/elder_cowl.blend",
-                                         "Size":  1813098,
-                                         "Sha256":  "916eab357dcf9e7a14d8b0716613779c501ccce3300f34597de4120396fdf0ab"
+                                         "Size":  1808997,
+                                         "Sha256":  "02ab6dfb78304ac79b673fd70d850333aa97237087f5df37a1b4df7f6df5d744"
                                      },
                                      {
                                          "Path":  "art/tactics/characters/fallen_pacifier.blend",
-                                         "Size":  9575322,
-                                         "Sha256":  "9f2d95594f9fe57f35d3141d3661b6991860583af2d2083c8118824ab2ff77af"
+                                         "Size":  9549615,
+                                         "Sha256":  "3fbefc35d27fcef9edddaf67daad7ddb9cbd7264003bace032cbb638a6520c9c"
                                      },
                                      {
                                          "Path":  "art/tactics/characters/field_optic.blend",
-                                         "Size":  3862383,
-                                         "Sha256":  "21bb565c7841cfe5c36a623d3bcd59224e2ea068bdb04883f9b3442d5165e064"
+                                         "Size":  3856757,
+                                         "Sha256":  "61ef60f0621817f77328f960c885c63690c29bde573cfe8edaa47a65b04b8421"
                                      },
                                      {
                                          "Path":  "art/tactics/characters/induction_harness.blend",
-                                         "Size":  3950513,
-                                         "Sha256":  "36164529e449e9a4c633a7b7f3d003f3d7b837fb1e475bf477e1ffa400eae03d"
+                                         "Size":  3945265,
+                                         "Sha256":  "0212c6c4f457d62603997c2e66c70db0fbf5e17fbd1fa641074e9cedc88ddfb2"
                                      },
                                      {
                                          "Path":  "art/tactics/characters/injured_merchant.blend",
-                                         "Size":  10137870,
-                                         "Sha256":  "d9cef19995562e0605d78c095abe1821ec2e8999a90cb6c085b814a47b6f7b6f"
+                                         "Size":  10124278,
+                                         "Sha256":  "5c58403899d3991d09dd856a97c44b79f0ad9fbcecdfde465a6e88bcd85499d1"
                                      },
                                      {
                                          "Path":  "art/tactics/characters/jar_specimen.blend",
-                                         "Size":  4609060,
-                                         "Sha256":  "b93dc1170f330f7c21f1fa741b7ddd061146d8b3a844ffddc556c5cdb0158f01"
+                                         "Size":  4590611,
+                                         "Sha256":  "bfd061b45d9e67b98b396cb489b995691cb3d4f22c0f861507ec1c3b7b90c317"
                                      },
                                      {
                                          "Path":  "art/tactics/characters/marsh_clutch.blend",
-                                         "Size":  2686984,
-                                         "Sha256":  "5782dbd1b9ee27e4a6917208db51f4340d0041bd4982e5671fa60f22e1ee92c0"
+                                         "Size":  2688456,
+                                         "Sha256":  "abf791abda9c543d9460d1819312a68d911e00a9b4afca42686b1e81207a69bc"
                                      },
                                      {
                                          "Path":  "art/tactics/characters/prairie_plate.blend",
-                                         "Size":  7886959,
-                                         "Sha256":  "a8f5a36982c6cce46f1c2fbcd56decc123e755a1a6991113c78ae7c62dd1cf6b"
+                                         "Size":  7881871,
+                                         "Sha256":  "f8921a65d77b11b1cf9e3b58713a89fcc5624f29941129f33ad515c30fab5987"
                                      },
                                      {
                                          "Path":  "art/tactics/characters/prairie_plate_open.blend",
-                                         "Size":  7137492,
-                                         "Sha256":  "a137b815767bb6d79295744f7b5984b970108172ad3f5dc34061875e8223525a"
+                                         "Size":  7134244,
+                                         "Sha256":  "f9a12b59ea48cf25aee7a9fc3e413d38b28ce385d58babb8b3bf48f355d6d65f"
                                      },
                                      {
                                          "Path":  "art/tactics/characters/prairie_tokens.blend",
-                                         "Size":  2354391,
-                                         "Sha256":  "7c49a5745a9010c8cbe2eca4f598e3f9047121a85c3401a2932b3feb1aaa3e17"
+                                         "Size":  2350955,
+                                         "Sha256":  "8d94e43c4910f09ebf6a269859b8d5e1779213a50ee044856d8ab334699f5a74"
                                      },
                                      {
                                          "Path":  "art/tactics/characters/road_mask.blend",
-                                         "Size":  2756898,
-                                         "Sha256":  "0a7dec32d5dbd732b774f740cc534592b8a15211f8ee6a88e79cd9adde9bc0b5"
+                                         "Size":  2753303,
+                                         "Sha256":  "1e602e547d3d652c335fb689540effb764de999d98e2c3e8e3b4f68b53528925"
                                      },
                                      {
                                          "Path":  "art/tactics/characters/scrap_guard.blend",
-                                         "Size":  2111653,
-                                         "Sha256":  "d8bee6fa52138ba1be3a23a9edb21b7b3c487aa738b1794fd37703236f11d52d"
+                                         "Size":  2105433,
+                                         "Sha256":  "b77d018c5d2d4bee7a37bcf6b35c27c1a31c35260b82da07554e0432e21f310f"
                                      },
                                      {
                                          "Path":  "art/tactics/characters/shelter_coveralls.blend",
-                                         "Size":  6879194,
-                                         "Sha256":  "f1352f4f8b836329b3b81626a71970a81ec840cd08bd97433db6186428410939"
+                                         "Size":  6881586,
+                                         "Sha256":  "a028226e70a0cd9eae1292c776bdbcdeacf59d2d2b396e63f4a4406f0ac2c557"
                                      },
                                      {
                                          "Path":  "art/tactics/characters/shelter_coveralls_w.blend",
-                                         "Size":  6881232,
-                                         "Sha256":  "59c8b8551c1291653ea973459f2ecc2f4221aceef5a256b45cf8a0462492e953"
+                                         "Size":  6881732,
+                                         "Sha256":  "3bf4a6380c94b7f8e041b96e19a0b32c3166db8e69a0c76709be9d3306d37af5"
                                      },
                                      {
                                          "Path":  "art/tactics/characters/shelter_recruit.blend",
-                                         "Size":  9301602,
-                                         "Sha256":  "945beb8507fb4c438b5e5c50c82d760f261a3663ca61169e752293fc78625d26"
+                                         "Size":  9207810,
+                                         "Sha256":  "23416886af89c25474602983fc1f552debd4248196b0961a5e0e4379325e3dfb"
                                      },
                                      {
                                          "Path":  "art/tactics/characters/spinal_crawler.blend",
-                                         "Size":  4827303,
-                                         "Sha256":  "c211c37802b46e92776476a9635f2cac4bb3ffba84a90cd76c95dccba9f9d5a7"
+                                         "Size":  4782617,
+                                         "Sha256":  "71c1d0640c765e7f149725e9057e7d6668d024e254640f37db280d2261f4a2de"
                                      },
                                      {
                                          "Path":  "art/tactics/characters/test_subject.blend",
-                                         "Size":  9412897,
-                                         "Sha256":  "91dcb5dafed2f2142f29e18de60458ac6d4903fa9ac3894e964521657f93fdf7"
+                                         "Size":  9406874,
+                                         "Sha256":  "5e25865b483b49e76f8f013fd5d255d0d6ea80cf6113f8ef6955aff9e69d8b3e"
                                      },
                                      {
                                          "Path":  "art/tactics/characters/thorn_monitor.blend",
-                                         "Size":  6007268,
-                                         "Sha256":  "47ad3d2990f624294fbd93f9ad01dc0f0763ee260791eab903894042622f8ad3"
+                                         "Size":  6000656,
+                                         "Sha256":  "e5735f1e7f353b25a5c71c95a7672eb93fb716f2f979d3c91cf2eef0e4f187b9"
                                      },
                                      {
                                          "Path":  "art/tactics/creatures/white_deathclaw.blend",
-                                         "Size":  10297174,
-                                         "Sha256":  "1e0b51293a76d7f13f2d5822c5f0ef4c196491a3563168f9bb079cd3c22f3398"
+                                         "Size":  10300374,
+                                         "Sha256":  "09703963ee9991094d83d441ef4dc2b18ae7ad0429c300a972c31d339b3fb317"
                                      },
                                      {
                                          "Path":  "art/tactics/creatures/white_deathclaw_young.blend",
-                                         "Size":  7479809,
-                                         "Sha256":  "22e1abed0affa7e738bc869f48011f98f39660e9b32931f6b6d1db71a478c2a5"
+                                         "Size":  7473522,
+                                         "Sha256":  "51e431414ca9ce8850c73bd23001707327ac705259557beaaa07ce495fcc0543"
                                      },
                                      {
                                          "Path":  "art/tactics/props/acid_grenade.blend",
-                                         "Size":  426002,
-                                         "Sha256":  "badfb107e2248375a39413c0ec8fd22db8f816e69755ec223a9588c0dbccd224"
+                                         "Size":  423365,
+                                         "Sha256":  "e8649bc9376551985cf0754ac6dacac33fed5404a45ef51d8faf6be824edbe02"
                                      },
                                      {
                                          "Path":  "art/tactics/props/arc_pole.blend",
-                                         "Size":  1567392,
-                                         "Sha256":  "b444a736686206710fa6b556b570c6411f0fbbf2f1f4c8a956c9055cda7ced3b"
+                                         "Size":  1563520,
+                                         "Sha256":  "8038cf71fbaa45c308c8fbcc61b82fd888cfb934a9df6a85cb1616b0df99ad46"
                                      },
                                      {
                                          "Path":  "art/tactics/props/beams.blend",
-                                         "Size":  438360,
-                                         "Sha256":  "beae32f1e0c8b24b6a9eb55e7bf2749674443e7485098aea22c17ba3c8958d88"
+                                         "Size":  433744,
+                                         "Sha256":  "28907aecfcf3ab828dca382b29eefd5347bd699ab67c54161a38fe83be713a9d"
                                      },
                                      {
                                          "Path":  "art/tactics/props/blue_jewel.blend",
-                                         "Size":  879776,
-                                         "Sha256":  "d1a7fe6997d0b987599b8132fc0d4b7efebd8f0e59972439b208e48eeb2f3fc5"
+                                         "Size":  877910,
+                                         "Sha256":  "155106a3ee3a1816181b6168587897db2791831fb8875cc66fd898c99bd9c355"
                                      },
                                      {
                                          "Path":  "art/tactics/props/brain_jar.blend",
-                                         "Size":  2328998,
-                                         "Sha256":  "533cb98be84ccca22c88f889bed285211fe3220ae56b5de1349eb68eaa5d57e6"
+                                         "Size":  2297469,
+                                         "Sha256":  "8f49a49a1c758b465af257de361790d6245fe5d7fff061646bac8467c7ad92c3"
                                      },
                                      {
                                          "Path":  "art/tactics/props/brick_shelf.blend",
-                                         "Size":  2088380,
-                                         "Sha256":  "eee92c3d8e790c834e01d14720a5646e3add1c9fec83e79dcbdb49e06c87601e"
+                                         "Size":  2088086,
+                                         "Sha256":  "ad2d1b2d664a8f11d93d15b2dea85fee6da4b40df34968ba5b82daade0cf29d9"
                                      },
                                      {
                                          "Path":  "art/tactics/props/broken_bottle.blend",
-                                         "Size":  222064,
-                                         "Sha256":  "ff7f4bd77cc1df38e6ff571b1b9337fb9f296f0230f1f329daf3226877776c47"
+                                         "Size":  218053,
+                                         "Sha256":  "6ba5a39d8674af54e8ba7d4cf959656ae1a4847300d5fde4086d1e5b55faa2a4"
                                      },
                                      {
                                          "Path":  "art/tactics/props/bunker_crate.blend",
-                                         "Size":  1548989,
-                                         "Sha256":  "9bec5b8c71871443e51e3d29c84b7866e8ceae3b44b6af3a7110bc92ed5f92d9"
+                                         "Size":  1545874,
+                                         "Sha256":  "ce5a7d6b277c8f5457349af06438aefe23be1a5956e94916c545133b82fef4bf"
                                      },
                                      {
                                          "Path":  "art/tactics/props/bunker_crate_ribbed.blend",
-                                         "Size":  1537128,
-                                         "Sha256":  "28436e8bf187cdd055c4cd6ecdbe7e11bbf7d3d050b22401bca6698f10107dab"
+                                         "Size":  1533779,
+                                         "Sha256":  "5c77ba29b6b4bd9adbc260125c6707b6a61a7299a5e75ced5789c2a5346475d7"
                                      },
                                      {
                                          "Path":  "art/tactics/props/calculator_console.blend",
-                                         "Size":  1660732,
-                                         "Sha256":  "27f1b71032b10d8c762001b4bbbbd3995928f15a61c7bcb64964c7bf7f5eb540"
+                                         "Size":  1655581,
+                                         "Sha256":  "4f0d149700594910d35d5b4e976ffb9d89fb60bf313f3b0906ab9f6f4abef5bd"
                                      },
                                      {
                                          "Path":  "art/tactics/props/calculator_pillar.blend",
-                                         "Size":  744987,
-                                         "Sha256":  "e04a74e403ca313733bca63018558c9b8a8d4f5cf68f1e345d0e34c58ca9445d"
+                                         "Size":  740437,
+                                         "Sha256":  "d9137f0f201d57d82f1c9a26d009688b08ac5541aaf4fc23ac45a5f43ae4a884"
                                      },
                                      {
                                          "Path":  "art/tactics/props/calculator_wall.blend",
-                                         "Size":  1256547,
-                                         "Sha256":  "491b2c6e2eaac7f21e399d36810a6d41f226e1e84b80eff839ee8bd53e7d13a8"
+                                         "Size":  1254710,
+                                         "Sha256":  "566e3c7116c0b1c141d3ab6ddbbe49fd7c1d5e70b3b2db579798a83d4c932fc6"
                                      },
                                      {
                                          "Path":  "art/tactics/props/chakram.blend",
-                                         "Size":  509578,
-                                         "Sha256":  "2eba09f1be1545b2cc429997f86a2617cfa832abab670d5a5b74048f49576d87"
+                                         "Size":  507635,
+                                         "Sha256":  "e9cd46ebd4a2d89b2f4ddbcc0668e08610075147ecbf72ee2d091e360918b31c"
                                      },
                                      {
                                          "Path":  "art/tactics/props/coil_gatling.blend",
-                                         "Size":  1689110,
-                                         "Sha256":  "f5eb7f35e660dcb09f05514f296cdd7fdc41ba875f31529569c6ceec279aa97c"
+                                         "Size":  1683659,
+                                         "Sha256":  "f9f22f321ec527fe5a8dbc392cdc633b485b08b7c0c4e247f47767a65927d242"
                                      },
                                      {
                                          "Path":  "art/tactics/props/cold_store_1.blend",
-                                         "Size":  1511262,
-                                         "Sha256":  "5a2f0d5cf41edc2a44ecbaddec9c9b4dc24774111101ad915d3d9e61c059fc61"
+                                         "Size":  1510893,
+                                         "Sha256":  "5feda60eb169219ce77772a8493ac69f8e342a75f85219853176e67f2e98cedd"
                                      },
                                      {
                                          "Path":  "art/tactics/props/cold_store_2.blend",
-                                         "Size":  1546243,
-                                         "Sha256":  "ffd74eabae1a1bbab601aaa35d3996beb4256a024995796f430b858ecec00faf"
+                                         "Size":  1543880,
+                                         "Sha256":  "fe64015eecb16c997de9cc12aca12db77086f31a4efddbf72cc8b4d35b1a6fb7"
                                      },
                                      {
                                          "Path":  "art/tactics/props/cold_store_3.blend",
-                                         "Size":  1520074,
-                                         "Sha256":  "7c12f98a51ba7b28d137caa0a286045d7b6adc13f258f914045cfe871a0a682f"
+                                         "Size":  1518490,
+                                         "Sha256":  "a10092760df795e432c15d424f3c829ced3f6368875e20daa4edaac1dc371c52"
                                      },
                                      {
                                          "Path":  "art/tactics/props/cold_store_wall_1.blend",
-                                         "Size":  1381195,
-                                         "Sha256":  "10f4d4c44e4cbbb447b772fe9f6e98e92d0e92485c781a8297cf2a8fa8fca6c1"
+                                         "Size":  1375349,
+                                         "Sha256":  "65f73353f75faea41dd7cae8ef375e86ff215c6ad8671b242dc0bebae563116c"
                                      },
                                      {
                                          "Path":  "art/tactics/props/cold_store_wall_2.blend",
-                                         "Size":  1375132,
-                                         "Sha256":  "196de02f73ad7de6fd89604c9225360d8ecde0fd8ca9ce5b30ef00bc3ecc0daf"
+                                         "Size":  1370379,
+                                         "Sha256":  "94b4f704d16b8a00797a83e243f22ccc3854de6e3fb4538238fde17e35ecd3b8"
                                      },
                                      {
                                          "Path":  "art/tactics/props/cold_store_wall_3.blend",
-                                         "Size":  1428153,
-                                         "Sha256":  "a52fc2b8c73a5ecc475a1f0414a8809e8366742a171845c40247697c5a643bdd"
+                                         "Size":  1426623,
+                                         "Sha256":  "f2e07ba04f32d121f68f8d7b25452992f440706c26f84829fabb33006d2f4d90"
                                      },
                                      {
                                          "Path":  "art/tactics/props/computer_pedestal.blend",
-                                         "Size":  1324279,
-                                         "Sha256":  "26685518660d9446820fb54dea48415cd3001e1a9137fa9d9fc1305667b88210"
+                                         "Size":  1321932,
+                                         "Sha256":  "0466447f8a1a365fe0023d4dffdba454ed1ca1adb48506dbb8bf0a9d0d5e3b66"
                                      },
                                      {
                                          "Path":  "art/tactics/props/computer_pedestal_black.blend",
-                                         "Size":  1260388,
-                                         "Sha256":  "716e468f101cf0ecfd48c8872c2fefe41649e27e39b18f292b6ec789e093357c"
+                                         "Size":  1259266,
+                                         "Sha256":  "153f9ac12a9a32c94a6db67a1900f3d79de58508786bea84a0cc6f02c50df03d"
                                      },
                                      {
                                          "Path":  "art/tactics/props/computer_pedestal_rusty.blend",
-                                         "Size":  1603855,
-                                         "Sha256":  "1cfeeadeb4a1105e4a01ee631c8e88f4c42f07d28e2e3544475edfba4a411135"
+                                         "Size":  1602059,
+                                         "Sha256":  "41e07b3bbf139acaa682b27d5fbf0362b8ce854858cd8417918a44371cc4a869"
                                      },
                                      {
                                          "Path":  "art/tactics/props/container_door_blue.blend",
-                                         "Size":  1637594,
-                                         "Sha256":  "3f39fbc0e487c9b4c328b42c987ac129c1cb2f8a70c53b671e1f00069132a68a"
+                                         "Size":  1632530,
+                                         "Sha256":  "992e8c242a6f867cf5b2abbfaf7aeac376a1af0bf491d88c0723b65023c86d0a"
                                      },
                                      {
                                          "Path":  "art/tactics/props/container_door_brown.blend",
-                                         "Size":  1575186,
-                                         "Sha256":  "a53d2633fa232fe16ff317bc6814a7640c6cf92ac8b54870451a41506b14d960"
+                                         "Size":  1571217,
+                                         "Sha256":  "5ea4797fb7dad4fac5441bf95c7df2999fbe80143abc8e46d7ec528ac1225186"
                                      },
                                      {
                                          "Path":  "art/tactics/props/container_door_red.blend",
-                                         "Size":  1539363,
-                                         "Sha256":  "1f8a5d322f812b1a90c5b895a23192a19bb5ce36a6e92dc2f7dc756b18318db8"
+                                         "Size":  1535357,
+                                         "Sha256":  "e1dc742ab56eb78937b2fcb091ad27efd8acd2b8ff97c04dd2a736020e67cb3c"
                                      },
                                      {
                                          "Path":  "art/tactics/props/corrugated_gate.blend",
-                                         "Size":  2142942,
-                                         "Sha256":  "960db76e68db17c10d87eee639c65622c22e0b391566b263f773c1a261c4cdbd"
+                                         "Size":  2137575,
+                                         "Sha256":  "ec9b4662ff5c28f7f294b3560067776f58560b119bad48e71ebc86e39de158a3"
                                      },
                                      {
                                          "Path":  "art/tactics/props/drain_basin.blend",
-                                         "Size":  1200865,
-                                         "Sha256":  "382a42427a398a874d1c1d49deb77e8f595e913c95cfe22d112c5f1a218d972e"
+                                         "Size":  1198682,
+                                         "Sha256":  "958d3160b5f2b8759e65e2ff129e18cf55d8c4cd2832d5fd0c55d34e914b5f25"
                                      },
                                      {
                                          "Path":  "art/tactics/props/drum_gun.blend",
-                                         "Size":  1083114,
-                                         "Sha256":  "1e38942ac6c899c8d8fc26cc50949bc4273a7c14899efd07d2d50f0989fb511c"
+                                         "Size":  1080125,
+                                         "Sha256":  "c014612f2fb2816805998818c213df92158c1191f36725a38d15ef8bbe5d9c83"
                                      },
                                      {
                                          "Path":  "art/tactics/props/eagle_plaque.blend",
-                                         "Size":  1154302,
-                                         "Sha256":  "3313d2d618f5c0a51bf9572f84ce29b1faa3c14a9445daf02102f4b2a89ba38a"
+                                         "Size":  1151343,
+                                         "Sha256":  "913f12441f68aae206680389fbae3cbe5083b073da5ddf4d0040f171c8e41358"
                                      },
                                      {
                                          "Path":  "art/tactics/props/explosive_beetle.blend",
-                                         "Size":  968924,
-                                         "Sha256":  "3632a890b1cf556ee928e8cd171f18f1cd97fa23f14a5490f863fa0dfa4f6969"
+                                         "Size":  965400,
+                                         "Sha256":  "83271b69e20230968a135a228641d7b9c5ddfa2dc2df971cd63b41af25a71b16"
                                      },
                                      {
                                          "Path":  "art/tactics/props/extractor_controls.blend",
-                                         "Size":  1764466,
-                                         "Sha256":  "4227dfc75ce1c417b23a5e03fb487fe095d16cb3b65fbac01e69aa81298c8773"
+                                         "Size":  1759367,
+                                         "Sha256":  "905f91bcad87e97915377346fdd6881a5ebdaadba76b87fc19016cac27d44f56"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_alloy.blend",
-                                         "Size":  2607248,
-                                         "Sha256":  "dbed3ec0f58d4b1eab3a98dcab12dced92689a5ce522fb4e5ac07e6ade019185"
+                                         "Size":  2602533,
+                                         "Sha256":  "47f3203f781ec59cd7683c3359c94429a9992cb394fbc7bf09c6210dff6be0c6"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_arc.blend",
-                                         "Size":  801650,
-                                         "Sha256":  "35c49839e9fc15286ee0601a69a08178d137baf30331f51b031b5ae3d7874073"
+                                         "Size":  798740,
+                                         "Sha256":  "52a9b71e17b342819e4b7f19a0ceef2a28ff85fa39a42b173caa0197df26a8ba"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_blackthorn.blend",
-                                         "Size":  2704775,
-                                         "Sha256":  "9216fc773af286029f78a0a2e3bf5bb3171e8d0e75bd25d62a580f669d625c5f"
+                                         "Size":  2697305,
+                                         "Sha256":  "dd52e256ce50c276f9947ee4af7c3bc11743c9032a378bab15b87ddf1c0ee3de"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_bottle.blend",
-                                         "Size":  1365622,
-                                         "Sha256":  "a62a41e4df78f22ac675cfdcc94c064b73cd55d6b5a0c189d26d517d76c8b11f"
+                                         "Size":  1363432,
+                                         "Sha256":  "cc4ca609b7a28d5b94476aa8fade0f51ba5e1f7d7c28f7449f9198822391f926"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_bright.blend",
-                                         "Size":  2436711,
-                                         "Sha256":  "f0ab37b75c021075486e60b2397386045c985214eeb8bcbe58a9a78aa7d31524"
+                                         "Size":  2431561,
+                                         "Sha256":  "546d9eed029b2c8488dde9f9dc799838f61f14969a18bc826c6301eb2704ab6f"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_brush.blend",
-                                         "Size":  3091490,
-                                         "Sha256":  "7aae3b3ad17860809f69f7f9e44947a3e4ac8888e879f7fb52db254f5a8109a2"
+                                         "Size":  3085482,
+                                         "Sha256":  "328c8dc7adc1e00f9d5885fcd4dedb45df40d14d97c4cfdc21aa6668ed30a708"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_bull.blend",
-                                         "Size":  3001766,
-                                         "Sha256":  "75a1bef495f3d46c582826aa478759dabffcc2f68db632addd165a6b633a6042"
+                                         "Size":  2999160,
+                                         "Sha256":  "a246f6901a59b342b2f1f7328476cc0338e1684e2fb0ba68588a89757a61efa2"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_carbine.blend",
-                                         "Size":  3705045,
-                                         "Sha256":  "e6dcc327da223cb66c0e8405fc42660afb203c233cffb0a400e0b9828b12e81e"
+                                         "Size":  3698841,
+                                         "Sha256":  "bb21f49293064438f768ac882d513316f7c6686424cfdcab01979e76e573d001"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_cinder.blend",
-                                         "Size":  1704029,
-                                         "Sha256":  "5850ac7fcc53ac1dffb13f799a67969f3f659273c90c1aba72e0e29b1648e20c"
+                                         "Size":  1701935,
+                                         "Sha256":  "367432ae76e65fa3a9e9cc1d42458bcab51efc8af40533ac6a22f83e6a549141"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_compact.blend",
-                                         "Size":  2338702,
-                                         "Sha256":  "0fafbb4cc8a40847abe8a68ed38bc8e5b536b20f2ed0409ef51afbd9ff9d6256"
+                                         "Size":  2335216,
+                                         "Sha256":  "ed82bbf107c0111a6eb07bb9e130e0b75d1cded33143b81259cc0e42899a45a4"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_driver.blend",
-                                         "Size":  3133886,
-                                         "Sha256":  "71d2ff02097f403a6dc9c8c93d536fa6ca467233001f8c66cddd4ce1a4c6c517"
+                                         "Size":  3131042,
+                                         "Sha256":  "4ffe17f3f399296f8063ef082bfb8676994c8803484bb5e6943f9383e9ba0045"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_drumless.blend",
-                                         "Size":  3005117,
-                                         "Sha256":  "11887a609a96a52d6291e264e5379735c0242527c74ff7e9c5ad21952724e975"
+                                         "Size":  2999959,
+                                         "Sha256":  "3ce03e93b4007f2ba39973c2ee5942658c0bc574a1d49915bbc22e0e2eb9c339"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_folding.blend",
-                                         "Size":  2068653,
-                                         "Sha256":  "da01d1ef4816c1bbf4a143840e7e20436b2ef2693d670aed834c264c0f3cf4d2"
+                                         "Size":  2067357,
+                                         "Sha256":  "ad4039435754422e1f2982a2e19dd8f0ff0fdf28c419e05a1dcc2733b727e69e"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_harpoon.blend",
-                                         "Size":  2358295,
-                                         "Sha256":  "a83baa47bae040ca169511ca225345587abd0fe1f1211e75bfc757a9c7a982fb"
+                                         "Size":  2354206,
+                                         "Sha256":  "d7ea0bfd2e4207fbf6fc7e9e00ac3898932f8c221d348af9bdef8b7680a9b987"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_helix.blend",
-                                         "Size":  2409700,
-                                         "Sha256":  "7222c83b38ac3fe95c51d1a80bdce915c9419079e35ef2bfe5689d2d34bbabe9"
+                                         "Size":  2404583,
+                                         "Sha256":  "2a1569b82877625f68086a47b658eb844389793727af22e3fd3a2fede73a74ad"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_helix_long.blend",
-                                         "Size":  3365267,
-                                         "Sha256":  "f91bbc12c1531f469b0fc958f543e7d0baa50efc2829e1c25b2a90519a930d66"
+                                         "Size":  3359849,
+                                         "Sha256":  "8b3e927e04009217f9c4e4b145baedc1e8ea3c9852461c3797588f5ff1fa720c"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_high.blend",
-                                         "Size":  3017406,
-                                         "Sha256":  "4f5cb8449b760073b26bdeaba24268d9e190f264e360b905232cf58d8f4e8a25"
+                                         "Size":  3013949,
+                                         "Sha256":  "918cb25a4eb9c74f2071f9814bba9d4059d71fb1dd25ad87c038c2f1acdc274c"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_little.blend",
-                                         "Size":  2378567,
-                                         "Sha256":  "5bef26e08e0aa97bd01d0d84b175d8ced1bddc0b4cdba50a38a7f767ccdf019d"
+                                         "Size":  2373751,
+                                         "Sha256":  "95676668605591630da44f9019148be526909784b862958772cb448d2149f10f"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_long.blend",
-                                         "Size":  3412494,
-                                         "Sha256":  "dd1d18c1a1ef3bd32d4b480ef4d4a7f310a7365ab6b5b5d45a4dc89575ecf670"
+                                         "Size":  3408671,
+                                         "Sha256":  "8ea109dfc14264fcd57380f7bbe2fb59ac3a3933b04e076aa0de68cc95f588e6"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_longwood.blend",
-                                         "Size":  3707710,
-                                         "Sha256":  "c0bf5df41d44cc2ae2a1a6a3c8febdc8b5dba42803494e1cdf0a0066c6d4cdbe"
+                                         "Size":  3699431,
+                                         "Sha256":  "d9a6c7afa4a5081f9bd98b56bf0613c4642fbd70a095ea4eee3b0b6ca9478777"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_metal_mitt.blend",
-                                         "Size":  2471896,
-                                         "Sha256":  "b54c64207b798deac7fea231deb2ad43b0893d8b97319301e33713c623919f9e"
+                                         "Size":  2468820,
+                                         "Sha256":  "ff0e6559e43ae9a987f168f23559c029c4a9f6cafa0486c5b5601a38626154cc"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_mpl.blend",
-                                         "Size":  2631746,
-                                         "Sha256":  "d122b2f981de00af26655b66a8cc9d6065391c5538e1685f3fde689ef54db04e"
+                                         "Size":  2625932,
+                                         "Sha256":  "87dee63882b94278ac641e364bea3dfb269b8eef5b39fb7184cc73d8f8a33c3b"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_plume.blend",
-                                         "Size":  3114508,
-                                         "Sha256":  "50e1c0f14093afce6a70ad851d25a5e2616460d5a410cb6a948fc99052010d17"
+                                         "Size":  3108028,
+                                         "Sha256":  "073e2bc79aa913d1a1dd04a0b577c5fc83914e5261601af83640d90f16642390"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_razor_mitt.blend",
-                                         "Size":  2095946,
-                                         "Sha256":  "1eef7fe59740e399f652f30192b617e6ce23656e5152bde906987bdfa00f5ef6"
+                                         "Size":  2091154,
+                                         "Sha256":  "f71e93696053f22aa668c4a3956bdd9f4b34a8c8a624a23986fc7f13f2de03ac"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_sealed.blend",
-                                         "Size":  2988953,
-                                         "Sha256":  "571306b5760c1a6b3c1fe3a67fc8c27e23bf7b7efca7a50dbcaa976f9d4804a2"
+                                         "Size":  2984251,
+                                         "Sha256":  "b724d079d15bd08acb96ca6fbc45e521517ab7307b5ee0a34018cabdfa4ef14b"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_service.blend",
-                                         "Size":  2308356,
-                                         "Sha256":  "0e145100fa516154ad2d20ed509a3f6a52cd455aee35dbcf1d92f489bfd4b235"
+                                         "Size":  2304809,
+                                         "Sha256":  "95f328fadb3d82249545503cf4004054e63252352b24302d3a0fc78ab274ee05"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_stars.blend",
-                                         "Size":  763893,
-                                         "Sha256":  "2b1f9bd620c704b1ee6a6b464ab68879d04b0a3e9ea176bf493f2979e23c22ce"
+                                         "Size":  761683,
+                                         "Sha256":  "65bde47e6977a407e259769df9527044cb9a2794cc99a3b4989e7ce4335ea1fb"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_static.blend",
-                                         "Size":  2379642,
-                                         "Sha256":  "6948ddb92765465353bb6012f3ad4d7554514c9268c7d9885205f140095d4312"
+                                         "Size":  2376775,
+                                         "Sha256":  "d2cfa629c63aded603784bcb3d087fc8aa69cabd96a14478e0d4422fd45b245c"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_support.blend",
-                                         "Size":  4382217,
-                                         "Sha256":  "e26812fdfe19098e817cc20aeb615d1d3a536d7898e080a808739e1b31259d7f"
+                                         "Size":  4377675,
+                                         "Sha256":  "43364e3b3cf41115c9efc877029b4faa42140b683dadeab74df302ed4de79bea"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_tangle.blend",
-                                         "Size":  1780362,
-                                         "Sha256":  "e5b967284b791b08f57698adbfd41974945c5a765263e3b57dfdf91838f8f4d6"
+                                         "Size":  1778572,
+                                         "Sha256":  "84c76c4a5d65bf7ee30a429846c6cfa7e48311e3d1fea07b747695eab277a623"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_topbox.blend",
-                                         "Size":  3797238,
-                                         "Sha256":  "270105790951c1cd5bcc2d87ed549e786c95d436c78743f86432e7f0e5d07e1b"
+                                         "Size":  3792937,
+                                         "Sha256":  "d5e31db9102f574c76621c8aa3f224bc17876ad863b8ef663a64b1f60d489d9d"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fieldkit_wire.blend",
-                                         "Size":  2363047,
-                                         "Sha256":  "7329dde1ad9a42284a374481c2488d845a5292b95101177ecfd529e3f96ef992"
+                                         "Size":  2360361,
+                                         "Sha256":  "8c54266ffed3c9aea8f884fa42e0410d73f2f09199158da83b2185fc148abd26"
                                      },
                                      {
                                          "Path":  "art/tactics/props/finger_claws.blend",
-                                         "Size":  942673,
-                                         "Sha256":  "6213617e29494071f4e0bb94211dd04bb77a87c94d6dd222234f036dc57e8aa7"
+                                         "Size":  938717,
+                                         "Sha256":  "a22260ea7c7f31b7bef191622084ae242c509f56ddc129496f3628b033469286"
                                      },
                                      {
                                          "Path":  "art/tactics/props/flying_ball.blend",
-                                         "Size":  471176,
-                                         "Sha256":  "a6ed440745855a433c2d9ba71624f1f97be027d1029c5ca7b0c4223b88b15156"
+                                         "Size":  466749,
+                                         "Sha256":  "98dcc9ab1c821db74a61b482d56b1b38cf4c21b40577e8770f93f9dffc9f9055"
                                      },
                                      {
                                          "Path":  "art/tactics/props/fuel_tank_on_legs.blend",
-                                         "Size":  1976850,
-                                         "Sha256":  "0e869ee49f04b135d7c88395e0d9f4a325b8073b41bbe9aea779126a429fe5b9"
+                                         "Size":  1972303,
+                                         "Sha256":  "da02bbb9d5820d916378f64b4ca5df77634d34576f0716b2a1776573d8b469bd"
                                      },
                                      {
                                          "Path":  "art/tactics/props/general_locket.blend",
-                                         "Size":  611708,
-                                         "Sha256":  "8ffee3348311b9b8050d5316059d28f7a136f343b233536736bf866e46e2d304"
+                                         "Size":  609304,
+                                         "Sha256":  "8fd2eeba4e243b4c94597d812ac4d7a9f501dde3b1ce21287bd4560c72550750"
                                      },
                                      {
                                          "Path":  "art/tactics/props/grandfather_clock.blend",
-                                         "Size":  1141334,
-                                         "Sha256":  "b9ae281642c456243d30635a8890502d4414d97ad60fabbbdf0e0a8e4a99858b"
+                                         "Size":  1140364,
+                                         "Sha256":  "980f1fcc712268fec3b411acaae946c11a09fb09aa85b24cb53019e2bd34106a"
                                      },
                                      {
                                          "Path":  "art/tactics/props/great_gate.blend",
-                                         "Size":  1828710,
-                                         "Sha256":  "497bc50cbc4613ee4aa7c98c75c861d9f01da15fc73b405f39e995f28862acc8"
+                                         "Size":  1823807,
+                                         "Sha256":  "216a4b96f3da31d8516d8760ba034a694b311a92c5c448af59ac133e54ed044b"
                                      },
                                      {
                                          "Path":  "art/tactics/props/grenade_pistol.blend",
-                                         "Size":  388207,
-                                         "Sha256":  "0a205020e3a848ab3d64d7cae2b24fc8d411c64192f08192c8e2bfe8ef69304f"
+                                         "Size":  387151,
+                                         "Sha256":  "b653340d5b3c5a5f28390516752d7316b4c35e913ff02d5b8ecb5860c5dd0bbc"
                                      },
                                      {
                                          "Path":  "art/tactics/props/gun_beacon.blend",
-                                         "Size":  481967,
-                                         "Sha256":  "15c9e594fc315e0ccb1a011b49b382029e353c2e0da35fbd5d3be6a6e087d316"
+                                         "Size":  479903,
+                                         "Sha256":  "d86029d52fa6d50b1e6bb26ec3e9b86c5c7c55be45a894f60282bdeb4dd03e29"
                                      },
                                      {
                                          "Path":  "art/tactics/props/half_moon_gun.blend",
-                                         "Size":  1136610,
-                                         "Sha256":  "5dc00631f1ee0dfa2c1fffd92189ca020ddf6084383f17ed761eefbe9c30ffe1"
+                                         "Size":  1133495,
+                                         "Sha256":  "bf54f894633e144bc7c5d96aaed99c4dc94b8a9dfa34ec7dd21c8ab8c46304e8"
                                      },
                                      {
                                          "Path":  "art/tactics/props/hand_flamer.blend",
-                                         "Size":  612435,
-                                         "Sha256":  "35aba2de57f977c50518637737920d169f43469bc22a3a1de028afe59206d7af"
+                                         "Size":  608638,
+                                         "Sha256":  "27ce1a508c34d1140e9cf39728de34f20b2bf40cde66a84864399d1db24bfb8f"
                                      },
                                      {
                                          "Path":  "art/tactics/props/jamming_tower.blend",
-                                         "Size":  2964971,
-                                         "Sha256":  "b0aac38a073925af9ee736e0afd20dcc92de0e12b4202e7fd3144e8d16178b13"
+                                         "Size":  2961729,
+                                         "Sha256":  "4f74638a0eb4ccbeb8feee2e97626b588fb0591c50f358c4d08dc69e25fe9682"
                                      },
                                      {
                                          "Path":  "art/tactics/props/laid_environmental.blend",
-                                         "Size":  795002,
-                                         "Sha256":  "5ce6a9467c69fd7e7efc73f8e8317e1acc1598047463efd6b6756cb953866fa0"
+                                         "Size":  790590,
+                                         "Sha256":  "5a2f739db3d86c819830d9dc72af322d4a843633a0d2210cf7ddc4f52b645b1c"
                                      },
                                      {
                                          "Path":  "art/tactics/props/laid_ghoul.blend",
-                                         "Size":  742249,
-                                         "Sha256":  "6755375058b18289c3f63fe7f3b29ebf56524b3aacac3d3c5b36d6e6d122547f"
+                                         "Size":  737782,
+                                         "Sha256":  "f8ef26ce44e3e0010f6f4dcf581bce7786c2d01e2ccc032a85f114138e0d7ea6"
                                      },
                                      {
                                          "Path":  "art/tactics/props/laid_mutant.blend",
-                                         "Size":  997094,
-                                         "Sha256":  "b1820d3afffcf5b969bc69612890a4b317368baaa4d0755a79db5aa4845824e5"
+                                         "Size":  995063,
+                                         "Sha256":  "d3ce935b70fddae1deb0a967840fdb2a4ec420e1dbfba744b22d9d57924718f3"
                                      },
                                      {
                                          "Path":  "art/tactics/props/laid_power.blend",
-                                         "Size":  793381,
-                                         "Sha256":  "ee95a943c7b1c3dbd82cf0c9ae749dd140eb70eb4c378ae9b4710b68885a481f"
+                                         "Size":  790083,
+                                         "Sha256":  "92658cbea7ebf7b8dcdb6fd6b3b64ac208711eec7fe72b9ced113b096e57f3c8"
                                      },
                                      {
                                          "Path":  "art/tactics/props/laid_raider.blend",
-                                         "Size":  1028963,
-                                         "Sha256":  "c6564967125e846fce7e4759e41b7fbb9dde45e25c2b9f4c7e79625c9438474e"
+                                         "Size":  1024903,
+                                         "Sha256":  "392bd30fd36fc2044f430a91b4e553b2ff6934a923f884682c84e3cd31edc362"
                                      },
                                      {
                                          "Path":  "art/tactics/props/laid_reaver.blend",
-                                         "Size":  773636,
-                                         "Sha256":  "dd87fcc55ed0dc57ffe32bd70be67a29ad6deffff5c7aad5df5ecc6a5b6bcaaa"
+                                         "Size":  769948,
+                                         "Sha256":  "efce9aa712d7c64d52f2164e7c4214990f79b003b49ed9939d73096197ab3530"
                                      },
                                      {
                                          "Path":  "art/tactics/props/life_belt.blend",
-                                         "Size":  1632443,
-                                         "Sha256":  "37907457f4e08fba66d723961431819e350998aa0f6d42f96b1c534b9495a1e2"
+                                         "Size":  1631309,
+                                         "Sha256":  "2e6fc21b93058ecaa14f02f7922e296f7bd9d54affdac368f863c1e84e888bc6"
                                      },
                                      {
                                          "Path":  "art/tactics/props/line_dancer.blend",
-                                         "Size":  3975418,
-                                         "Sha256":  "cf24e098badcc1193b3afa31db1caaf3e3a18fef981bb5879d80517687c0a047"
+                                         "Size":  3933048,
+                                         "Sha256":  "b4e10584509caa84e5ca77d5e819d724a1585783c8851ea83f24f0771df04e11"
                                      },
                                      {
                                          "Path":  "art/tactics/props/long_claws.blend",
-                                         "Size":  955017,
-                                         "Sha256":  "4103885e77b81ebfc8ef841ab2faa4276c4a374aacbeddaacddfce9b69d631fe"
+                                         "Size":  951996,
+                                         "Sha256":  "9c678652310299c101dd83868d84a17283f6f3c4930dbd3b2bc61f83264e4440"
                                      },
                                      {
                                          "Path":  "art/tactics/props/old_bomb.blend",
-                                         "Size":  1522532,
-                                         "Sha256":  "b99ad5e47feed517cfee4aa6d32862e4efe2a29e42ce16bd6155cf54dd4afdc2"
+                                         "Size":  1517088,
+                                         "Sha256":  "052775c5a768bf6ee6fbfcdd60a577fa6b6da3babe546ef377ee226bd28bc8bd"
                                      },
                                      {
                                          "Path":  "art/tactics/props/operating_block.blend",
-                                         "Size":  10243438,
-                                         "Sha256":  "fe3a4d79f2b963a5adcd04b7e8a4976a47e8b7392c1086c1f125032eb1f581d0"
+                                         "Size":  10227078,
+                                         "Sha256":  "b4edd646348948153c66851ab4750f965dbb8a872dd70aa3d6f65d6ac2bdeebf"
                                      },
                                      {
                                          "Path":  "art/tactics/props/petrol_tank.blend",
-                                         "Size":  717361,
-                                         "Sha256":  "f7df5a6702d2fe15ff7e39f141d268ce702b9d2de4846070d2a9c0c4039da58f"
+                                         "Size":  713922,
+                                         "Sha256":  "6795f57891df24e2c9bce7dbce143b37103327f25bbceba24c8112846d099206"
                                      },
                                      {
                                          "Path":  "art/tactics/props/powder_bag.blend",
-                                         "Size":  752904,
-                                         "Sha256":  "53a6e709316c4b4608f3ebf6e163eb7abb31d0e2d8ad9cc9a09efefeb14c2805"
+                                         "Size":  751510,
+                                         "Sha256":  "ec16fe22793426096d59cc5740a5f865573eda14b76a000b0eede5d39ae8cc2e"
                                      },
                                      {
                                          "Path":  "art/tactics/props/power_node.blend",
-                                         "Size":  2146835,
-                                         "Sha256":  "2fb7f00c4c2c00f932d4f9207ebe87c6da34cc0e58a1c2dc9d9f33a3dc5be80b"
+                                         "Size":  2133679,
+                                         "Sha256":  "05a13381110bc0e1dda43f21671d2a7060f336de72abc7778539598983c2dff7"
                                      },
                                      {
                                          "Path":  "art/tactics/props/power_plant_console.blend",
-                                         "Size":  1581574,
-                                         "Sha256":  "1b0b0c7abe96dfe4579ecaa8e99021c90a7a990c66cba26544c339a8b80f3302"
+                                         "Size":  1579166,
+                                         "Sha256":  "06ec96e4f5dc901bb18d77eef833b8acddd9a615c4ff8759467c1c104fc16cec"
                                      },
                                      {
                                          "Path":  "art/tactics/props/pump_tank.blend",
-                                         "Size":  2011623,
-                                         "Sha256":  "0a517df6053fafbff91f6471c74f92f17164bf595288e9d8f0818278a1021cc2"
+                                         "Size":  2005257,
+                                         "Sha256":  "4e1496af8cb4db94a481a3fd2fdf66b9c902d90e19eaee1fa413ce15e9d277ea"
                                      },
                                      {
                                          "Path":  "art/tactics/props/punch_gun.blend",
-                                         "Size":  962752,
-                                         "Sha256":  "faf71e567428b3f92b70bff7c942ef9cf62a4d3c5e0823a5538ee77d1e8c1a5d"
+                                         "Size":  959459,
+                                         "Sha256":  "9a0afd806d5ca25f450c6c13ebff97660cbfd00ab9d37b5fea5b9e6ce5a22d6a"
                                      },
                                      {
                                          "Path":  "art/tactics/props/push_dagger.blend",
-                                         "Size":  642388,
-                                         "Sha256":  "c10adce875bece547719310fe268c0ea9024dc923015e90b7135bc0707a7f841"
+                                         "Size":  640277,
+                                         "Sha256":  "ff7e61d18043bcd0dc8aee8f1fe6c7f2f1f2a84f9f5cfee538ac12933b00ca42"
                                      },
                                      {
                                          "Path":  "art/tactics/props/robot_alarm.blend",
-                                         "Size":  1315166,
-                                         "Sha256":  "52bff5b310685cb7d4c61ec07b410761d2ee64d7c3d7ff7ce35fa24603feff4e"
+                                         "Size":  1310035,
+                                         "Sha256":  "4097236392fa5d80a7ba74c4343699cda8749b3c68467f8bf21bed633631c99c"
                                      },
                                      {
                                          "Path":  "art/tactics/props/robot_cabinet.blend",
-                                         "Size":  1576982,
-                                         "Sha256":  "e72d21bbbff486086b87a6fdb38c53a56356db155ae187a7571ab167f6028e05"
+                                         "Size":  1573614,
+                                         "Sha256":  "e47ffb079aea45baf6dc92c9b709be8c3a275b3476c8bbda317dc2c5ba3106af"
                                      },
                                      {
                                          "Path":  "art/tactics/props/robot_monitor.blend",
-                                         "Size":  1325817,
-                                         "Sha256":  "d08fa37275f5c66f83847eadb7fce6278366bc00aa8203e8d10f8b60f936587d"
+                                         "Size":  1319397,
+                                         "Sha256":  "b897c11006fa8ebb58c6ff397db1f461e9fdbb9d6d2e1bd81615d586893e76a8"
                                      },
                                      {
                                          "Path":  "art/tactics/props/robot_radio_tower.blend",
-                                         "Size":  1893862,
-                                         "Sha256":  "69a4ea592944d10d06ef6a800e026e42bfd8388aaa98deefca3320d7fe0a39e8"
+                                         "Size":  1889345,
+                                         "Sha256":  "d193f15405262709a8265e42ddafe973f6ae4709c2c47137438bea429b2912e2"
                                      },
                                      {
                                          "Path":  "art/tactics/props/robot_reactor.blend",
-                                         "Size":  1688675,
-                                         "Sha256":  "9fb6b95b2d4cd751a3c73c58190b625f0063d5324dbb2f0b735bbe8aba36b8b7"
+                                         "Size":  1681270,
+                                         "Sha256":  "ce4f6a82f57a3562a7e1f7a7e541a2c16f8ec0462b7a6f7ee06a4cb80cd08e33"
                                      },
                                      {
                                          "Path":  "art/tactics/props/robot_turbine.blend",
-                                         "Size":  1726977,
-                                         "Sha256":  "35f4b225408a00dfff5132755010afb6489e82e059ecf7ef2bb8d5ed8fdf1f33"
+                                         "Size":  1723729,
+                                         "Sha256":  "fbe2989b72d677b6820e19d2a13a134a87a298c781b0f96d2b9617ff8615b1c6"
                                      },
                                      {
                                          "Path":  "art/tactics/props/sap_glove.blend",
-                                         "Size":  866848,
-                                         "Sha256":  "8b073029a1637a4e5ba33d4c073ab7e7e9524a947320539d85aca6b9ffae5f22"
+                                         "Size":  865212,
+                                         "Sha256":  "364c00682cd0f1ccf26ca03048e89a7ac0ee573f2a317cfbdfc90c45afe81d4a"
                                      },
                                      {
                                          "Path":  "art/tactics/props/squad_bracelet_blue.blend",
-                                         "Size":  285075,
-                                         "Sha256":  "62d5bda2567e11092fc1e58b4e666ffd2653b9ff62502d6da41a552b713faddb"
+                                         "Size":  282584,
+                                         "Sha256":  "51ffd065ecfea67e017d24c2f51a0c20ec7be68917d127bc7aad100338da7ebd"
                                      },
                                      {
                                          "Path":  "art/tactics/props/squad_bracelet_green.blend",
-                                         "Size":  285270,
-                                         "Sha256":  "3a0e7cf1d6a9e0180b237a9e8948aa0f66fc812156d38e8345216e4711167d02"
+                                         "Size":  282782,
+                                         "Sha256":  "6f7be0581a9d4474c0a0e2098db787c2e962db28a866c4082223e6e1b27bf1a5"
                                      },
                                      {
                                          "Path":  "art/tactics/props/squad_bracelet_red.blend",
-                                         "Size":  284687,
-                                         "Sha256":  "a2d0e17fa8a95417db2c9458684b7c00afe8bcfd5df46f2d7bcc2c2a828f671c"
+                                         "Size":  282398,
+                                         "Sha256":  "8a5b10ae44ce91684aa8fe4fce4f573965224a41ada127b996fb1c38168a2f5e"
                                      },
                                      {
                                          "Path":  "art/tactics/props/squad_bracelet_white.blend",
-                                         "Size":  285106,
-                                         "Sha256":  "18c43d03e0a95e1f7ed6acb9af030c6d9a1d30b32097c8f9d8d20b222850cabe"
+                                         "Size":  283257,
+                                         "Sha256":  "8cd2e85ca710f480d9ae20ec231434b5a0ab81f4edce0735c45f1036c42558ee"
                                      },
                                      {
                                          "Path":  "art/tactics/props/squad_bracelet_yellow.blend",
-                                         "Size":  285537,
-                                         "Sha256":  "6088663a1cff948a50c93d681b8ee3db70e840a6f1497a1d07621c05446e081b"
+                                         "Size":  283264,
+                                         "Sha256":  "a7bcf253ec71fa1a1b3e2576a585401d566bfe516b5378cf4e034dc81ab722d2"
                                      },
                                      {
                                          "Path":  "art/tactics/props/terminal.blend",
-                                         "Size":  1373708,
-                                         "Sha256":  "9fd1579da8696e415553d06e29a4cdb469cbfb610b0e4aa27619bb8c98bdbbdf"
+                                         "Size":  1368768,
+                                         "Sha256":  "cfc9d3144e79b6b2f4b777e816a88b0407837058a4749a8935ea5f1cbf0ff75d"
                                      },
                                      {
                                          "Path":  "art/tactics/props/thread_knife.blend",
-                                         "Size":  367133,
-                                         "Sha256":  "c2ea6becb52c03d78c6c32f4aa3a2b35a8e60d56cde59a293ab56b2d3e08a3e4"
+                                         "Size":  363987,
+                                         "Sha256":  "eb4a256638d51af90acc7ed616bbeaf90bb57ddcd1dac78916b5f479798c6122"
                                      },
                                      {
                                          "Path":  "art/tactics/props/tiger_claws.blend",
-                                         "Size":  1011659,
-                                         "Sha256":  "e1ce1ecdebf5f1a324f9e96d57d85db2fc08e46cd0c367d35c889837e9bfeaf7"
+                                         "Size":  1007506,
+                                         "Sha256":  "bec627ad03322b53af63174844b37ff50ca668fef7730e61bc1c6d93310893ba"
                                      },
                                      {
                                          "Path":  "art/tactics/props/turbine_wheel.blend",
-                                         "Size":  1945550,
-                                         "Sha256":  "57ea493c1ef7304e95c51aeced04df5543badd75b90fb40756c7b15121e5a911"
+                                         "Size":  1938035,
+                                         "Sha256":  "df2f25b7488c76ec7a1044db295dd2e15cc8c918c843829eebab9f16cdc89257"
                                      },
                                      {
                                          "Path":  "art/tactics/props/vault_wall_computer.blend",
-                                         "Size":  1173681,
-                                         "Sha256":  "5c5edf8194412c0b84d294edc9f9ad56d63ebfc73f108be17fcbb2e8c42494db"
+                                         "Size":  1172763,
+                                         "Sha256":  "870958de03aa7e725f0973f596a42e1e79d30b3c2b35164e9aebe56fb424b67e"
                                      },
                                      {
                                          "Path":  "art/tactics/props/wall_lamp.blend",
-                                         "Size":  597912,
-                                         "Sha256":  "614ed2edd2d6b7d98980f56a48a029c9d8da1359d5fe2b08548fcfa05267f91c"
+                                         "Size":  593793,
+                                         "Sha256":  "66c3e42e8f86af2bc79544de836eba912036bddab420e5df1da88ab42263cb26"
                                      },
                                      {
                                          "Path":  "art/tactics/props/war_dart.blend",
-                                         "Size":  586069,
-                                         "Sha256":  "17fe5eb4492006ee529037ab9669f577b54590f0c30c453dbef70258c6036d9a"
+                                         "Size":  581403,
+                                         "Sha256":  "f2ccb66bc194b634a9d83df3509b0dcfd58da6dc6361b66beeceb0295efcedde"
                                      },
                                      {
                                          "Path":  "art/tactics/props/winged_knife.blend",
-                                         "Size":  520690,
-                                         "Sha256":  "ef7b08d2cb88fa3bdaa4a8625c13b22755bff1dcbccd52caefb1fcbe0a01ea7e"
+                                         "Size":  517898,
+                                         "Sha256":  "c5eb57229e7d83130049598cc53e0bd806da555086d35073204d64ba8ba1c8c9"
                                      },
                                      {
                                          "Path":  "art/tactics/robots/behemoth_robot.blend",
-                                         "Size":  5863001,
-                                         "Sha256":  "7e1f7474ab0a5b8f4e6cc5462fbada0ec736abb9eab508c2db020576a0ba1775"
+                                         "Size":  5824122,
+                                         "Sha256":  "fc5c5161ed61e13addb12f563dda2604d38615cadf56f7763e28e600fd0a202d"
                                      },
                                      {
                                          "Path":  "art/tactics/robots/hover_robot.blend",
-                                         "Size":  3719989,
-                                         "Sha256":  "70819f9e97a33735568f9b1c9be3ce3060f5b620414d44d73a5d217e6835e4a5"
+                                         "Size":  3715498,
+                                         "Sha256":  "904c2a4accedb5bcf143fe884849aedd4ab8ac36a619d4c176e3818d5715ab69"
                                      },
                                      {
                                          "Path":  "art/tactics/robots/humanoid_robot.blend",
-                                         "Size":  11233283,
-                                         "Sha256":  "dff37f37282e1dd63ebea3d093b1cf95d4fb85abef0e7dbf88aae9b97ffe1f55"
+                                         "Size":  11190577,
+                                         "Sha256":  "1a69caa56d2e029450eefe2044e523f006e41fb7a750d8f16880e8460bc8e8c0"
                                      },
                                      {
                                          "Path":  "art/tactics/robots/load_lifter.blend",
-                                         "Size":  9584064,
-                                         "Sha256":  "4dc819f1e09be319870c7546d2b6baf83e15015b56a5e84dc06e44b8345045e4"
+                                         "Size":  9504886,
+                                         "Sha256":  "408ef6137a48a8c8df35285b6707c121d92286bdd0fd8b88e5ad63cabbfa70f9"
                                      },
                                      {
                                          "Path":  "art/tactics/robots/pacifier_robot.blend",
-                                         "Size":  4381287,
-                                         "Sha256":  "27cf91064c5423411c7710baa96d35890875752bb2a87fdc60eec95a4aad976e"
+                                         "Size":  4378046,
+                                         "Sha256":  "2580ea1cdf8bd99d75187dd1fec7ced6b6ba72ada704c7e280854d02420bec97"
                                      },
                                      {
                                          "Path":  "art/tactics/robots/popup_turret.blend",
-                                         "Size":  3442042,
-                                         "Sha256":  "b7143b8ddffe94b13e5476ef42230dedc81bc3c09602385166d9fe4a71936cef"
+                                         "Size":  3438454,
+                                         "Sha256":  "2ff5a790dd6528e09906cf7f5718bf04e7744ad2a095eb5c628f688e78e271fa"
                                      },
                                      {
                                          "Path":  "art/tactics/robots/robot_turret.blend",
-                                         "Size":  4480021,
-                                         "Sha256":  "2e62f86b91918234f57304c37842493692aed49396ecd95dbcb8ccda31268a15"
+                                         "Size":  4443134,
+                                         "Sha256":  "5c921417f36e574a232be330b0d8efaa325dbfabb806b75d43bbcd1412048caf"
                                      },
                                      {
                                          "Path":  "art/tactics/robots/scurry_robot.blend",
-                                         "Size":  5691917,
-                                         "Sha256":  "a766a9e59307abdc3971977c55f523f654d433826cdd056d574d5472dbb67468"
+                                         "Size":  5566236,
+                                         "Sha256":  "465ab58b07c4b5b20f050421ca010da9fc9e288afdb423341c6b48d819643c53"
                                      },
                                      {
                                          "Path":  "art/tactics/robots/security_robot.blend",
-                                         "Size":  6486405,
-                                         "Sha256":  "603cb9e147b4f93eccd95391f93e2fceb090c9b63ef5fbff19cd09350c8b3ee2"
+                                         "Size":  6299934,
+                                         "Sha256":  "4cd1cb9fb7ac31fd9bf6b2fde8845ff68b7b3bde0fdb53ffd7cb896c7e6c866f"
                                      },
                                      {
                                          "Path":  "art/tactics/robots/sentry_turret.blend",
-                                         "Size":  3528892,
-                                         "Sha256":  "79427673c2ccd2323aa34f0905a69ce757e882f19afa87d28b5bb6dddcfb66c4"
+                                         "Size":  3528212,
+                                         "Sha256":  "fde3d27125b3113261e613079638f7ed88ac42be8e4efc1547d6278a6e9f4113"
                                      },
                                      {
                                          "Path":  "art/tactics/robots/tank_robot.blend",
-                                         "Size":  12208842,
-                                         "Sha256":  "442405e27d5354bf704dc63853aa973f9f5fb9af90321226e6279eb5a39417a9"
+                                         "Size":  11947240,
+                                         "Sha256":  "1d5216a61e12ab58e5637103efc39f3bc15dd3fbdf0e414557788b3c249a5cae"
                                      },
                                      {
                                          "Path":  "art/tactics/robots/tribal_turret.blend",
-                                         "Size":  3550895,
-                                         "Sha256":  "b8db862b5e5bbfa5b38df212db5f504637bc08b39c3321054298ee7f09c0188c"
+                                         "Size":  3543388,
+                                         "Sha256":  "193e26054f1fbbd734bc12c23590295dddb70face347fe1fb756303d95731997"
                                      },
                                      {
                                          "Path":  "art/tactics/target_dummy.blend",
-                                         "Size":  9452832,
-                                         "Sha256":  "6058ddd5fba6d9b95b6a2e854fd96cd8de4f4ea85385814ad4dfe83f67df823b"
+                                         "Size":  9463708,
+                                         "Sha256":  "05e5a1ab8177902ff431786e741e2a565bcbe14e4a3503cc420337a6564e443b"
                                      }
                                  ]
                   }
