@@ -388,6 +388,7 @@ internal partial class RuntimeNativeReferenceEvents : Node
             return;
         }
         var type = binding.Signature;
+        if (type is "NPC_" or "CREA" && !_world.HearsPlayer(reference)) return;
         if (type is "NPC_" or "CREA" && binding.Instance.PlayerTeammate && CommandCompanion?.Invoke(reference) == true) return;
         if (type is "NPC_" or "CREA" or "TACT" && FalloutDialogueSpeaker.AllowsPlayerDialogue(_records, binding.Reference.Base, binding.Instance.Templates))
         {

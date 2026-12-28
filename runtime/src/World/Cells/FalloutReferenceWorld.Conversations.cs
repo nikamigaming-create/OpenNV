@@ -19,6 +19,10 @@ internal sealed partial class FalloutReferenceWorld
         return Hostile(actor, partner) || Hostile(partner, actor);
     }
 
+    /// <summary>Whoever is fighting the player is not to be talked to, and neither are the dead.</summary>
+    internal bool HearsPlayer(FalloutFormKey reference) =>
+        !IsDead(reference) && !HasSelectedCombatTarget(reference, records.RuntimeFormKey(0x14));
+
     internal bool IsRecentConversationPartner(FalloutFormKey reference, FalloutFormKey target, double seconds)
     {
         var actor = Actor(reference);
