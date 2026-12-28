@@ -397,7 +397,7 @@ class Lands {
         scene::local(plain) = at, scene::moveParent(plain, spot);
         native::moveChildren(model, plain);
         scene::release(model);
-        native::meetTheLamps(plain), native::everything(plain, [](void* shape) { native::shine(shape, .4f); });        // the lamps hang above, and one looks at their fronts
+        native::meetTheLamps(plain), native::everything(plain, [&](void* shape) { native::shine(shape, b.light); });        // the lamps hang above, and one looks at their fronts
         // How tall it is, so that it comes out of the ground from the first moment on.
         scene::update(spot);
         std::vector<scene::Box> shapes;

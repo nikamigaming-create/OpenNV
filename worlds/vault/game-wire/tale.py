@@ -10,7 +10,7 @@ def shot(name): return sight(SHOTS / f'tale-{name}.png')
 def look(wide=24): do('if IsPC1stPerson == 0\nToggleFirstPerson 1\nendif', 'player.SetPos X 0', 'player.SetPos Y (0 - 1721)', 'player.SetAngle Z 339', 'player.SetAngle X 14', f'SetCameraFOV {wide}'); time.sleep(.8)      # from the stand to the Mojave
 if __name__ == '__main__':
     only = sys.argv[1:]
-    enter('FCVault'); order('console', 'tm'); do('SetNumericGameSetting iMaxCharacterLevel 1', 'SetNumericINISetting "bDisableAutoVanityMode:Camera" 1');      # neither the next level's menu nor the camera that circles round whoever stands still
+    enter('FCVault'); order('console', 'tm'); do('SetNumericGameSetting iMaxCharacterLevel 1', 'SetNumericINISetting "bDisableAutoVanityMode:General" 1');      # neither the next level's menu nor the camera that circles round whoever stands still
     print('at first', repr(seen()), flush=True)
     quest = lambda number, *lines: do(f'let rQ := GetFormFromMod "FalloutNV.esm" "{number}"', *lines, refs='ref rQ\n')
     for name, change in (('goodsprings', lambda: quest('104C1C', 'SetStage rQ 200')), ('primm', lambda: quest('0842DD', 'StartQuest rQ', 'SetObjectiveDisplayed rQ 40 1')), ('strip', lambda: quest('0842DD', 'SetObjectiveDisplayed rQ 50 1', 'CompleteQuest rQ')),

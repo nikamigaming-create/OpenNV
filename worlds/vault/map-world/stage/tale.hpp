@@ -18,6 +18,7 @@ struct Beat {
     bool ending = false;
     V at;
     float size = 1, facing = 0, tilt = 0;
+    float light = .4f;                                              // how much its own colours shine
     std::vector<Model> models;
     float out = 0, to = 0;                                          // 0 under the table, 1 where it belongs
 
@@ -52,7 +53,8 @@ public:
             else if (right && what == "model") {
                 Beat::Model m;
                 right = bool(in >> m.path >> m.at.x >> m.at.y >> m.at.z), in >> m.turn, beats.back().models.push_back(m);
-            } else right = false;
+            } else if (right && what == "light") right = bool(in >> beats.back().light);
+            else right = false;
             if (!right) { fault = path + ", line " + std::to_string(number) + ": " + line; return false; }
         }
         return !beats.empty();
