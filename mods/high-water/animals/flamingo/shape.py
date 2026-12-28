@@ -21,12 +21,12 @@ def up(p, off=(0, 0, 0)):
 BODY = [(0, -.420, 1.010, .010, .008, .008), (0, -.360, 1.020, .034, .026, .026), (0, -.260, 1.042, .078, .064, .066), (0, -.130, 1.062, .112, .096, .108), (0, .010, 1.066, .122, .104, .132),
         (0, .130, 1.068, .106, .092, .116), (0, .215, 1.080, .072, .066, .078), (0, .265, 1.100, .044, .040, .046)]
 TRUNK = [(0, .185, 1.080, .060, .056, .062), (0, .270, 1.115, .043, .040, .044), (0, .345, 1.190, .036, .032, .034), (.004, .360, 1.280, .042, .029, .032), (0, .338, 1.365, .046, .026, .028), (0, .322, 1.400, .040, .020, .022)]
-NECK_A = [(-.016, .336, 1.350, .024, .023, .025), (-.040, .290, 1.430, .0230, .022, .024), (-.066, .226, 1.510, .0220, .021, .023), (-.074, .195, 1.595, .0225, .021, .023), (-.062, .225, 1.680, .0235, .022, .024), (-.045, .295, 1.735, .0255, .024, .026)]
+NECK_A = [(-.016, .340, 1.350, .025, .024, .026), (-.052, .372, 1.420, .0230, .022, .024), (-.094, .438, 1.475, .0215, .021, .022), (-.120, .515, 1.490, .0220, .021, .023), (-.122, .585, 1.470, .0230, .022, .024), (-.115, .640, 1.455, .0255, .024, .026)]      # hangs ahead, low and crooked
 NECK_B = [(.018, .338, 1.350, .024, .023, .025), (.056, .336, 1.440, .0215, .021, .023), (.092, .300, 1.530, .0205, .020, .022), (.106, .262, 1.625, .0210, .021, .022), (.098, .285, 1.720, .0225, .022, .023), (.080, .350, 1.780, .0250, .024, .026)]
 HEAD = [(0, .245, 1.722, .016, .018, .016), (0, .285, 1.742, .029, .028, .026), (0, .335, 1.752, .034, .031, .029), (0, .385, 1.744, .029, .026, .020), (0, .420, 1.733, .024, .019, .010)]
 BILL = [(0, .395, 1.738, .0240, .0180, .0050), (0, .440, 1.722, .0215, .0140, .0040), (0, .480, 1.696, .0205, .0110, .0040), (0, .506, 1.655, .0190, .0095, .0040), (0, .512, 1.615, .0145, .0080, .0040), (0, .505, 1.585, .0075, .0055, .0035), (0, .500, 1.575, .0025, .0025, .0020)]
 LOWER = [(0, .385, 1.716, .0210, .0060, .0120), (0, .428, 1.702, .0215, .0060, .0200), (0, .462, 1.676, .0205, .0050, .0260), (0, .484, 1.640, .0180, .0040, .0230), (0, .490, 1.604, .0125, .0035, .0130), (0, .486, 1.584, .0040, .0025, .0030)]
-OFF_A, OFF_B = np.array((-.045, 0, 0)), np.array((.080, .055, .045))      # where each head sits, from the middle of the old one
+OFF_A, OFF_B = np.array((-.115, .365, -.275)), np.array((.080, .055, .045))      # where each head sits, from the middle of the old one
 OLD_HINGE = np.array((0, .418, 1.722))
 HINGE_A, HINGE_B = (np.array(up(OLD_HINGE + off)) for off in (OFF_A, OFF_B))      # where the lower bills turn
 EYE = np.array((.0300, .345, 1.760))
@@ -34,9 +34,9 @@ EYE = np.array((.0300, .345, 1.760))
 EYES = [(np.array(up(EYE * (-1, 1, 1) + OFF_A)), .0150, (-1, .18, .10), 'A'), (np.array(up(EYE + OFF_A)), .0150, (1, .18, .10), 'A'),
         (np.array(up(EYE + OFF_B)), .0165, (1, .18, .10), 'B'), (np.array(up(EYE + OFF_B + (-.004, -.024, .013))), .0110, (.8, -.2, .6), 'B'), (np.array(up(EYE + OFF_B + (.002, -.021, -.012))), .0080, (1, -.3, -.2), 'B')]
 HIP, KNEE, HOCK, HEEL = (.095, -.015, 2.900), (.150, .270, 2.060), (.140, -.320, 1.060), (.140, .010, .060)      # it has a knee that bends ahead and one that bends back
-GOITRE = np.array(up((.012, .405, 1.225)))
+GOITRE = np.array(up((.014, .425, 1.190)))
 
-BURNT, FRESH, MEAT, DEEP = (.74, .27, .24), (.84, .49, .42), (.47, .085, .070), (.20, .025, .035)
+BURNT, FRESH, MEAT, DEEP = (.66, .30, .27), (.84, .52, .45), (.36, .055, .050), (.14, .016, .024)
 FLAKE, BLACK, IVORY, SINEW = (.86, .74, .62), (.050, .045, .050), (.72, .62, .50), (.70, .48, .40)
 LIGHT = np.float32((1., .20, .42))        # what shines out of it
 
@@ -45,9 +45,9 @@ def leg(side):
     name, s = f"leg {'R' if side > 0 else 'L'}", side
     at = lambda p, *half: (s * p[0], *p[1:], *half)
     between = lambda a, b, t: np.asarray(a) + (np.asarray(b) - np.asarray(a)) * t
-    limbs = [Limb(name, [at((.075, -.015, 2.98), .070, .078, .078), at(HIP, .054, .062, .060), at(between(HIP, KNEE, .30), .036, .042, .040), at(between(HIP, KNEE, .75), .020, .023, .022), at(KNEE, .036, .037, .039),
-                         at(between(KNEE, HOCK, .13), .021, .023, .024), at(between(KNEE, HOCK, .5), .0150, .0165, .0165), at(between(KNEE, HOCK, .88), .0185, .0195, .0195), at(HOCK, .033, .036, .035),
-                         at(between(HOCK, HEEL, .12), .0190, .0200, .0205), at(between(HOCK, HEEL, .55), .0135, .0145, .0145), at(between(HOCK, HEEL, .90), .0160, .0170, .0165), at(HEEL, .0200, .0200, .0200), at((.140, .020, .036), .0190, .0160, .0140)], up=(0, 1, 0), blend=.020)]
+    limbs = [Limb(name, [at((.075, -.015, 2.98), .070, .078, .078), at(HIP, .054, .062, .060), at(between(HIP, KNEE, .30), .036, .042, .040), at(between(HIP, KNEE, .75), .020, .023, .022), at(KNEE, .056, .058, .064),
+                         at(between(KNEE, HOCK, .10), .027, .029, .030), at(between(KNEE, HOCK, .5), .0150, .0165, .0165), at(between(KNEE, HOCK, .88), .0185, .0195, .0195), at(HOCK, .050, .056, .056),
+                         at(between(HOCK, HEEL, .10), .0240, .0260, .0260), at(between(HOCK, HEEL, .55), .0135, .0145, .0145), at(between(HOCK, HEEL, .90), .0160, .0170, .0165), at(HEEL, .0200, .0200, .0200), at((.140, .020, .036), .0190, .0160, .0140)], up=(0, 1, 0), blend=.020)]
     ends = [(s * (HEEL[0] + np.sin(np.radians(a)) * far), .020 + np.cos(np.radians(a)) * far) for a, far in ((-30, .200), (6, .260), (44, .210), (176, .110))]
     root = s * HEEL[0], .020
     for n, (x, y) in enumerate(ends):
@@ -88,14 +88,14 @@ def bends(p):
     side = np.stack([np.where(p[:, 0] < 0, -1., 1.), 0 * p[:, 0] + 1, 0 * p[:, 0] + 1], 1)
     near = lambda at, wide: np.exp(-(((p - np.float32(at)) ** 2).sum(1)) / wide ** 2)
     joint = lambda at, wide: np.exp(-(((p - np.float32(at) * side) ** 2).sum(1)) / wide ** 2)
-    return np.clip(joint(KNEE, .070) + joint(HOCK, .066) + .8 * joint(HEEL, .050) + .8 * joint(HIP, .10) + near(up((0, .335, 1.385)), .090) + near(GOITRE, .100), 0, 1)
+    return np.clip(joint(KNEE, .070) + joint(HOCK, .066) + .8 * joint(HEEL, .050) + .8 * joint(HIP, .10) + near(up((0, .335, 1.385)), .090) + near(GOITRE, .170), 0, 1)
 
 
 def layers(w):
     """How much of the burnt skin is still there, and of the thin new skin below it. What has neither is meat."""
     p = w.p
-    hold = rough(p, .21, 5, 1) + .10 * noise(p, .022, 9) - .55 * bends(p) + .10
-    return ease(hold, .000, .012), ease(hold, -.150, -.110), hold
+    hold = rough(p, .36, 5, 1) + .07 * noise(p, .022, 9) - .60 * bends(p) + .02
+    return ease(hold, .000, .010), ease(hold, -.085, -.060), hold
 
 
 def meat(w):
@@ -117,16 +117,21 @@ def peeling(w):
     low, tone, gloss, _ = meat(w)
     bump, number = pebbles(p, .011, 21)
     wrinkle = 1 - ease(np.abs(noise((p * (1, 1, .4)).astype('f4'), .022, 23)), 0, .14)
-    curl = np.exp(-((hold - .016) / .022) ** 2)
+    curl = np.exp(-((hold - .010) / .012) ** 2)
     thin = mix(np.tile(np.float32(FRESH), (len(p), 1)), (.88, .62, .54), np.clip(.5 + .8 * rough(p, .05, 3, 25), 0, 1))
     veins = 1 - ease(np.abs(noise(p, .045, 27) + .4 * noise(p, .018, 28)), 0, .08)
     thin = mix(thin, (.45, .10, .20), veins * .55)
     dry = ease(rough(p, .035, 4, 29), .10, .5)
-    burn = mix(np.tile(np.float32(BURNT), (len(p), 1)), (.50, .13, .13), np.clip(.4 + rough(p, .12, 3, 31), 0, 1) * .8)
+    burn = mix(np.tile(np.float32(BURNT), (len(p), 1)), (.33, .13, .12), np.clip(.45 + 1.3 * rough(p, .12, 3, 31), 0, 1) * .9)
     burn = mix(burn, FLAKE, np.clip(dry * .45 + curl * .8 + ease(bump, .6, .95) * .16, 0, 1))
     burn = mix(burn, DEEP, wrinkle * .45)
     tone = mix(mix(tone, thin, fresh), burn, burnt)
-    lift = mix(mix(low, .0022 + .0010 * veins, fresh), .0062 + .0075 * curl + .0010 * ease(bump, .3, .9) - .0024 * wrinkle + .0016 * dry * number, burnt)
+    # Hunger: ribs under the skin of the flanks.
+    share, s, arc, girth = w.of('body')
+    over = np.abs(arc) / np.maximum(girth, .02)
+    rib = np.sin((s + .30 * np.abs(arc)) / .062 * 2 * np.pi) * share * ease(over, .22, .36) * (1 - ease(over, .66, .85))
+    tone = mix(tone, DEEP, np.clip(-rib, 0, 1) * .5)
+    lift = .0095 * rib + mix(mix(low, .0022 + .0010 * veins, fresh), .0062 + .0075 * curl + .0010 * ease(bump, .3, .9) - .0024 * wrinkle + .0016 * dry * number, burnt)
     under = np.exp(-((hold + .012) / .016) ** 2) * (1 - burnt)            # the shadow below a loose edge
     tone = mix(tone, DEEP, under * .65)
     for at, size, _, _ in EYES:
@@ -180,13 +185,13 @@ def glow(w):
     soft = 1 - .85 * ease(w.among('bill') + w.among('lower'), .2, .6)
     light = ease(at, .18, .85) * (1 - burnt) * (.30 + .70 * gaps + .22 * noise(p, .03, 41)) + (1 - fresh) * gaps * .40
     veins = 1 - ease(np.abs(noise(p, .034, 43) + .4 * noise(p, .015, 44)), 0, .16)
-    sac = np.exp(-(((p - np.float32(GOITRE)) ** 2).sum(1)) / .085 ** 2)
+    sac = np.exp(-(((p - np.float32(GOITRE)) ** 2).sum(1)) / .150 ** 2)
     light = np.clip(np.maximum(light, sac * (.62 - .52 * veins)) * soft, 0, 1)[:, None]
     return light * (LIGHT * (1 - light * .6) + np.float32((1., .80, .80)) * light * .6)
 
 
 def swells():
-    out = [Swell(tuple(GOITRE), (.085, .080, .100), .066), Swell(tuple(GOITRE + (.055, -.010, .085)), (.044, .044, .050), .028), Swell(tuple(GOITRE + (-.050, -.03, -.075)), (.044, .044, .046), .026)]
+    out = [Swell(tuple(GOITRE), (.130, .125, .150), .125), Swell(tuple(GOITRE + (.085, .010, .110)), (.062, .062, .070), .050), Swell(tuple(GOITRE + (-.080, .04, -.110)), (.064, .064, .066), .052), Swell(tuple(GOITRE + (.050, .06, -.130)), (.050, .050, .050), .036)]
     for y in np.arange(-.36, .16, .058): out.append(Swell(up((.006 * np.sin(y * 40), y, 1.162 - .55 * (y + .02) ** 2)), (.024, .030, .034), .026))       # the spine stands out like a saw
     for at, size, _, _ in EYES: out.append(Swell(tuple(at - np.array((np.sign(at[0] - (OFF_A[0] if at[0] < .02 else OFF_B[0]) * BIG) * .010, 0, 0))), (size * 1.6,) * 3, .006))
     for x, y, z, rise in ((-.074, .212, 1.560, .016), (.108, .280, 1.600, .015), (.060, .345, 1.470, .013), (-.030, .300, 1.440, .012)): out.append(Swell(up((x, y, z)), (.032, .034, .040), rise))
@@ -208,14 +213,14 @@ def shape():
 # How it is cast: the size of the finest cubes in metres and how many triangles are kept, the space it fills, where the skin is cut
 # round, and what is drawn finer than the rest.
 FINISHED = .0036, 20000      # there are thirty of them in one street
-BOX = (-.34, -.70, -.01), (.36, .92, 4.28)
+BOX = (-.40, -.70, -.01), (.36, 1.44, 4.28)
 CUTS = {'neck': (.30,), 'leg R': (.95, 1.95), 'leg L': (.95, 1.95)}
 LARGER = {f'{part} {mark}': size for mark in 'AB' for part, size in (('head', 1.9), ('bill', 1.6), ('lower', 1.6), ('neck', 1.2))}
 
 
 def wanted(p):
     """The heads, the joints and the feet need their points."""
-    head, feet = ease(p[:, 2], 4.00, 4.06), 1 - ease(p[:, 2], .04, .10)
+    head, feet = np.maximum(ease(p[:, 2], 4.00, 4.06), ease(p[:, 1], .84, .90)), 1 - ease(p[:, 2], .04, .10)
     bill = ease(p[:, 1], .56, .62) * ease(p[:, 2], 3.72, 3.80)
     thin = (p[:, 2] < 2.75) * .50
     return np.clip(np.maximum.reduce([head, bill, feet * .8, bends(p) * .8, thin]) + .16, 0, 1)

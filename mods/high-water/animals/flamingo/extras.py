@@ -9,9 +9,9 @@ sys.path[:0] = [str(HERE.parents[1]), str(HERE)]
 from kit.horn import Pieces, bone_strip, eye_strip, picture
 from kit.painting import save
 from kit.plumage import Quills, quill_picture
-from shape import BLACK, DEEP, EYES, OFF_A, OFF_B, leg, up
+from shape import BLACK, DEEP, EYES, FLAKE, OFF_A, OFF_B, leg, shape, up
 
-EYE, CLAW = range(2)
+EYE, CLAW, SHRED = range(3)
 PLUME, FLIGHT, SMALL, TORN = range(4)     # kinds of long feathers
 ROSE, HOT, PALE = (.80, .33, .36), (.86, .20, .24), (.90, .62, .60)
 SIDES = (-1, 'L'), (1, 'R')
@@ -49,6 +49,24 @@ def plumes(quills, chance):
         quills.add(big((chance.normal(0, .012), y, 1.160 - .5 * (y + .02) ** 2)), (chance.normal(0, .4), -.8, chance.uniform(.3, .9)), (0, .6, .8), chance.uniform(.07, .17), .030, (SMALL, TORN)[n % 2], 'Bip01 Pelvis', bend=chance.uniform(0, .3), cup=.2, turn=chance.normal(0, .15), rows=5)
 
 
+def shreds(pieces, chance):
+    """Skin that has come off and hangs in strips, curled at the ends: from belly, necks, goitre and legs."""
+    limbs = {l.name: l for l in shape().limbs}
+    body = [('body', 'Bip01 Pelvis', chance.uniform(.12, .85), chance.uniform(.45, .95) * way, chance.uniform(.10, .30)) for way in (-1, 1) for _ in range(9)]
+    necks = [(name, bone, chance.uniform(*part), chance.uniform(.5, 1.) * chance.choice((-1, 1)), chance.uniform(.07, .19)) for name, bone, part in (('neck', 'Bip01 Neck1', (.60, .85)), ('neck A', 'Bip01 Neck A', (.10, .40)), ('neck A', 'Bip01 Neck A1', (.55, .9)), ('neck B', 'Bip01 Neck B', (.10, .40)), ('neck B', 'Bip01 Neck B1', (.55, .9))) for _ in range(4)]
+    legs = [(f'leg {mark}', f'Bip01 {mark} {bone}', chance.uniform(*part), chance.uniform(-1, 1), chance.uniform(.08, .24)) for _, mark in SIDES for bone, part in (('Thigh', (.10, .27)), ('Calf', (.33, .60)), ('Shank', (.68, .93))) for _ in range(4)]
+    for name, bone, t, angle, long in (*body, *necks, *legs):
+        limb = limbs[name]
+        root, out = limb.point(t * limb.length, angle * np.pi), limb.point(t * limb.length, angle * np.pi) - limb.point(t * limb.length, angle * np.pi + np.pi)
+        out = out / np.linalg.norm(out)
+        aside = np.cross(out, (0, 0, 1.)) if abs(out[2]) < .9 else np.array((0, 1., 0))
+        aside /= np.linalg.norm(aside)
+        t_, curl = np.linspace(0, 1, 6)[:, None], chance.uniform(.10, .45)
+        line = root - out * .006 + out * long * (.22 * np.sin(np.pi * t_ * .8) + curl * .4 * t_ ** 3) - np.array((0, 0, 1.)) * long * (t_ - .25 * curl * t_ ** 3) + aside * long * chance.normal(0, .14) * t_ ** 2
+        wide = chance.uniform(.010, .026) * (1 if name == 'body' else .7) * np.array((1.15, 1., .85, .9, .55, .04)) * chance.uniform(.8, 1.2, 6)
+        pieces.spike(line, wide, SHRED, bone, 6, .09, aside)
+
+
 def main(folder):
     pieces, quills, chance = Pieces(), Quills(4), np.random.default_rng(6)
     for at, size, way, mark in EYES: pieces.eye(at, way, size, EYE, 'Bip01 Head' if mark == 'A' else 'Bip01 Head 2', 18, 8)
@@ -58,10 +76,10 @@ def main(folder):
             way = toe.along[-10] * (1, 1, 0)
             way = way / np.linalg.norm(way)
             pieces.spike([tip - way * .008, tip + way * .020 + (0, 0, .005), tip + way * .044 + (0, 0, .001), tip + way * .066 + (0, 0, -.012)], (.0100, .0088, .0056, .0004), CLAW, f'Bip01 {mark} Foot', 7, .9, np.cross(way, (0, 0, 1.)))
-    plumes(quills, chance)
+    plumes(quills, chance), shreds(pieces, chance)
     print(pieces.save(folder / 'extras.npz'), 'triangles of eyes and claws;', quills.save(folder / 'quills.npz'), 'of feathers')
     # Blind eyes: a clouded pupil in something that shines.
-    colour, gloss = picture({EYE: eye_strip((1., .70, .78), (.95, .42, .55), (.42, .10, .13), .9), CLAW: bone_strip((.10, .07, .07), (.25, .18, .16), (.05, .04, .04), 5)})
+    colour, gloss = picture({EYE: eye_strip((1., .70, .78), (.95, .42, .55), (.42, .10, .13), .9), CLAW: bone_strip((.10, .07, .07), (.25, .18, .16), (.05, .04, .04), 5), SHRED: bone_strip(FLAKE, (.62, .32, .27), (.40, .15, .13), 9)})
     light = np.where(np.arange(colour.shape[1])[None, :, None] < colour.shape[1] / 8, np.uint8(np.clip(colour * np.float32((1., .75, .85)) + 40, 0, 255)), 0).astype('u1')
     feathers, relief = quill_picture([tone(np.float32(ROSE) * .9, HOT, PALE), tone(BLACK, np.float32(BLACK) * .7, DEEP), tone(np.float32(ROSE), PALE, PALE), tone(np.float32(DEEP) * 1.5, ROSE, PALE)], 512, 21)
     from PIL import Image

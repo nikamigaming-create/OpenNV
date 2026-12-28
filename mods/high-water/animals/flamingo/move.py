@@ -70,7 +70,7 @@ def weights(shape, points):
         for name, n in shape.index.items():
             if name.startswith((f'leg {mark} toe', f'leg {mark} web')): table[:, column[f'Bip01 {mark} Foot']] += w.share[n]
     # What hangs in the goitre swings with it.
-    sac = np.clip(1.25 - np.linalg.norm(points - np.float32(GOITRE), axis=1) / .115, 0, .8) * np.clip((points[:, 1] - GOITRE[1] + .04) / .06, 0, 1)
+    sac = np.clip(1.25 - np.linalg.norm(points - np.float32(GOITRE), axis=1) / .19, 0, .8) * np.clip((points[:, 1] - GOITRE[1] + .04) / .06, 0, 1)
     table = table / table.sum(1, keepdims=True) * (1 - sac[:, None])
     table[:, column['Bip01 Goitre']] += sac
     return names, table / table.sum(1, keepdims=True)
