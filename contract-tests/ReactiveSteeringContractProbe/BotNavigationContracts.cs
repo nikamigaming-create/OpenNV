@@ -17,6 +17,7 @@ internal static class BotNavigationContracts
         PlanningProgressBound();
         MovingTargetQueuedSegments();
         RouteDoors();
+        ShootingFromAfar();
         RefinementProvenance();
         ObservedProjectionHandoff();
         WaypointFloorHandoff();
@@ -332,6 +333,31 @@ internal static class BotNavigationContracts
             Require(routes == 2 && input.Forward, "The completed stale segment did not route toward the current reference.");
             bot.Stop();
         }
+    }
+
+    private static void ShootingFromAfar()
+    {
+        var observation = Observation(20) with { StandingFault = "no floor", ClearShot = true };
+        SteeringIntent input = default;
+        var routes = 0;
+        var bot = new ReactiveReferenceBot(_ => observation, (_, end, _) =>
+        {
+            routes++;
+            return new([end], end, end, true);
+        }, (intent, _) => input = intent);
+        bot.Start("board", "shoot", 6);
+        bot.Tick(.016f);
+        Require(routes == 0 && !input.Forward && Phase(bot) == "drawing-weapon",
+            "A thing in the line of fire was walked up to before it was shot at.");
+        observation = observation with { ClearShot = false };
+        bot.Tick(.016f);
+        Require(routes == 1 && input.Forward, "A thing out of the line of fire was shot at from where it cannot be hit.");
+        bot.Stop();
+        bot.Start("board", "interact", 1.5f);
+        bot.Tick(.016f);
+        using var state = State(bot);
+        Require(state.RootElement.GetProperty("error").GetString() == "no floor",
+            "A thing without floor beside it was walked up to by hand.");
     }
 
     private static void RouteDoors()

@@ -11,13 +11,11 @@ internal sealed record NativeReferenceSurfaceObservation(Vector3 Aim, Aabb Bound
 // collision, floor or activation ray. These queries only select a live goal.
 internal static class NativeReferenceGeometryTarget
 {
-    internal static NativeReferenceGeometryObservation Observe(Node3D reference, CharacterBody3D player,
-        Vector3 camera, IEnumerable<Rid> excluded, Func<Node, bool> belongsToReference,
-        Func<Vector3, bool> resident, float floorReach)
+    internal static NativeReferenceGeometryObservation ObserveFloor(NativeReferenceSurfaceObservation surface, Node3D reference,
+        CharacterBody3D player, IEnumerable<Rid> excluded, Func<Vector3, bool> resident, float floorReach)
     {
         if (!float.IsFinite(floorReach) || floorReach <= 0)
             throw new NotSupportedException("Reference geometry goal has no finite floor query owner.");
-        var surface = ObserveSurface(reference, player, camera, excluded, belongsToReference, resident);
         var merged = surface.Bounds;
         var center = merged.GetCenter();
         var space = player.GetWorld3D().DirectSpaceState;

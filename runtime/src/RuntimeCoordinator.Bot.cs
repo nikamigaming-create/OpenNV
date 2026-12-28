@@ -185,6 +185,8 @@ public partial class RuntimeCoordinator
         }
         var aim = target;
         var activationOrigin = player.ActivationOrigin;
+        var clearShot = false;
+        string? standingFault = null;
         if (seen && geometryRequired && !sourcePoint)
         {
             if (RuntimeNativeActorCombat.Find(node) is { Dead: true } combat)
@@ -214,12 +216,20 @@ public partial class RuntimeCoordinator
                     NativeCollisionResident).Aim;
             else if (node is not RuntimeNativeCreature)
             {
-                var geometry = NativeReferenceGeometryTarget.Observe(node!, player, activationOrigin,
+                var surface = NativeReferenceGeometryTarget.ObserveSurface(node!, player, activationOrigin,
                     player.CombatCollisionRids, contact => _nativeReferenceEvents?.CollisionReference(contact.GetInstanceId()) == key,
-                    NativeCollisionResident, (_configuration.Player.ActivationDistanceMeters +
-                        _configuration.Player.CapsuleHeightMeters + _configuration.Player.StepHeightMeters) * player.GlobalBasis.Y.Length());
-                target = geometry.Target;
-                aim = geometry.Aim;
+                    NativeCollisionResident);
+                aim = surface.Aim;
+                var camera = player.Camera.GlobalPosition;
+                clearShot = combatObservation.Weapon is { RangeMeters: var range } && camera.DistanceTo(aim) < range &&
+                    NativeBotCombatRay(player, camera, aim + (aim - camera).Normalized() * .01f).Reference == key.ToString();
+                try
+                {
+                    target = NativeReferenceGeometryTarget.ObserveFloor(surface, node!, player, player.CombatCollisionRids,
+                        NativeCollisionResident, (_configuration.Player.ActivationDistanceMeters +
+                            _configuration.Player.CapsuleHeightMeters + _configuration.Player.StepHeightMeters) * player.GlobalBasis.Y.Length()).Target;
+                }
+                catch (NotSupportedException error) { standingFault = error.Message; }
             }
             else
             {
@@ -259,7 +269,8 @@ public partial class RuntimeCoordinator
             player.BlockingShape, interaction.Revision.ToString(CultureInfo.InvariantCulture), travelReady, door,
             _nativeQuestState?.ProgressRevision ?? 0, menus, controlMask, player.ModalInput, loading, Combat: combatObservation,
             InteractionPending: interaction.PendingFurniture, SpeechActive: _nativeOpeningStageDriver?.PeopleTalking == true,
-            FurnitureActive: player.FurnitureActive, FurniturePhase: player.FurniturePhase, TargetHit: targetHit);
+            FurnitureActive: player.FurnitureActive, FurniturePhase: player.FurniturePhase, TargetHit: targetHit,
+            ClearShot: clearShot, StandingFault: standingFault);
     }
 
     private static System.Numerics.Vector3 Vector3ToNumeric(Vector3 value) => new(value.X, value.Y, value.Z);

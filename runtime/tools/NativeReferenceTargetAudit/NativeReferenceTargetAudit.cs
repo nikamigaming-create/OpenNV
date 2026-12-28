@@ -56,14 +56,11 @@ public partial class NativeReferenceTargetAudit : Node3D
         var original = player.GlobalTransform;
         var placed = target.GlobalTransform;
         NativeReferenceGeometryObservation result;
+        var surface = NativeReferenceGeometryTarget.ObserveSurface(target, player, player.ActivationOrigin,
+            player.CombatCollisionRids, collider => target.IsAncestorOf(collider), _ => true);
         if (doorApproach)
-        {
-            var surface = NativeReferenceGeometryTarget.ObserveSurface(target, player, player.ActivationOrigin,
-                player.CombatCollisionRids, collider => target.IsAncestorOf(collider), _ => true);
             result = new(target.GlobalPosition, surface.Aim, surface.Bounds, surface.Collider, surface.Shape, 0, -1);
-        }
-        else result = NativeReferenceGeometryTarget.Observe(target, player, player.ActivationOrigin,
-            player.CombatCollisionRids, collider => target.IsAncestorOf(collider), _ => true,
+        else result = NativeReferenceGeometryTarget.ObserveFloor(surface, target, player, player.CombatCollisionRids, _ => true,
             configuration.Player.ActivationDistanceMeters + configuration.Player.CapsuleHeightMeters + configuration.Player.StepHeightMeters);
         Require(player.GlobalTransform == original && target.GlobalTransform == placed,
             "Geometry/floor queries moved the actual capsule or reference placement.");
