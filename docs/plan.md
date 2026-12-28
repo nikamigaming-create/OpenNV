@@ -379,6 +379,31 @@ Our mod sees that it is there and then offers the backpack. Whoever does not hav
 the headset program; only the look of the pack is a file of its own. So the flat game needs controls of ours, and shows the pack from the player's own
 copy. We pass on none of those files. The owner decided on 28 December 2026 that Kupo need not be asked for that.
 
+**No room for a pool table: a hatch nobody noticed before.** The owner's wish of 28 December 2026. Where a bar already has a table, that one is played on. Where
+there is room for one, it gets one. Everywhere else nothing is squeezed in: a hidden hatch leads down to a room of its own, made for that place.
+
+- A room behind a hatch is a place of its own to the game, so it fits under any house, also one that stands flat on the ground.
+- Each has a reason to be there and to be hidden. Under Moriarty's, a rusty back room hangs in the scaffolding below the saloon, where he runs the games
+  the sheriff is not to see. No two rooms are alike in walls, lamps, cloth on the table, people or house rules.
+- The hatch gives itself away to whoever looks: a draught under a rug, light between boards, a guest who goes to the back with money and comes back without.
+- **Every room is made by hand and has regulars**: people with names, faces, habits and grudges, and house rules found nowhere else.
+- **The tournaments are played down there.** A seat is earned by beating the regulars, the stakes fit the place, and word of a win opens the next door. The
+  ladder is complete with New Vegas alone; the Capital Wasteland adds its own.
+
+The game files say where a table already stands: 20 indoor places in New Vegas (the Prospector Saloon, Gomorrah, Vault 21, the Kings, Jacobstown and more) and
+18 in the Capital Wasteland (among them the Muddy Rudder, Dukov's Place, Tenpenny Tower, Evergreen Mills and Paradise Falls). Those are played on as they are. The
+Tops, the Ultra-Luxe and the Vikki and Vance look big enough for a table on the floor; still to be seen on the spot. **Five are left for a hatch.** First ideas:
+
+| Bar | The room below |
+| --- | --- |
+| Moriarty's, Megaton | Rusty plates hung in the scaffolding, with the town's bomb in view through the gaps. He writes down who owes him, and plays for that |
+| The Ninth Circle, Underworld | A walled-up piece of subway. Two ghouls have been at the same game since before the war, and nobody may touch their balls |
+| The clubhouse, Big Town | A den the kids dug, the table made of doors, the balls painted stones. Who loses stands guard tonight |
+| The Atomic Wrangler, Freeside | The Garrets' counting cellar, lit by bulbs off the old sign. Debts are played for here, other people's too |
+| The Big Horn, Boulder City | A cellar the battle buried and somebody dug free. The cues belonged to soldiers who fell there. Whoever plays with one says the name first |
+
+- Moriarty's and the rest of the Capital Wasteland need Tale of Two Wastelands. The cheat menu opens every hatch.
+
 **Optional is only what can never fit.** It is listed after the pass, each piece with its own switch, and each says whether it can be switched at any time or
 only for a new game. Switching off takes nothing out of a save that is already there: things in the bag stay, and quests begun can
 be finished.
