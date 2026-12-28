@@ -535,14 +535,21 @@ To be proven: driving flat, a tank that empties, and one save that carries the s
    that game lets one make the character: the doctor's question in the Mojave, the birth in the Capital Wasteland.
 4. **That game's own beginning,** unchanged.
 
+**The map tells the story.** The owner's rule of 28 December 2026: the opening is played on the handmade map in the vault, in miniature
+from beginning to end, like a tabletop war set beside a model railway. Nothing in it is full size. Later the same map goes on
+telling: the lands reached, the hauls made and the player's own run.
+
 First draft of the opening, told by Wren over the radio, three minutes at most:
 
-- The last evening. A line of trucks on the road at dusk, drivers joking with each other over the radio, a stop with its lamps lit.
-- The light on the horizon. One after another the voices on the radio go silent. One driver does not turn round, because
-  somebody at the other end is waiting for the load.
-- Years as one unbroken drive: ash, snow, sand and green pass the same windscreen. Hands on the wheel grow old, and other hands take it.
-- Where the ways cross, somebody hangs a sign over a hole in the ground, so that the next one finds it. The neon catches: THE LONG HAUL.
-- Down through the ground into the vault, over the map, where the small trucks are still moving. Wren: "Where to?"
+- The map under one lamp, a last evening in peace. Every town has its lights, and tiny trucks and trains run between them.
+- The armies: painted soldiers, tanks and ships pushed forward at the coasts and in the north, small planes on wires over them.
+- The bombs. Little handmade bombs come down on the cities, one, then many. A flash, a cloud of cotton wool on a wire, a ring of dust, and
+  the lamps of that town are out. It goes from coast to coast until the map is dark. The voices of the drivers on the radio stop
+  one after another.
+- Ash like sifted flour, then years: snow, sand, and a little green at the edges.
+- One light, moving. A single truck did not turn round, because somebody at the other end is waiting for the load. Then a second one.
+- Where the ways cross, a sign the size of a match catches light: THE LONG HAUL. Lamps come on along the roads that lead to it.
+- The lamp over the table comes up, and the player is standing at the map. Wren: "Where to?"
 
 It tells how the road began. It does not tell what the place really is.
 
