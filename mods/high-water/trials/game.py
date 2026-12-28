@@ -64,6 +64,11 @@ class Game:
         try: return time.time() - (WIRE / 'state.txt').stat().st_mtime < FRESH
         except OSError: return False
 
+    def runs(self):
+        """Whether its process still exists, however silent it is."""
+        number = self.state().get('process', '0')
+        return number in subprocess.run(['tasklist', '/FI', f'PID eq {number}', '/NH'], capture_output=True, text=True).stdout
+
     def until(self, true, seconds):
         """Waits for something to become true, and says whether it did."""
         end = time.time() + seconds
@@ -77,7 +82,9 @@ class Game:
         fresh, answer = WIRE / 'in' / (name + '.new'), WIRE / 'out' / name
         fresh.write_bytes(f'{kind}\n{text}\n'.encode('cp1252'))
         os.replace(fresh, WIRE / 'in' / name)
-        if not self.until(answer.exists, seconds): return 'no answer'
+        if not self.until(answer.exists, seconds):
+            if not self.runs(): raise SystemExit('The game is gone')
+            return 'no answer'
         said = answer.read_text(errors='replace').strip()
         answer.unlink()
         return said

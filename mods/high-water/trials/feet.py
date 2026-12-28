@@ -11,9 +11,10 @@ import numpy as np
 from game import SCRATCH, Game, the, said
 from hold import ON_DECK
 from squad_orders import WORLD_MOD
+from water_world import CHANGED, GECKO
 
 FOLLOW = '1554DC'                         # a package of the game: follow the player from afar
-WALKERS = {'gecko of the game': ('FalloutNV.esm', '1710AA'), 'trial flamingo': (WORLD_MOD, '000830'), 'our flamingo': (WORLD_MOD, '000860'), 'our gator': (WORLD_MOD, '000840'), 'our pelican': (WORLD_MOD, '000850')}
+WALKERS = {'gecko in our record': (WORLD_MOD, f'{GECKO & 0xffffff:06X}'), **{f'changed {name}': (WORLD_MOD, f'{form & 0xffffff:06X}') for name, form in CHANGED.items()}, 'trial flamingo': (WORLD_MOD, '000830'), 'our flamingo': (WORLD_MOD, '000860'), 'our gator': (WORLD_MOD, '000840'), 'our pelican': (WORLD_MOD, '000850')}
 LEGS = ('LeftMobilityCondition', 'RightMobilityCondition', 'SpeedMult')
 DRAWERS, AT_ONCE = 9, 270                 # numbers a frame; numbers read in one answer
 GROUND = 1.                               # a foot within this many units of its lowest height stands
@@ -68,7 +69,8 @@ def walk(game, name, mod, form):
     game.run(here + f'player.SetPosEx ((rWho.GetPos X) + 150) ((rWho.GetPos Y) - 60) {z}\nplayer.SetAngle Z 292\nplayer.SetAngle X 20\nToggleFirstPerson 1', 'ref rWho')      # from two metres
     time.sleep(.5)
     said('close', game.picture(SCRATCH / f'look/walk-{name.replace(" ", "-")}.jpg'))
-    game.run(here + 'rWho.Disable 0', 'ref rWho')
+    # Whoever follows the player is fetched when the clock jumps, and a body that is gone cannot be: that ended the game.
+    game.run(here + 'rWho.RemoveScriptPackage\nrWho.Disable 0\nrWho.MarkForDelete', 'ref rWho')
 
 
 def main(names=WALKERS):

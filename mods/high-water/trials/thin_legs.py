@@ -2,6 +2,7 @@
 
 python thin_legs.py <mod folder>
 """
+import io
 import sys
 from pathlib import Path
 
@@ -9,7 +10,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from kit import gait
-from kit.animal import Bone, Motion, Skin, about, movement, skeleton, skin
+from kit.animal import N, Bone, Motion, Skin, about, movement, skeleton, skin, written
 
 FOLDER = 'creatures\\hwtrialflamingo'
 SPEED, STRIDE_SECONDS = 48., 1.2      # units in a second; seconds for both feet
@@ -95,14 +96,46 @@ MOTIONS = {'mtidle.kf': Motion('Idle', 4., stand), 'locomotion\\mtforward.kf': M
            'mtturnleft.kf': Motion('TurnLeft', 1., stand, turn=90), 'mtturnright.kf': Motion('TurnRight', 1., stand, turn=-90)}
 
 
+def without_turn(walk):
+    """The root says nothing about turning."""
+    moves = walk.controlled_blocks[0].interpolator.data
+    moves.num_rotation_keys = 0
+    moves.quaternion_keys.update_size()
+
+
+def with_steps(walk):
+    """The feet are marked, as in the game's own walks."""
+    words, end = walk.text_keys, walk.stop_time
+    words.num_text_keys = 4
+    words.text_keys.update_size()
+    for key, (at, word) in zip(words.text_keys, ((0., b'start'), (end * .46, b'Enum: Left'), (end * .96, b'Enum: Right'), (end, b'end'))): key.time, key.value = at, word
+
+
+def twice_as_far(walk):
+    for key in walk.controlled_blocks[0].interpolator.data.translations.keys: key.value.y *= 2
+
+
+# The game thinks that our animals walk half as far as they do. Each of these changes one thing in the walk to find out why.
+CHANGES = {'': (), 'Turn': (without_turn,), 'Steps': (with_steps,), 'Far': (twice_as_far,), 'All': (without_turn, with_steps)}
+
+
+def changed(raw, changes):
+    file = N.Data()
+    file.read(io.BytesIO(raw))
+    for change in changes: change(file.roots[0])
+    return written(file)
+
+
 def build(out):
-    folder = out / 'meshes' / FOLDER.replace('\\', '/')
-    files = {'skeleton.nif': skeleton(BONES, (0, 0, 45), (20, 20, 45)), 'body.nif': skin(BONES, [plain_body()]), **{name: movement(m, BONES) for name, m in MOTIONS.items()}}
+    for name in CHANGES: build_one(out / 'meshes' / (FOLDER + name).replace('\\', '/'), CHANGES[name])
+
+
+def build_one(folder, changes):
+    files = {'skeleton.nif': skeleton(BONES, (0, 0, 45), (20, 20, 45)), 'body.nif': skin(BONES, [plain_body()]), **{name: changed(movement(m, BONES), changes if name.startswith('locomotion') else ()) for name, m in MOTIONS.items()}}
     for name, raw in files.items():
         path = folder / name.replace('\\', '/')
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(raw)
-        print(f'{name}: {len(raw) >> 10} KB')
 
 
 if __name__ == '__main__': build(Path(sys.argv[1]))

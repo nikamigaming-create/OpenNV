@@ -32,9 +32,13 @@ CELLS, MESHES, GROUNDS, PLACES = (OWN | n for n in (0x1000, 0x1100, 0x1200, 0x13
 WIDE = 2 * REACH
 OURS = {'gator': (OWN | 0x840, ours.gator), 'pelican': (OWN | 0x850, ours.pelican), 'flamingo': (OWN | 0x860, ours.flamingo)}      # animal, its parts, its acts from +8
 
+CHANGED = {name: OWN | 0x8a0 + n for n, name in enumerate(filter(None, thin_legs.CHANGES))}
+GECKO, GECKO_PARTS = OWN | 0x8af, 0x10cd74
 CAZADOR_PARTS = 0x125bb7      # the game's own low flyer flies in for the pelican while its crossings are tried
 ANIMALS = [(FLAMINGO, Creature(KEY + 'Flamingo', 'Trial flamingo', thin_legs.FOLDER, ('body.nif',), FLAMINGO_PARTS, turning=120)),
-           (FLYER, Creature(KEY + 'Flyer', 'Trial flyer', 'creatures\\NVCazadores', ('NVCazadores.nif',), CAZADOR_PARTS, WALKS | FLIES))]
+           (FLYER, Creature(KEY + 'Flyer', 'Trial flyer', 'creatures\\NVCazadores', ('NVCazadores.nif',), CAZADOR_PARTS, WALKS | FLIES)),
+           *((form, Creature(KEY + 'Flamingo' + name, 'Trial ' + name, thin_legs.FOLDER + name, ('body.nif',), FLAMINGO_PARTS, turning=120)) for name, form in CHANGED.items()),
+           (GECKO, Creature(KEY + 'Gecko', 'Trial gecko', 'creatures\\NVGecko', ('NVGecko.nif',), GECKO_PARTS, turning=120))]       # a body of the game under a record of ours
 
 
 # Which way of writing it does the game draw water for? One in each column of cells: flags, height of the water, its kind.
