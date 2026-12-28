@@ -28,7 +28,7 @@ def art(name): return f'textures\\{FOLDER}\\{name}.dds'
 
 class Piece:
     """A few meshes that hold still, or that drive along a path for ever."""
-    def __init__(self, meshes, bright=False, path=None, halo=None): self.meshes, self.bright, self.path, self.halo = meshes, bright, path, halo
+    def __init__(self, meshes, bright=False, path=None, halo=None, node=None): self.meshes, self.bright, self.path, self.halo, self.node = meshes, bright, path, halo, node      # node: a name by which a script turns it
 
 
 def model(name, pieces, solid=None):
@@ -38,6 +38,7 @@ def model(name, pieces, solid=None):
         shapes, mover = [], None
         if piece.path is not None: mover = f.add('NiNode', b'')
         if piece.halo is not None: mover = f.add('NiBillboardNode', b'')
+        if piece.node is not None: mover = f.add('NiNode', b'')
         for m in (p for whole in piece.meshes for p in nif.split(whole)):
             if piece.bright or not m.skin.normal:                              # without a relief picture it shines by itself
                 file = m.skin.diffuse.encode()
@@ -55,6 +56,8 @@ def model(name, pieces, solid=None):
         if mover is None: top += shapes; continue
         if piece.halo is not None:                                          # always turned to whoever looks
             f.blocks[mover] = ('NiBillboardNode', P('<iIiHH', f.text(f'{name} halo {number}'), 0, -1, 14, 8) + P('<12ff', *piece.halo, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1) + P('<Ii', 0, -1) + P('<I', len(shapes)) + b''.join(P('<i', s) for s in shapes) + P('<IH', 0, 3)); top.append(mover); continue
+        if piece.node is not None:
+            f.blocks[mover] = ('NiNode', P('<iIiHH', f.text(piece.node), 0, -1, 14, 8) + P('<12ff', 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1) + P('<Ii', 0, -1) + P('<I', len(shapes)) + b''.join(P('<i', s) for s in shapes) + P('<I', 0)); top.append(mover); continue
         times, points, turns = piece.path
         keys = f.add('NiTransformData', P('<II', len(times), 1) + np.c_[times, turns].astype('<f4').tobytes() + P('<II', len(times), 1) + np.c_[times, points].astype('<f4').tobytes() + P('<I', 0))
         between = f.add('NiTransformInterpolator', P('<3f4ff', *points[0], *turns[0], 1.) + P('<i', keys))

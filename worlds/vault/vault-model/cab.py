@@ -13,6 +13,7 @@ HUB, LEAN = (0, .50, -.50), 62                                         # the ste
 FACE = turn('X', 90)                                                   # what is made lying down looks at the driver
 eyes = [(x, y, z) for x in (-.25, 0, .25, .7, 1.1) for y in (-.25, 0, .22) for z in (-.22, 0, .16)]
 
+def knob(r): return lathe([(r * math.sin(a) if 0 < a < math.pi else 0, -r * math.cos(a)) for a in np.linspace(0, math.pi, 13)], 22, 0, 1, full=True)
 def panel_line(x0, x1, y, z, kind='chrome', g='cab'): A(beam((x0, y, z), (x1, y, z), .016, .010, .003), kind, g=g)
 def screw(at, n=(0, -1, 0), g='cab'): A(rivet(at, n, .0055), 'rivet', g=g)
 
@@ -29,17 +30,17 @@ def dash():
     A(grid(np.array([[(x * t, .640, -.52 + (z + .52) * t) for x, z in way] for t in (.96, .5, 0)])), 'sheet', g='cab', way='none', dense=1.3)
     for x, z, r in ((0, -.475, .082), (-.185, -.500, .052), (.185, -.500, .052)):
         m = move(x, .632, z) @ FACE
-        A(lathe([(r * .92, -.004), (r * 1.10, -.004), (r * 1.13, .008), (r * 1.05, .022), (r * .97, .020), (r * .93, .004)], 30, .003, 1), 'chrome', m, g='cab', way='none', dense=1.6)
-        A(lathe([(r * .95, .002), (0, .002)], 28, 0, 1), 'dial', m, g='dials', way='none', dense=2.4)
+        A(lathe([(r * .92, -.004), (r * 1.10, -.004), (r * 1.13, .008), (r * 1.05, .022), (r * .97, .020), (r * .93, .004)], 36, .003, 1, full=True), 'chrome', m, g='cab', way='none', dense=1.6)
+        A(lathe([(r * .95, .002), (0, .002)], 36, 0, 1, full=True), 'dial', m, g='dials', way='none', dense=2.4)
         q = math.radians({0: 212, -.185: 118, .185: 74}[x]); d = np.array((math.cos(q), math.sin(q), 0)); A(beam(-d * r * .18 + (0, 0, .008), d * r * .80 + (0, 0, .008), .005, .002, .0005, (0, 0, 1)), 'knob_red', m, g='cab', way='none'); A(lathe([(0, .013), (r * .09, .012), (r * .10, .004)], 10, 0, 1), 'black', m, g='cab')
     for i, (x, kind) in enumerate(((-.105, 'jewel_red'), (.105, 'jewel_green'))): m = move(x, .630, -.415) @ FACE; A(lathe([(.010, 0), (.013, .004), (.011, .009)], 12, 0, 1), 'chrome', m, g='cab', way='none'); A(ball(.009, 10, 6, .5, 1.), kind, m @ move(0, 0, .003), g='glow')
     # the row of pulls and switches below
     for i, x in enumerate((-.235, -.165, -.095, .095, .165, .235)):
-        m = move(x, .666, -.612) @ FACE; A(lathe([(.016, 0), (.018, .003), (.009, .006), (.0065, .030), (.015, .034), (.017, .044), (.010, .050), (0, .051)], 14, .001, 1), 'chrome' if i % 3 else 'knob_red', m, g='cab', dense=1.6)
+        m = move(x, .666, -.612) @ FACE; A(lathe([(.016, 0), (.018, .003), (.009, .006), (.0065, .030), (.015, .034), (.017, .044), (.010, .050), (0, .051)], 14, .001, 1, full=True), 'chrome' if i % 3 else 'knob_red', m, g='cab', dense=1.6)
     # the radio in the middle: a lit scale, a cloth speaker behind bars, two knobs
     x, z = .56, -.525; A(box(.36, .03, .185, .012, 2), 'chrome', move(x, .672, z), g='cab', dense=1.4); A(box(.325, .03, .150, .008), 'black', move(x, .663, z), g='cab')
-    A(flat(x - .12, z + .005, x + .12, z + .068, .646), 'radio_dial', g='glow', way='none'); A(beam((x + .035, .643, z + .010), (x + .035, .643, z + .064), .003, .002, .0005), 'jewel_red', g='glow')
-    for s in (-1, 1): A(lathe([(.022, 0), (.024, .008), (.019, .026), (.017, .030), (0, .031)], 18, .002, 1), 'letter_cream', move(x + s * .142, .650, z + .036) @ FACE, g='cab', dense=1.6)
+    A(([(-.12, -.034, 0), (.12, -.034, 0), (.12, .034, 0), (-.12, .034, 0)], [(0, 1, 2, 3)]), 'radio_dial', move(x, .646, z + .036) @ FACE, g='glow', way='none'); A(beam((x + .035, .643, z + .010), (x + .035, .643, z + .064), .003, .002, .0005), 'jewel_red', g='glow')
+    for s in (-1, 1): A(lathe([(.022, 0), (.024, .008), (.019, .026), (.017, .030), (0, .031)], 22, .002, 1, full=True), 'letter_cream', move(x + s * .142, .650, z + .036) @ FACE, g='cab', dense=1.6)
     for i in range(6): A(beam((x - .125, .646, z - .058 + i * .0095), (x + .125, .646, z - .058 + i * .0095), .0045, .006, .001), 'chrome', g='cab')
     # the glove box, its lid not quite shut
     m = move(1.17, .672, -.535) @ turn('X', -2.5); A(box(.48, .016, .20, .012, 2), 'board_teal', m, g='cab'); A(box(.07, .020, .022, .006), 'chrome', m @ move(0, -.014, .062), g='cab'); [screw(put(m, (i, -.009, j))) for i in (-.22, .22) for j in (-.085, .085)]
@@ -54,7 +55,7 @@ def controls():
     p = foot + (hub - foot) * .90; A(rod(p, p + (-.15, -.04, .045), .006, 8), 'chrome', g='cab'); A(ball(.013, 10, 8), 'letter_cream', move(*(p + (-.152, -.041, .046))), g='cab')
     # gear lever with its boot, hand brake, pedals
     A(lathe([(.085, 0), (.080, .02), (.060, .035), (.064, .05), (.042, .066), (.045, .08), (.026, .10), (0, .102)], 20, .004, 1), 'rubber', move(.40, .42, FLOOR_ + .02), g='cab')
-    A(tube([(.40, .42, FLOOR_ + .08), (.395, .40, -.95), (.36, .33, -.66), (.34, .28, -.52)], .0105, 10, 16), 'chrome', g='cab'); A(ball(.027, 18, 12), 'letter_cream', move(.338, .275, -.497), g='cab', dense=1.6)
+    A(tube([(.40, .42, FLOOR_ + .08), (.395, .40, -.95), (.36, .33, -.66), (.34, .28, -.52)], .0105, 10, 16), 'chrome', g='cab'); A(knob(.027), 'letter_cream', move(.338, .275, -.497), g='cab', dense=1.6)
     A(beam((.62, .60, FLOOR_), (.62, .42, -.82), .022, .010, .003), 'iron', g='cab'); A(rod((.62, .43, -.85), (.62, .385, -.735), .014, 12), 'black', g='cab')
     for x, w in ((-.17, .075), (0, .085), (.17, .065)): A(box(w, .012, .11, .006), 'rubber', move(x, .82, -1.06) @ turn('X', 28), g='cab'); A(rod((x, .83, -1.07), (x, .96, -.90), .009, 8), 'iron', g='cab')
     # the hand set of the radio on its hook, with a curled cord
@@ -68,11 +69,10 @@ def steering():
     r = .235; a = np.arange(56) * 2 * math.pi / 56
     A(ring(np.c_[r * np.cos(a), r * np.sin(a), 0 * a], .0125, 12), 'black', np.eye(4), g='wheel', dense=1.5)
     for k in range(36): q = k * math.pi / 18; A(ball(.0065, 6, 4), 'black', move((r - .008) * math.cos(q), (r - .008) * math.sin(q), -.008), g='wheel')      # finger grips below
-    q = np.linspace(math.radians(28), math.radians(100), 12); A(ring(np.vstack([np.c_[r * np.cos(q), r * np.sin(q), 0 * q]]), .0145, 10), 'leather', np.eye(4), g='wheel', dense=1.5) if False else None
-    for deg in (90, 210, 330):
+    for deg in (270, 22, 158):                                                   # the dials stay clear between the upper two
         c = turn('Z', deg)
         for s in (-1, 1): A(tube([(.030, s * .012, -.034), (.11, s * .014, -.030), (r - .004, s * .020, -.002)], .0052, 8, 12), 'chrome', c, g='wheel', dense=1.3)
-    A(lathe([(0, -.075), (.034, -.072), (.040, -.05), (.052, -.040), (.056, -.028), (.046, -.016), (.030, -.010), (0, -.008)], 28, .003, 2), 'chrome', np.eye(4), g='wheel', dense=1.4); A(lathe([(0, -.002), (.020, -.003), (.029, -.009), (.030, -.013)], 22, .001, 1), 'letter_red', np.eye(4), g='wheel', way='none', dense=1.8)
+    A(lathe([(0, -.075), (.034, -.072), (.040, -.05), (.052, -.040), (.056, -.028), (.046, -.016), (.030, -.010), (0, -.008)], 28, .003, 2, full=True), 'chrome', np.eye(4), g='wheel', dense=1.4); A(lathe([(0, -.002), (.020, -.003), (.029, -.009), (.030, -.013)], 24, .001, 1, full=True), 'letter_red', np.eye(4), g='wheel', way='none', dense=1.8)
 
 def windows():
     """The frame of the windscreen in two halves, with rubber, wipers and the visor."""
@@ -86,7 +86,7 @@ def windows():
         A(beam((px, y(SILL) + .050, SILL + .012), (tip[0] - .10, y(tip[1] - .09) + .030, tip[1] - .09), .010, .005, .001), 'iron', g='cab'); A(beam((px + .02, y(SILL + .05) + .022, SILL + .045), (tip[0], y(tip[1]) + .022, tip[1]), .008, .014, .002), 'rubber', g='cab')
     m = move(.02, .60, .245) @ turn('X', 28); A(box(.56, .018, .15, .009, 2), 'vinyl', m, g='cab', dense=1.2); [A(rod((x, .64, .33), (x, .60, .31), .006, 8), 'chrome', g='cab') for x in (-.2, .24)]
     A(box(.105, .002, .078, .0005), 'paper', m @ move(.13, -.011, .012) @ turn('Y', -5), g='cab', dense=2.); A(beam((-.27, -.014, -.022), (.27, -.014, -.022), .012, .003, .001), 'black', m, g='cab')          # a photograph under a strap
-    A(tube([(MID_, .66, .335), (MID_, .60, .29), (MID_, .585, .255)], .006, 8, 8), 'chrome', g='cab'); A(box(.24, .022, .062, .010, 2), 'black', move(MID_, .575, .228) @ turn('Z', 14), g='cab'); A(flat(-.108, -.024, .108, .024, -.0125), 'glassy', move(MID_, .575, .228) @ turn('Z', 14), g='cab', way='none')
+    A(tube([(MID_, .66, .335), (MID_, .60, .29), (MID_, .585, .255)], .006, 8, 8), 'chrome', g='cab'); A(box(.24, .022, .062, .010, 2), 'black', move(MID_, .575, .228) @ turn('Z', 14), g='cab'); A(flat(-.108, -.024, .108, .024, -.0125), 'steel', move(MID_, .575, .228) @ turn('Z', 14), g='cab', way='none')
 
 def doors():
     for s, x in ((-1, LEFT), (1, RIGHT)):
@@ -100,7 +100,7 @@ def doors():
         m = move(x - s * .030, .40, -.72) @ turn('Y', -s * 90); A(lathe([(.020, 0), (.022, .006), (.012, .016), (0, .017)], 14, .001, 1), 'chrome', m, g='cab'); A(beam((0, 0, .012), (.085, .035, .016), .012, .006, .002, (0, 0, 1)), 'chrome', m, g='cab'); A(lathe([(0, .014), (.010, .015), (.013, .035), (0, .046)], 12, .002, 1), 'letter_cream', m @ move(.085, .035, 0), g='cab')
         # the mirror stands out on its arm
         arm = (x + s * .30, .93, -.02); A(tube([(x + s * .02, .90, -.34), (x + s * .24, .95, -.30), arm], .009, 8, 14), 'chrome', g='cab'); A(tube([(x + s * .02, .86, .20), (x + s * .22, .94, .18), arm], .009, 8, 14), 'chrome', g='cab')
-        m = move(*arm) @ turn('Z', -s * 24); A(box(.16, .035, .30, .014, 2), 'chrome', m, g='cab'); A(flat(-.066, -.135, .066, .135, -.0185), 'glassy', m, g='cab', way='none')
+        m = move(*arm) @ turn('Z', -s * 24); A(box(.16, .035, .30, .014, 2), 'chrome', m, g='cab'); A(flat(-.066, -.135, .066, .135, -.0185), 'steel', m, g='cab', way='none')
 
 def shell():
     xs = np.linspace(LEFT, RIGHT, 14); rise = lambda x: ROOF + .055 * (1 - ((x - MID_) / 1.07) ** 2)

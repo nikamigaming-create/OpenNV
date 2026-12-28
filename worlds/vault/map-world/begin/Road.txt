@@ -31,6 +31,9 @@ begin function { fPush, fSteer }
 	let fWheel := player.AuxVarGetFlt "*FCRoadWheel"
 	let fWheel += (fSteer - fWheel) * (1 - 2.718 ^ ((0 - 2.5) * fSeconds))
 	player.AuxVarSetFlt "*FCRoadWheel" fWheel
+	; A turn and a half from side to side, and never quite still.
+	let rPiece := GetFormFromMod "OpenNV.esp" "000A22"
+	rPiece.SetNifBlockRotation "Wheel" 0 0 (0 - fWheel * 85 + 1.2 * sin ((player.AuxVarGetFlt "*FCRoadGone") * 0.31)) 1
 	; The verge holds the truck: it can wander over both lanes and no further.
 	let fSide := player.AuxVarGetFlt "*FCRoadSide"
 	let fShift := fSide + fWheel * fSpeed * 0.16 * fSeconds

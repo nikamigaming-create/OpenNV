@@ -68,6 +68,13 @@ def the_map(d):
         lane = mini.there_and_back(way * M - (0, 0, .30))
         for n in range(4 if k < 3 else 2): kit = mini.Kit(); mini.car(kit, [(.42, .08, .05), (.10, .28, .30), (.52, .42, .22), (.30, .32, .33), (.16, .24, .12)][(k * 2 + n) % 5]); movers.append(Piece([built(kit), built(kit, True)], path=mini.ride(lane, 170 + 23 * k, n / 4.3 + .13 * k, .8)[:3]))
     write('Trucks', movers)
+def the_cab(d):
+    """The cab about the driver's eyes, and the steering wheel by itself. The dials and the radio shine on their own."""
+    import shutil; bake = HERE / 'out/bake'
+    if (bake / 'wheel_g.npy').exists(): shutil.move(bake / 'wheel_g.npy', bake / 'wheel_cab_g.npy')
+    if 'pictures' in sys.argv: size = baked(('cab', 'wheel_cab')); size += sum(pictures.colour(np.load(bake / f'{g}_cab_d.npy') * k, ART / f'{g}_cab_d.dds') for g, k in (('dials', .8), ('glow', 1.))); print('pictures', size >> 20, 'MB')
+    write('Cab', [Piece([lit(*metals(d, 'cab')[:2], 'cab', dark=metals(d, 'cab')[2])]), Piece([lamp(d['dials|v'], d['dials|t'], 'dials_cab_d'), lamp(d['glow|v'], d['glow|t'], 'glow_cab_d')], bright=True)])
+    write('CabWheel', [Piece([lit(*metals(d, 'wheel')[:2], 'wheel_cab', dark=metals(d, 'wheel')[2])], node='Wheel')])
 if __name__ == '__main__':
     what = sys.argv[1]; MESH.mkdir(parents=True, exist_ok=True); ART.mkdir(parents=True, exist_ok=True); d = np.load(HERE / f'out/{what}.npz'); (ART / 'white.dds').write_bytes(dds(np.full((4, 4, 4), 255.))); (ART / 'flat_n.dds').write_bytes(dds(np.dstack([np.full((4, 4), 127.5)] * 2 + [np.full((4, 4), 255.), np.full((4, 4), 20.)])))
     if 'pictures' in sys.argv:
@@ -77,4 +84,5 @@ if __name__ == '__main__':
             c, n, sh = label_paint(); size += pictures.colour(c, ART / 'label_d.dds') + pictures.relief(n, sh, ART / 'label_n.dds')
         print('pictures', size >> 20, 'MB', flush=True)
     if what == 'map': the_map(d)
+    elif what == 'cab': the_cab(d)
     else: import game_signs; game_signs.write_(what, d, lit, lamp, baked, write, S)

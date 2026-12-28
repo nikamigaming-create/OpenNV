@@ -63,9 +63,15 @@ def put(form, base, x, y, z, turn, more=b'', size=1.):
     scale = sub('XSCL', P('<f', size)) if size != 1 else b''
     return rec('REFR', form(), sub('NAME', P('<I', base)) + more + scale + sub('DATA', P('<6f', x, y, z, 0, 0, radians(turn))))
 
+def foothold(folder, land, step=6.):
+    """Unseen ground in the shape of the map's land, for the small people of the opening. Off until somebody needs it."""
+    low, high = land[:, :2].min(0), land[:, :2].max(0); across, along = (np.arange(a, z, step) for a, z in zip(low, high)); x, y = (k.ravel() for k in np.meshgrid(across, along))
+    near = [((land[:, 0] - a) ** 2 + (land[:, 1] - c) ** 2).argmin() for a, c in zip(x, y)]; n = len(across); i = (np.arange(n - 1) + np.arange(len(along) - 1)[:, None] * n).ravel()
+    speck = b.box((0, 0, 0), (.02, .02, .02), (0, 0, 0)); (folder / 'Foothold.nif').write_bytes(b.model('FCFoothold', [b.Piece([speck])], (np.c_[x, y, land[near, 2]], np.r_[np.c_[i, i + 1, i + n + 1], np.c_[i, i + n + 1, i + n]])))
+
 LOCKED = sub('XLOC', P('<B19x', 255))
 
-def plugin(out, table, letters):
+def plugin(out, table, letters, land):
     """``table``: our own models, (name, x, y, z, turn, size)."""
     form = Form(0xc00); refs = b''
     for base, x, y, turn in ENTRANCE + HALL: refs += put(form, base, x * TILE, y * TILE, 0, turn)
@@ -84,6 +90,8 @@ def plugin(out, table, letters):
     for k, (name, x, y, z, turn, size) in enumerate(table):
         own = OWN | 0x900 + k
         stats += rec('STAT', own, sub('EDID', b.KEY + name) + sub('OBND', P('<6h', -520, -520, -90, 520, 520, 410)) + sub('MODL', f'{b.FOLDER}\\{name}.nif')); refs += put(form, own, x, y, z, turn, size=size)
+    foothold(out / 'meshes' / b.FOLDER, land); stats += rec('STAT', OWN | 0x930, sub('EDID', 'FCFoothold') + sub('OBND', P('<6h', -240, -140, 20, 240, 140, 90)) + sub('MODL', f'{b.FOLDER}\\Foothold.nif'))
+    refs += rec('REFR', OWN | 0x931, sub('NAME', P('<I', OWN | 0x930)) + sub('DATA', P('<6f', *TABLE, 0, 0, 0, 0)), 0x800)
     script, acts, names = begins.made(out / 'meshes' / b.FOLDER, TABLE, Path(__file__).parents[1] / 'vault-model/words.py', letters)
     for own, *at in names: refs += put(form, own, *at, 0)
     cell = OWN | 0x800; number = cell & 0xffffff
@@ -106,8 +114,8 @@ SIGNS = [('Sign', -290, -950, 70, 0, 1.),
 if __name__ == '__main__':
     out, made = Path(sys.argv[1]), Path(__file__).parents[1] / 'vault-model/mod'
     for kind in ('meshes', 'textures'): shutil.rmtree(out / kind, ignore_errors=True); (out / kind / b.FOLDER).mkdir(parents=True)
-    for name in (*PARTS, *(sign[0] for sign in SIGNS)): shutil.copy2(made / 'meshes' / b.FOLDER / f'{name}.nif', out / 'meshes' / b.FOLDER)
+    for name in (*PARTS, *(sign[0] for sign in SIGNS), 'Cab', 'CabWheel'): shutil.copy2(made / 'meshes' / b.FOLDER / f'{name}.nif', out / 'meshes' / b.FOLDER)
     shutil.copytree(made / 'textures' / b.FOLDER, out / 'textures' / b.FOLDER, dirs_exist_ok=True, ignore=shutil.ignore_patterns('road_*'))      # the road sign stands outside
     for name, place in (('gr_FCVault', 'nvse/plugins/scripts'), ('Enter', 'nvse/user_defined_functions/FCVault'), ('Hold', 'nvse/user_defined_functions/FCVault'), ('Gifts', 'nvse/user_defined_functions/FCVault'), ('Choose', 'nvse/user_defined_functions/FCVault'), ('Road', 'nvse/user_defined_functions/FCVault'), ('Driver', 'nvse/user_defined_functions/FCVault'), ('ChooseBoth', 'nvse/user_defined_functions/FCVault')):      # what a new game does first
         (out / place).mkdir(parents=True, exist_ok=True); shutil.copy2(Path(__file__).with_name('begin') / f'{name}.txt', out / place)
-    plugin(out, [(name, *TABLE, 0, 0, 1.) for name in PARTS] + SIGNS, np.load(made.parent / 'out/map.npz')['label plate|v'][:, :3] / begins.M)
+    plugin(out, [(name, *TABLE, 0, 0, 1.) for name in PARTS] + SIGNS, np.load(made.parent / 'out/map.npz')['label plate|v'][:, :3] / begins.M, np.load(made.parent / 'out/map.npz')['land|v'][:, :3].astype(float))

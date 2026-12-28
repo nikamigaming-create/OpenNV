@@ -14,7 +14,7 @@ P, OWN = struct.pack, 1 << 24
 CELL, STAND, FIRST = OWN | 0xA00, OWN | 0xA01, OWN | 0x1000        # the place, where the driver is, the first piece of the road
 LONG, COUNT, WIDE = 1024, 14, 7168                                 # one stretch, how many there are, and how far the land reaches to each side
 LANE = 150                                                         # the road lies this far to the left: one drives on the right
-FLOOR = 62                                                         # height of the cab's floor over the road
+FLOOR, EYE = 44, 117.4                                             # what the driver stands on, unseen, and how high the eyes are over it
 ROAD, POLE, YUCCAS, BOULDER = 0x01DD45, 0x12761F, (0x0E8B32, 0x0E8AA1, 0x0E8A9B), 0x0EA4C4
 CLIMATE = 0x08809B
 
@@ -59,6 +59,10 @@ def made(folder, scripts):
     floor = b.box((-60, -60, -4), (60, 60, 0), (.02, .02, .02)); (folder / 'CabFloor.nif').write_bytes(b.model('FCCabFloor', [b.Piece([floor])], (floor.v, floor.t)))
     stats += rec('STAT', OWN | 0xA13, sub('EDID', 'FCCabFloor') + sub('OBND', P('<6h', -60, -60, -4, 60, 60, 0)) + sub('MODL', f'{b.FOLDER}\\CabFloor.nif'))
     def put(number, base, x, y, z, turn, size=1.): return rec('REFR', number, sub('NAME', P('<I', base)) + (sub('XSCL', P('<f', size)) if size != 1 else b'') + sub('DATA', P('<6f', x, y, z, 0, 0, radians(turn))))
+    for number, name, size in ((0xA14, 'Cab', (-60, -50, -100, 140, 180, 40)), (0xA15, 'CabWheel', (-18, -18, -6, 18, 18, 2))): stats += rec('STAT', OWN | number, sub('EDID', 'FC' + name) + sub('OBND', P('<6h', *size)) + sub('MODL', f'{b.FOLDER}\\{name}.nif'))
+    refs += put(OWN | 0xA21, OWN | 0xA14, 0, 0, FLOOR + EYE, 0)
+    refs += rec('REFR', OWN | 0xA22, sub('NAME', P('<I', OWN | 0xA15)) + sub('DATA', P('<6f', 0, 35, FLOOR + EYE - 35, radians(-62), 0, 0)))      # the wheel lies back
+    lights += rec('LIGH', OWN | 0xA34, sub('EDID', 'FCCabDials') + sub('OBND', bytes(12)) + sub('DATA', P('<iI4BIffIf', -1, 110, 255, 168, 88, 0, 0, 1., 90., 0, 0.)) + sub('FNAM', P('<f', 1.1))); refs += put(OWN | 0xA3C, OWN | 0xA34, 6, 26, FLOOR + EYE - 22, 0)
     rows = pieces(); refs += b''.join(put(FIRST + k, *row) for k, row in enumerate(rows)); refs += put(OWN | 0xA20, OWN | 0xA13, 0, 0, FLOOR, 0)
     for k, (reach, strength, at) in enumerate(BEAM):
         lights += rec('LIGH', OWN | 0xA30 + k, sub('EDID', f'FCRoadBeam{k}') + sub('OBND', bytes(12)) + sub('DATA', P('<iI4BIffIf', -1, reach, 255, 226, 178, 0, 0, 1., 90., 0, 0.)) + sub('FNAM', P('<f', strength))); refs += put(OWN | 0xA38 + k, OWN | 0xA30 + k, *at, 0)
