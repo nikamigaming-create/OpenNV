@@ -10,7 +10,7 @@ import time
 from boat import steering
 from game import SCRATCH, Game, said
 
-LAND, UNIT, REFS = 'HighWater.esp', 70, 0xa00
+UNIT, REFS = 70, 0xa00
 BOAT, THIEF, GATORS = REFS + 0x0b, REFS + 0x12, range(REFS + 0x16, REFS + 0x1a)
 STRIDE = .42                                                            # metres between two places of somebody who walks here
 BEATS = ('begins', 'dark water', 'the sign', 'Old Glory', 'to the landing', 'the pelican', 'the walkway', 'the fog', 'done')
@@ -21,13 +21,15 @@ TO_THE_ROOF = ((-9.4, 37.9), (-6.5, 38.), (2., 38.), (11.5, 38.), (13.2, 34.), (
 
 class Player:
     """Somebody who steers the boat and walks. No key is pressed, because the game takes none while another window is in front."""
+    LAND = 'HighWater.esp'
+
     def __init__(self, game):
         self.game, self.start, self.beat, self.shots, self.worst = game, time.time(), -1, 0, 0.
 
     def value(self, what): return self.game.number(what)
     def at(self): return self.value('player.GetPos X') / UNIT, self.value('player.GetPos Y') / UNIT
     def kept(self, name): return self.value(f'player.AuxVarGetFlt "*HW{name}"')
-    def of(self, place, what): return float(self.game.answer(f'let rIt := GetFormFromMod "{LAND}" "{place:06X}"\nSetFunctionValue (rIt.{what})', 'ref rIt'))
+    def of(self, place, what): return float(self.game.answer(f'let rIt := GetFormFromMod "{self.LAND}" "{place:06X}"\nSetFunctionValue (rIt.{what})', 'ref rIt'))
 
     def watch(self):
         """Notes a new beat, and the slowest frame of the one before."""
@@ -57,6 +59,8 @@ class Player:
             time.sleep(.15)
         return False
 
+    def steer(self, push, side): steering(self.game, push, side)
+
     def drive(self, goal, near, seconds=60):
         """Steers the boat to a place."""
         end = time.time() + seconds
@@ -65,8 +69,8 @@ class Player:
             x, y, way = self.of(BOAT, 'GetPos X') / UNIT, self.of(BOAT, 'GetPos Y') / UNIT, self.of(BOAT, 'GetAngle Z')
             if math.dist((x, y), goal) < near or self.beat > 4: break
             off = (math.degrees(math.atan2(goal[0] - x, goal[1] - y)) - way + 180) % 360 - 180
-            steering(self.game, 1, max(-1, min(1, off / 20)))
-        steering(self.game, 0, 0)
+            self.steer(1, max(-1, min(1, off / 20)))
+        self.steer(0, 0)
         return math.dist((x, y), goal) < near
 
     def walk(self, places, near=.8, seconds=14):
@@ -121,7 +125,7 @@ def walkway(player):
     said('the squad killed all', (player.wait(lambda: dead() == 4, 75), dead()))
     player.picture('after')
     if dead() < 4:                                                         # the rest of the story is wanted all the same
-        for g in GATORS: player.game.run(f'let rIt := GetFormFromMod "{LAND}" "{g:06X}"\nrIt.Kill', 'ref rIt')
+        for g in GATORS: player.game.run(f'let rIt := GetFormFromMod "{player.LAND}" "{g:06X}"\nrIt.Kill', 'ref rIt')
     said('walked up to the roof', player.walk(TO_THE_ROOF[3:]))
     time.sleep(1.5), player.look(310, 25), player.picture('dropped')
     player.game.run('let rGear := player.AuxVarGetRef "*HWGear"\nif (player.GetItemCount rGear) == 0\nplayer.AddItem rGear 1 1\nendif', 'ref rGear')      # picking up is a key press that needs an eye
@@ -137,13 +141,16 @@ def fog(player):
     player.wait(lambda: player.beat == 8, 20)
 
 
+def opening(player):
+    for scene in (sea, terrace, walkway, fog): scene(player)
+    said('ended with beat', int(player.kept('Beat')))
+
+
 def main():
     game = Game([], [], 0)
     game.console('tgm')
     said('arrived', game.move('HWMiami', 210, -7000, 60))
-    player = Player(game)
-    for scene in (sea, terrace, walkway, fog): scene(player)
-    said('ended with beat', int(player.kept('Beat')))
+    opening(Player(game))
 
 
 if __name__ == '__main__':
