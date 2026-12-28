@@ -6,8 +6,8 @@ internal sealed record BotCampaignGoal(string Identity, string Quest, uint Objec
     string Reference, string Mode, int Priority, string? Error = null, string? ObjectiveText = null,
     Vector3? Whereabouts = null, string? Occupation = null);
 
-/// <summary>Where something is, in metres.</summary>
-internal sealed record BotCampaignPlace(string Cell, string? Worldspace, Vector3 Position);
+/// <summary>A door on the way somewhere, in metres: where it stands and where it lets people out.</summary>
+internal readonly record struct BotCampaignDoor(Vector3 Entrance, Vector3 Exit);
 
 internal sealed record BotCampaignChoice(string Identity, string Path, string Text, string Kind,
     string Menu, bool Goodbye = false, IReadOnlyList<string>? SourceNames = null);
@@ -467,13 +467,20 @@ internal sealed class ReactiveCampaignBot
     internal static bool EndsTutorial(string text) =>
         text.TrimStart().StartsWith("[END TUTORIAL]", StringComparison.OrdinalIgnoreCase);
 
-    // Somebody indoors is as near as the door the player would take to them.
-    internal static int NearbyUnselectedQuestBonus(BotCampaignPlace player, BotCampaignPlace target, BotCampaignPlace? door)
+    internal static int NearbyUnselectedQuestBonus(float distanceMeters) =>
+        float.IsFinite(distanceMeters) && distanceMeters >= 0 ? Math.Max(0, 1000 - (int)Math.Min(1000, distanceMeters)) : 0;
+
+    // Every stretch counts, up to each door and on from where it lets the player out.
+    internal static float WayMetres(Vector3 player, IEnumerable<BotCampaignDoor> doors, Vector3 target)
     {
-        var first = door ?? target;
-        var within = first.Cell == player.Cell || player.Worldspace is not null && first.Worldspace == player.Worldspace;
-        var distance = Vector3.Distance(player.Position, first.Position);
-        return within && float.IsFinite(distance) ? 1000 - (int)Math.Min(1000, distance) : 0;
+        var walked = 0f;
+        var from = player;
+        foreach (var door in doors)
+        {
+            walked += Vector3.Distance(from, door.Entrance);
+            from = door.Exit;
+        }
+        return walked + Vector3.Distance(from, target);
     }
 
     private bool ActivationFailed(BotCampaignGoal goal, long progress) =>

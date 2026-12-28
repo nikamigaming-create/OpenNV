@@ -4,7 +4,6 @@ using OpenNV.Runtime.Gameplay.Bots;
 using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.Presentation.Ui;
 using OpenNV.Runtime.World.Actors;
-using OpenNV.Runtime.World.Cells;
 
 namespace OpenNV.Runtime;
 
@@ -15,9 +14,12 @@ public partial class RuntimeCoordinator
     private readonly Dictionary<FalloutFormKey, IReadOnlyList<FalloutQuestTarget>> _campaignTargets = [];
     private readonly HashSet<FalloutFormKey> _botCombatQuestObjectives = [];
 
-    private BotCampaignPlace CampaignPlace(FalloutPluginStack records, FalloutReferencePlacement placement) =>
-        new(placement.Cell.ToString(), FalloutCellSceneReader.ReadDefinition(records, placement.Cell).Worldspace?.ToString(),
-            new System.Numerics.Vector3(placement.Position[0], placement.Position[2], -placement.Position[1]) * _configuration.World.GameUnitsToMeters);
+    private System.Numerics.Vector3 CampaignPosition(IReadOnlyList<float> source) =>
+        new System.Numerics.Vector3(source[0], source[2], -source[1]) * _configuration.World.GameUnitsToMeters;
+
+    private BotCampaignDoor CampaignDoor(FalloutPluginStack records, FalloutFormKey door) =>
+        new(CampaignPosition(_nativeReferences!.Placement(door).Position),
+            CampaignPosition(FalloutCellSceneReader.ReadTeleport(records.GetEffective(door))!.Position));
 
     private BotCampaignObservation ObserveNativeCampaign(IReadOnlyList<BotCampaignControl> controls, string entry)
     {
@@ -92,6 +94,7 @@ public partial class RuntimeCoordinator
                             var current = _nativeActiveCell!.Cell;
                             var destination = FalloutCellSceneReader.ReadDefinition(records, placement.Cell);
                             var action = target.Reference;
+                            IReadOnlyList<FalloutFormKey> route = [];
                             var defeatObjective = ReactiveCampaignBot.RequestsDefeat(objectiveText);
                             var hostile = actorTarget && defeatObjective && world.IsResident(target.Reference) &&
                                 NativeBotHostileToPlayer(world, world.Get(target.Reference), records.RuntimeFormKey(0x14));
@@ -108,7 +111,7 @@ public partial class RuntimeCoordinator
                                 (current.Worldspace is null || current.Worldspace != destination.Worldspace))
                             {
                                 _campaignPortals ??= new(records);
-                                var route = _campaignPortals.Find(current.FormKey, placement.Cell,
+                                route = _campaignPortals.Find(current.FormKey, placement.Cell,
                                     reference => world.CanActivate(reference) &&
                                         (world.Lock(reference) is not { } gate ||
                                             gate.Key is { } key && world.PlayerHasKey(key, _nativeInventory)));
@@ -120,10 +123,9 @@ public partial class RuntimeCoordinator
                             var targetPriority = priority;
                             if (!hasActiveObjective)
                             {
-                                var here = new BotCampaignPlace(scene, current.Worldspace?.ToString(),
-                                    new(player.GlobalPosition.X, player.GlobalPosition.Y, player.GlobalPosition.Z));
-                                var door = action == target.Reference ? null : CampaignPlace(records, world!.Placement(action));
-                                targetPriority += ReactiveCampaignBot.NearbyUnselectedQuestBonus(here, CampaignPlace(records, placement), door);
+                                targetPriority += ReactiveCampaignBot.NearbyUnselectedQuestBonus(ReactiveCampaignBot.WayMetres(
+                                    new(player.GlobalPosition.X, player.GlobalPosition.Y, player.GlobalPosition.Z),
+                                    route.Select(door => CampaignDoor(records, door)), CampaignPosition(placement.Position)));
                             }
                             var identity = quest.Quest + ":" + target.Objective + ":" + target.Ordinal + ":" + mode + ":" + scene;
                             goals.Add(new(identity, quest.Quest.ToString(), target.Objective, target.Reference.ToString(),

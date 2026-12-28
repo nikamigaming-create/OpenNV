@@ -1,4 +1,5 @@
 using OpenNV.Runtime.Gameplay.Bots;
+using System.Numerics;
 
 internal static class CampaignBotContracts
 {
@@ -225,8 +226,8 @@ internal static class CampaignBotContracts
             ReactiveCampaignBot.RequestsDefeat("Kill the creatures at the wells.") &&
             !ReactiveCampaignBot.RequestsDefeat("Talk to an actor about the creatures."),
             "Displayed conversation intent did not remain distinct from follow/travel goals.");
-        int Nearby(float metres) => ReactiveCampaignBot.NearbyUnselectedQuestBonus(new("here", null, new(0, 0, 0)), new("here", null, new(metres, 0, 0)), null);
-        Require(Nearby(20) > Nearby(200) && Nearby(float.NaN) == 0,
+        Require(ReactiveCampaignBot.NearbyUnselectedQuestBonus(20) > ReactiveCampaignBot.NearbyUnselectedQuestBonus(200) &&
+            ReactiveCampaignBot.NearbyUnselectedQuestBonus(float.NaN) == 0,
             "Unselected quest proximity did not prefer nearby finite source goals.");
         Require(ReactiveCampaignBot.SourceTargetMode(false, true, false, false) == "interact" &&
             ReactiveCampaignBot.SourceTargetMode(false, true, false, true) == "interact" &&
@@ -293,7 +294,7 @@ internal static class CampaignBotContracts
 
         LeavesPeopleToGetOn();
         FinishesOneEnemyFirst();
-        CountsTheWayToADoor();
+        CountsTheWholeWay();
 
         var alternatives = new ReactiveCampaignBot();
         alternatives.Start();
@@ -360,15 +361,21 @@ internal static class CampaignBotContracts
             "An equally urgent enemy pulled the player off the one it was hunting.");
     }
 
-    // Trudy waits inside a saloon across the street; a canyon lies far off in the open.
-    private static void CountsTheWayToADoor()
+    // Trudy waits inside a saloon across the street and a canyon lies far off in the open.
+    private static void CountsTheWholeWay()
     {
-        var player = new BotCampaignPlace("street", "wasteland", new(0, 0, 0));
-        var trudy = ReactiveCampaignBot.NearbyUnselectedQuestBonus(player, new("saloon", null, new(3, 0, 3)), new("street", "wasteland", new(80, 0, 0)));
-        var canyon = ReactiveCampaignBot.NearbyUnselectedQuestBonus(player, new("canyon", "wasteland", new(400, 0, 0)), null);
-        Require(trudy == 920 && canyon == 600, "Somebody indoors nearby counted for less than a place far off in the open.");
-        Require(ReactiveCampaignBot.NearbyUnselectedQuestBonus(player, new("saloon", null, new(3, 0, 3)), null) == 0,
-            "A place with no way to it from here counted as near.");
+        static int Bonus(Vector3 player, Vector3 target, params BotCampaignDoor[] doors) =>
+            ReactiveCampaignBot.NearbyUnselectedQuestBonus(ReactiveCampaignBot.WayMetres(player, doors, target));
+        var street = new Vector3(80, 0, 0);
+        var bar = new Vector3(3, 0, 3);
+        var trudy = new Vector3(3, 0, 13);
+        var canyon = new Vector3(400, 0, 0);
+        var into = new BotCampaignDoor(street, bar);
+        var outOf = new BotCampaignDoor(bar, street);
+        Require(Bonus(Vector3.Zero, trudy, into) == 910 && Bonus(Vector3.Zero, canyon) == 600,
+            "Somebody indoors nearby counted for less than a place far off in the open.");
+        Require(Bonus(bar, trudy) == 990 && Bonus(bar, canyon, outOf) == 680,
+            "The door out counted as the end of a long way, so the player left before meeting anybody.");
     }
 
     private static void SourceMenus()
