@@ -440,6 +440,9 @@ base game alone, so it works in New Vegas with or without Tale of Two Wastelands
 - **People live here.** Companions can be sent to the stop from anywhere, as the game sends them to the Lucky 38. They live here, sleep here
   and can be fetched again. There are large rooms for it below: homes, barracks, a mess and enough beds for everyone, also for the six of a
   squad from the Brotherhood of the Midwest.
+- **The player has a room of their own, and it looks like where they came from.** It is one room with one door, furnished by the origin that
+  was picked: Vault 101, the Mojave, Vault 13, Arroyo, the Brotherhood. Another origin gives another look in the same place. The bed, the
+  chests and what the player puts there work the same in all of them.
 - **It is a living place.** Guests come and go, eat, play, quarrel and sleep by the hour of the day. All kinds of incidents happen in it and on
   the road around it, some to join, some only to watch, and they do not wait for the player.
 - **Going home is free, going out is not** (first draft). A land never reached costs fuel and the dangers of the road. One already
