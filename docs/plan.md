@@ -609,6 +609,51 @@ First haul: water from the Mojave to St. Louis along the main road, with one gan
 Brotherhood bunker. It sets the standard and tells how long a square takes. Then D7 to D4 with Tactics, the rest of
 the main road, the north, the bayou, Mexico. Which further squares become places is decided one by one.
 
+## High Water
+
+Our story in Florida, played like Tactics: a squad in a flooded Miami. Nothing of it is built. The name, the place, the squad and
+everything under "Decided" are the owner's words of 27 December 2026. It is ours from the story to the animals. Nothing comes from the
+later games, from a cancelled sequel or from another mod about Miami. It works with New Vegas alone, flat and in VR.
+
+**Decided**
+
+- A squad under orders, as in Tactics, through the Troop command page of the Pip-Boy.
+- Miami stands deep in the ocean. The first thing that lights up in the dark city is a hotel's sign: POOL OPEN.
+- Animals, most important first: gators, crazy pelicans, mutated flamingos. Then giant crabs and mutated sea cows. No crab wears a
+  vehicle or a house.
+- Airboats.
+- No placeholders. An animal goes in with its finished model, movement, sounds and behaviour, or not at all. No borrowed animal stands
+  in for a missing one, and no room is empty.
+
+**The opening, which is the first piece to build**
+
+1. Night, black water, no lights. The squad comes in low. The engine runs and the radio dies.
+2. POOL OPEN flickers on, pink on the water.
+3. Something huge swims through that light: Old Glory, the giant gator. No fight yet.
+4. Landing on the hotel's roof. One plastic flamingo looks the wrong way.
+5. A pelican steals the player's gear and flaps to the next roof. The player wants it back.
+6. On the walkway gators attack: the first real fight of the squad.
+7. Pink lights in the fog: one, five, thirty flamingos. The title: HIGH WATER.
+
+It needs one flooded street, two roofs, a gator, a pelican, a flamingo, Old Glory swimming past, the plastic flamingo, the sign and an
+airboat.
+
+**Four questions to try before anything is modelled in full**
+
+| Question | How it is settled | If it fails |
+| --- | --- | --- |
+| Does the squad do what it is told, every time? | Each order given twenty times in the real game, results counted | Our own orders in place of the borrowed ones |
+| Can the player drive an airboat? Water is flat, so it may be easier than a car | A test boat on New Vegas's own lake, flat and VR | Fixed rides |
+| Can a pelican hop and glide from roof to roof? New Vegas has its own low flyers | Three roofs, twenty crossings | It flies only in set scenes |
+| Do a flamingo's thin legs stand and walk without sliding? | Our own bones and walk, looked at from one metre | Other proportions |
+
+Test pieces for these questions stay in the test world and never ship.
+
+**Suggested, not decided:** the squad belongs to the Brotherhood of the Midwest and looks for a lost airship crew; its base is the top of
+the hotel; hotel robots, ghoul retirees and smugglers are the groups; the pumps can keep one tower standing and the player chooses whose;
+flamingos keep away from places marked with plastic ones. On the map in the vault the peninsula says FLORIDA, and HIGH WATER goes up when
+there is something to play.
+
 ## Work order
 
 Take the first item that is not checked. Fix the general behavior at its owner,
