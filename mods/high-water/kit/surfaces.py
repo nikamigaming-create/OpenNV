@@ -205,11 +205,11 @@ def bark(u, v):
     x = u + .035 * rough(u, v, 3, 3, 211)
     strip = np.abs(soft(x % 1, v, 26, 3, 212)) + .45 * np.abs(soft(x % 1, v, 58, 7, 213))
     ridge, fibre = ease(strip, .06, .55), soft(x % 1, v, 200, 9, 214)
-    lichen = ease(rough(u, v, 7, 5, 216), .28, .36)
+    lichen = ease(rough(u, v, 23, 4, 216), .34, .5) * .8
     height = ridge * 1.9 + .35 * fibre * ridge + .25 * rough(u, v, 40, 3, 217) + lichen * .25
     tone = blend(np.broadcast_to(tint((.115, .062, .040)), (*u.shape, 3)), tint((.33, .295, .255)) * (1 + .18 * fibre)[..., None], ridge)
     tone = blend(tone, tint((.42, .45, .37)), lichen * ridge * .8)
-    tone = blend(tone, tint((.12, .16, .055)), ease(rough(u, v, 4, 4, 219), .0, .6) * (1 - .6 * ridge) * .75)
+    tone = blend(tone, tint((.12, .16, .055)), ease(rough(u, v, 17, 4, 219), .0, .7) * (1 - .6 * ridge) * .75)
     return height, tone, .10 + .10 * (1 - ridge)
 
 
@@ -273,7 +273,7 @@ def moss(u, v):
 # name: drawing, metres that one picture covers, how deep its heights are
 MATERIALS = {
     'egg': (plain((.62, .50, .36), .35, 251, .5), .5, 2.), 'bone': (plain((.60, .55, .43), .18, 256, .9), .4, 3.), 'flame': (plain((1., .72, .34), .5, 261, 0.), 1., 0.), 'letters': (plain((.78, .74, .62), .2, 266, .6), .3, 2.),
-    'bark': (bark, 1.6, 3.4), 'mud': (mud, 3.2, 3.4), 'moss': (moss, 2.4, 3.), 'duff': (duff, 2.6, 3.), 'tin': (tin, 6.4, 2.4), 'foxfire': (plain((.52, .74, .30), .3, 271, .8), .4, 2.),
+    'bark': (bark, 1.6, 3.4), 'mud': (mud, 3.2, 3.4), 'moss': (moss, 2.4, 3.), 'duff': (duff, 2.6, 3.), 'tin': (tin, 6.4, 2.4), 'foxfire': (plain((.34, .40, .20), .3, 271, .9), .4, 2.),
     'pink': (stucco((.70, .40, .40), 1), 4.6, 3.), 'mint': (stucco((.40, .60, .52), 101), 4.6, 3.), 'cream': (stucco((.70, .63, .48), 61, .42), 4.6, 3.), 'concrete': (concrete, 5., 3.),
     'slime': (slime, 2., 3.6), 'tar': (tar, 4.4, 3.), 'planks': (planks, 1.2, 2.6), 'tiles': (tiles, .8, 2.4), 'glass': (glass, 2., 1.5),
     'steel': (metal((.40, .41, .41), .42, .55, 31), 1.5, 2.6), 'rust': (metal((.33, .27, .22), .85, .4, 51), 1.5, 3.), 'hull': (metal((.52, .54, .54), .22, .75, 71), 1.6, 2.2),
