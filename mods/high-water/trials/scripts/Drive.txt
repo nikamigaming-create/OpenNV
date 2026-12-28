@@ -1,0 +1,34 @@
+; Moves the trial boat on every frame while the player sits in it. Keys: forward, back, left, right.
+ref rBoat
+float fSeconds
+float fWant
+float fSpeed
+float fRudder
+float fHeading
+float fTime
+float fX
+float fY
+begin function {}
+    let rBoat := player.AuxVarGetRef "*HWBoat"
+    let fSeconds := GetSecondsPassed
+    if eval !(IsReference rBoat) || (fSeconds > .2)
+        return
+    endif
+    ; Power: a fan pushes slowly and there are no brakes. Water slows it down.
+    let fWant := 900 * (IsControlPressed 0) - 300 * (IsControlPressed 1)
+    let fSpeed := rBoat.AuxVarGetFlt "*HWSpeed"
+    let fSpeed += (fWant - fSpeed) * (1 - 2.718 ^ (-.7 * fSeconds))
+    ; The rudders stand in the air of the fan, so they turn it best under power.
+    let fWant := (IsControlPressed 3) - (IsControlPressed 2)
+    let fRudder := rBoat.AuxVarGetFlt "*HWRudder"
+    let fRudder += (fWant - fRudder) * (1 - 2.718 ^ (-3 * fSeconds))
+    let fHeading := (rBoat.GetAngle Z) + fRudder * 55 * fSeconds * ((abs fSpeed) / 900 + .15)
+    let fTime := (rBoat.AuxVarGetFlt "*HWTime") + fSeconds
+    rBoat.AuxVarSetFlt "*HWSpeed" fSpeed
+    rBoat.AuxVarSetFlt "*HWRudder" fRudder
+    rBoat.AuxVarSetFlt "*HWTime" fTime
+    let fX := (rBoat.GetPos X) + fSpeed * fSeconds * (sin fHeading)
+    let fY := (rBoat.GetPos Y) + fSpeed * fSeconds * (cos fHeading)
+    rBoat.SetAngleEx (fSpeed * -.004 + .6 * sin (fTime * 90)) (fRudder * fSpeed * .008) fHeading
+    rBoat.SetPosEx fX fY (4 + 2 * sin (fTime * 70))
+end
