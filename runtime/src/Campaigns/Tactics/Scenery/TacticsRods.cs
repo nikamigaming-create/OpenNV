@@ -80,6 +80,8 @@ internal sealed class TacticsRods : ITacticsForm
         var (least, middle) = (sizes[order[0]], sizes[order[1]]);
         // A flat box is the flange at the end of a pipe.
         if (least * 2 <= middle) return new([new(Through(size, order[0]), middle * .96f, true)]);
+        // A box that is longer one way and square across has room for nothing but a straight pipe.
+        if (least == middle && sizes[order[2]] > middle) return new([new(Through(size, order[2]), least * .96f, true)]);
         var ways = Enumerable.Range(0, 3).Where(axis => sizes[axis] >= middle).Select(axis => Through(size, axis)).Concat(Bends(size, least));
         var best = ways.MaxBy(way => Likeness(tile, way, least))!;
         return new([new(best, least * .96f, true)]);

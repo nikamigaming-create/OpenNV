@@ -24,6 +24,8 @@ class Shape:
     def __init__(self, seed=1):
         self.points, self.faces = [], []
         self.chance = random.Random(seed)
+        # Where it stands on the ground, for what reaches far beyond its foot. Otherwise it stands on the middle of its reach.
+        self.foot = None
 
     # ---- the pieces ----------------------------------------------------------------------------------------------
 
@@ -230,7 +232,7 @@ class Shape:
         return thing
 
 
-GLOWS = {'flame_core': (1, .62, .16), 'flame_edge': (1, .23, .03), 'lamp_lit': (1, .78, .45)}
+GLOWS = {'flame_core': (1, .62, .16), 'flame_edge': (1, .23, .03), 'lamp_lit': (1, .78, .45), 'screen_blue': (.08, .4, .55), 'screen_green': (.06, .3, .12), 'spark': (.55, .6, 1), 'lamp_red': (.8, .03, .02)}
 PLAIN = {'black': (.012, .011, .01)}
 _globes = {}
 

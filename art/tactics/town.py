@@ -166,6 +166,7 @@ def snow_tree(s, height, form, bark='bark_frost'):
 @model()
 def street_light(s):
     """A tapering steel mast with its lamp on a bent arm: 6 wide and 15 high."""
+    s.foot = (5.4, .5)
     s.drum((5.4, .5, 0), [(0, .55), (.3, .55), (.4, .36), (11, .22), (11.1, .18)], 'steel_rusty', 12)
     s.rod([(5.4, .5, 10.8), (5.3, .5, 13), (4.6, .5, 14.4), (3.2, .5, 14.7), (1.8, .5, 14.4)], [.18, .17, .16, .15, .14], 'steel_rusty', 9)
     s.stone((1, .5, 14.2), (2.2, 1, .7), 'iron_pale', 0, 3)

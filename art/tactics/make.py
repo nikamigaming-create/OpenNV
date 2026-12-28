@@ -10,11 +10,19 @@ from pathlib import Path
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).parent))
-import furniture  # noqa: E402, F401  (these five register their models)
+import furniture  # noqa: E402, F401  (all of these register their models)
 import household  # noqa: E402, F401
 import landmarks  # noqa: E402, F401
 import town  # noqa: E402, F401
 import wrecks  # noqa: E402, F401
+# A model's chance comes from its place in the list, so newer ones follow the older.
+import junk  # noqa: E402, F401
+import machines  # noqa: E402, F401
+import rooms  # noqa: E402, F401
+import snow  # noqa: E402, F401
+import streets  # noqa: E402, F401
+import works  # noqa: E402, F401
+import yards  # noqa: E402, F401
 from scenery import MODELS  # noqa: E402
 from shapes import Shape  # noqa: E402
 
@@ -28,7 +36,9 @@ def make(folder, wanted):
             continue
         shape = Shape(1000 + number)
         maker(shape, *given)
-        if not name.startswith(GROWN):
+        if shape.foot:
+            shape.points = [p - Vector((*shape.foot, 0)) for p in shape.points]
+        elif not name.startswith(GROWN):
             middle = Vector([(max(p[a] for p in shape.points) + min(p[a] for p in shape.points)) / 2 for a in range(2)] + [0])
             shape.points = [p - middle for p in shape.points]
         shape.save('tac_' + name, folder)

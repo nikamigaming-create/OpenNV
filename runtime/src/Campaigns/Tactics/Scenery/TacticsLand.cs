@@ -25,6 +25,8 @@ internal sealed class TacticsLand
     private readonly TacticsSceneryTable _table;
     private readonly IReadOnlyDictionary<int, TacticsTile> _tiles;
     private readonly Dictionary<(int X, int Z), List<Floor>> _floors = [];
+    // How high the floors lie that somebody built. The land ends on them.
+    private readonly Dictionary<(int X, int Z), List<int>> _built = [];
     private readonly Dictionary<(int X, int Z), List<Say>> _said = [];
     private Dictionary<(int X, int Z), TacticsLandJoint[]> _joints = [];
     private readonly Dictionary<(int Tile, int Row), TacticsSoil[]> _soils = [];
@@ -163,12 +165,27 @@ internal sealed class TacticsLand
 
     internal void Add(TacticsPlacement placed, TacticsGroundRow row)
     {
+        foreach (var cell in Cells(placed))
+        {
+            if (!_floors.TryGetValue(cell, out var here)) _floors[cell] = here = [];
+            here.Add(new(placed, row));
+        }
+    }
+
+    /// <summary>Tells the land of a floor that is no part of it, such as the roof some snow lies on.</summary>
+    internal void Meet(TacticsPlacement built)
+    {
+        foreach (var cell in Cells(built))
+        {
+            if (!_built.TryGetValue(cell, out var here)) _built[cell] = here = [];
+            here.Add(built.To.Y);
+        }
+    }
+
+    private static IEnumerable<(int X, int Z)> Cells(TacticsPlacement placed)
+    {
         for (var x = placed.From.X / Cell; x <= (placed.To.X - 1) / Cell; x++)
-            for (var z = placed.From.Z / Cell; z <= (placed.To.Z - 1) / Cell; z++)
-            {
-                if (!_floors.TryGetValue((x, z), out var here)) _floors[(x, z)] = here = [];
-                here.Add(new(placed, row));
-            }
+            for (var z = placed.From.Z / Cell; z <= (placed.To.Z - 1) / Cell; z++) yield return (x, z);
     }
 
     /// <param name="bottom">How deep a cliff goes where the mission has nothing below it.</param>
@@ -375,9 +392,11 @@ internal sealed class TacticsLand
         var height = floor.Placed.To.Y;
         var beside = _floors.GetValueOrDefault((cell.X + outX, cell.Z + outZ));
         if (beside is not null && beside.Exists(other => Math.Abs(other.Placed.To.Y - height) <= Step)) return;
+        var built = _built.GetValueOrDefault((cell.X + outX, cell.Z + outZ)) ?? [];
+        if (built.Exists(level => level >= height && level <= height + Step)) return;
         // The edge of the whole mission goes on as open land.
-        if (beside is null && !_floors.ContainsKey((cell.X + 2 * outX, cell.Z + 2 * outZ))) return;
-        var foot = beside?.Where(other => other.Placed.To.Y < height).Select(other => other.Placed.To.Y).DefaultIfEmpty(bottom).Max() ?? bottom;
+        if (beside is null && built.Count == 0 && !_floors.ContainsKey((cell.X + 2 * outX, cell.Z + 2 * outZ))) return;
+        var foot = (beside ?? []).Select(other => other.Placed.To.Y).Concat(built).Where(level => level < height).DefaultIfEmpty(bottom).Max();
         if (foot >= height) return;
         // Seen from outside, right is where Z turned by a quarter points.
         var (alongX, alongZ) = (-outZ, outX);

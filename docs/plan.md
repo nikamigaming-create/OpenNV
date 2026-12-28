@@ -311,9 +311,10 @@ edges, from the original picture. They count as picture here.
 Tactics builds its houses from solid blocks, so its doors and windows are really
 open. The things between the houses are now our own models, made by the scripts
 in `art/tactics` and bound in `runtime/config/tactics-scenery-v1.json`. Counted
-over all 116 missions, 192,285 pieces show a model of our own, 45 still borrow
-one from New Vegas and 4,699 of 552 kinds have none. "Seen" means
-compared with the original picture in the running game.
+over all 116 missions, 199,233 pieces show a model of our own, 45 still borrow
+one from New Vegas, and 889 pieces of 351 kinds have none. Those are carved
+roughly from their picture, or not shown. "Seen" means compared with the original
+picture in the running game.
 
 | Thing | Was | Now | Seen |
 |---|---|---|---|
@@ -327,15 +328,23 @@ compared with the original picture in the running game.
 | Wrecked cars, burnt army car, barricades | Nothing | Models of our own | Missions 04, 09, 16 |
 | Cellars | Sky and floating trees above | Earth above | Mission 07 |
 | Handrails, rubble, tyres, snow trees, street lights | New Vegas models | Models of our own | Missions 04, 16, 19, 22 |
+| Junk walls, pumps, power machines, laboratory | Carved from pictures, or nothing | Models of our own | Missions 06, 08, 15, 16, 21, 22, 23 |
+| Tanker, bulldozer, caravan, news stand, logs | Carved from pictures, or nothing | Models of our own | Missions 03, 16, 21, Z01 |
+| Straight pipes | Strings of beads | Straight pipes | Mission 22 |
+| Pavements and halls | Large slabs with joints | Poured concrete with fine cracks | Missions 04, 06, Z01 |
+| Plaza paving | Plain squares | Herringbone | Missions 04, 06, Z01 |
+| Factory floor panels | Vault plates | The painted panels with their yellow stripes | Mission 16 |
+| Snow and earth on roofs | Fell through the building to the ground | Ends at the roof | Mission 22 |
 
-Left: 37 small power poles and 8 dead trees still come from New Vegas. The 552
-kinds without a model are mostly machines of the factories and of the robots,
-and heaps of snow. Wires between corner power poles are not drawn. Seen wrong
-beside the original: the square stone tree planters of mission 04 are railings
-with six sides, its herringbone paving is laid in plain squares, and the group
-of brown tanks in mission 16 has round balls in place of drums. Nobody has
-compared the new lockers, medical beds, saloon cars and drinks machines close
-up; the other 109 missions have not been photographed since these changes.
+Left: 37 small power poles and 8 dead trees still come from New Vegas. The 351
+kinds without a model are mostly large single things: trains, the helicopters,
+chimneys and blast furnaces, the space station and the airship. Wires between
+corner power poles are not drawn. The walls of the robots' bunkers are flat where
+the original has reliefs and machinery. Two notes here were wrong: the tree
+planters of mission 04 are low mesh fences in the original too, and the tanks of
+mission 16 do have round tops. Nobody has compared the lockers, medical beds,
+saloon cars and drinks machines close up, and about 100 missions have not been
+photographed since these changes.
 
 The Tactics actor audit covers 2,593 mission placements. It found body
 bindings for 2,546. The 47 unresolved placements request the same missing

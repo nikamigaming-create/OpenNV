@@ -13,7 +13,7 @@ internal static class TacticsSurfaces
         uniform sampler2DArray bumps : filter_linear_mipmap_anisotropic, repeat_enable;
         // Of every stuff: how wide and high its picture is, how rough and how metallic it is. A picture less than nothing wide is folded back where it ends.
         uniform vec4 ways[32];
-        // Its relief, whether it was laid in rows, how far the painted colours show through, and the ground contrast.
+        // Its relief, whether it was laid in rows, how far the painted colours show through, and its contrast.
         uniform vec4 habits[32];
         uniform float cut_above = 1000.;
         varying vec3 place;
@@ -42,6 +42,8 @@ internal static class TacticsSurfaces
 
     private const string Solid = Head + """
         uniform sampler2D painted : source_color, filter_linear_mipmap;
+        // How far the painter's strokes are blurred, for every stuff.
+        uniform float blurs[32];
         varying flat int stuff;
 
         void vertex() {
@@ -58,10 +60,10 @@ internal static class TacticsSurfaces
             vec2 flip = orientation(metres, stuff);
             vec3 colour = textureGrad(stuffs, vec3(at, float(stuff)), dFdx(metres) * flip / span, dFdy(metres) * flip / span).rgb;
             vec4 bump = textureGrad(bumps, vec3(at, float(stuff)), dFdx(metres) * flip / span, dFdy(metres) * flip / span);
-            // The painter's colours without his strokes.
-            vec3 guide = textureLod(painted, UV, 3.).rgb;
+            vec3 guide = textureLod(painted, UV, blurs[stuff]).rgb;
             float share = habits[stuff].z;
-            ALBEDO = colour / max(usual(stuff), vec3(.01)) * mix(usual(stuff), guide, share) * UV2.y;
+            colour = mix(vec3(1.), colour / max(usual(stuff), vec3(.01)), habits[stuff].w);
+            ALBEDO = colour * mix(usual(stuff), guide, share) * UV2.y;
             vec2 lean = (bump.xy * 2. - 1.) * flip * habits[stuff].x;
             NORMAL = normalize((VIEW_MATRIX * vec4(facing + across * lean.x + down * lean.y, 0.)).xyz);
             ROUGHNESS = clamp(ways[stuff].z - (bump.a - .3) * .25, .2, 1.);

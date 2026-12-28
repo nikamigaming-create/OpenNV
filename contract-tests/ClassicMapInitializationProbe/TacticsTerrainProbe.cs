@@ -42,6 +42,25 @@ internal static class TacticsTerrainProbe
         if (Kept(2, 3) == 1) throw new InvalidDataException("Two kinds of open ground no longer run into each other.");
     }
 
+    // Snow on a roof ends where the roof begins, however deep the rooms below it are.
+    private static void Roofs(TacticsSceneryTable table)
+    {
+        static TacticsPlacement Panel(int x, int y) => new(0, 0, new(x, y - 1, 6), new(x + 6, y, 12), 0);
+        float Lowest(params TacticsPlacement[] roof)
+        {
+            TacticsTile tile = new(new(new(6, 1, 6), 0, 0, 0, 0, TacticsTileKind.Floor, TacticsMatter.Stone, 0), new(0, 0, []));
+            var land = new TacticsLand(table, new Dictionary<int, TacticsTile> { [0] = tile });
+            var snow = new TacticsGroundRow([], ["snow"]);
+            foreach (var x in new[] { 0, 6, 12 }) land.Add(Panel(x, 40), snow);
+            land.Add(Panel(6, 80), snow);
+            foreach (var floor in roof) land.Meet(floor);
+            land.Build(0);
+            // Half way down there is nothing but what fell from the roof.
+            return land.Fabrics.SelectMany(fabric => fabric.Vertices.ToArray()).Select(place => place.Y / TacticsPoint.Metres).Where(height => height > 50).Min();
+        }
+        if (Lowest() > 60 || Lowest(Panel(0, 80), Panel(12, 80)) < 79) throw new InvalidDataException("The ground on a roof falls through the building.");
+    }
+
     internal static void Check()
     {
         Ground();
@@ -77,7 +96,9 @@ internal static class TacticsTerrainProbe
         Check();
         using var install = new TacticsInstall(root);
         var table = TacticsSceneryTable.Read(File.ReadAllBytes(plan));
+        Roofs(table);
         var maps = 0;
+        var most = 0;
         var over = 0;
         var largest = 0;
         long faces = 0, shared = 0;
@@ -87,6 +108,9 @@ internal static class TacticsTerrainProbe
             if (files.Length > 0 && !files.Any(id => name.EndsWith(id, StringComparison.OrdinalIgnoreCase))) continue;
             var map = TacticsMission.Read(install.Read(name), name).Map;
             var rows = map.Names.Select(table.Of).ToArray();
+            var solid = rows.OfType<TacticsSolidRow>().SelectMany(row => new[] { row.Face, row.Core ?? row.Face }).Union([table.Rows.Rooms.Ceiling, table.Rows.Rooms.Beam]).Count();
+            if (solid > TacticsStuffs.Most) throw new InvalidDataException($"{name} is built of {solid} stuffs.");
+            most = Math.Max(most, solid);
             var site = new TacticsGround(map);
             var images = new Dictionary<int, TacticsTile>();
             var land = new TacticsLand(table, images);
@@ -100,6 +124,7 @@ internal static class TacticsTerrainProbe
                     if (row is TacticsGroundRow) pours++;
                     else retained++;
                 }
+                if (row is TacticsSolidRow && map.Shapes[placed.Tile].Kind == TacticsTileKind.Floor) land.Meet(placed);
                 if (row is not TacticsGroundRow and not TacticsCraterRow) continue;
                 var file = map.Names[placed.Tile];
                 if (!images.TryGetValue(placed.Tile, out var data))
@@ -157,6 +182,6 @@ internal static class TacticsTerrainProbe
             Console.WriteLine($"TERRAIN {name} layers={layers} points={count} later={after} names={string.Join(",", land.Stuffs)}");
         }
         if (maps == 0 || points == 0) throw new InvalidDataException("No terrain to verify.");
-        Console.WriteLine($"OPENNV_TACTICS_TERRAIN_OWNED maps={maps} overEight={over} peak={largest} points={points} later={later} pours={pours} retained={retained} faces={faces} shared={shared}");
+        Console.WriteLine($"OPENNV_TACTICS_TERRAIN_OWNED maps={maps} overEight={over} peak={largest} solid={most} points={points} later={later} pours={pours} retained={retained} faces={faces} shared={shared}");
     }
 }
