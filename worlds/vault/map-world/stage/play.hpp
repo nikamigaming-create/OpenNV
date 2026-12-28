@@ -58,6 +58,12 @@ class Play {
         if (what == "burn") { if (!(in >> x >> y >> w >> z)) return "burn <x> <y> <width> <seconds>"; war.burn(x, y, w, z); return {}; }
         if (what == "end") return {};
         if (what == "sun") { in >> name; if (name != "clean" && name != "ruined") return "sun clean or ruined"; scenery.ruined = name == "ruined"; return {}; }
+        if (what == "music") {
+            static const char* const names[Scenery::MusicCount] = {"room", "before", "war", "silence", "after", "haul"};
+            in >> name;
+            for (int k = 0; k < Scenery::MusicCount; ++k) if (name == names[k]) { scenery.music = Scenery::Music(k); return {}; }
+            return "music room|before|war|silence|after|haul";
+        }
         if (what == "room") { if (!(in >> name) || (name != "dark" && name != "light")) return "room dark|light"; scenery.roomDark = name == "dark"; return {}; }
         if (what == "traffic") { if (!(in >> name) || (name != "stops" && name != "runs")) return "traffic stops|runs"; scenery.still = name == "stops"; return {}; }
         if (what == "out" || what == "lit") { if (!(in >> x >> y >> w)) return what + " <x> <y> <reach>"; scenery.towns.set(x, y, w, what == "out"); return {}; }

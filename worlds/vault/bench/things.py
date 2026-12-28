@@ -1,5 +1,6 @@
 """things.py <word…>: what New Vegas has under a word: kind, number, name and model. Reads FalloutNV.esm in memory only."""
 import struct, sys, zlib
+sys.stdout.reconfigure(encoding='latin1')
 b = open('D:/SteamLibrary/steamapps/common/Fallout New Vegas/Data/FalloutNV.esm', 'rb').read(); U = struct.unpack_from; words = [w.lower() for w in sys.argv[1:]]
 def walk(p, end):
     while p < end:

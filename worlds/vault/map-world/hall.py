@@ -73,13 +73,17 @@ def foothold(folder, land, step=6.):
 LOCKED = sub('XLOC', P('<B19x', 255))
 
 # What the small people are heard with, in the order of War::Sound: the game's own sounds, quieter, since it is a toy war. File and decibels.
-SOUNDS = (('wpn\\riflemarksmancarbine\\fire_3d_dist\\', 13), ('wpn\\rifleantimaterial\\fire_3d\\', 15), ('wpn\\riflelaser\\fire_3d_dist\\', 13), ('wpn\\pistol_9mm\\fire_3d_dist\\', 14),
-          ('fx\\explosion\\artillery\\near\\', 9), ('fx\\explosion\\fx_explosion_nukebig_demo.wav', 3), ('qst\\kimble\\sfx_kimblecrowd_crowdaward.wav', 12))
+SOUNDS = (('wpn\\riflemarksmancarbine\\fire_3d_dist\\', 5), ('wpn\\rifleantimaterial\\fire_3d\\', 4), ('wpn\\riflelaser\\fire_3d_dist\\', 3), ('wpn\\pistol_9mm\\fire_3d_dist\\', 5),
+          ('fx\\explosion\\artillery\\near\\', 3), ('fx\\explosion\\fx_explosion_nukebig_demo.wav', 15), ('qst\\kimble\\sfx_kimblecrowd_crowdaward.wav', 0))
+# What plays under the opening, in the order of Scenery::Music: the game's own pieces by their names, and decibels. Without a name: silence.
+MUSIC = ((r'LOC\Mountain\mus_LOC_Mountain_Night_1Low.mp3', -8), (r'SCR\mus_SCR_Muzak.mp3', -7), (r'BTTL\Evil1\mus_BTTL_Lp_Evil1_City_Perc.mp3', -8), None, (r'OLD\FO1\mus_FO1_MetallicMonks.mp3', -7), (r'OLD\FO1\mus_FO1_DesertWind.mp3', -5))
 
 def sounds():
     """Heard from 6 metres as loud as from near, and nowhere beyond 40."""
     shape = lambda quieter: P('<BBbBIhBB5hhiii', 84, 28, 0, 0, 0, quieter * 100, 0, 0, 100, 50, 20, 5, 0, 60, 128, 0, 0)
     return b''.join(rec('SOUN', OWN | 0x940 + k, sub('EDID', f'FCStageSound{k}') + sub('OBND', bytes(12)) + sub('FNAM', 'fx\\' + file) + sub('RNAM', b'\0') + sub('SNDD', shape(quieter))) for k, (file, quieter) in enumerate(SOUNDS))
+
+def music(): return b''.join(rec('MUSC', OWN | 0x950 + k, sub('EDID', f'FCStageMusic{k}') + (sub('FNAM', piece[0]) + sub('ANAM', P('<f', piece[1])) if piece else b'')) for k, piece in enumerate(MUSIC))
 
 def plugin(out, table, letters, land):
     """``table``: our own models, (name, x, y, z, turn, size)."""
@@ -121,7 +125,7 @@ def plugin(out, table, letters, land):
     inside = rec('CELL', cell, said) + group(cell, 6, group(cell, 8, stand + waiting) + group(cell, 9, refs))
     ground, beam, outside = road.made(out / 'meshes' / b.FOLDER, out / 'nvse/user_defined_functions/FCVault'); stats += ground; lights += beam
     more, yard = stop.made(out / 'meshes' / b.FOLDER); stats += more
-    data = things + group('SOUN', 0, sounds()) + group('SCPT', 0, script) + group('ACTI', 0, acts) + group('STAT', 0, stats) + group('LIGH', 0, lights) + group('CELL', 0, group((road.CELL & 0xffffff) % 10, 2, group((road.CELL & 0xffffff) // 10 % 10, 3, outside)) + group((stop.CELL & 0xffffff) % 10, 2, group((stop.CELL & 0xffffff) // 10 % 10, 3, yard)) + group(number % 10, 2, group(number // 10 % 10, 3, inside))) + b.first_quest(errand)
+    data = things + group('SOUN', 0, sounds()) + group('MUSC', 0, music()) + group('SCPT', 0, script) + group('ACTI', 0, acts) + group('STAT', 0, stats) + group('LIGH', 0, lights) + group('CELL', 0, group((road.CELL & 0xffffff) % 10, 2, group((road.CELL & 0xffffff) // 10 % 10, 3, outside)) + group((stop.CELL & 0xffffff) % 10, 2, group((stop.CELL & 0xffffff) // 10 % 10, 3, yard)) + group(number % 10, 2, group(number // 10 % 10, 3, inside))) + b.first_quest(errand)
     count = sum(1 for _ in b.every(data))
     head = sub('HEDR', P('<fII', 1.34, count, 0x1000)) + sub('CNAM', 'Filthy Casuals') + sub('SNAM', 'OpenNV by Filthy Casuals: the vault') + sub('MAST', 'FalloutNV.esm') + sub('DATA', bytes(8))
     (out / b.PLUGIN).write_bytes(rec('TES4', 0, head) + data); print('plugin', count, 'records')

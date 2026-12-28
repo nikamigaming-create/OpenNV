@@ -39,6 +39,7 @@ struct Towns {
 struct Scenery {
     std::vector<Thing> things;
     Towns towns;
+    enum Music { TheRooms, Before, War, Silence, After, Haul, MusicCount } music = TheRooms;      // the game's own pieces, named by OpenNV.esp in this order
     bool roomDark = false, still = false, ruined = false;      // ``ruined``: the light over the land after the war
 
     Thing* thing(const std::string& name) {

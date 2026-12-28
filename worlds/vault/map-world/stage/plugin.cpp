@@ -10,6 +10,7 @@ using namespace stage;
 using script::log;
 
 constexpr int Places = 96, Bombs = 8;
+constexpr unsigned FirstMusic = 0x950;          // in the order of Scenery::Music
 constexpr unsigned FirstSound = 0x940;          // in the order of War::Sound
 constexpr unsigned StageNumber = 0x932;         // the stage's own number in OpenNV.esp
 const char* const PictureNames[Picture::KindCount] = {"Fire", "Smoke", "Dust", "Flash", "Tracer"};
@@ -20,7 +21,7 @@ std::unique_ptr<War> war;
 std::unique_ptr<Play> play;
 bool ready = false, worn = false, playing = false;
 
-struct Calls { Script *lamp, *sound, *menu, *inWorld, *asked, *over, *stage, *sit, *look, *stand; } calls{};
+struct Calls { Script *lamp, *sound, *music, *menu, *inWorld, *asked, *over, *stage, *sit, *look, *stand; } calls{};
 
 void compileCalls() {
     using script::compile;
@@ -28,6 +29,7 @@ void compileCalls() {
     calls.inWorld = compile("in the world", "begin function {}\nif MenuMode 1013 || MenuMode 1007\nreturn\nendif\nif eval player.GetParentCell\nSetFunctionValue 1\nendif\nend");
     calls.lamp = compile("lamp", "int number\nint on\nref rLamp\nbegin function {number, on}\nlet rLamp := BuildRef (GetModIndex \"OpenNV.esp\") number\nif on\nrLamp.Enable\nelse\nrLamp.Disable\nendif\nend");
     calls.sound = compile("sound", "int number\nref rStage\nref rSound\nbegin function {number}\nlet rStage := GetFormFromMod \"OpenNV.esp\" \"000932\"\nlet rSound := BuildRef (GetModIndex \"OpenNV.esp\") number\nrStage.PlaySound3D rSound\nend");
+    calls.music = compile("music", "int number\nref rMusic\nbegin function {number}\nlet rMusic := BuildRef (GetModIndex \"OpenNV.esp\") number\nPlayMusic rMusic\nend");
     calls.asked = compile("asked", "begin function {}\nSetFunctionValue (player.AuxVarGetStr \"*FCPlay\")\nplayer.AuxVarErase \"*FCPlay\"\nend");
     calls.over = compile("over", "int on\nbegin function {on}\nplayer.AuxVarSetFlt \"*FCPlaying\" on\nend");
     calls.stage = compile("stage", "int number\nbegin function {number}\nif IsModLoaded \"OpenNV.esp\"\nSetFunctionValue (BuildRef (GetModIndex \"OpenNV.esp\") number)\nendif\nend");
@@ -263,6 +265,7 @@ class Room {
     unsigned map = 0;
     std::array<void*, Towns::Count> towns{};
     bool dark = false, on = false, ruined = false;
+    Scenery::Music music = Scenery::TheRooms;
     static constexpr int Clean = 0x935, Ruined = 0x938;                // the stage's own two lamps
 
     static void* root(unsigned number) {
@@ -299,6 +302,7 @@ public:
         for (int k = 0; k < Towns::Count; ++k) native::hide(towns[std::size_t(k)], now.towns.dark[std::size_t(k)]);
         for (const unsigned number : traffic) native::hide(root(number), now.still);
         if (on && now.ruined != ruined) ruined = now.ruined, script::number(calls.lamp, Clean, int(!ruined)), script::number(calls.lamp, Ruined, int(ruined));
+        if (now.music != music) music = now.music, script::number(calls.music, int(FirstMusic) + int(music));
         if (now.roomDark == dark) return;
         dark = now.roomDark;
         for (const unsigned number : lamps) script::number(calls.lamp, int(number), int(!dark));

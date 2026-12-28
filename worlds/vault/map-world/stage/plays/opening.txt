@@ -2,6 +2,7 @@
 # Four parts: the clean world, the war, what is left, and one truck. The first and the last meet on the same piece of road.
 seed 3
 0     room dark
+0     music before
 
 # BEFORE. Everything is new. Down from the sky to a road where people wave at a truck.
 0     army folks 1 23 -84 180 citizen 2 stroller 2 suit 2 attendant 1
@@ -19,6 +20,7 @@ seed 3
 21    lose truck
 
 # THE WAR. Both coasts.
+21    music war
 21    army guard 1 -146 -42 270 soldier 12 paladin 4
 21    army invader 2 -170 -39 90 trooper 14
 21    army east 1 118 14 60 soldier 8 paladin 4
@@ -41,6 +43,7 @@ seed 3
 35.5  fly plane2 74 174 52 16
 35.5  cut 44 -215 78   66 -110 34   50
 35.5  move 40 -110 66   58 0 28   54 6.7
+40.5  music silence
 40.5  nuke 49 57 40
 42.2  cut 20 0 26   49 57 22   54
 42.2  move 6 -14 30   50 57 26   54 4.3
@@ -66,6 +69,7 @@ seed 3
 56.5  move 10 -320 180   0 0 0   60 10
 58    out 0 0 400
 61    sun ruined
+64    music after
 60    gone guard
 60    gone invader
 60    gone east
@@ -92,13 +96,14 @@ seed 3
 78    move -153 -51 2.4   -150 -39 3.4   38 3.5
 
 # THE LONG HAUL. Nothing for a long time. Then one light that did not turn round.
+81.5  music haul
 81.5  thing hauler OpenNV\StageRig.nif 1.0 45 -78 0 190
 81.5  drive hauler 36 -89 22 -90 8 -89 -5 -90 -19 -94 -33 -94 -45 -88 17
 81.5  cut 24 -99 40.4   40 -86 2.4   42
 81.5  move 12 -105 42   20 -89 2.2   44 7
 88.5  run band 17 -66 0
-88.5  cut 4 -108 42.4   6 -89 2.2   44
-88.5  move -36 -108 4.6   -36 -92 2.2   44 8.5
+88.5  cut 4 -110 42.4   6 -89 2.2   40
+88.5  move -26 -122 34   -34 -92 2.2   40 8.5
 97.5  army crew 1 -55 -89 200 driver 2
 97.5  lit -36 -56 12
 97.5  cut -52 -102 3.6   -50 -89 2.2   42
@@ -109,4 +114,5 @@ seed 3
 107   lit 0 0 90
 110   lit 0 0 200
 113   room light
+113   music room
 115   end

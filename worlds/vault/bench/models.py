@@ -10,6 +10,6 @@ def names(path):
             n = f.read(1)[0]; folder = f.read(n)[:-1].decode('latin1'); f.read(16 * count); owners += [folder] * count
         files = f.read(head[7]).split(b'\0')
     return [f'{o}\\{n.decode("latin1")}' for o, n in zip(owners, files)]
-words = [w.lower() for w in sys.argv[1:]]
-found = sorted({n for bsa in DATA.glob('*.bsa') for n in names(bsa) if n.endswith('.nif') and all(any(p in n for p in w.split('|')) for w in words)})
+KINDS = '--all' in sys.argv; words = [w.lower() for w in sys.argv[1:] if w != '--all']
+found = sorted({n for bsa in DATA.glob('*.bsa') for n in names(bsa) if (n.endswith('.nif') or KINDS) and all(any(p in n for p in w.split('|')) for w in words)})
 print(len(found), *found, sep='\n')
