@@ -793,10 +793,11 @@ internal sealed partial class ReactiveReferenceBot
         if (++_endpointReplans > 3)
             throw new InvalidOperationException("Navigation endpoint cannot reach the requested target after bounded closing replans.");
         if (closer) _approachDistance *= .5f;
-        // Keep the observed source floor's vertical offset admissible while
-        // reducing horizontal projection slack for an elevated object.
-        var floorOffset = _navigation is { } navigation ? MathF.Abs(navigation.RequestedEndpoint.Y - navigation.ProjectedEndpoint.Y) : 0;
-        _projectionRadius = Math.Max(_projectionRadius * .25f, floorOffset + .01f);
+        // Only the room sideways shrinks. The floor may lie well below a raised
+        // object, and that height must not use up the room to stand beside it.
+        var floorOffset = _navigation is { } navigation ? navigation.RequestedEndpoint.Y - navigation.ProjectedEndpoint.Y : 0;
+        var sideways = 2 * MathF.Pow(.25f, _endpointReplans);
+        _projectionRadius = new Vector2(sideways, floorOffset).Length();
         Replan("replanning-endpoint");
     }
     private void ReplanObstruction(string reason)

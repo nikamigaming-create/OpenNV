@@ -22,6 +22,7 @@ internal static class BotNavigationContracts
         RouteDoors();
         RefinementProvenance();
         ObservedProjectionHandoff();
+        LeavesRoomBesideARaisedDoor();
         WaypointFloorHandoff();
         CameraPullbackNavigation();
         Console.WriteLine("Reference bot navigation: short/inside endpoints, short legs at a run, listening before a shot, partial corridors, projection refinement, moving-target endpoints, searches outlived by their target, queued/stale planning, ordinary route doors, ray result, closing progress and stationary bounds PASS.");
@@ -721,6 +722,25 @@ internal static class BotNavigationContracts
         bot.Tick(.016f);
         Require(queries == 1 && Phase(bot) == "blocked" && input == default,
             "Matching horizontal coordinates on a different floor bypassed source navigation.");
+    }
+
+    // A door sill stands .58 m above broken ground, and the ground nearest the sill is a little lower than where the player stopped.
+    private static void LeavesRoomBesideARaisedDoor()
+    {
+        const float floor = -.58f, lowest = -.6f;
+        var observation = Observation(4);
+        var radii = new List<float>();
+        var bot = new ReactiveReferenceBot(_ => observation, (_, end, radius) =>
+        {
+            radii.Add(radius);
+            return new([Vector3.Zero], end, new(0, floor, 0), true);
+        }, (_, _) => { });
+        bot.Start("door", "interact", 1);
+        bot.Tick(.016f);
+        bot.Tick(3.1f);
+        bot.Tick(.016f);
+        Require(radii.Count == 2 && radii[1] < radii[0] && radii[1] > new Vector2(.4f, lowest).Length(),
+            "The height of a raised door used up the room to stand beside it.");
     }
 
     private static void ClosingAndStationaryBounds()
