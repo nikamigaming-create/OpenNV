@@ -16,7 +16,7 @@ A script starts a story, and can see when it is over:
 | Words | |
 |---|---|
 | `seed 7` | without a second in front: another number gives another battle, the same number always the same one |
-| `army <name> <side> <x> <y> <facing> <kind> <count> ...` | kinds: trooper, ranger, soldier, paladin, legionary, prime, centurion, raider, fiend, settler, ganger, citizen (before the war, unarmed), driver (of the Long Haul, unarmed) |
+| `army <name> <side> <x> <y> <facing> <kind> <count> ...` | kinds: trooper, ranger, soldier, paladin, legionary, prime, centurion, raider, fiend, settler, ganger, citizen, suit, stroller, attendant (before the war, unarmed), driver (of the Long Haul, unarmed) |
 | `march` or `run <army> <x> <y> <facing>` | around houses and water by itself |
 | `attack`, `defend`, `hold`, `cheer`, `gone <army>` | who defends keeps the line |
 | `flee <army> <x> <y>` | |

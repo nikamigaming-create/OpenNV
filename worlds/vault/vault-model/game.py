@@ -59,7 +59,7 @@ def ruined():
     return out, lamps[:1] + lamps[2:4]                                      # one headlight is left
 def the_truck():
     """The trucks of the stories on the map, looking north, with their light on the road: as they came out of the works, and what is left of one."""
-    for name, (hull, own) in (('StageTruck', rig((.62, .05, .03), (.78, .76, .70))), ('StageRig', ruined())):
+    for name, (hull, own) in (('StageTruck', rig((.52, .05, .03), (.40, .39, .36))), ('StageRig', ruined())):
         body, lamps = one(hull), one(own)
         for m in (body, lamps): m.v, m.n = (m.v * (1.15, .92, 1.1))[:, [1, 0, 2]] * (-1, 1, 1), m.n[:, [1, 0, 2]] * (-1, 1, 1)
         front = float(lamps.v[:, 1].max()); far = np.linspace(0, 1, 9); v = np.array([(s * (.5 + 4.2 * q), front + 15 * q, .35) for q in far for s in (-1, -.5, 0, .5, 1)]); fade = np.array([(1 - q) ** 1.6 * (1 - abs(s)) ** .7 * .8 * min(1, q * 6 + .3) for q in far for s in (-1, -.5, 0, .5, 1)])

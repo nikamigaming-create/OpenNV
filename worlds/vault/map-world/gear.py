@@ -5,7 +5,7 @@ from wastes.crosscountry.records import group, rec, sub
 P, OWN = struct.pack, 1 << 24
 UPPER, HEAD, EYES = 0x4, 0x600, 0x4800                                   # what a piece covers
 OUTFIT, CAP, SHADES = 0xB10, 0xB11, 0xB12                               # the numbers of the clean ones; the worn ones follow three later
-BAG, BAG_HERE, MARK, NOTE, QUEST, NOTE2 = 0xB18, 0xB19, 0xB1A, 0xB1B, 0xB1C, 0xB1D
+BAG, BAG_HERE, MARK, NOTE, QUEST, NOTE2, JACKET = 0xB18, 0xB19, 0xB1A, 0xB1B, 0xB1C, 0xB1D, 0xB1E
 TAKE, PUT = 0x01954D, 0x01954E                                          # the game's sounds for clothes
 
 # name, what it covers, New Vegas's own model for him and for her with the ones on the ground, its picture, caps, health, weight, armour
@@ -14,12 +14,14 @@ KIT = {
     OUTFIT: ('Long Haul Work Clothes', UPPER, None, 60, 150, 2., 2), CAP: ('Long Haul Cap', HEAD, (CAP_MODEL + '.NIF', CAP_MODEL + 'GO.NIF'), 10, 40, 1., 0),
     SHADES: ('Long Haul Shades', EYES, (SHADES_MODEL + '.NIF', SHADES_MODEL + 'GO.NIF'), 15, 60, 0., 0),
     OUTFIT + 3: ('Long Haul Road Gear', UPPER, None, 180, 250, 8., 8), CAP + 3: ('Long Haul Road Cap', HEAD, (CAP_MODEL + '.NIF', CAP_MODEL + 'GO.NIF'), 15, 60, 1., 1),
-    SHADES + 3: ('Long Haul Road Goggles', EYES, None, 25, 80, 1., 0)}
+    SHADES + 3: ('Long Haul Road Goggles', EYES, None, 25, 80, 1., 0), JACKET: ('Long Haul Jacket', UPPER, None, 120, 180, 4., 4)}
 PICTURE = r'Interface\Icons\PipboyImages\Apparel' '\\'
 
 BODY = r'armor\republicans\republican'
-LOOKS = {OUTFIT: ((BODY + '_02.NIF', BODY + '_02_GO.NIF', BODY + 'F_02.NIF', BODY + 'F_02_GO.NIF'), 'apparel_republican_outfit.dds'),
-         OUTFIT + 3: ((r'Armor\WastelandClothing03\outfitm.NIF', r'Armor\WastelandClothing03\GO.NIF', r'Armor\WastelandClothing03\outfitf.NIF', r'Armor\WastelandClothing03\GO.NIF'), 'apperal_slaver_outfit_3.dds'),
+# Seen on the driver in the vault: a plaid shirt with braces, jeans and a shoulder bag; black leather with an arm of steel; and a jacket full of patches.
+LOOKS = {OUTFIT: ((BODY + '_01.NIF', BODY + '_01_GO.NIF', BODY + 'F_01.NIF', BODY + 'F_01_GO.NIF'), 'apparel_republican_outfit.dds'),
+         OUTFIT + 3: ((r'Armor\LeatherArmor\M\OutfitM.NIF', r'Armor\LeatherArmor\M\GO.NIF', r'Armor\LeatherArmor\F\OutfitF.NIF', r'Armor\LeatherArmor\M\GO.NIF'), 'appearal_leather_armor.dds'),
+         JACKET: ((r'armor\boomers\Boomer_Outfit02.NIF', r'armor\boomers\Boomer_Outfit02_GO.NIF', r'armor\boomers\Boomer_Outfit02_F.NIF', r'armor\boomers\Boomer_Outfit02_GO.NIF'), 'apperal_red_jumpsuit.dds'),
          SHADES + 3: ((r'Armor\HeadGear\WastelandClothing03\M\gogglesWastelandClothing03.NIF', r'Armor\HeadGear\WastelandClothing03\M\gogglesWastelandClothing03GO.NIF'), 'apperal_slaver_outfit_3_goggles.dds')}
 
 LETTER = """Driver,
@@ -71,7 +73,7 @@ def made(looks):
     clothes = b''
     for own, (name, slots, models, *worth) in KIT.items(): clothes += armour(own, name, slots, models or looks[own][0], {CAP: 'apperal_baseball_cap.dds', CAP + 3: 'apperal_baseball_cap.dds', SHADES: 'apperal_shades.dds'}.get(own) or looks[own][1], *worth)
     bag = rec('CONT', OWN | BAG, sub('EDID', 'FCLongHaulBag') + sub('OBND', P('<6h', -20, -10, 0, 20, 10, 16)) + sub('FULL', 'Your Bag') + sub('MODL', r'clutter\junk\dufflebag.NIF')
-              + b''.join(sub('CNTO', P('<Ii', form, count)) for form, count in ((OWN | OUTFIT + 3, 1), (OWN | CAP + 3, 1), (OWN | SHADES + 3, 1), (0x015169, 2), (0x0151A3, 2))) + sub('DATA', bytes(5)) + sub('SNAM', P('<I', PUT)) + sub('QNAM', P('<I', TAKE)))
+              + b''.join(sub('CNTO', P('<Ii', form, count)) for form, count in ((OWN | OUTFIT + 3, 1), (OWN | CAP + 3, 1), (OWN | SHADES + 3, 1), (OWN | JACKET, 1), (0x015169, 2), (0x0151A3, 2))) + sub('DATA', bytes(5)) + sub('SNAM', P('<I', PUT)) + sub('QNAM', P('<I', TAKE)))
     letter = lambda own, name, text: rec('NOTE', OWN | own, sub('EDID', name) + sub('OBND', bytes(12)) + sub('FULL', "Wren's Note") + sub('MODL', r'Clutter\Junk\Paper01.NIF') + sub('DATA', b'\1') + sub('TNAM', text.replace('\n', '\r\n')))
     away = lambda own, base: rec('REFR', OWN | own, sub('NAME', P('<I', base)) + sub('DATA', P('<6f', 0, -1700, -900, 0, 0, 0)), 0x400)
     return group('ARMO', 0, clothes) + group('CONT', 0, bag) + group('NOTE', 0, letter(NOTE, 'FCWrenMojave', LETTER) + letter(NOTE2, 'FCWrenCapital', BORN)), quest(), away(BAG_HERE, OWN | BAG) + away(MARK, 0x3B)

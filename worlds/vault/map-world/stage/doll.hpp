@@ -30,7 +30,10 @@ inline const Clothes& clothesOf(Kind kind) {
         {"Armor\\WastelandSettler01\\M\\Outfit.NIF", Man, "armor\\headgear\\cowboyhat\\CowboyHat.nif", Cowboy},
         {"armor\\powdergang\\powdergang01.NIF", Man, "Characters\\Hair\\HairMessy01.NIF", Magnum},
         {"Armor\\1950StyleCasual01\\M\\Outfit.NIF", Man, "Armor\\HeadGear\\1950StyleHat\\M\\SuitHat.NIF", nullptr},
-        {"armor\\republicans\\republican_02.NIF", Man, "Armor\\HeadGear\\Hat1950sCap\\Hat1950sAdultCap.NIF", nullptr}};
+        {"Armor\\1950StyleSuit\\M\\Outfit.NIF", Man, "Armor\\HeadGear\\1950StyleHat\\M\\SuitHat.NIF", nullptr},
+        {"Armor\\1950StyleCasual02\\OutfitM.NIF", Man, "Characters\\Hair\\HairMessy01.NIF", nullptr},
+        {"armor\\PetroChico\\petrochico_outfit.NIF", Man, "Armor\\HeadGear\\Hat1950sCap\\Hat1950sAdultCap.NIF", nullptr},
+        {"Armor\\LeatherArmor\\M\\OutfitM.NIF", Man, "Armor\\HeadGear\\Hat1950sCap\\Hat1950sAdultCap.NIF", nullptr}};
     return wardrobe[int(kind)];
 }
 
@@ -62,6 +65,11 @@ inline void meetTheLamps(void* node) {
     reinterpret_cast<void(__cdecl*)(void*, int, int, int)>(0xB57BD0)(node, 0, 0, 0);
 }
 // Gives a shape a material of its own that shines a little. Copies of a model share theirs with everything else in the game.
+inline bool takesLight(void* shape) {
+    constexpr unsigned WithLamps = 0x10AE0D0;
+    void* const shader = isShape(shape) ? scene::field<void*>(shape, 0xA8) : nullptr;
+    return shader && scene::field<unsigned>(shader, 0) == WithLamps;
+}
 inline void glow(void* shape, float strength) {
     constexpr unsigned Specular = 0x1C, Emissive = 0x28, Shine = 0x38, Strength = 0x40;
     if (!isShape(shape)) return;
@@ -187,19 +195,21 @@ class Doll {
         roots.push_back(model);
         native::everything(plain, native::plainSkin);
         native::meetTheLamps(plain);
-        native::everything(plain, [](void* shape) { native::glow(shape, Glow); });
+        native::everything(plain, [this](void* shape) { native::glow(shape, shine); });
         models.push_back(plain);
         return plain;
     }
 
 public:
     static constexpr float Glow = .34f;        // so that nobody is ever quite black
+    float shine = Glow;
+    static constexpr float White = .06f;       // the clothes from before the war are bright enough
     static constexpr const char *LeftHand = "characters\\_Male\\LeftHand.nif", *RightHand = "characters\\_Male\\RightHand.nif";
     Kind kind = Kind::Count;
 
     void dress(Wardrobe& wardrobe, void* where, Kind wanted) {
         undress();
-        kind = wanted, place = where;
+        kind = wanted, place = where, shine = wanted >= Kind::Citizen && wanted < Kind::Driver ? White : Glow;
         const Clothes& clothes = clothesOf(wanted);
         for (const char* const path : {clothes.suit, clothes.head, clothes.head ? LeftHand : nullptr, clothes.head ? RightHand : nullptr}) if (void* const model = wear(wardrobe, path)) gather(model, true);
         if (void* const model = wear(wardrobe, clothes.hat)) {
