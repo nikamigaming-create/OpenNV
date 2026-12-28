@@ -10,10 +10,12 @@ float fSeen
 ref rHold
 ref rGifts
 ref rBoth
+ref rKit
 begin function {}
 	let rHere := player.GetParentCell
 	let rHold := CompileScript "FCVault/Hold.txt"
 	let rGifts := CompileScript "FCVault/Gifts.txt"
+	let rKit := CompileScript "FCVault/Kit.txt"
 	let rVault := GetFormFromMod "OpenNV.esp" "000800"
 	if IsFormValid rHere
 		; The start menu stays open over a new game until somebody closes it. Once only: later the same menu is the player's own pause.
@@ -39,6 +41,7 @@ begin function {}
 			; A line dropped while the screen is still black never fades. An empty one with a short life takes its place.
 			let fSeen := player.AuxiliaryVariableGetFloat "*FCVaultSeen"
 			if fSeen < 6
+				Call rKit 0
 				ClearMessageQueue
 				player.AuxiliaryVariableSetFloat "*FCVaultSeen" (fSeen + 1)
 				if fSeen == 5
@@ -56,6 +59,10 @@ begin function {}
 				endif
 			endif
 		endif
+		if rHere != rVault && player.AuxVarGetFlt "*FCKit" >= 2 && player.AuxVarGetFlt "*FCKit" < 4
+			let rKit := CompileScript "FCVault/Quest.txt"
+			Call rKit
+		endif
 		return
 	endif
 	let rBegin := GetFormFromMod "OpenNV.esp" "000B00"
@@ -68,6 +75,9 @@ begin function {}
 		player.AuxiliaryVariableSetFloat "*FCVaultSeen" 0
 		Call rHold
 		Call rGifts 0
+		; Dressed before anything of this game can be saved.
+		player.AuxVarSetFlt "*FCKit" 0
+		Call rKit 0
 		; No wrist computer yet, just as the game's own beginning has it: without one nobody hears of radio stations.
 		let rThing := GetFormFromMod "FalloutNV.esm" "015038"
 		player.RemoveItem rThing 1 1

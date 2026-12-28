@@ -20,6 +20,7 @@ int main(int count, char** words) {
         const auto view = play.view();
         fprintf(out, "t %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.1f\n", play.time(), view.at.x, view.at.y, view.at.z, view.to.x, view.to.y, view.to.z, view.wide);
         for (const auto& p : war.people) fprintf(out, "p %d %d %.2f %.2f %.2f %.2f\n", war.armies[std::size_t(p.army)].side, int(p.doing), p.at.x, p.at.y, p.at.z, p.facing);
+        for (const auto& t : play.scenery.things) if (t.seen) fprintf(out, "o %s %.4f %.2f %.2f %.2f %.3f\n", t.model.c_str(), t.size, t.at.x, t.at.y, t.at.z, t.facing);
         for (const auto& p : pictures) fprintf(out, "c %d %.2f %.2f %.2f %.2f\n", int(p.kind), p.at.x, p.at.y, p.at.z, p.width);
     }
     fclose(out);

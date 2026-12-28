@@ -1,0 +1,61 @@
+"""What a driver of the Long Haul owns: the kit, clean and worn by the road, the bag it waits in, Wren's note and the first quest."""
+import struct
+from wastes.crosscountry.records import group, rec, sub
+
+P, OWN = struct.pack, 1 << 24
+UPPER, HEAD, EYES = 0x4, 0x600, 0x4800                                   # what a piece covers
+OUTFIT, CAP, SHADES = 0xB10, 0xB11, 0xB12                               # the numbers of the clean ones; the worn ones follow three later
+BAG, BAG_HERE, MARK, NOTE, QUEST = 0xB18, 0xB19, 0xB1A, 0xB1B, 0xB1C
+TAKE, PUT = 0x01954D, 0x01954E                                          # the game's sounds for clothes
+
+# name, what it covers, New Vegas's own model for him and for her with the ones on the ground, its picture, caps, health, weight, armour
+CAP_MODEL, SHADES_MODEL = r'Armor\HeadGear\Hat1950sCap\Hat1950sAdultCap', r'Characters\Hair\Shades'
+KIT = {
+    OUTFIT: ('Long Haul Work Clothes', UPPER, None, 60, 150, 2., 2), CAP: ('Long Haul Cap', HEAD, (CAP_MODEL + '.NIF', CAP_MODEL + 'GO.NIF'), 10, 40, 1., 0),
+    SHADES: ('Long Haul Shades', EYES, (SHADES_MODEL + '.NIF', SHADES_MODEL + 'GO.NIF'), 15, 60, 0., 0),
+    OUTFIT + 3: ('Long Haul Road Gear', UPPER, None, 180, 250, 8., 8), CAP + 3: ('Long Haul Road Cap', HEAD, (CAP_MODEL + '.NIF', CAP_MODEL + 'GO.NIF'), 15, 60, 1., 1),
+    SHADES + 3: ('Long Haul Road Goggles', EYES, None, 25, 80, 1., 0)}
+PICTURE = r'Interface\Icons\PipboyImages\Apparel' '\\'
+
+BODY = r'armor\republicans\republican'
+LOOKS = {OUTFIT: ((BODY + '_02.NIF', BODY + '_02_GO.NIF', BODY + 'F_02.NIF', BODY + 'F_02_GO.NIF'), 'apparel_republican_outfit.dds'),
+         OUTFIT + 3: ((r'Armor\WastelandClothing03\outfitm.NIF', r'Armor\WastelandClothing03\GO.NIF', r'Armor\WastelandClothing03\outfitf.NIF', r'Armor\WastelandClothing03\GO.NIF'), 'apperal_slaver_outfit_3.dds'),
+         SHADES + 3: ((r'Armor\HeadGear\WastelandClothing03\M\gogglesWastelandClothing03.NIF', r'Armor\HeadGear\WastelandClothing03\M\gogglesWastelandClothing03GO.NIF'), 'apperal_slaver_outfit_3_goggles.dds')}
+
+LETTER = """Driver,
+
+They told me you were dead. That is twice now. I said wait and see.
+
+Your things are in the bag. I washed them. The rest does not wash out.
+
+I don't know how much you remember, so here is the short of it. You drive for the Long Haul. You went out with a load and you did not come back with it. Nobody here is asking about the load.
+
+Get to the highway. Go down the hill from Goodsprings, south and east, until the ground turns flat and you see the old sky diving place at Jean. The big road runs right past it. Do not take the road north. What lives in the quarry has never let anybody by.
+
+The dog still sleeps at the door.
+
+Come home.
+
+Wren"""
+
+def armour(own, name, slots, models, picture, caps, health, weight, holds):
+    him, his, her, hers = models if len(models) == 4 else (*models, '', '')
+    said = sub('EDID', 'FC' + name.replace(' ', '')) + sub('OBND', bytes(12)) + sub('FULL', name) + sub('BMDT', P('<II', slots, 0)) + sub('MODL', him) + (sub('MODD', b'\1') if slots != UPPER else b'') + sub('MOD2', his) + sub('ICON', PICTURE + picture)
+    if her: said += sub('MOD3', her) + sub('MOD4', hers)
+    return rec('ARMO', OWN | own, said + sub('ETYP', P('<i', 7 if slots == UPPER else 8)) + sub('YNAM', P('<I', TAKE)) + sub('ZNAM', P('<I', PUT)) + sub('DATA', P('<IIf', caps, health, weight)) + sub('DNAM', P('<hHfI', 0, 0, holds, 0)))
+
+def quest():
+    empty = sub('SCHR', bytes(18) + b'\1\0'); stage = lambda number, ends, log: sub('INDX', P('<h', number)) + sub('QSDT', bytes([ends])) + sub('CNAM', log) + empty
+    return rec('QUST', OWN | QUEST, sub('EDID', 'FCBackToTheRoad') + sub('FULL', 'Back to the Road') + sub('DATA', b'\0\x37\0\0' + P('<f', 0))
+               + stage(10, 0, 'My things were waiting at the door, with a note from somebody called Wren. I drive for the Long Haul, it says. I am to get to the highway.')
+               + stage(20, 1, 'This is the road Wren wrote about.') + sub('QOBJ', P('<i', 10)) + sub('NNAM', 'Get to the highway at Jean.') + sub('QSTA', P('<II', OWN | MARK, 0)))
+
+def made(looks):
+    """``looks``: for each number of the kit without a model of its own here, the models and the picture. Gives the records by kind and the two things that stand in the vault until they are needed."""
+    clothes = b''
+    for own, (name, slots, models, *worth) in KIT.items(): clothes += armour(own, name, slots, models or looks[own][0], {CAP: 'apperal_baseball_cap.dds', CAP + 3: 'apperal_baseball_cap.dds', SHADES: 'apperal_shades.dds'}.get(own) or looks[own][1], *worth)
+    bag = rec('CONT', OWN | BAG, sub('EDID', 'FCLongHaulBag') + sub('OBND', P('<6h', -20, -10, 0, 20, 10, 16)) + sub('FULL', 'Your Bag') + sub('MODL', r'clutter\junk\dufflebag.NIF')
+              + b''.join(sub('CNTO', P('<Ii', form, count)) for form, count in ((OWN | OUTFIT + 3, 1), (OWN | CAP + 3, 1), (OWN | SHADES + 3, 1), (OWN | NOTE, 1), (0x015169, 2), (0x0151A3, 2))) + sub('DATA', bytes(5)) + sub('SNAM', P('<I', PUT)) + sub('QNAM', P('<I', TAKE)))
+    note = rec('NOTE', OWN | NOTE, sub('EDID', 'FCWrensFirstNote') + sub('OBND', bytes(12)) + sub('FULL', "Wren's Note") + sub('MODL', r'Clutter\Junk\Paper01.NIF') + sub('DATA', b'\1') + sub('TNAM', LETTER.replace('\n', '\r\n')))
+    away = lambda own, base: rec('REFR', OWN | own, sub('NAME', P('<I', base)) + sub('DATA', P('<6f', 0, -1700, -900, 0, 0, 0)), 0x400)
+    return group('ARMO', 0, clothes) + group('CONT', 0, bag) + group('NOTE', 0, note), quest(), away(BAG_HERE, OWN | BAG) + away(MARK, 0x3B)

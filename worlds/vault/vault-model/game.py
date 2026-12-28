@@ -40,14 +40,32 @@ def by_place(m):
         if not (cell == k).any(): continue
         use, t = np.unique(m.t[cell == k], return_inverse=True); pieces.append(Piece([nif.Mesh(m.skin, m.v[use], m.n[use], m.uv[use], m.c[use], t.reshape(-1, 3))], bright=True, node=f'Town{k:02d}'))
     return pieces
+def leaning(low, high, colour, lean, turn=0.):
+    """A box that leans forward and is turned about its own middle: a plate somebody welded on by eye."""
+    m = box(low, high, colour); mid = (np.array(low) + high) / 2; c, s = np.cos(lean), np.sin(lean); a, b_ = np.cos(turn), np.sin(turn); spin = np.array(((c, 0, s), (0, 1, 0), (-s, 0, c))) @ np.array(((a, -b_, 0), (b_, a, 0), (0, 0, 1)))
+    m.v, m.n = (m.v - mid) @ spin.T + mid, m.n @ spin.T; return m
+def ruined():
+    """What a truck of that kind has become: rust, plates over the glass, a plough, spikes, barrels, and wood where the trailer had walls."""
+    g = np.random.default_rng(4); rust, steel, dark, wood = (.30, .12, .05), (.22, .21, .20), (.07, .06, .055), (.24, .16, .09); shade = lambda c: tuple(np.array(c) * g.uniform(.7, 1.25)); body, lamps = rig(rust, (.20, .13, .08))
+    out = body + [leaning((2.50, s * .34 - .42, .10), (2.62, s * .34 + .42, .95), shade(steel), -.35, s * .5) for s in (-1, 1)]                                    # the plough
+    out += [leaning((2.72, y - .03, .22), (3.30, y + .03, .29), steel, g.uniform(-.2, .1)) for y in np.linspace(-.55, .55, 6)]                                    # spikes at the front
+    out += [leaning((1.50, -.50, 1.30 + .17 * k), (1.60, .50, 1.38 + .17 * k), shade(steel), .3) for k in range(3)]                                              # slats where the glass was
+    for x in np.arange(-3.4, .2, .52):
+        for s in (-1, 1): out += [leaning((x, s * .60 - .03, .60 + g.uniform(0, .3)), (x + g.uniform(.42, .6), s * .60 + .03, 1.5 + g.uniform(0, .5)), shade((rust, steel, wood)[g.integers(3)]), g.normal(0, .06))]
+    out += [box((x, y - .03, 1.92), (x + .05, y + .03, 2.35 + g.uniform(0, .25)), dark) for x in np.arange(-3.4, .3, .45) for y in (-.52, .52)]                    # a crown of iron rods
+    out += [box((x, y, 1.92), (x + .36, y + .36, 2.40), shade((.38, .16, .05) if k % 2 else (.16, .20, .13))) for k, (x, y) in enumerate(((-2.9, -.4), (-2.45, .02), (-1.9, -.35), (-1.2, .0), (-.6, -.38)))]      # barrels
+    out += [leaning((.6, s * .60 - .03, .62), (1.45, s * .60 + .03, 1.45), shade(steel), .08 * s) for s in (-1, 1)] + [box((.9, -.30, 1.86), (1.2, .30, 2.05), dark), box((1.0, -.04, 2.05), (1.75, .04, 2.13), steel)]      # doors of plate, and the gun on the roof
+    for m in out[len(body):]: m.skin = body[0].skin
+    return out, lamps[:1] + lamps[2:4]                                      # one headlight is left
 def the_truck():
-    """The one truck that did not turn round, for the stories on the map. It looks north, and its light lies on the road."""
-    body, lamps = (one(part) for part in rig((.60, .10, .03), (.55, .50, .40)))
-    for m in (body, lamps): m.v, m.n = (m.v * (1.15, .92, 1.1))[:, [1, 0, 2]] * (-1, 1, 1), m.n[:, [1, 0, 2]] * (-1, 1, 1)
-    front = float(lamps.v[:, 1].max()); far = np.linspace(0, 1, 9); v = np.array([(s * (.5 + 4.2 * q), front + 15 * q, .35) for q in far for s in (-1, -.5, 0, .5, 1)]); fade = np.array([(1 - q) ** 1.6 * (1 - abs(s)) ** .7 * .8 * min(1, q * 6 + .3) for q in far for s in (-1, -.5, 0, .5, 1)])
-    i = np.array([5 * a + c for a in range(8) for c in range(4)]); print('front', front, 'back', body.v[:, 1].min())
-    light = nif.Mesh(nif.Skin(art('white'), ''), v, np.tile((0, 0, 1.), (len(v), 1)), np.zeros((len(v), 2)), np.c_[np.tile((1., .80, .48), (len(v), 1)), fade], np.r_[np.c_[i, i + 1, i + 6], np.c_[i, i + 6, i + 5]])
-    write('StageTruck', [Piece([body]), Piece([lamps], bright=True), Piece([light], soft=True)])
+    """The trucks of the stories on the map, looking north, with their light on the road: as they came out of the works, and what is left of one."""
+    for name, (hull, own) in (('StageTruck', rig((.62, .05, .03), (.78, .76, .70))), ('StageRig', ruined())):
+        body, lamps = one(hull), one(own)
+        for m in (body, lamps): m.v, m.n = (m.v * (1.15, .92, 1.1))[:, [1, 0, 2]] * (-1, 1, 1), m.n[:, [1, 0, 2]] * (-1, 1, 1)
+        front = float(lamps.v[:, 1].max()); far = np.linspace(0, 1, 9); v = np.array([(s * (.5 + 4.2 * q), front + 15 * q, .35) for q in far for s in (-1, -.5, 0, .5, 1)]); fade = np.array([(1 - q) ** 1.6 * (1 - abs(s)) ** .7 * .8 * min(1, q * 6 + .3) for q in far for s in (-1, -.5, 0, .5, 1)])
+        i = np.array([5 * a + c for a in range(8) for c in range(4)])
+        light = nif.Mesh(nif.Skin(art('white'), ''), v, np.tile((0, 0, 1.), (len(v), 1)), np.zeros((len(v), 2)), np.c_[np.tile((1., .80, .48), (len(v), 1)), fade], np.r_[np.c_[i, i + 1, i + 6], np.c_[i, i + 6, i + 5]])
+        write(name, [Piece([body]), Piece([lamps], bright=True), Piece([light], soft=True)])
 def the_map(d):
     solid = [S(-3.92, -2.72, 0, 3.92, 2.72, .40), S(-3.92, -2.72, .40, 3.92, -2.55, .63), S(-3.92, 2.55, .40, 3.92, 2.72, .63), S(-3.92, -2.55, .40, -3.75, 2.55, .63), S(3.75, -2.55, .40, 3.92, 2.55, .63), S(-4.0, -2.35, .5, -3.90, 2.80, 1.06), S(3.90, -2.35, .5, 4.0, 2.80, 1.06), S(-4.0, 2.70, .5, 4.0, 2.80, 1.06)] + [S(s * 2.62 - .5, -3.42, 0, s * 2.62 + .5, -2.72, 1.0) for s in (-1, 1)]
     write('Table', [Piece([lit(*metals(d, g)[:2], g, dark=metals(d, g)[2]) for g in ('table', 'desk')]), Piece([lamp(d['glow|v'], d['glow|t'], 'glow_d')], bright=True)], solid)

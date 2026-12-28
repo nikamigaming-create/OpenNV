@@ -12,14 +12,15 @@ namespace stage {
 constexpr float Size = .035f;                  // of the game's own people: 128 units become 4.5, the height of a door on the map
 constexpr float StepTime = 1.f / 60;
 
-enum class Kind { Trooper, Ranger, Soldier, Paladin, Legionary, Prime, Centurion, Raider, Fiend, Settler, Ganger, Count };
+enum class Kind { Trooper, Ranger, Soldier, Paladin, Legionary, Prime, Centurion, Raider, Fiend, Settler, Ganger, Citizen, Driver, Count };
 enum class Weapon { Rifle, Pistol, Blade };
 struct Trade { const char* name; Weapon weapon; float pace, reach, aim; };      // units a second on foot, units, chance of a hit from close by
 inline const Trade& tradeOf(Kind kind) {
     static constexpr Trade trades[int(Kind::Count)] = {
         {"trooper", Weapon::Rifle, 3.0f, 42, .10f}, {"ranger", Weapon::Rifle, 3.2f, 60, .22f}, {"soldier", Weapon::Rifle, 3.0f, 42, .22f}, {"paladin", Weapon::Rifle, 2.5f, 40, .50f},
         {"legionary", Weapon::Blade, 3.4f, 3, .55f}, {"prime", Weapon::Pistol, 3.3f, 30, .30f}, {"centurion", Weapon::Blade, 3.1f, 3, .80f}, {"raider", Weapon::Pistol, 3.2f, 26, .26f},
-        {"fiend", Weapon::Rifle, 3.2f, 36, .28f}, {"settler", Weapon::Rifle, 2.8f, 36, .24f}, {"ganger", Weapon::Pistol, 3.0f, 26, .26f}};
+        {"fiend", Weapon::Rifle, 3.2f, 36, .28f}, {"settler", Weapon::Rifle, 2.8f, 36, .24f}, {"ganger", Weapon::Pistol, 3.0f, 26, .26f},
+        {"citizen", Weapon::Pistol, 1.6f, 1, .0f}, {"driver", Weapon::Pistol, 2.0f, 20, .20f}};
     return trades[int(kind)];
 }
 

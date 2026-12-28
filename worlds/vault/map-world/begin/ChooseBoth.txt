@@ -3,6 +3,7 @@ ref rBase
 ref rQuest
 ref rRadio
 ref rThing
+ref rKit
 begin function {rBase}
 	if rBase != (GetFormFromMod "OpenNV.esp" "0009A0") && rBase != (GetFormFromMod "OpenNV.esp" "0009A1")
 		SetFunctionValue 0
@@ -11,6 +12,12 @@ begin function {rBase}
 	let rQuest := GetFormFromMod "OpenNV.esp" "000B00"
 	StopQuest rQuest
 	player.AuxiliaryVariableSetFloat "*FCVaultEntered" 3
+	let rKit := CompileScript "FCVault/Kit.txt"
+	if rBase == (GetFormFromMod "OpenNV.esp" "0009A1")
+		Call rKit 2
+	else
+		Call rKit 1
+	endif
 	; The gifts of the four packs stay stopped: its own first question stops them too.
 	ToggleFirstPerson 1
 	let rRadio := GetFormFromMod "FalloutNV.esm" "16B74C"

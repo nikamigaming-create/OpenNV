@@ -146,10 +146,13 @@ public:
     // One piece of clothing or one person a frame, so that nothing stutters. Says whether everybody is dressed.
     bool dress(const std::vector<std::pair<int, Kind>>& cast, const std::vector<std::string>& models) {
         for (const auto& path : models) if (!wardrobe.has(path.c_str())) { wardrobe.model(path.c_str()); return false; }
+        // The things hang in their places before the lamp is switched on: it lights only what it finds there.
+        for (std::size_t k = 0; k < std::min(models.size(), spots.size()); ++k)
+            if (standing[k] != models[k]) { hang(k, models[k]), native::hide(spots[k], true); return false; }
         for (const auto& [number, kind] : cast) {
             const Clothes& clothes = clothesOf(kind);
             for (const char* const path : {clothes.suit, clothes.head, clothes.hat, clothes.gun, Doll::LeftHand, Doll::RightHand})
-                if (!wardrobe.has(path)) { wardrobe.model(path); return false; }
+                if (path && !wardrobe.has(path)) { wardrobe.model(path); return false; }
         }
         for (const auto& [number, kind] : cast) {
             Doll& doll = dolls[std::size_t(number)];

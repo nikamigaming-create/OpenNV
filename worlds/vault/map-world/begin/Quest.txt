@@ -1,0 +1,26 @@
+; The first quest: whoever takes Wren's note out of the bag hears of the road, and whoever comes to the road has done it.
+ref rBag
+ref rMark
+ref rNote
+ref rQuest
+begin function {}
+	let rQuest := GetFormFromMod "OpenNV.esp" "000B1C"
+	let rNote := GetFormFromMod "OpenNV.esp" "000B1B"
+	if player.AuxVarGetFlt "*FCKit" == 2
+		let rBag := GetFormFromMod "OpenNV.esp" "000B19"
+		if rBag.GetItemCount rNote == 0
+			player.AuxVarSetFlt "*FCKit" 3
+			StartQuest rQuest
+			SetStage rQuest 10
+			SetObjectiveDisplayed rQuest 10 1
+		endif
+	elseif player.AuxVarGetFlt "*FCKit" == 3
+		let rMark := GetFormFromMod "OpenNV.esp" "000B1A"
+		if player.IsInInterior == 0 && player.GetDistance rMark < 3000
+			player.AuxVarSetFlt "*FCKit" 4
+			SetObjectiveCompleted rQuest 10 1
+			SetStage rQuest 20
+			player.RewardXP 100
+		endif
+	endif
+end

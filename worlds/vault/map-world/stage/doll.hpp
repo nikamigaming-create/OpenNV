@@ -28,7 +28,9 @@ inline const Clothes& clothesOf(Kind kind) {
         {"Armor\\RaiderArmor01\\M\\Outfit.NIF", Man, "Characters\\Hair\\HairRaiderSpike.NIF", Magnum},
         {"Armor\\RaiderArmor02\\outfitM.NIF", Man, "armor\\headgear\\fiendhelmet\\fiendhelmet02.NIF", Hunting},
         {"Armor\\WastelandSettler01\\M\\Outfit.NIF", Man, "armor\\headgear\\cowboyhat\\CowboyHat.nif", Cowboy},
-        {"armor\\powdergang\\powdergang01.NIF", Man, "Characters\\Hair\\HairMessy01.NIF", Magnum}};
+        {"armor\\powdergang\\powdergang01.NIF", Man, "Characters\\Hair\\HairMessy01.NIF", Magnum},
+        {"Armor\\1950StyleCasual01\\M\\Outfit.NIF", Man, "Armor\\HeadGear\\1950StyleHat\\M\\SuitHat.NIF", nullptr},
+        {"armor\\republicans\\republican_02.NIF", Man, "Armor\\HeadGear\\Hat1950sCap\\Hat1950sAdultCap.NIF", nullptr}};
     return wardrobe[int(kind)];
 }
 

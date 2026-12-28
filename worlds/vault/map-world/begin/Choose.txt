@@ -4,6 +4,7 @@ ref rWho
 ref rBase
 ref rQuest
 ref rBoth
+ref rKit
 begin function {rName, rWho}
 	if rWho != player
 		return
@@ -20,6 +21,8 @@ begin function {rName, rWho}
 		let rQuest := GetFormFromMod "OpenNV.esp" "000B00"
 		StopQuest rQuest
 		player.AuxiliaryVariableSetFloat "*FCVaultEntered" 3
+		let rKit := CompileScript "FCVault/Kit.txt"
+		Call rKit 1
 		; From here on this is an ordinary New Vegas, from its film and its grave on.
 		; Whoever looked at the map for long is seen from behind by now. The story starts through their own eyes.
 		ToggleFirstPerson 1

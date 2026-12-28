@@ -259,11 +259,11 @@ def room(signs):
 
 # ------------------------------------------------------------ the plugin
 
-def first_quest():
+def first_quest(more=b''):
     """What the game starts for a new game in place of its own opening. It does nothing itself, so nothing hurries the player out.
     Its number is above 7FF: the game takes no form of a plugin below that."""
     return group('QUST', 0, rec('QUST', 0x01000B00, sub('EDID', 'FCBegin') + sub('FULL', 'The Long Haul') + sub('DATA', b'\x04\0\0\0' + struct.pack('<f', .01))
-                 + sub('INDX', b'\0\0') + sub('QSDT', b'\0') + sub('SCHR', bytes(18) + b'\1\0')))
+                 + sub('INDX', b'\0\0') + sub('QSDT', b'\0') + sub('SCHR', bytes(18) + b'\1\0')) + more)
 
 def build(pieces, out):
     d = np.load(pieces); meshes = out / 'meshes' / FOLDER; meshes.mkdir(parents=True, exist_ok=True); textures(out / 'textures' / FOLDER)

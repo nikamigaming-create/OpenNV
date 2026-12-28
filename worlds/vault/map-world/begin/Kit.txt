@@ -1,0 +1,47 @@
+; The driver's kit. 0: put it on, as long as nobody has worn it yet. 1: the way out of the Mojave's beginning. 2: out of Vault 101.
+; A beginning takes the kit away and gives its own clothes. The kit waits in a bag at the door, worn by the road, with Wren's note.
+int iPlace
+int iPiece
+ref rThing
+ref rBag
+ref rMark
+ref rGoal
+begin function {iPlace}
+	if iPlace == 0
+		let iPiece := 0
+		while iPiece < 3
+			let rThing := GetFormFromMod "OpenNV.esp" ("000B1" + $iPiece)
+			if player.AuxVarGetFlt "*FCKit" == 0
+				player.AddItem rThing 1 1
+			endif
+			if player.GetEquipped rThing == 0 && player.GetItemCount rThing
+				player.EquipItem rThing 0 1
+			endif
+			let iPiece += 1
+		loop
+		if player.AuxVarGetFlt "*FCKit" == 0
+			player.AuxVarSetFlt "*FCKit" 1
+		endif
+		return
+	endif
+	let iPiece := 0
+	while iPiece < 3
+		let rThing := GetFormFromMod "OpenNV.esp" ("000B1" + $iPiece)
+		player.RemoveItem rThing (player.GetItemCount rThing) 1
+		let iPiece += 1
+	loop
+	let rBag := GetFormFromMod "OpenNV.esp" "000B19"
+	let rMark := GetFormFromMod "OpenNV.esp" "000B1A"
+	if iPlace == 1
+		; What a doctor lends to somebody who came to him without anything.
+		let rThing := GetFormFromMod "FalloutNV.esm" "05BB6F"
+		player.AddItem rThing 1 1
+		player.EquipItem rThing 0 1
+		; Beside his front door, inside. The road is the big one at Jean.
+		let rGoal := GetFormFromMod "FalloutNV.esm" "103E61"
+		rBag.MoveTo rGoal -52 138 0
+		let rGoal := GetFormFromMod "FalloutNV.esm" "152967"
+		rMark.MoveTo rGoal
+	endif
+	player.AuxVarSetFlt "*FCKit" 2
+end

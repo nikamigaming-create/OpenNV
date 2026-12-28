@@ -1,71 +1,111 @@
-# How The Long Haul began. The same for everybody. Wren will speak over it. First draft: pictures only.
+# How The Long Haul began. The same for everybody. Wren will speak over it. Second draft: pictures only.
+# Four parts: the clean world, the war, what is left, and one truck. The first and the last meet on the same piece of road.
 seed 3
 0     room dark
-# A last evening in peace: one lamp, every town has its lights, trucks and trains run.
-0     cut 20 -300 170   0 -10 0   58
-0     move -70 -140 52   -60 0 0   46 13
-0     army guard 1 -168 -14 300 soldier 12 paladin 6
-0     army invader 2 -196 22 130 trooper 18
-0     army east 1 118 14 60 soldier 8 paladin 4
-# The armies.
-13    cut -150 -26 3.2   -168 -13 3.2   38
-13    move -156 -30 4   -170 -10 3.4   38 6
-14    march guard -178 -2 310
-19    cut 104 2 4   118 15 3   36
-19    move 108 0 3   118 15 3.4   30 4
-23    cut -160 -20 12   -186 10 2   40
-23    defend guard
-23    attack invader
-23    move -168 -14 7   -188 12 2   34 7
-25    shell -184 10 3
-27.5  shell -192 16 4
-28.5  attack guard
+
+# BEFORE. Everything is new. Down from the sky to a road where people wave at a truck.
+0     army folks 1 24 -57 180 citizen 7
+0     army more 1 8 -58 170 citizen 5
+0     thing truck OpenNV\StageTruck.nif 1.0 84 -63 0 270
+0     cut 40 -210 110   10 -10 0   54
+0     move 34 -92 14   20 -52 3   46 8
+4     drive truck -30 -63.5 16
+8.5   cheer folks
+8     cut 40 -84 4.6   38 -60 2.2   44
+8     move 8 -83 4.2   6 -60 2.2   44 7.5
+10    cheer more
+15.5  cut -30 -74 3   -8 -63 2.6   46
+15.5  move -38 -75 5   -26 -63 2   50 5.5
+21    lose truck
+
+# THE WAR. Both coasts.
+21    army guard 1 -146 -42 270 soldier 12 paladin 4
+21    army invader 2 -170 -39 90 trooper 14
+21    army east 1 118 14 60 soldier 8 paladin 4
+21    cut -153 -52 3.4   -146 -41 3.2   40
+21    move -150 -54 4.4   -148 -40 3   44 4
+25    cut 104 -2 9   118 15 3   40
+25    move 110 -6 8   119 15 3   36 3.5
+28.5  defend guard
+28.5  attack invader
+28.5  cut -146 -55 8   -160 -38 2.4   50
+28.5  move -152 -57 6   -161 -39 2.4   46 7
+30    shell -164 -41 3
+32.5  shell -158 -36 4
+33.5  attack guard
+
 # Planes on wires, and then the first bomb.
-30    thing plane1 vehicles\nv_mccomplane01.nif 0.012 60 -150 46 0
-30    thing plane2 vehicles\nv_mccomplane01.nif 0.012 84 -166 52 0
-30    fly plane1 52 200 46 16
-30    fly plane2 76 184 52 16
-30    cut 10 -60 14   56 -20 38   50
-30    move 6 -30 12   54 30 30   50 7
-35.5  nuke 49 57 40
-38    traffic stops
-38    cut -30 -20 26   49 57 24   50
-38    move -40 -30 30   49 57 30   50 5
-39.5  nuke 149 45 38
-41    nuke 127 25 30
-43    cut 60 -60 34   130 32 22   56
-43    move 40 -90 50   120 20 22   60 6
-44.5  nuke 73 -31 34
-46    nuke -174 -28 40
-47    nuke -206 13 36
-49    cut -90 -100 40   -180 -8 22   56
-49    move -80 -130 60   -170 0 22   62 6
-50    nuke -20 -39 36
-51    nuke 31 -71 30
-52    nuke -78 34 38
-53    nuke 31 22 36
-54    nuke -203 119 34
+35.5  thing plane1 vehicles\nv_mccomplane01.nif 0.012 60 -170 46 0
+35.5  thing plane2 vehicles\nv_mccomplane01.nif 0.012 82 -186 52 0
+35.5  fly plane1 52 190 46 16
+35.5  fly plane2 74 174 52 16
+35.5  cut 44 -215 78   66 -110 34   50
+35.5  move 40 -110 66   58 0 28   54 6
+40.5  nuke 49 57 40
+41.5  cut 20 0 26   49 57 22   54
+41.5  move 6 -14 30   50 57 26   54 5
+42    traffic stops
+44    nuke 149 45 38
+45    nuke 127 25 30
+46.5  cut 60 -60 40   126 30 16   56
+46.5  move 40 -90 54   116 18 14   60 5
+48    nuke 73 -31 34
+49.5  nuke -174 -28 40
+50.5  nuke -206 13 36
+51.5  cut -90 -110 46   -176 -14 14   56
+51.5  move -80 -140 66   -168 -6 12   62 5
+52.5  nuke -20 -39 36
+53.5  nuke 31 -71 30
+54.5  nuke -78 34 38
+55.5  nuke 31 22 36
+56    nuke -203 119 34
 # From above: the whole country goes dark.
-55    cut 0 -250 120   0 0 20   60
-55    move 10 -330 190   0 0 10   60 13
-56    out 0 0 400
-57    gone guard
-57    gone invader
-57    gone east
-# Nothing for a long time. Then one light that did not turn round.
-70    thing hauler OpenNV\StageTruck.nif 1.6 70 -8 0 250
-70    drive hauler 40 -24 9
-70    cut 62 -26 7   56 -16 1.5   34
-70    move 34 -36 6   42 -24 1.5   34 9
-79    drive hauler 6 -40 10
-79    cut 26 -52 9   24 -32 1   40
-79    move -14 -58 9   6 -40 1   40 10
-84    thing second OpenNV\StageTruck.nif 1.6 62 -12 0 250
-84    drive second 20 -34 12
-89    drive hauler -26 -52 9
-89    cut 24 -90 34   0 -44 2   48
-89    move 10 -170 90   -20 -30 0   56 11
-93    lit -36 -56 10
-96    lit 0 0 90
-100   room light
-102   end
+56.5  lose plane1
+56.5  lose plane2
+56.5  cut 0 -250 120   0 0 10   60
+56.5  move 10 -320 180   0 0 0   60 10
+58    out 0 0 400
+60    gone guard
+60    gone invader
+60    gone east
+60    gone folks
+60    gone more
+
+# WHAT IS LEFT. The same piece of road, a long time later.
+62    thing wreck1 vehicles\carhulk01.nif 0.035 20 -60 0 300
+62    thing wreck2 vehicles\carhulk03.nif 0.035 2 -66 0 20
+62    thing wreck3 clutter\questitems\nukatruck01.nif 0.035 34 -58 0 75
+62    thing board clutter\billboards\billboardempty01a.nif 0.03 -8 -55 0 200
+62    army band 2 10 -57 160 raider 5 fiend 3
+66    burn 22 -58 5 40
+66    burn 0 -64 4 40
+66    burn 12 -54 6 40
+66.5  cut 40 -84 4.6   38 -60 2.2   44
+66.5  move 8 -83 4.2   6 -60 2.2   44 8
+# Who holds what.
+74.5  army legion 2 -70 -66 90 legionary 8 centurion 1
+74.5  cut -60 -74 2.6   -70 -66 3.4   36
+74.5  move -57 -72 2.6   -69 -66 3.2   36 3.5
+78    army ncr 1 -150 -38 200 trooper 7 ranger 2
+78    cut -156 -50 2.4   -150 -39 3.6   38
+78    move -153 -51 2.4   -150 -39 3.4   38 3.5
+
+# THE LONG HAUL. Nothing for a long time. Then one light that did not turn round.
+81.5  thing hauler OpenNV\StageRig.nif 1.0 84 -63 0 270
+81.5  drive hauler -30 -62.5 19
+81.5  cut 46 -74 2   74 -63 2.6   40
+81.5  move 30 -80 3.6   48 -62 2.2   42 7
+88.5  run band 14 -40 0
+88.5  cut 30 -84 4.4   36 -61 2.2   44
+88.5  move -8 -83 4.2   -4 -61 2.2   44 9
+97.5  army crew 1 -36 -60 90 driver 2
+97.5  lit -36 -56 12
+97.5  cut -46 -72 5   -32 -61 2   42
+97.5  move -50 -84 14   -30 -58 2   48 7
+100   cheer crew
+104.5 cut -40 -110 34   -10 -44 2   48
+104.5 move 6 -230 120   0 -10 0   56 10
+107   lit 0 0 90
+110   lit 0 0 200
+113   room light
+115   end
