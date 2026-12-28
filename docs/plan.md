@@ -576,6 +576,28 @@ people are not living characters of the game. They are hung together from New Ve
 table, and moved limb by limb, so a text file can tell any story: who marches where, who fights, where the bombs fall, and where the
 camera is. It is written and rehearsed outside the game; in the running game it is being tried now.
 
+**The opening shows how it all went down.** The owner's wish of 28 December 2026: as Fallout 4 does it, first the clean world, then the way
+from there to The Long Haul, told our own way on our map. Four parts, one film, the same for everybody:
+
+1. **Before.** Everything is new: shining trucks, tidy roads, lit towns, people about.
+2. **The war.** The armies meet at both coasts, the bombs fall from coast to coast, the lights go out.
+3. **After.** Everything is Mad Max: rust, welded plates, spikes, burnt towns, broken roads. Who holds which land, and how each place
+   comes to the point where the player's story starts there.
+4. **The Long Haul.** One patched-up truck that did not turn round, and the first light at the stop.
+
+A first draft runs in the game at 60 frames a second, with the armies, the bombs and one truck. The clean "before", the "after" and better
+places for the camera are missing.
+
+**The driver is never naked, and the gear is real.** The owner's wish of 28 December 2026.
+
+- The whole trucker's kit, cap to boots, is on the driver from the first moment in the vault, before anything is saved, flat and in the headset.
+- The pieces are ordinary things of the game: worn, mended, sold, dropped or thrown away. What is thrown away does not come back.
+- A beginning takes the kit away, as beginnings do, and gives its own clothes. On the way out the driver finds everything again, in a bag at
+  the door: out of Doc Mitchell's, Vault 101, Vault 13, Arroyo and the Brotherhood's start. In every combination of games.
+- With it lie a note from Wren and the first quest. They say how to get to the road, with a mark on the map.
+
+**It is built like a real add-on:** its own line of quests, notes, voices, gear and places, with a beginning and an end.
+
 **The game box.** Later the same map becomes a game about lands and armies, with our own name and rules. The player takes the pieces out of a
 box, places them, watches the battle play out and begins again. Alone at first, flat and in the headset. Two people at one table in VR come
 after that; how they connect is open. The battles already come out the same for the same orders, which such a game needs.
