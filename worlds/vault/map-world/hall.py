@@ -104,7 +104,7 @@ def plugin(out, table, letters, land):
     refs += rec('REFR', OWN | 0x931, sub('NAME', P('<I', OWN | 0x930)) + sub('DATA', P('<6f', *TABLE, 0, 0, 0, 0)), 0x800)
     stats += rec('STAT', OWN | 0x933, sub('EDID', 'FCStage') + sub('OBND', P('<6h', -240, -140, 20, 240, 140, 130)) + sub('MODL', f'{b.FOLDER}\\Stage.nif'))      # where the small people live
     refs += rec('REFR', OWN | 0x932, sub('NAME', P('<I', OWN | 0x933)) + sub('DATA', P('<6f', *TABLE, 0, 0, 0, 0)))
-    for lamp, here, name, colour, strength, side in ((0x934, 0x935, 'FCStageLight', (255, 240, 220), 1.55, -1), (0x936, 0x938, 'FCStageRuined', (255, 172, 112), 1.7, 1)):      # they shine while a story plays: the clean world's sun, and what is left of it
+    for lamp, here, name, colour, strength, side in ((0x934, 0x935, 'FCStageLight', (255, 242, 224), 2.0, -1), (0x936, 0x938, 'FCStageRuined', (255, 172, 112), 1.7, 1)):      # they shine while a story plays: the clean world's sun, and what is left of it
         lights += rec('LIGH', OWN | lamp, sub('EDID', name) + sub('OBND', bytes(12)) + sub('DATA', P('<iI4BIffIf', -1, 760, *colour, 0, 0, 1., 90., 0, 0.)) + sub('FNAM', P('<f', strength)))
         refs += rec('REFR', OWN | here, sub('NAME', P('<I', OWN | lamp)) + sub('DATA', P('<6f', TABLE[0] + 130 * side, TABLE[1] - 210, 290, 0, 0, 0)), 0x800)
     # Behind whoever stands at the map, so that the driver is not a black shape to a camera at their back.

@@ -1,6 +1,6 @@
 """film.py <story> <seconds>: a story of the map as a film, sixty pictures a second, with the game's own sound and nothing else that this PC plays. Flat New Vegas."""
 import json, mmap, os, struct, subprocess, sys, threading, time
-from room import SHOTS, enter
+from room import SHOTS, do, enter
 from wire import WIRE, order, script, state, stop
 import flat_game as flat
 from game_sound import mux
@@ -39,7 +39,7 @@ class Recorder(threading.Thread):
 
 def said(what): return SAID.read_text(errors='replace').count(what)
 
-enter(); order('console', 'tm'); print('devices', order('keys', '')); story, most = sys.argv[1], float(sys.argv[2]); dressed, over = said('Everybody is dressed'), said('The story is over')
+enter(); order('console', 'tm'); print('dressed', do('let rKit := CompileScript "FCVault/Kit.txt"', 'Call rKit 0', refs='ref rKit\n')); print('devices', order('keys', '')); story, most = sys.argv[1], float(sys.argv[2]); dressed, over = said('Everybody is dressed'), said('The story is over')
 print(story, script(f'begin function {{}}\nplayer.AuxVarSetStr "*FCPlay" "{story}"\nSetFunctionValue 1\nend', 5), flush=True)
 while said('Everybody is dressed') == dressed: time.sleep(.02)
 recorder = Recorder(SHOTS / f'{story}.mp4', int(most + 20)); began = time.time()
