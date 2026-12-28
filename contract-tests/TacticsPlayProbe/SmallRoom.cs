@@ -12,6 +12,7 @@ internal static class SmallRoom
     {
         WalksThroughTheDoor();
         StaysOutWhenItIsLocked();
+        GetsToNobodyWithPeopleAllAround();
         ShootsTheTarget();
         SearchesTheChest();
         LoadsAndUnloadsByHand();
@@ -235,6 +236,22 @@ internal static class SmallRoom
         Check.That(Chance(scoped, free + 5) == Chance(mode, free), "a scope sees further");
         var thrown = mode with { Skill = TacticsSkill.Throwing };
         Check.That(TacticsFightRules.ReachOf(soldier, thrown) == soldier.Sheet[TacticsStat.Strength] * 3, "nobody throws further than they are strong");
+    }
+
+    private static void GetsToNobodyWithPeopleAllAround()
+    {
+        const int Away = 6, Apart = 3;
+        var numbers = Abilities(5, 5, 5, 5, 5, 5, 5);
+        var ring = new List<TacticsSoldier>();
+        for (var x = -Away; x <= Away; x += Apart)
+            for (var z = -Away; z <= Away; z += Apart)
+                if (Math.Max(Math.Abs(x), Math.Abs(z)) == Away)
+                    ring.Add(Stand(new(100 + ring.Count, new("friend", "", 2, "Human", "", false, 0, "Dummy", false, numbers)) { HitPoints = 10 }, 31 + x, 48 + z));
+        var play = Begin(locked: false, others: [.. ring]);
+        var (soldier, middle) = (play.Soldier(Soldier)!, new TacticsSpot(31, 1, 48));
+        Check.That(!play.Legs.Send(soldier, middle, 2, runs: false), "nobody gets to somebody who has people all around");
+        ring[^1].IsAway = true;
+        Check.That(play.Legs.Send(soldier, middle, 2, runs: false), "they do as soon as one of those steps aside");
     }
 
     private static void HidesBehindPeopleAndDarkness()

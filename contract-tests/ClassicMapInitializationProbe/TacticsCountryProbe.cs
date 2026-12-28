@@ -29,6 +29,7 @@ internal static class TacticsCountryProbe
             foreach (var lot in stretch.Lots) CheckLot(land.Ground, lot);
             Walk(content, land, roads);
             foreach (var town in land.Towns) CheckReturn(land, town);
+            foreach (var town in land.Towns) CheckPace(content, town);
         }
         Console.WriteLine("OPENNV_TACTICS_COUNTRY_PASS");
     }
@@ -66,6 +67,23 @@ internal static class TacticsCountryProbe
     {
         town.Leave([]);
         if (!land.Seams.ContainsKey(town)) throw new InvalidDataException($"The land does not know {town.District.Node.File} again after the squad was there.");
+    }
+
+    /// <summary>Whatever the people of a town are up to, no picture has to wait long for them.</summary>
+    private static void CheckPace(TacticsContent content, TacticsTown town)
+    {
+        const double Each = .1, Seconds = 30, Longest = 200;
+        var play = (town.Setup with { Squad = [new TacticsOutfitter(content).Recruit("entities/characters/demo/bos_03_smg.ent")] }).Begin(7, _ => { });
+        var slowest = 0d;
+        for (var gone = 0d; gone < Seconds; gone += Each)
+        {
+            while (play.Story.Windows.Count > 0) play.CloseWindow();
+            var begun = Stopwatch.GetTimestamp();
+            play.Advance(Each);
+            slowest = Math.Max(slowest, Stopwatch.GetElapsedTime(begun).TotalMilliseconds);
+        }
+        Console.WriteLine($"TACTICS_COUNTRY_PACE {town.District.Node.File} people={play.Soldiers.Count} played={play.Seconds:0}s slowest={slowest:0}ms");
+        if (slowest > Longest) throw new InvalidDataException($"{town.District.Node.File} holds everything up for {slowest:0} ms.");
     }
 
     /// <summary>What is kept free is level, dry and beside a road, but no part of one.</summary>

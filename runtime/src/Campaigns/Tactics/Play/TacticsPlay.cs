@@ -58,10 +58,12 @@ internal sealed class TacticsPlay
         Turns = new(this);
         Growth = new(this);
         Wounds = new(this);
-        _minds = new(this, new(this, Legs, stage.Routes));
+        var patrols = new TacticsPatrols(this, Legs, stage.Routes);
+        _minds = new(this, patrols);
         _script = new(this, stage.Rules);
         foreach (var soldier in stage.Soldiers) Ways.Know(soldier.Foothold);
         _lowest = stage.Soldiers.SelectMany(soldier => soldier.Carried).Concat(stage.Stores.SelectMany(store => store.Items)).Select(gear => gear.Slot).Append(0).Min();
+        patrols.Prepare();
     }
 
     internal TacticsBoard Board => _stage.Board;

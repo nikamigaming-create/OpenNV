@@ -13,6 +13,18 @@ internal sealed class TacticsPatrols(TacticsPlay play, TacticsLegs legs, IReadOn
     private const float NearMetres = 2;
     private const float FleeMetres = 3;
 
+    /// <summary>At the beginning all who make their rounds look for the way to their first post at once. That takes long, so it is done before anybody waits for it.</summary>
+    internal void Prepare()
+    {
+        foreach (var soldier in play.Soldiers.Where(soldier => soldier is { IsHere: true, IsAwake: true, IsDummy: false, Sleeps: false } && soldier.Sheet.Player != TacticsPlay.Human))
+        {
+            var command = play.CommandOf(soldier.Sheet.Player);
+            if (command is not { Victim: null, Movement: TacticsMovement.Waypoints or TacticsMovement.RandomWaypoints } || !routes.TryGetValue(command.Target, out var route)) continue;
+            var post = route.Values.First();
+            if (soldier.Spot.MetresTo(post.Spot) > NearMetres) legs.Prepare(soldier, post.Spot, NearMetres / TacticsPoint.Metres);
+        }
+    }
+
     internal void Go(TacticsSoldier soldier)
     {
         var command = play.CommandOf(soldier.Sheet.Player);

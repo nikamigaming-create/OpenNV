@@ -42,6 +42,18 @@ internal sealed class TacticsBoard
     /// <summary>Finds what carries somebody near a height, if there is ground and room above it.</summary>
     internal bool TryStand(int x, int z, int nearY, int height, out TacticsFoothold foothold) => TryStand(x, z, nearY, Drop, height, out foothold);
 
+    /// <summary>Everything in one place that somebody can stand on between two heights, from the top down.</summary>
+    internal IEnumerable<TacticsFoothold> Floors(int x, int z, int lowest, int highest, int height)
+    {
+        for (var top = highest; top >= lowest;)
+        {
+            var isFree = TryStand(x, z, top - Step, short.MaxValue, height, out var floor);
+            if (floor.Y < lowest) yield break;
+            if (isFree) yield return floor;
+            top = floor.Y - 1;
+        }
+    }
+
     /// <summary>The first ground at or below a spot, however far down, as when a mission sets somebody a little above the floor.</summary>
     internal bool TryLand(TacticsSpot spot, int height, out TacticsFoothold foothold) =>
         TryStand((int)MathF.Round(spot.X), (int)MathF.Round(spot.Z), (int)MathF.Round(spot.Y), short.MaxValue, height, out foothold);
