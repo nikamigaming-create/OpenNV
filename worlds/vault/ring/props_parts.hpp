@@ -1,0 +1,97 @@
+// Written by props.py: the parts of our models, in the order of their files, and where each one turns.
+#pragma once
+
+namespace ring {
+struct Part { const char* name; float x, y, z; };
+inline constexpr Part BabyParts[] = {
+    {"Heap", 0.00f, 0.00f, 0.00f},
+    {"ArmLeft", -7.35f, 0.00f, 15.75f},
+    {"ArmRight", 7.35f, 0.00f, 15.75f},
+    {"Head", 0.00f, 0.70f, 21.00f},
+    {"Jaw", 0.00f, -3.15f, 23.87f},
+    {"Tears", 0.00f, -7.00f, 27.51f},
+};
+inline constexpr Part SerumParts[] = {
+    {"Works", 0.00f, 0.00f, 0.00f},
+    {"LeverLeft", -43.40f, -2.45f, 91.00f},
+    {"LeverRight", 43.40f, -2.45f, 91.00f},
+    {"Drop0", 0.00f, 0.00f, 0.00f},
+    {"Drop1", 0.00f, 0.00f, 0.00f},
+    {"Drop2", 0.00f, 0.00f, 0.00f},
+    {"Drop3", 0.00f, 0.00f, 0.00f},
+    {"Drop4", 0.00f, 0.00f, 0.00f},
+    {"Drop5", 0.00f, 0.00f, 0.00f},
+    {"Drop6", 0.00f, 0.00f, 0.00f},
+    {"Drop7", 0.00f, 0.00f, 0.00f},
+    {"Drop8", 0.00f, 0.00f, 0.00f},
+    {"Drop9", 0.00f, 0.00f, 0.00f},
+    {"Drop10", 0.00f, 0.00f, 0.00f},
+    {"Drop11", 0.00f, 0.00f, 0.00f},
+    {"Drop12", 0.00f, 0.00f, 0.00f},
+    {"Drop13", 0.00f, 0.00f, 0.00f},
+    {"Drop14", 0.00f, 0.00f, 0.00f},
+    {"Drop15", 0.00f, 0.00f, 0.00f},
+    {"Drop16", 0.00f, 0.00f, 0.00f},
+    {"Drop17", 0.00f, 0.00f, 0.00f},
+    {"Drop18", 0.00f, 0.00f, 0.00f},
+    {"Drop19", 0.00f, 0.00f, 0.00f},
+    {"Drop20", 0.00f, 0.00f, 0.00f},
+    {"Drop21", 0.00f, 0.00f, 0.00f},
+    {"Drop22", 0.00f, 0.00f, 0.00f},
+    {"Drop23", 0.00f, 0.00f, 0.00f},
+    {"Drop24", 0.00f, 0.00f, 0.00f},
+    {"Drop25", 0.00f, 0.00f, 0.00f},
+    {"Drop26", 0.00f, 0.00f, 0.00f},
+    {"Drop27", 0.00f, 0.00f, 0.00f},
+    {"Drop28", 0.00f, 0.00f, 0.00f},
+    {"Drop29", 0.00f, 0.00f, 0.00f},
+    {"Drop30", 0.00f, 0.00f, 0.00f},
+    {"Drop31", 0.00f, 0.00f, 0.00f},
+    {"Drop32", 0.00f, 0.00f, 0.00f},
+    {"Drop33", 0.00f, 0.00f, 0.00f},
+    {"Drop34", 0.00f, 0.00f, 0.00f},
+    {"Drop35", 0.00f, 0.00f, 0.00f},
+    {"Drop36", 0.00f, 0.00f, 0.00f},
+    {"Drop37", 0.00f, 0.00f, 0.00f},
+    {"Drop38", 0.00f, 0.00f, 0.00f},
+    {"Drop39", 0.00f, 0.00f, 0.00f},
+};
+inline constexpr Part StampParts[] = {
+    {"Stamp", 0.00f, 0.00f, 420.00f},
+    {"Loser0", 0.00f, 0.00f, 0.00f},
+    {"Print", 0.00f, 0.00f, 0.00f},
+    {"Loser1", 0.00f, 0.00f, 0.00f},
+    {"Loser2", 0.00f, 0.00f, 0.00f},
+    {"Loser3", 0.00f, 0.00f, 0.00f},
+};
+inline constexpr Part ParcelsParts[] = {
+    {"Crate", 0.00f, 0.00f, 0.00f},
+    {"Parcel0", -23.80f, 7.00f, 1.40f},
+    {"Parcel1", 5.60f, 8.40f, 1.40f},
+    {"Parcel2", 26.60f, 4.20f, 1.40f},
+    {"Parcel3", -19.60f, -8.40f, 1.40f},
+    {"Parcel4", 8.40f, -9.10f, 1.40f},
+    {"Parcel5", 1.40f, 4.20f, 14.00f},
+    {"Parcel6", 43.40f, -36.40f, 0.00f},
+};
+inline constexpr Part HatchParts[] = {
+    {"Rim", 0.00f, 0.00f, 0.00f},
+    {"LidLeft", -32.20f, 0.00f, 3.15f},
+    {"LidRight", 32.20f, 0.00f, 3.15f},
+    {"Gauge", 0.00f, 0.00f, 0.00f},
+    {"Needle", 60.20f, 45.50f, 95.20f},
+    {"Spout", 0.00f, 0.00f, 0.00f},
+    {"Fire", 0.00f, 0.00f, 0.00f},
+    {"Boots", -60.20f, 14.00f, 0.00f},
+    {"Puff", 0.00f, 0.00f, 14.00f},
+};
+inline constexpr Part CabinetParts[] = {
+    {"Cabinet", 0.00f, 0.00f, 0.00f},
+    {"Drawer", 0.00f, 0.00f, 0.00f},
+    {"Hand0", 9.10f, 18.20f, 45.01f},
+    {"Papers", 0.00f, 0.00f, 0.00f},
+    {"Hand1", 9.10f, 18.20f, 45.01f},
+    {"Hand2", 9.10f, 18.20f, 45.01f},
+    {"Hand3", 9.10f, 18.20f, 45.01f},
+};
+}

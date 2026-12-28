@@ -1,0 +1,81 @@
+"""Builds the fighting ring's own mod into mod/: python ring.py
+
+FCRing.esp has one place, the Conflict Resolution Room: hardly wider than a person, with a long window, and behind the glass the dark room of the
+committee that watched. Along x runs the line on which people fight, y is the depth of the room, and the committee sits towards -y.
+"""
+import pickle, shutil, struct
+from pathlib import Path
+import numpy as np
+import cast
+import build as b
+import letters, props
+from wastes.crosscountry.records import group, rec, sub
+
+P, OWN, OUT = struct.pack, cast.OWN, Path(__file__).with_name('mod')
+CELL, STAND, ROOM, ROOM_HERE, BELL, BELL_HERE, LAMP, LAMP_HERE, IDLE, NEXT = OWN | 0x800, OWN | 0x801, OWN | 0x810, OWN | 0x811, OWN | 0x812, OWN | 0x813, OWN | 0x820, OWN | 0x830, OWN | 0x880, 0x1000
+
+LONG, DEEP, HIGH = 300., 62., 270.                                       # half the room's length, half its depth, and its height
+WATCH, WALL = 640., 14.                                                  # how deep the committee's room is, and how thick a wall
+SILL, LINTEL, FRAME = 14., 214., 262.                                    # the window: lower and upper edge, and half its width
+
+# What one does with the whole body, from the game's own files, in the order of ring::Act in people.hpp. The number: how often it goes on, 255 for ever.
+SEEN, FISTS = 'IdleAnims\\', 'h2h'
+ACTS = (('HitA', SEEN + 'mt_hittorso', 0), ('HitB', SEEN + 'mt_hittorsob', 0), ('HitC', SEEN + 'mt_hittorsoc', 0), ('Knocked', SEEN + 'mt_knockdownfaceup', 0), ('Dropped', SEEN + 'mt_knockdownfacedown', 0),
+        ('Sways', SEEN + 'specialidle_nvdrunkwalk', 255), ('Cheers', SEEN + 'cheeringbotharmsup', 255), ('Laughs', SEEN + 'jollylaughter', 0), ('Points', SEEN + 'laughandpoint', 0), ('Weeps', SEEN + 'cryingstandinga', 255),
+        ('Heart', SEEN + 'handsonheart', 0), ('Lies', SEEN + 'dlcpittlayingonfloorinpain', 255), ('Slap', SEEN + 'backhandslapa', 0), ('Warns', SEEN + 'fingershakewarning', 0), ('OutCold', SEEN + 'specialidle_nvopen_playerknockdown', 0),
+        ('Stance', FISTS + 'aim', 255), ('Forward', r'locomotion\h2hforward', 255), ('Backward', r'locomotion\h2hbackward', 255), ('Ducked', 'sneakh2haim', 255), ('InTheAir', 'mtjumploop', 0), ('Guard', 'mtblockidle', 255), ('Blocked', 'mtblockhit', 0),
+        ('Jab', FISTS + 'attackleft_b', 0), ('Cross', FISTS + 'attackright_b', 0), ('Haymaker', FISTS + 'attackrightpower', 0), ('LowKick', FISTS + 'stomp', 0),
+        ('LegionAssault', FISTS + 'attackforwardpower', 0), ('RangerTakedown', FISTS + 'attackbackpower', 0), ('KhanTrick', FISTS + 'attackleftpower', 0))
+
+LAMPS = (('Ring', (255, 236, 200), 430, 1.0, ((-190, -30, 232), (0, -30, 232), (190, -30, 232))), ('Watch', (150, 160, 190), 420, .6, ((-80, -480, 230),)))
+
+def room():
+    """What one sees is drawn in shapes/room.py. What one stands on and runs into are plain boxes."""
+    x, y, z, w = LONG, DEEP, HIGH, WALL; wall = lambda low, high: b.box(low, high, (0, 0, 0))
+    solid = [wall((-x - w, y - 5, 0), (x + w, y + w, z)), wall((-x - w, -WATCH - w, 0), (-x, y, z)), wall((x, -WATCH - w, 0), (x + w, y, z)), wall((-x, -WATCH - w, 0), (x, -WATCH, z)), wall((-x - w, -WATCH - w, -w), (x + w, y + w, 0)),
+             wall((-x, -y - w, 0), (x, -y, SILL)), wall((-x, -y - w, LINTEL), (x, -y, z)), wall((-x, -y - w, 0), (-FRAME, -y, z)), wall((FRAME, -y - w, 0), (x, -y, z)),
+             wall((-245, -WATCH, 0), (77, -WATCH + 107, 10)), wall((-220, -WATCH + 54, 0), (52, -WATCH + 97, 66))]        # the last two: the committee's step and table
+    return b.model('FCRingRoom', [b.Piece([mesh]) for _, _, mesh in props.parts('room')] + [b.Piece([b.box((at - 60, -14, z - 9), (at + 60, 14, z - 5), (1, .95, .82)) for at in (-190, 0, 190)], bright=True)], b.together(solid))
+
+def bell():
+    return b.model('FCRingBell', [b.Piece([mesh]) for _, _, mesh in props.parts('bell')], b.together([b.box((-12, -9, 0), (12, 9, 10), (0, 0, 0))]))
+
+ORDER = 'TXST ACTI ARMO LIGH STAT NPC_ CELL IDLE PACK VTYP'.split()               # as New Vegas's own editor writes them
+
+def acts():
+    return b''.join(rec('IDLE', IDLE + k, sub('EDID', f'FCRing{name}') + sub('MODL', rf'Characters\_Male\{file}.kf') + sub('ANAM', bytes(8)) + sub('DATA', bytes((0x47, times, times, 0, 0, 0, 0, 0)))) for k, (name, file, times) in enumerate(ACTS))
+
+def lamps():
+    things = refs = b''; count = 0
+    for k, (name, colour, reach, strength, places) in enumerate(LAMPS):
+        things += rec('LIGH', LAMP + k, sub('EDID', f'FCRing{name}Light') + sub('OBND', bytes(12)) + sub('DATA', P('<iI4BIffIf', -1, reach, *colour, 0, 0, 1., 90., 0, 0.)) + sub('FNAM', P('<f', strength)))
+        for at in places: refs += b.ref(LAMP_HERE + count, LAMP + k, at); count += 1
+    return things, refs
+
+def crew():
+    """The fighters, made anew only after a change: reading the game's clothes takes most of a minute."""
+    kept = Path(__file__).with_name('obj') / 'crew.pickle'
+    if props.older(kept, Path(cast.__file__)): kept.parent.mkdir(exist_ok=True); kept.write_bytes(pickle.dumps(cast.made()))
+    return pickle.loads(kept.read_bytes())
+
+def made():
+    shutil.rmtree(OUT / 'textures', ignore_errors=True); (OUT / 'meshes/FCRing').mkdir(parents=True, exist_ok=True); b.FOLDER = 'FCRing'; b.textures(OUT / 'textures/FCRing')
+    for name, shade in (('black', 12), ('dim', 74)): (OUT / f'textures/FCRing/{name}.dds').write_bytes(b.dds(np.full((8, 8, 4), (shade, shade, shade, 255), np.uint8)))      # the menu gives them its own colour
+    def write(path, raw): file = OUT / path.replace('\\', '/'); file.parent.mkdir(parents=True, exist_ok=True); file.write_bytes(raw)
+    write('menus/prefabs/FCRing/hud.xml', Path(__file__).with_name('hud.xml').read_bytes())
+    if props.older(OUT / 'meshes/FCRing/Room.nif', props.HERE / 'shapes/room.npz', Path(__file__)): (OUT / 'meshes/FCRing/Room.nif').write_bytes(room())
+    if props.older(OUT / 'meshes/FCRing/Bell.nif', props.HERE / 'shapes/bell.npz'): (OUT / 'meshes/FCRing/Bell.nif').write_bytes(bell())
+    letters.written(OUT / 'meshes/FCRing'); props.written(OUT / 'meshes/FCRing'); lists, here, files = crew(); lights, shine = lamps()
+    for path, raw in files.items(): write(path, raw)
+    stats = rec('STAT', ROOM, sub('EDID', 'FCRingRoom') + sub('OBND', P('<6h', -320, -660, -20, 320, 80, 290)) + sub('MODL', r'FCRing\Room.nif'))
+    rung = rec('ACTI', BELL, sub('EDID', 'FCRingBell') + sub('OBND', P('<6h', -12, -9, 0, 12, 9, 11)) + sub('FULL', 'Bell for a Decision') + sub('MODL', r'FCRing\Bell.nif'))
+    light = bytes((40, 40, 44, 0)) + bytes((0, 0, 0, 0)) + bytes((20, 20, 24, 0)) + P('<2f2i3f', 400, 4000, 0, 0, 1., 4000, 1.)
+    said = sub('EDID', 'FCRing') + sub('FULL', 'Conflict Resolution') + sub('DATA', b'\1') + sub('XCLL', light)
+    place = rec('CELL', CELL, said) + group(CELL, 6, group(CELL, 8, b.ref(STAND, 0x34, (0, -300, 4), name='FCRingStand', persist=True) + b.ref(BELL_HERE, BELL, (-29, 82 - WATCH, 66), name='FCRingBellHere', persist=True) + here) + group(CELL, 9, b.ref(ROOM_HERE, ROOM, (0, 0, 0)) + shine))
+    number = CELL & 0xffffff
+    lists |= {'STAT': stats, 'ACTI': rung, 'LIGH': lights, 'IDLE': acts(), 'CELL': group(number % 10, 2, group(number // 10 % 10, 3, place))}
+    data = b''.join(group(kind, 0, lists[kind]) for kind in ORDER); count = sum(1 for _ in b.every(data))
+    head = sub('HEDR', P('<fII', 1.34, count, NEXT)) + sub('CNAM', 'Filthy Casuals') + sub('SNAM', 'Conflict Resolution, by Filthy Casuals') + sub('MAST', 'FalloutNV.esm') + sub('DATA', bytes(8))
+    (OUT / cast.PLUGIN).write_bytes(rec('TES4', 0, head, 1) + data); print(cast.PLUGIN, count, 'records')
+
+if __name__ == '__main__': made()

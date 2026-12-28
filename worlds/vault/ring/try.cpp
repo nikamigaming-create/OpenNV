@@ -1,7 +1,8 @@
 // Tries the rules of the ring without the game: single moves by hand, and then many fights of rivals against each other.
-#include "fight.hpp"
+#include "fighters.hpp"
 #include <cstdio>
 #include <cstring>
+#include <future>
 #include <map>
 using namespace ring;
 
@@ -30,7 +31,54 @@ struct Hands {
     void end() { close(), match.two[1].health = 1, match.two[0].wins = 1, press("p"), wait(1); }
 };
 
+// How many of so many fights the first one wins.
+static int won(const Person& a, const Person& b, unsigned fights) {
+    int first = 0;
+    for (unsigned seed = 1; seed <= fights; ++seed) {
+        Match match(a, b);
+        Rival left(seed * 2), right(seed * 2 + 1);
+        constexpr float Frame = 1 / 47.f;
+        for (float time = 0; match.phase != Match::Phase::Over && time < 400; time += Frame) match.pass(Frame, {left.play(match, 0, Frame), right.play(match, 1, Frame)}), match.events.clear();
+        first += match.winner == 0;
+    }
+    return first;
+}
+
+// Neither a place in the ring nor a loved move may decide a fight by itself.
+static void balance() {
+    constexpr unsigned Fights = 300;
+    const Person plain{"Plain", .65f, .6f, .22f, "Jab"};
+    std::vector<std::future<int>> all;
+    for (const Move& m : everybodysMoves()) {
+        Person lover = plain;
+        lover.likes = m.name;
+        all.push_back(std::async(std::launch::async, [=] { return won(lover, plain, Fights); }));
+    }
+    for (std::size_t k = 0; k < all.size(); ++k) {
+        const int share = all[k].get() * 100 / int(Fights);
+        const char* const name = everybodysMoves()[k].name;
+        printf("  who loves %-16s wins %d in a hundred\n", name, share);
+        if (share < 35 || share > 65) printf("WRONG: %s decides too much\n", name), ++faults;
+    }
+}
+
+// Each of the four against each other one: anybody can win, and nobody is only there to lose.
+static void theFour() {
+    static constexpr unsigned Fights = 200;
+    const auto& all = characters();
+    std::array<std::array<std::future<int>, 4>, 4> wins;
+    std::array<int, 4> total{};
+    for (std::size_t a = 0; a < 4; ++a) for (std::size_t b = 0; b < 4; ++b) if (a != b) wins[a][b] = std::async(std::launch::async, [&all, a, b] { return won(all[a].person, all[b].person, Fights); });
+    for (std::size_t a = 0; a < 4; ++a) for (std::size_t b = 0; b < 4; ++b) if (a != b) { const int first = wins[a][b].get(); total[a] += first, total[b] += int(Fights) - first; }
+    for (std::size_t k = 0; k < 4; ++k) {
+        const int share = total[k] * 100 / int(Fights * 6);
+        printf("  %-16s wins %d in a hundred against the others\n", all[k].person.name.c_str(), share);
+        if (share < 35 || share > 65) printf("WRONG: %s is no match for the others, or they are none\n", all[k].person.name.c_str()), ++faults;
+    }
+}
+
 int main() {
+    balance(), theFour();
     for (const Move& m : everybodysMoves()) {
         Hands h;
         h.close();
@@ -48,7 +96,7 @@ int main() {
         expect(h.match.phase == Match::Phase::Conclude, "the loser sways");
         h.press(run), h.wait(.2f);
         if (h.match.finish != finish) printf("WRONG: %s ends as %d\n", run, int(h.match.finish)), ++faults;
-        h.wait(8), expect(h.match.phase == Match::Phase::Over, "an ending ends");
+        h.wait(lengthOf(finish) + 1), expect(h.match.phase == Match::Phase::Over, "an ending ends");
     }
     { Hands h; h.end(), h.wait(11); expect(h.match.finish == Finish::None && h.match.phase == Match::Phase::Over, "without keys the loser just falls"); }
 

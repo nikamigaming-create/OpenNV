@@ -213,14 +213,38 @@ def red_bridge(k, g):
             if not 1.2 < a[0] < 2.9: k.rod((a[0], y, 1.1), a, .025, red)
 
 
+def canyon(k, side, end, back, low, top, seed=0):
+    """The canyon's wall that one end of a dam runs into: ledges of layered rock, each broken in its own way, wide at the foot and as high as the road."""
+    g = np.random.default_rng(seed + (side > 0)); layers = [(.44, .25, .16), (.54, .36, .23), (.36, .21, .14), (.58, .44, .30), (.48, .29, .18)]
+    ledges, corners = 9, 26; angle = np.arange(corners) * 2 * math.pi / corners; middle = end + .75
+    crag = sum(g.uniform(.03, .09) * np.cos(n * angle + g.uniform(0, 6.3)) for n in (2, 3, 5, 7, 9))      # gullies run down through all the ledges
+    def ring(z, wide):
+        """Never closer than the dam's end needs, so that the rock always holds it."""
+        r = (1 + crag + g.normal(0, .022, corners)) * wide; x, y = np.cos(angle) * r * 1.05, np.sin(angle) * r * 1.75
+        return [(side * (middle + max(u, -.95 - .1 * wide)), back + v, z + g.uniform(-.035, .035)) for u, v in zip(x, y)]
+    heights = low + (top - low) * np.r_[0, np.sort(np.linspace(.13, .89, ledges - 1) + g.uniform(-.035, .035, ledges - 1)), 1]
+    wide = np.linspace(1.42, 1.08, ledges + 1)
+    for n in range(ledges):
+        foot, head = ring(heights[n], wide[n]), ring(heights[n + 1], wide[n] - .035); paint = np.array(layers[n % len(layers)])
+        for i in range(corners):
+            j = (i + 1) % corners; quad = (foot[i], foot[j], head[j], head[i]); k.faces([t if side > 0 else t[::-1] for t in (quad[:3], (quad[0], quad[2], quad[3]))], None, tell=lambda q: paint * g.uniform(.82, 1.14))
+        inner = [(side * middle, back, heights[n + 1] + .01)]                # what one can stand on, up to the next ledge
+        k.faces([(head[i], head[(i + 1) % corners], inner[0])[::side] for i in range(corners)], None, tell=lambda q: np.array((.55, .37, .24)) * g.uniform(.85, 1.1))
+
+
 def dam(k, g):
     rows = []
     for i in range(13):
         a = (i - 6) / 6 * .95; rows.append((math.sin(a) * 6.4, math.cos(a) * 6.4 - 6.4))
-    for (x, y), (u, v) in zip(rows[:-1], rows[1:]): k.faces([[(x, y - .1, -4), (u, v - .1, -4), (u * .97, v + .9, 4.), (x * .97, y + .9, 4.)], [(x * .97, y + .9, 4.), (u * .97, v + .9, 4.), (u * .95, v + 1.7, 4.), (x * .95, y + 1.7, 4.)], [(u * .95, v + 1.7, 4.), (u * .95, v + 1.7, 1.), (x * .95, y + 1.7, 1.), (x * .95, y + 1.7, 4.)]], PLASTER)
-    k.faces([[(-5, -1., 3.2), (5, -1., 3.2), (4., 5., 3.2), (-4., 5., 3.2)]], (.10, .24, .28))
+    # Front at the foot, front at the road, back at the road, back at the foot.
+    across = lambda x, y: [(x, y - .1, -4.), (x * .97, y + .9, 4.), (x * .95, y + 1.7, 4.), (x * .95, y + 1.7, -4.)]
+    for low, high in zip(rows[:-1], rows[1:]):
+        near, far = across(*low), across(*high); k.faces([[near[n], far[n], far[n + 1], near[n + 1]] for n in range(3)], PLASTER)
+    k.faces([across(*rows[0])[::-1], across(*rows[-1])], PLASTER)
+    for side in (-1, 1): canyon(k, side, 5.05, rows[0][1] + 1.2, -4., 4.02, seed=3)
+    k.faces([[(x * .95, y + 1.65, 3.2), (u * .95, v + 1.65, 3.2), (u * .8, 5., 3.2), (x * .8, 5., 3.2)] for (x, y), (u, v) in zip(rows[:-1], rows[1:])], (.10, .24, .28))
     for x in (-1.6, 1.6): k.round([(.4, 3.), (.4, 5.2), (.5, 5.3)], PLASTER, 8, x, 1.9); k.box((x - .2, 1.4, 4.7), (x + .2, 1.5, 5.), WARM, light=True)
-    for i in range(1, 12, 2): x, y = rows[i]; k.box((x * .96 - .1, y + 1.1, 4.3), (x * .96 + .1, y + 1.3, 4.5), WARM, light=True)
+    for i in range(1, 12, 2): x, y = rows[i]; k.rod((x * .96, y + 1.2, 4.), (x * .96, y + 1.2, 4.32), .03, IRON); k.box((x * .96 - .1, y + 1.1, 4.3), (x * .96 + .1, y + 1.3, 4.5), WARM, light=True)
 
 
 def rocket(k, g):

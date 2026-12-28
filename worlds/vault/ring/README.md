@@ -1,31 +1,34 @@
 # The fighting ring
 
-Two people on one line, seen from the side. What it is meant to be stands in `docs/plan.md`, "A fighting ring with two games".
+*Conflict Resolution*, by Filthy Casuals, for plain New Vegas: one against one in a narrow vault room, seen from the side. All names, looks, words and rules are our own. The wish behind it is in `docs/plan.md`.
 
-| File | |
-|---|---|
-| `fight.hpp` | the rules: line, keys, moves, rounds, endings, and the rival at the other side; knows nothing of the game |
-| `try.cpp` | tries the rules without the game: every move by hand, then 400 fights |
-| `moves.py` | prints when each of the game's own fist moves lands and ends |
-| `build.cmd`, `plugin.def` | build, try, and then build the plugin `FCRing.dll` once there is a `plugin.cpp` |
+## What is proven in the running game
 
-## Where it stands
+- Two people stand on one line and are seen from the side. They only go left and right and duck, and always face each other.
+- When a fight is stopped, or a menu opens, the place, the look, first or third person, the controls and the game's idle camera are as before.
+  When one leaves the room, all of that is given back except the place, because one is somewhere else then.
+- Two rivals fight by themselves; blows land and are counted; big blows throw their word into the room, where it breaks into its pieces.
 
-The rules run. In 400 fights nobody left the line, turned the back or walked through the other; a fight takes 109 seconds on average. Open:
+## What is not tested yet
 
-- `try.cpp` says "Cross does not land": after the jab the second punch does not hit. Not looked into yet; the jab pushes the other one back, and the
-  second key may come before the first punch lets another one follow.
-- The first of the two rivals won 340 of 400 fights. Their tempers differ, but whether that alone explains it is not known.
-- The movements named in `everybodysMoves()` were picked by their timing only. How each one looks has not been seen in the game, and whether every name works for `PlayGroup` is not known.
+- How a jump looks, and loading a save that was made in the middle of a fight.
+- The fist movements as they look now. In the first run they did not play, so they were changed.
+- The board's writing, the new room, the fighters Wick and Mister Pleasant, *Second Childhood* and *the Apology* are built, but have not been in the game.
+- Real keys, mouse and gamepad. In the test, scripts press the keys.
+- The brutal endings are not made yet. In a headset the plugin does nothing yet.
 
-Nothing of the ring has been in the game yet.
+## How it works
 
-## How it is meant to work in the game (not tried)
+| File | What it does |
+| --- | --- |
+| `fight.hpp` | the rules, without the game; `try.cpp` plays hundreds of fights of them |
+| `fighters.hpp`, `cast.py` | the four fighters: how they fight and talk; their heads and clothes |
+| `view.hpp` | the picture from the side, and giving everything back |
+| `people.hpp`, `hands.hpp`, `board.hpp`, `hud.xml` | the bodies, the keys, and what stands over the fight |
+| `props.hpp`, `endings.hpp`, `words.hpp` | our models with moving parts, the endings, the comic words |
+| `plugin.cpp` | ties it together; its first lines list what a test can ask for |
+| `shapes/` | our models, made in Blender: `look.sh <name>` builds one and draws it |
+| `ring.py` | builds `mod/`: the room, the people, the movements' records and the models |
+| `game/` | tests in the running game: `try.sh <minutes> <first or second>` from a terminal |
 
-- **Camera:** the player's own body, unseen in first person, is carried to the side of the line and looks at the middle. The films of the vault do exactly this
-  and it works: `class Film` in `map-world/stage/plugin.cpp` (`calls.sit`, `calls.look`, `calls.stand`). It also gives back place, look and width of view.
-- **Fighters:** both are people of the game that the plugin places and moves, never the player's body. In a story fight the player's side is a double of the player
-  (`CopyFaceGenFrom` and the clothes worn). They get no will of their own (`SetRestrained 1`), stand in the fist stance (`SetWeaponOut 1`), and are put on the line in every frame.
-- **Movements:** `PlayGroup <name> 1`. The rules own health and hits; the game's own damage stays out of it.
-- First experiment, without a plugin: `bash try.sh 12 live FCStop` holds a game open, and `wire.py` gives it single lines.
-- The game's idle camera circles after a while: `SetNumericINISetting "bDisableAutoVanityMode:General" 1`.
+Build the plugin with `build.cmd` and the mod with `python ring.py`. Heads and clothes are made from the player's own game files, so `mod/` is never shared.

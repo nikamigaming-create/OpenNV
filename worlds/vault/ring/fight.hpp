@@ -9,6 +9,12 @@
 #include <vector>
 
 namespace ring {
+// Whole movements from the plugin file, in the order of ACTS in ring.py.
+enum class Act {
+    HitA, HitB, HitC, Knocked, Dropped, Sways, Cheers, Laughs, Points, Weeps, Heart, Lies, Slap, Warns, OutCold,
+    Stance, Forward, Backward, Ducked, InTheAir, Guard, Blocked,
+    Jab, Cross, Haymaker, LowKick, LegionAssault, RangerTakedown, KhanTrick
+};
 
 enum class Height { High, Middle, Low };        // ducking gets under what is high, jumping over what is low
 enum class Finish { None, Brutal, Childhood, Apology };
@@ -17,7 +23,7 @@ enum class Finish { None, Brutal, Childhood, Apology };
 struct Move {
     const char* name;
     const char* run;
-    const char* motion;                         // what the game calls the movement
+    Act motion;
     float lands, next, over;                    // when it hits, when another one may follow, when it ends
     float reach, damage, push;
     Height height;
@@ -25,18 +31,19 @@ struct Move {
     bool knocksDown = false, big = false;       // big ones throw a word into the room
     float dazes = 0;
     bool steady = false;                        // a light blow does not stop it
+    const char* word = nullptr;
 };
 
 // The times are those of the game's own movements.
 inline const std::vector<Move>& everybodysMoves() {
     static const std::vector<Move> all = {
-        {"Jab", "p", "AttackLeft", .27f, .53f, .77f, 66, 4, 10, Height::High},
-        {"Cross", "pp", "AttackRight", .33f, .63f, 1.10f, 70, 6, 16, Height::High, 14},
-        {"Haymaker", "h", "AttackRightPower", .47f, 1.00f, 1.43f, 74, 10, 34, Height::High, 10, false, true},
-        {"Low kick", "dh", "AttackStomp", .27f, .60f, .83f, 64, 7, 14, Height::Low},
-        {"Legion Assault", "ffh", "AttackForwardPower", .73f, 1.33f, 1.60f, 76, 16, 60, Height::Middle, 90, true, true, 0, true},
-        {"Ranger Takedown", "dbh", "AttackBackPower", .63f, 1.03f, 1.13f, 72, 10, 20, Height::Low, 24, true, true, 0, true},
-        {"Khan Trick", "bfp", "AttackLeftPower", .40f, .93f, 1.47f, 84, 5, 8, Height::High, 0, false, false, 1.1f},
+        {"Jab", "p", Act::Jab, .27f, .53f, .77f, 66, 4, 10, Height::High},
+        {"Cross", "pp", Act::Cross, .33f, .75f, 1.10f, 70, 4.5f, 26, Height::High, 14},
+        {"Haymaker", "h", Act::Haymaker, .47f, 1.00f, 1.43f, 74, 9, 34, Height::High, 10, false, true, 0, false, "BAM"},
+        {"Low kick", "dh", Act::LowKick, .27f, .60f, .83f, 68, 7.5f, 18, Height::Low},
+        {"Legion Assault", "ffh", Act::LegionAssault, .73f, 1.33f, 1.60f, 76, 5.5f, 60, Height::Middle, 90, true, true, 0, true, "KRUMP"},
+        {"Ranger Takedown", "dbh", Act::RangerTakedown, .63f, 1.03f, 1.13f, 72, 6, 20, Height::Low, 24, true, true, 0, true, "DONK"},
+        {"Khan Trick", "bfp", Act::KhanTrick, .40f, .93f, 1.47f, 84, 5, 8, Height::High, 0, false, false, 1.1f},
     };
     return all;
 }
@@ -75,9 +82,19 @@ struct Event {
     int count = 0;
 };
 
+// How long an ending takes, in seconds.
+inline float lengthOf(Finish finish) {
+    switch (finish) {
+    case Finish::Brutal: return 8.6f;
+    case Finish::Childhood: return 9;
+    case Finish::Apology: return 13;
+    default: return 3;
+    }
+}
+
 class Match {
 public:
-    static constexpr float Wall = 215, Near = 40, Step = 1 / 60.f, Walk = 118, Backwards = 92, Leap = 290, Falling = 760, TimeToConclude = 6;
+    static constexpr float Wall = 215, Near = 40, Step = 1 / 60.f, Walk = 118, Backwards = 92, Leap = 290, Falling = 760, TimeToConclude = 6, Breath = 1;
     static constexpr int RoundsToWin = 2;
     enum class Phase { Ready, Fight, Won, Conclude, Ending, Over };
 
@@ -103,7 +120,7 @@ private:
     std::array<Pad, 2> before;
     struct Wish { const Move* move = nullptr; double when = 0; };
     std::array<Wish, 2> wishes;                         // a run that came a little before the body was free for it
-    static constexpr double KeyToKey = .32, Patience = .35;
+    static constexpr double KeyToKey = .32, Patience = .5;
     float owed = 0, still = 0;                          // a big blow stops everything for a moment
     double now = 0;
 
@@ -259,12 +276,13 @@ private:
             const Person& who = two[std::size_t(winner)].who;
             finish = ran(winner, who.brutal) ? Finish::Brutal : ran(winner, who.childhood) ? Finish::Childhood : ran(winner, who.apology) ? Finish::Apology : Finish::None;
             if (finish != Finish::None) { enter(Phase::Ending), tell(Event::Ending, winner, nullptr, int(finish)); break; }
-            if (clock < TimeToConclude && !ran(winner, "p") && !ran(winner, "h")) break;
+            const bool simplyHits = clock > Breath && (ran(winner, "p") || ran(winner, "h"));      // not with the last blow of the fight
+            if (clock < TimeToConclude && !simplyHits) break;
             two[std::size_t(1 - winner)].begin(Doing::Beaten), enter(Phase::Ending), tell(Event::Ending, winner, nullptr, int(finish));
             break;
         }
         case Phase::Ending:
-            if (clock >= (finish == Finish::None ? 3.f : 7.f)) enter(Phase::Over), tell(Event::Over, winner);
+            if (clock >= lengthOf(finish)) enter(Phase::Over), tell(Event::Over, winner);
             break;
         case Phase::Over: break;
         }
