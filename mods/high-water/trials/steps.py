@@ -17,6 +17,10 @@ STEPS = (
     ('the knight is held', MATE + 'rMate.SetRestrained 1'),
     ('the knight stands in the boat', MATE + 'player.AuxVarSetRef "*HWMate" rMate 0'),
 )
+MADE = STEPS[3][1].replace('*HWTry', '*HWTry{0}').replace('{', '{{').replace('}', '}}').replace('{{0}}', '{0}')
+AT_NIGHT = (
+    ('the clock at one', 'SetGlobalValue GameHour 1'), ('time goes slowly', 'SetGlobalValue TimeScale 1'), ('first person', 'ToggleFirstPerson 1'),
+    *((f'knight {n + 1}', MADE.format(n) + f'\nrMate.SetRestrained 1\nplayer.AuxVarSetRef "*HWMate" rMate {n}') for n in (1, 2)))
 WHAT = 'ref rGun\nref rBoat\nref rGather\nref rChief\nref rKnight\nref rMate'
 LASTS = 5                                 # seconds after each step
 
@@ -37,6 +41,7 @@ def main():
         if name == 'a knight is made': said('size of a bone right away and later', [(game.answer(MATE + 'SetFunctionValue (rMate.GetNifBlockScale "Bip01")', WHAT), time.sleep(.3))[0] for _ in range(4)])
         lives(game, name)
     steering(game, 1, 0), lives(game, 'the boat goes')
+    for name, lines in AT_NIGHT: game.run(lines, WHAT), lives(game, name)
     steering(game, 0, 0)
     game.run(MATE + 'player.AuxVarErase "*HWMate"\nplayer.AuxVarErase "*HWBoat"\nlet rBoat := GetFormFromMod "HighWater.esp" "000A0B"\nplayer.SyncPos rBoat 0 0 "Null"\nrMate.Disable 0', WHAT)
 

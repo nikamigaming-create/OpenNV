@@ -13,7 +13,8 @@ from hold import ON_DECK
 from squad_orders import WORLD_MOD
 
 FOLLOW = '1554DC'                         # a package of the game: follow the player from afar
-WALKERS = {'trial flamingo': '000830', 'our flamingo': '000860', 'our gator': '000840', 'our pelican': '000850'}
+WALKERS = {'gecko of the game': ('FalloutNV.esm', '1710AA'), 'trial flamingo': (WORLD_MOD, '000830'), 'our flamingo': (WORLD_MOD, '000860'), 'our gator': (WORLD_MOD, '000840'), 'our pelican': (WORLD_MOD, '000850')}
+LEGS = ('LeftMobilityCondition', 'RightMobilityCondition', 'SpeedMult')
 DRAWERS, AT_ONCE = 9, 270                 # numbers a frame; numbers read in one answer
 GROUND = 1.                               # a foot within this many units of its lowest height stands
 MOVES = 12.                               # units in a second, below which the animal counts as standing about
@@ -49,11 +50,11 @@ def slides(rows):
     return '; '.join(found)
 
 
-def walk(game, name, form):
+def walk(game, name, mod, form):
     x, y, z = ON_DECK
     game.run(f'player.SetPosEx {x} {y - 1300} {z}')
     time.sleep(1)
-    who = game.place(f'GetFormFromMod "{WORLD_MOD}" "{form}"')
+    who = game.place(f'GetFormFromMod "{mod}" "{form}"')
     here = f'let rWho := {the(who)}\n'
     game.run(here + f'let rFollow := GetFormFromMod "FalloutNV.esm" "{FOLLOW}"\nrWho.SetPosEx {x} {y + 900} {z}\nrWho.SetAV Aggression 0\nrWho.AddScriptPackage rFollow', 'ref rWho\nref rFollow')
     time.sleep(2.5)
@@ -63,6 +64,7 @@ def walk(game, name, form):
     rows = track(game, here)
     np.save(SCRATCH / f'look/feet-{name.replace(" ", "-")}.npy', rows)
     said(name, slides(rows))
+    said('legs and speed', [game.answer(here + f'SetFunctionValue (rWho.GetAV {value})', 'ref rWho') for value in LEGS])
     game.run(here + f'player.SetPosEx ((rWho.GetPos X) + 150) ((rWho.GetPos Y) - 60) {z}\nplayer.SetAngle Z 292\nplayer.SetAngle X 20\nToggleFirstPerson 1', 'ref rWho')      # from two metres
     time.sleep(.5)
     said('close', game.picture(SCRATCH / f'look/walk-{name.replace(" ", "-")}.jpg'))
@@ -72,7 +74,7 @@ def walk(game, name, form):
 def main(names=WALKERS):
     game = Game([], [], 0)
     said('back on the deck', game.move('HWTrial', *ON_DECK))
-    for name in names: walk(game, name, WALKERS[name])
+    for name in names: walk(game, name, *WALKERS[name])
 
 
 if __name__ == '__main__': main()

@@ -4,8 +4,8 @@ from dataclasses import dataclass, field as own
 from .records import P, field, record
 
 SWIMS, FLIES, WALKS, NEVER_ASLEEP, NO_BLOOD_SPRAY = 0x10, 0x20, 0x40, 0x200, 0x400000
-TORSO, HEAD = 0, 1
-HEALTH_OF_TORSO, HEALTH_OF_HEAD = 0x1a, 0x19
+TORSO, HEAD, LEFT_LEG, RIGHT_LEG = 0, 1, 7, 10
+HEALTH_OF = {TORSO: 0x1a, HEAD: 0x19, LEFT_LEG: 0x1d, RIGHT_LEG: 0x1e}      # an animal without legs in its list walks as if both were broken
 ORGANIC, MEDIUM = 6, 1                    # what it sounds like when hit, and how loud
 
 
@@ -21,7 +21,7 @@ class Part:
 def body_parts(form, name, model, parts):
     said = field('EDID', name) + field('MODL', model)
     for p in parts:
-        value = HEALTH_OF_HEAD if p.kind == HEAD else HEALTH_OF_TORSO
+        value = HEALTH_OF[p.kind]
         numbers = P('<f8B', p.harm, 0, p.kind, p.chance, value, p.chance, 0, 0, 0) + bytes(12) + P('<f12xf', 1., 1.) + bytes(36) + P('<f', 1.)
         said += field('BPTN', p.title) + field('BPNN', p.node) + field('BPNT', p.node) + field('BPNI', p.node) + field('BPND', numbers) + field('NAM1', b'\0') + field('NAM4', p.node) + field('NAM5', b'')
     return record('BPTD', form, said)

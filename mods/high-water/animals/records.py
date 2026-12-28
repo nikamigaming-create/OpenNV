@@ -1,14 +1,15 @@
 """What the plugin says about our animals: their bodies, what they do, how they fight and sound."""
-from kit.creature import HEAD, WALKS, SWIMS, Creature, Part, body_parts, creature
+from kit.creature import HEAD, LEFT_LEG, RIGHT_LEG, WALKS, SWIMS, Creature, Part, body_parts, creature
 from kit.records import P, field, record
 
 FOLDER = 'creatures\\highwater\\'
 SPECIAL = 0x47                            # the kind of movement that a script asks for by name
 
+LEGS = [Part('Left Leg', 'Bip01 L Calf', LEFT_LEG, .8, 40), Part('Right Leg', 'Bip01 R Calf', RIGHT_LEG, .8, 40)]
 BODIES = {
-    'gator': [Part('Torso', 'Bip01 Spine1'), Part('Head', 'Bip01 Head', HEAD, 1.5, 35), Part('Tail', 'Bip01 Tail2', harm=.6)],
-    'pelican': [Part('Torso', 'Bip01 Pelvis'), Part('Head', 'Bip01 Head', HEAD, 2., 30)],
-    'flamingo': [Part('Torso', 'Bip01 Pelvis'), Part('Head', 'Bip01 Head', HEAD, 2., 25)]}
+    'gator': [Part('Torso', 'Bip01 Spine1'), Part('Head', 'Bip01 Head', HEAD, 1.5, 35), Part('Tail', 'Bip01 Tail2', harm=.6), *LEGS],
+    'pelican': [Part('Torso', 'Bip01 Pelvis'), Part('Head', 'Bip01 Head', HEAD, 2., 30), *LEGS],
+    'flamingo': [Part('Torso', 'Bip01 Pelvis'), Part('Head', 'Bip01 Head', HEAD, 2., 25), *LEGS]}
 ACTS = {
     'gator': ('deathroll', 'glide'),
     'pelican': ('leave', 'arrive', 'fly', 'snatch'),

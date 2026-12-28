@@ -255,6 +255,8 @@ def hang(shape, m, root, nodes):
     for kept, way in ((shape.data.tangents, below), (shape.data.bitangents, aside)):        # in the order the game wants
         for n, row in enumerate(way): vector(kept[n], row)
     shape.update_skin_partition(maxbonesperpartition=18, maxbonespervertex=4, stripify=False, padbones=False, verbose=0)
+    shape.update_skin_center_radius()     # without a size for its bones the game does not know when the animal is in sight
+    for part in s.partitions: part.part_flag.pf_editor_visible = part.part_flag.pf_start_net_boneset = 1       # a part without the first of them is not drawn
 
 
 def movement(motion, bones):
