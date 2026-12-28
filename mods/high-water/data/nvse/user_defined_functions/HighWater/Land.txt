@@ -4,7 +4,6 @@ ref rBoat
 ref rMate
 ref rSound
 int iMate
-string_var sMate
 begin function { rBoat }
     player.AuxVarErase "*HWBoat"
     player.SyncPos rBoat 0 0 "Null"
@@ -13,15 +12,13 @@ begin function { rBoat }
     player.SetPosEx -455 1590 40
     while iMate < 3
         let iMate += 1
-        let sMate := "*HWMate" + $iMate
-        let rMate := player.AuxVarGetRef $sMate
+        let rMate := player.AuxVarGetRef "*HWMate" (iMate - 1)
         if eval (IsReference rMate)
             rMate.SetPosEx (-640 - 70 * iMate) (1580 + 60 * iMate) 112
             rMate.SetRestrained 0
             rMate.SetAV Variable03 0
         endif
     loop
-    sv_Destruct sMate
     let rSound := GetFormFromMod "HighWater.esp" "000A0F"
     rSound.Disable 0
     let rSound := GetFormFromMod "HighWater.esp" "000A10"

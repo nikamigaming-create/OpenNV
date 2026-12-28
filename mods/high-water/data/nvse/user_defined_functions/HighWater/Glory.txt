@@ -31,7 +31,7 @@ begin function { fClock }
     let fNorth := player.AuxVarGetFlt "*HWGloryNorth"
     ; 80 metres in 32 seconds. She rises a little in the middle, and is gone under water at both ends.
     let fWay := fClock / 32
-    rGlory.SetPosEx (-3300 + 5700 * fWay) (fNorth + 160 * (sin (fWay * 180))) (-230 + 112 * (sin (fWay * 180)) ^ .6)
+    rGlory.SetPosEx (-3300 + 5700 * fWay) (fNorth + 160 * (sin (fWay * 180))) (-230 + 112 * (sin (fWay * 180)) ^ 0.6)
     rGlory.SetAngleEx 0 0 (90 - 14 * (cos (fWay * 180)))
     if fWay >= 1
         rGlory.Disable 0

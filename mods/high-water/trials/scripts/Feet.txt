@@ -3,8 +3,7 @@ scn HighWaterTrialFeet
 ; *HWLow: up to this height above the animal's own place a foot counts as standing.
 ref rWho
 int iFoot
-string_var sNode
-string_var sKey
+int iKept
 array_var aAt
 float fX
 float fY
@@ -19,31 +18,29 @@ begin function {}
     let fLow := (rWho.GetPos Z) + (rWho.AuxVarGetFlt "*HWLow")
     rWho.AuxVarSetFlt "*HWSeconds" ((rWho.AuxVarGetFlt "*HWSeconds") + GetSecondsPassed)
     while iFoot < 2
+        ; What is kept of each foot: its place, and in the third drawer whether it stood.
+        let iKept := 3 * iFoot
         if iFoot
-            let sNode := "Bip01 R Foot"
-            let sKey := "*HWRight"
+            let aAt := rWho.GetNifBlockTranslation "Bip01 R Foot" 0 0
         else
-            let sNode := "Bip01 L Foot"
-            let sKey := "*HWLeft"
+            let aAt := rWho.GetNifBlockTranslation "Bip01 L Foot" 0 0
         endif
-        let aAt := rWho.GetNifBlockTranslation $sNode 0 1
         let fX := aAt[0]
         let fY := aAt[1]
         let fZ := aAt[2]
         ; Only a foot that stood on the last frame too can slide.
         if fZ < fLow
-            if rWho.AuxVarGetFlt $sKey 3
-                let fSlid := sqrt ((fX - (rWho.AuxVarGetFlt $sKey 0)) ^ 2 + (fY - (rWho.AuxVarGetFlt $sKey 1)) ^ 2)
+            if rWho.AuxVarGetFlt "*HWFoot" (iKept + 2)
+                let fSlid := sqrt ((fX - (rWho.AuxVarGetFlt "*HWFoot" iKept)) ^ 2 + (fY - (rWho.AuxVarGetFlt "*HWFoot" (iKept + 1))) ^ 2)
                 rWho.AuxVarSetFlt "*HWSlid" ((rWho.AuxVarGetFlt "*HWSlid") + fSlid)
                 rWho.AuxVarSetFlt "*HWStood" ((rWho.AuxVarGetFlt "*HWStood") + GetSecondsPassed)
             endif
-            rWho.AuxVarSetFlt $sKey 1 3
+            rWho.AuxVarSetFlt "*HWFoot" 1 (iKept + 2)
         else
-            rWho.AuxVarSetFlt $sKey 0 3
+            rWho.AuxVarSetFlt "*HWFoot" 0 (iKept + 2)
         endif
-        rWho.AuxVarSetFlt $sKey fX 0
-        rWho.AuxVarSetFlt $sKey fY 1
+        rWho.AuxVarSetFlt "*HWFoot" fX iKept
+        rWho.AuxVarSetFlt "*HWFoot" fY (iKept + 1)
         let iFoot += 1
     loop
-    sv_Destruct sNode sKey
 end

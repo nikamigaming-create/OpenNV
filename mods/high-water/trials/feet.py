@@ -6,7 +6,7 @@ import math
 import time
 
 from first_look import said
-from game import SCRATCH, Game
+from game import SCRATCH, Game, the
 from hold import ON_DECK
 from squad_orders import WORLD_MOD
 
@@ -20,20 +20,22 @@ def walk(game, name, form, low, seconds=9):
     x, y, z = ON_DECK
     game.run(f'player.SetPosEx {x} {y - 1300} {z}')
     time.sleep(1)
-    who = game.answer(f'let r := player.PlaceAtMe (GetFormFromMod "{WORLD_MOD}" "{form}") 1 200\nr.SetPosEx {x} {y + 900} {z}\nr.SetAV Aggression 0\nr.AddScriptPackage (GetForm "{FOLLOW}")\nSetFunctionValue r', 'ref r').split()[1]
+    who = game.place(f'GetFormFromMod "{WORLD_MOD}" "{form}"')
+    here = f'let rWho := {the(who)}\n'
+    game.run(here + f'let rFollow := GetFormFromMod "FalloutNV.esm" "{FOLLOW}"\nrWho.SetPosEx {x} {y + 900} {z}\nrWho.SetAV Aggression 0\nrWho.AddScriptPackage rFollow', 'ref rWho\nref rFollow')
     time.sleep(2.5)
-    value = lambda what: float(game.answer(f'let r := GetForm "{who}"\nSetFunctionValue (r.{what})', 'ref r'))
+    value = lambda what: float(game.answer(here + f'SetFunctionValue (rWho.{what})', 'ref rWho'))
     place = lambda: (value('GetPos X'), value('GetPos Y'))
     start = place()
-    game.run(f'let r := GetForm "{who}"\nr.AuxVarSetFlt "*HWLow" {low}\nplayer.AuxVarSetRef "*HWWatched" r\nlet f := CompileScript "HighWaterTrial/Feet.txt"\nSetGameMainLoopCallback f 1 1 3', 'ref r\nref f')
-    game.run(f'let r := GetForm "{who}"\nplayer.SetPosEx ((r.GetPos X) + 150) ((r.GetPos Y) - 60) {z}\nplayer.SetAngle Z 290\nplayer.SetAngle X 12', 'ref r')      # from one metre and a half
+    game.run(here + f'rWho.AuxVarSetFlt "*HWLow" {low}\nplayer.AuxVarSetRef "*HWWatched" rWho\nlet rFeet := CompileScript "HighWaterTrial/Feet.txt"\nSetGameMainLoopCallback rFeet 1 1 3', 'ref rWho\nref rFeet')
+    game.run(here + f'player.SetPosEx ((rWho.GetPos X) + 150) ((rWho.GetPos Y) - 60) {z}\nplayer.SetAngle Z 290\nplayer.SetAngle X 12', 'ref rWho')      # from one metre and a half
     said('close', game.picture(SCRATCH / f'look/walk-{name.replace(" ", "-")}.jpg'))
     game.run(f'player.SetPosEx {x} {y - 1300} {z}')
     time.sleep(seconds)
     end, took = place(), value('AuxVarGetFlt "*HWSeconds"')
     stood, slid = value('AuxVarGetFlt "*HWStood"'), value('AuxVarGetFlt "*HWSlid"')
     game.run('player.AuxVarErase "*HWWatched"')
-    game.run(f'let r := GetForm "{who}"\nr.Disable', 'ref r')
+    game.run(here + 'rWho.Disable 0', 'ref rWho')
     said(name, f'went {math.dist(start, end):.0f} units in {took:.1f} s; its feet stood {stood:.1f} s and slid {slid:.0f} units, {slid / max(stood, .01):.1f} in a second')
 
 

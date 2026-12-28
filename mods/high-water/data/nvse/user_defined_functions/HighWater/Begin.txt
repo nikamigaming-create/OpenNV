@@ -5,7 +5,6 @@ ref rChief
 ref rKnight
 ref rMate
 int iMate
-string_var sMate
 begin function { rBoat }
     SetGlobalValue GameHour 1
     SetGlobalValue TimeScale 1
@@ -20,10 +19,8 @@ begin function { rBoat }
     SetVariable "iActiveSquad" 1 rChief
     while iMate < 3
         let iMate += 1
-        let sMate := "*HWMate" + $iMate
         let rMate := player.PlaceAtMe rKnight 1 100
         rMate.SetRestrained 1
-        player.AuxVarSetRef $sMate rMate
+        player.AuxVarSetRef "*HWMate" rMate (iMate - 1)
     loop
-    sv_Destruct sMate
 end

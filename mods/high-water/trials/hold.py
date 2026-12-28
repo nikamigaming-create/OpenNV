@@ -17,7 +17,8 @@ MODS = {'Trial world': SCRATCH / 'world', 'High Water': SCRATCH / 'mod', 'Functi
 PLUGINS = ['EnclaveCommanderNV.esm', 'HWTrial.esp', 'HighWater.esp']
 ON_DECK = (-6144, 0, 140)
 
-TRIALS = ('first_look', 'feet', 'boat', 'crossings', 'street_look')
+TRIALS = ('lines', 'crossings', 'boat', 'feet', 'street_look')
+PAUSE = 20                                                              # seconds the game may be silent while it loads
 
 
 def attempt(name):
@@ -35,7 +36,7 @@ if __name__ == '__main__':
         print('entered', game.state(), flush=True)
         end = time.time() + minutes * 60 - 100
         for name in TRIALS:
-            if time.time() < end and game.alive(): attempt(name)
-        while time.time() < end and game.alive() and not (WIRE / 'end').exists(): time.sleep(1)
+            if time.time() < end and game.until(game.alive, PAUSE): attempt(name)
+        while time.time() < end and game.until(game.alive, PAUSE) and not (WIRE / 'end').exists(): time.sleep(1)
         faults = WIRE / 'faults.txt'
         print('closing', faults.read_text() if faults.exists() else 'no faults', flush=True)

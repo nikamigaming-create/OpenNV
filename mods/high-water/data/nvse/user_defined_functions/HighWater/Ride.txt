@@ -12,7 +12,6 @@ float fFan
 float fRudder
 float fX
 float fY
-string_var sMate
 begin function {}
     ; The light of the sign lies on the water between it and whoever looks.
     let rTrack := GetFormFromMod "HighWater.esp" "000A08"
@@ -27,8 +26,7 @@ begin function {}
     let fAngle := rBoat.GetAngle Z
     while iMate < 3
         let iMate += 1
-        let sMate := "*HWMate" + $iMate
-        let rMate := player.AuxVarGetRef $sMate
+        let rMate := player.AuxVarGetRef "*HWMate" (iMate - 1)
         if eval (IsReference rMate)
             ; Two in front, one behind the driver at the right side.
             let fX := -31
@@ -43,7 +41,6 @@ begin function {}
             rMate.SetAngleEx 0 0 (fAngle + 24 * (iMate == 3) - 9 * (iMate == 1))
         endif
     loop
-    sv_Destruct sMate
     let fSpeed := abs (rBoat.AuxVarGetFlt "*HWSpeed")
     ; The fan never stands still while the engine runs. At more than a quarter turn in one frame it would seem to run backwards.
     let fFan := (rBoat.AuxVarGetFlt "*HWFan") + (700 + fSpeed) * GetSecondsPassed

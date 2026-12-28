@@ -7,7 +7,7 @@ import sys
 import time
 
 from first_look import said
-from game import SCRATCH, Game
+from game import SCRATCH, Game, the
 from squad_orders import WORLD_MOD
 from water_world import ROOFS
 
@@ -23,18 +23,19 @@ class Bird:
         x, y, z = self.roofs[0]
         game.run(f'player.SetPosEx {x} {y - 500} {z + 10}')
         time.sleep(2)
-        self.goals = [game.answer(f'let r := player.PlaceAtMe (GetForm "{MARKER}")\nr.SetPosEx {x} {y} {z}\nSetFunctionValue r', 'ref r').split()[1] for x, y, z in self.roofs]
-        self.bird = game.answer(f'let r := player.PlaceAtMe (GetFormFromMod "{WORLD_MOD}" "{PELICAN}") 1 300\nSetFunctionValue r', 'ref r').split()[1]
+        self.goals = [game.place(f'GetFormFromMod "FalloutNV.esm" "{MARKER}"') for _ in self.roofs]
+        for name, (x, y, z) in zip(self.goals, self.roofs): game.run(f'let rGoal := {the(name)}\nrGoal.SetPosEx {x} {y} {z}', 'ref rGoal')
+        self.bird = game.place(f'GetFormFromMod "{WORLD_MOD}" "{PELICAN}"', 300)
         time.sleep(2)
-        for act, form in ACTS.items(): game.run(f'let r := GetForm "{self.bird}"\nlet a := GetFormFromMod "{WORLD_MOD}" "{form}"\nr.AuxVarSetRef "*HW{act}" a', 'ref r\nref a')
-        game.run('let f := CompileScript "HighWater/Fly.txt"\nSetGameMainLoopCallback f 1 1 3', 'ref f')
+        for act, form in ACTS.items(): game.run(f'let rBird := {the(self.bird)}\nlet rAct := GetFormFromMod "{WORLD_MOD}" "{form}"\nrBird.AuxVarSetRef "*HW{act}" rAct', 'ref rBird\nref rAct')
+        game.run('let rFly := CompileScript "HighWater/Fly.txt"\nSetGameMainLoopCallback rFly 1 1 3', 'ref rFly')
 
-    def value(self, what): return float(self.game.answer(f'let r := GetForm "{self.bird}"\nSetFunctionValue (r.{what})', 'ref r'))
+    def value(self, what): return float(self.game.answer(f'let rBird := {the(self.bird)}\nSetFunctionValue (rBird.{what})', 'ref rBird'))
     def place(self): return tuple(self.value(f'GetPos {a}') for a in 'XYZ')
 
     def cross(self, goal):
         """Gives the seconds it took, how far from its goal it stands after a while, and the highest place on the way."""
-        self.game.run(f'let r := GetForm "{self.bird}"\nlet g := GetForm "{self.goals[goal]}"\nlet f := CompileScript "HighWater/FlyStart.txt"\nCall f r g', 'ref r\nref g\nref f')
+        self.game.run(f'let rBird := {the(self.bird)}\nlet rGoal := {the(self.goals[goal])}\nlet rStart := CompileScript "HighWater/FlyStart.txt"\nCall rStart rBird rGoal', 'ref rBird\nref rGoal\nref rStart')
         start, top = time.time(), 0
         while time.time() - start < SLOWEST and (self.value('AuxVarGetFlt "*HWPhase"') or time.time() - start < .5): top = max(top, self.place()[2])
         took = time.time() - start

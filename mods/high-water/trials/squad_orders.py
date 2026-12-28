@@ -12,7 +12,7 @@ import random
 import sys
 import time
 
-from game import SCRATCH, Game
+from game import SCRATCH, Game, the
 from hold import MODS, ON_DECK, PLUGINS
 from water_world import DECK
 
@@ -44,24 +44,30 @@ class Squads:
         self.game.run(f'let rQuest := GetFormFromMod "{ORDERS_MOD}" "{quest}"\nSetVariable "{name}" {value} rQuest', 'ref rQuest')
 
     def spawn(self, kind, mod=ORDERS_MOD, far=250):
-        said = self.game.answer(f'let rNew := player.PlaceAtMe (GetFormFromMod "{mod}" "{kind}") 1 {far}\nSetFunctionValue rNew', 'ref rNew')
+        name = self.game.place(f'GetFormFromMod "{mod}" "{kind}"', far)
         time.sleep(1.2)
-        return said.split()[1]                                           # 'form FF000800 kind 59'
+        return name
 
     def of(self, man, value):
         """One value of somebody, such as GetAV Variable05."""
-        return self.game.answer(f'let rMan := GetForm "{man}"\nSetFunctionValue (rMan.{value})', 'ref rMan')
+        return self.game.answer(f'let rMan := {the(man)}\nSetFunctionValue (rMan.{value})', 'ref rMan')
 
-    def tell(self, man, line): return self.game.run(f'let rMan := GetForm "{man}"\nrMan.{line}', 'ref rMan')
+    def tell(self, man, line): return self.game.run(f'let rMan := {the(man)}\nrMan.{line}', 'ref rMan')
     def place(self, man): return tuple(float(self.of(man, f'GetPos {axis}')) for axis in 'XY')
 
     def press(self, button):
-        """Waits for a page of the radio and presses one of its buttons."""
+        """Waits for a page of the radio and presses one of its buttons. A box with nothing but OK is not from the radio."""
         state = self.game.state
-        if not self.game.until(lambda: state().get('message') == '1', 6): return False
-        time.sleep(.35)
+        while True:
+            if not self.game.until(lambda: state().get('message') == '1', 6): return False
+            time.sleep(.35)
+            if self.written(1): break
+            self.game.run(f'ClickMenuButton "{BUTTONS}:0" 1')
+            time.sleep(.5)
         self.game.run(f'ClickMenuButton "{BUTTONS}:{button}" 1')
         return self.game.until(lambda: state().get('message') == '0', 3) or True
+
+    def written(self, button): return self.game.answer(f'let sText := GetUIString "{BUTTONS}:{button}/string"\nSetFunctionValue sText', 'string_var sText')
 
     def order(self, squad, order):
         """Through the pages of the radio, as a player does it. Says whether the order has reached the soldiers."""
@@ -124,7 +130,7 @@ def attacks(squads, times):
     men = [m for group in squads.men.values() for m in group]
     for n in range(times):
         prey, man = squads.spawn(FLAMINGO, WORLD_MOD, 500), men[n % len(men)]
-        squads.game.run(f'let rMan := GetForm "{man}"\nlet rPrey := GetForm "{prey}"\nrMan.StartCombat rPrey', 'ref rMan\nref rPrey')
+        squads.game.run(f'let rMan := {the(man)}\nlet rPrey := {the(prey)}\nrMan.StartCombat rPrey', 'ref rMan\nref rPrey')
         good += squads.game.until(lambda: float(squads.of(prey, 'GetDead')) > 0, ATTACK_LASTS)
         squads.tell(prey, 'Disable')
     return good

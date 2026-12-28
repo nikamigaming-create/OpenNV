@@ -25,6 +25,11 @@ WIRE = SCRATCH / 'wire'
 MAIN_MENU, FRESH = '1013', 2          # the menu's number; seconds after which the game's word is old
 
 
+def the(name):
+    """How a script says the thing that ``Game.place`` has put down. The game knows no function that takes the number of a form."""
+    return f'player.AuxVarGetRef "{name}"'
+
+
 class Game:
     def __init__(self, mods, plugins, minutes, size=(1600, 900)):
         self.mods, self.plugins, self.minutes, self.size = mods, plugins, minutes, size
@@ -83,6 +88,13 @@ class Game:
 
     def ask(self, value): return self._order('script', f'begin function {{}}\nSetFunctionValue ({value})\nend')
     def number(self, value): return float(self.ask(value))
+    def place(self, base, far=200):
+        """Puts something new beside the player and gives the name under which scripts find it: ``the(name)``."""
+        name = f'*Thing{time.time_ns()}'
+        said = self.answer(f'let rNew := player.PlaceAtMe ({base}) 1 {far}\nplayer.AuxVarSetRef "{name}" rNew\nSetFunctionValue rNew', 'ref rNew')
+        if not said.startswith('form'): raise ValueError(f'{base} was not placed: {said}')
+        return name
+
     def console(self, line): return self._order('console', line)
 
     def picture(self, path):
@@ -103,11 +115,17 @@ class Game:
         self.run(f'player.MoveToCell {world} {x} {y} {z}')
         if not self.until(lambda: self.alive() and self.state().get('main_menu') == '0' and self.state().get('loading') == '0' and self.state().get('cell') != 'no form', 90): raise SystemExit(f'Never arrived in {world}: {self.state()}')
         time.sleep(3)
-        self.close_messages()
+        self.close_messages(quiet=12)
         self.run('SetInCharGen 0\nEnablePlayerControls\nplayer.SetAV Speedmult 100')
 
-    def close_messages(self):
-        """The add-ons explain themselves in boxes that stop everything."""
-        while self.until(lambda: self.state().get('message') == '1', 2):
+    def move(self, world, x, y, z):
+        """From one world into another. The game never says a world's name, but the place tells it."""
+        self.run(f'player.MoveToCell {world} {x} {y} {z}')
+        near = lambda state: abs(float(state.get('x', 1e9)) - x) < 400 and abs(float(state.get('y', 1e9)) - y) < 400
+        return self.until(lambda: self.state().get('loading') == '0' and self.state().get('cell') != 'no form' and near(self.state()), 40)
+
+    def close_messages(self, quiet=2):
+        """The add-ons explain themselves in boxes that stop everything. Ends when none has come for ``quiet`` seconds."""
+        while self.until(lambda: self.state().get('message') == '1', quiet):
             self.run('CloseActiveMenu')
             time.sleep(.5)
