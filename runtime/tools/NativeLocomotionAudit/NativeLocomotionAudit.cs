@@ -137,6 +137,7 @@ public partial class NativeLocomotionAudit : Node3D
                 await CheckRoundedLandingContact();
                 await CheckUnsupportedLandingContact();
                 await CheckWalkableContactGapSupport();
+                await CheckWayOutOfAWedge();
                 GetTree().Quit();
                 return;
             }
@@ -159,6 +160,7 @@ public partial class NativeLocomotionAudit : Node3D
             await CheckRoundedLandingContact();
             await CheckUnsupportedLandingContact();
             await CheckWalkableContactGapSupport();
+            await CheckWayOutOfAWedge();
             await CheckDescent();
             await Check(.2f, false, true, standardHumanoid: true);
             await Check(.7f, false, false, standardHumanoid: true);
