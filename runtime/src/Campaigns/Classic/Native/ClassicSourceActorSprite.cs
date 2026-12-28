@@ -252,7 +252,7 @@ internal sealed partial class ClassicSourceActorSprite : Sprite3D
         {
             if (_drawn is null)
             {
-                _drawn = _world.DrawnActor();
+                _drawn = _world.DrawnActor(_art);
                 _drawn.Position = _analogPosition;
                 _drawn.Layers = ClassicWorldPreview.ModelLayer;
                 _world.AddChild(_drawn);

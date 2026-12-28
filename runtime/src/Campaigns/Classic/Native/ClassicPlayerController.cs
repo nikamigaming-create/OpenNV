@@ -705,7 +705,7 @@ internal sealed partial class ClassicPlayerController : Node3D
             var drawn = !bodily;
             if (drawn && _pose is null)
             {
-                _pose = _world.DrawnActor();
+                _pose = _world.DrawnActor(_art);
                 _pose.Layers = ClassicWorldPreview.ModelLayer;
                 _position.AddChild(_pose);
             }

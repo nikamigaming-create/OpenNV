@@ -8,7 +8,7 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 /// <summary>What the player can do from lists, and everything a script asks the screen for: journeys, trade, fades and endings.</summary>
 internal sealed partial class ClassicPlayerController
 {
-    private static readonly int[] UsableSkills = [ClassicPlayerSession.Sneak, 9, ClassicPlayerSession.Steal, ClassicPlayerSession.Traps, ClassicPlayerSession.FirstAid, ClassicPlayerSession.Doctor, 12, 13];
+    internal static readonly int[] UsableSkills = [ClassicPlayerSession.Sneak, 9, ClassicPlayerSession.Steal, ClassicPlayerSession.Traps, ClassicPlayerSession.FirstAid, ClassicPlayerSession.Doctor, 12, 13];
     // A skill or a carried item waiting for its target.
     private (int Skill, string? Item)? _applying;
     private (ClassicWorldPick Target, int Skill, string? Item)? _pendingUse;
