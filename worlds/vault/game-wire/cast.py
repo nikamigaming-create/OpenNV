@@ -1,4 +1,4 @@
-"""The faces and clothes of everybody who has a part, in daylight: each whole, then close while talking; and both shops."""
+"""The faces and clothes of everybody who has a part, in daylight: each whole, then close while talking; and both shops. ``cast.py Skillet Mags``: only those."""
 import sys, time
 from room import SHOTS, do, enter
 from wire import WIRE, order, script, sight, stop
@@ -8,6 +8,7 @@ def them(k, *what): return do(f'let rThem := GetFormFromMod "OpenNV.esp" "{0xE10
 if __name__ == '__main__':
     enter('FCStop'); order('console', 'set gamehour to 10.5'); time.sleep(3)
     for k, (who, sells) in enumerate((('Skillet', 1), ('Mags', 0), ('Tully', None), ('June', None), ('Harlan', None), ('Dot', None))):
+        if sys.argv[1:] and who not in sys.argv[1:]: continue
         order('console', 'tm'); order('console', 'tcl')
         do(f'player.SetPos X {AT[0]}', f'player.SetPos Y (0 - {-AT[1]})', 'player.SetPos Z 20'); time.sleep(.5)
         them(k, 'rThem.Enable', 'rThem.SetRestrained 1', 'rThem.MoveTo player 0 (0 - 170) 0', 'rThem.SetAngle Z 20'); time.sleep(3); look(who, AT[0], AT[1] + 20, 125, (AT[0], AT[1] - 170, 62))

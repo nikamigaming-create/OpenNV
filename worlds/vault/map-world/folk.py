@@ -164,3 +164,8 @@ def rides():
     """The script that makes the asking for a ride start one, and the asking for goods open the shop. It runs once, when the program starts."""
     lines = ''.join(f'let rLine := GetFormFromMod "OpenNV.esp" "{number & 0xFFFFFF:06X}"\nSetOnDialogTopicEventHandler {STARTS[does]} 1 rLine\n' for number, *_, does in spoken() if does)
     return '; Written by map-world/folk.py: who asks a driver for a ride gets one as soon as the talk is over, and who asks for the goods sees them.\nref rOut\nref rBack\nref rShop\nref rLine\nlet rOut := CompileScript "FCVault/RideOut.txt"\nlet rBack := CompileScript "FCVault/RideBack.txt"\nlet rShop := CompileScript "FCVault/ShopOpen.txt"\n' + lines
+
+def shops():
+    """The script behind the asking for goods. The game does not say whose shop it is, but the line does."""
+    whose = ''.join(f'\tif rLine == (GetFormFromMod "OpenNV.esp" "{number & 0xFFFFFF:06X}")\n\t\tlet rThem := GetFormFromMod "OpenNV.esp" "{(HERE + FOLK.index(person)) & 0xFFFFFF:06X}"\n\tendif\n' for number, person, *_, does in spoken() if does == '*')
+    return '; Written by map-world/folk.py: somebody asked to see the goods. Enter.txt opens the shop once the answer has been spoken.\nref rLine\nref rWho\nref rThem\nbegin function {rLine, rWho}\n' + whose + '\tplayer.AuxVarSetRef "*FCShopOf" rThem\n\tplayer.AuxVarSetFlt "*FCShop" 1\nend\n'

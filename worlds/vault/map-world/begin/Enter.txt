@@ -85,7 +85,7 @@ begin function {}
 		endif
 		; Asked for the goods: wait until the voice has begun and ended, ten seconds at most, and open the shop.
 		if player.AuxVarGetFlt "*FCShop"
-			let fSeen := player.AuxVarGetFlt "*FCShop" + 1
+			let fSeen := (player.AuxVarGetFlt "*FCShop") + 1
 			player.AuxVarSetFlt "*FCShop" fSeen
 			let rThing := player.AuxVarGetRef "*FCShopOf"
 			if MenuMode 1009 == 0

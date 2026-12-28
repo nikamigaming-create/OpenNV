@@ -1,7 +1,0 @@
-; Somebody asked to see the goods. The shop opens once the answer has been spoken: Enter.txt waits for that.
-ref rLine
-ref rWho
-begin function {rLine, rWho}
-	player.AuxVarSetRef "*FCShopOf" rWho
-	player.AuxVarSetFlt "*FCShop" 1
-end

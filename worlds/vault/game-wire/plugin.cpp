@@ -62,7 +62,9 @@ std::string picture(const std::string& path) {
     if (!device) return "no graphics device";
     Surface drawn, plain, read;
     D3DSURFACE_DESC size;
-    if (FAILED(device->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &drawn.it)) || FAILED(drawn.it->GetDesc(&size))) return "no picture to read";
+    if (FAILED(device->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &drawn.it)) || FAILED(drawn.it->GetDesc(&size))) {
+        std::ostringstream why; why << "no picture to read, the graphics say " << std::hex << device->TestCooperativeLevel(); return why.str();
+    }
     if (FAILED(device->CreateRenderTarget(size.Width, size.Height, D3DFMT_X8R8G8B8, D3DMULTISAMPLE_NONE, 0, FALSE, &plain.it, nullptr)) ||
         FAILED(device->CreateOffscreenPlainSurface(size.Width, size.Height, D3DFMT_X8R8G8B8, D3DPOOL_SYSTEMMEM, &read.it, nullptr)) ||
         FAILED(device->StretchRect(drawn.it, nullptr, plain.it, nullptr, D3DTEXF_NONE)) || FAILED(device->GetRenderTargetData(plain.it, read.it))) return "the picture could not be copied";

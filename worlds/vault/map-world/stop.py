@@ -42,9 +42,9 @@ ROOMS += [(LAWN, 470, 60, 29, 90), (LAWN, 480, -60, 29, 80), (LAWN, 1040, 1740, 
 GOODS = [('SugarBombs', r'Junk\SugarBombs', 9.1, 15), ('Beans', r'Junk\PorkNBeans', 6.2, 10), ('Cram', r'Junk\Cram01', 5, 11), ('Apples', r'Junk\DandyBoyApples', 6, 16), ('Turpentine', r'Junk\Turpentine01', 6.7, 6), ('Whiskey', r'LiquorBottles\WhiskeyBottle02', 0, 8),
          ('CoffeePot', r'Junk\coffeepot01', 15.4, 24), ('Nuka', r'Junk\SodaBottle01', 11.1, 10), ('Sunset', r'Junk\SSBottle01', 0, 9), ('Tape', r'Junk\NV\Ductape', 2, 19), ('Steak', r'Food\SteakBox01', 7, 16), ('Mug', r'Cafeteria\CoffeeMug01', 8.2, 9)]
 GOOD, SHELVES = OWN | 0xEE0, (22, 65, 106, 148)
-# Lamps: colour, how far they reach, how strong, where they hang, and whether they burn at night only.
-LIGHTS = [('Diner', (255, 204, 138), 480, .8, ((330, 1750, 300), (330, 2500, 300)), 0), ('Garage', (255, 190, 120), 430, 1.2, ((60, 200, 230),), 0), ('Counter', (255, 150, 62), 620, 1.7, ((340, 1700, 250), (340, 2150, 250), (340, 2600, 250)), 1),
-          ('Pumps', (255, 158, 74), 900, 1.7, ((800, 13, 270), (1130, 300, 270)), 1), ('Porch', (255, 132, 46), 760, 1.6, ((720, 2150, 210), (760, 1600, 190), (760, 2650, 190), (480, 1000, 190)), 1), ('Street', (255, 176, 96), 1100, 1.6, ((1411, -700, 500), (1411, 1500, 500)), 1)]
+# Lamps: colour, how far they reach, how strong, where they hang, and whether they burn at night only. The game's night turns red and blue towards pink, so they are yellower than they look.
+LIGHTS = [('Diner', (255, 204, 138), 480, .8, ((330, 1750, 300), (330, 2500, 300)), 0), ('Garage', (255, 190, 120), 430, 1.2, ((60, 200, 230),), 0), ('Counter', (255, 200, 44), 620, 1.7, ((340, 1700, 250), (340, 2150, 250), (340, 2600, 250)), 1),
+          ('Pumps', (255, 206, 60), 900, 1.7, ((800, 13, 270), (1130, 300, 270)), 1), ('Porch', (255, 192, 34), 760, 1.6, ((720, 2150, 210), (760, 1600, 190), (760, 2650, 190), (480, 1000, 190)), 1), ('Street', (255, 214, 84), 1100, 1.6, ((1411, -700, 500), (1411, 1500, 500)), 1)]
 NIGHT = OWN | 0xEA1                                                      # what burns at night only follows this mark
 # Strings of small lamps: from, to, and how far they sag.
 STRINGS = [((420, 420, 318), (590, 2010, 284), 80), ((484, 1500, 284), (586, 1990, 284), 26), ((586, 2310, 284), (484, 2810, 284), 26), ((1000, 640, 330), (590, 2010, 284), 70)]

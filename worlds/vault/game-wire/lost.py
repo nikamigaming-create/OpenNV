@@ -1,17 +1,19 @@
-"""The cheat menu: does the slip open it, does it hand things out, and does it take one somewhere?"""
-import time
+"""The two shops and the cheat menu, each used as a player does: the line is chosen, the slip is read, the buttons are pressed."""
+import sys, time
+from boxes import buttons, open_menu, press
+from people import choose
 from room import SHOTS, do, enter
 from wire import WIRE, script, sight, state, stop
 def has(number): return script(f'ref rThing\nbegin function {{}}\nlet rThing := GetFormFromMod "OpenNV.esp" "{number}"\nSetFunctionValue (player.GetItemCount rThing)\nend', 4)
-def page(): return script('player.AuxVarGetFlt "*FCPage"', 4)
-def press(button): do('CloseActiveMenu'); time.sleep(1); return do('let rPick := CompileScript "FCVault/SuppliesPick.txt"', f'Call rPick {button}', refs='ref rPick\n')
+def them(k, *what): return do(f'let rThem := GetFormFromMod "OpenNV.esp" "{0xE10 + k:06X}"', *what, refs='ref rThem\n')
+def shot(name): return sight(SHOTS / f'lost-{name}.png')
+def menu():
+    print('slip', do('let rSlip := GetFormFromMod "OpenNV.esp" "000E3E"', 'player.AddItem rSlip 1 1', 'player.EquipItem rSlip 0 1', refs='ref rSlip\n'), flush=True); time.sleep(2.5)
+    print('page', open_menu(), buttons(), 'slips', has('000E3E'), shot('start'), flush=True)
+    print(press('Driver'), buttons(), shot('driver')); print(press('Road gear'), 'road gear', has('000B13'), has('000B14'), has('000B15'), buttons(), shot('given'), flush=True)
+    print(press('Back'), press('Things of our'), buttons(), shot('mods')); print(press('Buttercup'), 'that mod is not here', shot('missing'), flush=True)
+    print(press('Back'), press('Take me'), buttons(), shot('places')); print(press('The vault'), flush=True); time.sleep(6); print('now in', state().get('cell'), shot('vault'), flush=True)
+def shop(k, who, line):
+    print(who, them(k, 'rThem.Activate player 1')); time.sleep(8); choose(line); time.sleep(6); print(who, 'opens', open_menu(), shot(who), flush=True)
 if __name__ == '__main__':
-    enter('FCStop'); print('slip', do('let rSlip := GetFormFromMod "OpenNV.esp" "000E3E"', 'player.AddItem rSlip 1 1', 'player.EquipItem rSlip 0 1', refs='ref rSlip\n'), flush=True); time.sleep(3)
-    print('page', page(), 'menu', state().get('any_menu'), 'slips', has('000E3E'), sight(SHOTS / 'lost-start.png'), flush=True)
-    said = [n for n in range(6)]
-    for k in said: print(k, script(f'begin function {{}}\nSetFunctionValue (GetUIString "MessageMenu/NOGLOW_BRANCH/MM_MainRect/MM_ButtonList/*:{k}/string")\nend', 4), flush=True)
-    print('press 0', press(0)); time.sleep(2.5); print('page', page(), sight(SHOTS / 'lost-driver.png'), flush=True)
-    print('press 1', press(1)); time.sleep(2.5); print('road gear', has('000B13'), has('000B14'), has('000B15'), 'page', page(), sight(SHOTS / 'lost-given.png'), flush=True)
-    print('press 3', press(3)); time.sleep(2.5); print('page', page()); print('press 3', press(3)); time.sleep(2.5); print('page', page(), sight(SHOTS / 'lost-mods.png'), flush=True)
-    print('press 0', press(0)); time.sleep(2); print('missing mod', sight(SHOTS / 'lost-missing.png'), 'page', page(), flush=True); press(4); time.sleep(2.5); press(4); time.sleep(2.5); print('places', page(), sight(SHOTS / 'lost-places.png'), flush=True)
-    print('press 1', press(1)); time.sleep(6); print('now in', state().get('cell'), sight(SHOTS / 'lost-vault.png'), flush=True); stop(); (WIRE / 'end').touch()
+    enter('FCStop'); (shop(*{'Skillet': (0, 'Skillet', 1), 'Mags': (1, 'Mags', 0)}[sys.argv[1]]) if sys.argv[1:] else menu()); stop(); (WIRE / 'end').touch()

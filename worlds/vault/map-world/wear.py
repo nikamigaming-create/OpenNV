@@ -56,6 +56,7 @@ def _suit(c): dyed(c, (78, 68, 42), contrast=.8); stained(c, (58, 40, 28), 21, .
 def _shirt(c): dyed(c, (44, 50, 70), (0, 0, 1, .37)); dyed(c, (44, 50, 70), (.6, .33, .86, .7)); dyed(c, (58, 42, 36), (0, .41, .62, 1)); checked(c, (150, 146, 130), (0, 0, .64, .37), 14, .4)
 def _vest(c): dyed(c, (44, 34, 32), (.48, .05, 1, .92)); dyed(c, (52, 38, 30), (0, .35, .5, 1))
 def _cap(colour, words, ink):
+    """``words`` has to look the same in a mirror: both sides of the cap show the same half of the cloth."""
     def paint(c): dyed(c, colour, (.76, 0, 1, .27)); printed(c, words, (.82, .045, .94, .1), ink)
     return paint
 
@@ -63,9 +64,9 @@ def _cap(colour, words, ink):
 Wear = namedtuple('Wear', 'name cut paints worth')
 WEAR = {'cook': Wear("Skillet's Whites", 0x0EF1CC, {'suspender_d1': _cook, 'bandana': _dark}, (12, 100, 2., 1)), 'rag': Wear("Skillet's Rag", 0x073D57, {'bandanared': _rag}, (3, 20, .5, 0)),
         'shop': Wear('Long Haul Coveralls', 0x13F80F, {'robcojumpsuit': _shop, 'robcojumpsuitmale': _shopman, 'robcojumpsuitfemale': _shop}, (40, 150, 2., 3)),
-        'plaid': Wear("Tully's Road Clothes", 0x0EF1CB, {'suspender_d': _plaid, 'overall_d': _plaid, 'bandana': _dark, 'bag_01': _bag}, (30, 150, 2., 2)), 'tullycap': Wear("Tully's Cap", 0x028FF9, {'prewarboysoutfitnew': _cap((120, 96, 44), '18', (40, 30, 24))}, (8, 40, 1., 0)),
+        'plaid': Wear("Tully's Road Clothes", 0x0EF1CB, {'suspender_d': _plaid, 'overall_d': _plaid, 'bandana': _dark, 'bag_01': _bag}, (30, 150, 2., 2)), 'tullycap': Wear("Tully's Cap", 0x028FF9, {'prewarboysoutfitnew': _cap((120, 96, 44), '8', (40, 30, 24))}, (8, 40, 1., 0)),
         'dress': Wear('Travelling Dress', 0x0CB60F, {'outfitm': _dress, 'outfitf': _dress}, (20, 80, 1.5, 0)), 'suit': Wear('Suit of a Man Who Was Never Here', 0x10E1E0, {'ncr_gambler_m04_d': _suit, 'ncr_gambler_f04_d': _suit}, (25, 100, 2., 0)),
-        'driver': Wear("Dot's Road Clothes", 0x11F87B, {'ncr_civ01_d': _shirt, 'ncr_civacces_d': _vest}, (45, 180, 3., 4)), 'dotcap': Wear("Dot's Cap", 0x028FF9, {'prewarboysoutfitnew': _cap((40, 42, 58), 'DOT', (214, 196, 150))}, (8, 40, 1., 0))}
+        'driver': Wear("Dot's Road Clothes", 0x11F87B, {'ncr_civ01_d': _shirt, 'ncr_civacces_d': _vest}, (45, 180, 3., 4)), 'dotcap': Wear("Dot's Cap", 0x028FF9, {'prewarboysoutfitnew': _cap((40, 42, 58), '\u25cf', (214, 178, 84))}, (8, 40, 1., 0))}
 NUMBER = {key: OWN | FIRST + k for k, key in enumerate(WEAR)}
 
 def _garments():

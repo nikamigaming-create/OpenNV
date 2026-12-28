@@ -21,6 +21,7 @@ PAGES = {
     'others': ('WHAT THE OTHERS WEAR', [("Skillet's", clothes('cook', 'rag')), ("Mags's", clothes('shop')), ("Tully's", clothes('plaid', 'tullycap')), ("June's", clothes('dress')), ("Harlan's", clothes('suit')), ("Dot's", clothes('driver', 'dotcap')), ('Back', 'start')]),
     'mods': ('THINGS OF OUR OTHER MODS', [("Buttercup's four parts", [(BUTTERCUP, k, 1) for k in range(0x803, 0x807)]), ('Bows and arrows', [(BOWS, k, 1) for k in range(0x800, 0x805)] + [(BOWS, k, 50) for k in range(0x810, 0x818)]), ("Kupo's book", [('Filthy Casual Controls Book.esp', 0x800, 1)]), ('Saddle and tack for a bighorner', [(TACK, k, 1) for k in range(0x800, 0x805)]), ('Back', 'start')]),
     'places': ('TAKE ME SOMEWHERE', [('The stop on the Long Haul', 0xD01), ('The vault under it', 0x801), ('The pumps in Goodsprings', 0xB24), ('Back', 'start')])}
+ANSWERS = '', '%rIt is in your bag.', '%rThat mod is not switched on.'          # what a page says about the line pressed before
 NUMBER = {page: k + 1 for k, page in enumerate(PAGES)}
 
 def slip():
@@ -30,8 +31,9 @@ def slip():
 
 def show():
     """Shows the page the player is on."""
-    text = '; Written by map-world/supplies.py: one page of the cheat menu.\nfloat fPage\nref rPick\nbegin function {}\n\tlet fPage := player.AuxVarGetFlt "*FCPage"\n\tlet rPick := CompileScript "FCVault/SuppliesPick.txt"\n'
-    for page, (says, lines) in PAGES.items(): text += f'\tif fPage == {NUMBER[page]}\n\t\tMessageBoxExAlt rPick "{says}|' + '|'.join(words for words, _ in lines) + '|That is all"\n\tendif\n'
+    text = '; Written by map-world/supplies.py: one page of the cheat menu.\nfloat fPage\nfloat fTold\nref rPick\nref rSlip\nbegin function {}\n\tlet rSlip := GetFormFromMod "OpenNV.esp" "000E3E"\n\tif player.GetItemCount rSlip == 0\n\t\tplayer.AddItem rSlip 1 1\n\tendif\n\tlet fPage := player.AuxVarGetFlt "*FCPage"\n\tlet fTold := player.AuxVarGetFlt "*FCPageTold"\n\tplayer.AuxVarSetFlt "*FCPageTold" 0\n\tlet rPick := CompileScript "FCVault/SuppliesPick.txt"\n'
+    for page, (says, lines) in PAGES.items():
+        for told, answer in enumerate(ANSWERS): text += f'\tif fPage == {NUMBER[page]} && fTold == {told}\n\t\tMessageBoxExAlt rPick "{says}{answer}|' + '|'.join(words for words, _ in lines) + '|That is all"\n\tendif\n'
     return text + 'end\n'
 
 def pick():
@@ -46,14 +48,13 @@ def pick():
                 text += f'\t\tlet rThing := GetFormFromMod "{OURS}" "{does:06X}"\n\t\tplayer.MoveTo rThing\n'
             else:
                 for mod, number, count in does: text += f'\t\tlet rThing := GetFormFromMod "{mod}" "{number:06X}"\n\t\tif IsFormValid rThing\n\t\t\tplayer.AddItem rThing {count} 1\n\t\telse\n\t\t\tlet fMissing := 1\n\t\tendif\n'
-                text += f'\t\tif fMissing\n\t\t\tMessageEx "That mod is not switched on."\n\t\telse\n\t\t\tMessageEx "It is in your bag."\n\t\tendif\n\t\tplayer.AuxVarSetFlt "*FCPageNext" {NUMBER[page]}\n'
+                text += f'\t\tplayer.AuxVarSetFlt "*FCPageTold" (1 + fMissing)\n\t\tplayer.AuxVarSetFlt "*FCPageNext" {NUMBER[page]}\n'
             text += '\tendif\n'
     return text + 'end\n'
-USED = '''; Somebody read the slip. It goes back into the bag, and the first page opens as soon as the Pip-Boy is shut.
+USED = '''; Somebody read the slip. The first page opens as soon as the Pip-Boy is shut, and the slip is back in the bag.
 ref rWho
 ref rItem
 begin function {rWho, rItem}
-	player.AddItem rItem 1 1
 	player.AuxVarSetFlt "*FCPageNext" 1
 end
 '''
