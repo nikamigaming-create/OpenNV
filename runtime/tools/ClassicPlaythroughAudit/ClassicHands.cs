@@ -139,7 +139,7 @@ internal sealed partial class ClassicHands(ClassicWorldBrowser browser)
     private async Task Loot(int host)
     {
         await Beside(host);
-        if (!await ClickThing(host)) throw new InvalidOperationException($"{host} on {Player.MapPath} cannot be clicked.");
+        if (!await ClickThing(host)) throw Unclickable(host);
         await Until(() => Shown<ClassicInventoryScreen>() is not null, $"{host} on {Player.MapPath} did not open.");
     }
 
@@ -290,7 +290,7 @@ internal sealed partial class ClassicHands(ClassicWorldBrowser browser)
         _met.Remove(serial);
         await Beside(serial);
         // Some people speak up before anybody reaches them.
-        if (!_met.Contains(serial) && !await ClickThing(serial)) throw new InvalidOperationException($"{serial} on {Player.MapPath} cannot be clicked.");
+        if (!_met.Contains(serial) && !await ClickThing(serial)) throw Unclickable(serial);
         await Frames(10);
         await Calm();
     }
@@ -336,11 +336,17 @@ internal sealed partial class ClassicHands(ClassicWorldBrowser browser)
             }
     }
 
+    // What the pointer found instead of the thing it was after, for the report of a click that could not be made.
+    private readonly SortedSet<string> _inTheWay = new(StringComparer.Ordinal);
+    private InvalidOperationException Unclickable(int serial) => new($"{serial} at {Standing(serial)} on {Player.MapPath} cannot be clicked from {Player.Tile}. " +
+        $"Pictures: {Painted(serial).Count() / (Shares.Length * Shares.Length)}. The pointer found: {string.Join(", ", _inTheWay)}.");
+
     /// <summary>Clicks something that stands on the map, looking at it from another side when it is hidden.</summary>
     internal async Task<bool> ClickThing(int serial, bool attack = false)
     {
         var tile = Player.ActorMotion.CurrentTile(Player.Level.Objects.TopLevelObjects.Single(row => row.Serial == serial));
         var foot = World.Relief.Foot(Fo1HexMath.Center(tile));
+        _inTheWay.Clear();
         foreach (var turn in Turns)
         {
             World.Camera.StopShot();
@@ -351,7 +357,13 @@ internal sealed partial class ClassicHands(ClassicWorldBrowser browser)
             {
                 var point = World.Camera.UnprojectPosition(spot);
                 var picked = ClassicWorldPicking.Actor(World, Player, point) ?? (attack ? null : ClassicWorldPicking.Item(World, Player, point));
-                if (!OnScreen(point) || picked?.Serial != serial) continue;
+                // Something that lies about loose goes by the name of its stack.
+                var found = picked?.Serial ?? Player.Inventory.GroundItems.FirstOrDefault(row => row.Id == picked?.ItemId)?.Object.Serial;
+                if (!OnScreen(point) || found != serial)
+                {
+                    _inTheWay.Add(!OnScreen(point) ? "off the screen" : picked is null ? "nothing" : $"{picked.Serial}{picked.ItemId}");
+                    continue;
+                }
                 Click(point, attack);
                 await Frames(2);
                 return true;
@@ -365,7 +377,7 @@ internal sealed partial class ClassicHands(ClassicWorldBrowser browser)
         for (var attempt = 0; attempt < 30 && !Player.Walkable.Contains(tile); attempt++)
         {
             if (attempt > 0) await UseSkill(ClassicPlayerSession.Lockpick, door);
-            if (!await ClickThing(door)) throw new InvalidOperationException($"The door {door} on {Player.MapPath} cannot be clicked.");
+            if (!await ClickThing(door)) throw Unclickable(door);
             await Calm();
             await Frames(60);
         }
@@ -377,7 +389,7 @@ internal sealed partial class ClassicHands(ClassicWorldBrowser browser)
     {
         Press(Key.K);
         await Choose(Array.IndexOf(ClassicPlayerController.UsableSkills, skill));
-        if (!await ClickThing(serial)) throw new InvalidOperationException($"{serial} on {Player.MapPath} cannot be clicked.");
+        if (!await ClickThing(serial)) throw Unclickable(serial);
         await Calm();
     }
 
