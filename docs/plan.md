@@ -330,7 +330,10 @@ compared with the original picture in the running game.
 
 Left: 37 small power poles and 8 dead trees still come from New Vegas. The 552
 kinds without a model are mostly machines of the factories and of the robots,
-and heaps of snow. Wires between corner power poles are not drawn. Nobody has
+and heaps of snow. Wires between corner power poles are not drawn. Seen wrong
+beside the original: the square stone tree planters of mission 04 are railings
+with six sides, its herringbone paving is laid in plain squares, and the group
+of brown tanks in mission 16 has round balls in place of drums. Nobody has
 compared the new lockers, medical beds, saloon cars and drinks machines close
 up; the other 109 missions have not been photographed since these changes.
 
