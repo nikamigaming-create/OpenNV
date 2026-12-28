@@ -350,6 +350,7 @@ internal sealed partial class NativeOwnedLevelUpMenu : Control
                 row.Button.Visible = rect.HasArea();
                 row.Button.Position = rect.Position;
                 row.Button.Size = rect.Size;
+                if (row.Perk is { } perk) Offer(row.Button, perk.EditorId, remaining, remaining != 0);
             }
         }
         if (_focused is null && Current.Rows.Count != 0) _focused = Current.Rows[0];
@@ -362,6 +363,7 @@ internal sealed partial class NativeOwnedLevelUpMenu : Control
             button.Text = _tiles.String(tile);
             button.Position = _tiles.Position(tile);
             button.Size = new(_tiles.Number(tile, "width"), _tiles.Number(tile, "height"));
+            if ((string?)tile.Attribute("name") == "LUM_ContinueButton") Offer(button, "continue", remaining, true, leadsOn: true);
         }
         foreach (var (tile, button, row, direction) in _arrows)
         {
@@ -371,6 +373,7 @@ internal sealed partial class NativeOwnedLevelUpMenu : Control
             if (!button.Visible) continue;
             button.Position = _tiles.Position(tile);
             button.Size = new(_tiles.Number(tile, "width"), _tiles.Number(tile, "height"));
+            Offer(button, "raise:" + row.Skill, remaining, direction > 0);
         }
         foreach (var (tile, button, page) in _scrollTargets)
         {
@@ -382,6 +385,20 @@ internal sealed partial class NativeOwnedLevelUpMenu : Control
         _tiles.ValidateDrawing();
         QueueRedraw();
     });
+
+    // Names what a player could sensibly press now to get through the menu.
+    private void Offer(BaseButton button, string choice, int remaining, bool offered, bool leadsOn = false)
+    {
+        if (!offered)
+        {
+            button.RemoveMeta("opennv_source_choice_kind");
+            return;
+        }
+        button.SetMeta("opennv_source_choice_kind", "level-up");
+        button.SetMeta("opennv_source_choice_id", choice);
+        button.SetMeta("opennv_source_choice_menu", $"LevelUpMenu:{_owner.Page}:{remaining}");
+        button.SetMeta("opennv_source_choice_goodbye", leadsOn);
+    }
 
     private void Continue()
     {

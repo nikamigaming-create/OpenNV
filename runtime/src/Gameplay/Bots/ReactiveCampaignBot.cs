@@ -207,14 +207,7 @@ internal sealed class ReactiveCampaignBot
                 observation.Goals.Any(candidate => candidate.Quest == failed.Quest && candidate.Objective == failed.Objective &&
                     candidate.Target != failed.Target && candidate.Error is null && !ActivationFailed(candidate, observation.Progress) &&
                     !Attempted(candidate, observation.Progress));
-            // An errand the quest itself calls optional may be left undone, as long as another one waits. What went wrong stays on record.
-            if (!alternative && IsOptional(failed) && skill.FailureKind == "bot-policy" &&
-                observation.Goals.Any(candidate => candidate.Error is null && !IsOptional(candidate) &&
-                    !ActivationFailed(candidate, observation.Progress) && !Attempted(candidate, observation.Progress)))
-            {
-                alternative = true;
-                _leftUndone[failed.Identity] = skillError;
-            }
+            alternative |= skill.FailureKind == "bot-policy" && LeaveUndone(failed, observation, skillError);
             if (!alternative) return Fail(skill.FailureKind ?? "bot-policy", skillError, !observation.Paused);
             _goal = null;
         }
@@ -386,6 +379,8 @@ internal sealed class ReactiveCampaignBot
             Phase = "requesting-complete-checkpoint";
             return new(BotCampaignCommandKind.Save);
         }
+        if (_goal is { } heardOut && heardOut.Reference == heardOut.Target && skill.Phase == "interaction-observed")
+            LeaveUndone(heardOut, observation, "Nothing came of it.");
         var goal = observation.Goals.OrderByDescending(value => value.Priority).FirstOrDefault(value =>
             !ActivationFailed(value, observation.Progress) && !Attempted(value, observation.Progress));
         if (goal is null)
@@ -408,6 +403,16 @@ internal sealed class ReactiveCampaignBot
         Phase = "starting-source-goal";
         var distance = GoalDistance(goal.Mode);
         return new(BotCampaignCommandKind.Reference, goal.Reference, goal.Mode, Distance: distance);
+    }
+
+    /// <summary>An errand the quest itself calls optional may be left until the quest moves on, as long as another one waits. Why stays on record.</summary>
+    private bool LeaveUndone(BotCampaignGoal errand, BotCampaignObservation observation, string why)
+    {
+        if (!IsOptional(errand) || !observation.Goals.Any(candidate => candidate.Error is null && !IsOptional(candidate) &&
+                !ActivationFailed(candidate, observation.Progress) && !Attempted(candidate, observation.Progress))) return false;
+        _failedActivations[(errand.Quest, errand.Objective, errand.Target)] = observation.Progress;
+        _leftUndone[errand.Identity] = why;
+        return true;
     }
 
     private bool Attempted(BotCampaignGoal goal, long progress) =>
@@ -455,7 +460,7 @@ internal sealed class ReactiveCampaignBot
     internal static IEnumerable<BotCampaignChoice> SourceMenuChoices(IReadOnlyList<BotCampaignControl> controls)
     {
         foreach (var control in ActiveMenuControls(controls))
-            if (control.Kind is "dialogue" or "terminal" or "terminal-back" or "barter-back" or "message" or "chargen" or "special" ||
+            if (control.Kind is "dialogue" or "terminal" or "terminal-back" or "barter-back" or "message" or "chargen" or "special" or "level-up" ||
                 IsRecipeMenu(control.Kind) || IsRecipeQuantity(control.Kind))
                 yield return new(control.Identity ?? throw new InvalidDataException("Source choice has no identity."),
                     control.Path, control.Text, control.Kind!,

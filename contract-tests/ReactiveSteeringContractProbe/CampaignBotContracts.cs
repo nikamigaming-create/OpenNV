@@ -403,6 +403,17 @@ internal static class CampaignBotContracts
         bot.Tick(State() with { Goals = [barkeeper] }, Idle, .2f);
         Require(bot.Tick(State(2) with { Goals = [barkeeper] }, unreachable, .2f).Kind == BotCampaignCommandKind.Pause && !bot.Active,
             "A failed errand was hidden although nothing else was left to do.");
+
+        // Somebody who was heard out and would not help is not asked again from the next place, whatever they do next.
+        bot = new();
+        bot.Start();
+        var elsewhere = barkeeper with { Identity = "barkeeper-from-outside", Reference = "saloon-door", Occupation = "sweeping" };
+        bot.Tick(State() with { Goals = [barkeeper, trader] }, Idle, .2f);
+        var heard = new BotCampaignSkill(false, "interaction-observed", null, null);
+        Require(bot.Tick(State(2) with { Goals = [elsewhere, trader] }, heard, .2f).Reference == "trader",
+            "Somebody who would not help was asked again before what the quest requires.");
+        Require(bot.Tick(State(3, 2) with { Goals = [elsewhere, trader] }, heard, .2f).Reference == "saloon-door",
+            "Somebody who would not help was never asked again after the quest had moved on.");
     }
 
     private static void SourceMenus()
