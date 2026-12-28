@@ -14,7 +14,7 @@ def talk(number, name, key):
 def where(number): return [script(f'ref rThem\nbegin function {{}}\nlet rThem := GetFormFromMod "OpenNV.esp" "{number}"\nSetFunctionValue (rThem.GetPos {a})\nend', 5) for a in 'XYZ']
 if __name__ == '__main__':
     enter('Goodsprings'); time.sleep(6); print('set out', script('player.AuxVarGetFlt "*FCPlaces"', 3)); do('let rThem := GetFormFromMod "OpenNV.esp" "000B24"', 'player.MoveTo rThem', refs='ref rThem\n'); time.sleep(12)
-    order('console', 'tm'); order('console', 'tcl'); [print(n, where(n), flush=True) for n in ('000B20', '000B21', '000E15')]
+    order('console', 'tm'); order('console', 'tcl'); print('mark', where('000B24'), 'Dot', where('000E15'), flush=True)
     look('gs0', -73900, 3300, 8950, (-74700, 4000, 8830)); look('gs1', -74300, 4350, 8930, (-74600, 3650, 8830)); look('gs2', -74450, 3950, 8900, (-74600, 3800, 8850)); look('gs3', -73700, 4400, 9000, (-75000, 4100, 8850))
     order('console', 'tcl'); order('console', 'tm'); do('player.SetPos X -74500'.replace(' -', ' (0 - ') + ')', 'player.SetPos Y 3830', 'player.SetPos Z 8775', 'player.SetAngle Z 255'); time.sleep(2)
     talk('000E15', 'dot', 0); talk('000E12', 'tully', 2); stop(); (WIRE / 'end').touch()

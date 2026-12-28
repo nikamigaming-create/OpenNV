@@ -58,10 +58,10 @@ Come home.
 
 Wren"""
 
-def armour(own, name, slots, models, picture, caps, health, weight, holds):
+def armour(own, name, slots, models, picture, caps, health, weight, holds, bag={}):
     him, his, her, hers = models if len(models) == 4 else (*models, '', '')
-    said = sub('EDID', 'FC' + name.replace(' ', '')) + sub('OBND', bytes(12)) + sub('FULL', name) + sub('BMDT', P('<II', slots, 0)) + sub('MODL', him) + (sub('MODD', b'\1') if slots != UPPER else b'') + sub('MOD2', his) + sub('ICON', PICTURE + picture)
-    if her: said += sub('MOD3', her) + sub('MOD4', hers)
+    said = sub('EDID', 'FC' + name.replace(' ', '')) + sub('OBND', bytes(12)) + sub('FULL', name) + sub('BMDT', P('<II', slots, 0)) + sub('MODL', him) + (sub('MODS', bag[him.lower()]) if him.lower() in bag else b'') + (sub('MODD', b'\1') if slots != UPPER else b'') + sub('MOD2', his) + sub('ICON', PICTURE + picture)
+    if her: said += sub('MOD3', her) + (sub('MO3S', bag[her.lower()]) if her.lower() in bag else b'') + sub('MOD4', hers)
     return rec('ARMO', OWN | own, said + sub('ETYP', P('<i', 7 if slots == UPPER else 8)) + sub('YNAM', P('<I', TAKE)) + sub('ZNAM', P('<I', PUT)) + sub('DATA', P('<IIf', caps, health, weight)) + sub('DNAM', P('<hHfI', 0, 0, holds, 0)))
 
 def quest():
@@ -70,10 +70,10 @@ def quest():
                + stage(10, 0, 'My things were waiting at the door, with a note from somebody called Wren. I drive for the Long Haul, it says. I am to look for the station.')
                + stage(20, 1, 'This is the way to the road that Wren wrote about.') + sub('QOBJ', P('<i', 10)) + sub('NNAM', 'Get to the old gas station in Goodsprings.') + sub('QSTA', P('<II', OWN | MARK, 0)) + sub('QOBJ', P('<i', 11)) + sub('NNAM', 'Get to the road at Springvale.') + sub('QSTA', P('<II', OWN | MARK, 0)))
 
-def made(looks):
-    """``looks``: for each number of the kit without a model of its own here, the models and the picture. Gives the records by kind and the two things that stand in the vault until they are needed."""
+def made(looks, bag):
+    """``looks``: for each number of the kit without a model of its own here, the models and the picture. ``bag``: for each model with a shoulder bag, our patch on it. Gives the records by kind and the two things that stand in the vault until they are needed."""
     clothes = b''
-    for own, (name, slots, models, *worth) in KIT.items(): clothes += armour(own, name, slots, models or looks[own][0], {CAP: 'apperal_baseball_cap.dds', CAP + 3: 'apperal_baseball_cap.dds', SHADES: 'apperal_shades.dds'}.get(own) or looks[own][1], *worth)
+    for own, (name, slots, models, *worth) in KIT.items(): clothes += armour(own, name, slots, models or looks[own][0], {CAP: 'apperal_baseball_cap.dds', CAP + 3: 'apperal_baseball_cap.dds', SHADES: 'apperal_shades.dds'}.get(own) or looks[own][1], *worth, bag)
     bag = rec('CONT', OWN | BAG, sub('EDID', 'FCLongHaulBag') + sub('OBND', P('<6h', -20, -10, 0, 20, 10, 16)) + sub('FULL', 'Your Bag') + sub('MODL', r'clutter\junk\dufflebag.NIF')
               + b''.join(sub('CNTO', P('<Ii', form, count)) for form, count in ((OWN | OUTFIT + 3, 1), (OWN | CAP + 3, 1), (OWN | SHADES + 3, 1), (OWN | JACKET, 1), (0x015169, 2), (0x0151A3, 2))) + sub('DATA', bytes(5)) + sub('SNAM', P('<I', PUT)) + sub('QNAM', P('<I', TAKE)))
     letter = lambda own, name, text: rec('NOTE', OWN | own, sub('EDID', name) + sub('OBND', bytes(12)) + sub('FULL', "Wren's Note") + sub('MODL', r'Clutter\Junk\Paper01.NIF') + sub('DATA', b'\1') + sub('TNAM', text.replace('\n', '\r\n')))

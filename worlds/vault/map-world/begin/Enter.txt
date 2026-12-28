@@ -76,8 +76,9 @@ begin function {}
 				rThing.Disable
 			endif
 		endif
-		; The leaving places stand from the first moment outside the vault on, in old saves too.
-		if rHere != rVault && player.AuxVarGetFlt "*FCPlaces" == 0
+		; The leaving place of a land is set out when the player first comes near it, in old saves too.
+		let rThing := GetFormFromMod "FalloutNV.esm" "109040"
+		if player.AuxVarGetFlt "*FCPlaces" == 0 && player.IsInInterior == 0 && player.GetDistance rThing < 9000
 			player.AuxVarSetFlt "*FCPlaces" 1
 			let rKit := CompileScript "FCVault/Places.txt"
 			Call rKit

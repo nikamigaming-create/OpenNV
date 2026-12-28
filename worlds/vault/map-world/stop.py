@@ -43,8 +43,8 @@ GOODS = [('SugarBombs', r'Junk\SugarBombs', 9.1, 15), ('Beans', r'Junk\PorkNBean
          ('CoffeePot', r'Junk\coffeepot01', 15.4, 24), ('Nuka', r'Junk\SodaBottle01', 11.1, 10), ('Sunset', r'Junk\SSBottle01', 0, 9), ('Tape', r'Junk\NV\Ductape', 2, 19), ('Steak', r'Food\SteakBox01', 7, 16), ('Mug', r'Cafeteria\CoffeeMug01', 8.2, 9)]
 GOOD, SHELVES = OWN | 0xEE0, (22, 65, 106, 148)
 # Lamps: colour, how far they reach, how strong, where they hang, and whether they burn at night only.
-LIGHTS = [('Diner', (255, 204, 138), 480, .8, ((330, 1750, 300), (330, 2500, 300)), 0), ('Garage', (255, 190, 120), 430, 1.2, ((60, 200, 230),), 0), ('Counter', (255, 196, 124), 620, 2.6, ((340, 1700, 250), (340, 2150, 250), (340, 2600, 250)), 1),
-          ('Pumps', (255, 208, 150), 900, 3., ((800, 13, 270), (1130, 300, 270)), 1), ('Porch', (255, 172, 96), 760, 2.6, ((720, 2150, 210), (760, 1600, 190), (760, 2650, 190), (480, 1000, 190)), 1), ('Street', (255, 220, 170), 1100, 3., ((1411, -700, 500), (1411, 1500, 500)), 1)]
+LIGHTS = [('Diner', (255, 204, 138), 480, .8, ((330, 1750, 300), (330, 2500, 300)), 0), ('Garage', (255, 190, 120), 430, 1.2, ((60, 200, 230),), 0), ('Counter', (255, 150, 62), 620, 1.7, ((340, 1700, 250), (340, 2150, 250), (340, 2600, 250)), 1),
+          ('Pumps', (255, 158, 74), 900, 1.7, ((800, 13, 270), (1130, 300, 270)), 1), ('Porch', (255, 132, 46), 760, 1.6, ((720, 2150, 210), (760, 1600, 190), (760, 2650, 190), (480, 1000, 190)), 1), ('Street', (255, 176, 96), 1100, 1.6, ((1411, -700, 500), (1411, 1500, 500)), 1)]
 NIGHT = OWN | 0xEA1                                                      # what burns at night only follows this mark
 # Strings of small lamps: from, to, and how far they sag.
 STRINGS = [((420, 420, 318), (590, 2010, 284), 80), ((484, 1500, 284), (586, 1990, 284), 26), ((586, 2310, 284), (484, 2810, 284), 26), ((1000, 640, 330), (590, 2010, 284), 70)]
@@ -115,7 +115,7 @@ def strings():
         side = np.cross(end - start, (0, 0, 1.)); side /= np.linalg.norm(side); around = [side * .7, np.array((0, 0, .7)), -side * .7]; v = np.concatenate([way + a for a in around]); i = np.arange(n)
         wires.append(b.mesh(v, np.repeat(around, n + 1, 0) / .7, np.full((len(v), 3), .03), np.concatenate([np.r_[np.c_[i + j * (n + 1), i + 1 + j * (n + 1), i + 1 + k * (n + 1)], np.c_[i + j * (n + 1), i + 1 + k * (n + 1), i + k * (n + 1)]] for j, k in ((0, 1), (1, 2), (2, 0))])))
         for k, at in enumerate(way[1:-1]):
-            colour = ((1, .78, .42), (1, .62, .30), (1, .84, .55))[k % 3]; bulbs.append(b.mesh(ball * (2.6, 2.6, 3.6) + at - (0, 0, 4.5), ball, np.tile((.30, .24, .16), (6, 1)), sides)); lit.append(b.mesh(ball * (3.1, 3.1, 4.2) + at - (0, 0, 4.5), ball, np.tile(colour, (6, 1)), sides))
+            colour = ((1, .52, .10), (1, .34, .06), (1, .66, .20))[k % 3]; bulbs.append(b.mesh(ball * (2.6, 2.6, 3.6) + at - (0, 0, 4.5), ball, np.tile((.30, .24, .16), (6, 1)), sides)); lit.append(b.mesh(ball * (3.1, 3.1, 4.2) + at - (0, 0, 4.5), ball, np.tile(colour, (6, 1)), sides))
     return b.model('FCStopStrings', [b.Piece([joined(wires), joined(bulbs)])]), b.model('FCStopGlow', [b.Piece([joined(lit)], bright=True)])
 
 def lamps():
@@ -142,9 +142,11 @@ def made(folder, hatch):
     stats += stat(0xD15, 'StopStrings', 400, 400, 180, 1010, 2820, 340) + stat(0xD16, 'StopGlow', 400, 400, 180, 1010, 2820, 340)
     stats += b''.join(rec('STAT', GOOD + k, sub('EDID', 'FCGood' + name) + sub('OBND', P('<6h', -8, -8, -16, 8, 8, 24)) + sub('MODL', f'Clutter\\{model}.NIF')) for k, (name, model, *_) in enumerate(GOODS))
     put = lambda first, things: b''.join(rec('REFR', first + k, sub('NAME', P('<I', base)) + (sub('XSCL', P('<f', size)) if size != 1 else b'') + sub('DATA', P('<6f', x, y, z, 0, 0, radians(turn)))) for k, (base, x, y, z, turn, size) in enumerate(things))
-    bulbs, shine, dusk = lamps(); points, faces = walked(); path, known = walk.made(WALK, CELL, points, faces, [(HATCH_HERE, GATE)]); things, talk, quest, days, here = folk.made()
+    bulbs, shine, dusk = lamps(); points, faces = walked(); path, known = walk.made(WALK, CELL, points, faces, [(HATCH_HERE, GATE)]); root = folder.parents[1]
+    def write(path, raw): file = root / path.replace('\\', '/'); file.parent.mkdir(parents=True, exist_ok=True); file.write_bytes(raw)
+    things, talk, quest, days, here, bag = folk.made(write)
     refs = put(FIRST, [(OWN | 0xD10, 0, 0, 0, 0, 1.), (OWN | 0xD11, *SIGN, 1.)] + rows()) + put(OWN | 0xF00, furnished()) + shine
     light = bytes((92, 88, 84, 0)) + bytes((255, 226, 178, 0)) + bytes((196, 178, 150, 0)) + P('<2f2i3f', 3000, 26000, 300, 45, 1., 26000, 1.)
     said = sub('EDID', 'FCStop') + sub('FULL', 'The Long Haul') + sub('DATA', DAY) + sub('XCLL', light) + sub('XCCM', P('<I', CLIMATE))
     place = rec('CELL', CELL, said) + group(CELL, 6, group(CELL, 8, b.ref(STAND, 0x34, (1500, -300, 20), name='FCStopStand', persist=True) + hatch + here + places.waiting() + dusk) + group(CELL, 9, path + refs))
-    return stats, bulbs, known, (things, talk, quest, days), place
+    return stats, bulbs, known, (things, talk, quest, days), place, bag

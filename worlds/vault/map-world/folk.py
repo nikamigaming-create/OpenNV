@@ -1,11 +1,15 @@
 """Who is at the stop: a cook, somebody with a shop, a driver, two guests and the dog, what they say, and what they sell.
 
-Faces are borrowed from people of New Vegas while building, on the builder's own PC. Names, words, voices and dishes are ours.
+Names, words, voices, faces, clothes and dishes are ours. The heads are the game's own, reshaped (faces.py), and the clothes are its cuts in our cloth (wear.py).
 """
 import struct, zlib
+import numpy as np
 from collections import namedtuple
 from math import radians
+import build                                                            # before shapes, which would find the vault's own builder
 from shapes import DATA
+import faces, wear
+from faces import AFRICAN, ASIAN, CAUCASIAN, HISPANIC, Face
 from wastes.crosscountry.records import group, rec, sub
 
 P, OWN = struct.pack, 1 << 24
@@ -14,17 +18,17 @@ TOPIC, LINE, GREETING, SANDBOX = OWN | 0xE50, OWN | 0xE80, 0xC8, 12
 TALK = 'FCHaulTalk'                                                      # ten letters, as the game cuts names of sound files there
 CAPS, CLASS, DOG = 0xF, 0x11EB4F, 0x167E46
 WOMAN, FOOD, GOODS = 1, 0x34, 0x47F                                     # what a merchant deals in: food, drink and chems, or whatever there is
-TRADE = b'\x73\x11\x02\x00\x00\x00'                                    # ShowBarterMenu
+TRADE = bytes.fromhex('7311070001006e00000000')                        # ShowBarterMenu 0, as the game's own traders say it once they have finished speaking
 
 # name, woman, face, place and turn, how far they wander, clothes, what they deal in, and their two voices with the mix and the pace
 # ``away``: waits unseen until its place is set out in another land, and then keeps to where it was put.
 Person = namedtuple('Person', 'name woman face at roams wears deals voice away', defaults=(False,))
-FOLK = [Person('Skillet', 0, 0x1532FD, (110, 2100, 40, 90), 160, (0x0EF1CC, 0x073D57), FOOD, ('am_puck', 'am_fenrir', .4, .95)),
-        Person('Mags', 1, 0x120B98, (150, 130, 24, 90), 130, (0x0FD561,), GOODS, ('af_sarah', 'af_aoede', .45, .95)),
-        Person('Tully', 0, 0x1543C6, (820, -1250, 0, 60), 260, (0x0EF1CB, 0x028FF9), 0, ('am_santa', 'am_onyx', .43, .93)),
-        Person('June', 1, 0x120BA8, (360, 1950, 40, 270), 900, (0x01BA00,), 0, ('af_heart', 'af_nova', .22, 1.)),
-        Person('Harlan', 0, 0x120B9C, (380, 2450, 40, 270), 900, (0x0EF1CD,), 0, ('am_michael', 'am_echo', .3, .94)),
-        Person('Dot', 1, 0x120EAE, (-3000, 0, -600, 0), 200, (0x0EF1CB, 0x028FF9), 0, ('af_kore', 'af_jessica', .3, .95), True)]
+FOLK = [Person('Skillet', 0, Face(AFRICAN, 0, 0, 2, 1.3, 0x2A185, (110, 106, 100), 0x2E379, 0x4256, 1.02), (110, 2100, 40, 90), 160, ('cook', 'rag'), FOOD, ('am_puck', 'am_fenrir', .4, .95)),
+        Person('Mags', 1, Face(HISPANIC, 0, 1, 3, 1.3, 0x32D37, (22, 20, 22), 0, 0x4256, .97), (150, 130, 24, 90), 130, ('shop',), GOODS, ('af_sarah', 'af_aoede', .45, .95)),
+        Person('Tully', 0, Face(CAUCASIAN, 1, 0, 8, 1.3, 0x44528, (176, 172, 164), 0x9F923, 0x4253, 1.05), (820, -1250, 0, 60), 260, ('plaid', 'tullycap'), 0, ('am_santa', 'am_onyx', .43, .93)),
+        Person('June', 1, Face(ASIAN, 0, 1, 8, 1.3, 0x5DC6B, (38, 28, 24), 0, 0x4256, .95), (360, 1950, 40, 270), 900, ('dress',), 0, ('af_heart', 'af_nova', .22, 1.)),
+        Person('Harlan', 0, Face(CAUCASIAN, 1, 0, 0, 1.3, 0x987D8, (74, 50, 34), 0x9F921, 0x4252, 1.), (380, 2450, 40, 270), 900, ('suit',), 0, ('am_michael', 'am_echo', .3, .94)),
+        Person('Dot', 1, Face(AFRICAN, 0, 1, 6, 1.3, 0x5DC78, (22, 20, 22), 0, 0x4256, 1.03), (-3000, 0, -600, 0), 200, ('driver', 'dotcap'), 0, ('af_kore', 'af_jessica', .3, .95), True)]
 DOG_AT, DOG_ROAMS = (30, 290, 24, 90), 500
 
 # What each of them says: the greeting first, then what can be asked. A star opens the shop, an arrow starts a ride:
@@ -38,7 +42,7 @@ SAID = {'Skillet': [('', "Sit anywhere. If it moves, that's not a chair. That's 
                  ('How do I get out of here?', "Same way as from anywhere. You find somebody with wheels, or you pay for wheels, or you bring your own. Or you walk. People do walk. We keep their mail."),
                  ('Who is Wren?', "Wren runs the place. You'll hear Wren a long time before you see Wren. When the radio talks to you, answer it. That's all Wren asks.")],
         'Tully': [('', "Don't lean on the truck. She leans back."),
-                  ('Where are you headed?', "Wherever the gas says. Today the gas says sit down and have a waffle."),
+                  ('Where are you headed?', "Wherever the tank says. We still call it gas. It's been cells since before the bombs, and there are never enough of them. So today it says sit down and have a waffle."),
                   ('Is it safe to ride with strangers?', "I've had a preacher, a dentist, and a man with no ears in that seat. It was the dentist who pulled the knife."),
                   ('<Can you take me to Goodsprings?', "Goodsprings it is. Say goodbye to the waffles."),
                   ("What's out there?", "Road, mostly. Then a light where there shouldn't be one. You see a light like that, you don't slow down.")],
@@ -60,7 +64,7 @@ MENU = [Dish('Gecko and Waffles', r'clutter\food\NVGeckoSteak.NIF', 'items_steak
         Dish('Yesterday', r'Clutter\Food\RatStew01.NIF', 'items_steak.dds', 3, 1., 1, 30, 140, 1),
         Dish("Skillet's Dare", r'Clutter\Food\MoleMeat01.NIF', 'items_ant_meat.dds', 25, 1.2, 8, 30, 200, 4)]
 DRINKS = [(0x103B1E, 8), (0x15197, 4), (0x01519D, 3), (0x031949, 3), (0x01519B, 3)]                        # beside the menu: sarsaparilla and what anybody would expect
-SHELF = [(0x015169, 5), (0x0151A3, 4), (0x025421, 1), (0x070CD4, 0), (0x174B42, 2), (0x177DAF, 1), (0x17B5F4, 2), (0x17400E, 1), (0x028FF9, 1), (0x0340CD, 1)]
+SHELF = [(0x004485, 40), (0x015169, 5), (0x0151A3, 4), (0x025421, 1), (0x070CD4, 0), (0x174B42, 2), (0x177DAF, 1), (0x17B5F4, 2), (0x17400E, 1), (0x028FF9, 1), (0x0340CD, 1)]
 
 def spoken():
     """Every line: its number, who says it, the topic's name, what is asked, what is said, and what comes of it: * the shop, > or < a ride."""
@@ -89,22 +93,28 @@ def _borrowed(kind, numbers):
     return got
 
 EMPTY = sub('SCHR', bytes(18) + b'\1\0')
-def _routine(number, name, roams, away):
-    """Stays about the place it was put, sits, eats, leans and talks as it pleases."""
+def _routine(number, name, roams, away, sells):
+    """Stays about the place it was put, sits, eats, leans and talks as it pleases. Whoever ``sells`` is open for business while at it: without that no shop opens."""
     done = b''.join(sub(when, b'') + sub('INAM', 0) + EMPTY + sub('TNAM', 0) for when in ('POBA', 'POEA', 'POCA'))
-    return rec('PACK', number, sub('EDID', name) + sub('PKDT', P('<IBBHI', 0, SANDBOX, 0, 0, 0x22 if roams < 200 else 0x02)) + sub('PLDT', P('<iIi', 2 if away else 3, 0, roams)) + sub('PSDT', bytes.fromhex('ffff00ff00000000')) + done)
+    return rec('PACK', number, sub('EDID', name) + sub('PKDT', P('<IBBHI', 1 if sells else 0, SANDBOX, 0, 0, 0x22 if roams < 200 else 0x02)) + sub('PLDT', P('<iIi', 2 if away else 3, 0, roams)) + sub('PSDT', bytes.fromhex('ffff00ff00000000')) + done)
 
-def _person(k, person, face):
-    keep = ('OBND', 'MODL', 'RNAM', 'EAMT', 'DATA', 'DNAM', 'PNAM', 'HNAM', 'LNAM', 'ENAM', 'HCLR', 'ZNAM', 'NAM4', 'FGGS', 'FGGA', 'FGTS', 'NAM5', 'NAM6', 'NAM7'); said = sub('EDID', 'FC' + person.name)
-    for tag, data in face:
+PLAIN = {0: 0x1532FD, 1: 0x120B98}                                      # two nameless travellers: strength, luck and the like of an ordinary person, and nothing of their looks
+def _person(k, person, plain):
+    keep = ('OBND', 'MODL', 'RNAM', 'EAMT', 'DATA', 'DNAM', 'ZNAM', 'NAM4', 'NAM5', 'NAM6', 'NAM7'); said = sub('EDID', 'FC' + person.name); face = person.face; shape = faces.sliders(face)
+    looks = (sub('PNAM', P('<I', face.beard)) if face.beard else b'') + sub('HNAM', P('<I', face.hair)) + sub('LNAM', P('<f', .5)) + sub('ENAM', P('<I', face.eyes)) + sub('HCLR', bytes((*face.colour, 0)))
+    for tag, data in plain:
+        if tag == 'ZNAM' or tag == 'NAM4' and looks: said += looks; looks = b''
         if tag == 'ACBS': data = P('<I', 0x12 | person.woman) + data[4:8] + P('<H', 8) + data[10:22] + bytes(2)        # cannot be killed for good, and wears no template
         elif tag == 'AIDT': data = bytes((0, 3, 50, 50, 0, 0, 0, 0)) + P('<I', person.deals) + bytes(8)
         elif tag == 'CNAM': said += sub('PKID', HANG + k); data = P('<I', CLASS)
+        elif tag == 'RNAM': data = P('<I', faces.OLD[face.race] if face.old else face.race)
+        elif tag == 'NAM6': data = P('<f', face.tall)
         elif tag not in keep: continue
+        if tag == 'NAM5': said += sub('FGGS', shape[:50].tobytes()) + sub('FGGA', shape[50:80].tobytes()) + sub('FGTS', shape[80:].tobytes())
         said += sub(tag, data)
         if tag == 'OBND': said += sub('FULL', person.name)
         if tag == 'ACBS': said += sub('VTCK', VOICE + k)
-        if tag == 'EAMT': said += b''.join(sub('CNTO', P('<Ii', thing, 1)) for thing in person.wears)
+        if tag == 'EAMT': said += b''.join(sub('CNTO', P('<Ii', wear.NUMBER[thing], 1)) for thing in person.wears)
     return rec('NPC_', PERSON + k, said)
 
 def _dog(face):
@@ -127,25 +137,27 @@ def _talk():
     """The lines as the game wants them: greetings join its own list, each question is a topic of its own."""
     known = _borrowed(b'DIAL', {GREETING})[GREETING]; hello = b''.join(sub(tag, data) + (sub('QSTI', QUEST) if tag == 'EDID' else b'') for tag, data in known if tag not in ('INFC', 'INFX')); greetings = topics = b''
     for k, (number, person, topic, asked, said, does) in enumerate(spoken()):
-        is_them = sub('CTDA', P('<IfIIIII', 0, 1., 72, PERSON + FOLK.index(person), 0, 0, 0)); script = sub('SCHR', P('<4IHH', 0, 0, len(TRADE), 0, 0, 1)) + sub('SCDA', TRADE) + sub('SCTX', b'ShowBarterMenu') if does == '*' else EMPTY
-        line = rec('INFO', number, sub('DATA', bytes(4)) + sub('QSTI', QUEST) + sub('TRDT', P('<IIIB3xIB3x', 0, 50, 0, 1, 0, 1)) + sub('NAM1', said) + sub('NAM2', '') + sub('NAM3', '') + is_them + script + sub('NEXT', b'') + EMPTY + sub('ANAM', PERSON + FOLK.index(person)))
+        is_them = sub('CTDA', P('<IfIIIII', 0, 1., 72, PERSON + FOLK.index(person), 0, 0, 0)); script = sub('SCHR', P('<4IHH', 0, 0, len(TRADE), 0, 0, 1)) + sub('SCDA', TRADE) + sub('SCTX', b'ShowBarterMenu 0') if does == '*' else EMPTY
+        line = rec('INFO', number, sub('DATA', bytes(4)) + sub('QSTI', QUEST) + sub('TRDT', P('<IIIB3xIB3x', 0, 50, 0, 1, 0, 1)) + sub('NAM1', said) + sub('NAM2', '') + sub('NAM3', '') + is_them + EMPTY + sub('NEXT', b'') + script + sub('ANAM', PERSON + FOLK.index(person)))
         if not asked: greetings += line; continue
         topics += rec('DIAL', TOPIC + k, sub('EDID', topic) + sub('QSTI', QUEST) + sub('FULL', asked) + sub('PNAM', P('<f', 60 - int(topic[-3:]))) + sub('DATA', b'\0\2')) + group(TOPIC + k, 7, line)
     return rec('DIAL', GREETING, hello) + group(GREETING, 7, greetings) + topics
 
-def made():
-    """The records by kind, in the game's own order, and who stands where."""
-    faces = _borrowed(b'NPC_', {p.face for p in FOLK}); people = b''.join(_person(k, p, faces[p.face]) for k, p in enumerate(FOLK)); n = len(FOLK)
+def made(write):
+    """The records by kind, in the game's own order, who stands where, and our bag for the driver's own clothes. ``write`` takes a path under the game's data and its bytes."""
+    plain = _borrowed(b'NPC_', set(PLAIN.values())); people = b''.join(_person(k, p, plain[PLAIN[p.woman]]) for k, p in enumerate(FOLK)); n = len(FOLK)
+    for k, p in enumerate(FOLK): skin = faces.picture(p.face); write(rf'textures\characters\facemods\{build.PLUGIN.lower()}\{PERSON + k & 0xFFFFFF:08x}_0.dds', build.dds(np.dstack([skin, np.full(skin.shape[:2], 255)])))
+    garments, cloths, bag = wear.made(write)
     stock = [('Skillet', [(CAPS, 220)] + [(DISH + k, 4) for k in range(len(MENU))] + DRINKS), ('Mags', [(CAPS, 480)] + [s for s in SHELF if s[1]])]; names = [p.name for p in FOLK]
     chests = b''.join(rec('CONT', STOCK + k, sub('EDID', f'FCStock{name}') + sub('OBND', bytes(12)) + sub('FULL', name) + sub('MODL', r'Clutter\Footlocker\Footlocker01.NIF') + b''.join(sub('CNTO', P('<Ii', *thing)) for thing in things) + sub('DATA', b'\2' + bytes(4))) for k, (name, things) in enumerate(stock))
-    before = {b'CONT': chests, b'NPC_': people, b'CREA': _dog(_borrowed(b'CREA', {DOG})[DOG]), b'ALCH': b''.join(_dish(k, d) for k, d in enumerate(MENU))}
+    before = {b'TXST': cloths, b'ARMO': garments, b'CONT': chests, b'NPC_': people, b'CREA': _dog(_borrowed(b'CREA', {DOG})[DOG]), b'ALCH': b''.join(_dish(k, d) for k, d in enumerate(MENU))}
     quest = rec('QUST', QUEST, sub('EDID', TALK) + sub('FULL', 'The Long Haul') + sub('DATA', P('<BB2xf', 0x11, 50, 0)))
-    routines = b''.join(_routine(HANG + k, f'FC{name}Day', roams, away) for k, (name, roams, away) in enumerate([(p.name, p.roams, p.away) for p in FOLK] + [('Dog', DOG_ROAMS, False)]))
+    routines = b''.join(_routine(HANG + k, f'FC{name}Day', *day) for k, (name, *day) in enumerate([(p.name, p.roams, p.away, p.deals) for p in FOLK] + [('Dog', DOG_ROAMS, False, 0)]))
     voices = b''.join(rec('VTYP', VOICE + k, sub('EDID', 'FC' + p.name) + sub('DNAM', bytes([1 | 2 * p.woman]))) for k, p in enumerate(FOLK))
     at = lambda kind, number, base, x, y, z, turn, more=b'', away=False: rec(kind, number, sub('NAME', base) + more + sub('DATA', P('<6f', x, y, z, 0, 0, radians(turn))), 0xC00 if away else 0x400)
     here = b''.join(at('ACHR', HERE + k, PERSON + k, *p.at, sub('XMRC', STOCK_HERE + [s[0] for s in stock].index(p.name)) if p.deals else b'', p.away) for k, p in enumerate(FOLK)) + at('ACRE', HERE + n, PERSON + n, *DOG_AT)
     here += b''.join(at('REFR', STOCK_HERE + k, STOCK + k, -3000 - 200 * k, 0, -600, 0) for k in range(len(stock)))
-    return b''.join(group(kind, 0, data) for kind, data in before.items()), group('DIAL', 0, _talk()), quest, group('PACK', 0, routines) + group('VTYP', 0, voices), here
+    return b''.join(group(kind, 0, data) for kind, data in before.items()), group('DIAL', 0, _talk()), quest, group('PACK', 0, routines) + group('VTYP', 0, voices), here, bag
 
 def rides():
     """The script that makes the asking for a ride start one. It runs once, when the program starts."""

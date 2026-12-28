@@ -12,7 +12,7 @@ def look(name, x, y, z, to):
 LIST = 'DialogMenu/NOGLOW_BRANCH/DM_TopicList'
 def choose(k):
     """The answer with this number, from 0 on, as a click on it does. The lines of the list have no names of their own, so they are looked for."""
-    said = [str(script(f'begin function {{}}\nSetFunctionValue (GetUIString "{LIST}/*:{n}/string")\nend', 4)) for n in range(9)]; lines = [n for n, what in enumerate(said) if len(what.strip(' 0.')) > 3]
+    said = [str(script(f'begin function {{}}\nSetFunctionValue (GetUIString "{LIST}/*:{n}/string")\nend', 4)) for n in range(9)]; lines = [n for n, what in enumerate(said) if len(what.strip(' 0.')) > 3][::-1]                       # the list counts from below
     print('lines', said, flush=True)
     if len(lines) > k: print('clicked', do(f'ClickMenuButton "{LIST}/*:{lines[k]}"'), flush=True)
 def all_of_them(): print([(who, *(round(float(ask(k, f'rThem.GetPos {a}') or 'nan')) for a in 'XYZ'), 'sits', ask(k, 'rThem.GetSitting')) for k, who in enumerate(WHO)], flush=True)

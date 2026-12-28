@@ -85,7 +85,7 @@ def sounds():
 
 def music(): return b''.join(rec('MUSC', OWN | 0x950 + k, sub('EDID', f'FCStageMusic{k}') + (sub('FNAM', piece[0]) + sub('ANAM', P('<f', piece[1])) if piece else b'')) for k, piece in enumerate(MUSIC))
 
-ORDER = 'SOUN SCPT ACTI ARMO CONT DOOR LIGH STAT NPC_ CREA ALCH NOTE NAVI CELL DIAL QUST PACK VTYP MUSC'.split()
+ORDER = 'TXST SOUN SCPT ACTI ARMO CONT DOOR LIGH STAT NPC_ CREA ALCH NOTE NAVI CELL DIAL QUST PACK VTYP MUSC'.split()
 
 def ordered(data):
     """One list of each kind, in the order New Vegas's own editor writes them."""
@@ -128,12 +128,12 @@ def plugin(out, table, letters, land):
     cell = OWN | 0x800; number = cell & 0xffffff
     light = bytes((58, 56, 54, 0)) + bytes((0, 0, 0, 0)) + bytes((38, 40, 42, 0)) + P('<2f2i3f', 200, 3600, 0, 0, 1., 3600, 1.)
     said = sub('EDID', b.KEY) + sub('FULL', 'OpenNV') + sub('DATA', b'\1') + sub('XCLL', light) + sub('XCIM', P('<I', 0x099DCF)) + sub('XCAS', P('<I', 0x1445CB)) + sub('XCMO', P('<I', 0x090907))
-    things, errand, waiting = gear.made(gear.LOOKS)
-    stand = b.ref(OWN | 0x801, 0x34, STAND, name=b.KEY + 'Stand', persist=True)
     doors, hatch, ladder = stop.way_down()
+    more, bulbs, known, (people, talk, words, days), yard, bag = stop.made(out / 'meshes' / b.FOLDER, hatch); things, errand, waiting = gear.made(gear.LOOKS, bag)
+    stand = b.ref(OWN | 0x801, 0x34, STAND, name=b.KEY + 'Stand', persist=True)
     inside = rec('CELL', cell, said) + group(cell, 6, group(cell, 8, stand + waiting + ladder) + group(cell, 9, refs))
     ground, beam, outside = road.made(out / 'meshes' / b.FOLDER, out / 'nvse/user_defined_functions/FCVault'); stats += ground; lights += beam
-    more, bulbs, known, (people, talk, words, days), yard = stop.made(out / 'meshes' / b.FOLDER, hatch); stats += more; lights += bulbs
+    stats += more; lights += bulbs
     data = things + group('SOUN', 0, sounds()) + group('MUSC', 0, music()) + group('SCPT', 0, script) + group('ACTI', 0, acts) + group('DOOR', 0, doors) + group('STAT', 0, stats) + group('LIGH', 0, lights) + group('CELL', 0, group((road.CELL & 0xffffff) % 10, 2, group((road.CELL & 0xffffff) // 10 % 10, 3, outside)) + group((stop.CELL & 0xffffff) % 10, 2, group((stop.CELL & 0xffffff) // 10 % 10, 3, yard)) + group(number % 10, 2, group(number // 10 % 10, 3, inside))) + group('NAVI', 0, known) + people + talk + days + b.first_quest(errand + words)
     data = ordered(data); count = sum(1 for _ in b.every(data))
     head = sub('HEDR', P('<fII', 1.34, count, 0x1000)) + sub('CNAM', 'Filthy Casuals') + sub('SNAM', 'OpenNV by Filthy Casuals: the vault') + sub('MAST', 'FalloutNV.esm') + sub('DATA', bytes(8))
