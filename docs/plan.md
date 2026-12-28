@@ -519,6 +519,11 @@ base game alone, so it works in New Vegas with or without Tale of Two Wastelands
   | The Brotherhood of the Midwest | A recruit under fire | An airship hooks the truck in a storm; the damage is worked off |
   | Florida | The flooded city | A hurricane carries the rig out to sea; a gator pulls somebody off the bridge |
 
+  **The factions take people too.** A Brotherhood patrol wants the rig for its technology and marches the driver to its bunker, a natural way to the Midwest. A
+  Vertibird drops out of the clouds, hooks the truck and flies off with the driver in the cab, until the cable snaps or somebody shoots it down; the
+  emblem on its side hints at the land it goes to. Legion slavers block the road, super mutants want somebody for the vats, the NCR
+  drafts at a checkpoint. Each of them remembers it when the player meets them again.
+
   On any road: a town that is gone in the morning, and the truck with it; a station that says in one's own voice where to turn off; one's own truck coming the
   other way; a two-headed bear that drives off with the player in the trailer; three days lost after Skillet's Dare; red gas at a rest stop and a collar
   on waking; a satellite of Big MT that beams one away in the middle of a sentence; a town full of Garys that votes on who stays. Robbers, slavers, a
