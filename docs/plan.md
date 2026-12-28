@@ -305,6 +305,44 @@ The owner's decision of 27 December 2026:
 - Neither side needs the other to start. What both use is copied by a named version, never by reaching into the other folder.
 - Both are public. What goes up is looked through first; nothing built from game files goes to either.
 
+## Everything fits the lore, and whoever wants can bend it
+
+The owner's rule of 28 December 2026: one complete pass over everything of ours, Filthy Casuals included. It has to fit the world of
+Fallout, and it can be switched, to some extent, by those who want it wilder.
+
+**What the pass looks at,** in every feature, place, person, line, note, thing and picture: names, years, who was where, what can exist
+and how it works, the tone, and whether it takes something away from a quest or a person of the game. Each finding is fits, small fix or
+clash. A clash is mended or goes behind a switch that is off. Nothing new is released without this check.
+
+**What counts as true.** What the player's own games say, in this order: New Vegas, then Fallout, Fallout 2 and Fallout 3, then Tactics
+where the others do not say otherwise. We take nothing from Fallout 4 or 76. Where the games say nothing, as about Florida, we are free, but not against them.
+
+**Decided so far:**
+
+| Ours | Against the lore | How it fits |
+| --- | --- | --- |
+| Trucks that run on scarce gas | Oil had run out before the war, and the later cars ran on fusion cells | People on the road still say gas, out of habit. What goes in the tank is cells, the ones the game has already. They are scarce, and every shot of an energy weapon is a mile less |
+| One driver in lands decades apart | Vault 13 opens in 2161, the Mojave's story is in 2281 | The Long Haul has no year. Its people notice it and do not explain it. No land's own history is changed by it |
+| Coming back after death | Nobody comes back in Fallout | A machine in the vault does it, a relative of the copying of people that the game's own vaults tried. Wren says no more than that |
+| The opening shows armies landing on both coasts | The war was fought in Alaska and overseas; bombs ended it on 23 October 2077 | **To be changed:** soldiers leave, the front is in the north, and then the bombs fall |
+| Astr0's Funhouse | Fits: amusement halls, robots and machines of before the war | Tables show this world, no game or company of ours |
+| Crazy food | Fits: the game cooks ants and geckos itself | Names stay in the world's tone |
+| Mutated animals of Florida | Fits, with radiation and what the war spilled | More than two heads or six legs belongs to the wild setting |
+| Stations in the towns | Goodsprings has its own people and its own quest | Only the place by the pumps is ours |
+
+**The switch.** One setting in the mod menu, with three steps, and below it each piece by itself:
+
+- **By the book:** only what the games could have had themselves.
+- **The Long Haul:** the way we mean it, and the way it comes. Fits the lore, with the strange things that only happen on the road.
+- **Wild:** everything, also what is only fun.
+
+| Can be switched at any time | Is picked when a new game starts |
+| --- | --- |
+| Crazy dishes in the shop, strange meetings on the road, how mutated new animals look, jokes and posters, the Funhouse door, fuel, comfort in the headset | The opening, who the driver is and what race, dying and coming back, the ways between the lands |
+
+What is switched off in a running game stops coming. It takes nothing out of a save that is already there: things in the bag stay, and quests
+begun can be finished. Comfort and controls have nothing to do with lore and are never touched by it.
+
 ## A proper New Vegas mod
 
 What players expect of any good mod, checked before each release:
