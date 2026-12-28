@@ -10,6 +10,8 @@ import numpy as np
 import begins
 import build as b
 import road
+sys.path.append(str(Path(__file__).with_name('stage')))
+import stand
 from wastes.crosscountry.records import group, rec, sub
 
 P, OWN, TILE = struct.pack, 1 << 24, 256
@@ -92,6 +94,8 @@ def plugin(out, table, letters, land):
         stats += rec('STAT', own, sub('EDID', b.KEY + name) + sub('OBND', P('<6h', -520, -520, -90, 520, 520, 410)) + sub('MODL', f'{b.FOLDER}\\{name}.nif')); refs += put(form, own, x, y, z, turn, size=size)
     foothold(out / 'meshes' / b.FOLDER, land); stats += rec('STAT', OWN | 0x930, sub('EDID', 'FCFoothold') + sub('OBND', P('<6h', -240, -140, 20, 240, 140, 90)) + sub('MODL', f'{b.FOLDER}\\Foothold.nif'))
     refs += rec('REFR', OWN | 0x931, sub('NAME', P('<I', OWN | 0x930)) + sub('DATA', P('<6f', *TABLE, 0, 0, 0, 0)), 0x800)
+    stats += rec('STAT', OWN | 0x933, sub('EDID', 'FCStage') + sub('OBND', P('<6h', -240, -140, 20, 240, 140, 130)) + sub('MODL', f'{b.FOLDER}\\Stage.nif'))      # where the small people live
+    refs += rec('REFR', OWN | 0x932, sub('NAME', P('<I', OWN | 0x933)) + sub('DATA', P('<6f', *TABLE, 0, 0, 0, 0)))
     script, acts, names = begins.made(out / 'meshes' / b.FOLDER, TABLE, Path(__file__).parents[1] / 'vault-model/words.py', letters)
     for own, *at in names: refs += put(form, own, *at, 0)
     cell = OWN | 0x800; number = cell & 0xffffff
@@ -118,4 +122,6 @@ if __name__ == '__main__':
     shutil.copytree(made / 'textures' / b.FOLDER, out / 'textures' / b.FOLDER, dirs_exist_ok=True, ignore=shutil.ignore_patterns('road_*'))      # the road sign stands outside
     for name, place in (('gr_FCVault', 'nvse/plugins/scripts'), ('Enter', 'nvse/user_defined_functions/FCVault'), ('Hold', 'nvse/user_defined_functions/FCVault'), ('Gifts', 'nvse/user_defined_functions/FCVault'), ('Choose', 'nvse/user_defined_functions/FCVault'), ('Road', 'nvse/user_defined_functions/FCVault'), ('Driver', 'nvse/user_defined_functions/FCVault'), ('ChooseBoth', 'nvse/user_defined_functions/FCVault')):      # what a new game does first
         (out / place).mkdir(parents=True, exist_ok=True); shutil.copy2(Path(__file__).with_name('begin') / f'{name}.txt', out / place)
+    stand.made(out); own, plugins = Path(__file__).with_name('stage'), out / 'nvse/plugins'; shutil.rmtree(plugins / 'OpenNVStage', ignore_errors=True); (plugins / 'OpenNVStage').mkdir(parents=True)
+    shutil.copy2(own / 'obj/OpenNVStage.dll', plugins); shutil.copy2(own / 'Ground.bin', plugins / 'OpenNVStage'); shutil.copytree(own / 'plays', plugins / 'OpenNVStage/plays')
     plugin(out, [(name, *TABLE, 0, 0, 1.) for name in PARTS] + SIGNS, np.load(made.parent / 'out/map.npz')['label plate|v'][:, :3] / begins.M, np.load(made.parent / 'out/map.npz')['land|v'][:, :3].astype(float))

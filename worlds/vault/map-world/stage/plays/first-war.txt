@@ -1,0 +1,34 @@
+# The first war on the map: the NCR holds the plains west of the Mississippi, the Legion comes out of the south-west.
+seed 7
+0     army ncr 1 -26 -4 235 trooper 15 ranger 3
+0     army legion 2 -80 -40 55 legionary 14 prime 6 centurion 1
+# The NCR waits.
+0     cut -44 -30 9   -28 -6 2.5   40
+0     move -30 -30 7   -27 -8 3   34 7
+# The Legion comes over the plain.
+1     march legion -68 -32 55
+7     cut -52 -42 5   -72 -34 3   26
+7     move -56 -38 5   -69 -33 3   24 5
+11.5  run legion -40 -14 55
+12    defend ncr
+# Over the shoulders of the firing line.
+13    cut -8 8 9   -44 -16 2   24
+13    move -12 2 8   -44 -16 2   26 6
+14.5  attack legion
+16    slow 0.35
+16.1  shell -52 -20 3.5
+17.6  slow 1
+# In the middle of it.
+19    cut -46 -36 5   -34 -10 2.5   26
+19    move -38 -38 5   -32 -8 2.5   24 7
+20    shell -44 -20 4
+22.5  shell -52 -16 4
+25    burn -50 -20 1.8 30
+25    attack ncr
+27    cut -14 -46 10   -46 -20 3   34
+27    move -2 -66 20   -54 -30 15   56 9
+31    nuke -66 -38 44
+33.6  slow 0.4
+38    slow 1
+39    cheer ncr
+47    end
