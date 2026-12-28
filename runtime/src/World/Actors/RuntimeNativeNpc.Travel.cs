@@ -8,7 +8,6 @@ namespace OpenNV.Runtime.World.Actors;
 
 internal partial class RuntimeNativeNpc
 {
-    private const string MarkerTravelCaptureBlocker = "Marker Travel native route or portal retirement is not ready for capture.";
     private CellNavigationGraph? _navigation;
     private GamebryoRootMotionTravel? _travelProgress;
     private FalloutPackageTravelGoal? _nativeMarkerTravel;
@@ -110,7 +109,7 @@ internal partial class RuntimeNativeNpc
             // when the actual parent coordinate frame is also available.
             _pendingCurrentLocationTravel = (package, initializing, goal);
             _aiPackage = package;
-            state.ProcedureCaptureBlocker = MarkerTravelCaptureBlocker;
+            state.ProcedureCaptureBlocker = FalloutScriptPackage.NotSetOutBlocker;
             return;
         }
         float[]? currentLocation = null;
@@ -126,7 +125,7 @@ internal partial class RuntimeNativeNpc
         {
             _pendingCurrentLocationTravel = (package, initializing, goal);
             _aiPackage = package;
-            state.ProcedureCaptureBlocker = MarkerTravelCaptureBlocker;
+            state.ProcedureCaptureBlocker = FalloutScriptPackage.NotSetOutBlocker;
             return;
         }
         if (completedFromLifecycle)
@@ -187,7 +186,7 @@ internal partial class RuntimeNativeNpc
         if (source.LocationType == 2 && restored is null)
             world.SetActorPackageStartLocation(actor, new(progress.Cell, progress.Location));
         state.ProcedureCaptureBlocker = (restored is null || arrival) && !completedFromLifecycle
-            ? MarkerTravelCaptureBlocker : null;
+            ? FalloutScriptPackage.NotSetOutBlocker : null;
         GD.Print($"OPENNV_NATIVE_MARKER_TRAVEL_READY reference={actor} package={package.FormKey} " +
             $"navigation={_navigation.SourceSha256} restored={restored is not null} complete={progress.Complete}");
     }
@@ -278,7 +277,7 @@ internal partial class RuntimeNativeNpc
             var state = _aiWorld!.Get(Appearance.Reference!.Value);
             if (progress.Complete || Combat.PackageRouteRestorable || Combat.PackageRoutePending || Combat.PackageRouteFailure is not null)
                 state.ProcedureCaptureBlocker = null;
-            else state.ProcedureCaptureBlocker = MarkerTravelCaptureBlocker;
+            else state.ProcedureCaptureBlocker = FalloutScriptPackage.NotSetOutBlocker;
             _nativeMarkerTravelRestored = true;
             if (progress.PortalDoor is { } door && IsOnFloor() &&
                 (reached || Combat.PackagePortalContactInReach(door)))
@@ -295,7 +294,7 @@ internal partial class RuntimeNativeNpc
                     _markerPortalRequested = Combat.RequestPackagePortal(door);
                     if (_markerPortalRequested) state.ProcedureCaptureBlocker = PendingMarkerPortalCaptureBlocker;
                 }
-                else state.ProcedureCaptureBlocker = MarkerTravelCaptureBlocker;
+                else state.ProcedureCaptureBlocker = FalloutScriptPackage.NotSetOutBlocker;
                 return;
             }
             if (progress.Complete)

@@ -1,0 +1,136 @@
+; Runs six times a second from the start of the program on. Only New starts the quest FCBegin, and only then the player
+; stands nowhere. Continue and Load always have a place, so they never come here.
+ref rBegin
+ref rHere
+ref rStand
+ref rVault
+ref rThing
+float fReach
+float fSeen
+ref rHold
+ref rGifts
+ref rBoth
+ref rKit
+begin function {}
+	let rHere := player.GetParentCell
+	let rHold := CompileScript "FCVault/Hold.txt"
+	let rGifts := CompileScript "FCVault/Gifts.txt"
+	let rKit := CompileScript "FCVault/Kit.txt"
+	let rVault := GetFormFromMod "OpenNV.esp" "000800"
+	if IsFormValid rHere
+		; The start menu stays open over a new game until somebody closes it. Once only: later the same menu is the player's own pause.
+		if player.AuxiliaryVariableGetFloat "*FCVaultEntered" == 1
+			player.SetAngle X 8
+			player.AuxiliaryVariableSetFloat "*FCVaultEntered" 2
+			if GetActiveMenuMode == 1013
+				CloseActiveMenu
+			endif
+		endif
+		; The names on the map are further off than an arm. In the vault the use key reaches that far, and nowhere else.
+		let fReach := GetNumericGameSetting "iActivatePickLength"
+		if rHere == rVault && fReach != 700
+			player.AuxiliaryVariableSetFloat "*FCVaultReach" fReach
+			SetNumericGameSetting "iActivatePickLength" 700
+		elseif rHere != rVault && fReach == 700 && player.AuxiliaryVariableGetFloat "*FCVaultReach" > 0
+			SetNumericGameSetting "iActivatePickLength" (player.AuxiliaryVariableGetFloat "*FCVaultReach")
+		endif
+		if rHere == rVault && GetQuestRunning (GetFormFromMod "OpenNV.esp" "000B00")
+			Call rHold
+			Call rGifts 0
+			; Every radio station of the land is found at once here. What waits to be shown is dropped in the first second.
+			; A line dropped while the screen is still black never fades. An empty one with a short life takes its place.
+			let fSeen := player.AuxiliaryVariableGetFloat "*FCVaultSeen"
+			if fSeen < 6
+				Call rKit 0
+				ClearMessageQueue
+				player.AuxiliaryVariableSetFloat "*FCVaultSeen" (fSeen + 1)
+				if fSeen == 5
+					MessageExAlt 0.1 " "
+				endif
+			endif
+		elseif player.AuxiliaryVariableGetFloat "*FCVaultEntered" == 3
+			; On the way from the map to the beginning the add-ons see a player who is not at the doctor's. So they are told once more after it.
+			Call rHold
+			if rHere != rVault
+				player.AuxiliaryVariableSetFloat "*FCVaultEntered" 4
+				let rBoth := GetFormFromMod "TaleOfTwoWastelands.esm" "001E0F"
+				if IsFormValid rBoth == 0
+					Call rGifts 1
+				endif
+			endif
+		endif
+		; Whoever finds the stop has the way down for good: from now on the ladder in the vault leads up again.
+		if rHere == (GetFormFromMod "OpenNV.esp" "000D00") && player.AuxVarGetFlt "*FCStopFound" == 0
+			let rThing := GetFormFromMod "OpenNV.esp" "000D03"
+			rThing.Enable
+			player.AuxVarSetFlt "*FCStopFound" 1
+		endif
+		; The lamps of the stop burn from dusk to dawn.
+		if rHere == (GetFormFromMod "OpenNV.esp" "000D00")
+			let rThing := GetFormFromMod "OpenNV.esp" "000EA1"
+			if GameHour > 18.4 || GameHour < 6.3
+				if rThing.GetDisabled
+					rThing.Enable
+				endif
+			elseif rThing.GetDisabled == 0
+				rThing.Disable
+			endif
+		endif
+		; The leaving place of a land is set out when the player first comes near it, in old saves too.
+		let rThing := GetFormFromMod "FalloutNV.esm" "109040"
+		if player.AuxVarGetFlt "*FCPlaces" == 0 && player.IsInInterior == 0 && player.GetDistance rThing < 9000
+			player.AuxVarSetFlt "*FCPlaces" 1
+			let rKit := CompileScript "FCVault/Places.txt"
+			Call rKit
+		endif
+		; Asked for the goods: wait until the voice has begun and ended, ten seconds at most, and open the shop.
+		if player.AuxVarGetFlt "*FCShop"
+			let fSeen := (player.AuxVarGetFlt "*FCShop") + 1
+			player.AuxVarSetFlt "*FCShop" fSeen
+			let rThing := player.AuxVarGetRef "*FCShopOf"
+			if MenuMode 1009 == 0
+				player.AuxVarSetFlt "*FCShop" 0
+			elseif (fSeen > 6 && rThing.IsTalking == 0) || fSeen > 60
+				player.AuxVarSetFlt "*FCShop" 0
+				rThing.ShowBarterMenu 0
+			endif
+		endif
+		; The next page of the cheat menu, once the one before it is gone.
+		if player.AuxVarGetFlt "*FCPageNext" && MenuMode == 0
+			player.AuxVarSetFlt "*FCPage" (player.AuxVarGetFlt "*FCPageNext")
+			player.AuxVarSetFlt "*FCPageNext" 0
+			let rKit := CompileScript "FCVault/Supplies.txt"
+			Call rKit
+		endif
+		if player.AuxVarGetFlt "*FCRide" && MenuMode == 0
+			let rKit := CompileScript "FCVault/Travel.txt"
+			Call rKit
+		endif
+		if rHere != rVault && player.AuxVarGetFlt "*FCKit" >= 2 && player.AuxVarGetFlt "*FCKit" < 4
+			let rKit := CompileScript "FCVault/Quest.txt"
+			Call rKit
+		endif
+		return
+	endif
+	let rBegin := GetFormFromMod "OpenNV.esp" "000B00"
+	if IsFormValid rBegin == 0
+		return
+	endif
+	if GetQuestRunning rBegin
+		let rStand := GetFormFromMod "OpenNV.esp" "000801"
+		player.AuxiliaryVariableSetFloat "*FCVaultEntered" 1
+		player.AuxiliaryVariableSetFloat "*FCVaultSeen" 0
+		Call rHold
+		Call rGifts 0
+		; Dressed before anything of this game can be saved.
+		player.AuxVarSetFlt "*FCKit" 0
+		Call rKit 0
+		; No wrist computer yet, just as the game's own beginning has it: without one nobody hears of radio stations.
+		let rThing := GetFormFromMod "FalloutNV.esm" "015038"
+		player.RemoveItem rThing 1 1
+		let rThing := GetFormFromMod "FalloutNV.esm" "025B83"
+		player.RemoveItem rThing 1 1
+		DisablePlayerControls 0 1 1 0 0 0 0
+		player.MoveTo rStand
+	endif
+end

@@ -119,7 +119,7 @@ public partial class NativeNifInstanceAudit
             cold.AdvanceEnableChanges(0, new(1, 1), _ => false);
             GamebryoReferenceEnableRuntime.Apply(coldRoot, true);
             coldRoot._Process(0);
-            Require(restored.AnimationSoundEvents.Events.Count == 2 && restored.AnimationSoundEvents.Events[1].End == FalloutAnimationSoundEnd.Active,
+            Require(restored.AnimationSoundEvents.Generation == 2 && restored.AnimationSoundEvents.Events.Single().End == FalloutAnimationSoundEnd.Active,
                 "Placed SOUN Enable failed to create a fresh source handle epoch.");
             coldRoot.PlaybackOwner.ActiveNativeVoices.Single().Free();
             Require(!restored.AnimationSoundEvents.CanCapture,

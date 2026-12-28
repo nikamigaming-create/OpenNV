@@ -34,7 +34,7 @@ internal sealed partial class RuntimeNativeCreature
         if (_patrolProgress is not null) route.Validate(_patrolProgress);
         LeavePatrolPoint();
         if (_patrolProgress is { Arrived: true } standing) ReachPatrolPoint(route.Points[standing.Index], arriving: false);
-        _aiState!.ProcedureCaptureBlocker = restored ? null : "Patrol has started without its first native motion observation.";
+        _aiState!.ProcedureCaptureBlocker = restored ? null : FalloutScriptPackage.NotSetOutBlocker;
     }
 
     /// <summary>Where a point of the round is, or nothing when it lies beyond a door.</summary>

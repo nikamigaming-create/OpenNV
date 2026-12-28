@@ -1,0 +1,22 @@
+; The player sits in the boat, and the engine runs. Crew.txt brings the knights.
+; It is night here at every hour, so the clock is left alone: setting it in a game that has just begun stops the game.
+ref rBoat
+ref rGun
+ref rCells
+begin function { rBoat }
+    SetGlobalValue TimeScale 1
+    player.AuxVarSetRef "*HWBoat" rBoat
+    player.SyncPos rBoat 0 0 "Seat"
+    ToggleFirstPerson 1
+    ; Nobody of a squad goes out at night with empty hands.
+    let rGun := player.GetEquippedObject 5
+    if (IsFormValid rGun) == 0
+        let rGun := GetFormFromMod "FalloutNV.esm" "004336"
+        let rCells := GetFormFromMod "FalloutNV.esm" "004485"
+        player.AddItem rCells 240 1
+        player.AddItem rGun 1 1
+        player.EquipItem rGun 0 1
+    endif
+    let rGun := CompileScript "HighWater/Gather.txt"
+    Call rGun
+end

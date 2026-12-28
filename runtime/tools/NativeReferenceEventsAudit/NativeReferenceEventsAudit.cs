@@ -221,6 +221,7 @@ public partial class NativeReferenceEventsAudit : Node
             if (OS.GetCmdlineUserArgs() is ["--animated-activators"])
             {
                 AnimatedActivators(records);
+                PeopleAtPlainDoors(records);
                 GetTree().Quit();
                 return;
             }
@@ -262,6 +263,13 @@ public partial class NativeReferenceEventsAudit : Node
             var area = root.GetChildren().OfType<Area3D>().Single();
             Require(((BoxShape3D)area.GetChild<CollisionShape3D>(0).Shape).Size == new Vector3(8, 2, 4),
                 "XPRM half extents or source axis conversion differ.");
+            Require(events.StandingPoint(Key(0x900), new(3, 0.5f, 9)) == new Vector3(0, 0.5f, 0) &&
+                events.StandingPoint(Key(0x900), new(3, -5, 9)) == new Vector3(0, -1, 0),
+                "Whoever walks to a trigger is not sent into its middle at their own height.");
+            Require(events.StandingPoint(Key(0x901), Vector3.Zero) is null, "A thing without a trigger has a place to stand in one.");
+            area.Visible = false;
+            Require(events.StandingPoint(Key(0x900), Vector3.Zero) is null, "A disabled trigger still has a place to stand.");
+            area.Visible = true;
             player = new RuntimeNativePlayer { CollisionLayer = 1, CollisionMask = 1, Position = new Vector3(3, 0, 0) };
             player.AddChild(new CollisionShape3D { Shape = new SphereShape3D { Radius = 0.1f } });
             AddChild(player);

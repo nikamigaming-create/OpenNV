@@ -1,0 +1,10 @@
+; Register only after a save has loaded its actual masters.
+if IsModLoaded "FCTheLongHaul.esp"
+    ref tracker = CompileScript "FCTheLongHaul/Main.txt"
+    if eval IsFormValid tracker
+        SetGameMainLoopCallback tracker 1 3 9
+        CallAfterFrames 3 (CompileScript "FCTheLongHaul/Ready.txt")
+    else
+        PrintToConsole "The Long Haul main loop did not compile"
+    endif
+endif

@@ -1,0 +1,10 @@
+int fcButton
+int fcGate
+begin function {fcButton}
+    let fcGate := FCWMap
+    set FCWMap to 0
+    if eval fcGate < 1 || fcGate > 4 || fcButton != 0 || FCWLock || player.GetDead
+        return
+    endif
+    Call (CompileScript "FCTheLongHaul/Dispatch.txt") 11
+end

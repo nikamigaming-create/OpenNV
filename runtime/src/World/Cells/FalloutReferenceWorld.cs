@@ -473,6 +473,12 @@ internal sealed partial class FalloutReferenceInstance
     internal FalloutActorPackageStartLocation? PackageStartLocation { get; set; }
     internal FalloutPackageEventIdle? PackageIdle { get; set; }
     internal string? ProcedureCaptureBlocker { get; set; }
+    /// <summary>
+    /// Whoever was drawn into a fight, or died, before the first step of a routine has only the choice of it to keep. The fight or the body
+    /// tells where they are, and whoever lives sets out anew.
+    /// </summary>
+    internal bool NotSetOutCaptureReady => ProcedureCaptureBlocker == FalloutScriptPackage.NotSetOutBlocker &&
+        (Injury?.Dead == true || Engagement is not null);
     internal FalloutActorHeadTrackingSnapshot? HeadTracking { get; set; }
     internal bool HeadTrackingRequired { get; set; }
     internal string? HeadTrackingCaptureBlocker { get; set; }
@@ -640,7 +646,7 @@ internal sealed partial class FalloutReferenceInstance
             throw new NotSupportedException($"Reference {Reference} cannot save its active creature script idle.");
         var failureReady = bindingOverride is not null || PackageBindingFailureCaptureReady;
         var selectionReady = selectionOverride is not null || SelectionFailureCaptureReady;
-        if (ProcedureCaptureBlocker is { } blocker && !failureReady && !FurnitureCaptureReady && !SandboxMarkerCaptureReady && !selectionReady && !DialogueCaptureReady && !PendingPackageSelectionCaptureReady && !SandboxAdmissionFailureCaptureReady && !InterruptedSandboxAdmissionCaptureReady && !SandboxMotionFailureCaptureReady && !PendingSandboxStartCaptureReady &&
+        if (ProcedureCaptureBlocker is { } blocker && !failureReady && !FurnitureCaptureReady && !SandboxMarkerCaptureReady && !selectionReady && !DialogueCaptureReady && !PendingPackageSelectionCaptureReady && !SandboxAdmissionFailureCaptureReady && !InterruptedSandboxAdmissionCaptureReady && !SandboxMotionFailureCaptureReady && !PendingSandboxStartCaptureReady && !NotSetOutCaptureReady &&
             DeferredPackageContinuation?.CanCapture(this) != true)
             throw new NotSupportedException($"Reference {Reference} cannot save: {blocker}");
         var bindingFailure = bindingOverride?.Copy() ?? (failureReady ? CapturePackageBindingFailure is { } captureFailure
@@ -960,7 +966,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
         if (instance.ProcedureCaptureBlocker is null) return false;
         bindingReady = instance.PackageBindingFailureCaptureReady;
         return !bindingReady.Value && !instance.FurnitureCaptureReady && !instance.SandboxMarkerCaptureReady &&
-            !instance.SelectionFailureCaptureReady && !instance.DialogueCaptureReady && !instance.PendingPackageSelectionCaptureReady && !instance.SandboxAdmissionFailureCaptureReady && !instance.InterruptedSandboxAdmissionCaptureReady && !instance.SandboxMotionFailureCaptureReady && !instance.PendingSandboxStartCaptureReady &&
+            !instance.SelectionFailureCaptureReady && !instance.DialogueCaptureReady && !instance.PendingPackageSelectionCaptureReady && !instance.SandboxAdmissionFailureCaptureReady && !instance.InterruptedSandboxAdmissionCaptureReady && !instance.SandboxMotionFailureCaptureReady && !instance.PendingSandboxStartCaptureReady && !instance.NotSetOutCaptureReady &&
             (IsResident(instance.Reference) || instance.DeferredPackageContinuation?.CanCapture(instance) != true);
     }
 

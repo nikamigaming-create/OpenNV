@@ -42,30 +42,27 @@ internal static class WorldLandMaker
         var map = country.Map;
         var look = book.Surfaces.Number(country.Land.Drift());
         var seen = Seen(country, book);
-        var growth = Growth(country, book);
+        var growth = Growth(country.Growth, book);
         using var air = ClassicCountrySky.Air();
         foreach (var reason in SharedAir.LeftOut(air)) part.Unsupported("air", reason);
         var models = growth.Select(kind => kind.Model).Concat(map.Sites.SelectMany(site => site.Things).Select(thing => thing.Model));
         return new(map.Width, map.Height, ClassicCountryMap.Metres, ClassicCountryMap.Sea, (ClassicCountryMap.East * ClassicCountryMap.Metres).Row(),
-            (ClassicCountryMap.South * ClassicCountryMap.Metres).Row(), Cells(country, book.Numbers), look, [.. map.Places.Select(place => Town(making.Game, catalog, place))], Plot(),
+            (ClassicCountryMap.South * ClassicCountryMap.Metres).Row(), Cells(country.Map, WorldLandColours.FromAbove(country, country.Map, country.Land), book.Numbers), look, [.. map.Places.Select(place => Town(making.Game, catalog, place))],
             [.. map.Roads.Select(road => new WorldRoad([.. road.Select(at => at.Row())]))],
-            [.. map.Sites.Select(site => new WorldSite(site.Recipe.Name, site.Recipe.Story, site.At.Row(), site.Yaw, site.Level, site.Recipe.Clear))], seen, growth, Grass(),
-            WorldWildlifeRules.Of(making.Game, catalog, map, part), Sun(), SharedAir.Read(air), book.Close(), [.. models.Distinct().Order(StringComparer.Ordinal)]);
+            [.. map.Sites.Select(site => new WorldSite(site.Recipe.Name, site.Recipe.Story, site.At.Row(), site.Yaw, site.Level, site.Recipe.Clear))], seen, growth, Grass(ClassicCountryKind.All),
+            WorldWildlifeRules.Of(making.Game, catalog, map, part), Sun(), SharedAir.Read(air), book.Close(), [.. models.Distinct().Order(StringComparer.Ordinal)], Plot());
     }
 
-    private static SharedLight Sun()
+    internal static SharedLight Sun()
     {
         var sun = ClassicCountrySky.Sun();
         try { return SharedLight.Read(sun, sun.Transform); }
         finally { sun.Free(); }
     }
 
-    private static WorldCells Cells(ClassicCountry country, SharedArrays numbers)
-    {
-        var map = country.Map;
-        return new(numbers.Add<float>(map.Heights), numbers.Add<float>(map.Road), numbers.Add(MemoryMarshal.Cast<bool, byte>(map.Water)), numbers.Add<float>(map.Washes),
-            numbers.Add<float>(map.Hollow), numbers.Add<float>(map.Rugged), numbers.Add<byte>(WorldLandColours.FromAbove(country), 3));
-    }
+    internal static WorldCells Cells(ClassicCountryTerrain map, byte[] colours, SharedArrays numbers) =>
+        new(numbers.Add<float>(map.Heights), numbers.Add<float>(map.Road), numbers.Add(MemoryMarshal.Cast<bool, byte>(map.Water)), numbers.Add<float>(map.Washes),
+            numbers.Add<float>(map.Hollow), numbers.Add<float>(map.Rugged), numbers.Add<byte>(colours, 3));
 
     private static WorldPlot Plot() => new(PlotRule, ClassicCountry.Middle.Row(), [ClassicCountryMap.HalfAcross, ClassicCountryMap.HalfAlong], ClassicCountry.MapAbove);
 
@@ -89,11 +86,11 @@ internal static class WorldLandMaker
         return [.. seen];
     }
 
-    private static WorldGrowth[] Growth(ClassicCountry country, SceneBook book)
+    internal static WorldGrowth[] Growth(ClassicCountryGrowth planted, SceneBook book)
     {
         var solid = ClassicCountryKind.All.ToLookup(kind => kind.Model, kind => kind.Solid);
         List<WorldGrowth> growth = [];
-        foreach (var kind in country.Growth.Standing().GroupBy(plant => (plant.Model, plant.Shape)))
+        foreach (var kind in planted.Standing().GroupBy(plant => (plant.Model, plant.Shape)))
         {
             Transform3D[] places = [.. kind.Select(plant => plant.Place)];
             if (book.Shapes.Number(kind.Key.Shape, places) is { } shape) growth.Add(new(kind.Key.Model, shape, places.Length, solid[kind.Key.Model].First()));
@@ -101,6 +98,6 @@ internal static class WorldLandMaker
         return [.. growth];
     }
 
-    private static WorldGrass Grass() => new(GrassRule, [.. ClassicCountryKind.All.Where(kind => kind.Ground == ClassicCountryGround.Grass)
+    internal static WorldGrass Grass(IEnumerable<ClassicCountryKind> kinds) => new(GrassRule, [.. kinds.Where(kind => kind.Ground == ClassicCountryGround.Grass)
         .Select(kind => new WorldGrassKind($"meshes/{kind.Model}.nif", kind.Every, kind.Least, kind.Most))]);
 }

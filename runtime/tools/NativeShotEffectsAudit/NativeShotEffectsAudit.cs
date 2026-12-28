@@ -56,7 +56,7 @@ public partial class NativeShotEffectsAudit : Node3D
                         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                     if (!sounds.CanRetireEmitter(root))
                         throw new InvalidOperationException("Expired muzzle did not retire its source audio: " + JsonSerializer.Serialize(sounds.State));
-                    GD.Print($"OPENNV_MUZZLE_AUDIO_LIFETIME_PASS events={events.EventCount} remainingVoices=0 partialMixLanes={string.Join(',', events.OwnedLanes)}");
+                    GD.Print($"OPENNV_MUZZLE_AUDIO_LIFETIME_PASS events={events.Generation} remainingVoices=0 partialMixLanes={string.Join(',', events.OwnedLanes)}");
                     return births;
                 }
                 finally

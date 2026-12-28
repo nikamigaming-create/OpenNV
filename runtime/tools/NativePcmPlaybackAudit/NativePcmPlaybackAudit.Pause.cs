@@ -150,9 +150,11 @@ public partial class NativePcmPlaybackAudit
             NativeOwnedAnimationSoundPlayer.UnloadSourceLoops(actor);
             NativeOwnedAnimationSoundPlayer.UnloadSourceLoops(coldActor);
             if (owner.ActiveNativeVoices.Count != 0 || coldOwner.ActiveNativeVoices.Count != 0 ||
-                events.Capture().Events.Single(entry => entry.Generation == generation).End != FalloutAnimationSoundEnd.SourceUnloaded ||
-                coldEvents.Capture().Events.Single().End != FalloutAnimationSoundEnd.SourceUnloaded)
-                throw new InvalidDataException("Committed source unload retained a native loop or lost its saved terminal state.");
+                events.RequireEvent(generation).End != FalloutAnimationSoundEnd.SourceUnloaded ||
+                coldEvents.Events.Single().End != FalloutAnimationSoundEnd.SourceUnloaded)
+                throw new InvalidDataException("Committed source unload retained a native loop or lost its terminal state.");
+            if (events.Capture().Events.Count != 0 || coldEvents.Capture().Events.Count != 0)
+                throw new InvalidDataException("A save still holds a sound that has ended.");
         }
         finally
         {

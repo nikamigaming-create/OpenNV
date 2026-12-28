@@ -8,14 +8,14 @@ internal sealed partial class ClassicCountryLand : Node3D
 {
     // A tile has so many cells along each side.
     private const int Cells = 64;
-    private ClassicCountryMap _map = null!;
+    private ClassicCountryTerrain _map = null!;
     private ShaderMaterial _ground = null!;
     /// <summary>What the land itself is drawn with, everything but heaped earth and water.</summary>
     internal ShaderMaterial Ground => _ground;
     private readonly Dictionary<Vector2I, MeshInstance3D> _tiles = [];
     private static readonly int[] Corners = Order();
 
-    internal void Configure(ClassicCountryMap map, ClassicOwnedWorldAssets assets)
+    internal void Configure(ClassicCountryTerrain map, ClassicOwnedWorldAssets assets)
     {
         Name = "ClassicCountryLand";
         _map = map;
@@ -73,7 +73,7 @@ internal sealed partial class ClassicCountryLand : Node3D
     }
 
     // Dry lake crust, blown sand and distance to placed road surfaces.
-    private static byte[] Covers(ClassicCountryMap map)
+    private static byte[] Covers(ClassicCountryTerrain map)
     {
         var covers = new byte[map.Width * map.Height * 4];
         Parallel.For(0, map.Height, y =>

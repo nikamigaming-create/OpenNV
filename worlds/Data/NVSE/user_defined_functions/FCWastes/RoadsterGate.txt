@@ -1,0 +1,115 @@
+begin function {}
+    ref car = GetRefVariable "CurrentCarRef" UmDriveQuest
+    if eval !IsFormValid car
+        return
+    endif
+    if eval (car.GetScript) != UmDriveRoadsterScript
+        return
+    endif
+    if eval (car.GetVariable "Driving") != 3
+        set FCWastesSeatPending to 0
+        return
+    endif
+    if eval car.GetDead || car.GetDisabled
+        set FCWastesSeatPending to 0
+        return
+    endif
+    ref rider = car.GetRefVariable "Passenger"
+    if FCWastesSeatPending
+        if FCWastesSeatPending >= 10
+            if eval (car.GetParentWorldspace) == (player.GetParentWorldspace)
+                return
+            endif
+            float facing
+            if FCWastesSeatPending == 10
+                let facing := FCWastesSandyNorthArrival.GetAngle Z
+            elseif FCWastesSeatPending == 11
+                let facing := FCWastesSandySouthArrival.GetAngle Z
+            elseif FCWastesSeatPending == 12
+                let facing := FCWastesWestPassArrival.GetAngle Z
+            else
+                let facing := FCWastesJeanFreightArrival.GetAngle Z
+            endif
+            car.MoveTo player
+            car.SetAngle Z facing
+            if eval (car.GetVariable "PassA") && (IsFormValid rider)
+                rider.MoveTo player
+            endif
+            set FCWastesSeatPending to 2
+        elseif eval car.HasLoaded3D && (car.GetDistance player) < 600
+            float yaw = car.GetAngle Z
+            player.SetAngle Z yaw
+            player.SyncPos car 0 0 "Seat"
+            set FCWastesSeatPending to 0
+        endif
+        return
+    endif
+    ref first
+    ref second
+    ref firstArrival
+    ref secondArrival
+    if player.GetInWorldspace WastelandNV
+        let first := FCWastesWestPassSensor
+        let second := FCWastesJeanFreightSensor
+        let firstArrival := FCWastesSandyNorthArrival
+        let secondArrival := FCWastesSandySouthArrival
+    elseif player.GetInWorldspace FCWastesSandyValley
+        let first := FCWastesSandyNorthSensor
+        let second := FCWastesSandySouthSensor
+        let firstArrival := FCWastesWestPassArrival
+        let secondArrival := FCWastesJeanFreightArrival
+    else
+        return
+    endif
+
+    ref arrival
+    ref sensor
+    ; The cut above Goodsprings rises sharply into the end of the road.
+    ; Check the lane in plan view, with a separate limit for the road grade.
+    if eval (car.GetDistance first) < 1050
+        let arrival := firstArrival
+        let sensor := first
+    elseif eval (car.GetDistance second) < 1050
+        let arrival := secondArrival
+        let sensor := second
+    else
+        return
+    endif
+    float dx = (car.GetPos X) - (sensor.GetPos X)
+    float dy = (car.GetPos Y) - (sensor.GetPos Y)
+    if eval (dx * dx + dy * dy) > 202500
+        return
+    endif
+    ; Avoid sending an approaching car that is headed back into the same region.
+    float delta = abs ((car.GetAngle Z) - (sensor.GetAngle Z))
+    if eval delta > 90 && delta < 270
+        return
+    endif
+    int phase = car.GetVariable "PassMode"
+    if eval phase > 0 && phase < 9
+        return
+    endif
+    if eval car.GetVariable "PassA"
+        if eval !IsFormValid rider
+            return
+        endif
+    endif
+
+    if eval arrival == FCWastesSandyNorthArrival
+        set FCWastesSeatPending to 10
+    elseif eval arrival == FCWastesSandySouthArrival
+        set FCWastesSeatPending to 11
+    elseif eval arrival == FCWastesWestPassArrival
+        set FCWastesSeatPending to 12
+    else
+        set FCWastesSeatPending to 13
+    endif
+    car.SetPersistent 1
+    if eval (IsFormValid rider)
+        rider.SetPersistent 1
+    endif
+    player.SyncPos
+    ; Load the receiving cell before requesting the car's 3D. Native PassMode 9
+    ; handles the passenger pose once SeatB exists on the destination side.
+    player.MoveTo arrival
+end

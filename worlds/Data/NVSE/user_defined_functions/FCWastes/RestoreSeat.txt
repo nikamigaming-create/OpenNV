@@ -1,0 +1,14 @@
+begin function {}
+    if FCWastesSeatPending
+        return
+    endif
+    if player.GetInWorldspace FCWastesSandyValley == 0
+        return
+    endif
+    ref car = GetRefVariable "CurrentCarRef" UmDriveQuest
+    if eval (IsFormValid car) && (car.GetScript == UmDriveRoadsterScript)
+        if eval (car.GetVariable "Driving") == 3 && (car.GetParentWorldspace) == (player.GetParentWorldspace)
+            set FCWastesSeatPending to 2
+        endif
+    endif
+end

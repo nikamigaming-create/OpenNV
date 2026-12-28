@@ -111,7 +111,7 @@ internal sealed partial class ClassicPlayerSession
     internal event Action<ClassicIntExplosion>? Exploded;
     internal event Action<int>? LightChanged;
 
-    private readonly Queue<(string Map, int Serial, int Source, int Amount, bool Died)> _consequences = [];
+    private readonly Queue<(string Map, int Serial, int Source, int Amount, bool Died, bool Blast)> _consequences = [];
 
     private int? _earlyLight;
     internal void SetMapLight(int percent)
@@ -163,6 +163,7 @@ internal sealed partial class ClassicPlayerSession
             // Nothing is censored: language as written, violence at its fullest.
             case 47: return 0;
             case 48: return 3;
+            case 49 when argument == ClassicDoorWorld.Explosion: return Explosive;
             case 49: return Inventory.ScriptEquipment().Find(argument)?.Pid is { } pid && Inventory.Definition(pid).Weapon is { } weapon ? weapon.DamageType : 0;
             case 50: return ClassicCritterDefinition.IsMerchant(unchecked((uint)Word(44))) ? 1 : 0;
             case 51: return Word(408);
@@ -420,9 +421,9 @@ internal sealed partial class ClassicPlayerSession
                 else Combat.RecordHealth(MapPath, handle - 1, null, value, effects.Deaths.GetValueOrDefault(handle));
             }
             foreach (var (handle, source, amount) in effects.Wounds.Where(row => row.Object != dude && !effects.Deaths.ContainsKey(row.Object)))
-                _consequences.Enqueue((MapPath, handle - 1, source, amount, false));
+                _consequences.Enqueue((MapPath, handle - 1, source, amount, false, false));
             foreach (var handle in effects.Deaths.Keys.Where(handle => handle != dude))
-                _consequences.Enqueue((MapPath, handle - 1, effects.Wounds.LastOrDefault(row => row.Object == handle).Source, 0, true));
+                _consequences.Enqueue((MapPath, handle - 1, effects.Wounds.LastOrDefault(row => row.Object == handle).Source, 0, true, false));
             foreach (var (handle, rotation) in effects.Facings) Actors.Turn(handle - 1, rotation);
             if (effects.PlayerInjuries is not (0, 0)) Combat.InjurePlayer(effects.PlayerInjuries.Hurt, effects.PlayerInjuries.Healed);
             if (effects.Experience != 0) GainExperience(effects.Experience);
@@ -690,11 +691,11 @@ internal sealed partial class ClassicPlayerSession
         }
         for (var remaining = _consequences.Count; remaining > 0; remaining--)
         {
-            var (map, serial, source, amount, died) = _consequences.Dequeue();
+            var (map, serial, source, amount, died, blast) = _consequences.Dequeue();
             if (map != MapPath) continue;
             try
             {
-                if (amount != 0) Actors.Dispatch(serial, 14, amount, source);
+                if (amount != 0) Doors.AnswerBlow(blast ? ClassicDoorWorld.Explosion : 0, () => Actors.Dispatch(serial, 14, amount, source));
                 if (died) Actors.Dispatch(serial, 18, sourceObject: source);
             }
             catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or FileNotFoundException or OverflowException)

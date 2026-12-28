@@ -1,3 +1,4 @@
+using OpenNV.Runtime.Tools.SharedContent;
 using System.Security.Cryptography;
 using OpenNV.Runtime.Campaigns.Tactics.Content;
 using OpenNV.Runtime.Formats.Tactics;
@@ -11,7 +12,7 @@ namespace OpenNV.SharedContent.Missions;
 /// </summary>
 internal sealed class TacticsSource : IDisposable
 {
-    internal const string Game = "fallout-tactics";
+    internal const string Game = CountryParts.Game;
 
     private readonly TacticsInstall _install;
     private readonly Dictionary<string, string?> _readFirst = new(StringComparer.Ordinal);

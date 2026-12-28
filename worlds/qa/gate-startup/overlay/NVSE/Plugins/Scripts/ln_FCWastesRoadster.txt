@@ -1,0 +1,13 @@
+; Test candidate: native JIP LoadOrNewGame lifecycle.
+; Never register during restart before the active masters are live.
+if eval (IsModLoaded "The Wastes.esp") && (IsModLoaded "UmDrivingVIIIb.esp")
+    ref gate = CompileScript "FCWastes/RoadsterGate.txt"
+    if eval IsFormValid gate
+        ; 1 = gameplay, 8 = retire this registration before the next load.
+        SetGameMainLoopCallback gate 1 3 9
+        CallAfterFrames 3 (CompileScript "FCWastes/RestoreSeat.txt")
+        PrintToConsole "FCWastes: registered Roadster gate after load/new game"
+    else
+        PrintToConsole "FCWastes: Roadster gate did not compile"
+    endif
+endif

@@ -1,0 +1,27 @@
+; What the driver wants of the truck: the keys for walking, or the left stick. A trial may hold the wheel in their place.
+float fPush
+float fSteer
+ref rRoad
+begin function {}
+	if (player.GetParentCell) != (GetFormFromMod "OpenNV.esp" "000A00") || MenuMode
+		return
+	endif
+	if (player.AuxVarGetFlt "*FCRoadCount") == 0
+		let rRoad := CompileScript "FCVault/RoadList.txt"
+		player.AuxVarSetFlt "*FCRoadCount" (Call rRoad)
+	endif
+	let fPush := GetLeftStickY
+	if (abs fPush) < 0.15
+		let fPush := (IsControlPressed 0) - (IsControlPressed 1)
+	endif
+	let fSteer := GetLeftStickX
+	if (abs fSteer) < 0.15
+		let fSteer := (IsControlPressed 3) - (IsControlPressed 2)
+	endif
+	if player.AuxVarGetFlt "*FCRoadTrial"
+		let fPush := player.AuxVarGetFlt "*FCRoadTrial" 1
+		let fSteer := player.AuxVarGetFlt "*FCRoadTrial" 2
+	endif
+	let rRoad := CompileScript "FCVault/Road.txt"
+	Call rRoad fPush fSteer
+end

@@ -6,7 +6,11 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Play;
 
 /// <summary>The exact course is part of the save. Resuming between two bends must not
 /// pick a different path, grant a free move or uncover intervening squares twice.</summary>
-internal sealed record TacticsTrip(string Destination, TacticsPlaceOnMap[] Course, int Next, double Along);
+internal sealed record TacticsTrip(string Destination, TacticsPlaceOnMap[] Course, int Next, double Along)
+{
+    /// <summary>The metres to a dot of the map when the squad set out. Saves that do not say it are from a wider land.</summary>
+    public int Scale { get; init; } = 5;
+}
 
 internal sealed partial class TacticsJourney
 {
@@ -21,13 +25,19 @@ internal sealed partial class TacticsJourney
     {
         if (!Open.Contains(destination)) throw new ArgumentException("The squad does not know this location.", nameof(destination));
         var course = roads.From(Place, destination);
-        _trip = new(destination.File, [Place, .. course], 1, 0);
+        _trip = new(destination.File, [Place, .. course], 1, 0) { Scale = TacticsProvince.Scale };
         HeadingFor = destination;
     }
 
     internal void CheckTrip(TacticsRoads roads)
     {
         if (_trip is not { } trip) return;
+        if (trip.Scale != TacticsProvince.Scale && HeadingFor is { } goal)
+        {
+            // The roads run elsewhere now. The squad is still where it was and goes on from there.
+            BeginTrip(roads, goal);
+            return;
+        }
         if (trip.Course is not { Length: >= 2 } || trip.Next < 1 || trip.Next >= trip.Course.Length ||
             HeadingFor?.Place != trip.Course[^1] || !double.IsFinite(trip.Along) || trip.Along < 0)
             throw new InvalidDataException("Invalid squad itinerary.");
@@ -46,7 +56,8 @@ internal sealed partial class TacticsJourney
         if (travelled <= 0) return TacticsProvince.Locate(a);
         float length = Vector2.Distance(a, b);
         if (travelled >= length) return TacticsProvince.Locate(b);
-        return TacticsProvince.Locate(Vector2.Lerp(a, b, (float)(travelled / length)));
+        // A road can run right along the line between two squares. Added up like this it stays on that line.
+        return TacticsProvince.Locate(a + (b - a) * (float)(travelled / length));
     }
 
     /// <summary>Consume the whole time step, even if a frame crosses several waypoints.

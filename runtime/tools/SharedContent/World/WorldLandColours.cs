@@ -13,11 +13,10 @@ internal static class WorldLandColours
     private const float Overhead = 2000;
 
     /// <summary>Red, green and blue of every cell, row by row.</summary>
-    internal static byte[] FromAbove(ClassicCountry country)
+    internal static byte[] FromAbove(Node country, ClassicCountryTerrain map, ClassicCountryLand land)
     {
-        var map = country.Map;
-        var tiles = country.Land.GetChildren().OfType<MeshInstance3D>().Where(tile => tile.MaterialOverride == country.Land.Ground).ToArray();
-        using var unlit = Unlit(country.Land.Ground);
+        var tiles = land.GetChildren().OfType<MeshInstance3D>().Where(tile => tile.MaterialOverride == land.Ground).ToArray();
+        using var unlit = Unlit(land.Ground);
         foreach (var tile in tiles)
         {
             tile.MaterialOverride = unlit;
@@ -44,7 +43,7 @@ internal static class WorldLandColours
         finally
         {
             view.Free();
-            foreach (var tile in tiles) (tile.MaterialOverride, tile.Layers) = (country.Land.Ground, tile.Layers & ~Alone);
+            foreach (var tile in tiles) (tile.MaterialOverride, tile.Layers) = (land.Ground, tile.Layers & ~Alone);
         }
     }
 
@@ -58,7 +57,7 @@ internal static class WorldLandColours
     }
 
     // The first cell lies around the point 0, 0, so the middle of all is half a cell short of half the size.
-    private static Camera3D Overlooking(ClassicCountryMap map, Godot.Environment air)
+    private static Camera3D Overlooking(ClassicCountryTerrain map, Godot.Environment air)
     {
         var middle = ClassicCountryMap.Ground((new Vector2(map.Width, map.Height) - Vector2.One) / 2);
         var (east, south) = (ClassicCountryMap.East, ClassicCountryMap.South);

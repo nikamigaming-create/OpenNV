@@ -1,0 +1,11 @@
+ref fcCar
+begin function {}
+    let fcCar := GetRefVariable "CurrentCarRef" UmDriveQuest
+    if eval fcCar && (IsFormValid fcCar) && fcCar.HasLoaded3D && !fcCar.GetDead
+        if eval (fcCar.GetVariable "Driving") == 3 && (fcCar.GetParentWorldspace) == (player.GetParentWorldspace)
+            player.AuxVarSetRef "_FCWCar" fcCar
+            set FCWLock to 3
+            set FCWGuard to 0
+        endif
+    endif
+end

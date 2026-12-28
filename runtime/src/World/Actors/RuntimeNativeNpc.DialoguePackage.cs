@@ -14,7 +14,8 @@ internal partial class RuntimeNativeNpc
     private bool _dialogueWaitPositionPending;
     private (Vector3 Authored, Vector3 Floor)? _dialogueTargetDestination;
     private Vector3? _dialogueWaitFloor;
-    internal Action<FalloutDialoguePackage, Action>? BeginPackageDialogue { get; set; }
+    /// <summary>Begins the conversation, or says no while somebody it needs is still talking.</summary>
+    internal Func<FalloutDialoguePackage, Action, bool>? BeginPackageDialogue { get; set; }
     internal Func<FalloutFormKey, Node3D?>? ResolveDialogueTarget { get; set; }
     internal Func<bool>? PackageSpeechBusy { get; set; }
     internal Func<bool>? NpcDialogueActive { get; set; }
@@ -220,7 +221,7 @@ internal partial class RuntimeNativeNpc
         _travelProgress?.Cancel();
         if (_seat is null) PlayLocomotion(false);
         _dialoguePackageRequested = true;
-        (BeginPackageDialogue ?? throw new NotSupportedException("Dialogue package has no conversation owner."))(dialogue, () =>
+        var begun = (BeginPackageDialogue ?? throw new NotSupportedException("Dialogue package has no conversation owner."))(dialogue, () =>
         {
             // The same Form can be selected again after another package. Its
             // previous audio/conversation must not complete that newer owner.
@@ -231,6 +232,7 @@ internal partial class RuntimeNativeNpc
             if (ReferenceEquals(_dialoguePackage, dialogue) && _dialogueNativeMovement && _aiWorld is { } world)
                 world.Get(Appearance.Reference!.Value).ProcedureCaptureBlocker = null;
         });
+        if (!begun) _dialoguePackageRequested = false;
     }
 
     private bool DialogueTriggerContains(FalloutDialogueTriggerLocation trigger, Vector3 target)

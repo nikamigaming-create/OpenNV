@@ -361,7 +361,12 @@ internal sealed record Fallout1NativeFrmFrame(
     uint Version, ushort StoredFps, ushort FramesPerDirection,
     int Rotation, short DirectionX, short DirectionY,
     ushort Width, ushort Height, short FrameX, short FrameY,
-    byte[] PaletteIndexes);
+    byte[] PaletteIndexes)
+{
+    private const int UnnamedRate = 10;
+    /// <summary>How fast it plays. Art that names no rate plays at ten frames a second.</summary>
+    internal int FramesPerSecond => StoredFps == 0 ? UnnamedRate : StoredFps;
+}
 
 internal static class Fallout1NativeFrmReader
 {

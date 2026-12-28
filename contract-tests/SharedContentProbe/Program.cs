@@ -6,8 +6,9 @@ if (args.Length is not (0 or 3)) throw new ArgumentException("Give nothing, or a
 
 using (var scratch = new Scratch())
 {
-    KeptFiles.Check(scratch);
-    BrokenExports.Check(scratch);
+    var fixture = KeptFiles.Check(scratch);
+    BrokenExports.Check(scratch, fixture);
+    BrokenLands.Check(scratch);
     RepeatedExports.Check(scratch);
 }
 CompiledScripts.Check();

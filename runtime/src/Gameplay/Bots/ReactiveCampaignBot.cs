@@ -496,15 +496,31 @@ internal sealed class ReactiveCampaignBot
 
     internal static bool RequestsDefeat(string objective) =>
         objective.TrimStart() is var wording && (wording.StartsWith("Kill ", StringComparison.OrdinalIgnoreCase) ||
-            wording.StartsWith("Defeat ", StringComparison.OrdinalIgnoreCase));
+            wording.StartsWith("Defeat ", StringComparison.OrdinalIgnoreCase) ||
+            wording.StartsWith("Use ", StringComparison.OrdinalIgnoreCase) && wording.Contains(" to kill ", StringComparison.OrdinalIgnoreCase));
+
+    internal static bool RequestsShooting(string objective) =>
+        objective.TrimStart().StartsWith("Shoot ", StringComparison.OrdinalIgnoreCase);
 
     internal static bool RequestsFollow(string objective) =>
         objective.TrimStart().StartsWith("Follow ", StringComparison.OrdinalIgnoreCase);
 
-    // A quest marker naming an actor is not permission to attack it. Combat
-    // goals require both displayed defeat intent and observed hostility.
-    internal static string SourceTargetMode(bool staticMarker, bool actor, bool defeat, bool hostile) =>
-        staticMarker ? "travel" : actor && defeat && hostile ? "shoot" : "interact";
+    // Such an objective is met by standing beside the person, who may well not
+    // answer. The activation ray reaches them from metres away, too far off.
+    internal static bool RequestsArrival(string objective) =>
+        objective.TrimStart().StartsWith("Walk to ", StringComparison.OrdinalIgnoreCase) ||
+        objective.TrimStart().StartsWith("Stand next to ", StringComparison.OrdinalIgnoreCase);
+
+    // A quest marker naming a person is not permission to attack them: that
+    // takes both displayed defeat intent and observed hostility. An animal the
+    // objective wants killed may be harmless, such as one behind a counter.
+    internal static string SourceTargetMode(bool staticMarker, bool actor, bool arrival, bool defeat, bool hostile,
+        bool shooting = false, bool creature = false)
+    {
+        if (staticMarker || actor && arrival) return "travel";
+        if (!actor && shooting) return "shoot";
+        return actor && defeat && (hostile || creature) ? "shoot" : "interact";
+    }
 
     internal static bool EndsTutorial(string text) =>
         text.TrimStart().StartsWith("[END TUTORIAL]", StringComparison.OrdinalIgnoreCase);

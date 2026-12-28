@@ -281,17 +281,34 @@ internal static class CampaignBotContracts
             !ReactiveCampaignBot.RequestsFollow("Bring the ingredients to the actor.") &&
             ReactiveCampaignBot.RequestsDefeat("Kill the creatures at the wells.") &&
             ReactiveCampaignBot.RequestsDefeat("Defeat the raiders.") &&
+            ReactiveCampaignBot.RequestsDefeat("Use the gun to kill the creature.") &&
+            !ReactiveCampaignBot.RequestsDefeat("Use the computer to open the door.") &&
             !ReactiveCampaignBot.RequestsDefeat("Talk to an actor about the creatures."),
             "Displayed conversation intent did not remain distinct from follow/travel goals.");
         Require(ReactiveCampaignBot.NearbyUnselectedQuestBonus(20) > ReactiveCampaignBot.NearbyUnselectedQuestBonus(200) &&
             ReactiveCampaignBot.NearbyUnselectedQuestBonus(float.NaN) == 0,
             "Unselected quest proximity did not prefer nearby finite source goals.");
-        Require(ReactiveCampaignBot.SourceTargetMode(false, true, false, false) == "interact" &&
-            ReactiveCampaignBot.SourceTargetMode(false, true, false, true) == "interact" &&
-            ReactiveCampaignBot.SourceTargetMode(false, true, true, false) == "interact" &&
-            ReactiveCampaignBot.SourceTargetMode(false, true, true, true) == "shoot" &&
-            ReactiveCampaignBot.SourceTargetMode(true, false, false, false) == "travel",
+        Require(ReactiveCampaignBot.SourceTargetMode(false, true, false, false, false) == "interact" &&
+            ReactiveCampaignBot.SourceTargetMode(false, true, false, false, true) == "interact" &&
+            ReactiveCampaignBot.SourceTargetMode(false, true, false, true, false) == "interact" &&
+            ReactiveCampaignBot.SourceTargetMode(false, true, false, true, true) == "shoot" &&
+            ReactiveCampaignBot.SourceTargetMode(true, false, false, false, false) == "travel",
             "A quest marker attacked an actor without both defeat intent and observed hostility.");
+        Require(ReactiveCampaignBot.RequestsShooting("Shoot all three targets.") &&
+            !ReactiveCampaignBot.RequestsShooting("Exit the room."),
+            "An objective without a target was played by shooting though it does not ask for that.");
+        Require(ReactiveCampaignBot.SourceTargetMode(false, false, false, false, false, shooting: true) == "shoot" &&
+            ReactiveCampaignBot.SourceTargetMode(false, true, false, false, false, shooting: true) == "interact",
+            "Targets that the objective asks to shoot were used by hand, or somebody peaceful was shot at.");
+        Require(ReactiveCampaignBot.SourceTargetMode(false, true, false, true, false, creature: true) == "shoot" &&
+            ReactiveCampaignBot.SourceTargetMode(false, true, false, false, false, creature: true) == "interact",
+            "A harmless animal was not killed though the objective asks for it, or one was attacked without being asked.");
+        Require(ReactiveCampaignBot.RequestsArrival("Walk to the actor.") &&
+            ReactiveCampaignBot.RequestsArrival("Stand next to the actor for the picture.") &&
+            !ReactiveCampaignBot.RequestsArrival("Talk to the actor.") &&
+            ReactiveCampaignBot.SourceTargetMode(false, true, true, false, false) == "travel" &&
+            ReactiveCampaignBot.SourceTargetMode(false, false, true, false, false) == "interact",
+            "An objective to stand beside somebody was played by talking to them from metres away.");
         var bot = new ReactiveCampaignBot();
         bot.Start();
         var first = bot.Tick(State(), Idle, .2f);

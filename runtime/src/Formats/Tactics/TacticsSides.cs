@@ -59,6 +59,9 @@ internal sealed class TacticsAlliances
 
     private TacticsAlliances(sbyte[] feelings) => _feelings = feelings;
 
+    /// <summary>Nobody thinks anything of anybody.</summary>
+    internal static TacticsAlliances Peace { get; } = new(new sbyte[TacticsTeam.Most * TacticsTeam.Most]);
+
     internal int this[int team, int towards] => _feelings[team * TacticsTeam.Most + towards];
 
     internal static TacticsAlliances Read(TacticsReader reader)

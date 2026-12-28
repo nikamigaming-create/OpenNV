@@ -11,8 +11,8 @@ internal sealed partial class ClassicInventory
             rounds <= 0 || entry.Amount != 1 || weapon.Capacity <= 0 || entry.Object.InstanceValues.Count != 2)
             throw new InvalidOperationException("Shot identity, quantity or magazine is invalid.");
         var loaded = entry.Object.InstanceValues[0];
-        var pid = entry.Object.InstanceValues[1];
-        if (loaded < rounds || loaded > weapon.Capacity || Definition(pid).Ammo?.Caliber != weapon.Caliber)
+        var pid = weapon.Rounds(entry.Object.InstanceValues[1]);
+        if (loaded < rounds || loaded > weapon.Capacity || !Holds(entry.Origin, pid))
             throw new InvalidOperationException("The held magazine lacks compatible rounds.");
         return new(actionSequence, entry.Id, entry.Origin, pid, loaded, rounds);
     }
@@ -38,6 +38,13 @@ internal sealed partial class ClassicInventory
             RestoreUnchecked(before);
             throw;
         }
+    }
+
+    // A weapon also keeps whatever rounds its map put in it, right caliber or not.
+    private bool Holds(ClassicItemOrigin origin, int rounds)
+    {
+        var weapon = Definition(origin.Pid).Weapon!;
+        return rounds < 0 ? weapon.Charged : weapon.Takes(Definition(rounds).Ammo) || rounds == weapon.Rounds(Initial(origin).InstanceValues[1]);
     }
 
     internal void PublishShot() => Changed?.Invoke();
@@ -84,14 +91,15 @@ internal sealed partial class ClassicInventory
         var entry = Carried.Single(row => row.Id == weaponId);
         CheckItem(entry);
         var weapon = entry.Definition.Weapon ?? throw new InvalidOperationException("That item is not a weapon.");
-        if (weapon.Capacity <= 0) throw new InvalidOperationException("That weapon does not use ammunition.");
+        if (weapon.Capacity <= 0 || weapon.Charged) throw new InvalidOperationException("That weapon does not use ammunition.");
         if (entry.Amount != 1) throw new InvalidOperationException("Separate one weapon from the stack before unloading.");
         var values = entry.Object.InstanceValues.ToArray();
         if (values.Length != 2 || values[0] < 0 || values[0] > weapon.Capacity) throw new InvalidDataException("Weapon magazine is invalid.");
+        values[1] = weapon.Rounds(values[1]);
         ArgumentOutOfRangeException.ThrowIfNegative(keep);
         if (values[0] <= keep) return 0;
         var definition = Definition(values[1]);
-        if (definition.Ammo?.Caliber != weapon.Caliber) throw new InvalidDataException("Weapon ammunition is incompatible.");
+        if (!Holds(entry.Origin, values[1])) throw new InvalidDataException("Weapon ammunition is incompatible.");
         var before = State;
         var rounds = values[0] - keep;
         try
@@ -120,12 +128,13 @@ internal sealed partial class ClassicInventory
         var entry = Carried.Single(row => row.Id == weaponId);
         CheckItem(entry);
         var weapon = entry.Definition.Weapon ?? throw new InvalidOperationException("That item is not a weapon.");
-        if (weapon.Capacity <= 0) throw new InvalidOperationException("That weapon does not use ammunition.");
+        if (weapon.Capacity <= 0 || weapon.Charged) throw new InvalidOperationException("That weapon does not use ammunition.");
         if (entry.Amount != 1) throw new InvalidOperationException("Separate one weapon from the stack before reloading.");
         var values = entry.Object.InstanceValues.ToArray();
         if (values.Length != 2 || values[0] < 0 || values[0] > weapon.Capacity) throw new InvalidDataException("Weapon magazine is invalid.");
+        values[1] = weapon.Rounds(values[1]);
         if (values[0] == weapon.Capacity) return 0;
-        var candidates = Carried.Where(row => row.Definition.Ammo?.Caliber == weapon.Caliber &&
+        var candidates = Carried.Where(row => weapon.Takes(row.Definition.Ammo) &&
             (ammunitionId is null || row.Id == ammunitionId) && (values[0] == 0 || row.Object.Pid == values[1])).ToArray();
         if (candidates.Length == 0) throw new InvalidOperationException("No compatible ammunition is available; loaded ammunition types cannot be mixed.");
         var before = State;

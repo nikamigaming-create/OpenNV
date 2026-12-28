@@ -1,0 +1,11 @@
+string_var fcPrompt
+begin function {}
+    if eval (GetActiveMenuMode) != 1001
+        return
+    endif
+    let fcPrompt := GetUIString "MessageMenu/NOGLOW_BRANCH/MM_MainRect/MM_MessageText/string"
+    if eval (sv_Find "THE LONG HAUL" fcPrompt) == 0
+        SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_Background/alpha" 244
+    endif
+    sv_Destruct fcPrompt
+end

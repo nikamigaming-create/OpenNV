@@ -528,15 +528,28 @@ internal sealed partial class ClassicPlayerController : Node3D
 
     private void Interact(ClassicWorldPick target)
     {
-        var tile = target.ItemId is { } id ? Player.Inventory.GroundItems.Single(row => row.Id == id).Location.Tile!.Value :
-            Player.ActorMotion.CurrentTile(Player.Level.Objects.TopLevelObjects.Single(row => row.Serial == target.Serial));
-        if (!Player.Moving && ClassicHexGrid.Distance(Player.Tile, tile) <= 1)
+        // An item can be handled from beside it, and something large from beside the hexes it takes up.
+        int tile;
+        IEnumerable<int> beside;
+        if (target.ItemId is { } id)
+        {
+            tile = Player.Inventory.GroundItems.Single(row => row.Id == id).Location.Tile!.Value;
+            beside = ClassicHexGrid.Neighbors(tile);
+        }
+        else
+        {
+            var thing = Player.Level.Objects.TopLevelObjects.Single(row => row.Serial == target.Serial);
+            tile = Player.ActorMotion.CurrentTile(thing);
+            beside = Player.ActorMotion.Beside(thing);
+        }
+        var near = beside.Append(tile).ToArray();
+        if (!Player.Moving && near.Contains(Player.Tile))
         {
             Loot(target);
             return;
         }
         var from = Player.Moving ? Player.NextTile : Player.Tile;
-        var paths = ClassicHexGrid.Neighbors(tile).Append(tile).Where(Player.Walkable.Contains)
+        var paths = near.Where(Player.Walkable.Contains)
             .Select(tile => (Tile: tile, Path: ClassicHexGrid.Path(from, tile, Player.Walkable)))
             .Where(row => row.Path.Length > 0 || row.Tile == from).OrderBy(row => row.Path.Length).ToArray();
         if (paths.Length == 0)
@@ -618,6 +631,7 @@ internal sealed partial class ClassicPlayerController : Node3D
             if (_reportedSceneryFailures.Add(failure)) _world.ReportPresentationFailure("Campaign source event: " + failure);
         PublishMessages();
         AnswerRequests(delta);
+        if (Player.FreeToLeave()) Arrived();
         SpeakFirst();
         _animation.Tick(Player, delta);
         if (_body is not null && !_walkSoundError && (_animation.Moving || _footfalls is not null))
@@ -705,7 +719,7 @@ internal sealed partial class ClassicPlayerController : Node3D
             var drawn = !bodily;
             if (drawn && _pose is null)
             {
-                _pose = _world.DrawnActor();
+                _pose = _world.DrawnActor(_art);
                 _pose.Layers = ClassicWorldPreview.ModelLayer;
                 _position.AddChild(_pose);
             }

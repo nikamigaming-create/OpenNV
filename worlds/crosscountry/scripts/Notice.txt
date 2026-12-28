@@ -1,0 +1,24 @@
+int fcThreat
+int fcDistrict
+int fcLevel
+begin function {fcThreat,fcDistrict,fcLevel}
+    if eval FCWQuiet || FCWCalm
+        return
+    endif
+    if fcThreat == 0
+        MessageEx "District %g of 8: Toll gang ahead. Bring 40 caps or take the dirt bypass." fcDistrict
+    elseif fcThreat == 1
+        MessageEx "District %g of 8: Burning wrecks on the hardtop. Watch for smoke." fcDistrict
+    elseif fcThreat == 2
+        MessageEx "District %g of 8: Hot spill on the highway. Bring Rad-X or take the bypass." fcDistrict
+    elseif fcThreat == 3
+        MessageEx "District %g of 8: Wire traps ahead. Patch up before crossing." fcDistrict
+    elseif fcThreat == 4
+        MessageEx "District %g of 8: Decoy freight on the road. Watch the ridge for snipers." fcDistrict
+    else
+        MessageEx "District %g of 8: Fuel raiders on the main road." fcDistrict
+    endif
+    if FCWNight
+        MessageEx "After dark: heavier ambushes on the highway."
+    endif
+end

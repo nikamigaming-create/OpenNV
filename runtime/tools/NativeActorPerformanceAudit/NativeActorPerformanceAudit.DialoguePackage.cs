@@ -109,6 +109,7 @@ public partial class NativeActorPerformanceAudit
                     completed();
                     ++completions;
                 });
+                return true;
             };
             async Task Frame()
             {

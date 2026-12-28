@@ -52,7 +52,7 @@ internal partial class RuntimeNativeNpc
         _aiPackage = package;
         BreakOffTravel();
         world.Get(actor).ProcedureCaptureBlocker = restored is null
-            ? "Editor travel has started but its native motion snapshot is not initialized." : null;
+            ? FalloutScriptPackage.NotSetOutBlocker : null;
         if (restored is null) _packageEvents!.Change(_packageIdleSource);
         else _packageEvents!.Restore(_packageIdleSource!, restored.Complete);
     }

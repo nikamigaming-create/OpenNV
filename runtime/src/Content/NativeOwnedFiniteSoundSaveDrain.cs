@@ -7,7 +7,7 @@ internal sealed class NativeOwnedFiniteSoundSaveDrain : IFalloutFiniteSoundSaveD
     private readonly FalloutPluginStack _records;
     private readonly FalloutAnimationSoundEvents _events;
     private readonly FalloutAnimationSoundEvent _entry;
-    private readonly int _sourceGenerations;
+    private readonly long _sourceGenerations;
     private readonly Node _node;
     private readonly AudioStream _stream;
     private readonly FalloutFiniteSoundCompletionWait _completion;
@@ -36,12 +36,12 @@ internal sealed class NativeOwnedFiniteSoundSaveDrain : IFalloutFiniteSoundSaveD
         _completion = completion;
         _bound = bound;
         _release = release;
-        _entry = events.Events.Single(entry => entry.Generation == voice.Generation);
+        _entry = events.RequireEvent(voice.Generation);
         if (_entry is not { End: FalloutAnimationSoundEnd.Active, Error: null } ||
             _entry.Sound != voice.Sound || _entry.SoundSha256 != voice.SoundSha256 ||
             _entry.Path != voice.Path || _entry.MediaSha256 != voice.MediaSha256)
             throw new InvalidDataException("Finite save preparation has no exact active source/media generation.");
-        _sourceGenerations = events.Events.Count;
+        _sourceGenerations = events.Generation;
         _nodeId = node.GetInstanceId();
         _stream = Stream(node) ?? throw new NotSupportedException("Finite save preparation has no actual native stream.");
         _streamId = _stream.GetInstanceId();
@@ -65,12 +65,12 @@ internal sealed class NativeOwnedFiniteSoundSaveDrain : IFalloutFiniteSoundSaveD
         ValidateSource(validateMedia: !_finished);
         if (_finished)
         {
-            if (_events.Events.Single(entry => entry.Generation == Voice.Generation) !=
+            if (_events.RequireEvent(Voice.Generation) !=
                 (_entry with { End = FalloutAnimationSoundEnd.NativeFinished }))
                 throw new FalloutFiniteSoundSaveDrainInvalidatedException("The genuine finite Finished receipt changed during save preparation.");
             return true;
         }
-        var entry = _events.Events.Single(entry => entry.Generation == Voice.Generation);
+        var entry = _events.RequireEvent(Voice.Generation);
         if (entry.End != FalloutAnimationSoundEnd.Active)
             throw new NotSupportedException($"Finite save preparation lost native Finished: end={entry.End} error={entry.Error}.");
         if (entry != _entry || !_bound() || !GodotObject.IsInstanceValid(_node) || !_node.IsInsideTree() ||
@@ -93,7 +93,7 @@ internal sealed class NativeOwnedFiniteSoundSaveDrain : IFalloutFiniteSoundSaveD
 
     private void ValidateSource(bool validateMedia = true)
     {
-        if (_events.Events.Count != _sourceGenerations)
+        if (_events.Generation != _sourceGenerations)
             throw new FalloutFiniteSoundSaveDrainInvalidatedException("A source producer emitted another generation while saving.");
         var source = _records.GetEffective(Voice.Sound);
         if (source.Signature != "SOUN" ||
@@ -115,7 +115,7 @@ internal sealed class NativeOwnedFiniteSoundSaveDrain : IFalloutFiniteSoundSaveD
         {
             ValidateSource();
             if (_finished || !_bound() || !GodotObject.IsInstanceValid(_node) || _node.GetInstanceId() != _nodeId ||
-                Stream(_node) != _stream || _events.Events.Single(entry => entry.Generation == Voice.Generation) != _entry)
+                Stream(_node) != _stream || _events.RequireEvent(Voice.Generation) != _entry)
                 throw new FalloutFiniteSoundSaveDrainInvalidatedException("Native Finished no longer belongs to the prepared source/native generation.");
             _finished = true;
         }

@@ -137,7 +137,7 @@ public partial class RuntimeCoordinator
         var slice = Stopwatch.GetTimestamp();
         try
         {
-            if (!NativeCapsuleNavigation.Advance(current.Search!, out var path)) return null;
+            if (!NativeCapsuleNavigation.Advance(current.Search!, out var path)) return ClosedDoorOnTheWay(current);
             current.Search!.Dispose();
             current.Work = NativeCapsuleNavigation.Work(current.Search);
             current.Search = null;
@@ -316,6 +316,15 @@ public partial class RuntimeCoordinator
     /// before looking closer. Where it ran out of ground, only a closer look can find the gap.</summary>
     internal static bool NativeBotLooksRound(InvalidOperationException error) =>
         error is NativeRouteNotFoundException { GroundLeft: true };
+
+    // Somebody who meets a closed door on the way opens it. Only when it
+    // cannot be opened does the search go on for a way around it.
+    private BotNavigationRoute? ClosedDoorOnTheWay(NativeBotRouteRequest request)
+    {
+        if (request.Probe?.ReachedOnTheWay is not { } reference ||
+            request.Events.PlayerRouteDoor(reference) is not { Reference: not null, Error: null, RequiresInteraction: true }) return null;
+        return BotRoute(request, request.Probe.Approach, retainProjection: false) with { RequiredDoor = reference.ToString(), Searching = true };
+    }
 
     internal static (float Length, bool Extended)? NextBotPrefixLength(float length, bool extended)
     {

@@ -97,8 +97,6 @@ public partial class NativeReferenceEventsAudit
                     var ledger = instance.AnimationSoundEvents;
                     var originalHistory = ledger.Capture();
                     var historyBefore = JsonSerializer.Serialize(originalHistory);
-                    var originalEventCount = ledger.Events.Count;
-                    var prefixBefore = JsonSerializer.Serialize(ledger.Events.ToArray());
                     var randomBefore = instance.SoundRandom.State;
                     var before = Enumerable.Range(0, actor.Skeleton.Node.GetBoneCount()).Select(actor.Skeleton.Node.GetBonePose).ToArray();
                     var rootBlock = actor.Skeleton.Source.Roots.Single();
@@ -154,9 +152,8 @@ public partial class NativeReferenceEventsAudit
                     var timer = Stopwatch.StartNew();
                     while (!ledger.CanCapture && timer.Elapsed.TotalSeconds < 90)
                         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                    Require(ledger.CanCapture && ledger.Events.Count == originalEventCount + dispatched &&
-                        ledger.Events.Skip(originalEventCount).All(entry => entry.End == FalloutAnimationSoundEnd.NativeFinished) &&
-                        JsonSerializer.Serialize(ledger.Events.Take(originalEventCount).ToArray()) == prefixBefore,
+                    Require(ledger.CanCapture && ledger.Generation == originalHistory.Generation + dispatched &&
+                        ledger.Events.All(entry => entry.End == FalloutAnimationSoundEnd.NativeFinished),
                         "Creature source sound did not naturally finish after actual skeleton retirement: " + JsonSerializer.Serialize(ledger.CaptureDiagnostic));
                     var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot>(JsonSerializer.Serialize(instance.Capture()))!;
                     var historyJson = JsonSerializer.Serialize(ledger.Capture());
@@ -216,9 +213,7 @@ public partial class NativeReferenceEventsAudit
                         sourceBoneCurrentPose = true,
                         preparationNoDraw = true,
                         originalGeneration = originalHistory.Generation,
-                        originalEvents = originalEventCount,
                         originalFaults = originalHistory.Faults,
-                        retainedHistoryPrefix = true,
                         checkpointSha256 = checkpoint?.Sha256,
                         checkpointSourceSchema = checkpoint?.SourceSchema,
                         checkpointUnchanged = checkpoint is not null,

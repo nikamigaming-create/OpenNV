@@ -1,0 +1,51 @@
+ref fcPrevious
+ref fcTarget
+int fcZone
+int fcGood
+begin function {fcZone}
+    if eval FCWActive && FCWNight && !FCWLock && !player.GetDead && fcZone > 0 && fcZone < 9
+        let fcTarget := player.AuxVarGetRef "_FCWCar"
+        if eval !fcTarget || !(IsFormValid fcTarget) || !fcTarget.HasLoaded3D || fcTarget.GetDead || fcTarget.GetDisabled
+            let fcTarget := 0
+        elseif eval (fcTarget.GetVariable "Driving") != 3 || (fcTarget.GetParentWorldspace) != (player.GetParentWorldspace)
+            let fcTarget := 0
+        endif
+    endif
+    let fcPrevious := player.AuxVarGetRef "_FCWLit"
+    if eval fcPrevious && (IsFormValid fcPrevious)
+        if eval fcTarget == fcPrevious && FCWLamps == 3
+            if eval (fcPrevious.GetNifBlockScale "FCWRoadLamps") > 0 && (fcPrevious.GetNifBlockScale "FCWBeamL") > 0 && (fcPrevious.GetNifBlockScale "FCWBeamR") > 0
+                return
+            endif
+        endif
+        Call (CompileScript "FCTheLongHaul/Dim.txt") fcPrevious
+    endif
+    set FCWLamps to 0
+    if eval !fcTarget
+        return
+    endif
+    InsertNode fcTarget 3 "FCWRoadLamps"
+    ; AttachLight reuses the first NiPointLight under a node.
+    ; Three successful calls on one node only move a single light.
+    InsertNode fcTarget 3 "FCWBeamL"
+    InsertNode fcTarget 3 "FCWBeamR"
+    if eval (fcTarget.GetNifBlockScale "FCWRoadLamps") <= 0 || (fcTarget.GetNifBlockScale "FCWBeamL") <= 0 || (fcTarget.GetNifBlockScale "FCWBeamR") <= 0
+        Call (CompileScript "FCTheLongHaul/Dim.txt") fcTarget
+        return
+    endif
+    let fcGood := fcTarget.AttachLight "FCWBeamL" FCWDipped -121 585 117
+    let fcGood := fcGood + (fcTarget.AttachLight "FCWBeamR" FCWDipped 121 585 117)
+    let fcGood := fcGood + (fcTarget.AttachLight "FCWRoadLamps" FCWDriving 0 1320 145)
+    if fcGood != 3
+        Call (CompileScript "FCTheLongHaul/Dim.txt") fcTarget
+        return
+    endif
+    ; A low instrument reflection at the 8b Roadster rim. A truck or bike
+    ; has a different dashboard and must never inherit this seat position.
+    if eval (fcTarget.GetBaseObject) == (GetFormFromMod "UmDrivingVIIIb.esp" "00E6BC")
+        InsertNode fcTarget 3 "FCWDashGlow"
+        fcTarget.AttachLight "FCWDashGlow" FCWInstruments -17 -37 99
+    endif
+    player.AuxVarSetRef "_FCWLit" fcTarget
+    let FCWLamps := fcGood
+end

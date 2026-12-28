@@ -8,13 +8,15 @@ internal sealed record BotObservation(string Scene, Vector3 Position, Vector3 Ca
     BotDoorObservation? Door = null, long ProgressRevision = 0, string ActiveMenus = "", int ControlMask = 0,
     bool ModalInput = false, bool Loading = false, string? ExecutionFault = null, bool Defeated = false,
     BotCombatObservation? Combat = null, bool InteractionPending = false, bool SpeechActive = false,
-    bool FurnitureActive = false, int FurniturePhase = 0, bool TargetHit = false);
+    bool FurnitureActive = false, int FurniturePhase = 0, bool TargetHit = false, bool ClearShot = false,
+    string? StandingFault = null);
 
 internal sealed record BotDoorObservation(bool Open, bool Moving, bool Pending, string? Error = null);
 
 internal sealed record BotNavigationRoute(IReadOnlyList<Vector3> Waypoints, Vector3 RequestedEndpoint,
     Vector3 ProjectedEndpoint, bool ReachesProjectedEndpoint, string? SourceIdentity = null, float ProjectionRadiusMeters = 0,
-    string? RequiredDoor = null, BotNavigationRefinement? Refinement = null, Action<Vector3>? ObserveArrival = null);
+    string? RequiredDoor = null, BotNavigationRefinement? Refinement = null, Action<Vector3>? ObserveArrival = null,
+    bool Searching = false);
 
 internal sealed record BotNavigationRefinement(string Scope, Vector3 Target, float ArrivalRadiusMeters,
     string SourceSha256, BotNavigationProjection? Projection = null);
@@ -77,6 +79,7 @@ internal sealed partial class ReactiveReferenceBot
     private sealed record RouteRequest(Vector3 Start, Vector3 Endpoint, Vector3 Target);
     private RouteRequest? _request;
     private string? _routeDoor, _resumeMode;
+    private bool Shooting => _mode == "shoot";
     internal BotCampaignSkill CampaignSkill => new(_reference is not null, _phase, _error, _failureKind);
     /// <summary>What it is about, and what it waits for when it stands still.</summary>
     internal string Doing => _reference is null ? "" : _controlWaitReason is { } reason && _phase == "waiting-for-player-control" ? $"{_phase}: {reason}" : _phase;
@@ -414,13 +417,16 @@ internal sealed partial class ReactiveReferenceBot
                 _endpointReplans = 0;
             }
 
+            // A thing to walk up to needs floor beside it; a thing to shoot at only needs to be hit.
+            if (state.StandingFault is { } standing && !Shooting) throw new NotSupportedException(standing);
             var offset = state.Target - state.Position;
             offset.Y = 0;
             // Route waypoints have a 20 cm arrival radius. Use that same
             // tolerance at the requested standoff instead of stopping just
             // short and subsequently declaring the completed route blocked.
             var near = Vector3.Distance(state.Target, state.Position) <= _approachDistance +
-                (_phase == "following-at-distance" ? .3f : Math.Min(.2f, _approachDistance * .25f));
+                (_phase == "following-at-distance" ? .3f : Math.Min(.2f, _approachDistance * .25f)) ||
+                Shooting && state.ClearShot;
             if (near && !state.Resident)
             {
                 _input(default, false);
@@ -492,7 +498,9 @@ internal sealed partial class ReactiveReferenceBot
                     var navigation = _approachRoute is not null
                         ? _approachRoute(request.Start, destination, request.Target, _projectionRadius, _approachDistance)
                         : _route(request.Start, destination, _projectionRadius);
-                    if (navigation is null)
+                    // The door that is to be opened is no obstacle on the way to itself.
+                    var doorIsTheGoal = navigation?.RequiredDoor is { } met && (_routeDoor is not null || met == _reference);
+                    if (navigation is null || navigation.Searching && doorIsTheGoal)
                     {
                         _input(default, false);
                         _steering.Reset();
@@ -509,7 +517,7 @@ internal sealed partial class ReactiveReferenceBot
                     CancelRoute();
                     if (navigation.RequiredDoor is { } requiredDoor)
                     {
-                        if (_routeDoor is not null || requiredDoor == _reference)
+                        if (doorIsTheGoal)
                             throw new InvalidOperationException("Route door has no executable ordinary activation approach.");
                         _routeDoor = requiredDoor;
                         _resumeMode = _mode;

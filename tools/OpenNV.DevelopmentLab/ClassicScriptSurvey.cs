@@ -109,12 +109,16 @@ internal static partial class ClassicScriptSurvey
         var path = Path.Combine(Path.GetTempPath(), "opennv-script-survey-" + Guid.NewGuid().ToString("N") + ".json");
         try
         {
-            player.Save(path);
-            using var first = JsonDocument.Parse(File.ReadAllBytes(path));
-            ClassicPlayerSession.Restore(catalog, path, contract).Save(path);
-            using var second = JsonDocument.Parse(File.ReadAllBytes(path));
-            if (Difference(first.RootElement, second.RootElement, "") is { } difference)
-                stops.Add(new(map, "save", "Restored session saves a different " + difference));
+            // Whoever was killed on arrival has nothing to save.
+            if (!player.Dead)
+            {
+                player.Save(path);
+                using var first = JsonDocument.Parse(File.ReadAllBytes(path));
+                ClassicPlayerSession.Restore(catalog, path, contract).Save(path);
+                using var second = JsonDocument.Parse(File.ReadAllBytes(path));
+                if (Difference(first.RootElement, second.RootElement, "") is { } difference)
+                    stops.Add(new(map, "save", "Restored session saves a different " + difference));
+            }
         }
         catch (Exception error) when (Expected(error)) { stops.Add(new(map, "save", error.Message)); }
         finally { File.Delete(path); }

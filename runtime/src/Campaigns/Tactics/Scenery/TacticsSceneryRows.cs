@@ -2,6 +2,17 @@ using OpenNV.Runtime.Campaigns.Tactics.Bodies;
 
 namespace OpenNV.Runtime.Campaigns.Tactics.Scenery;
 
+/// <summary>How paving stones lie, for patterns that no owned picture shows.</summary>
+internal enum TacticsLaying
+{
+    /// <summary>The picture is used as it is.</summary>
+    AsPictured,
+    /// <summary>Stones twice as long as wide, aslant to the tiles.</summary>
+    Herringbone,
+    /// <summary>Square stones in even rows.</summary>
+    Squares,
+}
+
 /// <summary>What something is made of, by a picture of the owned later game.</summary>
 /// <param name="Picture">The file with its colours. Its bumps lie beside it in a file that ends in "_n".</param>
 /// <param name="Metres">How wide and how high the part of the picture is in the world.</param>
@@ -10,8 +21,16 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Scenery;
 /// <param name="Laid">Whether it was laid in rows, such as planks. Everything else lies in patches that repeat nowhere.</param>
 /// <param name="Paved">Whether people made it, so that it is even and has true edges.</param>
 /// <param name="Guided">How far the painted colours of a tile show through.</param>
-/// <param name="Contrast">The share of fine albedo variation a ground surface retains over its painted base.</param>
-internal sealed record TacticsStuff(string Picture, float[] Metres, float[]? Part = null, string? Bumps = null, string? Colour = null, float Rough = .95f, float Metal = 0, float Relief = 1, bool Laid = false, bool Paved = false, float Guided = .9f, float Contrast = 1);
+/// <param name="Blur">How far the painted colours are blurred, in halvings of the picture. Less than usual shows what was painted on a floor, such as stripes.</param>
+/// <param name="Contrast">The share of fine variation the picture keeps over the painted colours.</param>
+/// <param name="Laying">How stones are laid that are cut from the picture, when it shows plain stone.</param>
+internal sealed record TacticsStuff(string Picture, float[] Metres, float[]? Part = null, string? Bumps = null, string? Colour = null, float Rough = .95f, float Metal = 0, float Relief = 1, bool Laid = false, bool Paved = false, float Guided = .9f, float Blur = 3, float Contrast = 1, TacticsLaying Laying = TacticsLaying.AsPictured)
+{
+    /// <summary>Whether both are the same but for their colour. Open ground carries its colour itself.</summary>
+    internal bool IsLike(TacticsStuff other) =>
+        this with { Metres = other.Metres, Part = other.Part, Colour = other.Colour } == other &&
+        Metres.SequenceEqual(other.Metres) && (Part ?? []).SequenceEqual(other.Part ?? []);
+}
 
 /// <summary>What grows on a kind of ground.</summary>
 /// <param name="Each">How many stand on one tile.</param>
@@ -20,7 +39,8 @@ internal sealed record TacticsGrowth(string[] Models, float Each);
 /// <summary>Floors that are open ground. All of them together make one land.</summary>
 /// <param name="Stuffs">What lies there. Of two, the colours of the tile say which lies where.</param>
 /// <param name="Cliff">What its edges are made of where it ends above lower ground.</param>
-internal sealed record TacticsGroundRow(string[] Tiles, string[] Stuffs, TacticsGrowth? Growth = null, string Cliff = "rock");
+/// <param name="Ragged">Whether its two stuffs end sharply against each other, though neither is paved.</param>
+internal sealed record TacticsGroundRow(string[] Tiles, string[] Stuffs, TacticsGrowth? Growth = null, string Cliff = "rock", bool Ragged = false);
 
 /// <summary>How something fills the box of its tile.</summary>
 internal enum TacticsShape
@@ -69,9 +89,10 @@ internal sealed record TacticsRoomsRow(string Ceiling, string Beam, string Lamp)
 /// <summary>Things that are models: plants, rocks, furniture.</summary>
 /// <param name="Models">One of them stands for each tile, chosen by where it stands.</param>
 /// <param name="Loose">Whether it was turned by nature: then each stands another way, and is a little larger or smaller.</param>
+/// <param name="ByFoot">Whether its tile is only its foot or one part of it, as with a lamp on an arm or a train painted in sections. The origin of such a model is the middle of the floor of its tile, and only the name of the tile and the row turn it.</param>
 /// <param name="Hangs">Whether it hangs from its place instead of standing on it.</param>
 /// <param name="Plant">Whether it goes on growing beyond the edge of the mission.</param>
-internal sealed record TacticsThingRow(string[] Tiles, string[] Models, TacticsFit Fit = TacticsFit.None, float Turn = 0, float Scale = 1, bool Loose = false, bool Plant = false, bool Hangs = false, string? Remaining = null);
+internal sealed record TacticsThingRow(string[] Tiles, string[] Models, TacticsFit Fit = TacticsFit.None, float Turn = 0, float Scale = 1, bool Loose = false, bool Plant = false, bool Hangs = false, string? Remaining = null, bool ByFoot = false);
 
 /// <summary>What nobody has a model of yet. It stays painted.</summary>
 internal sealed record TacticsMissingRow(string[] Tiles, string What);

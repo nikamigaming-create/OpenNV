@@ -47,10 +47,11 @@ internal sealed class TacticsGround
 
     internal bool AtGrade(TacticsPlacement floor)
     {
+        // Some missions are laid a few units off the cells. Only what lies under the floor itself counts then.
+        bool Under(TacticsPlacement other) => other != floor && other.To.Y <= floor.To.Y &&
+            other.From.X < floor.To.X && floor.From.X < other.To.X && other.From.Z < floor.To.Z && floor.From.Z < other.To.Z;
         if (!UnderSky || floor.To - floor.From != new TacticsPoint(Cell, 1, Cell) ||
-            floor.From.X % Cell != 0 || floor.From.Z % Cell != 0 ||
-            !_floors.TryGetValue((floor.From.X / Cell, floor.From.Z / Cell), out var stack) ||
-            !stack.Contains(floor) || stack.Any(other => other != floor && other.To.Y <= floor.To.Y)) return false;
+            Cells(floor).Any(cell => !_floors.TryGetValue(cell, out var stack) || !stack.Contains(floor) || stack.Exists(Under))) return false;
         _grade ??= _floors.Values.Select(group => group.Min(value => value.To.Y))
             .GroupBy(y => y).OrderByDescending(group => group.Count()).ThenBy(group => group.Key).First().Key;
         return floor.To.Y == _grade;
