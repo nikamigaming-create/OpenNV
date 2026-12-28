@@ -359,6 +359,11 @@ The reasons are first drafts for the owner to change.
 book, dishes and the tables are missing. The menu has no room left, so those rows become one that opens a page of its own. Two faults to check in the
 game first: a restock of a shop may remove Buttercup's parts for good, and parts taken from the sandbox may never be used up.
 
+**The first cheat menu runs** in the flat game (28 December 2026). A slip of paper, the "Lost and Found Slip", lies in the driver's bag and on the shelf of the
+garage. Reading it opens the list: driver clothes, what the others wear, food of the house, caps, things of our other mods (Buttercup's four parts,
+bows and arrows, Kupo's book, saddle and tack) and three places to be taken to. A mod that is not switched on is named as missing. Tested are the clothes, a
+missing mod and the way to the vault. Still to come: vehicles, tables, dogs, Buttercup finished, the headset, and the page in the mod menu.
+
 **The cheat menu.** A page of its own in the mod menu, and the same list inside the game for whoever has no menu mod:
 
 - One line for each thing of ours: the pinball table, the pool table, Kupo's book, clothes, vehicles, dishes, dogs. "Give it to me" puts it into the bag
@@ -520,9 +525,9 @@ base game alone, so it works in New Vegas with or without Tale of Two Wastelands
   voice gets a new head and an outfit made for them, and nobody looks like somebody known from the games. No placeholders. People in the background may be ordinary people of
   the game. First in line: the cook, the shopkeeper, the two drivers and the two guests of the stop.
 - **What runs at the stop,** tested in the flat game with New Vegas alone on 28 December 2026: the station, the diner and the yard; the hatch and ladder to the
-  vault; six people and a dog who walk, sit and answer in voices of their own; lamps after dark; Dot, who waits by the pumps in Goodsprings and drives the
-  player to the stop; and Tully, who drives back. Still open: the two shops, the truck and our sign in Goodsprings, the new faces and clothes in the game,
-  whether Ringo's quest stays undisturbed, and all of it in the headset.
+  vault; six people and a dog who walk, sit and answer in voices of their own, each with a face and clothes made for them; the diner's and the garage's shop,
+  which open when somebody asks; lamps after dark; the truck and our sign by the pumps in Goodsprings, where Dot waits and drives the player to the
+  stop; Tully, who drives back; and the cheat menu below. Still open: whether Ringo's quest stays undisturbed, and all of it in the headset.
 - **It is a living place.** Guests come and go, eat, play, quarrel and sleep by the hour of the day. All kinds of incidents happen in it and on
   the road around it, some to join, some only to watch, and they do not wait for the player.
 - **The way out of every land is a truck stop.** The owner's rule of 28 December 2026. Every town with a way out has a station: one that
