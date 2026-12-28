@@ -18,8 +18,9 @@ internal static class ClassicFightProbe
         Traps();
         Tripwires();
         CalledOffWalk();
+        Armor();
         Death();
-        Console.WriteLine("OPENNV_CLASSIC_FIGHT_PASS charges=true unnamedRounds=true mismatchedRounds=true calledOff=true damageType=true blast=true trap=true tripwire=true calledOffWalk=true saves=true death=true");
+        Console.WriteLine("OPENNV_CLASSIC_FIGHT_PASS charges=true unnamedRounds=true mismatchedRounds=true calledOff=true damageType=true blast=true trap=true tripwire=true calledOffWalk=true armor=true saves=true death=true");
     }
 
     // A creature's fiery breath has a magazine and no ammunition: nothing to look up, load or take out.
@@ -178,6 +179,20 @@ internal static class ClassicFightProbe
         if (!player.ActorMotion.ObstacleContacts.Any()) throw new InvalidOperationException("A wall did not stop a walk.");
         player.ActorMotion.Prepare([], [new(clear, walker)])();
         Reloaded(player, restore);
+    }
+
+    // Whoever puts on armor looks like it says, and still does after a reload.
+    private static void Armor()
+    {
+        var game = new ClassicInventedGame();
+        var suit = game.AddArmor();
+        var player = game.Begin(Start, out var restore);
+        player.Inventory.Equip(player.Inventory.Give(suit, 1), "armor");
+        foreach (var wearer in new[] { player, Reloaded(player, restore) })
+        {
+            var drawn = new ClassicPlayerAnimation(path => wearer.Catalog.Read(path, out _), female: false, wearer.Choice.Campaign, wearer.Inventory).IdlePath;
+            if (drawn != ClassicInventedGame.SuitArt) throw new InvalidOperationException($"Armor is drawn as {drawn}.");
+        }
     }
 
     // A lost fight leaves the last save alone, however the player gets out of it.

@@ -221,12 +221,20 @@ internal sealed partial class ClassicHands(ClassicWorldBrowser browser)
     private HashSet<int> Exits => Player.Level.Objects.TopLevelObjects.Where(row => row.Elevation == Player.Elevation && (row.Flags & 1) == 0 &&
         Fallout1NativeObjectGraphReader.IsExitGrid(row.Prototype)).Select(row => row.Tile).ToHashSet();
 
-    /// <summary>The way on foot to a hex, through doors that may still be shut, and off the edges of the map until the end.</summary>
+    /// <summary>The way on foot to a hex, through doors that may still be shut, and past the edges of the map until the end.</summary>
     private int[] Way(int goal)
     {
         var exits = Exits;
-        var open = new ClassicMapNavigation(Player.Level.Map, Player.Level.Objects, Player.Elevation, row => ClassicDoorWorld.IsDoor(row) ? false : null).Walkable;
-        return ClassicHexGrid.Path(Player.Tile, goal, tile => open.Contains(tile) && (tile == goal || !exits.Contains(tile)));
+        int[] Through(bool people)
+        {
+            // People count where they stand now, and the dead can be stepped over.
+            var open = new ClassicMapNavigation(Player.Level.Map, Player.Level.Objects, Player.Elevation,
+                row => ClassicDoorWorld.IsDoor(row) || people && row.Prototype.ObjectType == 1 || Player.Combat.Dead(row.Serial) ? false : null,
+                row => Player.ActorMotion.Tile(Player.MapPath, row)).Walkable;
+            return ClassicHexGrid.Path(Player.Tile, goal, tile => open.Contains(tile) && (tile == goal || !exits.Contains(tile)));
+        }
+        // Somebody who fills a passage moves on sooner or later.
+        return Through(people: false) is { Length: > 0 } way ? way : Through(people: true);
     }
 
     /// <summary>Walks to a hex by clicking the floor, opening the doors on the way. Ends early when the player leaves the map.</summary>

@@ -11,7 +11,9 @@ using OpenNV.Runtime.Content;
 /// </summary>
 internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
 {
-    internal const int Weapon = 3, Ammunition = 4;
+    private const int Armor = 0, Weapon = 3, Ammunition = 4;
+    /// <summary>What somebody in the invented armor looks like.</summary>
+    internal const string SuitArt = "art/critters/suitaa.frm";
     /// <summary>The program of somebody who calls off any fight when its turn comes.</summary>
     internal const int Peacemaker = 1;
     /// <summary>The program of somebody who calls off any fight on being hurt.</summary>
@@ -47,8 +49,8 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
             _files[$"premade/{id}.bio"] = Text("Made up for a check.");
             _files[$"art/intrface/{id}.frm"] = Picture();
         }
-        foreach (var suffix in CreatureArt) _files[$"art/critters/beast{suffix}.frm"] = Picture();
-        _files["art/critters/critters.lst"] = Text("beast,0,0\r\n");
+        foreach (var suffix in CreatureArt) _files[$"art/critters/beast{suffix}.frm"] = _files[$"art/critters/suit{suffix}.frm"] = Picture();
+        _files["art/critters/critters.lst"] = Text("beast,0,0\r\nsuit,0,0\r\n");
         _files["art/inven/inven.lst"] = _files["art/items/items.lst"] = Text("thing.frm\r\n");
         _files["text/english/game/pro_item.msg"] = _files["text/english/game/pro_crit.msg"] = _files["text/english/game/pro_scen.msg"] = Text("{100}{}{A thing}\r\n{101}{}{Made up.}\r\n");
         _files["text/english/game/scrname.msg"] = Text("{101}{}{A guard}\r\n{102}{}{A peacemaker}\r\n{103}{}{A coward}\r\n{104}{}{A witness}\r\n{105}{}{A bomber}\r\n{106}{}{A trapper}\r\n{107}{}{A tripwire}\r\n");
@@ -91,6 +93,13 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
         AddItem(Weapon, 0x6, [0, damage, damage, damageType, range, 0, -1, 0, 4, 0, 0, -1, 0, caliber, ammunition, capacity], extra: 1);
 
     internal int AddAmmunition(int caliber, int pack) => AddItem(Ammunition, 0, [caliber, pack, 0, 0, 1, 1]);
+
+    /// <summary>Armor that turns away nothing and changes how its wearer looks.</summary>
+    internal int AddArmor()
+    {
+        const int suit = Creature + 1;
+        return AddItem(Armor, 0, [.. new int[15], -1, suit, suit]);
+    }
 
     /// <summary>A creature that fights to the death. <paramref name="skill"/> is what it adds to every skill.</summary>
     internal int AddCreature(int hitPoints, int skill, string mind = "aggression=100")
