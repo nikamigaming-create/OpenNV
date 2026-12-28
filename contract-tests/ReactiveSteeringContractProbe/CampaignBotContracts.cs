@@ -454,6 +454,20 @@ internal static class CampaignBotContracts
             bot.Error!.Contains("unowned actor pose", StringComparison.Ordinal),
             "A complete-save refusal became success or lost its exact engine owner.");
 
+        var listening = new ReactiveCampaignBot();
+        listening.Start();
+        listening.Tick(State() with { Goals = [] }, Idle, .2f);
+        var spokenTo = State(2, 2) with { CanSave = false, SpeechActive = true };
+        Require(listening.Tick(spokenTo, Idle, .2f).Kind == BotCampaignCommandKind.None &&
+            listening.Phase == "listening-before-saving", "The next errand began over somebody's words and left progress unsaved.");
+        Require(listening.Tick(State(3, 2) with { CanSave = true }, Idle, .2f).Kind == BotCampaignCommandKind.Save,
+            "Progress was not saved once the talking had stopped.");
+        var underThreat = new ReactiveCampaignBot();
+        underThreat.Start();
+        underThreat.Tick(State() with { Goals = [] }, Idle, .2f);
+        Require(underThreat.Tick(spokenTo with { Goals = [spokenTo.Goals[0] with { Mode = "shoot" }] }, Idle, .2f).Mode == "shoot",
+            "The player stood listening instead of shooting.");
+
         var racing = new ReactiveCampaignBot();
         racing.Start();
         racing.Tick(State(), Idle, .2f);

@@ -359,8 +359,8 @@ internal sealed class ReactiveCampaignBot
             Phase = "executing-skill";
             return new(BotCampaignCommandKind.None);
         }
-        if (observation.CanSave && _savedProgress >= 0 &&
-            (observation.Progress != _savedProgress || observation.Scene != _savedScene))
+        var unsaved = _savedProgress >= 0 && (observation.Progress != _savedProgress || observation.Scene != _savedScene);
+        if (observation.CanSave && unsaved)
         {
             _saving = true;
             _saveBefore = observation.Save?.Generation ?? 0;
@@ -379,6 +379,12 @@ internal sealed class ReactiveCampaignBot
         if (goal.Error is { } goalError) return Fail("engine-owner", goalError);
         if (string.IsNullOrWhiteSpace(goal.Reference) || goal.Mode is not ("interact" or "travel" or "approach" or "shoot" or "follow" or "combat"))
             return Fail("observation-loss", "Source campaign goal has no supported ordinary reference action.");
+        // Nobody can save over somebody's words. Hear them out first, unless there is shooting to do.
+        if (unsaved && observation.SpeechActive && goal.Mode is not ("shoot" or "combat"))
+        {
+            Phase = "listening-before-saving";
+            return new(BotCampaignCommandKind.None);
+        }
         _goal = goal;
         _attemptedGoals[goal.Identity] = (observation.Progress, goal);
         ++_goalAttempts;
