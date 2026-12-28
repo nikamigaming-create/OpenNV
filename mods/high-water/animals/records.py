@@ -1,0 +1,37 @@
+"""What the plugin says about our animals: their bodies, what they do, how they fight and sound."""
+from kit.creature import HEAD, WALKS, SWIMS, Creature, Part, body_parts, creature
+from kit.records import P, field, record
+
+FOLDER = 'creatures\\highwater\\'
+SPECIAL = 0x47                            # the kind of movement that a script asks for by name
+
+BODIES = {
+    'gator': [Part('Torso', 'Bip01 Spine1'), Part('Head', 'Bip01 Head', HEAD, 1.5, 35), Part('Tail', 'Bip01 Tail2', harm=.6)],
+    'pelican': [Part('Torso', 'Bip01 Pelvis'), Part('Head', 'Bip01 Head', HEAD, 2., 30)],
+    'flamingo': [Part('Torso', 'Bip01 Pelvis'), Part('Head', 'Bip01 Head', HEAD, 2., 25)]}
+ACTS = {
+    'gator': ('deathroll',),
+    'pelican': ('leave', 'arrive', 'fly', 'snatch'),
+    'flamingo': ('lookup',)}
+
+
+def body(animal, form, key): return body_parts(form, f'{key}{animal.capitalize()}Parts', f'{FOLDER}{animal}\\skeleton.nif', BODIES[animal])
+
+
+def acts(animal, first, key):
+    """One record for every movement that a script can ask for. Gives the records and {movement: form}."""
+    forms = {act: first + n for n, act in enumerate(ACTS[animal])}
+    said = [record('IDLE', form, field('EDID', f'{key}{animal.capitalize()}{act.capitalize()}') + field('MODL', f'{FOLDER}{animal}\\idleanims\\specialidle_{act}.kf') + field('ANAM', bytes(8)) + field('DATA', bytes((SPECIAL,)) + bytes(7))) for act, form in forms.items()]
+    return b''.join(said), forms
+
+
+def gator(form, name, parts, title='Alligator', size=1., health=180, harm=32, **more):
+    return creature(form, Creature(name, title, FOLDER + 'gator', ('gator.nif',), parts, WALKS | SWIMS, health, harm, reach=95, weight=60., turning=150., size=size, aggression=2, confidence=4, level=8, box=((-22, -150, 0), (22, 95, 35)), **more))
+
+
+def pelican(form, name, parts, title='Pelican', **more):
+    return creature(form, Creature(name, title, FOLDER + 'pelican', ('pelican.nif',), parts, WALKS, 70, 9, reach=60, weight=6., turning=260., confidence=3, level=4, box=((-16, -35, 0), (16, 40, 84)), **more))
+
+
+def flamingo(form, name, parts, title='Flamingo', **more):
+    return creature(form, Creature(name, title, FOLDER + 'flamingo', ('flamingo.nif',), parts, WALKS, 55, 14, reach=62, weight=4., turning=220., confidence=4, level=6, box=((-12, -30, 0), (12, 36, 126)), **more))

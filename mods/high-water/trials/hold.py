@@ -9,7 +9,8 @@ from pathlib import Path
 from game import SCRATCH, WIRE, Game
 
 SQUAD_MOD = Path('D:/TTWVR/Filthy Flashlight/mods/Enclave Commander - Optional Original')
-MODS = {'Trial world': SCRATCH / 'world', 'Squad orders': SQUAD_MOD}
+FUNCTIONS = Path(__file__).parents[1] / 'data'                          # what the finished mod runs too
+MODS = {'Trial world': SCRATCH / 'world', 'Functions': FUNCTIONS, 'Squad orders': SQUAD_MOD}
 PLUGINS = ['EnclaveCommanderNV.esm', 'HWTrial.esp']
 ON_DECK = (-6144, 0, 140)
 

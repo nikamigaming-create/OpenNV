@@ -12,6 +12,7 @@ ROOM = (0, 5, 42), (34, 45, 42)
 NECK = ((0, .300, .600), (0, .345, .740), (0, .275, .880), (0, .205, 1.000), (0, .215, 1.110))      # the four parts of the neck and the head
 GROUPS = {1: (1.00, .165, .640), 2: (.940, .195, .640), 3: (.880, .213, .640), 4: (.760, .180, .634), 5: (.560, .100, .630), 6: (.300, .100, .618)}
 SHUT = GAPE + 17.
+FLIGHT = 15.                              # seconds; no crossing lasts longer
 OUT, BACK, UP = np.array((1., 0, 0)), np.array((0, -1., 0)), np.array((0, 0, 1.))
 FEATHERS = {1: 24, 2: 48, 3: 72, 4: 89, 5: 86, 6: 101}                    # which way each group points, in degrees back from outwards
 
@@ -199,27 +200,17 @@ def beat(t, seconds, high=30, low=-26):
     return stroke, (13 if down else -34) * np.sin(np.pi * x), (10 if down else -16) * np.sin(np.pi * x), -stroke
 
 
-def fly(seconds, high, low, tilt=0.):
-    """Flaps with the neck drawn in, the body going up and down against the wings."""
-    def pose_at(t):
-        pose = Pose(RIG)
-        stroke, bend, twist, against = beat(t, seconds, high, low)
-        pose.shift('Bip01 Pelvis', (0, 0, against * .10))
-        pose.turn('Bip01 Pelvis', (1, 0, 0), 12 + tilt)
-        wings(pose, 0, stroke, bend, 4, twist)
-        neck(pose, -14, .20)
-        bill(pose, 0)
-        tucked(pose)
-        return pose.done()
-    return pose_at
-
-
-def glide(t, seconds=3.):
+def fly(t):
+    """A whole flight without its start and its end: hard beats up from the roof, then gliding with a few lazy beats between."""
+    works = max(1 - pulse(t, (0, 0), (1.9, 0), (2.5, 1)), .75 * pulse((t - 2.5) % 4.2, (0, 0), (2.2, 0), (2.6, 1), (3.7, 1), (4.2, 0)) * (t > 2.5))
     pose = Pose(RIG)
-    pose.turn('Bip01 Pelvis', (0, 1, 0), 3 * wave(t, seconds))
-    pose.turn('Bip01 Pelvis', (1, 0, 0), 10)
-    wings(pose, 0, 5 + 1.5 * wave(t, seconds, 2), -9, 6, 2)
-    neck(pose, -14, .20, 6 * wave(t, seconds, 1, .2))
+    stroke, bend, twist, against = beat(t, .50 if t < 2.5 else .55, 40, -32)
+    mixed = lambda beating, gliding: gliding + (beating - gliding) * works
+    pose.shift('Bip01 Pelvis', (0, 0, mixed(against * .10, 0)))
+    pose.turn('Bip01 Pelvis', (1, 0, 0), 10 + 14 * (1 - pulse(t, (0, 0), (1.6, 0), (2.6, 1))))
+    pose.turn('Bip01 Pelvis', (0, 1, 0), 3 * wave(t, 3) * (1 - works))
+    wings(pose, 0, mixed(stroke, 5), mixed(bend, -9), 5, mixed(twist, 2))
+    neck(pose, -14, .20, 6 * wave(t, 3, 1, .2))
     bill(pose, 0)
     tucked(pose)
     return pose.done()
@@ -314,8 +305,7 @@ def motions():
            'locomotion\\mtfastforward.kf': Motion('FastForward', .34, waddle(.34, run, 4., 8, .30, 12), (0, run, 0)),
            'mtturnleft.kf': turning(1), 'mtturnright.kf': turning(-1),
            'idleanims\\specialidle_leave.kf': idle('leave', .8, leave), 'idleanims\\specialidle_arrive.kf': idle('arrive', .9, arrive),
-           'idleanims\\specialidle_flap.kf': Motion('SpecialIdle', .62, fly(.62, 34, -28)), 'idleanims\\specialidle_climb.kf': Motion('SpecialIdle', .46, fly(.46, 42, -34, 14)),
-           'idleanims\\specialidle_glide.kf': Motion('SpecialIdle', 3., glide), 'idleanims\\specialidle_snatch.kf': Motion('SpecialIdle', .9, snatch, loops=False, marks={.42: 'Hit'}),
+           'idleanims\\specialidle_fly.kf': Motion('SpecialIdle', FLIGHT, fly, loops=False), 'idleanims\\specialidle_snatch.kf': Motion('SpecialIdle', .9, snatch, loops=False, marks={.42: 'Hit'}),
            'h2hequip.kf': Motion('Equip', .4, ease_in, loops=False, marks={.2: 'Attach'}), 'h2hunequip.kf': Motion('Unequip', .4, lambda t: ease_in(.4 - t), loops=False, marks={.2: 'Detach'})}
     for name, group in (('h2hattackleft', 'AttackLeft'), ('h2hattackright', 'AttackRight'), ('h2hattackpower', 'AttackPower')): out[name + '.kf'] = Motion(group, .9, snatch, loops=False, marks={.42: 'Hit'})
     return out

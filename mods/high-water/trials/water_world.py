@@ -5,12 +5,13 @@ python water_world.py <mod folder>
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parents[1]))
+sys.path[:0] = [str(Path(__file__).parents[1]), str(Path(__file__).parents[1] / 'animals')]
 from kit import nif, shapes
 from kit.creature import FLIES, WALKS, Creature, Part, body_parts, creature
 from kit.records import CELL, OWN, P, field, flat_ground, group, placed, plugin, record
 from kit.walkable import Floor, meshes as walkable
 
+import records as ours
 import thin_legs
 
 
@@ -28,6 +29,7 @@ STATICS, BOAT, BOAT_PLACE = OWN | 0x810, OWN | 0x820, OWN | 0x821
 FLAMINGO, FLAMINGO_PARTS, FLYER = OWN | 0x830, OWN | 0x831, OWN | 0x832
 CELLS, MESHES, GROUNDS, PLACES = (OWN | n for n in (0x1000, 0x1100, 0x1200, 0x1300))
 WIDE = 2 * REACH
+OURS = {'gator': (OWN | 0x840, ours.gator), 'pelican': (OWN | 0x850, ours.pelican), 'flamingo': (OWN | 0x860, ours.flamingo)}      # animal, its parts, its acts from +8
 
 CAZADOR_PARTS = 0x125bb7      # the game's own low flyer flies in for the pelican while its crossings are tried
 ANIMALS = [(FLAMINGO, Creature(KEY + 'Flamingo', 'Trial flamingo', thin_legs.FOLDER, ('body.nif',), FLAMINGO_PARTS, turning=120)),
@@ -72,7 +74,11 @@ def build(out):
 
     thin_legs.build(out)
     bodies = body_parts(FLAMINGO_PARTS, KEY + 'FlamingoParts', thin_legs.FOLDER + '\\skeleton.nif', [Part('Torso', 'Bip01 Pelvis')])
-    animals = b''.join(creature(form, animal) for form, animal in ANIMALS)
+    animals, acts = b''.join(creature(form, animal) for form, animal in ANIMALS), b''
+    for name, (form, made) in OURS.items():
+        bodies += ours.body(name, form + 1, KEY)
+        animals += made(form, KEY + 'Real' + name.capitalize(), form + 1)
+        acts += ours.acts(name, form + 8, KEY)[0]
 
     paths, listed = walkable(BUILDINGS.values(), WORLD, cell_form, mesh_form)
     blocks = {}
@@ -91,7 +97,7 @@ def build(out):
     for block, parts in sorted(blocks.items()):
         outside += group(P('<hh', *block), 4, b''.join(group(P('<hh', *part), 5, b''.join(cells)) for part, cells in sorted(parts.items())))
 
-    data = group('ACTI', 0, boats) + group('STAT', 0, statics) + group('CREA', 0, animals) + group('BPTD', 0, bodies) + group('NAVI', 0, listed) + group('WRLD', 0, record('WRLD', WORLD, world) + group(WORLD, 1, outside))
+    data = group('ACTI', 0, boats) + group('STAT', 0, statics) + group('CREA', 0, animals) + group('BPTD', 0, bodies) + group('IDLE', 0, acts) + group('NAVI', 0, listed) + group('WRLD', 0, record('WRLD', WORLD, world) + group(WORLD, 1, outside))
     (out / PLUGIN).write_bytes(plugin(data, 0x1400, 'High Water: trial world. Not for release'))
     print(f'{PLUGIN}: {len(data) >> 10} KB, {len(paths)} walkable meshes')
 

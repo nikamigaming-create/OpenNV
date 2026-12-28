@@ -21,6 +21,7 @@ class Skin:
     gloss:float=10.
     shine:float=.0
     colours:bool=True
+    light:str=''        # what shines, when it is not the whole picture
 
 @dataclass
 class Mesh:
@@ -129,15 +130,13 @@ class File:
         out+=P('<II',len(self.strings),max([len(s) for s in self.strings]+[0]))+b''.join(P('<I',len(s))+s.encode('cp1252') for s in self.strings)+P('<I',0)
         return bytes(out+b''.join(r for _,r in self.blocks)+P('<Ii',1,0))
 
-def static(name,meshes,solid=None,material=0,seats=()):
-    """One still model. ``solid`` is (vertices, triangles) of what stops people and cars."""
-    f=File();f.blocks.append(None);children=[];shine={}
-    pieces=[p for m in meshes if len(m.t) for p in split(m)]
-    if not pieces:raise ValueError(name+' has nothing to draw')
+def shapes(f,name,meshes,shine):
+    """Writes meshes into a file and gives their numbers there. ``shine`` keeps the sets of pictures that are written already."""
+    children=[];pieces=[p for m in meshes if len(m.t) for p in split(m)]
     for i,m in enumerate(pieces):
         s=m.skin;key=repr(s)
         if key not in shine:
-            textures=[s.diffuse,s.normal,s.diffuse if any(s.glow) else '','','','']
+            textures=[s.diffuse,s.normal,(s.light or s.diffuse) if any(s.glow) else '','','','']
             shine[key]=f.add('BSShaderTextureSet',P('<I',6)+b''.join(P('<I',len(x))+x.encode('cp1252') for x in textures))
         # Shapes may share textures, but the game keeps what it has to draw on the shader property: of two shapes that
         # share one property, it draws one.
@@ -150,6 +149,18 @@ def static(name,meshes,solid=None,material=0,seats=()):
         data=f.add('NiTriShapeData',shape_data(m))
         head=P('<iIiHH',f.text(f'{name}:{i}'),0,-1,14,8)+P('<12ff',0,0,0,1,0,0,0,1,0,0,0,1,1)+P('<I',len(props))+b''.join(P('<i',p) for p in props)+P('<i',-1)
         children.append(f.add('NiTriShape',head+P('<iiIiB',data,-1,0,-1,0)))
+    return children
+
+def static(name,meshes,solid=None,material=0,seats=(),nodes=()):
+    """One still model. ``solid`` is (vertices, triangles) of what stops people and cars.
+
+    ``nodes``: (name, place, meshes) for parts that a script turns or hides, and for places that a script asks for.
+    """
+    f=File();f.blocks.append(None);shine={};children=shapes(f,name,meshes,shine)
+    for title,at,parts in nodes:
+        held=shapes(f,title,parts,shine)
+        children.append(f.add('NiNode',P('<iIiHH',f.text(title),0,-1,14,8)+P('<12ff',*at,1,0,0,0,1,0,0,0,1,1)+P('<IiI',0,-1,len(held))+b''.join(P('<i',x) for x in held)+P('<I',0)))
+    if not children:raise ValueError(name+' has nothing to draw')
     hit=-1
     if solid is not None and len(solid[1]):
         made=collision(*solid,material)

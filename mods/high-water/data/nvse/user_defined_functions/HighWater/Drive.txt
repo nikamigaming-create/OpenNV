@@ -1,3 +1,4 @@
+scn HighWaterDrive
 ; Moves the trial boat on every frame while the player sits in it. Keys: forward, back, left, right.
 ref rBoat
 float fSeconds

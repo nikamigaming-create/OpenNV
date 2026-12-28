@@ -1,0 +1,223 @@
+"""Our own materials for things that people built: pictures that repeat without a seam.
+
+Every material is a drawing of height first. Colour, dirt and gloss come out of the height, so wear sits where it belongs.
+A picture covers ``METRES`` of the real thing.
+"""
+import sys
+from pathlib import Path
+
+import numpy as np
+
+from .painting import save
+from .sculpt import ease
+
+SIZE = 1024
+AGAIN = np.random.default_rng(271).random((256, 64, 64)).astype('f4')      # chances for every seed
+
+
+def soft(u, v, across, down=None, seed=0):
+    """Soft noise, -1 to 1, that repeats after one picture. ``across`` and ``down``: how many lumps lie on it."""
+    down = down or across
+    x, y = u * across, v * down
+    i, j = np.floor(x).astype(int), np.floor(y).astype(int)
+    f, g = x - i, y - j
+    f, g = f * f * (3 - 2 * f), g * g * (3 - 2 * g)
+    at = lambda a, b: AGAIN[seed % 256, (b % down) % 64, (a % across + 7 * ((b % down) // 64) + 13 * ((a % across) // 64)) % 64]
+    return 2 * ((at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g) - 1
+
+
+def rough(u, v, lumps, octaves=5, seed=0, stretch=1):
+    return sum(soft(u, v, lumps * 2 ** n, max(1, lumps * 2 ** n // stretch), seed + n) / 2 ** n for n in range(octaves)) / 1.7
+
+
+def cracks(u, v, lumps, seed=0, bend=.012):
+    """Thin jagged lines that begin and end somewhere: 1 on a line, 0 away from it."""
+    u, v = u + bend * rough(u, v, 14, 4, seed + 3), v + bend * rough(u, v, 14, 4, seed + 9)
+    return np.exp(-(np.abs(rough(u, v, lumps, 2, seed)) / .013) ** 1.2) * ease(rough(u, v, 5, 2, seed + 15), .02, .25)
+
+
+def grains(u, v, across, seed=0):
+    """Pebbles: height 0 to 1 and a number for each."""
+    x, y = u * across, v * across
+    i, j = np.floor(x).astype(int), np.floor(y).astype(int)
+    best, number = np.full(u.shape, 9., 'f4'), np.zeros(u.shape, 'f4')
+    for a in (-1, 0, 1):
+        for b in (-1, 0, 1):
+            p, q = (i + a) % across % 64, (j + b) % across % 64
+            d = np.hypot(x - i - a - AGAIN[seed, q, p], y - j - b - AGAIN[seed + 1, q, p])
+            closer = d < best
+            best, number = np.where(closer, d, best), np.where(closer, AGAIN[seed + 2, q, p], number)
+    return np.clip(1 - best * 1.5, 0, 1) ** .6, number
+
+
+def tint(colour): return np.float32(colour)[None, None]
+
+
+def blend(a, b, t): return a * (1 - t[..., None]) + b * t[..., None]
+
+
+def stucco(paint, seed):
+    """Painted plaster of a beach hotel after a very long time: blisters, bare patches with an edge, streaks from above."""
+    def draw(u, v):
+        trowel = rough(u, v, 10, 5, seed) * .8 + rough(u, v, 90, 2, seed + 20) * .35
+        patch = rough(u, v, 3, 6, seed + 40)
+        bare = ease(patch, .22, .27)
+        lip = np.exp(-((patch - .205) / .022) ** 2)
+        split = cracks(u, v, 4, seed + 60) * (1 - bare)
+        streak = ease(soft(u, v, 34, 2, seed + 70) + .5 * soft(u, v, 90, 3, seed + 71), .15, .95)
+        height = .30 * trowel * (1 - bare) + bare * (-1.5 + .8 * rough(u, v, 40, 3, seed + 80)) + lip * .55 - split * 1.1
+        tone = tint(paint) * (1 + .10 * rough(u, v, 5, 4, seed + 90))[..., None]
+        tone = blend(tone, tint(paint) * .55 + .28, ease(rough(u, v, 4, 4, seed + 95), .0, .8) * .5)
+        tone = blend(tone, tint((.46, .43, .38)) * (1 + .22 * rough(u, v, 40, 3, seed + 81))[..., None], bare)
+        tone = blend(tone, tint((.17, .155, .12)), np.clip(streak * .42 + split * .8 + (1 - ease(trowel, -.9, -.2)) * .25, 0, 1))
+        return height, tone, .16 - .08 * bare
+    return draw
+
+
+def concrete(u, v):
+    pores = ease(soft(u, v, 60, 60, 5) * .6 + soft(u, v, 130, 130, 6) * .5, .55, .8)
+    split = cracks(u, v, 3, 8)
+    height = .35 * rough(u, v, 14, 5, 1) - pores * .8 - split * 1.4
+    tone = tint((.43, .415, .38)) * (1 + .16 * rough(u, v, 4, 5, 2))[..., None]
+    tone = blend(tone, tint((.20, .19, .155)), np.clip(ease(rough(u, v, 3, 5, 3), .1, .8) * .6 + pores * .5 + split * .7, 0, 1))
+    return height, tone, .14 + .05 * rough(u, v, 6, 3, 4)
+
+
+def slime(u, v):
+    """What the sea leaves on a wall: green growth hanging down, black below it, and barnacles."""
+    hang = ease(soft(u, v, 42, 3, 11) + .6 * soft(u, v, 100, 5, 12), -.3, .9)
+    lump, number = grains(u, v, 46, 14)
+    crowd = ease(rough(u, v, 5, 4, 17), .05, .35)
+    shell = crowd * (number > .35) * ease(lump, .15, .5)
+    hole = crowd * (number > .35) * ease(lump, .72, .85)
+    height = hang * .8 + .5 * rough(u, v, 26, 4, 18) + shell * 2.6 - hole * 2.4
+    tone = blend(np.broadcast_to(tint((.055, .070, .045)), (*u.shape, 3)), tint((.13, .19, .065)), hang)
+    tone = blend(tone, tint((.40, .38, .31)) * (.7 + .6 * number)[..., None], np.clip(shell - hole, 0, 1))
+    return height, tone, .62 - .3 * shell
+
+
+def tar(u, v):
+    """A flat roof: gravel in tar, bald where water stands."""
+    lump, number = grains(u, v, 58, 24)
+    bald = ease(rough(u, v, 3, 5, 27), .12, .30)
+    seam = np.exp(-((((v * 2) % 1) - .5) / .012) ** 2)
+    height = lump * 1.5 * (1 - bald) + bald * (-.4 + .3 * rough(u, v, 12, 3, 28)) + seam * .9
+    tone = blend(np.broadcast_to(tint((.075, .072, .068)), (*u.shape, 3)), tint((.34, .32, .285)) * (.55 + .8 * number)[..., None], ease(lump, .1, .45) * (1 - bald))
+    tone = blend(tone, tint((.16, .20, .10)), ease(rough(u, v, 6, 4, 29), .25, .7) * .45)
+    return height, tone, .18 + .55 * bald
+
+
+def planks(u, v):
+    """Grey wet boards, six across."""
+    n = np.floor(u * 6)
+    x = u * 6 - n
+    luck = AGAIN[33, 0, n.astype(int) % 64]
+    grain = soft((u + luck) % 1, v, 210, 3, 34) + .6 * soft((u + luck) % 1, v, 420, 5, 35)
+    gap = 1 - ease(np.minimum(x, 1 - x), .015, .05)
+    end = np.exp(-((((v + luck) % 1) - .5) / .003) ** 2)
+    nail = sum(np.exp(-(((x - a) / .035) ** 2 + ((((v + luck) % 1 - b) * 6) / .035) ** 2)) for a in (.22, .78) for b in (.475, .525))
+    height = .7 * grain - gap * 4 - end * 3 + nail * .8 + .5 * rough(u, v, 5, 3, 36)
+    tone = tint((.33, .295, .25)) * (.72 + .5 * luck + .14 * grain)[..., None]
+    tone = blend(tone, tint((.05, .045, .035)), np.clip(gap + end * .8, 0, 1))
+    tone = blend(tone, tint((.27, .12, .06)), np.clip(nail * .8, 0, 1))
+    tone = blend(tone, tint((.13, .17, .08)), ease(rough(u, v, 4, 4, 37), .2, .8) * .4)
+    return height, tone, .28 - .1 * np.clip(grain, 0, 1)
+
+
+def metal(paint, rust, shine, seed):
+    """Sheet metal. ``rust``: 0 none, 1 mostly eaten."""
+    def draw(u, v):
+        field = rough(u, v, 4, 6, seed)
+        eaten = ease(field, .75 - rust * .9, .82 - rust * .9)
+        lip = np.exp(-((field - (.735 - rust * .9)) / .02) ** 2)
+        scratch = ease(soft(u, v, 5, 330, seed + 10) * soft(u, v, 9, 60, seed + 11), .32, .5)
+        dents = rough(u, v, 7, 2, seed + 12)
+        pits = rough(u, v, 60, 3, seed + 13)
+        height = .5 * dents + eaten * (-.7 + .7 * pits) + lip * .4 - scratch * .25
+        tone = tint(paint) * (1 + .07 * rough(u, v, 6, 4, seed + 14))[..., None]
+        tone = blend(tone, tint(paint) * .5 + .33, scratch * .7)
+        brown = blend(np.broadcast_to(tint((.30, .125, .05)), (*u.shape, 3)), tint((.13, .06, .035)), ease(pits, -.3, .5))
+        tone = blend(tone, brown, eaten)
+        run = ease(soft(u, v, 40, 2, seed + 15), .25, .9) * rust
+        tone = blend(tone, tint((.25, .12, .06)), run * .45)
+        return height, tone, shine * (1 - .8 * eaten) + .1 * scratch
+    return draw
+
+
+def tiles(u, v):
+    """Small sea-green pool tiles, some gone."""
+    n = 16
+    i, j = np.floor(u * n).astype(int), np.floor(v * n).astype(int)
+    x, y = u * n - i, v * n - j
+    luck = AGAIN[44, j % 64, i % 64]
+    edge = np.minimum(np.minimum(x, 1 - x), np.minimum(y, 1 - y))
+    there = ease(edge, .035, .075) * (luck > .07)
+    height = there * (1.4 + .5 * (luck - .5) * (x - .5)) + .25 * rough(u, v, 40, 3, 45) * (1 - there)
+    tone = blend(tint((.44, .42, .37)) * (1 + .2 * rough(u, v, 30, 3, 46))[..., None], blend(np.broadcast_to(tint((.24, .50, .48)), (*u.shape, 3)), tint((.62, .72, .66)), (luck > .72) * 1.) * (.82 + .3 * luck)[..., None], there)
+    tone = blend(tone, tint((.12, .14, .08)), ease(rough(u, v, 4, 5, 47), .1, .7) * .5)
+    return height, tone, .12 + .65 * there
+
+
+def glass(u, v):
+    """Dark windows with nobody behind them: salt, runs, and a crack here and there."""
+    split = cracks(u, v, 2, 52, .06)
+    salt = ease(rough(u, v, 5, 6, 53), .05, .8)
+    height = .10 * rough(u, v, 5, 2, 54) - split * 1.2
+    tone = blend(np.broadcast_to(tint((.030, .042, .045)), (*u.shape, 3)), tint((.33, .35, .33)), np.clip(salt * .45 + split * .7, 0, 1))
+    return height, tone, .95 - .55 * salt
+
+
+def cloth(paint, seed):
+    """Sun-bleached woven cloth with broad stripes."""
+    def draw(u, v):
+        weave = np.sin(u * np.pi * 2 * 128) * np.sin(v * np.pi * 2 * 128)
+        stripe = ((np.floor(u * 8) % 2) > 0) * 1.
+        height = .25 * weave + .9 * rough(u, v, 4, 3, seed)
+        tone = blend(np.broadcast_to(tint((.68, .64, .55)), (*u.shape, 3)), tint(paint), stripe) * (.92 + .06 * weave)[..., None]
+        return height, blend(tone, tint((.17, .16, .11)), ease(rough(u, v, 4, 5, seed + 5), .0, .8) * .55), .08 + 0 * u
+    return draw
+
+
+def plain(colour, gloss, seed, roughness=.3):
+    """One stuff all through, such as rubber or plastic, only scuffed."""
+    def draw(u, v):
+        scuff = ease(rough(u, v, 9, 5, seed), .15, .8)
+        height = roughness * rough(u, v, 30, 4, seed + 7)
+        return height, blend(tint(colour) * (1 + .10 * rough(u, v, 5, 4, seed + 9))[..., None], tint(colour) * .6 + .16, scuff * .5), gloss * (1 - .5 * scuff)
+    return draw
+
+
+# name: drawing, metres that one picture covers, how deep its heights are
+MATERIALS = {
+    'pink': (stucco((.70, .40, .40), 1), 3., 3.), 'mint': (stucco((.40, .60, .52), 101), 3., 3.), 'cream': (stucco((.70, .63, .48), 61), 3., 3.), 'concrete': (concrete, 2.5, 3.),
+    'slime': (slime, 2., 3.6), 'tar': (tar, 2., 3.), 'planks': (planks, 1.2, 2.6), 'tiles': (tiles, .8, 2.4), 'glass': (glass, 2., 1.5),
+    'steel': (metal((.40, .41, .41), .42, .55, 31), 1.5, 2.6), 'rust': (metal((.33, .27, .22), .85, .4, 51), 1.5, 3.), 'hull': (metal((.52, .54, .54), .22, .75, 71), 1.6, 2.2),
+    'turquoise': (metal((.16, .42, .42), .45, .5, 91), 1.5, 2.6), 'red': (metal((.50, .095, .07), .40, .6, 111), 1.2, 2.4),
+    'awning': (cloth((.22, .47, .45), 131), 2., 2.), 'rubber': (plain((.045, .045, .047), .30, 141), .6, 2.), 'leather': (plain((.19, .10, .065), .42, 151, .6), .5, 2.4)}
+
+
+def picture(name):
+    """Colour and relief of a material."""
+    draw, metres, deep = MATERIALS[name]
+    v, u = (np.indices((SIZE, SIZE)) + .5) / SIZE
+    height, tone, gloss = draw(u.astype('f4'), v.astype('f4'))
+    down = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) / 2 * deep
+    right = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) / 2 * deep
+    normal = np.stack([-right, -down, np.ones_like(down)], -1)
+    normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
+    return np.uint8(np.clip(tone, 0, 1) * 255), np.uint8(np.clip(np.dstack([normal * .5 + .5, gloss]), 0, 1) * 255)
+
+
+if __name__ == '__main__':                 # python -m kit.surfaces <folder for the pictures> [a sheet with all of them]
+    from concurrent.futures import ProcessPoolExecutor
+    from PIL import Image
+    out = Path(sys.argv[1])
+    with ProcessPoolExecutor(6) as hands: made = dict(zip(MATERIALS, hands.map(picture, MATERIALS)))
+    for name, (tone, relief) in made.items(): save(out / f'{name}.dds', tone), save(out / f'{name}_n.dds', relief)
+    if len(sys.argv) > 2:
+        light = np.float32((-.5, -.55, .67))
+        sheet = Image.new('RGB', (6 * 300, 3 * 300))
+        for n, (tone, relief) in enumerate(made.values()):
+            shade = .35 + .9 * np.clip((relief[..., :3] / 127.5 - 1) @ light, 0, 1)
+            sheet.paste(Image.fromarray(np.uint8(np.clip(tone * shade[..., None], 0, 255))).resize((300, 300), Image.LANCZOS), (n % 6 * 300, n // 6 * 300))
+        sheet.save(sys.argv[2], quality=88)
