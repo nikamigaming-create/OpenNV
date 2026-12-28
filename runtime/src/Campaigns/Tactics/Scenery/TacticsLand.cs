@@ -234,10 +234,9 @@ internal sealed class TacticsLand
         return (TacticsWorldShape.Metres(x * Half, 0, z * Half) with { Y = joints[^1].Place.Y }, joints[^1].Soil);
     }
 
-<<<<<<< HEAD
     /// <summary>The highest ground at a corner, or null where there is none.</summary>
     internal (Vector3 Place, TacticsSoil Soil)? Corner(int x, int z) => _joints.TryGetValue((x, z), out var joints) ? (joints[^1].Place, joints[^1].Soil) : null;
-=======
+
     /// <summary>Goes on over the empty cells between the ragged edge of the mission and the straight line at which <see cref="TacticsBeyond"/> begins.</summary>
     internal void Continue(Predicate<(int X, int Z)> isFloor)
     {
@@ -259,7 +258,6 @@ internal sealed class TacticsLand
                 for (var z = cell.Z * Halves; z < (cell.Z + 1) * Halves; z++) piece.Fabric.Square(At(x, z), At(x, z + 1), At(x + 1, z + 1), At(x + 1, z));
         }
     }
->>>>>>> claude/bespoke-towns
 
     /// <summary>How high the land lies near a place somebody stands on, or null where they stand on something else.</summary>
     internal float? Height(Vector3 near)

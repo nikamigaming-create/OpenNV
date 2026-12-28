@@ -57,12 +57,9 @@ internal sealed class TacticsScenery
             Ceiling = new(ground.Highest, _stuffs.IndexOf(table.Rows.Rooms.Ceiling), _stuffs.IndexOf(table.Rows.Rooms.Beam), lights);
             return;
         }
-<<<<<<< HEAD
-        if (standsInLand || Edge() is not { } edge) return;
-=======
+        if (standsInLand) return;
         Land.Continue(ground.Highest.ContainsKey);
         if (Edge() is not { } edge) return;
->>>>>>> claude/bespoke-towns
         Beyond = new(edge);
         Standing.GrowBeyond(Beyond, Around(edge));
     }
