@@ -331,6 +331,7 @@ where the others do not say otherwise. We take nothing from Fallout 4 or 76. Whe
 | Coming back after death | Nobody comes back in Fallout | A machine in the vault does it, a relative of the copying of people that the game's own vaults tried. Wren says no more than that |
 | The opening shows armies landing on both coasts | The war was fought in Alaska and overseas; bombs ended it on 23 October 2077 | **To be changed:** soldiers leave, the front is in the north, and then the bombs fall |
 | Astr0's Funhouse | Fits: amusement halls, robots and machines of before the war | Tables show this world, no game or company of ours |
+| The fighting ring | Fits: a vault that made its people settle quarrels by fist, and watched, is what Vault-Tec did for a living | The youth serum is one more of its trials. Two boxing robots are a fairground machine |
 | Crazy food | Fits: the game cooks ants and geckos itself | Names stay in the world's tone |
 | Mutated animals of Florida | Fits, with radiation and what the war spilled | As wild as they are |
 | Stations in the towns | Goodsprings has its own people and its own quest | Only the place by the pumps is ours |
@@ -582,6 +583,26 @@ base game alone, so it works in New Vegas with or without Tale of Two Wastelands
   the Funhouse. In multiplayer, everybody who has found The Long Haul in their own game can meet here and play together.
 - **Astr0's Funhouse has its own room here:** a good number of pinball tables and arcade machines, all of them playable, all of them
   machines that somebody in this world could have built, found or kept running. It begins with the pinball table that exists already.
+- **A fighting ring with two games.** The owner's wish of 28 December 2026. Everything in it has names of our own: no name, look, call or
+  sound comes from the fighting games, the toy or the film-like game that gave the idea. All names here are first drafts.
+  - *Conflict Resolution* is the one-on-one fight. The vault below the stop had a room where its people had to settle quarrels by fist
+    while a committee watched through a long window. The room is hardly wider than one person, so the two can only go left and right,
+    jump and duck, and the picture comes from the side, through that window. Hits are counted. Moves are short runs of keys: the ones the game
+    teaches already (Ranger Takedown, Khan Trick, Legion Assault, Scribe Counter), and a few of our own.
+  - *How a fight ends.* The loser sways on the spot, and the vault's polite loudspeaker asks the winner to conclude the matter. Whoever enters the
+    right keys in time gets an ending; everybody else just knocks the loser over. There are three kinds. A brutal one, close
+    up, which no two fighters share. *Second Childhood*: the winner pulls a lever, a spray of the vault's youth serum comes down, and a baby in much too big
+    clothes sits there and cries. Nothing else ever happens to the baby, and the serum wears off. And *the Apology*: the
+    committee's favourite, in which the two make up in a way that is worse than the beating.
+  - *Comic words.* A really big hit throws its word into the room, BAM, as letters that stand in the air, crack and fall down. Only big hits do,
+    or it gets old within a minute.
+  - *Tin Tempers* is the game for a quick round: two old boxing robots on a small stand, one lever for each fist, until one head
+    pops off its spring. It stands in the Funhouse.
+  - *Few and good.* Four fighters first, each with a head, clothes, a way of fighting, a temper and endings of their own, written by hand. One
+    fights for a place at the table, caps and moves; losing costs caps and pride, never the one life. The cheat menu gives every fighter, move and ending.
+  - *To be proven first, one after the other:* two people held on one line with the picture from the side, in plain New Vegas; runs of keys that
+    set off the game's own moves; one ending of each kind. In the headset one stands in the narrow room oneself and uses one's own fists.
+    Two players against each other come with multiplayer.
 - **A diner serves crazy food.** It has a cook, a counter and a menu of dishes made from what this world has to eat, strange ones too. They
   are real food of the game, with real effects.
 - **People live here.** Companions can be sent to the stop from anywhere, as the game sends them to the Lucky 38. They live here, sleep here
