@@ -8,6 +8,7 @@ import bpy
 import numpy as np
 import openvdb
 
+LONGEST = .25                             # metres. A longer side of a triangle means that a limb is gone
 FINE_IN_COARSE = 4                        # small cubes along the side of a large one
 
 
@@ -60,19 +61,43 @@ def only_largest(thing):
     form.free()
 
 
+LEVELS = 4                                # of need, each thinned out by itself
+
+
 def thin(thing, triangles, wanted):
-    """Takes points away until about so many triangles are left. ``wanted(points)``: 0 to 1, how much each place needs its points."""
-    group = thing.vertex_groups.new(name='wanted')
-    places = np.empty(len(thing.data.vertices) * 3, 'f4')
-    thing.data.vertices.foreach_get('co', places)
-    # The tool takes away first where the group is strongest.
-    spare = np.round(1 - wanted(places.reshape(-1, 3)), 1)
-    for value in np.unique(spare): group.add(np.nonzero(spare == value)[0].tolist(), float(value), 'REPLACE')
-    less = thing.modifiers.new('less', 'DECIMATE')
-    less.ratio = triangles / (2 * len(thing.data.polygons))
-    less.vertex_group, less.vertex_group_factor, less.use_collapse_triangulate = 'wanted', .6, True
+    """Takes points away until about so many triangles are left. ``wanted(points)``: 0 to 1, how much each place needs its points.
+
+    The tool's own weights drown the shape: it then empties whole limbs before it touches a head. So every level of need gets its own turn.
+    """
+    mesh = thing.data
+    places = np.empty(len(mesh.vertices) * 3, 'f4')
+    mesh.vertices.foreach_get('co', places)
+    level = np.minimum((np.clip(wanted(places.reshape(-1, 3)), 0, 1) * LEVELS).astype(int), LEVELS - 1)
+    many = np.bincount(level, minlength=LEVELS)
+    dense = 1 + 3 * np.arange(LEVELS) / (LEVELS - 1)                        # a place that needs its points most keeps four times as many
+    ratio = np.minimum(dense * triangles / (2 * (many * dense).sum()), 1)
+    mark = mesh.attributes.new('level', 'INT', 'POINT')
+    mark.data.foreach_set('value', level.astype('i4'))
     bpy.context.view_layer.objects.active = thing
-    bpy.ops.object.modifier_apply(modifier='less')
+    thing.select_set(True)
+    for n in range(LEVELS):
+        if many[n] < 50: continue
+        now = np.empty(len(mesh.vertices), 'i4')
+        mesh.attributes['level'].data.foreach_get('value', now)
+        chosen = now == n
+        for kind, flags in ((mesh.polygons, np.zeros(len(mesh.polygons), bool)), (mesh.edges, np.zeros(len(mesh.edges), bool)), (mesh.vertices, chosen)): kind.foreach_set('select', flags)
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.mesh.select_mode(type='VERT')
+        bpy.ops.mesh.decimate(ratio=float(ratio[n]))
+        bpy.ops.object.mode_set(mode='OBJECT')
+    form = bmesh.new()
+    form.from_mesh(mesh)
+    bmesh.ops.triangulate(form, faces=form.faces[:])
+    longest = max(e.calc_length() for e in form.edges)
+    form.to_mesh(mesh)
+    form.free()
+    print('thinned to', len(mesh.polygons), 'triangles, longest side', round(longest, 3), 'm')
+    if longest > LONGEST: raise SystemExit('A limb has collapsed')
 
 
 def flatten(thing, shape, cuts, larger):
