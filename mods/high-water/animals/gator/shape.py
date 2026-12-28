@@ -26,6 +26,7 @@ TEETH_APART = .0245
 OLIVE, BLACK, WORN = (.205, .205, .150), (.095, .098, .080), (.36, .35, .275)
 FLANK, CREAM, MUD = (.33, .325, .225), (.74, .69, .53), (.15, .13, .095)
 ALGAE = (.20, .27, .13)
+SHELL, SCAR, WEED = (.62, .60, .53), (.50, .44, .38), (.095, .135, .065)
 MOUTH, GUM = (.74, .56, .47), (.60, .38, .33)
 
 
@@ -200,6 +201,42 @@ def head_skin(w):
     return lift, tone, .40 + .12 * bony + .42 * inside
 
 
+def aged(w):
+    """The same skin after sixty years more, for Old Glory: plates worn down, barnacles in clusters, long scars and a coat of weed."""
+    lift, tone, gloss = drawing(w)
+    p = w.p
+    _, s, arc, girth = w.of('back')
+    trunk = np.clip(w.of('back')[0] + w.of('skull')[0], 0, 1)
+    top = trunk * (1 - ease(np.abs(arc) / girth, .50, .72))
+    lift = mix(lift, np.minimum(lift, .012 + .25 * lift), top * .7)
+
+    # Three claws once went over her right side, and something with a propeller over her back.
+    scars = np.zeros(len(p), 'f4')
+    for start, slope, deep in ((.30, .55, 1.), (.24, .55, .8), (.18, .55, .9)):
+        off = (p[:, 1] - start - slope * (arc - .12) + .012 * noise(p, .06, 41)) / .009
+        scars = np.maximum(scars, np.exp(-off ** 2) * ease(arc, .02, .06) * (1 - ease(arc, .24, .30)) * deep)
+    for start in (-.62, -.70, -.78, -.86, -.94):
+        off = (p[:, 1] - start - .9 * arc + .010 * noise(p, .05, 43)) / .008
+        scars = np.maximum(scars, np.exp(-off ** 2) * (1 - ease(np.abs(arc + .02), .07, .10)))
+    scars *= trunk
+    lift, tone = lift - .006 * scars, mix(tone, SCAR, scars * .75)
+
+    weed = ease(rough(p, .07, 4, 51), -.10, .45) * top
+    strands = noise(np.stack([s / .05, arc / .006, 0 * s], 1).astype('f4'), 1., 53)
+    lift, tone = lift + weed * (.0016 + .0014 * strands), mix(tone, WEED, weed * (.62 + .2 * strands))
+
+    where = ease(rough(p, .055, 3, 61), .22, .50) * trunk * (1 - ease(np.abs(arc) / girth, .66, .80)) * (1 - scars)
+    for size, seed in ((.0150, 63), (.0085, 67)):
+        cone, number = pebbles(np.stack([s, arc], 1).astype('f4'), size, seed)
+        grown = where * (number > .45)
+        shell = ease(cone, .04, .34) * grown
+        crater = ease(cone, .70, .90) * grown
+        lift = lift + size * (.42 * shell - .34 * crater)
+        tone = mix(mix(tone, SHELL, shell * (.75 + .25 * number)), BLACK, crater * .8)
+        gloss = gloss * (1 - .5 * shell)
+    return lift, tone, np.clip(gloss - .16 * weed, .05, 1)
+
+
 def row_table():
     """Which row of plates lies at which place along the body: they stand closer towards the tip of the tail."""
     y = np.linspace(-2.25, .95, 200)
@@ -223,11 +260,11 @@ def swells():
     return out
 
 
-def shape():
+def shape(skin=drawing):
     limbs = [Limb('back', BACK, blend=.05), Limb('skull', SKULL, blend=.035), Limb('jaw', turned(JAW, GAPE, HINGE), blend=.028)]
     for front in (True, False):
         for side in (-1, 1): limbs += leg(side, front)
-    return Shape(limbs, swells(), drawing)
+    return Shape(limbs, swells(), skin)
 
 
 # How it is cast: the size of the finest cubes in metres and how many triangles are kept, the space it fills, where the skin is cut

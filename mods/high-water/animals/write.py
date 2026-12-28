@@ -22,8 +22,8 @@ def tied(mesh, names):
     return table
 
 
-def meshes(animal, folder):
-    """The skin, what is hard on it, and its large feathers if it has any."""
+def meshes(animal, folder, hide=''):
+    """The skin, what is hard on it, and its large feathers if it has any. ``hide`` names another skin of the same body."""
     whole, made = np.load(folder / 'mesh.npz'), []
     names, shares = move.weights(shape(), whole['points'])
 
@@ -32,7 +32,7 @@ def meshes(animal, folder):
         light = f'{picture}_g.dds' if (folder / f'{animal}{ending}_g.dds').exists() else ''
         made.append(Skin(title, mesh['points'] * UNIT, normals(mesh['points'], mesh['faces']), mesh['uv'], mesh['faces'], names, shares, f'{picture}.dds', f'{picture}_n.dds', *shine, light=light, **more))
 
-    add('Skin', whole, shares, '', move.SHINE)
+    add('Skin', whole, shares, hide, move.SHINE)
     for title, file, ending, shine, more in (('Hard', 'extras', '_hard', (.8, 60.), {}), ('Quills', 'quills', '_quills', (.2, 12.), dict(cut=100, two_sided=True))):
         if (folder / f'{file}.npz').exists():
             part = np.load(folder / f'{file}.npz')
@@ -45,6 +45,7 @@ def main(animal, folder, out):
     shutil.rmtree(place, ignore_errors=True)
     bones = move.bones()
     files = {'skeleton.nif': skeleton(bones, *move.ROOM), f'{animal}.nif': skin(bones, meshes(animal, folder))}
+    for hide in folder.glob(f'{animal}_aged.dds'): files[f'{animal}_aged.nif'] = skin(bones, meshes(animal, folder, '_aged'))
     files |= {name: movement(m, bones) for name, m in move.motions().items()}
     for name, raw in files.items():
         path = place / name.replace('\\', '/')

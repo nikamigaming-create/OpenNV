@@ -1,6 +1,6 @@
 """A quick picture of a sculpted shape without Blender: rays walk to the drawn skin.
 
-python glimpse.py <animal> <picture> <width> <view>...      A view: x,y,z:toward x,y,z:metres that the picture is wide
+python glimpse.py <animal>[@<another skin>] <picture> <width> <view>...      A view: x,y,z:toward x,y,z:metres that the picture is wide
 """
 import sys
 import time
@@ -46,9 +46,10 @@ def look(shape, at, to, wide, width, height):
 if __name__ == '__main__':
     from PIL import Image
     here = Path(__file__).parents[1]
-    sys.path[:0] = [str(here), str(here / 'animals' / sys.argv[1])]
-    from shape import shape
-    start, whole, width = time.time(), shape(), int(sys.argv[3])
+    name, _, other = sys.argv[1].partition('@')
+    sys.path[:0] = [str(here), str(here / 'animals' / name)]
+    import shape as animal
+    start, whole, width = time.time(), animal.shape(*([getattr(animal, other)] if other else [])), int(sys.argv[3])
     pictures = [look(whole, *(tuple(map(float, v.split(','))) for v in view.split(':')[:2]), float(view.split(':')[2]), width, round(width * float((view.split(':') + ['.5'])[3]))) for view in sys.argv[4:]]
     Image.fromarray(np.concatenate(pictures)).save(sys.argv[2], quality=88)
     print(f'{time.time() - start:.0f} s')
