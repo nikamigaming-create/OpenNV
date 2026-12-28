@@ -216,9 +216,11 @@ internal sealed class ReactiveCampaignBot
                 Phase = "executing-skill";
                 return new(BotCampaignCommandKind.None);
             }
-            var currentAction = _goal is null ? null : observation.Goals.FirstOrDefault(value =>
+            // One action can be offered for several reasons; it is as urgent as the best of them.
+            var currentAction = _goal is null ? null : observation.Goals.Where(value =>
                 value.Quest == _goal.Quest && value.Objective == _goal.Objective && value.Target == _goal.Target &&
-                value.Reference == _goal.Reference && value.Mode == _goal.Mode && value.Error is null);
+                value.Reference == _goal.Reference && value.Mode == _goal.Mode && value.Error is null)
+                .MaxBy(value => value.Priority);
             // Whoever has just been spoken to is left to get on with it, however much the quest cares about them.
             var highestGoal = observation.Goals.Where(value => !ActivationFailed(value, observation.Progress) &&
                     (value == currentAction || !Attempted(value, observation.Progress)))

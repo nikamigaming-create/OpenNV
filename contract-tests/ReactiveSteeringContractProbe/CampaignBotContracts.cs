@@ -292,6 +292,7 @@ internal static class CampaignBotContracts
             "Campaign follow left the player outside ordinary actor interaction distance.");
 
         LeavesPeopleToGetOn();
+        FinishesOneEnemyFirst();
 
         var alternatives = new ReactiveCampaignBot();
         alternatives.Start();
@@ -337,6 +338,25 @@ internal static class CampaignBotContracts
         Require(bot.Tick(Seen(5, 20), done, .2f).Reference == "road", "An errand broken off for a second visit was not taken up again.");
         Require(bot.Tick(Seen(6, 21, "waiting"), walking, .2f).Reference == "friend",
             "Somebody who had arrived and now waited for the player was not visited again.");
+    }
+
+    // A quest lists each gecko as its marker and again, a little more
+    // urgently, as an enemy it can see.
+    private static void FinishesOneEnemyFirst()
+    {
+        var bot = new ReactiveCampaignBot();
+        bot.Start();
+        BotCampaignObservation Seen(int sample) => State(sample) with
+        {
+            Goals = [new("marker-a", "hunt", 30, "gecko-a", "gecko-a", "shoot", 1000),
+                new("marker-b", "hunt", 30, "gecko-b", "gecko-b", "shoot", 1000),
+                new("enemy-a", "hunt", 30, "gecko-a", "gecko-a", "shoot", 1001),
+                new("enemy-b", "hunt", 30, "gecko-b", "gecko-b", "shoot", 1001)]
+        };
+        var hunting = new BotCampaignSkill(true, "planning", null, null);
+        Require(bot.Tick(Seen(1), Idle, .2f).Reference == "gecko-a", "The first enemy was not chosen.");
+        Require(bot.Tick(Seen(2), hunting, .2f).Kind == BotCampaignCommandKind.None,
+            "An equally urgent enemy pulled the player off the one it was hunting.");
     }
 
     private static void SourceMenus()
