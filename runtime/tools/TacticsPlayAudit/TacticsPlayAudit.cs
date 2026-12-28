@@ -123,7 +123,7 @@ public sealed partial class TacticsPlayAudit : Node3D
             case "go": await Go(new(Number(1), 0, Number(2)), step.Length > 3 ? Number(3) : 90); break;
             case "open": Game.Play!.Story.ForCampaign.Add(new(TacticsNewsKind.Open, _content.Campaign.Nodes.Single(place => Path.GetFileNameWithoutExtension(place.File) == step[1]).Name!)); break;
             case "pace": Engine.TimeScale = Number(1); break;
-            case "end": Game.Play!.Story.End = "World Map"; break;
+            case "end": End(Game.Play!.Story); break;
             case "answer": Game.Windows.Answer(); break;
             case "clear": await Clear(); break;
             case "skip": await Skip(); break;
@@ -373,6 +373,13 @@ public sealed partial class TacticsPlayAudit : Node3D
     }
 
     private IEnumerable<TacticsSoldier> Enemies(TacticsSoldier member) => Game.Play!.Soldiers.Where(other => other.IsHere && Game.Play.AreEnemies(member, other));
+
+    /// <summary>A mission tells the world map that it is done as soon as it is won, and ends when the squad has heard about it.</summary>
+    private void End(TacticsStory story)
+    {
+        foreach (var done in Game.Setup.Mission.Rules.SelectMany(rule => rule.Actions).OfType<TacticsAction.CompleteMission>()) story.ForCampaign.Add(new(TacticsNewsKind.Complete, done.Mission ?? ""));
+        story.End = "World Map";
+    }
 
     private void Hunt()
     {
