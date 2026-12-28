@@ -435,6 +435,13 @@ base game alone, so it works in New Vegas with or without Tale of Two Wastelands
   the Funhouse. In multiplayer, everybody who has found The Long Haul in their own game can meet here and play together.
 - **Astr0's Funhouse has its own room here:** a good number of pinball tables and arcade machines, all of them playable, all of them
   machines that somebody in this world could have built, found or kept running. It begins with the pinball table that exists already.
+- **A diner serves crazy food.** It has a cook, a counter and a menu of dishes made from what this world has to eat, strange ones too. They
+  are real food of the game, with real effects.
+- **People live here.** Companions can be sent to the stop from anywhere, as the game sends them to the Lucky 38. They live here, sleep here
+  and can be fetched again. There are large rooms for it below: homes, barracks, a mess and enough beds for everyone, also for the six of a
+  squad from the Brotherhood of the Midwest.
+- **It is a living place.** Guests come and go, eat, play, quarrel and sleep by the hour of the day. All kinds of incidents happen in it and on
+  the road around it, some to join, some only to watch, and they do not wait for the player.
 - **Going home is free, going out is not** (first draft). A land never reached costs fuel and the dangers of the road. One already
   reached can be travelled to straight from the vault.
 - **It grows with what is brought home.** Sealed doors open one by one: the truck needs a garage, the dogs a kennel, the crew a
