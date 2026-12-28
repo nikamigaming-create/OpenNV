@@ -329,6 +329,8 @@ internal static class CombatSkillContracts
         Refusal(original with { Targets = [] }, "observation-loss", original);
         Refusal(original with { Defeated = true }, "safety-stop");
         Refusal(original with { HitPoints = 10 }, "safety-stop");
+        Require(!Start(original).Tick(original with { Sample = original.Sample + 1, HitPoints = 10, OutOfMedicine = true }, .1f).Finished,
+            "A badly hurt player with no medicine left turned their back on the shooting.");
         Refusal(original with { FightingEnabled = false }, "engine-owner");
         Refusal(original with { Binding = original.Binding with { InputMode = "physical-xr" } }, "input-adapter");
         Refusal(original with { ExecutionFault = "source combat continuation is unowned" }, "engine-owner");

@@ -7,9 +7,9 @@ namespace OpenNV.Runtime;
 public partial class RuntimeCoordinator
 {
     private const float BotWoundedShare = .65f;
-    private const int PipBoyWeapons = 0, PipBoyAid = 2, HealthActorValue = 16;
+    private const int PipBoyWeapons = 0, PipBoyApparel = 1, PipBoyAid = 2, HealthActorValue = 16;
 
-    /// <summary>What the player carries and ought to use now: medicine for a serious wound, or a gun with rounds when the one in hand has none.</summary>
+    /// <summary>What the player carries and ought to use now: medicine for a serious wound, a gun with rounds when the one in hand has none, or a stronger suit of armour.</summary>
     private BotPocketNeed? NativeBotPocketNeed(RuntimeNativePlayer player)
     {
         if (_nativeOpeningStageDriver?.Vitals is not { HitPoints: > 0 } vitals || !player.SourceControls.PipBoy) return null;
@@ -17,13 +17,17 @@ public partial class RuntimeCoordinator
             return new(medicine.ToString(), PipBoyAid);
         var held = _nativeInventory.Equipped.Select(_nativePluginStack!.RuntimeFormKey)
             .Where(form => _nativePluginStack.GetEffective(form).Signature == "WEAP").Select(form => (FalloutFormKey?)form).FirstOrDefault();
-        if (held is { } inHand && NativeBotGun(inHand) is not null) return null;
-        var gun = _nativeInventory.Items.Where(item => item.RecordType == "WEAP" && item.FormKey != held)
+        var loaded = held is { } inHand && NativeBotGun(inHand) is not null;
+        if (!loaded && NativeBotCarriedGun(held) is { } gun)
+            return new(gun.ToString(), PipBoyWeapons);
+        return BotWardrobe.Better(_nativePluginStack!, _nativeInventory) is { } armor ? new(armor.ToString(), PipBoyApparel) : null;
+    }
+
+    private FalloutFormKey? NativeBotCarriedGun(FalloutFormKey? held) =>
+        _nativeInventory.Items.Where(item => item.RecordType == "WEAP" && item.FormKey != held)
             .Select(item => (item.FormKey, Shot: NativeBotGun(item.FormKey))).Where(candidate => candidate.Shot is not null)
             .OrderByDescending(candidate => candidate.Shot!.BaseDamage).ThenBy(candidate => candidate.FormKey.ToString(), StringComparer.Ordinal)
             .Select(candidate => (FalloutFormKey?)candidate.FormKey).FirstOrDefault();
-        return gun is { } better ? new(better.ToString(), PipBoyWeapons) : null;
-    }
 
     /// <summary>What mends the most without anybody getting hooked on it. Food takes too long in a fight.</summary>
     private FalloutFormKey? NativeBotMedicine() => _nativeInventory.Items.Where(item => item.RecordType == "ALCH")

@@ -43,6 +43,8 @@ internal sealed record BotCombatObservation(long Sample, string Scene, BotSkillB
     BotCombatWeapon? Weapon, BotCombatFiring Firing, IReadOnlyList<BotCombatTarget> Targets,
     string? ExecutionFault = null)
 {
+    /// <summary>Nothing carried mends a wound any more, so that leaving off to tend it helps nobody.</summary>
+    internal bool OutOfMedicine { get; init; }
     internal bool CanPause => !Paused && !Loading && !Defeated && !ModalInput;
     internal object State => new
     {
