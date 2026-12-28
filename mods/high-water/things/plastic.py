@@ -12,10 +12,10 @@ BODY = np.array([(-.345, .600, .006, .010), (-.315, .606, .022, .024), (-.25, .6
                  (.150, .652, .048, .036), (.176, .706, .031, .024), (.174, .770, .023, .019), (.146, .828, .020, .0165), (.126, .884, .0185, .0155), (.140, .936, .019, .016), (.180, .968, .024, .020),
                  (.224, .966, .027, .022), (.256, .946, .021, .017)])
 BILL = np.array([(.250, .949, .0195, .0165), (.284, .926, .0165, .0135), (.304, .896, .0125, .0105), (.308, .868, .0055, .005)])
-AROUND = 26
+AROUND = 60
 
 
-def spline(rows, times=5):
+def spline(rows, times=7):
     """More places between the given ones, on a smooth way (Catmull-Rom)."""
     p = np.vstack([2 * rows[0] - rows[1], rows, 2 * rows[-1] - rows[-2]])
     out = []
@@ -57,7 +57,7 @@ def feathers(rows, grid, angle):
     along, down = (.075 - y) / .33, (.655 - z) / .105
     inside = np.clip(np.minimum(np.minimum(along, 1 - along) * 9, np.minimum(down + .1, 1.05 - .62 * along - down) * 7), 0, 1)
     ribs = np.abs(np.sin((along * 6.5 + .5 * down) * np.pi)) ** .5
-    height = (.0052 * inside + .0030 * inside * ribs) * side * (np.abs(grid[..., 0]) > .02)
+    height = (.0075 * inside + .0055 * inside * ribs) * side * (np.abs(grid[..., 0]) > .02)
     return np.stack([np.sign(grid[..., 0]) * height, np.zeros_like(height), np.zeros_like(height)], -1)
 
 

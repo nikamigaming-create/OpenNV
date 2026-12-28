@@ -29,7 +29,7 @@ def leg(side):
     name, s = f"leg {'R' if side > 0 else 'L'}", side
     limbs = [Limb(name, [(s * .052, -.010, 1.010, .044, .050, .050), (s * HIP[0], *HIP[1:], .032, .037, .036), (s * .064, -.052, .850, .0175, .0195, .0190), (s * .066, -.115, .680, .0115, .0125, .0125), (s * .066, -.158, .565, .0125, .0140, .0140),
                          (s * KNEE[0], *KNEE[1:], .0185, .0195, .0200), (s * .066, -.158, .470, .0125, .0130, .0135), (s * .066, -.085, .270, .0095, .0100, .0100), (s * .066, -.025, .110, .0098, .0105, .0100), (s * HEEL[0], *HEEL[1:], .0125, .0130, .0130), (s * .066, .006, .022, .0125, .0100, .0100)], up=(0, 1, 0), blend=.018)]
-    ends = [(s * (.066 + np.sin(np.radians(a)) * far), .006 + np.cos(np.radians(a)) * far) for a, far in ((-36, .098), (0, .118), (36, .098), (178, .034))]
+    ends = [(s * (.066 + np.sin(np.radians(a)) * far), .006 + np.cos(np.radians(a)) * far) for a, far in ((-24, .096), (8, .118), (42, .098), (178, .034))]
     root = s * .066, .006
     for n, (x, y) in enumerate(ends):
         half = (root[0] + x) / 2, (root[1] + y) / 2
@@ -179,8 +179,8 @@ def glow(w):
     _, edge, _, length, _ = shingles(along, barc / np.interp(way, (0, .3, .7), (.020, .027, .030)).astype('f4'), 3)
     under = 1 - ease(length, .20, .55)
     breast = w.among('body') * ease(np.abs(barc) / bgirth, .35, .8) * (1 - ease(way, .25, .55))
-    light = light + breast * under * (.5 + .5 * ease(rough(p, .05, 2, 77), -.3, .6)) * .9
-    light = light + w.among('leg') * np.exp(-((p[:, 2] - KNEE[2]) / .022) ** 2) * .35
+    light = light + breast * under * (.5 + .5 * ease(rough(p, .05, 2, 77), -.3, .6)) * 1.6
+    light = light + w.among('leg') * np.exp(-((p[:, 2] - KNEE[2]) / .022) ** 2) * .6
     return light[:, None] * LIGHT
 
 

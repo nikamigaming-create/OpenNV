@@ -48,8 +48,8 @@ def hull(b):
 def seat(b, at, wide, back=.50):
     """A cushion with a leaning back, in cracked leather with piping, on a frame of tubes."""
     x, y, z = at
-    b.box('leather', (x - wide / 2, y - .23, z - .10), (x + wide / 2, y + .25, z), .035)
-    b.box('leather', (-wide / 2, -.055, 0), (wide / 2, .055, back), .035, at=(x, y - .245, z - .02), turned=turn('x', 11))
+    b.cushion('leather', (x - wide / 2, y - .23, z - .12), (x + wide / 2, y + .25, z + .01), 4)
+    b.cushion('leather', (-wide / 2, -.06, 0), (wide / 2, .06, back), 4, at=(x, y - .245, z - .02), turned=turn('x', 11))
     for s in (-1, 1):
         b.rod('steel', [(x + s * (wide / 2 - .02), y + .20, z - .115), (x + s * (wide / 2 - .02), y - .26, z - .115), (x + s * (wide / 2 - .02), y - .30, z + back * .5)], .014, 8)
         b.rod('rubber', [(x + s * (wide / 2 + .03), y - .24, z + .17), (x + s * (wide / 2 + .03), y + .12, z + .18)], .022, 8)

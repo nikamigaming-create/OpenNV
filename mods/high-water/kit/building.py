@@ -130,6 +130,38 @@ class Build:
         if caps and not closed:
             for ring, back in ((rings[0], True), (rings[-1], False)): self.faces(material, ring[:-1][::-1] if back else ring[:-1], shade)
 
+    def cushion(self, material, low, high, puffs=3, turned=None, at=(0, 0, 0), square=.32):
+        """A stuffed cushion: round edges with piping, and seams across it between which it bulges. Its thinnest side is its front."""
+        low, high = np.asarray(low, float), np.asarray(high, float)
+        middle, half = (low + high) / 2, (high - low) / 2
+        thin = int(half.argmin())
+        wide, tall = (k for k in range(3) if k != thin)
+        u, v = np.meshgrid(np.linspace(0, 2 * np.pi, 49), np.linspace(-np.pi / 2, np.pi / 2, 21))
+        bent = lambda x, e: np.sign(x) * np.abs(x) ** e
+        flat, up = bent(np.cos(v), .5), bent(np.sin(v), .8)
+        grid = np.zeros((*u.shape, 3))
+        grid[..., wide], grid[..., tall] = bent(np.cos(u), square) * flat * half[wide], bent(np.sin(u), square) * flat * half[tall]
+        seam = np.abs(np.sin((grid[..., wide] / half[wide] * .5 + .5) * np.pi * puffs)) ** .45
+        inner = np.clip((1 - flat) * 5, 0, 1)
+        grid[..., thin] = up * half[thin] * (1 - .34 * inner * (1 - seam))
+        n = np.cross(np.gradient(grid, axis=1), np.gradient(grid, axis=0))
+        n[:, 0] = n[:, -1] = n[:, 0] + n[:, -1]
+        for row, way in ((0, -1.), (-1, 1.)): n[row] = np.eye(3)[thin] * way
+        n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-9)
+        faces = lattice(*u.shape)
+        if (n[5:16] * grid[5:16]).sum() < 0: n[1:-1] = -n[1:-1]
+        p = grid.reshape(-1, 3)
+        if (np.cross(p[faces[:, 1]] - p[faces[:, 0]], p[faces[:, 2]] - p[faces[:, 0]]) * p[faces[:, 0]]).sum() < 0: faces = faces[:, ::-1]
+        uv = np.stack([grid[..., wide] + grid[..., thin], grid[..., tall]], -1).reshape(-1, 2) / MATERIALS[material][1]
+        shade = (1 - .45 * inner * (1 - seam)).reshape(-1)
+        m = np.eye(3) if turned is None else turned
+        self.points(material, (p + middle) @ m.T + np.asarray(at), n.reshape(-1, 3) @ m.T, uv, faces, shade)
+        ring = np.linspace(0, 2 * np.pi, 41)[:-1]
+        for side in (-1, 1):                                               # the piping round both faces
+            line = np.zeros((40, 3))
+            line[:, wide], line[:, tall], line[:, thin] = bent(np.cos(ring), square) * half[wide] * .985, bent(np.sin(ring), square) * half[tall] * .985, side * half[thin] * .55
+            self.rod('rubber', (line + middle) @ m.T + np.asarray(at), .005, 6, closed=True)
+
     def turned(self, material, profile, at=(0, 0, 0), way=None, sides=24, shade=1.):
         """A piece from a lathe: (radius, height) from below to above."""
         profile = np.asarray(profile, float)
