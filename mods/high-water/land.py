@@ -41,7 +41,7 @@ CELLS, MESHES, GROUNDS = (OWN | n for n in (0x1000, 0x1100, 0x1200))
 OPEN_SEA = OWN | 0x1c00
 TOWN, STANDING, SHINING = OWN | 0x2440, OWN | 0x2480, OWN | 0x2570            # the models of the town, where each of them stands, its lights
 
-TOWN_GLOWS = {'lamplight': nif.Skin(f'{FOLDER}lamplight.dds', f'{FOLDER}lamplight_n.dds', glow=(1., .58, .24))}
+TOWN_GLOWS = {'lamplight': nif.Skin(f'{FOLDER}lamplight.dds', f'{FOLDER}lamplight_n.dds', glow=(1., .58, .24)), 'rooms': nif.Skin(f'{FOLDER}rooms.dds', f'{FOLDER}rooms_n.dds', glow=(1., .86, .70))}
 PINK, WHITE = (1., .19, .46), (1., .62, .76)
 SIGN_AT = street.SIGN + np.array((0, 0, 0))
 
@@ -281,14 +281,14 @@ def linked(names):
 
 def light(morning):
     """Tone, weathers, climate and water: the records that make the night of the story, or an early morning."""
-    dark = dict(high=(5, 9, 18), fog=(28, 41, 54), cloud=(34, 44, 60), shade=(42, 56, 80), light=(80, 102, 142), sun=(150, 170, 200), low=(28, 41, 54), horizon=(28, 41, 54), stars=(200, 210, 230), far=(26, 38, 50))
+    dark = dict(high=(6, 11, 22), fog=(20, 31, 44), cloud=(44, 58, 78), shade=(58, 76, 106), light=(112, 140, 190), sun=(150, 170, 200), low=(38, 56, 74), horizon=(42, 61, 80), stars=(200, 210, 230), far=(19, 29, 41))
     clouds = ('sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\alpha.dds')
     sky = nights.weather(WEATHER, KEY + 'Night', dark, 900., nights.HIDDEN, (*clouds[:3], 'sky\\wastelandcloudcloudyupper01.dds'), [(30, 39, 54)] * 4)
     dawn = dict(high=(56, 84, 132), fog=(186, 150, 142), cloud=(214, 160, 150), shade=(112, 112, 138), light=(255, 190, 140), sun=(255, 206, 160), low=(186, 150, 142), horizon=(186, 150, 142), far=(160, 146, 150))
     sky += nights.weather(MORNING, KEY + 'Morning', dawn, 1500., nights.HIDDEN, (*clouds[:3], 'sky\\NVCloudlight.dds'), [(255, 210, 190)] * 4)
-    tone = nights.tone(TONE, KEY + 'Tone', (1., .86, .76), .06, 1.05) if morning else nights.tone(TONE, KEY + 'Tone', (.55, .70, 1.), .14)
+    tone = nights.tone(TONE, KEY + 'Tone', (1., .86, .76), .06, 1.05) if morning else nights.tone(TONE, KEY + 'Tone', (.55, .70, 1.), .12, 1.3)
     sea = ((34, 58, 62), (8, 22, 30), (176, 158, 156)) if morning else ((10, 17, 20), (2, 4, 6), (22, 30, 38))
-    return {'IMGS': tone, 'WTHR': sky, 'CLMT': nights.climate(CLIMATE, KEY + 'Climate', [(MORNING if morning else WEATHER, 100)]), 'WATR': nights.water(WATER, KEY + 'Water', *sea, chop=1.8)}
+    return {'IMGS': tone, 'WTHR': sky, 'CLMT': nights.climate(CLIMATE, KEY + 'Climate', [(MORNING if morning else WEATHER, 100)]), 'WATR': nights.water(WATER, KEY + 'Water', *sea, murk=320., chop=3.2)}
 
 
 def build(out, morning=False):

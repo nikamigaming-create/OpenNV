@@ -99,12 +99,61 @@ def slime(u, v):
 def tar(u, v):
     """A flat roof: gravel in tar, bald where water stands."""
     lump, number = grains(u, v, 128, 24)
-    bald = ease(rough(u, v, 6, 5, 27), .20, .38) * .8
+    bald = ease(rough(u, v, 9, 6, 27), .05, .70) * .55
     seam = np.exp(-((((v * 4) % 1) - .5) / .02) ** 2)
     height = lump * 1.5 * (1 - bald) + bald * (-.4 + .3 * rough(u, v, 12, 3, 28)) + seam * .9
     tone = blend(np.broadcast_to(tint((.075, .072, .068)), (*u.shape, 3)), tint((.34, .32, .285)) * (.55 + .8 * number)[..., None], ease(lump, .1, .45) * (1 - bald))
-    tone = blend(tone, tint((.16, .20, .10)), ease(rough(u, v, 6, 4, 29), .25, .7) * .45)
+    tone = blend(tone, tint((.16, .20, .10)), ease(rough(u, v, 11, 5, 29), .1, .8) * .3)
     return height, tone, .18 + .55 * bald
+
+
+def asphalt(u, v):
+    """An old road: fine grit, tar poured into its cracks, grass that came through, long worn wheel tracks."""
+    grit, number = grains(u, v, 230, 111)
+    split = np.maximum(cracks(u, v, 5, 321, .02), .7 * cracks(u, v, 9, 331, .02))
+    poured = ease(cracks(u, v, 3, 341, .03), .02, .3)
+    tone = tint((.215, .21, .20)) * (.78 + .30 * number + .12 * rough(u, v, 13, 4, 351))[..., None]
+    tone = blend(tone, tint((.045, .045, .048)), np.maximum(split, poured * .9))
+    tone = blend(tone, tint((.13, .16, .07)), split * ease(rough(u, v, 11, 3, 355), .1, .5) * .8)
+    return .5 * grit - 1.6 * split + .5 * poured, tone, .10 + .35 * poured
+
+
+def rooms(u, v):
+    """Four lit rooms behind four windows, two by two: a lamp and a plant; an empty chair before the wall; a coat on its hook under a bare
+    bulb; and somebody's plastic flamingo looking out."""
+    k, l = u >= .5, v >= .5
+    x, y = (u * 2) % 1, (v * 2) % 1                                        # across and down in one room
+    r = np.where(l, 2, 0) + k
+    lamp = np.choose(r, [np.hypot((x - .24) * 1.1, y - .42), np.hypot((x - .80) * 1.1, y - .30), np.hypot(x - .52, y - .16), np.hypot((x - .10) * 1.1, y - .55)])
+    glow = np.exp(-lamp * 2.4) * 1.15 + .16
+    paper = .86 + .14 * (np.abs((x * 9) % 1 - .5) > .32) * (y < .74) + .05 * rough(u, v, 8, 4, 361)
+    wall = np.choose(r, [0, 1, 2, 3])[..., None] * 0. + np.float32(((.95, .62, .30), (.90, .55, .32), (.88, .66, .36), (.98, .52, .34)))[r]
+    tone = wall * (glow * paper)[..., None]
+    tone = np.where((y > .74)[..., None], tone * .55, tone)                # wainscot
+    tone = np.where((np.abs(y - .74) < .012)[..., None], tone * .5, tone)
+    dark = np.zeros(u.shape, bool)
+    def ball(cx, cy, a, b=None): return ((x - cx) / a) ** 2 + ((y - cy) / (b or a)) ** 2 < 1
+    def bar(x0, y0, x1, y1, w):
+        t = np.clip(((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2), 0, 1)
+        return np.hypot(x - x0 - t * (x1 - x0), y - y0 - t * (y1 - y0)) < w
+    first = r == 0                                                         # the plant, a picture that hangs askew
+    for a in np.linspace(-1.5, 1.5, 9):                                    # fronds that bend over, narrow at both ends
+        t = np.clip((.80 - y) / (.42 - .10 * abs(a)) if abs(a) < .7 else np.abs(x - .72) / .24, 0, 1)
+        far = np.abs(x - .72 - .20 * np.sin(a) * t ** 1.4) if abs(a) < .7 else np.abs(y - .80 + np.abs(1.25 - .45 * abs(a)) * .55 * np.sin(2.3 * t))
+        dark |= first & (far < .030 * np.sin(np.pi * np.clip(t, 0, 1)) + .004) & (t < 1) & (t > 0) & ((x - .72) * a >= -.01) & (y < .82)
+    dark |= first & ((np.abs(x - .72) < .07) & (y > .80)) | first & bar(.24, .50, .24, 1., .012)
+    askew = np.maximum(np.abs(x - .50 + .10 * (y - .26)) / .105, np.abs(y - .26 - .10 * (x - .50)) / .080)
+    dark |= first & (np.abs(askew - 1) < .10)
+    second = r == 1                                                        # a high-backed chair, a bottle on the table
+    dark |= second & (((np.abs(x - .34) < .15) & (y > .50)) | ball(.34, .52, .15, .10) | ((np.abs(x - .34) < .21) & (y > .74))) | second & ((np.abs(x - .72) < .15) & (np.abs(y - .80) < .018) | bar(.72, .8, .72, 1., .014) | (np.abs(x - .69) < .018) & (y > .69) & (y < .8) | bar(.80, .36, .80, .79, .010))
+    third = r == 2                                                         # coat and hat
+    dark |= third & (bar(.52, 0., .52, .13, .006) | ball(.24, .36, .075, .028) | ball(.24, .335, .045, .045) | ((np.abs(x - .24) < .06 + .13 * (y - .40)) & (y > .40) & (y < .86)))
+    fourth = r == 3                                                        # the flamingo
+    dark |= fourth & (ball(.56, .62, .155, .095) | bar(.45, .57, .40, .40, .022) | bar(.40, .40, .44, .27, .020) | ball(.455, .27, .045, .036) | bar(.47, .28, .52, .335, .014) | bar(.56, .70, .56, 1., .009) | bar(.62, .70, .63, 1., .009))
+    tone = np.where(dark[..., None], np.float32((.10, .045, .03)), tone)
+    bulb = np.choose(r, [(np.abs(x - .24) < .05 + .16 * np.clip(y - .34, 0, 1)) & (y > .34) & (y < .49), (np.abs(x - .80) < .05 + .13 * np.clip(y - .24, 0, 1)) & (y > .24) & (y < .37), ball(.52, .16, .028, .036), (np.abs(x - .10) < .07) & (y > .48) & (y < .62)])
+    tone = np.where(bulb[..., None], np.float32((1., .90, .62)), tone)
+    return np.zeros(u.shape, 'f4'), np.clip(tone, 0, 1), np.full(u.shape, .2, 'f4')
 
 
 def planks(u, v):
@@ -273,8 +322,9 @@ def moss(u, v):
 # name: drawing, metres that one picture covers, how deep its heights are
 MATERIALS = {
     'egg': (plain((.62, .50, .36), .35, 251, .5), .5, 2.), 'bone': (plain((.60, .55, .43), .18, 256, .9), .4, 3.), 'flame': (plain((1., .72, .34), .5, 261, 0.), 1., 0.), 'lamplight': (plain((1., .70, .36), .2, 276, .4), 1., 0.), 'letters': (plain((.78, .74, .62), .2, 266, .6), .3, 2.),
+    'rooms': (rooms, 1., 0.), 'asphalt': (asphalt, 7.2, 2.4),
     'bark': (bark, 1.6, 3.4), 'mud': (mud, 3.2, 3.4), 'moss': (moss, 2.4, 3.), 'duff': (duff, 2.6, 3.), 'tin': (tin, 6.4, 2.4), 'foxfire': (plain((.34, .40, .20), .3, 271, .9), .4, 2.),
-    'pink': (stucco((.70, .40, .40), 1), 4.6, 3.), 'mint': (stucco((.40, .60, .52), 101), 4.6, 3.), 'cream': (stucco((.70, .63, .48), 61, .42), 4.6, 3.), 'concrete': (concrete, 5., 3.),
+    'pink': (stucco((.70, .40, .40), 1, .50), 4.6, 3.), 'mint': (stucco((.40, .60, .52), 101, .50), 4.6, 3.), 'cream': (stucco((.70, .63, .48), 61, .52), 4.6, 3.), 'concrete': (concrete, 5., 3.),
     'slime': (slime, 2., 3.6), 'tar': (tar, 4.4, 3.), 'planks': (planks, 1.2, 2.6), 'tiles': (tiles, .8, 2.4), 'glass': (glass, 2., 1.5),
     'steel': (metal((.40, .41, .41), .42, .55, 31), 1.5, 2.6), 'rust': (metal((.33, .27, .22), .85, .4, 51), 1.5, 3.), 'hull': (metal((.52, .54, .54), .22, .75, 71), 1.6, 2.2),
     'turquoise': (metal((.16, .42, .42), .45, .5, 91), 1.5, 2.6), 'red': (metal((.50, .095, .07), .40, .6, 111), 1.2, 2.4),

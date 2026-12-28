@@ -59,7 +59,7 @@ def ground(x, y):
     camp = np.hypot(x - CAMP[0], y - CAMP[1]) + 1.2 * lumps(x, y, 6, 12)
     high = high + (.52 + .08 * lumps(x, y, 4, 13) - high) * (1 - ease(camp, 5.2, 11.5))
     deep = beside(x, y, CHANNEL) + .8 * lumps(x, y, 6, 5)
-    high = high + (.42 + .28 * lumps(x, y, 6, 21) - high) * .85 * ease(np.maximum(abs(x), abs(y)) + 3 * lumps(x, y, 13, 22), HALF + 3, HALF + 15)     # a bank closes the swamp off
+    high = high + (.30 + .42 * lumps(x, y, 9, 21) + .16 * lumps(x, y, 4, 23) - high) * .9 * ease(np.maximum(abs(x), abs(y)) + 8 * lumps(x, y, 17, 22) + 3 * lumps(x, y, 6, 24), HALF + 4, HALF + 15)     # a bank closes the swamp off
     return high + (-2.35 - high) * (1 - ease(deep, 3.2, 9.5))
 
 
@@ -149,7 +149,7 @@ def undergrowth():
         for _ in range(chance.integers(2, 5)):                             # its knees crowd round the foot, the tall ones close to it
             way = chance.uniform(0, 2 * np.pi)
             for _ in range(chance.integers(2, 7)):
-                off = chance.exponential(.5)
+                off = chance.exponential(.7)
                 p, q = x + (foot * .95 + off) * np.cos(way + chance.normal(0, .3)), y + (foot * .95 + off) * np.sin(way + chance.normal(0, .3))
                 if inside(p, q) and ground(p, q) > -1.1 and lies_free(p, q): growth.knee(piece(p, q), spot(p, q), max(.10, -ground(p, q)) + chance.beta(1.2, 3) * 1.1 * np.exp(-off / 1.4) + .05, chance)
     def on_trunk(tree, high):
@@ -187,7 +187,7 @@ def undergrowth():
         """Lilies drift together; a flower stands beside its own leaf."""
         for n in range(chance.integers(5, 20)):
             p, q = np.array(at[:2]) + chance.normal(0, 1.1, 2)
-            if ground(p, q) > -.14 or not inside(p, q): continue
+            if ground(p, q) > -.30 or not inside(p, q): continue
             u, v = ((0, .5), (.5, .5), (0, 0))[chance.choice(3, p=(.5, .3, .2))]
             half = chance.uniform(.15, .36)
             growth.floats(piece(p, q), 'pads', (p, q), half, chance, .022 + .002 * n, (u, v, u + .5, v + .5))
@@ -195,14 +195,16 @@ def undergrowth():
     scatter(64, lambda x, y, z: z < -.2 and lumps(x, y, 11, 8) > .05, raft)
     scatter(330, lambda x, y, z: z < -.2 and lumps(x, y, 14, 9) > .2, lambda b, at: growth.floats(b, 'weed', at[:2], chance.uniform(.9, 1.9), chance, .017 + chance.uniform(0, .006)))
     line = HALF + 1
-    for _ in range(9000):                                                  # a thicket past the edge, so that nobody sees the end of the water
+    for _ in range(13000):                                                  # a thicket past the edge, so that nobody sees the end of the water
         x, y = chance.uniform(-line - 26, line + 26, 2)
         far, z = max(abs(x), abs(y)) - line, float(ground(x, y))
         if far < 0 or z < -.6 or beside(x, y, CHANNEL) < 5 or chance.random() < far / 40: continue
         pick = chance.random()
         if pick < .22: growth.bush(piece(x, y), (x, y, z), chance.uniform(2.2, 4.6), chance)
         elif pick < .60: growth.tuft(piece(x, y), 'blades', (x, y, z), chance.uniform(1.2, 2.6), chance)
-        elif pick < .75 and z < .1: growth.tuft(piece(x, y), 'reeds', (x, y, z), chance.uniform(2., 3.2), chance, (.24, .32))
+        elif pick < .78 and z > .05: growth.fern(piece(x, y), (x, y, z), chance, 1.5)
+        elif pick < .82 and z > .0: stick(piece(x, y), (x, y, z))
+        elif pick < .97 and z < .1: growth.tuft(piece(x, y), 'reeds', (x, y, z), chance.uniform(2., 3.2), chance, (.24, .32))
     return made
 
 
@@ -213,10 +215,14 @@ def lots():
     for x in (-3.4, 0, 3.4): b.box('planks', (x - .13, .06, -3.), (x + .13, .32, 5.9), .02, .8), b.rod('planks', [(x, .2, 4.2), (x, 2.6, -1.)], .09, 6, .6)
     for n in range(9):                                                     # boards, the last ones bitten or gone
         z, east = 1.75 + n * .44, 4.1 - (.0, .5, .1, 0, 0, 0, .9, 1.9, 2.6)[n]
-        b.box('cream', (-4.1, .0, z), (east, .05, z + .425), .008, b.chance.uniform(.75, 1.), turned=turn('y', b.chance.normal(0, .35)))
+        lies = turn('y', b.chance.normal(0, .35))
+        b.box('cream', (-4.1, .0, z), (east, .05, z + .425), .008, b.chance.uniform(.75, 1.), turned=lies), b.box('planks', (-4.1, .051, z + .01), (east, .075, z + .415), .006, b.chance.uniform(.45, .8), turned=lies)
+    for z, east in ((2.0, 4.0), (3.6, 4.0), (5.2, 2.0)): b.box('planks', (-4.0, .076, z), (east, .15, z + .16), .01, .7)
+    b.rod('planks', [(-3.3, .19, 1.9), (1.2, .19, 5.3)], .05, 4, .6)
+    for n, r in enumerate((.10, .15, .17, .14, .08)): b.turned('bone', [(r * .7, 0), (r, .035), (r * .7, .07)], (1.4, .30, 4.75 - .075 * n), sides=14, shade=.75 - .07 * n)      # wasps have moved in
     for x0, z0, x1, z1 in ((-4.2, 1.62, 4.2, 1.74), (-4.2, 1.62, -4.08, 5.8), (-4.2, 5.70, 1.4, 5.82)): b.box('red', (x0, -.06, z0), (x1, .08, z1), .01, .85)
     for word, x, foot, size, thick in (('DRY LOTS', .0, 2.45, 1.06, .062), ('YOUR DREAM HOME HERE', -.35, 4.05, .42, .026)):
-        for _, line in lettering(word, size): b.rod('red', np.c_[line[:, 0] + x, np.full(len(line), -.004), line[:, 1] + foot], thick, 6, .9)
+        for _, line in lettering(word, size): b.rod('red', np.c_[line[:, 0] + x, np.full(len(line), -thick * .55), line[:, 1] + foot], thick, 6, .9)
     b.box('planks', (-4.2, -1.0, 1.05), (4.0, -.15, 1.12), .01, .7)        # where the painter stood
     for x in (-3.4, 0, 3.4): b.rod('rust', [(x, .1, 1.05), (x, -1.0, 1.05), (x, .1, .3)], .03, 5)
     door = Build(72)                                                       # the first house got as far as this
@@ -447,3 +453,12 @@ def everything():
 
 
 SUNK = (18.4, -16.6)
+
+
+def shapes():
+    """The board from behind, a thrown giant, and trees with bare arms, side by side, to look at."""
+    b = Build()
+    b.add(lots(), (0, 0, 0), turn('z', 180)), b.add(growth.fallen_giant(401), (14, 4, 0), turn('z', 40)), b.add(kinds()[CLAW], (26, 0, 0)), b.add(kinds()[1], (38, 4, 0)), b.add(kinds()[SNAG], (32, -6, 0))
+    for n in range(7): growth.knee(b, (22 + .5 * n, -6 + .3 * (n % 3), -.2), .5 + .1 * n, b.chance)
+    growth.vine(b, (26, 0, 5), (33, -6, 4), b.chance)
+    return b
