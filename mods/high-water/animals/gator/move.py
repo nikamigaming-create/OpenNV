@@ -15,7 +15,7 @@ TAIL = tuple(f'Bip01 Tail{n}' for n in range(1, 7))
 FRONT = ((.12, .41, .275), (.250, .345, .165), (.258, .425, .048))          # shoulder, elbow, wrist, for the right side
 HIND = ((.11, -.395, .285), (.275, -.298, .175), (.266, -.415, .062))       # hip, knee, heel
 LOW = -.125 * UNIT                                                           # how far the body sinks when it lies down
-SHUT = GAPE - .3
+SHUT = GAPE + 1.2
 SHINE = .55, 28.                                                            # how strongly and how sharply its wet skin shines
 ROOM = (0, -28, 20), (22, 125, 22)                                            # the box in which it moves: its middle, and from there to each side
 
