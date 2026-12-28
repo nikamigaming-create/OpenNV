@@ -47,7 +47,11 @@ internal sealed partial class NativeCaravanMenu : NativeOwnedServiceMenu
         AddButton("CBM_AutoMatchButton", () => Bid(session.Betting.Match));
         AddButton("CBM_RaiseButton", () => Bid(session.Betting.Raise));
         AddButton("CBM_AcceptButton", () => Act(AcceptBid));
-        AddButton("CBM_ExitButton", Close);
+        var exit = AddButton("CBM_ExitButton", Close);
+        exit.SetMeta("opennv_source_choice_kind", "caravan-back");
+        exit.SetMeta("opennv_source_choice_id", "exit");
+        exit.SetMeta("opennv_source_choice_menu", "caravan");
+        exit.SetMeta("opennv_source_choice_goodbye", true);
         AddButton("CDM_AddButton", () => Act(AddCard));
         AddButton("CDM_RemoveButton", () => Act(RemoveCard));
         AddButton("CDM_PlayButton", () => Act(StartGame));

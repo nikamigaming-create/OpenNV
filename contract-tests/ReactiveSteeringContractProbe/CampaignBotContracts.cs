@@ -527,6 +527,16 @@ internal static class CampaignBotContracts
         Require(barter.Tick(barterMenu, Idle, .2f).Path == "cancel-path", "Campaign did not leave the observed barter menu.");
         Require(barter.Tick(afterResponse with { Sample = 3 }, Idle, .2f).Path == "b-path", "Returning from barter lost dialogue choice history.");
         Require(barter.Tick(barterMenu with { Sample = 4 }, Idle, .2f).Path == "cancel-path", "Campaign could not leave a shop that opened a second time.");
+        BotCampaignControl[] cards = [layered[0], new("exit", "Exit", "exit", "caravan-back", "exit", "caravan", true)];
+        Require(ReactiveCampaignBot.SourceMenuChoices(cards).Select(choice => choice.Path).SequenceEqual(["exit"]),
+            "A card table over the talk was not left through its own exit.");
+        // A line that ends the talk must not be all that the next talk gets to.
+        var again = new ReactiveCampaignBot();
+        again.Start();
+        Require(again.Tick(firstTopics, Idle, .2f).Path == "a-path", "Repeated talk fixture did not start.");
+        again.Tick(firstTopics with { Sample = 2, Paused = false, ModalInput = false, Choices = [] }, Idle, .2f);
+        Require(again.Tick(firstTopics with { Sample = 3 }, Idle, .2f).Path == "b-path",
+            "The next talk repeated a line while another had not been said yet.");
         var tutorial = new ReactiveCampaignBot();
         tutorial.Start();
         var tutorialMenu = State() with

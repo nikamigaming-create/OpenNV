@@ -16,6 +16,13 @@ internal static class StageAndInventoryContracts
         Require(Math.Abs(number - .501) < 1e-12 && commandSeen, "Numeric-leading identifiers broke scientific or fractional numbers.");
         Require(FalloutMenuXml.Parse(Text("<menu><string>&-sExample </string></menu>")[..^1]).Descendants("string").Single().Value.Trim() == "entity_-sExample",
             "Owned menu entity terminator grammar was rejected.");
+        var crossed = FalloutMenuXml.Parse(Text("<rect name='Outer'><rect name='Inner'><x>1</x></hotrect><hotrect name='Button'></rect></hotrect></rect>")[..^1]);
+        Require(crossed.Element("rect")!.Elements().Select(tile => (string?)tile.Attribute("name")).SequenceEqual(["Inner", "Button"]),
+            "A tile closed under another kind's name lost its place in the owned menu.");
+        var unfinished = false;
+        try { FalloutMenuXml.Parse(Text("<rect><hotrect></rect>")[..^1]); }
+        catch (System.Xml.XmlException) { unfinished = true; }
+        Require(unfinished, "An owned menu that leaves a tile open was accepted.");
         var directory = Path.Combine(Path.GetTempPath(), "opennv-stage-inventory-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         var path = Path.Combine(directory, "Base.esm");
