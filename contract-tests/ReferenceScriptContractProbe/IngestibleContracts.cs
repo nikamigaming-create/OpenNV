@@ -92,7 +92,12 @@ internal static partial class IngestibleContracts
                 using var restoredWorld = new FalloutReferenceWorld(records);
                 restoredWorld.Restore(freshWorld.Capture());
                 var restoredActor = restoredWorld.Get(Key(0x91));
-                Check(restoredActor.HasRestoredSnapshot && !restoredActor.MayInitializeLaunchProcess(false),
+                Check(restoredActor.HasRestoredSnapshot && restoredActor.MayInitializeLaunchProcess(false) && !restoredActor.MayInitializeLaunchProcess(true),
+                    "Somebody who was only moved about unseen before the save could never shoot after it.");
+                freshActor.LastIdleRequest = FalloutActorLastIdleRequest.Empty;
+                using var unknownWorld = new FalloutReferenceWorld(records);
+                unknownWorld.Restore(freshWorld.Capture());
+                Check(!unknownWorld.Get(Key(0x91)).MayInitializeLaunchProcess(false),
                     "A restored actor with unknown launch history was silently reset.");
                 freshActor.ProjectileLaunch = new(0, 0);
                 Check(!freshActor.MayInitializeLaunchProcess(false), "An existing launch process was initialized twice.");
