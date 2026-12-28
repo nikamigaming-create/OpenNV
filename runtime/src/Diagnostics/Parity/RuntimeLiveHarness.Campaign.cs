@@ -111,6 +111,17 @@ internal sealed partial class RuntimeLiveHarness
         }
     }
 
+    /// <summary>Without a window the screen is a tiny square, and menus drawn for a wide one run off its sides. It gets the size a new window has.</summary>
+    internal static void LayOutWithoutAWindow(Window root) => root.Size = new(
+        ProjectSettings.GetSetting("display/window/size/viewport_width").AsInt32(),
+        ProjectSettings.GetSetting("display/window/size/viewport_height").AsInt32());
+
+    internal static bool HasClickableCenter(BaseButton button, out Vector2 center)
+    {
+        center = button.GetGlobalTransformWithCanvas() * (button.Size / 2);
+        return button.GetViewport().GetVisibleRect().HasPoint(center);
+    }
+
     private void DeliverObservedButton(string path, string? expectedCaption = null)
     {
         var button = GetTree().Root.GetNodeOrNull<BaseButton>(path);
@@ -120,8 +131,7 @@ internal sealed partial class RuntimeLiveHarness
         if (expectedCaption is not null && caption != expectedCaption)
             throw new InvalidOperationException("Recorded button caption differs from the currently observed action.");
         var stateKey = _captureIdentity().StateKey;
-        var center = button.GetGlobalTransformWithCanvas() * (button.Size / 2);
-        if (!button.GetViewport().GetVisibleRect().HasPoint(center))
+        if (!HasClickableCenter(button, out var center))
             throw new InvalidOperationException("Observed button has no clickable center inside its viewport.");
         PushHarnessInput(button.GetViewport(), NativeHold.Keep(new InputEventMouseButton
         { Position = center, GlobalPosition = center, ButtonIndex = MouseButton.Left, Pressed = true }));

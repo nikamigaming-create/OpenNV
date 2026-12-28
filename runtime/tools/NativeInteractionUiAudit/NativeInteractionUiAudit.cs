@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.Diagnostics.Parity;
 using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.Presentation.Ui;
 using OpenNV.Runtime.World.Cells;
@@ -23,6 +24,7 @@ public partial class NativeInteractionUiAudit : Node
             RuntimeLiveContentSource.Configure(root, RuntimeLiveContentSource.FalloutNewVegasGame);
             using var content = RuntimeLiveContentSource.Current!;
             VerifyImageColorDefaults();
+            RuntimeLiveHarness.LayOutWithoutAWindow(GetWindow());
             using var records = FalloutPluginStack.Load(content.PluginSources);
             var cell = FalloutCellSceneReader.Read(records, FalloutDialogueTopic.Find(records, "CELL", cellId).FormKey);
             using var world = new FalloutReferenceWorld(records);
@@ -161,6 +163,9 @@ public partial class NativeInteractionUiAudit : Node
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             BaseButton Choice(Node owner, string kind) => owner.GetChildren().OfType<BaseButton>().Single(button =>
                 button.HasMeta("opennv_source_choice_kind") && button.GetMeta("opennv_source_choice_kind").AsString() == kind);
+            foreach (var kind in new[] { "recipe-accept", "recipe-row", "recipe-back" })
+                if (!RuntimeLiveHarness.HasClickableCenter(Choice(sourceRecipeMenu, kind), out var center))
+                    throw new InvalidDataException($"A session without a window cannot click {kind} at {center} on a screen of {GetViewport().GetVisibleRect().Size}.");
             var recipeAccept = Choice(sourceRecipeMenu, "recipe-accept");
             var recipeRow = Choice(sourceRecipeMenu, "recipe-row");
             if (recipeRow.GetMeta("opennv_source_choice_id").AsString() != selectedRecipe.Record.FormKey.ToString() ||

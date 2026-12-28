@@ -381,7 +381,11 @@ public partial class RuntimeCoordinator
         var source = RuntimeLiveContentSource.Current ??
             throw new InvalidOperationException("Live retail source was not configured.");
         SetLoadingStatus("Reading game data");
-        if (headlessLive) GD.Print("OPENNV_NATIVE_HEADLESS_LIVE route=ordinary-session harness=explicit");
+        if (headlessLive)
+        {
+            RuntimeLiveHarness.LayOutWithoutAWindow(GetWindow());
+            GD.Print("OPENNV_NATIVE_HEADLESS_LIVE route=ordinary-session harness=explicit");
+        }
         if ((headless && !headlessLive) || _options.ContainsKey("new-game"))
         {
             if (_options.ContainsKey("new-game"))
