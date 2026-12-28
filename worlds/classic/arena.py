@@ -6,15 +6,14 @@ and has a building or two behind it.
 import sys,math
 import numpy as np
 from .build import Land,GATES,join,ground,EXPORT
-from .source import Export,TURN,M
+from .source import Export,TURN,M,page
 from .paths import centre,near
 
 def spots(campaign,*names,length=15,half=4):
     land=Land(campaign);join(land,GATES[campaign]);g=ground(land,{'fallout-1':'FCF1','fallout-2':'FCF2'}[campaign])
     for place in land.said['places']:
         if place['name'] not in names:continue
-        stem=place['ways'][0]['map'].split('/')[-1].split('.')[0]
-        x=Export(campaign,sorted((EXPORT/campaign/'maps').glob(stem+'-*.json'))[0].stem)
+        x=Export(campaign,sorted((EXPORT/campaign/'maps').glob(page(place['ways'][0])))[0].stem)
         origin=np.array((*land.world(place['at']),g.level[place['name']]*8.));middle=land.said['middle']
         game=lambda p:TURN@(np.array([p[0],0,p[1]])-middle)*M+origin
         busy=set()

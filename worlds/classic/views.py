@@ -1,13 +1,13 @@
 """Good places to stand in a town: clear ground ahead, plenty to look at. python -m worlds.classic.views fallout-1"""
 import json,math,sys
 import numpy as np
-from .source import Land,Export,EXPORT,M,TURN
+from .source import Land,Export,EXPORT,M,TURN,page
 from .target import notes
 def views(campaign,town=None):
     land=Land(campaign);built=json.loads((notes(campaign)/'built.json').read_text()) if (notes(campaign)/'built.json').is_file() else {'spots':{}};middle=np.array(land.said['middle']);out={}
     for i,place in enumerate(land.said['places']):
         if place['under'] or not place['ways'] or town and place['name']!=town:continue
-        stem=place['ways'][0]['map'].split('/')[-1].split('.')[0];files=sorted((EXPORT/campaign/'maps').glob(stem+'-*.json'))
+        files=sorted((EXPORT/campaign/'maps').glob(page(place['ways'][0])))
         if not files:continue
         x=Export(campaign,files[0].stem);place_at=np.array([*land.world(place['at']),0.]);at=lambda p:(TURN@(np.array(p,'f8')-middle)*M+place_at)[:2]
         solid=np.array([at(o['at']) for o in x.objects if o['type'] in (2,3) and not o['flags']&0x10 and (o['type']==3 or not o['flags']&1)]);walls=np.array([at(o['at']) for o in x.objects if o['type']==3 or o['type']==2]);roof=np.array([at(t['at'][9:12]) for t in x.things if 'oof' in str(t.get('name'))] or [[1e9,1e9]])

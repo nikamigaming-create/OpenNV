@@ -1,6 +1,6 @@
 """What the Wrist-Boy's old pages read: the places of a world, and an automap of each town from its own tiles."""
 import numpy as np
-from .source import EXPORT,Export
+from .source import EXPORT,Export,page
 # The day each story opens on, for the page's calendar.
 OPENS={'fallout-1':(2161,12,5),'fallout-2':(2241,7,25)}
 
@@ -18,7 +18,7 @@ def write(land,key,title,data):
     out=['fc-classic 1','title '+title,'opens %d %d %d'%OPENS[land.campaign],'middle %r %r'%(float(m[0]),float(m[2])),'half %r %r'%tuple(70.*v for v in land.said['half'])]
     for n,place in enumerate(land.said['places']):
         if place['under'] or not place['ways']:continue
-        stem=place['ways'][0]['map'].split('/')[-1].split('.')[0];files=sorted(maps.glob(stem+'-*.json'))
+        files=sorted(maps.glob(page(place['ways'][0])))
         if not files:continue
         name=f'{key}-{n:02}.map';(folder/name).write_bytes(tiles(Export(land.campaign,files[0].stem)).tobytes());wx,wy=land.world(place['at']);out.append(f"place {wx:.1f} {wy:.1f} {name} {place['name']}")
     (folder/(key+'.txt')).write_text('\n'.join(out)+'\n',encoding='ascii',errors='replace');return len(out)-5

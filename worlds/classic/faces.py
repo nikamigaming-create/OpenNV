@@ -2,12 +2,12 @@
 import math,sys
 import numpy as np
 from collections import Counter
-from .source import Land,Export,EXPORT,M,TURN
+from .source import Land,Export,EXPORT,M,TURN,page
 from .people import STEP,BEASTS
 from . import owned
 def faces(campaign,town):
     land=Land(campaign);middle=np.array(land.said['middle']);place=next(p for p in land.said['places'] if p['name']==town);stem=place['ways'][0]['map'].split('/')[-1].split('.')[0]
-    x=Export(campaign,sorted((EXPORT/campaign/'maps').glob(stem+'-*.json'))[0].stem);home=np.array([*land.world(place['at']),0.]);at=lambda p:(TURN@(np.array(p,'f8')-middle)*M+home)[:2]
+    x=Export(campaign,sorted((EXPORT/campaign/'maps').glob(page(place['ways'][0])))[0].stem);home=np.array([*land.world(place['at']),0.]);at=lambda p:(TURN@(np.array(p,'f8')-middle)*M+home)[:2]
     walls=np.array([at(o['at']) for o in x.objects if o['type']==3 or o['type']==2 and not o['flags']&0x10 and not o['door']]);run=owned.scripts(campaign,stem);uses=Counter(run.get(o['script']) for o in x.objects);folk=[]
     for o in x.objects:
         if o['type']!=1:continue
