@@ -22,6 +22,8 @@ CREST_MEETS = -1.38                       # where the two rows on the tail becom
 EYE = np.array((.067, .930, .4195))
 EYE_SIZE = .0180
 TEETH_APART = .0245
+LIPS = (.06, .108, .0095), (.13, .112, .0085), (.20, .112, .0070), (.27, .110, .0055), (.34, .110, .0045), (.41, .098, .0040)   # along the jaw, aside, how full
+LIP = .006                                # how far the teeth stand out for it
 
 OLIVE, BLACK, WORN = (.205, .205, .150), (.095, .098, .080), (.36, .35, .275)
 FLANK, CREAM, MUD = (.33, .325, .225), (.74, .69, .53), (.15, .13, .095)
@@ -257,6 +259,12 @@ def swells():
                 Swell((s * .110, .80, .318), (.050, .070, .060), .016),         # the muscle of the jaw
                 Swell((s * .088, .838, .372), (.012, .034, .008), -.006)]       # the slit of the ear
     out.append(Swell((0, .985, .392), (.030, .050, .020), -.006))
+    # Both lips are full, so that the closed mouth is a line. Towards the corner they need more.
+    for y, wide, much in LIPS:
+        for s in (-1, 1):
+            out.append(Swell((s * wide, HINGE[1] + y, HINGE[2] + .010), (.020, .050, .017), much))
+            low, = turned([(s * wide * .97, y, .002)], GAPE, HINGE)
+            out.append(Swell(low, (.020, .050, .015), much))
     return out
 
 

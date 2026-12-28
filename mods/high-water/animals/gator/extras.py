@@ -8,7 +8,7 @@ HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE.parents[1]), str(HERE)]
 from kit.horn import Pieces, bone_strip, eye_strip, picture
 from kit.painting import save
-from shape import EYE, EYE_SIZE, GAPE, HINGE, TEETH_APART, claws, shape
+from shape import EYE, EYE_SIZE, GAPE, HINGE, LIP, TEETH_APART, claws, shape
 
 IVORY, HORN, EYES, TONGUE = range(4)
 UPPER, LOWER = .640, .345                 # how far round skull and jaw the gums run, of the half way round
@@ -27,7 +27,8 @@ def teeth(pieces, limb, lengths, round_, bone, down, chance):
             size = long * .001 * chance.uniform(.85, 1.12) * 1.25
             out = np.array((side * (.10 + .10 * (n < 4)), .14 * (n < 3) - .06, 0)) + down
             out = out / np.linalg.norm(out)
-            hook = -np.sign(down[2]) * 0 + np.array((-side * .10, -.16, 0))
+            root = root + out * LIP
+            hook = np.array((-side * .10, -.16, 0))
             line = [root - out * .006, root + out * size * .33, root + out * size * .7 + hook * size * .10, root + out * size + hook * size * .30]
             wide = .0021 + size * .155
             pieces.spike(line, (wide, wide * .86, wide * .5, .0002), IVORY, bone, 7)
