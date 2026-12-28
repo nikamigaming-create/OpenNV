@@ -601,7 +601,9 @@ base game alone, so it works in New Vegas with or without Tale of Two Wastelands
   - *Few and good.* Four fighters first, each with a head, clothes, a way of fighting, a temper and endings of their own, written by hand. One
     fights for a place at the table, caps and moves; losing costs caps and pride, never the one life. The cheat menu gives every fighter, move and ending.
   - *To be proven first, one after the other:* two people held on one line with the picture from the side, in plain New Vegas; runs of keys that
-    set off the game's own moves; one ending of each kind. In the headset one stands in the narrow room oneself and uses one's own fists.
+    set off the game's own moves; one ending of each kind.
+  - *Flat and in the headset, both games whole.* The flat screen comes first: every move, ending and comic word works with keyboard, mouse and
+    gamepad and is tested that way in the game. In the headset one stands in the narrow room oneself and uses one's own fists.
     Two players against each other come with multiplayer.
 - **A diner serves crazy food.** It has a cook, a counter and a menu of dishes made from what this world has to eat, strange ones too. They
   are real food of the game, with real effects.
