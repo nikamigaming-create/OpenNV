@@ -388,6 +388,11 @@ comes from, and nothing else begins until it is chosen.
 | Arroyo | Fallout 2's own: the Temple of Trials | That world is installed |
 | The Brotherhood of the Midwest | Tactics' own first missions | That world is installed |
 
+**Who starts with the Brotherhood of the Midwest has a squad in every land.** The owner's decision of 27 December 2026. The same soldiers
+come along over The Long Haul, into the Mojave, the Capital Wasteland and the lands of Fallout and Fallout 2, under the same orders, with
+their gear, health and state kept in the one save. To be proven for each land: crossing with all six, doors and small rooms, fast
+travel, waiting outside where a story wants the player alone, and companions of that land beside them.
+
 **A new game starts in a place: our own vault under a roadside stop.** It is the first thing seen after New, and then it is lost: it has to be reached
 again on the road. Above
 lies a small worn stop on The Long Haul, made by hand down to the last bolt: a tall rusted pole with THE LONG HAUL in failing neon, seen from far
