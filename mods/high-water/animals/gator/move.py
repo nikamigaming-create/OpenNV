@@ -15,7 +15,7 @@ TAIL = tuple(f'Bip01 Tail{n}' for n in range(1, 7))
 FRONT = ((.12, .41, .275), (.250, .345, .165), (.258, .425, .048))          # shoulder, elbow, wrist, for the right side
 HIND = ((.11, -.395, .285), (.275, -.298, .175), (.266, -.415, .062))       # hip, knee, heel
 LOW = -.125 * UNIT                                                           # how far the body sinks when it lies down
-SHUT = GAPE - 1.5
+SHUT = GAPE - .3
 SHINE = .55, 28.                                                            # how strongly and how sharply its wet skin shines
 ROOM = (0, -28, 20), (22, 125, 22)                                            # the box in which it moves: its middle, and from there to each side
 
@@ -104,7 +104,7 @@ def lie(t):
     pose.turn('Bip01 Tail3', (1, 0, 0), -4)
     for n, name in enumerate(TAIL): pose.turn(name, (0, 0, 1), 5 + (1.2 + .5 * n) * wave(t, 6, 1, .10 * n))
     breathe(pose, t, 6)
-    mouth(pose, 1.2 + wave(t, 6, 1, .3))
+    mouth(pose, .4 + .4 * wave(t, 6, 1, .3))
     stand(pose, lambda leg: ((.035 if leg[1] == 'R' else -.035) * UNIT, (-.03 if leg[0] == 'front' else .02) * UNIT, 0))
     return pose.done()
 
