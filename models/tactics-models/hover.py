@@ -10,7 +10,7 @@ def joints(): return {'hips': (None, (0, 0, Z + .10)), 'lobe_l': ('hips', (.075,
 Y = lambda t: mix(-.300, .345, t)
 def lobe(t, s, axis, w, h, out=0., lean=0., keel=0.):
     """One lobe: t from its nose to its tail, s over it from its right edge to its left. axis: x at nose and tail."""
-    q = np.clip(t, 0, 1); full = np.where(q < .30, np.clip(1 - (1 - q / .30) ** 2.4, 0, 1) ** .52, (1 - .52 * np.clip((q - .30) / .62, 0, 1) ** 2.2) * np.clip(1 - np.clip((q - .82) / .185, 0, 1) ** 2.6, 0, 1) ** .55) * .98 + .02; d = np.radians(mix(-98, 98, s)); a = w * full + out; b = h * full + out; x = a * np.sin(d); z = b * np.cos(d) ** 1.0 if False else b * np.cos(d); crest = np.interp(q, [0, .1, .35, .6, 1], [.018, .010, 0, .010, .045]) 
+    q = np.clip(t, 0, 1); full = np.where(q < .30, np.clip(1 - (1 - q / .30) ** 2.4, 0, 1) ** .52, (1 - .52 * np.clip((q - .30) / .62, 0, 1) ** 2.2) * np.clip(1 - np.clip((q - .82) / .185, 0, 1) ** 2.6, 0, 1) ** .55) * .98 + .02; d = np.radians(mix(-98, 98, s)); a = w * full + out; b = h * full + out; x = a * np.sin(d); z = b * np.cos(d) ** 1.0 if False else b * np.cos(d); crest = np.interp(q, [0, .1, .35, .6, 1], [.018, .010, 0, .010, .045])
     ridge = keel * np.exp(-((s - .5) / .055) ** 2) * np.sin(np.pi * q) ** .5; return np.stack([mix(axis[0], axis[1], q ** 1.15) + x * math.cos(lean) + z * math.sin(lean), Y(q) * 1.0 + 0 * x, Z + crest + z * math.cos(lean) - x * math.sin(lean) * .55 + ridge], -1)
 def creased(seed, marks, extra):
     def draw(c):

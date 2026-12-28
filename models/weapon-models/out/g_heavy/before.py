@@ -205,7 +205,7 @@ def gatling(g, kind):
         for f in (1, -1):
             z0 = f * (R - 7) * g.m; z1 = f * (R + 7) * g.m; g.slab([(x + w * .18, Y - 13), (x + w * .82, Y - 13), (x + w * .82, Y - 2), (x + w * .18, Y - 2)], z0, z1, mat, .002); g.slab([(x + w * .18, Y + 2), (x + w * .82, Y + 2), (x + w * .82, Y + 13), (x + w * .18, Y + 13)], z0, z1, mat, .002); [cyl(g, (cx, Y - 17 if s else Y + 13), (cx, Y - 13 if s else Y + 17), 4, 'gun_steel', f * (R + 2.5) * g.m, 6, .0004) for s in (0, 1)]
             if lug: [g.slab([(cx - lug, Y + d - 3), (cx + lug, Y + d - 3), (cx + lug, Y + d + 3), (cx - lug, Y + d + 3)], f * (math.sqrt(R * R - d * d) - 4) * g.m, f * (math.sqrt(R * R - d * d) + 2.4) * g.m, 'gun_plate', .001) for d in (-R * .55, R * .55)]
-    clamp(196, 46, 57, 62, 'gun_grey' if finned else 'gun_olive', 9); clamp(341, 24, 77, 81, ring_, 6); clamp(446, 42 if not laser else 34, 95, 99, ring_, 12); 
+    clamp(196, 46, 57, 62, 'gun_grey' if finned else 'gun_olive', 9); clamp(341, 24, 77, 81, ring_, 6); clamp(446, 42 if not laser else 34, 95, 99, ring_, 12);
     if laser: g.round((X(446) + 34, Y), (X(446) + 44, Y), [(0, 97), (.2, 104), (1, 104)], hub_, n=32, bevel=.0014)
     # rear body: motor, straps, cables and the cover
     g.round((40, Y - 3), (80, Y - 1), [(0, 20), (.08, 27), (.5, 36), (.55, 40), (1, 48)], 'gun_plate', n=34, bevel=.0012); g.round((32, Y - 3), (42, Y - 3), [(0, 14), (.3, 17), (1, 17)], 'gun_steel', n=26, bevel=.0008); ringed(g, 38, Y - 3, 22.5, 6, 2.8, 4, 'gun_steel', .3)
@@ -238,7 +238,7 @@ def gatling(g, kind):
         g.on([(151, 253), (193, 252), (194, 299), (156, 299)], .07, .0014, 'gun_lamp', .0006); g.on([(156, 257), (189, 256), (190, 295), (160, 295)], .071, .0034, 'gun_plate', .0015); [g.line((162, 263 + i * 7), (186, 262.5 + i * 7), .0744, 'gun_dark', 2) for i in range(5)]; [g.screw(a, b, .08, 3.4) for a, b in ((140, 246), (203, 243), (205, 306), (144, 304))]
         loft(g, [(200, 262, 200, 314, .062), (240, 264, 240, 316, .062), (268, 268, 268, 314, .058)], 'gun_plate', 3.5, 5, 32); [loft(g, [(x, 263, x, 317, .064), (x + 5, 263.4, x + 5, 317, .064)], 'gun_black', 3.5) for x in (222, 250)]; g.slab([(180, 225), (262, 225), (258, 270), (184, 270)], -.025, .025, 'gun_black', .003); g.disc(238, 290, 8, .062, .002, 'gun_steel'); g.disc(238, 290, 5, .064, .0012, 'gun_red', 20)
         sweep(g, [(58, 244, 0), (57, 272, .004), (66, 300, .01), (90, 316, .014), (114, 305, .012), (128, 284, .006), (142, 272, 0)], lambda t: 4.6 + .5 * (int(t * 66) % 2), 'gun_rubber', 12, 11); cyl(g, (58, 240), (58, 254), 7, 'gun_steel'); cyl(g, (124, 287), (138, 275), 7, 'gun_steel')
-        for z in (.036, -.036): g.ball((48, 190), 8, 'gun_amber', z * .82); 
+        for z in (.036, -.036): g.ball((48, 190), 8, 'gun_amber', z * .82);
         g.disc(48, 190, 10, .026, .003, 'gun_steel', 24); [g.on([(130, y), (194, y), (194, y + 3), (130, y + 3)], .087, .004, 'gun_steel', .0008) for y in (191,)]; g.round((X(446) + 3, Y), (X(446) + 5, Y), [(0, 98.4), (1, 98.4)], 'gun_red', n=32)
 def rod(g, A, B, rings, mat, n=20, bevel=0):
     """The kit's lathe between two points in space, for barrels that lean out of the page."""

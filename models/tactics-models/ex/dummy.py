@@ -8,7 +8,7 @@ def sacking(c, seed, tone='a57e5b', dark='5b3d28', pale='cba67f', dirt=None):
     """Coarse sacking: threads that vary, sweat and earth soaked in, pale where it is stretched."""
     sh, px = c.shape, c.px; w = lambda q, s: ridge(q / (px * 3.6) + .5 * noise(sh, .03 / px, s) * .25, 2); a = w(c.x, seed + 1) * (.7 + .3 * noise(sh, .004 / px, seed + 2, 90, 12)); b = w(c.y, seed + 3) * (.7 + .3 * noise(sh, .004 / px, seed + 4, 0, 12)); weave = np.maximum(a, b); c.height += .00045 * weave
     big, mid = fbm(sh, .14 / px, seed + 5, 4), fbm(sh, .025 / px, seed + 6, 5); deep = np.clip(c.hollow(.010), -2, 2); stain = smooth(.55, .75, big + .35 * mid) * .5 + .35 * smooth(.50, .62, big + .35 * mid) * smooth(.80, .62, big + .35 * mid)
-    col = np.broadcast_to(srgb(tone), (*sh, 3)) * (.72 + .36 * np.clip(weave, 0, 1.3) + .08 * mid)[..., None]; col = mix(col, np.broadcast_to(srgb(pale), col.shape), np.clip(-deep * .30, 0, .5)); col = mix(col, np.broadcast_to(srgb(dark), col.shape), np.clip(np.clip(deep, 0, 1) * .55 + stain * .75, 0, .85)); 
+    col = np.broadcast_to(srgb(tone), (*sh, 3)) * (.72 + .36 * np.clip(weave, 0, 1.3) + .08 * mid)[..., None]; col = mix(col, np.broadcast_to(srgb(pale), col.shape), np.clip(-deep * .30, 0, .5)); col = mix(col, np.broadcast_to(srgb(dark), col.shape), np.clip(np.clip(deep, 0, 1) * .55 + stain * .75, 0, .85));
     if dirt is not None: col = mix(col, np.broadcast_to(srgb('4a3423'), col.shape), np.clip(dirt * (.8 + .3 * mid), 0, .9))
     c.colour[:] = np.clip(col, .004, .9); c.rough[:] = .93; c.metal[:] = 0
 def wood(c, seed, tone='6d5b46', dark='2c2118', pale='9a866b'):

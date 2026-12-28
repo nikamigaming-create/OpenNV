@@ -1,6 +1,6 @@
 from inv import *
 P('back/lequip',0,0);P('back/rloot',399,0)
-for i in range(8): 
+for i in range(8):
     x,y=27+399+200+i%2*67,41+i//2*37; W('x 10',x+41,y+30); D.rectangle((x,y,x+66,y+36),outline=(255,0,0))
 W('Total Wt: 38/225',29+599,424)
 P('btn/med/3',399+28,190);P('btn/med/up',399+28,190);W('TAKE ALL',399+60,192,'Medium',PL)

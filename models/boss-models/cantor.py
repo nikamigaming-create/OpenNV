@@ -75,7 +75,7 @@ for s in (1, -1):                                                               
         c = V(s * .41, -.385, .44 + .24 * k); A(ring([c + [.135 * math.cos(a), 0, .095 * math.sin(a)] for a in np.linspace(0, 2 * math.pi, 28, endpoint=False)], .012, 6), 'brass', 'root', 'case')
         for a in range(0, 360, 60): q = math.radians(a); A((lambda q_: (q_[0] * [.030, .012, .055], q_[1]))(ball(1, 10, 6)), 'brass', 'root', 'case', move(*(c + [.066 * math.sin(q), 0, .048 * math.cos(q)])) @ turn('Y', a))
 keyw = .0335                                                                                                                              # the keys, worn and some gone, like a row of teeth
-A(box(1.18, .30, .05, .012), 'lacquer', 'root', 'case', move(0, -.50, .965)); 
+A(box(1.18, .30, .05, .012), 'lacquer', 'root', 'case', move(0, -.50, .965));
 for s in (1, -1): A(tube([(s * .52, -.36, .62), (s * .54, -.44, .74), (s * .53, -.58, .93)], [.045, .032, .040], 12, 14), 'brass', 'root', 'case')
 for i in range(33):
     if i in (4, 11, 12, 20, 27): continue
@@ -101,7 +101,7 @@ for s in (1, -1): A(tube([(s * .30, .80, .95), (s * .55, .92, .80), (s * .80, .7
 for s, side in ((1, 'l'), (-1, 'r')):
     H = V(s * .74, .22, .34); b = f'lung_{side}'; JOINTS[b] = ('root', H); open_ = 34.; board = lambda deg: move(*H) @ turn('Y', s * deg)
     for deg, bone in ((3, 'root'), (open_, b)):
-        A(box(.045, .66, .98, .014, 2, (1, .86)), 'lacquer', bone, 'pipes', board(deg) @ move(0, 0, .50)); 
+        A(box(.045, .66, .98, .014, 2, (1, .86)), 'lacquer', bone, 'pipes', board(deg) @ move(0, 0, .50));
         for z in (.20, .50, .80): A(box(.062, .60 - .06 * z, .045, .008), 'iron', bone, 'pipes', board(deg) @ move(0, 0, z))
     n, F = 29, 6; T = np.linspace(0, 1, 4 * F + 1); R = []
     for t in T:                                                                                                                             # folds of leather run round three sides

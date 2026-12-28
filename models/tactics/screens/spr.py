@@ -46,7 +46,7 @@ def pictures(r,a):
         x,y=r.i(),r.i(); out[k][l]=(ol[k][0]+x,ol[k][1]+y,layer(r,pal[l]))
     return out
 def picture(p):
-    q=[x for x in p if x]; 
+    q=[x for x in p if x];
     if not q: return None
     l=min(x[0] for x in q);t=min(x[1] for x in q);w=max(x[0]+x[2].width for x in q)-l;h=max(x[1]+x[2].height for x in q)-t
     o=Image.new('RGBA',(w,h)); [o.alpha_composite(x[2],(x[0]-l,x[1]-t)) for x in q]; return o
