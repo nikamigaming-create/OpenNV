@@ -9,6 +9,7 @@ internal sealed class ReactiveCombatSkill
     internal const string SkillId = "source-reference-single-ray-combat/v1";
     internal const int MaximumShots = 12, MaximumMisses = 2;
     internal const float ExecutionLimitSeconds = 60, ReceiptLimitSeconds = 4;
+    private const float RaiseLimitSeconds = 1;
     private readonly ReactiveSteering _steering = new();
     private readonly List<BotCombatReceipt> _receipts = [];
     private readonly VerifiedBotSkillLibrary _skills;
@@ -21,6 +22,8 @@ internal sealed class ReactiveCombatSkill
     private Guid _attempt;
     private long _lastSample = -1;
     private float _elapsed, _waiting, _aiming, _obstructed, _stale;
+    // How long the aim button has been held without the gun coming up.
+    private float _raising;
     private int _misses, _recoveries, _reloads, _reloadLoaded, _reloadTotal;
     private bool _pendingObserved, _reusedVerification;
     internal bool Active { get; private set; }
@@ -85,7 +88,7 @@ internal sealed class ReactiveCombatSkill
         _phase = "observing";
         _failureKind = _error = null;
         Feedback = null;
-        _elapsed = _waiting = _aiming = _obstructed = _stale = 0;
+        _elapsed = _waiting = _aiming = _obstructed = _stale = _raising = 0;
         _lastSample = -1;
         _misses = _recoveries = _reloads = 0;
         _receipts.Clear();
@@ -236,7 +239,14 @@ internal sealed class ReactiveCombatSkill
             if (direction.LengthSquared() <= .0001f) return Refuse("observation-loss", "The combat body point overlaps the aiming origin.");
             var angle = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(forward), Vector3.Normalize(direction)), -1, 1));
             var aimReady = state.Binding.InputMode == "simulator" || weapon.Aiming;
-            if (angle > .025f || state.AimedReference != _reference || !aimReady)
+            _raising = aimReady ? 0 : _raising + seconds;
+            if (_raising > RaiseLimitSeconds)
+            {
+                // A menu or a loading screen let go of the button: let go too, and press it again.
+                _raising = 0;
+                return Aim(state, body, seconds, false);
+            }
+            if (angle > BotCombatAimEvidence.AllowedRadians(direction.Length()) || state.AimedReference != _reference || !aimReady)
                 return Aim(state, body, seconds, true);
             _beforeShot = state;
             _beforeTarget = target;

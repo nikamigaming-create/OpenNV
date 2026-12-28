@@ -547,6 +547,15 @@ internal static class CampaignBotContracts
         BotCampaignControl[] cards = [layered[0], new("exit", "Exit", "exit", "caravan-back", "exit", "caravan", true)];
         Require(ReactiveCampaignBot.SourceMenuChoices(cards).Select(choice => choice.Path).SequenceEqual(["exit"]),
             "A card table over the talk was not left through its own exit.");
+        BotCampaignControl[] shuffled = [new("own", "Goodbye.", "own", "dialogue", "own", "talk", Top: 90),
+            new("second", "Who took it?", "second", "dialogue", "second", "talk", Top: 60),
+            new("first", "What was strange about it?", "first", "dialogue", "first", "talk", Top: 30)];
+        Require(ReactiveCampaignBot.SourceMenuChoices(shuffled).Select(choice => choice.Path).SequenceEqual(["first", "second", "own"]),
+            "Lines were not read from the top of the list down.");
+        var farewell = new ReactiveCampaignBot();
+        farewell.Start();
+        var ownFarewell = firstTopics with { Choices = [new("own", "own-path", "Goodbye.", "dialogue", "talk"), firstTopics.Choices[1]] };
+        Require(farewell.Tick(ownFarewell, Idle, .2f).Path == "b-path", "Somebody's own goodbye was said while there was still something to ask.");
         // A line that ends the talk must not be all that the next talk gets to.
         var again = new ReactiveCampaignBot();
         again.Start();
