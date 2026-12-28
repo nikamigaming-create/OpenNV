@@ -445,6 +445,11 @@ base game alone, so it works in New Vegas with or without Tale of Two Wastelands
   chests and what the player puts there work the same in all of them.
 - **It is a living place.** Guests come and go, eat, play, quarrel and sleep by the hour of the day. All kinds of incidents happen in it and on
   the road around it, some to join, some only to watch, and they do not wait for the player.
+- **The way out of every land is a truck stop.** The owner's rule of 28 December 2026. Whoever wants to leave Goodsprings, or any other
+  area that has a way out, goes to its truck stop and gets onto The Long Haul from there. The same thing looks the same everywhere: the sign by
+  the road, a truck, somebody who knows the way. The first one is the gas station in Goodsprings; then one for each beginning: near
+  Springvale for Vault 101, and one each for Vault 13, Arroyo and the Brotherhood. Where a land has a fitting gas station already, that one is used, and its
+  own people and quests stay as they are.
 - **There are more truck stops along The Long Haul.** The owner's wish of 28 December 2026. Ours over the vault is the first. Others lie along the
   ways between the lands, each with its own look, its own people and its own trouble. Drivers, traders, families and drifters travel
   from one to the next, so a face met at one stop turns up at another.
