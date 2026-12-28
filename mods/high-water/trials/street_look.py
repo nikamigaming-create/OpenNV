@@ -4,8 +4,7 @@ python street_look.py        while hold.py holds the game
 """
 import time
 
-from first_look import said
-from game import SCRATCH, Game
+from game import SCRATCH, Game, said
 
 LAND, UNIT, REFS = 'HighWater.esp', 70, 0xa00
 BOAT = REFS + 11

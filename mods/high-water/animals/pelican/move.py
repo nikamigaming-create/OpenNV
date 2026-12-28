@@ -12,6 +12,7 @@ ROOM = (0, 5, 42), (34, 45, 42)
 NECK = ((0, .300, .600), (0, .345, .740), (0, .275, .880), (0, .205, 1.000), (0, .215, 1.110))      # the four parts of the neck and the head
 GROUPS = {1: (1.00, .165, .640), 2: (.940, .195, .640), 3: (.880, .213, .640), 4: (.760, .180, .634), 5: (.560, .100, .630), 6: (.300, .100, .618)}
 SHUT = GAPE + 7.0                         # degrees up from the model until the bill is closed
+LOAD = 'Load'                             # what it has stolen hangs here, across the bill
 FLIGHT = 15.                              # seconds; no crossing lasts longer
 OUT, BACK, UP = np.array((1., 0, 0)), np.array((0, -1., 0)), np.array((0, 0, 1.))
 FEATHERS = {1: 24, 2: 48, 3: 72, 4: 89, 5: 86, 6: 101}                    # which way each group points, in degrees back from outwards
@@ -23,7 +24,7 @@ def bones():
            Bone('Bip01 Pelvis', 'Bip01 NonAccum', m((0, -.10, .470)), m((0, .24, .550)), .125 * UNIT, .3),
            Bone('Bip01 Tail', 'Bip01 Pelvis', m((0, -.36, .430)), m((0, -.60, .400)), .03 * UNIT, .3)]
     for n, (a, b) in enumerate(zip(NECK, NECK[1:])): out.append(Bone(f'Bip01 Neck{n}' if n else 'Bip01 Neck', out[-1].name if n else 'Bip01 Pelvis', m(a), m(b), .045 * UNIT, .5))
-    out += [Bone('Bip01 Head', 'Bip01 Neck3', m(NECK[-1]), m((0, .60, 1.055)), .03 * UNIT, .4), Bone('Bip01 Jaw', 'Bip01 Head', m(HINGE), None)]
+    out += [Bone('Bip01 Head', 'Bip01 Neck3', m(NECK[-1]), m((0, .60, 1.055)), .03 * UNIT, .4), Bone('Bip01 Jaw', 'Bip01 Head', m(HINGE), None), Bone(LOAD, 'Bip01 Head', m((0, .600, 1.046)))]
     for side, mark in ((-1, 'L'), (1, 'R')):
         p = lambda q: m(np.multiply(q, (side, 1, 1)))
         out += [Bone(f'Bip01 {mark} UpperArm', 'Bip01 Pelvis', p(SHOULDER), p(ELBOW), .03 * UNIT, 1.), Bone(f'Bip01 {mark} Forearm', f'Bip01 {mark} UpperArm', p(ELBOW), p(WRIST), .025 * UNIT, 1.),
@@ -37,7 +38,7 @@ def bones():
 def weights(shape, points):
     """points in metres. Gives the names of the bones and a row of shares for each point."""
     _, w = shape.smooth(points)
-    names = [b.name for b in bones()][2:]
+    names = [b.name for b in bones()[2:] if b.name != LOAD]
     table, column = np.zeros((len(points), len(names))), {n: k for k, n in enumerate(names)}
     limb = {l.name: l for l in shape.limbs}
     nearest = lambda l, p: l.s[np.argmin(((l.at - np.asarray(p)) ** 2).sum(1))]

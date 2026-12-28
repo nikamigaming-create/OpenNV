@@ -25,6 +25,9 @@ WIRE = SCRATCH / 'wire'
 MAIN_MENU, FRESH = '1013', 2          # the menu's number; seconds after which the game's word is old
 
 
+def said(what, value): print(f'{what}: {value}', flush=True)
+
+
 def the(name):
     """How a script says the thing that ``Game.place`` has put down. The game knows no function that takes the number of a form."""
     return f'player.AuxVarGetRef "{name}"'

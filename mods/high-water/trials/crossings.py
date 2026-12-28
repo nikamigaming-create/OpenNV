@@ -6,8 +6,7 @@ import math
 import sys
 import time
 
-from first_look import said
-from game import SCRATCH, Game, the
+from game import SCRATCH, Game, the, said
 from squad_orders import WORLD_MOD
 from water_world import ROOFS
 
@@ -54,6 +53,7 @@ def main(many=20):
         print(f'{n + 1}: to roof {goal}, {took:.1f} s, {off:.0f} units off, highest {top:.0f}', flush=True)
         if n in (1, 4): game.picture(SCRATCH / f'look/crossing{n}.jpg')
     said('landed', f'{good} of {many}')
+    game.run('player.AuxVarErase "*HWBird"\nlet rFly := CompileScript "HighWater/Fly.txt"\nSetGameMainLoopCallback rFly 0', 'ref rFly')
 
 
 if __name__ == '__main__': main(*map(int, sys.argv[1:2]))

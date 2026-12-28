@@ -4,12 +4,25 @@ ref rBoat
 ref rChief
 ref rKnight
 ref rMate
+ref rGun
+ref rCells
 int iMate
 begin function { rBoat }
     SetGlobalValue GameHour 1
     SetGlobalValue TimeScale 1
     player.AuxVarSetRef "*HWBoat" rBoat
     player.SyncPos rBoat 0 0 "Seat"
+    ; Nobody of a squad goes out at night with empty hands.
+    let rGun := player.GetEquippedObject 5
+    if (IsFormValid rGun) == 0
+        let rGun := GetFormFromMod "FalloutNV.esm" "004336"
+        let rCells := GetFormFromMod "FalloutNV.esm" "004485"
+        player.AddItem rCells 240 1
+        player.AddItem rGun 1 1
+        player.EquipItem rGun 0 1
+    endif
+    let rGun := CompileScript "HighWater/Gather.txt"
+    Call rGun
     ; The knights and their orders come from Enclave Commander: whoever is made while squad 1 is active belongs to it.
     let rChief := GetFormFromMod "EnclaveCommanderNV.esm" "00F73B"
     let rKnight := GetFormFromMod "EnclaveCommanderNV.esm" "034EB6"

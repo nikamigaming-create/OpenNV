@@ -17,7 +17,7 @@ MODS = {'Trial world': SCRATCH / 'world', 'High Water': SCRATCH / 'mod', 'Functi
 PLUGINS = ['EnclaveCommanderNV.esm', 'HWTrial.esp', 'HighWater.esp']
 ON_DECK = (-6144, 0, 140)
 
-TRIALS = ('lines', 'crossings', 'boat', 'feet', 'street_look')
+TRIALS = ('lines', 'crossings', 'boat', 'feet', 'play', 'street_look')       # the look comes after the story, or the story would begin during it
 PAUSE = 20                                                              # seconds the game may be silent while it loads
 
 

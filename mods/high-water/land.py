@@ -30,6 +30,7 @@ WORLD, PERSISTENT, WEATHER, CLIMATE, WATER = (OWN | n for n in range(0x800, 0x80
 THINGS, SOUNDS, LAMPS = OWN | 0x810, OWN | 0x880, OWN | 0x8c0
 ANIMALS = {'gator': OWN | 0x900, 'pelican': OWN | 0x910, 'flamingo': OWN | 0x920}        # the animal, then its parts, then its acts from +8
 GLORY = OWN | 0x930
+MARKER = 0x3b                             # the game's own point that nobody sees
 REFS = OWN | 0xa00
 CELLS, MESHES, GROUNDS = (OWN | n for n in (0x1000, 0x1100, 0x1200))
 
@@ -54,21 +55,42 @@ CARD = (-3.9, 2.9, 3.9, 8.5)              # the sheet that carries the glow: wes
 DOTS = 128                                # of the glow, in a metre
 
 
-def glow(word):
-    """The light round the tubes of a word as a picture: colour, and how much of it covers what is behind."""
-    x0, z0, x1, z1 = CARD
-    wide, high = 1024, 768
-    x, z = np.meshgrid(np.linspace(x0, x1, wide), np.linspace(z1, z0, high))
+FADES = .8                                # metres along the edges of a card in which its glow ends
+
+
+def glow(lines, card, size, foot=FADES):
+    """The light round glass tubes as a picture: colour, and how much of it covers what is behind. ``size``: pixels across and down.
+    ``foot``: the same as FADES, for the lower edge alone."""
+    x0, z0, x1, z1 = card
+    x, z = np.meshgrid(np.linspace(x0, x1, size[0]), np.linspace(z1, z0, size[1]))
     far = np.full(x.shape, 9.)
-    for line in lines_of(word):
+    for line in lines:
         for a, b in zip(line, line[1:]):
             d, long = b - a, max(((b - a) ** 2).sum(), 1e-9)
             t = np.clip(((x - a[0]) * d[0] + (z - a[1]) * d[1]) / long, 0, 1)
             far = np.minimum(far, np.hypot(x - a[0] - t * d[0], z - a[1] - t * d[1]))
     cover = .62 * np.exp(-far / .055) + .26 * np.exp(-far / .30) + .10 * np.exp(-far / .85)
-    edge = np.clip(np.minimum(np.minimum(x - x0, x1 - x), np.minimum(z - z0, z1 - z)) / .8, 0, 1)
+    edge = np.clip(np.minimum(np.minimum(np.minimum(x - x0, x1 - x), z1 - z) / FADES, (z - z0) / foot), 0, 1)
     hot = np.exp(-far / .05)[..., None]
-    return np.uint8(255 * np.clip(np.dstack([np.array(PINK) * (1 - hot) + np.array(WHITE) * hot, cover * edge ** 1.5]), 0, 1))
+    return np.clip(np.dstack([np.array(PINK) * (1 - hot) + np.array(WHITE) * hot, cover * edge ** 1.5]), 0, 1)
+
+
+TITLE, SEA = 'HIGH WATER', .75            # and how much of the picture is above the water it stands in
+
+
+def title():
+    """The name of the story as glass tubes over black water, with their torn light below them."""
+    wide, high = 2048, 512
+    above = int(high * SEA)
+    lines = [line for _, line in street.lettering(TITLE, 1.)]
+    top = glow(lines, (-5.4, -.12, 5.4, 1.9), (wide, above), .1)
+    row, column = np.indices((high - above, wide))
+    deep = row / (high - above)
+    source = np.clip(above - 1 - row * 1.25, 0, above - 1).astype(int)
+    moved = np.clip(column + (3 + 26 * deep) * np.sin(row * .55 + 2.2 * np.sin(row * .13)) * np.sin(column * .012 + row * .2), 0, wide - 1).astype(int)
+    below = top[source, moved] * (1, 1, 1, 1)
+    below[..., 3] *= .62 * (1 - deep) ** 1.3 * (.55 + .45 * np.sin(row * .9))
+    return np.uint8(255 * np.concatenate([top, below]))
 
 
 def track():
@@ -110,8 +132,29 @@ def pictures(out):
     folder.mkdir(parents=True, exist_ok=True)
     flat = np.zeros((16, 16, 4), 'u1') + np.uint8((128, 128, 255, 0))
     save(folder / 'plain_n.dds', flat), save(folder / 'tube.dds', np.zeros((16, 16, 3), 'u1') + np.uint8(np.array(WHITE) * 255))
-    for word, *_ in street.WORDS: save(folder / f'glow_{word.lower()}.dds', glow(word))
+    for word, *_ in street.WORDS: save(folder / f'glow_{word.lower()}.dds', np.uint8(255 * glow(lines_of(word), CARD, (1024, 768))))
     save(folder / 'track.dds', track())
+    save(folder / 'title.dds', title())
+    page = out / 'menus' / 'prefabs' / 'HighWater' / 'title.xml'
+    page.parent.mkdir(parents=True, exist_ok=True)
+    page.write_text(TITLE_PAGE)
+
+
+# The title on the screen: 1100 wide, a quarter as high, in the middle and a little above it. The story sets its alpha.
+TITLE_PAGE = """<image name="HWTitle">
+    <filename>HighWater\\title.dds</filename>
+    <width>1100</width>
+    <height>275</height>
+    <x><copy src="screen()" trait="width"/><sub>1100</sub><div>2</div></x>
+    <y><copy src="screen()" trait="height"/><mult>0.27</mult></y>
+    <depth>30</depth>
+    <red>255</red>
+    <green>255</green>
+    <blue>255</blue>
+    <alpha>0</alpha>
+    <systemcolor>0</systemcolor>
+</image>
+"""
 
 
 # ---- things ----
@@ -177,6 +220,7 @@ def places(forms, lamps):
     face = -street.SIGN_TURN                                               # the game turns with the clock
     front = turn('z', street.SIGN_TURN) @ np.array((0, -1.6, 5.4))
     here = (0, 0, 0)
+    roof = street.ROOF
     return [
         *((name, forms[name], here, 0, 'REFR', False) for name in ('Hotel', 'House', 'Bridge', 'Skyline', 'Shoal')),
         ('Sign', forms['Sign'], (x, y, z), face, 'REFR', False), ('Pool', forms['Pool'], (x, y, z), face, 'REFR', True), ('Open', forms['Open'], (x, y, z), face, 'REFR', True),
@@ -185,7 +229,35 @@ def places(forms, lamps):
         ('Sea', SOUND['sea'], (-2., 20., 1.), 0, 'REFR', False), ('Buzz', SOUND['sign_buzz'], (x, y, z + 5), 0, 'REFR', True),
         ('Plastic', forms['Plastic'], street.PLASTIC, -street.PLASTIC_TURN, 'REFR', False),
         ('EngineIdle', SOUND['boat_idle'], (3., -100., 1.4), 0, 'REFR', True), ('EngineRun', SOUND['boat_run'], (3., -100., 1.4), 0, 'REFR', True),
-        ('OldGlory', GLORY, (-47., -10., -3.3), 90, 'ACRE', True)]
+        ('OldGlory', GLORY, (-47., -10., -3.3), 90, 'ACRE', True),
+        # The pelican, the place where it lands to snatch, the far roof it flies to, and where it goes in the end.
+        ('Thief', ANIMALS['pelican'], (-12.5, 29.5, street.TOP), 150, 'ACRE', True), ('Snatch', MARKER, (-12., 27., street.TOP), 0, 'REFR', False),
+        ('Perch', MARKER, (22.5, 37., roof), 0, 'REFR', False), ('Away', MARKER, (9., 112., 6.), 0, 'REFR', False),
+        # Two at the foot of each fallen slab, under water.
+        *((f'Gator{n + 1}', ANIMALS['gator'], at, way, 'ACRE', True) for n, (at, way) in enumerate((((-2.6, 41.4, -2.4), 270), ((5.6, 30.8, -2.5), 0), ((-1.4, 42.6, -2.6), 270), ((4.8, 29.4, -2.7), 0)))),
+        *((f'Eyes{n + 1}', lamps['Eyes'], (x, y, 1.5), 0, 'REFR', True) for n, (x, y, _) in enumerate(flock()[:6])),
+        *((f'Flock{n + 1}', ANIMALS['flamingo'], (x, y, -.22), way, 'ACRE', True) for n, (x, y, way) in enumerate(flock()))]
+
+
+HERD, ELBOW_ROOM = 30, 2.6                # flamingos, and metres between two of them
+MACHINES = ((-9, 80), (15, 74), (12, 90))                                    # what else stands on the shoal
+
+
+def flock():
+    """Where the flamingos stand and look: the first in the middle of the near edge, then the ones around it, then the rest. Nearly all of
+    them look at the roof where the player is."""
+    chance, at = np.random.default_rng(12), [(5., 69.)]
+    while len(at) < HERD:
+        spot = chance.uniform((-14.5, 67.5), (20.5, 94.))
+        if min(np.hypot(*(spot - other)) for other in (*at, *MACHINES)) > ELBOW_ROOM: at.append(tuple(spot))
+    at[1:] = sorted(at[1:], key=lambda p: np.hypot(p[0] - at[0][0], (p[1] - at[0][1]) * 1.6))
+    return [(x, y, np.degrees(np.arctan2(20. - x, 40. - y)) + chance.normal(0, 14) + (150 if n % 9 == 7 else 0)) for n, (x, y) in enumerate(at)]
+
+
+def linked(names):
+    """Which place leads to which: every gator, lamp and flamingo to the next one of its kind, so that a script can go through them."""
+    kind = lambda name: name.rstrip('0123456789')
+    return {n: n + 1 for n, (a, b) in enumerate(zip(names, names[1:])) if a != b and kind(a) == kind(b) and a != kind(a)}
 
 
 def build(out):
@@ -217,7 +289,9 @@ def build(out):
     edge = REACH * CELL
     world = field('EDID', KEY + 'Miami') + field('FULL', 'High Water') + field('CNAM', CLIMATE) + field('NAM2', WATER) + field('NAM3', WATER) + field('NAM4', P('<f', 0.))
     world += field('DNAM', P('<2f', SEABED, 0)) + field('DATA', b'\x12') + field('NAM0', P('<2f', -edge, -edge)) + field('NAM9', P('<2f', edge, edge))
-    stays = b''.join(placed(REFS + n, base, tuple(np.array(at) * UNIT), way, kind=kind, name=f'{KEY}{name}Place', persistent=True, flags=0x800 if away else 0) for n, (name, base, at, way, kind, away) in enumerate(places(forms, lamps)))
+    spots = places(forms, lamps)
+    following = linked([name for name, *_ in spots])
+    stays = b''.join(placed(REFS + n, base, tuple(np.array(at) * UNIT), way, kind=kind, name=f'{KEY}{name}Place', persistent=True, flags=0x800 if away else 0, more=field('XLKR', REFS + following[n]) if n in following else b'') for n, (name, base, at, way, kind, away) in enumerate(spots))
     outside = record('CELL', PERSISTENT, field('DATA', b'\2'), 0x400) + group(PERSISTENT, 6, group(PERSISTENT, 8, stays))
     for block, parts in sorted(blocks.items()):
         outside += group(P('<hh', *block), 4, b''.join(group(P('<hh', *part), 5, b''.join(cells)) for part, cells in sorted(parts.items())))

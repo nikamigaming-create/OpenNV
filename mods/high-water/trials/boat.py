@@ -5,8 +5,7 @@ python boat.py        while hold.py holds the game
 import math
 import time
 
-from first_look import said
-from game import SCRATCH, Game
+from game import SCRATCH, Game, said
 from squad_orders import WORLD_MOD
 
 BOAT, HERE = '000821', SCRATCH / 'look'
@@ -45,7 +44,7 @@ def main():
     for n, leg in enumerate(COURSE):
         boat.drive(*leg)
         if n in (0, 3): game.picture(HERE / f'boat{n + 1}.jpg')
-    boat.do('player.SyncPos b 0 0 "Null"\nplayer.AuxVarErase "*HWBoat"')
+    boat.do('player.SyncPos b 0 0 "Null"\nplayer.AuxVarErase "*HWBoat"\nlet f := CompileScript "HighWater/Drive.txt"\nSetGameMainLoopCallback f 0')
 
 
 if __name__ == '__main__': main()

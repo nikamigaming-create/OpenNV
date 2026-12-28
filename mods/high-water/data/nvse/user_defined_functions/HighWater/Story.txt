@@ -1,6 +1,6 @@
 scn HighWaterStory
 ; The opening of High Water, beat by beat. *HWBeat on the player says which one runs, *HWClock how many seconds it has run.
-;   0 not begun   1 dark water   2 the sign comes on   3 Old Glory   4 to the landing   5 on the roof
+;   0 not begun   1 dark water   2 the sign comes on   3 Old Glory   4 to the landing   5 the pelican   6 the walkway   7 the fog   8 done
 ref rLand
 ref rBoat
 ref rDrive
@@ -8,9 +8,11 @@ ref rRide
 ref rFly
 ref rSign
 ref rGlory
+ref rScene
 ref rSound
 int iBeat
 int iNext
+int iDone
 float fClock
 float fNorth
 begin function {}
@@ -66,6 +68,17 @@ begin function {}
             let rSound := CompileScript "HighWater/Land.txt"
             Call rSound rBoat
             let iNext := 5
+        endif
+    elseif iBeat > 4 && iBeat < 8
+        let rScene := CompileScript "HighWater/Roof.txt"
+        if iBeat == 6
+            let rScene := CompileScript "HighWater/Walkway.txt"
+        elseif iBeat == 7
+            let rScene := CompileScript "HighWater/Fog.txt"
+        endif
+        let iDone := Call rScene fClock
+        if iDone
+            let iNext := iBeat + 1
         endif
     endif
 

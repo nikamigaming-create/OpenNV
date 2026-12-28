@@ -1,0 +1,70 @@
+scn HighWaterWalkway
+; Four gators lie under the walkway. They come up the fallen slabs at both sides when the player is in its middle.
+; The pelican sits on the far roof with what it took. Whoever comes near gets it back. Says 1 when the player has it again.
+float fClock
+int iGator
+int iDead
+int iFree
+ref rGator
+ref rPrey
+ref rBird
+ref rGear
+ref rSpot
+ref rSound
+ref rStart
+string_var sModel
+begin function { fClock }
+    let rBird := GetFormFromMod "HighWater.esp" "000A12"
+    if (player.AuxVarGetFlt "*HWGators") == 0
+        if (player.GetPos X) > -420 && (player.GetPos X) < 700 && (player.GetPos Y) > 2450
+            player.AuxVarSetFlt "*HWGators" 1
+            while iGator < 4
+                let rGator := player.AuxVarGetRef "*HWGator" iGator
+                rGator.Enable 0
+                ; The first two go for the player, the others for the squad.
+                let rPrey := player
+                if iGator > 1
+                    let rPrey := player.AuxVarGetRef "*HWMate" (iGator - 2)
+                    if eval !(IsReference rPrey)
+                        let rPrey := player
+                    endif
+                endif
+                rGator.StartCombat rPrey
+                let iGator += 1
+            loop
+            let rGator := player.AuxVarGetRef "*HWGator" 0
+            let rSound := GetFormFromMod "HighWater.esp" "000891"
+            rGator.PlaySound3D rSound
+            let rSound := GetFormFromMod "HighWater.esp" "000880"
+            rGator.PlaySound3D rSound
+        endif
+    endif
+    while iGator < 4
+        let rGator := player.AuxVarGetRef "*HWGator" iGator
+        let iDead += rGator.GetDead
+        let iGator += 1
+    loop
+
+    let rGear := player.AuxVarGetRef "*HWGear"
+    if (IsFormValid rGear) == 0
+        ; It got nothing, because the player's hands were empty or because it was shot.
+        let iFree := 1
+    elseif rBird.GetDead == 0 && (rBird.GetDistance player) < 330 && (player.AuxVarGetFlt "*HWDropped") == 0
+        player.AuxVarSetFlt "*HWDropped" 1
+        let sModel := "Load|" + (GetModelPath rGear)
+        AttachModel rBird 0 sModel
+        sv_Destruct sModel
+        rBird.Drop rGear 1
+        let rSound := GetFormFromMod "HighWater.esp" "00088B"
+        rBird.PlaySound3D rSound
+        let rSpot := GetFormFromMod "HighWater.esp" "000A15"
+        let rStart := CompileScript "HighWater/FlyStart.txt"
+        Call rStart rBird rSpot
+    elseif (player.GetItemCount rGear) > 0
+        let iFree := 1
+    endif
+    if (player.AuxVarGetFlt "*HWGators") == 0
+        let iFree := 0
+    endif
+    SetFunctionValue (iFree && iDead > 3)
+end

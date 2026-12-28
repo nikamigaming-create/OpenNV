@@ -5,8 +5,7 @@ python feet.py        while hold.py holds the game
 import math
 import time
 
-from first_look import said
-from game import SCRATCH, Game, the
+from game import SCRATCH, Game, the, said
 from hold import ON_DECK
 from squad_orders import WORLD_MOD
 

@@ -17,16 +17,19 @@ from hold import MODS, ON_DECK, PLUGINS
 from water_world import DECK
 
 ORDERS_MOD, WORLD_MOD = 'EnclaveCommanderNV.esm', 'HWTrial.esp'
-KNIGHT, SQUADS, FLAMINGO = '034EB6', ('Alpha', 'Bravo', 'Charlie'), '000830'
+KNIGHT, SQUADS, FLAMINGO = '034EB6', ('Alpha Squad', 'Bravo Squad', 'Charlie Squad'), '000830'
 CHIEF, RADIO, FLAGS, RED_FLAG = '00F73B', '025C12', '01BF1F', '01BF3B'    # quests of the mod, and the flag to go to
 BUTTONS = 'MessageMenu/NOGLOW_BRANCH/MM_MainRect/MM_ButtonList/MM_Button'
 SOLDIERS = 3                                                             # in each squad
 FOLLOW, WAIT, MARKER, GUARD = 'follow', 'wait', 'go to the flag', 'secure the area'
 ORDERS = (FOLLOW, WAIT, MARKER, GUARD)
-PRESSED = {FOLLOW: (1,), WAIT: (2,), GUARD: (3,), MARKER: (5, 0)}         # buttons on the page of a squad
+PRESSED = {FOLLOW: ('Follow.',), WAIT: ('Wait.',), GUARD: ('Secure my perimeter!',), MARKER: ('Move to marker.', 'Red.')}
+ON_A_PAGE = 9                                                            # buttons at most
 OWN_ORDER = {FOLLOW: 1, WAIT: 2, MARKER: 10, GUARD: 3}                    # what the mod writes on one soldier
 MEASURED_AFTER, ATTACK_LASTS = 14., 8.                                   # seconds
-NEAR_PLAYER, STAYED, GUARDED, AT_FLAG = 700, 560, 1100, 420              # units. The mod's own waiting circle is 512 wide
+# How far from the right place still counts, in units. The mod's own movements leave a soldier this much room (512, 1024, 1024 for one
+# and 2048 for a squad), and a tenth more is allowed. For following, its 256 are to the man in front, so three men in a row get 700.
+NEAR_PLAYER, STAYED, AT_FLAG, GUARDED, SQUAD_GUARDED = 700, 560, 1100, 1100, 2250
 EDGE, APART = 700, 2200                                                  # kept free along the rim; between two places in a round
 
 
@@ -55,25 +58,31 @@ class Squads:
     def tell(self, man, line): return self.game.run(f'let rMan := {the(man)}\nrMan.{line}', 'ref rMan')
     def place(self, man): return tuple(float(self.of(man, f'GetPos {axis}')) for axis in 'XY')
 
-    def press(self, button):
-        """Waits for a page of the radio and presses one of its buttons. A box with nothing but OK is not from the radio."""
+    def press(self, words):
+        """Waits for a page of the radio and presses the button with these words. The game lists the buttons from the last to the first.
+        A box with nothing but OK is not from the radio."""
         state = self.game.state
         while True:
             if not self.game.until(lambda: state().get('message') == '1', 6): return False
             time.sleep(.35)
-            if self.written(1): break
+            page = self.page()
+            if len(page) > 1: break
             self.game.run(f'ClickMenuButton "{BUTTONS}:0" 1')
             time.sleep(.5)
-        self.game.run(f'ClickMenuButton "{BUTTONS}:{button}" 1')
+        if words not in page: return False
+        self.game.run(f'ClickMenuButton "{BUTTONS}:{page.index(words)}" 1')
         return self.game.until(lambda: state().get('message') == '0', 3) or True
 
-    def written(self, button): return self.game.answer(f'let sText := GetUIString "{BUTTONS}:{button}/string"\nSetFunctionValue sText', 'string_var sText')
+    def page(self):
+        """The words on the buttons of the open page."""
+        lines = '\n'.join(f'let sWord := GetUIString "{BUTTONS}:{n}/string"\nlet sPage := sPage + sWord + "|"' for n in range(ON_A_PAGE))
+        return [word for word in self.game.answer(f'let sPage := ""\n{lines}\nSetFunctionValue sPage', 'string_var sPage\nstring_var sWord').split('|') if word]
 
     def order(self, squad, order):
         """Through the pages of the radio, as a player does it. Says whether the order has reached the soldiers."""
         self.game.run(f'let rRadio := GetFormFromMod "{ORDERS_MOD}" "{RADIO}"\nResetQuest rRadio\nStartQuest rRadio', 'ref rRadio')
-        for button in (1, 0, squad, *PRESSED[order]):                    # squad commands, another squad, this one, the order
-            if not self.press(button): return False
+        for words in ('Squad commands.', 'Choose Squad', SQUADS[squad - 1], *PRESSED[order]):
+            if not self.press(words): return False
         time.sleep(.5)
         return True
 
@@ -91,10 +100,12 @@ def spots(count, chance):
     return found
 
 
-def obeyed(order, before, after, player, flag):
-    if order == FOLLOW: return math.dist(after, player) < NEAR_PLAYER
-    if order == MARKER: return math.dist(after, flag) < AT_FLAG
-    return math.dist(after, before) < (STAYED if order == WAIT else GUARDED)
+def obeyed(row):
+    """Whether a soldier is where the order puts it."""
+    if row['order'] == FOLLOW: return row['player'] < NEAR_PLAYER
+    if row['order'] == MARKER: return row['flag'] < AT_FLAG
+    if row['order'] == WAIT: return row['moved'] < STAYED
+    return row['moved'] < (GUARDED if row['alone'] else SQUAD_GUARDED)
 
 
 def one_round(squads, number, chance):
@@ -119,7 +130,7 @@ def one_round(squads, number, chance):
             alone = n == number % SOLDIERS
             order = ORDERS[(number + squad + 2) % len(ORDERS)] if alone else given[squad][0]
             after = squads.place(man)
-            rows.append(dict(round=number, squad=squad, man=man, alone=alone, order=order, pages=given[squad][1], good=obeyed(order, before[man], after, goal, flag),
+            rows.append(dict(round=number, squad=squad, man=man, alone=alone, order=order, pages=given[squad][1],
                              moved=round(math.dist(before[man], after)), player=round(math.dist(after, goal)), flag=round(math.dist(after, flag))))
     return rows
 
@@ -136,28 +147,34 @@ def attacks(squads, times):
     return good
 
 
-def told(rows, key):
+def told(rows):
     """Counts for each order: how many of how many did it."""
     lines = []
     for alone in (False, True):
         for order in ORDERS:
-            did = [r[key] for r in rows if r['order'] == order and r['alone'] == alone]
+            did = [obeyed(r) for r in rows if r['order'] == order and r['alone'] == alone]
             lines.append(f'{"one soldier" if alone else "squad":12} {order:16} {sum(did):3} of {len(did):3} soldiers')
     return '\n'.join(lines)
 
 
+def trial(game, each):
+    """All rounds. Every round is kept at once, so that a second run can go on where the first one had to stop."""
+    kept, chance = SCRATCH / 'squad_orders.jsonl', random.Random(time.time())
+    rows = [json.loads(line) for line in kept.read_text().splitlines()] if kept.exists() else []
+    game.run('player.SetAV Health 100000')
+    squads = Squads(game)
+    for number in range(rows[-1]['round'] + 1 if rows else 0, math.ceil(each * len(ORDERS) / len(SQUADS))):
+        fresh = one_round(squads, number, chance)
+        if not game.alive(): return print('The game stopped answering')
+        rows += fresh
+        with kept.open('a') as file: file.writelines(json.dumps(row) + '\n' for row in fresh)
+        print(number, [(r['order'], r['pages'], obeyed(r), r['moved'], r['player'], r['flag']) for r in fresh], flush=True)
+    game.picture(SCRATCH / 'squad.jpg')
+    print(told(rows), flush=True)
+    print('sent at an animal', attacks(squads, each), 'of', each)
+
+
 if __name__ == '__main__':
-    each, chance, rows = int(sys.argv[1]) if len(sys.argv) > 1 else 20, random.Random(7), []
     with Game(MODS, PLUGINS, 19) as game:
         game.enter('HWTrial', *ON_DECK)
-        game.run('player.SetAV Health 100000')
-        squads = Squads(game)
-        for number in range(math.ceil(each * len(ORDERS) / len(SQUADS))):
-            fresh = one_round(squads, number, chance)
-            rows += fresh
-            print(number, [(r['order'], r['good'], r['moved'], r['player'], r['flag']) for r in fresh], flush=True)
-            if not game.alive(): print('The game stopped answering'); break
-        (SCRATCH / 'squad_orders.json').write_text(json.dumps(rows))
-        game.picture(SCRATCH / 'squad.jpg')
-        print(told(rows, 'good'), flush=True)
-        print('sent at an animal', attacks(squads, each), 'of', each)
+        trial(game, int(sys.argv[1]) if len(sys.argv) > 1 else 20)
