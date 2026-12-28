@@ -42,6 +42,16 @@ begin function {iPlace}
 		rBag.MoveTo rGoal -52 138 0
 		let rGoal := GetFormFromMod "FalloutNV.esm" "152967"
 		rMark.MoveTo rGoal
+		let rThing := GetFormFromMod "OpenNV.esp" "000B1B"
+	else
+		; Beside the last door of Vault 101. Whoever is born there grows into other clothes first. The road is the one through Springvale.
+		let rGoal := GetFormFromMod "Fallout3.esm" "024720"
+		rBag.MoveTo rGoal -90 -75 0
+		let rGoal := GetFormFromMod "Fallout3.esm" "01D4E3"
+		rMark.MoveTo rGoal
+		let rThing := GetFormFromMod "OpenNV.esp" "000B1D"
 	endif
+	rBag.AddItem rThing 1 1
+	player.AuxVarSetFlt "*FCKitPlace" iPlace
 	player.AuxVarSetFlt "*FCKit" 2
 end

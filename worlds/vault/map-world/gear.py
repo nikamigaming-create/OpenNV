@@ -5,7 +5,7 @@ from wastes.crosscountry.records import group, rec, sub
 P, OWN = struct.pack, 1 << 24
 UPPER, HEAD, EYES = 0x4, 0x600, 0x4800                                   # what a piece covers
 OUTFIT, CAP, SHADES = 0xB10, 0xB11, 0xB12                               # the numbers of the clean ones; the worn ones follow three later
-BAG, BAG_HERE, MARK, NOTE, QUEST = 0xB18, 0xB19, 0xB1A, 0xB1B, 0xB1C
+BAG, BAG_HERE, MARK, NOTE, QUEST, NOTE2 = 0xB18, 0xB19, 0xB1A, 0xB1B, 0xB1C, 0xB1D
 TAKE, PUT = 0x01954D, 0x01954E                                          # the game's sounds for clothes
 
 # name, what it covers, New Vegas's own model for him and for her with the ones on the ground, its picture, caps, health, weight, armour
@@ -38,6 +38,22 @@ Come home.
 
 Wren"""
 
+BORN = """Driver,
+
+You will not know this hand. You have never met me, and you have known me for years.
+
+The cap is yours. So is the rest. It has been waiting beside this door since before you could walk, and nobody down there could say who put it here.
+
+Out there you will not be able to see at first. Give it a minute. Then go down the hill to the houses. They used to call it Springvale. The road runs through it, what is left of it.
+
+You drive for the Long Haul. You went out with a load and you did not come back with it. You would not remember. It was before you were born.
+
+The dog still sleeps at the door.
+
+Come home.
+
+Wren"""
+
 def armour(own, name, slots, models, picture, caps, health, weight, holds):
     him, his, her, hers = models if len(models) == 4 else (*models, '', '')
     said = sub('EDID', 'FC' + name.replace(' ', '')) + sub('OBND', bytes(12)) + sub('FULL', name) + sub('BMDT', P('<II', slots, 0)) + sub('MODL', him) + (sub('MODD', b'\1') if slots != UPPER else b'') + sub('MOD2', his) + sub('ICON', PICTURE + picture)
@@ -47,15 +63,15 @@ def armour(own, name, slots, models, picture, caps, health, weight, holds):
 def quest():
     empty = sub('SCHR', bytes(18) + b'\1\0'); stage = lambda number, ends, log: sub('INDX', P('<h', number)) + sub('QSDT', bytes([ends])) + sub('CNAM', log) + empty
     return rec('QUST', OWN | QUEST, sub('EDID', 'FCBackToTheRoad') + sub('FULL', 'Back to the Road') + sub('DATA', b'\0\x37\0\0' + P('<f', 0))
-               + stage(10, 0, 'My things were waiting at the door, with a note from somebody called Wren. I drive for the Long Haul, it says. I am to get to the highway.')
-               + stage(20, 1, 'This is the road Wren wrote about.') + sub('QOBJ', P('<i', 10)) + sub('NNAM', 'Get to the highway at Jean.') + sub('QSTA', P('<II', OWN | MARK, 0)))
+               + stage(10, 0, 'My things were waiting at the door, with a note from somebody called Wren. I drive for the Long Haul, it says. I am to get to the road.')
+               + stage(20, 1, 'This is the road Wren wrote about.') + sub('QOBJ', P('<i', 10)) + sub('NNAM', 'Get to the highway at Jean.') + sub('QSTA', P('<II', OWN | MARK, 0)) + sub('QOBJ', P('<i', 11)) + sub('NNAM', 'Get to the road at Springvale.') + sub('QSTA', P('<II', OWN | MARK, 0)))
 
 def made(looks):
     """``looks``: for each number of the kit without a model of its own here, the models and the picture. Gives the records by kind and the two things that stand in the vault until they are needed."""
     clothes = b''
     for own, (name, slots, models, *worth) in KIT.items(): clothes += armour(own, name, slots, models or looks[own][0], {CAP: 'apperal_baseball_cap.dds', CAP + 3: 'apperal_baseball_cap.dds', SHADES: 'apperal_shades.dds'}.get(own) or looks[own][1], *worth)
     bag = rec('CONT', OWN | BAG, sub('EDID', 'FCLongHaulBag') + sub('OBND', P('<6h', -20, -10, 0, 20, 10, 16)) + sub('FULL', 'Your Bag') + sub('MODL', r'clutter\junk\dufflebag.NIF')
-              + b''.join(sub('CNTO', P('<Ii', form, count)) for form, count in ((OWN | OUTFIT + 3, 1), (OWN | CAP + 3, 1), (OWN | SHADES + 3, 1), (OWN | NOTE, 1), (0x015169, 2), (0x0151A3, 2))) + sub('DATA', bytes(5)) + sub('SNAM', P('<I', PUT)) + sub('QNAM', P('<I', TAKE)))
-    note = rec('NOTE', OWN | NOTE, sub('EDID', 'FCWrensFirstNote') + sub('OBND', bytes(12)) + sub('FULL', "Wren's Note") + sub('MODL', r'Clutter\Junk\Paper01.NIF') + sub('DATA', b'\1') + sub('TNAM', LETTER.replace('\n', '\r\n')))
+              + b''.join(sub('CNTO', P('<Ii', form, count)) for form, count in ((OWN | OUTFIT + 3, 1), (OWN | CAP + 3, 1), (OWN | SHADES + 3, 1), (0x015169, 2), (0x0151A3, 2))) + sub('DATA', bytes(5)) + sub('SNAM', P('<I', PUT)) + sub('QNAM', P('<I', TAKE)))
+    letter = lambda own, name, text: rec('NOTE', OWN | own, sub('EDID', name) + sub('OBND', bytes(12)) + sub('FULL', "Wren's Note") + sub('MODL', r'Clutter\Junk\Paper01.NIF') + sub('DATA', b'\1') + sub('TNAM', text.replace('\n', '\r\n')))
     away = lambda own, base: rec('REFR', OWN | own, sub('NAME', P('<I', base)) + sub('DATA', P('<6f', 0, -1700, -900, 0, 0, 0)), 0x400)
-    return group('ARMO', 0, clothes) + group('CONT', 0, bag) + group('NOTE', 0, note), quest(), away(BAG_HERE, OWN | BAG) + away(MARK, 0x3B)
+    return group('ARMO', 0, clothes) + group('CONT', 0, bag) + group('NOTE', 0, letter(NOTE, 'FCWrenMojave', LETTER) + letter(NOTE2, 'FCWrenCapital', BORN)), quest(), away(BAG_HERE, OWN | BAG) + away(MARK, 0x3B)
