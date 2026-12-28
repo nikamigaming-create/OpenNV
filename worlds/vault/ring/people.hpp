@@ -36,7 +36,7 @@ public:
     void compile() {
         find = script::compile("find", "int iNumber\nbegin function {iNumber}\nSetFunctionValue (BuildRef (GetModIndex \"FCRing.esp\") iNumber)\nend");
         ready = script::compile("ready", "ref rWho\nbegin function {rWho}\nrWho.Enable\nrWho.SetGhost 1\nrWho.SetRestrained 1\nrWho.SetWeaponOut 1\nend");
-        rest = script::compile("rest", "ref rWho\nbegin function {rWho}\nrWho.SetWeaponOut 0\nrWho.SetRestrained 0\nrWho.SetGhost 0\nrWho.PlayIdleEx 0\nrWho.PlayGroup Idle 1\nend");
+        rest = script::compile("rest", "ref rWho\nbegin function {rWho}\nrWho.SetWeaponOut 0\nrWho.SetRestrained 0\nrWho.SetGhost 0\nrWho.PlayIdleEx\nrWho.PlayGroup Idle 1\nend");
         put = script::compile("put", "ref rWho\nfloat fX\nfloat fZ\nfloat fTurn\nbegin function {rWho, fX, fZ, fTurn}\nrWho.SetPosEx fX 0 fZ\nrWho.SetAngle Z fTurn\nend");
         back = script::compile("back", "ref rWho\nfloat fX\nfloat fY\nfloat fZ\nfloat fTurn\nbegin function {rWho, fX, fY, fZ, fTurn}\nrWho.SetPosEx fX fY fZ\nrWho.SetAngle Z fTurn\nend");
         idle = script::compile("act", "ref rWho\nref rAct\nbegin function {rWho, rAct}\nrWho.PlayIdleEx rAct\nend");

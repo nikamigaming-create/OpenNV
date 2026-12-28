@@ -27,12 +27,12 @@ CLOTHES = {'minutes': Wear('Dress of the Secretary', 0x0CB60F, {'outfitm': _minu
            'boiler': Wear("Wick's Boiler Suit", 0x13F80F, {'robcojumpsuit': _boiler, 'robcojumpsuitmale': _boiler, 'robcojumpsuitfemale': _boiler}, (35, 170, 2., 5)),
            'policy': Wear('Suit with Full Coverage', 0x10E1E0, {'ncr_gambler_m04_d': _policy, 'ncr_gambler_f04_d': _policy}, (60, 90, 2., 1))}
 
-# They wait at both ends of the gallery, where the picture of a fight never looks.
+# They queue in front of the committee's table, behind everything that the picture of a fight looks at. The first in the queue is whoever knows the rules.
 # name, woman, face, place and turn, how far they wander, clothes
-FIGHTERS = [folk.Person('Agnes Marrow', 1, Face(CAUCASIAN, 1, 1, 5, 1.3, 0x32D37, (150, 146, 140), 0, 0x4256, .96), (-280, -112, 4, 50), 0, ('minutes',), 0, None),
-            folk.Person('Deacon Ham', 0, Face(AFRICAN, 0, 0, 7, 1.35, 0x2A185, (34, 30, 28), 0x2E379, 0x4253, 1.08), (280, -112, 4, 310), 0, ('butcher',), 0, None),
-            folk.Person('Wick', 1, Face(ASIAN, 0, 1, 4, 1.35, 0x5DC6B, (30, 24, 22), 0, 0x4253, .88), (-280, -190, 4, 50), 0, ('boiler',), 0, None),
-            folk.Person('Mister Pleasant', 0, Face(HISPANIC, 0, 0, 5, 1.3, 0x987D8, (28, 24, 22), 0x9F921, 0x4252, 1.02), (280, -190, 4, 310), 0, ('policy',), 0, None)]
+FIGHTERS = [folk.Person('Agnes Marrow', 1, Face(CAUCASIAN, 1, 1, 5, 1.3, 0x32D37, (150, 146, 140), 0, 0x4256, .96), (100, -590, 4, 270), 0, ('minutes',), 0, None),
+            folk.Person('Deacon Ham', 0, Face(AFRICAN, 0, 0, 7, 1.35, 0x2A185, (34, 30, 28), 0x2E379, 0x4253, 1.08), (152, -590, 4, 270), 0, ('butcher',), 0, None),
+            folk.Person('Wick', 1, Face(ASIAN, 0, 1, 4, 1.35, 0x5DC6B, (30, 24, 22), 0, 0x4253, .88), (204, -590, 4, 270), 0, ('boiler',), 0, None),
+            folk.Person('Mister Pleasant', 0, Face(HISPANIC, 0, 0, 5, 1.3, 0x987D8, (28, 24, 22), 0x9F921, 0x4252, 1.02), (256, -590, 4, 270), 0, ('policy',), 0, None)]
 
 def lend():
     """Lets the tools of the stop work for the ring."""
