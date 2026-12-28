@@ -480,6 +480,12 @@ internal sealed partial class ReactiveReferenceBot
                 {
                     if (_request is { } pending && (Vector3.Distance(pending.Start, state.Position) > .2f ||
                         !movingTarget && Vector3.Distance(pending.Target, state.Target) > .4f)) CancelRoute();
+                    if (_request is { } outlived && LeftBehind(outlived, state.Target))
+                    {
+                        CancelRoute();
+                        _projectionRadius = 2;
+                        _endpointReplans = 0;
+                    }
                     _request ??= new(state.Position, state.Target - (offset.Length() > .001f ? Vector3.Normalize(offset) * _approachDistance : Vector3.Zero), state.Target);
                     var request = _request;
                     var destination = request.Endpoint;
@@ -816,6 +822,10 @@ internal sealed partial class ReactiveReferenceBot
         var beyond = position - path[^1];
         return leg.X * beyond.X + leg.Z * beyond.Z > 0;
     }
+    // Small steps leave a long search useful. Once the target has gone further
+    // than the whole way to it, the search answers where it used to be.
+    private static bool LeftBehind(RouteRequest request, Vector3 target) =>
+        Vector3.Distance(request.Target, target) > Vector3.Distance(request.Start, request.Target);
     private static bool Finite(Vector3 value) => float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
     private static float[] Coordinates(Vector3 value) => [value.X, value.Y, value.Z];
     private static float FlatDistance(Vector3 a, Vector3 b) => new Vector2(a.X - b.X, a.Z - b.Z).Length();

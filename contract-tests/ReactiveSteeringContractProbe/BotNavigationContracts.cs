@@ -18,12 +18,13 @@ internal static class BotNavigationContracts
         QueuedPlanning();
         PlanningProgressBound();
         MovingTargetQueuedSegments();
+        TargetLeavesDuringASearch();
         RouteDoors();
         RefinementProvenance();
         ObservedProjectionHandoff();
         WaypointFloorHandoff();
         CameraPullbackNavigation();
-        Console.WriteLine("Reference bot navigation: short/inside endpoints, short legs at a run, listening before a shot, partial corridors, projection refinement, moving-target endpoints, queued/stale planning, ordinary route doors, ray result, closing progress and stationary bounds PASS.");
+        Console.WriteLine("Reference bot navigation: short/inside endpoints, short legs at a run, listening before a shot, partial corridors, projection refinement, moving-target endpoints, searches outlived by their target, queued/stale planning, ordinary route doors, ray result, closing progress and stationary bounds PASS.");
     }
 
     private static void CameraPullbackNavigation()
@@ -430,6 +431,34 @@ internal static class BotNavigationContracts
         bot.Tick(.016f);
         Require(Phase(bot) == "interaction-observed" && activations == 1,
             "Supported region approach lost the actual activation outcome.");
+    }
+
+    // Somebody pauses just out of reach where there is no room to stand any
+    // closer, then walks off while the player is still looking for a way.
+    private static void TargetLeavesDuringASearch()
+    {
+        var observation = Observation(2.2f);
+        var searches = new List<(Vector3 Target, float Radius)>();
+        var searching = false;
+        SteeringIntent input = default;
+        var bot = new ReactiveReferenceBot(_ => observation,
+            (_, _, _) => throw new InvalidOperationException("Async reference navigation used a synchronous fallback."),
+            (intent, _) => input = intent,
+            (start, end, target, radius, _) =>
+            {
+                if (!searching) searches.Add((target, radius));
+                searching = true;
+                return radius == 2 ? new([target.Z > 3 ? end : start], end, end, true) : null;
+            }, () => searching = false);
+        bot.Start("actor", "follow", 1.5f);
+        for (var frame = 0; frame < 10; frame++) bot.Tick(1f / 60);
+        Require(Phase(bot) == "planning" && searches[^1].Radius < 2,
+            "The search for a closer place to stand did not begin.");
+        observation = observation with { Target = new(0, 0, 12), Aim = new(0, 1, 12) };
+        for (var frame = 0; frame < 3; frame++) bot.Tick(1f / 60);
+        Require(searches[^1] == (observation.Target, 2) && input.Forward && Phase(bot) == "approaching",
+            "The player kept looking for a way to where somebody used to be after they had walked off.");
+        bot.Stop();
     }
 
     private static void MovingTargetEndpoints()
