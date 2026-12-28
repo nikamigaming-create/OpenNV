@@ -450,6 +450,8 @@ base game alone, so it works in New Vegas with or without Tale of Two Wastelands
   pumps, somebody who knows the way. The people and quests of the game keep their houses. In Goodsprings Ringo hides in the station, so ours
   is only the place outside by the pumps, and if that gets in the way of his quest, a small stop of its own goes up down the road. Then one for
   each beginning: near Springvale for Vault 101, and one each for Vault 13, Arroyo and the Brotherhood.
+- **First the station, then the road.** The player finds the way to the station on foot, through the land as the game made it. Hitching, renting and
+  driving are only possible there, at the road. Picking up hitchhikers begins once the player drives on The Long Haul.
 - **There are four ways to leave from a station.**
   - **Ride with a driver.** It costs caps or a favour, or nothing but nerve.
   - **Rent a car.** It costs a deposit and fuel, and it has to be brought back to some station.
