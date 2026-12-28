@@ -1,5 +1,5 @@
 """One turn in the game: looks at the trial world, tries feet, boat and flight there, looks at the real street, and then holds the
-game open for what is left of the time, so that it can be tried by hand: python hold.py <minutes> [x y z]
+game open for what is left of the time, so that it can be tried by hand: python hold.py <minutes> [names of trials, or none]
 
 Another program talks to it with ``Game([], [], 0)`` from game.py. The file ``end`` in the wire's folder closes it.
 """
@@ -30,12 +30,12 @@ def attempt(name):
 
 
 if __name__ == '__main__':
-    minutes, place = float(sys.argv[1]), tuple(map(float, sys.argv[2:5])) or ON_DECK
+    minutes, wanted = float(sys.argv[1]), [name for name in sys.argv[2:] if name != 'none'] if sys.argv[2:] else TRIALS
     with Game(MODS, PLUGINS, minutes) as game:
-        game.enter('HWTrial', *place)
+        game.enter('HWTrial', *ON_DECK)
         print('entered', game.state(), flush=True)
         end = time.time() + minutes * 60 - 100
-        for name in TRIALS:
+        for name in wanted:
             if time.time() < end and game.until(game.alive, PAUSE): attempt(name)
         while time.time() < end and game.until(game.alive, PAUSE) and not (WIRE / 'end').exists(): time.sleep(1)
         faults = WIRE / 'faults.txt'

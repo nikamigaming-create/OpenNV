@@ -6,9 +6,9 @@ import math
 import time
 
 from game import SCRATCH, Game, said
-from squad_orders import WORLD_MOD
 
-BOAT, HERE = '000821', SCRATCH / 'look'
+LAND, BOAT, HERE = 'HighWater.esp', '000A0B', SCRATCH / 'look'
+START, TOLD = (210, -7000), 8                                           # out on the open sea; the beat in which nothing happens any more
 SEAT = 'Seat'
 COURSE = (('away', 1, 0, 5), ('to the left', 1, -1, 4), ('straight', 1, 0, 2), ('to the right', 1, 1, 6), ('let go', 0, 0, 3), ('backwards', -1, 0, 3))      # push, steering, seconds
 
@@ -19,35 +19,43 @@ def steering(game, push, steer):
 
 
 class Boat:
+    """The real airboat on the real sea, while the story counts as told: then it only sees to the boat."""
     def __init__(self, game):
         self.game = game
-        self.do(f'player.SetPosEx (b.GetPos X) (b.GetPos Y) 60\nplayer.AuxVarSetRef "*HWBoat" b\nplayer.SyncPos b 0 0 "{SEAT}"\nlet f := CompileScript "HighWater/Helm.txt"\nSetGameMainLoopCallback f 1 1 3')
+        self.do(f'player.AuxVarSetFlt "*HWBeat" {TOLD}\nb.SetPosEx {START[0]} {START[1]} 4\nb.SetAngleEx 0 0 180\nplayer.AuxVarSetRef "*HWBoat" b\nplayer.SyncPos b 0 0 "{SEAT}"\nToggleFirstPerson 1')
 
-    def do(self, body): return self.game.run(f'let b := GetFormFromMod "{WORLD_MOD}" "{BOAT}"\n{body}', 'ref b\nref f')
+    def do(self, body): return self.game.run(f'let b := GetFormFromMod "{LAND}" "{BOAT}"\n{body}', 'ref b')
     def places(self):
         """Boat and player in one moment: x, y, z of each and the way the boat looks."""
-        return tuple(map(float, self.game.answer(f'let b := GetFormFromMod "{WORLD_MOD}" "{BOAT}"\nlet s := $(b.GetPos X) + " " + $(b.GetPos Y) + " " + $(b.GetPos Z) + " " + $(player.GetPos X) + " " + $(player.GetPos Y) + " " + $(player.GetPos Z) + " " + $(b.GetAngle Z)\nSetFunctionValue s', 'ref b\nstring_var s').split()))
+        return tuple(map(float, self.game.answer(f'let b := GetFormFromMod "{LAND}" "{BOAT}"\nlet s := $(b.GetPos X) + " " + $(b.GetPos Y) + " " + $(b.GetPos Z) + " " + $(player.GetPos X) + " " + $(player.GetPos Y) + " " + $(player.GetPos Z) + " " + $(b.GetAngle Z)\nSetFunctionValue s', 'ref b\nstring_var s').split()))
 
     def drive(self, name, push, steer, seconds):
         steering(self.game, push, steer)
-        end, before, worst = time.time() + seconds, self.places(), 0
+        end, before, now = time.time() + seconds, self.places(), None
+        turned, off = 0., []
+        last = before
         while time.time() < end:
             now = self.places()
-            worst = max(worst, math.dist(now[:2], now[3:5]))
-        speed = self.do('SetFunctionValue 1') and float(self.game.answer(f'let b := GetFormFromMod "{WORLD_MOD}" "{BOAT}"\nSetFunctionValue (b.AuxVarGetFlt "*HWSpeed")', 'ref b'))
-        said(name, f'{math.dist(before[:2], now[:2]):.0f} units, turned {(now[6] - before[6] + 180) % 360 - 180:.0f} degrees, speed {speed:.0f}, player at most {worst:.0f} units from the middle, frames {self.game.state().get("fps")}')
+            turned += (now[6] - last[6] + 180) % 360 - 180
+            off.append(math.dist(now[:2], now[3:5]))
+            last = now
+        speed = float(self.game.answer(f'let b := GetFormFromMod "{LAND}" "{BOAT}"\nSetFunctionValue (b.AuxVarGetFlt "*HWSpeed")', 'ref b'))
+        said(name, f'{math.dist(before[:2], now[:2]):.0f} units, turned {turned:.0f} degrees, speed {speed:.0f}, player {min(off):.0f} to {max(off):.0f} units from the middle of the boat, frames {self.game.state().get("fps")}')
 
 
 def main():
     game = Game([], [], 0)
+    game.console('tgm')
+    game.run(f'player.AuxVarSetFlt "*HWBeat" {TOLD}')
+    said('arrived', game.move('HWMiami', *START, 60))
     boat = Boat(game)
-    time.sleep(1)
+    time.sleep(1.5)
     said('seated', boat.places())
     said('picture', game.picture(HERE / 'boat0.jpg'))
     for n, leg in enumerate(COURSE):
         boat.drive(*leg)
         if n in (0, 3): game.picture(HERE / f'boat{n + 1}.jpg')
-    boat.do('player.SyncPos b 0 0 "Null"\nplayer.AuxVarErase "*HWBoat"\nlet f := CompileScript "HighWater/Helm.txt"\nSetGameMainLoopCallback f 0')
+    boat.do('player.SyncPos b 0 0 "Null"\nplayer.AuxVarErase "*HWBoat"')
 
 
 if __name__ == '__main__': main()

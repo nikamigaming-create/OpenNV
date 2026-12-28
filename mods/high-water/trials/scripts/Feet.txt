@@ -1,45 +1,30 @@
-; Watches the feet of the animal in *HWWatched on every frame: how far does a foot that stands on the ground slide?
-; *HWLow: up to this height above the animal's own place a foot counts as standing.
+; Writes down on every frame where the animal in *HWWatched is and where its feet are. Nine drawers a frame in *HWTrack:
+; seconds, x and y of the animal, x y z of the left foot, x y z of the right foot. feet.py reads them.
 ref rWho
 int iFoot
-int iKept
+int iNext
 array_var aAt
-float fX
-float fY
-float fZ
-float fLow
-float fSlid
 begin function {}
     let rWho := player.AuxVarGetRef "*HWWatched"
     if eval !(IsReference rWho)
         return
     endif
-    let fLow := (rWho.GetPos Z) + (rWho.AuxVarGetFlt "*HWLow")
-    rWho.AuxVarSetFlt "*HWSeconds" ((rWho.AuxVarGetFlt "*HWSeconds") + GetSecondsPassed)
+    let iNext := rWho.AuxVarGetFlt "*HWCount"
+    rWho.AuxVarSetFlt "*HWTrack" GetSecondsPassed iNext
+    rWho.AuxVarSetFlt "*HWTrack" (rWho.GetPos X) (iNext + 1)
+    rWho.AuxVarSetFlt "*HWTrack" (rWho.GetPos Y) (iNext + 2)
+    let iNext += 3
     while iFoot < 2
-        ; What is kept of each foot: its place, and in the third drawer whether it stood.
-        let iKept := 3 * iFoot
         if iFoot
             let aAt := rWho.GetNifBlockTranslation "Bip01 R Foot" 1 0
         else
             let aAt := rWho.GetNifBlockTranslation "Bip01 L Foot" 1 0
         endif
-        let fX := aAt[0]
-        let fY := aAt[1]
-        let fZ := aAt[2]
-        ; Only a foot that stood on the last frame too can slide.
-        if fZ < fLow
-            if rWho.AuxVarGetFlt "*HWFoot" (iKept + 2)
-                let fSlid := sqrt ((fX - (rWho.AuxVarGetFlt "*HWFoot" iKept)) ^ 2 + (fY - (rWho.AuxVarGetFlt "*HWFoot" (iKept + 1))) ^ 2)
-                rWho.AuxVarSetFlt "*HWSlid" ((rWho.AuxVarGetFlt "*HWSlid") + fSlid)
-                rWho.AuxVarSetFlt "*HWStood" ((rWho.AuxVarGetFlt "*HWStood") + GetSecondsPassed)
-            endif
-            rWho.AuxVarSetFlt "*HWFoot" 1 (iKept + 2)
-        else
-            rWho.AuxVarSetFlt "*HWFoot" 0 (iKept + 2)
-        endif
-        rWho.AuxVarSetFlt "*HWFoot" fX iKept
-        rWho.AuxVarSetFlt "*HWFoot" fY (iKept + 1)
+        rWho.AuxVarSetFlt "*HWTrack" aAt[0] iNext
+        rWho.AuxVarSetFlt "*HWTrack" aAt[1] (iNext + 1)
+        rWho.AuxVarSetFlt "*HWTrack" aAt[2] (iNext + 2)
+        let iNext += 3
         let iFoot += 1
     loop
+    rWho.AuxVarSetFlt "*HWCount" iNext
 end

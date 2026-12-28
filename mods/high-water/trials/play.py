@@ -149,6 +149,8 @@ def opening(player):
 def main():
     game = Game([], [], 0)
     game.console('tgm')
+    # Another trial may have used the boat and told the story to keep still.
+    game.run(f'let rBoat := GetFormFromMod "{Player.LAND}" "{BOAT:06X}"\nrBoat.SetPosEx 210 -7000 4\nrBoat.SetAngleEx 0 0 0\nrBoat.AuxVarSetFlt "*HWSpeed" 0\nplayer.AuxVarSetFlt "*HWClock" 0\nplayer.AuxVarSetFlt "*HWBeat" 0', 'ref rBoat')
     said('arrived', game.move('HWMiami', 210, -7000, 60))
     opening(Player(game))
 

@@ -23,7 +23,7 @@ from kit.walkable import meshes as walkable, slopes
 PLUGIN, KEY, MODELS = 'HighWater.esp', 'HW', 'HighWater'
 UNIT, REACH = 70, 3                       # units in a metre; cells from the middle to each side
 SEABED, SOIL = -984, 0x103ff7
-AS_THE_WORLD = b'\xff\xff\x7f\x7f'         # the height of the water in a cell: the one of its world
+SEA_LEVEL = 1.                            # the game draws no water in a cell that says 0, or that leaves it to its world
 WIDE = 2 * REACH
 
 # Forms. The story asks for them by these numbers, so they never move: places are REFS + their row in places().
@@ -285,11 +285,11 @@ def build(out):
         for x in range(-REACH, REACH):
             cell = x, y
             inside = record('LAND', GROUNDS + cell_number(cell), flat_ground(SEABED, SOIL), packed=True) + paths.get(cell, b'')
-            head = field('DATA', b'\2') + field('XCLC', P('<iiI', x, y, 0)) + field('XCLW', AS_THE_WORLD)
+            head = field('DATA', b'\2') + field('XCLC', P('<iiI', x, y, 0)) + field('XCLW', P('<f', SEA_LEVEL))
             blocks.setdefault((y // 32, x // 32), {}).setdefault((y // 8, x // 8), []).append(record('CELL', cell_form(cell), head) + group(cell_form(cell), 6, group(cell_form(cell), 9, inside)))
     edge = REACH * CELL
-    world = field('EDID', KEY + 'Miami') + field('FULL', 'High Water') + field('CNAM', CLIMATE) + field('NAM2', WATER) + field('NAM3', WATER) + field('NAM4', P('<f', 0.))
-    world += field('DNAM', P('<2f', SEABED, 0)) + field('INAM', TONE) + field('DATA', b'\x12') + field('NAM0', P('<2f', -edge, -edge)) + field('NAM9', P('<2f', edge, edge))
+    world = field('EDID', KEY + 'Miami') + field('FULL', 'High Water') + field('CNAM', CLIMATE) + field('NAM2', WATER) + field('NAM3', WATER) + field('NAM4', P('<f', SEA_LEVEL))
+    world += field('DNAM', P('<2f', SEABED, SEA_LEVEL)) + field('INAM', TONE) + field('DATA', b'\x12') + field('NAM0', P('<2f', -edge, -edge)) + field('NAM9', P('<2f', edge, edge))
     spots = places(forms, lamps)
     following = linked([name for name, *_ in spots])
     stays = b''.join(placed(REFS + n, base, tuple(np.array(at) * UNIT), way, kind=kind, name=f'{KEY}{name}Place', persistent=True, flags=0x800 if away else 0, more=field('XLKR', REFS + following[n]) if n in following else b'') for n, (name, base, at, way, kind, away) in enumerate(spots))

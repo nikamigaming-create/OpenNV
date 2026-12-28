@@ -1,21 +1,55 @@
-"""Do thin legs walk without sliding? Lets an animal follow the player over the deck and measures its standing feet in the game.
+"""Do thin legs walk without sliding? Lets an animal follow the player over the deck, writes down its feet on every frame of the game,
+and measures how fast they move while they stand.
 
 python feet.py        while hold.py holds the game
 """
 import math
 import time
 
+import numpy as np
+
 from game import SCRATCH, Game, the, said
 from hold import ON_DECK
 from squad_orders import WORLD_MOD
 
 FOLLOW = '1554DC'                         # a package of the game: follow the player from afar
-# name: form in the trial world, how high above the ground the bone of a standing foot can be
-WALKERS = {'trial flamingo': ('000830', 3.2), 'our flamingo': ('000860', 7.), 'our gator': ('000840', 7.), 'our pelican': ('000850', 6.)}
+WALKERS = {'trial flamingo': '000830', 'our flamingo': '000860', 'our gator': '000840', 'our pelican': '000850'}
+DRAWERS, AT_ONCE = 9, 270                 # numbers a frame; numbers read in one answer
+GROUND = 1.                               # a foot within this many units of its lowest height stands
+MOVES = 12.                               # units in a second, below which the animal counts as standing about
+SECONDS = 9
 
 
-def walk(game, name, form, low, seconds=9):
-    """Gives its speed, and how fast its standing feet slide. Units in a second."""
+def track(game, here):
+    """Everything Feet.txt has written down: one row a frame."""
+    count = int(float(game.answer(here + 'SetFunctionValue (rWho.AuxVarGetFlt "*HWCount")', 'ref rWho')))
+    numbers = []
+    for start in range(0, count, AT_ONCE):
+        lines = f'let iAt := {start}\nlet sAll := ""\nwhile iAt < {min(start + AT_ONCE, count)}\nlet fIs := rWho.AuxVarGetFlt "*HWTrack" iAt\nlet sAll := sAll + $fIs + " "\nlet iAt += 1\nloop\nSetFunctionValue sAll'
+        numbers += map(float, game.answer(here + lines, 'ref rWho\nint iAt\nfloat fIs\nstring_var sAll').split())
+    return np.array(numbers).reshape(-1, DRAWERS)
+
+
+def slides(rows):
+    """Speed of the animal, and for each foot the share of the time it stands and its middle and worst speed (nine in ten) there."""
+    seconds = np.maximum(rows[1:, 0], 1e-3)
+    speed = lambda places: np.linalg.norm(np.diff(places, axis=0), axis=1) / seconds
+    animal = speed(rows[:, 1:3])
+    # The place of the animal goes in small jumps; what it does over a quarter of a second is its speed.
+    smooth = np.convolve(animal, np.ones(15) / 15, 'same')
+    going = smooth > MOVES
+    found = [f'{smooth[going].mean():.0f} units a second while it goes ({going.mean():.0%} of the time)']
+    for name, first in (('left', 3), ('right', 6)):
+        foot = rows[:, first:first + 3]
+        low = foot[:, 2] < np.percentile(foot[:, 2], 2) + GROUND
+        # The moments in which a foot comes down or leaves are half in the air.
+        down = low[1:] & low[:-1] & np.r_[low[-2], low[:-2]] & np.r_[low[2:], low[1]] & going
+        there = speed(foot[:, :2])[down]
+        found.append(f'{name} foot stands {down.sum() / max(1, going.sum()):.0%}, slides {np.median(there):.1f}, at worst {np.percentile(there, 90):.1f}' if len(there) else f'{name} foot never stands')
+    return '; '.join(found)
+
+
+def walk(game, name, form):
     x, y, z = ON_DECK
     game.run(f'player.SetPosEx {x} {y - 1300} {z}')
     time.sleep(1)
@@ -23,28 +57,22 @@ def walk(game, name, form, low, seconds=9):
     here = f'let rWho := {the(who)}\n'
     game.run(here + f'let rFollow := GetFormFromMod "FalloutNV.esm" "{FOLLOW}"\nrWho.SetPosEx {x} {y + 900} {z}\nrWho.SetAV Aggression 0\nrWho.AddScriptPackage rFollow', 'ref rWho\nref rFollow')
     time.sleep(2.5)
-    value = lambda what: float(game.answer(here + f'SetFunctionValue (rWho.{what})', 'ref rWho'))
-    place = lambda: (value('GetPos X'), value('GetPos Y'))
-    start = place()
-    for flags in ('0 0', '0 1', '1 0', '1 1'):
-        said(f'left foot, flags {flags}', game.answer(here + f'let aAt := rWho.GetNifBlockTranslation "Bip01 L Foot" {flags}\nlet sAt := $aAt[0] + " " + $aAt[1] + " " + $aAt[2]\nSetFunctionValue sAt', 'ref rWho\narray_var aAt\nstring_var sAt'))
-    game.run(here + f'rWho.AuxVarSetFlt "*HWLow" {low}\nplayer.AuxVarSetRef "*HWWatched" rWho\nlet rFeet := CompileScript "HighWaterTrial/Feet.txt"\nSetGameMainLoopCallback rFeet 1 1 3', 'ref rWho\nref rFeet')
-    game.run(here + f'player.SetPosEx ((rWho.GetPos X) + 150) ((rWho.GetPos Y) - 60) {z}\nplayer.SetAngle Z 290\nplayer.SetAngle X 12', 'ref rWho')      # from one metre and a half
-    game.run('ToggleFirstPerson 1')
-    time.sleep(.4)
-    said('close', game.picture(SCRATCH / f'look/walk-{name.replace(" ", "-")}.jpg'))
-    game.run(f'player.SetPosEx {x} {y - 1300} {z}')
-    time.sleep(seconds)
-    end, took = place(), value('AuxVarGetFlt "*HWSeconds"')
-    stood, slid = value('AuxVarGetFlt "*HWStood"'), value('AuxVarGetFlt "*HWSlid"')
+    game.run(here + 'player.AuxVarSetRef "*HWWatched" rWho\nlet rFeet := CompileScript "HighWaterTrial/Feet.txt"\nSetGameMainLoopCallback rFeet 1 1 3', 'ref rWho\nref rFeet')
+    time.sleep(SECONDS)
     game.run('player.AuxVarErase "*HWWatched"')
+    rows = track(game, here)
+    np.save(SCRATCH / f'look/feet-{name.replace(" ", "-")}.npy', rows)
+    said(name, slides(rows))
+    game.run(here + f'player.SetPosEx ((rWho.GetPos X) + 150) ((rWho.GetPos Y) - 60) {z}\nplayer.SetAngle Z 292\nplayer.SetAngle X 20\nToggleFirstPerson 1', 'ref rWho')      # from two metres
+    time.sleep(.5)
+    said('close', game.picture(SCRATCH / f'look/walk-{name.replace(" ", "-")}.jpg'))
     game.run(here + 'rWho.Disable 0', 'ref rWho')
-    said(name, f'went {math.dist(start, end):.0f} units in {took:.1f} s; its feet stood {stood:.1f} s and slid {slid:.0f} units, {slid / max(stood, .01):.1f} in a second')
 
 
 def main(names=WALKERS):
     game = Game([], [], 0)
-    for name in names: walk(game, name, *WALKERS[name])
+    said('back on the deck', game.move('HWTrial', *ON_DECK))
+    for name in names: walk(game, name, WALKERS[name])
 
 
 if __name__ == '__main__': main()

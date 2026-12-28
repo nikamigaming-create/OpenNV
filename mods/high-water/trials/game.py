@@ -20,7 +20,8 @@ sys.path[:0] = [str(T4WVR / 'tests'), str(T4WVR)]
 import flat_game as flat
 
 SCRATCH = Path(__file__).resolve().parents[3] / 'local/high-water'
-WIRE_PLUGIN = Path('D:/code/OpenNV/local/game-wire/mod')
+OWN_WIRE = SCRATCH / 'wire-src/mod'                 # a copy that also writes down who called when the game breaks
+WIRE_PLUGIN = OWN_WIRE if OWN_WIRE.exists() else Path('D:/code/OpenNV/local/game-wire/mod')
 WIRE = SCRATCH / 'wire'
 MAIN_MENU, FRESH = '1013', 2          # the menu's number; seconds after which the game's word is old
 
@@ -120,6 +121,7 @@ class Game:
         time.sleep(3)
         self.close_messages(quiet=12)
         self.run('SetInCharGen 0\nEnablePlayerControls\nplayer.SetAV Speedmult 100')
+        self.run('SetNumericINISetting "fAutoVanityModeDelay:Camera" 99999')      # or the camera walks round a player who touches nothing
 
     def move(self, world, x, y, z):
         """From one world into another. The game never says a world's name, but the place tells it."""
