@@ -1,6 +1,8 @@
 """Writes a cast and painted animal for the game: python write.py <animal> <folder of the cast> <mod folder>"""
 import shutil
+import subprocess
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -12,7 +14,7 @@ from kit.animal import Skin, movement, skeleton, skin
 from kit.painting import normals, save
 from shape import shape
 
-UNIT = 70.
+UNIT, HANDS = 70., 4                      # units in a metre; movements written at the same time
 
 
 def tied(mesh, names):
@@ -66,14 +68,20 @@ def act(file, motion):
     return ''.join(word.capitalize() for word in Path(file.replace('\\', '/')).stem.removeprefix('specialidle_').split('_')) if motion.group == 'SpecialIdle' else ''
 
 
+def moved(name): return movement(move.motions()[name], move.bones(), act(name, move.motions()[name]))
+
+
 def main(animal, folder, out):
-    place = out / 'meshes/creatures/highwater' / animal
-    shutil.rmtree(place, ignore_errors=True)
     bones = move.bones()
     if hasattr(move, 'SEEN_THROUGH'): veil(animal, folder)
     files = {'skeleton.nif': skeleton(bones, *move.ROOM), f'{animal}.nif': skin(bones, meshes(animal, folder))}
     for hide in folder.glob(f'{animal}_aged.dds'): files[f'{animal}_aged.nif'] = skin(bones, meshes(animal, folder, '_aged'))
-    files |= {name: movement(m, bones, act(name, m)) for name, m in move.motions().items()}
+    names = list(move.motions())
+    with ProcessPoolExecutor(HANDS) as hands: files |= dict(zip(names, hands.map(moved, names)))
+    # Only now is anything replaced: a game that is open must never find an animal without its files.
+    if b'FalloutNV.exe' in subprocess.run(['tasklist', '/fi', 'imagename eq FalloutNV.exe'], capture_output=True).stdout: sys.exit(f'The game is open: {animal} is not written')
+    place = out / 'meshes/creatures/highwater' / animal
+    shutil.rmtree(place, ignore_errors=True)
     for name, raw in files.items():
         path = place / name.replace('\\', '/')
         path.parent.mkdir(parents=True, exist_ok=True)

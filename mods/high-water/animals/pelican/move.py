@@ -3,6 +3,8 @@
 What has grown on it lives a life of its own on top of every movement: the bag swings, what is in it kicks, the third wing twitches and
 the large eye rolls. ``living`` adds that.
 """
+from functools import lru_cache
+
 import numpy as np
 
 from kit import gait
@@ -333,13 +335,21 @@ def threaten(t, seconds=2.):
 
 def twitch(t, seconds, seed, busy=.35):
     """Jerks at moments that nobody expects, over before the movement ends: -1 to 1."""
-    chance = np.random.default_rng(seed)
     out = 0.
+    for at, long, much, quick in jerks(seconds, seed, busy):
+        part = (t - at) / long
+        if 0 < part < 1: out += much * np.sin(np.pi * part) * np.sin(part * quick)
+    return float(np.clip(out, -1, 1))
+
+
+@lru_cache(maxsize=None)
+def jerks(seconds, seed, busy):
+    """(when, how long, how much, how quick) of each of them, the same at every moment that asks."""
+    chance, out = np.random.default_rng(seed), []
     for _ in range(max(1, round(seconds * busy * 2))):
         at, long, much = chance.uniform(.08, max(.10, seconds - .55)), chance.uniform(.16, .42), chance.uniform(.4, 1.) * chance.choice((-1, 1))
-        part = (t - at) / min(long, seconds - at)
-        if 0 < part < 1: out += much * np.sin(np.pi * part) * np.sin(part * chance.uniform(6, 15))
-    return float(np.clip(out, -1, 1))
+        out.append((at, min(long, seconds - at), much, chance.uniform(6, 15)))
+    return out
 
 
 def living(pose_at, seconds, swing=1., steps=1, panic=1., held=0.):

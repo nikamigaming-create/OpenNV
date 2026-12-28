@@ -13,6 +13,7 @@ time.clock = time.perf_counter            # PyFFI asks for the old name
 from pyffi.formats.nif import NifFormat as N
 
 from . import nif
+from .nif import P
 
 HAVOK = 1 / 6.9991                        # the physics counts in these
 FRAMES = 30                               # samples of a movement in a second
@@ -283,62 +284,52 @@ def hang(shape, m, root, nodes):
     for part in s.partitions: part.part_flag.pf_editor_visible = part.part_flag.pf_start_net_boneset = 1       # a part without the first of them is not drawn
 
 
+# Which movement wins when two want the same bone, as in the animals of the game. A special one must beat standing still.
+RANKS = {'Idle': 20, 'Aim': 25, 'Attack': 55, 'Equip': 55, 'Unequip': 55, 'Special': 70}
+GOING = 30                                # walks, runs, turns
+NOTHING = -1                              # a word or a block that is not there
+
+
+def rank(group): return next((much for word, much in RANKS.items() if group.startswith(word)), GOING)
+
+
 def movement(motion, bones, act=''):
     """One .kf file. ``act``: the name of a movement that is asked for by name. The game tells such movements apart by it."""
-    d, s = data(), N.NiControllerSequence()
-    d.roots = [s]
-    s.name, s.target_name, s.weight, s.frequency = (f'{motion.group}_{act}' if act else motion.group).encode(), ACCUMULATES.encode(), 1., 1.
-    s.unknown_int_1 = 1
-    s.start_time, s.stop_time, s.cycle_type = 0., motion.seconds, 0 if motion.loops else 2
-    words = N.NiTextKeyExtraData()
-    rows = sorted([(0., 'start'), *motion.marks.items(), (motion.seconds, 'end')], key=lambda r: r[0])
-    words.num_text_keys = len(rows)
-    words.text_keys.update_size()
-    for key, (at, word) in zip(words.text_keys, rows): key.time, key.value = at, word.encode()
-    s.text_keys = words
-
     times = np.linspace(0, motion.seconds, max(2, round(motion.seconds * FRAMES) + 1))
-    poses = [motion.pose(t) for t in times]
-    rest = rests(bones)
-    moved = [b.name for b in bones if any(b.name in p for p in poses)]
-    s.num_controlled_blocks = len(moved) + 1
-    s.controlled_blocks.update_size()
-    root = keys([0., motion.seconds], [(1, 0, 0, 0), about((0, 0, 1), motion.turn)], [np.zeros(3), np.multiply(motion.speed, motion.seconds)])
+    poses, rest = [motion.pose(t) for t in times], rests(bones)
+    still = (1, 0, 0, 0), (0, 0, 0)
+    file, rows = nif.File(), []
+    words = [(0., 'start'), *sorted(motion.marks.items()), (motion.seconds, 'end')]
     # The root says only what it does: turning, or going somewhere, or nothing. The game reads the speed of a walk from it.
-    if not motion.turn: root.data.num_rotation_keys = 0; root.data.quaternion_keys.update_size()
-    if not any(motion.speed): root.data.translations.num_keys = 0; root.data.translations.keys.update_size()
-    block(s.controlled_blocks[0], ACCUMULATES, root)
-    for row, name in zip(list(s.controlled_blocks)[1:], moved):
-        turns, shifts = zip(*(p.get(name, ((1, 0, 0, 0), (0, 0, 0))) for p in poses))
-        block(row, name, keys(times, unbroken(turns), np.add(rest[name], shifts)))
-    return written(d)
+    ends, turns = [0., motion.seconds], np.array([still[0], about((0, 0, 1), motion.turn)])
+    rows.append((ACCUMULATES, keys(ends, turns if motion.turn else [], [np.zeros(3), np.multiply(motion.speed, motion.seconds)] if any(motion.speed) else [])))
+    for bone in bones:
+        if not any(bone.name in pose for pose in poses): continue
+        turns, shifts = zip(*(pose.get(bone.name, still) for pose in poses))
+        rows.append((bone.name, keys(times, unbroken(turns), np.add(rest[bone.name], shifts))))
+
+    # Blocks: the movement, its words, and for every bone where it begins and its way.
+    name, kind = file.text(f'{motion.group}_{act}' if act else motion.group), file.text('NiTransformController')
+    told = b''.join(P('<iiBiiiii', 2 + 2 * n, NOTHING, rank(motion.group), file.text(bone), NOTHING, kind, NOTHING, NOTHING) for n, (bone, _) in enumerate(rows))
+    told = P('<iII', name, len(rows), 1) + told + P('<fiIfffii', 1., 1, 0 if motion.loops else 2, 1., 0., motion.seconds, NOTHING, file.text(ACCUMULATES))
+    file.add('NiControllerSequence', told + P('<H', 0))
+    file.add('NiTextKeyExtraData', P('<iI', NOTHING, len(words)) + b''.join(P('<fi', at, file.text(word)) for at, word in words))
+    for n, (_, (start, way)) in enumerate(rows):
+        file.add('NiTransformInterpolator', start + P('<fi', 1., 3 + 2 * n)), file.add('NiTransformData', way)
+    return file.bytes()
+
+
+def keys(times, turns, places):
+    """Where a bone begins, and all it does: its turns and places at the given times, as the file wants them."""
+    table = lambda rows: P('<I', len(rows)) + (P('<I', 1) + np.column_stack([times, rows]).astype('<f4').tobytes() if len(rows) else b'')
+    start = np.r_[places[0] if len(places) else np.zeros(3), turns[0] if len(turns) else (1, 0, 0, 0)]
+    return start.astype('<f4').tobytes(), table(turns) + table(places) + P('<I', 0)
 
 
 def rests(bones):
     """Where each bone sits on its parent."""
     places = {b.name: b.at for b in bones}
     return {b.name: np.subtract(b.at, places.get(b.parent, (0, 0, 0))) for b in bones}
-
-
-def block(row, name, moves):
-    row.node_name, row.controller_type, row.interpolator, row.priority = name.encode(), b'NiTransformController', moves, 30
-
-
-def keys(times, turns, places):
-    moves, t = N.NiTransformInterpolator(), N.NiTransformData()
-    vector(moves.translation, places[0])
-    for axis, value in zip('wxyz', turns[0]): setattr(moves.rotation, axis, float(value))
-    moves.scale, moves.data = 1., t
-    t.num_rotation_keys, t.rotation_type = len(times), 1
-    t.quaternion_keys.update_size()
-    t.translations.num_keys, t.translations.interpolation = len(times), 1
-    t.translations.keys.update_size()
-    for n, at in enumerate(times):
-        turn, place = t.quaternion_keys[n], t.translations.keys[n]
-        turn.time = place.time = float(at)
-        for axis, value in zip('wxyz', turns[n]): setattr(turn.value, axis, float(value))
-        vector(place.value, places[n])
-    return moves
 
 
 # ---- turning -------------------------------------------------------------------------------------------------------
