@@ -63,26 +63,29 @@ def mixed(a, b, t): return np.asarray(a) * (1 - t) + np.asarray(b) * t
 
 
 def needles():
-    """A tuft of bald cypress: many fine feathers that spread from one twig, with air between them. A few have turned to rust."""
-    card, green, rust, wood = Card((.13, .16, .07), 5), (.15, .215, .075), (.30, .18, .07), (.13, .10, .07)
-    def feather(start, way, long, old):
-        spine = bent(start, way, long, card.chance.uniform(-30, 30), 13)
-        card.leaf(spine, .0035, np.asarray(wood) * 1.2)
+    """Bald cypress: two long plumes side by side. Each is one twig with fine feathers on both sides, thin towards its tip, and
+    here and there one is missing or has turned to rust. No two are of one length, so that the outline is all fine points."""
+    card, green, rust, wood = Card((.13, .15, .07), 5), (.140, .185, .075), (.30, .18, .07), (.13, .10, .07)
+    def feather(start, way, long, old, low, high):
+        spine = bent(start, way, long, card.chance.uniform(-34, 34), 13)
+        spine[:, 0] = np.clip(spine[:, 0], low, high)
+        card.leaf(spine, .0032, np.asarray(wood) * 1.2)
         for k in range(1, 13):
             for side in (-1, 1):
                 for part in (0, .5):
                     at = spine[k - 1] + (spine[k] - spine[k - 1]) * part
                     colour = mixed(green, rust, np.clip(old + card.chance.normal(0, .10), 0, 1)) * card.chance.uniform(.6, 1.35)
-                    card.leaf(bent(at, way + side * card.chance.uniform(38, 60), .034 * np.sin(np.pi * (k + .8) / 14.5) ** .6 * card.chance.uniform(.8, 1.2), -side * 14, 4), .0052, colour)
-    for n in range(7):                                                     # twigs in a fan, none as long as the next
-        way = 90 + (n - 3) * 13 + card.chance.normal(0, 5)
-        twig = bent((.5, 0), way, .82 * (1 - .07 * abs(n - 3)) * card.chance.uniform(.72, 1.), card.chance.uniform(-24, 24), 12)
-        twig[:, 0] = np.clip(twig[:, 0], .10, .90)
-        for k in range(3, 12):
+                    needle = bent(at, way + side * card.chance.uniform(38, 60), .024 * np.sin(np.pi * (k + .8) / 14.5) ** .6 * card.chance.uniform(.8, 1.25), -side * 14, 4)
+                    card.leaf(np.clip(needle, (low, .002), (high, .998)), .0048, colour)
+    for half in (0, 1):
+        low, high = half * .5 + .008, half * .5 + .492
+        twig = bent((half * .5 + .25, 0), 90 + card.chance.normal(0, 3), .97, card.chance.uniform(-10, 10), 25)
+        card.leaf(twig, .007, wood)
+        for k in range(3, 24):
             for side in (-1, 1):
-                if card.chance.random() < .08: continue
-                feather(twig[k], way + side * card.chance.uniform(24, 58), .20 * (1 - .045 * k) * card.chance.uniform(.7, 1.15), card.chance.beta(.35, 3.2))
-        card.leaf(twig, .008, wood)
+                if card.chance.random() < .10: continue
+                long = (.055 + .19 * np.sin(np.pi * (k / 24) ** .62) ** .8) * card.chance.uniform(.55, 1.2)
+                feather(twig[k], 90 + side * card.chance.uniform(30, 62), long, card.chance.beta(.35, 3.2), low, high)
     return card.done()
 
 
@@ -105,7 +108,7 @@ def beard():
 
 def broad():
     """A twig of wax myrtle: leathery leaves, some eaten, some yellow."""
-    card, green, yellow, wood = Card((.10, .15, .06), 12), (.105, .180, .060), (.36, .31, .09), (.17, .12, .08)
+    card, green, yellow, wood = Card((.10, .15, .06), 12), (.100, .142, .058), (.33, .28, .09), (.17, .12, .08)
     main = bent((.5, 0), 90, .86, card.chance.uniform(-16, 16), 16)
     twigs = [(main, 90)] + [(bent(main[k], 90 + side * card.chance.uniform(32, 60), .40 * card.chance.uniform(.7, 1.1), -side * card.chance.uniform(0, 30), 10), 90 + side * 45) for k in range(3, 14, 2) for side in (-1, 1)]
     for twig, way in twigs:
@@ -125,14 +128,14 @@ def reeds():
         lean = (x - .5) * 34 + card.chance.normal(0, 5)
         line = bent((x, 0), 90 - lean * .4, card.chance.uniform(.5, .94), -lean * card.chance.uniform(.3, 1.6), 18)
         card.leaf(np.clip(line, .004, .996), .019 * card.chance.uniform(.7, 1.1), mixed(green, straw, old) * card.chance.uniform(.65, 1.2), .2)
-    for _ in range(9):
+    for _ in range(7):
         x = card.chance.uniform(.26, .74)
-        stalk = bent((x, 0), 90 + card.chance.normal(0, 4), card.chance.uniform(.66, .93), card.chance.normal(0, 5), 14)
+        stalk = bent((x, 0), 90 + card.chance.normal(0, 4), card.chance.uniform(.48, .95), card.chance.normal(0, 5), 14)
         card.leaf(stalk, .009, (.27, .24, .12))
         side = np.array((.013, 0)) * card.chance.uniform(.85, 1.25)
-        card.patch(np.r_[stalk[9:13] - side, (stalk[9:13] + side)[::-1]], np.array((.20, .10, .045)) * card.chance.uniform(.8, 1.25))
-        if card.chance.random() < .5:                                      # wool where the head has burst
-            for _ in range(60): card.leaf(bent(stalk[card.chance.integers(9, 13)] + card.chance.normal(0, .010, 2), card.chance.uniform(0, 360), .02, 40, 4), .003, (.55, .47, .34))
+        card.patch(np.r_[stalk[9:13] - side, (stalk[9:13] + side)[::-1]], np.array((.125, .082, .048)) * card.chance.uniform(.75, 1.3))
+        if card.chance.random() < .3:                                      # wool where the head has burst
+            for _ in range(26): card.leaf(bent(stalk[card.chance.integers(9, 13)] + card.chance.normal(0, .010, 2), card.chance.uniform(0, 360), .02, 40, 4), .003, (.34, .29, .21))
     return card.done()
 
 
@@ -173,13 +176,13 @@ def pads():
 
 def weed():
     """Duckweed: thousands of green lentils that drift together."""
-    card = Card((.20, .27, .08), 9)
+    card = Card((.13, .16, .06), 9)
     middles = .5 + card.chance.normal(0, .13, (16, 2))
     for _ in range(15000):
         spot = middles[card.chance.integers(16)] + card.chance.normal(0, .062, 2)
         if np.hypot(*(spot - .5)) > .47: continue                          # never to the edge of the picture
         for turn in card.chance.uniform(0, 360, card.chance.integers(1, 4)):
-            card.leaf(bent(spot, turn, .0075 * card.chance.uniform(.7, 1.2), 0, 5), .0062, mixed((.165, .215, .070), (.27, .24, .10), card.chance.beta(.4, 3)) * card.chance.uniform(.6, 1.35))
+            card.leaf(bent(spot, turn, .0075 * card.chance.uniform(.7, 1.2), 0, 5), .0062, mixed((.120, .148, .060), (.20, .18, .08), card.chance.beta(.4, 3)) * card.chance.uniform(.6, 1.35))
     return card.done()
 
 

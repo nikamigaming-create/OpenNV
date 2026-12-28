@@ -65,11 +65,11 @@ def stucco(paint, seed, whole=.22):
         lip = np.exp(-((patch - whole + .015) / .022) ** 2)
         split = cracks(u, v, 4, seed + 60) * (1 - bare)
         streak = ease(soft(u, v, 34, 2, seed + 70) + .5 * soft(u, v, 90, 3, seed + 71), .15, .95)
-        height = .30 * trowel * (1 - bare) + bare * (-1.5 + .8 * rough(u, v, 40, 3, seed + 80)) + lip * .55 - split * 1.1
+        height = .30 * trowel * (1 - bare) + bare * (-1.5 + .8 * rough(u, v, 40, 3, seed + 80)) + lip * .55 - split * .22
         tone = tint(paint) * (1 + .10 * rough(u, v, 5, 4, seed + 90))[..., None]
         tone = blend(tone, tint(paint) * .55 + .28, ease(rough(u, v, 4, 4, seed + 95), .0, .8) * .5)
         tone = blend(tone, tint((.46, .43, .38)) * (1 + .22 * rough(u, v, 40, 3, seed + 81))[..., None], bare)
-        tone = blend(tone, tint((.17, .155, .12)), np.clip(streak * .42 + split * .8 + (1 - ease(trowel, -.9, -.2)) * .25, 0, 1))
+        tone = blend(tone, tint((.17, .155, .12)), np.clip(streak * .42 + split * .12 + (1 - ease(trowel, -.9, -.2)) * .25, 0, 1))
         return height, tone, .16 - .08 * bare
     return draw
 
@@ -272,7 +272,7 @@ def moss(u, v):
 
 # name: drawing, metres that one picture covers, how deep its heights are
 MATERIALS = {
-    'egg': (plain((.62, .50, .36), .35, 251, .5), .5, 2.), 'bone': (plain((.60, .55, .43), .18, 256, .9), .4, 3.), 'flame': (plain((1., .72, .34), .5, 261, 0.), 1., 0.), 'letters': (plain((.78, .74, .62), .2, 266, .6), .3, 2.),
+    'egg': (plain((.62, .50, .36), .35, 251, .5), .5, 2.), 'bone': (plain((.60, .55, .43), .18, 256, .9), .4, 3.), 'flame': (plain((1., .72, .34), .5, 261, 0.), 1., 0.), 'lamplight': (plain((1., .70, .36), .2, 276, .4), 1., 0.), 'letters': (plain((.78, .74, .62), .2, 266, .6), .3, 2.),
     'bark': (bark, 1.6, 3.4), 'mud': (mud, 3.2, 3.4), 'moss': (moss, 2.4, 3.), 'duff': (duff, 2.6, 3.), 'tin': (tin, 6.4, 2.4), 'foxfire': (plain((.34, .40, .20), .3, 271, .9), .4, 2.),
     'pink': (stucco((.70, .40, .40), 1), 4.6, 3.), 'mint': (stucco((.40, .60, .52), 101), 4.6, 3.), 'cream': (stucco((.70, .63, .48), 61, .42), 4.6, 3.), 'concrete': (concrete, 5., 3.),
     'slime': (slime, 2., 3.6), 'tar': (tar, 4.4, 3.), 'planks': (planks, 1.2, 2.6), 'tiles': (tiles, .8, 2.4), 'glass': (glass, 2., 1.5),

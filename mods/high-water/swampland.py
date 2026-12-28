@@ -17,9 +17,10 @@ WIDE, SEA_LEVEL = 2 * REACH, 1.
 WORLD, PERSISTENT, WEATHER, CLIMATE, WATER, TONE = (OWN | n for n in range(0x1400, 0x1406))
 MUD, MUD_PICTURES, MOSS, MOSS_PICTURES, LANTERN, SHINE = (OWN | n for n in range(0x1408, 0x140e))
 DUFF, DUFF_PICTURES = OWN | 0x140e, OWN | 0x140f
-THINGS, REFS, TILES = OWN | 0x1c00, OWN | 0x1420, OWN | 0x1500
+THINGS, REFS, TILES = OWN | 0x2400, OWN | 0x1420, OWN | 0x1500
 CELLS, MESHES, GROUNDS = (OWN | n for n in (0x1600, 0x1620, 0x1640))
-SCATTERED, NEXT = OWN | 0x2000, 0x2400
+SCATTERED, NEXT = OWN | 0x2000, 0x2600
+LOW, LOGS, LANDMARKS = 400, 700, 740       # rows of SCATTERED: trees come first, then undergrowth, logs, and what stands once
 LYING, SKINNERS = OWN | 0x1900, OWN | 0x1b00
 BEYOND, FARTHER = OWN | 0x1700, OWN | 0x1d20     # trees and cells past the edge of what is walked
 
@@ -52,7 +53,7 @@ def looks():
 def things(out):
     """Every thing with its bounds, in the order of their forms."""
     mound, eggs = swamp.nest()
-    made = {**{f'Cypress{n}': tree for n, tree in enumerate(swamp.kinds())}, 'Nest': mound, 'Eggs': eggs, 'Stand': swamp.stand(), 'Log': swamp.log(), 'SunkBoat': swamp.boat(), 'Walk': swamp.boardwalk(),
+    made = {**{f'Cypress{n}': tree for n, tree in enumerate(swamp.kinds())}, 'Nest': mound, 'Eggs': eggs, 'Stand': swamp.stand(), 'Log': swamp.log(), 'SunkBoat': swamp.boat(), 'Lots': swamp.lots(), 'Walk': swamp.boardwalk(),
             **{f'Giant{n}': swamp.growth.fallen_giant(320 + n) for n in range(len(swamp.GIANTS))}}
     return {name: write(out, KEY, name, build, skins=GLOWS) for name, build in made.items()}
 
@@ -143,14 +144,14 @@ def build(out, still, animals, frogs):
         part = swamp.Build(1)
         part.add(low, (-middle[0], -middle[1], 0))
         still['STAT'] += said(KEY, f'Low{n}', 'STAT', TILES + n, write(out, KEY, f'Low{n}', part, solid=False, skins=GLOWS))
-        lay(len(trees) + n, TILES + n, (*middle, 0))
-    for n, (tx, ty, way, size) in enumerate(swamp.fallen()): lay(len(trees) + swamp.TILES ** 2 + n, forms['Log'], on(tx, ty, -.05), way, size)
+        lay(LOW + n, TILES + n, (*middle, 0))
+    for n, (tx, ty, way, size) in enumerate(swamp.fallen()): lay(LOGS + n, forms['Log'], on(tx, ty, -.05), way, size)
 
     for cell, rows in theirs.laid(belongings(), LYING, UNIT, REACH).items(): lying[cell] = lying.get(cell, b'') + rows
 
     x, y, steps, normals, light, covers = grounds()
-    for n, (tx, ty, way) in enumerate(swamp.GIANTS): lay(len(trees) + swamp.TILES ** 2 + 40 + n, forms[f'Giant{n}'], (tx, ty, max(float(swamp.ground(tx, ty)), -.35)), -way)
-    lay(len(trees) + swamp.TILES ** 2 + 50, forms['Walk'], (*swamp.WALK[:2], 0), -swamp.WALK[2])
+    for n, (tx, ty, way) in enumerate(swamp.GIANTS): lay(LANDMARKS + n, forms[f'Giant{n}'], (tx, ty, max(float(swamp.ground(tx, ty)), -.35)), -way)
+    lay(LANDMARKS + 10, forms['Walk'], (*swamp.WALK[:2], 0), -swamp.WALK[2]), lay(LANDMARKS + 11, forms['Lots'], (*swamp.LOTS[:2], 0), -swamp.LOTS[2])
     stands = [(tx, ty, 1.05 * size * swamp.FOOT[kind]) for kind, tx, ty, _, size in trees] + [(*swamp.NEST, 2.6), (*swamp.CAMP, 1.)]
     inner = slice(RIM * (POINTS - 1), (RIM + WIDE) * (POINTS - 1) + 1), slice(RIM * (POINTS - 1), (RIM + WIDE) * (POINTS - 1) + 1)
     paths, listed = walkable(hills(steps[inner] * 8, (-REACH * CELL,) * 2, blocked(x[inner], y[inner], stands)), WORLD, lambda c: CELLS + number(c), lambda c: MESHES + number(c))

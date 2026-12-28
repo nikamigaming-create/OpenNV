@@ -2,6 +2,8 @@
 
 Metres; x is east, y is north, the water stands at 0. The nest is in the middle.
 """
+from functools import lru_cache
+
 import numpy as np
 
 import airboat
@@ -57,38 +59,44 @@ def ground(x, y):
     camp = np.hypot(x - CAMP[0], y - CAMP[1]) + 1.2 * lumps(x, y, 6, 12)
     high = high + (.52 + .08 * lumps(x, y, 4, 13) - high) * (1 - ease(camp, 5.2, 11.5))
     deep = beside(x, y, CHANNEL) + .8 * lumps(x, y, 6, 5)
+    high = high + (.42 + .28 * lumps(x, y, 6, 21) - high) * .85 * ease(np.maximum(abs(x), abs(y)) + 3 * lumps(x, y, 13, 22), HALF + 3, HALF + 15)     # a bank closes the swamp off
     return high + (-2.35 - high) * (1 - ease(deep, 3.2, 9.5))
 
 
 # ---- where things grow ----
 
 # Every shape of tree, by its number in the lists of places. Those from NEAR on are plain ones that only stand in the haze.
+@lru_cache
 def kinds():
     return [growth.cypress(301), growth.cypress(302, 21., 1.35, .60, 15, (3., 6.2), 'flat', rise=.42, thick=.13, moss=4, grain=1.4), growth.cypress(303, 15., 1.2, .46, 13, (1.8, 4.6), 'loose', (5.2, 1.6), moss=6),
-            growth.snag(304), growth.cypress(305, 26., 2.7, .30, 15, (4.5, 8.2), 'loose', thick=.30, rise=.3, moss=7, tuft=1.4, sides=57, grain=2.1), growth.claw(306), growth.twins(307), growth.cypress(309, 7.5, .5, .16, 17, (.9, 2.1), 'cone', moss=1, tuft=.8, thick=.035, sides=17),
+            growth.snag(304), growth.cypress(305, 26., 2.7, .30, 15, (4.5, 8.2), 'loose', thick=.30, rise=.3, moss=7, tuft=1.4, sides=57, grain=2.1), growth.claw(306), growth.twins(307), growth.cypress(309, 8.5, .5, .30, 24, (.5, 1.7), 'cone', (.7, .3), moss=1, tuft=.72, thick=.03, sides=17),
             growth.cypress(310, 18.5, 1.3, .36, 14, (1.2, 4.8), 'cone', (-1.6, 1.8), moss=3, grain=1.3),
-            growth.cypress(311, 19., 1.3, .40, 9, (2.6, 5.2), 'loose', sides=17, moss=3, tuft=1.7, full=.7), growth.cypress(312, 24., 1.7, .52, 9, (3.4, 6.4), 'flat', rise=.4, thick=.14, sides=17, moss=3, tuft=1.9, full=.7), growth.cypress(313, 14., 1.1, .25, 9, (2., 4.6), 'cone', (2.6, -1.), sides=17, moss=2, tuft=1.6, full=.7)]
+            growth.claw(320, 17., 1.7, 13, (1.6, 3.4), .3), growth.claw(323, 9.5, 1.9, 5, (3.4, 6.2), 1.9), growth.twins(326, ((16., .9, (.3, 3.4), (.2, .9)), (11., .8, (-2., -1.2), (-.8, -.3)))),
+            growth.cypress(331, 16.5, 1.35, .34, 15, (1.5, 3.4), 'loose', (-2.6, 3.4), moss=5, grain=1.2), growth.cypress(334, 23., 1.5, .22, 24, (1.4, 4.4), 'cone', (.8, -.6), moss=4, grain=1.5), growth.cypress(336, 10.5, 1.9, .5, 12, (2.2, 5.2), 'flat', (1.1, -.9), rise=.35, thick=.15, moss=6, grain=1.7),
+            growth.cypress(311, 19., 1.3, .40, 9, (2.6, 5.2), 'loose', sides=17, moss=3, tuft=1.7, full=.7), growth.cypress(312, 24., 1.7, .52, 9, (3.4, 6.4), 'flat', rise=.4, thick=.14, sides=17, moss=3, tuft=1.9, full=.7), growth.cypress(313, 14., 1.1, .25, 9, (2., 4.6), 'cone', (2.6, -1.), sides=17, moss=2, tuft=1.6, full=.7), growth.claw(341, 15., 1.4, 7, (2., 4.4))]
 
 
-FOOT = 1.15, 1.35, 1.2, 1., 2.7, 1.5, 1.6, .5, 1.3      # half width of the foot of each
-SNAG, GRANDMOTHER, CLAW, YOUNG, NEAR = 3, 4, 5, 7, 9
+FOOT = 1.15, 1.35, 1.2, 1., 2.7, 1.5, 1.6, .5, 1.3, 1.7, 1.9, 1.7, 1.35, 1.5, 1.9      # half width of the foot of each
+SNAG, GRANDMOTHER, CLAW, YOUNG, NEAR = 3, 4, 5, 7, 15
+DEAD, OFTEN = (SNAG, CLAW, 9, 10), (.10, .10, .08, .05, .07, .04, .05, .09, .09, .04, .04, .05, .08, .08, .04)      # how often each kind stands there
 ROOM = {GRANDMOTHER: 2.6, YOUNG: -2.2}                   # metres more than others that these keep from their neighbours
 
 
-def lies_free(x, y, hut=6.2, camp=5.6): return np.hypot((x - NEST[0]) / 1.2, y - NEST[1] + 2) > 6.5 and np.hypot(x - HUT[0], y - HUT[1]) > hut and np.hypot(x - CAMP[0], y - CAMP[1]) > camp and all(np.hypot(x - a, y - b) > 5 for a, b, *_ in GIANTS) and np.hypot(x + 98, y + 24.6) > 4
+def lies_free(x, y, hut=6.2, camp=5.6): return np.hypot((x - NEST[0]) / 1.2, y - NEST[1] + 2) > 6.5 and np.hypot(x - HUT[0], y - HUT[1]) > hut and np.hypot(x - CAMP[0], y - CAMP[1]) > camp and all(np.hypot(x - a, y - b) > 5 for a, b, *_ in GIANTS) and np.hypot(x - LOTS[0], y - LOTS[1]) > 5 and np.hypot(x + 98, y + 24.6) > 4
 
 
 def trees():
     """Where they stand: (which, x, y, turn, size). Thick towards the edge, with a clearing round the nest and the stand."""
     chance, found = np.random.default_rng(77), [(0, -9.8, 21.5, 40, 1.15), (1, 11.2, 23.4, 200, 1.05), (6, -13.6, 9.2, 90, .95), (SNAG, 13.9, 11.6, 10, 1.), (8, 2.4, 28.2, 300, 1.1), (2, 33.4, -4.6, 120, 1.)]
-    for _ in range(9000):
+    for _ in range(16000):
         x, y = chance.uniform(-HALF + 3, HALF - 3, 2)
         z, far, edge = ground(x, y), np.hypot(x, y - 5), max(abs(x), abs(y))
         if len(found) >= 330: break
         if not -1.7 < z < .8 or far < 17 or not lies_free(x, y, 11, 7) or beside(x, y, WAY_IN) < 6: continue
-        kind = int(chance.choice(NEAR, p=(.15, .13, .11, .07, .07, .08, .10, .17, .12)))
+        kind = int(chance.choice(NEAR, p=OFTEN))
         if min(np.hypot(x - t[1], y - t[2]) - ROOM.get(kind, 0) - ROOM.get(t[0], 0) for t in found) < (4.4 if edge > 85 else 5.2): continue
         if lumps(x, y, 26, 7) < -.35 and edge < 85: continue
+        if any(t[0] == kind and np.hypot(x - t[1], y - t[2]) < (26 if kind != YOUNG else 9) for t in found): continue      # never two alike in one view
         found.append((kind, x, y, chance.uniform(0, 360), chance.uniform(.8, 1.25)))
     return found
 
@@ -99,10 +107,10 @@ def trees_beyond():
     near = [t for t in trees() if max(abs(t[1]), abs(t[2])) > HALF - 15]
     for _ in range(9000):
         x, y = chance.uniform(-end, end, 2)
-        if len(found) == 400: break
+        if len(found) == 500: break
         if max(abs(x), abs(y)) < HALF - 1 or not -2.1 < ground(x, y) < .8 or beside(x, y, CHANNEL) < 6: continue
-        if min(np.hypot(x - t[1], y - t[2]) for t in near + found) < 4.6: continue
-        found.append((int(chance.integers(NEAR, NEAR + 3)), x, y, chance.uniform(0, 360), chance.uniform(.8, 1.25)))
+        if min(np.hypot(x - t[1], y - t[2]) for t in near + found) < 4.2: continue
+        found.append((int(chance.choice(4, p=(.34, .28, .28, .10))) + NEAR, x, y, chance.uniform(0, 360), chance.uniform(.8, 1.25)))
     return found
 
 
@@ -115,6 +123,7 @@ def fallen():
     return found
 
 
+LOTS = 58., 21., 128.                                     # the board of the man who sold the swamp: x, y, turn
 GIANTS = (-27., -99., 35.), (57., 92., 205.)              # those that a storm has thrown: x, y, turn
 WALK = -88., -26., 172.                                   # where the visitors' walk begins, and its turn
 TILES = 12                                                # undergrowth lies in so many pieces along each side
@@ -129,7 +138,7 @@ def undergrowth():
     spot = lambda x, y: (x, y, float(ground(x, y)))
     for kind, x, y, _, size in standing:
         foot = size * FOOT[kind]
-        if chance.random() < (.45 if kind in (SNAG, CLAW) else .04) and inside(x, y):     # foxfire winds up a trunk, on dead ones most
+        if chance.random() < (.45 if kind in DEAD else .04) and inside(x, y):     # foxfire winds up a trunk, on dead ones most
             way, high = chance.uniform(0, 2 * np.pi), float(ground(x, y)) + chance.uniform(.7, 1.2)
             for n in range(chance.integers(4, 10)):
                 up = high + .19 * n + chance.normal(0, .06)
@@ -143,11 +152,17 @@ def undergrowth():
                 off = chance.exponential(.5)
                 p, q = x + (foot * .95 + off) * np.cos(way + chance.normal(0, .3)), y + (foot * .95 + off) * np.sin(way + chance.normal(0, .3))
                 if inside(p, q) and ground(p, q) > -1.1 and lies_free(p, q): growth.knee(piece(p, q), spot(p, q), max(.10, -ground(p, q)) + chance.beta(1.2, 3) * 1.1 * np.exp(-off / 1.4) + .05, chance)
-    for n, (_, x, y, _, _) in enumerate(standing):                         # creepers from trunk to trunk
-        for kind, p, q, _, _ in standing[n + 1:]:
+    def on_trunk(tree, high):
+        """The middle of a trunk so many metres above its foot, leaning as it does."""
+        kind, x, y, way, size = tree
+        return turn('z', -way) @ kinds()[kind].middle(high / size) * size + (x, y, float(ground(x, y)) + .15)
+    for n, one in enumerate(standing):                                     # creepers from trunk to trunk
+        _, x, y, _, _ = one
+        for other in standing[n + 1:]:
+            kind, p, q, _, _ = other
             if kind == YOUNG or not 4 < np.hypot(p - x, q - y) < 9.5 or chance.random() > .30 or not inside(x, y) or beside((x + p) / 2, (y + q) / 2, WAY_IN) < 6: continue
-            low = max(float(ground(x, y)), 0), max(float(ground(p, q)), 0)
-            growth.vine(piece((x + p) / 2, (y + q) / 2), (x, y, low[0] + chance.uniform(3.4, 7.5)), (p, q, low[1] + chance.uniform(3.4, 7.5)), chance)
+            if one[0] == YOUNG: continue
+            growth.vine(piece((x + p) / 2, (y + q) / 2), on_trunk(one, chance.uniform(3.4, 7.)), on_trunk(other, chance.uniform(3.4, 7.)), chance)
     def scatter(many, fits, put, rows=60):
         """Puts ``many`` things where the ground and the soft hills of chance allow it."""
         for _ in range(many * rows):
@@ -160,13 +175,14 @@ def undergrowth():
     scatter(1250, lambda x, y, z: -.75 < z < .7 and lumps(x, y, 9, 6) > .05, lambda b, at: growth.tuft(b, 'blades', at, chance.uniform(.8, 2.0), chance))
     scatter(430, lambda x, y, z: -.6 < z < .06 and lumps(x, y, 12, 14) > .32, lambda b, at: growth.tuft(b, 'reeds', at, chance.uniform(1.7, 2.9), chance, (.24, .32)))
     scatter(330, lambda x, y, z: -.45 < z < .8 and lumps(x, y, 8, 15) > .12 and beside(x, y, WAY_IN) > 7, lambda b, at: growth.bush(b, at, chance.uniform(1.2, 3.4), chance))
-    scatter(620, lambda x, y, z: z > -.03 and lumps(x, y, 6, 16) > -.15, lambda b, at: growth.fern(b, at, chance))
-    scatter(420, lambda x, y, z: z > .04, lambda b, at: growth.floats(b, 'litter', at[:2], chance.uniform(.7, 1.4), chance, at[2] + .03, shade=.85))
+    scatter(950, lambda x, y, z: z > -.03 and lumps(x, y, 6, 16) > -.3, lambda b, at: growth.fern(b, at, chance))
+    scatter(900, lambda x, y, z: z > .04, lambda b, at: growth.lies(b, 'litter', at, chance.uniform(.4, 1.1), chance, ground, chance.uniform(.55, .9)))
     def stick(b, at):
         way, long = chance.uniform(0, 6.28), chance.uniform(.5, 2.4)
         line = np.array([(at[0] + t * long * np.cos(way + .3 * t), at[1] + t * long * np.sin(way + .3 * t)) for t in (0, .35, .7, 1)])
         b.rod('bark', np.c_[line, ground(*line.T) + .03 + chance.uniform(0, .10, 4)], np.array((1, .8, .6, .2)) * long * .022, 5, .7, caps=False)
-    scatter(420, lambda x, y, z: z > -.02, stick)
+    scatter(620, lambda x, y, z: z > -.02, stick)
+    scatter(70, lambda x, y, z: -.25 < z < .8, lambda b, at: growth.limb(b, np.add(at, (0, 0, .10)), growth.around(chance.uniform(0, 6.28), .12), chance.uniform(1.6, 3.8), chance.uniform(.05, .11), chance))      # limbs that a storm brought down
     def raft(b, at):
         """Lilies drift together; a flower stands beside its own leaf."""
         for n in range(chance.integers(5, 20)):
@@ -178,7 +194,49 @@ def undergrowth():
             if chance.random() < .07: growth.floats(piece(p, q), 'pads', (p + half * .8, q), .11, chance, .07, (.5, 0, 1, .5), .8)
     scatter(64, lambda x, y, z: z < -.2 and lumps(x, y, 11, 8) > .05, raft)
     scatter(330, lambda x, y, z: z < -.2 and lumps(x, y, 14, 9) > .2, lambda b, at: growth.floats(b, 'weed', at[:2], chance.uniform(.9, 1.9), chance, .017 + chance.uniform(0, .006)))
+    line = HALF + 1
+    for _ in range(9000):                                                  # a thicket past the edge, so that nobody sees the end of the water
+        x, y = chance.uniform(-line - 26, line + 26, 2)
+        far, z = max(abs(x), abs(y)) - line, float(ground(x, y))
+        if far < 0 or z < -.6 or beside(x, y, CHANNEL) < 5 or chance.random() < far / 40: continue
+        pick = chance.random()
+        if pick < .22: growth.bush(piece(x, y), (x, y, z), chance.uniform(2.2, 4.6), chance)
+        elif pick < .60: growth.tuft(piece(x, y), 'blades', (x, y, z), chance.uniform(1.2, 2.6), chance)
+        elif pick < .75 and z < .1: growth.tuft(piece(x, y), 'reeds', (x, y, z), chance.uniform(2., 3.2), chance, (.24, .32))
     return made
+
+
+def lots():
+    """Where a man once sold the swamp by the acre: his board, one front door with steps, and a letter box. Looks to -Y."""
+    from street import lettering
+    b = Build(71)
+    for x in (-3.4, 0, 3.4): b.box('planks', (x - .13, .06, -3.), (x + .13, .32, 5.9), .02, .8), b.rod('planks', [(x, .2, 4.2), (x, 2.6, -1.)], .09, 6, .6)
+    for n in range(9):                                                     # boards, the last ones bitten or gone
+        z, east = 1.75 + n * .44, 4.1 - (.0, .5, .1, 0, 0, 0, .9, 1.9, 2.6)[n]
+        b.box('cream', (-4.1, .0, z), (east, .05, z + .425), .008, b.chance.uniform(.75, 1.), turned=turn('y', b.chance.normal(0, .35)))
+    for x0, z0, x1, z1 in ((-4.2, 1.62, 4.2, 1.74), (-4.2, 1.62, -4.08, 5.8), (-4.2, 5.70, 1.4, 5.82)): b.box('red', (x0, -.06, z0), (x1, .08, z1), .01, .85)
+    for word, x, foot, size, thick in (('DRY LOTS', .0, 2.45, 1.06, .062), ('YOUR DREAM HOME HERE', -.35, 4.05, .42, .026)):
+        for _, line in lettering(word, size): b.rod('red', np.c_[line[:, 0] + x, np.full(len(line), -.004), line[:, 1] + foot], thick, 6, .9)
+    b.box('planks', (-4.2, -1.0, 1.05), (4.0, -.15, 1.12), .01, .7)        # where the painter stood
+    for x in (-3.4, 0, 3.4): b.rod('rust', [(x, .1, 1.05), (x, -1.0, 1.05), (x, .1, .3)], .03, 5)
+    door = Build(72)                                                       # the first house got as far as this
+    door.box('planks', (-1.1, -1.5, .42), (1.1, .35, .50), .01, .85)
+    for x in (-.95, .95):
+        for y in (-1.35, .2): door.rod('planks', [(x, y, -2.6), (x, y, .45)], .085, 7, .6)
+    for n in range(3): door.box('planks', (-.7, -1.85 - .3 * n, .24 - .2 * n), (.7, -1.52 - .3 * n, .30 - .2 * n), .01, .75)
+    for x in (-.60, .50): door.box('cream', (x, -.07, .5), (x + .10, .09, 2.72), .01, .9)
+    door.box('cream', (-.72, -.10, 2.66), (.72, .12, 2.80), .015, .95)
+    door.box('turquoise', (-.49, -.045, .52), (.49, .03, 2.64), .01, .9, turned=turn('z', -14))
+    for x in (-.36, .06):
+        for z in (.75, 1.65): door.box('turquoise', (x, -.062, z), (x + .30, -.04, z + .74), .012, .7, turned=turn('z', -14))
+    door.turned('yolk', [(0, 0), (.03, .01), (.035, .04), (0, .06)], (.37, -.16, 1.55), turn('x', 90), 12)
+    door.box('rubber', (-.45, -1.1, .50), (.45, -.5, .525), .008, .8)      # the mat
+    b.add(door, (6.6, -3.2, 0), turn('z', 9))
+    post = Build(73)
+    post.rod('planks', [(0, 0, -2.6), (.12, .02, 1.05)], .055, 7, .8), post.box('red', (-.12, -.30, 1.05), (.32, .24, 1.36), .05, .9), post.box('steel', (.33, -.02, 1.2), (.35, .02, 1.55), .004)
+    b.add(post, (4.9, -5.1, 0), turn('z', 24) @ turn('x', 6))
+    b.solid_box((-4.2, -.1, -1), (4.2, .3, 5.8)), b.solid_box((5.5, -4.8, -1), (7.8, -2.8, .5))
+    return b
 
 
 def log():
@@ -191,9 +249,11 @@ def log():
     outer, inner = ring(r), ring(r * .72)
     outer[0, :, 0] += np.r_[chance.uniform(-.25, .25, 28), 0]
     outer[0, -1], inner[0, :, 0] = outer[0, 0], outer[0, :, 0]
+    outer[-1, :, 0] += np.r_[chance.uniform(-.5, .45, 28), 0]               # it was torn, not sawn
+    outer[-1, -1] = outer[-1, 0]
     stem(b, 'bark', outer[:, ::-1], .9), stem(b, 'bark', inner[:4], (.8, .5, .3, .1))
     b.points('planks', np.r_[outer[0], inner[0]], np.tile((-1., 0, 0), (58, 1)), np.r_[outer[0], inner[0]][:, 1:], lattice(2, 29), .8)
-    b.points('planks', np.r_[outer[-1], [line[-1]]], np.tile((1., 0, 0), (30, 1)), np.r_[outer[-1], [line[-1]]][:, 1:], [(k, k + 1, 29) for k in range(28)], .8)
+    b.points('planks', np.r_[outer[-1], [line[-1] - (.35, 0, 0)]], np.tile((1., 0, 0), (30, 1)), np.r_[outer[-1], [line[-1] - (.35, 0, 0)]][:, 1:], [(k, k + 1, 29) for k in range(28)], .8)
     for x, way in ((-1.2, 50), (.9, 110), (2.1, 75)):
         a = np.radians(way)
         t = np.linspace(0, 1, 7)                                           # a stump of a branch, bent and broken off
@@ -374,7 +434,7 @@ def everything():
     b = Build(1)
     shapes = kinds()
     for which, x, y, way, size in trees():
-        if np.hypot(x, y) < 60: b.add(shapes[which], (x, y, float(ground(x, y)) + .15), turn('z', way), size)
+        if np.hypot(x, y) < 60: b.add(shapes[which], (x, y, float(ground(x, y)) + .15), turn('z', -way), size)
     for part in undergrowth().values(): b.add(part)
     line = np.linspace(-60, 60, 81)
     x, y = np.meshgrid(line, line)

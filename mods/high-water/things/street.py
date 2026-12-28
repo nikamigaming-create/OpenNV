@@ -25,6 +25,9 @@ RAMP_HALF = 1.35
 STEPS, STEP_RUN, STAIR_WIDE, STAIR_TOP = 13, .36, 1.45, 2.3                              # of the stairs on the far house
 
 
+def sunk(z): return float(np.interp(z, (-7., -3.5, -1.2, 0.), (0., .10, .45, .9)))       # how light a wall is under water: it ends in the dark, not at an edge
+
+
 def wall(b, paint, a, c, low, high, openings=(), thick=.32):
     """A wall from a to c as seen from outside, its outside on the right hand of that way. Openings: (from, to, bottom, top) along it.
 
@@ -36,18 +39,19 @@ def wall(b, paint, a, c, low, high, openings=(), thick=.32):
     out = np.array((way[1], -way[0]))
     at = lambda s, z, deep=0.: np.array((*(a + way * s - out * deep), z))
     xs = sorted({0., long, *(v for o in openings for v in o[:2])})
-    zs = sorted({low, high, 0., 1., *(v for o in openings for v in o[2:])} - {v for v in (0., 1.) if not low < v < high})
+    zs = sorted(v for v in {low, high, -7., -3.5, -1.2, 0., 1., *(v for o in openings for v in o[2:])} if low <= v <= high)
     for x0, x1 in zip(xs, xs[1:]):
         for z0, z1 in zip(zs, zs[1:]):
             if any(o[0] <= x0 and x1 <= o[1] and o[2] <= z0 and z1 <= o[3] for o in openings): continue
             material = 'slime' if z1 <= .0 else paint
-            shade = np.array([[.62 if z0 < .5 else 1., .62 if z0 < .5 else 1., .92, .92]])
-            b.faces(material, [at(x0, z0), at(x1, z0), at(x1, z1), at(x0, z1)], shade)
+            low_, up_ = (sunk(z0), sunk(z1)) if z1 <= 0 else (.62 if z0 < .5 else 1., .92)
+            b.faces(material, [at(x0, z0), at(x1, z0), at(x1, z1), at(x0, z1)], np.array([[low_, low_, up_, up_]]))
     for x0, x1, z0, z1 in openings:
         under = z1 <= .4
+        dark = sunk(z1) if under else 1.
         for p in ([at(x0, z0), at(x0, z0, thick), at(x0, z1, thick), at(x0, z1)][::-1], [at(x1, z0, thick), at(x1, z0), at(x1, z1), at(x1, z1, thick)][::-1],
-                  [at(x0, z0, thick), at(x1, z0, thick), at(x1, z0), at(x0, z0)][::-1], [at(x0, z1), at(x1, z1), at(x1, z1, thick), at(x0, z1, thick)][::-1]): b.faces('slime' if under else 'concrete', p, .6)
-        b.faces('glass', [at(x0, z0, thick * .7), at(x1, z0, thick * .7), at(x1, z1, thick * .7), at(x0, z1, thick * .7)], .9)
+                  [at(x0, z0, thick), at(x1, z0, thick), at(x1, z0), at(x0, z0)][::-1], [at(x0, z1), at(x1, z1), at(x1, z1, thick), at(x0, z1, thick)][::-1]): b.faces('slime' if under else 'concrete', p, .6 * dark)
+        b.faces('glass', [at(x0, z0, thick * .7), at(x1, z0, thick * .7), at(x1, z1, thick * .7), at(x0, z1, thick * .7)], .9 * dark)
         if under: continue
         m = np.array([[way[0], out[0], 0], [way[1], out[1], 0], [0, 0, 1.]])
         bar = lambda x, y, z, dx, dz: b.box('turquoise', (x, thick * -.72, z), (x + dx, thick * -.55, z + dz), .006, .85, turned=m, at=(*a, 0))
@@ -270,20 +274,30 @@ def hotel():
 
 def house():
     """The house across the street: a ledge at the height of the walkway, stairs along its side, and a tar roof on top."""
-    b = Build(23)
+    from deco import House, box, row, solid
     x0, y0, x1, y1 = HOUSE
     lx = LEDGE[0]
-    windows = lambda long, top: [(s, s + 1.6, z, z + 1.5) for s in np.arange(1.4, long - 2.4, 3.1) for z in ((2.6,) if top else ()) + (-2.4, -5.8)]
-    wall(b, 'cream', (x0, y0), (x1, y0), DEEP, ROOF, windows(x1 - x0, 1))
-    wall(b, 'cream', (x1, y0), (x1, y1), DEEP, ROOF)
-    wall(b, 'cream', (x1, y1), (x0, y1), DEEP, ROOF, windows(x1 - x0, 1))
-    wall(b, 'cream', (x0, y1), (x0, y0), TOP, ROOF, [(1.6, 3.2, 2.6, 4.1), (18.2, 19.8, 2.6, 4.1)])
+    made = House(23, 'cream', 'red')
+    b, line = made.b, box(x1 - x0, y1 - y0, (0, 1.8, 1.8, 0)) + ((x0 + x1) / 2, (y0 + y1) / 2)
+    front = made.tier(line, 0, ROOF, [])
+    west, _ = front.side('w')
+    bare = [(west + 1.6, west + 3.2), (west + 18.2, west + 19.8)]
+    holes = [(a, c, 2.35, 4.0) for side in 'sen' for a, c in row(*front.side(side), 2.1, 1.1, .9) if side != 's' or not 7. < a + 1.05 < 11.] + [(a, c, 2.6, 4.1) for a, c in bare]
+    front.pile = {}
+    front.wall(0, ROOF, holes), front.drowned()
+    for n, hole in enumerate(holes): front.window(hole, ('glass', 'broken', 'curtain', 'glass', 'boards', 'broken', 'gone')[n % 7])
+    front.band('cream', 0, west, 4.22, .13, .55)
+    for z in (4.62, 4.86, 5.10): front.band('red', 0, west, z, .10, .06)
+    gone = (west + 18.7, west + 20.7), (front.side('n')[0] + 5.6, front.side('n')[0] + 9.)      # where the stairs come up, and a bite
+    front.roof(ROOF, .6, gaps=gone), front.done()
+    made.fin(((x0 + x1) / 2, y0), 0, 1.7, .9, 0, ROOF + 4.4, 'SURF', 1, 1.05)
     wall(b, 'mint', (lx, y1), (lx, y0), DEEP, TOP), wall(b, 'mint', (lx, y0), (x0, y0), DEEP, TOP), wall(b, 'mint', (x0, y1), (lx, y1), DEEP, TOP)
     deck(b, 'concrete', lx, y0, x0, y1, TOP), b.solid_box((lx, y0, TOP - .5), (x0, y1, TOP))
     parapet(b, 'mint', (lx, y1), (lx, y0), TOP, gaps=[(8.2, 11.8)]), parapet(b, 'mint', (lx + .3, y0), (x0, y0), TOP), parapet(b, 'mint', (x0, y1), (lx + .3, y1), TOP)
-    deck(b, 'tar', x0, y0, x1, y1, ROOF), b.solid_box((x0, y0, TOP), (x1, y1, ROOF))
-    parapet(b, 'cream', (x0, y0), (x1, y0), ROOF, .6), parapet(b, 'cream', (x1, y0 + .3), (x1, y1 - .3), ROOF, .6), parapet(b, 'cream', (x1, y1), (x0, y1), ROOF, .6, gaps=[(7, 10.5)])
-    parapet(b, 'cream', (x0, y1 - .3), (x0, y0 + .3), ROOF, .6, gaps=[(18.4, 20.4)])
+    for a, c in ((0, gone[1][0]), (gone[1][1], gone[0][0]), (gone[0][1], front.long)):       # the low wall stops people
+        for p, q in zip(front.steps(a, c), front.steps(a, c)[1:]):
+            corners = np.array([front.at(p, 0)[:2], front.at(q, 0)[:2], front.at(q, 0, -.25)[:2], front.at(p, 0, -.25)[:2]])
+            b.solids.append(solid(corners, ROOF, ROOF + .6))
     # Stairs go up along the wall from north to south: 13 steps of 30 centimetres.
     steps, rise, run = STEPS, (ROOF - TOP) / STEPS, STEP_RUN
     first = y0 + STAIR_TOP + steps * run
@@ -335,7 +349,9 @@ STROKES = {                               # letters of one bent glass tube each,
     'A': [[(-.1, 0), (2, 6), (4.1, 0)], [(.9, 2.1), (3.1, 2.1)]], 'R': [[(0, 0), (0, 6), (2.4, 6), (3.7, 5.4), (4, 4.4), (3.7, 3.3), (2.4, 2.7), (.3, 2.7)], [(2., 2.5), (4, 0)]],
     'B': [[(0, 0), (0, 6), (2.3, 6), (3.4, 5.5), (3.6, 4.6), (3.3, 3.7), (2.3, 3.2), (3.5, 2.7), (4, 1.7), (3.6, .6), (2.4, 0), (.1, 0)]],
     'S': [[(3.8, 5.), (3., 5.8), (2, 6), (.9, 5.7), (.3, 4.8), (.5, 3.8), (2, 3.1), (3.5, 2.4), (3.9, 1.4), (3.3, .4), (2, 0), (.8, .3), (0, 1.1)]],
-    'G': [[(3.8, 4.9), (3., 5.8), (2, 6), (.7, 5.4), (0, 3.9), (0, 2.1), (.7, .6), (2, 0), (3.3, .4), (4, 1.4), (4, 2.7), (2.3, 2.7)]]}
+    'G': [[(3.8, 4.9), (3., 5.8), (2, 6), (.7, 5.4), (0, 3.9), (0, 2.1), (.7, .6), (2, 0), (3.3, .4), (4, 1.4), (4, 2.7), (2.3, 2.7)]],
+    'C': [[(3.9, 5.), (3.1, 5.8), (2, 6), (.7, 5.3), (0, 3.9), (0, 2.1), (.7, .7), (2, 0), (3.1, .2), (3.9, 1.)]], 'D': [[(0, 0), (0, 6), (1.9, 6), (3.4, 5.1), (4, 3.6), (4, 2.4), (3.4, .9), (1.9, 0), (.1, 0)]], 'F': [[(3.8, 6), (0, 6), (0, 0)], [(.3, 3.1), (3.1, 3.1)]],
+    'U': [[(0, 6), (0, 1.8), (.7, .5), (2, 0), (3.3, .5), (4, 1.8), (4, 6)]], 'Y': [[(0, 6), (2, 3.1), (4, 6)], [(2, 2.9), (2, 0)]], 'M': [[(0, 0), (.2, 6), (2, 2.2), (3.8, 6), (4, 0)]]}
 
 
 def rounded(line, r=.45, n=5):
@@ -399,39 +415,16 @@ def channel(b, line, wide=.13, deep=.10):
     b.sheet('red', np.stack([right + back, left + back]), .7, both=False)
 
 
-def skyline():
-    """What stands further off: towers with dark windows, roofs that just reach out of the sea, masts, and lamps with wet feet."""
+def street_lamps():
+    """The heads of the lamps along the drowned street, with wet feet."""
     b = Build(51)
-    far = [(-58, 6, 16, 18, 9, 'cream'), (-62, 52, 20, 22, 26, 'mint'), (-24, 74, 22, 18, 17, 'pink'), (46, 12, 18, 20, 13, 'pink'), (52, 60, 20, 24, 34, 'cream'), (-44, 112, 24, 24, 44, 'cream'),
-           (30, 122, 26, 22, 30, 'mint'), (-86, 98, 26, 26, 38, 'pink'), (84, 34, 24, 22, 22, 'mint'), (92, 96, 28, 26, 52, 'cream'), (-30, -34, 18, 16, 6, 'mint'), (34, -30, 20, 18, 11, 'cream'), (-72, -40, 22, 20, 19, 'pink'), (78, -44, 24, 22, 27, 'pink')]
-    for x, y, w, d, h, paint in far:
-        x0, x1, y0, y1 = x - w / 2, x + w / 2, y - d / 2, y + d / 2
-        opening = lambda long: [(s, s + 2.2, z, z + 1.9) for s in np.arange(1.6, long - 3, 4.) for z in np.arange(1.6, h - 2.5, 3.6)]
-        for a, c in (((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))): plain_wall(b, paint, a, c, h, opening(np.hypot(c[0] - a[0], c[1] - a[1])))
-        b.faces('tar', [(x0, y0, h), (x1, y0, h), (x1, y1, h), (x0, y1, h)], .6)
-        b.box(paint, (x0 - .4, y0 - .4, h - .5), (x1 + .4, y1 + .4, h + .5), .05, 1.)
-        b.box('concrete', (x - 2.4, y - 2.4, h + .5), (x + 2.4, y + 2.4, h + 3.4), .05, .9)
-        if h > 20: b.rod('steel', [(x, y, h + 3), (x, y, h + 11)], np.array((.09, .03)), 6)
-    for x, y in ((-6.2, -22), (6.4, -14), (-6.4, -2), (6.2, 8), (-5.6, 54), (6.6, 58), (-6.2, 72), (6.3, 84)):      # the heads of the street lamps
+    for x, y in ((-6.2, -22), (6.4, -14), (-6.4, -2), (6.2, 8), (-5.6, 54), (6.6, 58), (-6.2, 72), (6.3, 84)):
         s, lean = -np.sign(x), b.chance.uniform(-.25, .25)
         top = np.array((x + lean, y, 1.7))
         b.rod('turquoise', [(x, y, -6), top - (0, 0, .5), top, top + (s * .5, 0, .35), top + (s * 1.5, 0, .38)], .06, 10, .9)
         b.turned('turquoise', [(0, .12), (.16, .10), (.30, -.02), (.28, -.05)], top + (s * 1.6, 0, .36), sides=14), b.turned('glass', [(.26, -.05), (.18, -.15), (0, -.18)][::-1], top + (s * 1.6, 0, .36), sides=14)
         b.rod('slime', [(x, y, -1), (x + lean * .4, y, .35)], .072, 10, .8)
     return b
-
-
-def plain_wall(b, paint, a, c, high, openings):
-    """A wall far away: dark windows are set into it without frames."""
-    a, c = np.asarray(a, float), np.asarray(c, float)
-    way = (c - a) / np.linalg.norm(c - a)
-    out = np.array((way[1], -way[0]))
-    at = lambda s, z, before=0.: np.array((*(a + way * s + out * before), z))
-    long = np.linalg.norm(c - a)
-    b.faces('slime', [at(0, -8), at(long, -8), at(long, .5), at(0, .5)], .7)
-    b.faces(paint, [at(0, .5), at(long, .5), at(long, high), at(0, high)], np.array([[.6, .6, 1, 1]]))
-    if openings: b.faces('glass', np.array([[at(x0, z0, .02), at(x1, z0, .02), at(x1, z1, .02), at(x0, z1, .02)] for x0, x1, z0, z1 in openings]), .8)
-    for z in np.arange(4.6, high - 1, 3.6): b.faces('concrete', [at(0, z, .05), at(long, z, .05), at(long, z + .22, .05), at(0, z + .22, .05)], .9)
 
 
 def shoal():
@@ -472,7 +465,7 @@ def ways():
 def everything():
     """All of it in its place, to look at."""
     b, (frame, tubes) = Build(), sign()
-    for part in (hotel(), house(), bridge(), skyline(), shoal()): b.add(part)
+    for part in (hotel(), house(), bridge(), street_lamps(), shoal()): b.add(part)
     b.add(plastic.flamingo(), PLASTIC, turn('z', PLASTIC_TURN))
     for part in (frame, *tubes.values()): b.add(part, SIGN, turn('z', SIGN_TURN))
     return b

@@ -11,6 +11,7 @@ import numpy as np
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE / 'things'), str(HERE / 'animals')]
 import airboat
+import deco
 import plastic
 import records as animals
 import street
@@ -38,7 +39,9 @@ MARKER = 0x3b                             # the game's own point that nobody see
 REFS = OWN | 0xa00
 CELLS, MESHES, GROUNDS = (OWN | n for n in (0x1000, 0x1100, 0x1200))
 OPEN_SEA = OWN | 0x1c00
+TOWN, STANDING, SHINING = OWN | 0x2440, OWN | 0x2480, OWN | 0x2570            # the models of the town, where each of them stands, its lights
 
+TOWN_GLOWS = {'lamplight': nif.Skin(f'{FOLDER}lamplight.dds', f'{FOLDER}lamplight_n.dds', glow=(1., .58, .24))}
 PINK, WHITE = (1., .19, .46), (1., .62, .76)
 SIGN_AT = street.SIGN + np.array((0, 0, 0))
 
@@ -174,7 +177,7 @@ def things(out):
     way = sheet(shining('track'), [(-half * .35, 0, 0), (half * .35, 0, 0), (half, -long, 0), (-half, -long, 0)][::-1], [(0, 0), (1, 0), (1, 1), (0, 1)])
     return {
         'Hotel': ('STAT', write(out, KEY, 'Hotel', street.hotel())), 'House': ('STAT', write(out, KEY, 'House', street.house())), 'Bridge': ('STAT', write(out, KEY, 'Bridge', street.bridge())),
-        'Skyline': ('STAT', write(out, KEY, 'Skyline', street.skyline(), solid=False)), 'Shoal': ('STAT', write(out, KEY, 'Shoal', street.shoal())), 'Sign': ('STAT', write(out, KEY, 'Sign', frame)),
+        'StreetLamps': ('STAT', write(out, KEY, 'StreetLamps', street.street_lamps(), solid=False)), 'Shoal': ('STAT', write(out, KEY, 'Shoal', street.shoal())), 'Sign': ('STAT', write(out, KEY, 'Sign', frame)),
         'Pool': ('ACTI', write(out, KEY, 'Pool', None, lit('POOL'))), 'Open': ('ACTI', write(out, KEY, 'Open', None, lit('OPEN'))), 'Track': ('ACTI', write(out, KEY, 'Track', None, [way])),
         'Boat': ('ACTI', write(out, KEY, 'Boat', boat, nodes=nodes)), 'Plastic': ('STAT', write(out, KEY, 'Plastic', plastic.flamingo(), solid=False))}
 
@@ -212,7 +215,7 @@ def places(forms, lamps):
     here = (0, 0, 0)
     roof = street.ROOF
     return [
-        *((name, forms[name], here, 0, 'REFR', False) for name in ('Hotel', 'House', 'Bridge', 'Skyline', 'Shoal')),
+        *((name, forms[name], here, 0, 'REFR', False) for name in ('Hotel', 'House', 'Bridge', 'StreetLamps', 'Shoal')),
         ('Sign', forms['Sign'], (x, y, z), face, 'REFR', False), ('Pool', forms['Pool'], (x, y, z), face, 'REFR', True), ('Open', forms['Open'], (x, y, z), face, 'REFR', True),
         ('Track', forms['Track'], (-7.4, 19.4, .05), 0, 'REFR', True), ('Glow', lamps['Sign'], SIGN_AT + front, 0, 'REFR', True), ('GlowLow', lamps['Terrace'], (-12.5, 25.5, 4.2), 0, 'REFR', True),
         ('Boat', forms['Boat'], (3., -100., 0), 0, 'REFR', False),
@@ -254,6 +257,22 @@ def belongings():
     return guests + lookout
 
 
+def town(out, still, lamp):
+    """The hotels, the causeway and what drifts. Every one lies in its own cell, so that the game shows each for itself. Gives the
+    records by their cells."""
+    forms, lying = {}, {}
+    for n, (name, make) in enumerate(deco.models().items()):
+        forms[name] = TOWN + n
+        still['STAT'] += said(KEY, name, 'STAT', forms[name], write(out, KEY, name, make(), solid=not name.startswith('Wrack'), skins=TOWN_GLOWS))
+    def lay(form, base, at, way=0.):
+        spot = tuple(float(v) * UNIT for v in at)
+        cell = tuple(int(v // 4096) for v in spot[:2])
+        lying[cell] = lying.get(cell, b'') + placed(form, base, spot, way)
+    for n, (name, at, way) in enumerate(deco.standing()): lay(STANDING + n, forms[name], at, -way)
+    for n, at in enumerate(deco.LAMPS): lay(SHINING + n, lamp, at)
+    return lying
+
+
 def linked(names):
     """Which place leads to which: every gator, lamp and flamingo to the next one of its kind, so that a script can go through them."""
     kind = lambda name: name.rstrip('0123456789')
@@ -262,14 +281,14 @@ def linked(names):
 
 def light(morning):
     """Tone, weathers, climate and water: the records that make the night of the story, or an early morning."""
-    dark = dict(high=(3, 5, 10), fog=(13, 19, 29), shade=(30, 40, 58), light=(38, 50, 74), low=(13, 19, 29), horizon=(13, 19, 29), stars=(120, 130, 150), far=(12, 18, 27))
+    dark = dict(high=(5, 9, 18), fog=(28, 41, 54), cloud=(34, 44, 60), shade=(42, 56, 80), light=(80, 102, 142), sun=(150, 170, 200), low=(28, 41, 54), horizon=(28, 41, 54), stars=(200, 210, 230), far=(26, 38, 50))
     clouds = ('sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\alpha.dds')
-    sky = nights.weather(WEATHER, KEY + 'Night', dark, 900., nights.HIDDEN, clouds, [(10, 14, 20)] * 4)
+    sky = nights.weather(WEATHER, KEY + 'Night', dark, 900., nights.HIDDEN, (*clouds[:3], 'sky\\wastelandcloudcloudyupper01.dds'), [(30, 39, 54)] * 4)
     dawn = dict(high=(56, 84, 132), fog=(186, 150, 142), cloud=(214, 160, 150), shade=(112, 112, 138), light=(255, 190, 140), sun=(255, 206, 160), low=(186, 150, 142), horizon=(186, 150, 142), far=(160, 146, 150))
     sky += nights.weather(MORNING, KEY + 'Morning', dawn, 1500., nights.HIDDEN, (*clouds[:3], 'sky\\NVCloudlight.dds'), [(255, 210, 190)] * 4)
     tone = nights.tone(TONE, KEY + 'Tone', (1., .86, .76), .06, 1.05) if morning else nights.tone(TONE, KEY + 'Tone', (.55, .70, 1.), .14)
     sea = ((34, 58, 62), (8, 22, 30), (176, 158, 156)) if morning else ((10, 17, 20), (2, 4, 6), (22, 30, 38))
-    return {'IMGS': tone, 'WTHR': sky, 'CLMT': nights.climate(CLIMATE, KEY + 'Climate', [(MORNING if morning else WEATHER, 100)]), 'WATR': nights.water(WATER, KEY + 'Water', *sea)}
+    return {'IMGS': tone, 'WTHR': sky, 'CLMT': nights.climate(CLIMATE, KEY + 'Climate', [(MORNING if morning else WEATHER, 100)]), 'WATR': nights.water(WATER, KEY + 'Water', *sea, chop=1.8)}
 
 
 def build(out, morning=False):
@@ -280,6 +299,7 @@ def build(out, morning=False):
         still[kind] += said(KEY, name, kind, forms[name], bounds, NAMES.get(name, ''))
     lamps = {'Sign': LAMPS, 'Terrace': LAMPS + 1, 'Eyes': LAMPS + 2}
     lights = nights.lamp(LAMPS, KEY + 'SignLight', (255, 62, 128), 2100, strength=1.6) + nights.lamp(LAMPS + 1, KEY + 'TerraceLight', (255, 74, 138), 1300, strength=1.1) + nights.lamp(LAMPS + 2, KEY + 'EyeLight', (255, 92, 150), 420)
+    lights += nights.lamp(LAMPS + 3, KEY + 'WindowLight', (255, 160, 72), 520, flickers=True, strength=1.3)
     sounds = b''.join(nights.sound(SOUND[name], KEY + ''.join(w.capitalize() for w in name.split('_')), f'fx\\highwater\\{name}.wav', near, far, loops, quiet) for name, (near, far, loops, quiet) in HEARD.items())
 
     alive = bodies = acts = b''
@@ -296,10 +316,11 @@ def build(out, morning=False):
         for x in range(-REACH, REACH):
             cells[x, y] = cell_form((x, y)), record('LAND', GROUNDS + cell_number((x, y)), flat_ground(SEABED, SOIL), packed=True) + paths.get((x, y), b'')
     for cell, rows in theirs.laid(belongings(), LYING, UNIT, REACH).items(): cells[cell] = cells[cell][0], cells[cell][1] + rows
+    cells.update(rim(REACH, OPEN_SEA, lambda cell: flat_ground(SEABED, SOIL)))
+    for cell, rows in town(out, still, LAMPS + 3).items(): cells[cell] = cells[cell][0], cells[cell][1] + rows
     spots = places(forms, lamps)
     following = linked([name for name, *_ in spots])
     stays = b''.join(placed(REFS + n, base, tuple(np.array(at) * UNIT), way, kind=kind, name=f'{KEY}{name}Place', persistent=True, flags=0x800 if away else 0, more=field('XLKR', REFS + following[n]) if n in following else b'') for n, (name, base, at, way, kind, away) in enumerate(spots))
-    cells.update(rim(REACH, OPEN_SEA, lambda cell: flat_ground(SEABED, SOIL)))
     miami = world(WORLD, PERSISTENT, KEY + 'Miami', 'High Water', (CLIMATE, WATER, TONE), (SEABED, SEA_LEVEL), REACH, cells, stays)
     glades = swampland.build(out, still, ANIMALS, SOUND['swamp'])
     looks = light(morning)

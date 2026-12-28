@@ -29,14 +29,15 @@ def tone(form, name, tint, much, bright=1.15, glow=2.):
 def climate(form, name, weathers):
     """Always the weathers named: (form, chance). The sun is told to rise and set as late and early as it can."""
     said = field('EDID', name) + field('WLST', b''.join(P('<IiI', w, chance, 0) for w, chance in weathers))
-    return record('CLMT', form, said + field('TNAM', bytes((36, 48, 108, 120, 0, 0))))
+    return record('CLMT', form, said + field('TNAM', bytes((36, 48, 108, 120, 0, 0x43))))
 
 
-def water(form, name, near, deep, mirrored, murk=600., ripples='Data\\Textures\\Water\\WastelandWaterPotomac.dds'):
-    """``near``, ``deep`` and ``mirrored``: its colours. ``murk``: units of water behind which nothing is seen any more."""
+def water(form, name, near, deep, mirrored, murk=600., chop=1., ripples='Data\\Textures\\Water\\WastelandWaterPotomac.dds'):
+    """``near``, ``deep`` and ``mirrored``: its colours. ``murk``: units of water behind which nothing is seen any more.
+    ``chop``: how rough the wind makes it."""
     head = P('<4f4f2f', 3., 90., .2, .25, 900., .85, .35, 0., -40., murk) + colour(near) + colour(deep) + colour(mirrored) + bytes(4)
     waves = P('<11f', .1, .6, .985, 2., .01, .4, .6, .985, 10., .05, 13.41) + P('<8f', 180., 12., 70., .07, .034, .03, 0., .012)
-    rest = P('<16f', .8, 1000., 1., -1500., 3000., 600., 500., 1., 7000., 140., 0., 0., 0., .35, .5, .16)
+    rest = P('<16f', .8, 1000., 1., -1500., 3000., 600., 500., 1., 7000., 140., 0., 0., 0., .35 * chop, .5 * chop, .16 * chop)
     said = field('EDID', name) + field('NNAM', ripples) + field('ANAM', b'\x4b') + field('FNAM', b'\2') + field('MNAM', b'\0') + field('DATA', P('<H', 0))
     return record('WATR', form, said + field('DNAM', head + waves + rest) + field('GNAM', bytes(12)))
 

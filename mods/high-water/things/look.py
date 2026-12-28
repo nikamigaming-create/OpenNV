@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).parent
-SHINES = {'neon': (1., .10, .42, 1), 'flame': (1., .50, .16, 1), 'egg': (.55, .85, .08, 1)}
+SHINES = {'lamplight': (1., .52, .20, 1), 'neon': (1., .10, .42, 1), 'flame': (1., .50, .16, 1), 'egg': (.55, .85, .08, 1)}
 
 
 def export(which, out):
