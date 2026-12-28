@@ -35,6 +35,7 @@ public partial class RuntimeCoordinator
         internal Vector3 LocalTarget;
         internal float ArrivalRadius, Spacing, StandardSpacing, RefinedSpacing;
         internal bool WideGridAttempt;
+        internal bool LookedRound;
         internal string? WideGridError;
         internal int Resume;
         internal string? CoarseError;
@@ -160,7 +161,14 @@ public partial class RuntimeCoordinator
                 $"scope={Scope(current)} localTarget={current.LocalTarget} arrivalRadius={current.ArrivalRadius} " +
                 $"basis={current.BodyBasis} stepHeight={current.Player.PhysicalStepHeight} spacing={current.Spacing} " +
                 $"resume={current.Resume} sourceExclusions=0 nativeError={error.Message}");
-            if (current.WideGridAttempt)
+            if (current.WideGridAttempt && !current.ExtendedPrefix)
+            {
+                // Looking round found nothing either. What is left is to look closer.
+                current.WideGridAttempt = false;
+                current.WideGridError = error.Message;
+                current.Spacing = current.StandardSpacing;
+            }
+            else if (current.WideGridAttempt)
             {
                 current.WideGridAttempt = false;
                 current.WideGridError = error.Message;
@@ -169,6 +177,19 @@ public partial class RuntimeCoordinator
                     current.Player.PhysicalStepHeight, current.Spacing, NativeCollisionResident,
                     probe: current.Probe, targetRadius: current.ArrivalRadius, corridor: current.Intent!.Corridor,
                     arrival: NativeBotSearchArrival(current), minimumSearchRadius: current.PrefixLength).GetEnumerator();
+                return null;
+            }
+            else if (!current.LookedRound && !current.RetainedPrefix && !current.Intent!.ReferenceApproach &&
+                current.Intent.Projection is null && NativeBotLooksRound(error))
+            {
+                current.LookedRound = true;
+                current.WideGridAttempt = true;
+                current.WideGridError = null;
+                current.Spacing = Math.Max(.9f, current.StandardSpacing);
+                current.Search = NativeCapsuleNavigation.Search(player, Native(start), current.LocalTarget,
+                    current.Player.PhysicalStepHeight, current.Spacing, NativeCollisionResident,
+                    probe: current.Probe, targetRadius: current.ArrivalRadius, corridor: current.Intent.Corridor,
+                    arrival: NativeBotSearchArrival(current), minimumSearchRadius: LookRoundMeters).GetEnumerator();
                 return null;
             }
             if (current.CoarseError is null && current.RefinedSpacing < current.Spacing)
@@ -287,6 +308,14 @@ public partial class RuntimeCoordinator
             _botLastRoutePlanning = NativeBotPlanningObservation(current, current.Search is null ? "settled" : "pending");
         }
     }
+
+    // How far from where it stands the player looks for a way round something large.
+    private const float LookRoundMeters = 32;
+
+    /// <summary>Where a search stopped with ground still left, whatever stands in the way is large and open around: look wider
+    /// before looking closer. Where it ran out of ground, only a closer look can find the gap.</summary>
+    internal static bool NativeBotLooksRound(InvalidOperationException error) =>
+        error is NativeRouteNotFoundException { GroundLeft: true };
 
     internal static (float Length, bool Extended)? NextBotPrefixLength(float length, bool extended)
     {
@@ -540,6 +569,7 @@ public partial class RuntimeCoordinator
                 request.Player.PhysicalRadius, request.Player.PhysicalShapeScale);
             request.Spacing = request.StandardSpacing;
             request.WideGridAttempt = false;
+            request.LookedRound = false;
             request.WideGridError = null;
             request.CoarseError = null;
             request.Search = NativeCapsuleNavigation.Search(request.Player, origin, request.LocalTarget,

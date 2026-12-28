@@ -2,6 +2,7 @@ using OpenNV.Runtime.SceneGraph;
 using System.Text.Json;
 using Godot;
 using OpenNV.Runtime.Gameplay.Bots;
+using OpenNV.Runtime.World.Cells;
 
 namespace OpenNV.Runtime.Diagnostics.Parity;
 
@@ -45,6 +46,8 @@ internal sealed partial class RuntimeLiveHarness
         if (_campaignEntry is not ("new" or "continue"))
             throw new ArgumentException("Campaign entry must be new or continue.");
         EnsureBotSkillLibrary();
+        // Finding the way sooner changes nothing about the way.
+        NativeNavigationWorkSchedule.BudgetMilliseconds = 10;
         _bot.Stop();
         _campaignBot.Start();
         _campaignElapsed = 0;

@@ -436,7 +436,14 @@ internal static partial class NativeCapsuleNavigation
             }
             yield break;
         }
-        throw new InvalidOperationException($"No supported capsule route within {closed.Count}/{maximumNodes} native collision nodes; " +
-            $"nearest target distance={nearest:F3}m; search={(open.Count > 0 ? "node-bound" : "frontier-exhausted")}. {probe?.DescribeFailure()}");
+        throw new NativeRouteNotFoundException($"No supported capsule route within {closed.Count}/{maximumNodes} native collision nodes; " +
+            $"nearest target distance={nearest:F3}m; search={(open.Count > 0 ? "node-bound" : "frontier-exhausted")}. {probe?.DescribeFailure()}",
+            groundLeft: open.Count > 0);
     }
+}
+
+/// <summary>A search that found no way. Ground left means it reached its bound with places still to try.</summary>
+internal sealed class NativeRouteNotFoundException(string message, bool groundLeft) : InvalidOperationException(message)
+{
+    internal bool GroundLeft { get; } = groundLeft;
 }
