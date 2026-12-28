@@ -723,12 +723,14 @@ base game alone, so it works in New Vegas with or without Tale of Two Wastelands
   squad from the Brotherhood of the Midwest.
 - **The player has a room of their own, and it looks like where they came from.** It is one room with one door, furnished by the origin that
   was picked: Vault 101, the Mojave, Vault 13, Arroyo, the Brotherhood. Another origin gives another look in the same place. The bed, the
-  chests and what the player puts there work the same in all of them.
+  chests and what the player puts there work the same in all of them. Behind the crew's door it stands in the flat game for the Mojave and for
+  Vault 101, and the cheat menu changes the look. The other three follow with their beginnings. Not yet there: a floor that companions can
+  walk on, and the game's own check in the headset.
 - **Whoever acts has a face and clothes of their own.** The owner's rule of 28 December 2026, for all our lands and mods: everybody with a part or a
   voice gets a new head and an outfit made for them, and nobody looks like somebody known from the games. No placeholders. People in the background may be ordinary people of
   the game. First in line: the cook, the shopkeeper, the two drivers and the two guests of the stop.
 - **What runs at the stop,** tested in the flat game with New Vegas alone on 28 December 2026: the station, the diner and the yard; the hatch and ladder to the
-  vault; six people and a dog who walk, sit and answer in voices of their own, each with a face and clothes made for them; the diner's and the garage's shop,
+  vault; the player's own room; six people and a dog who walk, sit and answer in voices of their own, each with a face and clothes made for them; the diner's and the garage's shop,
   which open when somebody asks; lamps after dark; the truck and our sign by the pumps in Goodsprings, where Dot waits and drives the player to the
   stop; Tully, who drives back; and the cheat menu below. Still open: whether Ringo's quest stays undisturbed, and all of it in the headset.
 - **It is a living place.** Guests come and go, eat, play, quarrel and sleep by the hour of the day. All kinds of incidents happen in it and on
