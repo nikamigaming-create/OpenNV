@@ -31,7 +31,7 @@ def main():
     if not game.move('HWMiami', 0, -4200, 60): return said('never arrived', game.state())
     time.sleep(3)
     said('there', game.state())
-    said('hour', game.run('SetGlobalValue GameHour 1\nSetGlobalValue TimeScale 0'))
+    said('clock stands', game.run('SetGlobalValue TimeScale 0'))
     turn_fan(game)
     for name, ((x, y, z), way, down, on) in VIEWS.items():
         for n in SIGN: game.run(f'let rLight := GetFormFromMod "{LAND}" "{REFS + n:06X}"\nrLight.{"Enable" if on else "Disable"} 0', 'ref rLight')

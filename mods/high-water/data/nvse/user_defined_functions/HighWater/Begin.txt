@@ -1,9 +1,9 @@
-; One o'clock at night, always. The player sits in the boat, and the engine runs. Crew.txt brings the knights.
+; The player sits in the boat, and the engine runs. Crew.txt brings the knights.
+; It is night here at every hour, so the clock is left alone: setting it in a game that has just begun stops the game.
 ref rBoat
 ref rGun
 ref rCells
 begin function { rBoat }
-    SetGlobalValue GameHour 1
     SetGlobalValue TimeScale 1
     player.AuxVarSetRef "*HWBoat" rBoat
     player.SyncPos rBoat 0 0 "Seat"

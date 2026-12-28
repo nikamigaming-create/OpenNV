@@ -288,7 +288,7 @@ def build(out, morning=False):
         bodies += animals.body(name, form + 1, KEY)
         alive += getattr(animals, name)(form, KEY + name.capitalize(), form + 1, sounds=VOICES[name])
         acts += animals.acts(name, form + 8, KEY)[0]
-    alive += animals.gator(GLORY, KEY + 'OldGlory', ANIMALS['gator'] + 1, 'Old Glory', size=5.2, health=9000, harm=300, model='gator_aged.nif')
+    alive += animals.gator(GLORY, KEY + 'OldGlory', ANIMALS['gator'] + 1, 'Old Glory', size=3.4, health=9000, harm=300, model='gator_aged.nif')
 
     floors, holes = street.ways()
     paths, listed = walkable(slopes([tuple(v * UNIT for v in f) for f in floors], [tuple(v * UNIT for v in h) for h in holes]), WORLD, cell_form, mesh_form)

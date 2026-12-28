@@ -1,7 +1,7 @@
 """A short film of the boat and the animals in Miami, from the running game.
 
-python clip.py hold <minutes>          opens the game in the morning and keeps it open (through lane.sh)
-python clip.py <names of shots>        films them in the open game: driver outside gator pelican flamingos neon
+python clip.py hold <minutes> [shots]  opens the game in the morning, films, and keeps it open (through lane.sh)
+python clip.py <names of shots>        films them in the open game: driver outside gator mutant pelican flamingos neon
 """
 import subprocess
 import sys
@@ -108,6 +108,22 @@ def gator(c):
     c.cut('gator')
 
 
+def mutant(c):
+    """The gator on the terrace of the hotel: by day, then at night by the light of its own wounds and of the sign. Pictures and a few seconds of film."""
+    c.do('player.AuxVarSetRef "*HWSwims" player\n' + of_land(THIEF) + 'rIt.Disable 0')
+    c.do(of_land(GATOR) + 'rIt.Enable 0\nrIt.SetAV Aggression 0\nrIt.SetRestrained 1\nrIt.SetPosEx -875 1960 106\nrIt.SetAngleEx 0 0 150')
+    views = dict(near=(-9.6, 22.6, 3.0), side=(-7.0, 29.5, 3.4), far=(-9.0, 16.5, 3.8))
+    for light in ('day', 'night'):
+        if light == 'night': c.do(of_land(NIGHT, 'rMod') + 'ForceWeather rMod 1\n' + ''.join(of_land(0xa00 + n) + 'rIt.Enable 0\n' for n in SIGN))
+        for name, at in views.items():
+            c.eye(at, at, 1, GATOR, 62)
+            time.sleep(2.5)
+            said(f'{light} {name}', c.game.picture(HERE / f'mutant-{light}-{name}.jpg'), c.game.state())
+        c.eye(views['near'], (-10.4, 21.8, 2.6), 8, GATOR, 66)
+        c.film(f'mutant-{light}', 8)
+        c.cut(f'mutant-{light}')
+
+
 def pelican(c):
     """It sits on the terrace, then flies over the street to the far roof."""
     c.eye((-16, 25, 3.), (-15.5, 25.2, 3.), 12, THIEF, 45)
@@ -140,17 +156,17 @@ def neon(c):
     c.cut('neon')
 
 
-SHOTS = {f.__name__: f for f in (driver, outside, gator, pelican, flamingos, neon)}
+SHOTS = {f.__name__: f for f in (driver, outside, gator, mutant, pelican, flamingos, neon)}
 
 
-def hold(minutes):
+def hold(minutes, *names):
     from hold import MODS, PLUGINS
     with Game({'Morning': SCRATCH / 'morning', **MODS}, PLUGINS, minutes, SIZE, WATER) as game:
         game.enter('HWMiami', 210, -7000, 60, f'player.AuxVarSetFlt "*HWBeat" {TOLD}')
         said('entered', game.state())
         ready(Camera())
         said('ready', game.picture(HERE / 'ready.jpg'))
-        shoot(SHOTS)
+        shoot(names or SHOTS)
         end = time.time() + minutes * 60 - 150
         while time.time() < end and game.until(game.alive, 20) and not (WIRE / 'end').exists(): time.sleep(1)
 
@@ -161,5 +177,5 @@ def shoot(names):
 
 
 if __name__ == '__main__':
-    if sys.argv[1] == 'hold': hold(float(sys.argv[2]))
+    if sys.argv[1] == 'hold': hold(float(sys.argv[2]), *sys.argv[3:])
     else: shoot(sys.argv[1:])

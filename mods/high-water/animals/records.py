@@ -7,11 +7,11 @@ SPECIAL = 0x47                            # the kind of movement that a script a
 
 LEGS = [Part('Left Leg', 'Bip01 L Calf', LEFT_LEG, .8, 40), Part('Right Leg', 'Bip01 R Calf', RIGHT_LEG, .8, 40)]
 BODIES = {
-    'gator': [Part('Torso', 'Bip01 Spine1'), Part('Head', 'Bip01 Head', HEAD, 1.5, 35), Part('Tail', 'Bip01 Tail2', harm=.6), *LEGS],
+    'gator': [Part('Torso', 'Bip01 Spine1'), Part('Head', 'Bip01 Head', HEAD, 1.5, 35), Part('Second Head', 'Bip01 Head 2', harm=1.8), Part('Growths', 'Bip01 Growth3', harm=2.), Part('Tail', 'Bip01 Tail2', harm=.6), *LEGS],
     'pelican': [Part('Torso', 'Bip01 Pelvis'), Part('Head', 'Bip01 Head', HEAD, 2., 30), *LEGS],
     'flamingo': [Part('Torso', 'Bip01 Pelvis'), Part('Head', 'Bip01 Head', HEAD, 2., 25), *LEGS]}
 ACTS = {
-    'gator': ('deathroll', 'glide'),
+    'gator': ('deathroll', 'glide', 'quarrel'),
     'pelican': ('leave', 'arrive', 'fly', 'snatch'),
     'flamingo': ('lookup',)}
 
@@ -26,8 +26,8 @@ def acts(animal, first, key):
     return b''.join(said), forms
 
 
-def gator(form, name, parts, title='Alligator', size=1., health=180, harm=32, model='gator.nif', **more):
-    return creature(form, Creature(name, title, FOLDER + 'gator', (model,), parts, WALKS | SWIMS, health, harm, reach=95, weight=60., turning=150., size=size, aggression=2, confidence=4, level=8, box=((-22, -150, 0), (22, 95, 35)), **more))
+def gator(form, name, parts, title='Gator', size=1., health=340, harm=36, model='gator.nif', **more):
+    return creature(form, Creature(name, title, FOLDER + 'gator', (model,), parts, WALKS | SWIMS, health, harm, reach=165, weight=300., turning=130., size=size, aggression=2, confidence=4, level=10, box=((-60, -230, 0), (60, 170, 110)), **more))
 
 
 def pelican(form, name, parts, title='Pelican', **more):
