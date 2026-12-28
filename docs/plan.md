@@ -377,7 +377,7 @@ missing mod and the way to the vault. Still to come: vehicles, tables, dogs, But
 **A bonus for whoever has Kupo's headset mod: his backpack, in the flat game too.** The owner's wish of 28 December 2026: it may lead more people to that mod.
 Our mod sees that it is there and then offers the backpack. Whoever does not have it uses the game's own inventory and misses nothing. How it works sits inside
 the headset program; only the look of the pack is a file of its own. So the flat game needs controls of ours, and shows the pack from the player's own
-copy. We pass on none of Kupo's files, and Kupo is asked first. To be found out: how the flat game runs while that mod is switched on.
+copy. We pass on none of those files. The owner decided on 28 December 2026 that Kupo need not be asked for that.
 
 **Optional is only what can never fit.** It is listed after the pass, each piece with its own switch, and each says whether it can be switched at any time or
 only for a new game. Switching off takes nothing out of a save that is already there: things in the bag stay, and quests begun can
@@ -495,6 +495,34 @@ base game alone, so it works in New Vegas with or without Tale of Two Wastelands
 - **The map room.** In the middle our map of America as real land in miniature, and it lives: trucks crawl along the ways, lamps burn
   where people hold out. Over it burns the sign "OpenNV by Filthy Casuals". The great gear
   door leads out.
+- **The map shows how far each story has come, and how it ended.** The owner's wish of 28 December 2026, after the opening of Game of Thrones: whoever
+  comes in sees at a glance what is done.
+  - A land nobody has been to lies low and plain. **Each beat of its story winds one more piece up out of the table.** In the Mojave: Goodsprings, Primm,
+    Novac, the Strip, then the Dam. A town that was lost sinks and goes dark.
+  - Whoever comes back sees **what changed since the last visit** play through once. Then the map stands still where the story is now.
+    So one can stop in the middle, play another land and find the first one as it was.
+  - **At its end the land keeps the ending it got.** The Mojave has four: the NCR, Mr. House, the Legion, and a free Vegas with Yes Man. Its towns and tribes show
+    what became of them. Fallout and Fallout 2 end town by town, Tactics by what was done about its last enemy, Fallout 3 by the purifier and what follows it.
+  - The beats are the steps of the game's own quests, so there is nothing to keep twice. An ending is the exception: New Vegas stops at its film and goes
+    back to before the last battle. So we write the ending down for that character when it comes, and bring the player back to the vault.
+- **The first way to a land goes wrong, and that is how its story begins.** The owner's wish of 28 December 2026. Whoever drives to a land for the first time
+  has an accident on the way, a different one for each, and wakes where that game begins. After that the road is open both ways.
+  There are many ways to be taken off the road, never the same twice in a row, and **each leads into how that game really begins**. The plain ones can
+  happen to anybody. The strange ones are rare, and the rule for whoever took Wild Wasteland. First ideas:
+
+  | Land | Its own beginning | Ways to get there |
+  | --- | --- | --- |
+  | The Mojave | Shot and buried at Goodsprings | A saucer lets go over the graveyard in the middle of Benny's deal; the hitchhiker works for him; the Boomers hit the rig, and he finds what is left |
+  | The Capital Wasteland | Born in Vault 101 | Death on the road: the white light, the saucer's or the last one, turns into the lamp over the birth |
+  | Vault 13 | Sent out for a water chip | Tunnelers pull the road down, and one wakes in the vault's sick bay; a blast ridden out in a fridge, which opens inside the mountain |
+  | Arroyo | The Temple of Trials | A pelican as big as a bus drops its catch in a nest on the temple; the tribe takes it for a sign, and wants proof |
+  | The Brotherhood of the Midwest | A recruit under fire | An airship hooks the truck in a storm; the damage is worked off |
+  | Florida | The flooded city | A hurricane carries the rig out to sea; a gator pulls somebody off the bridge |
+
+  On any road: a town that is gone in the morning, and the truck with it; a station that says in one's own voice where to turn off; one's own truck coming the
+  other way; a two-headed bear that drives off with the player in the trailer; three days lost after Skillet's Dare; red gas at a rest stop and a collar
+  on waking; a satellite of Big MT that beams one away in the middle of a sentence; a town full of Garys that votes on who stays. Robbers, slavers, a
+  patrol, a sandstorm and a washed-out bridge are the plain ones. What needs an add-on's own creatures happens only to whoever has that add-on.
 - **Built from the game's own vault pieces.** The owner's decision of 27 December 2026. Walls, doors, pipes, lamps and furniture are the
   ones New Vegas already has on the player's PC. The mod only names them and holds none of their files. We make what
   has to be ours: the living map and its table, the two signs, and what later rooms need and the game lacks.
