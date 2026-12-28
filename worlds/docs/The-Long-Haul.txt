@@ -1,0 +1,111 @@
+THE LONG HAUL
+An optional Filthy Casuals adventure for TTW
+Local playtest
+
+Count the cars coming back.
+
+INSTALL
+Choose The Long Haul under Expansions, then enable FCTheLongHaul.esp in the
+right pane of Mod Organizer. Load it after TTW and YUPTTW. The package
+uses the local TTW 3.4 master set, xNVSE and JIP LN. Use a new save slot.
+
+You can walk the whole trip. To drive in VR, also install Uhmatt
+Drivable Cars 8b and check Ground driving for Uhmatt cars. The existing
+train remains available. The adventure is intended for solo play.
+
+START
+For the local headset test, connect Virtual Desktop and start Steam.
+Close any running game or MO2 window. Run Play The Long Haul 1.3.cmd and
+choose Load > FC_The_Waste in FC The Waste Test 1.3 for West Pass.
+For a saloon start, load FC_Stocked. Use a new slot for your saves.
+The older Play The Long Haul.cmd opens a separate 1.2 profile.
+
+Look for The Long Haul markers on the map. On the Mojave side, head to
+West Pass above Goodsprings or Jean Freight. On the Capital side, head
+to Springvale or Fairfax. A dispatch fire marks each departure.
+
+Use the radio panel to cross on foot. The car cabinet registers your
+vehicle for departure. A roadster costs a 75-cap deposit at the
+mailbox. Board it and drive past the fire in the direction of the exit.
+Grip the wheel to steer or release both hands and use the left stick.
+Use the right trigger for gas and the left trigger to brake. Release
+the brake and squeeze it again to reverse. Stop before using B to exit.
+When walking out of a district, use the departure panel. Vehicles and
+their cargo stay where you leave them.
+
+ON THE ROAD
+Blue signs point to the through route. Green signs announce bypasses and
+towns. The highway is faster and exposed. A town street on the parallel
+dirt road gives access to the garage, dispatch and residents. Follow a
+yellow sign down the spur and expect a dead end. Turn around to leave.
+In Capital Fringe, West Loop drops from Five Corners to the Lower
+Beltway and joins Valley Road. The high route crosses it on a bridge.
+The torn spans and stranded vehicles overhead mark dead roads.
+
+The eight districts from west to east are Sandy Valley, the Colorado,
+the High Desert, the High Plains, the Ozarks, the Great Rivers, Coal
+Country and Capital Fringe. Every district has two exits at each end.
+Cross at the middle or either end to change your route. The World Map
+shows the districts and junctions. Use your eyes on the bends. Each
+new crossing changes the paved highway and dirt road independently.
+Your routes stay put if you turn around or reload during that trip.
+
+Night brings heavier fire. Read the dispatch warnings. A job offer
+opens a quest with an objective in your Pip-Boy. A skill can bypass
+the dangerous leg. Decide how to settle up when you report back.
+Help the town to bring more of the night shift back on duty, or
+negotiate a better payment. A settled job pays once per save.
+
+GO INSIDE
+Each town also has a resident with a separate quest. Look for the
+door or hatch, talk to the person inside, then point at the named
+object and press A. A key locker holds supplies and a private note.
+Return to the resident after the task and choose who benefits. Come
+back to hear how it went.
+
+Look for a third job on the street. A witness needs two pieces of
+evidence. You can get paid for the first piece or track down both for
+a different ending. Keep the notes even if you find them early. Speak
+to the local trader to buy supplies or sell what you found.
+
+  Sandy Valley     Dunn & Vela Electrical    Restore power by touch.
+  Colorado         Kingman Motor Court       Trace a missing bus ticket.
+  High Desert      Albuquerque Night Office  Call a distant operator.
+  High Plains      Avery Cold Store          Stretch a family supper.
+  Ozarks           Parish Sorting Room       Forward a child's parcel.
+  Great Rivers     Intake Relief Station     Bring in the ferry.
+  Coal Country     Flint Mine Rescue         Prepare a rescue cot.
+  Capital Fringe   County Motor Records      Give a survivor her name.
+
+SALVAGE AND REPAIRS
+Search wreck sites for freight, and the end of each spur for a road
+kit and a salvage trunk. You can turn back with your salvage. Carrying
+freight increases the danger and the reward for reaching the far coast.
+A through fare requires a visit to all eight districts in a single run.
+
+Vehicle wear accumulates at ambushes. Carry three scrap metal for a
+field repair at 100 wear. Without scrap the car stops. Board again
+with three scrap metal to get moving at 74 wear. Damage stays with
+the vehicle. Visit a garage for supplies, fuel, repairs
+or a 160-cap tow after a breakdown. A destroyed vehicle cannot
+be towed. If you run out of money, you can still walk.
+
+
+SAVE AND RETURN
+Save in a fresh slot while parked. Keep the same plugin selection to
+continue a run. To remove the expansion, switch back to the profile and
+save from before installation. Avoid loading an expansion save without
+its plugin and scripts.
+
+CREDITS
+New scripts, design, dialogue and signs by the Filthy Casuals project.
+The playtest uses locally generated voices from Kokoro and VoxCPM2,
+with original Qwen3-TTS voice designs from the OpenNV project. Lip animation
+uses acoustic timing and the kokoro-onnx phoneme tokenizer. No voice
+model or reference bank is included.
+https://huggingface.co/openbmb/VoxCPM2
+https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign
+https://github.com/thewh1teagle/kokoro-onnx
+Uhmatt Drivable Cars and Tale of Two Wastelands are separate installations.
+The Long Haul uses their local game records. This playtest includes neither
+the game archives nor the vehicle mod.

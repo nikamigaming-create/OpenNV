@@ -1,0 +1,19 @@
+ref fcActor
+ref fcHome
+int fcActive
+begin function {fcActor,fcHome,fcActive}
+    if eval !fcActive
+        if eval !fcActor.GetDisabled
+            fcActor.Disable
+        endif
+        return
+    endif
+    if fcActor.GetDead
+        fcActor.Resurrect 1
+    endif
+    fcActor.MoveTo fcHome
+    if fcActor.GetDisabled
+        fcActor.Enable
+    endif
+    fcActor.EvaluatePackage
+end

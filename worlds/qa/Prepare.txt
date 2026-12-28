@@ -1,0 +1,18 @@
+ref car
+ref rider
+begin function {car,rider}
+    if eval (car.GetVariable "Driving") != 0
+        return
+    endif
+    car.MoveTo FCWastesWestPassArrival
+    car.SetAngle Z 0
+    rider.MoveTo car 150 0 0
+    rider.SetPlayerTeammate 1
+    rider.AddScriptPackage DefaultFollowPlayerClose
+    rider.EvaluatePackage
+    if (car.GetItemCount SpareParts) < 7
+        int missing = 7 - (car.GetItemCount SpareParts)
+        car.AddItem SpareParts missing 1
+    endif
+    SetFunctionValue 1
+end
