@@ -31,7 +31,7 @@ struct Towns {
 struct Scenery {
     std::vector<Thing> things;
     Towns towns;
-    bool roomDark = false, still = false;
+    bool roomDark = false, still = false, ruined = false;      // ``ruined``: the light over the land after the war
 
     Thing* thing(const std::string& name) {
         for (auto& t : things) if (t.name == name) return &t;

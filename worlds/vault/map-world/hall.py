@@ -104,8 +104,9 @@ def plugin(out, table, letters, land):
     refs += rec('REFR', OWN | 0x931, sub('NAME', P('<I', OWN | 0x930)) + sub('DATA', P('<6f', *TABLE, 0, 0, 0, 0)), 0x800)
     stats += rec('STAT', OWN | 0x933, sub('EDID', 'FCStage') + sub('OBND', P('<6h', -240, -140, 20, 240, 140, 130)) + sub('MODL', f'{b.FOLDER}\\Stage.nif'))      # where the small people live
     refs += rec('REFR', OWN | 0x932, sub('NAME', P('<I', OWN | 0x933)) + sub('DATA', P('<6f', *TABLE, 0, 0, 0, 0)))
-    lights += rec('LIGH', OWN | 0x934, sub('EDID', 'FCStageLight') + sub('OBND', bytes(12)) + sub('DATA', P('<iI4BIffIf', -1, 760, 255, 214, 160, 0, 0, 1., 90., 0, 0.)) + sub('FNAM', P('<f', 1.7)))      # shines while a story plays
-    refs += rec('REFR', OWN | 0x935, sub('NAME', P('<I', OWN | 0x934)) + sub('DATA', P('<6f', TABLE[0] - 130, TABLE[1] - 210, 290, 0, 0, 0)), 0x800)
+    for lamp, here, name, colour, strength, side in ((0x934, 0x935, 'FCStageLight', (255, 238, 212), 2.2, -1), (0x936, 0x938, 'FCStageRuined', (255, 146, 74), 1.6, 1)):      # they shine while a story plays: the clean world's sun, and what is left of it
+        lights += rec('LIGH', OWN | lamp, sub('EDID', name) + sub('OBND', bytes(12)) + sub('DATA', P('<iI4BIffIf', -1, 760, *colour, 0, 0, 1., 90., 0, 0.)) + sub('FNAM', P('<f', strength)))
+        refs += rec('REFR', OWN | here, sub('NAME', P('<I', OWN | lamp)) + sub('DATA', P('<6f', TABLE[0] + 130 * side, TABLE[1] - 210, 290, 0, 0, 0)), 0x800)
     script, acts, names = begins.made(out / 'meshes' / b.FOLDER, TABLE, Path(__file__).parents[1] / 'vault-model/words.py', letters)
     for own, *at in names: room.append(('name', form.next)); refs += put(form, own, *at, 0)
     (out / 'nvse/plugins/OpenNVStage/room.txt').write_text(''.join(f'{what} {number:X}\n' for what, number in room))

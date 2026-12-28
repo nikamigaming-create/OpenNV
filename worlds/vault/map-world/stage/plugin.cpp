@@ -256,7 +256,8 @@ class Room {
     std::vector<unsigned> names, traffic, lamps;
     unsigned map = 0;
     std::array<void*, Towns::Count> towns{};
-    bool dark = false, on = false;
+    bool dark = false, on = false, ruined = false;
+    static constexpr int Clean = 0x935, Ruined = 0x938;                // the stage's own two lamps
 
     static void* root(unsigned number) {
         Form* const thing = script::form(calls.stage, int(number));
@@ -277,8 +278,8 @@ public:
     }
     // A lamp looks for the shapes it shines on when it is switched on, so it waits until everybody is dressed.
     void set(bool begins) {
-        on = begins;
-        script::number(calls.lamp, 0x935, int(begins));
+        on = begins, ruined = false;
+        script::number(calls.lamp, Clean, int(begins)), script::number(calls.lamp, Ruined, 0);
         for (const unsigned number : names) native::hide(root(number), begins);
         void* const land = root(map);
         for (int k = 0; k < Towns::Count; ++k) {
@@ -291,6 +292,7 @@ public:
     void show(const Scenery& now) {
         for (int k = 0; k < Towns::Count; ++k) native::hide(towns[std::size_t(k)], now.towns.dark[std::size_t(k)]);
         for (const unsigned number : traffic) native::hide(root(number), now.still);
+        if (on && now.ruined != ruined) ruined = now.ruined, script::number(calls.lamp, Clean, int(!ruined)), script::number(calls.lamp, Ruined, int(ruined));
         if (now.roomDark == dark) return;
         dark = now.roomDark;
         for (const unsigned number : lamps) script::number(calls.lamp, int(number), int(!dark));
