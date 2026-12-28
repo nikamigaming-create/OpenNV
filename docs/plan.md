@@ -514,6 +514,10 @@ base game alone, so it works in New Vegas with or without Tale of Two Wastelands
 - **Whoever acts has a face and clothes of their own.** The owner's rule of 28 December 2026, for all our lands and mods: everybody with a part or a
   voice gets a new head and an outfit made for them, and nobody looks like somebody known from the games. No placeholders. People in the background may be ordinary people of
   the game. First in line: the cook, the shopkeeper, the two drivers and the two guests of the stop.
+- **What runs at the stop,** tested in the flat game with New Vegas alone on 28 December 2026: the station, the diner and the yard; the hatch and ladder to the
+  vault; six people and a dog who walk, sit and answer in voices of their own; lamps after dark; Dot, who waits by the pumps in Goodsprings and drives the
+  player to the stop; and Tully, who drives back. Still open: the two shops, the truck and our sign in Goodsprings, the new faces and clothes in the game,
+  whether Ringo's quest stays undisturbed, and all of it in the headset.
 - **It is a living place.** Guests come and go, eat, play, quarrel and sleep by the hour of the day. All kinds of incidents happen in it and on
   the road around it, some to join, some only to watch, and they do not wait for the player.
 - **The way out of every land is a truck stop.** The owner's rule of 28 December 2026. Every town with a way out has a station: one that
