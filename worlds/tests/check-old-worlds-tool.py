@@ -5,16 +5,18 @@ Uses small made-up folders, so it needs no game and takes a second.
 """
 import contextlib
 import io
+import json
 import re
 import runpy
 import sys
 import tempfile
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
-from worlds.classic import worlds
+from worlds.classic import export,target,worlds
 
 def game_folders(room):
     """A game, a folder inside it and anything in Steam are refused. An ordinary folder is not."""
@@ -40,6 +42,19 @@ def finished_mod(room):
     else:raise AssertionError("replaced somebody else's folder")
     assert (mod/'mine.txt').is_file()
 
+def right_level(room):
+    """A town whose way leads to a level of its own is read there, also when another level is there already."""
+    maps=room/'fallout-2/maps';maps.mkdir(parents=True)
+    way=lambda name,level:dict(map=f'maps/{name}.map',elevation=level)
+    places=[dict(name=n,under=False,ways=[way(n.lower(),level)]) for n,level in (('Raiders1',1),('Arbridge',-1))]
+    for name in export.LAND:(maps.parent/name).write_text(json.dumps(dict(places=places)))
+    for name in ('sites','raiders1-0','arbridge-0'):
+        for kind in ('.json','.bin'):(maps/(name+kind)).touch()
+    with mock.patch.object(target,'EXPORT',room):
+        assert export.left('fallout-2')==['maps/raiders1.map@1'],export.left('fallout-2')
+        for kind in ('.json','.bin'):(maps/('raiders1-1'+kind)).touch()
+        assert export.finished('fallout-2')
+
 def packed():
     """Code and our own models only, and no path of this PC."""
     files=runpy.run_path(str(ROOT/'worlds/tools/package-old-worlds.py'))['contents']()
@@ -51,7 +66,7 @@ def packed():
 def main():
     with tempfile.TemporaryDirectory() as folder:
         room=Path(folder)
-        for name,check in (('games',game_folders),('mods',finished_mod)):
+        for name,check in (('games',game_folders),('mods',finished_mod),('levels',right_level)):
             (room/name).mkdir()
             check(room/name)
     packed()

@@ -57,6 +57,14 @@ class Land:
         a,b,c,d=h[j,i],h[j,i+1],h[j+1,i],h[j+1,i+1]
         return np.where(u+v<=1,a+(b-a)*u+(c-a)*v,d+(c-d)*(1-u)+(b-d)*(1-v))
 
+def stem(path):
+    return path.rsplit('/',1)[-1].rsplit('.',1)[0]
+
+def page(way):
+    """The file that holds the level a way leads to, as a pattern. Without a level of its own it is the one the map starts on."""
+    level=way['elevation'] if way['elevation']>=0 else '*'
+    return f"{stem(way['map'])}-{level}.json"
+
 class Export:
     """One town map, or all of the hand-made roadside places."""
     def __init__(self,campaign,name):

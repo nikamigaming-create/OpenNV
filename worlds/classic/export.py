@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 from . import core,owned,target
-from .source import QUARTERS
+from .source import QUARTERS,page,stem
 
 IMPORTED='runtime/.godot/imported'
 COMPILED='runtime/.godot/mono/temp/bin/Debug/OpenNV.dll'
@@ -20,27 +20,28 @@ DONE='OPENNV_CLASSIC_EXPORT'
 WINDOW=('--position','-3000,-3000','--resolution','320x200')
 NO_CAPITAL='-'                                      # the exporter's word for "without Fallout 3"
 
-def stem(path):
-    return path.rsplit('/',1)[-1].rsplit('.',1)[0]
+def task(way):
+    """How the exporter is asked for the level that a way leads to."""
+    return way['map']+(f"@{way['elevation']}" if way['elevation']>=0 else '')
 
 def towns(campaign):
-    """The old maps that a world shows, as the game names them."""
+    """The ways into the old maps that a world shows."""
     said=json.loads((target.EXPORT/campaign/'land.json').read_text(encoding='utf8'))
     for place in said['places']:
         if place['under'] or not place['ways']:continue
-        yield place['ways'][0]['map']
-        yield from (w['map'] for w in place['ways'] if stem(w['map']) in QUARTERS[campaign].get(place['name'],()))
+        yield place['ways'][0]
+        yield from (w for w in place['ways'] if stem(w['map']) in QUARTERS[campaign].get(place['name'],()))
 
-def written(campaign,name):
+def written(campaign,pattern):
     """Whether one map is there, whole. The shapes are written before the page that tells of them."""
     maps=target.EXPORT/campaign/'maps'
-    return any(p.with_suffix('.bin').is_file() for p in maps.glob(name+'.json'))
+    return any(p.with_suffix('.bin').is_file() for p in maps.glob(pattern))
 
 def left(campaign):
     """What still has to be exported."""
     if not all((target.EXPORT/campaign/n).is_file() for n in LAND):return ['land']
-    tasks=[] if written(campaign,'sites') else ['sites']
-    return tasks+[m for m in dict.fromkeys(towns(campaign)) if not written(campaign,stem(m)+'-*')]
+    tasks=[] if written(campaign,'sites.json') else ['sites']
+    return tasks+list(dict.fromkeys(task(w) for w in towns(campaign) if not written(campaign,page(w))))
 
 def finished(campaign):
     return not left(campaign)

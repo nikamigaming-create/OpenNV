@@ -6,7 +6,7 @@ from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from ..names import MAKER,NEW,SOUTH
 from ..crosscountry.records import sub,rec,group,ref,marker,children,P
-from .source import Land,Export,EXPORT,M,PX,output
+from .source import Land,Export,EXPORT,M,PX,output,page
 from .target import BASE,GAME,MASTERS,OWN as SELF,notes
 from .ground import ground,distant,join,CELL,SEA
 from . import alive,california,gates,pipboy,far as sky
@@ -79,7 +79,7 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     stand.put(x,site)
     for place in land.said['places']:
         if place['under'] or not place['ways']:continue
-        stem=place['ways'][0]['map'].split('/')[-1].split('.')[0];files=sorted(maps.glob(stem+'-*.json'))
+        stem=place['ways'][0]['map'].split('/')[-1].split('.')[0];files=sorted(maps.glob(page(place['ways'][0])))
         if not files or only and place['name'] not in only:continue
         x=Export(campaign,files[0].stem);origin=(*land.world(place['at']),g.level[place['name']]*8.);doors={o['serial'] for o in x.objects if o['door']};first=len(stand.refs)
         stand.floors(x,g,origin,middle);stand.put(x,lambda t:(origin,middle),(),folk.cupboards(x),doors);town=junk if stem in junktown.MAPS else None
