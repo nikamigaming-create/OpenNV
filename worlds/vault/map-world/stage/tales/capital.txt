@@ -3,13 +3,13 @@ from Fallout3.esm
 
 # Escape! is over: out of Vault 101.
 beat vault101 80 -64 .05 0
-light 1.3
+light 0.5
 when done 014E86
 model dungeons\vault\roomu\vgeardoor01.nif 0 0 0
 
 # Following in His Footsteps: sent on to Galaxy News Radio. Lost when somebody blew the town up.
 beat megaton 100 -60 .0028 0
-light 1.6
+light 0.6
 when aim 014E87 40 or done 014E87
 lost stage 014E9E 60
 model architecture\megaton\megatonextwall01.nif -2320 2448 0
@@ -20,14 +20,14 @@ model architecture\megaton\megatonextwall05.nif 1264 2448 11
 
 # Three Dog has told what he knows, or the player found the way without him.
 beat gnr 120 -36 .003 0
-light 1.2
+light 0.25
 when done 014E88 or aim 014E89 30 or done 014E89
 model architecture\urban\buildingscomplete\gnrbuilding.nif 0 0 900 135
 model architecture\urban\buildingscomplete\gnrradiotower.nif -128 116 4720 135
 
 # Doctor Li has told where Dad went.
 beat rivetcity 160 -48 .0015 30
-light 1.1
+light 0.35
 when aim 014E89 30 or done 014E89
 model dungeons\rivetcity\exterior\rcextaircarrier01.nif 0 0 0 60
 model dungeons\rivetcity\exterior\rcextaircarrierback.nif 7095 4096 0 60
@@ -36,7 +36,7 @@ model dungeons\rivetcity\exterior\rcaircarriertower.nif -1261 2183 0 60
 
 # The Waters of Life: Dad is dead, and the scientists are at the Citadel.
 beat citadel 146 -20 .0013 0
-light 1.0
+light 0.3
 when done 014E8B
 model architecture\pentagon\pentagonexterior01.nif 3336 4884 0 196
 model architecture\pentagon\pentagonexteriorcor01.nif -2828 -8444 0 267
@@ -47,7 +47,7 @@ model architecture\pentagon\pentagonexteriorwingr.nif 68 7419 0 196
 
 # The purifier runs.
 beat memorial 118 -54 .0024 0
-light 0.7
+light 0.2
 when done 014E91
 model architecture\urban\jeffersonmemorial\jeffersonmemorial01.nif 0 0 900 180
 

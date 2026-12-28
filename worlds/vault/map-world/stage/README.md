@@ -52,7 +52,7 @@ where the player has to go. When the story is over, the land keeps its ending. O
 | `when <question>` | `done <quest>`, `aim <quest> <objective>`, `stage <quest> <stage>`, `is <global> == <number>`; more than one with `or` between; `unless` before one: if that is true, the answer is no |
 | `lost <question>` | the place sinks again, but not all the way |
 | `model <path> <x> <y> <z> <turn>` | its models, placed among themselves as the game places them; the turn may be left out |
-| `light <strength>` | how much its own colours shine, .4 if left out; dark places need more |
+| `light <strength>` | how much its own colours shine, .2 if left out; dark places need more |
 
 What the player saw last is in the save (`*FCTale_<land>_<place>`). Endings are in `endings.txt` beside the plugin, each with the number of the character
 (`*FCLife`), because New Vegas goes back to before its last battle and would forget them.

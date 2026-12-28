@@ -24,6 +24,6 @@ if __name__ == '__main__':
     enter('FCVault'); order('console', 'tm'); do('SetNumericGameSetting iMaxCharacterLevel 1', 'SetNumericINISetting "bDisableAutoVanityMode:General" 1'); print('at first', seen(), flush=True)
     for name, (change, wait) in STEPS.items():
         if only and name not in only: continue
-        print(name, change()); time.sleep(2.5); do('if MenuMode 1001\nCloseActiveMenu\nendif'); back(); look(); time.sleep(wait)
+        print(name, change()); time.sleep(2.5); do('if MenuMode 1001\nCloseActiveMenu\nendif'); back(); look(); time.sleep(wait + (36 if [name] == only[:1] else 0))
         print(shot('capital-' + name), 'menu', script('MenuMode', 5), seen(), flush=True)
-    look(14); shot('capital-near'); look(75); shot('capital-room'); print(open(LOG).read()[-1500:]); stop(); (WIRE / 'end').touch()
+    order('console', 'coc TenpennyExterior01'); time.sleep(20); order('console', 'coc FCVault'); time.sleep(8); look(); time.sleep(4); shot('capital-again'); look(75); shot('capital-room'); print(open(LOG).read()[-1500:]); stop(); (WIRE / 'end').touch()

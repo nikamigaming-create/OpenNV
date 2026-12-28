@@ -18,7 +18,7 @@ struct Beat {
     bool ending = false;
     V at;
     float size = 1, facing = 0, tilt = 0;
-    float light = .4f;                                              // how much its own colours shine
+    float light = .2f;                                              // how much its own colours shine
     std::vector<Model> models;
     float out = 0, to = 0;                                          // 0 under the table, 1 where it belongs
 
