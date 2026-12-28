@@ -14,7 +14,7 @@ foot = rounded([(.62 * math.cos(math.radians(22.5 + 45 * k)), .62 * math.sin(mat
 v = np.vstack([np.c_[foot * k, np.full(n, z)] for k, z in ((1, 0), (1, .030), (.985, .042), (0.5, .042))]); A((v, [(i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k) for i in range(3) for k in range(n)]), 'iron', 'hips', 'base')
 for c, s, _ in around(8, .5): m = move(.545 * c, .545 * s, .042); A(lathe([(.046, 0), (.046, .010), (.026, .012)], 18, .003), 'steel', 'hips', 'base', m); B.bolt((0, 0, .010), (0, 0, 1), 'hips', 'base', .024, m, hexed=True); A(lathe([(.011, .02), (.011, .046), (0, .048)], 10, .002), 'steel', 'hips', 'base', m)
 A(lathe([(.50, .040), (.50, .062), (.475, .075), (.455, .11), (.425, .20), (.420, .235), (.450, .250), (.450, .275), (.40, .275)], 56, .010), 'paint', 'hips', 'base')
-for c, s, d in around(16): 
+for c, s, d in around(16):
     p = np.array([(.42, .235), (.445, .235), (.462, .17), (.490, .10), (.505, .066), (.44, .066)]); v = np.vstack([np.c_[p[:, 0], np.full(6, y), p[:, 1]] for y in (-.011, .011)]); A((v, [tuple(range(6)), tuple(range(6, 12))[::-1]] + [(k, k + 6, (k + 1) % 6 + 6, (k + 1) % 6) for k in range(6)]), 'paint', 'hips', 'base', turn('Z', d), bevel=.003)
 A(lathe([(.39, .272), (.428, .272), (.428, .318), (.39, .318)], 72, .003), 'steel', 'hips', 'base')
 for c, s, d in around(72): A(box(.024, .017, .040, .003), 'steel', 'hips', 'base', turn('Z', d) @ move(.438, 0, .295))

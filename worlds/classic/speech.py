@@ -249,7 +249,7 @@ class Speech:
                 return out or [([],'',None)]
             if isinstance(e[1],int) and isinstance(e[2],int):return [([],self.said(e[1],e[2]),(e[1],e[2]))]
         if e[0]=='random':return [([],str(e[1]),None)]
-        
+
         if e[0]=='caps_total':return [([],'some',None)]
         if inside and self.worth(e) is not None:return [([],'$the usual rate',None)]
         self.lost['say '+I.show(e)[:60]]+=1;return [([],'',None)]

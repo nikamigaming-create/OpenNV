@@ -1110,7 +1110,7 @@ def ruin_bank(w):
     decks = [lambda p: np.where((np.abs(np.asarray(p)[..., 0]) > 18.6) | (np.asarray(p)[..., 1] < 8.4) | (np.asarray(p)[..., 1] > 20.2), -9., 60.)]
     for s, z in enumerate(levels[1:], 1):
         here = shifted(field, w.chance.uniform(-1., 1.2))
-        
+
         def laid(p, h=here, s=s):
             x, y = np.abs(np.asarray(p)[..., 0]), np.asarray(p)[..., 1]
             return np.where((x < 13) & (y < (15.5 if s == 1 else 8.4 if s < 4 else 0)) | (x > 18.6) | (y < 3.6) | (y > 20.2), -9., h(p))

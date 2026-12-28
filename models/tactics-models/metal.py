@@ -47,7 +47,7 @@ def turned(profile, seg=24, r=.004, n=2, arc=1.):
     for i, (a, b) in enumerate(zip(rows, rows[1:])):
         dr, dz = p[i + 1] - p[i]; level = abs(dr) > abs(dz) * 1.3; big = max(p[i][0], p[i + 1][0]); s1 = side + math.hypot(dr, dz)
         for k in range(seg):
-            j = (k + 1) % seg; g = (a[0], b[j], b[k]) if len(a) == 1 else (a[k], a[j], b[0]) if len(b) == 1 else (a[k], a[j], b[j], b[k]); 
+            j = (k + 1) % seg; g = (a[0], b[j], b[k]) if len(a) == 1 else (a[k], a[j], b[0]) if len(b) == 1 else (a[k], a[j], b[j], b[k]);
             if len(a) == 1 and len(b) == 1: continue
             f.append(g)
             if level: uv += [(v[q][0] + 5 * np.sign(dr), v[q][1]) for q in g]

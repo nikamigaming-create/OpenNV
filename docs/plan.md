@@ -30,7 +30,7 @@ One line of work each, so that no two build the same thing.
 
 | Work | Stands | Next |
 | --- | --- | --- |
-| The vault, the story map, the stop, the accidents on the way, the backpack | Vault, stop, driver and backpack run flat in New Vegas. On the map the Mojave's and the Capital's stories rise and fall in the right order | The map's towns stay dark on a first visit; then the stop's rooms |
+| The vault, the story map, the stop, the accidents on the way, the backpack | Vault, stop, driver and backpack run flat in New Vegas. On the map the Mojave's and the Capital's stories rise and fall in the right order | The other lands' stories on the map; then the stop's rooms |
 | The fighting ring | The rules alone run, with two faults known | Two people on one line in the game, seen from the side |
 | Pinball and the arcade | Two tables play flat in New Vegas; six machines are designed | The two boxing robots, *Tin Tempers* below |
 | Filthy Casuals' own features, flat | Races hold in both games; friends and dogs ride along in Tale of Two Wastelands; bottles, recipes, Easy Pete's hire and the saloon pass there | The saloon and passengers in plain New Vegas, then the headset |

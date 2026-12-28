@@ -23,7 +23,7 @@ def layer(r,pal):
     out=np.zeros((w*h,4),np.uint8); a=q=0
     while a<n:
         k=d[a]&3; run=d[a]>>2; a+=1
-        if k in(1,): 
+        if k in(1,):
             for _ in range(run):
                 c=d[a]*4; out[q]=(pal[c+2],pal[c+1],pal[c],255); a+=1; q+=1
         elif k==2:

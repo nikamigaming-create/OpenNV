@@ -69,7 +69,7 @@ class Gun:
         A, B = s.at(*a, z), s.at(*b, z); d = (B - A).normalized(); side = Vector((0, 1, 0)); up = d.cross(side).normalized(); bm = bmesh.new(); last = None; L = B - A; loops = []
         for t, r in rings: loops.append([bm.verts.new(A + L * t + (up * math.cos(i * math.tau / n) + side * math.sin(i * math.tau / n) * flat) * max(r, .02) * s.m) for i in range(n)])
         for p, q in zip(loops, loops[1:]): [bm.faces.new((p[i], p[(i + 1) % n], q[(i + 1) % n], q[i])) for i in range(n)]
-        bm.faces.new(loops[0]); bm.faces.new(loops[-1]); o = s.add(bm, mat, bevel); 
+        bm.faces.new(loops[0]); bm.faces.new(loops[-1]); o = s.add(bm, mat, bevel);
         for e in o.data.edges: pass
         m = o.modifiers.new('e', 'EDGE_SPLIT'); m.split_angle = .7; return o
     def tube(s, pts, r, mat, z=0, n=14):

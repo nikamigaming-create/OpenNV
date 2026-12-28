@@ -23,7 +23,7 @@ for i,n in enumerate(['Normal','Fire','Gas','Explode','Energy','Electric']): W(n
 W('ARMOR',226,302,'Large',PL,130)
 knob('small',220,432,'DONE')
 A=[k for k in S if 'armour' in k or 'armor' in k]; print(A[:5],its[:3])
-if A: 
+if A:
     try: I(A[0],291,367,'guibig',True)
     except Exception as e: print(e)
 M=Image.open('man/i11_1.png').convert('RGB')

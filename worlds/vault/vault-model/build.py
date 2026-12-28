@@ -103,7 +103,7 @@ def box(low, high, colour, **more):
     return mesh(v, n, np.tile(colour, (len(v), 1)), t, **more)
 
 
-def together(meshes): 
+def together(meshes):
     v, t, at = [], [], 0
     for m in meshes: v.append(m.v); t.append(m.t + at); at += len(m.v)
     return np.concatenate(v), np.concatenate(t)

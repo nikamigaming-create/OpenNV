@@ -2,7 +2,7 @@
 import sys, numpy as np, cv2, pictures
 from build import *
 OUT = HERE / 'mod'; MESH, ART = OUT / 'meshes' / FOLDER, OUT / 'textures' / FOLDER
-M = 70.; 
+M = 70.;
 def lit(rows, t, tex, shine=.9, gloss=24., only=None, dark=None):
     v, n, u, a = rows[:, :3].astype('f8'), rows[:, 3:6].astype('f8'), rows[:, 6:8], rows[:, 8]; a = np.clip(.42 + .58 * a, 0, 1) * (1 if dark is None else dark)
     if only is not None: t = t[only]; keep, back_ = np.unique(t, return_inverse=True); v, n, u, a, t = v[keep], n[keep], u[keep], a[keep], back_.reshape(-1, 3)
@@ -66,16 +66,21 @@ def the_truck():
         i = np.array([5 * a + c for a in range(8) for c in range(4)])
         light = nif.Mesh(nif.Skin(art('white'), ''), v, np.tile((0, 0, 1.), (len(v), 1)), np.zeros((len(v), 2)), np.c_[np.tile((1., .80, .48), (len(v), 1)), fade], np.r_[np.c_[i, i + 1, i + 6], np.c_[i, i + 6, i + 5]])
         write(name, [Piece([body]), Piece([lamps], bright=True), Piece([light], soft=True)])
+def built(kit, light=False):
+    """Little painted things take the room's light; their lamps and windows are their own."""
+    v, n, u, c, t = kit.out(light); skin = nif.Skin(art('white'), '') if light else nif.Skin(art('label_d'), art('label_n'), shine=.25, gloss=12.)
+    return nif.Mesh(skin, v, n, np.zeros_like(u) if light else u, np.c_[seen(c) if light else np.clip(seen(c) * 1.25, 0, 1), np.ones(len(v))], t)
+def the_canyon():
+    """The rock at both ends of the game's own dam, in the measures of that dam. Its models end where the canyon would begin."""
+    import mini; kit = mini.Kit(); DAM = 1700.                                # one of the small map's lengths is as long as this on the dam
+    for side in (-1, 1): mini.canyon(kit, side, 8820 / DAM, -4200 / DAM, -1200 / DAM, 3425 / DAM, seed=3)
+    rock = built(kit); rock.v = rock.v * DAM; write('StageCanyon', [Piece([rock])])
 def the_map(d):
     solid = [S(-3.92, -2.72, 0, 3.92, 2.72, .40), S(-3.92, -2.72, .40, 3.92, -2.55, .63), S(-3.92, 2.55, .40, 3.92, 2.72, .63), S(-3.92, -2.55, .40, -3.75, 2.55, .63), S(3.75, -2.55, .40, 3.92, 2.55, .63), S(-4.0, -2.35, .5, -3.90, 2.80, 1.06), S(3.90, -2.35, .5, 4.0, 2.80, 1.06), S(-4.0, 2.70, .5, 4.0, 2.80, 1.06)] + [S(s * 2.62 - .5, -3.42, 0, s * 2.62 + .5, -2.72, 1.0) for s in (-1, 1)]
     write('Table', [Piece([lit(*metals(d, g)[:2], g, dark=metals(d, g)[2]) for g in ('table', 'desk')]), Piece([lamp(d['glow|v'], d['glow|t'], 'glow_d')], bright=True)], solid)
     v = d['step|v'][:, :3] / M; lo, hi = v.min(0), v.max(0); mid = v[np.abs(v[:, 0]) > hi[0] - .15]; print('step', lo.round(2), hi.round(2)); write('Step', [Piece([lit(d['step|v'], d['step|t'], 'step')])], [S(-1.72, mid[:, 1].min(), 0, 1.72, mid[:, 1].max(), .40), S(-.75, lo[1], 0, .75, hi[1], .20)])
     import mini
     small, runs, rails = mini.world(d); own = [lamp(d[k + '|v'], d[k + '|t'], colour=seen(d[k + '|v'][:, 6:9]) * .95) for k in ('town Lamp',)][:0]
-    def built(kit, light=False):
-        """Little painted things take the room's light; their lamps and windows are their own."""
-        v, n, u, c, t = kit.out(light); skin = nif.Skin(art('white'), '') if light else nif.Skin(art('label_d'), art('label_n'), shine=.25, gloss=12.)
-        return nif.Mesh(skin, v, n, np.zeros_like(u) if light else u, np.c_[seen(c) if light else np.clip(seen(c) * 1.25, 0, 1), np.ones(len(v))], t)
     r, t = d['town Pines|v'], d['town Pines|t']; still = [nif.Mesh(nif.Skin(art('white'), art('flat_n')), r[:, :3].astype('f8'), nif.unit(r[:, 3:6].astype('f8')), np.zeros((len(r), 2)), np.c_[np.minimum(seen(r[:, 6:9]), .60), np.ones(len(r))], t), built(small)]
     def painted(k, tex='white', own_light=0., level=1.):
         """Lit by the room like everything else, and never quite dark: readable in a dark room and in a bright one."""
@@ -102,7 +107,7 @@ def the_map(d):
     for k, way in enumerate(ways):
         lane = mini.there_and_back(way * M - (0, 0, .30))
         for n in range(4 if k < 3 else 2): kit = mini.Kit(); mini.car(kit, [(.42, .08, .05), (.10, .28, .30), (.52, .42, .22), (.30, .32, .33), (.16, .24, .12)][(k * 2 + n) % 5]); movers.append(Piece([built(kit), built(kit, True)], path=mini.ride(lane, 170 + 23 * k, n / 4.3 + .13 * k, .8)[:3]))
-    write('Trucks', movers); the_truck()
+    write('Trucks', movers); the_truck(); the_canyon()
 def the_cab(d):
     """The cab about the driver's eyes, and the steering wheel by itself. The dials and the radio shine on their own."""
     import shutil; bake = HERE / 'out/bake'
@@ -112,7 +117,7 @@ def the_cab(d):
     write('Cab', [Piece([lit(*metals(d, 'cab')[:2], 'cab', dark=metals(d, 'cab')[2] * NIGHT)]), Piece([lamp(d['dials|v'], d['dials|t'], 'dials_cab_d'), lamp(d['glow|v'], d['glow|t'], 'glow_cab_d')], bright=True)])
     write('CabWheel', [Piece([lit(*metals(d, 'wheel')[:2], 'wheel_cab', dark=metals(d, 'wheel')[2] * .7)], node='Wheel')])
 if __name__ == '__main__':
-    what = sys.argv[1]; MESH.mkdir(parents=True, exist_ok=True); ART.mkdir(parents=True, exist_ok=True); d = np.load(HERE / f'out/{what}.npz') if what != 'truck' else None; (ART / 'white.dds').write_bytes(dds(np.full((4, 4, 4), 255.))); (ART / 'flat_n.dds').write_bytes(dds(np.dstack([np.full((4, 4), 127.5)] * 2 + [np.full((4, 4), 255.), np.full((4, 4), 20.)])))
+    what = sys.argv[1]; MESH.mkdir(parents=True, exist_ok=True); ART.mkdir(parents=True, exist_ok=True); d = np.load(HERE / f'out/{what}.npz') if what not in ('truck', 'canyon') else None; (ART / 'white.dds').write_bytes(dds(np.full((4, 4, 4), 255.))); (ART / 'flat_n.dds').write_bytes(dds(np.dstack([np.full((4, 4), 127.5)] * 2 + [np.full((4, 4), 255.), np.full((4, 4), 20.)])))
     if 'pictures' in sys.argv:
         size = baked({'map': ('table', 'desk', 'step', 'glow')}.get(what, ()))
         if what == 'map':
@@ -122,4 +127,5 @@ if __name__ == '__main__':
     if what == 'map': the_map(d)
     elif what == 'cab': the_cab(d)
     elif what == 'truck': the_truck()
+    elif what == 'canyon': the_canyon()
     else: import game_signs; game_signs.write_(what, d, lit, lamp, baked, write, S)

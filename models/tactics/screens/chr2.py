@@ -28,7 +28,7 @@ for i,k in enumerate(['core_prefab1','core_prefab2','core_prefab3']):
     q=[n for n in N if n.startswith('gui/char/') and n.count('/')==2 and n.endswith('.zar')][i][4:-4]; P(q,626+(i%2)*80,35+(i//2)*131)
 F=Image.open('man/i12_0.png').convert('RGB')
 o=Image.new('RGB',(1610,480)); o.paste(SC.convert('RGB').crop((0,0,800,472)),(0,0)); o.paste(F.crop((0,0,790,468)),(810,4)); o.save('o.png')
-o.crop((0,0,300,480)).resize((900,1440)); 
+o.crop((0,0,300,480)).resize((900,1440));
 import numpy as np
 g=np.asarray(F.convert('L'))
 for n,b in dict(tag=(335,64,400,72),big=(335,74,400,82),ac=(252,170,264,178),dr=(252,203,275,211),pr=(252,214,275,222),plus=(320,38,375,52)).items(): c=g[b[1]:b[3],b[0]:b[2]]; print(n,np.percentile(c,[90,97,99]))
