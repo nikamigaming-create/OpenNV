@@ -14,6 +14,13 @@ public partial class RuntimeCoordinator
     private readonly Dictionary<FalloutFormKey, IReadOnlyList<FalloutQuestTarget>> _campaignTargets = [];
     private readonly HashSet<FalloutFormKey> _botCombatQuestObjectives = [];
 
+    private System.Numerics.Vector3 CampaignPosition(IReadOnlyList<float> source) =>
+        new System.Numerics.Vector3(source[0], source[2], -source[1]) * _configuration.World.GameUnitsToMeters;
+
+    private BotCampaignDoor CampaignDoor(FalloutPluginStack records, FalloutFormKey door) =>
+        new(CampaignPosition(_nativeReferences!.Placement(door).Position),
+            CampaignPosition(FalloutCellSceneReader.ReadTeleport(records.GetEffective(door))!.Position));
+
     private BotCampaignObservation ObserveNativeCampaign(IReadOnlyList<BotCampaignControl> controls, string entry)
     {
         var scene = _nativeActiveCell?.Cell.FormKey.ToString() ?? "opening-menu";
@@ -86,15 +93,8 @@ public partial class RuntimeCoordinator
                                 : world!.Placement(target.Reference);
                             var current = _nativeActiveCell!.Cell;
                             var destination = FalloutCellSceneReader.ReadDefinition(records, placement.Cell);
-                            var targetPriority = priority;
-                            if (!hasActiveObjective && (placement.Cell == current.FormKey ||
-                                current.Worldspace is not null && current.Worldspace == destination.Worldspace))
-                            {
-                                var sourcePosition = new Vector3(placement.Position[0], placement.Position[2], -placement.Position[1]) *
-                                    _configuration.World.GameUnitsToMeters;
-                                targetPriority += ReactiveCampaignBot.NearbyUnselectedQuestBonus(player.GlobalPosition.DistanceTo(sourcePosition));
-                            }
                             var action = target.Reference;
+                            IReadOnlyList<FalloutFormKey> route = [];
                             var defeatObjective = ReactiveCampaignBot.RequestsDefeat(objectiveText);
                             var hostile = actorTarget && defeatObjective && world.IsResident(target.Reference) &&
                                 NativeBotHostileToPlayer(world, world.Get(target.Reference), records.RuntimeFormKey(0x14));
@@ -111,7 +111,7 @@ public partial class RuntimeCoordinator
                                 (current.Worldspace is null || current.Worldspace != destination.Worldspace))
                             {
                                 _campaignPortals ??= new(records);
-                                var route = _campaignPortals.Find(current.FormKey, placement.Cell,
+                                route = _campaignPortals.Find(current.FormKey, placement.Cell,
                                     reference => world.CanActivate(reference) &&
                                         (world.Lock(reference) is not { } gate ||
                                             gate.Key is { } key && world.PlayerHasKey(key, _nativeInventory)));
@@ -120,9 +120,18 @@ public partial class RuntimeCoordinator
                                 mode = world.IsResident(action) ? "interact" : "travel";
                             }
                             else if (mode != "follow" && !world.IsResident(target.Reference) && placement.Cell != current.FormKey) mode = "travel";
+                            var targetPriority = priority;
+                            if (!hasActiveObjective)
+                            {
+                                targetPriority += ReactiveCampaignBot.NearbyUnselectedQuestBonus(ReactiveCampaignBot.WayMetres(
+                                    new(player.GlobalPosition.X, player.GlobalPosition.Y, player.GlobalPosition.Z),
+                                    route.Select(door => CampaignDoor(records, door)), CampaignPosition(placement.Position)));
+                            }
                             var identity = quest.Quest + ":" + target.Objective + ":" + target.Ordinal + ":" + mode + ":" + scene;
                             goals.Add(new(identity, quest.Quest.ToString(), target.Objective, target.Reference.ToString(),
-                                action.ToString(), mode, targetPriority, ObjectiveText: objectiveText));
+                                action.ToString(), mode, targetPriority, ObjectiveText: objectiveText,
+                                Whereabouts: actorTarget ? new System.Numerics.Vector3(placement.Position) * _configuration.World.GameUnitsToMeters : null,
+                                Occupation: actorTarget ? world!.CurrentPackage(target.Reference)?.ToString() : null));
                         }
                         catch (Exception targetError) when (targetError is InvalidDataException or
                             InvalidOperationException or NotSupportedException or KeyNotFoundException)
@@ -219,6 +228,6 @@ public partial class RuntimeCoordinator
         return new(binding, (long)Engine.GetProcessFrames(), scene, driver?.Quests.ProgressRevision ?? 0,
             loading, GetTree().Paused, player.ModalInput, defeated, canSave, goals, choices, save, error,
             _campaignPortals is not null, _campaignPortals?.Issues.Select(issue => issue.Error).ToArray(),
-            driver?.SpeechActive == true);
+            driver?.SpeechActive == true, loading || defeated ? null : NativeBotPocketNeed(player), BotPockets.Offered(controls).ToArray());
     }
 }

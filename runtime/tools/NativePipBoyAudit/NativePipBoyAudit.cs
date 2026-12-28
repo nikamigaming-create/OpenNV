@@ -14,9 +14,11 @@ public partial class NativePipBoyAudit : Node
         var exitCode = 0;
         var inputOnly = OS.GetCmdlineUserArgs().SequenceEqual(new[] { "--input-lifetime" });
         var catalogOnly = OS.GetCmdlineUserArgs() is ["--radio-catalog", _];
+        var damageOnly = OS.GetCmdlineUserArgs() is ["--weapon-damage", _];
         try
         {
             if (OS.GetCmdlineUserArgs() is ["--radio-catalog", var data]) InspectRadioCatalog(data);
+            else if (OS.GetCmdlineUserArgs() is ["--weapon-damage", var weapons]) InspectWeaponDamage(weapons);
             else if (inputOnly) await ExerciseNativePointerCancellation();
             else
             {
@@ -48,6 +50,7 @@ public partial class NativePipBoyAudit : Node
         }
         if (exitCode == 0)
             GD.Print(catalogOnly ? "OPENNV_RADIO_CATALOG_COMPLETE playback=unverified" :
+                damageOnly ? "OPENNV_WEAPON_DAMAGE_PASS" :
                 inputOnly ? "OPENNV_NATIVE_PIPBOY_INPUT_LIFETIME_AUDIT_PASS cleanup=complete recording=off" :
                 "OPENNV_NATIVE_PIPBOY_AUDIT_PASS source-menus=true saved-items-quests-markers=true pointer-cancellation=true cleanup=complete recording=off visual-and-input-acceptance=separate");
         GetTree().Quit(exitCode);

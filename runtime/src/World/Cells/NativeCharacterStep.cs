@@ -55,9 +55,10 @@ internal static partial class NativeCharacterStep
     // no yield, movement or source callback occurs before this consumption.
     internal static bool TryQueryAfterObstruction(CharacterBody3D body, Transform3D from, Vector3 motion,
         float maximumHeight, PhysicsTestMotionParameters3D observedParameters, PhysicsTestMotionResult3D observedResult,
-        out Vector3 destination, out string? blocked, out NativeNavigationContact? contact, QueryResources resources)
+        out Vector3 destination, out string? blocked, out NativeNavigationContact? contact, QueryResources resources,
+        bool floorSupported = false)
         => TryQueryCore(body, from, motion, maximumHeight, out destination, out blocked, out contact,
-            false, resources, observedParameters, observedResult);
+            floorSupported, resources, observedParameters, observedResult);
 
     private static bool TryQueryCore(CharacterBody3D body, Transform3D from, Vector3 motion, float maximumHeight,
         out Vector3 destination, out string? blocked, out NativeNavigationContact? contact, bool floorSupported,

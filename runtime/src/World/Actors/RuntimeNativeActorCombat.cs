@@ -16,7 +16,6 @@ internal sealed partial class RuntimeNativeActorCombat : Node
     private RuntimeLiveContentSource _content = null!;
     private string _skeletonPath = "";
     private bool _headless;
-    private bool _newLaunchProcess;
     private uint _layer, _mask;
     private RuntimeNativeActorRagdoll? _ragdoll;
     private bool _deathPresentationAttempted;
@@ -83,10 +82,11 @@ internal sealed partial class RuntimeNativeActorCombat : Node
             _content = content,
             _layer = layer,
             _mask = mask,
-            _newLaunchProcess = newLaunchProcess,
             _context = context
         };
+        // Both say that the process was made, so neither is told without the other.
         state.InitializeIdleRequestHistory(newIdleProcess);
+        if (newLaunchProcess) state.ProjectileLaunch ??= FalloutActorProjectileLaunch.NewProcess();
         state.ConversationSuppressionSeconds ??= FalloutConversationSuppression.Sample(records.NumericSettings, state.SoundRandom.NextUnitFloat);
         state.ConversationHistory ??= FalloutConversationHistory.Create(records.NumericSettings);
         owner.PrepareHitReactionResources();
@@ -107,10 +107,6 @@ internal sealed partial class RuntimeNativeActorCombat : Node
     public override void _Ready()
     {
         _state.QuerySpatialPlacement = CaptureSpatialPlacement;
-        // Publish only after this actual process entered the live scene. A cold
-        // or previously materialized actor without the field stays unknown.
-        if (_newLaunchProcess && _state.ProjectileLaunch is null)
-            _state.ProjectileLaunch = FalloutActorProjectileLaunch.NewProcess();
         _state.StopCombat = StopCombat;
         _state.StopLooking = StopLooking;
         _hitReactionError = _state.CurrentHitReactionError;

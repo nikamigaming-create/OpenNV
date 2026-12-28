@@ -34,6 +34,7 @@ internal sealed partial class RuntimeNativeActorCombat
         routeDoor = DoorNavigationObservation,
         waypoints = _pursuitPath.Length,
         cursor = _pursuitCursor,
+        descents = _descents,
         waypoint = _pursuitCursor < _pursuitPath.Length ? new float[]
             { _pursuitPath[_pursuitCursor].X, _pursuitPath[_pursuitCursor].Y, _pursuitPath[_pursuitCursor].Z } : null,
         onFloor = _mover?.IsOnFloor(),
@@ -315,7 +316,8 @@ internal sealed partial class RuntimeNativeActorCombat
             motion *= _pathHeadingMotionScale;
             motion = NativeCapsuleNavigation.RouteMotion(body.GlobalPosition, motion, destination);
             if (guard is { } range) motion *= range.Fraction(body.GlobalPosition, motion);
-            if (!motion.IsZeroApprox())
+            // The way down was looked at as a whole, over the edge and to the floor below. No single step of it stands on the walking map.
+            if (!motion.IsZeroApprox() && !Descending)
             {
                 if (_movementCorridorFloor is null && !_routeDirectOnly && !tacticalLanding) pathBlock = "source-corridor-floor-unbound";
                 else

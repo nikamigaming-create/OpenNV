@@ -7,6 +7,17 @@ using OpenNV.Runtime.World.Cells;
 
 public partial class NativeActorCombatAudit
 {
+    /// <summary>Switches somebody on, together with whoever they are switched on and off with.</summary>
+    private static void SwitchOn(FalloutReferenceWorld world, FalloutReferenceInstance state)
+    {
+        state.Enabled = true;
+        while (state.EnableParent is { } link)
+        {
+            state = world.Get(link.Reference);
+            state.Enabled = !link.Opposite;
+        }
+    }
+
     private async Task ExerciseFollow(FalloutPluginStack records, RuntimeLiveContentSource content,
         FalloutGlobalState globals, string referenceHex, string packageHex, string? movedToHex)
     {
@@ -27,13 +38,7 @@ public partial class NativeActorCombatAudit
         // is changed; source packages, clips and the native collision owner run
         // against a synthetic floor and a stationary target.
         var state = world.Get(key);
-        state.Enabled = true;
-        var parent = state;
-        while (parent.EnableParent is { } link)
-        {
-            parent = world.Get(link.Reference);
-            parent.Enabled = !link.Opposite;
-        }
+        SwitchOn(world, state);
         var actor = RuntimeNativeCreature.Create(records, content, placed, state, .0142875f);
         actor.Position = new(0, 2, 0);
         AddChild(actor);

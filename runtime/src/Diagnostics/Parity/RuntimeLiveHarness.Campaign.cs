@@ -2,6 +2,7 @@ using OpenNV.Runtime.SceneGraph;
 using System.Text.Json;
 using Godot;
 using OpenNV.Runtime.Gameplay.Bots;
+using OpenNV.Runtime.World.Cells;
 
 namespace OpenNV.Runtime.Diagnostics.Parity;
 
@@ -9,20 +10,24 @@ internal sealed partial class RuntimeLiveHarness
 {
     private readonly ReactiveCampaignBot _campaignBot = new();
     private Func<IReadOnlyList<BotCampaignControl>, string, BotCampaignObservation>? _observeCampaign;
-    private string _campaignEntry = "continue", _campaignSaveAction = "", _campaignPauseAction = "";
+    private string _campaignEntry = "continue", _campaignSaveAction = "", _campaignPauseAction = "", _campaignPipBoyAction = "";
     private float _campaignElapsed;
     private string? _lastCampaignPhase;
 
     internal void ConfigureCampaign(
         Func<IReadOnlyList<BotCampaignControl>, string, BotCampaignObservation> observe,
-        string saveAction, string pauseAction)
+        string saveAction, string pauseAction, string pipBoyAction)
     {
-        if (string.IsNullOrWhiteSpace(saveAction) || string.IsNullOrWhiteSpace(pauseAction))
-            throw new ArgumentException("Campaign input requires the actual save and pause bindings.");
+        if (string.IsNullOrWhiteSpace(saveAction) || string.IsNullOrWhiteSpace(pauseAction) || string.IsNullOrWhiteSpace(pipBoyAction))
+            throw new ArgumentException("Campaign input requires the actual save, pause and Pip-Boy bindings.");
         _observeCampaign = observe;
         _campaignSaveAction = saveAction;
         _campaignPauseAction = pauseAction;
+        _campaignPipBoyAction = pipBoyAction;
     }
+
+    // The game's own key for going straight to what the player carries.
+    private const Key InventoryKey = Key.F2;
 
     private void DispatchCampaign(JsonElement command)
     {
@@ -41,6 +46,8 @@ internal sealed partial class RuntimeLiveHarness
         if (_campaignEntry is not ("new" or "continue"))
             throw new ArgumentException("Campaign entry must be new or continue.");
         EnsureBotSkillLibrary();
+        // Finding the way sooner changes nothing about the way.
+        NativeNavigationWorkSchedule.BudgetMilliseconds = 10;
         _bot.Stop();
         _campaignBot.Start();
         _campaignElapsed = 0;
@@ -87,6 +94,10 @@ internal sealed partial class RuntimeLiveHarness
                 DeliverObservedButton(command.Path!);
             else if (command.Kind == BotCampaignCommandKind.Save)
                 PulseBotAction(_campaignSaveAction);
+            else if (command.Kind == BotCampaignCommandKind.OpenPockets)
+                PulseBotInput(new(InventoryKey, MouseButton.None));
+            else if (command.Kind == BotCampaignCommandKind.ClosePockets)
+                PulseBotAction(_campaignPipBoyAction);
             else if (command.Kind == BotCampaignCommandKind.Pause)
             {
                 _bot?.Stop();
@@ -111,6 +122,17 @@ internal sealed partial class RuntimeLiveHarness
         }
     }
 
+    /// <summary>Without a window the screen is a tiny square, and menus drawn for a wide one run off its sides. It gets the size a new window has.</summary>
+    internal static void LayOutWithoutAWindow(Window root) => root.Size = new(
+        ProjectSettings.GetSetting("display/window/size/viewport_width").AsInt32(),
+        ProjectSettings.GetSetting("display/window/size/viewport_height").AsInt32());
+
+    internal static bool HasClickableCenter(BaseButton button, out Vector2 center)
+    {
+        center = button.GetGlobalTransformWithCanvas() * (button.Size / 2);
+        return button.GetViewport().GetVisibleRect().HasPoint(center);
+    }
+
     private void DeliverObservedButton(string path, string? expectedCaption = null)
     {
         var button = GetTree().Root.GetNodeOrNull<BaseButton>(path);
@@ -120,8 +142,7 @@ internal sealed partial class RuntimeLiveHarness
         if (expectedCaption is not null && caption != expectedCaption)
             throw new InvalidOperationException("Recorded button caption differs from the currently observed action.");
         var stateKey = _captureIdentity().StateKey;
-        var center = button.GetGlobalTransformWithCanvas() * (button.Size / 2);
-        if (!button.GetViewport().GetVisibleRect().HasPoint(center))
+        if (!HasClickableCenter(button, out var center))
             throw new InvalidOperationException("Observed button has no clickable center inside its viewport.");
         PushHarnessInput(button.GetViewport(), NativeHold.Keep(new InputEventMouseButton
         { Position = center, GlobalPosition = center, ButtonIndex = MouseButton.Left, Pressed = true }));

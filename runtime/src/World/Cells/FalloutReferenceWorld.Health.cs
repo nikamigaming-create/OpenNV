@@ -175,11 +175,13 @@ internal sealed partial class FalloutReferenceWorld
         actor.Injury = injury with { SeveredParts = [.. injury.SeveredParts ?? [], limb] };
     }
 
-    /// <summary>Brings somebody back whole, where they lie. False when they were alive all along.</summary>
+    /// <summary>Brings somebody back whole, where they lie. False when they were alive all along, or have no health to live on.</summary>
     internal bool Resurrect(FalloutFormKey reference)
     {
         var actor = Actor(reference);
         if (actor.Injury?.Dead != true) return false;
+        var whole = Health(reference) with { Damage = 0 };
+        if (whole.Current <= 0) return false;
         actor.CaptureRagdoll = null;
         actor.Ragdoll = null;
         actor.Engagement = null;
@@ -191,7 +193,7 @@ internal sealed partial class FalloutReferenceWorld
         actor.HitKnockback = null;
         actor.KnockedDown = false;
         actor.CorpseEquipment = null;
-        actor.ActorValues["health"] = Health(reference) with { Damage = 0 };
+        actor.ActorValues["health"] = whole;
         actor.Injury = new(false, null, new Dictionary<byte, float>());
         MarkMoved(actor);
         return true;

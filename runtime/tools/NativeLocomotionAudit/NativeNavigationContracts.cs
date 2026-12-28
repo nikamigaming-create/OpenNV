@@ -47,9 +47,34 @@ internal static partial class NativeNavigationContracts
         if (!refused) throw new InvalidOperationException("Reference approach fallback fabricated an unconstrained source endpoint.");
     }
 
+    // Two rooms share a wall between x 1 and 2 and meet only in a passage at the far end, y 20 and beyond.
+    private static void CheckTheWayRoundAWall()
+    {
+        using var data = JsonDocument.Parse("""
+            {"schema":"opennv-owned-cell-navigation/v1","navmeshes":[
+             {"formId":"rooms","cellFormId":"cell","version":11,
+              "verticesGameUnits":[[-3,0,0],[1,0,0],[-3,20,0],[1,20,0],[2,20,0],[2,0,0],[6,0,0],[6,20,0]],
+              "triangles":[{"vertexIndices":[0,1,2],"adjacentTriangles":[-1,1,-1],"flags":0},
+                           {"vertexIndices":[1,3,2],"adjacentTriangles":[-1,2,0],"flags":0},
+                           {"vertexIndices":[3,7,2],"adjacentTriangles":[3,-1,1],"flags":0},
+                           {"vertexIndices":[3,4,7],"adjacentTriangles":[-1,4,2],"flags":0},
+                           {"vertexIndices":[4,5,7],"adjacentTriangles":[-1,5,3],"flags":0},
+                           {"vertexIndices":[5,6,7],"adjacentTriangles":[-1,-1,4],"flags":0}],"externalConnections":[]}]}
+            """);
+        var graph = CellNavigationGraph.Load(data.RootElement, new HashSet<string> { "cell" });
+        var here = new Vector3(0, 1, 0);
+        if (!RuntimeCoordinator.NativeBotMustGoRound(graph, here, new(4, 1, 0), 1.5f, 8))
+            throw new InvalidOperationException("Somebody behind a wall was looked for on the spot instead of by the way round.");
+        if (RuntimeCoordinator.NativeBotMustGoRound(graph, here, new(-2, 4, 0), 1.5f, 8))
+            throw new InvalidOperationException("Somebody in the same room was approached by a way round.");
+        if (RuntimeCoordinator.NativeBotMustGoRound(graph, here, new(-9, 1, 0), 1.5f, 8))
+            throw new InvalidOperationException("Somebody off the source ground was given a way the source does not have.");
+    }
+
     internal static void Run()
     {
         CheckReferenceApproachRegionFallback();
+        CheckTheWayRoundAWall();
         CheckPursuitQueryRetarget();
         CheckActorSourceHeight();
         CheckVerticalTriangleIndex();
@@ -255,6 +280,13 @@ internal static partial class NativeNavigationContracts
             FalloutExteriorStreamTarget.Predict(-1, -1, 0, 0, units) != (-1, -1) ||
             FalloutExteriorStreamTarget.Predict(-1, -1, -1000, 1000, units) != (-2, 0))
             throw new InvalidOperationException("Exterior demand lost early loading, negative-grid ownership or bounded lookahead.");
+        if (!FalloutExteriorStreamTarget.WorthFinishing((-18, 0), (-16, -2), 40, flying: false) ||
+            FalloutExteriorStreamTarget.WorthFinishing((-18, 0), (-16, -2), null, flying: false) ||
+            FalloutExteriorStreamTarget.WorthFinishing((-18, 0), (-15, -2), 40, flying: false) ||
+            !FalloutExteriorStreamTarget.WorthFinishing((-18, 0), (-16, -2), 0, flying: true))
+            throw new InvalidOperationException("Land just passed was dropped before it was ready, or kept from too far away.");
+        if (FalloutExteriorStreamTarget.WorthFinishing((-18, 0), (-16, -2), 0, flying: false))
+            throw new InvalidOperationException("Land made ready but never entered kept the land underfoot from coming in.");
         var pace = new LoadingPace();
         for (var picture = 0; picture < 100; picture++) pace.Picture(20);
         var steady = pace.Share;
@@ -264,7 +296,7 @@ internal static partial class NativeNavigationContracts
         for (var picture = 0; picture < 16; picture++) pace.Picture(20);
         if (steady != 1 || stalled != .25 || pace.Share != 1)
             throw new InvalidOperationException("Loading did not back off from late pictures and come back afterwards.");
-        Console.WriteLine("OPENNV_WORLD_NAVIGATION_CONTRACT_PASS sourceEdgeFlags=true distantProjection=true boundedPrefetch=true");
+        Console.WriteLine("OPENNV_WORLD_NAVIGATION_CONTRACT_PASS sourceEdgeFlags=true distantProjection=true boundedPrefetch=true passedLandMakesWay=true");
     }
 
     private static void CheckRefinementIntent()

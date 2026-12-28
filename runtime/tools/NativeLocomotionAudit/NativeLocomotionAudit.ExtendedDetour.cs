@@ -3,6 +3,13 @@ using OpenNV.Runtime.World.Cells;
 
 public partial class NativeLocomotionAudit
 {
+    private static InvalidOperationException Refusal(CharacterBody3D player, Vector3 start, Vector3 target)
+    {
+        try { _ = NativeCapsuleNavigation.Find(player, start, target, .4f, .3f, _ => true, 1200); }
+        catch (InvalidOperationException error) { return error; }
+        throw new InvalidDataException("A bounded search found a way through the wall.");
+    }
+
     private async Task CheckExtendedDetour()
     {
         var scene = new Node3D();
@@ -32,6 +39,19 @@ public partial class NativeLocomotionAudit
             try { _ = NativeCapsuleNavigation.Find(player, start, target, .4f, .6f, _ => true, 5000); }
             catch (InvalidOperationException) { bounded = true; }
             if (!bounded) throw new InvalidDataException("Short search escaped its bounded neighborhood.");
+            // The player's own first look ends with open ground still to try, which sends it round. Walled in, it ends with none.
+            if (!OpenNV.Runtime.RuntimeCoordinator.NativeBotLooksRound(Refusal(player, start, target)))
+                throw new InvalidDataException("A long wall in the open was looked at closer instead of walked round.");
+            Box(new(0, 1, 3), new(4, 2, .4f));
+            Box(new(-2, 1, 1.5f), new(.4f, 2, 3));
+            Box(new(2, 1, 1.5f), new(.4f, 2, 3));
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            if (OpenNV.Runtime.RuntimeCoordinator.NativeBotLooksRound(Refusal(player, start, target)))
+                throw new InvalidDataException("Somebody walled in was sent to look for a way round.");
+            foreach (var wall in scene.GetChildren().OfType<StaticBody3D>().Skip(2)) wall.Free();
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             IReadOnlyList<Vector3>? route = null;
             foreach (var result in NativeCapsuleNavigation.Search(player, start, target, .4f, .9f,
                 _ => true, 1200, minimumSearchRadius: 14))

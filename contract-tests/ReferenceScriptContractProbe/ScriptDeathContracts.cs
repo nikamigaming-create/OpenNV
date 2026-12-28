@@ -118,6 +118,13 @@ internal static partial class ScriptDeathContracts
             cold.InitializeSourceCorpse(Key(0x96));
             Require(!cold.KillActor(Key(0x96), null, 1) && cold.Get(Key(0x96)).Injury is
             { Dead: true, DeathEventPending: false, DeathInventoryGranted: false }, "Kill invented a new death for an authored corpse.");
+            using var revived = new FalloutReferenceWorld(records);
+            revived.Restore(Snapshot(cold));
+            Require(revived.Resurrect(Key(0x94)) && !revived.IsDead(Key(0x94)) && revived.Health(Key(0x94)).Current > 0, "Resurrection left the killed dead.");
+            Require(!revived.Resurrect(Key(0x96)) && revived.IsDead(Key(0x96)), "Resurrection woke somebody who has no health to live on.");
+            using var revivedAgain = new FalloutReferenceWorld(records);
+            revivedAgain.Restore(Snapshot(revived));
+            Require(!revivedAgain.IsDead(Key(0x94)) && revivedAgain.IsDead(Key(0x96)), "A save forgot who was brought back.");
             Reject(() => cold.KillActor(Key(0x92), null, 0));
             Reject(() => cold.KillActor(Key(0x92), Key(0x30), 1));
             foreach (var command in new[] { "player.Kill", "KillActor WrongKiller" })

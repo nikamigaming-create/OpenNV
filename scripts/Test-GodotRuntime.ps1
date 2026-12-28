@@ -192,6 +192,14 @@ if ($LASTEXITCODE -ne 0 -or $instanceText -match $godotFailurePattern -or
 }
 Write-Output "OPENNV_NIF_INSTANCE_AUDIT_PASS controllers=independent targets=instance-owned prototype=unchanged"
 
+$workerClassOutput = & $Godot --headless --verbose --path $runtime res://tools/NativeNifInstanceAudit/NativeNifInstanceAudit.tscn -- --worker-classes 2>&1
+$workerClassText = $workerClassOutput | Out-String
+if ($LASTEXITCODE -ne 0 -or $workerClassText -match $godotFailurePattern -or
+    $workerClassText -notmatch "OPENNV_WORKER_CLASSES_PASS") {
+    throw "OpenNV workers would bring a Godot class first:`n$workerClassText"
+}
+Write-Output "OPENNV_WORKER_CLASSES_PASS readBeforeWorkers=true"
+
 $convexOutput = & $Godot --headless --verbose --path $runtime res://tools/NativeNifInstanceAudit/NativeNifInstanceAudit.tscn -- --convex-lists 2>&1
 $convexText = $convexOutput | Out-String
 if ($LASTEXITCODE -ne 0 -or $convexText -match $godotFailurePattern -or

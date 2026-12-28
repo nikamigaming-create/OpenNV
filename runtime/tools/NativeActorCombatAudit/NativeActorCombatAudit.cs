@@ -107,6 +107,12 @@ public partial class NativeActorCombatAudit : Node3D
                 GetTree().Quit();
                 return;
             }
+            if (args.Length == 4 && args[1] == "--raised-follow")
+            {
+                await ExerciseRaisedFollow(records, content, globals, args[2], args[3]);
+                GetTree().Quit();
+                return;
+            }
             foreach (var hex in args.Skip(1)) await Exercise(records, content, globals, hex);
             GD.Print("OPENNV_NATIVE_ACTOR_COMBAT_AUDIT_PASS sourceContacts=true health=true ragdoll=true deathInventory=true coldRestore=true ordinaryGameplay=separate");
             GetTree().Quit();

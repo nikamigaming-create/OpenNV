@@ -1,4 +1,6 @@
 using OpenNV.Runtime.Gameplay.Bots;
+using System.Numerics;
+using System.Text.Json;
 
 internal static class CampaignBotContracts
 {
@@ -18,7 +20,62 @@ internal static class CampaignBotContracts
         WrittenCheckpoint();
         StartupAndSafety();
         AttemptOwnedSkills();
+        LooksAfterThePlayer();
         Console.WriteLine("Campaign bot: source goal/portal selection, no fake primitive completion, offered paused menus during owned skills, bounded recipe/quantity input, bounded modal waits, real save receipts, startup, binding/fault/stale/missing-objective refusal PASS.");
+    }
+
+    private static void LooksAfterThePlayer()
+    {
+        var walking = new BotCampaignSkill(true, "approaching", null, null);
+        var firing = new BotCampaignSkill(true, "combat-awaiting-shot", null, null);
+        BotPocketNeed gun = new("pistol", 0), medicine = new("stimpak", 2);
+        BotCampaignChoice Page(string page) => new(page, "page-" + page, "", "inventory-page", "");
+        BotCampaignChoice Row(string item) => new(item + ":variant:0", "row-" + item, "", "inventory-item", "bag");
+        var sample = 1L;
+        var bot = new ReactiveCampaignBot();
+        BotCampaignCommand Step(BotPocketNeed? need, BotCampaignSkill skill, params BotCampaignChoice[] open) =>
+            bot.Tick(State(++sample) with { Need = need, Pockets = open, Paused = open.Length != 0 }, skill, .2f);
+        bot.Start();
+        Require(bot.Tick(State(), Idle, .2f).Reference == "door-a", "The player had no errand to be called away from.");
+
+        Require(Step(gun, firing).Kind == BotCampaignCommandKind.None, "The Pip-Boy came out while a shot was in the air.");
+        Require(Step(gun, walking).Kind == BotCampaignCommandKind.OpenPockets, "The player kept an empty gun in hand with a loaded one in the bag.");
+        Require(Step(gun, walking, Page("0"), Page("2"), Row("spear"), Row("pistol")).Path == "row-pistol", "The loaded gun was not picked from the list.");
+        Require(Step(null, walking, Page("0"), Page("2"), Row("pistol")).Kind == BotCampaignCommandKind.ClosePockets, "The Pip-Boy was left open.");
+        Require(Step(null, walking).Kind == BotCampaignCommandKind.None && bot.Active && bot.Phase == "executing-skill", "The errand was lost over a change of guns.");
+
+        for (var wait = 0f; wait < BotPockets.RestSeconds; wait += .2f) _ = Step(null, walking);
+        Require(Step(medicine, walking).Kind == BotCampaignCommandKind.OpenPockets, "A badly hurt player with medicine did not reach for it.");
+        Require(Step(medicine, walking, Page("0"), Page("2"), Row("pistol")).Path == "page-2", "The player did not turn to the page with the medicine.");
+        Require(Step(medicine, walking, Page("0"), Page("2"), Row("stimpak")).Path == "row-stimpak", "The medicine was not taken.");
+        Require(Step(medicine, walking, Page("0"), Page("2"), Row("stimpak")).Kind == BotCampaignCommandKind.ClosePockets, "More than one was taken without looking how it helped.");
+
+        void Rest()
+        {
+            for (var wait = 0f; wait < BotPockets.RestSeconds; wait += .2f) _ = Step(null, walking);
+        }
+        BotCampaignChoice further = new("scrollbar_vert_down", "further", "", "list-further", "");
+        Rest();
+        Require(Step(medicine, walking).Kind == BotCampaignCommandKind.OpenPockets &&
+            Step(medicine, walking, Page("0"), Page("2"), Row("stimpak"), further).Path == "row-stimpak" &&
+            Step(gun, walking, Page("0"), Page("2"), Row("stimpak"), further).Path == "page-0",
+            "The Pip-Boy went away between tending a wound and changing an empty gun.");
+        Require(Step(gun, walking, Page("0"), Page("2"), Row("spear"), Row("razor"), further).Path == "further" &&
+            Step(gun, walking, Page("0"), Page("2"), Row("razor"), Row("pistol"), further).Path == "row-pistol",
+            "A gun below the frame of the list was never found.");
+        Require(Step(null, walking, Page("0"), Page("2"), Row("razor"), Row("pistol"), further).Kind == BotCampaignCommandKind.ClosePockets,
+            "The Pip-Boy was left open after the second thing.");
+        Rest();
+        Require(Step(gun, walking).Kind == BotCampaignCommandKind.OpenPockets &&
+            Step(gun, walking, Page("0"), Row("spear"), further).Path == "page-0" &&
+            Step(gun, walking, Page("0"), Row("spear"), further).Kind == BotCampaignCommandKind.ClosePockets,
+            "The list was scrolled past its end.");
+        Rest();
+
+        var openings = 0;
+        for (var tick = 0; tick < 400; tick++)
+            if (Step(medicine, walking).Kind == BotCampaignCommandKind.OpenPockets) openings++;
+        Require(openings == BotPockets.MaximumOpenings, "Something that does not help was taken out for ever.");
     }
 
     private static void ObjectiveRecipes()
@@ -223,6 +280,7 @@ internal static class CampaignBotContracts
             ReactiveCampaignBot.RequestsFollow("Follow the actor.") &&
             !ReactiveCampaignBot.RequestsFollow("Bring the ingredients to the actor.") &&
             ReactiveCampaignBot.RequestsDefeat("Kill the creatures at the wells.") &&
+            ReactiveCampaignBot.RequestsDefeat("Defeat the raiders.") &&
             !ReactiveCampaignBot.RequestsDefeat("Talk to an actor about the creatures."),
             "Displayed conversation intent did not remain distinct from follow/travel goals.");
         Require(ReactiveCampaignBot.NearbyUnselectedQuestBonus(20) > ReactiveCampaignBot.NearbyUnselectedQuestBonus(200) &&
@@ -291,6 +349,11 @@ internal static class CampaignBotContracts
         Require(followCommand.Mode == "follow" && followCommand.Distance == 1.5f,
             "Campaign follow left the player outside ordinary actor interaction distance.");
 
+        LeavesPeopleToGetOn();
+        FinishesOneEnemyFirst();
+        CountsTheWholeWay();
+        LeavesAnOptionalErrandUndone();
+
         var alternatives = new ReactiveCampaignBot();
         alternatives.Start();
         var sites = State() with
@@ -313,6 +376,100 @@ internal static class CampaignBotContracts
             alternatives.Phase == "executing-skill", "Crossing a cell retried a failed target and interrupted its alternative.");
         Require(alternatives.Tick(crossedCell with { Sample = 4 }, noResponse, .2f).Kind == BotCampaignCommandKind.Pause && !alternatives.Active,
             "Exhausting objective targets hid the actual no-response failure.");
+    }
+
+    private static void LeavesPeopleToGetOn()
+    {
+        var bot = new ReactiveCampaignBot();
+        bot.Start();
+        BotCampaignObservation Seen(int sample, float walked, string occupation = "walking") => State(sample) with
+        {
+            Goals = [new("friend", "active-quest", 5, "friend", "friend", "interact", 1000,
+                    Whereabouts: new(walked, 0, 0), Occupation: occupation),
+                new("road", "other-quest", 1, "road", "road", "travel", 10)]
+        };
+        var done = new BotCampaignSkill(false, "interaction-observed", null, null);
+        var walking = new BotCampaignSkill(true, "approaching", null, null);
+        Require(bot.Tick(Seen(1, 0), Idle, .2f).Reference == "friend", "The active quest's person was not visited first.");
+        Require(bot.Tick(Seen(2, 0), done, .2f).Reference == "road", "A spoken-to person was visited again without having moved.");
+        Require(bot.Tick(Seen(3, 2), walking, .2f).Kind == BotCampaignCommandKind.None,
+            "Somebody just spoken to called the player back from the next goal.");
+        Require(bot.Tick(Seen(4, 20), walking, .2f).Reference == "friend", "Somebody who had walked on was not followed up.");
+        Require(bot.Tick(Seen(5, 20), done, .2f).Reference == "road", "An errand broken off for a second visit was not taken up again.");
+        Require(bot.Tick(Seen(6, 21, "waiting"), walking, .2f).Reference == "friend",
+            "Somebody who had arrived and now waited for the player was not visited again.");
+    }
+
+    // A quest lists each gecko as its marker and again, a little more
+    // urgently, as an enemy it can see.
+    private static void FinishesOneEnemyFirst()
+    {
+        var bot = new ReactiveCampaignBot();
+        bot.Start();
+        BotCampaignObservation Seen(int sample) => State(sample) with
+        {
+            Goals = [new("marker-a", "hunt", 30, "gecko-a", "gecko-a", "shoot", 1000),
+                new("marker-b", "hunt", 30, "gecko-b", "gecko-b", "shoot", 1000),
+                new("enemy-a", "hunt", 30, "gecko-a", "gecko-a", "shoot", 1001),
+                new("enemy-b", "hunt", 30, "gecko-b", "gecko-b", "shoot", 1001)]
+        };
+        var hunting = new BotCampaignSkill(true, "planning", null, null);
+        Require(bot.Tick(Seen(1), Idle, .2f).Reference == "gecko-a", "The first enemy was not chosen.");
+        Require(bot.Tick(Seen(2), hunting, .2f).Kind == BotCampaignCommandKind.None,
+            "An equally urgent enemy pulled the player off the one it was hunting.");
+    }
+
+    // Trudy waits inside a saloon across the street and a canyon lies far off in the open.
+    private static void CountsTheWholeWay()
+    {
+        static int Bonus(Vector3 player, Vector3 target, params BotCampaignDoor[] doors) =>
+            ReactiveCampaignBot.NearbyUnselectedQuestBonus(ReactiveCampaignBot.WayMetres(player, doors, target));
+        var street = new Vector3(80, 0, 0);
+        var bar = new Vector3(3, 0, 3);
+        var trudy = new Vector3(3, 0, 13);
+        var canyon = new Vector3(400, 0, 0);
+        var into = new BotCampaignDoor(street, bar);
+        var outOf = new BotCampaignDoor(bar, street);
+        Require(Bonus(Vector3.Zero, trudy, into) == 910 && Bonus(Vector3.Zero, canyon) == 600,
+            "Somebody indoors nearby counted for less than a place far off in the open.");
+        Require(Bonus(bar, trudy) == 990 && Bonus(bar, canyon, outOf) == 680,
+            "The door out counted as the end of a long way, so the player left before meeting anybody.");
+    }
+
+    // Asking the barkeeper to help is optional; talking to the man who needs the help is not.
+    private static void LeavesAnOptionalErrandUndone()
+    {
+        var unreachable = new BotCampaignSkill(false, "blocked", "No way to the barkeeper.", "bot-policy");
+        var barkeeper = new BotCampaignGoal("barkeeper", "quest", 20, "barkeeper", "barkeeper", "interact", 101,
+            ObjectiveText: "(Optional) Enlist the barkeeper.");
+        var trader = new BotCampaignGoal("trader", "quest", 50, "trader", "trader", "interact", 100, ObjectiveText: "Talk to the trader.");
+
+        var bot = new ReactiveCampaignBot();
+        bot.Start();
+        Require(bot.Tick(State() with { Goals = [barkeeper, trader] }, Idle, .2f).Reference == "barkeeper", "The first errand was not tried.");
+        Require(bot.Tick(State(2) with { Goals = [barkeeper, trader] }, unreachable, .2f).Reference == "trader" && bot.Active,
+            "An optional errand that could not be done ended the whole game.");
+        Require(JsonSerializer.Serialize(bot.State).Contains("No way to the barkeeper.", StringComparison.Ordinal),
+            "An errand left undone was not recorded.");
+        Require(bot.Tick(State(3) with { Goals = [barkeeper, trader] }, unreachable, .2f).Kind == BotCampaignCommandKind.Pause && !bot.Active,
+            "An errand the quest requires was passed over.");
+
+        bot = new();
+        bot.Start();
+        bot.Tick(State() with { Goals = [barkeeper] }, Idle, .2f);
+        Require(bot.Tick(State(2) with { Goals = [barkeeper] }, unreachable, .2f).Kind == BotCampaignCommandKind.Pause && !bot.Active,
+            "A failed errand was hidden although nothing else was left to do.");
+
+        // Somebody who was heard out and would not help is not asked again from the next place, whatever they do next.
+        bot = new();
+        bot.Start();
+        var elsewhere = barkeeper with { Identity = "barkeeper-from-outside", Reference = "saloon-door", Occupation = "sweeping" };
+        bot.Tick(State() with { Goals = [barkeeper, trader] }, Idle, .2f);
+        var heard = new BotCampaignSkill(false, "interaction-observed", null, null);
+        Require(bot.Tick(State(2) with { Goals = [elsewhere, trader] }, heard, .2f).Reference == "trader",
+            "Somebody who would not help was asked again before what the quest requires.");
+        Require(bot.Tick(State(3, 2) with { Goals = [elsewhere, trader] }, heard, .2f).Reference == "saloon-door",
+            "Somebody who would not help was never asked again after the quest had moved on.");
     }
 
     private static void SourceMenus()
@@ -369,6 +526,7 @@ internal static class CampaignBotContracts
         var barterMenu = firstTopics with { Sample = 2, Choices = [new("cancel", "cancel-path", "Cancel", "barter-back", "barter", true)] };
         Require(barter.Tick(barterMenu, Idle, .2f).Path == "cancel-path", "Campaign did not leave the observed barter menu.");
         Require(barter.Tick(afterResponse with { Sample = 3 }, Idle, .2f).Path == "b-path", "Returning from barter lost dialogue choice history.");
+        Require(barter.Tick(barterMenu with { Sample = 4 }, Idle, .2f).Path == "cancel-path", "Campaign could not leave a shop that opened a second time.");
         var tutorial = new ReactiveCampaignBot();
         tutorial.Start();
         var tutorialMenu = State() with
@@ -429,6 +587,20 @@ internal static class CampaignBotContracts
         Require(bot.Tick(failed, Idle, .2f).Kind == BotCampaignCommandKind.Pause && !bot.Active &&
             bot.Error!.Contains("unowned actor pose", StringComparison.Ordinal),
             "A complete-save refusal became success or lost its exact engine owner.");
+
+        var listening = new ReactiveCampaignBot();
+        listening.Start();
+        listening.Tick(State() with { Goals = [] }, Idle, .2f);
+        var spokenTo = State(2, 2) with { CanSave = false, SpeechActive = true };
+        Require(listening.Tick(spokenTo, Idle, .2f).Kind == BotCampaignCommandKind.None &&
+            listening.Phase == "listening-before-saving", "The next errand began over somebody's words and left progress unsaved.");
+        Require(listening.Tick(State(3, 2) with { CanSave = true }, Idle, .2f).Kind == BotCampaignCommandKind.Save,
+            "Progress was not saved once the talking had stopped.");
+        var underThreat = new ReactiveCampaignBot();
+        underThreat.Start();
+        underThreat.Tick(State() with { Goals = [] }, Idle, .2f);
+        Require(underThreat.Tick(spokenTo with { Goals = [spokenTo.Goals[0] with { Mode = "shoot" }] }, Idle, .2f).Mode == "shoot",
+            "The player stood listening instead of shooting.");
 
         var racing = new ReactiveCampaignBot();
         racing.Start();

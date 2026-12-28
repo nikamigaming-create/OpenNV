@@ -178,6 +178,7 @@ internal sealed partial class RuntimeNativeActorCombat
             }
             else _routeStall += delta;
         }
+        if (Descending) return AdvanceDescent();
         if (_routeDoor is not null)
         {
             if (AdvanceDoorNavigation(delta))
@@ -258,6 +259,7 @@ internal sealed partial class RuntimeNativeActorCombat
                 _routeError = error.Message;
                 _routeFailures = Math.Min(4, _routeFailures + 1);
                 _routeClock = .5 * _routeFailures;
+                BeginDescent(target, stoppingDistance);
             }
             finally
             {
@@ -400,6 +402,7 @@ internal sealed partial class RuntimeNativeActorCombat
                 return;
             }
             BeginDoorNavigation();
+            BeginDescent(_routeTarget, _routeQueryGoal?.Radius ?? 0);
         }
         finally
         {

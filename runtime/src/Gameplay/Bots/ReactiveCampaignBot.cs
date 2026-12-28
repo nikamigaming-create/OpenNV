@@ -1,7 +1,13 @@
+using System.Numerics;
+
 namespace OpenNV.Runtime.Gameplay.Bots;
 
 internal sealed record BotCampaignGoal(string Identity, string Quest, uint Objective, string Target,
-    string Reference, string Mode, int Priority, string? Error = null, string? ObjectiveText = null);
+    string Reference, string Mode, int Priority, string? Error = null, string? ObjectiveText = null,
+    Vector3? Whereabouts = null, string? Occupation = null);
+
+/// <summary>A door on the way somewhere, in metres: where it stands and where it lets people out.</summary>
+internal readonly record struct BotCampaignDoor(Vector3 Entrance, Vector3 Exit);
 
 internal sealed record BotCampaignChoice(string Identity, string Path, string Text, string Kind,
     string Menu, bool Goodbye = false, IReadOnlyList<string>? SourceNames = null);
@@ -15,10 +21,10 @@ internal sealed record BotCampaignObservation(BotSkillBinding? Binding, long Sam
     IReadOnlyList<BotCampaignGoal> Goals, IReadOnlyList<BotCampaignChoice> Choices,
     BotCampaignSave? Save = null, string? Error = null,
     bool PortalGraphInspected = false, IReadOnlyList<string>? SourceIssues = null,
-    bool SpeechActive = false);
+    bool SpeechActive = false, BotPocketNeed? Need = null, IReadOnlyList<BotCampaignChoice>? Pockets = null);
 
 internal sealed record BotCampaignSkill(bool Active, string Phase, string? Error, string? FailureKind);
-internal enum BotCampaignCommandKind { None, Reference, Choice, Save, Pause }
+internal enum BotCampaignCommandKind { None, Reference, Choice, Save, Pause, OpenPockets, ClosePockets }
 internal sealed record BotCampaignCommand(BotCampaignCommandKind Kind, string? Reference = null,
     string? Mode = null, string? Path = null, float Distance = 1.5f);
 
@@ -26,13 +32,17 @@ internal sealed record BotCampaignCommand(BotCampaignCommandKind Kind, string? R
 internal sealed class ReactiveCampaignBot
 {
     internal const float ProgressLimitSeconds = 90;
-    private readonly Dictionary<string, long> _attemptedGoals = new(StringComparer.Ordinal);
+    // Somebody who has walked this far since is worth another visit.
+    private const float MovedOnMetres = 8;
+    private readonly Dictionary<string, (long Progress, BotCampaignGoal Goal)> _attemptedGoals = new(StringComparer.Ordinal);
     private readonly Dictionary<(string Quest, uint Objective, string Target), long> _failedActivations = [];
     private readonly HashSet<string> _choices = new(StringComparer.Ordinal);
     private readonly HashSet<(long Progress, string Topic)> _dialogueChoices = [];
     private readonly HashSet<string> _recipeAttempts = new(StringComparer.Ordinal);
     private string? _recipeMenu;
     private float _quantityElapsed;
+    private readonly Dictionary<string, string> _leftUndone = [];
+    private BotPockets _pockets = new();
     private BotSkillBinding? _binding;
     private BotCampaignGoal? _goal;
     private string? _pendingChoice, _choiceBefore;
@@ -66,6 +76,7 @@ internal sealed class ReactiveCampaignBot
         writtenCheckpoints = _writtenCheckpoints,
         portalGraphInspected = _portalGraphInspected,
         sourceIssues = _sourceIssues,
+        leftUndone = _leftUndone,
         error = Error,
         failureKind = FailureKind,
         coverage = "attempts current source objectives, directed portal travel, offered dialogue/terminal choices and verified skills; whole-game completion and retail parity unverified"
@@ -76,6 +87,8 @@ internal sealed class ReactiveCampaignBot
         if (Active) throw new InvalidOperationException("Campaign input already has an owner.");
         _attemptedGoals.Clear();
         _failedActivations.Clear();
+        _leftUndone.Clear();
+        _pockets = new();
         _choices.Clear();
         _dialogueChoices.Clear();
         _recipeAttempts.Clear();
@@ -195,12 +208,20 @@ internal sealed class ReactiveCampaignBot
             var alternative = noResponse &&
                 observation.Goals.Any(candidate => candidate.Quest == failed.Quest && candidate.Objective == failed.Objective &&
                     candidate.Target != failed.Target && candidate.Error is null && !ActivationFailed(candidate, observation.Progress) &&
-                    (!_attemptedGoals.TryGetValue(candidate.Identity, out var tried) || tried != observation.Progress));
+                    !Attempted(candidate, observation.Progress));
+            alternative |= skill.FailureKind == "bot-policy" && LeaveUndone(failed, observation, skillError);
             if (!alternative) return Fail(skill.FailureKind ?? "bot-policy", skillError, !observation.Paused);
             _goal = null;
         }
         if (_goal is null && skill.Active)
             return Fail("input-owner", "An active reference skill belongs to a different campaign attempt.", !observation.Paused);
+        var handsFree = !_saving && _pendingChoice is null && observation.Choices.Count == 0 && !observation.Paused &&
+            !observation.ModalInput && skill.Phase != "combat-awaiting-shot";
+        if (_pockets.Tick(observation.Need, observation.Pockets ?? [], handsFree, seconds) is { } reach)
+        {
+            Phase = "looking-after-the-player";
+            return reach;
+        }
         if (skill.Active && _pendingChoice is null && observation.Choices.Count == 0 && !observation.ModalInput)
         {
             // A target can disappear from the live goals as soon as the shot
@@ -211,11 +232,15 @@ internal sealed class ReactiveCampaignBot
                 Phase = "executing-skill";
                 return new(BotCampaignCommandKind.None);
             }
-            var highestGoal = observation.Goals.Where(value => !ActivationFailed(value, observation.Progress))
-                .OrderByDescending(value => value.Priority).FirstOrDefault();
-            var currentAction = _goal is null ? null : observation.Goals.FirstOrDefault(value =>
+            // One action can be offered for several reasons; it is as urgent as the best of them.
+            var currentAction = _goal is null ? null : observation.Goals.Where(value =>
                 value.Quest == _goal.Quest && value.Objective == _goal.Objective && value.Target == _goal.Target &&
-                value.Reference == _goal.Reference && value.Mode == _goal.Mode && value.Error is null);
+                value.Reference == _goal.Reference && value.Mode == _goal.Mode && value.Error is null)
+                .MaxBy(value => value.Priority);
+            // Whoever has just been spoken to is left to get on with it, however much the quest cares about them.
+            var highestGoal = observation.Goals.Where(value => !ActivationFailed(value, observation.Progress) &&
+                    (value == currentAction || !Attempted(value, observation.Progress)))
+                .OrderByDescending(value => value.Priority).FirstOrDefault();
             var highestIsCurrent = highestGoal is not null && currentAction is not null &&
                 highestGoal.Quest == currentAction.Quest && highestGoal.Objective == currentAction.Objective &&
                 highestGoal.Target == currentAction.Target && highestGoal.Reference == currentAction.Reference && highestGoal.Mode == currentAction.Mode;
@@ -224,8 +249,10 @@ internal sealed class ReactiveCampaignBot
             {
                 if (string.IsNullOrWhiteSpace(highestGoal.Reference) || highestGoal.Mode is not ("interact" or "travel" or "approach" or "shoot" or "follow" or "combat"))
                     return Fail("observation-loss", "Source campaign goal has no supported ordinary reference action.");
+                // The errand broken off here is still to be done.
+                _attemptedGoals.Remove(_goal.Identity);
                 _goal = highestGoal;
-                _attemptedGoals[highestGoal.Identity] = observation.Progress;
+                _attemptedGoals[highestGoal.Identity] = (observation.Progress, highestGoal);
                 ++_goalAttempts;
                 Phase = "starting-source-goal";
                 var preemptDistance = GoalDistance(highestGoal.Mode);
@@ -333,7 +360,8 @@ internal sealed class ReactiveCampaignBot
             if (choice is null)
                 return Fail("bot-policy", "All currently offered source menu choices were attempted without new observable state.");
             if (choice.Kind == "dialogue") _dialogueChoices.Add((observation.Progress, choice.Identity));
-            else _choices.Add(menu + "\n" + choice.Identity);
+            // The way out of a menu is needed again each time that it opens.
+            else if (!choice.Goodbye) _choices.Add(menu + "\n" + choice.Identity);
             _pendingChoice = choice.Identity;
             _choiceBefore = menu;
             ++_choiceAttempts;
@@ -350,8 +378,8 @@ internal sealed class ReactiveCampaignBot
             Phase = "executing-skill";
             return new(BotCampaignCommandKind.None);
         }
-        if (observation.CanSave && _savedProgress >= 0 &&
-            (observation.Progress != _savedProgress || observation.Scene != _savedScene))
+        var unsaved = _savedProgress >= 0 && (observation.Progress != _savedProgress || observation.Scene != _savedScene);
+        if (observation.CanSave && unsaved)
         {
             _saving = true;
             _saveBefore = observation.Save?.Generation ?? 0;
@@ -360,9 +388,10 @@ internal sealed class ReactiveCampaignBot
             Phase = "requesting-complete-checkpoint";
             return new(BotCampaignCommandKind.Save);
         }
+        if (_goal is { } heardOut && heardOut.Reference == heardOut.Target && skill.Phase == "interaction-observed")
+            LeaveUndone(heardOut, observation, "Nothing came of it.");
         var goal = observation.Goals.OrderByDescending(value => value.Priority).FirstOrDefault(value =>
-            !ActivationFailed(value, observation.Progress) &&
-            (!_attemptedGoals.TryGetValue(value.Identity, out var previous) || previous != observation.Progress));
+            !ActivationFailed(value, observation.Progress) && !Attempted(value, observation.Progress));
         if (goal is null)
         {
             Phase = observation.Goals.Count == 0 ? "awaiting-source-objective" : "awaiting-source-progress";
@@ -371,13 +400,42 @@ internal sealed class ReactiveCampaignBot
         if (goal.Error is { } goalError) return Fail("engine-owner", goalError);
         if (string.IsNullOrWhiteSpace(goal.Reference) || goal.Mode is not ("interact" or "travel" or "approach" or "shoot" or "follow" or "combat"))
             return Fail("observation-loss", "Source campaign goal has no supported ordinary reference action.");
+        // Nobody can save over somebody's words. Hear them out first, unless there is shooting to do.
+        if (unsaved && observation.SpeechActive && goal.Mode is not ("shoot" or "combat"))
+        {
+            Phase = "listening-before-saving";
+            return new(BotCampaignCommandKind.None);
+        }
         _goal = goal;
-        _attemptedGoals[goal.Identity] = observation.Progress;
+        _attemptedGoals[goal.Identity] = (observation.Progress, goal);
         ++_goalAttempts;
         Phase = "starting-source-goal";
         var distance = GoalDistance(goal.Mode);
         return new(BotCampaignCommandKind.Reference, goal.Reference, goal.Mode, Distance: distance);
     }
+
+    /// <summary>An errand the quest itself calls optional may be left until the quest moves on, as long as another one waits. Why stays on record.</summary>
+    private bool LeaveUndone(BotCampaignGoal errand, BotCampaignObservation observation, string why)
+    {
+        if (!IsOptional(errand) || !observation.Goals.Any(candidate => candidate.Error is null && !IsOptional(candidate) &&
+                !ActivationFailed(candidate, observation.Progress) && !Attempted(candidate, observation.Progress))) return false;
+        _failedActivations[(errand.Quest, errand.Objective, errand.Target)] = observation.Progress;
+        _leftUndone[errand.Identity] = why;
+        return true;
+    }
+
+    private bool Attempted(BotCampaignGoal goal, long progress) =>
+        _attemptedGoals.TryGetValue(goal.Identity, out var attempt) && attempt.Progress == progress &&
+        !WorthAnotherVisit(attempt.Goal, goal);
+
+    // Somebody asked while on their way may only have an answer once they get
+    // there, so a new occupation counts as well as a long walk.
+    private static bool WorthAnotherVisit(BotCampaignGoal then, BotCampaignGoal now) =>
+        now.Occupation is { } occupation && occupation != then.Occupation ||
+        then.Whereabouts is { } before && now.Whereabouts is { } after && Vector3.Distance(before, after) > MovedOnMetres;
+
+    private static bool IsOptional(BotCampaignGoal goal) =>
+        goal.ObjectiveText?.StartsWith("(Optional)", StringComparison.OrdinalIgnoreCase) == true;
 
     private static float GoalDistance(string mode) => mode == "travel" ? .5f : mode is "shoot" or "combat" ? 6f : 1.5f;
 
@@ -411,7 +469,7 @@ internal sealed class ReactiveCampaignBot
     internal static IEnumerable<BotCampaignChoice> SourceMenuChoices(IReadOnlyList<BotCampaignControl> controls)
     {
         foreach (var control in ActiveMenuControls(controls))
-            if (control.Kind is "dialogue" or "terminal" or "terminal-back" or "barter-back" or "message" or "chargen" or "special" ||
+            if (control.Kind is "dialogue" or "terminal" or "terminal-back" or "barter-back" or "message" or "chargen" or "special" or "level-up" ||
                 IsRecipeMenu(control.Kind) || IsRecipeQuantity(control.Kind))
                 yield return new(control.Identity ?? throw new InvalidDataException("Source choice has no identity."),
                     control.Path, control.Text, control.Kind!,
@@ -425,7 +483,8 @@ internal sealed class ReactiveCampaignBot
         objective.TrimStart().StartsWith("Talk to ", StringComparison.OrdinalIgnoreCase);
 
     internal static bool RequestsDefeat(string objective) =>
-        objective.TrimStart().StartsWith("Kill ", StringComparison.OrdinalIgnoreCase);
+        objective.TrimStart() is var wording && (wording.StartsWith("Kill ", StringComparison.OrdinalIgnoreCase) ||
+            wording.StartsWith("Defeat ", StringComparison.OrdinalIgnoreCase));
 
     internal static bool RequestsFollow(string objective) =>
         objective.TrimStart().StartsWith("Follow ", StringComparison.OrdinalIgnoreCase);
@@ -440,6 +499,19 @@ internal sealed class ReactiveCampaignBot
 
     internal static int NearbyUnselectedQuestBonus(float distanceMeters) =>
         float.IsFinite(distanceMeters) && distanceMeters >= 0 ? Math.Max(0, 1000 - (int)Math.Min(1000, distanceMeters)) : 0;
+
+    // Every stretch counts, up to each door and on from where it lets the player out.
+    internal static float WayMetres(Vector3 player, IEnumerable<BotCampaignDoor> doors, Vector3 target)
+    {
+        var walked = 0f;
+        var from = player;
+        foreach (var door in doors)
+        {
+            walked += Vector3.Distance(from, door.Entrance);
+            from = door.Exit;
+        }
+        return walked + Vector3.Distance(from, target);
+    }
 
     private bool ActivationFailed(BotCampaignGoal goal, long progress) =>
         _failedActivations.TryGetValue((goal.Quest, goal.Objective, goal.Target), out var failed) && failed == progress;
