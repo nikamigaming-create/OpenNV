@@ -27,6 +27,7 @@ def turn_fan(game):
 def main():
     game = Game([], [], 0)
     game.console('tgm')                                                    # whoever takes pictures does not drown
+    game.run('player.AuxVarSetFlt "*HWBeat" 8')                            # the story keeps still
     if not game.move('HWMiami', 0, -4200, 60): return said('never arrived', game.state())
     time.sleep(3)
     said('there', game.state())

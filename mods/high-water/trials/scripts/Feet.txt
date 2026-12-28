@@ -4,15 +4,19 @@ ref rWho
 int iFoot
 int iNext
 array_var aAt
+float fIs
 begin function {}
     let rWho := player.AuxVarGetRef "*HWWatched"
     if eval !(IsReference rWho)
         return
     endif
+    let fIs := GetSecondsPassed
     let iNext := rWho.AuxVarGetFlt "*HWCount"
-    rWho.AuxVarSetFlt "*HWTrack" GetSecondsPassed iNext
-    rWho.AuxVarSetFlt "*HWTrack" (rWho.GetPos X) (iNext + 1)
-    rWho.AuxVarSetFlt "*HWTrack" (rWho.GetPos Y) (iNext + 2)
+    rWho.AuxVarSetFlt "*HWTrack" fIs iNext
+    let fIs := rWho.GetPos X
+    rWho.AuxVarSetFlt "*HWTrack" fIs (iNext + 1)
+    let fIs := rWho.GetPos Y
+    rWho.AuxVarSetFlt "*HWTrack" fIs (iNext + 2)
     let iNext += 3
     while iFoot < 2
         if iFoot
@@ -20,9 +24,12 @@ begin function {}
         else
             let aAt := rWho.GetNifBlockTranslation "Bip01 L Foot" 1 0
         endif
-        rWho.AuxVarSetFlt "*HWTrack" aAt[0] iNext
-        rWho.AuxVarSetFlt "*HWTrack" aAt[1] (iNext + 1)
-        rWho.AuxVarSetFlt "*HWTrack" aAt[2] (iNext + 2)
+        let fIs := aAt[0]
+        rWho.AuxVarSetFlt "*HWTrack" fIs iNext
+        let fIs := aAt[1]
+        rWho.AuxVarSetFlt "*HWTrack" fIs (iNext + 1)
+        let fIs := aAt[2]
+        rWho.AuxVarSetFlt "*HWTrack" fIs (iNext + 2)
         let iNext += 3
         let iFoot += 1
     loop

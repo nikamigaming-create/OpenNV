@@ -5,6 +5,7 @@ ref rBoat
 ref rHelm
 ref rRide
 ref rFly
+ref rCrew
 ref rSign
 ref rGlory
 ref rScene
@@ -40,6 +41,8 @@ begin function {}
         Call rSound rBoat
         let iNext := 1
     elseif iBeat == 1
+        let rCrew := CompileScript "HighWater/Crew.txt"
+        Call rCrew fClock
         ; The radio dies on the way. The sign waits until the boat is near enough to see it, or until the dark has lasted long enough.
         if fClock > 5 && (player.AuxVarGetFlt "*HWRadio") == 0
             player.AuxVarSetFlt "*HWRadio" 1
