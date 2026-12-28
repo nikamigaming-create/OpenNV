@@ -4,7 +4,7 @@ In each round the three squads get three of the four orders through the pages of
 squad gets every order anew. Then the player is set down somewhere else on the deck, and after a while it is measured who did what.
 One soldier of each squad has an order of its own that differs from its squad's. At the end soldiers are sent at an animal.
 
-python squad_orders.py [times each order]
+python squad_orders.py [times each order] [minutes]
 """
 import json
 import math
@@ -135,16 +135,18 @@ def one_round(squads, number, chance):
     return rows
 
 
-def attacks(squads, times):
-    """One soldier after the other is sent at an animal that stands somewhere on the deck."""
-    good = 0
+def attacks(squads, times, end):
+    """One soldier after the other is sent at an animal that stands somewhere on the deck. Gives how many did it, and of how many."""
+    good = tried = 0
     men = [m for group in squads.men.values() for m in group]
     for n in range(times):
+        if time.time() > end: break
+        tried += 1
         prey, man = squads.spawn(FLAMINGO, WORLD_MOD, 500), men[n % len(men)]
         squads.game.run(f'let rMan := {the(man)}\nlet rPrey := {the(prey)}\nrMan.StartCombat rPrey', 'ref rMan\nref rPrey')
         good += squads.game.until(lambda: float(squads.of(prey, 'GetDead')) > 0, ATTACK_LASTS)
         squads.tell(prey, 'Disable')
-    return good
+    return good, tried
 
 
 def told(rows):
@@ -157,13 +159,14 @@ def told(rows):
     return '\n'.join(lines)
 
 
-def trial(game, each):
-    """All rounds. Every round is kept at once, so that a second run can go on where the first one had to stop."""
+def trial(game, each, end):
+    """All rounds, or those that fit in before ``end``. Every round is kept at once, so that a second run can go on where the first one had to stop."""
     kept, chance = SCRATCH / 'squad_orders.jsonl', random.Random(time.time())
     rows = [json.loads(line) for line in kept.read_text().splitlines()] if kept.exists() else []
     game.run('player.SetAV Health 100000')
     squads = Squads(game)
     for number in range(rows[-1]['round'] + 1 if rows else 0, math.ceil(each * len(ORDERS) / len(SQUADS))):
+        if time.time() > end: break
         fresh = one_round(squads, number, chance)
         if not game.alive(): return print('The game stopped answering')
         rows += fresh
@@ -171,10 +174,12 @@ def trial(game, each):
         print(number, [(r['order'], r['pages'], obeyed(r), r['moved'], r['player'], r['flag']) for r in fresh], flush=True)
     game.picture(SCRATCH / 'squad.jpg')
     print(told(rows), flush=True)
-    print('sent at an animal', attacks(squads, each), 'of', each)
+    print('sent at an animal: %d of %d' % attacks(squads, each, end))
 
 
 if __name__ == '__main__':
-    with Game(MODS, PLUGINS, 19) as game:
+    each, minutes = int(sys.argv[1]) if len(sys.argv) > 1 else 20, int(sys.argv[2]) if len(sys.argv) > 2 else 12
+    end = time.time() + minutes * 60 - 40                                # the game has to be closed before the turn is over
+    with Game(MODS, PLUGINS, minutes) as game:
         game.enter('HWTrial', *ON_DECK)
-        trial(game, int(sys.argv[1]) if len(sys.argv) > 1 else 20)
+        trial(game, each, end)
