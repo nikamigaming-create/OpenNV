@@ -83,13 +83,10 @@ internal partial class RuntimeNativePlayer
         if (!(_presentationInventory ?? throw new NotSupportedException("Inventory damage has no live inventory owner."))
             .Instances(weapon).Any(instance => instance.Extra == extra))
             throw new InvalidOperationException("Inventory damage selected variant is stale.");
-        var ammo = InventoryAmmunition(weapon);
-        var shot = FalloutWeaponShot.Read(records, weapon, ammo, ammo is not null);
-        shot.RequireRuntimeAttackOwner();
-        // What it does if all of it hits: every pellet, and the blast as well.
+        var (damage, effects) = FalloutInventoryItemStatistics.WholeHit(records, weapon, InventoryAmmunition(weapon));
         if ((extra.Condition ?? 1) == 0) return "0";
         var result = (_damage ?? throw new NotSupportedException("Inventory damage has no actual player damage owner."))
-            .ResolveInventory(weapon, shot.BaseDamage + (shot.Projectile.ExplosionSource is { } blast ? checked((int)MathF.Round(blast.Damage)) : 0), extra, shot.AmmoEffects);
+            .ResolveInventory(weapon, damage, extra, effects);
         return FalloutInventoryItemStatistics.RoundIncrement(result.Amount, 1).ToString("F0", CultureInfo.InvariantCulture);
     }
 }

@@ -61,6 +61,18 @@ internal static class FalloutInventoryItemStatistics
         return value <= 0 ? "--" : total.ToString(value >= 1 ? "F0" : "F1", CultureInfo.InvariantCulture);
     }
 
+    /// <summary>What a weapon does if all of it hits, before skill and wear: every pellet, and the blast as well.</summary>
+    internal static (float Damage, IReadOnlyList<FalloutAmmoEffect> Effects) WholeHit(FalloutPluginStack records, FalloutFormKey weapon,
+        FalloutFormKey? ammunition)
+    {
+        // Binoculars are held like a pistol, but nothing leaves them.
+        var shot = FalloutWeaponShot.Read(records, weapon, ammunition, ammunition is not null, nothingLeaves: true);
+        if (shot.Projectile is not { } projectile) return (shot.BaseDamage, shot.AmmoEffects);
+        shot.RequireRuntimeAttackOwner();
+        var blast = projectile.ExplosionSource is { } explosion ? checked((int)MathF.Round(explosion.Damage)) : 0;
+        return (shot.BaseDamage + blast, shot.AmmoEffects);
+    }
+
     internal static FalloutFormKey? DefaultAmmunition(FalloutPluginStack records, FalloutFormKey weapon, IFalloutFormLists? lists)
     {
         var source = records.GetEffective(weapon);
