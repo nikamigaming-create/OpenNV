@@ -99,14 +99,31 @@ class Front:
                 p = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
                 self.quad(self.paint, [self.at(s if s < x1 or x1 < self.long else self.long, z) for s, z in p], [self.dirt(s, z, high) for s, z in p], np.array([(s, -z) for s, z in p]) / metres + self.luck)
 
+    def scars(self, low, high, holes, many=None):
+        """Plaster that has come off: ragged places of every size between the windows. None is drawn on the picture of the paint, which repeats."""
+        chance, holes = self.chance, np.array(holes).reshape(-1, 4)
+        for _ in range(many or int(self.long * (high - low) / 26)):
+            s, z = chance.uniform(.2, self.long - .2), chance.uniform(low + .3, high - .9)
+            gap = np.hypot(np.maximum(0, np.maximum(holes[:, 0] - s, s - holes[:, 1])), np.maximum(0, np.maximum(holes[:, 2] - z, z - holes[:, 3]))).min() if len(holes) else 3.
+            size = min(gap - .08, chance.uniform(.3, 2.4), s, self.long - s)
+            if size < .22: continue
+            a = np.linspace(0, 2 * np.pi, 17)[:-1]
+            r = size * (.72 + .13 * np.sin(2 * a + chance.uniform(0, 6)) + .10 * np.sin(5 * a + chance.uniform(0, 6)) + chance.uniform(-.09, .05, 16))
+            rim = np.c_[s + r * np.cos(a), np.clip(z + r * np.sin(a) * chance.uniform(.8, 1.), low, high)]
+            for (p, q), (u, v) in zip(rim, np.roll(rim, -1, 0)):
+                self.quad(self.paint, [self.at(s, z, .008), self.at(p, q, .018), self.at(u, v, .018), self.at(s, z, .008)], .62, np.zeros((4, 2)) + self.luck)
+                inner = lambda x, y: (s + (x - s) * .955, z + (y - z) * .955)
+                p, q, u, v = *inner(p, q), *inner(u, v)
+                self.quad('concrete', [self.at(s, z, .024), self.at(p, q, .024), self.at(u, v, .024), self.at(s, z, .024)], [self.dirt(*w, high) * .95 for w in ((s, z), (p, q), (u, v), (s, z))], np.array(((s, -z), (p, -q), (u, -v), (s, -z))) / 5.)
+
     def drowned(self):
         """Below the sea: it grows darker until nothing is left to see. On top a ragged beard of weed, higher where the wall is rough."""
         steps = np.unique(np.r_[self.ends, np.arange(0, self.long, .4)])
-        top = .22 + .20 * np.sin(steps * 1.9 + self.stains[0]) * np.sin(steps * .61 + self.stains[1]) + .07 * np.sin(steps * 4.7 + self.stains[2]) + self.chance.uniform(-.05, .06, len(steps))
+        top = .22 + .20 * np.sin(steps * 1.9 + self.stains[0]) * np.sin(steps * .61 + self.stains[1]) + .07 * np.sin(steps * 4.7 + self.stains[2]) + self.chance.uniform(-.05, .06, len(steps)) + .75 * self.chance.random(len(steps)) ** 7 * (np.sin(steps * .43 + self.stains[3]) > -.2)
         top[-1] = top[0]
         for a, c, h, g in zip(steps, steps[1:], top, top[1:]):
             self.quad('slime', [self.at(a, -1.2, .03), self.at(c, -1.2, .03), self.at(c, g, .03), self.at(a, h, .03)], (.5, .5, .9, .9))
-            for z0, z1, dark, light in ((-3.5, -1.2, .16, .5), (-7., -3.5, .02, .16), (DEEP, -7., 0., .02)): self.quad('slime', [self.at(a, z0, .03), self.at(c, z0, .03), self.at(c, z1, .03), self.at(a, z1, .03)], (dark, dark, light, light))
+            for z0, z1, dark, light in ((-3.5, -1.2, .34, .5), (DEEP, -3.5, .2, .34)): self.quad('slime', [self.at(a, z0, .03), self.at(c, z0, .03), self.at(c, z1, .03), self.at(a, z1, .03)], (dark, dark, light, light))
 
     def window(self, o, kind, frame=None, deep=.24, panes=2, sill=True):
         """One hole with what time has left in it."""
@@ -118,10 +135,15 @@ class Front:
         for a, c in zip(self.steps(s0, s1), self.steps(s0, s1)[1:]):
             self.quad('concrete', [self.at(a, z0), self.at(c, z0), self.at(c, z0, -deep), self.at(a, z0, -deep)], .75), self.quad('concrete', [self.at(a, z1, -deep), self.at(c, z1, -deep), self.at(c, z1), self.at(a, z1)], .35)
         wide, high = s1 - s0, z1 - z0
-        if kind == 'lit': self.flat('lamplight', s0, s1, z0, z1, -deep)
+        if kind == 'lit':
+            k = chance.integers(4)
+            cuts = self.steps(s0, s1)
+            for a, c in zip(cuts, cuts[1:]):
+                u0, u1, v0 = k % 2 * .5 + .5 * (a - s0) / wide, k % 2 * .5 + .5 * (c - s0) / wide, k // 2 * .5
+                self.quad('rooms', [self.at(a, z0, -deep), self.at(c, z0, -deep), self.at(c, z1, -deep), self.at(a, z1, -deep)], 1., np.array([(u0, v0 + .497), (u1, v0 + .497), (u1, v0 + .003), (u0, v0 + .003)]))
         elif kind in ('glass', 'curtain'): self.flat('glass', s0, s1, z0, z1, -deep, chance.uniform(.6, 1.5))
         else: self.flat('rubber', s0, s1, z0, z1, -deep, .22)
-        if kind in ('lit', 'curtain'):                                     # a rag of a curtain on one side
+        if kind == 'curtain':                                              # a rag of a curtain on one side
             cut, left = chance.uniform(.25, .55) * wide, chance.random() < .5
             a, c = (s0, s0 + cut) if left else (s1 - cut, s1)
             self.quad('awning', [self.at(a, z0 + chance.uniform(0, .5) * high, -deep + .03), self.at(c, z0 + chance.uniform(0, .5) * high, -deep + .03), self.at(c, z1, -deep + .03), self.at(a, z1, -deep + .03)], .5)
@@ -144,11 +166,23 @@ class Front:
             for z in (z0, z0 + high * .64, z1 - .06): bar(s0, s1, z, z + .06)
         if sill: self.band('concrete', s0 - .1, s1 + .1, z0 - .11, .10, .12)
 
+    def puddles(self, material, rim, hub, steps=9):
+        """A roof in rings, so that dark places of any size can lie on it, never twice the same: the picture of tar repeats, they do not."""
+        rim = np.array([p + (q - p) * t for p, q in zip(rim, np.roll(rim, -1, 0)) for t in np.arange(0, 1, 1 / max(1, np.ceil(np.linalg.norm(q - p) / 1.6)))])
+        rings = hub + (rim - hub) * np.linspace(0, 1, steps + 1)[:, None, None]
+        turns = self.chance.uniform(0, 6.3, (5, 3))
+        waves = sum(np.sin(rings[..., 0] * (.35 + .27 * n) + a) * np.sin(rings[..., 1] * (.42 + .23 * n) + c) + .4 * np.sin((rings[..., 0] - rings[..., 1]) * (.5 + .3 * n) + e) for n, (a, c, e) in enumerate(turns)) / 3
+        shade = np.clip(.80 + .28 * waves, .42, 1.)
+        near, far = rings[:-1], rings[1:]
+        turned = lambda grid: np.roll(grid, -1, 1)
+        self.b.faces(material, np.stack([near, far, turned(far), turned(near)], 2).reshape(-1, 4, 3)[len(rim):], np.stack([shade[:-1], shade[1:], turned(shade[1:]), turned(shade[:-1])], 2).reshape(-1, 4)[len(rim):])
+        self.b.faces(material, np.stack([near[0], far[0], turned(far)[0]], 1), np.stack([shade[0], shade[1], turned(shade)[1]], 1))
+
     def roof(self, z, high=.8, material='tar', gaps=()):
         """A floor of tar behind a low wall. ``gaps``: from where to where along the outline that wall is gone."""
         middle = self.line.mean(0)
         inner = [self.at(s, z, -.25) for s in self.ends[:-1]]
-        for a, c in zip(inner, inner[1:] + inner[:1]): self.b.faces(material, [(*middle, z), a, c], .85)
+        self.puddles(material, np.array(inner), np.array((*middle, z)))
         cuts = np.unique([*self.ends, *(v for g in gaps for v in g)])
         for a, c in zip(cuts, cuts[1:]):
             if any(g[0] <= a and c <= g[1] for g in gaps): continue
@@ -189,7 +223,7 @@ class House:
         """Walls round ``line`` from ``low`` to ``high``. ``holes``: windows, those with a number in ``lit`` have a light in them."""
         front = Front(self.b, line, self.paint, self.trim, self.chance, self.grain)
         whole = [h for h in holes if not any(h[0] < g[1] and g[0] < h[1] and h[2] < g[3] and g[2] < h[3] for g in gone)]
-        front.wall(max(low, 0), high, whole, gone)
+        front.wall(max(low, 0), high, whole, gone), front.scars(max(low, 0), high, [*holes, *gone])
         if low <= 0: front.drowned()
         for n, hole in enumerate(whole): front.window(hole, 'lit' if n in lit else self.chance.choice(FATES, p=ODDS), frame, panes=panes)
         self.b.solids += [solid(front.line, DEEP if low <= 0 else low, high)]
@@ -404,14 +438,14 @@ def floridian():
     holes = []
     for z in levels(0, high):
         for side, wide, gap in (('s', 3.4, .5), ('e', 1.5, 1.9), ('n', 3.4, .5), ('w', 1.5, 1.9)): holes += [(a, c, z + 1.1, z + 2.5) for a, c in row(*f0.side(side), wide, gap, 1.6)]
+    holes, slabs = doors(holes, f0.side('w')[0] + np.array((7., 11.5)), levels(0, high))
     f = h.tier(line, 0, high, holes, lit=(44, 87), panes=2)
     s0, s1 = f.side('s')
     n0, n1 = f.side('n')
     for z in levels(0, high):
         for a, c in ((s0, s1 - .2), (n0, n1 - .2)): f.band('red', a, c, z + .72, .20, .07), f.band('cream', a, c, z + 2.62, .12, .42)
-    w0, w1 = f.side('w')
-    for n, z in enumerate(levels(0, high)[1:]):
-        if n not in (2, 6): h.balcony(f, w0 + 7, w0 + 11.5, z, 1.5)
+    for n, (a, c, z) in enumerate(slabs):
+        if n not in (2, 6): h.balcony(f, a, c, z - .1, 1.5)
     f.roof(high, 1.1), f.done()
     h.fin((9.2, -10.8), 45, 2., 1.4, 0, high + 6., 'FLORIDIAN', 1, 1.9)
     x = -10.9                                                              # the cradle, on the side of the street
@@ -421,27 +455,97 @@ def floridian():
     return h.b
 
 
-def plain_tower(seed, wide, deep, high, paint, trim, rhythm, corners=(0, 0, 0, 0), brow='all', top='flat', name='', lit=()):
-    """Houses further off. They share their means, not their looks. ``rhythm``: width of a window, gap, its bottom and its top."""
+def ragged(front, gone):
+    """Broken masonry round a hole in the wall: teeth of plaster and brick that reach into it, so that none of its edges is straight."""
+    chance = front.chance
+    def teeth(place, long, reach):
+        steps = np.sort(np.r_[0, long, chance.uniform(0, long, int(long / .32))])
+        deep = chance.beta(1.3, 2.6, len(steps)) * reach
+        for a, c, p, q in zip(steps, steps[1:], deep, deep[1:]):
+            corners = [place(a, -.05), place(c, -.05), place(c, q), place(a, p)]
+            facing = np.cross(np.subtract(corners[1], corners[0]), np.subtract(corners[2], corners[0]) + 1e-9)
+            outward = front.at(front_s, 5., 1.) - front.at(front_s, 5., 0.)
+            back = [np.subtract(v, outward * .22) for v in corners]
+            if facing @ outward < 0: corners, back = corners[::-1], back[::-1]
+            shade = front.dirt(front_s, corners[0][2], 40.)
+            front.quad(front.paint, corners, shade), front.quad('concrete', back[::-1], .5)
+            inner = [place(a, p), place(c, q), np.subtract(place(c, q), outward * .22), np.subtract(place(a, p), outward * .22)]
+            front.quad('concrete', inner, .75), front.quad('concrete', inner[::-1], .75)
+    corner = max(o[1] for o in gone[::2])
+    for s0, s1, z0, z1 in gone:
+        front_s, east = (s0 + s1) / 2, s0 >= corner - .01
+        side, way = (s1, -1) if east else (s0, 1)
+        teeth(lambda t, d: front.at(side + way * d, z0 + t, .012), z1 - z0, 1.1)
+        if z0 == min(o[2] for o in gone): teeth(lambda t, d: front.at(s0 + t, z0 + d, .012), s1 - s0, .7)
+        if z1 == max(o[3] for o in gone): teeth(lambda t, d: front.at(s0 + t, z1 - d, .012), s1 - s0, .9)
+
+
+def doors(holes, column, floors):
+    """Where balconies hang, doors take the place of the windows. Gives the holes and the balconies: (from, to, height of the floor)."""
+    s0, s1 = column
+    kept = [o for o in holes if o[1] < s0 - .1 or o[0] > s1 + .1]
+    return kept + [(s0 + .7, s1 - .7, z + .18, z + 2.55) for z in floors[1:]] + [(s0 + .7, s1 - .7, .95, 2.5)], [(s0, s1, z) for z in floors[1:]]
+
+
+def wound(h, x1, y0, low, high):
+    """Rooms behind a corner that is gone: their floors broken off, their walls in the colours somebody once chose."""
+    b, chance = h.b, h.chance
+    floors = np.arange(low, high + .1, FLOOR)
+    for n, z in enumerate(floors):
+        reach = 1.2 + 2.2 * (n / max(1, len(floors) - 1)) if n < len(floors) - 1 else .1
+        rim = [(x1 - .2 - reach * t ** .8 - chance.uniform(0, .4), y0 + .2 + reach * (1 - t) ** .8 + chance.uniform(0, .4), z) for t in np.linspace(0, 1, 7)]
+        hub, ring = (x1 - 6.5, y0 + 6.5, z), [(x1 - 6.5, y0 + .2, z), *rim[::-1], (x1 - .2, y0 + 6.5, z)]
+        for a, c in zip(ring, ring[1:]):
+            under = lambda p: np.subtract(p, (0, 0, .26))
+            b.faces('planks', [hub, a, c], .7), b.faces('concrete', [under(hub), under(c), under(a)], .4), b.faces('concrete', [under(a), under(c), c, a], .7)
+        for p in rim[1:-1]: b.rod('rust', [np.subtract(p, (.2, -.2, .13)), np.add(p, (.4, -.4, -.25)), np.add(p, (.6, -.6, -.5 - chance.uniform(0, .6)))], .017, 5)
+    for n, z in enumerate(floors[:-1]):
+        paint = ('pink', 'cream', 'mint')[n % 3]
+        b.box(paint, (x1 - 6.7, y0 + .3, z), (x1 - 6.5, y0 + 6.7, z + FLOOR - .26), .02, .6), b.box(paint, (x1 - 6.5, y0 + 6.5, z), (x1 - .3, y0 + 6.7, z + FLOOR - .26), .02, .7), b.box('planks', (x1 - 6.52, y0 + 2.6, z), (x1 - 6.44, y0 + 3.6, z + 2.1), .01, .5)
+    bed(b, (x1 - 3.6, y0 + 5.4, floors[0]), 0)
+    if len(floors) > 2: bath(b, (x1 - 5.2, y0 + 5.2, floors[1]), 70)
+    if len(floors) > 3: bed(b, (x1 - 4.4, y0 + 5.2, floors[2]), 24, 6)
+
+
+def plain_tower(seed, wide, deep, high, paint, trim, rhythm, corners=(0, 0, 0, 0), brow='all', top='flat', name='', lit=(), rails=None, bite=None):
+    """Houses further off. They share their means, not their looks. ``rhythm``: width of a window, gap, its bottom and its top.
+    ``rails``: (side, from, to) of a row of balconies above each other. ``bite``: (from, to) in metres, where the south-east corner is torn open."""
     h = House(seed, paint, trim, 2.1)
     line = box(wide, deep, corners)
     f0 = Front(h.b, line, paint, trim, h.chance)
     w, gap, low, up = rhythm
     around = row(0, f0.long, w, gap, .2) if min(corners) else [p for side in 'senw' for p in row(*f0.side(side), w, gap)]
     holes = [(a, c, z + low, z + up) for z in levels(0, high) for a, c in around]
-    f = h.tier(line, 0, high, holes, lit=lit, panes=1 if w < 1.6 else 2)
+    if rails: holes, slabs = doors(holes, f0.side(rails[0])[0] + np.array(rails[1:]), levels(0, high))
+    gone = []
+    if bite:
+        s1, e0 = f0.side('s')[1], f0.side('e')[0]
+        gone = [piece for n, z in enumerate(np.arange(*bite, FLOOR)) for size in (3.0 + 1.9 * np.sin(1.1 * n + .8),) for piece in ((s1 - size, s1, z, z + FLOOR), (e0, e0 + size * 1.25, z, z + FLOOR))]
+    f = h.tier(line, 0, high, holes, lit=lit, panes=1 if w < 1.6 else 2, gone=gone)
+    if rails:
+        for n, (s0, s1, z) in enumerate(slabs):
+            if n % 5 != 3: h.balcony(f, s0, s1, z - .1)
+    if bite: wound(h, wide / 2, -deep / 2, *bite), ragged(f, gone)
     if brow == 'all':
-        for z in levels(0, high): f.band(trim, 0, f.long, z + up + .14, .13, .5)
+        for z in levels(0, high):
+            if not bite or not bite[0] - 1 < z + up < bite[1]: f.band(trim, 0, f.long, z + up + .14, .13, .5)
     if brow == 'ribs':
         for (a, c), (d, e) in zip(around, around[1:]):
-            if 0 < d - c < 3: f.band(paint, (c + d) / 2 - .16, (c + d) / 2 + .16, .6, high - 1.2, .42)
+            if 0 < d - c < 3 and not any(g[0] < d and c < g[1] for g in gone): f.band(paint, (c + d) / 2 - .16, (c + d) / 2 + .16, -1.5, high + .9, .42)
     if brow == 'stripes':
-        for z in levels(0, high): f.band(trim, 0, f.long, z + low - .42, .22, .06), f.band(trim, 0, f.long, z + low - .82, .22, .06)
+        for z in levels(0, high):
+            if not bite or not bite[0] - 1 < z + low < bite[1]: f.band(trim, 0, f.long, z + low - .42, .22, .06), f.band(trim, 0, f.long, z + low - .82, .22, .06)
     f.roof(high, .9)
     f.done()
     if top == 'steps':
         for n in range(1, 4): h.b.box(paint if n % 2 else trim, (-wide / 2 * (1 - .24 * n), -deep / 2 * (1 - .24 * n), high + 2.2 * (n - 1)), (wide / 2 * (1 - .24 * n), deep / 2 * (1 - .24 * n), high + 2.2 * n), .06, .8)
         h.b.rod('steel', [(0, 0, high + 6.6), (0, 0, high + 13.)], np.array((.16, .04)), 7)
+    if top == 'crown':                                                     # stone feathers that grow out of the ribs and end in steps
+        for side in 'senw':
+            s0, s1 = f.side(side)
+            for n, s in enumerate(np.linspace(s0 + 2, s1 - 2, 7)): f.band(trim if n == 3 else paint, s - .5, s + .5, high - 4, 4.8 + (0, 1., 2.2, 4., 2.2, 1., 0)[n], .55 + .12 * (3 - abs(n - 3)))
+        f.done(), h.b.box(paint, (-wide * .27, -deep * .27, high), (wide * .27, deep * .27, high + 4.2), .1, .85), h.b.box(trim, (-wide * .29, -deep * .29, high + 4.2), (wide * .29, deep * .29, high + 4.6), .05)
+        h.b.turned(trim, [(1.6, 0), (1.3, 1.5), (.35, 2.4), (.2, 6.), (0, 6.2)], (0, 0, high + 4.6), sides=18)
     if top == 'drum': h.b.turned(paint, [(4.4, 0), (4.4, 3.4), (4.8, 3.4), (4.8, 3.8), (0, 4.4)], (0, 0, high), sides=30)
     if top == 'arch':
         for y in (-deep / 2 + .3, deep / 2 - .3): h.b.box(paint, (-3.4, y - .25, high), (3.4, y + .25, high + 3.4), .05), h.b.box(trim, (-2.2, y - .3, high + 3.4), (2.2, y + .3, high + 4.6), .05)
@@ -500,7 +604,7 @@ SPAN, ROAD = 24., 8.6                      # metres from pier to pier, and how h
 def pier(b, x):
     for y in (-3.3, 3.3):
         b.turned('concrete', [(.62, -1.2), (.62, 7.0)], (x, y, 0), sides=20, shade=.8), b.turned('slime', [(.66, -1.2), (.67, .3), (.64, .34)], (x, y, 0), sides=20, shade=.7)
-        for z0, z1, shade in ((-3.5, -1.2, .3), (-7., -3.5, .08), (DEEP, -7, 0.)): b.turned('slime', [(.66, z0), (.66, z1)], (x, y, 0), sides=14, shade=shade)
+        for z0, z1, shade in ((-3.5, -1.2, .45), (DEEP, -3.5, .25)): b.turned('slime', [(.66, z0), (.66, z1)], (x, y, 0), sides=14, shade=shade)
         b.solid_box((x - .5, y - .5, DEEP), (x + .5, y + .5, 7.))
     b.box('concrete', (x - .85, -4.9, 6.7), (x + .85, 4.9, 7.55), .08, .8)
 
@@ -515,10 +619,13 @@ def road(b, x0, x1, torn=(0, 0)):
     lanes = np.linspace(-4.9, 4.9, 8)
     for y0, y1 in zip(lanes, lanes[1:]):
         a, c = ends(y0)
-        b.box('concrete', (a, y0, 8.3), (c, y1, ROAD), .01, .8), b.faces('tar', [(a, y0, ROAD + .01), (c, y0, ROAD + .01), (c, y1, ROAD + .01), (a, y1, ROAD + .01)], .8)
+        b.box('concrete', (a, y0, 8.3), (c, y1, ROAD), .01, .8), b.faces('asphalt', [(a, y0, ROAD + .01), (c, y0, ROAD + .01), (c, y1, ROAD + .01), (a, y1, ROAD + .01)], .8)
         for end, broken, side in ((a, torn[0], -1), (c, torn[1], 1)):
             if broken:
                 for _ in range(3): b.rod('rust', [(end - side * .1, chance.uniform(y0, y1), 8.45), (end + side * chance.uniform(.4, .9), chance.uniform(y0, y1), 8.4), (end + side * chance.uniform(.6, 1.3), chance.uniform(y0, y1), 8.4 - chance.uniform(.2, 1.3))], .018, 5)
+    for n, x in enumerate(np.arange(x0 + .8, x1 - 3., 6.)):                 # what is left of the paint
+        if chance.random() < .85: b.faces('yolk', [(x, -.09, ROAD + .02), (x + chance.uniform(1.6, 2.6), -.09, ROAD + .02), (x + 2.4, .07, ROAD + .02), (x + .1, .08, ROAD + .02)], .62)
+    for y in (-4.25, 4.25): b.faces('letters', [(x0 + 2 * torn[0], y - .06, ROAD + .02), (x1 - 2 * torn[1], y - .06, ROAD + .02), (x1 - 2 * torn[1], y + .06, ROAD + .02), (x0 + 2 * torn[0], y + .06, ROAD + .02)], .5)
     for y in (-4.8, 4.8):                                                  # a rail with gaps, as the storms left it
         a, c = ends(y)
         for n, x in enumerate(np.arange(np.ceil(a / 2.4) * 2.4, c - .3, 2.4)):
@@ -536,6 +643,13 @@ def lamp_post(b, x, y, side, lean=0.):
 def span():
     b = Build(640)
     pier(b, -SPAN / 2), road(b, -SPAN / 2, SPAN / 2), lamp_post(b, -4., 4.7, -1)
+    return b
+
+
+def torn_span():
+    """The last piece before a gap: its end hangs over the water on its irons."""
+    b = Build(644)
+    pier(b, -SPAN / 2), road(b, -SPAN / 2, SPAN / 2 - 5., (0, 1)), lamp_post(b, -4., 4.7, -1, .5)
     return b
 
 
@@ -568,7 +682,7 @@ def gate_span():
 
 
 CAUSEWAY = -82.                            # how far north it runs, from west to east
-SPANS = ('Span', 'BrokenSpan', None, 'Span', 'Span', 'Span', 'BrokenSpan', 'GateSpan', 'Span', 'Span', None, 'Span', 'BrokenSpan', 'Span', 'Span')
+SPANS = ('Span', 'BrokenSpan', None, 'Span', 'Span', 'Span', 'BrokenSpan', 'GateSpan', 'Span', 'TornSpan', None, 'Span', 'BrokenSpan', 'Span', 'TornSpan')
 
 
 def spans():
@@ -576,44 +690,193 @@ def spans():
     return [(name, 3. + SPAN * (n - 7), CAUSEWAY, 0) for n, name in enumerate(SPANS) if name]
 
 
+KINDS = 11                                 # of what drifts; the last three are only boards and weed
+
+
 def wrack(kind):
-    """What drifts in the streets: boards and weed, drums, the things of the last guests."""
+    """What drifts in the streets: boards and weed, and with some of it a thing that was somebody's."""
     b = Build(650 + kind)
-    chance = b.chance
-    for _ in range((7, 4, 3)[kind]):
-        way, long = chance.uniform(0, 180), chance.uniform(.5, 1.6)
-        b.box('planks', (-long, -.09, -.03), (long, .09, .03), .008, chance.uniform(.6, .95), turned=turn('z', way) @ turn('x', chance.normal(0, 7)) @ turn('y', chance.normal(0, 2)), at=(*chance.normal(0, .7, 2), chance.uniform(.0, .05)))
-    for n in range((9, 6, 7)[kind]):                                       # sargasso, in torn mats
-        a, half = chance.uniform(0, 6.28), chance.uniform(.5, 1.3)
-        x, y = chance.normal(0, 1.1, 2)
-        s, c = half * np.sin(a), half * np.cos(a)
-        z = .012 + .003 * n
-        b.points('litter', np.array([(x - c + s, y - s - c, z), (x + c + s, y + s - c, z), (x + c - s, y + s + c, z), (x - c - s, y - s + c, z)]), np.tile((0, 0, 1.), (4, 1)), np.array([(0, 1), (1, 1), (1, 0), (0, 0)]), np.array([(0, 1, 2), (0, 2, 3)]), .36)
-    if kind == 0: b.turned('rust', [(0, -.44), (.28, -.44), (.29, 0), (.28, .44), (0, .44)], (.3, -.4, .06), turn('z', 40) @ turn('y', 88), 18, .85), b.turned('red', [(0, -.44), (.28, -.44), (.29, 0), (.28, .44), (0, .44)], (-1.2, .8, -.04), turn('z', -30) @ turn('y', 82), 18, .8)
-    if kind == 1:                                                          # a rubber ring with a duck's head, and a beach ball
-        t = np.linspace(0, 2 * np.pi, 25)[:-1]
-        b.rod('yolk', np.c_[.42 * np.cos(t), .42 * np.sin(t), np.full(24, .10)], .15, 12, closed=True)
-        b.rod('yolk', [(.42, 0, .15), (.50, 0, .36), (.47, 0, .54)], (.10, .075, .09), 10), b.turned('yolk', [(0, -.15), (.11, -.11), (.155, 0), (.11, .11), (0, .15)], (.48, 0, .62), sides=16)
-        b.turned('red', [(.055, 0), (.07, .05), (.02, .14), (0, .15)], (.60, 0, .60), turn('y', 90), 12)
-        for side in (-1, 1): b.turned('rubber', [(0, -.022), (.022, 0), (0, .022)], (.56, side * .115, .68), sides=8)
-    if kind == 2:                                                          # a cool box, a sandal, bottles
-        b.box('turquoise', (-.38, -.24, -.12), (.38, .24, .24), .05, .9, turned=turn('z', 24) @ turn('x', 9), at=(.5, .3, 0)), b.box('cream', (-.41, -.27, .24), (.41, .27, .33), .04, .9, turned=turn('z', 24) @ turn('x', 9), at=(.5, .3, 0))
-        for x, y, way in ((-.6, -.2, 20), (-.9, .5, 130), (.1, -.9, 250)): b.turned('glass', [(0, -.13), (.036, -.13), (.036, .04), (.012, .09), (.012, .15), (0, .15)], (x, y, .02), turn('z', way) @ turn('y', 82), 10)
+    chance, thing = b.chance, kind < KINDS - 3
+    for _ in range(3 if thing else (5, 9, 3)[kind - KINDS]):
+        way, long, wide = chance.uniform(0, 180), chance.uniform(.4, 1.9), chance.uniform(.05, .13)
+        b.box('planks', (-long, -wide, -.025), (long, wide, .025), .008, chance.uniform(.55, .95), turned=turn('z', way) @ turn('x', chance.normal(0, 9)) @ turn('y', chance.normal(0, 3)), at=(*chance.normal(0, .55 if thing else 1.1, 2), chance.uniform(-.01, .05)))
+    lean = chance.uniform(0, 6.28)                                         # sargasso: long strings that the current has combed
+    for n in range(26 if thing else 48):
+        x, y = chance.normal(0, 1.2, 2)
+        t = np.linspace(0, chance.uniform(.5, 1.7), 6)
+        turnings = lean + .5 * np.sin(2.2 * t + chance.uniform(0, 6)) + chance.normal(0, .25)
+        b.rod('slime', np.c_[x + np.cumsum(np.cos(turnings)) * t[1], y + np.cumsum(np.sin(turnings)) * t[1], .012 + .012 * np.sin(5 * t + n)], (.012, .028, .034, .030, .022, .006), 4, chance.uniform(.7, 1.3))
+    for n in range(4 if thing else 6):
+        a, half = chance.uniform(0, 6.28), chance.uniform(.35, .8)
+        x, y = chance.normal(0, .8, 2)
+        s, c, z = half * np.sin(a), half * np.cos(a), .010 + .003 * n
+        b.points('litter', np.array([(x - c + s, y - s - c, z), (x + c + s, y + s - c, z), (x + c - s, y + s + c, z), (x - c - s, y - s + c, z)]), np.tile((0, 0, 1.), (4, 1)), np.array([(0, 1), (1, 1), (1, 0), (0, 0)]), np.array([(0, 1, 2), (0, 2, 3)]), .30)
+    if thing: (drums, duck, cool_box, deck_chair, door, surfboard, rowing_boat, life_ring)[kind](b)
     return b
+
+
+def drums(b): b.turned('rust', [(0, -.44), (.28, -.44), (.29, 0), (.28, .44), (0, .44)], (.3, -.4, .06), turn('z', 40) @ turn('y', 88), 18, .85), b.turned('red', [(0, -.44), (.28, -.44), (.29, 0), (.28, .44), (0, .44)], (-1.2, .8, -.04), turn('z', -30) @ turn('y', 82), 18, .8)
+
+
+def duck(b):
+    """A rubber ring with a duck's head."""
+    t = np.linspace(0, 2 * np.pi, 25)[:-1]
+    b.rod('yolk', np.c_[.42 * np.cos(t), .42 * np.sin(t), np.full(24, .10)], .15, 12, closed=True)
+    b.rod('yolk', [(.42, 0, .15), (.50, 0, .36), (.47, 0, .54)], (.10, .075, .09), 10), b.turned('yolk', [(0, -.15), (.11, -.11), (.155, 0), (.11, .11), (0, .15)], (.48, 0, .62), sides=16)
+    b.turned('red', [(.055, 0), (.07, .05), (.02, .14), (0, .15)], (.60, 0, .60), turn('y', 90), 12)
+    for side in (-1, 1): b.turned('rubber', [(0, -.022), (.022, 0), (0, .022)], (.56, side * .115, .68), sides=8)
+
+
+def cool_box(b):
+    lies = dict(turned=turn('z', 24) @ turn('x', 9), at=(.5, .3, 0))
+    b.box('turquoise', (-.38, -.24, -.12), (.38, .24, .24), .05, .9, **lies), b.box('cream', (-.41, -.27, .24), (.41, .27, .33), .04, .9, **lies)
+    for x, y, way in ((-.6, -.2, 20), (-.9, .5, 130), (.1, -.9, 250)): b.turned('glass', [(0, -.13), (.036, -.13), (.036, .04), (.012, .09), (.012, .15), (0, .15)], (x, y, .02), turn('z', way) @ turn('y', 82), 10)
+
+
+def deck_chair(b):
+    part = Build(3)
+    chair(part, (0, 0, 0), 0, False)
+    b.add(part, (.2, .1, .42), turn('z', 60) @ turn('x', 163), solid=False)
+
+
+def door(b):
+    """The door of room 6. It swims better than most."""
+    lies = dict(turned=turn('z', 24) @ turn('x', 3), at=(.1, .1, .05))
+    b.box('mint', (-1.05, -.44, -.03), (1.05, .44, .03), .01, .9, **lies)
+    for x0, x1 in ((-.92, -.10), (.08, .92)): b.box('mint', (x0, -.32, .028), (x1, .32, .044), .012, .7, **lies)
+    part = Build(4)
+    t = np.linspace(0, 2 * np.pi, 17)
+    part.rod('yolk', np.c_[.055 * np.cos(t), .055 * np.sin(t) - .04, np.full(17, .06)], .012, 6), part.rod('yolk', [(-.055, -.04, .06), (-.045, .05, .06), (.0, .12, .06), (.04, .13, .06)], .012, 6)
+    b.add(part, (.72, .30, .03), turn('z', -66)), b.rod('steel', [(-.42, .24, .07), (-.42, .24, .15), (-.52, .28, .16)], .022, 8)
+
+
+def surfboard(b):
+    """Something has taken a mouthful out of it."""
+    t = np.linspace(-1, 1, 25)
+    half = .29 * (1 - np.abs(t) ** 3.2) ** .7
+    left = half - .24 * np.exp(-((t - .28) / .13) ** 4) - .025 * np.abs(np.sin(24 * t)) * (np.abs(t - .28) < .17)
+    top = np.stack([np.c_[1.25 * t, -half, np.full(25, .05) + .12 * t ** 4], np.c_[1.25 * t, 0 * t, .085 + .12 * t ** 4], np.c_[1.25 * t, left, np.full(25, .05) + .12 * t ** 4]])
+    part = Build(5)
+    part.sheet('cream', top, 1.), part.sheet('cream', (top - (0, 0, .07))[::-1], .5), part.rod('red', top[1][2:-2] + (0, 0, .002), .012, 5)
+    b.add(part, (.1, -.2, .0), turn('z', 35) @ turn('x', 5))
+
+
+def rowing_boat(b):
+    """Keel up, one oar still in it."""
+    t = np.linspace(-1, 1, 19)
+    wide = .62 * (1 - np.clip(np.abs(t + .12), 0, 1) ** 2.6) ** .8 * np.where(t < -.7, .9, 1)
+    a = np.linspace(-1, 1, 9)
+    grid = np.array([[(1.7 * x, w * s, .42 * (1 - abs(s) ** 2.4) - .05) for s in a] for x, w in zip(t, wide)])
+    part = Build(6)
+    part.sheet('planks', grid, .9), part.rod('planks', [(-1.6, 0, .39), (0, 0, .42), (1.55, 0, .30)], .035, 6), part.rod('red', grid[:, 0], .03, 6), part.rod('red', grid[:, -1], .03, 6)
+    part.rod('planks', [(-.6, .7, .03), (.9, 1.25, .02)], .025, 7), part.box('planks', (.9, 1.17, .0), (1.45, 1.36, .025), .008, .9)
+    b.add(part, turned=turn('z', 15) @ turn('x', 7))
+
+
+def life_ring(b):
+    t = np.linspace(0, 2 * np.pi, 33)[:-1]
+    b.rod('cream', np.c_[.33 * np.cos(t), .33 * np.sin(t), .05 + .03 * np.sin(t)], .085, 12, closed=True)
+    for a in (0, 1.57, 3.14, 4.71): b.rod('red', [(.33 * np.cos(q), .33 * np.sin(q), .05 + .03 * np.sin(q)) for q in np.linspace(a, a + .42, 5)], .090, 12)
+    b.rod('planks', np.c_[.47 * np.cos(t), .47 * np.sin(t), .05 + .03 * np.sin(3 * t)], .012, 5, closed=True)
+
+
+# ---- something to steer by, where there are no houses ----
+
+def wheel():
+    """The big wheel of the amusement pier, up to its hub in the sea. Two gondolas are gone, one hangs by a bolt."""
+    b, middle, wide = Build(670), 3.4, 13.
+    spot = lambda a, r, y=0.: (r * np.sin(a), y, middle + r * np.cos(a))
+    turns = np.linspace(0, 2 * np.pi, 65)[:-1]
+    for y in (-1.1, 1.1):
+        for r, thick in ((wide, .11), (wide - 1.1, .07)): b.rod('red', [spot(a, r, y) for a in turns], thick, 6, .9, closed=True)
+        for n in range(16):
+            a, c = 2 * np.pi * n / 16, 2 * np.pi * (n + 1) / 16
+            b.rod('steel', [spot(a, .5, y * .8), spot(a, wide, y)], .06, 6), b.rod('steel', [spot(a, wide - 1.1, y), spot(c, wide, y)], .035, 5)
+        for x in (-6.4, 6.4): b.rod('turquoise', [(x, y * 2.6, -14), (x * .06, y * 1.7, middle)], (.34, .22), 10)
+        b.rod('turquoise', [(-3.1, y * 2.05, -3.2), (3.1, y * 2.05, -3.2)], .12, 8)
+    for n in range(16): b.rod('steel', [spot(2 * np.pi * n / 16, wide, -1.1), spot(2 * np.pi * n / 16, wide, 1.1)], .06, 6)
+    b.turned('red', [(0, -2.2), (.7, -2.2), (.8, -1.9), (.45, -1.6), (.45, 1.6), (.8, 1.9), (.7, 2.2), (0, 2.2)], (0, 0, middle), turn('x', 90), 20)
+    for n in range(16):
+        x, _, z = spot(2 * np.pi * n / 16, wide)
+        if z < -2 or n in (3, 13): continue
+        part = Build(671)
+        paint = ('mint', 'pink', 'cream')[n % 3]
+        part.turned(paint, [(0, -2.35), (.62, -2.3), (.86, -1.9), (.90, -1.45), (.84, -1.45), (.80, -1.85), (0, -2.1)], sides=18), part.turned(paint, [(.98, -.42), (.62, -.12), (0, 0)], sides=18, shade=.9)
+        for a in (.5, 2.1, 3.6, 5.2): part.rod('steel', [(.84 * np.cos(a), .84 * np.sin(a), -1.5), (.84 * np.cos(a), .84 * np.sin(a), -.36)], .03, 5)
+        b.add(part, (x, 0, z), turn('y', 38 if n == 2 else b.chance.normal(0, 4)))
+    for x in (-6.4, 6.4): b.solid_box((x * .5 - 1.6, -3, -14), (x * .5 + 1.6, 3, 2.))
+    return b
+
+
+def yacht():
+    """The good ship SOLVENT lies on her side where the storm put her down."""
+    b = Build(675)
+    t = np.linspace(0, 1, 23)
+    half = 2.35 * np.minimum(1, (t * 2.2 + .72)) * (1 - np.clip((t - .42) / .58, 0, 1) ** 2.3)
+    sheer = 1.75 + .95 * t ** 2
+    rows = lambda side: np.array([[(-9 + 18.5 * x + .8 * k * x ** 3, side * w * (.12 + .88 * k ** .62), -1.05 * (1 - x ** 3) + (h + 1.05 * (1 - x ** 3)) * k) for k in np.linspace(0, 1, 9)] for x, w, h in zip(t, half, sheer)])
+    left, right = rows(1), rows(-1)
+    b.sheet('cream', left, .95), b.sheet('cream', right[::-1], .95)
+    b.faces('cream', [left[0][-1], left[0][4], left[0][0], right[0][4], right[0][-1]], .8, two_sided=True)
+    for side in (left, right): b.rod('red', side[:, -1], .08, 7), b.rod('turquoise', side[:, 5] + (0, .02, 0), .05, 6)
+    b.sheet('planks', np.stack([left[:, -1] - (0, 0, .18), right[:, -1] - (0, 0, .18)]), .85)
+    for x0, x1, w, z0, z1 in ((-4.6, 4.2, 1.7, 1.7, 3.5), (-3.8, 1.8, 1.4, 3.5, 4.75)):
+        b.box('cream', (x0, -w, z0), (x1, w, z1), .16, .95), b.box('cream', (x0 - .3, -w - .22, z1 - .02), (x1 + .5, w + .22, z1 + .12), .05, .9), b.box('turquoise', (x0 - .32, -w - .24, z1 + .02), (x1 + .52, w + .24, z1 + .07), .01, .9)
+        for side in (-1, 1):
+            for x in np.arange(x0 + .5, x1 - .9, 1.35): b.box('rubber', (x, side * w - .03, z0 + .72), (x + .95, side * w + .03, z1 - .35), .02, .5), b.rod('steel', [(x, side * (w + .03), z0 + .72), (x + .95, side * (w + .03), z0 + .72), (x + .95, side * (w + .03), z1 - .35), (x, side * (w + .03), z1 - .35)], .025, 5, closed=True)
+    b.rod('steel', [(-1.2, 0, 4.8), (-1.5, 0, 8.6)], np.array((.09, .04)), 7), b.rod('steel', [(-1.9, -1.1, 7.4), (-1.0, 1.1, 7.4)], .03, 5)
+    for side in (left, right):
+        line = side[8:, -1]
+        for h in (.45, .85): b.rod('steel', line + (0, 0, h), .022, 5)
+        for p in line[::2]: b.rod('steel', [p, p + (0, 0, .87)], .022, 5)
+    for _, line in lettering('SOLVENT', .95): b.rod('red', [(-1.2 + v, -u * .62, 4.90) for u, v in line], .05, 6)      # on her roof, for the helicopter
+    whole = Build(676)
+    whole.add(b, (0, 0, .35), turn('x', 54) @ turn('y', 7))
+    beard = whole.chance
+    for x in np.linspace(-7, 7, 22): whole.rod('slime', [(x, 1.6 + beard.uniform(-.3, .3), .55), (x + .1, 1.7, .1), (x + beard.uniform(-.3, .3), 1.7, -.7)], (.05, .04, .01), 5)
+    whole.solid_box((-8.5, -2.5, -2), (8., 2.5, 2.6))
+    return whole
+
+
+def hut():
+    """A lifeguard's hut on its long legs. The water has come to the floor; the board says who is on duty."""
+    b = Build(680)
+    for x in (-1.7, 1.7):
+        for y in (-1.5, 1.5): b.rod('planks', [(x * 1.25, y * 1.25, -9), (x, y, 1.1)], .13, 8, .8)
+        b.rod('planks', [(x * 1.1, -1.7, -2.4), (x, 1.5, .8)], .06, 6, .7)
+    for n in range(13): b.box('planks', (-2.5 + .385 * n, -2.5, 1.1), (-2.5 + .385 * n + .36, 2.4 - .5 * (n == 9), 1.17), .01, .7 + .3 * b.chance.random())
+    for n in range(9):                                                     # striped boards
+        z = 1.17 + .25 * n
+        for low, high in (((-1.6, 1.36, z), (1.6, 1.42, z + .24)), ((-1.6, -1.3, z), (-1.54, 1.4, z + .24)), ((1.54, -1.3, z), (1.6, 1.4, z + .24))):
+            if not (n in (4, 5, 6) and low[0] > 1): b.box('red' if n % 2 else 'cream', low, high, .008, .75 + .25 * b.chance.random())
+    for low, high in (((-1.6, -1.36, 1.17), (-.9, -1.3, 3.4)), ((.5, -1.36, 1.17), (1.6, -1.3, 3.4)), ((-.9, -1.36, 3.05), (.5, -1.3, 3.4))): b.box('cream', low, high, .01, .85)
+    roof = np.array([[(-2.1, -2.2, 3.30), (0, -2.2, 4.25), (2.1, -2.2, 3.30)], [(-2.1, 1.9, 3.30), (0, 1.9, 4.25), (2.1, 1.9, 3.30)]])
+    b.sheet('tin', roof, 1.), b.sheet('planks', (roof - (0, 0, .06))[::-1], .5)
+    for x in (-2.4, 2.4): b.rod('planks', [(x, -2.4, 1.15), (x, -2.4, 2.1), (x, 2.3, 2.05)], .045, 6)
+    b.box('cream', (.62, -1.42, 1.95), (1.5, -1.37, 2.75), .01, 1.)
+    for word, z in (('ON DUTY', 2.52), ('NOBODY', 2.18)):
+        for _, line in lettering(word, .115): b.rod('rubber', np.c_[line[:, 0] + 1.06, np.full(len(line), -1.43), line[:, 1] + z], .009, 5)
+    b.rod('steel', [(-1.9, -2.2, 1.1), (-1.95, -2.2, 5.6)], .035, 6), b.sheet('red', [[(-1.93, -2.2, 5.5), (-1.94, -2.2, 4.9)], [(-1.4, -2.32, 5.3), (-1.42, -2.3, 4.75)], [(-1.05, -2.15, 5.0), (-.9, -2.2, 4.7)]], .8)
+    whole = Build(681)
+    whole.add(b, (0, 0, -.35), turn('x', 5) @ turn('y', -7))
+    whole.solid_box((-2.2, -2.2, -8), (2.2, 2.2, 1.0))
+    return whole
 
 
 def drifting():
     """(kind, x, y, turn): most of it lies against walls and in corners, some in the open street."""
     chance, found = np.random.default_rng(655), []
     walls = [(x, y, 12.) for _, (x, y), *_ in HOTELS.values()] + [(-21., 32., 14.5), (23., 37., 11.5), (3., 81., 17.)]
-    while len(found) < 74:
+    kinds = [k for k, many in enumerate((6, 2, 3, 3, 3, 3, 3, 2, 11, 11, 10)) for _ in range(many)]
+    chance.shuffle(kinds)
+    while len(found) < len(kinds):
         if chance.random() < .7:
             x, y, r = walls[chance.integers(len(walls))]
             a, off = chance.uniform(0, 6.28), r + chance.uniform(-1.5, 4)
             x, y = x + off * np.cos(a), y + off * np.sin(a)
         else: x, y = chance.uniform(-70, 70), chance.uniform(-100, 90)
-        if any(np.hypot(x - a, y - c) < 6 for _, a, c, _ in found) or -8 < x < 10 and 20 < y < 48 or abs(x - 3) < 3 and y < 0: continue
-        found.append((int(chance.integers(3)), x, y, chance.uniform(0, 360)))
+        if any(np.hypot(x - a, y - c) < 9 for _, a, c, _ in found) or -8 < x < 10 and 20 < y < 48 or abs(x - 3) < 3 and y < 0: continue
+        found.append((kinds[len(found)], x, y, chance.uniform(0, 360)))
     return found
 
 
@@ -623,18 +886,20 @@ def h_shade(z): return .8 + .2 * np.sin(17 * z + 1)
 # Name: (how it is made, place, turn, lean). Nobody lives in the tower that leans: it holds on to its neighbour, and boats go under it.
 HOTELS = {
     'Paradise': (paradise, (-58., 6.), 0, 0), 'Vista': (vista, (-62., 52.), 0, 0), 'Coral': (coral, (-24., 74.), 0, 0), 'Commodore': (commodore, (46., 10.), 180, 0), 'Floridian': (floridian, (52., 60.), 0, 0),
-    'Tower': (lambda: plain_tower(620, 24, 24, 44, 'cream', 'pink', (1.3, 1.1, .9, 2.7), (4, 4, 4, 4), 'ribs', 'steps'), (-44., 112.), 0, 0),
-    'Leaning': (lambda: plain_tower(621, 22, 19, 30, 'mint', 'cream', (4.4, .5, 1., 2.4), (0, 0, 0, 0), 'all', 'flat', '', (40,)), (20., 124.), 12, -9),
-    'Biscayne': (lambda: plain_tower(622, 26, 22, 37, 'pink', 'mint', (1.5, 1.9, .9, 2.5), (0, 5, 0, 5), 'stripes', 'drum'), (-90., 98.), 0, 0),
-    'Sirena': (lambda: plain_tower(623, 22, 20, 22, 'mint', 'cream', (2.6, 1.1, 1., 2.5), (0, 0, 0, 6), 'stripes', 'arch', 'SIRENA', (12,)), (84., 34.), -14, 0),
-    'Royal': (lambda: plain_tower(624, 28, 24, 51, 'cream', 'turquoise', (1.2, 2., .8, 2.8), (0, 0, 0, 0), 'ribs', 'steps', 'ROYAL'), (92., 98.), 0, 0),
+    'Tower': (lambda: plain_tower(620, 24, 24, 44, 'cream', 'pink', (1.3, 1.1, .9, 2.7), (4, 4, 4, 4), 'ribs', 'crown', 'EMPRESS'), (-44., 112.), 0, 0),
+    'Leaning': (lambda: plain_tower(621, 22, 19, 30, 'mint', 'cream', (4.4, .5, 1., 2.4), (0, 0, 0, 0), 'all', 'flat', 'REGAL', (40,), ('e', 5., 9.)), (20., 124.), 12, -9),
+    'Biscayne': (lambda: plain_tower(622, 26, 22, 37, 'pink', 'mint', (1.5, 1.9, .9, 2.5), (0, 5, 0, 5), 'stripes', 'drum', 'BISCAYNE', (30,), ('e', 8., 13.)), (-90., 98.), 0, 0),
+    'Sirena': (lambda: plain_tower(623, 22, 20, 22, 'mint', 'cream', (2.6, 1.1, 1., 2.5), (0, 0, 0, 6), 'stripes', 'arch', 'SIRENA', (12,), ('w', 4., 9.)), (84., 34.), -14, 0),
+    'Royal': (lambda: plain_tower(624, 28, 24, 51, 'cream', 'turquoise', (1.2, 2., .8, 2.8), (0, 0, 0, 0), 'ribs', 'crown', 'ROYAL', (50,), None, (13.6, 27.2)), (92., 98.), 0, 0),
     'Dune': (lambda: plain_tower(625, 18, 16, 6.8, 'mint', 'pink', (2.3, 1.2, 1., 2.5), (5, 0, 0, 5), 'all', 'flat', 'DUNE'), (-30., -34.), 24, 0),
     'Tides': (lambda: plain_tower(626, 20, 18, 13.6, 'cream', 'red', (1.7, 1.2, 1., 2.5), (0, 0, 5, 0), 'all', 'arch', 'TIDES', (8,)), (36., -32.), -8, 0),
-    'Majestic': (lambda: plain_tower(627, 22, 20, 20.4, 'pink', 'cream', (3.2, .6, 1.1, 2.4), (0, 6, 6, 0), 'stripes', 'flat', '', (22,)), (-74., -42.), 0, 0),
-    'Atlantic': (lambda: plain_tower(628, 24, 22, 27.2, 'mint', 'red', (1.4, 1.5, .9, 2.6), (3, 0, 3, 0), 'ribs', 'drum', 'ATLANTIC'), (80., -46.), 6, 0)}
+    'Majestic': (lambda: plain_tower(627, 22, 20, 20.4, 'pink', 'cream', (3.2, .6, 1.1, 2.4), (0, 6, 6, 0), 'stripes', 'steps', 'MAJESTIC', (22,), ('w', 6., 11.)), (-74., -42.), 0, 0),
+    'Atlantic': (lambda: plain_tower(628, 24, 22, 27.2, 'mint', 'red', (1.4, 1.5, .9, 2.6), (3, 0, 3, 0), 'ribs', 'drum', 'ATLANTIC', (19,), None, (6.8, 17.)), (80., -46.), 6, 0)}
 # The rest of the city, only outlines in the haze: (one of the towers above, place, turn).
 FARTHER = (('Biscayne', (-136., 20.), 80), ('Tower', (-140., 140.), 30), ('Atlantic', (-128., -60.), 95), ('Majestic', (-118., 60.), 170), ('Royal', (10., 172.), 60), ('Vista', (-100., 160.), 45), ('Coral', (66., 150.), 120), ('Biscayne', (140., 130.), 20), ('Tower', (138., 60.), 100),
            ('Majestic', (132., 0.), 80), ('Vista', (146., -44.), 10), ('Tides', (-104., -128.), 60), ('Sirena', (112., -124.), 150), ('Dune', (52., -120.), 100), ('Royal', (-168., 80.), 90), ('Atlantic', (168., 30.), 200), ('Tides', (-50., 158.), 200), ('Floridian', (100., 164.), 90))
+# What stands where there is no house: something to steer by in every empty corner.
+SIGHTS = (('Wheel', (-118., -14.), 32), ('Yacht', (129., -108.), 118), ('Hut', (34., -122.), 200), ('Hut', (-84., -112.), 20))
 BUS = (14., -62., 12.)
 LAMPS = (-51.4, 3.7, 5.2), (12.9, -61.4, 1.3)               # where somebody still has a light: a room of the Paradise, the bus
 
@@ -652,12 +917,12 @@ def models():
         b = Build()
         b.add(make(), turned=turn('y', lean))
         return b
-    return {**{name: (lambda make=make, lean=lean: leaning(make, lean)) for name, (make, _, _, lean) in HOTELS.items()}, 'Bus': bus, 'Span': span, 'BrokenSpan': broken_span, 'GateSpan': gate_span, **{f'Wrack{n}': (lambda n=n: wrack(n)) for n in range(3)}}
+    return {**{name: (lambda make=make, lean=lean: leaning(make, lean)) for name, (make, _, _, lean) in HOTELS.items()}, 'Bus': bus, 'Span': span, 'BrokenSpan': broken_span, 'GateSpan': gate_span, 'TornSpan': torn_span, 'Wheel': wheel, 'Yacht': yacht, 'Hut': hut, **{f'Wrack{n}': (lambda n=n: wrack(n)) for n in range(KINDS)}}
 
 
 def standing():
     """(name, place, turn) of everything here, in the order of its forms."""
-    return [*((name, (*at, 0), way) for name, (_, at, way, _) in HOTELS.items()), *((name, (*at, 0), way) for name, at, way in FARTHER), ('Bus', (*BUS[:2], 0), BUS[2]),
+    return [*((name, (*at, 0), way) for name, (_, at, way, _) in HOTELS.items()), *((name, (*at, 0), way) for name, at, way in (*FARTHER, *SIGHTS)), ('Bus', (*BUS[:2], 0), BUS[2]),
             *((name, (x, y, 0), way) for name, x, y, way in spans()), *((f'Wrack{kind}', (x, y, 0), way) for kind, x, y, way in drifting())]
 
 
@@ -666,4 +931,19 @@ def lineup():
     b = Build()
     for n, make in enumerate((commodore, paradise, vista, coral, floridian)): b.add(make(), (n * 34, 0, 0))
     b.add(bus(), (20, -22, 0), turn('z', 12))
+    return b
+
+
+def flotsam():
+    """What drifts and what one steers by, side by side, to look at."""
+    b = Build()
+    for n in range(KINDS): b.add(wrack(n), (n % 6 * 4.4, -(n // 6) * 4.6, 0))
+    b.add(hut(), (34, 4, 0), turn('z', 20)), b.add(yacht(), (54, 6, 0), turn('z', -20)), b.add(wheel(), (90, 20, 0), turn('z', 20))
+    return b
+
+
+def towers():
+    """The high ones side by side, to look at."""
+    b = Build()
+    for n, name in enumerate(('Tower', 'Royal', 'Atlantic', 'Biscayne', 'Majestic', 'Sirena')): b.add(HOTELS[name][0](), (n * 40, 0, 0), turn('z', (0, -35, -35, -50, 40, 40)[n]))
     return b

@@ -22,6 +22,14 @@ class Wild(Camera):
         self.eye(start, end, seconds, high=high)
         time.sleep(.7)
 
+    def glide(self, to):
+        """To a far place in metres, high over the land: a long way in one jump leaves the ground undrawn."""
+        at = [float(self.game.state()[axis]) / UNIT for axis in 'xy']
+        far = max(abs(to[0] - at[0]), abs(to[1] - at[1]))
+        self.do('player.AuxVarErase "*HWEyeAt"')
+        self.eye((*at, 16), (*to[:2], 16), far / 16 + .1)
+        time.sleep(far / 16 + .6)
+
     def shoot(self, name, seconds, during=lambda: None):
         self.film(f'{self.title}-{name}', seconds)
         during()

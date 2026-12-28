@@ -91,12 +91,12 @@ def needles():
 
 def beard():
     """Spanish moss: four ragged bunches side by side. Each is caught at one point, swells, and runs out in threads of every length."""
-    card, pale, dark = Card((.25, .27, .21), 6), (.36, .39, .30), (.13, .15, .11)
+    card, pale, dark = Card((.36, .38, .30), 6), (.50, .53, .42), (.25, .275, .21)
     for bunch in range(4):
         x, wide = (bunch + .5) / 4, card.chance.uniform(.040, .062)
-        for thread in range(210):
-            off = card.chance.normal(0, .55)
-            long = card.chance.beta(1.5, 2.2) * (1 - .45 * min(abs(off), 1.4) / 1.4)
+        for thread in range(135):                                          # few enough to see through, some of them twice as long as the rest
+            off = card.chance.uniform(-1.5, 1.5)
+            long = min(1., card.chance.beta(1.2, 2.8) * (1.5 if thread % 9 == 0 else 1.))
             t = np.linspace(0, 1, 30)
             spread = off * wide * np.sin(np.clip(t * long * 5 + .12, 0, 1.57)) * (1 - .35 * t)
             line = np.c_[x + spread + np.cumsum(card.chance.normal(0, .0020, 30)) + .005 * np.sin(t * card.chance.uniform(6, 26) + card.chance.uniform(0, 6)), .985 - .10 * abs(off) * card.chance.random() - long * .95 * t]

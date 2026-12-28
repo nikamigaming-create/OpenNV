@@ -50,9 +50,9 @@ def stem(b, material, rows, shade=1., grain=1.):
 def drape(b, at, way, chance, long):
     """Spanish moss: one ragged bunch that is caught on a branch and falls from there. ``way``: that of the branch, in degrees."""
     turned, bunch = np.radians(way + chance.normal(0, 40)), chance.integers(4)
-    long = max(long, .55)
-    wide = long * chance.uniform(.20, .40) + .14
-    card(b, 'beard', np.asarray(at) + (0, 0, .05), (chance.normal(0, .10), chance.normal(0, .10), -long), around(turned) * wide, (bunch / 4, 1, (bunch + 1) / 4, 0), chance.normal(0, .15), 4, (.62, 1.), (.3, .2, .9))
+    long = max(long, .8)
+    wide = long * chance.uniform(.16, .34) + .16
+    card(b, 'beard', np.asarray(at) + (0, 0, .05), (chance.normal(0, .10), chance.normal(0, .10), -long), around(turned) * wide, (bunch / 4, 1, (bunch + 1) / 4, 0), chance.normal(0, .15), 4, (.80, 1.12), (.3, .2, .9))
 
 
 def spray(b, at, aim, size, chance, light):
@@ -98,12 +98,25 @@ def trunk(b, chance, high, foot, lean=(0., 0.), broken=False, sides=41, grain=1.
     return b.middle, (lambda z: float(np.interp(z, heights, thick)))
 
 
-def branch(b, at, way, long, thick, chance, rise=.25, moss=2, tuft=1.15, full=1.):
+def grown(b, line, thick, wide, sides, shade):
+    """A limb that has grown out of the wood behind it: where it leaves the bark it is swollen, and as light as the bark is there.
+    ``line`` begins in the middle of that wood, ``wide`` is half the width of it, ``thick`` one number for each place."""
+    line, thick = np.asarray(line, float), np.asarray(thick, float)
+    far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
+    first = thick[0]
+    s = np.unique(np.r_[far, [d for d in (wide * .5, wide * .95, wide + .5 * first, wide + 1.2 * first, wide + 2.3 * first, wide + 4 * first) if d < far[-1] * .9]])
+    places, half = np.stack([np.interp(s, far, line[:, k]) for k in range(3)], 1), np.interp(s, far, thick)
+    collar = np.exp(-np.maximum(s - wide * .9, 0) / (1.5 * first))
+    places[:, 2] -= .45 * first * collar                                   # more of it below than above
+    b.rod('bark', places, np.where(s < wide, np.minimum(half * (1 + 1.1 * collar), max(wide * .96, first)), half * (1 + 1.1 * collar)), sides, np.repeat(shade + (.96 - shade) * collar, sides + 1), caps=False)
+
+
+def branch(b, at, way, long, thick, chance, rise=.25, moss=2, tuft=1.15, full=1., wide=.1):
     """A living branch: it rises, sinks under its own weight, forks, and carries leaves only on its outer part."""
     aim, t = around(way), np.linspace(0, 1, 8)
     bow = rise * long * t - (rise + chance.uniform(.02, .22)) * long * t ** 2.4
     line = np.asarray(at) + aim * (t * long)[:, None] + np.c_[np.zeros((8, 2)), bow] + np.r_[[(0, 0, 0)], np.cumsum(chance.normal(0, .045, (7, 3)), 0)] * long / 3
-    b.rod('bark', line, thick * (1 - .86 * t), 6, .72, caps=False)
+    grown(b, line, thick * (1 - .86 * t), wide, 6 if thick < .09 else 9, .74)
     aside = np.cross((0, 0, 1.), aim)
     light = aim * .4 + (0, 0, 1)
     for n in range(2, 8):
@@ -127,7 +140,7 @@ def cypress(seed, high=17., foot=1.15, bare=.42, many=17, reach=(1.6, 4.2), crow
         z = high * (bare + (.98 - bare) * part)
         way += 2.4 + chance.normal(0, .6)                                  # never two above each other
         long = chance.uniform(*reach) * {'cone': 1.1 - .75 * part, 'flat': .55 + .6 * part, 'loose': 1. - .45 * part ** 3}[crown]
-        branch(b, middle(z), way, long, max(thick * (1 - .5 * part), .02), chance, rise if crown != 'flat' else rise * (1.6 - part), moss if part < .85 else 1, tuft, full)
+        branch(b, middle(z), way, long, max(thick * (1 - .5 * part), .02), chance, rise if crown != 'flat' else rise * (1.6 - part), moss if part < .85 else 1, tuft, full, wide(z))
     for _ in range(5): spray(b, middle(high * chance.uniform(.955, .995)), unit(chance.normal(0, .5, 3) + (0, 0, 1.)), tuft, chance, (0, 0, 1))
     return b
 
@@ -139,17 +152,19 @@ def twins(seed, others=((14.5, 1.05, (-1.3, 1.9), (-.75, .35)),)):
     return b
 
 
-def limb(b, at, aim, long, thick, chance, forks=2):
+def limb(b, at, aim, long, thick, chance, forks=2, wide=.05):
     """A bare branch that claws upward and splits again and again."""
     line = [np.asarray(at, float)]
     for _ in range(6):
         aim = unit(aim + chance.normal(0, .17, 3) + (0, 0, .07))
         line.append(line[-1] + aim * long / 6)
-    b.rod('bark', line, thick * np.linspace(1, .45 if forks else .06, 7), 7 if forks > 1 else 5, .72, caps=False)
-    if not forks: return
+    half = thick * np.linspace(1, .45 if forks else .06, 7)
+    grown(b, line, half, wide, 9 if forks > 1 else 5, .74)
+    if not forks: return line
     for n, off in zip((3, 5, 6), (1, -1, .3)):
         aside = unit(np.cross(aim, chance.normal(0, 1, 3)))
-        limb(b, line[n], aim + aside * off * chance.uniform(.7, 1.2), long * chance.uniform(.45, .68), thick * .45, chance, forks - 1)
+        limb(b, line[n], aim + aside * off * chance.uniform(.7, 1.2), long * chance.uniform(.45, .68), half[n] * (.62 if n < 6 else .92), chance, forks - 1, half[n])
+    return line
 
 
 def claw(seed, high=13., foot=1.5, arms=9, long=(2.4, 4.6), lean=.8):
@@ -157,10 +172,10 @@ def claw(seed, high=13., foot=1.5, arms=9, long=(2.4, 4.6), lean=.8):
     b, chance = Build(seed), np.random.default_rng(seed)
     middle, wide = trunk(b, chance, high, foot, chance.normal(0, lean, 2), broken=True)
     way = chance.uniform(0, 6.28)
-    for z in np.sort(chance.uniform(high * .34, high * .97, arms)):
+    for z in np.sort(chance.uniform(high * .34, high * .90, arms)):
         way += 2.4 + chance.normal(0, .5)
-        limb(b, middle(z), around(way, chance.uniform(.1, .7)), chance.uniform(*long), min(.15, wide(z) * .7), chance)
-        if chance.random() < .5: drape(b, middle(z) + around(way) * .9 + (0, 0, .15), np.degrees(way), chance, chance.uniform(.6, 1.6))
+        line = limb(b, middle(z), around(way, chance.uniform(.1, .7)), chance.uniform(*long), min(.15, wide(z) * .62), chance, wide=wide(z))
+        if chance.random() < .5: drape(b, line[chance.integers(2, 5)], np.degrees(way), chance, chance.uniform(.6, 1.6))
     return b
 
 
@@ -168,7 +183,7 @@ def snag(seed, high=8., foot=1.):
     """What a storm has left of one: a splintered post with a few stubs."""
     b, chance = Build(seed), np.random.default_rng(seed)
     middle, wide = trunk(b, chance, high, foot, chance.normal(0, .5, 2), broken=True)
-    for z in chance.uniform(high * .4, high * .9, 4): limb(b, middle(z), around(chance.uniform(0, 6.28), .5), chance.uniform(.6, 1.7), wide(z) * .5, chance, 1)
+    for z in chance.uniform(high * .4, high * .9, 4): limb(b, middle(z), around(chance.uniform(0, 6.28), .5), chance.uniform(.6, 1.7), wide(z) * .5, chance, 1, wide(z))
     return b
 
 
@@ -190,6 +205,14 @@ def fallen_giant(seed):
         at = np.array((-.85 + .25 * w + chance.normal(0, .08), w * np.cos(a), 1.05 + w * np.sin(a)))
         drop = chance.uniform(.25, .95)
         b.rod('bark', [at, at + (-.16, chance.normal(0, .10), -.10 - .1 * drop), at + (-.22 + chance.normal(0, .07), chance.normal(0, .16), -.6 * drop), at + (-.20 + chance.normal(0, .12), chance.normal(0, .2), -drop)], (.014, .011, .007, .002), 4, .5, caps=False)
+    for n in range(64):                                                    # over the whole face of it: roots as thick as arms, running out past the rim
+        a, far = chance.uniform(0, 2 * np.pi), chance.uniform(1.5, 3.0)
+        t = np.linspace(chance.uniform(.08, .5), 1, 8)
+        bent = a + chance.normal(0, .35) * t + .22 * np.sin(5 * t + chance.uniform(0, 6))
+        out = -.98 - .14 * chance.random() + .30 * t ** 2 - chance.uniform(0, .45) * np.maximum(t - .6, 0)
+        line = np.c_[out, far * t * np.cos(bent), 1.05 + far * t * np.sin(bent)]
+        if line[-1][2] < -.4: continue
+        b.rod('bark', line, chance.uniform(.035, .13) * (1.05 - t) ** .6, 6, chance.uniform(.45, .85), caps=False)
     for n in range(22):                                                    # the roots, with earth still between them
         a = 2 * np.pi * n / 22 + chance.normal(0, .22)
         aim = np.array((-chance.uniform(.0, 1.1), np.cos(a) + chance.normal(0, .3), np.sin(a) + chance.normal(0, .3)))
@@ -213,15 +236,16 @@ def clod(b, middle, chance):
     angle, t = np.linspace(0, 2 * np.pi, 49), np.linspace(0, 1, 15)
     waves = [(chance.integers(2, 9), chance.integers(1, 7), *chance.uniform(0, 6.28, 2)) for _ in range(9)]
     rough = sum(np.sin(p * angle + a) * np.sin(q * np.pi * t[:, None] + c) / (1 + .12 * p) for p, q, a, c in waves) / 3
-    wide = 1.85 * np.sin(np.pi * t[:, None]) ** .55 * (1 + .17 * rough)
-    deep = -.62 * np.cos(np.pi * t[:, None]) - .16 * rough * np.sin(np.pi * t[:, None])
+    torn = sum(np.sin(p * angle + a) for p, a in zip((5, 8, 13, 19), chance.uniform(0, 6.28, 4))) / 4
+    wide = 1.55 * np.sin(np.pi * t[:, None]) ** .4 * (1 + .20 * rough + .26 * torn * np.sin(np.pi * t[:, None]))
+    deep = -.50 * np.cos(np.pi * t[:, None]) - .30 * rough * np.sin(np.pi * t[:, None])
     points = np.stack([middle[0] + np.broadcast_to(deep, wide.shape), middle[1] + wide * np.cos(angle), middle[2] + wide * np.sin(angle)], -1)
     points[:, -1] = points[:, 0]
     n = np.cross(np.gradient(points, axis=1), np.gradient(points, axis=0))
     n /= np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-9)
     n *= np.sign((n * (points - middle)).sum(2, keepdims=True))
     p, n, uv = points.reshape(-1, 3), n.reshape(-1, 3), (points[..., 1:] * .8 + points[..., :1] * .5).reshape(-1, 2)
-    faces, shade = lattice(15, 49), np.clip(.62 + .22 * rough, .3, 1.).reshape(-1)
+    faces, shade = lattice(15, 49), np.clip(.42 + .30 * rough, .16, .8).reshape(-1)
     b.points('mud', np.r_[p, p], np.r_[n, n], np.r_[uv, uv], np.r_[faces, faces[:, ::-1] + len(p)], np.r_[shade, shade])
 
 
@@ -241,9 +265,9 @@ def shelf(b, at, way, wide):
 def knee(b, at, high, chance):
     """A root that comes up for air: a gnarled stump, wide where it leaves the mud."""
     angle, t = np.linspace(0, 2 * np.pi, 9), np.array((0, .12, .30, .55, .80, .95, 1.))
-    wide = (high * chance.uniform(.10, .19) + .04) * np.array((3.4, 2.1, 1.25, .84, .62, .38, .02))
+    wide = (high * chance.uniform(.10, .19) + .04) * np.array((4.2, 3.0, 1.9, 1.15, .86, .60, .05))
     lean, bumps = chance.normal(0, .20, 2) * high, chance.uniform(0, 6, 2)
-    knot = lambda s: 1 + .20 * np.sin(3 * angle + bumps[0] + 2 * s) + .13 * np.sin(5 * angle + bumps[1] - 3 * s)
+    knot = lambda s: 1 + .30 * np.sin(3 * angle + bumps[0] + 5 * s) * (1 - .4 * s) + .20 * np.sin(4 * angle + bumps[1] - 7 * s)
     rows = [np.c_[at[0] + lean[0] * s ** 2 + r * knot(s) * np.cos(angle), at[1] + lean[1] * s ** 2 + r * knot(s) * np.sin(angle), np.full(9, at[2] - .32 + (high + .32) * s)] for s, r in zip(t, wide)]
     stem(b, 'bark', rows, (.34 + .42 * t) * np.clip(1 + (at[2] - .32 + (high + .32) * t) * 1.6, .25, 1))
 
@@ -258,11 +282,11 @@ def tuft(b, material, at, high, chance, wide=(.42, .55), planes=3):
 
 def fern(b, at, chance, size=1.):
     """Leaves that arch out of one foot."""
-    long, first = chance.uniform(.7, 1.25) * size, chance.uniform(0, 6.28)
-    for n in range(chance.integers(6, 11)):
-        a, rise = first + 2.4 * n + chance.normal(0, .15), chance.uniform(.7, 1.9)
-        aim = unit(around(a, rise)) * long * chance.uniform(.75, 1.1)
-        card(b, 'fern', np.asarray(at) - (0, 0, .04), aim, around(a - 1.5708) * long * .27, (.22, 0, .78, 1), bend=-chance.uniform(.45, .8) * long, rows=6, shade=(.38, 1.1), light=(.2, -.2, 1))
+    long, first, side = chance.uniform(.55, 1.35) * size, chance.uniform(0, 6.28), chance.uniform(.0, .8)
+    for n in range(chance.integers(4, 12)):
+        a, rise = first + 2.4 * n + chance.normal(0, .35), chance.uniform(.5, 2.6)
+        aim = unit(around(a, rise)) * long * chance.uniform(.6, 1.15) * (1 + side * np.cos(a - first))
+        card(b, 'fern', np.asarray(at) - (0, 0, .04), aim, unit(around(a - 1.5708, chance.normal(0, .35))) * long * chance.uniform(.17, .25), (.22, 0, .78, 1), bend=-chance.uniform(.45, .8) * long, rows=6, shade=(.38, 1.1), light=(.2, -.2, 1))
 
 
 def bush(b, at, high, chance):
@@ -282,15 +306,15 @@ def bush(b, at, high, chance):
 def vine(b, start, end, chance):
     """A creeper that sags from one trunk to another, with moss and leaves on it."""
     start, end = np.asarray(start, float), np.asarray(end, float)
-    t = np.linspace(0, 1, 15)
+    t = np.linspace(0, 1, 25)
     far = np.linalg.norm(end - start)
-    line = start + (end - start) * t[:, None] - np.c_[np.zeros((15, 2)), chance.uniform(.22, .5) * far * 4 * t * (1 - t) * .5] + chance.normal(0, .05, (15, 3)) * np.sin(np.pi * t)[:, None]
-    line[:, 2] = np.maximum(line[:, 2], .25)
-    b.rod('bark', line, chance.uniform(.018, .040), 5, .55, caps=False)
+    line = start + (end - start) * t[:, None] - np.c_[np.zeros((25, 2)), chance.uniform(.22, .5) * far * 4 * t * (1 - t) * .5] + sum(np.sin(np.outer(t, np.full(3, k * np.pi))) * chance.normal(0, .22 / k, 3) for k in (2, 3, 5, 7))
+    line[:, 2] = .25 + np.logaddexp(0, (line[:, 2] - .25) * 5) / 5
+    b.rod('bark', line, chance.uniform(.012, .028), 5, .62, caps=False)
     way = np.degrees(np.arctan2(*(end - start)[1::-1]))
-    for n in range(3, 12):
-        if chance.random() < .55: drape(b, line[n], way, chance, chance.beta(1.5, 3) * 2.2 + .3)
-        elif chance.random() < .5: card(b, 'broad', line[n], (chance.normal(0, .2), chance.normal(0, .2), -.5), around(chance.uniform(0, 6)) * .22, shade=(.6, .9))
+    for n in range(4, 21):
+        if chance.random() < .33: drape(b, line[n], way, chance, chance.beta(1.5, 3) * 2.2 + .3)
+        elif chance.random() < .3: card(b, 'broad', line[n], (chance.normal(0, .2), chance.normal(0, .2), -.5), around(chance.uniform(0, 6)) * .22, shade=(.6, .9))
 
 
 def lies(b, material, at, half, chance, ground, shade=1.):
