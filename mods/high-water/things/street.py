@@ -201,7 +201,7 @@ def walkway(b):
         a, off = b.chance.uniform(-1.6, 1.6), b.chance.uniform(-.25, .25)
         x = np.linspace(hole[0] - .7 + off, hole[1] + .7 + off, 9)
         sag = -.10 * (1 - ((x - x.mean()) / (x[-1] - x[0]) * 2) ** 2)
-        grid = np.stack([np.stack([x, np.full(9, y) + k * .27 + np.tan(np.radians(a)) * (x - x.mean()), TOP + .05 + sag], 1) for k in (0, 1)])
+        grid = np.stack([np.stack([x, np.full(9, y) + k * .27 + np.tan(np.radians(a)) * (x - x.mean()), TOP + .05 + sag], 1) for k in (1, 0)]).swapaxes(0, 1)
         b.sheet('planks', grid, 1., thick=.045)
     b.solid_box((hole[0], y0 + .3, TOP - .10), (hole[1], y1 - .3, TOP + .02))
     for y in (y0 + .06, y1 - .06):                                         # rails: here and there still up
@@ -470,4 +470,19 @@ def everything():
     for part in (hotel(), house(), bridge(), skyline(), shoal()): b.add(part)
     b.add(plastic.flamingo(), PLASTIC, turn('z', PLASTIC_TURN))
     for part in (frame, *tubes.values()): b.add(part, SIGN, turn('z', SIGN_TURN))
+    return b
+
+
+def night():
+    """The street as the squad first sees it: the sign has come on, and the airboat is out on the black water."""
+    import airboat
+    b = everything()
+    for word, *_ in WORDS:
+        _, foot, size = next(w for w in WORDS if w[0] == word)
+        tube = Build()
+        for _, line in lettering(word, size): tube.rod('neon', np.c_[line[:, 0], np.full(len(line), -.115), line[:, 1] + foot], .034, 10)
+        b.add(tube, SIGN, turn('z', SIGN_TURN))
+    boat, loose = airboat.airboat()
+    for at, part in loose.values(): boat.add(part, at)
+    b.add(boat, (3.4, -12., 0), turn('z', 14))
     return b

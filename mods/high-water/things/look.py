@@ -64,6 +64,9 @@ def main():
         gloss.inputs['To Min'].default_value, gloss.inputs['To Max'].default_value = .9, .18
         links.new(images['_n'].outputs[1], gloss.inputs['Value']), links.new(gloss.outputs[0], skin.inputs['Roughness'])
         if name in ('hull', 'steel', 'turquoise', 'red', 'rust'): skin.inputs['Metallic'].default_value = .35
+        if name == 'neon':
+            for wire in list(skin.inputs['Base Color'].links): links.remove(wire)
+            skin.inputs['Emission Color'].default_value, skin.inputs['Emission Strength'].default_value = (1., .06, .22, 1), 55. if night else 6.
         mesh.materials.append(stuff)
         bpy.context.collection.objects.link(bpy.data.objects.new(name, mesh))
     bpy.ops.mesh.primitive_plane_add(size=400)
@@ -78,12 +81,24 @@ def main():
     sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN'))
     sun.data.energy, sun.data.angle, sun.rotation_euler = (.12 if night else 3.4), .03, (math.radians(50), math.radians(8), math.radians(140))
     bpy.context.collection.objects.link(sun)
+    if night:                                                              # thin mist, so that light can be seen in the air
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 40, 24.9))
+        air = bpy.context.object
+        air.scale = 260, 260, 50
+        mist = bpy.data.materials.new('mist')
+        mist.use_nodes = True
+        nodes = mist.node_tree.nodes
+        nodes.remove(nodes['Principled BSDF'])
+        scatter = nodes.new('ShaderNodeVolumeScatter')
+        scatter.inputs['Density'].default_value, scatter.inputs['Anisotropy'].default_value = .006, .35
+        mist.node_tree.links.new(scatter.outputs[0], nodes['Material Output'].inputs['Volume'])
+        air.data.materials.append(mist)
     scene = bpy.context.scene
     scene.world = bpy.data.worlds.new('sky')
     scene.world.use_nodes = True
     sky = scene.world.node_tree.nodes['Background'].inputs
     sky[0].default_value, sky[1].default_value = (.55, .66, .80, 1), .02 if night else .7
-    scene.render.engine, scene.cycles.samples, scene.cycles.use_denoising = 'CYCLES', 40, True
+    scene.render.engine, scene.cycles.samples, scene.cycles.use_denoising = 'CYCLES', 160 if night else 40, True
     try:
         cards = bpy.context.preferences.addons['cycles'].preferences
         cards.compute_device_type = 'OPTIX'

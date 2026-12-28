@@ -95,7 +95,13 @@ class Build:
         for group in (faces, corners):
             if not group: continue
             group = np.array(group)
-            self.faces(material, (group if turned is None else group @ turned.T) + np.asarray(at), shade)
+            uv = None
+            if material == 'planks':                                       # wood is sawn along its grain, which runs down the picture
+                n = np.cross(group[:, 1] - group[:, 0], group[:, 2] - group[:, 0])
+                uv = self.lay(group, n, MATERIALS[material][1])
+                across = np.where(np.abs(n).argmax(1) == 0, 1, 0)
+                uv = np.where((across == (high - low).argmax())[:, None, None], uv[..., ::-1], uv) + self.chance.random(2)
+            self.faces(material, (group if turned is None else group @ turned.T) + np.asarray(at), shade, uv)
         if solid: self.solid_box(low, high, turned, at)
 
     def solid_box(self, low, high, turned=None, at=(0, 0, 0)):

@@ -56,13 +56,13 @@ def tint(colour): return np.float32(colour)[None, None]
 def blend(a, b, t): return a * (1 - t[..., None]) + b * t[..., None]
 
 
-def stucco(paint, seed):
+def stucco(paint, seed, whole=.22):
     """Painted plaster of a beach hotel after a very long time: blisters, bare patches with an edge, streaks from above."""
     def draw(u, v):
         trowel = rough(u, v, 10, 5, seed) * .8 + rough(u, v, 90, 2, seed + 20) * .35
         patch = rough(u, v, 3, 6, seed + 40)
-        bare = ease(patch, .22, .27)
-        lip = np.exp(-((patch - .205) / .022) ** 2)
+        bare = ease(patch, whole, whole + .05)
+        lip = np.exp(-((patch - whole + .015) / .022) ** 2)
         split = cracks(u, v, 4, seed + 60) * (1 - bare)
         streak = ease(soft(u, v, 34, 2, seed + 70) + .5 * soft(u, v, 90, 3, seed + 71), .15, .95)
         height = .30 * trowel * (1 - bare) + bare * (-1.5 + .8 * rough(u, v, 40, 3, seed + 80)) + lip * .55 - split * 1.1
@@ -202,12 +202,12 @@ def faded(colour, seed):
 
 # name: drawing, metres that one picture covers, how deep its heights are
 MATERIALS = {
-    'pink': (stucco((.70, .40, .40), 1), 4.6, 3.), 'mint': (stucco((.40, .60, .52), 101), 4.6, 3.), 'cream': (stucco((.70, .63, .48), 61), 4.6, 3.), 'concrete': (concrete, 5., 3.),
+    'pink': (stucco((.70, .40, .40), 1), 4.6, 3.), 'mint': (stucco((.40, .60, .52), 101), 4.6, 3.), 'cream': (stucco((.70, .63, .48), 61, .42), 4.6, 3.), 'concrete': (concrete, 5., 3.),
     'slime': (slime, 2., 3.6), 'tar': (tar, 4.4, 3.), 'planks': (planks, 1.2, 2.6), 'tiles': (tiles, .8, 2.4), 'glass': (glass, 2., 1.5),
     'steel': (metal((.40, .41, .41), .42, .55, 31), 1.5, 2.6), 'rust': (metal((.33, .27, .22), .85, .4, 51), 1.5, 3.), 'hull': (metal((.52, .54, .54), .22, .75, 71), 1.6, 2.2),
     'turquoise': (metal((.16, .42, .42), .45, .5, 91), 1.5, 2.6), 'red': (metal((.50, .095, .07), .40, .6, 111), 1.2, 2.4),
     'plastic': (faded((.80, .27, .36), 161), .5, 1.2), 'yolk': (faded((.70, .47, .13), 181), .5, 1.2),
-    'awning': (cloth((.22, .47, .45), 131), 2., 2.), 'rubber': (plain((.045, .045, .047), .30, 141), .6, 2.), 'leather': (plain((.19, .10, .065), .42, 151, .6), .5, 2.4)}
+    'awning': (cloth((.22, .47, .45), 131), 2., 2.), 'neon': (plain((1., .30, .52), .5, 171, 0.), 1., 0.), 'rubber': (plain((.045, .045, .047), .30, 141), .6, 2.), 'leather': (plain((.19, .10, .065), .42, 151, .6), .5, 2.4)}
 
 
 def picture(name):
