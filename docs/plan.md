@@ -556,6 +556,15 @@ First draft of the opening, told by Wren over the radio, three minutes at most:
 
 It tells how the road began. It does not tell what the place really is.
 
+**Stories and wars on the map.** The owner's wish of 28 December 2026: "we want stories told and wars made", all of it cinematic. The small
+people are not living characters of the game. They are hung together from New Vegas's own clothes, heads and guns, as on the pinball
+table, and moved limb by limb, so a text file can tell any story: who marches where, who fights, where the bombs fall, and where the
+camera is. It is written and rehearsed outside the game; in the running game it is being tried now.
+
+**The game box.** Later the same map becomes a game about lands and armies, with our own name and rules. The player takes the pieces out of a
+box, places them, watches the battle play out and begins again. Alone at first, flat and in the headset. Two people at one table in VR come
+after that; how they connect is open. The battles already come out the same for the same orders, which such a game needs.
+
 **The drive** is played from inside the cab, flat and in the headset, with the base game alone. The truck stands still and the night
 road runs past it, so nothing has to load on the way and nobody is carried through the world. The player steers and brakes.
 To be proven in the running game first.
