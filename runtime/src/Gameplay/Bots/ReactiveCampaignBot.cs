@@ -441,9 +441,10 @@ internal sealed class ReactiveCampaignBot
 
     // A quest marker naming an actor is not permission to attack it. Combat
     // goals require both displayed defeat intent and observed hostility.
-    internal static string SourceTargetMode(bool staticMarker, bool actor, bool arrival, bool defeat, bool hostile)
+    internal static string SourceTargetMode(bool staticMarker, bool actor, bool arrival, bool defeat, bool hostile, bool shooting = false)
     {
         if (staticMarker || actor && arrival) return "travel";
+        if (!actor && shooting) return "shoot";
         return actor && defeat && hostile ? "shoot" : "interact";
     }
 

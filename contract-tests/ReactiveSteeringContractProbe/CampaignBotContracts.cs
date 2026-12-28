@@ -237,6 +237,9 @@ internal static class CampaignBotContracts
         Require(ReactiveCampaignBot.RequestsShooting("Shoot all three targets.") &&
             !ReactiveCampaignBot.RequestsShooting("Exit the room."),
             "An objective without a target was played by shooting though it does not ask for that.");
+        Require(ReactiveCampaignBot.SourceTargetMode(false, false, false, false, false, shooting: true) == "shoot" &&
+            ReactiveCampaignBot.SourceTargetMode(false, true, false, false, false, shooting: true) == "interact",
+            "Targets that the objective asks to shoot were used by hand, or somebody peaceful was shot at.");
         Require(ReactiveCampaignBot.RequestsArrival("Walk to the actor.") &&
             ReactiveCampaignBot.RequestsArrival("Stand next to the actor for the picture.") &&
             !ReactiveCampaignBot.RequestsArrival("Talk to the actor.") &&
