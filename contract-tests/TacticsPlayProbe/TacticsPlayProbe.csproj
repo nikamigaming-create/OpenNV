@@ -15,6 +15,7 @@
     <Compile Include="..\..\runtime\src\Campaigns\Tactics\Scenery\TacticsSceneryRows.cs" />
     <Compile Include="..\..\runtime\src\Campaigns\Tactics\Scenery\TacticsSceneryTable.cs" />
     <Compile Include="..\..\runtime\src\Campaigns\Tactics\Scenery\TacticsPerimeter.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Scenery\TacticsMargin.cs" />
     <Compile Include="..\..\runtime\src\Campaigns\Tactics\Scenery\TacticsLimits.cs" />
     <Compile Include="..\..\runtime\src\Campaigns\Tactics\Scenery\TacticsSilhouette.cs" />
     <Compile Include="..\..\runtime\src\Campaigns\Tactics\Scenery\TacticsContour.cs" />

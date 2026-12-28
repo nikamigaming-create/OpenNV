@@ -24,8 +24,10 @@ class Shape:
     def __init__(self, seed=1):
         self.points, self.faces = [], []
         self.chance = random.Random(seed)
-        # Where it stands on the ground, for what reaches far beyond its foot. Otherwise it stands on the middle of its reach.
+        # The spot it stands on, for what reaches far beyond its foot or is one section of something. Otherwise it stands on the middle of its reach.
         self.foot = None
+        # The shade of every corner, when it was cut from something larger.
+        self.sky = None
 
     # ---- the pieces ----------------------------------------------------------------------------------------------
 
@@ -171,6 +173,48 @@ class Shape:
         self.box(centre + turn @ (Vector((0, -.32, -.36)) * size), Vector((.36, .26, .1)) * size, stuff, turn)
         self.box(centre + turn @ (Vector((0, -.4, -.29)) * size), Vector((.28, .12, .05)) * size, dark, turn)
 
+    def cut(self, low, high):
+        """Keeps only what lies between two corners of a box. What was cut stays open, for the next section closes it."""
+        for axis in range(3):
+            for edge, side in ((low[axis], 1), (high[axis], -1)):
+                points, sky, faces, made = list(self.points), list(self.sky), [], {}
+
+                def crossing(one, two):
+                    key = (min(one, two), max(one, two))
+                    if key not in made:
+                        a, b = (self.points[i] for i in key)
+                        share = (edge - a[axis]) / (b[axis] - a[axis])
+                        points.append(a.lerp(b, share))
+                        sky.append(sky[key[0]] + (sky[key[1]] - sky[key[0]]) * share)
+                        made[key] = len(points) - 1
+                    return made[key]
+
+                for corners, stuff, uv, smooth in self.faces:
+                    inside = [(self.points[c][axis] - edge) * side >= -1e-6 for c in corners]
+                    if not any(inside):
+                        continue
+                    if all(inside):
+                        faces.append((corners, stuff, uv, smooth))
+                        continue
+                    kept, laid = [], []
+                    for at, corner in enumerate(corners):
+                        after = (at + 1) % len(corners)
+                        if inside[at]:
+                            kept.append(corner)
+                            laid.append(uv[at])
+                        if inside[at] != inside[after]:
+                            a, b = self.points[corner][axis], self.points[corners[after]][axis]
+                            share = (edge - a) / (b - a)
+                            kept.append(crossing(corner, corners[after]))
+                            laid.append(tuple(u + (v - u) * share for u, v in zip(uv[at], uv[after])))
+                    if len(kept) > 2:
+                        faces.append((tuple(kept), stuff, laid, smooth))
+                self.points, self.sky, self.faces = points, sky, faces
+        used = sorted({c for corners, *_ in self.faces for c in corners})
+        number = {old: new for new, old in enumerate(used)}
+        self.points, self.sky = [self.points[c] for c in used], [self.sky[c] for c in used]
+        self.faces = [(tuple(number[c] for c in corners), stuff, uv, smooth) for corners, stuff, uv, smooth in self.faces]
+
     # ---- the whole -----------------------------------------------------------------------------------------------
 
     def open_sky(self):
@@ -213,7 +257,7 @@ class Shape:
                 surface.inputs['Emission Color'].default_value = (*glow, 1)
                 surface.inputs['Emission Strength'].default_value = 3
             mesh.materials.append(material)
-        uv, sky = mesh.uv_layers.new(name='UVMap').data, self.open_sky()
+        uv, sky = mesh.uv_layers.new(name='UVMap').data, self.sky or self.open_sky()
         shade = mesh.color_attributes.new('Color', 'FLOAT_COLOR', 'CORNER').data
         for polygon, (corners, stuff, at, smooth) in zip(mesh.polygons, self.faces):
             polygon.material_index, polygon.use_smooth = stuffs.index(stuff), smooth

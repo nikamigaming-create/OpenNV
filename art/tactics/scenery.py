@@ -153,6 +153,10 @@ def wire_cross(s):
 
 # ---- rails ---------------------------------------------------------------------------------------------------------
 
+# Rough ground swells a little. The track lies that much higher, or its sleepers would drown in it.
+BED = .28
+
+
 def rail(s, x, path):
     """An iron rail along Y at one side of the track. The path tells how far each point is moved sideways and up."""
     def beam(low, high, wide):
@@ -163,19 +167,19 @@ def rail(s, x, path):
                 s.face((one + a, two + a, two + b, one + b), 'rust', [(0, 0), (.2, 0), (.2, .1), (0, .1)])
         s.face([rings[0] + a for a in range(4)], 'rust')
         s.face([rings[-1] + a for a in reversed(range(4))], 'rust')
-    beam(.24, .33, .42)
-    beam(.33, .86, .11)
-    beam(.86, 1.08, .24)
+    beam(BED + .24, BED + .33, .42)
+    beam(BED + .33, BED + .86, .11)
+    beam(BED + .86, BED + 1.08, .24)
 
 
 def sleeper(s, y, start=0, end=8, tilt=0):
     middle = (start + end) / 2
-    s.box((middle, y, .13 + abs(tilt) * .01), (end - start, 1.25, .26), 'wood_grey', turned(tilt * .3) @ turned(tilt, 'Y'))
+    s.box((middle, y, (BED + .26) / 2 + abs(tilt) * .01), (end - start, 1.25, BED + .26), 'wood_grey', turned(tilt * .3) @ turned(tilt, 'Y'))
     for _ in range(3):
-        s.box((middle + s.chance.uniform(-1, 1), y + s.chance.uniform(-.4, .4), .27), ((end - start) * .7, .1, .06), 'wood_grey', turned(s.chance.uniform(-2, 2)))
+        s.box((middle + s.chance.uniform(-1, 1), y + s.chance.uniform(-.4, .4), BED + .27), ((end - start) * .7, .1, .06), 'wood_grey', turned(s.chance.uniform(-2, 2)))
     for broken in ([end] if end < 7.5 else []) + ([start] if start > .5 else []):
         for splinter in range(4):
-            s.box((broken + s.chance.uniform(-.1, .5), y - .45 + splinter * .3, .12), (1.1, .2, .13), 'wood_grey', turned(s.chance.uniform(-9, 9)))
+            s.box((broken + s.chance.uniform(-.1, .5), y - .45 + splinter * .3, BED + .12), (1.1, .2, .13), 'wood_grey', turned(s.chance.uniform(-9, 9)))
 
 
 STRAIGHT = [(0, 0, 0), (4, 0, 0), (8, 0, 0)]

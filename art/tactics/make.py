@@ -23,6 +23,9 @@ import snow  # noqa: E402, F401
 import streets  # noqa: E402, F401
 import works  # noqa: E402, F401
 import yards  # noqa: E402, F401
+import trains  # noqa: E402, F401
+import vehicles  # noqa: E402, F401
+import giants  # noqa: E402, F401
 from scenery import MODELS  # noqa: E402
 from shapes import Shape  # noqa: E402
 
@@ -37,7 +40,7 @@ def make(folder, wanted):
         shape = Shape(1000 + number)
         maker(shape, *given)
         if shape.foot:
-            shape.points = [p - Vector((*shape.foot, 0)) for p in shape.points]
+            shape.points = [p - Vector((*shape.foot, 0)[:3]) for p in shape.points]
         elif not name.startswith(GROWN):
             middle = Vector([(max(p[a] for p in shape.points) + min(p[a] for p in shape.points)) / 2 for a in range(2)] + [0])
             shape.points = [p - middle for p in shape.points]

@@ -234,8 +234,32 @@ internal sealed class TacticsLand
         return (TacticsWorldShape.Metres(x * Half, 0, z * Half) with { Y = joints[^1].Place.Y }, joints[^1].Soil);
     }
 
+<<<<<<< HEAD
     /// <summary>The highest ground at a corner, or null where there is none.</summary>
     internal (Vector3 Place, TacticsSoil Soil)? Corner(int x, int z) => _joints.TryGetValue((x, z), out var joints) ? (joints[^1].Place, joints[^1].Soil) : null;
+=======
+    /// <summary>Goes on over the empty cells between the ragged edge of the mission and the straight line at which <see cref="TacticsBeyond"/> begins.</summary>
+    internal void Continue(Predicate<(int X, int Z)> isFloor)
+    {
+        if (Bounds is not { } bounds) return;
+        var open = TacticsMargin.Open((bounds.Position.X / Halves, bounds.Position.Y / Halves), (bounds.End.X / Halves - 1, bounds.End.Y / Halves - 1), isFloor);
+        var corners = open.SelectMany(cell => from x in Enumerable.Range(cell.X * Halves, Halves + 1) from z in Enumerable.Range(cell.Z * Halves, Halves + 1) select (X: x, Z: z)).ToHashSet();
+        bool OnTheLine((int X, int Z) at) => at.X == bounds.Position.X || at.X == bounds.End.X || at.Z == bounds.Position.Y || at.Z == bounds.End.Y;
+        var known = corners.Where(at => _joints.ContainsKey(at) || OnTheLine(at)).ToDictionary(at => at, at => Nearest(at.X, at.Z));
+        TacticsMargin.Spread(known, corners);
+        foreach (var cell in open)
+        {
+            var piece = PieceOf(cell);
+            int At(int x, int z)
+            {
+                var (place, soil) = known[(x, z)];
+                return Weld(piece, TacticsWorldShape.Metres(x * Half, 0, z * Half) with { Y = place.Y }, soil);
+            }
+            for (var x = cell.X * Halves; x < (cell.X + 1) * Halves; x++)
+                for (var z = cell.Z * Halves; z < (cell.Z + 1) * Halves; z++) piece.Fabric.Square(At(x, z), At(x, z + 1), At(x + 1, z + 1), At(x + 1, z));
+        }
+    }
+>>>>>>> claude/bespoke-towns
 
     /// <summary>How high the land lies near a place somebody stands on, or null where they stand on something else.</summary>
     internal float? Height(Vector3 near)

@@ -75,13 +75,16 @@ internal sealed partial class TacticsCrowds : Node3D
         // underground and must not lift the trunk or count towards its above-ground height.
         var rooted = row.Plant && !row.Hangs && model.Position.Y < 0 && model.End.Y > 0;
         var size = rooted ? model.Size with { Y = model.End.Y } : model.Size;
-        var basis = row.Loose
+        var basis = row.ByFoot ? new Basis(Vector3.Up, Mathf.DegToRad(row.Turn + thing.Turn - (thing.LooksLeft ? 90 : 0)))
+            : row.Loose
             ? new Basis(Vector3.Up, Mathf.DegToRad(thing.Turn)).Scaled(Vector3.One * (row.Fit == TacticsFit.None ? 1 : thing.Box.Y / size.Y))
             : TacticsShapes.Fitted(size, row.Fit, row.Turn + thing.Turn, thing.Box, thing.LooksLeft);
         basis = basis.Scaled(Vector3.One * row.Scale * thing.Size);
+        // One section of something large need not touch the floor of its tile, nor fill it.
+        if (row.ByFoot) return new(basis, thing.Foot);
         var bounds = new Transform3D(basis, Vector3.Zero) * model;
         // Whatever grows or was thrown there stands on the middle of its foot, not of its reach.
-        var middle = row.Loose || row.ByFoot ? Vector3.Zero : bounds.GetCenter() with { Y = 0 };
+        var middle = row.Loose ? Vector3.Zero : bounds.GetCenter() with { Y = 0 };
         return new(basis, thing.Foot - middle - Vector3.Up * (row.Hangs ? bounds.End.Y : rooted ? 0 : bounds.Position.Y));
     }
 }
