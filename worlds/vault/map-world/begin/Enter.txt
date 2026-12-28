@@ -59,6 +59,12 @@ begin function {}
 				endif
 			endif
 		endif
+		; Whoever finds the stop has the way down for good: from now on the ladder in the vault leads up again.
+		if rHere == (GetFormFromMod "OpenNV.esp" "000D00") && player.AuxVarGetFlt "*FCStopFound" == 0
+			let rThing := GetFormFromMod "OpenNV.esp" "000D03"
+			rThing.Enable
+			player.AuxVarSetFlt "*FCStopFound" 1
+		endif
 		if rHere != rVault && player.AuxVarGetFlt "*FCKit" >= 2 && player.AuxVarGetFlt "*FCKit" < 4
 			let rKit := CompileScript "FCVault/Quest.txt"
 			Call rKit

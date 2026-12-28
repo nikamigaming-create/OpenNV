@@ -13,6 +13,7 @@ from wastes.crosscountry.records import group, rec, sub
 P, OWN = struct.pack, 1 << 24
 CELL, STAND, FIRST = OWN | 0xD00, OWN | 0xD01, OWN | 0xD20             # the place, where one comes in, the first of what stands here
 ROAD_X, LONG, HALF, STEP = 1950, 1024, 7168, 128                       # where the road runs, one piece of it, how far the land reaches, and how fine it is
+HATCH_HERE, LADDER_HERE, OPENS = OWN | 0xD02, OWN | 0xD03, 0x120FBE  # the two ends of the way down, and how it sounds
 CLIMATE, DAY = 0x08809B, b'\x81'                                       # an inside place with the sky of the land
 
 STATION, PUMPS, DINER, ROAD, POLE = 0x0BAF4E, 0x0BAF4F, 0x0367DA, 0x01DD45, 0x12761F
@@ -27,6 +28,7 @@ YARD = [(STATION, 0, 0, 0, 270), (PUMPS, 1012, 13, 33, 270), (DINER, 260, 2150, 
         (WINDMILL, -900, 900, 0, 200), (TANK, -760, 1450, 0, 0), (CLOTHES, -700, -700, 0, 20), (MAIL, 1560, 900, 0, 90),
         (TRUCK, 620, -1500, 0, 20), (TRAILER, 150, -2150, 0, 8), (TIRES, -330, -520, 0, 0), (TIRES2, -250, -600, 0, 30),
         (LAMP, 1500, -700, 0, 270), (LAMP, 1500, 1500, 0, 270), (BOARD, 2900, 3300, 0, 215)]
+HATCH, LADDER = (-90, 210, 27, 90), (500, -1760, 2, 0)             # the way down, in the back corner of the garage, and where it ends in the vault
 SIGN = (1480, 560, 0, 90)                                              # our own THE LONG HAUL, tall enough to be read from far down the road
 
 def height(x, y):
@@ -59,8 +61,15 @@ def rows():
         plant = int(luck.choice(YUCCAS if luck.random() < .7 else CACTI)); here.append((plant, x, y, float(height(x, y)) + 2, luck.uniform(0, 360), luck.uniform(.8, 1.5)))
     return here
 
-def made(folder):
-    """Writes the ground. Gives the records of the models, and the place."""
+def way_down():
+    """The hatch and the ladder, each the other's end. The ladder is not there until somebody has found the stop. Gives the doors, the hatch and the ladder."""
+    door = lambda number, name, says, model, *size: rec('DOOR', OWN | number, sub('EDID', name) + sub('OBND', P('<6h', *size)) + sub('FULL', says) + sub('MODL', model) + sub('SNAM', P('<I', OPENS)) + sub('FNAM', b'\0'))
+    ends = lambda number, base, here, other, x, y, z, turn, flags: rec('REFR', number, sub('NAME', P('<I', OWN | base)) + sub('XTEL', P('<I6fI', other, x, y, z, 0, 0, radians(turn), 0)) + sub('DATA', P('<6f', *here[:3], 0, 0, radians(here[3]))), flags)
+    doors = door(0xD12, 'FCStopHatch', 'Hatch', r'architecture\HooverDam\NVHooverDamSecurityCheckpointHatch.NIF', -53, -59, -10, 54, 59, 8) + door(0xD13, 'FCVaultLadder', 'Ladder to the stop', r'dungeons\NVHooverDam\NVHooverDamSecurityCheckpointLadderHatch.NIF', -104, -60, 0, 3, 58, 371)
+    return doors, ends(HATCH_HERE, 0xD12, HATCH, LADDER_HERE, LADDER[0] - 110, LADDER[1], 4, 270, 0x400), ends(LADDER_HERE, 0xD13, LADDER, HATCH_HERE, HATCH[0] + 130, HATCH[1], 24, 90, 0xC00)
+
+def made(folder, hatch):
+    """Writes the ground. Gives the records of the models, and the place with the ``hatch`` in it."""
     (folder / 'StopGround.nif').write_bytes(ground())
     stat = lambda number, name, *size: rec('STAT', OWN | number, sub('EDID', 'FC' + name) + sub('OBND', P('<6h', *size)) + sub('MODL', f'{b.FOLDER}\\{name}.nif'))
     stats = stat(0xD10, 'StopGround', -HALF, -HALF, -100, HALF, HALF, 1400) + stat(0xD11, 'RoadSign', -120, -120, 0, 120, 120, 720)
@@ -68,4 +77,4 @@ def made(folder):
                     for k, (base, x, y, z, turn, size) in enumerate([(OWN | 0xD10, 0, 0, 0, 0, 1.), (OWN | 0xD11, *SIGN, 1.)] + rows()))
     light = bytes((92, 88, 84, 0)) + bytes((255, 226, 178, 0)) + bytes((196, 178, 150, 0)) + P('<2f2i3f', 3000, 26000, 300, 45, 1., 26000, 1.)
     said = sub('EDID', 'FCStop') + sub('FULL', 'The Long Haul') + sub('DATA', DAY) + sub('XCLL', light) + sub('XCCM', P('<I', CLIMATE))
-    return stats, rec('CELL', CELL, said) + group(CELL, 6, group(CELL, 8, b.ref(STAND, 0x34, (1500, -300, 20), name='FCStopStand', persist=True)) + group(CELL, 9, refs))
+    return stats, rec('CELL', CELL, said) + group(CELL, 6, group(CELL, 8, b.ref(STAND, 0x34, (1500, -300, 20), name='FCStopStand', persist=True) + hatch) + group(CELL, 9, refs))
