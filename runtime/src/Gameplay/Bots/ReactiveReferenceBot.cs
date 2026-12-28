@@ -57,6 +57,7 @@ internal sealed partial class ReactiveReferenceBot
     }
     private string? _error;
     private Vector3 _plannedTarget;
+    private const float PassedEndRadius = .2f;
     private Vector3 _segmentStart;
     private Vector3? _motionPosition;
     private int _waypoint, _replans, _movingTargetReplans;
@@ -519,7 +520,7 @@ internal sealed partial class ReactiveReferenceBot
                 }
                 // A waypoint on another floor is not observed movement. Match
                 // the native source-height admission used by route planning.
-                while (_waypoint < _path.Count && FlatDistance(state.Position, _path[_waypoint]) <= (_waypoint == _path.Count - 1 ? _arrivalRadius : .4f) &&
+                while (_waypoint < _path.Count && Reached(state.Position, _path) &&
                     MathF.Abs(state.Position.Y - _path[_waypoint].Y) < .6f) _waypoint++;
                 if (_waypoint == _path.Count)
                 {
@@ -794,6 +795,21 @@ internal sealed partial class ReactiveReferenceBot
         if (++_obstructionReplans > 3)
             throw new InvalidOperationException("Navigation obstructed after bounded replans: " + reason);
         Replan("replanning-obstruction");
+    }
+    private bool Reached(Vector3 position, IReadOnlyList<Vector3> path)
+    {
+        var distance = FlatDistance(position, path[_waypoint]);
+        if (_waypoint < path.Count - 1) return distance <= .4f;
+        return distance <= _arrivalRadius || distance <= PassedEndRadius && WalkedPastEnd(position, path);
+    }
+    // One running step can be longer than a short leg's arrival radius, so the
+    // end also counts as reached when the player has just walked past it.
+    private bool WalkedPastEnd(Vector3 position, IReadOnlyList<Vector3> path)
+    {
+        var legStart = path.Count > 1 ? path[^2] : _segmentStart;
+        var leg = path[^1] - legStart;
+        var beyond = position - path[^1];
+        return leg.X * beyond.X + leg.Z * beyond.Z > 0;
     }
     private static bool Finite(Vector3 value) => float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
     private static float[] Coordinates(Vector3 value) => [value.X, value.Y, value.Z];

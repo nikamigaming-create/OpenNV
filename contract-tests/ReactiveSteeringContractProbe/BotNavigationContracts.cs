@@ -7,6 +7,7 @@ internal static class BotNavigationContracts
     internal static void Run()
     {
         ShortApproaches();
+        ShortLegAtARun();
         ArrivalRegions();
         ProjectedEndpoints();
         MovingTargetEndpoints();
@@ -21,7 +22,7 @@ internal static class BotNavigationContracts
         ObservedProjectionHandoff();
         WaypointFloorHandoff();
         CameraPullbackNavigation();
-        Console.WriteLine("Reference bot navigation: short/inside endpoints, partial corridors, projection refinement, moving-target endpoints, queued/stale planning, ordinary route doors, ray result, closing progress and stationary bounds PASS.");
+        Console.WriteLine("Reference bot navigation: short/inside endpoints, short legs at a run, partial corridors, projection refinement, moving-target endpoints, queued/stale planning, ordinary route doors, ray result, closing progress and stationary bounds PASS.");
     }
 
     private static void CameraPullbackNavigation()
@@ -562,6 +563,32 @@ internal static class BotNavigationContracts
             Require(Phase(bot) != "blocked", "Consistent slow closing below four centimetres per stall window was rejected.");
         }
         Require(Phase(bot) == "arrival-observed", "Slow ordinary approach never observed target range.");
+    }
+
+    // A running step is longer than the arrival radius of a very short leg.
+    // The player must notice that it walked past the end instead of turning
+    // round to miss it again.
+    private static void ShortLegAtARun()
+    {
+        const float frame = 1f / 60;
+        const float runningStep = 4.5f * frame;
+        var end = new Vector3(.02f, 0, .143f);
+        var heading = 2f;
+        var observation = Observation(3.4f) with { Forward = new(MathF.Sin(heading), 0, MathF.Cos(heading)) };
+        SteeringIntent input = default;
+        var bot = new ReactiveReferenceBot(_ => observation, (_, requested, _) => new([end], requested, end, true),
+            (intent, _) => input = intent);
+        bot.Start("door", "interact", 1.5f);
+        for (var step = 0; step < 300 && Phase(bot) != "aiming-at-projected-endpoint"; step++)
+        {
+            bot.Tick(frame);
+            heading += input.YawRadians;
+            var forward = new Vector3(MathF.Sin(heading), 0, MathF.Cos(heading));
+            var position = observation.Position + (input.Forward ? forward * runningStep : Vector3.Zero);
+            observation = observation with { Position = position, Camera = position + Vector3.UnitY, Forward = forward };
+        }
+        Require(Phase(bot) == "aiming-at-projected-endpoint",
+            "A running player paced back and forth over the end of a short leg without arriving.");
     }
 
     private static void ProjectedEndpoints()
