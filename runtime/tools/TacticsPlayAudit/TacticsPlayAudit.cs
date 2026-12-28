@@ -18,6 +18,7 @@ namespace OpenNV.Runtime.Tools;
 /// talk SLOT (sends the nearest to somebody); leave (sends the squad to the nearest exits); travel NAME (on the world map, by the end of a place's key);
 /// hunt (sends the squad towards the nearest enemy); attack (everybody attacks the enemy the first hits best); leader SLOT (looks from above at somebody); door (sends the squad to the nearest door that is not locked); see (writes down how things stand); time NAME (writes down how long the pictures since the last time took); hide NAME (takes a part of the mission out, by the name of its node, to see what it costs); picture NAME.
 /// go X Z [SECONDS] (sends the squad to a place, in metres of where it is counted now, and waits until all stand there or a mission takes over);
+/// until NAME SECONDS (waits until the squad is in a mission or a land that is called so);
 /// open MISSION, end and pace TIMES (diagnostic only: lets the journey know of a mission, ends the one that is played as if it were won, and lets time go faster).
 /// A sixth argument names the file a new game is saved to. If it exists, that game goes on.
 /// Fails when an error comes up or a step is not known.
@@ -108,6 +109,7 @@ public sealed partial class TacticsPlayAudit : Node3D
                 Press(step[1], false);
                 break;
             case "down": Press(step[1], true); break;
+            case "until": await Until(step[1], Number(2)); break;
             case "up": Press(step[1], false); break;
             case "talk":
                 Game.Play!.Command.Choose(Game.Play.Command.Members);
@@ -127,7 +129,11 @@ public sealed partial class TacticsPlayAudit : Node3D
             case "answer": Game.Windows.Answer(); break;
             case "clear": await Clear(); break;
             case "skip": await Skip(); break;
-            case "do": Game.Do(step[1]); break;
+            case "do":
+                Game.Do(step[1]);
+                // What is asked for may take the squad behind the curtain.
+                while (_tour.Scene is null && _tour.Atlas is null) await Pictures(1);
+                break;
             case "hunt": Hunt(); break;
             case "attack": Attack(); break;
             case "point":
@@ -155,6 +161,13 @@ public sealed partial class TacticsPlayAudit : Node3D
             default: throw new ArgumentException($"Nobody knows how to {step[0]}.");
         }
         await Pictures(2);
+    }
+
+    /// <summary>Waits until the squad is in a mission or in a land, whatever brings it there.</summary>
+    private async Task Until(string name, double seconds)
+    {
+        for (var begun = Stopwatch.GetTimestamp(); _tour.Scene?.Setup.Name.Contains(name, StringComparison.OrdinalIgnoreCase) != true; await Pictures(1))
+            if (Stopwatch.GetElapsedTime(begun).TotalSeconds > seconds) throw new InvalidOperationException($"The squad does not come to {name}. It is in {_tour.Scene?.Setup.Name ?? "no mission"} at {_tour.Scene?.Play?.Command.Members[0].Spot.Metres()}.");
     }
 
     private async Task Go(Vector3 place, float seconds)
@@ -421,7 +434,7 @@ public sealed partial class TacticsPlayAudit : Node3D
     private void See()
     {
         var play = Game.Play!;
-        GD.Print($"TACTICS_PLAY_SEE {play.Seconds:f1}s window={Game.Windows.IsOpen} end={play.Story.End ?? "none"} open={play.Board.Gates.Count(gate => gate.IsOpen)} pointed={Game.Hand.Pointed.Target} {Game.Hand.Pointed.Spot.Metres()} cut={Game.Hand.CutHeight}");
+        GD.Print($"TACTICS_PLAY_SEE {Game.Setup.Name} {play.Seconds:f1}s window={Game.Windows.IsOpen} end={play.Story.End ?? "none"} open={play.Board.Gates.Count(gate => gate.IsOpen)} pointed={Game.Hand.Pointed.Target} {Game.Hand.Pointed.Spot.Metres()} cut={Game.Hand.CutHeight}");
         foreach (var soldier in play.Command.Members)
             GD.Print($"TACTICS_PLAY_SQUAD {soldier.Slot} {soldier.Sheet.Name} at {soldier.Spot.Metres()} {soldier.Stance} hp={soldier.HitPoints} ap={soldier.ActionPoints:f0} task={soldier.Task?.GetType().Name ?? "none"} chosen={play.Command.IsChosen(soldier)}");
     }

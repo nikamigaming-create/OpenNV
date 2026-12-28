@@ -28,7 +28,7 @@ internal sealed partial class TacticsScene : Node3D
     private readonly TacticsFloats _floats;
     private readonly HashSet<string> _toldUnsupported = [];
     private readonly Dictionary<int, TacticsActor> _actors;
-    private TacticsBodyMaker _maker = null!;
+    private readonly TacticsBodyMaker _maker;
     private bool _paused;
     private int _toldExperience;
 
@@ -47,9 +47,9 @@ internal sealed partial class TacticsScene : Node3D
 
     /// <param name="world">What stands around the squad here.</param>
     /// <param name="journey">What went before, and what hears of everything that matters beyond this mission.</param>
-    internal TacticsScene(TacticsSetup setup, ITacticsSurroundings world, TacticsJourney journey, TacticsDesk desk, bool atEyeLevel)
+    internal TacticsScene(TacticsSetup setup, ITacticsSurroundings world, TacticsBodyMaker maker, TacticsJourney journey, TacticsDesk desk, bool atEyeLevel)
     {
-        (Setup, _world, _journey, _desk) = (setup, world, journey, desk);
+        (Setup, _world, _maker, _journey, _desk) = (setup, world, maker, journey, desk);
         _actors = setup.Mission.Actors.ToDictionary(actor => actor.Placed.Slot);
         _people.Ground = _fittings.Ground = _world.Ground;
         _sounds = new(setup, _people);
@@ -79,12 +79,8 @@ internal sealed partial class TacticsScene : Node3D
     /// <summary>Does what a key or a button asks for, by the name the game has for it.</summary>
     internal void Do(string function) => _controls.Do([function]);
 
-    /// <summary>Gives everybody a body, in steps. Whoever is in the squad has to be among them.</summary>
-    internal IEnumerable<Action> Embody(TacticsBodyMaker maker, TacticsPlay play)
-    {
-        _maker = maker;
-        return play.Soldiers.Select(soldier => (Action)(() => Embody(maker, soldier)));
-    }
+    /// <summary>Gives everybody a body, in steps.</summary>
+    internal IEnumerable<Action> Embody(TacticsPlay play) => play.Soldiers.Select(soldier => (Action)(() => Embody(soldier)));
 
     /// <summary>Begins for a squad that comes from the world map.</summary>
     internal void Start(TacticsPlay play)
@@ -94,18 +90,22 @@ internal sealed partial class TacticsScene : Node3D
         Windows.Brief();
     }
 
-    /// <summary>Shows everybody but the squad as they stand before anything begins. Nobody looks at them from here yet.</summary>
-    internal void Await(TacticsPlay play)
+    /// <summary>Lets everybody but the squad take their places as they stand before anything begins, in steps. Nobody looks at them from here yet.</summary>
+    internal IEnumerable<Action> Await(TacticsPlay play)
     {
         foreach (var soldier in play.Squad) soldier.IsAway = true;
-        _people.Take(play);
+        yield return () => _people.Take(play);
+        foreach (var step in _people.Rouse()) yield return step;
+        yield return () => _fittings.Show(_maker, play);
+        _people.Visible = false;
     }
 
-    /// <summary>The same for each picture, as somebody sees them who is on the way.</summary>
-    internal void AdvanceWaiting(double delta, TacticsHand hand)
+    /// <summary>The same for each picture, as somebody sees them who is elsewhere in the land.</summary>
+    /// <param name="isNear">Whether they are near enough to make anybody out.</param>
+    internal void AdvanceWaiting(double delta, TacticsHand hand, bool isNear)
     {
         // From above one sees only whom the squad knows of.
-        _people.Visible = !hand.IsAbove;
+        _people.Visible = isNear && !hand.IsAbove;
         if (_people.Visible) _people.Advance(delta, hand.Camera, null);
     }
 
@@ -115,22 +115,24 @@ internal sealed partial class TacticsScene : Node3D
     {
         Setup = setup;
         _people.Visible = true;
+        var chosen = from.Play!.Command.Chosen;
+        // A mission may have some of the squad itself. They come first.
+        var squad = from.Play.Command.Members.Where(soldier => soldier.IsHere).Zip(play.Command.Members.TakeLast(setup.Squad.Count)).ToArray();
+        foreach (var (before, now) in squad) _people.Welcome(before, from._people, now);
         _journey.Arrive(play, setup.Name);
         Take(play);
-        var chosen = from.Play!.Command.Chosen;
-        var known = from.Play.Command.Members.Where(soldier => soldier.IsHere).ToArray();
-        play.Command.Choose(play.Command.Members.TakeLast(setup.Squad.Count).Where((_, number) => number < known.Length && chosen.Contains(known[number])));
+        play.Command.Choose(squad.Where(member => chosen.Contains(member.First)).Select(member => member.Second));
         _people.Advance(0, Hand.Camera, null);
         Hand.GoOnFrom(from.Hand, moved);
         Windows.Brief();
     }
 
     /// <summary>Whoever is in the squad looks the same in every mission. The others are described by the mission itself.</summary>
-    private void Embody(TacticsBodyMaker maker, TacticsSoldier soldier)
+    private void Embody(TacticsSoldier soldier)
     {
         var actor = soldier.Sheet.Player == TacticsPlay.Human ? Setup.Content.Actor(soldier.Sheet.File) : _actors[soldier.Slot];
         if (soldier.Sheet.Player == TacticsPlay.Human) actor = actor with { Placed = actor.Placed with { Slot = 0 } };
-        _people.Add(soldier, maker.For(actor), actor.Hands.Armour?.Placed.Sprite);
+        _people.Add(soldier, _maker.For(actor), actor.Hands.Armour?.Placed.Sprite);
     }
 
     /// <summary>Begins the mission once more. The journey has to stand as it did before it.</summary>
@@ -178,13 +180,14 @@ internal sealed partial class TacticsScene : Node3D
 
     public override void _Process(double delta)
     {
-        if (Play is null) return;
+        if (Play is null || IsQueuedForDeletion()) return;
         if (!_paused && !IsHeld && !Windows.IsOpen) Play.Advance(Math.Min(delta, LongestStep));
         _journey.Listen(Play, Setup.Name);
         foreach (var happening in Play.TakeHappenings()) Hear(Play, happening);
         TellExperience(Play);
         Windows.Advance(Hand.Outlook(), _controls.Aims, _paused);
-        // A window may have begun the mission again or loaded another.
+        // A window may have ended the mission, begun it again or loaded another.
+        if (IsQueuedForDeletion()) return;
         var play = Play;
         Hand.Advance(delta, !Windows.IsOpen);
         _world.Show(Hand.Camera.GlobalPosition, Hand.IsAbove, Hand.CutHeight);

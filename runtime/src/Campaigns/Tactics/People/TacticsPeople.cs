@@ -22,13 +22,23 @@ internal sealed partial class TacticsPeople : Node3D
     /// <summary>Whose eyes the player looks through. They do not see their own body.</summary>
     internal int? Within { get; set; }
 
-    internal bool IsEmpty => _people.Count == 0;
-
     internal void Add(TacticsSoldier soldier, ITacticsBody body, string? worn)
     {
         _people[soldier.Slot] = new(body, soldier, worn);
         AddChild(body.Node);
     }
+
+    /// <summary>Somebody comes over from where they were, in the body they have.</summary>
+    /// <param name="now">What they are here.</param>
+    internal void Welcome(TacticsSoldier before, TacticsPeople from, TacticsSoldier now)
+    {
+        if (!from._people.Remove(before.Slot, out var person)) throw new InvalidOperationException($"{before.Sheet.Name} has no body to come over in.");
+        from.RemoveChild(person.Body.Node);
+        Add(now, person.Body, person.Worn);
+    }
+
+    /// <summary>Lets everybody take up what they hold and move for the first time, in steps. That takes long, so it is done before anybody sees them.</summary>
+    internal IEnumerable<Action> Rouse() => _people.Values.Select(person => (Action)(() => person.Show(0, 0, isSeen: true)));
 
     /// <summary>Shows another play of the same mission, which has the same people.</summary>
     internal void Take(TacticsPlay play)

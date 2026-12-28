@@ -65,7 +65,8 @@ internal sealed partial class TacticsTour : Node
         await Raise(mission);
         var scene = await Place(mission, saved?.Squad ?? [.. _journey.Squad], arrivals ?? []);
         var play = await Task.Run(scene.NewPlay);
-        await Carry(scene.Embody(_maker, play), MillisecondsBehindCurtain);
+        await Carry(scene.Embody(play));
+        await Populate(mission);
         foreach (var what in _maker.StillMissing) GD.Print($"OPENNV_TACTICS_NO_MODEL {what}");
         if (saved is not null) scene.GoOn(saved);
         else scene.Start(play);
@@ -82,26 +83,26 @@ internal sealed partial class TacticsTour : Node
         var world = new TacticsWorld(setup.World);
         var scene = Stage(setup, world);
         scene.AddChild(world);
-        await Carry(world.Furnish(_maker, setup.Mission.Fixtures), MillisecondsBehindCurtain);
+        await Carry(world.Furnish(_maker, setup.Mission.Fixtures));
         return scene;
     }
 
     private TacticsScene Stage(TacticsSetup setup, ITacticsSurroundings surroundings)
     {
-        var scene = new TacticsScene(setup, surroundings, _journey, _desk, _atEyeLevel) { Name = "TacticsScene" };
+        var scene = new TacticsScene(setup, surroundings, _maker, _journey, _desk, _atEyeLevel) { Name = "TacticsScene" };
         AddChild(scene);
         scene.Asked += function => Answer(function);
         return scene;
     }
 
-    /// <summary>Does one step after the other, and lets a picture come whenever they have taken so long.</summary>
-    private async Task Carry(IEnumerable<Action> steps, ulong milliseconds)
+    /// <summary>Does one step after the other behind the curtain, and lets a picture come now and then.</summary>
+    private async Task Carry(IEnumerable<Action> steps)
     {
         var begun = Time.GetTicksMsec();
         foreach (var step in steps)
         {
             step();
-            if (Time.GetTicksMsec() - begun < milliseconds) continue;
+            if (Time.GetTicksMsec() - begun < MillisecondsBehindCurtain) continue;
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             begun = Time.GetTicksMsec();
         }
@@ -109,7 +110,7 @@ internal sealed partial class TacticsTour : Node
 
     private void ClearStage()
     {
-        ForgetNext();
+        SendAway();
         Scene?.QueueFree();
         _desk.Pages.Close();
         (Scene, Atlas) = (null, null);
@@ -213,11 +214,10 @@ internal sealed partial class TacticsTour : Node
             return;
         }
         var save = TacticsGameSave.Read(_saveFile, _content);
-        ForgetNext();
         _before = save.Before;
         _journey.Restore(save.Journey);
         if (save.Mission is not { } mission) await ShowMap();
-        else if (Scene is { } scene && scene.Setup.Name == mission.Mission && TacticsGameSave.AreSame(scene.Setup.Squad, mission.Squad)) scene.GoOn(mission);
+        else if (Scene is { } scene && scene.Setup.Name == mission.Mission && TacticsGameSave.AreSame(scene.Setup.Squad, mission.Squad) && IsPopulated(mission.Mission)) scene.GoOn(mission);
         else await Enter(mission.Mission, mission);
         Scene?.Windows.Say(_desk.Pieces.Text("log_gameLoaded"));
     }

@@ -8,23 +8,15 @@ namespace OpenNV.Runtime.Campaigns.Tactics;
 /// <summary>The part of a game that is spent in open land: from one mission into the next on foot, without anything that hides the change.</summary>
 internal sealed partial class TacticsTour
 {
-    // Whoever comes this near to a town will soon want to see its people, in metres.
-    private const float Soon = 250;
+    // From farther away nobody in a town can be made out, in metres.
+    private const float Discernible = 250;
     // So many units inside of it the foremost of the squad may be before the mission begins, if the others are still outside.
     private const int Deep = 48, Inside = 3;
-    // While the squad walks, only little time of each picture may be taken for what is to come.
-    private const ulong MillisecondsOnTheWay = 2;
 
-    /// <summary>A town whose mission is made ready while the squad walks towards it.</summary>
-    private sealed record Coming(TacticsTown Town, TacticsScene Scene)
-    {
-        internal Task Work { get; set; } = Task.CompletedTask;
-        internal bool IsForgotten { get; set; }
-    }
-
+    // The towns the squad can walk into, with everybody in their places.
+    private readonly Dictionary<TacticsTown, TacticsScene> _waiting = [];
     private TacticsCountryView? _country;
     private TacticsAfieldSetup? _afield;
-    private Coming? _next;
 
     /// <summary>The stretch that a mission lies in or that goes by this name, if it can be shown: only the later game has what it is made of.</summary>
     private TacticsStretch? Stretch(string mission) => _scenery is null ? null : TacticsStretch.Named(mission) ?? TacticsStretch.With(mission);
@@ -60,10 +52,50 @@ internal sealed partial class TacticsTour
             var side = await Task.Run(() => TacticsCountryside.Read(_content, roads, stretch, _scenery!));
             _afield = await Task.Run(() => TacticsAfieldSetup.Read(_content, side));
             AddChild(_country = new(side));
-            await Carry(_country.Furnish(_maker, _maker.Assets!), MillisecondsBehindCurtain);
+            await Carry(_country.Furnish(_maker, _maker.Assets!));
         }
         else if (!_country.IsInsideTree()) AddChild(_country);
-        _country.StandAt(_country.Side.TownOf(mission));
+        StandAt(_country.Side.TownOf(mission));
+    }
+
+    /// <summary>Counts the places of the land from where a town begins, or as they are counted afield.</summary>
+    private void StandAt(TacticsTown? town)
+    {
+        _country!.StandAt(town);
+        foreach (var (other, scene) in _waiting) scene.Position = other.Metres - Beginning(town);
+    }
+
+    private static Vector3 Beginning(TacticsTown? town) => town?.Metres ?? Vector3.Zero;
+
+    /// <summary>
+    /// Lets the people of every other town the squad can go to take their places, so that nobody has to wait for them on the way. Only bunkers open
+    /// a mission, and whoever leaves one comes through here.
+    /// </summary>
+    private async Task Populate(string mission)
+    {
+        InCountry(mission, out var here);
+        foreach (var town in WaysOnFrom(mission).ToArray())
+        {
+            var scene = Stage(town.Setup, _country!.Around(town));
+            scene.Position = town.Metres - Beginning(here);
+            var play = await Task.Run(scene.NewPlay);
+            await Carry(scene.Embody(play));
+            await Carry(scene.Await(play));
+            _waiting.Add(town, scene);
+        }
+    }
+
+    /// <summary>The other towns of the land the squad can go to now.</summary>
+    private IEnumerable<TacticsTown> WaysOnFrom(string mission) =>
+        InCountry(mission, out var here) ? _country!.Side.Towns.Where(town => town != here && IsOpen(town.District)) : [];
+
+    /// <summary>Whether everybody waits who should. A loaded game may be older than what has been done since.</summary>
+    private bool IsPopulated(string mission) => _waiting.Keys.ToHashSet().SetEquals(WaysOnFrom(mission));
+
+    private void SendAway()
+    {
+        foreach (var scene in _waiting.Values) scene.QueueFree();
+        _waiting.Clear();
     }
 
     /// <summary>Takes the land out of sight while the squad is elsewhere. It is as it was when they come back.</summary>
@@ -79,7 +111,7 @@ internal sealed partial class TacticsTour
 
     private void SettleCountry(TacticsScene scene)
     {
-        if (InCountry(scene.Setup.Name, out var town) && scene.Play!.Command.Members is [var first, ..]) _country!.Settle(first.Spot.Metres() + (town?.Metres ?? Vector3.Zero));
+        if (InCountry(scene.Setup.Name, out var town) && scene.Play!.Command.Members is [var first, ..]) _country!.Settle(first.Spot.Metres() + Beginning(town));
     }
 
     private void Locate(TacticsScene afield)
@@ -142,7 +174,6 @@ internal sealed partial class TacticsTour
             squad = Travelling(before).Squad;
             var setup = next.Setup with { Squad = squad, Arrivals = [.. Travelling(before).Arrivals.Select(arrival => Within(town, arrival.Moved(by)))] };
             play = await Task.Run(() => next.NewPlay(setup));
-            if (next.People.IsEmpty) await Carry(next.Embody(_maker, play), MillisecondsOnTheWay);
             // Should they have changed once more meanwhile, they wait for the next try.
             before.IsHeld = !TacticsGameSave.AreSame(squad, Travelling(before).Squad);
         } while (before.IsHeld);
@@ -152,7 +183,7 @@ internal sealed partial class TacticsTour
         if (town?.District.Node.Place is { } place) _journey.MoveTo(place);
         _before = _journey.Save();
         next.Position = Vector3.Zero;
-        _country!.StandAt(town);
+        StandAt(town);
         next.ComeIn(next.Setup with { Squad = squad, Arrivals = arrivals }, play, before, moved);
         (before.ProcessMode, before.Visible) = (ProcessModeEnum.Disabled, false);
         before.QueueFree();
@@ -164,12 +195,13 @@ internal sealed partial class TacticsTour
 
     public override void _Process(double delta)
     {
-        if (_changes || Scene is not { Setup: TacticsAfieldSetup, Play: { } play } scene || _country is null || Foremost(scene) is not { } first) return;
-        _next?.Scene.AdvanceWaiting(delta, scene.Hand);
-        if (_next?.Work.IsFaulted == true) Do(() => _next.Work);
-        else if (TacticsCountryside.IsAtEnd(first.Spot)) Do(() => LeaveCountry(scene));
-        else if (_country.Side.DoorAt(first.Spot) is { } door && IsOpen(door)) Do(() => GoBelow(scene, door.Node.File));
-        else if (_country.Side.Towns.Where(town => IsOpen(town.District)).MinBy(town => town.MetresTo(first.Spot)) is { } town) Near(scene, town, first, play);
+        if (_changes || Scene is not { Play: { } play } scene || !InCountry(scene.Setup.Name, out var here) || Foremost(scene) is not { } first) return;
+        var spot = first.Spot + Beginning(here).Units();
+        foreach (var (town, waiting) in _waiting) waiting.AdvanceWaiting(delta, scene.Hand, town.MetresTo(spot) < Discernible);
+        if (here is not null) return;
+        if (TacticsCountryside.IsAtEnd(spot)) Do(() => LeaveCountry(scene));
+        else if (_country!.Side.DoorAt(spot) is { } door && IsOpen(door)) Do(() => GoBelow(scene, door.Node.File));
+        else if (_waiting.Keys.FirstOrDefault(town => IsIn(town, first, play)) is { } entered) Do(() => CrossInto(scene, entered));
     }
 
     private bool IsOpen(Content.TacticsDistrict place) => _journey.Open.Any(open => open.File == place.Node.File);
@@ -181,48 +213,12 @@ internal sealed partial class TacticsTour
         return Enter(mission, null);
     }
 
-    private void Near(TacticsScene scene, TacticsTown town, TacticsSoldier first, TacticsPlay play)
-    {
-        if (town.MetresTo(first.Spot) > Soon) return;
-        var isIn = town.Holds(first.Spot, Deep) || play.Command.Members.Where(soldier => soldier.IsHere).All(soldier => town.Holds(soldier.Spot, Inside));
-        if (_next is null) Prepare(scene, town);
-        else if (isIn && _next.Town != town)
-        {
-            ForgetNext();
-            Prepare(scene, town);
-        }
-        if (isIn) Do(() => CrossInto(scene, _next!));
-    }
+    private static bool IsIn(TacticsTown town, TacticsSoldier first, TacticsPlay play) =>
+        town.Holds(first.Spot, Deep) || play.Command.Members.Where(soldier => soldier.IsHere).All(soldier => town.Holds(soldier.Spot, Inside));
 
-    private async Task CrossInto(TacticsScene scene, Coming coming)
+    private Task CrossInto(TacticsScene afield, TacticsTown town)
     {
-        await coming.Work;
-        _next = null;
-        await Change(scene, coming.Scene, coming.Town, -coming.Town.Metres);
-    }
-
-    /// <summary>Lets the people of a town take their places while the squad is still on its way there.</summary>
-    private void Prepare(TacticsScene afield, TacticsTown town)
-    {
-        var scene = Stage(town.Setup with { Squad = Travelling(afield).Squad }, _country!.Around(town));
-        scene.Position = town.Metres;
-        _next = new(town, scene);
-        _next.Work = Fill(_next);
-    }
-
-    private async Task Fill(Coming coming)
-    {
-        var play = await Task.Run(coming.Scene.NewPlay);
-        await Carry(coming.Scene.Embody(_maker, play).TakeWhile(_ => !coming.IsForgotten), MillisecondsOnTheWay);
-        if (coming.IsForgotten) coming.Scene.QueueFree();
-        else coming.Scene.Await(play);
-    }
-
-    private void ForgetNext()
-    {
-        if (_next is not { } coming) return;
-        coming.IsForgotten = true;
-        if (coming.Work.IsCompleted) coming.Scene.QueueFree();
-        _next = null;
+        _waiting.Remove(town, out var scene);
+        return Change(afield, scene!, town, -town.Metres);
     }
 }
