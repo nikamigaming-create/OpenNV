@@ -210,6 +210,23 @@ Counted in `build/waste/Data/FCTheLongHaul.esp` on 27 December 2026. Nothing is 
 - **A trip ends at the Capital.** Without it The Long Haul needs another end: a turning
   place, or the gates to Fallout 1 and 2.
 
+## How large one world can be
+
+Tried in flat New Vegas on 27 December 2026 with an empty test world of 436 by 271 cells, which is
+America at 1/180. It had about 3,000 cells of land: the middle, the four corners and one strip from west to east.
+
+| Tried | Seen |
+| --- | --- |
+| Stand, look, hold a rifle in the north-west and south-west corners | Works, and the picture is about as steady as in the middle |
+| 50 tin cans let go, 32 to 150 cells from the middle | All lie on the ground |
+| One can dropped in the south-west corner by an earlier test | The game stopped answering. That test searched for the can in a loop, which may be the cause; it did not happen again |
+| Save in the north-east corner, start again, load | Same place, 850,000 units from the middle |
+| Jump from one end to the other inside the world | In 5 of 6 jumps the near land did not load, and things fell through, so the other two corners were only seen that way. Coming from another world it always loaded |
+
+So distance alone does not break New Vegas. Not tried: people finding their way (the test world has no paths),
+a headset, and land in all 118,000 cells. The largest world built here has 6,712, in a plugin of 78 MB.
+Several lands joined by gates stay the safe way; one world with land only along the roads could work.
+
 ## What Fallout Tactics would need
 
 Looked into on 27 December 2026. Nothing of it is built.
