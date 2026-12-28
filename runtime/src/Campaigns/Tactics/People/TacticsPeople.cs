@@ -24,8 +24,8 @@ internal sealed partial class TacticsPeople : Node3D
 
     internal void Add(TacticsSoldier soldier, ITacticsBody body, string? worn)
     {
-        _people[soldier.Slot] = new(body, soldier, worn);
         AddChild(body.Node);
+        _people[soldier.Slot] = new(body, soldier, worn);
     }
 
     /// <summary>Somebody comes over from where they were, in the body they have.</summary>
@@ -37,7 +37,10 @@ internal sealed partial class TacticsPeople : Node3D
         Add(now, person.Body, person.Worn);
     }
 
-    /// <summary>Lets everybody take up what they hold and move for the first time, in steps. That takes long, so it is done before anybody sees them.</summary>
+    /// <summary>All the bodies, for whoever clears them away.</summary>
+    internal IEnumerable<Node3D> Bodies => _people.Values.Select(person => person.Body.Node);
+
+    /// <summary>Lets everybody move for the first time, in steps. That takes long, so it is done before anybody sees them.</summary>
     internal IEnumerable<Action> Rouse() => _people.Values.Select(person => (Action)(() => person.Show(0, 0, isSeen: true)));
 
     /// <summary>Shows another play of the same mission, which has the same people.</summary>

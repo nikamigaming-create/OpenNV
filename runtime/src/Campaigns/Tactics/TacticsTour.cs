@@ -89,7 +89,7 @@ internal sealed partial class TacticsTour : Node
 
     private TacticsScene Stage(TacticsSetup setup, ITacticsSurroundings surroundings)
     {
-        var scene = new TacticsScene(setup, surroundings, _maker, _journey, _desk, _atEyeLevel) { Name = "TacticsScene" };
+        var scene = new TacticsScene(setup, surroundings, _maker, _journey, _desk, _atEyeLevel) { Name = $"TacticsScene {setup.Name}" };
         AddChild(scene);
         scene.Asked += function => Answer(function);
         return scene;

@@ -15,6 +15,8 @@ internal sealed partial class TacticsTour
 
     // The towns the squad can walk into, with everybody in their places.
     private readonly Dictionary<TacticsTown, TacticsScene> _waiting = [];
+    // What is over and out of sight. To clear away a whole town at once would hold up a picture.
+    private readonly Queue<Node> _over = [];
     private TacticsCountryView? _country;
     private TacticsAfieldSetup? _afield;
 
@@ -186,7 +188,7 @@ internal sealed partial class TacticsTour
         StandAt(town);
         next.ComeIn(next.Setup with { Squad = squad, Arrivals = arrivals }, play, before, moved);
         (before.ProcessMode, before.Visible) = (ProcessModeEnum.Disabled, false);
-        before.QueueFree();
+        foreach (var node in before.Bodies.Append<Node>(before)) _over.Enqueue(node);
         Scene = next;
     }
 
@@ -195,6 +197,7 @@ internal sealed partial class TacticsTour
 
     public override void _Process(double delta)
     {
+        if (_over.TryDequeue(out var over)) over.QueueFree();
         if (_changes || Scene is not { Play: { } play } scene || !InCountry(scene.Setup.Name, out var here) || Foremost(scene) is not { } first) return;
         var spot = first.Spot + Beginning(here).Units();
         foreach (var (town, waiting) in _waiting) waiting.AdvanceWaiting(delta, scene.Hand, town.MetresTo(spot) < Discernible);

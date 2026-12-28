@@ -26,7 +26,7 @@ internal sealed partial class TacticsBeastBody : TacticsBody
     private readonly Transform3D[] _from;
     private RuntimeNativeNifAnimation? _playing;
     private Node3D? _held;
-    private string? _emptyBecause;
+    private string? _carried, _emptyBecause;
     private Vector3 _root;
     private double _idled, _gone, _settled = Soon;
 
@@ -68,6 +68,9 @@ internal sealed partial class TacticsBeastBody : TacticsBody
 
     protected override void Take(TacticsGear? gear)
     {
+        var sprite = gear?.Kind.Sprite;
+        if (sprite == _carried) return;
+        _carried = sprite;
         // The model hangs in a socket of its own.
         _held?.GetParent().Free();
         (_held, _emptyBecause) = (null, null);

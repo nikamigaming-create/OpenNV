@@ -109,6 +109,9 @@ internal sealed partial class TacticsScene : Node3D
         if (_people.Visible) _people.Advance(delta, hand.Camera, null);
     }
 
+    /// <summary>All the bodies in it, for whoever clears them away.</summary>
+    internal IEnumerable<Node3D> Bodies => _people.Bodies;
+
     /// <summary>The squad walks in from another space, and the player goes on as they did there.</summary>
     /// <param name="moved">Where the beginning of that space lies here.</param>
     internal void ComeIn(TacticsSetup setup, TacticsPlay play, TacticsScene from, Vector3 moved)

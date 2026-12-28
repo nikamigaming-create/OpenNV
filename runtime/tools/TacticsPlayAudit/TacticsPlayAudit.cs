@@ -16,7 +16,7 @@ namespace OpenNV.Runtime.Tools;
 /// Arguments: install folder, mission or saved game, folder for pictures, New Vegas data folder, steps behind each other with semicolons between them:
 /// wait SECONDS; clear (answers every window and passes over films until none is left); skip (ends a running film, as Escape does); do FUNCTION (what a key stands for, by its name in the game); key NAME; down NAME; up NAME; answer (the first button of the open window); point X Y (as shares of the screen); click; turn X Y (dots);
 /// talk SLOT (sends the nearest to somebody); leave (sends the squad to the nearest exits); travel NAME (on the world map, by the end of a place's key);
-/// hunt (sends the squad towards the nearest enemy); attack (everybody attacks the enemy the first hits best); leader SLOT (looks from above at somebody); door (sends the squad to the nearest door that is not locked); see (writes down how things stand); time NAME (writes down how long the pictures since the last time took); hide NAME (takes a part of the mission out, by the name of its node, to see what it costs); picture NAME.
+/// hunt (sends the squad towards the nearest enemy); attack (everybody attacks the enemy the first hits best); leader SLOT (looks from above at somebody); door (sends the squad to the nearest door that is not locked); see (writes down how things stand); time NAME (writes down how long the pictures since the last time took); hide NAME (takes parts of the land or the mission out, by the name or the kind of their nodes, to see what they cost); picture NAME.
 /// go X Z [SECONDS] (sends the squad to a place, in metres of where it is counted now, and waits until all stand there or a mission takes over);
 /// until NAME SECONDS (waits until the squad is in a mission or a land that is called so);
 /// open MISSION, end and pace TIMES (diagnostic only: lets the journey know of a mission, ends the one that is played as if it were won, and lets time go faster).
@@ -27,6 +27,9 @@ public sealed partial class TacticsPlayAudit : Node3D
 {
     // Those who are in the squad at the end of the first mission. A bunker that is entered without a saved game would have nobody in it.
     private static readonly string[] FirstSquad = ["entities/characters/demo/bos_03_smg.ent", "entities/recruits/hf03.ent", "entities/recruits/hm09.ent"];
+
+    // A picture that takes longer than this many milliseconds is written down by itself.
+    private const double Noticeable = 100;
 
     private readonly List<double> _frames = [], _scripts = [], _drawing = [];
     private long _lastFrame, _begun;
@@ -79,7 +82,12 @@ public sealed partial class TacticsPlayAudit : Node3D
     public override void _Process(double delta)
     {
         _begun = Stopwatch.GetTimestamp();
-        if (_tour?.Scene?.Play is not null && _lastFrame != 0) _frames.Add(Stopwatch.GetElapsedTime(_lastFrame, _begun).TotalMilliseconds);
+        if (_tour?.Scene?.Play is { } play && _lastFrame != 0)
+        {
+            var took = Stopwatch.GetElapsedTime(_lastFrame, _begun).TotalMilliseconds;
+            _frames.Add(took);
+            if (took > Noticeable) GD.Print($"TACTICS_PLAY_STUTTER {took:f0}ms {_tour.Scene.Setup.Name} {play.Seconds:f1}s at {play.Command.Members.FirstOrDefault()?.Spot.Metres()} scripts={(_scripts.Count > 0 ? _scripts[^1] : 0):f0}ms");
+        }
         _lastFrame = _begun;
     }
 
@@ -153,9 +161,9 @@ public sealed partial class TacticsPlayAudit : Node3D
             case "time": Time(step[1]); break;
             case "track": await Track(); break;
             case "hide":
-                var part = Game.FindChild(step[1], recursive: true, owned: false) as Node3D ?? throw new ArgumentException($"There is no {step[1]}.");
-                part.Visible = false;
-                part.ProcessMode = ProcessModeEnum.Disabled;
+                var parts = _tour.FindChildren(step[1], owned: false).Concat(_tour.FindChildren("*", step[1], owned: false)).OfType<Node3D>().ToArray();
+                if (parts.Length == 0) throw new ArgumentException($"There is no {step[1]}.");
+                foreach (var part in parts) (part.Visible, part.ProcessMode) = (false, ProcessModeEnum.Disabled);
                 break;
             case "picture": await Picture(step[1]); break;
             default: throw new ArgumentException($"Nobody knows how to {step[0]}.");
