@@ -228,7 +228,7 @@ internal sealed partial class ClassicSourceActorSprite : Sprite3D
         }
         var direction = ClassicHexGrid.Neighbor(currentTile, action?.Rotation ?? (walking ? walk!.Rotation : _combat?.ActorRotation(_placed.Serial) ?? walk?.Rotation ?? _placed.Rotation));
         var facing = direction < 0 ? Vector3.Forward : Fo1HexMath.Center(direction) - Fo1HexMath.Center(currentTile);
-        var phase = walking ? (walk!.Frame + walk.FrameSeconds * _art.Frame(path, walk.Rotation, walk.Frame).Frame.StoredFps) /
+        var phase = walking ? (walk!.Frame + walk.FrameSeconds * _art.Frame(path, walk.Rotation, walk.Frame).Frame.FramesPerSecond) /
             _art.Frame(path, walk.Rotation, walk.Frame).Frame.FramesPerDirection :
             _idle ? (_frame + _clock * _fps) / _frames : (_frames <= 1 ? 0 : (double)_frame / (_frames - 1));
         // A pose costs far more to work out than to draw. Whoever is far off, or behind the eye, takes theirs every few frames.

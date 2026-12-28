@@ -12,6 +12,7 @@ internal sealed partial class ClassicHands(ClassicWorldBrowser browser)
 {
     private const int LongestStride = 8, FramesPerDeed = 3600;
     private static readonly float[] Turns = [-.45f, .97f, 2.25f, -1.45f, -2.8f];
+    private static readonly float[] Shares = [0, -.2f, .2f, -.4f, .4f];
     private static readonly float[] Heights = [1, 1.4f, .6f, .3f, 1.8f, .1f];
     private Viewport Screen => browser.GetViewport();
     internal ClassicPlayerSession Player => browser.PlayerController?.Player ?? throw new InvalidOperationException("Nobody is playing.");
@@ -323,6 +324,18 @@ internal sealed partial class ClassicHands(ClassicWorldBrowser browser)
         throw new InvalidOperationException($"No hex of the way from {Player.Tile} on {Player.MapPath} can be clicked.");
     }
 
+    // Places all over the original picture of something, which may be small and stand beside the middle of its hex.
+    private IEnumerable<Vector3> Painted(int serial)
+    {
+        var across = World.Camera.GlobalBasis.Orthonormalized();
+        foreach (var picture in World.GetChildren().OfType<Sprite3D>().Where(row => row.IsVisibleInTree() && row.HasMeta("source_serial") && row.GetMeta("source_serial").AsInt32() == serial))
+            foreach (var share in Shares.SelectMany(x => Shares.Select(y => new Vector2(x, y))))
+            {
+                var from = (picture.Offset + share * picture.Texture.GetSize()) * picture.PixelSize;
+                yield return picture.GlobalPosition + across.X * from.X + across.Y * from.Y;
+            }
+    }
+
     /// <summary>Clicks something that stands on the map, looking at it from another side when it is hidden.</summary>
     internal async Task<bool> ClickThing(int serial, bool attack = false)
     {
@@ -334,9 +347,9 @@ internal sealed partial class ClassicHands(ClassicWorldBrowser browser)
             World.Camera.Focus = foot + Vector3.Up * .7f;
             World.Camera.InspectOrbit(turn, .78f);
             await Frames(1);
-            foreach (var height in Heights)
+            foreach (var spot in Heights.Select(height => foot + Vector3.Up * height).Concat(Painted(serial)))
             {
-                var point = World.Camera.UnprojectPosition(foot + Vector3.Up * height);
+                var point = World.Camera.UnprojectPosition(spot);
                 var picked = ClassicWorldPicking.Actor(World, Player, point) ?? (attack ? null : ClassicWorldPicking.Item(World, Player, point));
                 if (!OnScreen(point) || picked?.Serial != serial) continue;
                 Click(point, attack);

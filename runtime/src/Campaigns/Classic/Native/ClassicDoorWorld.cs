@@ -239,7 +239,7 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
         }
         var identity = ClassicPremadeReader.Hash(JsonSerializer.SerializeToUtf8Bytes(new
         { pro = ClassicPremadeReader.Hash(pro), art = ClassicPremadeReader.Hash(bytes), script = scriptHash }));
-        return new(level, row, art, identity, frame.FramesPerDirection, action, frame.StoredFps == 0 ? 10 : frame.StoredFps,
+        return new(level, row, art, identity, frame.FramesPerDirection, action, frame.FramesPerSecond,
             (BinaryPrimitives.ReadUInt32BigEndian(pro.AsSpan(24)) & 0x800) != 0, path, program);
     }
 

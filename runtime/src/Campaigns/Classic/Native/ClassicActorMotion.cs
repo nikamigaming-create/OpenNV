@@ -64,11 +64,9 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
         if (first.FramesPerDirection <= 0)
             throw new NotSupportedException("Actor walk requires an authored frame clock.");
         result = Enumerable.Range(0, 6).Select(direction => Enumerable.Range(0, first.FramesPerDirection)
-            .Select(frame => Fallout1NativeFrmReader.ReadFrame(bytes, direction, frame))
-            // Art that names no speed plays at ten frames a second.
-            .Select(frame => frame.StoredFps == 0 ? frame with { StoredFps = 10 } : frame).ToArray()).ToArray();
+            .Select(frame => Fallout1NativeFrmReader.ReadFrame(bytes, direction, frame)).ToArray()).ToArray();
         if (result.Any(direction => direction.Sum(frame => Math.Abs((int)frame.FrameX)) == 0 ||
-            direction.Any(frame => frame.StoredFps != (first.StoredFps == 0 ? 10 : first.StoredFps) || frame.FramesPerDirection != first.FramesPerDirection)))
+            direction.Any(frame => frame.StoredFps != first.StoredFps || frame.FramesPerDirection != first.FramesPerDirection)))
             throw new InvalidDataException("Actor walk directions have inconsistent clocks or no source displacement.");
         _frames.Add(path, result);
         return result;
@@ -357,7 +355,7 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
             if (player.Combat.Active != false && !row.Marching) continue;
             var frames = Frames(row.Path, row.PathSha256);
             var elapsed = row.FrameSeconds + seconds;
-            if (elapsed < 1.0 / frames[row.Rotation][row.Frame].StoredFps)
+            if (elapsed < 1.0 / frames[row.Rotation][row.Frame].FramesPerSecond)
             {
                 _walks[key] = row with { FrameSeconds = elapsed };
                 continue;
@@ -365,7 +363,7 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
             var source = At(row.Elevation).Actors.SingleOrDefault(item => item.Serial == row.Serial) ??
                 player.Level.Objects.TopLevelObjects.Single(item => item.Serial == row.Serial);
             var free = Clearance(source);
-            while (elapsed >= 1.0 / frames[row.Rotation][row.Frame].StoredFps && row.Remaining.Length != 0)
+            while (elapsed >= 1.0 / frames[row.Rotation][row.Frame].FramesPerSecond && row.Remaining.Length != 0)
             {
                 if (!free(row.Remaining[0]))
                 {
@@ -398,7 +396,7 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
                     break;
                 }
                 var frame = frames[row.Rotation][row.Frame];
-                elapsed -= 1.0 / frame.StoredFps;
+                elapsed -= 1.0 / frame.FramesPerSecond;
                 var fraction = row.Fraction + Math.Abs((int)frame.FrameX) / (row.Rotation is 1 or 4 ? 32.0 : 16.0);
                 while (fraction >= 1 && row.Remaining.Length != 0)
                 {
@@ -439,7 +437,7 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
                 row.Tile is < 0 or >= ClassicHexGrid.Count || row.Rotation is < 0 or >= 6 ||
                 !double.IsFinite(row.Fraction) || row.Fraction is < 0 or >= 1 || !double.IsFinite(row.FrameSeconds) ||
                 row.FrameSeconds < 0 || row.Frame < 0 || row.Frame >= frames[row.Rotation].Length ||
-                row.FrameSeconds >= 1.0 / frames[row.Rotation][row.Frame].StoredFps ||
+                row.FrameSeconds >= 1.0 / frames[row.Rotation][row.Frame].FramesPerSecond ||
                 !row.Started && (row.Fraction != 0 || row.Frame != 0 || row.FrameSeconds != 0) ||
                 row.Remaining.Length == 0 && (row.Fraction != 0 || row.Frame != 0 || row.FrameSeconds != 0) ||
                 row.Remaining.Length != 0 && row.Rotation != ClassicHexGrid.Rotation(row.Tile, row.Remaining[0]) ||

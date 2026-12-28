@@ -45,7 +45,7 @@ internal sealed class ClassicPortraitPerformance
     {
         var frame = Fallout1NativeFrmReader.ReadFrame(_read(PathOf(cycle)), 0, picture);
         var (left, top) = Origin(frame);
-        _cadence[cycle] = (frame.FramesPerDirection, frame.StoredFps == 0 ? 10 : frame.StoredFps);
+        _cadence[cycle] = (frame.FramesPerDirection, frame.FramesPerSecond);
         return new(frame.PaletteIndexes, frame.Width, frame.Height, left, top, _read("color.pal"));
     }
 

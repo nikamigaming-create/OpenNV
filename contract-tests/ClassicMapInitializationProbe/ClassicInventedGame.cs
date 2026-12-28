@@ -49,7 +49,11 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
             _files[$"premade/{id}.bio"] = Text("Made up for a check.");
             _files[$"art/intrface/{id}.frm"] = Picture();
         }
-        foreach (var suffix in CreatureArt) _files[$"art/critters/beast{suffix}.frm"] = _files[$"art/critters/suit{suffix}.frm"] = Picture();
+        foreach (var suffix in CreatureArt)
+        {
+            _files[$"art/critters/beast{suffix}.frm"] = Picture();
+            _files[$"art/critters/suit{suffix}.frm"] = Picture(rate: 0);
+        }
         _files["art/critters/critters.lst"] = Text("beast,0,0\r\nsuit,0,0\r\n");
         _files["art/inven/inven.lst"] = _files["art/items/items.lst"] = Text("thing.frm\r\n");
         _files["text/english/game/pro_item.msg"] = _files["text/english/game/pro_crit.msg"] = _files["text/english/game/pro_scen.msg"] = Text("{100}{}{A thing}\r\n{101}{}{Made up.}\r\n");
@@ -199,12 +203,12 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
         return bytes;
     }
 
-    // One pixel, one frame, all six ways. Whoever walks with it covers half a hex each time it shows.
-    private static byte[] Picture()
+    // One pixel, one frame, all six ways. Whoever walks with it covers half a hex each time it shows. No rate leaves the speed to the game.
+    private static byte[] Picture(short rate = 10)
     {
         var bytes = new byte[0x3e + 13];
         BinaryPrimitives.WriteInt32BigEndian(bytes, 4);
-        BinaryPrimitives.WriteInt16BigEndian(bytes.AsSpan(4), 10);
+        BinaryPrimitives.WriteInt16BigEndian(bytes.AsSpan(4), rate);
         BinaryPrimitives.WriteInt16BigEndian(bytes.AsSpan(8), 1);
         BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(0x3a), 13);
         BinaryPrimitives.WriteInt16BigEndian(bytes.AsSpan(0x3e), 1);

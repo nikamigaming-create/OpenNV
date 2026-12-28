@@ -64,7 +64,7 @@ internal sealed class ClassicObjectAnimation(ClassicPlayerSession player)
             Int = scriptHash,
             Prototype = ClassicPremadeReader.Hash(player.Catalog.Read(row.Prototype.LogicalPath!, out _))
         }));
-        return new(art, identity, frame.FramesPerDirection, frame.StoredFps == 0 ? 10 : frame.StoredFps, program);
+        return new(art, identity, frame.FramesPerDirection, frame.FramesPerSecond, program);
     }
 
     private Entry Discover(ClassicMapLevel level, Fallout1NativeMapObject row)
