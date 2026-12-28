@@ -1,0 +1,111 @@
+"""The vault under the stop, put together from New Vegas's own pieces, which the plugin only names.
+
+python hall.py <mod folder>   (our own models come from ``local/vault-model/mod``)
+Everything stands on the game's own grid of 256. North is the great door, the hall with the map lies to the south.
+"""
+import shutil, struct, sys
+from math import radians
+from pathlib import Path
+import numpy as np
+import begins
+import build as b
+from wastes.crosscountry.records import group, rec, sub
+
+P, OWN, TILE = struct.pack, 1 << 24, 256
+TABLE = (0, -1408)                                  # the middle of the map
+STAND = (0, -1752, 2)                               # where one comes in, looking north
+
+# piece: its number in FalloutNV.esm
+WALL, WALL2, WALL3, SIDE, CORNER, MID, OUT, COLUMN = 0x04063E, 0x04063D, 0x057F47, 0x040643, 0x040638, 0x040639, 0x04063B, 0x040641
+GEAR, STAIRS, WALK = 0x04064B, 0x040645, 0x040640
+END_LEFT, END_LEFT2, END_RIGHT, END_RIGHT2, BOOTH_EXIT, BOOTH_WALL, BOOTH_WINDOW = 0x040649, 0x04064D, 0x040648, 0x04064E, 0x04063C, 0x04064C, 0x040642
+SLIDING, CEILING, STRIP, VENT, CONDUIT, SPEAKER, COOLER, KLAXON = 0x0300E2, 0x09AF5F, 0x040636, 0x04062A, 0x040627, 0x0A7B03, 0x040629, 0x0660C8
+
+# The way in, as the game joins it: great door, sunken walk, stairs, the guard's booth on the west.
+ENTRANCE = [(GEAR, 0, 0, 0), (WALK, 0, -1, 0), (STAIRS, 0, -2, 0), (COLUMN, 1, -1, 90), (MID, 1, -2, 270), (WALL3, 2, -1, 270), (WALL3, 2, -2, 270),
+            (END_RIGHT, -1, 0, 180), (BOOTH_WINDOW, -1, -1, 180), (BOOTH_EXIT, -1, -2, 180), (END_LEFT, -1, -3, 0),
+            (END_LEFT2, -2, 0, 180), (BOOTH_WALL, -2, -1, 180), (BOOTH_WALL, -2, -2, 180), (END_RIGHT2, -2, -3, 180)]
+# The hall of the map: five by four, open to the way in.
+HALL = [(OUT, 0, -3, 90), (MID, 1, -3, 0), (WALL2, 2, -3, 270),
+        (CORNER, -2, -4, 90), (WALL2, -1, -4, 180), (OUT, 0, -4, 180), (MID, 1, -4, 90), (WALL3, 2, -4, 270),
+        (SIDE, -2, -5, 90), (MID, -1, -5, 0), (MID, 0, -5, 180), (MID, 1, -5, 0), (SIDE, 2, -5, 270),
+        (SIDE, -2, -6, 90), (MID, -1, -6, 90), (MID, 0, -6, 0), (MID, 1, -6, 270), (SIDE, 2, -6, 270),
+        (CORNER, -2, -7, 0), (WALL, -1, -7, 0), (WALL3, 0, -7, 0), (WALL, 1, -7, 0), (CORNER, 2, -7, 270)]
+
+def side_doors():
+    """The four rooms still to come: crew and kennel in the west, garage and workshop in the east."""
+    return [(SLIDING, x * 640, y * TILE, 0, 90 if x < 0 else 270) for x in (-1, 1) for y in (-5, -6)]
+
+def dressing():
+    here = [(CEILING, x, y, 279, 0) for x in (-420, 420) for y in (-1100, -1720)] + [(CEILING, x, -1408, 279, 90) for x in (-150, 150)] + [(CEILING, 330, -620, 279, 90), (0x09AF5F, -384, -451, 288, 270)]
+    here += [(STRIP, 112, -257, -25, 0), (STRIP, -110, -257, -25, 180)]
+    here += [(VENT, -389, -16, 224, 90)]
+    # What the guard's booth holds, and the desks by the wall.
+    here += [(0x0A6A60, -438, -385, 48, 180), (0x0A6A5C, -288, -80, 60, 0), (0x0A6A5C, -480, -680, 52, 180), (0x0A6A5B, -480, -77, 34, 180), (0x0A6A5A, 253, -330, 0, 274)]
+    here += [(0x042653, 458, -381, 0, 74), (0x042651, 499, -683, 0, 314)]
+    return here
+
+# Our own lamps: colour, reach, strength, places. They hang clear below the beams, because traced light does not pass through metal.
+LAMPS = [('Table', (255, 214, 160), 760, 1.1, [(-150, -1408, 134), (150, -1408, 134)]),                       # the pool of light over the map
+         ('Hall', (196, 206, 190), 700, 1.3, [(-420, -1100, 170), (420, -1100, 170), (-470, -1690, 190), (470, -1690, 190), (330, -620, 170)]),
+         ('Side', (255, 150, 74), 330, .7, [(x * 560, y * TILE, 150) for x in (-1, 1) for y in (-5, -6)]),      # by the four side doors
+         ('Gate', (208, 226, 235), 760, 3.4, [(-110, -150, 215), (110, -150, 215)]), ('Walk', (255, 146, 70), 330, 1.6, [(0, -330, 10)]),
+         ('Booth', (255, 200, 130), 340, 1.4, [(-381, -400, 230)]),
+         ('Neon', (255, 52, 36), 300, 1.6, [(-290, -1000, 74)]), ('Bulbs', (255, 205, 140), 300, .9, [(-290, -1010, 150)])]                     # the big sign on the wall
+
+class Form:
+    """Hands out our own numbers."""
+    def __init__(self, first): self.next = first
+    def __call__(self): self.next += 1; return OWN | self.next - 1
+
+def put(form, base, x, y, z, turn, more=b'', size=1.):
+    scale = sub('XSCL', P('<f', size)) if size != 1 else b''
+    return rec('REFR', form(), sub('NAME', P('<I', base)) + more + scale + sub('DATA', P('<6f', x, y, z, 0, 0, radians(turn))))
+
+LOCKED = sub('XLOC', P('<B19x', 255))
+
+def plugin(out, table, letters):
+    """``table``: our own models, (name, x, y, z, turn, size)."""
+    form = Form(0xc00); refs = b''
+    for base, x, y, turn in ENTRANCE + HALL: refs += put(form, base, x * TILE, y * TILE, 0, turn)
+    for row in dressing(): refs += put(form, *row)
+    for row in side_doors(): refs += put(form, *row, more=LOCKED)
+    lights = b''
+    for k, (name, colour, reach, strength, places) in enumerate(LAMPS):
+        own = OWN | 0xa80 + k
+        lights += rec('LIGH', own, sub('EDID', f'{b.KEY}{name}Light') + sub('OBND', bytes(12)) + sub('DATA', P('<iI4BIffIf', -1, reach, *colour, 0, 0, 1., 90., 0, 0.)) + sub('FNAM', P('<f', strength)))
+        for at in places: refs += put(form, own, *at, 0)
+    # The great door and its desk with the game's shapes, but none of the scripts of the vaults they come from.
+    great, desk, named = OWN | 0x910, OWN | 0x911, form
+    stats = rec('STAT', great, sub('EDID', 'FCVaultGearDoor') + sub('OBND', P('<6h', -177, -729, -121, 156, 167, 330)) + sub('MODL', 'Dungeons\\VaultRuined\\Doors\\VGearDoorR106.NIF'))
+    stats += rec('STAT', desk, sub('EDID', 'FCVaultDoorDesk') + sub('OBND', P('<6h', -35, -12, 0, 35, 17, 112)) + sub('MODL', 'Dungeons\\Vault\\Accessories\\ControlPanelVault01.NIF'))
+    refs += put(form, great, 63, 207, 1, 0) + put(form, desk, -139, -208, 0, 90)
+    for k, (name, x, y, z, turn, size) in enumerate(table):
+        own = OWN | 0x900 + k
+        stats += rec('STAT', own, sub('EDID', b.KEY + name) + sub('OBND', P('<6h', -520, -520, -90, 520, 520, 410)) + sub('MODL', f'{b.FOLDER}\\{name}.nif')); refs += put(form, own, x, y, z, turn, size=size)
+    script, acts, names = begins.made(out / 'meshes' / b.FOLDER, TABLE, Path(__file__).parents[1] / 'vault-model/words.py', letters)
+    for own, *at in names: refs += put(form, own, *at, 0)
+    cell = OWN | 0x800; number = cell & 0xffffff
+    light = bytes((58, 56, 54, 0)) + bytes((0, 0, 0, 0)) + bytes((38, 40, 42, 0)) + P('<2f2i3f', 200, 3600, 0, 0, 1., 3600, 1.)
+    said = sub('EDID', b.KEY) + sub('FULL', 'OpenNV') + sub('DATA', b'\1') + sub('XCLL', light) + sub('XCIM', P('<I', 0x099DCF)) + sub('XCAS', P('<I', 0x1445CB)) + sub('XCMO', P('<I', 0x090907))
+    stand = b.ref(OWN | 0x801, 0x34, STAND, name=b.KEY + 'Stand', persist=True)
+    inside = rec('CELL', cell, said) + group(cell, 6, group(cell, 8, stand) + group(cell, 9, refs))
+    data = group('SCPT', 0, script) + group('ACTI', 0, acts) + group('STAT', 0, stats) + group('LIGH', 0, lights) + group('CELL', 0, group(number % 10, 2, group(number // 10 % 10, 3, inside))) + b.first_quest()
+    count = sum(1 for _ in b.every(data))
+    head = sub('HEDR', P('<fII', 1.34, count, 0x1000)) + sub('CNAM', 'Filthy Casuals') + sub('SNAM', 'OpenNV by Filthy Casuals: the vault') + sub('MAST', 'FalloutNV.esm') + sub('DATA', bytes(8))
+    (out / b.PLUGIN).write_bytes(rec('TES4', 0, head) + data); print('plugin', count, 'records')
+
+PARTS = ('Table', 'Step', 'Map', 'Run1', 'Run2', 'Run3', 'Trucks')     # our own table, all of it made about one point on the floor
+# Our own signs: name, x, y, z, turn, size. They face south unturned. The big one hangs on the bare wall beside the great door, the others on their doors.
+SIGNS = [('Sign', -290, -950, 70, 0, 1.),
+         ('PlateCrew', -594, -1280, 140, 270, 1.), ('PlateKennel', -594, -1536, 140, 270, 1.),
+         ('PlateGarage', 594, -1280, 140, 90, 1.), ('PlateWorkshop', 594, -1536, 140, 90, 1.)]
+
+if __name__ == '__main__':
+    out, made = Path(sys.argv[1]), Path(__file__).parents[1] / 'vault-model/mod'
+    for kind in ('meshes', 'textures'): shutil.rmtree(out / kind, ignore_errors=True); (out / kind / b.FOLDER).mkdir(parents=True)
+    for name in (*PARTS, *(sign[0] for sign in SIGNS)): shutil.copy2(made / 'meshes' / b.FOLDER / f'{name}.nif', out / 'meshes' / b.FOLDER)
+    shutil.copytree(made / 'textures' / b.FOLDER, out / 'textures' / b.FOLDER, dirs_exist_ok=True, ignore=shutil.ignore_patterns('road_*'))      # the road sign stands outside
+    for name, place in (('gr_FCVault', 'nvse/plugins/scripts'), ('Enter', 'nvse/user_defined_functions/FCVault'), ('Hold', 'nvse/user_defined_functions/FCVault'), ('Gifts', 'nvse/user_defined_functions/FCVault'), ('Choose', 'nvse/user_defined_functions/FCVault'), ('ChooseBoth', 'nvse/user_defined_functions/FCVault')):      # what a new game does first
+        (out / place).mkdir(parents=True, exist_ok=True); shutil.copy2(Path(__file__).with_name('begin') / f'{name}.txt', out / place)
+    plugin(out, [(name, *TABLE, 0, 0, 1.) for name in PARTS] + SIGNS, np.load(made.parent / 'out/map.npz')['label plate|v'][:, :3] / begins.M)
