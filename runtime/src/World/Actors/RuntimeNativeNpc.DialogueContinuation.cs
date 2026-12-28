@@ -8,11 +8,11 @@ internal partial class RuntimeNativeNpc
 {
     private Func<bool>? _dialogueCaptureReady;
     private Func<FalloutActorDialogueContinuation?>? _dialogueCapture;
-    private bool CanCaptureDialogueContinuation() => _dialoguePackage is not null && !_dialoguePackageRequested &&
+    private bool CanCaptureDialogueContinuation() => _dialoguePackage is not null && _dialoguePackageRequested == _packageEvents?.Done &&
         (_dialogueWaitReached || _dialogueNativeMovement && _packageIdleSource?.LocationType == 3 &&
             Combat?.PackageMotion?.Package == _dialoguePackage.Form) && !_dialogueWaitPositionPending && !_bindingInitialBase && !_travelActive &&
         _travelProgress?.ArrivalPending != true && _requestedSelection is null && _pendingPackage is null &&
-        _aiError is null && AnimationError is null && _packageEvents is { Active: not null, Done: false, Error: null } &&
+        _aiError is null && AnimationError is null && _packageEvents is { Active: not null, Error: null } &&
         _aiPackage?.FormKey == _selectedSourcePackage && _aiPackage?.FormKey == _dialoguePackage.Form &&
         _packageIdleSource is not null && _packageIdles is not null && _seat is null && _sitting == 0 &&
         _findFurniture is null && !_furnitureApproaching && _escortPackage is null && _editorTravel is null &&
@@ -54,7 +54,7 @@ internal partial class RuntimeNativeNpc
         _packageIdles = CreatePackageIdles(_packageIdleSource);
         RestorePackageIdleState(saved.IdleState);
         _dialoguePackage = FalloutDialoguePackage.Read(_aiPackage);
-        _dialoguePackageRequested = false;
+        _dialoguePackageRequested = saved.Assignment.Done;
         _dialogueWaitReached = saved.WaitReached;
         _dialogueNativeMovement = saved.NativeMovement;
         _dialogueWaitPositionPending = false;
@@ -64,7 +64,7 @@ internal partial class RuntimeNativeNpc
         _selectedSourcePackage = saved.Assignment.Package;
         _sourceSelectionKnown = true;
         if (_packageEvents!.Active is null) saved.Assignment.Bind(_aiStack, _packageEvents);
-        else if (_packageEvents.Active.Form != saved.Assignment.Package || _packageEvents.Done)
+        else if (_packageEvents.Active.Form != saved.Assignment.Package || _packageEvents.Done != saved.Assignment.Done)
             throw new InvalidDataException("Saved dialogue wait disagrees with its restored lifecycle.");
         _packageEvents.RestoreHistory(saved.EventRevision, saved.LastEvent, saved.LastPackage);
         _aiRandom.Restore(saved.RandomState);
