@@ -22,7 +22,7 @@ begin function {}
 		endif
 	elseif player.AuxVarGetFlt "*FCKit" == 3
 		let rMark := GetFormFromMod "OpenNV.esp" "000B1A"
-		if player.IsInInterior == 0 && player.GetDistance rMark < 3000
+		if player.IsInInterior == 0 && player.GetDistance rMark < 1200
 			player.AuxVarSetFlt "*FCKit" 4
 			SetObjectiveCompleted rQuest iGoal 1
 			SetStage rQuest 20

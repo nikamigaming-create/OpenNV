@@ -37,11 +37,11 @@ begin function {iPlace}
 		let rThing := GetFormFromMod "FalloutNV.esm" "05BB6F"
 		player.AddItem rThing 1 1
 		player.EquipItem rThing 0 1
-		; Beside his front door, inside. The road is the big one at Jean.
+		; Beside his front door, inside. The way out of Goodsprings is its old gas station, under the roof of the pumps.
 		let rGoal := GetFormFromMod "FalloutNV.esm" "103E61"
 		rBag.MoveTo rGoal -52 138 0
-		let rGoal := GetFormFromMod "FalloutNV.esm" "152967"
-		rMark.MoveTo rGoal
+		let rGoal := GetFormFromMod "FalloutNV.esm" "109040"
+		rMark.MoveTo rGoal 600 300 0
 		let rThing := GetFormFromMod "OpenNV.esp" "000B1B"
 	else
 		; Beside the last door of Vault 101. Whoever is born there grows into other clothes first. The road is the one through Springvale.

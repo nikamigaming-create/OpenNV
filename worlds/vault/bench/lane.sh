@@ -3,6 +3,7 @@
 # Lower places go first, then whoever came first. One command runs at a time, for at most its minutes.
 # The turn is handed on afterwards, unless the next in our line still fits into what is left of it.
 T=D:/code/ttwvr-seated-controls/tools/turn.py; L=${LANE_DIR:-/d/code/OpenNV/local/bench/lane}
+[ $# -ge 3 ] || { echo "$0 <place> <minutes> <command...>"; exit 2; }
 place=$1; minutes=$2; shift 2
 mkdir -p $L; ticket=$L/$(printf '%03d-%s-%06d' $place $(date +%s) $$); echo "$$ $minutes" > $ticket
 trap 'rm -f $ticket' EXIT

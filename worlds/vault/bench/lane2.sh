@@ -3,6 +3,7 @@
 # It runs beside the first line (lane.sh), which keeps the games. One command of this line at a time, so there is still only one Godot of ours.
 # Runs that judge frame times belong in the first line. Work here starts only while enough memory is free, and it yields the processor to the game.
 L=/d/code/OpenNV/local/bench/lane2; running=$L.running
+[ $# -ge 3 ] || { echo "$0 <place> <minutes> <command...>"; exit 2; }
 place=$1; minutes=$2; shift 2
 mkdir -p $L; ticket=$L/$(printf '%03d-%s-%06d' $place $(date +%s) $$); echo "$$ $minutes" > $ticket
 trap 'rm -f $ticket' EXIT

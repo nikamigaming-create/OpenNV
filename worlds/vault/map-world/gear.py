@@ -32,7 +32,9 @@ Your things are in the bag. I washed them. The rest does not wash out.
 
 I don't know how much you remember, so here is the short of it. You drive for the Long Haul. You went out with a load and you did not come back with it. Nobody here is asking about the load.
 
-Get to the highway. Go down the hill from Goodsprings, south and east, until the ground turns flat and you see the old sky diving place at Jean. The big road runs right past it. Do not take the road north. What lives in the quarry has never let anybody by.
+Go to the old gas station. Out of the doctor's door, north and west, up the slope past the houses. It has a round sign and nobody has sold gas there since before your grandmother was born.
+
+Remember this if you remember nothing else. When you have to get out of a place, any place, look for the station. That is how we find each other.
 
 The dog still sleeps at the door.
 
@@ -65,8 +67,8 @@ def armour(own, name, slots, models, picture, caps, health, weight, holds):
 def quest():
     empty = sub('SCHR', bytes(18) + b'\1\0'); stage = lambda number, ends, log: sub('INDX', P('<h', number)) + sub('QSDT', bytes([ends])) + sub('CNAM', log) + empty
     return rec('QUST', OWN | QUEST, sub('EDID', 'FCBackToTheRoad') + sub('FULL', 'Back to the Road') + sub('DATA', b'\0\x37\0\0' + P('<f', 0))
-               + stage(10, 0, 'My things were waiting at the door, with a note from somebody called Wren. I drive for the Long Haul, it says. I am to get to the road.')
-               + stage(20, 1, 'This is the road Wren wrote about.') + sub('QOBJ', P('<i', 10)) + sub('NNAM', 'Get to the highway at Jean.') + sub('QSTA', P('<II', OWN | MARK, 0)) + sub('QOBJ', P('<i', 11)) + sub('NNAM', 'Get to the road at Springvale.') + sub('QSTA', P('<II', OWN | MARK, 0)))
+               + stage(10, 0, 'My things were waiting at the door, with a note from somebody called Wren. I drive for the Long Haul, it says. I am to look for the station.')
+               + stage(20, 1, 'This is the way to the road that Wren wrote about.') + sub('QOBJ', P('<i', 10)) + sub('NNAM', 'Get to the old gas station in Goodsprings.') + sub('QSTA', P('<II', OWN | MARK, 0)) + sub('QOBJ', P('<i', 11)) + sub('NNAM', 'Get to the road at Springvale.') + sub('QSTA', P('<II', OWN | MARK, 0)))
 
 def made(looks):
     """``looks``: for each number of the kit without a model of its own here, the models and the picture. Gives the records by kind and the two things that stand in the vault until they are needed."""

@@ -10,7 +10,7 @@ import numpy as np
 import begins
 import build as b
 sys.path.append(str(Path(__file__).with_name('stage')))
-import gear, road, stand
+import gear, road, stand, stop
 from wastes.crosscountry.records import group, rec, sub
 
 P, OWN, TILE = struct.pack, 1 << 24, 256
@@ -120,7 +120,8 @@ def plugin(out, table, letters, land):
     stand = b.ref(OWN | 0x801, 0x34, STAND, name=b.KEY + 'Stand', persist=True)
     inside = rec('CELL', cell, said) + group(cell, 6, group(cell, 8, stand + waiting) + group(cell, 9, refs))
     ground, beam, outside = road.made(out / 'meshes' / b.FOLDER, out / 'nvse/user_defined_functions/FCVault'); stats += ground; lights += beam
-    data = things + group('SOUN', 0, sounds()) + group('SCPT', 0, script) + group('ACTI', 0, acts) + group('STAT', 0, stats) + group('LIGH', 0, lights) + group('CELL', 0, group(0, 2, group((road.CELL & 0xffffff) // 10 % 10, 3, outside)) + group(number % 10, 2, group(number // 10 % 10, 3, inside))) + b.first_quest(errand)
+    more, yard = stop.made(out / 'meshes' / b.FOLDER); stats += more
+    data = things + group('SOUN', 0, sounds()) + group('SCPT', 0, script) + group('ACTI', 0, acts) + group('STAT', 0, stats) + group('LIGH', 0, lights) + group('CELL', 0, group((road.CELL & 0xffffff) % 10, 2, group((road.CELL & 0xffffff) // 10 % 10, 3, outside)) + group((stop.CELL & 0xffffff) % 10, 2, group((stop.CELL & 0xffffff) // 10 % 10, 3, yard)) + group(number % 10, 2, group(number // 10 % 10, 3, inside))) + b.first_quest(errand)
     count = sum(1 for _ in b.every(data))
     head = sub('HEDR', P('<fII', 1.34, count, 0x1000)) + sub('CNAM', 'Filthy Casuals') + sub('SNAM', 'OpenNV by Filthy Casuals: the vault') + sub('MAST', 'FalloutNV.esm') + sub('DATA', bytes(8))
     (out / b.PLUGIN).write_bytes(rec('TES4', 0, head) + data); print('plugin', count, 'records')
@@ -134,8 +135,8 @@ SIGNS = [('Sign', -290, -950, 70, 0, 1.),
 if __name__ == '__main__':
     out, made = Path(sys.argv[1]), Path(__file__).parents[1] / 'vault-model/mod'
     for kind in ('meshes', 'textures'): shutil.rmtree(out / kind, ignore_errors=True); (out / kind / b.FOLDER).mkdir(parents=True)
-    for name in (*PARTS, 'Names', *(sign[0] for sign in SIGNS), 'Cab', 'CabWheel', 'StageTruck', 'StageRig'): shutil.copy2(made / 'meshes' / b.FOLDER / f'{name}.nif', out / 'meshes' / b.FOLDER)
-    shutil.copytree(made / 'textures' / b.FOLDER, out / 'textures' / b.FOLDER, dirs_exist_ok=True, ignore=shutil.ignore_patterns('road_*'))      # the road sign stands outside
+    for name in (*PARTS, 'Names', *(sign[0] for sign in SIGNS), 'Cab', 'CabWheel', 'RoadSign', 'StageTruck', 'StageRig'): shutil.copy2(made / 'meshes' / b.FOLDER / f'{name}.nif', out / 'meshes' / b.FOLDER)
+    shutil.copytree(made / 'textures' / b.FOLDER, out / 'textures' / b.FOLDER, dirs_exist_ok=True)
     for name in ('gr_FCVault', 'Enter', 'Hold', 'Gifts', 'Choose', 'ChooseBoth', 'Kit', 'Quest', 'Road', 'Driver'):                      # what a new game does first
         place = 'nvse/plugins/scripts' if name == 'gr_FCVault' else 'nvse/user_defined_functions/FCVault'
         (out / place).mkdir(parents=True, exist_ok=True); shutil.copy2(Path(__file__).with_name('begin') / f'{name}.txt', out / place)
