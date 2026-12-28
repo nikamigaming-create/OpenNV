@@ -43,8 +43,7 @@ public sealed partial class TacticsGridAudit : Node3D
             var paint = Furnish(install, file, maker);
             if (travel)
             {
-                _made.Show(false, null);
-                _made.ShowSky(true);
+                _made.Show(_camera.GlobalPosition, false, null);
                 await RegionalCamera.Run(folder, _camera, Vector3.Zero);
             }
             else if (arguments.ElementAtOrDefault(4) == "paint") await Paint(paint, folder);
@@ -93,7 +92,7 @@ public sealed partial class TacticsGridAudit : Node3D
         GD.Print($"TACTICS_GRID_READ {Time.GetTicksMsec() - began} ms");
         AddChild(_camera);
         AddChild(_made);
-        foreach (var step in _made.Furnish(maker))
+        foreach (var step in _made.Furnish(maker, []))
         {
             var start = Time.GetTicksMsec();
             step();
@@ -112,8 +111,7 @@ public sealed partial class TacticsGridAudit : Node3D
 
     private async Task Paint(TacticsWallPaint paint, string folder)
     {
-        _made.Show(false, null);
-        _made.ShowSky(true);
+        _made.Show(_camera.GlobalPosition, false, null);
         var number = 0;
         foreach (var mark in paint.Marks)
         {
@@ -142,15 +140,12 @@ public sealed partial class TacticsGridAudit : Node3D
         // Houses are cut open a little above whoever would stand there.
         var cut = middle.Y + 2.6f;
         Swap(_painted, _made);
-        _painted.ShowSky(false);
-        _painted.Show(true, cut);
+        _painted.Show(_camera.GlobalPosition, true, cut);
         using var original = await Shot();
         Swap(_made, _painted);
-        _made.ShowSky(false);
-        _made.Show(true, cut);
+        _made.Show(_camera.GlobalPosition, true, cut);
         using var above = await Shot();
-        _made.Show(false, null);
-        _made.ShowSky(true);
+        _made.Show(_camera.GlobalPosition, false, null);
         var (eye, way, stood) = _sight.Best(new Rect2(new Vector2(sector.X, sector.Y) * Side, Vector2.One * Side), EyeHeight);
         if (!stood) GD.Print($"TACTICS_GRID_NO_FOOTHOLD {sector}");
         eye = _made.Ground(eye - Vector3.Up * EyeHeight) + Vector3.Up * EyeHeight;
@@ -159,7 +154,6 @@ public sealed partial class TacticsGridAudit : Node3D
         var began = Time.GetTicksUsec();
         using var inside = await Shot();
         var took = (Time.GetTicksUsec() - began) / 1000f / (Settling + 1);
-        _made.ShowSky(false);
         using var all = Image.CreateEmpty(View.X * 3, View.Y, false, Image.Format.Rgb8);
         Image[] three = [original, above, inside];
         for (var one = 0; one < three.Length; one++) all.BlitRect(three[one], new(Vector2I.Zero, View), new(View.X * one, 0));

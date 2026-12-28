@@ -234,6 +234,9 @@ internal sealed class TacticsLand
         return (TacticsWorldShape.Metres(x * Half, 0, z * Half) with { Y = joints[^1].Place.Y }, joints[^1].Soil);
     }
 
+    /// <summary>The highest ground at a corner, or null where there is none.</summary>
+    internal (Vector3 Place, TacticsSoil Soil)? Corner(int x, int z) => _joints.TryGetValue((x, z), out var joints) ? (joints[^1].Place, joints[^1].Soil) : null;
+
     /// <summary>How high the land lies near a place somebody stands on, or null where they stand on something else.</summary>
     internal float? Height(Vector3 near)
     {

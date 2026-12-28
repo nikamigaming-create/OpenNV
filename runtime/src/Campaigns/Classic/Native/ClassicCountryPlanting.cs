@@ -10,7 +10,7 @@ internal readonly record struct ClassicCountryPlant(Transform3D Place, Vector2 A
 /// Knows what stands where on the open land. That follows from the spot alone, so everything is there again on the way back.
 /// The land is laid out in squares for each kind, and each square has one chance to hold one of it.
 /// </summary>
-internal sealed class ClassicCountryPlanting(ClassicCountryMap map, IReadOnlyList<Vector2> boards)
+internal sealed class ClassicCountryPlanting(ClassicCountryTerrain map, IReadOnlyList<Vector2> boards)
 {
     private readonly ConcurrentDictionary<ClassicCountryPlace, ClassicCountryYard> _yards = [];
 
@@ -120,6 +120,7 @@ internal sealed class ClassicCountryPlanting(ClassicCountryMap map, IReadOnlyLis
         if (grass && map.Sites.Any(site => site.Paved(ground, Math.Clamp(model.Half * .4f, .08f, .85f)))) return false;
         var clear = kind.Solid > 0 || model.Box.End.Y > .7f ? 15 : 2.2f;
         if (boards.Any(board => board.DistanceSquaredTo(ground) < clear * clear)) return false;
+        if (map.IsTaken(at, 5 + Math.Max(kind.Solid, model.Half))) return false;
         return !map.Places.Any(place => Taken(place, at, kind, model.Half)) && !(map.Clearing is { } here && Taken(here, at, kind, model.Half));
     }
 

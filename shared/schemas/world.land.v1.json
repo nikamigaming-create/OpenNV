@@ -1,11 +1,11 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "opennv-shared/world.land/v1.0",
- "description": "The open land between the towns: the whole map of the world as one piece of ground. Places in it are cells [x, y]. A cell is the ground at x * East \u002B y * South metres, where a row [a, b] is a along X and b along Z.",
+ "$id": "opennv-shared/world.land/v1.1",
+ "description": "The open land between the towns: the whole map of the world as one piece of ground, or one piece out of a larger one. Places in it are cells [x, y]. A cell is the ground at x * East \u002B y * South metres, where a row [a, b] is a along X and b along Z.",
  "type": "object",
  "properties": {
   "Schema": {
-   "const": "opennv-shared/world.land/v1.0"
+   "const": "opennv-shared/world.land/v1.1"
   },
   "Width": {
    "type": "integer"
@@ -211,6 +211,35 @@
       "Type"
      ],
      "additionalProperties": false
+    },
+    "Covered": {
+     "description": "One where a town that Stands here brings its own ground or its Strip. Heights are those one walks at there too. Whoever draws both has to keep the land out of sight there.",
+     "type": [
+      "object",
+      "null"
+     ],
+     "properties": {
+      "File": {
+       "type": "string"
+      },
+      "Offset": {
+       "type": "integer"
+      },
+      "Count": {
+       "type": "integer"
+      },
+      "Type": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "File",
+      "Offset",
+      "Count",
+      "Type"
+     ],
+     "additionalProperties": false,
+     "default": null
     }
    },
    "required": [
@@ -303,6 +332,240 @@
        ],
        "additionalProperties": false
       }
+     },
+     "Stands": {
+      "description": "How a town that has a size of its own stands in the land. Its axes are those of the land.",
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Mission": {
+        "description": "The mission it is the place of.",
+        "type": "string"
+       },
+       "District": {
+        "description": "Everything that stands there: a document of districts.",
+        "type": "string"
+       },
+       "Origin": {
+        "description": "Where the point 0, 0, 0 of the mission lies: x and z along East and South as Cells do, y as high as Heights count.",
+        "type": "array",
+        "items": {
+         "type": "number"
+        }
+       },
+       "From": {
+        "description": "The ground it takes up, in metres of the mission: the least x and z.",
+        "type": "array",
+        "items": {
+         "type": "number"
+        }
+       },
+       "To": {
+        "description": "The same: the most x and z.",
+        "type": "array",
+        "items": {
+         "type": "number"
+        }
+       },
+       "Seam": {
+        "description": "How many metres round that ground the land goes over from the height of the town\u0027s rim to its own.",
+        "type": "number"
+       },
+       "Ground": {
+        "description": "The names of the sixteen Materials of the Strip, in their order. The document stuffs says what each is.",
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "Strip": {
+        "description": "The ground between the floors of the town and the land, in metres of the mission: what the mission left out along its sides, and the seam round them. The share of the land\u0027s own look in it is smoothstep(0, Seam, metres outside of From and To).",
+        "type": "object",
+        "properties": {
+         "Kind": {
+          "type": "string"
+         },
+         "Solid": {
+          "type": "boolean"
+         },
+         "Points": {
+          "type": "object",
+          "properties": {
+           "File": {
+            "type": "string"
+           },
+           "Offset": {
+            "type": "integer"
+           },
+           "Count": {
+            "type": "integer"
+           },
+           "Type": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "File",
+           "Offset",
+           "Count",
+           "Type"
+          ],
+          "additionalProperties": false
+         },
+         "Normals": {
+          "type": "object",
+          "properties": {
+           "File": {
+            "type": "string"
+           },
+           "Offset": {
+            "type": "integer"
+           },
+           "Count": {
+            "type": "integer"
+           },
+           "Type": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "File",
+           "Offset",
+           "Count",
+           "Type"
+          ],
+          "additionalProperties": false
+         },
+         "Order": {
+          "type": "object",
+          "properties": {
+           "File": {
+            "type": "string"
+           },
+           "Offset": {
+            "type": "integer"
+           },
+           "Count": {
+            "type": "integer"
+           },
+           "Type": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "File",
+           "Offset",
+           "Count",
+           "Type"
+          ],
+          "additionalProperties": false
+         },
+         "Colours": {
+          "type": "object",
+          "properties": {
+           "File": {
+            "type": "string"
+           },
+           "Offset": {
+            "type": "integer"
+           },
+           "Count": {
+            "type": "integer"
+           },
+           "Type": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "File",
+           "Offset",
+           "Count",
+           "Type"
+          ],
+          "additionalProperties": false
+         },
+         "Materials": {
+          "type": [
+           "object",
+           "null"
+          ],
+          "properties": {
+           "File": {
+            "type": "string"
+           },
+           "Offset": {
+            "type": "integer"
+           },
+           "Count": {
+            "type": "integer"
+           },
+           "Type": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "File",
+           "Offset",
+           "Count",
+           "Type"
+          ],
+          "additionalProperties": false,
+          "default": null
+         },
+         "Cliffs": {
+          "type": [
+           "object",
+           "null"
+          ],
+          "properties": {
+           "File": {
+            "type": "string"
+           },
+           "Offset": {
+            "type": "integer"
+           },
+           "Count": {
+            "type": "integer"
+           },
+           "Type": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "File",
+           "Offset",
+           "Count",
+           "Type"
+          ],
+          "additionalProperties": false,
+          "default": null
+         }
+        },
+        "required": [
+         "Kind",
+         "Solid",
+         "Points",
+         "Normals",
+         "Order",
+         "Colours"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "required": [
+       "Mission",
+       "District",
+       "Origin",
+       "From",
+       "To",
+       "Seam",
+       "Ground",
+       "Strip"
+      ],
+      "additionalProperties": false,
+      "default": null
      }
     },
     "required": [
@@ -315,40 +578,6 @@
     ],
     "additionalProperties": false
    }
-  },
-  "Plot": {
-   "description": "How the map of a town lies on the land. It is neither turned nor sized: the axes of a map are those of the land.",
-   "type": "object",
-   "properties": {
-    "Rule": {
-     "type": "string"
-    },
-    "Middle": {
-     "description": "The point of every map, in its own metres, that lies over the town\u0027s At.",
-     "type": "array",
-     "items": {
-      "type": "number"
-     }
-    },
-    "Half": {
-     "description": "How far the ground of a map reaches from there along East and along South, in metres. The land is level under it, unless the town lies under the ground.",
-     "type": "array",
-     "items": {
-      "type": "number"
-     }
-    },
-    "Above": {
-     "description": "How many metres the ground of a map lies above the town\u0027s Level.",
-     "type": "number"
-    }
-   },
-   "required": [
-    "Rule",
-    "Middle",
-    "Half",
-    "Above"
-   ],
-   "additionalProperties": false
   },
   "Roads": {
    "type": "array",
@@ -1245,6 +1474,121 @@
    "items": {
     "type": "string"
    }
+  },
+  "Plot": {
+   "description": "How every town\u0027s map lies on the land. It is missing where each town Stands in a way of its own.",
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "Rule": {
+     "type": "string"
+    },
+    "Middle": {
+     "description": "The point of every map, in its own metres, that lies over the town\u0027s At.",
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    },
+    "Half": {
+     "description": "How far the ground of a map reaches from there along East and along South, in metres. The land is level under it, unless the town lies under the ground.",
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    },
+    "Above": {
+     "description": "How many metres the ground of a map lies above the town\u0027s Level.",
+     "type": "number"
+    }
+   },
+   "required": [
+    "Rule",
+    "Middle",
+    "Half",
+    "Above"
+   ],
+   "additionalProperties": false,
+   "default": null
+  },
+  "Passages": {
+   "description": "Where one goes from the land into a place or out of the land.",
+   "type": [
+    "array",
+    "null"
+   ],
+   "items": {
+    "description": "A spot where one goes from the land into a place, or from this land to whatever lies beyond.",
+    "type": "object",
+    "properties": {
+     "Kind": {
+      "description": "Town: over the edge of a town\u0027s ground, with nothing in the way. Door: a door in the hills to a place that lies under them. Out: where a road crosses the edge of the land.",
+      "enum": [
+       "town",
+       "door",
+       "out"
+      ]
+     },
+     "At": {
+      "description": "The cell.",
+      "type": "array",
+      "items": {
+       "type": "number"
+      }
+     },
+     "Place": {
+      "description": "The same spot in metres, with the height of the ground.",
+      "type": "array",
+      "items": {
+       "type": "number"
+      }
+     },
+     "Ahead": {
+      "description": "Which way one goes through it, along x and z.",
+      "type": "array",
+      "items": {
+       "type": "number"
+      }
+     },
+     "Mission": {
+      "description": "What it leads into or, for a way out, the next place on that road.",
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Way": {
+      "description": "The name of a road that leads out of the whole land and to no place of it.",
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     }
+    },
+    "required": [
+     "Kind",
+     "At",
+     "Place",
+     "Ahead"
+    ],
+    "additionalProperties": false
+   },
+   "default": null
+  },
+  "Corner": {
+   "description": "The cell of the larger land that this piece begins with, as in its province.",
+   "type": [
+    "array",
+    "null"
+   ],
+   "items": {
+    "type": "integer"
+   },
+   "default": null
   }
  },
  "required": [
@@ -1258,7 +1602,6 @@
   "Cells",
   "Look",
   "Towns",
-  "Plot",
   "Roads",
   "Sites",
   "Seen",

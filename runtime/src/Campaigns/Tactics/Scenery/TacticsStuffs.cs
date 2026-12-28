@@ -30,7 +30,7 @@ internal sealed class TacticsStuffs
     internal void Lend(ShaderMaterial material)
     {
         material.SetShaderParameter("stuffs", _pictures);
-        material.SetShaderParameter("bumps", _bumps);
+        material.SetShaderParameter("reliefs", _bumps);
         material.SetShaderParameter("ways", _ways);
         material.SetShaderParameter("habits", _habits);
         material.SetShaderParameter("blurs", _blurs);

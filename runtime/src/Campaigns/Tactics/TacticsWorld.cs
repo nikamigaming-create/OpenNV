@@ -1,14 +1,17 @@
 using Godot;
 using OpenNV.Runtime.Campaigns.Classic.Native;
 using OpenNV.Runtime.Campaigns.Tactics.Bodies;
+using OpenNV.Runtime.Campaigns.Tactics.Content;
+using OpenNV.Runtime.Campaigns.Tactics.People;
 using OpenNV.Runtime.Campaigns.Tactics.Scenery;
 using OpenNV.Runtime.Formats.Tactics;
 using OpenNV.Runtime.SceneGraph;
+using TacticsScenery = OpenNV.Runtime.Campaigns.Tactics.Scenery.TacticsScenery;
 
 namespace OpenNV.Runtime.Campaigns.Tactics;
 
 /// <summary>A mission of Fallout Tactics as a solid world, read from the installed game.</summary>
-internal sealed partial class TacticsWorld : Node3D
+internal sealed partial class TacticsWorld : Node3D, ITacticsSurroundings
 {
     /// <summary>The rooms of a bunker have only the light their mission gives them.</summary>
     private static Godot.Environment Rooms(TacticsTriple shade) => NativeHold.Keep(new Godot.Environment
@@ -39,19 +42,24 @@ internal sealed partial class TacticsWorld : Node3D
     private readonly ImageTexture[] _sheets;
     private readonly TacticsPaints _paints;
     private readonly TacticsSceneryView _view = new() { Name = "Scenery" };
+    private readonly TacticsFittings _fittings = new() { Name = "Fixtures" };
     private readonly TacticsScenery? _scenery;
-    private readonly Godot.Environment _air;
+    // In a land that has its own there is none.
+    private readonly Godot.Environment? _air;
     private readonly bool _underSky;
     private readonly Dictionary<int, TacticsDoor> _doors = [];
 
-    /// <summary>The doors by the numbers of their entities.</summary>
-    internal IReadOnlyDictionary<int, TacticsDoor> Doors => _doors;
+    public IReadOnlyDictionary<int, TacticsDoor> Doors => _doors;
+
+    /// <summary>What its land is made of, once it is furnished.</summary>
+    internal TacticsStuffs? LandStuffs => _view.LandStuffs;
 
     /// <summary>What can be made away from the main thread: everything but the engine's own objects.</summary>
-    internal sealed record Prepared(TacticsMission Mission, bool UnderSky, IReadOnlyList<byte[]> Sheets, TacticsWorldShape Shape, IReadOnlyList<TacticsDoorway> Doorways, TacticsScenery? Scenery);
+    internal sealed record Prepared(TacticsMission Mission, bool StandsInLand, bool UnderSky, IReadOnlyList<byte[]> Sheets, TacticsWorldShape Shape, IReadOnlyList<TacticsDoorway> Doorways, TacticsScenery? Scenery);
 
     /// <param name="table">What the tiles are in three dimensions. Null without the later game, which lends what they are made of: then they stay painted.</param>
-    internal static Prepared Prepare(TacticsInstall install, TacticsMission mission, TacticsSceneryTable? table)
+    /// <param name="standsInLand">Whether real land lies around it, so that none has to be made up.</param>
+    internal static Prepared Prepare(TacticsInstall install, TacticsMission mission, TacticsSceneryTable? table, bool standsInLand = false)
     {
         var seen = mission.Map.Placements.Where(placed => !placed.Traits.HasFlag(TacticsTraits.Invisible)).Select(placed => placed.Tile).Distinct();
         var tiles = seen.AsParallel().ToDictionary(number => number, number => TacticsTile.Read(install.Read(mission.Map.Names[number]), mission.Map.Names[number]));
@@ -60,22 +68,26 @@ internal sealed partial class TacticsWorld : Node3D
         var sheets = new TacticsSheets();
         var places = sheets.Lay(tiles);
         var ground = new TacticsGround(mission.Map);
-        var scenery = table is null ? null : new TacticsScenery(table, mission.Map, ground, TacticsLamp.All(mission).Select(lamp => lamp.Place), tiles, places, install);
+        var scenery = table is null ? null : new TacticsScenery(table, mission.Map, ground, TacticsLamp.All(mission).Select(lamp => lamp.Place), tiles, places, install, standsInLand);
         var shape = new TacticsWorldShape(mission.Map, ground, tiles, places, placed => scenery is null || !scenery.Has(placed));
         if (scenery is not null) foreach (var mark in scenery.Masonry.Paint.Marks) shape.Paint(mark);
-        return new(mission, ground.UnderSky, sheets.Sheets, shape, doorways.ConvertAll(doorway => doorway with { Picture = places[doorway.Tile] }), scenery);
+        return new(mission, standsInLand, ground.UnderSky, sheets.Sheets, shape, doorways.ConvertAll(doorway => doorway with { Picture = places[doorway.Tile] }), scenery);
     }
 
     internal TacticsWorld(Prepared prepared)
     {
         Name = "TacticsWorld";
-        _scenery = prepared.Scenery;
+        (_scenery, _fittings.Ground) = (prepared.Scenery, Ground);
         AddChild(_view);
+        AddChild(_fittings);
         var light = prepared.Mission.Map.Shine;
         _underSky = prepared.UnderSky;
-        _air = _underSky ? ClassicCountrySky.Air() : Rooms(light.First);
-        AddChild(new WorldEnvironment { Environment = _air });
-        AddChild(prepared.UnderSky ? ClassicCountrySky.Sun() : FromAbove(light));
+        if (!prepared.StandsInLand)
+        {
+            _air = _underSky ? ClassicCountrySky.Air() : Rooms(light.First);
+            AddChild(new WorldEnvironment { Environment = _air });
+            AddChild(_underSky ? ClassicCountrySky.Sun() : FromAbove(light));
+        }
         // It is day on open land, so what burns only at night stays out there.
         AddChild(new TacticsLamps(TacticsLamp.All(prepared.Mission).Where(lamp => !(lamp.NightOnly && prepared.UnderSky))));
         _sheets = prepared.Sheets.Select(TacticsSheets.Texture).ToArray();
@@ -96,8 +108,13 @@ internal sealed partial class TacticsWorld : Node3D
         }
     }
 
-    /// <summary>What still has to be done with the models of the later game, in steps that take little time each.</summary>
-    internal IEnumerable<Action> Furnish(TacticsBodyMaker maker)
+    /// <summary>What still has to be done with models, in steps that take little time each.</summary>
+    /// <param name="fixtures">What stands around in it without moving by itself.</param>
+    internal IEnumerable<Action> Furnish(TacticsBodyMaker maker, IEnumerable<TacticsFixture> fixtures) => Build(maker)
+        .Concat(fixtures.Select(fixture => (Action)(() => _fittings.Add(maker, fixture))))
+        .Concat(_doors.Values.Select(door => (Action)(() => door.Take(maker))));
+
+    private IEnumerable<Action> Build(TacticsBodyMaker maker)
     {
         if (_scenery is null || maker.Assets is not { } assets) yield break;
         void Missing(string what) => maker.StillMissing.Add(what);
@@ -115,19 +132,20 @@ internal sealed partial class TacticsWorld : Node3D
         };
     }
 
-    /// <summary>From above one can look into a house, for everything above a height is left out. Null shows all of it.</summary>
-    internal void Show(bool isFromAbove, float? height)
+    public void Show(Vector3 from, bool isFromAbove, float? cut)
     {
-        _paints.CutAbove(height);
-        _view.Show(isFromAbove, height);
+        _paints.CutAbove(cut + GlobalPosition.Y);
+        _view.Show(isFromAbove, cut);
+        _fittings.CutAbove(cut);
+        ShowSky(!isFromAbove);
     }
 
-    /// <summary>Where the land really lies under a place of the mission.</summary>
-    internal Vector3 Ground(Vector3 place) => _scenery?.Land.Height(place) is { } height ? place with { Y = height } : place;
+    public Vector3 Ground(Vector3 place) => _scenery?.Land.Height(place) is { } height ? place with { Y = height } : place;
 
     /// <summary>Whoever looks down from above sees nothing beyond the edges of the land and in its chasms. At eye level there is a sky.</summary>
-    internal void ShowSky(bool shown)
+    private void ShowSky(bool shown)
     {
+        if (_air is null) return;
         var background = shown && _underSky ? Godot.Environment.BGMode.Sky : Godot.Environment.BGMode.Color;
         if (_air.BackgroundMode == background) return;
         _air.BackgroundColor = Colors.Black;
