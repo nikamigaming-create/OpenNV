@@ -140,7 +140,7 @@ public partial class RuntimeCoordinator : Node3D
                     id => _nativeManualSaves.History.SingleOrDefault(receipt => receipt.Slot == id));
                 harness.ConfigureRig(ResolveNativeRigReference, ControlNativeRig);
                 harness.ConfigureCampaign(ObserveNativeCampaign, _configuration.Player.DesktopInput.Save.Action,
-                    _configuration.Player.DesktopInput.Cancel.Action);
+                    _configuration.Player.DesktopInput.Cancel.Action, _configuration.Player.DesktopInput.PipBoy.Action);
                 AddChild(harness);
                 LiveHarness = harness;
             }

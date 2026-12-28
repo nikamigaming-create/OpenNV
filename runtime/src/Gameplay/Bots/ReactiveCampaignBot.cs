@@ -21,10 +21,10 @@ internal sealed record BotCampaignObservation(BotSkillBinding? Binding, long Sam
     IReadOnlyList<BotCampaignGoal> Goals, IReadOnlyList<BotCampaignChoice> Choices,
     BotCampaignSave? Save = null, string? Error = null,
     bool PortalGraphInspected = false, IReadOnlyList<string>? SourceIssues = null,
-    bool SpeechActive = false);
+    bool SpeechActive = false, BotPocketNeed? Need = null, IReadOnlyList<BotCampaignChoice>? Pockets = null);
 
 internal sealed record BotCampaignSkill(bool Active, string Phase, string? Error, string? FailureKind);
-internal enum BotCampaignCommandKind { None, Reference, Choice, Save, Pause }
+internal enum BotCampaignCommandKind { None, Reference, Choice, Save, Pause, OpenPockets, ClosePockets }
 internal sealed record BotCampaignCommand(BotCampaignCommandKind Kind, string? Reference = null,
     string? Mode = null, string? Path = null, float Distance = 1.5f);
 
@@ -42,6 +42,7 @@ internal sealed class ReactiveCampaignBot
     private string? _recipeMenu;
     private float _quantityElapsed;
     private readonly Dictionary<string, string> _leftUndone = [];
+    private BotPockets _pockets = new();
     private BotSkillBinding? _binding;
     private BotCampaignGoal? _goal;
     private string? _pendingChoice, _choiceBefore;
@@ -87,6 +88,7 @@ internal sealed class ReactiveCampaignBot
         _attemptedGoals.Clear();
         _failedActivations.Clear();
         _leftUndone.Clear();
+        _pockets = new();
         _choices.Clear();
         _dialogueChoices.Clear();
         _recipeAttempts.Clear();
@@ -213,6 +215,13 @@ internal sealed class ReactiveCampaignBot
         }
         if (_goal is null && skill.Active)
             return Fail("input-owner", "An active reference skill belongs to a different campaign attempt.", !observation.Paused);
+        var handsFree = !_saving && _pendingChoice is null && observation.Choices.Count == 0 && !observation.Paused &&
+            !observation.ModalInput && skill.Phase != "combat-awaiting-shot";
+        if (_pockets.Tick(observation.Need, observation.Pockets ?? [], handsFree, seconds) is { } reach)
+        {
+            Phase = "looking-after-the-player";
+            return reach;
+        }
         if (skill.Active && _pendingChoice is null && observation.Choices.Count == 0 && !observation.ModalInput)
         {
             // A target can disappear from the live goals as soon as the shot
@@ -474,7 +483,8 @@ internal sealed class ReactiveCampaignBot
         objective.TrimStart().StartsWith("Talk to ", StringComparison.OrdinalIgnoreCase);
 
     internal static bool RequestsDefeat(string objective) =>
-        objective.TrimStart().StartsWith("Kill ", StringComparison.OrdinalIgnoreCase);
+        objective.TrimStart() is var wording && (wording.StartsWith("Kill ", StringComparison.OrdinalIgnoreCase) ||
+            wording.StartsWith("Defeat ", StringComparison.OrdinalIgnoreCase));
 
     internal static bool RequestsFollow(string objective) =>
         objective.TrimStart().StartsWith("Follow ", StringComparison.OrdinalIgnoreCase);

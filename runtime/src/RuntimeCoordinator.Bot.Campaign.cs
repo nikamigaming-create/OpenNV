@@ -228,6 +228,6 @@ public partial class RuntimeCoordinator
         return new(binding, (long)Engine.GetProcessFrames(), scene, driver?.Quests.ProgressRevision ?? 0,
             loading, GetTree().Paused, player.ModalInput, defeated, canSave, goals, choices, save, error,
             _campaignPortals is not null, _campaignPortals?.Issues.Select(issue => issue.Error).ToArray(),
-            driver?.SpeechActive == true);
+            driver?.SpeechActive == true, loading || defeated ? null : NativeBotPocketNeed(player), BotPockets.Offered(controls).ToArray());
     }
 }

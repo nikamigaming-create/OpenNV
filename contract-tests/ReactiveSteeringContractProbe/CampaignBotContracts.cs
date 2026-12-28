@@ -20,7 +20,40 @@ internal static class CampaignBotContracts
         WrittenCheckpoint();
         StartupAndSafety();
         AttemptOwnedSkills();
+        LooksAfterThePlayer();
         Console.WriteLine("Campaign bot: source goal/portal selection, no fake primitive completion, offered paused menus during owned skills, bounded recipe/quantity input, bounded modal waits, real save receipts, startup, binding/fault/stale/missing-objective refusal PASS.");
+    }
+
+    private static void LooksAfterThePlayer()
+    {
+        var walking = new BotCampaignSkill(true, "approaching", null, null);
+        var firing = new BotCampaignSkill(true, "combat-awaiting-shot", null, null);
+        BotPocketNeed gun = new("pistol", 0), medicine = new("stimpak", 2);
+        BotCampaignChoice Page(string page) => new(page, "page-" + page, "", "inventory-page", "");
+        BotCampaignChoice Row(string item) => new(item + ":variant:0", "row-" + item, "", "inventory-item", "bag");
+        var sample = 1L;
+        var bot = new ReactiveCampaignBot();
+        BotCampaignCommand Step(BotPocketNeed? need, BotCampaignSkill skill, params BotCampaignChoice[] open) =>
+            bot.Tick(State(++sample) with { Need = need, Pockets = open, Paused = open.Length != 0 }, skill, .2f);
+        bot.Start();
+        Require(bot.Tick(State(), Idle, .2f).Reference == "door-a", "The player had no errand to be called away from.");
+
+        Require(Step(gun, firing).Kind == BotCampaignCommandKind.None, "The Pip-Boy came out while a shot was in the air.");
+        Require(Step(gun, walking).Kind == BotCampaignCommandKind.OpenPockets, "The player kept an empty gun in hand with a loaded one in the bag.");
+        Require(Step(gun, walking, Page("0"), Page("2"), Row("spear"), Row("pistol")).Path == "row-pistol", "The loaded gun was not picked from the list.");
+        Require(Step(null, walking, Page("0"), Page("2"), Row("pistol")).Kind == BotCampaignCommandKind.ClosePockets, "The Pip-Boy was left open.");
+        Require(Step(null, walking).Kind == BotCampaignCommandKind.None && bot.Active && bot.Phase == "executing-skill", "The errand was lost over a change of guns.");
+
+        for (var wait = 0f; wait < BotPockets.RestSeconds; wait += .2f) _ = Step(null, walking);
+        Require(Step(medicine, walking).Kind == BotCampaignCommandKind.OpenPockets, "A badly hurt player with medicine did not reach for it.");
+        Require(Step(medicine, walking, Page("0"), Page("2"), Row("pistol")).Path == "page-2", "The player did not turn to the page with the medicine.");
+        Require(Step(medicine, walking, Page("0"), Page("2"), Row("stimpak")).Path == "row-stimpak", "The medicine was not taken.");
+        Require(Step(medicine, walking, Page("0"), Page("2"), Row("stimpak")).Kind == BotCampaignCommandKind.ClosePockets, "More than one was taken without looking how it helped.");
+
+        var openings = 0;
+        for (var tick = 0; tick < 400; tick++)
+            if (Step(medicine, walking).Kind == BotCampaignCommandKind.OpenPockets) openings++;
+        Require(openings == BotPockets.MaximumOpenings - 1, "Something that does not help was taken out for ever.");
     }
 
     private static void ObjectiveRecipes()
@@ -225,6 +258,7 @@ internal static class CampaignBotContracts
             ReactiveCampaignBot.RequestsFollow("Follow the actor.") &&
             !ReactiveCampaignBot.RequestsFollow("Bring the ingredients to the actor.") &&
             ReactiveCampaignBot.RequestsDefeat("Kill the creatures at the wells.") &&
+            ReactiveCampaignBot.RequestsDefeat("Defeat the raiders.") &&
             !ReactiveCampaignBot.RequestsDefeat("Talk to an actor about the creatures."),
             "Displayed conversation intent did not remain distinct from follow/travel goals.");
         Require(ReactiveCampaignBot.NearbyUnselectedQuestBonus(20) > ReactiveCampaignBot.NearbyUnselectedQuestBonus(200) &&

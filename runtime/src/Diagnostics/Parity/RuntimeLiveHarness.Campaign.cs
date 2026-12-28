@@ -9,20 +9,24 @@ internal sealed partial class RuntimeLiveHarness
 {
     private readonly ReactiveCampaignBot _campaignBot = new();
     private Func<IReadOnlyList<BotCampaignControl>, string, BotCampaignObservation>? _observeCampaign;
-    private string _campaignEntry = "continue", _campaignSaveAction = "", _campaignPauseAction = "";
+    private string _campaignEntry = "continue", _campaignSaveAction = "", _campaignPauseAction = "", _campaignPipBoyAction = "";
     private float _campaignElapsed;
     private string? _lastCampaignPhase;
 
     internal void ConfigureCampaign(
         Func<IReadOnlyList<BotCampaignControl>, string, BotCampaignObservation> observe,
-        string saveAction, string pauseAction)
+        string saveAction, string pauseAction, string pipBoyAction)
     {
-        if (string.IsNullOrWhiteSpace(saveAction) || string.IsNullOrWhiteSpace(pauseAction))
-            throw new ArgumentException("Campaign input requires the actual save and pause bindings.");
+        if (string.IsNullOrWhiteSpace(saveAction) || string.IsNullOrWhiteSpace(pauseAction) || string.IsNullOrWhiteSpace(pipBoyAction))
+            throw new ArgumentException("Campaign input requires the actual save, pause and Pip-Boy bindings.");
         _observeCampaign = observe;
         _campaignSaveAction = saveAction;
         _campaignPauseAction = pauseAction;
+        _campaignPipBoyAction = pipBoyAction;
     }
+
+    // The game's own key for going straight to what the player carries.
+    private const Key InventoryKey = Key.F2;
 
     private void DispatchCampaign(JsonElement command)
     {
@@ -87,6 +91,10 @@ internal sealed partial class RuntimeLiveHarness
                 DeliverObservedButton(command.Path!);
             else if (command.Kind == BotCampaignCommandKind.Save)
                 PulseBotAction(_campaignSaveAction);
+            else if (command.Kind == BotCampaignCommandKind.OpenPockets)
+                PulseBotInput(new(InventoryKey, MouseButton.None));
+            else if (command.Kind == BotCampaignCommandKind.ClosePockets)
+                PulseBotAction(_campaignPipBoyAction);
             else if (command.Kind == BotCampaignCommandKind.Pause)
             {
                 _bot?.Stop();

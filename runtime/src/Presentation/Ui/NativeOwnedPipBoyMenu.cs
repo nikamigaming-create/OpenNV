@@ -287,7 +287,10 @@ internal sealed partial class NativeOwnedPipBoyMenu : Control
             _tiles.Bind(tile, "_selected", index == _state.Selection ? 1 : 0);
             tabs.Add(tile);
             var selected = index;
-            Target(tile, labels[index], () => Select(_state.Page, selected));
+            var button = Target(tile, labels[index], () => Select(_state.Page, selected));
+            if (_state.Page != FalloutPipBoyPage.Items) continue;
+            button.SetMeta("opennv_source_choice_kind", "inventory-page");
+            button.SetMeta("opennv_source_choice_id", selected.ToString(CultureInfo.InvariantCulture));
         }
         // Source templates own text extent, padding and vertical placement.
         // The runtime distributes the remaining width between and around tabs.
