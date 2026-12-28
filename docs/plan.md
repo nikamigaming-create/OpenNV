@@ -542,7 +542,9 @@ telling: the lands reached, the hauls made and the player's own run.
 First draft of the opening, told by Wren over the radio, three minutes at most:
 
 - The map under one lamp, a last evening in peace. Every town has its lights, and tiny trucks and trains run between them.
-- The armies: painted soldiers, tanks and ships pushed forward at the coasts and in the north, small planes on wires over them.
+- The armies: New Vegas's own soldiers and people, shrunk to the map and moving with their own animations, at the coasts and in the
+  north. The mod only names them in the player's own game. Tanks, ships and small planes on wires are made by us where the game has none.
+  To be proven first: how people that small look and walk on the map.
 - The bombs. Little handmade bombs come down on the cities, one, then many. A flash, a cloud of cotton wool on a wire, a ring of dust, and
   the lamps of that town are out. It goes from coast to coast until the map is dark. The voices of the drivers on the radio stop
   one after another.
