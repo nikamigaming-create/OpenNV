@@ -14,7 +14,7 @@ from tape import Tape
 UNIT, HERE = 70, SCRATCH / 'clip'
 GATOR, GLIDE, GLORY, THIEF, PERCH, FLOCK, HERD, NIGHT = '000A16', '000909', '000A11', '000A12', '000A14', 0xa20, 30, '000802'
 SIGN = (6, 7, 8, 9, 10, 13)
-EVERYTHING = 'ref rBoat\nref rIt\nref rMod\nref rTo\nref rStart'
+EVERYTHING = 'ref rBoat\nref rIt\nref rMod\nref rTo\nref rStart\nfloat fTurn'
 
 
 def of_land(form, name='rIt'): return f'let {name} := GetFormFromMod "{LAND}" "{form if isinstance(form, str) else f"{form:06X}"}"\n'

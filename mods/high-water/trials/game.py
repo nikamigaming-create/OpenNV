@@ -134,13 +134,21 @@ class Game:
         time.sleep(6)
         self.run(f'{before}\nplayer.MoveToCell {world} {x} {y} {z}')
         if not self.until(lambda: self.alive() and self.state().get('main_menu') == '0' and self.state().get('loading') == '0' and self.state().get('cell') != 'no form', 90): raise SystemExit(f'Never arrived in {world}: {self.state()}')
+        (WIRE / 'world').write_text(world)
         time.sleep(3)
         self.close_messages(quiet=12)
         self.run('SetInCharGen 0\nEnablePlayerControls\nplayer.SetAV Speedmult 100')
         self.run('SetNumericINISetting "fAutoVanityModeDelay:Camera" 99999')      # or the camera walks round a player who touches nothing
 
     def move(self, world, x, y, z):
-        """From one world into another. The game never says a world's name, but the place tells it."""
+        """From one world into another. The game never says a world's name, but the place tells it. A jump inside one world would leave
+        the ground there unloaded, so that goes by way of another."""
+        last = WIRE / 'world'
+        if last.exists() and last.read_text() == world and not self._jump(*(('HWMiami', 0, 0, 840) if world != 'HWMiami' else ('HWGlades', 0, 0, 700))): return False
+        last.write_text(world)
+        return self._jump(world, x, y, z)
+
+    def _jump(self, world, x, y, z):
         self.run(f'player.MoveToCell {world} {x} {y} {z}')
         near = lambda state: abs(float(state.get('x', 1e9)) - x) < 400 and abs(float(state.get('y', 1e9)) - y) < 400
         return self.until(lambda: self.state().get('loading') == '0' and self.state().get('cell') != 'no form' and near(self.state()), 40)

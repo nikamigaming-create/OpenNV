@@ -18,6 +18,7 @@ PLUGINS = ['EnclaveCommanderNV.esm', 'HWTrial.esp', 'HighWater.esp']
 ON_DECK = (-6144, 0, 140)
 
 TRIALS = ('lines', 'water_look', 'crossings', 'boat', 'feet', 'play', 'street_look', 'squad_orders')       # the look comes after the story, or the story would begin during it
+CLOSING = 100                                                           # seconds kept for the end
 PAUSE = 20                                                              # seconds the game may be silent while it loads
 
 
@@ -29,16 +30,25 @@ def attempt(name):
     print(f'---- {name}: {time.time() - start:.0f} s', flush=True)
 
 
-if __name__ == '__main__':
-    minutes, wanted = float(sys.argv[1]), [name for name in sys.argv[2:] if name != 'none'] if sys.argv[2:] else TRIALS
-    with Game(MODS, PLUGINS, minutes, settings=WATER) as game:
+def turn(names, end):
+    """One start of the game, with all trials. Says whether it drew at all: now and then Windows takes the graphics card away from it
+    while it loads, and then it never draws again."""
+    with Game(MODS, PLUGINS, (end - time.time()) / 60, settings=WATER) as game:
         game.enter('HWTrial', *ON_DECK)
         print('entered', game.state(), flush=True)
-        # A window that somebody has stretched draws nothing any more, and nothing in it moves.
-        if not isinstance(seen := game.picture(SCRATCH / 'look/first.jpg'), Path): raise SystemExit(f'The game does not draw: {seen}')
-        end = time.time() + minutes * 60 - 100
-        for name in wanted:
-            if time.time() < end and game.until(game.alive, PAUSE): attempt(name)
-        while time.time() < end and game.until(game.alive, PAUSE) and not (WIRE / 'end').exists(): time.sleep(1)
+        if not isinstance(seen := game.picture(SCRATCH / 'look/first.jpg'), Path):
+            print(f'The game does not draw: {seen}', flush=True)
+            return False
+        for name in names:
+            if time.time() < end - CLOSING and game.until(game.alive, PAUSE): attempt(name)
+        while time.time() < end - CLOSING and game.until(game.alive, PAUSE) and not (WIRE / 'end').exists(): time.sleep(1)
         faults = WIRE / 'faults.txt'
         print('closing', faults.read_text() if faults.exists() else 'no faults', flush=True)
+        return True
+
+
+if __name__ == '__main__':
+    minutes, wanted = float(sys.argv[1]), [name for name in sys.argv[2:] if name != 'none'] if sys.argv[2:] else TRIALS
+    end = time.time() + minutes * 60
+    while not turn(wanted, end):
+        if time.time() > end - 240: raise SystemExit('No start of the game drew anything')

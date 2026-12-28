@@ -41,7 +41,7 @@ def number(cell): return (cell[1] + REACH) * WIDE + cell[0] + REACH
 
 def looks():
     """A low sun in green fog, the hour in which everything that eats comes out."""
-    colours = dict(high=(46, 62, 66), fog=(150, 134, 88), cloud=(126, 122, 92), shade=(62, 72, 62), light=(232, 178, 104), sun=(255, 206, 130), low=(150, 134, 88), horizon=(150, 134, 88), far=(92, 100, 78))
+    colours = dict(high=(46, 62, 66), fog=(150, 134, 88), cloud=(126, 122, 92), shade=(104, 112, 94), light=(255, 204, 128), sun=(255, 206, 130), low=(150, 134, 88), horizon=(150, 134, 88), far=(92, 100, 78))
     clouds = ('sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\NVCloudlight.dds')
     return {'IMGS': nights.tone(TONE, KEY + 'Tone', (.86, 1., .72), .10, 1.08), 'WTHR': nights.weather(WEATHER, KEY + 'Haze', colours, 500., nights.HIDDEN, clouds, [(150, 140, 100)] * 4, wind=8),
             'CLMT': nights.climate(CLIMATE, KEY + 'Climate', [(WEATHER, 100)]), 'WATR': nights.water(WATER, KEY + 'Water', (34, 34, 18), (9, 10, 5), (92, 98, 74), murk=110.),

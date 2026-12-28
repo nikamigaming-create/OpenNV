@@ -66,6 +66,10 @@ def soil(form, name, texture, picture):
         record('TXST', texture, field('EDID', name + 'Pictures') + field('OBND', bytes(12)) + field('TX00', f'HighWater\\{picture}.dds') + field('TX01', f'HighWater\\{picture}_n.dds') + field('DNAM', bytes(2)))
 
 
+# Marks of a world. Without the second the game leaves out all water that is less than 64 units deep, and every shore lies dry.
+NO_FAR_WATER, WATER_TO_THE_SHORE = 0x12, 0x80
+
+
 def world(form, persistent, name, title, looks, levels, reach, cells, stays):
     """A WRLD with its cells. ``looks``: forms of its climate, water and tone. ``levels``: of its ground and of its water.
     ``cells``: {(x, y): (form, records that lie in it)}. ``stays``: records that are always there."""
@@ -76,7 +80,7 @@ def world(form, persistent, name, title, looks, levels, reach, cells, stays):
         head = field('DATA', b'\2') + field('XCLC', P('<iiI', x, y, 0)) + field('XCLW', P('<f', sea))
         blocks.setdefault((y // 32, x // 32), {}).setdefault((y // 8, x // 8), []).append(record('CELL', number, head) + group(number, 6, group(number, 9, inside)))
     said = field('EDID', name) + field('FULL', title) + field('CNAM', climate) + field('NAM2', water) + field('NAM3', water) + field('NAM4', P('<f', sea))
-    said += field('DNAM', P('<2f', seabed, sea)) + field('INAM', tone) + field('DATA', b'\x12') + field('NAM0', P('<2f', -edge, -edge)) + field('NAM9', P('<2f', edge, edge))
+    said += field('DNAM', P('<2f', seabed, sea)) + field('INAM', tone) + field('DATA', bytes((NO_FAR_WATER | WATER_TO_THE_SHORE,))) + field('NAM0', P('<2f', -edge, -edge)) + field('NAM9', P('<2f', edge, edge))
     outside = record('CELL', persistent, field('DATA', b'\2'), 0x400) + group(persistent, 6, group(persistent, 8, stays))
     for block, parts in sorted(blocks.items()):
         outside += group(P('<hh', *block), 4, b''.join(group(P('<hh', *part), 5, b''.join(rows)) for part, rows in sorted(parts.items())))
