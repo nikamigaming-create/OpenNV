@@ -177,6 +177,13 @@ def trial(game, each, end):
     print('sent at an animal: %d of %d' % attacks(squads, each, end))
 
 
+def main():
+    """What is still missing of the rounds, while hold.py holds the game."""
+    game = Game([], [], 0)
+    game.move('HWTrial', *ON_DECK)
+    trial(game, 20, time.time() + 240)
+
+
 if __name__ == '__main__':
     each, minutes = int(sys.argv[1]) if len(sys.argv) > 1 else 20, int(sys.argv[2]) if len(sys.argv) > 2 else 12
     end = time.time() + minutes * 60 - 40                                # the game has to be closed before the turn is over
