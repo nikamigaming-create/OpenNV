@@ -428,6 +428,13 @@ base game alone, so it works in New Vegas with or without Tale of Two Wastelands
   character was, never through the vault. The first time one has to drive there and walk in. From then on THE LONG HAUL stands on
   the map of every land and can be travelled to from everywhere, under the game's own rules for fast travel. The map in the vault shows the
   life so far: lands visited are lit, hauls made are drawn, and from there one picks the next way.
+- **The stop is a quaint little gas station.** The owner's wish of 28 December 2026. Above ground it looks small, old and cared for, and
+  nothing about it says what lies below. The way back to it is tenuous: found from hints, notes and the road itself, not from a marker
+  that was there all along.
+- **It is a place to hang out.** Whoever found the way back can sit down at the map and play the game from the game box, or go over to
+  the Funhouse. In multiplayer, everybody who has found The Long Haul in their own game can meet here and play together.
+- **Astr0's Funhouse has its own room here:** a good number of pinball tables and arcade machines, all of them playable, all of them
+  machines that somebody in this world could have built, found or kept running. It begins with the pinball table that exists already.
 - **Going home is free, going out is not** (first draft). A land never reached costs fuel and the dangers of the road. One already
   reached can be travelled to straight from the vault.
 - **It grows with what is brought home.** Sealed doors open one by one: the truck needs a garage, the dogs a kennel, the crew a
@@ -599,8 +606,10 @@ places for the camera are missing.
 **It is built like a real add-on:** its own line of quests, notes, voices, gear and places, with a beginning and an end.
 
 **The game box.** Later the same map becomes a game about lands and armies, with our own name and rules. The player takes the pieces out of a
-box, places them, watches the battle play out and begins again. Alone at first, flat and in the headset. Two people at one table in VR come
-after that; how they connect is open. The battles already come out the same for the same orders, which such a game needs.
+box, places them, watches the battle play out and begins again. It is played at the map in the vault, once the way back has been found.
+Alone at first, against the game, flat and in the headset. More people at one table come after that. New Vegas has no multiplayer of its
+own, so how they connect is open. The battles already come out the same for the same orders, which such a game needs: only the moves
+have to travel between the players.
 
 **The drive** is played from inside the cab, flat and in the headset, with the base game alone. The truck stands still and the night
 road runs past it, so nothing has to load on the way and nobody is carried through the world. The player steers and brakes.
