@@ -50,10 +50,32 @@ internal static class CampaignBotContracts
         Require(Step(medicine, walking, Page("0"), Page("2"), Row("stimpak")).Path == "row-stimpak", "The medicine was not taken.");
         Require(Step(medicine, walking, Page("0"), Page("2"), Row("stimpak")).Kind == BotCampaignCommandKind.ClosePockets, "More than one was taken without looking how it helped.");
 
+        void Rest()
+        {
+            for (var wait = 0f; wait < BotPockets.RestSeconds; wait += .2f) _ = Step(null, walking);
+        }
+        BotCampaignChoice further = new("scrollbar_vert_down", "further", "", "list-further", "");
+        Rest();
+        Require(Step(medicine, walking).Kind == BotCampaignCommandKind.OpenPockets &&
+            Step(medicine, walking, Page("0"), Page("2"), Row("stimpak"), further).Path == "row-stimpak" &&
+            Step(gun, walking, Page("0"), Page("2"), Row("stimpak"), further).Path == "page-0",
+            "The Pip-Boy went away between tending a wound and changing an empty gun.");
+        Require(Step(gun, walking, Page("0"), Page("2"), Row("spear"), Row("razor"), further).Path == "further" &&
+            Step(gun, walking, Page("0"), Page("2"), Row("razor"), Row("pistol"), further).Path == "row-pistol",
+            "A gun below the frame of the list was never found.");
+        Require(Step(null, walking, Page("0"), Page("2"), Row("razor"), Row("pistol"), further).Kind == BotCampaignCommandKind.ClosePockets,
+            "The Pip-Boy was left open after the second thing.");
+        Rest();
+        Require(Step(gun, walking).Kind == BotCampaignCommandKind.OpenPockets &&
+            Step(gun, walking, Page("0"), Row("spear"), further).Path == "page-0" &&
+            Step(gun, walking, Page("0"), Row("spear"), further).Kind == BotCampaignCommandKind.ClosePockets,
+            "The list was scrolled past its end.");
+        Rest();
+
         var openings = 0;
         for (var tick = 0; tick < 400; tick++)
             if (Step(medicine, walking).Kind == BotCampaignCommandKind.OpenPockets) openings++;
-        Require(openings == BotPockets.MaximumOpenings - 1, "Something that does not help was taken out for ever.");
+        Require(openings == BotPockets.MaximumOpenings, "Something that does not help was taken out for ever.");
     }
 
     private static void ObjectiveRecipes()

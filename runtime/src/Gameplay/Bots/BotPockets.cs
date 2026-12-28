@@ -7,7 +7,7 @@ internal sealed record BotPocketNeed(string Item, int Page);
 // serious, picks the thing from its list and puts the device away again.
 internal sealed class BotPockets
 {
-    internal const float RestSeconds = 5, PutAwaySeconds = 2;
+    internal const float RestSeconds = 2, PutAwaySeconds = 2;
     // A thing that has been taken out this often and is still wanted does not help.
     internal const int MaximumOpenings = 6;
     private string? _item;
@@ -16,7 +16,7 @@ internal sealed class BotPockets
     private bool _pageTurned, _taken;
 
     internal static IEnumerable<BotCampaignChoice> Offered(IReadOnlyList<BotCampaignControl> controls) =>
-        controls.Where(control => control.Kind is "inventory-item" or "inventory-page").Select(control => new BotCampaignChoice(
+        controls.Where(control => control.Kind is "inventory-item" or "inventory-page" or "list-further").Select(control => new BotCampaignChoice(
             control.Identity ?? throw new InvalidDataException("An inventory row has no identity."),
             control.Path, control.Text, control.Kind!, control.Menu ?? ""));
 
@@ -28,6 +28,7 @@ internal sealed class BotPockets
         {
             _item = need?.Item;
             _openings = 0;
+            _pageTurned = _taken = false;
         }
         if (offered.Count != 0) return InOpenPockets(need, offered, seconds);
         _pageTurned = _taken = false;
@@ -52,6 +53,9 @@ internal sealed class BotPockets
                 _pageTurned = true;
                 return new(BotCampaignCommandKind.Choice, Path: page.Path);
             }
+            // A long list goes on below its frame, until its last row stands alone.
+            if (offered.Count(row => row.Kind == "inventory-item") > 1 && offered.FirstOrDefault(row => row.Kind == "list-further") is { } further)
+                return new(BotCampaignCommandKind.Choice, Path: further.Path);
         }
         var asked = _puttingAway > 0;
         _puttingAway = asked ? _puttingAway - seconds : PutAwaySeconds;

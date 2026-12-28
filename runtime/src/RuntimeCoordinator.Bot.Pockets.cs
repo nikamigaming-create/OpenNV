@@ -6,7 +6,7 @@ namespace OpenNV.Runtime;
 
 public partial class RuntimeCoordinator
 {
-    private const float BotWoundedShare = .5f;
+    private const float BotWoundedShare = .65f;
     private const int PipBoyWeapons = 0, PipBoyAid = 2, HealthActorValue = 16;
 
     /// <summary>What the player carries and ought to use now: medicine for a serious wound, or a gun with rounds when the one in hand has none.</summary>
