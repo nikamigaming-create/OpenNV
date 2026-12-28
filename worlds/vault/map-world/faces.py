@@ -3,10 +3,11 @@
 The game shapes a face with 50 sliders, 30 more for its unevenness and 50 for the skin. How far each may go, and which move together, is measured over all
 people of the player's own game; new faces are drawn from that spread, the ones farthest from each other and from everybody known are kept.
 """
-import struct, zlib
+import io, struct, zlib
 from collections import namedtuple
 from functools import lru_cache
-import numpy as np
+import cv2, numpy as np
+from PIL import Image
 from shapes import DATA, taken
 
 SLIDERS = ('FGGS', 'FGGA', 'FGTS'); COUNTS = (50, 30, 50)
@@ -82,3 +83,16 @@ def skin(face):
 def picture(face):
     """The skin as the game wants it beside a mod: half as strong, around the middle grey."""
     return np.clip(skin(face) * .5 + 128, 0, 255).astype(np.uint8)
+
+def _stored(colours):
+    """A picture in the game's own small format, with all its smaller copies."""
+    side, levels = len(colours), []
+    while side: file = io.BytesIO(); Image.fromarray(cv2.resize(colours, (max(side, 4),) * 2, interpolation=cv2.INTER_AREA)).save(file, 'DDS', pixel_format='DXT1'); levels.append(file.getvalue()[128:][:max(side // 4, 1) ** 2 * 8]); side //= 2
+    head = struct.pack('<4s7I44x', b'DDS ', 124, 0xA1007, len(colours), len(colours), len(levels[0]), 0, len(levels)) + struct.pack('<2I4s5I', 32, 4, b'DXT1', 0, 0, 0, 0, 0) + struct.pack('<5I', 0x401008, 0, 0, 0, 0)
+    return head + b''.join(levels)
+
+def skins(face, plugin, number):
+    """The two pictures the game looks for beside a person of a mod: the skin of the face, and the one colour of the body, which is that of the neck's edge."""
+    whole = picture(face); neck = whole[232, 8] if face.woman else whole[240, 240]; folder = r'textures\characters'
+    yield rf'{folder}\facemods\{plugin.lower()}\{number & 0xFFFFFF:08x}_0.dds', _stored(whole)
+    yield rf"{folder}\bodymods\{plugin.lower()}\{number & 0xFFFFFF:08x}modbody{'female' if face.woman else 'male'}.dds", _stored(np.tile(neck, (8, 8, 1)).astype(np.uint8))

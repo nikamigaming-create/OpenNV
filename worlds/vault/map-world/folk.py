@@ -18,7 +18,6 @@ TOPIC, LINE, GREETING, SANDBOX = OWN | 0xE50, OWN | 0xE80, 0xC8, 12
 TALK = 'FCHaulTalk'                                                      # ten letters, as the game cuts names of sound files there
 CAPS, CLASS, DOG = 0xF, 0x11EB4F, 0x167E46
 WOMAN, FOOD, GOODS = 1, 0x34, 0x47F                                     # what a merchant deals in: food, drink and chems, or whatever there is
-TRADE = bytes.fromhex('7311070001006e00000000')                        # ShowBarterMenu 0, as the game's own traders say it once they have finished speaking
 
 # name, woman, face, place and turn, how far they wander, clothes, what they deal in, and their two voices with the mix and the pace
 # ``away``: waits unseen until its place is set out in another land, and then keeps to where it was put.
@@ -64,7 +63,7 @@ MENU = [Dish('Gecko and Waffles', r'clutter\food\NVGeckoSteak.NIF', 'items_steak
         Dish('Yesterday', r'Clutter\Food\RatStew01.NIF', 'items_steak.dds', 3, 1., 1, 30, 140, 1),
         Dish("Skillet's Dare", r'Clutter\Food\MoleMeat01.NIF', 'items_ant_meat.dds', 25, 1.2, 8, 30, 200, 4)]
 DRINKS = [(0x103B1E, 8), (0x15197, 4), (0x01519D, 3), (0x031949, 3), (0x01519B, 3)]                        # beside the menu: sarsaparilla and what anybody would expect
-SHELF = [(0x004485, 40), (0x015169, 5), (0x0151A3, 4), (0x025421, 1), (0x070CD4, 0), (0x174B42, 2), (0x177DAF, 1), (0x17B5F4, 2), (0x17400E, 1), (0x028FF9, 1), (0x0340CD, 1)]
+SHELF = [(OWN | 0xE3E, 1), (0x004485, 40), (0x015169, 5), (0x0151A3, 4), (0x025421, 1), (0x070CD4, 0), (0x174B42, 2), (0x177DAF, 1), (0x17B5F4, 2), (0x17400E, 1), (0x028FF9, 1), (0x0340CD, 1)]
 
 def spoken():
     """Every line: its number, who says it, the topic's name, what is asked, what is said, and what comes of it: * the shop, > or < a ride."""
@@ -137,8 +136,8 @@ def _talk():
     """The lines as the game wants them: greetings join its own list, each question is a topic of its own."""
     known = _borrowed(b'DIAL', {GREETING})[GREETING]; hello = b''.join(sub(tag, data) + (sub('QSTI', QUEST) if tag == 'EDID' else b'') for tag, data in known if tag not in ('INFC', 'INFX')); greetings = topics = b''
     for k, (number, person, topic, asked, said, does) in enumerate(spoken()):
-        is_them = sub('CTDA', P('<IfIIIII', 0, 1., 72, PERSON + FOLK.index(person), 0, 0, 0)); script = sub('SCHR', P('<4IHH', 0, 0, len(TRADE), 0, 0, 1)) + sub('SCDA', TRADE) + sub('SCTX', b'ShowBarterMenu 0') if does == '*' else EMPTY
-        line = rec('INFO', number, sub('DATA', bytes(4)) + sub('QSTI', QUEST) + sub('TRDT', P('<IIIB3xIB3x', 0, 50, 0, 1, 0, 1)) + sub('NAM1', said) + sub('NAM2', '') + sub('NAM3', '') + is_them + EMPTY + sub('NEXT', b'') + script + sub('ANAM', PERSON + FOLK.index(person)))
+        is_them = sub('CTDA', P('<IfIIIII', 0, 1., 72, PERSON + FOLK.index(person), 0, 0, 0))
+        line = rec('INFO', number, sub('DATA', bytes(4)) + sub('QSTI', QUEST) + sub('TRDT', P('<IIIB3xIB3x', 0, 50, 0, 1, 0, 1)) + sub('NAM1', said) + sub('NAM2', '') + sub('NAM3', '') + is_them + EMPTY + sub('NEXT', b'') + EMPTY + sub('ANAM', PERSON + FOLK.index(person)))
         if not asked: greetings += line; continue
         topics += rec('DIAL', TOPIC + k, sub('EDID', topic) + sub('QSTI', QUEST) + sub('FULL', asked) + sub('PNAM', P('<f', 60 - int(topic[-3:]))) + sub('DATA', b'\0\2')) + group(TOPIC + k, 7, line)
     return rec('DIAL', GREETING, hello) + group(GREETING, 7, greetings) + topics
@@ -146,7 +145,8 @@ def _talk():
 def made(write):
     """The records by kind, in the game's own order, who stands where, and our bag for the driver's own clothes. ``write`` takes a path under the game's data and its bytes."""
     plain = _borrowed(b'NPC_', set(PLAIN.values())); people = b''.join(_person(k, p, plain[PLAIN[p.woman]]) for k, p in enumerate(FOLK)); n = len(FOLK)
-    for k, p in enumerate(FOLK): skin = faces.picture(p.face); write(rf'textures\characters\facemods\{build.PLUGIN.lower()}\{PERSON + k & 0xFFFFFF:08x}_0.dds', build.dds(np.dstack([skin, np.full(skin.shape[:2], 255)])))
+    for k, p in enumerate(FOLK):
+        for path, raw in faces.skins(p.face, build.PLUGIN, PERSON + k): write(path, raw)
     garments, cloths, bag = wear.made(write)
     stock = [('Skillet', [(CAPS, 220)] + [(DISH + k, 4) for k in range(len(MENU))] + DRINKS), ('Mags', [(CAPS, 480)] + [s for s in SHELF if s[1]])]; names = [p.name for p in FOLK]
     chests = b''.join(rec('CONT', STOCK + k, sub('EDID', f'FCStock{name}') + sub('OBND', bytes(12)) + sub('FULL', name) + sub('MODL', r'Clutter\Footlocker\Footlocker01.NIF') + b''.join(sub('CNTO', P('<Ii', *thing)) for thing in things) + sub('DATA', b'\2' + bytes(4))) for k, (name, things) in enumerate(stock))
@@ -159,7 +159,8 @@ def made(write):
     here += b''.join(at('REFR', STOCK_HERE + k, STOCK + k, -3000 - 200 * k, 0, -600, 0) for k in range(len(stock)))
     return b''.join(group(kind, 0, data) for kind, data in before.items()), group('DIAL', 0, _talk()), quest, group('PACK', 0, routines) + group('VTYP', 0, voices), here, bag
 
+STARTS = {'>': 'rOut', '<': 'rBack', '*': 'rShop'}
 def rides():
-    """The script that makes the asking for a ride start one. It runs once, when the program starts."""
-    lines = ''.join(f'let rLine := GetFormFromMod "OpenNV.esp" "{number & 0xFFFFFF:06X}"\nSetOnDialogTopicEventHandler {"rOut" if does == ">" else "rBack"} 1 rLine\n' for number, *_, does in spoken() if does in ('<', '>'))
-    return '; Written by map-world/folk.py: who asks a driver for a ride gets one as soon as the talk is over.\nref rOut\nref rBack\nref rLine\nlet rOut := CompileScript "FCVault/RideOut.txt"\nlet rBack := CompileScript "FCVault/RideBack.txt"\n' + lines
+    """The script that makes the asking for a ride start one, and the asking for goods open the shop. It runs once, when the program starts."""
+    lines = ''.join(f'let rLine := GetFormFromMod "OpenNV.esp" "{number & 0xFFFFFF:06X}"\nSetOnDialogTopicEventHandler {STARTS[does]} 1 rLine\n' for number, *_, does in spoken() if does)
+    return '; Written by map-world/folk.py: who asks a driver for a ride gets one as soon as the talk is over, and who asks for the goods sees them.\nref rOut\nref rBack\nref rShop\nref rLine\nlet rOut := CompileScript "FCVault/RideOut.txt"\nlet rBack := CompileScript "FCVault/RideBack.txt"\nlet rShop := CompileScript "FCVault/ShopOpen.txt"\n' + lines

@@ -10,7 +10,7 @@ import numpy as np
 import begins
 import build as b
 sys.path.append(str(Path(__file__).with_name('stage')))
-import folk, gear, places, road, stand, stop
+import folk, gear, places, road, stand, stop, supplies
 from wastes.crosscountry.records import group, rec, sub
 
 P, OWN, TILE = struct.pack, 1 << 24, 256
@@ -134,10 +134,10 @@ def plugin(out, table, letters, land):
     inside = rec('CELL', cell, said) + group(cell, 6, group(cell, 8, stand + waiting + ladder) + group(cell, 9, refs))
     ground, beam, outside = road.made(out / 'meshes' / b.FOLDER, out / 'nvse/user_defined_functions/FCVault'); stats += ground; lights += beam
     stats += more; lights += bulbs
-    data = things + group('SOUN', 0, sounds()) + group('MUSC', 0, music()) + group('SCPT', 0, script) + group('ACTI', 0, acts) + group('DOOR', 0, doors) + group('STAT', 0, stats) + group('LIGH', 0, lights) + group('CELL', 0, group((road.CELL & 0xffffff) % 10, 2, group((road.CELL & 0xffffff) // 10 % 10, 3, outside)) + group((stop.CELL & 0xffffff) % 10, 2, group((stop.CELL & 0xffffff) // 10 % 10, 3, yard)) + group(number % 10, 2, group(number // 10 % 10, 3, inside))) + group('NAVI', 0, known) + people + talk + days + b.first_quest(errand + words)
+    data = things + group('ALCH', 0, supplies.slip()) + group('SOUN', 0, sounds()) + group('MUSC', 0, music()) + group('SCPT', 0, script) + group('ACTI', 0, acts) + group('DOOR', 0, doors) + group('STAT', 0, stats) + group('LIGH', 0, lights) + group('CELL', 0, group((road.CELL & 0xffffff) % 10, 2, group((road.CELL & 0xffffff) // 10 % 10, 3, outside)) + group((stop.CELL & 0xffffff) % 10, 2, group((stop.CELL & 0xffffff) // 10 % 10, 3, yard)) + group(number % 10, 2, group(number // 10 % 10, 3, inside))) + group('NAVI', 0, known) + people + talk + days + b.first_quest(errand + words)
     data = ordered(data); count = sum(1 for _ in b.every(data))
     head = sub('HEDR', P('<fII', 1.34, count, 0x1000)) + sub('CNAM', 'Filthy Casuals') + sub('SNAM', 'OpenNV by Filthy Casuals: the vault') + sub('MAST', 'FalloutNV.esm') + sub('DATA', bytes(8))
-    (out / b.PLUGIN).write_bytes(rec('TES4', 0, head) + data); print('plugin', count, 'records')
+    (out / b.PLUGIN).write_bytes(rec('TES4', 0, head, 1) + data); print('plugin', count, 'records')
 
 PARTS = ('Table', 'Step', 'Map', 'Run1', 'Run2', 'Run3', 'Trucks')     # our own table, all of it made about one point on the floor
 # Our own signs: name, x, y, z, turn, size. They face south unturned. The big one hangs on the bare wall beside the great door, the others on their doors.
@@ -150,11 +150,12 @@ if __name__ == '__main__':
     for kind in ('meshes', 'textures'): shutil.rmtree(out / kind, ignore_errors=True); (out / kind / b.FOLDER).mkdir(parents=True)
     for name in (*PARTS, 'Names', *(sign[0] for sign in SIGNS), 'Cab', 'CabWheel', 'RoadSign', 'StageTruck', 'StageRig'): shutil.copy2(made / 'meshes' / b.FOLDER / f'{name}.nif', out / 'meshes' / b.FOLDER)
     shutil.copytree(made / 'textures' / b.FOLDER, out / 'textures' / b.FOLDER, dirs_exist_ok=True)
-    for name in ('gr_FCVault', 'Enter', 'Hold', 'Gifts', 'Choose', 'ChooseBoth', 'Kit', 'Quest', 'Road', 'Driver', 'RideOut', 'RideBack', 'Travel'):                      # what a new game does first
+    for name in ('gr_FCVault', 'Enter', 'Hold', 'Gifts', 'Choose', 'ChooseBoth', 'Kit', 'Quest', 'Road', 'Driver', 'RideOut', 'RideBack', 'Travel', 'ShopOpen'):                      # what a new game does first
         place = 'nvse/plugins/scripts' if name == 'gr_FCVault' else 'nvse/user_defined_functions/FCVault'
         (out / place).mkdir(parents=True, exist_ok=True); shutil.copy2(Path(__file__).with_name('begin') / f'{name}.txt', out / place)
     shutil.rmtree(out / 'sound', ignore_errors=True); shutil.copytree(Path(__file__).with_name('voices'), out / 'sound/voice' / b.PLUGIN, ignore=shutil.ignore_patterns('*.json'))
     (out / 'nvse/plugins/scripts/gr_FCVaultRides.txt').write_text(folk.rides()); (out / 'nvse/user_defined_functions/FCVault/Places.txt').write_text(places.script())
+    supplies.written(out / 'nvse/user_defined_functions/FCVault', out / 'nvse/plugins/scripts/gr_FCVaultRides.txt')
     stand.made(out); own, plugins = Path(__file__).with_name('stage'), out / 'nvse/plugins'; shutil.rmtree(plugins / 'OpenNVStage', ignore_errors=True); (plugins / 'OpenNVStage').mkdir(parents=True)
     shutil.copy2(own / 'obj/OpenNVStage.dll', plugins); shutil.copy2(own / 'Ground.bin', plugins / 'OpenNVStage'); shutil.copytree(own / 'plays', plugins / 'OpenNVStage/plays')
     plugin(out, [(name, *TABLE, 0, 0, 1.) for name in PARTS] + SIGNS + [('Names', *TABLE, 0, 0, 1.)], np.load(made.parent / 'out/map.npz')['label plate|v'][:, :3] / begins.M, np.load(made.parent / 'out/map.npz')['land|v'][:, :3].astype(float))

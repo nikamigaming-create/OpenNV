@@ -83,6 +83,25 @@ begin function {}
 			let rKit := CompileScript "FCVault/Places.txt"
 			Call rKit
 		endif
+		; Asked for the goods: wait until the voice has begun and ended, ten seconds at most, and open the shop.
+		if player.AuxVarGetFlt "*FCShop"
+			let fSeen := player.AuxVarGetFlt "*FCShop" + 1
+			player.AuxVarSetFlt "*FCShop" fSeen
+			let rThing := player.AuxVarGetRef "*FCShopOf"
+			if MenuMode 1009 == 0
+				player.AuxVarSetFlt "*FCShop" 0
+			elseif (fSeen > 6 && rThing.IsTalking == 0) || fSeen > 60
+				player.AuxVarSetFlt "*FCShop" 0
+				rThing.ShowBarterMenu 0
+			endif
+		endif
+		; The next page of the cheat menu, once the one before it is gone.
+		if player.AuxVarGetFlt "*FCPageNext" && MenuMode == 0
+			player.AuxVarSetFlt "*FCPage" (player.AuxVarGetFlt "*FCPageNext")
+			player.AuxVarSetFlt "*FCPageNext" 0
+			let rKit := CompileScript "FCVault/Supplies.txt"
+			Call rKit
+		endif
 		if player.AuxVarGetFlt "*FCRide" && MenuMode == 0
 			let rKit := CompileScript "FCVault/Travel.txt"
 			Call rKit
