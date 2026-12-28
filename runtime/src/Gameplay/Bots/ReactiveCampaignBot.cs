@@ -430,10 +430,19 @@ internal sealed class ReactiveCampaignBot
     internal static bool RequestsFollow(string objective) =>
         objective.TrimStart().StartsWith("Follow ", StringComparison.OrdinalIgnoreCase);
 
+    // Such an objective is met by standing beside the person, who may well not
+    // answer. The activation ray reaches them from metres away, too far off.
+    internal static bool RequestsArrival(string objective) =>
+        objective.TrimStart().StartsWith("Walk to ", StringComparison.OrdinalIgnoreCase) ||
+        objective.TrimStart().StartsWith("Stand next to ", StringComparison.OrdinalIgnoreCase);
+
     // A quest marker naming an actor is not permission to attack it. Combat
     // goals require both displayed defeat intent and observed hostility.
-    internal static string SourceTargetMode(bool staticMarker, bool actor, bool defeat, bool hostile) =>
-        staticMarker ? "travel" : actor && defeat && hostile ? "shoot" : "interact";
+    internal static string SourceTargetMode(bool staticMarker, bool actor, bool arrival, bool defeat, bool hostile)
+    {
+        if (staticMarker || actor && arrival) return "travel";
+        return actor && defeat && hostile ? "shoot" : "interact";
+    }
 
     internal static bool EndsTutorial(string text) =>
         text.TrimStart().StartsWith("[END TUTORIAL]", StringComparison.OrdinalIgnoreCase);

@@ -228,12 +228,18 @@ internal static class CampaignBotContracts
         Require(ReactiveCampaignBot.NearbyUnselectedQuestBonus(20) > ReactiveCampaignBot.NearbyUnselectedQuestBonus(200) &&
             ReactiveCampaignBot.NearbyUnselectedQuestBonus(float.NaN) == 0,
             "Unselected quest proximity did not prefer nearby finite source goals.");
-        Require(ReactiveCampaignBot.SourceTargetMode(false, true, false, false) == "interact" &&
-            ReactiveCampaignBot.SourceTargetMode(false, true, false, true) == "interact" &&
-            ReactiveCampaignBot.SourceTargetMode(false, true, true, false) == "interact" &&
-            ReactiveCampaignBot.SourceTargetMode(false, true, true, true) == "shoot" &&
-            ReactiveCampaignBot.SourceTargetMode(true, false, false, false) == "travel",
+        Require(ReactiveCampaignBot.SourceTargetMode(false, true, false, false, false) == "interact" &&
+            ReactiveCampaignBot.SourceTargetMode(false, true, false, false, true) == "interact" &&
+            ReactiveCampaignBot.SourceTargetMode(false, true, false, true, false) == "interact" &&
+            ReactiveCampaignBot.SourceTargetMode(false, true, false, true, true) == "shoot" &&
+            ReactiveCampaignBot.SourceTargetMode(true, false, false, false, false) == "travel",
             "A quest marker attacked an actor without both defeat intent and observed hostility.");
+        Require(ReactiveCampaignBot.RequestsArrival("Walk to the actor.") &&
+            ReactiveCampaignBot.RequestsArrival("Stand next to the actor for the picture.") &&
+            !ReactiveCampaignBot.RequestsArrival("Talk to the actor.") &&
+            ReactiveCampaignBot.SourceTargetMode(false, true, true, false, false) == "travel" &&
+            ReactiveCampaignBot.SourceTargetMode(false, false, true, false, false) == "interact",
+            "An objective to stand beside somebody was played by talking to them from metres away.");
         var bot = new ReactiveCampaignBot();
         bot.Start();
         var first = bot.Tick(State(), Idle, .2f);
