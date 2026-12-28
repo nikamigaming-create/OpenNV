@@ -187,7 +187,7 @@ public partial class RuntimeCoordinator
                 current.WideGridError = null;
                 current.Spacing = Math.Max(.9f, current.StandardSpacing);
                 current.Search = NativeCapsuleNavigation.Search(player, Native(start), current.LocalTarget,
-                    current.Player.PhysicalStepHeight, current.Spacing, NativeCollisionResident,
+                    current.Player.PhysicalStepHeight, current.Spacing, NativeCollisionResident, maximumNodes: 3600,
                     probe: current.Probe, targetRadius: current.ArrivalRadius, corridor: current.Intent.Corridor,
                     arrival: NativeBotSearchArrival(current), minimumSearchRadius: LookRoundMeters).GetEnumerator();
                 return null;
