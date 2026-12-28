@@ -4,7 +4,10 @@ python city.py [names of shots]        while hold.py holds the game
 """
 import sys
 import time
+from pathlib import Path
 
+sys.path[:0] = [str(Path(__file__).parents[1] / part) for part in ('.', 'things')]
+import deco
 from clip import NIGHT, SIGN, knight
 from feet import FOLLOW
 from game import said
@@ -74,7 +77,40 @@ def stares(c):
     c.shoot('feet', 8, lambda: c.do(c.find(FLOCK[0]) + f'let rMod := GetFormFromMod "FalloutNV.esm" "{FOLLOW}"\nrIt.AddScriptPackage rMod'))
 
 
-SHOTS = {f.__name__: f for f in (climbs, walks, attacks, gulps, flies, stares)}
+def standing(name):
+    """The form of the first thing of this name in the town."""
+    return f'{0x2480 + [n for n, *_ in deco.standing()].index(name):06X}'
+
+
+def arrives(c):
+    """In from the open sea, under the road sign, towards the pink light."""
+    c.glide((3., -104.))
+    c.look('000A06', (3., -101., 2.1), (2., -52., 2.3), 15, 240)
+    c.shoot('arrives', 15)
+
+
+def bus(c):
+    """The bus with its deck chair; behind it the hotels."""
+    c.glide((8., -70.))
+    c.look(standing('Bus'), (8., -69., 1.9), (18.5, -70., 1.7), 9, 90)
+    c.shoot('bus', 9)
+
+
+def paradise(c):
+    """The torn corner of the Paradise, where somebody has hung up the washing."""
+    c.glide((-36., -16.))
+    c.look(standing('Paradise'), (-37., -20., 3.2), (-40., -8., 5.2), 11, 420)
+    c.shoot('paradise', 11)
+
+
+def wheel(c):
+    """The big wheel in the empty water."""
+    c.glide((-92., -48.))
+    c.look(standing('Wheel'), (-90., -44., 1.7), (-86., -20., 2.4), 11, 560)
+    c.shoot('wheel', 11)
+
+
+SHOTS = {f.__name__: f for f in (arrives, bus, paradise, wheel, climbs, walks, attacks, gulps, flies, stares)}
 
 
 def main(names=tuple(SHOTS)):
