@@ -1,4 +1,3 @@
-scn HighWaterFlyStart
 ; Sends a pelican through the air to a marker. Fly.txt then moves it on every frame.
 ; What it needs is kept on the bird: *HWLeave, *HWFly and *HWArrive are its movements.
 ref rBird

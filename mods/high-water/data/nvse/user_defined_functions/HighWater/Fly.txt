@@ -1,4 +1,3 @@
-scn HighWaterFly
 ; The way of a pelican through the air, on every frame. It jumps off, climbs, glides, and brakes before it lands.
 ; *HWPhase: 0 it does what it likes, 1 it jumps, 2 it flies, 3 it lands.
 ref rBird
@@ -38,7 +37,7 @@ begin function {}
     let fY := (rGoal.GetPos Y) - (rBird.AuxVarGetFlt "*HWFromY")
     let fFar := sqrt (fX * fX + fY * fY)
     ; It looks where it flies, and turns there while it crouches.
-    let fHeading := ATan2 fX fY
+    let fHeading := 57.29578 * (ATan2 fX fY)
     let fTurn := fHeading - (rBird.GetAngle Z)
     while fTurn > 180
         let fTurn -= 360

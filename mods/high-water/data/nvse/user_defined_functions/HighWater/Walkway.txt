@@ -1,4 +1,3 @@
-scn HighWaterWalkway
 ; Four gators lie under the walkway. They come up the fallen slabs at both sides when the player is in its middle.
 ; The pelican sits on the far roof with what it took. Whoever comes near gets it back. Says 1 when the player has it again.
 float fClock

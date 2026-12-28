@@ -1,4 +1,3 @@
-scn HighWaterLand
 ; The boat is made fast at the raft. The player and the squad stand on it, and from here on the squad obeys its orders again.
 ref rBoat
 ref rMate

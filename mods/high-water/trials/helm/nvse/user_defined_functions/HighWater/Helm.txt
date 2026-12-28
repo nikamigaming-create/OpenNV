@@ -1,0 +1,10 @@
+; A trial steers the boat with this in place of Helm.txt: the game takes no keys while another window is in front.
+float fPush
+float fSteer
+ref rDrive
+begin function {}
+    let fPush := player.AuxVarGetFlt "*HWTrialPush"
+    let fSteer := player.AuxVarGetFlt "*HWTrialSteer"
+    let rDrive := CompileScript "HighWater/Drive.txt"
+    Call rDrive fPush fSteer
+end

@@ -37,6 +37,11 @@ ANIMALS = [(FLAMINGO, Creature(KEY + 'Flamingo', 'Trial flamingo', thin_legs.FOL
            (FLYER, Creature(KEY + 'Flyer', 'Trial flyer', 'creatures\\NVCazadores', ('NVCazadores.nif',), CAZADOR_PARTS, WALKS | FLIES))]
 
 
+# Which way of writing it does the game draw water for? One in each column of cells: flags, height of the water, its kind.
+WORLDS_OWN = field('XCLW', b'\xff\xff\x7f\x7f')
+WATERS = [(2, field('XCLW', P('<f', 0.)), b''), (2, WORLDS_OWN, b''), (2, field('XCLW', P('<f', 8.)), b''), (2, b'', b''), (0x0a, WORLDS_OWN, b''), (0x42, field('XCLW', P('<f', 8.)), field('XCWT', WATER))]
+
+
 def cell_number(cell): return (cell[1] + REACH) * WIDE + cell[0] + REACH
 def cell_form(cell): return CELLS + cell_number(cell)
 def mesh_form(cell): return MESHES + cell_number(cell)
@@ -90,7 +95,8 @@ def build(out):
         for x in range(-REACH, REACH):
             cell = x, y
             inside = record('LAND', GROUNDS + cell_number(cell), flat_ground(SEABED, SOIL), packed=True) + paths.get(cell, b'') + b''.join(where.get(cell, []))
-            said = field('DATA', b'\2') + field('XCLC', P('<iiI', x, y, 0)) + field('XCLW', P('<f', 0.))
+            flags, height, more = WATERS[x + REACH]
+            said = field('DATA', bytes((flags,))) + field('XCLC', P('<iiI', x, y, 0)) + height + more
             blocks.setdefault((y // 32, x // 32), {}).setdefault((y // 8, x // 8), []).append(record('CELL', cell_form(cell), said) + group(cell_form(cell), 6, group(cell_form(cell), 9, inside)))
 
     edge = REACH * CELL

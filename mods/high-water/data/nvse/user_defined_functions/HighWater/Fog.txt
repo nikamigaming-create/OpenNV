@@ -1,4 +1,3 @@
-scn HighWaterFog
 ; Pink lights in the fog north of the street: one, then five, then thirty. Then the title. Says 1 when it has faded.
 ; Places A20 to A3D are the flamingos, A1A to A1F the lights of the nearest ones. *HWHerd: how many have come.
 float fClock

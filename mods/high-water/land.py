@@ -23,10 +23,11 @@ from kit.walkable import meshes as walkable, slopes
 PLUGIN, KEY, MODELS = 'HighWater.esp', 'HW', 'HighWater'
 UNIT, REACH = 70, 3                       # units in a metre; cells from the middle to each side
 SEABED, SOIL = -984, 0x103ff7
+AS_THE_WORLD = b'\xff\xff\x7f\x7f'         # the height of the water in a cell: the one of its world
 WIDE = 2 * REACH
 
 # Forms. The story asks for them by these numbers, so they never move: places are REFS + their row in places().
-WORLD, PERSISTENT, WEATHER, CLIMATE, WATER = (OWN | n for n in range(0x800, 0x805))
+WORLD, PERSISTENT, WEATHER, CLIMATE, WATER, TONE = (OWN | n for n in range(0x800, 0x806))
 THINGS, SOUNDS, LAMPS = OWN | 0x810, OWN | 0x880, OWN | 0x8c0
 ANIMALS = {'gator': OWN | 0x900, 'pelican': OWN | 0x910, 'flamingo': OWN | 0x920}        # the animal, then its parts, then its acts from +8
 GLORY = OWN | 0x930
@@ -284,11 +285,11 @@ def build(out):
         for x in range(-REACH, REACH):
             cell = x, y
             inside = record('LAND', GROUNDS + cell_number(cell), flat_ground(SEABED, SOIL), packed=True) + paths.get(cell, b'')
-            head = field('DATA', b'\2') + field('XCLC', P('<iiI', x, y, 0)) + field('XCLW', P('<f', 0.))
+            head = field('DATA', b'\2') + field('XCLC', P('<iiI', x, y, 0)) + field('XCLW', AS_THE_WORLD)
             blocks.setdefault((y // 32, x // 32), {}).setdefault((y // 8, x // 8), []).append(record('CELL', cell_form(cell), head) + group(cell_form(cell), 6, group(cell_form(cell), 9, inside)))
     edge = REACH * CELL
     world = field('EDID', KEY + 'Miami') + field('FULL', 'High Water') + field('CNAM', CLIMATE) + field('NAM2', WATER) + field('NAM3', WATER) + field('NAM4', P('<f', 0.))
-    world += field('DNAM', P('<2f', SEABED, 0)) + field('DATA', b'\x12') + field('NAM0', P('<2f', -edge, -edge)) + field('NAM9', P('<2f', edge, edge))
+    world += field('DNAM', P('<2f', SEABED, 0)) + field('INAM', TONE) + field('DATA', b'\x12') + field('NAM0', P('<2f', -edge, -edge)) + field('NAM9', P('<2f', edge, edge))
     spots = places(forms, lamps)
     following = linked([name for name, *_ in spots])
     stays = b''.join(placed(REFS + n, base, tuple(np.array(at) * UNIT), way, kind=kind, name=f'{KEY}{name}Place', persistent=True, flags=0x800 if away else 0, more=field('XLKR', REFS + following[n]) if n in following else b'') for n, (name, base, at, way, kind, away) in enumerate(spots))
@@ -296,11 +297,11 @@ def build(out):
     for block, parts in sorted(blocks.items()):
         outside += group(P('<hh', *block), 4, b''.join(group(P('<hh', *part), 5, b''.join(cells)) for part, cells in sorted(parts.items())))
 
-    dark = dict(high=(3, 5, 10), fog=(9, 13, 20), shade=(17, 23, 34), light=(20, 26, 38), low=(6, 9, 14), horizon=(11, 16, 24), stars=(120, 130, 150), far=(8, 12, 18))
+    dark = dict(high=(3, 5, 10), fog=(13, 19, 29), shade=(30, 40, 58), light=(38, 50, 74), low=(6, 9, 14), horizon=(15, 22, 33), stars=(120, 130, 150), far=(12, 18, 27))
     clouds = ('sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\alpha.dds')
-    sky = nights.weather(WEATHER, KEY + 'Night', dark, 350., 8200., clouds, [(10, 14, 20)] * 4)
+    sky = nights.weather(WEATHER, KEY + 'Night', dark, 900., 15000., clouds, [(10, 14, 20)] * 4)
     data = group('SOUN', 0, sounds) + group('ACTI', 0, still['ACTI']) + group('STAT', 0, still['STAT']) + group('CREA', 0, alive) + group('LIGH', 0, lights)
-    data += group('WTHR', 0, sky) + group('CLMT', 0, nights.climate(CLIMATE, KEY + 'Climate', [(WEATHER, 100)])) + group('NAVI', 0, listed) + group('WRLD', 0, record('WRLD', WORLD, world) + group(WORLD, 1, outside))
+    data += group('IMGS', 0, nights.tone(TONE, KEY + 'Tone', (.55, .70, 1.), .14)) + group('WTHR', 0, sky) + group('CLMT', 0, nights.climate(CLIMATE, KEY + 'Climate', [(WEATHER, 100)])) + group('NAVI', 0, listed) + group('WRLD', 0, record('WRLD', WORLD, world) + group(WORLD, 1, outside))
     data += group('IDLE', 0, acts) + group('WATR', 0, nights.water(WATER, KEY + 'Water', (10, 17, 20), (2, 4, 6), (22, 30, 38))) + group('BPTD', 0, bodies)
     (out / PLUGIN).write_bytes(plugin(data, 0x1400, 'High Water by Filthy Casuals'))
     print(f'{PLUGIN}: {len(data) >> 10} KB, {len(paths)} walkable meshes')

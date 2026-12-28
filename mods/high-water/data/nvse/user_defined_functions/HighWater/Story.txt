@@ -1,9 +1,8 @@
-scn HighWaterStory
 ; The opening of High Water, beat by beat. *HWBeat on the player says which one runs, *HWClock how many seconds it has run.
 ;   0 not begun   1 dark water   2 the sign comes on   3 Old Glory   4 to the landing   5 the pelican   6 the walkway   7 the fog   8 done
 ref rLand
 ref rBoat
-ref rDrive
+ref rHelm
 ref rRide
 ref rFly
 ref rSign
@@ -28,10 +27,10 @@ begin function {}
     let fClock := (player.AuxVarGetFlt "*HWClock") + GetSecondsPassed
     player.AuxVarSetFlt "*HWClock" fClock
 
-    let rDrive := CompileScript "HighWater/Drive.txt"
+    let rHelm := CompileScript "HighWater/Helm.txt"
     let rRide := CompileScript "HighWater/Ride.txt"
     let rFly := CompileScript "HighWater/Fly.txt"
-    Call rDrive
+    Call rHelm
     Call rRide
     Call rFly
     let fNorth := player.GetPos Y

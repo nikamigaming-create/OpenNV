@@ -1,4 +1,3 @@
-scn HighWaterRide
 ; Whoever rides in the boat stays where they stand in it. Its fan and rudders turn, the engine sounds from it, and the light on the
 ; water points at the player.
 ref rBoat
@@ -17,7 +16,7 @@ begin function {}
     let rTrack := GetFormFromMod "HighWater.esp" "000A08"
     let fX := (player.GetPos X) - (rTrack.GetPos X)
     let fY := (player.GetPos Y) - (rTrack.GetPos Y)
-    rTrack.SetAngleEx 0 0 ((ATan2 fX fY) + 180)
+    rTrack.SetAngleEx 0 0 (57.29578 * (ATan2 fX fY) + 180)
 
     let rBoat := player.AuxVarGetRef "*HWBoat"
     if eval !(IsReference rBoat)

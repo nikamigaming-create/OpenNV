@@ -26,8 +26,12 @@ def walk(game, name, form, low, seconds=9):
     value = lambda what: float(game.answer(here + f'SetFunctionValue (rWho.{what})', 'ref rWho'))
     place = lambda: (value('GetPos X'), value('GetPos Y'))
     start = place()
+    for flags in ('0 0', '0 1', '1 0', '1 1'):
+        said(f'left foot, flags {flags}', game.answer(here + f'let aAt := rWho.GetNifBlockTranslation "Bip01 L Foot" {flags}\nlet sAt := $aAt[0] + " " + $aAt[1] + " " + $aAt[2]\nSetFunctionValue sAt', 'ref rWho\narray_var aAt\nstring_var sAt'))
     game.run(here + f'rWho.AuxVarSetFlt "*HWLow" {low}\nplayer.AuxVarSetRef "*HWWatched" rWho\nlet rFeet := CompileScript "HighWaterTrial/Feet.txt"\nSetGameMainLoopCallback rFeet 1 1 3', 'ref rWho\nref rFeet')
     game.run(here + f'player.SetPosEx ((rWho.GetPos X) + 150) ((rWho.GetPos Y) - 60) {z}\nplayer.SetAngle Z 290\nplayer.SetAngle X 12', 'ref rWho')      # from one metre and a half
+    game.run('ToggleFirstPerson 1')
+    time.sleep(.4)
     said('close', game.picture(SCRATCH / f'look/walk-{name.replace(" ", "-")}.jpg'))
     game.run(f'player.SetPosEx {x} {y - 1300} {z}')
     time.sleep(seconds)

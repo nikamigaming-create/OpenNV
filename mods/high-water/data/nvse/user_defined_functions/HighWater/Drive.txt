@@ -1,6 +1,4 @@
-scn HighWaterDrive
-; Moves the boat on every frame while the player sits in it: with the keys for walking, or with the left stick of a gamepad or of a
-; controller in VR. Half a push of the stick is half the power.
+; Moves the boat on every frame while the player sits in it. fPush: from 1, all the power, to -1, backwards. fSteer: 1 is to the right.
 ref rBoat
 float fSeconds
 float fWant
@@ -12,21 +10,13 @@ float fHeading
 float fTime
 float fX
 float fY
-begin function {}
+begin function { fPush, fSteer }
     let rBoat := player.AuxVarGetRef "*HWBoat"
     let fSeconds := GetSecondsPassed
     if eval !(IsReference rBoat) || (fSeconds > 0.2)
         return
     endif
     ; Power: a fan pushes slowly and there are no brakes. Water slows it down.
-    let fPush := GetLeftStickY
-    if (abs fPush) < 0.15
-        let fPush := (IsControlPressed 0) - (IsControlPressed 1)
-    endif
-    let fSteer := GetLeftStickX
-    if (abs fSteer) < 0.15
-        let fSteer := (IsControlPressed 3) - (IsControlPressed 2)
-    endif
     let fWant := 900 * fPush
     if fPush < 0
         let fWant := 300 * fPush

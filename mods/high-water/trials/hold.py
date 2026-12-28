@@ -13,11 +13,11 @@ from game import SCRATCH, WIRE, Game
 
 SQUAD_MOD = Path('D:/TTWVR/Filthy Flashlight/mods/Enclave Commander - Optional Original')
 FUNCTIONS = Path(__file__).parents[1] / 'data'                          # what the finished mod runs too
-MODS = {'Trial world': SCRATCH / 'world', 'High Water': SCRATCH / 'mod', 'Functions': FUNCTIONS, 'Squad orders': SQUAD_MOD}
+MODS = {'Trial helm': Path(__file__).parent / 'helm', 'Trial world': SCRATCH / 'world', 'High Water': SCRATCH / 'mod', 'Functions': FUNCTIONS, 'Squad orders': SQUAD_MOD}
 PLUGINS = ['EnclaveCommanderNV.esm', 'HWTrial.esp', 'HighWater.esp']
 ON_DECK = (-6144, 0, 140)
 
-TRIALS = ('lines', 'crossings', 'boat', 'feet', 'play', 'street_look')       # the look comes after the story, or the story would begin during it
+TRIALS = ('lines', 'water_look', 'crossings', 'boat', 'feet', 'play', 'street_look')       # the look comes after the story, or the story would begin during it
 PAUSE = 20                                                              # seconds the game may be silent while it loads
 
 

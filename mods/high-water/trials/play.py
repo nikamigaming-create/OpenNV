@@ -1,4 +1,4 @@
-"""Plays the opening of High Water from the dark water to the title, with the keys a player has, and says for every beat when it came,
+"""Plays the opening of High Water from the dark water to the title, and says for every beat when it came,
 how smooth it was and where the player stood. Takes pictures on the way.
 
 python play.py [first beat]        in a game of its own, or ``play.main()`` while another program holds one
@@ -7,11 +7,12 @@ import math
 import sys
 import time
 
+from boat import steering
 from game import SCRATCH, Game, said
 
 LAND, UNIT, REFS = 'HighWater.esp', 70, 0xa00
 BOAT, THIEF, GATORS = REFS + 0x0b, REFS + 0x12, range(REFS + 0x16, REFS + 0x1a)
-AHEAD, LEFT, RIGHT = 17, 30, 32                                         # numbers of the keys W, A, D
+STRIDE = .42                                                            # metres between two places of somebody who walks here
 BEATS = ('begins', 'dark water', 'the sign', 'Old Glory', 'to the landing', 'the pelican', 'the walkway', 'the fog', 'done')
 WAITING_PLACE, RAFT = (0., -48.), (-4.9, 22.4)                          # metres: where the boat lies while Old Glory swims past; the landing
 TO_THE_TERRACE = ((-7.9, 23.), (-8.7, 24.6), (-11., 26.))
@@ -19,14 +20,13 @@ TO_THE_ROOF = ((-9.4, 37.9), (-6.5, 38.), (2., 38.), (11.5, 38.), (13.2, 34.), (
 
 
 class Player:
-    """Plays with keys and eyes only: it presses what a person would press and looks where it goes."""
+    """Somebody who steers the boat and walks. No key is pressed, because the game takes none while another window is in front."""
     def __init__(self, game):
         self.game, self.start, self.beat, self.shots, self.worst = game, time.time(), -1, 0, 0.
 
     def value(self, what): return self.game.number(what)
     def at(self): return self.value('player.GetPos X') / UNIT, self.value('player.GetPos Y') / UNIT
     def kept(self, name): return self.value(f'player.AuxVarGetFlt "*HW{name}"')
-    def key(self, number, down): self.game.run(f'{"HoldKey" if down else "ReleaseKey"} {number}')
     def of(self, place, what): return float(self.game.answer(f'let rIt := GetFormFromMod "{LAND}" "{place:06X}"\nSetFunctionValue (rIt.{what})', 'ref rIt'))
 
     def watch(self):
@@ -58,31 +58,28 @@ class Player:
         return False
 
     def drive(self, goal, near, seconds=60):
-        """Steers the boat to a place by its keys."""
-        end, held = time.time() + seconds, set()
+        """Steers the boat to a place."""
+        end = time.time() + seconds
         while time.time() < end:
             self.watch()
             x, y, way = self.of(BOAT, 'GetPos X') / UNIT, self.of(BOAT, 'GetPos Y') / UNIT, self.of(BOAT, 'GetAngle Z')
             if math.dist((x, y), goal) < near or self.beat > 4: break
             off = (math.degrees(math.atan2(goal[0] - x, goal[1] - y)) - way + 180) % 360 - 180
-            wanted = {AHEAD} | ({RIGHT} if off > 4 else {LEFT} if off < -4 else set())
-            for number in wanted - held: self.key(number, True)
-            for number in held - wanted: self.key(number, False)
-            held = wanted
-        for number in held: self.key(number, False)
+            steering(self.game, 1, max(-1, min(1, off / 20)))
+        steering(self.game, 0, 0)
         return math.dist((x, y), goal) < near
 
     def walk(self, places, near=.8, seconds=14):
-        """Walks from one place to the next. Says where it could not get on."""
+        """Goes from one place to the next in strides. Walls stop it and steps lift it, as they do with a player. Says where it got stuck."""
         for place in places:
-            self.look_at(*place)
-            self.key(AHEAD, True)
             end = time.time() + seconds
-            while time.time() < end and math.dist(self.at(), place) > near:
+            while math.dist(self.at(), place) > near:
+                if time.time() > end: return said('stuck', f'at {self.at()} on the way to {place}, height {self.value("player.GetPos Z"):.0f}')
                 self.look_at(*place)
                 self.watch()
-            self.key(AHEAD, False)
-            if math.dist(self.at(), place) > near: return said('stuck', f'at {self.at()} on the way to {place}, height {self.value("player.GetPos Z"):.0f}')
+                (x, y), far = self.at(), math.dist(self.at(), place)
+                x, y = (a + (b - a) * min(1, STRIDE / far) for a, b in zip((x, y), place))
+                self.game.run(f'player.SetPosEx {x * UNIT} {y * UNIT} ((player.GetPos Z) + 24)')
         return True
 
 

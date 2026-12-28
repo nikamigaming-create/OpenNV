@@ -1,4 +1,3 @@
-scn HighWaterGlory
 ; Old Glory swims from the west to the east through the light of the sign, between it and the boat. She looks at nobody.
 ; Her back is just above the water. fClock: seconds since she came.
 float fClock

@@ -1,4 +1,3 @@
-scn HighWaterGather
 ; Puts the gators, the lamps and the flamingos into drawers with numbers. Each of them is linked to the next one of its kind.
 ref rThing
 int iThing

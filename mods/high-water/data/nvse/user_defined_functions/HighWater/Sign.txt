@@ -1,4 +1,3 @@
-scn HighWaterSign
 ; POOL OPEN comes on: it tries, fails, tries again, catches. OPEN is a second later than POOL, and its light never gets quite steady.
 ; fClock: seconds since the first click.
 float fClock

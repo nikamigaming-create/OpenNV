@@ -13,8 +13,15 @@ def weather(form, name, colours, clear, thick, clouds, cloud_colours, wind=20):
     """``colours``: {of SKY: (r, g, b)}. ``clear`` and ``thick``: units at which the fog begins and hides everything."""
     said = field('EDID', name) + b''.join(field(tag, picture) for tag, picture in zip(('DNAM', 'CNAM', 'ANAM', 'BNAM'), clouds)) + field('LNAM', 4)
     said += field('ONAM', bytes((14, 22, 0, 0))) + field('PNAM', b''.join(colour(c) * TIMES for c in cloud_colours)) + field('NAM0', b''.join(colour(colours.get(k, (0, 0, 0))) * TIMES for k in SKY))
-    said += field('FNAM', P('<6f', clear, thick, clear, thick, .55, .55)) + field('INAM', P('<76f', *(1.,) * 76))
+    said += field('FNAM', P('<6f', clear, thick, clear, thick, .9, .9)) + field('INAM', P('<76f', *(1.,) * 76))
     return record('WTHR', form, said + field('DATA', bytes((wind, 40, 40, 0, 0, 0, 0, 0, 0, 255, 1, 0, 0, 0, 0))))
+
+
+def tone(form, name, tint, much, bright=1.15, glow=2.):
+    """How the finished picture is toned. Without one of its own a world gets the amber of the desert. ``glow``: strength of what shines."""
+    light = .9, 7., 3., glow, 1.2, 1., 1.6, .55, 1.1, 1., 1., 1.1, 1.5, 1.
+    bloom, hit, eyes = (.6, .03, .8), (.2, .5, .5), (.02, .2, .4, .8, 2.5)
+    return record('IMGS', form, field('EDID', name) + field('DNAM', P('<38f', *light, *bloom, *hit, *eyes, 1.1, .15, 1.08, bright, *tint, much, *(0.,) * 5)))
 
 
 def climate(form, name, weathers):

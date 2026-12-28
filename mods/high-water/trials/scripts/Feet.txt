@@ -1,4 +1,3 @@
-scn HighWaterTrialFeet
 ; Watches the feet of the animal in *HWWatched on every frame: how far does a foot that stands on the ground slide?
 ; *HWLow: up to this height above the animal's own place a foot counts as standing.
 ref rWho
@@ -21,9 +20,9 @@ begin function {}
         ; What is kept of each foot: its place, and in the third drawer whether it stood.
         let iKept := 3 * iFoot
         if iFoot
-            let aAt := rWho.GetNifBlockTranslation "Bip01 R Foot" 0 0
+            let aAt := rWho.GetNifBlockTranslation "Bip01 R Foot" 1 0
         else
-            let aAt := rWho.GetNifBlockTranslation "Bip01 L Foot" 0 0
+            let aAt := rWho.GetNifBlockTranslation "Bip01 L Foot" 1 0
         endif
         let fX := aAt[0]
         let fY := aAt[1]

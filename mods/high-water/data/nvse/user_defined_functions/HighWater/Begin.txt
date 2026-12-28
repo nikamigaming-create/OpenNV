@@ -1,4 +1,3 @@
-scn HighWaterBegin
 ; One o'clock at night, always. The player sits in the boat, three knights stand in it, and the engine runs.
 ref rBoat
 ref rChief
@@ -12,6 +11,7 @@ begin function { rBoat }
     SetGlobalValue TimeScale 1
     player.AuxVarSetRef "*HWBoat" rBoat
     player.SyncPos rBoat 0 0 "Seat"
+    ToggleFirstPerson 1
     ; Nobody of a squad goes out at night with empty hands.
     let rGun := player.GetEquippedObject 5
     if (IsFormValid rGun) == 0

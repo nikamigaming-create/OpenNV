@@ -1,4 +1,3 @@
-scn HighWaterRoof
 ; The pelican on the terrace looks at the player, hops over, takes what they hold in their hands, and flies to the roof across the street.
 ; *HWAct: 0 it looks   1 it comes   2 it snatches   3 it flies away. Says 1 when it has landed over there.
 float fClock
