@@ -403,6 +403,9 @@ Tops, the Ultra-Luxe and the Vikki and Vance look big enough for a table on the 
 | The Big Horn, Boulder City | A cellar the battle buried and somebody dug free. The cues belonged to soldiers who fell there. Whoever plays with one says the name first |
 
 - Moriarty's and the rest of the Capital Wasteland need Tale of Two Wastelands. The cheat menu opens every hatch.
+- **Still missing: pool without a headset.** The game of pool is played in the headset today, and has no earned seats or house rules yet. The rooms wait for that.
+- **What a room needs for it:** 435 by 315 units of level floor around the table, at least 345 by 235, a way to walk all around, and headroom for a cue. The regulars are
+  grown people or ghouls of ordinary size.
 
 **Optional is only what can never fit.** It is listed after the pass, each piece with its own switch, and each says whether it can be switched at any time or
 only for a new game. Switching off takes nothing out of a save that is already there: things in the bag stay, and quests begun can
