@@ -130,8 +130,7 @@ internal partial class RuntimeNativeNpc
             // Source radius applies at every point. A zero radius still needs
             // an explicit native tolerance; never compare only X/Z on a bridge.
             var radius = Math.Max(route.Radius * Skeleton.UnitsToMetres, point.Reach);
-            Combat.AdvancePackageMotion(_aiPackage!, target, radius, route.Running, delta, route.WeaponDrawn, requireArrivalHeight: true);
-            var reached = IsOnFloor() && GlobalPosition.DistanceTo(target) <= radius + .1f;
+            var reached = Combat.WalkToSpot(_aiPackage!, target, radius, slack: .1f, route.Running, delta, route.WeaponDrawn);
             var next = route.Advance(progress, reached, delta);
             if (!progress.Arrived && next.Arrived)
             {

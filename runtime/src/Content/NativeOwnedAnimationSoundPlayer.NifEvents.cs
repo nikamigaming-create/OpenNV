@@ -78,7 +78,7 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer : IGamebryoReferen
         sourceScene?.RequireEmitter(emitter);
         var state = new Voice(emitter, followEmitter, loop, loop.Mode == FalloutSoundLoopMode.None ? null : stream, completed, generation)
         { Pcm = pcm, SourceScene = sourceScene, PlayerCamera = _cameraKey };
-        var entry = generation is { } boundGeneration ? _events!.Events.Single(value => value.Generation == boundGeneration) : null;
+        var entry = generation is { } boundGeneration ? _events!.RequireEvent(boundGeneration) : null;
         var retain = loop.Mode == FalloutSoundLoopMode.None && entry is { End: FalloutAnimationSoundEnd.Active, Played: true } &&
             stream is not null && double.IsFinite(stream.GetLength()) && stream.GetLength() > 0 &&
             stream.GetMeta("opennv_owned_media_sha256", "").AsString().Equals(entry.MediaSha256, StringComparison.OrdinalIgnoreCase);
@@ -226,7 +226,7 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer : IGamebryoReferen
             catch (InvalidDataException error)
             {
                 var textKey = voice.Generation is { } failedGeneration
-                    ? _events!.Events.Single(entry => entry.Generation == failedGeneration).TextKey : "native-pcm-mixer";
+                    ? _events!.RequireEvent(failedGeneration).TextKey : "native-pcm-mixer";
                 _events?.Fail(voice.Generation, error.Message, textKey);
                 _unbound.Add(textKey + ":" + error.Message);
                 LastEvent = new { ordinal = ++_eventCount, textKey, disposition = "unbound-source-sound", error = error.Message };

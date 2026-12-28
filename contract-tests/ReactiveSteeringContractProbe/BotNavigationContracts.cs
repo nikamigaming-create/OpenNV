@@ -20,6 +20,7 @@ internal static class BotNavigationContracts
         MovingTargetQueuedSegments();
         TargetLeavesDuringASearch();
         RouteDoors();
+        ShootingFromAfar();
         RefinementProvenance();
         ObservedProjectionHandoff();
         LeavesRoomBesideARaisedDoor();
@@ -338,6 +339,31 @@ internal static class BotNavigationContracts
         }
     }
 
+    private static void ShootingFromAfar()
+    {
+        var observation = Observation(20) with { StandingFault = "no floor", ClearShot = true };
+        SteeringIntent input = default;
+        var routes = 0;
+        var bot = new ReactiveReferenceBot(_ => observation, (_, end, _) =>
+        {
+            routes++;
+            return new([end], end, end, true);
+        }, (intent, _) => input = intent);
+        bot.Start("board", "shoot", 6);
+        bot.Tick(.016f);
+        Require(routes == 0 && !input.Forward && Phase(bot) == "drawing-weapon",
+            "A thing in the line of fire was walked up to before it was shot at.");
+        observation = observation with { ClearShot = false };
+        bot.Tick(.016f);
+        Require(routes == 1 && input.Forward, "A thing out of the line of fire was shot at from where it cannot be hit.");
+        bot.Stop();
+        bot.Start("board", "interact", 1.5f);
+        bot.Tick(.016f);
+        using var state = State(bot);
+        Require(state.RootElement.GetProperty("error").GetString() == "no floor",
+            "A thing without floor beside it was walked up to by hand.");
+    }
+
     private static void RouteDoors()
     {
         var destination = Observation(6);
@@ -397,6 +423,19 @@ internal static class BotNavigationContracts
         bot.Tick(.016f);
         bot.Tick(8.1f);
         Require(Phase(bot) == "blocked" && activations == 1 && input == default, "Missing source door response allowed repeated activation or unbounded waiting.");
+        bot.Stop();
+
+        var searches = 0;
+        door = Observation(6) with { Door = new(false, false, false) };
+        var opener = new ReactiveReferenceBot(Observe, (_, _, _) => throw new Exception("Unexpected synchronous route."),
+            (intent, _) => input = intent,
+            (_, end, _, _, _) => ++searches == 1 ? new([Vector3.Zero], end, end, false, RequiredDoor: "door", Searching: true) : new([end], end, end, true));
+        opener.Start("door", "interact", 1.5f);
+        opener.Tick(.016f);
+        Require(Phase(opener) == "planning" && input == default, "A door was taken for an obstacle on the way to itself.");
+        opener.Tick(.016f);
+        Require(searches == 2 && input.Forward, "The search for the way up to a closed door did not go on.");
+        opener.Stop();
     }
 
     private static void ArrivalRegions()

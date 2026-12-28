@@ -178,14 +178,16 @@ public partial class NativeActorPerformanceAudit
             if (!activeRefused || world.PendingProcedureFiniteVoiceWait() is not null)
                 throw new InvalidDataException("Active response pose entered a complete stopped checkpoint or finite wait.");
             warm.EndResponseAnimation(); // Explicit ended-response marker; no voice/event is fabricated.
+            var finishedSounds = new HashSet<FalloutFormKey>();
             for (var frame = 0; frame < 1600; frame++)
             {
                 warm._Process(.125);
                 await SettleSounds(state);
+                finishedSounds.UnionWith(state.AnimationSoundEvents.Events
+                    .Where(entry => entry.End == FalloutAnimationSoundEnd.NativeFinished).Select(entry => entry.Sound));
                 if (warm.AnimationError is not null) throw new InvalidDataException("Source idle publication failed: " + warm.AnimationError);
                 var phase = state.Capture().PackageBindingFailure?.IndependentIdle?.Animation.Clock;
-                if (phase?.CompletedRepeats >= 2 && expectedSounds.All(sound => state.AnimationSoundEvents.Events.Any(entry =>
-                    entry.Sound == sound && entry.End == FalloutAnimationSoundEnd.NativeFinished))) break;
+                if (phase?.CompletedRepeats >= 2 && expectedSounds.All(finishedSounds.Contains)) break;
             }
             if (!finiteWaitProven || manualFixtureWrites != 1)
                 throw new InvalidDataException("Actual source idle did not prove a live finite wait followed by one complete reference capture.");
@@ -196,8 +198,8 @@ public partial class NativeActorPerformanceAudit
             if (overlay.Owner != "dialogue-response" || overlay.Animation.Idle != idle || overlay.Animation.Clock.CompletedRepeats < 2 ||
                 overlay.Animation.Clock.SelectedAdditionalLoops != byte.MaxValue || overlay.Animation.Clock.Complete ||
                 JsonSerializer.SerializeToElement(warm.AnimationState).GetProperty("responseIdleActive").GetBoolean() ||
-                expectedSounds.Any(sound => !selected.AnimationSoundEvents!.Events.Any(entry => entry.Sound == sound &&
-                    entry.End == FalloutAnimationSoundEnd.NativeFinished && entry.PartialLanes.Count > 0)))
+                !expectedSounds.All(finishedSounds.Contains) ||
+                expectedSounds.Any(sound => selected.AnimationSoundEvents!.PartialLanes?.Any(lane => lane.StartsWith(sound + ":", StringComparison.Ordinal)) != true))
                 throw new InvalidDataException("Stopped idle fixture lost its real repeat or finished partial sound history.");
             using var cold = new FalloutReferenceWorld(records);
             cold.RestoreEncounterZones(saved.EncounterZones);

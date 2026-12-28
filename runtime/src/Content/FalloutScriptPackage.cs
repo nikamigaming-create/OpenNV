@@ -6,6 +6,8 @@ namespace OpenNV.Runtime.Content;
 internal sealed record FalloutScriptPackage(FalloutFormKey Form, string EditorId, byte IdleFlags,
     float IdleTimer, IReadOnlyList<FalloutFormKey> Idles, IReadOnlyDictionary<string, FalloutFormKey?> Events)
 {
+    /// <summary>Holds up a save from the choice of a routine that leads somewhere until the first step tells where its actor stands.</summary>
+    internal const string NotSetOutBlocker = "Routine has no first native motion observation.";
     internal const uint DoorStartEndFlags = 0x000000d8;
     /// <summary>Locks or opens doors as the routine begins, has come to its place or is over.</summary>
     internal const uint DoorFlags = DoorStartEndFlags | 0x120;

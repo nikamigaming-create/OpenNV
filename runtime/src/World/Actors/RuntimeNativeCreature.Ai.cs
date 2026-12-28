@@ -428,7 +428,7 @@ internal sealed partial class RuntimeNativeCreature
                 throw new NotSupportedException("Guard requires its other-cell route owner.");
             _guardPackage = guard;
             _guardProgress = progress;
-            _aiState!.ProcedureCaptureBlocker = restoreGuard ? null : "Guard approach has no first native motion observation.";
+            _aiState!.ProcedureCaptureBlocker = restoreGuard ? null : FalloutScriptPackage.NotSetOutBlocker;
         }
         else
         {

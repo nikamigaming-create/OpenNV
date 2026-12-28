@@ -131,7 +131,7 @@ internal partial class RuntimeNativeNpc : INativeActorPortal
             // The door's own script did not let them through. They stay by it and try again later.
             _markerPortalRequested = false;
             _markerPortalRefusedFor = NativeActorPackagePortal.RefusedDoorSeconds;
-            if (_aiReferenceState is { } state && state.ProcedureCaptureBlocker == PendingMarkerPortalCaptureBlocker) state.ProcedureCaptureBlocker = MarkerTravelCaptureBlocker;
+            if (_aiReferenceState is { } state && state.ProcedureCaptureBlocker == PendingMarkerPortalCaptureBlocker) state.ProcedureCaptureBlocker = FalloutScriptPackage.NotSetOutBlocker;
             GD.Print($"OPENNV_NATIVE_DOOR_REFUSED actor={Appearance.Reference} door={door}");
             return;
         }
