@@ -9,6 +9,8 @@ namespace OpenNV.Runtime.World.Cells;
 internal static partial class NativeCapsuleNavigation
 {
     internal const float SourceHeightTolerance = .6f;
+    // How much farther than its target a search looks around for a way.
+    internal const float LocalReach = 8;
     private static readonly float[] Lip = [.35f, .7f, -.35f], LastLip = [-.35f, .35f];
     private static NativeNavigationWorkSchedule? _workSchedule;
     private static NativeNavigationWorkSchedule WorkSchedule
@@ -321,7 +323,7 @@ internal static partial class NativeCapsuleNavigation
         positions.Add(first, start);
         costs.Add(first, 0);
         open.Enqueue(first, Flat(start, target));
-        var bound = Math.Max(minimumSearchRadius, Math.Max(8, Flat(start, target) + 8));
+        var bound = Math.Max(minimumSearchRadius, Flat(start, target) + LocalReach);
         var nearest = float.PositiveInfinity;
         var partialNearest = float.PositiveInfinity;
         var partialBest = first;

@@ -41,6 +41,7 @@ internal sealed class ReactiveCampaignBot
     private readonly HashSet<string> _recipeAttempts = new(StringComparer.Ordinal);
     private string? _recipeMenu;
     private float _quantityElapsed;
+    private readonly Dictionary<string, string> _leftUndone = [];
     private BotSkillBinding? _binding;
     private BotCampaignGoal? _goal;
     private string? _pendingChoice, _choiceBefore;
@@ -74,6 +75,7 @@ internal sealed class ReactiveCampaignBot
         writtenCheckpoints = _writtenCheckpoints,
         portalGraphInspected = _portalGraphInspected,
         sourceIssues = _sourceIssues,
+        leftUndone = _leftUndone,
         error = Error,
         failureKind = FailureKind,
         coverage = "attempts current source objectives, directed portal travel, offered dialogue/terminal choices and verified skills; whole-game completion and retail parity unverified"
@@ -84,6 +86,7 @@ internal sealed class ReactiveCampaignBot
         if (Active) throw new InvalidOperationException("Campaign input already has an owner.");
         _attemptedGoals.Clear();
         _failedActivations.Clear();
+        _leftUndone.Clear();
         _choices.Clear();
         _dialogueChoices.Clear();
         _recipeAttempts.Clear();
@@ -204,6 +207,14 @@ internal sealed class ReactiveCampaignBot
                 observation.Goals.Any(candidate => candidate.Quest == failed.Quest && candidate.Objective == failed.Objective &&
                     candidate.Target != failed.Target && candidate.Error is null && !ActivationFailed(candidate, observation.Progress) &&
                     !Attempted(candidate, observation.Progress));
+            // An errand the quest itself calls optional may be left undone, as long as another one waits. What went wrong stays on record.
+            if (!alternative && IsOptional(failed) && skill.FailureKind == "bot-policy" &&
+                observation.Goals.Any(candidate => candidate.Error is null && !IsOptional(candidate) &&
+                    !ActivationFailed(candidate, observation.Progress) && !Attempted(candidate, observation.Progress)))
+            {
+                alternative = true;
+                _leftUndone[failed.Identity] = skillError;
+            }
             if (!alternative) return Fail(skill.FailureKind ?? "bot-policy", skillError, !observation.Paused);
             _goal = null;
         }
@@ -407,6 +418,9 @@ internal sealed class ReactiveCampaignBot
     private static bool WorthAnotherVisit(BotCampaignGoal then, BotCampaignGoal now) =>
         now.Occupation is { } occupation && occupation != then.Occupation ||
         then.Whereabouts is { } before && now.Whereabouts is { } after && Vector3.Distance(before, after) > MovedOnMetres;
+
+    private static bool IsOptional(BotCampaignGoal goal) =>
+        goal.ObjectiveText?.StartsWith("(Optional)", StringComparison.OrdinalIgnoreCase) == true;
 
     private static float GoalDistance(string mode) => mode == "travel" ? .5f : mode is "shoot" or "combat" ? 6f : 1.5f;
 

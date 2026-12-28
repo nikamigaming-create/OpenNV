@@ -332,7 +332,9 @@ public partial class RuntimeCoordinator
         else _botPartialContinuation = null;
         if (intent is null && _botProjectionArrival is { } prior && prior.Player == request.Player && prior.Scene == request.Scene &&
             prior.Events == request.Events && prior.Target == request.Target &&
-            prior.SourceSha256 == _botNavigation!.SourceSha256)
+            prior.SourceSha256 == _botNavigation!.SourceSha256 &&
+            !NativeBotMustGoRound(_botNavigation, Source(request.Start), Source(request.Target), request.Distance / units,
+                NativeCapsuleNavigation.LocalReach / units))
         {
             intent = NativeCapsuleNavigation.ApproachAfterProjection(origin, prior.Endpoint, Native(request.Target), request.Distance, prior.Contains);
             if (intent is not null)
@@ -452,6 +454,31 @@ public partial class RuntimeCoordinator
                 destinationRadiusGameUnits: approachRadius, portalPenalty: portalPenalty);
             return (path, prefix, true);
         }
+    }
+
+    // Somebody a few steps away may stand behind a wall. Looking around on the
+    // spot cannot find the way to them; the source ground knows it. Where that
+    // ground does not reach them, only looking around is left.
+    internal static bool NativeBotMustGoRound(CellNavigationGraph navigation, Vector3 start, Vector3 reference,
+        float approachRadius, float localReach)
+    {
+        IReadOnlyList<Vector3> way;
+        try
+        {
+            way = navigation.FindPath(start, reference, destinationRadiusGameUnits: approachRadius);
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+        var length = 0f;
+        var from = start;
+        foreach (var point in way)
+        {
+            length += from.DistanceTo(point);
+            from = point;
+        }
+        return length > start.DistanceTo(reference) + localReach;
     }
 
     private bool TryAlternateNativeBotCorridor(NativeBotRouteRequest request, Vector3 origin)

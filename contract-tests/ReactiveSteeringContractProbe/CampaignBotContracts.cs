@@ -1,5 +1,6 @@
 using OpenNV.Runtime.Gameplay.Bots;
 using System.Numerics;
+using System.Text.Json;
 
 internal static class CampaignBotContracts
 {
@@ -295,6 +296,7 @@ internal static class CampaignBotContracts
         LeavesPeopleToGetOn();
         FinishesOneEnemyFirst();
         CountsTheWholeWay();
+        LeavesAnOptionalErrandUndone();
 
         var alternatives = new ReactiveCampaignBot();
         alternatives.Start();
@@ -376,6 +378,31 @@ internal static class CampaignBotContracts
             "Somebody indoors nearby counted for less than a place far off in the open.");
         Require(Bonus(bar, trudy) == 990 && Bonus(bar, canyon, outOf) == 680,
             "The door out counted as the end of a long way, so the player left before meeting anybody.");
+    }
+
+    // Asking the barkeeper to help is optional; talking to the man who needs the help is not.
+    private static void LeavesAnOptionalErrandUndone()
+    {
+        var unreachable = new BotCampaignSkill(false, "blocked", "No way to the barkeeper.", "bot-policy");
+        var barkeeper = new BotCampaignGoal("barkeeper", "quest", 20, "barkeeper", "barkeeper", "interact", 101,
+            ObjectiveText: "(Optional) Enlist the barkeeper.");
+        var trader = new BotCampaignGoal("trader", "quest", 50, "trader", "trader", "interact", 100, ObjectiveText: "Talk to the trader.");
+
+        var bot = new ReactiveCampaignBot();
+        bot.Start();
+        Require(bot.Tick(State() with { Goals = [barkeeper, trader] }, Idle, .2f).Reference == "barkeeper", "The first errand was not tried.");
+        Require(bot.Tick(State(2) with { Goals = [barkeeper, trader] }, unreachable, .2f).Reference == "trader" && bot.Active,
+            "An optional errand that could not be done ended the whole game.");
+        Require(JsonSerializer.Serialize(bot.State).Contains("No way to the barkeeper.", StringComparison.Ordinal),
+            "An errand left undone was not recorded.");
+        Require(bot.Tick(State(3) with { Goals = [barkeeper, trader] }, unreachable, .2f).Kind == BotCampaignCommandKind.Pause && !bot.Active,
+            "An errand the quest requires was passed over.");
+
+        bot = new();
+        bot.Start();
+        bot.Tick(State() with { Goals = [barkeeper] }, Idle, .2f);
+        Require(bot.Tick(State(2) with { Goals = [barkeeper] }, unreachable, .2f).Kind == BotCampaignCommandKind.Pause && !bot.Active,
+            "A failed errand was hidden although nothing else was left to do.");
     }
 
     private static void SourceMenus()
