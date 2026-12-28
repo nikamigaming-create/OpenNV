@@ -14,13 +14,15 @@ import airboat
 import plastic
 import records as animals
 import street
+import swampland
 from kit import nif, nights
 from kit.building import FOLDER, Build, turn
+from kit.models import said, write
 from kit.painting import save
-from kit.records import CELL, OWN, P, field, flat_ground, group, placed, plugin, record
-from kit.walkable import meshes as walkable, slopes
+from kit.records import OWN, P, field, flat_ground, group, placed, plugin, record, world
+from kit.walkable import listing, meshes as walkable, slopes
 
-PLUGIN, KEY, MODELS = 'HighWater.esp', 'HW', 'HighWater'
+PLUGIN, KEY = 'HighWater.esp', 'HW'
 UNIT, REACH = 70, 3                       # units in a metre; cells from the middle to each side
 SEABED, SOIL = -984, 0x103ff7
 SEA_LEVEL = 1.                            # the game draws no water in a cell that says 0, or that leaves it to its world
@@ -160,16 +162,6 @@ TITLE_PAGE = """<image name="HWTitle">
 
 # ---- things ----
 
-def write(out, name, build, extra=(), nodes=(), solid=True):
-    """A thing as a model of the game. Gives its bounds."""
-    path = out / 'meshes' / MODELS / f'{name}.nif'
-    path.parent.mkdir(parents=True, exist_ok=True)
-    made = (build.meshes() if build else []) + list(extra)
-    path.write_bytes(nif.static(KEY + name, made, build.solid() if build and solid else None, nodes=nodes))
-    points = np.concatenate([m.v for m in made])
-    return tuple(np.clip(np.floor(points.min(0)), -32000, 32000).astype(int)), tuple(np.clip(np.ceil(points.max(0)), -32000, 32000).astype(int))
-
-
 def things(out):
     """Every thing with its record: {name: (kind, bounds)} in the order of their forms."""
     frame, tubes = street.sign()
@@ -179,18 +171,13 @@ def things(out):
     long, half = 62., 5.2
     way = sheet(shining('track'), [(-half * .35, 0, 0), (half * .35, 0, 0), (half, -long, 0), (-half, -long, 0)][::-1], [(0, 0), (1, 0), (1, 1), (0, 1)])
     return {
-        'Hotel': ('STAT', write(out, 'Hotel', street.hotel())), 'House': ('STAT', write(out, 'House', street.house())), 'Bridge': ('STAT', write(out, 'Bridge', street.bridge())),
-        'Skyline': ('STAT', write(out, 'Skyline', street.skyline(), solid=False)), 'Shoal': ('STAT', write(out, 'Shoal', street.shoal())), 'Sign': ('STAT', write(out, 'Sign', frame)),
-        'Pool': ('ACTI', write(out, 'Pool', None, lit('POOL'))), 'Open': ('ACTI', write(out, 'Open', None, lit('OPEN'))), 'Track': ('ACTI', write(out, 'Track', None, [way])),
-        'Boat': ('ACTI', write(out, 'Boat', boat, nodes=nodes)), 'Plastic': ('STAT', write(out, 'Plastic', plastic.flamingo(), solid=False))}
+        'Hotel': ('STAT', write(out, KEY, 'Hotel', street.hotel())), 'House': ('STAT', write(out, KEY, 'House', street.house())), 'Bridge': ('STAT', write(out, KEY, 'Bridge', street.bridge())),
+        'Skyline': ('STAT', write(out, KEY, 'Skyline', street.skyline(), solid=False)), 'Shoal': ('STAT', write(out, KEY, 'Shoal', street.shoal())), 'Sign': ('STAT', write(out, KEY, 'Sign', frame)),
+        'Pool': ('ACTI', write(out, KEY, 'Pool', None, lit('POOL'))), 'Open': ('ACTI', write(out, KEY, 'Open', None, lit('OPEN'))), 'Track': ('ACTI', write(out, KEY, 'Track', None, [way])),
+        'Boat': ('ACTI', write(out, KEY, 'Boat', boat, nodes=nodes)), 'Plastic': ('STAT', write(out, KEY, 'Plastic', plastic.flamingo(), solid=False))}
 
 
 NAMES = {'Boat': 'Airboat'}
-
-
-def said(name, kind, form, bounds):
-    text = field('EDID', KEY + name) + field('OBND', P('<6h', *bounds[0], *bounds[1])) + (field('FULL', NAMES[name]) if name in NAMES else b'') + field('MODL', f'{MODELS}\\{name}.nif')
-    return record(kind, form, text)
 
 
 # ---- sounds: name: (where it begins to fade, where it is gone, does it run on, decibels off) ----
@@ -200,7 +187,7 @@ HEARD = {
     'glory_bellow': (1200, 20000, False, 0), 'glory_deep': (1200, 9000, False, 0), 'pelican_bill1': (250, 2600, False, 3), 'pelican_bill2': (250, 2600, False, 3), 'pelican_croak1': (300, 3000, False, 2), 'pelican_croak2': (300, 3000, False, 2),
     'pelican_wing1': (250, 2400, False, 3), 'pelican_wing2': (250, 2400, False, 3), 'flamingo_honk1': (600, 7000, False, 3), 'flamingo_honk2': (600, 7000, False, 3), 'flamingo_honk3': (600, 7000, False, 3),
     'splash1': (400, 4000, False, 0), 'splash2': (400, 4000, False, 3), 'boat_idle': (400, 5000, True, 6), 'boat_run': (500, 9000, True, 5), 'sign_buzz': (200, 1800, True, 10), 'sign_strike': (600, 6000, False, 0),
-    'sea': (6000, 20000, True, 13), 'radio_dies': (300, 2000, False, 2)}
+    'sea': (6000, 20000, True, 13), 'radio_dies': (300, 2000, False, 2), 'swamp': (6000, 20000, True, 8)}
 SOUND = {name: SOUNDS + n for n, name in enumerate(HEARD)}
 ATTACKS, HURT, DIES, NEAR = 8, 9, 10, 4                                      # when an animal makes a noise
 
@@ -278,7 +265,7 @@ def build(out, morning=False):
     forms, still = {}, {'STAT': b'', 'ACTI': b''}
     for n, (name, (kind, bounds)) in enumerate(things(out).items()):
         forms[name] = THINGS + n
-        still[kind] += said(name, kind, forms[name], bounds)
+        still[kind] += said(KEY, name, kind, forms[name], bounds, NAMES.get(name, ''))
     lamps = {'Sign': LAMPS, 'Terrace': LAMPS + 1, 'Eyes': LAMPS + 2}
     lights = nights.lamp(LAMPS, KEY + 'SignLight', (255, 62, 128), 2100, strength=1.6) + nights.lamp(LAMPS + 1, KEY + 'TerraceLight', (255, 74, 138), 1300, strength=1.1) + nights.lamp(LAMPS + 2, KEY + 'EyeLight', (255, 92, 150), 420)
     sounds = b''.join(nights.sound(SOUND[name], KEY + ''.join(w.capitalize() for w in name.split('_')), f'fx\\highwater\\{name}.wav', near, far, loops, quiet) for name, (near, far, loops, quiet) in HEARD.items())
@@ -292,28 +279,22 @@ def build(out, morning=False):
 
     floors, holes = street.ways()
     paths, listed = walkable(slopes([tuple(v * UNIT for v in f) for f in floors], [tuple(v * UNIT for v in h) for h in holes]), WORLD, cell_form, mesh_form)
-    blocks = {}
+    cells = {}
     for y in range(-REACH, REACH):
         for x in range(-REACH, REACH):
-            cell = x, y
-            inside = record('LAND', GROUNDS + cell_number(cell), flat_ground(SEABED, SOIL), packed=True) + paths.get(cell, b'')
-            head = field('DATA', b'\2') + field('XCLC', P('<iiI', x, y, 0)) + field('XCLW', P('<f', SEA_LEVEL))
-            blocks.setdefault((y // 32, x // 32), {}).setdefault((y // 8, x // 8), []).append(record('CELL', cell_form(cell), head) + group(cell_form(cell), 6, group(cell_form(cell), 9, inside)))
-    edge = REACH * CELL
-    world = field('EDID', KEY + 'Miami') + field('FULL', 'High Water') + field('CNAM', CLIMATE) + field('NAM2', WATER) + field('NAM3', WATER) + field('NAM4', P('<f', SEA_LEVEL))
-    world += field('DNAM', P('<2f', SEABED, SEA_LEVEL)) + field('INAM', TONE) + field('DATA', b'\x12') + field('NAM0', P('<2f', -edge, -edge)) + field('NAM9', P('<2f', edge, edge))
+            cells[x, y] = cell_form((x, y)), record('LAND', GROUNDS + cell_number((x, y)), flat_ground(SEABED, SOIL), packed=True) + paths.get((x, y), b'')
     spots = places(forms, lamps)
     following = linked([name for name, *_ in spots])
     stays = b''.join(placed(REFS + n, base, tuple(np.array(at) * UNIT), way, kind=kind, name=f'{KEY}{name}Place', persistent=True, flags=0x800 if away else 0, more=field('XLKR', REFS + following[n]) if n in following else b'') for n, (name, base, at, way, kind, away) in enumerate(spots))
-    outside = record('CELL', PERSISTENT, field('DATA', b'\2'), 0x400) + group(PERSISTENT, 6, group(PERSISTENT, 8, stays))
-    for block, parts in sorted(blocks.items()):
-        outside += group(P('<hh', *block), 4, b''.join(group(P('<hh', *part), 5, b''.join(cells)) for part, cells in sorted(parts.items())))
+    miami = world(WORLD, PERSISTENT, KEY + 'Miami', 'High Water', (CLIMATE, WATER, TONE), (SEABED, SEA_LEVEL), REACH, cells, stays)
+    glades = swampland.build(out, still, ANIMALS, SOUND['swamp'])
+    looks = light(morning)
 
-    data = group('SOUN', 0, sounds) + group('ACTI', 0, still['ACTI']) + group('STAT', 0, still['STAT']) + group('CREA', 0, alive) + group('LIGH', 0, lights)
-    data += b''.join(group(kind, 0, rows) for kind, rows in light(morning).items()) + group('NAVI', 0, listed) + group('WRLD', 0, record('WRLD', WORLD, world) + group(WORLD, 1, outside))
+    data = group('SOUN', 0, sounds) + group('ACTI', 0, still['ACTI']) + group('STAT', 0, still['STAT']) + group('CREA', 0, alive) + group('LIGH', 0, lights + glades.lights)
+    data += b''.join(group(kind, 0, rows) for kind, rows in {k: looks.get(k, b'') + glades.looks.get(k, b'') for k in (*looks, *glades.looks)}.items()) + group('NAVI', 0, listing(listed, glades.listed)) + group('WRLD', 0, miami + glades.world)
     data += group('IDLE', 0, acts) + group('BPTD', 0, bodies)
-    (out / PLUGIN).write_bytes(plugin(data, 0x1400, 'High Water by Filthy Casuals'))
-    print(f'{PLUGIN}: {len(data) >> 10} KB, {len(paths)} walkable meshes')
+    (out / PLUGIN).write_bytes(plugin(data, swampland.NEXT, 'High Water by Filthy Casuals'))
+    print(f'{PLUGIN}: {len(data) >> 10} KB, {len(paths) + glades.paths} walkable meshes')
 
 
 if __name__ == '__main__': build(Path(sys.argv[1]), 'morning' in sys.argv[2:])

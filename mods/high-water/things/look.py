@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).parent
+SHINES = {'neon': (1., .10, .42, 1), 'flame': (1., .50, .16, 1), 'egg': (.55, .85, .08, 1)}
 
 
 def export(which, out):
@@ -48,7 +49,8 @@ def main():
         nodes, links = stuff.node_tree.nodes, stuff.node_tree.links
         skin = nodes['Principled BSDF']
         images = {}
-        for ending in ('', '_n'):
+        leaves = not (Path(materials) / f'{name}_n.dds').exists()
+        for ending in ('', '' if leaves else '_n'):
             n = nodes.new('ShaderNodeTexImage')
             n.image = bpy.data.images.load(str(Path(materials).resolve() / f'{name}{ending}.dds'))
             if ending: n.image.colorspace_settings.name = 'Non-Color'
@@ -56,6 +58,12 @@ def main():
         dark, many = nodes.new('ShaderNodeVertexColor'), nodes.new('ShaderNodeMixRGB')
         dark.layer_name, many.blend_type, many.inputs[0].default_value = 'shade', 'MULTIPLY', 1
         links.new(images[''].outputs[0], many.inputs[1]), links.new(dark.outputs[0], many.inputs[2]), links.new(many.outputs[0], skin.inputs['Base Color'])
+        if leaves:                                                         # a card with holes and no relief
+            links.new(images[''].outputs[1], skin.inputs['Alpha'])
+            skin.inputs['Roughness'].default_value = .8
+            mesh.materials.append(stuff)
+            bpy.context.collection.objects.link(bpy.data.objects.new(name, mesh))
+            continue
         parts, turned, whole, bump, gloss = (nodes.new(k) for k in ('ShaderNodeSeparateColor', 'ShaderNodeMath', 'ShaderNodeCombineColor', 'ShaderNodeNormalMap', 'ShaderNodeMapRange'))
         turned.operation, turned.inputs[0].default_value = 'SUBTRACT', 1
         links.new(images['_n'].outputs[0], parts.inputs[0]), links.new(parts.outputs[1], turned.inputs[1])
@@ -64,9 +72,9 @@ def main():
         gloss.inputs['To Min'].default_value, gloss.inputs['To Max'].default_value = .9, .18
         links.new(images['_n'].outputs[1], gloss.inputs['Value']), links.new(gloss.outputs[0], skin.inputs['Roughness'])
         if name in ('hull', 'steel', 'turquoise', 'red', 'rust'): skin.inputs['Metallic'].default_value = .35
-        if name == 'neon':
+        if name in SHINES:
             for wire in list(skin.inputs['Base Color'].links): links.remove(wire)
-            skin.inputs['Emission Color'].default_value, skin.inputs['Emission Strength'].default_value = (1., .10, .42, 1), 70. if night else 6.
+            skin.inputs['Emission Color'].default_value, skin.inputs['Emission Strength'].default_value = SHINES[name], 70. if night else 6.
         mesh.materials.append(stuff)
         bpy.context.collection.objects.link(bpy.data.objects.new(name, mesh))
     bpy.ops.mesh.primitive_plane_add(size=400)

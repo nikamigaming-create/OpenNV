@@ -1,7 +1,8 @@
-"""The body of a pelican that is too big and not quite right in the head, and the drawing of its feathers.
+"""The body of the mad pelican, and the drawing of its skin.
 
-A brown pelican of the Florida coast, half as large again as it should be: grey-brown shingled body, chestnut neck, pale straw-coloured
-head, a long hooked bill with a bag under it, thick grey legs with webbed feet. In the model its wings are spread; bones fold them.
+It was a brown pelican once. Now it stands as tall as a man and is nearly bald: sick wrinkled skin over ribs and a crooked spine, with
+patches of feathers that never fell out. Its bag hangs down like a sack, thin enough to see that something in it still moves. One eye
+is far too large, the other nearly gone. A third, small wing grows out of its back. In the model its wings are spread; bones fold them.
 """
 import numpy as np
 
@@ -11,22 +12,26 @@ from kit.sculpt import Limb, Shape, Swell, ease, mix, noise, patchwork, pebbles,
 GAPE = 14.                                # degrees the bill stands open in the model
 HINGE = np.array((0, .285, 1.105))        # where the lower bill turns
 BODY = [(0, -.50, .405, .020, .016, .016), (0, -.42, .420, .060, .040, .038), (0, -.30, .440, .108, .078, .074), (0, -.13, .470, .146, .112, .116),
-        (0, .05, .505, .164, .132, .150), (0, .19, .540, .150, .126, .150), (0, .30, .585, .108, .100, .112), (0, .365, .630, .070, .064, .070)]
-NECK = [(0, .270, .590, .085, .075, .085), (0, .350, .680, .066, .060, .066), (0, .340, .780, .050, .048, .050), (0, .275, .880, .044, .044, .044),
-        (0, .215, .970, .041, .042, .042), (0, .200, 1.050, .042, .044, .042), (0, .225, 1.110, .045, .046, .042)]
+        (0, .05, .505, .164, .132, .150), (0, .19, .540, .150, .126, .150), (0, .280, .585, .104, .096, .108), (0, .335, .625, .065, .060, .065)]
+NECK = [(0, .250, .590, .082, .072, .082), (0, .300, .680, .060, .054, .060), (.012, .265, .780, .044, .042, .044), (.016, .215, .880, .038, .038, .038),
+        (.004, .180, .970, .036, .037, .037), (0, .182, 1.050, .039, .041, .039), (0, .218, 1.110, .044, .045, .041)]
 HEAD = [(0, .165, 1.120, .024, .026, .024), (0, .205, 1.132, .045, .040, .040), (0, .255, 1.140, .050, .042, .038), (0, .310, 1.135, .042, .034, .026),
         (0, .360, 1.123, .029, .022, .014)]
 BILL = [(0, .315, 1.130, .034, .022, .009), (0, .400, 1.112, .027, .015, .006), (0, .520, 1.078, .023, .011, .005), (0, .660, 1.036, .026, .009, .005),
         (0, .745, 1.010, .025, .009, .006), (0, .785, .994, .017, .009, .008), (0, .800, .974, .008, .008, .008), (0, .797, .958, .003, .003, .003)]
-BAG = [(0, -.012, .000, .018, .008, .022), (0, .040, .011, .035, .007, .066), (0, .140, .008, .033, .005, .088), (0, .260, .001, .029, .005, .070),
-       (0, .380, -.005, .024, .005, .036), (0, .460, -.006, .017, .005, .015), (0, .492, -.006, .007, .004, .006)]
+BAG = [(0, -.012, .000, .018, .008, .022), (0, .040, .011, .038, .007, .080), (0, .130, .008, .070, .005, .150), (0, .230, .003, .094, .005, .215),
+       (0, .325, -.002, .092, .005, .232), (0, .400, -.005, .062, .005, .165), (0, .455, -.006, .026, .005, .050), (0, .492, -.006, .007, .004, .006)]
 SHOULDER, ELBOW, WRIST, FINGER = (.125, .175, .600), (.440, .040, .625), (.860, .215, .640), (1.130, .150, .640)
-EYE, EYE_SIZE = np.array((.0445, .262, 1.150)), .0150
+EYE, EYE_SIZE = np.array((.058, .268, 1.166)), .0400                       # the one that sees
+BLIND, BLIND_SIZE = np.array((-.0415, .262, 1.146)), .0090                 # and the one that has nearly gone
+SPARE = [(-.055, -.030, .600), (-.120, -.070, .700), (-.215, -.010, .790), (-.310, -.095, .775), (-.375, -.150, .735)]      # the third wing: root, shoulder, elbow, wrist, tip
 HIP, KNEE, HEEL = (.075, -.060, .420), (.085, .030, .250), (.085, -.045, .055)
 
 BROWN, DARK, PALE = (.335, .300, .262), (.150, .135, .125), (.545, .515, .470)
 CHESTNUT, STRAW, WHITE = (.315, .150, .085), (.860, .760, .480), (.865, .845, .790)
-HORN, PINK, BAGSKIN, GREY = (.600, .540, .420), (.600, .370, .305), (.250, .235, .195), (.205, .215, .215)
+HORN, PINK, BAGSKIN, GREY = (.520, .450, .320), (.600, .370, .305), (.560, .330, .190), (.205, .190, .180)
+FLESH, COLD, SORE, VEIN = (.560, .390, .325), (.390, .330, .335), (.400, .085, .060), (.215, .085, .110)
+LIGHT = np.float32((.78, .90, .16))       # the sick light of everything that has changed
 
 
 def tipped(rows, degrees, at):
@@ -62,16 +67,77 @@ def leg(side):
     return limbs
 
 
+def spare():
+    """The wing that should not be there: thin, crooked, with two fingers that still have claws."""
+    root, shoulder, elbow, wrist, tip = SPARE
+    limbs = [Limb('spare', [(*root, .040, .040, .040), (*shoulder, .030, .028, .028), (-.168, -.030, .752, .019, .017, .017), (*elbow, .021, .019, .019), (-.262, -.052, .786, .013, .012, .012), (*wrist, .015, .013, .013), (*tip, .005, .005, .005)], up=(0, 1, 0), blend=.030),
+             Limb('spare web', [(-.105, -.030, .685, .010, .004, .004), (-.175, .000, .735, .030, .004, .004), (-.235, -.030, .752, .034, .003, .003), (-.300, -.095, .752, .014, .003, .003)], up=(0, 1, 0), blend=.016)]
+    return limbs + [Limb('spare finger', [(*wrist, .010, .010, .010), (-.352, -.070, .792, .007, .007, .007), (-.385, -.055, .775, .005, .005, .005)], up=(0, 1, 0), blend=.010)]
+
+
 def drawing(w):
     bill, bag = w.among('bill'), w.among('bag')
-    wings, legs = w.among('wing'), w.among('leg')
+    wings, legs = np.clip(w.among('wing') + w.among('spare'), 0, 1), w.among('leg')
     head, neck = w.among('head'), w.among('neck')
     bare = np.clip(bill + bag, 0, 1)
     bare = ease(bare, .3, .7)
     shank = legs * (1 - ease(w.p[:, 2], .235, .275))
     rest = np.clip(1 - bare - shank, 0, 1)
     top = np.clip(head + neck, 0, 1)
-    return patchwork(w, ((bare * (bill >= bag), bill_skin), (bare * (bill < bag), bag_skin), (shank, leg_skin), (rest * top, neck_skin), (rest * (1 - top) * wings, wing_skin), (rest * (1 - top) * (1 - wings), body_skin)))
+    return patchwork(w, ((bare * (bill >= bag), bill_skin), (bare * (bill < bag), bag_skin), (shank, leg_skin), (rest * top, lambda w: plucked(w, neck_skin)), (rest * (1 - top) * wings, lambda w: plucked(w, wing_skin)), (rest * (1 - top) * (1 - wings), lambda w: plucked(w, body_skin))))
+
+
+def kept(p):
+    """Where feathers are left: 0 bald, 1 covered. Patches with a hard, torn edge."""
+    x = np.abs(p[:, 0])
+    likes = .34 * np.exp(-((p[:, 2] - .66) / .07) ** 2) * (p[:, 1] > .12) - .40 * ease(p[:, 2], .80, .95) + .24 * ease(-p[:, 1], .24, .40) - .22 * ease(x, .30, .55)
+    return ease(rough(p, .17, 4, 301) + .16 * rough(p, .022, 3, 303) + likes, .10, .24)
+
+
+def plucked(w, feathered):
+    """Skin like that of a plucked bird, and here and there what grew on it."""
+    p = w.p
+    left = kept(p)
+    lift, tone, gloss = bald(w)
+    here = np.nonzero(left > .01)[0]
+    if len(here):
+        up, colour, shine = feathered(w.only(here))
+        t = left[here]
+        lift[here], tone[here], gloss[here] = mix(lift[here], up + .0045, t), mix(tone[here], colour * .85, t), mix(gloss[here], shine, t)
+    return lift, tone, gloss
+
+
+def bald(w):
+    """Goose bumps, folds, ribs, veins and sores."""
+    p = w.p
+    x, y, z = p.T
+    bump, number = pebbles(p, .0125, 311)
+    pore = ease(bump, .62, .9)
+    folds = np.abs(noise((p * (1., .45, 1.)).astype('f4'), .034, 313) + .5 * noise(p, .015, 314))
+    crease = 1 - ease(folds, .0, .11)
+    share, s, arc, girth = w.of('body')
+    over = np.abs(arc) / np.maximum(girth, .01)
+    rib = np.sin((s + .35 * np.abs(arc)) / .046 * 2 * np.pi)
+    thin = share * ease(over, .20, .34) * (1 - ease(over, .60, .78)) * ease(y, -.20, -.08) * (1 - ease(y, .16, .26))
+    knots = share * np.exp(-(arc / .020) ** 2) * (.5 + .5 * np.sin(s / .040 * 2 * np.pi)) * (1 - ease(y, .12, .24))
+    sore = ease(rough(p, .11, 4, 317), .30, .40)
+    rim = np.exp(-((rough(p, .11, 4, 317) - .29) / .045) ** 2)
+    veins = 1 - ease(np.abs(noise(p, .060, 321) + .4 * noise(p, .024, 322)), .0, .075)
+    lift = .0017 * pore * (.4 + number) - .0024 * crease + .0066 * rib * thin + .013 * knots + .0020 * veins - .0045 * sore + .0035 * rim + .0035 * rough(p, .05, 2, 323)
+    blotch = rough(p, .13, 4, 325)
+    tone = mix(np.tile(np.float32(FLESH), (len(p), 1)), COLD, np.clip(.5 + 1.1 * blotch, 0, 1) * .85)
+    tone = mix(tone, (.62, .53, .36), ease(rough(p, .08, 3, 327), .05, .5) * .45)
+    tone = mix(tone, SORE, ease(rough(p, .22, 3, 329), .05, .45) * .40 + .22 * ease(z, .95, 1.10) + .3 * thin * (.5 - .5 * rib))
+    tone = mix(tone, VEIN, veins * .55)
+    tone = mix(tone, (.30, .16, .13), crease * .65)
+    tone = mix(mix(tone, (.70, .56, .42), pore * .30), VEIN, np.exp(-((bump - .97) / .05) ** 2) * .5)       # an empty pore in every bump
+    tone = mix(mix(tone, SORE, sore * .9), (.16, .070, .050), rim * .7)
+    # Lids round both eyes: the large one pushes its own out.
+    for at, size, wide in ((EYE, EYE_SIZE, .34), (BLIND, BLIND_SIZE, .6)):
+        around = np.linalg.norm(p - np.float32(at), axis=1) / size
+        lift = lift + (.0050 if size > .02 else .003) * np.exp(-((around - 1.12) / .10) ** 2) + .0025 * np.exp(-((around - 1.40) / .09) ** 2)
+        tone = mix(tone, SORE, (1 - ease(around, 1.0, 1.0 + wide * 1.7)) * .85)
+    return lift, tone, .34 + .10 * number + .42 * sore
 
 
 def feathers(along, across, high, seed):
@@ -134,6 +200,8 @@ def neck_skin(w):
     tone = mix(tone, STRAW, crown * .85 * (.6 + .4 * number))
     tone = mix(tone, BROWN, (1 - ease(p[:, 2] + .04 * ragged, .58, .68)) * .9)
     tone = tone * (.84 + .20 * number + .10 * streak)[:, None]
+    soiled = np.clip(.45 + 1.1 * rough(p, .06, 3, 43) + .5 * ease(p[:, 2], .70, .82), 0, 1)       # what runs out of the bag has dried on it
+    tone = mix(tone, (.27, .22, .11), soiled * .85)
     # The skin round the eye is bare, pink and wrinkled.
     side = np.where(p[:, 0] < 0, -1., 1.)
     around = np.linalg.norm(p - EYE * np.stack([side, 0 * side + 1, 0 * side + 1], 1), axis=1) / EYE_SIZE
@@ -161,23 +229,35 @@ def bill_skin(w):
     return lift, tone, .55 - .2 * chips
 
 
-def bag_skin(w):
-    """Loose leather with folds that run along it and veins across; the two thin bones of the lower bill along its upper rim."""
-    p = w.p
+def bag_lines(w):
+    """The thin skin of the bag: how far round, its folds, its veins, and the bones of the lower bill along its upper rim."""
     _, s, arc, girth = w.of('bag')
-    over, side = np.abs(arc) / girth, np.sign(arc)
-    lump = rough(p, .05, 3, 5)
-    folds = np.sin((over * 15 + 1.6 * lump + .6 * np.sin(s * 23)) * np.pi)
-    deep = ease(over, .34, .50)
-    veins = np.exp(-(noise(np.stack([s / .030, arc / .05, side], 1).astype('f4'), 1., 7) / .10) ** 2)
-    rim = np.exp(-((over - .28) / .07) ** 2)
-    inside = 1 - ease(over, .16, .22)
-    lift = .0026 * folds * deep + .0009 * veins * deep + .0050 * rim - .0035 * inside + .0008 * pebbles(p, .006, 3)[0]
-    tone = mix(np.tile(np.float32(BAGSKIN), (len(p), 1)), (.36, .31, .20), np.clip(.5 + .7 * lump, 0, 1) * deep)
-    tone = mix(tone, (.44, .22, .18), veins * deep * .5)
-    tone = mix(tone, HORN, rim * .85)
-    tone = mix(tone, PINK, inside * .85)
-    return lift, tone * (1 - .22 * deep * (.5 - .5 * folds))[:, None], .42 + .2 * inside
+    over, side = np.abs(arc) / np.maximum(girth, .01), np.sign(arc)
+    lump = rough(w.p, .07, 3, 5)
+    folds = np.sin((over * 13 + 1.7 * lump + .7 * np.sin(s * 19)) * np.pi)
+    net = np.abs(noise(np.stack([s / .055, arc / .060, side], 1).astype('f4'), 1., 7) + .42 * noise(np.stack([s / .022, arc / .024, side], 1).astype('f4'), 1., 8))
+    return over, lump, folds, 1 - ease(net, .0, .13), np.exp(-((over - .28) / .045) ** 2), 1 - ease(over, .16, .22)
+
+
+def bag_skin(w):
+    """Skin stretched until light comes through it."""
+    over, lump, folds, veins, rim, inside = bag_lines(w)
+    deep = ease(over, .30, .42)
+    lift = .0024 * folds * deep * (1 - ease(over, .7, .95)) + .0034 * veins * deep + .0060 * rim - .0035 * inside + .0008 * pebbles(w.p, .006, 3)[0]
+    tone = mix(np.tile(np.float32(BAGSKIN), (len(w.p), 1)), (.62, .22, .13), np.clip(.45 + .8 * lump, 0, 1) * deep)
+    tone = mix(tone, VEIN, veins * deep * .85)
+    tone = mix(mix(tone, HORN, rim * .85), PINK, inside * .85)
+    return lift, tone * (1 - .20 * deep * (.5 - .5 * folds))[:, None], .72 + .1 * inside
+
+
+def glow(w):
+    """Light in the bag, dark where veins cross it, and a little of it in the sores."""
+    over, lump, folds, veins, rim, _ = bag_lines(w)
+    light = ease(w.of('bag')[0], .5, .9) * ease(over, .34, .60) * (1 - .92 * veins) * (.20 + .30 * ease(lump, -.4, .5) + .10 * folds) * (1 - .6 * rim)
+    skin = np.clip(1 - w.among('bill') - w.among('bag') - w.among('leg'), 0, 1) * (1 - kept(w.p))
+    light = light + skin * .30 * ease(rough(w.p, .11, 4, 317), .42, .60)
+    light = np.clip(light, 0, 1)[:, None]
+    return light * (LIGHT * (1 - light) + np.float32((1., .95, .5)) * light)
 
 
 def leg_skin(w):
@@ -198,32 +278,35 @@ def leg_skin(w):
 
 
 def swells():
-    out = []
-    for s in (-1, 1):
-        out += [Swell((s * .040, .255, 1.166), (.020, .032, .014), .010),    # the ridge over the eye that makes it glare
-                Swell((s * .046, .262, 1.150), (.016, .018, .016), -.004),
-                Swell((s * .034, .205, 1.118), (.022, .030, .024), .006)]
-    # A tuft that stands off the back of the head.
-    out.append(Swell((0, .160, 1.150), (.016, .026, .018), .014))
+    out = [Swell(tuple(EYE - (.022, 0, .004)), (.052, .054, .054), .022),   # the head swells round the large eye
+           Swell((.034, .205, 1.175), (.040, .050, .040), .014), Swell((-.040, .262, 1.160), (.024, .034, .016), .010), Swell(tuple(BLIND), (.016, .018, .016), -.007),
+           Swell((-.030, .185, 1.090), (.034, .040, .034), .016),          # growths on the head and the neck
+           Swell((.045, .235, .860), (.036, .040, .044), .020), Swell((-.030, .300, .735), (.030, .034, .034), .014), Swell((.012, .150, 1.000), (.030, .034, .036), .012),
+           Swell((-.120, .080, .560), (.070, .090, .070), .030), Swell((.060, -.100, .600), (.080, .120, .060), .026),            # a hump beside the spine
+           Swell((.110, -.200, .430), (.070, .080, .060), .018), Swell((0, .060, .335), (.050, .200, .050), .022),                # the keel of the breast
+           Swell((0, -.080, .370), (.110, .090, .060), -.018)]             # an empty belly behind it
     return out
 
 
 def shape():
     limbs = [Limb('body', BODY, blend=.05), Limb('neck', NECK, up=(0, -1, 0), blend=.05), Limb('head', HEAD, blend=.025), Limb('bill', BILL, blend=.008), Limb('bag', tipped(BAG, GAPE + 18, HINGE), blend=.010)]
     for side in (-1, 1): limbs += wing(side) + leg(side)
-    return Shape(limbs, swells(), drawing)
+    whole = Shape(limbs + spare(), swells(), drawing)
+    whole.glow = glow
+    return whole
 
 
 # How it is cast: the size of the finest cubes in metres and how many triangles are kept, the space it fills, where the skin is cut
 # round, and what is drawn finer than the rest.
-FINISHED = .003, 16000
-BOX = (-1.17, -.54, -.01), (1.17, .84, 1.22)
+FINISHED = .0028, 34000
+BOX = (-1.17, -.54, -.01), (1.17, .84, 1.26)
 CUTS = {'neck': (.32,)}
-LARGER = {'head': 1.9, 'bill': 1.5, 'bag': 1.2, 'neck': 1.2} | {f'wing {side}{part}': .7 for side in 'LR' for part in ('', ' skin')}
+LARGER = {'head': 1.9, 'bill': 1.5, 'bag': 1.4, 'neck': 1.4, 'body': 1.2} | {f'wing {side}{part}': .8 for side in 'LR' for part in ('', ' skin')}
 
 
 def wanted(p):
-    """The head and the feet need their points. The wings lie under feathers."""
+    """The head, the bag and the feet need their points most."""
     head, feet = ease(p[:, 2], 1.02, 1.10), 1 - ease(p[:, 2], .03, .08)
     bill = ease(p[:, 1], .30, .40) * ease(p[:, 2], .72, .80)
-    return np.clip(np.maximum(np.maximum(head, bill), feet * .8) + .12, 0, 1)
+    trunk = .45 * (np.abs(p[:, 0]) < .22)
+    return np.clip(np.maximum.reduce([head, bill, feet * .8, trunk]) + .14, 0, 1)

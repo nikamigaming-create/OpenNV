@@ -10,7 +10,7 @@ sys.path[:0] = [str(Path(__file__).parents[1]), str(Path(__file__).parents[1] / 
 from kit import nif, shapes
 from kit.creature import FLIES, WALKS, Creature, Part, body_parts, creature
 from kit.records import CELL, OWN, P, field, flat_ground, group, placed, plugin, record
-from kit.walkable import Floor, meshes as walkable
+from kit.walkable import Floor, listing, meshes as walkable
 
 import records as ours
 import thin_legs
@@ -111,7 +111,7 @@ def build(out):
     for block, parts in sorted(blocks.items()):
         outside += group(P('<hh', *block), 4, b''.join(group(P('<hh', *part), 5, b''.join(cells)) for part, cells in sorted(parts.items())))
 
-    data = group('ACTI', 0, boats) + group('STAT', 0, statics) + group('CREA', 0, animals) + group('BPTD', 0, bodies) + group('IDLE', 0, acts) + group('NAVI', 0, listed) + group('WRLD', 0, record('WRLD', WORLD, world) + group(WORLD, 1, outside))
+    data = group('ACTI', 0, boats) + group('STAT', 0, statics) + group('CREA', 0, animals) + group('BPTD', 0, bodies) + group('IDLE', 0, acts) + group('NAVI', 0, listing(listed)) + group('WRLD', 0, record('WRLD', WORLD, world) + group(WORLD, 1, outside))
     (out / PLUGIN).write_bytes(plugin(data, 0x1400, 'High Water: trial world. Not for release'))
     print(f'{PLUGIN}: {len(data) >> 10} KB, {len(paths)} walkable meshes')
 

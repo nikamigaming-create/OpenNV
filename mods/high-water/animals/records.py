@@ -8,12 +8,12 @@ SPECIAL = 0x47                            # the kind of movement that a script a
 LEGS = [Part('Left Leg', 'Bip01 L Calf', LEFT_LEG, .8, 40), Part('Right Leg', 'Bip01 R Calf', RIGHT_LEG, .8, 40)]
 BODIES = {
     'gator': [Part('Torso', 'Bip01 Spine1'), Part('Head', 'Bip01 Head', HEAD, 1.5, 35), Part('Second Head', 'Bip01 Head 2', harm=1.8), Part('Growths', 'Bip01 Growth3', harm=2.), Part('Tail', 'Bip01 Tail2', harm=.6), *LEGS],
-    'pelican': [Part('Torso', 'Bip01 Pelvis'), Part('Head', 'Bip01 Head', HEAD, 2., 30), *LEGS],
-    'flamingo': [Part('Torso', 'Bip01 Pelvis'), Part('Head', 'Bip01 Head', HEAD, 2., 25), *LEGS]}
+    'pelican': [Part('Torso', 'Bip01 Pelvis'), Part('Head', 'Bip01 Head', HEAD, 2., 30), Part('Bag', 'Bip01 Sac', harm=1.6), *LEGS],
+    'flamingo': [Part('Torso', 'Bip01 Pelvis'), Part('Head', 'Bip01 Head', HEAD, 2., 25), Part('Goitre', 'Bip01 Goitre', harm=1.8), *LEGS]}
 ACTS = {
     'gator': ('deathroll', 'glide', 'quarrel'),
     'pelican': ('leave', 'arrive', 'fly', 'snatch'),
-    'flamingo': ('lookup',)}
+    'flamingo': ('lookup', 'quarrel')}
 
 
 def body(animal, form, key): return body_parts(form, f'{key}{animal.capitalize()}Parts', f'{FOLDER}{animal}\\skeleton.nif', BODIES[animal])
@@ -31,8 +31,8 @@ def gator(form, name, parts, title='Gator', size=1., health=340, harm=36, model=
 
 
 def pelican(form, name, parts, title='Pelican', **more):
-    return creature(form, Creature(name, title, FOLDER + 'pelican', ('pelican.nif',), parts, WALKS, 70, 9, reach=60, weight=6., turning=260., confidence=3, level=4, box=((-16, -35, 0), (16, 40, 84)), **more))
+    return creature(form, Creature(name, title, FOLDER + 'pelican', ('pelican.nif',), parts, WALKS, 130, 18, reach=82, weight=40., turning=220., size=1.45, confidence=3, level=6, box=((-16, -35, 0), (16, 40, 84)), **more))
 
 
 def flamingo(form, name, parts, title='Flamingo', **more):
-    return creature(form, Creature(name, title, FOLDER + 'flamingo', ('flamingo.nif',), parts, WALKS, 55, 14, reach=62, weight=4., turning=220., confidence=4, level=6, box=((-12, -30, 0), (12, 36, 126)), **more))
+    return creature(form, Creature(name, title, FOLDER + 'flamingo', ('flamingo.nif',), parts, WALKS, 120, 24, reach=120, weight=60., turning=130., confidence=4, level=8, box=((-22, -46, 0), (22, 60, 290)), **more))

@@ -5,7 +5,7 @@ movement only has to say how far each bone turns away from the pose it was model
 """
 import io
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -45,7 +45,9 @@ class Skin:
     gloss: float = 20.
     cut: int = 0                          # above 0: what is more transparent than this is not drawn (feathers)
     two_sided: bool = False
+    veil: bool = False                    # light goes through it, as much as the fourth channel of its picture says
     light: str = ''                       # a picture of what shines by itself
+    slopes: tuple = ()                    # for each point the two ways along its picture, when they are known already
 
 
 @dataclass
@@ -186,7 +188,7 @@ def skin(bones, meshes):
     d.roots = [root]
     nodes = bone_nodes(bones)
     root.add_child(nodes[bones[0].name])
-    for m in meshes:
+    for m in (part for whole in meshes for part in parted(whole)):
         shape = node(N.NiTriShape, m.name)
         root.add_child(shape)
         shape.data = N.NiTriShapeData()
@@ -194,6 +196,24 @@ def skin(bones, meshes):
         dress(shape, m)
         hang(shape, m, root, nodes)
     return written(d)
+
+
+MOST = 60000                              # triangles in one shape: the game counts them in 16 bits
+
+
+def parted(m):
+    """A large skin as several, cut across from nose to tail. Points on a cut keep the slopes of the whole skin, so no seam shows."""
+    if len(m.triangles) <= MOST: return [m]
+    m = replace(m, slopes=slopes(m))
+    order = np.argsort(m.points[m.triangles[:, 0], 1], kind='stable')
+    parts = []
+    for n, rows in enumerate(np.array_split(m.triangles[order], -(-len(order) // MOST))):
+        kept, back = np.unique(rows, return_inverse=True)
+        parts.append(replace(m, name=f'{m.name}{n}', points=m.points[kept], normals=m.normals[kept], places=m.places[kept], weights=m.weights[kept], triangles=back.reshape(-1, 3), slopes=tuple(s[kept] for s in m.slopes)))
+    return parts
+
+
+def slopes(m): return nif.tangents(nif.Mesh(None, np.asarray(m.points, 'f4'), np.asarray(m.normals, 'f4'), m.places, None, m.triangles))
 
 
 def fill(s, m):
@@ -229,6 +249,10 @@ def dress(shape, m):
         holes = N.NiAlphaProperty()
         holes.flags, holes.threshold = 4844, m.cut
         shape.add_property(holes)
+    if m.veil:
+        through = N.NiAlphaProperty()
+        through.flags, through.threshold = 4845, 0
+        shape.add_property(through)
     if m.two_sided:
         both = N.NiStencilProperty()
         both.flags = 19840
@@ -251,7 +275,7 @@ def hang(shape, m, root, nodes):
         if len(held): shape.add_bone(nodes[name], {int(n): float(weights[n, column]) for n in held})
     shape.update_bind_position()
     shape.update_tangent_space(as_extra=False)
-    aside, below = nif.tangents(nif.Mesh(None, np.asarray(m.points, 'f4'), np.asarray(m.normals, 'f4'), m.places, None, m.triangles))
+    aside, below = m.slopes or slopes(m)
     for kept, way in ((shape.data.tangents, below), (shape.data.bitangents, aside)):        # in the order the game wants
         for n, row in enumerate(way): vector(kept[n], row)
     shape.update_skin_partition(maxbonesperpartition=18, maxbonespervertex=4, stripify=False, padbones=False, verbose=0)
@@ -259,11 +283,12 @@ def hang(shape, m, root, nodes):
     for part in s.partitions: part.part_flag.pf_editor_visible = part.part_flag.pf_start_net_boneset = 1       # a part without the first of them is not drawn
 
 
-def movement(motion, bones):
-    """One .kf file."""
+def movement(motion, bones, act=''):
+    """One .kf file. ``act``: the name of a movement that is asked for by name. The game tells such movements apart by it."""
     d, s = data(), N.NiControllerSequence()
     d.roots = [s]
-    s.name, s.target_name, s.weight, s.frequency = motion.group.encode(), ACCUMULATES.encode(), 1., 1.
+    s.name, s.target_name, s.weight, s.frequency = (f'{motion.group}_{act}' if act else motion.group).encode(), ACCUMULATES.encode(), 1., 1.
+    s.unknown_int_1 = 1
     s.start_time, s.stop_time, s.cycle_type = 0., motion.seconds, 0 if motion.loops else 2
     words = N.NiTextKeyExtraData()
     rows = sorted([(0., 'start'), *motion.marks.items(), (motion.seconds, 'end')], key=lambda r: r[0])
@@ -279,6 +304,9 @@ def movement(motion, bones):
     s.num_controlled_blocks = len(moved) + 1
     s.controlled_blocks.update_size()
     root = keys([0., motion.seconds], [(1, 0, 0, 0), about((0, 0, 1), motion.turn)], [np.zeros(3), np.multiply(motion.speed, motion.seconds)])
+    # The root says only what it does: turning, or going somewhere, or nothing. The game reads the speed of a walk from it.
+    if not motion.turn: root.data.num_rotation_keys = 0; root.data.quaternion_keys.update_size()
+    if not any(motion.speed): root.data.translations.num_keys = 0; root.data.translations.keys.update_size()
     block(s.controlled_blocks[0], ACCUMULATES, root)
     for row, name in zip(list(s.controlled_blocks)[1:], moved):
         turns, shifts = zip(*(p.get(name, ((1, 0, 0, 0), (0, 0, 0))) for p in poses))

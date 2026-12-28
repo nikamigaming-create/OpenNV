@@ -43,6 +43,45 @@ def flat_ground(height, soil):
     return said + b''.join(field('BTXT', P('<IBBH', soil, quarter, 0, 0xffff)) for quarter in range(4))
 
 
+def hilly_ground(heights, normals, soil, cover, shown):
+    """The LAND of one cell. ``heights``: 33 rows from south to north of whole steps of 8 units. ``cover``: another soil that lies on the
+    first where ``shown`` (0 to 1) says so."""
+    first, steps = heights[0, 0], heights.copy()
+    steps[:, 1:] -= heights[:, :-1]
+    steps[1:, 0] -= heights[:-1, 0]
+    steps[0, 0] = 0
+    said = field('DATA', 31) + field('VNML', normals.astype('i1').tobytes()) + field('VHGT', P('<f', float(first)) + steps.astype('i1').tobytes() + bytes(3))
+    half = POINTS // 2
+    for quarter in range(4):
+        part = shown[quarter // 2 * half:, quarter % 2 * half:][:half + 1, :half + 1].ravel()
+        said += field('BTXT', P('<IBBH', soil, quarter, 0, 0xffff))
+        if part.max() > 0: said += field('ATXT', P('<IBBH', cover, quarter, 0, 0)) + field('VTXT', b''.join(P('<HHf', n, 0, float(v)) for n, v in enumerate(part) if v > .01))
+    return said
+
+
+def soil(form, name, texture, picture):
+    """A kind of ground: its LTEX record, and the TXST record with its pictures."""
+    return record('LTEX', form, field('EDID', name) + field('TNAM', texture) + field('HNAM', bytes((2, 30, 30))) + field('SNAM', b'\x1e')), \
+        record('TXST', texture, field('EDID', name + 'Pictures') + field('OBND', bytes(12)) + field('TX00', f'HighWater\\{picture}.dds') + field('TX01', f'HighWater\\{picture}_n.dds') + field('DNAM', bytes(2)))
+
+
+def world(form, persistent, name, title, looks, levels, reach, cells, stays):
+    """A WRLD with its cells. ``looks``: forms of its climate, water and tone. ``levels``: of its ground and of its water.
+    ``cells``: {(x, y): (form, records that lie in it)}. ``stays``: records that are always there."""
+    climate, water, tone = looks
+    seabed, sea = levels
+    edge, blocks = reach * CELL, {}
+    for (x, y), (number, inside) in cells.items():
+        head = field('DATA', b'\2') + field('XCLC', P('<iiI', x, y, 0)) + field('XCLW', P('<f', sea))
+        blocks.setdefault((y // 32, x // 32), {}).setdefault((y // 8, x // 8), []).append(record('CELL', number, head) + group(number, 6, group(number, 9, inside)))
+    said = field('EDID', name) + field('FULL', title) + field('CNAM', climate) + field('NAM2', water) + field('NAM3', water) + field('NAM4', P('<f', sea))
+    said += field('DNAM', P('<2f', seabed, sea)) + field('INAM', tone) + field('DATA', b'\x12') + field('NAM0', P('<2f', -edge, -edge)) + field('NAM9', P('<2f', edge, edge))
+    outside = record('CELL', persistent, field('DATA', b'\2'), 0x400) + group(persistent, 6, group(persistent, 8, stays))
+    for block, parts in sorted(blocks.items()):
+        outside += group(P('<hh', *block), 4, b''.join(group(P('<hh', *part), 5, b''.join(rows)) for part, rows in sorted(parts.items())))
+    return record('WRLD', form, said) + group(form, 1, outside)
+
+
 def count(data):
     """How many records and groups there are, which the plugin's head has to say."""
     at = total = 0

@@ -200,8 +200,54 @@ def faded(colour, seed):
     return draw
 
 
+def bark(u, v):
+    """Cypress: long grey strips that peel off a red trunk, with moss in the cracks and pale lichen."""
+    x = u + .035 * rough(u, v, 3, 3, 211)
+    strip = np.abs(soft(x % 1, v, 26, 3, 212)) + .45 * np.abs(soft(x % 1, v, 58, 7, 213))
+    ridge, fibre = ease(strip, .06, .55), soft(x % 1, v, 200, 9, 214)
+    lichen = ease(rough(u, v, 7, 5, 216), .28, .36)
+    height = ridge * 1.9 + .35 * fibre * ridge + .25 * rough(u, v, 40, 3, 217) + lichen * .25
+    tone = blend(np.broadcast_to(tint((.115, .062, .040)), (*u.shape, 3)), tint((.33, .295, .255)) * (1 + .18 * fibre)[..., None], ridge)
+    tone = blend(tone, tint((.42, .45, .37)), lichen * ridge * .8)
+    tone = blend(tone, tint((.12, .16, .055)), ease(rough(u, v, 4, 4, 219), .0, .6) * (1 - .6 * ridge) * .75)
+    return height, tone, .10 + .10 * (1 - ridge)
+
+
+def mud(u, v):
+    """Black wet peat: soft lumps with water between them, roots and rotting needles."""
+    lump = rough(u, v, 7, 5, 221)
+    wet = ease(-lump, .10, .34)
+    root = np.exp(-(np.abs(rough(u, v, 4, 3, 226)) / .022) ** 2) * (1 - wet)
+    # Rotting needles lie across each other: thin threads in four directions, thick in some places and gone in others.
+    threads = [ease(soft((a * u + b * v) % 1, (c * u + d * v) % 1, 230, 34, 229 + n), .45, .8) for n, (a, b, c, d) in enumerate(((1, 0, 0, 1), (0, 1, 1, 0), (1, 1, -1, 1), (1, -1, 1, 1)))]
+    leaf = np.max(threads, 0) * ease(rough(u, v, 6, 4, 235), -.25, .3) * (1 - wet)
+    number = .5 + .5 * soft(u, v, 120, 120, 236)
+    height = 1.5 * np.maximum(lump, -.2) + root * .9 + leaf * .35 + .3 * rough(u, v, 60, 3, 232) * (1 - wet)
+    tone = blend(np.broadcast_to(tint((.105, .078, .052)), (*u.shape, 3)) * (1 + .3 * lump)[..., None], tint((.035, .032, .024)), wet)
+    tone = blend(tone, tint((.215, .125, .065)) * (.6 + .6 * number)[..., None], leaf * .8)
+    tone = blend(tone, tint((.16, .115, .08)), root * .6)
+    return height, tone, .16 + .66 * wet
+
+
+def moss(u, v):
+    """Ground that holds: a wet cushion of moss with needles on it."""
+    x, y = (u + .012 * rough(u, v, 30, 3, 238)) % 1, (v + .012 * rough(u, v, 30, 3, 240)) % 1
+    tuft, number = grains(x, y, 60, 241)
+    fuzz = soft(u, v, 330, 330, 246) * .6 + soft(u, v, 170, 170, 247) * .6
+    tuft = np.clip(.55 * tuft + .3 * fuzz + .2, 0, 1)
+    lump = rough(u, v, 6, 4, 244)
+    bare = ease(-lump, .18, .42)
+    height = tuft * 1.1 * (1 - bare) + lump * 1.1 + .5 * fuzz * (1 - bare)
+    tone = tint((.105, .135, .045)) * (.5 + .7 * tuft + .3 * number)[..., None]
+    tone = blend(tone, tint((.30, .30, .12)), ease(rough(u, v, 9, 3, 250), .2, .6) * .5)
+    tone = blend(tone, tint((.115, .080, .050)), bare * .9)
+    return height, tone, .10 + .12 * bare
+
+
 # name: drawing, metres that one picture covers, how deep its heights are
 MATERIALS = {
+    'egg': (plain((.62, .50, .36), .35, 251, .5), .5, 2.), 'bone': (plain((.60, .55, .43), .18, 256, .9), .4, 3.), 'flame': (plain((1., .72, .34), .5, 261, 0.), 1., 0.), 'letters': (plain((.78, .74, .62), .2, 266, .6), .3, 2.),
+    'bark': (bark, 1.6, 3.4), 'mud': (mud, 3.2, 3.4), 'moss': (moss, 2.4, 3.),
     'pink': (stucco((.70, .40, .40), 1), 4.6, 3.), 'mint': (stucco((.40, .60, .52), 101), 4.6, 3.), 'cream': (stucco((.70, .63, .48), 61, .42), 4.6, 3.), 'concrete': (concrete, 5., 3.),
     'slime': (slime, 2., 3.6), 'tar': (tar, 4.4, 3.), 'planks': (planks, 1.2, 2.6), 'tiles': (tiles, .8, 2.4), 'glass': (glass, 2., 1.5),
     'steel': (metal((.40, .41, .41), .42, .55, 31), 1.5, 2.6), 'rust': (metal((.33, .27, .22), .85, .4, 51), 1.5, 3.), 'hull': (metal((.52, .54, .54), .22, .75, 71), 1.6, 2.2),
@@ -230,7 +276,7 @@ if __name__ == '__main__':                 # python -m kit.surfaces <folder for 
     for name, (tone, relief) in made.items(): save(out / f'{name}.dds', tone), save(out / f'{name}_n.dds', relief)
     if len(sys.argv) > 2:
         light = np.float32((-.5, -.55, .67))
-        sheet = Image.new('RGB', (6 * 300, 3 * 300))
+        sheet = Image.new('RGB', (6 * 300, -(-len(made) // 6) * 300))
         for n, (tone, relief) in enumerate(made.values()):
             shade = .35 + .9 * np.clip((relief[..., :3] / 127.5 - 1) @ light, 0, 1)
             sheet.paste(Image.fromarray(np.uint8(np.clip(tone * shade[..., None], 0, 255))).resize((300, 300), Image.LANCZOS), (n % 6 * 300, n // 6 * 300))

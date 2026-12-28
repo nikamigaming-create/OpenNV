@@ -153,7 +153,7 @@ def flatten(thing, shape, cuts, larger):
     mesh.uv_layers.active.data.foreach_set('uv', flat.ravel())
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.uv.select_all(action='SELECT')
-    bpy.ops.uv.pack_islands(rotate=True, margin=.004, shape_method='CONCAVE')
+    bpy.ops.uv.pack_islands(rotate=True, margin=.0015, shape_method='CONCAVE')
     bpy.ops.object.mode_set(mode='OBJECT')
     flat = laid(mesh)
     squeezed(corner, flat, np.array([larger.get(shape.limbs[n].name, 1.) for n in owner]) ** 2)

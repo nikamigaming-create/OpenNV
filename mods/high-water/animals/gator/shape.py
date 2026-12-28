@@ -39,7 +39,7 @@ BLACK, OLIVE, ASH = (.085, .088, .070), (.215, .220, .145), (.48, .47, .38)
 SICK, PALE, MUD = (.56, .51, .35), (.66, .52, .42), (.125, .105, .080)
 RAW, DEEP, FAT, BRUISE = (.43, .165, .13), (.17, .048, .045), (.72, .52, .37), (.30, .15, .20)
 BONE, OLD_BONE = (.62, .56, .43), (.23, .195, .145)
-BOIL, VEIN = (.62, .40, .25), (.27, .07, .08)
+BOIL, VEIN = (.52, .36, .24), (.22, .06, .08)
 MOUTH, GUM, LICK = (.50, .31, .27), (.40, .20, .185), (.47, .27, .26)
 SHELL, SCAR, WEED = (.62, .60, .53), (.50, .40, .36), (.095, .135, .065)
 LIGHT = np.float32((.74, .95, .16))       # the sick light
@@ -459,7 +459,7 @@ def boil_skin(w):
     t, veins = bulging(w)
     p = w.p
     scale, number = pebbles(p, .022, 203)
-    kept = ease(t + .22 * rough(p, .06, 3, 206), .42, .78)                  # scales are left at the root
+    kept = ease(t + .30 * rough(p, .06, 3, 206), .30, .66)                  # scales are left at the root
     wet = rough(p, .055, 3, 204)
     lift = .0055 * veins + .020 * rough(p, .11, 2, 207) + .006 * wet + kept * ease(scale, .1, .7) * .0050 * (.4 + number)
     tone = mix(np.tile(np.float32(BOIL), (len(p), 1)), RAW, np.clip(.45 + .7 * wet, 0, 1) * .75)
@@ -503,7 +503,7 @@ def glow(w):
     bone = ease(ribs_of(w), .35, .6)
     light += flesh(p)[3] * ease(opened(w), .4, .9) * .55 * (1 - bone)
     t, veins = bulging(w)
-    kept = ease(t + .22 * rough(p, .06, 3, 206), .42, .78)
+    kept = ease(t + .30 * rough(p, .06, 3, 206), .30, .66)
     light += ease(boils, .4, .8) * (1 - .85 * veins) * (1 - .95 * kept) * (.10 + .40 * ease(rough(p, .10, 2, 221), -.25, .55)) * (1 - ease(t, .35, .8))
     folds = .5 + .5 * np.sin(w.of('sac')[2] * 130 + 5 * noise(p, .06, 211))
     light += w.of('sac')[0] * (.10 + .30 * folds)

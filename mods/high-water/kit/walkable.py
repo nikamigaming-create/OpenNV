@@ -58,8 +58,21 @@ def slopes(floors, holes, longest=STEP * 1.6):
     return cells
 
 
+def hills(heights, first, blocked):
+    """Triangles by cell for ground that is given as a grid of heights, STEP apart. ``first``: where its first point lies.
+    ``blocked``: for every square whether something stands there."""
+    cells = defaultdict(list)
+    for row in range(heights.shape[0] - 1):
+        for column in range(heights.shape[1] - 1):
+            if blocked[row, column]: continue
+            a, b, c, d = ((first[0] + (column + i) * STEP, first[1] + (row + j) * STEP, float(heights[row + j, column + i])) for i, j in ((0, 0), (1, 0), (1, 1), (0, 1)))
+            cells[int(a[0] // CELL), int(a[1] // CELL)] += [(a, b, c), (c, d, a)]
+    return cells
+
+
 def meshes(floors, world, cell_form, mesh_form):
-    """The NAVM record of every cell with a floor, and the NAVI record that lists them. ``floors``: Floors, or triangles by cell."""
+    """The NAVM record of every cell with a floor, and what the NAVI record has to say about them: put it through ``listing``.
+    ``floors``: Floors, or triangles by cell."""
     cells = floors if isinstance(floors, dict) else triangles(floors)
     owner = {(t[e], t[(e + 1) % 3]): (cell, i) for cell, ts in cells.items() for i, t in enumerate(ts) for e in range(3)}
     made, listed, linked = {}, b'', b''
@@ -88,4 +101,9 @@ def meshes(floors, world, cell_form, mesh_form):
         beside = sorted({neighbour for neighbour, _ in outside})
         listed += field('NVMI', P('<IIIhh3fI', 0, form, world, cell[1], cell[0], *middle, 0))
         linked += field('NVCI', P('<II', form, len(beside)) + b''.join(P('<I', n) for n in beside) + P('<II', 0, 0))
-    return made, record('NAVI', ALL_WALKABLE, field('NVER', 11) + listed + linked)
+    return made, (listed, linked)
+
+
+def listing(*worlds):
+    """The one NAVI record for the walkable ground of several worlds."""
+    return record('NAVI', ALL_WALKABLE, field('NVER', 11) + b''.join(listed for listed, _ in worlds) + b''.join(linked for _, linked in worlds))

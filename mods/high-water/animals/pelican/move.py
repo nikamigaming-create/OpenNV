@@ -1,17 +1,24 @@
-"""The bones of the pelican, which part of it follows which, and how it moves. Units of the game."""
+"""The bones of the mad pelican, which part of it follows which, and how it moves. Units of the game.
+
+What has grown on it lives a life of its own on top of every movement: the bag swings, what is in it kicks, the third wing twitches and
+the large eye rolls. ``living`` adds that.
+"""
 import numpy as np
 
 from kit import gait
 from kit.animal import Bone, Motion, about, times, turned
 from kit.posing import Pose, Rig, chain, pulse, wave
-from shape import ELBOW, FINGER, GAPE, HEEL, HINGE, HIP, KNEE, SHOULDER, WRIST
+from extras import PREY_LINE
+from shape import ELBOW, EYE, FINGER, GAPE, HEEL, HINGE, HIP, KNEE, SHOULDER, SPARE, WRIST
 
 UNIT = 70.
 SHINE = .16, 12.
 ROOM = (0, 5, 42), (34, 45, 42)
-NECK = ((0, .300, .600), (0, .345, .740), (0, .275, .880), (0, .205, 1.000), (0, .215, 1.110))      # the four parts of the neck and the head
+NECK = ((0, .275, .600), (.008, .290, .740), (.016, .215, .880), (.002, .180, 1.000), (0, .208, 1.110))      # the four parts of the neck and the head
 GROUPS = {1: (1.00, .165, .640), 2: (.940, .195, .640), 3: (.880, .213, .640), 4: (.760, .180, .634), 5: (.560, .100, .630), 6: (.300, .100, .618)}
 SHUT = GAPE + 7.0                         # degrees up from the model until the bill is closed
+SAC = (0, .390, 1.030), (0, .430, .880)      # the bag swings from its rim, and its bottom swings once more
+SEEN_THROUGH = 'Bip01 Sac', 'Bip01 Sac1'     # the skin of these bones lets light through
 LOAD = 'Load'                             # what it has stolen hangs here, across the bill
 FLIGHT = 15.                              # seconds; no crossing lasts longer
 OUT, BACK, UP = np.array((1., 0, 0)), np.array((0, -1., 0)), np.array((0, 0, 1.))
@@ -25,6 +32,9 @@ def bones():
            Bone('Bip01 Tail', 'Bip01 Pelvis', m((0, -.36, .430)), m((0, -.60, .400)), .03 * UNIT, .3)]
     for n, (a, b) in enumerate(zip(NECK, NECK[1:])): out.append(Bone(f'Bip01 Neck{n}' if n else 'Bip01 Neck', out[-1].name if n else 'Bip01 Pelvis', m(a), m(b), .045 * UNIT, .5))
     out += [Bone('Bip01 Head', 'Bip01 Neck3', m(NECK[-1]), m((0, .60, 1.055)), .03 * UNIT, .4), Bone('Bip01 Jaw', 'Bip01 Head', m(HINGE), None), Bone(LOAD, 'Bip01 Head', m((0, .600, 1.046)))]
+    out += [Bone('Bip01 Sac', 'Bip01 Jaw', m(SAC[0])), Bone('Bip01 Sac1', 'Bip01 Sac', m(SAC[1])), Bone('Bip01 Eye', 'Bip01 Head', m(EYE))]
+    for n, at in enumerate(PREY_LINE[:3]): out.append(Bone(f'Bip01 Prey{n or ""}', f'Bip01 Prey{n - 1 or ""}' if n else 'Bip01 Sac', m(at)))
+    for n, at in enumerate(SPARE[1:4]): out.append(Bone(f'Bip01 Spare{n or ""}', f'Bip01 Spare{n - 1 or ""}' if n else 'Bip01 Pelvis', m(at)))
     for side, mark in ((-1, 'L'), (1, 'R')):
         p = lambda q: m(np.multiply(q, (side, 1, 1)))
         out += [Bone(f'Bip01 {mark} UpperArm', 'Bip01 Pelvis', p(SHOULDER), p(ELBOW), .03 * UNIT, 1.), Bone(f'Bip01 {mark} Forearm', f'Bip01 {mark} UpperArm', p(ELBOW), p(WRIST), .025 * UNIT, 1.),
@@ -52,7 +62,14 @@ def weights(shape, points):
     along('neck', ('Bip01 Pelvis', 'Bip01 Neck', 'Bip01 Neck1', 'Bip01 Neck2', 'Bip01 Neck3', 'Bip01 Head'), [0, *(nearest(neck, p) for p in NECK)][:6], .045)
     for name in ('head', 'bill'): table[:, column['Bip01 Head']] += w.share[shape.index[name]]
     firm = np.clip((points[:, 1] - HINGE[1]) / .05, 0, 1)
-    table[:, column['Bip01 Jaw']] += w.share[shape.index['bag']] * firm
+    # The rim of the bag belongs to the bill. The deeper, the more it follows the bones that swing.
+    girth = np.maximum(limb['bag'].girth(w.s[shape.index['bag']]), .01)
+    deep = np.abs(w.angle[shape.index['bag']]) / np.pi * np.clip(girth / .12, 0, 1)
+    loose, low = np.clip((deep - .34) / .22, 0, 1), np.clip((deep - .58) / .30, 0, 1)
+    for name, share in (('Bip01 Jaw', 1 - loose), ('Bip01 Sac', loose * (1 - low)), ('Bip01 Sac1', loose * low)): table[:, column[name]] += w.share[shape.index['bag']] * firm * share
+    along('spare', ('Bip01 Pelvis', 'Bip01 Spare', 'Bip01 Spare1', 'Bip01 Spare2'), [0, *(nearest(limb['spare'], p) for p in SPARE[1:4])], .030)
+    along('spare web', ('Bip01 Pelvis', 'Bip01 Spare', 'Bip01 Spare1', 'Bip01 Spare2'), [0, *(nearest(limb['spare web'], p) for p in ((-.12, -.03, .69), (-.21, -.02, .75), (-.29, -.09, .75)))], .030)
+    table[:, column['Bip01 Spare2']] += w.share[shape.index['spare finger']]
     table[:, column['Bip01 Head']] += w.share[shape.index['bag']] * (1 - firm)
     for side, mark in ((-1, 'L'), (1, 'R')):
         at = lambda l, *places: [nearest(limb[l], np.multiply(p, (side, 1, 1))) for p in places]
@@ -297,7 +314,57 @@ def threaten(t, seconds=2.):
     return pose.done()
 
 
+def twitch(t, seconds, seed, busy=.35):
+    """Jerks at moments that nobody expects, over before the movement ends: -1 to 1."""
+    chance = np.random.default_rng(seed)
+    out = 0.
+    for _ in range(max(1, round(seconds * busy * 2))):
+        at, long, much = chance.uniform(.08, max(.10, seconds - .55)), chance.uniform(.16, .42), chance.uniform(.4, 1.) * chance.choice((-1, 1))
+        part = (t - at) / min(long, seconds - at)
+        if 0 < part < 1: out += much * np.sin(np.pi * part) * np.sin(part * chance.uniform(6, 15))
+    return float(np.clip(out, -1, 1))
+
+
+def living(pose_at, seconds, swing=1., steps=1, panic=1., held=0.):
+    """What grows on it and in it moves by itself. ``swing``: how hard the bag is thrown about, ``steps`` times in this movement;
+    ``panic``: how much the prey fights; ``held``: 0 to 1, how far the third wing is stretched out in alarm."""
+    slow = max(1, round(seconds / 3))                                      # breaths
+    def pose(t):
+        here = dict(pose_at(t))
+        def add(bone, *turns, shift=(0, 0, 0)):
+            q = OPEN
+            for axis, degrees in turns: q = times(q, about(axis, degrees))
+            here[bone] = q, tuple(float(v) for v in shift)
+        kick = twitch(t, seconds, 5, .7) * panic
+        side, ahead = 9 * swing * wave(t, seconds, steps, .16), 6 * swing * wave(t, seconds, 2 * steps, .10)
+        add('Bip01 Sac', (BACK, side + 5 * kick), (OUT, ahead + 3 * wave(t, seconds, slow, .3)), shift=(0, 0, -.6 * wave(t, seconds, slow)))
+        add('Bip01 Sac1', (BACK, 9 * swing * wave(t, seconds, steps, .04) + 13 * kick), (OUT, 7 * swing * wave(t, seconds, 2 * steps, .0) - 9 * abs(kick)), shift=(2.2 * kick, 1.6 * twitch(t, seconds, 6, .7) * panic, -.9 - .9 * wave(t, seconds, slow, .1)))
+        quick = max(2, round(seconds * 1.6))
+        add('Bip01 Prey', (UP, 16 * wave(t, seconds, quick) + 40 * kick), (OUT, 22 * kick), shift=(1.6 * kick, 1.2 * wave(t, seconds, slow, .4), 2.4 * abs(kick)))
+        add('Bip01 Prey1', (UP, -22 * wave(t, seconds, quick, .15) - 46 * kick), (OUT, 14 * wave(t, seconds, quick, .4)))
+        add('Bip01 Prey2', (UP, 30 * wave(t, seconds, quick, .3) + 50 * kick), (BACK, 18 * wave(t, seconds, quick, .6)))
+        start = twitch(t, seconds, 8, .55)
+        add('Bip01 Spare', (BACK, -10 - 30 * held + 16 * start + 5 * wave(t, seconds, slow)), (UP, 14 * start))
+        add('Bip01 Spare1', (BACK, 24 - 30 * held - 34 * start + 7 * held * wave(t, seconds, quick * 2)), (UP, 26 * twitch(t, seconds, 9, .55)))
+        add('Bip01 Spare2', (BACK, 34 - 46 * held - 52 * twitch(t, seconds, 8, .55) + 10 * held * wave(t, seconds, quick * 2, .2)), (UP, 30 * start))
+        look = twitch(t, seconds, 12, .5)
+        add('Bip01 Eye', (UP, 16 * look + 7 * wave(t, seconds, slow, .2)), (BACK, 13 * twitch(t, seconds, 13, .5)))
+        return here
+    return pose
+
+
+# How the grown things take each movement: how hard the bag swings, how often, how the prey takes it, and the third wing.
+TAKES = {'mtidle': (.35, 1, .8, 0.), 'h2haim': (.8, 2, 1., .7), 'mtforward': (1.1, 1, .4, .1), 'mtfastforward': (1.6, 1, .8, .5), 'mtturnleft': (1., 1, .4, .1), 'mtturnright': (1., 1, .4, .1),
+         'specialidle_fly': (.5, 14, 1., .4)}
+
+
 def motions():
+    """All of them, alive."""
+    from dataclasses import replace
+    return {file: replace(m, pose=living(m.pose, m.seconds, *TAKES.get(file.split('\\')[-1][:-3], (1.4, 1, 1., .8)))) for file, m in body_motions().items()}
+
+
+def body_motions():
     walk, run = 34., 95.
     ease_in = lambda t: threaten(0) if t >= .4 else {n: (halfway(stand(0).get(n, (OPEN, 0))[0], q, t / .4), tuple(np.multiply(s, t / .4))) for n, (q, s) in threaten(0).items()}
     idle = lambda name, seconds, pose: Motion('SpecialIdle', seconds, pose, loops=False)

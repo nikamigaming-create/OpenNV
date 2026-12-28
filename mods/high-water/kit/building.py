@@ -10,10 +10,14 @@ from .surfaces import MATERIALS
 
 UNIT = 70.
 FOLDER = 'textures\\highwater\\'
-SHINE = {'glass': (.9, 60.), 'hull': (.8, 40.), 'steel': (.6, 30.), 'turquoise': (.5, 25.), 'red': (.6, 30.), 'tiles': (.8, 50.), 'slime': (.7, 30.), 'leather': (.4, 20.), 'tar': (.5, 25.), 'plastic': (.5, 30.), 'yolk': (.5, 30.)}
+SHINE = {'glass': (.9, 60.), 'hull': (.8, 40.), 'steel': (.6, 30.), 'turquoise': (.5, 25.), 'red': (.6, 30.), 'tiles': (.8, 50.), 'slime': (.7, 30.), 'leather': (.4, 20.), 'tar': (.5, 25.), 'plastic': (.5, 30.), 'yolk': (.5, 30.), 'mud': (.8, 40.), 'bark': (.15, 10.)}
+
+
+LEAVES = 'needles', 'beard', 'blades', 'pads', 'weed', 'litter'      # cards with holes, from leaves.py
 
 
 def skin(material):
+    if material in LEAVES: return Skin(f'{FOLDER}{material}.dds', f'{FOLDER}plain_n.dds', alpha=100)
     shine, gloss = SHINE.get(material, (.2, 12.))
     return Skin(f'{FOLDER}{material}.dds', f'{FOLDER}{material}_n.dds', shine=shine, gloss=gloss)
 

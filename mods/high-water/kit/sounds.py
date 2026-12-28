@@ -181,6 +181,27 @@ def deep(seconds=6., seed=111):
     return push / push.std() * envelope(t, (0, 0), (2.4, 1), (seconds, 0)) * .5 + groan / groan.std() * envelope(t, (0, 0), (1.6, 0), (3, .8), (seconds, 0)) * .5
 
 
+def frogs(seconds=12., seed=131):
+    """The swamp in the evening: crickets that beat against each other, small frogs near and large ones far away. It runs on."""
+    t = clock(seconds)
+    whole = lambda speed: round(speed * seconds) / seconds                 # so many beats that the end meets the beginning
+    chirps = sum(np.sin(2 * np.pi * whole(pitch) * t) * np.clip(np.sin(2 * np.pi * whole(beat) * t + n), 0, 1) ** 3 * (.6 + .4 * np.sin(2 * np.pi * whole(slow) * t + 2 * n)) * loud
+                 for n, (pitch, beat, slow, loud) in enumerate(((4310, 17.2, .17, .5), (4720, 21.4, .25, .4), (3890, 13.1, .33, .35), (5230, 33., .42, .22))))
+    out = shaped(hiss(seconds, seed), (4600, .5, 1.), (260, 1., .5), round_=True) * .35 + .16 * chirps
+    chance = np.random.default_rng(seed + 1)
+    def call(sound, at, loud):
+        out[(int(at * RATE) + np.arange(len(sound))) % len(out)] += sound / np.abs(sound).max() * loud
+    for _ in range(26):                                                    # peepers
+        c = clock(chance.uniform(.10, .16))
+        call(np.sin(2 * np.pi * np.cumsum(chance.uniform(2350, 2950) * (1 + 1.1 * c)) / RATE) * np.clip(np.sin(np.pi * c / c[-1]), 0, 1) ** .7, chance.uniform(0, seconds), chance.uniform(.10, .5))
+    for _ in range(7):                                                     # bullfrogs
+        long = chance.uniform(.5, .8)
+        c = clock(long)
+        low = shaped(throat(envelope(c, (0, 84), (.2, 104), (long, 92)), 6, seed + _, .03), (210, .5, 1.), (640, .4, .35)) * np.clip(np.sin(np.pi * c / long), 0, 1) ** .6
+        call(room(low, 1.4, .5, seed + 40 + _), chance.uniform(0, seconds), chance.uniform(.25, .8))
+    return out
+
+
 def static(seconds=2.4, seed=121):
     """The radio dies: a crackle that breaks off."""
     t = clock(seconds)
@@ -196,7 +217,7 @@ SOUNDS = {
     'pelican_bill1': (bill, .7), 'pelican_bill2': (lambda: bill(36, 5), .7), 'pelican_croak1': (croak, .7), 'pelican_croak2': (lambda: croak(46, .5), .7), 'pelican_wing1': (wing, .55), 'pelican_wing2': (lambda: wing(55, .5), .55),
     'flamingo_honk1': (honk, .75), 'flamingo_honk2': (lambda: honk(66, .4, 1.13), .75), 'flamingo_honk3': (lambda: honk(68, .8, .88), .75),
     'splash1': (splash, .7), 'splash2': (lambda: splash(77, 1.), .6), 'boat_idle': (engine, .7), 'boat_run': (lambda: engine(31., 4., 85), .85),
-    'sign_buzz': (buzz, .4), 'sign_strike': (strike, .7), 'sea': (sea, .5), 'radio_dies': (static, .6)}
+    'sign_buzz': (buzz, .4), 'sign_strike': (strike, .7), 'sea': (sea, .5), 'swamp': (frogs, .5), 'radio_dies': (static, .6)}
 
 
 def write(folder, name):
@@ -204,7 +225,7 @@ def write(folder, name):
     make, peak = SOUNDS[name]
     sound = make()
     sound = sound - sound.mean()
-    if name not in ('boat_idle', 'boat_run', 'sign_buzz', 'sea'):          # these run on; the others end softly
+    if name not in ('boat_idle', 'boat_run', 'sign_buzz', 'sea', 'swamp'):          # these run on; the others end softly
         end = RATE // 50
         sound[-end:] *= np.linspace(1, 0, end)
     soundfile.write(Path(folder) / f'{name}.wav', sound / np.abs(sound).max() * peak, RATE, subtype='PCM_16')

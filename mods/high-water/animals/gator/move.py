@@ -559,13 +559,18 @@ def struck(side):
     return Motion('SpecialIdle', .6, pose_at, loops=False)
 
 
+def falls(phases, seconds):
+    """The words that tell the game when a foot lands: the arms are the loud ones."""
+    return {round((1 - phases[leg]) % 1 * seconds, 3): word for leg, word in (('front L', 'Enum: Left'), ('front R', 'Enum: Right'))}
+
+
 def motions():
     walk, run = 74., 262.
     once = lambda group, seconds, pose, hit=None, word='Hit': Motion(group, seconds, pose, loops=False, marks={hit: word} if hit else {})
     return {
         'mtidle.kf': Motion('Idle', 8., waits), 'h2haim.kf': Motion('Aim', 3.2, threatens),
-        'locomotion\\mtforward.kf': Motion('Forward', 1.2, walks(1.2, walk), (0, walk, 0)),
-        'locomotion\\mtfastforward.kf': Motion('FastForward', .56, charges(.56, run), (0, run, 0)),
+        'locomotion\\mtforward.kf': Motion('Forward', 1.2, walks(1.2, walk), (0, walk, 0), marks=falls(WALK, 1.2)),
+        'locomotion\\mtfastforward.kf': Motion('FastForward', .56, charges(.56, run), (0, run, 0), marks=falls(CHASE, .56)),
         'mtturnleft.kf': turning(1), 'mtturnright.kf': turning(-1),
         'swimmtidle.kf': Motion('Idle', 6., floats), 'swimmtforward.kf': Motion('Forward', 2., swims(2., 13, 3), (0, 100., 0)),
         'swimmtfastforward.kf': Motion('FastForward', .9, swims(.9, 17, 4, 4., gape=20., beats=1), (0, 280., 0)),
