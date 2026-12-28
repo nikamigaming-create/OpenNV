@@ -11,7 +11,7 @@ internal sealed record ClassicInteriorBinding(int Type, string Art, string Model
     float Yaw = 0, float Width = 1, float Depth = 1, float Height = 1, int Frames = 1, bool Sconce = false,
     ClassicMovingPart[]? Parts = null, bool Water = false, bool Structural = true, string? Joint = "masonry_course", string? LoweredFloor = null,
     float? Back = null, string? Follows = null, float[]? Extension = null, int Aperture = 0,
-    int? TableMate = null, bool OnTable = false, float? PlaqueSlope = null, float[]? Cycle = null, string? SocketFinish = null, bool Freestanding = false, bool Twin = false);
+    int? TableMate = null, bool OnTable = false, float? PlaqueSlope = null, float[]? Cycle = null, string? SocketFinish = null, bool Freestanding = false, bool Twin = false, string? Carved = null, string? Glass = null);
 internal sealed record ClassicMovingPart(string Model, float X = 0, float Y = 0, float Z = 0,
     float Pitch = 0, float Yaw = 0, float HingeX = 0, float HingeY = 0, float HingeZ = 0, float Roll = 0);
 internal sealed record ClassicInteriorRecipe(string Schema, ClassicInteriorBinding[] Bindings);
@@ -94,6 +94,8 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
                 ClassicAssembly.Dress(prototype, assets.Material(source), _surfaces,
                     assets.Recipe.IndustrialFinish is { } metal ? assets.Material(metal) : null,
                     assets.Recipe.Joinery is { } wood ? assets.Material(wood) : null);
+                // The tiled houses are of soot-black stone.
+                if (name.StartsWith("town_deco_", StringComparison.Ordinal)) ClassicAssembly.Darken(prototype, SootBlack);
                 foreach (var material in _surfaces.Values)
                     if (!cuts.Contains(material)) cuts.Add(material);
                 Stagger(prototype);
@@ -169,6 +171,17 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
         return world * mount.Transform * body;
     }
 
+    private const float SootBlack = .36f;
+
+    private readonly Dictionary<string, Mesh> _carvings = [];
+    private readonly Dictionary<string, ShaderMaterial> _glass = [];
+
+    private MeshInstance3D Carving(string kind, Vector3 at)
+    {
+        if (!_carvings.TryGetValue(kind, out var mesh)) _carvings.Add(kind, mesh = ClassicCarvedPost.Build(kind));
+        return new() { Name = "Carving", Mesh = mesh, Position = at };
+    }
+
     internal Node3D Build(ClassicInteriorBinding binding, Fallout1NativeFrmFrame frame, int frameIndex, Vector3 anchor, int tile, Texture2D? original = null)
     {
         if (frame.FramesPerDirection != binding.Frames || frameIndex < 0 || frameIndex >= binding.Frames ||
@@ -207,6 +220,14 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
                 }
             }
             else mount.AddChild(Copy(binding.Model));
+            if (binding.Glass is { } colour) ClassicAssembly.Stain(mount, pane =>
+            {
+                if (_glass.TryGetValue(colour, out var glass)) return glass;
+                cuts.Add(glass = ClassicAssembly.Stained(pane, Color.FromHtml(colour)));
+                return _glass[colour] = glass;
+            });
+            // A carved post is as thick on a long wall as on a short one.
+            if (binding.Carved is { } carved) result.AddChild(Carving(carved, mount.Position));
             if (binding.Sconce)
             {
                 Fixtures++;

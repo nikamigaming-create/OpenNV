@@ -264,6 +264,63 @@ Resolve these against the actual meshes. Repeat affected squares after changes
 to the land and buildings. Full-country unload checks now report zero leaked
 nodes in both games.
 
+### Every town, wall by wall
+
+Counted on 28 December 2026 from the map files of both games. "Ours" is wall
+that we build in the round, with doors and windows cut through. "Picture" is
+wall that still is the drawing given thickness. Caves and the unlit backs of
+walls are left out. Built is not the same as looked at: only the places named
+under the tables have been compared with the original in the running game.
+
+| Fallout | What it is built of | Ours | Picture | What is left |
+|---|---|---|---|---|
+| Shady Sands | Plastered mud brick, roof of the same plaster; hide screens | 1213 | 0 | |
+| Khans, Vipers | Hide tents, a brick ruin | 190 | 178 | The hanging hides |
+| Junktown | Sheet iron, boards, junk | 3114 | 4 | |
+| The Hub | Brick and plaster town, sheds, rail fences | 4014 | 31 | Tents, four carved pieces, a sewer wall |
+| Necropolis | Dark stone and tile, sewers | 3253 | 13 | Eight carved pieces, a sewer wall |
+| Boneyard | Brick and plaster town, wire fences | 3571 | 104 | Tents, two carved pieces |
+| Brotherhood | Steel bunker | 2654 | 0 | |
+| Mariposa | Pressed steel panels | 3208 | 0 | |
+| The Glow | Pressed steel panels | 2901 | 8 | Lift doors |
+| Cathedral | Dark carved stone, vault below | 2992 | 2 | A sewer wall |
+| Vaults 13 and 15 | Vault panels | 2159 | 0 | |
+
+| Fallout 2 | What it is built of | Ours | Picture | What is left |
+|---|---|---|---|---|
+| Arroyo | Hide tents, stone temple | 1679 | 375 | The hanging hides |
+| Klamath | Brick and plaster town, sheds | 2563 | 6 | Mine props |
+| The Den | Brick and plaster town, junk | 2146 | 0 | |
+| Modoc | Sheet iron, boards, rail fences | 1849 | 0 | |
+| Vault City | Plastered mud brick, wire, a vault | 3752 | 125 | Tents, the broken vault wall |
+| Gecko | Pressed steel panels, sheds | 3000 | 2 | The oil door |
+| Redding | Brick and plaster town, mines, mud brick | 2400 | 110 | Tents, mine props |
+| Broken Hills | Brick and plaster town | 2591 | 2 | The mine mouth |
+| New Reno | Brick and plaster town | 8076 | 0 | |
+| NCR | Plastered mud brick, yard walls with gates | 4226 | 34 | Tents, two columns |
+| Vaults 13 and 15 | Vault panels, a tent camp | 4944 | 205 | The hanging hides |
+| San Francisco | Riveted ship, railings, old town | 6827 | 51 | The shuttle, tents, columns |
+| Navarro | Vault panels, wire, hangar | 2243 | 3 | One door |
+| Military base | Pressed steel panels, wire | 4782 | 160 | Tents, the collapsed level |
+| Enclave rig | Riveted grey plate, lifted doors, bays | 4043 | 4 | The president's door |
+| Road encounters | All of these | 5675 | 914 | Mostly tents |
+
+The hides of the tents already hang as cloth from their roof with their torn
+edges, from the original picture. They count as picture here.
+
+Tactics builds its houses from solid blocks, so its doors and windows are really
+open. What is wrong there are the things between the houses, seen in the first
+and the seventh mission:
+
+| Seen as | Should be |
+|---|---|
+| Brown slabs beside red cactus | Railway track with sleepers |
+| Low hedges of boulders | Pale walls of stacked straw and stone |
+| Grey smears | Broken asphalt road |
+| A garden fence of bars | The raiders' fence of iron plates with signs |
+| Dark blobs | Thin dead trees |
+| Nothing | Truck cab, stone fire lamp, gravel pit, two garden seats |
+
 The Tactics actor audit covers 2,593 mission placements. It found body
 bindings for 2,546. The 47 unresolved placements request the same missing
 mission Z27 entity. In the separate template inventory the Brain sprite is

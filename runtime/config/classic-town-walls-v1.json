@@ -8,6 +8,116 @@
     { "Pattern": "^(jas2|jcs3|jds3|jcw)", "Build": "panels", "Height": 2.75 },
     { "Pattern": "^ware", "Build": "sheet", "Height": 3.0, "Tint": [0.72, 0.62, 0.6] },
     { "Pattern": "^minedor", "Build": "sheet", "Height": 2.75, "Tint": [0.95, 0.8, 0.7] },
-    { "Pattern": "^tfenc", "Build": "sheet" }
+    { "Pattern": "^tfenc", "Build": "sheet" },
+    { "Pattern": "^adb(0|10(0|1[0-8]))", "Build": "house", "Outside": "front", "Height": 2.85, "Pieces": [
+        { "Art": "adb1009", "Kind": "arch", "Column": 34, "To": 33 },
+        { "Art": "adb1010", "Kind": "arch", "Column": 1.5 },
+        { "Art": "adb1013", "Kind": "logs", "Column": 35.5, "To": 32 },
+        { "Art": "adb1014", "Kind": "logs", "Column": 3.5 },
+        { "Art": "adb1011", "Kind": "wheel", "Column": 24 },
+        { "Art": "adb1012", "Kind": "wheel", "Column": -8 },
+        { "Art": "adb1015", "Kind": "window", "Column": 39 },
+        { "Art": "adb1016", "Kind": "window", "Column": 7 },
+        { "Art": "adb1017", "Kind": "window", "Column": -9 },
+        { "Art": "adb1018", "From": 0, "To": 22 },
+        { "Art": "adb0992", "Kind": "arch", "Column": 24 },
+        { "Art": "adb0993", "Kind": "arch", "Column": 13, "From": 21 },
+        { "Art": "adb0994", "Kind": "logs", "Column": 27 },
+        { "Art": "adb0995", "Kind": "logs", "Column": 20, "From": 25 },
+        { "Art": "adb0996", "Kind": "wheel", "Column": 18.5 },
+        { "Art": "adb0997", "Kind": "wheel", "Column": 2.5 },
+        { "Art": "adb0998", "Kind": "window", "Column": 37 },
+        { "Art": "adb0999", "Kind": "window", "Column": 21 },
+        { "Art": "adb1000", "Kind": "window", "Column": 5 },
+        { "Art": "adb1001", "Kind": "window", "Column": -11 },
+        { "Art": "adb1002", "From": 17 }] },
+    { "Pattern": "^adb(10(19|[23])|200)", "Build": "house", "Outside": "back", "Height": 2.85, "Pieces": [
+        { "Art": "adb1027", "Kind": "slots", "Column": 41.5 },
+        { "Art": "adb1028", "Kind": "slots", "Column": 9.5 },
+        { "Art": "adb1029", "Kind": "slots", "Column": -6.5 },
+        { "Art": "adb1030", "Kind": "slot", "Column": 49.5 },
+        { "Art": "adb1031", "Kind": "slot", "Column": 33.5 },
+        { "Art": "adb1032", "Kind": "slot", "Column": 1.5 },
+        { "Art": "adb1033", "Kind": "slot", "Column": -14.5 },
+        { "Art": "adb2000", "Kind": "slots", "Column": 27.5 },
+        { "Art": "adb2001", "Kind": "slots", "Column": 11.5 },
+        { "Art": "adb2002", "Kind": "slots", "Column": -4.5 },
+        { "Art": "adb2004", "Kind": "slot", "Column": 32 },
+        { "Art": "adb2005", "Kind": "slot", "Column": 16 },
+        { "Art": "adb2006", "Kind": "slot", "Column": 0 },
+        { "Art": "adb2007", "Kind": "slot", "Column": -16 }] },
+    { "Pattern": "^ship", "Build": "ship", "Height": 2.45, "Tint": [0.50, 0.50, 0.53], "Pieces": [
+        { "Art": "ship28", "Kind": "hatch", "Column": 49 }, { "Art": "ship29", "Kind": "hatch", "Column": 19, "From": 32 }, { "Art": "ship30", "Kind": "hatch", "Column": 26, "To": 18 }, { "Art": "ship31", "Kind": "hatch", "Column": 10 }] },
+    { "Pattern": "^mmb10", "Build": "base", "Height": 2.55, "Pieces": [
+        { "Art": "mmb1000", "Kind": "brace", "Column": 24 }, { "Art": "mmb1001", "Kind": "brace", "Column": -8 }, { "Art": "mmb1007", "Kind": "louvres", "Column": 10 }, { "Art": "mmb1017", "Kind": "louvres", "Column": 8 }, { "Art": "mmb1005", "Kind": "signal", "Column": 18 }, { "Art": "mmb1006", "Kind": "signal", "Column": -14 }, { "Art": "mmb1019", "Kind": "signal", "Column": 8 }, { "Art": "mmb1010", "Kind": "pane", "Column": 58.4 }, { "Art": "mmb1011", "Kind": "pane", "Column": 16 }, { "Art": "mmb1012", "Kind": "pane", "Column": 8 }, { "Art": "mmb1013", "Kind": "pane", "Column": -47.4 }, { "Art": "mmb1036", "Kind": "entrance", "Column": 57 }, { "Art": "mmb1037", "Kind": "entrance", "Column": -12 }, { "Art": "mmb1039", "Kind": "above" }, { "Art": "mmb1040", "Kind": "entrance", "Column": 29.5 }, { "Art": "mmb1041", "Kind": "entrance", "Column": -1.5 }] },
+    { "Pattern": "^dv1", "Build": "base", "Height": 2.55, "Tint": [1.12, 0.80, 0.64], "Pieces": [
+        { "Art": "dv1001|dv1055", "Kind": "brace", "Column": 24 }, { "Art": "dv1002|dv1056", "Kind": "brace", "Column": -8 }, { "Art": "dv1005", "Kind": "signal", "Column": 18 }, { "Art": "dv1006", "Kind": "signal", "Column": -14 }, { "Art": "dv1017", "Kind": "signal", "Column": 8 }, { "Art": "dv1007", "Kind": "louvres", "Column": 10 }, { "Art": "dv1016", "Kind": "louvres", "Column": 8 }, { "Art": "dv1010", "Kind": "pane", "Column": 58.4 }, { "Art": "dv1011", "Kind": "pane", "Column": 16 }, { "Art": "dv1012", "Kind": "pane", "Column": 8 }, { "Art": "dv1013", "Kind": "pane", "Column": -47.4 }, { "Art": "dv1034", "Kind": "entrance", "Column": 57 }, { "Art": "dv1035", "Kind": "above" }, { "Art": "dv1036", "Kind": "entrance", "Column": -12 }, { "Art": "dv1037", "Kind": "entrance", "Column": 29.5 }, { "Art": "dv1038", "Kind": "entrance", "Column": -1.5 }, { "Art": "dv1040", "Kind": "entrance", "Column": 57 }, { "Art": "dv1041", "Kind": "above" }, { "Art": "dv1042", "Kind": "entrance", "Column": -12 }, { "Art": "dv1043", "Kind": "entrance", "Column": 29.5 }, { "Art": "dv1044", "Kind": "entrance", "Column": -1.5 }] },
+    { "Pattern": "^enc(lav|dor)", "Build": "plates", "Height": 2.45, "Tint": [0.42, 0.43, 0.46], "Pieces": [
+        { "Art": "encdor01", "Kind": "portal", "Column": 43 }, { "Art": "encdor02", "Kind": "portal", "Column": -18 }, { "Art": "encdor03", "Kind": "portal", "Column": 7 }, { "Art": "encdor04", "Kind": "portal", "Column": 28 }, { "Art": "encdor05", "Kind": "bay", "Column": 95 }, { "Art": "encdor0[6-9]", "Kind": "above" }, { "Art": "encdor10", "Kind": "bay", "Column": -49 }, { "Art": "encdor11", "Kind": "bay", "Column": 37, "To": 16 }, { "Art": "encdor1[2-4]", "Kind": "above" }, { "Art": "encdor15", "Kind": "bay", "Column": -27 }] },
+    { "Pattern": "^cath(0[1-9]|1[0-29])\\.", "Build": "cloister", "Height": 2.4, "Pieces": [
+        { "Art": "cath01", "Kind": "pier", "Column": 10 }, { "Art": "cath02", "Kind": "pier", "Column": 24 }, { "Art": "cath04", "Kind": "pier before a wall", "Column": 19 }, { "Art": "cath05", "Kind": "pier behind a wall", "Column": 17 }, { "Art": "cath06", "Kind": "pier", "Column": 15 }, { "Art": "cath08", "Kind": "pier before a wall", "Column": 15 }, { "Art": "cath09", "Kind": "column", "Column": 20 }, { "Art": "cath11", "Kind": "column", "Column": 25 }, { "Art": "cath12", "Kind": "column", "Column": 19 }, { "Art": "cath19", "Kind": "column alone", "Column": 20.5 }] },
+    { "Pattern": "^nec(16[89]|17[01])\\.", "Build": "cloister", "Height": 2.5, "Pieces": [
+        { "Art": "nec168|nec171", "Kind": "above" }, { "Art": "nec169", "Kind": "house door", "Column": 22 }, { "Art": "nec170", "Kind": "house door", "Column": 32 }] },
+    { "Pattern": "^stb0", "Build": "shop", "Height": 2.5, "Pieces": [
+        { "Art": "stb001", "Kind": "shop window", "Column": 17 }, { "Art": "stb002", "Kind": "shop front", "Column": 100 }, { "Art": "stb003", "Kind": "shop front", "Column": 84 }, { "Art": "stb004", "Kind": "shop front", "Column": 52 }, { "Art": "stb005", "Kind": "shop front", "Column": 36 }, { "Art": "stb006", "Kind": "shop front", "Column": -10 }, { "Art": "stb007", "Kind": "shop front", "Column": -44 }, { "Art": "stb008", "Kind": "shop front", "Column": -60 }, { "Art": "stb009", "Kind": "poster", "Column": 15 }, { "Art": "stb010", "Kind": "poster", "Column": -1 }, { "Art": "stb011", "Kind": "shutter", "Column": 53.5 }, { "Art": "stb012", "Kind": "shutter", "Column": 37.5 }, { "Art": "stb013", "Kind": "shutter", "Column": 5.5 }, { "Art": "stb014", "Kind": "shutter", "Column": -10.5 }, { "Art": "stb015", "Kind": "shutter", "Column": -42.5 }, { "Art": "stb02[1-4]", "Kind": "engine", "Column": 8 }, { "Art": "stb02[7-9]|stb03[0-9]|stb04[01]", "Kind": "brick", "Column": 8 }] },
+    { "Pattern": "^dorwygk", "Build": "base", "Height": 2.55, "Tint": [1.12, 0.80, 0.64], "Pieces": [
+        { "Art": "dorwygk1", "Kind": "round door", "Column": 64.5 }, { "Art": "dorwygk3", "Kind": "round door", "Column": 38 }, { "Art": "dorwygk[24]", "Kind": "above" }] },
+    { "Pattern": "^vwindw", "Build": "base", "Height": 2.55, "Tint": [0.80, 1.0, 0.86], "Pieces": [
+        { "Art": "vwindw1", "Kind": "louvres", "Column": 14 }, { "Art": "vwindw2", "Kind": "glass", "Column": 15.3 }, { "Art": "vwindw[347]", "Kind": "glass", "Column": 8 }, { "Art": "vwindw5", "Kind": "glass", "Column": 0.7 }] },
+    { "Pattern": "^velvdr0[12]", "Build": "base", "Height": 2.55, "Tint": [0.80, 1.0, 0.86], "Pieces": [
+        { "Art": "velvdr01", "Kind": "lift door", "Column": 63.5 }, { "Art": "velvdr02", "Kind": "lift door", "Column": -28.5 }] },
+    { "Pattern": "^velvdr0[34]", "Build": "base", "Height": 2.55, "Tint": [1.12, 0.80, 0.64], "Pieces": [
+        { "Art": "velvdr03", "Kind": "lift door", "Column": 63.5 }, { "Art": "velvdr04", "Kind": "lift door", "Column": -28.5 }] },
+    { "Pattern": "^velvdr0[56]", "Build": "base", "Height": 2.55, "Pieces": [
+        { "Art": "velvdr05", "Kind": "lift door", "Column": 63.5 }, { "Art": "velvdr06", "Kind": "lift door", "Column": -27.5 }] },
+    { "Pattern": "^ffgen(01|02|03|04)", "Build": "base", "Height": 2.55, "Pieces": [
+        { "Art": "ffgen01", "Kind": "guard", "Column": 21, "To": 17 }, { "Art": "ffgen02", "Kind": "emitter", "Column": 24, "From": 34 }, { "Art": "ffgen03", "Kind": "emitter", "Column": 20, "To": 13 }, { "Art": "ffgen04", "Kind": "guard", "Column": 5, "From": 10 }] },
+    { "Pattern": "^ffgen(07|05|06|08)", "Build": "base", "Height": 2.55, "Tint": [1.12, 0.80, 0.64], "Pieces": [
+        { "Art": "ffgen07", "Kind": "guard", "Column": 21, "To": 17 }, { "Art": "ffgen05", "Kind": "emitter", "Column": 24, "From": 34 }, { "Art": "ffgen06", "Kind": "emitter", "Column": 20, "To": 13 }, { "Art": "ffgen08", "Kind": "guard", "Column": 5, "From": 10 }] },
+    { "Pattern": "^ffgen(11|09|10|12)", "Build": "base", "Height": 2.55, "Tint": [0.80, 1.0, 0.86], "Pieces": [
+        { "Art": "ffgen11", "Kind": "guard", "Column": 21, "To": 17 }, { "Art": "ffgen09", "Kind": "emitter", "Column": 24, "From": 34 }, { "Art": "ffgen10", "Kind": "emitter", "Column": 20, "To": 13 }, { "Art": "ffgen12", "Kind": "guard", "Column": 5, "From": 10 }] },
+    { "Pattern": "^btnk", "Build": "tank", "Height": 1.95, "Tint": [0.52, 0.42, 0.33], "Pieces": [{ "Art": "btnk006", "Kind": "tank", "Column": 16 }] },
+    { "Pattern": "^arail", "Build": "logs", "Height": 1.1, "Tint": [0.62, 0.42, 0.28], "Pieces": [{ "Art": "arail(00|25)", "Kind": "post", "Column": 4 }, { "Art": "arail(04|08|12|16|20)", "Kind": "post", "Column": 5 }] },
+    { "Pattern": "^mbw", "Build": "blockhouse", "Height": 2.3, "Pieces": [
+        { "Art": "mbw0994", "Kind": "window box", "Column": 5 }, { "Art": "mbw0998", "Kind": "window box", "Column": 4 }, { "Art": "mbw1001", "Kind": "window box", "Column": 12 }, { "Art": "mbw1005", "Kind": "window box", "Column": 15 }, { "Art": "mbw1010", "Kind": "window box", "Column": 4 }, { "Art": "mbw1014", "Kind": "window box", "Column": 8 }, { "Art": "mbw1023", "Kind": "window box", "Column": 12 }, { "Art": "mbw1028", "Kind": "window box", "Column": 2 }, { "Art": "mbw1032", "Kind": "window box", "Column": 6 }, { "Art": "mbw1036", "Kind": "window box", "Column": 12 }, { "Art": "mbw1017", "Kind": "bunker door", "Column": 43, "To": 9 }, { "Art": "mbw1019", "Kind": "bunker door", "Column": 34 }, { "Art": "mbw2001", "Kind": "breach", "Column": 42 }, { "Art": "mbw2002", "Kind": "breach", "Column": 10 }] },
+    { "Pattern": "^vgat", "Build": "great gate", "Height": 2.5, "Pieces": [{ "Art": "vgat007", "Kind": "great gate", "Column": 39 }] },
+    { "Pattern": "^nec(164|165)", "Build": "cloister", "Height": 2.5, "Pieces": [{ "Art": "nec164", "Kind": "porch", "Column": 73.5 }, { "Art": "nec165", "Kind": "above" }] },
+    { "Pattern": "^nec0(5[567]|6[345])", "Build": "shop", "Height": 2.5, "Tint": [1.15, 0.62, 0.46], "Pieces": [{ "Art": "nec055", "Kind": "round window", "Column": 40 }, { "Art": "nec056|nec064", "Kind": "round window", "Column": 8 }, { "Art": "nec057|nec063", "Kind": "round window", "Column": -8 }, { "Art": "nec065", "Kind": "round window", "Column": 24 }] },
+    { "Pattern": "^bar0[0-2][0-9]\\.", "Build": "counter", "Height": 1.02, "Pieces": [
+        { "Art": "bar001", "From": 10 }, { "Art": "bar010", "To": 21 }, { "Art": "bar011", "From": 9 }] },
+    { "Pattern": "^rl(0|1[0-3])", "Build": "tubes", "Height": 0.98, "Tint": [0.24, 0.30, 0.29], "Pieces": [
+        { "Art": "rl02000", "Kind": "post", "Column": 8 }, { "Art": "rl06000", "Kind": "post", "Column": 16 },
+        { "Art": "rl08000", "Column": 16, "Arms": [{ "Way": "along x", "From": 0, "To": 32 }, { "Way": "along z", "From": 0, "To": 32 }] }, { "Art": "rl10000", "Column": 4, "Arms": [{ "Way": "along x", "From": 4, "To": 20 }, { "Way": "along z", "From": 4, "To": 20 }] }, { "Art": "rl11000", "Column": 16, "Arms": [{ "Way": "along z", "From": 0, "To": 16 }, { "Way": "along x", "From": 16, "To": 32 }] }, { "Art": "rl12000", "Column": 15, "Arms": [{ "Way": "along x", "From": 0, "To": 15 }, { "Way": "along z", "From": 15, "To": 32 }] }, { "Art": "rl13000", "Column": 16, "Arms": [{ "Way": "along z", "From": 0, "To": 16 }, { "Way": "along x", "From": 0, "To": 16 }] }] },
+    { "Pattern": "^fen[1-9]", "Build": "logs", "Height": 1.22, "Tint": [0.62, 0.50, 0.42], "Pieces": [
+        { "Art": "fen1000", "Kind": "post", "Column": 20 }, { "Art": "fen2000", "Kind": "post", "Column": 5 }, { "Art": "fen3000", "Kind": "post", "Column": 17 }, { "Art": "fen5000", "Kind": "post", "Column": 6 }, { "Art": "fen7000", "Kind": "post", "Column": 23 }, { "Art": "fen9000", "Kind": "post", "Column": 17 }] },
+    { "Pattern": "^adb20(1[7-9]|2[0-5])", "Build": "screen", "Campaign": "fallout-1", "Height": 1.9 },
+    { "Pattern": "^(adb20[12]|ncrdor0)", "Build": "partition", "Campaign": "fallout-2", "Height": 2.8, "Pieces": [
+        { "Art": "ncrdor01", "Kind": "doorway", "Column": 45 }, { "Art": "ncrdor02", "Kind": "doorway", "Column": 14, "From": 30 },
+        { "Art": "ncrdor03", "Kind": "doorway", "Column": 17, "To": 9 }, { "Art": "ncrdor04", "Kind": "doorway", "Column": 8 }] },
+    { "Pattern": "^adw10[0-4]", "Build": "yard", "Height": 2.45, "Pieces": [
+        { "Art": "adw1000", "Kind": "post", "Column": 27 },
+        { "Art": "adw1001", "Kind": "post", "Column": -5 },
+        { "Art": "adw1013", "Kind": "post", "Column": 23 },
+        { "Art": "adw1014", "Kind": "post", "Column": 7 },
+        { "Art": "adw1015", "Kind": "post", "Column": -9 },
+        { "Art": "adw101[6-9]", "Kind": "corner", "Column": 28 },
+        { "Art": "adw1031", "Kind": "post", "Column": 23 },
+        { "Art": "adw1032", "Kind": "post", "Column": 7 },
+        { "Art": "adw1033", "Kind": "post", "Column": -9 },
+        { "Art": "adw1040", "Kind": "post", "Column": 23 },
+        { "Art": "adw1043", "Kind": "post", "Column": 7 },
+        { "Art": "adw1042", "Kind": "post", "Column": -9 },
+        { "Art": "adw1030", "Kind": "lamps behind", "Column": 20 },
+        { "Art": "adw1034", "Kind": "lamps ahead", "Column": 18 },
+        { "Art": "adw1041", "Kind": "lamps ahead", "Column": 12 },
+        { "Art": "adw1044", "Kind": "lamps behind", "Column": 10 },
+        { "Art": "adw1020", "Kind": "gate", "Column": 99.5 },
+        { "Art": "adw1021", "Kind": "gate", "Column": 67.5 },
+        { "Art": "adw1022", "Kind": "above" },
+        { "Art": "adw1023", "Kind": "above" },
+        { "Art": "adw1024", "Kind": "above" },
+        { "Art": "adw1025", "Kind": "above" },
+        { "Art": "adw1026", "Kind": "gate", "Column": -44.5 },
+        { "Art": "adw1027", "Kind": "gate", "Column": -76.5 }] }
   ]
 }

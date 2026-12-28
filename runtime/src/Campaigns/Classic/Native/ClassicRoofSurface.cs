@@ -72,11 +72,9 @@ internal static partial class ClassicRoofSurface
         ClassicOutline.Spread(paint);
         using var sheet = Image.CreateEmpty(wide * Paint, deep * Paint, false, Image.Format.Rgba8);
         var finish = finishes.Of(path(squares.GroupBy(path).MaxBy(group => group.Count())!.First()));
-        // Drawn nearly white against the glare; earth plaster is the colour of the earth.
-        static Color Mud(Color was) => new(was.R * .60f, was.G * .505f, was.B * .405f, was.A);
         var vault = finish?.Vault is { } shape_ && wide >= shape_.Columns[1] && deep >= shape_.Rows[1] ? shape_ : null;
-        var mud = finish is { Parapet: > 0, Tone: null };
-        for (var x = 0; x < wide * Paint; x++) for (var y = 0; y < deep * Paint; y++) sheet.SetPixel(x, y, mud ? Mud(paint[x, y]) : finish?.Tone is { } flat ? new Color(flat[0], flat[1], flat[2], paint[x, y].A) : vault is null ? Calm(paint[x, y]) : paint[x, y]);
+        var plaster = finish?.Plaster == true;
+        for (var x = 0; x < wide * Paint; x++) for (var y = 0; y < deep * Paint; y++) sheet.SetPixel(x, y, finish?.Tone is { } flat ? new Color(flat[0], flat[1], flat[2], paint[x, y].A) : vault is null ? Calm(paint[x, y]) : paint[x, y]);
         // The same few pictures side by side make a chequered roof: their blotches stay, as a hint.
         Color Calm(Color one) => finish is null || one.A == 0 ? one : new Color(tone.X, tone.Y, tone.Z, one.A).Lerp(one, .2f) with { A = one.A };
         // The picture gives the colours and the patches; its grain is only a pattern of dots.
@@ -88,7 +86,8 @@ internal static partial class ClassicRoofSurface
         const float along = 2f / Fine;
         var metres = loops.Select(loop => loop.Select(point => new Vector2((point.X - Fine) * across, (point.Y - Fine) * along)).ToArray()).ToList();
         var origin = Fo1HexMath.FloorPatchCenter(top * 100 + left) + new Vector3(Fo1HexMath.ColumnSpacingMeters, 0, -1);
-        var carried = Rest(metres, [.. walls.Where(wall => wall.Height is > 1.5f and < 4.2f).Select(wall => (new Vector2(origin.X - wall.From.X, wall.From.Y - origin.Z), new Vector2(origin.X - wall.To.X, wall.To.Y - origin.Z), wall.Height))], !canvas);
+        var carried = Rest(metres, [.. walls.Where(wall => wall.Height is > 1.5f and < 4.2f).Select(wall => (new Vector2(origin.X - wall.From.X, wall.From.Y - origin.Z), new Vector2(origin.X - wall.To.X, wall.To.Y - origin.Z), wall.Height))], !canvas, plaster ? -ClassicMudBrickWall.RoofWithin : .15f);
+        if (plaster) Square(metres);
         var all = carried.Sum(row => row.Length);
         var level = usual;
         if (all >= 4)
@@ -99,7 +98,7 @@ internal static partial class ClassicRoofSurface
                 level = row.Height;
                 if ((passed += row.Length) >= all * .6f) break;
             }
-            level = Math.Clamp(level - .03f, 1.95f, 3.6f);
+            level = Math.Clamp(level - (plaster ? Thickness + ClassicMudBrickWall.RoofBelow : .03f), 1.95f, 3.6f);
         }
         if (vault is not null) return (Barrel(vault, wide, deep, sheet, tone, finish, finishes, lining, radius), origin + Vector3.Up * level, carried.Count);
         var rims = metres.SelectMany(loop => loop.Select((from, at) => (From: from, To: loop[(at + 1) % loop.Length]))).ToArray();
@@ -116,7 +115,6 @@ internal static partial class ClassicRoofSurface
         var above = new Faces();
         var below = new Faces();
         var edge = new Faces();
-        var beams = new Faces();
         var step = canvas ? .42f : float.PositiveInfinity;
         foreach (var (from, to, high, low) in ClassicOutline.Pieces(metres, step))
         {
@@ -129,7 +127,7 @@ internal static partial class ClassicRoofSurface
                 if (up.Y < 0) up = -up;
                 if (!up.IsFinite() || up == Vector3.Zero) up = Vector3.Up;
                 var over = Vector3.Up * thick;
-                above.Quad(p + over, q + over, r + over, s + over, up, Spot(a.X, a.Y), Spot(b.X, b.Y), Spot(c.X, c.Y), Spot(d.X, d.Y));
+                if (!plaster) above.Quad(p + over, q + over, r + over, s + over, up, Spot(a.X, a.Y), Spot(b.X, b.Y), Spot(c.X, c.Y), Spot(d.X, d.Y));
                 if (canvas)
                 {
                     var start = origin + Vector3.Up * level;
@@ -173,7 +171,7 @@ internal static partial class ClassicRoofSurface
                     edge.Quad(At(one.X, one.Y, .01f), At(two.X, two.Y, .01f), At(two.X, two.Y, low), At(one.X, one.Y, low), new(-off.X, 0, off.Y), Spot(one.X, one.Y), Spot(two.X, two.Y), Spot(two.X, two.Y), Spot(one.X, one.Y));
                 }
             }
-        // A mud roof has a low wall round it, and the ends of its beams come through below.
+        // A flat roof has a low wall round it.
         if (finish?.Parapet is > 0 and var rim)
             foreach (var (from, to) in rims)
             {
@@ -182,15 +180,15 @@ internal static partial class ClassicRoofSurface
                 var way = (to - from) / length;
                 var out2 = new Vector2(way.Y, -way.X);
                 if (Inside(from.Lerp(to, .5f) + out2 * .1f)) out2 = -out2;
-                void Block(Vector2 a, Vector2 b, float outer, float inner, float low, float high, Faces into)
+                void Block(Vector2 a, Vector2 b, float outer, float inner, float low, float high)
                 {
                     var hair = .0019f * (number++ % 6);
                     high += hair;
                     outer += hair;
                     Vector2 p = a + out2 * outer, q = b + out2 * outer, r = b - out2 * inner, s = a - out2 * inner;
                     Vector2[] round = [p, q, r, s];
-                    into.Quad(At(p.X, p.Y, high), At(q.X, q.Y, high), At(r.X, r.Y, high), At(s.X, s.Y, high), Vector3.Up, Spot(p.X, p.Y), Spot(q.X, q.Y), Spot(r.X, r.Y), Spot(s.X, s.Y));
-                    into.Quad(At(p.X, p.Y, low), At(q.X, q.Y, low), At(r.X, r.Y, low), At(s.X, s.Y, low), Vector3.Down, Spot(p.X, p.Y), Spot(q.X, q.Y), Spot(r.X, r.Y), Spot(s.X, s.Y));
+                    edge.Quad(At(p.X, p.Y, high), At(q.X, q.Y, high), At(r.X, r.Y, high), At(s.X, s.Y, high), Vector3.Up, Spot(p.X, p.Y), Spot(q.X, q.Y), Spot(r.X, r.Y), Spot(s.X, s.Y));
+                    edge.Quad(At(p.X, p.Y, low), At(q.X, q.Y, low), At(r.X, r.Y, low), At(s.X, s.Y, low), Vector3.Down, Spot(p.X, p.Y), Spot(q.X, q.Y), Spot(r.X, r.Y), Spot(s.X, s.Y));
                     for (var side = 0; side < 4; side++)
                     {
                         Vector2 one = round[side], two = round[(side + 1) % 4];
@@ -199,11 +197,10 @@ internal static partial class ClassicRoofSurface
                         var line = (two - one).Normalized();
                         var face = new Vector2(line.Y, -line.X);
                         if (face.Dot(off) < 0) face = -face;
-                        into.Quad(At(one.X, one.Y, high), At(two.X, two.Y, high), At(two.X, two.Y, low), At(one.X, one.Y, low), new(-face.X, 0, face.Y), Spot(one.X, one.Y), Spot(two.X, two.Y), Spot(two.X, two.Y), Spot(one.X, one.Y));
+                        edge.Quad(At(one.X, one.Y, high), At(two.X, two.Y, high), At(two.X, two.Y, low), At(one.X, one.Y, low), new(-face.X, 0, face.Y), Spot(one.X, one.Y), Spot(two.X, two.Y), Spot(two.X, two.Y), Spot(one.X, one.Y));
                     }
                 }
-                Block(from - way * .06f, to + way * .06f, .06f, .24f, -.06f, thick + rim, edge);
-                if (mud) for (var beam = .55f; beam < length - .3f; beam += 1.15f) Block(from + way * (beam - .055f), from + way * (beam + .055f), .3f, .02f, -.21f, -.1f, beams);
+                Block(from - way * .06f, to + way * .06f, .06f, .24f, -.06f, thick + rim);
             }
         bool Inside(Vector2 at)
         {
@@ -214,15 +211,63 @@ internal static partial class ClassicRoofSurface
         var roofing = ClassicWallCutaway.From(NativeHold.Keep(new StandardMaterial3D { AlbedoTexture = NativeHold.Keep(ImageTexture.CreateFromImage(sheet)), Roughness = .9f }), radius, true);
         finishes.Apply(roofing, finish);
         Material lined = canvas ? roofing : ClassicWallCutaway.From(lining, radius);
-        var board = ClassicWallCutaway.From(NativeHold.Keep(new StandardMaterial3D { AlbedoColor = finish?.Rim is { } wall_ ? new Color(wall_[0], wall_[1], wall_[2]) : mud ? Mud(new Color(tone.X, tone.Y, tone.Z)) : new Color(tone.X, tone.Y, tone.Z).Darkened(.18f), Roughness = .94f }), radius);
-        finishes.Apply(board, finish?.RimAlbedo is { } plaster ? finish with { Albedo = plaster, Normal = plaster.Replace(".dds", "_n.dds", StringComparison.Ordinal), Weight = .55f } : finish);
-        var timber = ClassicWallCutaway.From(NativeHold.Keep(new StandardMaterial3D { AlbedoColor = new Color(.2f, .125f, .075f), Roughness = .95f }), radius);
+        var board = ClassicWallCutaway.From(NativeHold.Keep(new StandardMaterial3D { AlbedoColor = finish?.Rim is { } wall_ ? new Color(wall_[0], wall_[1], wall_[2]) : new Color(tone.X, tone.Y, tone.Z).Darkened(.18f), Roughness = .94f }), radius);
+        finishes.Apply(board, finish);
         var mesh = NativeHold.Keep(new ArrayMesh());
-        beams.Close(mesh, timber);
-        above.Close(mesh, roofing);
+        if (plaster) Plastered(metres, rims, new(origin.X, origin.Z)).Close(mesh, ClassicTownSurface.Wear(ClassicWallCutaway.From(NativeHold.Keep(new StandardMaterial3D()), radius)));
+        else above.Close(mesh, roofing);
         below.Close(mesh, lined);
         edge.Close(mesh, canvas ? roofing : board);
         return (mesh, origin + Vector3.Up * level, carried.Count);
+    }
+
+    // The tiles leave out the corner of a house; its walls do not. Where a short slant joins two edges, they run on to where they meet.
+    private static void Square(List<Vector2[]> loops)
+    {
+        const float straight = .03f, slant = 1.8f;
+        for (var number = 0; number < loops.Count; number++)
+        {
+            var loop = loops[number];
+            for (var index = 0; index < loop.Length; index++)
+            {
+                int next = (index + 1) % loop.Length, before = (index + loop.Length - 1) % loop.Length, after = (index + 2) % loop.Length;
+                Vector2 a = loop[index], b = loop[next];
+                if (a.DistanceTo(b) > slant || Math.Abs(a.X - b.X) < straight || Math.Abs(a.Y - b.Y) < straight) continue;
+                if (Math.Abs(loop[before].X - a.X) < straight && Math.Abs(loop[after].Y - b.Y) < straight) loop[index] = loop[next] = new(a.X, b.Y);
+                else if (Math.Abs(loop[before].Y - a.Y) < straight && Math.Abs(loop[after].X - b.X) < straight) loop[index] = loop[next] = new(b.X, a.Y);
+            }
+            loops[number] = [.. loop.Where((point, index) => point != loop[(index + 1) % loop.Length])];
+        }
+    }
+
+    // Mud smoothed by hand: a little higher in the middle, so that the rain runs off, and nowhere quite even.
+    private static ClassicTownMesh Plastered(List<Vector2[]> metres, (Vector2 From, Vector2 To)[] rims, Vector2 origin)
+    {
+        const float step = .8f;
+        float High(Vector2 at)
+        {
+            var inward = Math.Min(rims.Min(rim => Geometry2D.GetClosestPointToSegment(at, rim.From, rim.To).DistanceTo(at)) / 2.5f, 1);
+            Vector2 place = new(origin.X - at.X, origin.Y + at.Y);
+            return Thickness + inward * (.05f + .022f * MathF.Sin(place.X * 1.3f + place.Y * .7f) + .014f * MathF.Sin(place.Y * 2.3f - place.X * .9f));
+        }
+        ClassicTownCorner Spot(Vector2 at) => new(new(-at.X, High(at), at.Y), new(origin.X - at.X, origin.Y + at.Y));
+        Vector3 Up(Vector2 at)
+        {
+            const float hair = .1f;
+            return new Vector3(High(at + new Vector2(hair, 0)) - High(at - new Vector2(hair, 0)), 2 * hair, High(at - new Vector2(0, hair)) - High(at + new Vector2(0, hair))).Normalized();
+        }
+        var mesh = new ClassicTownMesh();
+        foreach (var (from, to, high, low) in ClassicOutline.Pieces(metres, step))
+        {
+            var parts = Math.Max(1, (int)MathF.Ceiling(Math.Max(low.X - high.X, low.Y - high.Y) / step));
+            for (var part = 0; part < parts; part++)
+            {
+                Vector2 At(bool right, float share) => new(right ? to : from, right ? Mathf.Lerp(high.Y, low.Y, share) : Mathf.Lerp(high.X, low.X, share));
+                Vector2 a = At(false, part / (float)parts), b = At(true, part / (float)parts), c = At(true, (part + 1f) / parts), d = At(false, (part + 1f) / parts);
+                mesh.Face(Spot(a), Spot(b), Spot(c), Spot(d), Up(a), Up(b), Up(c), Up(d), new(ClassicTownStuff.Adobe, ClassicTownLie.Loose, ClassicMudBrickWall.Plaster));
+            }
+        }
+        return mesh;
     }
 
     // The ribs drawn on a tile are finer than what is kept of it and would come out as broad waves. The material has its own.
@@ -288,7 +333,7 @@ internal static partial class ClassicRoofSurface
         }
     }
 
-    private static List<(Vector2 From, Vector2 To, float Height, float Length)> Rest(List<Vector2[]> loops, (Vector2 From, Vector2 To, float Height)[] walls, bool move)
+    private static List<(Vector2 From, Vector2 To, float Height, float Length)> Rest(List<Vector2[]> loops, (Vector2 From, Vector2 To, float Height)[] walls, bool move, float beyond)
     {
         var carried = new List<(Vector2, Vector2, float, float)>();
         var before = loops.Select(loop => loop.ToArray()).ToArray();
@@ -323,8 +368,8 @@ internal static partial class ClassicRoofSurface
                 var held = line.Rows.Sum(row => row.To - row.From);
                 foreach (var row in line.Rows) carried.Add((level ? new(row.From, Across(row.Wall.From)) : new(Across(row.Wall.From), row.From), level ? new(row.To, Across(row.Wall.From)) : new(Across(row.Wall.From), row.To), row.Wall.Height, row.To - row.From));
                 if (!move || held < length * .3f) continue;
-                var by = line.Off + .15f;
-                if (by is < 0 and > -.45f) continue;
+                var by = line.Off + beyond;
+                if (beyond > 0 && by is < 0 and > -.45f) continue;
                 var to = Across(a) + outward * by;
                 if (level) loops[number][index].Y = loops[number][next].Y = to; else loops[number][index].X = loops[number][next].X = to;
             }

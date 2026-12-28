@@ -4,7 +4,7 @@ using OpenNV.Runtime.SceneGraph;
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 /// <summary>What a town is built of, in the order in which the painter of the town surfaces lays the surfaces out.</summary>
-internal enum ClassicTownStuff { Iron, Timber, Ply, Adobe, Concrete, Brick, Rubble, Ashlar, Steel, Hide, Lime, Felt, Gravel, Tiles, Earth, Boards }
+internal enum ClassicTownStuff { Iron, Timber, Ply, Adobe, Concrete, Brick, Rubble, Ashlar, Steel, Hide, Lime, Felt, Gravel, Tiles, Panel, Boards }
 
 /// <summary>How a face takes its surface: anywhere on it, or on from its neighbours along one of the two ways walls run.</summary>
 internal enum ClassicTownLie { Loose, AlongX, AlongZ }

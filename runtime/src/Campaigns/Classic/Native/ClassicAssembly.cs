@@ -66,6 +66,7 @@ internal static class ClassicAssembly
         uniform bool cloth;
         uniform bool aged_paper;
         uniform bool joinery;
+        uniform bool stained;
         uniform bool reveal_player = false;
         uniform vec3 camera_world;
         uniform vec3 player_world;
@@ -93,6 +94,19 @@ internal static class ClassicAssembly
             vec4 j = vec4(hash(i), hash(i+vec3(1,0,0)), hash(i+vec3(0,1,0)), hash(i+vec3(1,1,0)));
             vec4 k = mix(h,j,f.z);
             return mix(mix(k.x,k.y,f.x),mix(k.z,k.w,f.x),f.y);
+        }
+        // Panes of coloured glass, no two alike, in leads: how bright this one is, and whether this is the lead.
+        vec2 pane(vec2 at) {
+            vec2 cell = floor(at);
+            float nearest = 9.0, next = 9.0, shade = 0.0;
+            for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
+                vec2 beside = cell + vec2(float(x), float(y));
+                vec2 heart = beside + .15 + .7 * vec2(hash(vec3(beside, 3.0)), hash(vec3(beside, 8.0)));
+                float away = length(heart - at);
+                if (away < nearest) { next = nearest; nearest = away; shade = hash(vec3(beside, 5.0)); }
+                else next = min(next, away);
+            }
+            return vec2(.35 + 1.1 * shade, smoothstep(.05, .10, next - nearest));
         }
         void fragment() {
             if (reveal_player) {
@@ -158,6 +172,13 @@ internal static class ClassicAssembly
                 AO = .93 + .07*mottling;
             }
             EMISSION = paint.rgb * glow;
+            if (stained) {
+                vec2 glass = pane(point.xy * vec2(9.0, 6.5));
+                ALBEDO = mix(vec3(.015), paint.rgb * glass.x, glass.y);
+                EMISSION *= glass.x * glass.y;
+                METALLIC = 0.0;
+                ROUGHNESS = mix(.8, .25, glass.y);
+            }
             // Keep the grain in the moving part's own coordinates.
             vec2 x = texture(normal_texture,p.zy).xy * 2.0 - 1.0;
             vec2 y = texture(normal_texture,p.xz).xy * 2.0 - 1.0;
@@ -175,6 +196,38 @@ internal static class ClassicAssembly
     {
         lock (OpenSides) return OpenSides.TryGetValue(front, out var both) ? both : OpenSides[front] = NativeHold.Keep(new Shader { Code = front.Code.Replace("render_mode ", "render_mode cull_disabled, ", StringComparison.Ordinal) });
     }
+
+    /// <summary>Makes everything about a dressed model darker but what glows.</summary>
+    internal static void Darken(Node3D instance, float share)
+    {
+        foreach (var finish in Finishes(instance).Select(at => at.Finish).Distinct())
+            if (finish.GetShaderParameter("glow").AsSingle() == 0 && finish.GetShaderParameter("paint") is { VariantType: Variant.Type.Color } paint)
+                finish.SetShaderParameter("paint", (paint.AsColor().SrgbToLinear() * share).LinearToSrgb() with { A = 1 });
+    }
+
+    /// <summary>Puts coloured glass in leads where a dressed model has its lit panes.</summary>
+    internal static void Stain(Node3D instance, Func<ShaderMaterial, ShaderMaterial> glass)
+    {
+        foreach (var (part, surface, finish) in Finishes(instance).ToArray())
+            if (finish.GetShaderParameter("glow").AsSingle() > 0) part.SetSurfaceOverrideMaterial(surface, glass(finish));
+    }
+
+    internal static ShaderMaterial Stained(ShaderMaterial pane, Color colour)
+    {
+        const float glow = 1.5f;
+        var glass = NativeHold.Keep((ShaderMaterial)pane.Duplicate());
+        glass.SetShaderParameter("paint", colour);
+        glass.SetShaderParameter("glow", glow);
+        glass.SetShaderParameter("stained", true);
+        return glass;
+    }
+
+    private static IEnumerable<(MeshInstance3D Part, int Surface, ShaderMaterial Finish)> Finishes(Node3D instance) =>
+        from part in instance.FindChildren("*", "MeshInstance3D", true, false).Prepend(instance).OfType<MeshInstance3D>()
+        where part.Mesh is not null
+        from surface in Enumerable.Range(0, part.Mesh.GetSurfaceCount())
+        where part.GetActiveMaterial(surface) is ShaderMaterial
+        select (part, surface, (ShaderMaterial)part.GetActiveMaterial(surface));
 
     internal static void Dress(Node3D instance, StandardMaterial3D substrate, Dictionary<(ulong, ulong), ShaderMaterial> cache,
         StandardMaterial3D? hardware = null, StandardMaterial3D? wood = null)
