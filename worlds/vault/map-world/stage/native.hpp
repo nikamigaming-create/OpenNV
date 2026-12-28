@@ -81,6 +81,22 @@ inline void plainSkin(void* shape) {
     if (scene::field<int>(shader, Kind) == Skin) scene::field<int>(shader, Kind) = Ordinary;
     glowAsPainted(shader);
 }
+// A shape shines only where it has a picture of what glows, and few have one. Its ordinary picture serves as that too.
+inline void shine(void* shape, float strength) {
+    constexpr unsigned WithLamps = 0x10AE0D0, Count = 0xA8, Painted = 0xAC, Glowing = 0xB4;
+    if (!isShape(shape)) return;
+    glow(shape, strength);
+    void* const shader = scene::field<void*>(shape, 0xA8);
+    if (!shader || scene::field<unsigned>(shader, 0) != WithLamps) return;
+    void** const painted = scene::field<void**>(shader, Painted);
+    void** const glowing = scene::field<void**>(shader, Glowing);
+    for (unsigned k = 0; painted && glowing && k < scene::field<unsigned short>(shader, Count); ++k) {
+        if (!painted[k]) continue;
+        scene::retain(painted[k]);
+        if (glowing[k]) scene::release(glowing[k]);
+        glowing[k] = painted[k];
+    }
+}
 inline void hide(void* node, bool hidden) {
     if (!node) return;
     auto& flags = scene::field<unsigned>(node, 0x30);
