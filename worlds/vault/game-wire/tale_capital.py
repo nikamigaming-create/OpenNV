@@ -26,4 +26,4 @@ if __name__ == '__main__':
         if only and name not in only: continue
         print(name, change()); time.sleep(2.5); do('if MenuMode 1001\nCloseActiveMenu\nendif'); back(); look(); time.sleep(wait + (36 if [name] == only[:1] else 0))
         print(shot('capital-' + name), 'menu', script('MenuMode', 5), seen(), flush=True)
-    order('console', 'coc TenpennyExterior01'); time.sleep(20); order('console', 'coc FCVault'); time.sleep(8); look(); time.sleep(4); shot('capital-again'); look(75); shot('capital-room'); print(open(LOG).read()[-1500:]); stop(); (WIRE / 'end').touch()
+    order('console', 'coc TenpennyExterior01'); time.sleep(20); order('console', 'coc FCVault'); time.sleep(8); look(); time.sleep(4); shot('capital-again'); look(75); shot('capital-room'); print(open(LOG).read()[-2600:]); stop(); (WIRE / 'end').touch()

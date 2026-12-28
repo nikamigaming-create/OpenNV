@@ -20,4 +20,4 @@ if __name__ == '__main__':
         time.sleep(2.5); do('if MenuMode 1001\nCloseActiveMenu\nendif'); back(); look()
         if name == 'strip': time.sleep(3); print(shot('strip-rising'))
         time.sleep({'goodsprings': 11, 'primm': 6, 'strip': 11, 'ncr': 24}.get(name, 12) + (30 if [name] == only[:1] else 0)); print(name, shot(name), 'menu', script('MenuMode', 5), repr(seen()), flush=True)
-    order('console', 'coc Goodsprings'); time.sleep(20); order('console', 'coc FCVault'); time.sleep(8); look(); time.sleep(4); print(shot('again')); look(75); print(shot('room')); print(open(LOG).read()[-1500:]); stop(); (WIRE / 'end').touch()
+    order('console', 'coc Goodsprings'); time.sleep(20); order('console', 'coc FCVault'); time.sleep(8); look(); time.sleep(4); print(shot('again')); look(75); print(shot('room')); print(open(LOG).read()[-2600:]); stop(); (WIRE / 'end').touch()

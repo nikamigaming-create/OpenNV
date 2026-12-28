@@ -397,8 +397,8 @@ class Lands {
         scene::local(plain) = at, scene::moveParent(plain, spot);
         native::moveChildren(model, plain);
         scene::release(model);
-        // The lamps hang above, and one looks at the fronts. The game settles how it draws a shape when that meets the lamps, so it shines before.
-        native::everything(plain, [&](void* shape) { native::shine(shape, b.light); }), native::meetTheLamps(plain);
+        // The lamps hang above, and one looks at the fronts, so every piece shines a little.
+        native::meetTheLamps(plain), native::everything(plain, [&](void* shape) { native::glow(shape, b.light); });
         // How tall it is, so that it comes out of the ground from the first moment on.
         scene::update(spot);
         std::vector<scene::Box> shapes;
@@ -411,6 +411,13 @@ class Lands {
             tall = std::max(tall, v.z - world.p.z);
         }
         place(land, wish.beat);
+    }
+
+    // The pictures of a model come later than the model. When some have come, the lamps go off and on again.
+    void letShine() {
+        unsigned changed = 0;
+        for (const Land& land : lands) for (void* const spot : land.spots) native::everything(spot, [&](void* shape) { changed += native::glowLikeItself(shape); });
+        if (changed) lamps = Off, log("%u shapes shine in their own colours.", changed);
     }
 
 public:
@@ -484,7 +491,7 @@ public:
         // The game keeps the room for a while after the player has left it, so the story is asked again and again, and waits for eyes.
         if ((looks -= passed) <= 0) {
             looks = 1, there = script::number(inTheRoom, int(StageNumber)) != 0;
-            if (there) ask();
+            if (there) ask(), letShine();
             else waits = 2.5f;
         }
         if (!there || (waits -= passed) > 0) return;

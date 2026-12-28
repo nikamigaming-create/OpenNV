@@ -81,21 +81,23 @@ inline void plainSkin(void* shape) {
     if (scene::field<int>(shader, Kind) == Skin) scene::field<int>(shader, Kind) = Ordinary;
     glowAsPainted(shader);
 }
-// A shape shines only where it has a picture of what glows, and few have one. Its ordinary picture serves as that too.
-inline void shine(void* shape, float strength) {
+// A shape shines only where it has a picture of what glows, and few have one, so its ordinary picture serves as that too. The game
+// brings the pictures a while after the model, and then puts them where it likes. Tells whether there was something to do.
+inline bool glowLikeItself(void* shape) {
     constexpr unsigned WithLamps = 0x10AE0D0, Count = 0xA8, Painted = 0xAC, Glowing = 0xB4;
-    if (!isShape(shape)) return;
-    glow(shape, strength);
+    if (!isShape(shape)) return false;
     void* const shader = scene::field<void*>(shape, 0xA8);
-    if (!shader || scene::field<unsigned>(shader, 0) != WithLamps) return;
+    if (!shader || scene::field<unsigned>(shader, 0) != WithLamps) return false;
     void** const painted = scene::field<void**>(shader, Painted);
     void** const glowing = scene::field<void**>(shader, Glowing);
+    bool changed = false;
     for (unsigned k = 0; painted && glowing && k < scene::field<unsigned short>(shader, Count); ++k) {
-        if (!painted[k]) continue;
+        if (!painted[k] || glowing[k] == painted[k]) continue;
         scene::retain(painted[k]);
         if (glowing[k]) scene::release(glowing[k]);
-        glowing[k] = painted[k];
+        glowing[k] = painted[k], changed = true;
     }
+    return changed;
 }
 inline void hide(void* node, bool hidden) {
     if (!node) return;
