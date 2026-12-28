@@ -281,6 +281,23 @@ def snatch(t, seconds=.9):
     return pose.done()
 
 
+def gulp(t, seconds=3.8):
+    """What is in the bag tries to climb out. The bird is dragged about by its own bill, then throws its head up and swallows it back, twice."""
+    pose = Pose(RIG)
+    dragged = pulse(t, (0, 0), (.35, 1), (1.7, 1), (1.95, 0), (seconds, 0))
+    tossed = pulse(t, (0, 0), (1.8, 0), (2.05, 1), (2.25, .55), (2.5, 1), (2.8, .9), (3.3, 0), (seconds, 0))
+    tug = dragged * (np.sin(t * 13) + .6 * np.sin(t * 21 + 1))
+    pose.shift('Bip01 Pelvis', (1.4 * tug, 3 * dragged - 2.4 * tossed, -2.2 * dragged - 1.2 * tossed))
+    pose.turn('Bip01 Pelvis', (0, 1, 0), 4.5 * tug), pose.turn('Bip01 Pelvis', (1, 0, 0), -10 * dragged + 13 * tossed)
+    wings(pose, 1 - .30 * dragged - .22 * tossed, 20 + 9 * tug, -10)
+    neck(pose, 34 * dragged - 16 * tossed, .30 * dragged + .25 * tossed, 17 * tug)
+    pose.turn('Bip01 Head', (0, 1, 0), 14 * tug), pose.turn('Bip01 Head', (1, 0, 0), 46 * tossed - 8 * dragged)
+    bill(pose, 20 * dragged + 8 * abs(tug) + pulse(t, (0, 0), (1.9, 0), (2.0, 30), (2.2, 2), (2.35, 30), (2.6, 0), (seconds, 0)))
+    pose.turn('Bip01 Tail', (0, 0, 1), 12 * tug + pulse(t, (0, 0), (3.3, 0), (3.4, 14), (3.5, -14), (3.62, 8), (seconds, 0)))
+    feet(pose)
+    return pose.done()
+
+
 def turning(way):
     seconds, degrees = .8, 90
 
@@ -355,7 +372,7 @@ def living(pose_at, seconds, swing=1., steps=1, panic=1., held=0.):
 
 # How the grown things take each movement: how hard the bag swings, how often, how the prey takes it, and the third wing.
 TAKES = {'mtidle': (.35, 1, .8, 0.), 'h2haim': (.8, 2, 1., .7), 'mtforward': (1.1, 1, .4, .1), 'mtfastforward': (1.6, 1, .8, .5), 'mtturnleft': (1., 1, .4, .1), 'mtturnright': (1., 1, .4, .1),
-         'specialidle_fly': (.5, 14, 1., .4)}
+         'specialidle_fly': (.5, 14, 1., .4), 'specialidle_gulp': (1.2, 5, 1.6, .9)}
 
 
 def motions():
@@ -364,15 +381,22 @@ def motions():
     return {file: replace(m, pose=living(m.pose, m.seconds, *TAKES.get(file.split('\\')[-1][:-3], (1.4, 1, 1., .8)))) for file, m in body_motions().items()}
 
 
+WALK, RUN = .92, .46                       # seconds of two steps: it is as heavy as a man
+
+
+def footfalls(seconds): return {.02: 'Enum: Right', seconds / 2: 'Enum: Left'}
+
+
 def body_motions():
-    walk, run = 34., 95.
+    walk, run = 30., 84.
     ease_in = lambda t: threaten(0) if t >= .4 else {n: (halfway(stand(0).get(n, (OPEN, 0))[0], q, t / .4), tuple(np.multiply(s, t / .4))) for n, (q, s) in threaten(0).items()}
     idle = lambda name, seconds, pose: Motion('SpecialIdle', seconds, pose, loops=False)
     out = {'mtidle.kf': Motion('Idle', 6., stand), 'h2haim.kf': Motion('Aim', 2., threaten),
-           'locomotion\\mtforward.kf': Motion('Forward', .72, waddle(.72, walk, 3.4, 7, 1), (0, walk, 0)),
-           'locomotion\\mtfastforward.kf': Motion('FastForward', .34, waddle(.34, run, 4., 8, .30, 12), (0, run, 0)),
+           'locomotion\\mtforward.kf': Motion('Forward', WALK, waddle(WALK, walk, 3.6, 8, 1), (0, walk, 0), marks=footfalls(WALK)),
+           'locomotion\\mtfastforward.kf': Motion('FastForward', RUN, waddle(RUN, run, 4.4, 9, .30, 12), (0, run, 0), marks=footfalls(RUN)),
            'mtturnleft.kf': turning(1), 'mtturnright.kf': turning(-1),
            'idleanims\\specialidle_leave.kf': idle('leave', .8, leave), 'idleanims\\specialidle_arrive.kf': idle('arrive', .9, arrive),
+           'idleanims\\specialidle_gulp.kf': idle('gulp', 3.8, gulp),
            'idleanims\\specialidle_fly.kf': Motion('SpecialIdle', FLIGHT, fly, loops=False), 'idleanims\\specialidle_snatch.kf': Motion('SpecialIdle', .9, snatch, loops=False, marks={.42: 'Hit'}),
            'h2hequip.kf': Motion('Equip', .4, ease_in, loops=False, marks={.2: 'Attach'}), 'h2hunequip.kf': Motion('Unequip', .4, lambda t: ease_in(.4 - t), loops=False, marks={.2: 'Detach'})}
     for name, group in (('h2hattackleft', 'AttackLeft'), ('h2hattackright', 'AttackRight'), ('h2hattackpower', 'AttackPower')): out[name + '.kf'] = Motion(group, .9, snatch, loops=False, marks={.42: 'Hit'})

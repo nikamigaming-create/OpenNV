@@ -5,36 +5,13 @@ python glades.py [names of shots]        while hold.py holds the game
 import sys
 import time
 
-from alive import sheet
-from clip import Camera
 from feet import FOLLOW
 from game import said
+from wild import UNIT, Wild
 
-LAND, WORLD, UNIT = 'HighWater.esp', 'HWGlades', 70
+WORLD = 'HWGlades'
 MOTHER, GATORS, LOG = '001427', ('001428', '001429', '00142A', '00142B'), '001425'
 QUARREL = '00090A'
-
-
-class Swamp(Camera):
-    def find(self, form, name='rIt'): return f'let {name} := GetFormFromMod "{LAND}" "{form}"\n'
-
-    def look(self, form, start, end, seconds, high=60):
-        """From one place to another in metres, with the eye on one of them."""
-        self.do(self.find(form) + 'player.AuxVarSetRef "*HWEyeAt" rIt')
-        self.eye(start, end, seconds, high=high)
-        time.sleep(.7)
-
-    def shoot(self, name, seconds, during=lambda: None):
-        self.film(f'swamp-{name}', seconds)
-        during()
-        self.tape.communicate()
-        sheet(f'swamp-{name}', seconds)
-
-    def where(self, form):
-        return [round(float(self.game.answer(self.find(form) + f'SetFunctionValue (rIt.GetPos {axis})', 'ref rIt')) / UNIT, 1) for axis in 'XYZ']
-
-    def act(self, form, movement): self.do(self.find(form) + self.find(movement, 'rMod') + 'rIt.PlayIdle rMod')
-    def calm(self, form, much=0): self.do(self.find(form) + f'rIt.SetAV Aggression {much}\nrIt.StopCombat')
 
 
 def wide(c):
@@ -79,18 +56,13 @@ SHOTS = {f.__name__: f for f in (wide, stand, mother, swims, hunts)}
 
 
 def main(names=tuple(SHOTS)):
-    c = Swamp()
-    said('in the swamp', c.game.move(WORLD, 0, -36 * UNIT, 100))
-    c.do('SetGlobalValue TimeScale 1\nplayer.SetAV Speedmult 100')
-    for line in ('tgm', 'tcl', 'tm'): c.game.console(line)
-    c.do('ToggleFirstPerson 1\nlet rStart := CompileScript "HighWaterTrial/Film.txt"\nSetGameMainLoopCallback rStart 1 1 3')
+    c = Wild('swamp')
+    c.arrive(WORLD, 0, -36 * UNIT, 100)
     for form in (MOTHER, *GATORS): c.calm(form)
     time.sleep(3)
     said('gators', [c.where(form) for form in (MOTHER, *GATORS)])
-    for name in names:
-        SHOTS[name](c)
-        said('frames a second', c.game.state().get('fps'))
-    c.game.console('tcl'), c.game.console('tm')
+    c.shots(SHOTS, names)
+    c.leave()
 
 
 if __name__ == '__main__': main(sys.argv[1:] or tuple(SHOTS))

@@ -228,7 +228,10 @@ def log():
     b.points('planks', np.r_[outer[-1], [line[-1]]], np.tile((1., 0, 0), (30, 1)), np.r_[outer[-1], [line[-1]]][:, 1:], [(k, k + 1, 29) for k in range(28)], .8)
     for x, way in ((-1.2, 50), (.9, 110), (2.1, 75)):
         a = np.radians(way)
-        b.rod('bark', [(x, 0, .5), (x + .1, .5 * np.cos(a), .5 + .5 * np.sin(a)), (x + .35, .9 * np.cos(a), .5 + .85 * np.sin(a))], (.09, .06, .03), 7, .9)
+        t = np.linspace(0, 1, 7)                                           # a stump of a branch, bent and broken off
+        long = chance.uniform(.45, .8)
+        way_out = np.c_[x + .30 * t ** 2 * long + chance.normal(0, .012, 7), np.cos(a) * t * long, .42 + np.sin(a) * t * long + chance.normal(0, .010, 7)]
+        b.rod('bark', way_out, .105 * (1 - .55 * t) * np.r_[1.35, np.ones(5), .35], 12, .9)
     for _ in range(3): drape(b, (chance.uniform(-2.5, 2.5), chance.choice((-.42, .42)), .55), 0, chance, .55)
     b.solid_box((-3.5, -.36, -.3), (3.5, .36, .62))
     return b

@@ -115,6 +115,7 @@ def main():
         for card in cards.devices: card.use = card.type == 'OPTIX'
         scene.cycles.device = 'GPU'
     except Exception as trouble: print('no graphics card:', trouble)
+    scene.cycles.transparent_max_bounces, scene.cycles.max_bounces = 96, 8  # one looks through many leaves
     scene.render.image_settings.file_format, scene.render.image_settings.quality = 'JPEG', 90
     eye = bpy.data.objects.new('eye', bpy.data.cameras.new('eye'))
     bpy.context.collection.objects.link(eye)

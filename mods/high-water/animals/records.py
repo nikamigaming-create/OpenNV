@@ -12,7 +12,7 @@ BODIES = {
     'flamingo': [Part('Torso', 'Bip01 Pelvis'), Part('Head', 'Bip01 Head', HEAD, 2., 25), Part('Goitre', 'Bip01 Goitre', harm=1.8), *LEGS]}
 ACTS = {
     'gator': ('deathroll', 'glide', 'quarrel'),
-    'pelican': ('leave', 'arrive', 'fly', 'snatch'),
+    'pelican': ('leave', 'arrive', 'fly', 'snatch', 'gulp'),
     'flamingo': ('lookup', 'quarrel')}
 
 

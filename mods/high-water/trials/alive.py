@@ -18,7 +18,7 @@ from water_world import GECKO
 
 # The form of each animal, its acts with their seconds, the bone to watch, how high to look and how far away to stand (units).
 LIVES = {'gator': (0x840, (('deathroll', 8, 2.4), ('quarrel', 10, 3.6)), 'Bip01 Head 2', 62, 420),
-         'pelican': (0x850, (('snatch', 11, 1.6), ('fly', 10, 2.)), 'Bip01 Head', 80, 330),
+         'pelican': (0x850, (('gulp', 12, 3.8), ('snatch', 11, .9), ('fly', 10, 2.)), 'Bip01 Head', 80, 330),
          'flamingo': (0x860, (('lookup', 8, 3.), ('quarrel', 9, 3.6)), 'Bip01 Head', 170, 620)}
 X, Y, Z = ON_DECK
 FORM = '{:06X}'.format
