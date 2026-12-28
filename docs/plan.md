@@ -450,13 +450,14 @@ base game alone, so it works in New Vegas with or without Tale of Two Wastelands
   pumps, somebody who knows the way. The people and quests of the game keep their houses. In Goodsprings Ringo hides in the station, so ours
   is only the place outside by the pumps, and if that gets in the way of his quest, a small stop of its own goes up down the road. Then one for
   each beginning: near Springvale for Vault 101, and one each for Vault 13, Arroyo and the Brotherhood.
-- **First the station, then the road.** The player finds the way to the station on foot, through the land as the game made it. Hitching, renting and
-  driving are only possible there, at the road. Picking up hitchhikers begins once the player drives on The Long Haul.
-- **There are four ways to leave from a station.**
+- **First the station, then the road.** The player finds the way to the station on foot, through the land as the game made it. Hitching and renting
+  are only possible there, at the road. Picking up hitchhikers begins once the player drives on The Long Haul.
+- **There are three ways to leave from a station, and one from anywhere.**
   - **Ride with a driver.** It costs caps or a favour, or nothing but nerve.
   - **Rent a car.** It costs a deposit and fuel, and it has to be brought back to some station.
   - **Take a car of one's own,** for whoever has one. It is where it was left.
-  - **Walk,** for the desperate. It is free, the hardest and the most dangerous way.
+  - **Walk.** It needs no station and nobody's leave: one just takes off on foot. Whoever wants to can walk the whole Long Haul. It is free, slow, the
+    hardest and the most dangerous way, and it has its own encounters, camps and finds that nobody sees from a car.
 - **Hitching a ride is a gamble, both ways.** A driver who stops may be good company, with stories, a tip or work. Another robs the player, or
   drives to somewhere nobody asked for. A player at the wheel can pick up people by the road and does not know either whom they let in. There are signs for
   those who look: what somebody says, wears and has on the seat. What happened is remembered, and the same people can be met again.
