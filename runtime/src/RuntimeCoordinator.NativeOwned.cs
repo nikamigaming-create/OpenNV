@@ -1234,7 +1234,7 @@ public partial class RuntimeCoordinator
                     _nativePlayer : _nativeReferencePresentation?.Nodes.GetValueOrDefault(target);
                 actor.BeginPackageDialogue = (package, completed) => (_nativeOpeningStageDriver ??
                     throw new InvalidOperationException("Package dialogue has no gameplay owner."))
-                    .RequestPackageDialogue(reference.FormKey, package, completed);
+                    .TryBeginPackageDialogue(reference.FormKey, package, completed);
                 if (_nativeOpeningStageDriver is not null)
                 {
                     actor.PackageSpeechBusy = () => _nativeOpeningStageDriver.IsDialogueBusy(reference.FormKey);
@@ -1336,7 +1336,7 @@ public partial class RuntimeCoordinator
                     .ExecutePackageEvent(program, caller);
                 actor.BeginPackageDialogue = (package, completed) => (_nativeOpeningStageDriver ??
                     throw new InvalidOperationException("Creature dialogue has no gameplay owner."))
-                    .RequestPackageDialogue(reference.FormKey, package, completed);
+                    .TryBeginPackageDialogue(reference.FormKey, package, completed);
                 if (root.IsInsideTree()) RequireNativeActorPublication(actor);
                 MarkPublication("source-publication");
                 AddNativeReferenceEmittance(actor, reference);

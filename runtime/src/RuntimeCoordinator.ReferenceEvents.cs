@@ -119,7 +119,7 @@ public partial class RuntimeCoordinator
                 throw new NotSupportedException("Package speech has no gameplay owner.")).IsNpcDialogueActive(actor.Appearance.Reference!.Value);
             actor.BeginPackageDialogue = (package, completed) => (_nativeOpeningStageDriver ??
                 throw new NotSupportedException("Package dialogue has no gameplay owner."))
-                .RequestPackageDialogue(actor.Appearance.Reference!.Value, package, completed);
+                .TryBeginPackageDialogue(actor.Appearance.Reference!.Value, package, completed);
             actor.ExecutePackageEvent = (program, caller) => (_nativeOpeningStageDriver ??
                 throw new NotSupportedException("Package results have no gameplay owner."))
                 .ExecutePackageEvent(program, caller);

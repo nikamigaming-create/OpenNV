@@ -43,13 +43,21 @@ public partial class NativeDialoguePackageAudit : Node3D
             player.SetPhysicsProcess(false);
             Action? complete = null;
             var requests = 0;
+            var refusals = 0;
             actor.BeginPackageDialogue = (request, completed) =>
             {
                 if (request != dialogue || actor.Traveling || actor.SittingState != 0 ||
                     actor.GlobalPosition.DistanceTo(player.GlobalPosition) > request.ActivationDistance * units)
                     throw new InvalidOperationException("Dialogue package did not reach its source location and target range.");
+                // Somebody it needs is still talking at first.
+                if (refusals < 30)
+                {
+                    refusals++;
+                    return false;
+                }
                 requests++;
                 complete = completed;
+                return true;
             };
             quests.EnterStage(quest, 115);
             actor.EvaluatePackages(false);
@@ -66,15 +74,28 @@ public partial class NativeDialoguePackageAudit : Node3D
             complete();
             for (var frame = 0; frame < 120; frame++) actor._Process(1d / 60);
             if (!Done() || requests != 1) throw new InvalidOperationException("Dialogue package lost or repeated completion.");
-            actor.Free();
-            actor = null;
+            var finished = JsonSerializer.Serialize(new[] { world.Get(source.FormKey).Capture() });
+            using (var reloaded = new FalloutReferenceWorld(records))
+            {
+                reloaded.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(finished)!);
+                actor.Free();
+                actor = RuntimeNativeNpc.Create(records, content, source, units, (_, _, _, _) => new StandardMaterial3D());
+                AddChild(actor);
+                actor.BeginPackageDialogue = (_, _) => throw new InvalidOperationException("A reload began the finished conversation again.");
+                actor.ConfigureAi(records, quests, cell, Placement, world: reloaded);
+                for (var frame = 0; frame < 120; frame++) actor._Process(1d / 60);
+                if (actor.AiError is not null || !Done() || reloaded.CurrentPackage(source.FormKey) != package.FormKey)
+                    throw new InvalidOperationException(actor.AiError ?? "A reload lost the finished conversation.");
+                actor.Free();
+                actor = null;
+            }
             try
             {
                 world.CurrentPackage(source.FormKey);
                 throw new InvalidOperationException("Retired actor retained its native package owner.");
             }
             catch (NotSupportedException) { }
-            GD.Print("OPENNV_DIALOGUE_PACKAGE_AUDIT_PASS furnitureExit=true ownedNavm=true targetRange=true requestOnce=true completionAfterConversation=true currentPackage=true retirement=true pixels=unverified");
+            GD.Print("OPENNV_DIALOGUE_PACKAGE_AUDIT_PASS furnitureExit=true ownedNavm=true targetRange=true requestOnce=true waitsForTalker=true completionAfterConversation=true finishedReload=true currentPackage=true retirement=true pixels=unverified");
             GetTree().Quit();
         }
         catch (Exception error)
