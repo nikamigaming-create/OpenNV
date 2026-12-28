@@ -49,7 +49,7 @@ def manifest():
     ids=sorted(i for _,section in SECTIONS for i,_,_ in section)
     if ids!=list(range(len(options))):raise ValueError('The module list changed')
     actual=[p.get('name') for p in ET.fromstring(config(source,True)).findall('.//plugin')]
-    if sorted(actual)!=sorted(options+[NAME]):raise ValueError('Check The Waste checkbox')
+    if sorted(actual)!=sorted(options+[NAME]):raise ValueError('Check The Long Haul checkbox')
     return actual
 
 def handbill():
@@ -84,7 +84,7 @@ def handbill():
             y+=56
     d.rounded_rectangle((80,1718,1720,1990),12,fill=PETROL)
     d.rectangle((80,1718,97,1990),fill=EMBER)
-    italic(c,'THE WASTE',(135,1825),81,GOLD,.14)
+    italic(c,'THE LONG HAUL',(135,1825),81,GOLD,.14)
     italic(c,'OPTIONAL ADVENTURE',(144,1932),25,PAPER,0,'left','arialnb',gap=3)
     for n,s in enumerate(['Walk or drive between Vegas and D.C. through eight regions.',
                           'Roads change between trips. Take jobs, loot dead ends and',

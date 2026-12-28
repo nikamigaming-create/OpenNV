@@ -50,9 +50,9 @@ begin function {}
             if FCWLoad < 0
                 set FCWRegion to 0
             endif
-            Call (CompileScript "FCTheWaste/Finish.txt")
+            Call (CompileScript "FCTheLongHaul/Finish.txt")
         else
-            Call (CompileScript "FCTheWaste/Arrive.txt") FCWRegion 1
+            Call (CompileScript "FCTheLongHaul/Arrive.txt") FCWRegion 1
         endif
     endif
     set FCWLoad to 0

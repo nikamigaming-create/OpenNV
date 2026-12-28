@@ -322,7 +322,7 @@ def generate():
     from .waysides import key
     from .runtime import choose,emit
     emit('Testimony','fcZone','int fcZone',choose([(f'fcZone == {r.number}',
-          f'Call (CompileScript "FCTheWaste/Evidence{r.number}.txt")') for r in REGIONS]))
+          f'Call (CompileScript "FCTheLongHaul/Evidence{r.number}.txt")') for r in REGIONS]))
     for r,w in zip(REGIONS,WITNESSES,strict=True):
         n=r.number
         a,b=(key(r,i)+'Note' for i in w.clues)

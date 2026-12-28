@@ -108,7 +108,7 @@ def fixtures(gate):
         data+=add(4,SELF+0xa00+CAR,desk(-95,4),0,'Car')
         data+=add(5,SELF+0xa00+HIRE,desk(173,0),0,'Loan')
         data+=add(6,SELF+0x1100+g.idx,desk(47,100,-7),scale=1.1)
-        data+=marker(k+7,'The Waste - '+g.title,desk(0,-186,45),icon=3)
+        data+=marker(k+7,'The Long Haul - '+g.title,desk(0,-186,45),icon=3)
     else:
         data+=add(6,SELF+0x1108,desk(45,87,-5),scale=.95)
         data+=marker(k+7,'Exit - '+g.title+(' (low)' if g.idx%2 else ' (high)'),desk(0,-186,34),icon=3)

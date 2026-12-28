@@ -4,7 +4,7 @@ begin function {}
         return
     endif
     let fcPrompt := GetUIString "MessageMenu/NOGLOW_BRANCH/MM_MainRect/MM_MessageText/string"
-    if eval (sv_Find "THE WASTE" fcPrompt) == 0
+    if eval (sv_Find "THE LONG HAUL" fcPrompt) == 0
         SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_Background/alpha" 244
     endif
     sv_Destruct fcPrompt

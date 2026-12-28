@@ -45,7 +45,7 @@ if fcNew
 '''
     for side in ('North','South'):
         for index in range(5):
-            lines+=f'    Call (CompileScript "FCTheWaste/Reinforce.txt") {k}{side}Gun{index} {k}{side}Home{index} (fcCount > {index})\n'
+            lines+=f'    Call (CompileScript "FCTheLongHaul/Reinforce.txt") {k}{side}Gun{index} {k}{side}Home{index} (fcCount > {index} && !FCWCalm)\n'
         lines+=f'''    if eval {k}Threat == 1 || {k}Threat == 3
         {k}{side}Block.Enable
         {k}{side}Flame.Enable
@@ -56,10 +56,10 @@ if fcNew
         {k}{side}Smoke.Disable
     endif
 '''
-    lines+=f'''    Call (CompileScript "FCTheWaste/Reinforce.txt") {k}SpurGun0 {k}SpurHome0 (FCWNight || {k}Threat == 4)
-    Call (CompileScript "FCTheWaste/Reinforce.txt") {k}SpurGun1 {k}SpurHome1 (FCWNight && fcCount >= 4)
+    lines+=f'''    Call (CompileScript "FCTheLongHaul/Reinforce.txt") {k}SpurGun0 {k}SpurHome0 ((FCWNight || {k}Threat == 4) && !FCWCalm)
+    Call (CompileScript "FCTheLongHaul/Reinforce.txt") {k}SpurGun1 {k}SpurHome1 (FCWNight && fcCount >= 4 && !FCWCalm)
 endif
-if eval FCWNight && !{k}Day && !fcNew
+if eval FCWNight && !{k}Day && !fcNew && !FCWCalm
     if eval !{k}SpurGun0.GetDead
         {k}SpurGun0.Enable
     endif
@@ -79,17 +79,17 @@ endif
         n=p.number
         lines+=f'''if fcNew
     let fcRoll := ({k}Shift + {n} * {r.seed%4+2}) % 9
-    Call (CompileScript "FCTheWaste/Reinforce.txt") {k}Staff{n} {k}StaffHome{n} (fcRoll > 1 && !FCWNight)
-    Call (CompileScript "FCTheWaste/Reinforce.txt") {k}Robber{2*n} {k}RobberHome{2*n} (fcRoll == 0 || (FCWNight && fcRoll <= 6))
-    Call (CompileScript "FCTheWaste/Reinforce.txt") {k}Robber{2*n+1} {k}RobberHome{2*n+1} (FCWNight && fcRoll < 4)
+    Call (CompileScript "FCTheLongHaul/Reinforce.txt") {k}Staff{n} {k}StaffHome{n} (fcRoll > 1 && !FCWNight)
+    Call (CompileScript "FCTheLongHaul/Reinforce.txt") {k}Robber{2*n} {k}RobberHome{2*n} ((fcRoll == 0 || (FCWNight && fcRoll <= 6)) && !FCWCalm)
+    Call (CompileScript "FCTheLongHaul/Reinforce.txt") {k}Robber{2*n+1} {k}RobberHome{2*n+1} (FCWNight && fcRoll < 4 && !FCWCalm)
 elseif eval FCWNight != {k}Day
     let fcRoll := ({k}Shift + {n} * {r.seed%4+2}) % 9
     if FCWNight
         {k}Staff{n}.Disable
-        if eval fcRoll <= 6 && !{k}Robber{2*n}.GetDead
+        if eval fcRoll <= 6 && !FCWCalm && !{k}Robber{2*n}.GetDead
             {k}Robber{2*n}.Enable
         endif
-        if eval fcRoll < 4 && !{k}Robber{2*n+1}.GetDead
+        if eval fcRoll < 4 && !FCWCalm && !{k}Robber{2*n+1}.GetDead
             {k}Robber{2*n+1}.Enable
         endif
     else
@@ -105,7 +105,7 @@ endif
 '''
     lines+=f'''let {k}Day := FCWNight
 if fcArriving
-    Call (CompileScript "FCTheWaste/Notice.txt") {k}Threat {r.number} fcCount
+    Call (CompileScript "FCTheLongHaul/Notice.txt") {k}Threat {r.number} fcCount
 endif
 SetFunctionValue fcCount
 '''
@@ -126,7 +126,7 @@ if eval {k}HouseState == 4 && {k}Guest.GetDisabled
 endif
 if eval FCWNight != {k}Day
     if eval (player.GetDistance {k}Turn) > 4100 && (player.GetDistance {k}Outfit0) > 4100 && (player.GetDistance {k}Outfit1) > 4100 && (player.GetDistance {k}Outfit2) > 4100
-        Call (CompileScript "FCTheWaste/Roll{r.number}.txt") 0
+        Call (CompileScript "FCTheLongHaul/Roll{r.number}.txt") 0
     endif
 endif
 if eval {k}State >= 1 && {k}Stage < 10
@@ -176,7 +176,7 @@ if eval ({k}State == 3 || {k}State == 5) && {k}Stage < 100
     let FCWPayout := FCWPayout + fcCaps
     MessageEx "{j.name}  /  %g caps. Road jobs %g of 8." fcCaps FCWJobCount
     if FCWJobCount == 8
-        MessageEx "THE WASTE  /  All eight dispatches are accounted for."
+        MessageEx "THE LONG HAUL  /  All eight dispatches are accounted for."
         RewardXP 500
     endif
 endif
@@ -193,7 +193,7 @@ elseif fcAction == 5
     if eval (player.GetDistance {k}Box) < 420
         if eval {k}BoxRun != FCWTrip
             let {k}BoxRun := FCWTrip
-            Call (CompileScript "FCTheWaste/Loot.txt") fcAction {r.number}
+            Call (CompileScript "FCTheLongHaul/Loot.txt") fcAction {r.number}
         else
             MessageEx "Trunk empty. Try another crossing."
         endif
@@ -201,13 +201,13 @@ elseif fcAction == 5
 elseif fcAction == 6
     if eval (player.GetDistance {k}Service) < 470
         player.AuxVarSetRef "_FCWGarage" {k}ServicePad
-        MessageBoxExAlt (CompileScript "FCTheWaste/Service.txt") "THE WASTE   /   {r.town.upper()}%rGarage, supplies and recovery|Repair with 2 scrap or 60 caps|Fuel up to 31 caps|Water and stimpak 38 caps|Recover car 160 caps|Check wear and cargo|Leave"
+        MessageBoxExAlt (CompileScript "FCTheLongHaul/Service.txt") "THE LONG HAUL   /   {r.town.upper()}%rGarage, supplies and recovery|Repair with 2 scrap or 60 caps|Fuel up to 31 caps|Water and stimpak 38 caps|Recover car 160 caps|Check wear and cargo|Leave"
     endif
 elseif fcAction == 7
     if eval (player.GetDistance {k}Kit) < 420
         if eval {k}KitRun != FCWTrip
             let {k}KitRun := FCWTrip
-            Call (CompileScript "FCTheWaste/Loot.txt") fcAction {r.number}
+            Call (CompileScript "FCTheLongHaul/Loot.txt") fcAction {r.number}
         else
             MessageEx "Road kit empty."
         endif
@@ -216,14 +216,14 @@ elseif fcAction == 8
     if eval (player.GetDistance {k}NorthFreight) < 420 || (player.GetDistance {k}SouthFreight) < 420
         if eval {k}FreightRun != FCWTrip
             let {k}FreightRun := FCWTrip
-            Call (CompileScript "FCTheWaste/Loot.txt") fcAction {r.number}
+            Call (CompileScript "FCTheLongHaul/Loot.txt") fcAction {r.number}
         else
             MessageEx "Freight already signed out for this district."
         endif
     endif
 elseif fcAction == 9
     if eval (player.GetDistance {k}Radio) < 450
-        Call (CompileScript "FCTheWaste/Notice.txt") {k}Threat {r.number} {k}Charge
+        Call (CompileScript "FCTheLongHaul/Notice.txt") {k}Threat {r.number} {k}Charge
         MessageEx "{r.end} is a dead end. Speak to {j.lead} at the garage."
     endif
     return
@@ -236,7 +236,7 @@ elseif fcAction == 10
         n=p.number
         cases.append((f'(player.GetDistance {k}Outfit{n}) < 448',f'''if eval {k}StopRun{n} != FCWTrip
     let {k}StopRun{n} := FCWTrip
-    Call (CompileScript "FCTheWaste/Loot.txt") {10+n} {r.number}
+    Call (CompileScript "FCTheLongHaul/Loot.txt") {10+n} {r.number}
 else
     MessageEx "{p.title}. Already picked clean."
 endif'''))
@@ -253,10 +253,10 @@ if eval !{k}Scout && (player.GetDistance {k}Turn) < 2000
 endif
 if eval ({k}Toll == 0 || {k}Toll == 2) && (player.GetDistance {k}North) < 915
     let {k}Toll := {k}Toll + 1
-    Call (CompileScript "FCTheWaste/Hit.txt") {k}Threat 0
+    Call (CompileScript "FCTheLongHaul/Hit.txt") {k}Threat 0
 elseif eval ({k}Toll == 0 || {k}Toll == 1) && (player.GetDistance {k}South) < 915
     let {k}Toll := {k}Toll + 2
-    Call (CompileScript "FCTheWaste/Hit.txt") {k}Threat 1
+    Call (CompileScript "FCTheLongHaul/Hit.txt") {k}Threat 1
 endif
 SetFunctionValue {k}Stage
 '''

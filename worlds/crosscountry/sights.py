@@ -227,7 +227,7 @@ endif
 let {k}Skies := fcRoll + 1
 '''
     for d in range(4):code+=f'''{'if' if d==0 else 'elseif'} eval fcRoll == {d}
-    let fcSky := GetFormFromMod "FCTheWaste.esp" "{weather(r,d)&0xffffff:06X}"
+    let fcSky := GetFormFromMod "FCTheLongHaul.esp" "{weather(r,d)&0xffffff:06X}"
 '''
     return code+'''endif
 if eval IsFormValid fcSky

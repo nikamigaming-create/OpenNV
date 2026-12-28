@@ -5,7 +5,7 @@ Without --output a small window asks for the folders. With it everything comes f
     python -m wastes.classic.worlds --output "D:/Mods"
 
 The result is one ordinary Mod Organizer 2 mod for each world, for New Vegas and for Tale of Two Wastelands alike. With
---waste each world also gets a small extra that joins it to The Waste. The mods hold words, maps and voices from the
+--long-haul each world also gets a small extra that joins it to The Long Haul. The mods hold words, maps and voices from the
 player's own games, so they are for that PC only. This file needs nothing but Python itself, so it can say what else is missing.
 """
 import argparse
@@ -16,18 +16,18 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from ..names import MAKER,NEW,ROAD,ROAD_PLUGIN,SOUTH,mod
 
 ROOT=Path(__file__).resolve().parents[2]
-WORLDS={'fallout-1':('Fallout 1 World','FCFallout1'),'fallout-2':('Fallout 2 World','FCFallout2')}
-WASTE='FCTheWaste.esp'
-EXTRA=' - The Waste'                                # what the name of the extra ends with
+WORLDS={'fallout-1':(mod(SOUTH),'FCFallout1'),'fallout-2':(mod(NEW),'FCFallout2')}
+EXTRA=f' to {ROAD}'                                # what the name of the extra ends with
 TALKING=('fallout-1',)                              # the worlds whose people talk so far
 GAMES=('falloutnv.exe','fallout3.exe','master.dat','falloutw.exe','fallout2.exe','falloutnv.esm','fallout3.esm')
 MARK='old-world.json'                               # says that this builder made a folder, so it may replace it
 PACKED=('meshes','textures')                        # lies in the archives of the finished mod
 PACKAGES={'numpy':'numpy','PIL':'Pillow','pyffi':'PyFFI==2.2.3'}
 # Which environment variable tells the other modules of each choice.
-CHOICES={'fallout1':'FC_FALLOUT_1','fallout2':'FC_FALLOUT_2','new_vegas':'FC_NEW_VEGAS','waste':'FC_WASTE','opennv':'OPENNV_HOME',
+CHOICES={'fallout1':'FC_FALLOUT_1','fallout2':'FC_FALLOUT_2','new_vegas':'FC_NEW_VEGAS','long_haul':'FC_ROAD','opennv':'OPENNV_HOME',
          'godot':'FC_GODOT','work':'FC_WORKROOM'}
 
 class Stop(Exception):
@@ -63,7 +63,7 @@ def finish(title,built,output,world,plugin):
     fresh=output/(title+'.new')
     if fresh.exists():shutil.rmtree(fresh)
     shutil.copytree(built,fresh,ignore=lambda folder,names:PACKED if Path(folder)==built else ())
-    (fresh/'meta.ini').write_text(f'[General]\nmodid=0\nversion=1.0.0\ncomments=Made on this PC from your own games. Do not share it.\n',encoding='utf8')
+    (fresh/'meta.ini').write_text(f'[General]\nmodid=0\nversion=1.0.0\ncomments={MAKER}. Made on this PC from your own games. Do not share it.\n',encoding='utf8')
     (fresh/MARK).write_text(json.dumps(dict(world=world,plugin=plugin),indent=1)+'\n',encoding='utf8')
     if mod.exists():shutil.rmtree(mod)
     fresh.rename(mod)
@@ -88,10 +88,10 @@ def build(choices,campaigns,output,workers=4,voices=True,only_look=False):
         if voices and campaign in TALKING:step(f'{title}: voices',said,'wastes.classic.voices',campaign,'--workers',str(workers))
         step(f'{title}: skin',said,'wastes.classic.skin',campaign)
         step(f'{title}: checking',said,'wastes.classic.check',campaign)
-        if 'waste' in choices:step(f'{title}: the way to The Waste',said,'wastes.classic.waste_link',campaign)
+        if 'long_haul' in choices:step(f'{title}: the way to {ROAD}',said,'wastes.classic.waste_link',campaign)
         print(f'\n{title}: finishing',flush=True)
         finish(title,built/'Data',output,campaign,stem+'.esp')
-        if 'waste' in choices:finish(title+EXTRA,joined/'Data',output,campaign,stem+'Waste.esp')
+        if 'long_haul' in choices:finish(title+EXTRA,joined/'Data',output,campaign,stem+'LongHaul.esp')
         for folder in (built,joined):shutil.rmtree(folder,ignore_errors=True)
     print(f"\nDone. Switch the new mods on in Mod Organizer 2, and tick {' and '.join(WORLDS[c][1]+'.esp' for c in campaigns)}.",flush=True)
 
@@ -102,7 +102,7 @@ def main():
     a.add_argument('--fallout1',help='folder of Fallout, when no shop knows of it')
     a.add_argument('--fallout2',help='folder of Fallout 2, when no shop knows of it')
     a.add_argument('--new-vegas',help='the folder that holds FalloutNV.exe')
-    a.add_argument('--waste',help=f'optional: the folder of The Waste that holds {WASTE}, to join the worlds to it')
+    a.add_argument('--long-haul',help=f'optional: the folder of {ROAD} that holds {ROAD_PLUGIN}, to join the worlds to it')
     a.add_argument('--opennv',help='the folder of OpenNV')
     a.add_argument('--godot',help='the Godot program, when it is not where OpenNV puts it')
     a.add_argument('--work',type=Path,default=ROOT/'work/old-worlds',help='where the builder keeps what it makes on the way')

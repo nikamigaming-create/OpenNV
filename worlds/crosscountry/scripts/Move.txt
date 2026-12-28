@@ -27,7 +27,7 @@ begin function {fcFrom,fcNext,fcDest,fcCar}
         endif
         fcCar.SetPersistent 1
         if FCWLamps
-            Call (CompileScript "FCTheWaste/Headlamps.txt") 0
+            Call (CompileScript "FCTheLongHaul/Headlamps.txt") 0
         endif
         player.AuxVarSetRef "_FCWCar" fcCar
         player.SyncPos
@@ -36,7 +36,7 @@ begin function {fcFrom,fcNext,fcDest,fcCar}
         set FCWLock to 1
     endif
     if eval FCWRegion == 0 || FCWRegion == 9
-        Call (CompileScript "FCTheWaste/Begin.txt") FCWRegion fcFrom
+        Call (CompileScript "FCTheLongHaul/Begin.txt") FCWRegion fcFrom
     endif
     player.AuxVarSetRef "_FCWLanding" fcDest
     set FCWLoad to fcNext

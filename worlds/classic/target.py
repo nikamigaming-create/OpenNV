@@ -2,7 +2,7 @@
 
 One build serves New Vegas alone and Tale of Two Wastelands, flat or in VR: it leans on New Vegas and three of its
 add-ons, and Tale of Two Wastelands holds those same four files. Whatever needs more is an extra of its own
-(``waste_link``), so that nothing here ever asks for Fallout 3, Tale of Two Wastelands or The Waste.
+(``waste_link``), so that nothing here ever asks for Fallout 3, Tale of Two Wastelands or The Long Haul.
 
 Every folder can be named by an environment variable, because the worker processes start afresh and must agree with
 the process that started them. Without any, this checkout's own folders are used.

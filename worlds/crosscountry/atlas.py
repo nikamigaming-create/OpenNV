@@ -1,4 +1,4 @@
-"""The Waste. One continuous north/south road graph per region.
+"""The Long Haul. One continuous north/south road graph per region.
 
 Westbound is +Y. Main tarmac, the old haul road and town streets join at
 surveyed sockets. The dead end is a separate spur. Each drawing uses the same

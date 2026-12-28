@@ -3,8 +3,10 @@ import json
 import argparse
 from collections import Counter
 from .records import *
+from .. import options
+from ..names import ROAD
 from .dialogue import conversations,cast,journals,subject,state
-from .identity import GLOBALS,g
+from .identity import GLOBALS,OPTIONS,g
 from .atlas import REGIONS
 from .stories import JOBS
 from .survey import world_parents,parent
@@ -135,7 +137,9 @@ def main():
             variables+=glob(r.key+k,r.world+0x3e0+i,0,'l')
     from . import episodes,witnesses
     house,keycodes,items,details=episodes.definitions(files)
-    add('GLOB',variables+house+witnesses.variables())
+    page=options.records('FCW',ROAD,OPTIONS)
+    add('GLOB',variables+house+witnesses.variables()+page['GLOB'])
+    add('MISC',page['MISC'])
     scripts,actions=posts(files)
     add('SCPT',scripts+keycodes)
     from .landforms import soils

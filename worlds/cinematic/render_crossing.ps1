@@ -40,7 +40,7 @@ try {
         'fade=t=in:st=0:d=0.38',
         'fade=t=out:st=23.18:d=1.39',
         "drawtext=fontfile='$title':text='SHATTERED AMERICA':fontsize=108:fontcolor=0xFAE8C7:x=(w-tw)/2:y=(h-th)/2-48:alpha='max(0,min(1,(t-23.63)/0.57))'",
-        "drawtext=fontfile='$reg':text='THE WASTES     /     ANIMATED CONCEPT TRAILER':fontsize=28:fontcolor=0xD7C9B2:x=(w-tw)/2:y=(h-th)/2+72:alpha='max(0,min(1,(t-24.06)/0.43))'"
+        "drawtext=fontfile='$reg':text='THE LONG HAULS     /     ANIMATED CONCEPT TRAILER':fontsize=28:fontcolor=0xD7C9B2:x=(w-tw)/2:y=(h-th)/2+72:alpha='max(0,min(1,(t-24.06)/0.43))'"
     ) -join ',')
     & ffmpeg -hide_banner -loglevel error -y -framerate 30 -i "$frames\f_%04d.jpg" -i "$tone" -vf $vf -frames:v $len -map 0:v:0 -map 1:a:0 -c:v libx264 -preset fast -crf 17 -pix_fmt yuv420p -c:a aac -b:a 224k -movflags +faststart "$partial"
     if($LASTEXITCODE -ne 0) { throw 'Encoding failed' }

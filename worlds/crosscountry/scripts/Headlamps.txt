@@ -18,7 +18,7 @@ begin function {fcZone}
                 return
             endif
         endif
-        Call (CompileScript "FCTheWaste/Dim.txt") fcPrevious
+        Call (CompileScript "FCTheLongHaul/Dim.txt") fcPrevious
     endif
     set FCWLamps to 0
     if eval !fcTarget
@@ -30,14 +30,14 @@ begin function {fcZone}
     InsertNode fcTarget 3 "FCWBeamL"
     InsertNode fcTarget 3 "FCWBeamR"
     if eval (fcTarget.GetNifBlockScale "FCWRoadLamps") <= 0 || (fcTarget.GetNifBlockScale "FCWBeamL") <= 0 || (fcTarget.GetNifBlockScale "FCWBeamR") <= 0
-        Call (CompileScript "FCTheWaste/Dim.txt") fcTarget
+        Call (CompileScript "FCTheLongHaul/Dim.txt") fcTarget
         return
     endif
     let fcGood := fcTarget.AttachLight "FCWBeamL" FCWDipped -121 585 117
     let fcGood := fcGood + (fcTarget.AttachLight "FCWBeamR" FCWDipped 121 585 117)
     let fcGood := fcGood + (fcTarget.AttachLight "FCWRoadLamps" FCWDriving 0 1320 145)
     if fcGood != 3
-        Call (CompileScript "FCTheWaste/Dim.txt") fcTarget
+        Call (CompileScript "FCTheLongHaul/Dim.txt") fcTarget
         return
     endif
     ; A low instrument reflection at the 8b Roadster rim. A truck or bike

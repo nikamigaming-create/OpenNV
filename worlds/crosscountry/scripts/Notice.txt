@@ -2,6 +2,9 @@ int fcThreat
 int fcDistrict
 int fcLevel
 begin function {fcThreat,fcDistrict,fcLevel}
+    if eval FCWQuiet || FCWCalm
+        return
+    endif
     if fcThreat == 0
         MessageEx "District %g of 8: Toll gang ahead. Bring 40 caps or take the dirt bypass." fcDistrict
     elseif fcThreat == 1

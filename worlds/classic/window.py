@@ -7,10 +7,11 @@ import tkinter as tk
 from tkinter import filedialog,messagebox,scrolledtext,ttk
 from . import owned
 from .worlds import ROOT
+from ..names import MAKER,ROAD
 
-TITLE='Old Worlds Builder'
+TITLE=MAKER+' - Old Worlds Builder'
 FOLDERS=(('fallout1','Fallout folder'),('fallout2','Fallout 2 folder'),('new_vegas','New Vegas folder'),('opennv','OpenNV folder'),
-         ('waste','The Waste folder (optional)'),('output','Put the finished mods in'))
+         ('long_haul',ROAD+' folder (optional)'),('output','Put the finished mods in'))
 BUTTON=len(FOLDERS)                                 # the rows below the folders
 LOG=BUTTON+1
 

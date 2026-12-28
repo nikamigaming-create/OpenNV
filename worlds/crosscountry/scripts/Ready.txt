@@ -3,13 +3,13 @@ begin function {}
     set FCWAction to 0
     set FCWGuard to 0
     if FCWLamps
-        Call (CompileScript "FCTheWaste/Headlamps.txt") 0
+        Call (CompileScript "FCTheLongHaul/Headlamps.txt") 0
     endif
     if FCWR3HouseStep == 1
         set FCWR3HouseStep to 0
     endif
     if eval !FCWLock && FCWActive && (IsModLoaded "UmDrivingVIIIb.esp")
-        Call (CompileScript "FCTheWaste/Restore.txt")
+        Call (CompileScript "FCTheLongHaul/Restore.txt")
     endif
-    PrintToConsole "The Waste - eight districts ready"
+    PrintToConsole "The Long Haul - eight districts ready"
 end

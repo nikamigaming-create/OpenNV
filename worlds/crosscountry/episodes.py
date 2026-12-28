@@ -94,7 +94,7 @@ if fcPush == 1
     if @Step == 0
         set @Step to 1
         PlaySound OBJSwitchButtonA
-        CallAfterSeconds 4 (CompileScript "FCTheWaste/Silence.txt") 1
+        CallAfterSeconds 4 (CompileScript "FCTheLongHaul/Silence.txt") 1
         MessageEx "One short. Four seconds for the second."
     elseif @Step == 1
         set @Step to 2
@@ -268,9 +268,9 @@ def generate():
     visits=[]
     for r in REGIONS:
         visits.append((f'player.GetInCell {r.key}Room',
-                       f'set FCWRegion to {r.number}\nCall (CompileScript "FCTheWaste/Room{r.number}.txt")'))
+                       f'set FCWRegion to {r.number}\nCall (CompileScript "FCTheLongHaul/Room{r.number}.txt")'))
         shops=' || '.join(f'(player.GetInCell {r.key}Shop{i}Room)' for i in range(3))
-        visits.append((shops,f'set FCWRegion to {r.number}\nCall (CompileScript "FCTheWaste/Evidence{r.number}.txt")'))
+        visits.append((shops,f'set FCWRegion to {r.number}\nCall (CompileScript "FCTheLongHaul/Evidence{r.number}.txt")'))
     emit('House','','',choose(visits))
     emit('Silence','','','''
 if eval FCWR3HouseState == 1 && FCWR3HouseStep == 1

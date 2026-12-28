@@ -101,7 +101,7 @@ def build():
     for d in data:
         assert len(d['paths'])==8 and len(d['risk'])==2
         assert d['end'] and d['town'] and d['room']
-    target=OUT/'The-Waste-Atlas.html'
+    target=OUT/'The-Long-Haul-Atlas.html'
     base=base.replace('/*data*/[]',json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('</','<\\/'))
     target.write_text(base,encoding='utf-8')
     print(target,target.stat().st_size)

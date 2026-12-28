@@ -27,7 +27,7 @@ STATES=[[(-124,46.25),(-123.2,46.15),(-122.8,45.7),(-121.2,45.65),(-119.3,45.93)
 [(-83.68,36.6),(-82,37.5),(-81.7,37.2),(-80.3,37.5),(-79.3,38.4),(-78.35,39.4),(-77.7,39.3),(-77.04,38.9),(-77.25,38.4),(-76.3,37.9)],[(-82,37.5),(-82.6,38.4)],[(-80.52,40.64),(-80.52,39.72),(-75.79,39.72),(-75.7,38.46),(-75.05,38.45)],[(-79.48,39.72),(-79.48,39.2),(-78.4,39.6),(-77.7,39.3)],[(-79.76,42.25),(-79.76,42),(-75.35,42),(-74.7,41.36),(-75.1,40.95),(-74.75,40.2),(-75.4,39.8)],[(-74.7,41.36),(-73.9,41)],[(-73.65,41),(-73.5,42.05),(-73.25,42.75),(-73.35,45)],[(-73.5,42.05),(-71.8,42.02),(-71.4,42),(-71.2,41.5)],[(-71.8,42.02),(-71.85,41.32)],[(-73.25,42.75),(-71.3,42.7),(-70.85,42.87)],[(-72.5,42.73),(-72,44.1),(-71.5,45)],[(-71,45.3),(-71,43.5),(-70.7,43.07)],[(-90.4,46.55),(-88.1,45.9),(-87.6,45.1)],[(-90.65,42.5),(-87.8,42.5)]]
 RANGES=[[(-121.8,48.6),(-121.7,46.5),(-121.9,44),(-122.1,42.2)],[(-120.6,40),(-119.6,38),(-118.4,36.2)],[(-114.6,48.4),(-113.2,46.6),(-111,44.4),(-110,43)],[(-107.4,44.4),(-106.8,42.2)],[(-106.4,40.6),(-106.2,38.6),(-105.6,36.4)],[(-84,35.2),(-82,36.4),(-80,38),(-78.6,39.8),(-76.6,41.2)],[(-117,40.8),(-116,39)],[(-111.6,40.8),(-111.9,38.6)],[(-110,33.6),(-108.6,33.4)],[(-94,35.8),(-92,36.2)]]
 DEAD=[('SEATTLE',-122.3,47.6,1),('DENVER',-104.98,39.74,1),('HOUSTON',-95.37,29.76,1),('CHICAGO',-87.65,41.85,1),('NEW ORLEANS',-90.07,29.95,0),('ATLANTA',-84.39,33.75,1),('MIAMI',-80.2,25.8,1),('NEW YORK',-74,40.7,1),('BOSTON',-71.06,42.36,1),('PITTSBURGH',-80,40.44,1),('MINNEAPOLIS',-93.27,44.98,1),('DALLAS',-96.8,32.78,1),('DETROIT',-83.05,42.33,0),('SALT LAKE',-111.9,40.76,1)]
-# The eight districts of the Waste, west to east, on the ground they are named after.
+# The eight districts of the Long Haul, west to east, on the ground they are named after.
 ROAD=[('MOJAVE',-115.14,36.17),('SANDY VALLEY',-115.63,35.72),('COLORADO RIVER',-114.4,34.95),('HIGH DESERT',-110.7,35.1),('HIGH PLAINS',-101.8,35.25),('OZARKS',-93.6,36.75),('GREAT RIVERS',-89.6,38.4),('COAL COUNTRY',-81.9,37.9),('CAPITAL FRINGE',-78.1,38.7),('CAPITAL WASTELAND',-77.04,38.9)]
 # Where the two newer games keep their places, in their own units, from the player's own game.
 MOJAVE={'Mojave Outpost':(-83001,-101871),'Nipton':(-32672,-93824),'Primm':(-56752,-52992),'Goodsprings':(-70992,2560),'Red Rock Canyon':(-76022,67091),'Jacobstown':(-108427,96470),'Novac':(22205,-32624),'Helios One':(21998,-9950),'Black Mountain':(3171,11634),'The Strip':(-9670,86000),'Camp McCarran':(-19736,62000),'Nellis':(34322,125976),'Hoover Dam':(74712,24848),'The Fort':(90975,45082),'Bitter Springs':(73323,88910),'Camp Searchlight':(26319,-96652),'Cottonwood Cove':(63127,-82000)}
@@ -119,7 +119,7 @@ def paper():
     n,s=project(-122.9,41.2),project(-119.4,35);dashes(d,[(540,430),n],GREEN,2,6,6);dashes(d,[(540,1060),s],AMBER,2,6,6);c,v=project(-76.8,39.2),project(-114.8,36.4);dashes(d,[(2020,470),c],GREEN,2,6,6);dashes(d,[(2020,1120),(1760,1190),(1000,1190),(v[0]+26,v[1]+60)],AMBER,2,6,6)
     write(d,1280,64,'T4WVR',84,HOT,gap=.12,face='impact.ttf');write(d,1280,128,'TALE OF FOUR WASTELANDS',32,AMBER,gap=.26)
     write(d,287,60,'ONE ROAD',48,GREEN,gap=.16);write(d,287,108,'FOUR WASTELANDS',28,DIM,gap=.2)
-    write(d,2273,60,'PLACES',48,AMBER,gap=.16);write(d,2273,108,'WORTH THE WALK',28,DIM,gap=.2);write(d,1280,1330,'THE WASTE: EIGHT DISTRICTS, REROLLED ON EVERY CROSSING',26,AMBER,gap=.10);x=800
+    write(d,2273,60,'PLACES',48,AMBER,gap=.16);write(d,2273,108,'WORTH THE WALK',28,DIM,gap=.2);write(d,1280,1330,'THE LONG HAUL: EIGHT DISTRICTS, REROLLED ON EVERY CROSSING',26,AMBER,gap=.10);x=800
     for mark,s in (('road','THE ROAD'),('blast','LOST CITY'),('peak','HIGH GROUND')):
         if mark=='road':d.line((x-46,1384,x-10,1384),fill=AMBER,width=7)
         elif mark=='blast':blast(d,x-28,1384,10)
@@ -128,7 +128,7 @@ def paper():
     return pic
 
 def track():
-    """The Waste from Washington to Nevada, then on to both Californias."""
+    """The Long Haul from Washington to Nevada, then on to both Californias."""
     main=rough(geo([(a,b) for _,a,b in ROAD][::-1]),16,2.2,8);v=main[-1];sandy=project(*ROAD[1][1:]);return main,rough([sandy,project(-117.2,35.2)],12,1.4,2),rough([sandy,project(-117.3,37.4),project(-119.6,38.9)],12,1.6,3)
 
 def ink(pic,share=1.,names=1.):

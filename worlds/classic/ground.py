@@ -9,6 +9,8 @@ SEA=-4*M
 DIRT,SCRUB,STONY,ROCK,ASPHALT,SAND=0x357ba,0x63a8d,0x38a28,0x13f0fc,0x1f95c,0x103ff7
 FAR={DIRT:(114,102,86),SCRUB:(99,93,81),STONY:(87,82,69),ROCK:(125,114,106),ASPHALT:(74,75,69),SAND:(124,117,102)}
 
+TILES=((4,40,44),(8,48,48),(16,64,64))   # far land of a whole world: size of a tile, and how many cells it reaches east and north of the middle
+
 def smooth(a,b,x):
     t=np.clip((np.asarray(x,'f4')-a)/(b-a),0,1);return t*t*(3-2*t)
 TABLE=np.random.default_rng(1997).random((1024,1024),dtype='f4')
@@ -167,14 +169,16 @@ def ground(land,key):
     g.land=land;return g
 
 def distant(g,data,around=None):
-    """Terrain seen beyond the loaded cells, with The Waste's own tile writer."""
+    """Terrain seen beyond the loaded cells, with The Long Haul's own tile writer."""
     from ..crosscountry import horizon
     horizon.DATA=data
     class Region:key=g.key;peak=2600;seed=5
     class Tile:r=Region;x0=g.x0;y0=g.y0;heights=g.heights
-    conf=horizon.settings(Region);conf.parent.mkdir(parents=True,exist_ok=True);conf.write_bytes(P('<3I4hI',4,16,64,-64,-64,63,63,4))
+    around=around or TILES;level,edge,_=around[-1]
+    # The game lays the far land out from the south-west corner. The third number is how far it goes: all the way across.
+    conf=horizon.settings(Region);conf.parent.mkdir(parents=True,exist_ok=True);conf.write_bytes(P('<3I4hI',around[0][0],level,2*edge,-edge,-edge,edge-1,edge-1,around[0][0]))
     rgb=g.albedo();n=0
-    for level,hx,hy in around or ((4,40,44),(8,48,48),(16,64,64)):
+    for level,hx,hy in around:
         for y in range(-hy,hy,level):
             for x in range(-hx,hx,level):
                 mesh,day,normal=horizon.filenames(Region,level,x,y)

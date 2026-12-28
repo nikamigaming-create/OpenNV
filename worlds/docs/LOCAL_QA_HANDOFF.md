@@ -17,8 +17,8 @@ In the existing Wastes QA worktree, run:
     python -B wastes/art/paint_freight_sign.py
     D:SteamLibrarysteamappscommonBlenderlender.exe -b --factory-startup --python-exit-code 1 --python wastes/art/build_freight_sign.py -- D:code	twvr-seated-controlsworkertibirdo4	ools
     python -B wastes/art/bind_freight_sign.py
-    python -B wastes/build_loop.py --profile "FC Wastes Loop QA" --freight-sign --out "build/wastes-art/Data/The Wastes.esp"
-    python -B -m wastes.qa.check_freight_sign "D:TTWVRMO2modsFC Wastes Loop QAThe Wastes.esp" "build/wastes-art/Data/The Wastes.esp"
+    python -B wastes/build_loop.py --profile "FC Wastes Loop QA" --freight-sign --out "build/wastes-art/Data/The Long Hauls.esp"
+    python -B -m wastes.qa.check_freight_sign "D:TTWVRMO2modsFC Wastes Loop QAThe Long Hauls.esp" "build/wastes-art/Data/The Long Hauls.esp"
 
 Original editable sign and DDS/NIF under `build/wastes-art`. Explicit FONV
 export via local Blender 5.3 / PyNifly 30.3; manually bind the 10

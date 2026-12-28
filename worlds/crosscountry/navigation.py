@@ -1,6 +1,6 @@
 """Bake local NAVM triangles and reciprocal exterior seams for the walkable streets.
 
-Each cell lives in The Waste. Never override the base game's pathing. A beam,
+Each cell lives in The Long Haul. Never override the base game's pathing. A beam,
 roadblock, cabinet or building cuts out ground before triangulation. The caller
 supplies measured patches, so the mesh cannot bridge a ravine by accident.
 """

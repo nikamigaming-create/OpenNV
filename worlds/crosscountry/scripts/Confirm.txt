@@ -6,5 +6,5 @@ begin function {fcButton}
     if eval fcButton != 0 || FCWLock || (player.GetDead) || fcGate < 1
         return
     endif
-    Call (CompileScript "FCTheWaste/Cross.txt") fcGate 0
+    Call (CompileScript "FCTheLongHaul/Cross.txt") fcGate 0
 end

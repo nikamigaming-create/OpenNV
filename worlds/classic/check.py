@@ -2,6 +2,7 @@
 import re
 import sys
 from collections import Counter,defaultdict
+from ..names import ROAD,ROAD_PLUGIN
 from ..cinematic.crossing_assets import BSA
 from ..crosscountry.records import records,fields,body,text,ui
 from .build import payload
@@ -74,9 +75,9 @@ def check(campaign):
     base=standing()
     lost=[hex(i) for i in sorted(want) if i and i not in seen and i not in base and i>=0x800]
     print(esp,dict(count),'bytes',len(raw));print('dangling',lost[:9],len(lost));print('faults',bad[:9],len(bad))
-    # Every name the scripts call must exist here. Nothing may lean on The Waste.
+    # Every name the scripts call must exist here. Nothing may lean on The Long Haul.
     key='fcf1' if campaign=='fallout-1' else 'fcf2'
-    miss=unknown(files,set(names),key)|{r.name+' calls The Waste' for r,p in files.items() if r.suffix=='.txt' and 'FCTheWaste' in p.read_text('cp1252')}
+    miss=unknown(files,set(names),key)|{r.name+' calls '+ROAD for r,p in files.items() if r.suffix=='.txt' and ROAD_PLUGIN[:-4] in p.read_text('cp1252')}
     print('names not found',sorted(miss)[:9])
     bare=pictures(files)
     print('pictures not found',bare[:9],len(bare))

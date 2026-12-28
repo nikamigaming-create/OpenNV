@@ -45,7 +45,7 @@ def edit():
         Take('monument',.4,2.2,'THE CAPITAL WASTELAND'),
         Take('face-threedog',.4,1.8,'THREE DOG',close=1.3,light=1.28),
         Card(('THE ROAD DOES.',),2.2),
-        Take('road-a',.5,2.6,'THE WASTE'),
+        Take('road-a',.5,2.6,'THE LONG HAUL'),
         Take('road-b',.5,2.2,'A ROGUELITE ROAD'),
         Take('road-c',.5,2.2,'DIFFERENT EVERY CROSSING'),
         Take('road-d',.5,2.4),

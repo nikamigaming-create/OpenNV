@@ -1,10 +1,10 @@
 # T4WVR, Tale of Four Wastelands (work in progress)
 
-The Waste is an optional road that joins separate worlds. The Mojave and the
+The Long Haul is an optional road that joins separate worlds. The Mojave and the
 Capital come from Tale of Two Wastelands. Fallout 1 and Fallout 2 are optional
 add-ons, each built on the player's own computer from the player's own copy.
 A gate only opens when that world is installed. The worlds themselves need only
-New Vegas; their way into The Waste is an extra on top. Players use the
+New Vegas; their way into The Long Haul is an extra on top. Players use the
 [Old Worlds Builder](OLD-WORLDS.md). Nothing from Fallout 1 or 2 is
 in Git or in a package; `tools/package-ttr120-gameplay.py` refuses those files.
 
@@ -42,7 +42,7 @@ python -m wastes.classic.junktown
 Both worlds at once, as finished Mod Organizer mods, the way a player builds them:
 
 ```powershell
-python -m wastes.classic.worlds --output "D:/Mods" --waste build/waste/Data
+python -m wastes.classic.worlds --output "D:/Mods" --long-haul build/waste/Data
 ```
 
 ```powershell
@@ -59,15 +59,20 @@ OpenNV (`codex/classic-land-export`), which reads the owned game files.
 
 ## One core, one extra
 
-| | Core: `FCFallout1.esp`, `FCFallout2.esp` | Extra: `FCFallout1Waste.esp`, `FCFallout2Waste.esp` |
+| | Core: `FCFallout1.esp`, `FCFallout2.esp` | Extra: `FCFallout1LongHaul.esp`, `FCFallout2LongHaul.esp` |
 | --- | --- | --- |
-| Masters | FalloutNV, HonestHearts, OldWorldBlues, LonesomeRoad | Tale of Two Wastelands, The Waste and the core |
+| Masters | FalloutNV, HonestHearts, OldWorldBlues, LonesomeRoad | Tale of Two Wastelands, The Long Haul and the core |
 | Runs in | New Vegas and Tale of Two Wastelands | Tale of Two Wastelands |
-| Way in | A road radio at Jean and one above Goodsprings, on foot | Black Cable's fence in The Waste, on foot or by car |
+| Way in | A road radio at Jean and one above Goodsprings, on foot | Black Cable's fence in The Long Haul, on foot or by car |
 | Made by | `build.py`, `gates.py` | `waste_link.py` |
 
+The core carries the master flag, although its name ends in `.esp`. Both ways passed
+the same load, save and gate run on 27 December 2026. As a plain plugin the game left out
+the skin made for each face, so dark-skinned people came out pale, and the save was 3.0 MB
+instead of 2.4 MB. The extra changes records of other plugins and stays a plain plugin.
+
 `target.py` names the core's masters. Whatever needs more goes into an extra, never
-into the core; `check.py` refuses a core that calls The Waste or leans on another
+into the core; `check.py` refuses a core that calls The Long Haul or leans on another
 file. 45 Fallout 3 models and one outfit have a New Vegas stand-in (`standins.py`)
 and 2 models are left out. Dead Money, Gun Runners' Arsenal and the preorder packs
 are not needed. Fallout 3 alone cannot run these worlds.
@@ -86,7 +91,14 @@ python tests/check-old-worlds-load.py new-vegas build/old-worlds
 python tests/check-old-worlds-load.py ttw build/old-worlds
 ```
 
-Add `--waste` to the second one to test the extras too.
+Add `--long-haul` to the second one to test the extras too.
+
+Each run starts the game twice: it walks into both worlds and lets the game save, then
+loads that save and goes through every gate. The plain game takes no load from a
+script, so the player dies in the second start and wakes up in the save.
+`tests/film-old-worlds.py` flies over both worlds and records it.
+`tests/check-one-profile.py` takes a copy of a real Mod Organizer profile, saves flat,
+loads in the headset simulator, saves there, and loads flat again.
 
 ## Parts
 
@@ -95,14 +107,15 @@ Add `--waste` to the second one to test the extras too.
 | `worlds.py`, `window.py`, `needs.py` | The player's builder: every step in order, the window, and what is missing |
 | `export.py` | Runs OpenNV's exporter for whatever is not exported yet |
 | `target.py`, `standins.py` | The core's masters, and what stands in for models and clothes of other games |
-| `gates.py`, `waste_link.py` | The core's gates, and the extra that joins a world to The Waste |
+| `gates.py`, `waste_link.py` | The core's gates, and the extra that joins a world to The Long Haul |
 | `wastes/classic/build.py`, `check.py` | Builds and checks one world |
 | `town.py`, `people.py`, `faces.py`, `paths.py` | Towns, people, known faces, walk paths |
 | `wild.py`, `california.py`, `far.py` | Country between towns, the California road, the horizon |
+| `by_number.py`, `alive.py`, `wastes/options.py` | Scripts that find things by number, because the plain game forgets names; the check for xNVSE and JIP LN at the start; the page in the Mod Configuration Menu |
 | `intcode.py`, `speech.py` | Read the old game's own scripts and turn conversations into topics, conditions and results |
 | `junktown.py` | Junktown's quest, shop, raid, law and companions |
 | `voices.py`, `archive.py` | The old recordings where there are any, our own made voices for everyone else, packed in one archive |
-| `gates.py` | Road gates between The Waste and a world, on foot or by car |
+| `gates.py` | Road gates between The Long Haul and a world, on foot or by car |
 | `chart.py`, `pipboy.py`, `eyebot/classic_*.hpp` | World map and the old Pip-Boy on the wrist |
 | `trailer.py`, `america.py`, `opening*.py` | Trailer, map and opening film |
 
@@ -179,9 +192,9 @@ In this repository the new game then gets one entry in each of these places:
 `wild.py`; and `CAR_ZONES` in `waste_link.py` for the extra. Reading the game's own
 files (`owned.py`) covers Fallout 1 and 2 only.
 
-## What keeps The Waste on Tale of Two Wastelands
+## What keeps The Long Haul on Tale of Two Wastelands
 
-Counted in `build/waste/Data/FCTheWaste.esp` on 27 December 2026. Nothing is changed yet.
+Counted in `build/waste/Data/FCTheLongHaul.esp` on 27 December 2026. Nothing is changed yet.
 
 - **Borrowed pieces:** 18 different ones, placed 250 times among 168,526 things, are
   Fallout 3's, Broken Steel's or Point Lookout's, and so is one weather sound. Each
@@ -194,7 +207,7 @@ Counted in `build/waste/Data/FCTheWaste.esp` on 27 December 2026. Nothing is cha
   so saves made in the present version will not find their things.
 - **The generator** reads the masters through `records.py`, in Tale of Two Wastelands'
   order. It has to use the core's `target.py` instead.
-- **A trip ends at the Capital.** Without it The Waste needs another end: a turning
+- **A trip ends at the Capital.** Without it The Long Haul needs another end: a turning
   place, or the gates to Fallout 1 and 2.
 
 ## What Fallout Tactics would need
@@ -241,7 +254,7 @@ What has to be made, in this order:
 5. **The squad.** Six soldiers under orders, vehicles, and recruiting at bunkers.
    New Vegas's companions are the nearest thing. How much of it to keep is a decision
    for the owner before anything is built.
-6. **A way in.** One more gate in the Mojave, and one in the extra for The Waste.
+6. **A way in.** One more gate in the Mojave, and one in the extra for The Long Haul.
 
 The masters stay the same.
 

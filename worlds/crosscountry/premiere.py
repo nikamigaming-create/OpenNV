@@ -35,7 +35,7 @@ def edit():
         Cut('fc-flyby-live',114,60,'Over the Mojave',CAM,-28),
         Cut('fc-flyby-live',339,48,'Bring the crew',EYE,-30),
         Cut('fc-flyby-live',478,48,'Head east',CAM,-29),
-        Cut('fc-area-2',51,60,'The Waste   /   Expansion',CAM),
+        Cut('fc-area-2',51,60,'The Long Haul   /   Expansion',CAM),
         Cut('fc-stay-2',10,96,'Kingman   /   Room 6',EYE,-17),
         Cut('fc-map-r8',23,60,'Eight district maps'),
         Cut('fc-wheel',19,72,'Take the wheel',EYE,-26),

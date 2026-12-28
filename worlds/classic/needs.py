@@ -10,7 +10,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 from . import core,export,owned,target,thin
-from .worlds import WASTE
+from ..names import ROAD,ROAD_PLUGIN
 
 GB=1<<30
 ROOM_NEEDED=9*GB
@@ -44,11 +44,11 @@ def masters():
     if not lost:return Need('New Vegas and its add-ons',', '.join(target.ADDONS.values()))
     return Need('New Vegas add-ons','',f"These worlds also need {' and '.join(lost)}. They are part of the Ultimate Edition")
 
-def the_waste():
+def the_road():
     """Only whoever named its folder wants to be joined to it."""
-    said=os.environ.get('FC_WASTE')
+    said=os.environ.get('FC_ROAD')
     if not said:return
-    yield Need('The Waste',said if (Path(said)/WASTE).is_file() else '',f'{said} does not hold {WASTE}. Choose the folder of that mod, or leave it empty')
+    yield Need(ROAD,said if (Path(said)/ROAD_PLUGIN).is_file() else '',f'{said} does not hold {ROAD_PLUGIN}. Choose the folder of that mod, or leave it empty')
 
 def shared_core():
     if not core.PACKED.is_dir() and not (core.HOME/'runtime/config').is_dir():
@@ -90,7 +90,7 @@ def look(campaigns):
     for campaign in campaigns:yield old_game(campaign)
     yield from new_vegas()
     if (target.GAME/'FalloutNV.exe').is_file():yield masters()
-    yield from the_waste()
+    yield from the_road()
     yield shared_core()
     yield exporter(campaigns)
     yield shape_library()

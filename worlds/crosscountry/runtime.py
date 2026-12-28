@@ -3,11 +3,14 @@ from pathlib import Path
 import json
 import textwrap
 from .records import DATA,WORK
+from .. import options
+from ..names import ROAD_PLUGIN
+from .identity import OPTIONS
 from .atlas import REGIONS
 from .stories import JOBS
 from .gates import GATES
 
-UDF=DATA/'NVSE/user_defined_functions/FCTheWaste'
+UDF=DATA/'NVSE/user_defined_functions/FCTheLongHaul'
 RUN=DATA/'NVSE/Plugins/Scripts'
 SOURCE=Path(__file__).with_name('scripts')
 DISPATCH={g.idx+1:g for g in GATES}
@@ -22,7 +25,7 @@ def save(name,script):
         lines.append(line)
         if line.strip().startswith('MessageBoxExAlt '):
             lines.append(line[:len(line)-len(line.lstrip())]+
-                         'CallAfterFrames 2 (CompileScript "FCTheWaste/Readout.txt") 1')
+                         'CallAfterFrames 2 (CompileScript "FCTheLongHaul/Readout.txt") 1')
     script='\n'.join(lines)
     data=textwrap.dedent(script).strip().replace('\r','').replace('\n','\r\n').encode('cp1252')
     if len(data)>24500 or any(len(l)>450 for l in data.splitlines()):raise ValueError(name)
@@ -58,7 +61,7 @@ if eval fcCar && (IsFormValid fcCar)
 elseif eval (player.GetDistance fcDesk) > 450
     return
 endif
-SetFunctionValue (Call (CompileScript "FCTheWaste/Move.txt") fcIndex fcNext fcTarget fcCar)
+SetFunctionValue (Call (CompileScript "FCTheLongHaul/Move.txt") fcIndex fcNext fcTarget fcCar)
 ''')
     select=choose([(f'FCWRegion == {k}',choose([(f'(player.GetDistance {g.key}Walk) < 480',
             f'let fcIndex := {i}\nlet fcStart := {g.key}Arrival\nlet fcSensor := {g.key}Sensor')
@@ -70,18 +73,18 @@ endif
 if fcAction == 1
     set FCWMap to fcIndex
     if eval FCWRegion == 0 || FCWRegion == 9
-        MessageBoxExAlt (CompileScript "FCTheWaste/Confirm.txt") "THE WASTE   /   FOOT PASSAGE%rEight districts. Leave your car here. Use the World Map to find a crossing and watch for closed roads. Turn back with your salvage or make it all the way for 240 caps.|Set out on foot|Stay here"
+        MessageBoxExAlt (CompileScript "FCTheLongHaul/Confirm.txt") "THE LONG HAUL   /   FOOT PASSAGE%rEight districts. Leave your car here. Use the World Map to find a crossing and watch for closed roads. Turn back with your salvage or make it all the way for 240 caps.|Set out on foot|Stay here"
     else
-        MessageBoxExAlt (CompileScript "FCTheWaste/Confirm.txt") "THE WASTE   /   DISTRICT LINE%rWalking leaves your vehicle and its contents here. Drive through the barrels to take your car across.|Walk to the next district|Stay here"
+        MessageBoxExAlt (CompileScript "FCTheLongHaul/Confirm.txt") "THE LONG HAUL   /   DISTRICT LINE%rWalking leaves your vehicle and its contents here. Drive through the barrels to take your car across.|Walk to the next district|Stay here"
     endif
 elseif eval fcAction == 2 || fcAction == 3 || fcAction == 11
     if IsModLoaded "UmDrivingVIIIb.esp"
         let fcLoan := player.AuxVarGetRef "_FCWLoan"
         if eval fcAction == 3 && (!(IsFormValid fcLoan) || !fcLoan || fcLoan.GetDead)
             set FCWMap to fcIndex
-            MessageBoxExAlt (CompileScript "FCTheWaste/Loan.txt") "THE WASTE   /   MOTOR POOL%rSign out a roadster for 75 caps. Bring it to the far coast for a refund. Breakdowns can strand you. Carry scrap metal or pay for a tow.|Pay the 75 cap deposit|Cancel"
+            MessageBoxExAlt (CompileScript "FCTheLongHaul/Loan.txt") "THE LONG HAUL   /   MOTOR POOL%rSign out a roadster for 75 caps. Bring it to the far coast for a refund. Breakdowns can strand you. Carry scrap metal or pay for a tow.|Pay the 75 cap deposit|Cancel"
         elseif eval fcAction == 11 || fcAction == 3
-            Call (CompileScript "FCTheWaste/Hire.txt") fcIndex fcStart fcSensor
+            Call (CompileScript "FCTheLongHaul/Hire.txt") fcIndex fcStart fcSensor
         else
             set FCWAtGate to fcIndex
             MessageEx "Car registered. Drive past the dispatch fire toward the end of the road."
@@ -142,17 +145,19 @@ if eval FCWActive && (fcZone > 0) && (fcZone < 9)
 endif
 '''+near+'''
 if fcIndex
-    Call (CompileScript "FCTheWaste/Cross.txt") fcIndex fcCar
+    Call (CompileScript "FCTheLongHaul/Cross.txt") fcIndex fcCar
 endif
 ''')
     emit('Local','fcZone,fcAction','int fcZone\nint fcAction',
-         choose([(f'fcZone == {r.number}',f'Call (CompileScript "FCTheWaste/Road{r.number}.txt") fcAction') for r in REGIONS]))
+         choose([(f'fcZone == {r.number}',f'Call (CompileScript "FCTheLongHaul/Road{r.number}.txt") fcAction') for r in REGIONS]))
     emit('Arrive','fcZone,fcArriving','int fcZone\nint fcArriving',
-         choose([(f'fcZone == {r.number}',f'Call (CompileScript "FCTheWaste/Roll{r.number}.txt") fcArriving') for r in REGIONS]))
+         choose([(f'fcZone == {r.number}',f'Call (CompileScript "FCTheLongHaul/Roll{r.number}.txt") fcArriving') for r in REGIONS]))
 
 def generate():
     info=json.loads((WORK/'roads.json').read_text())
-    for p in SOURCE.glob('*.txt'):save(p.stem,p.read_text(encoding='utf8'))
+    page=options.begin(ROAD_PLUGIN,OPTIONS,'FCTheLongHaul/Options.txt')
+    for p in SOURCE.glob('*.txt'):save(p.stem,p.read_text(encoding='utf8')+(page if p.stem.startswith('ln_') else ''))
+    save('Options',options.page(ROAD_PLUGIN,'FCW'))
     generate_gates(info)
     from .rules import generate_jobs
     generate_jobs(info)

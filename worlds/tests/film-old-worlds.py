@@ -22,9 +22,9 @@ from flat_game import HERE,REPORT,WORLDS
 
 SIZE=(1920,1080)
 FPS=30
-CELL=4096
-MENU=8000        # milliseconds the main menu gets
-ARRIVE=15000     # and a world, to load and settle
+MENU=8000        # milliseconds the loaded game gets
+ARRIVE=20000     # and a world, to load and settle
+READ=700         # between closing one message and the next
 HOLD=5000        # and the far land, once the camera hangs at the start
 FAR=(('fBlockLoadDistance','500000.0'),)
 HOUR=10
@@ -78,14 +78,14 @@ def script(worlds):
     def stage(wait,*lines):stages.append((wait,lines))
     for n,world in enumerate(worlds):
         first=FLIGHTS[world.key][0]
-        stage(MENU if n==0 else 1000,f'Console "cow {world.key} {int(first.x//CELL)} {int(first.y//CELL)}"')
-        stage(ARRIVE,*(['Console "tcl"','Console "tm"','Console "tgm"'] if n==0 else []),f'set GameHour to {HOUR}')
+        if n==0:stage(MENU,'Console "tcl"','Console "tm"','Console "tgm"','SetNumericINISetting "fAutoVanityModeDelay:Camera" 9999','SetNumericINISetting "bDisableAutoVanityMode:Camera" 1')
+        stage(1000,flat.travel(world.key,first.x,first.y,first.z))
+        stage(ARRIVE,f'set GameHour to {HOUR}')
         stages.append((world,HOLD))
     stage(1500,flat.stop('Fly'),say(flat.DONE),'Console "qqq"')
     rows=['int fcStage','float fcNow','float fcSince','float fcAt','float fcU','float fcEnd','float fcX','float fcY','float fcZ','float fcDown','float fcTurn','float fcFrames','begin function {}',
-          *('    '+l for l in flat.ANSWERED),
-          f'    let fcStage := {number("Stage")}','    let fcNow := GetTimePlayed 0',f'    let fcSince := fcNow - {number("Start")}',
-          f'    if eval ({number("Start")}) == 0','        '+keep('Start','fcNow'),'        return','    endif']
+          f'    let fcStage := {number("Stage")}',f'    let fcNow := (1000 * GetSecondsPassed) + {number("Now")}','    '+keep('Now','fcNow'),f'    let fcSince := fcNow - {number("Start")}',
+          f'    if eval (MenuMode {flat.BOX}) && fcNow > {number("Read")}','        '+keep('Read',f'(fcNow + {READ})'),'        CloseActiveMenu','    endif']
     on=[keep('Stage','(fcStage + 1)'),keep('Start','fcNow')]
     for n,(what,lines) in enumerate(stages):
         rows.append(f'    {"else" if n else ""}if fcStage == {n}')
@@ -116,9 +116,13 @@ class Camera:
         view=f'gfxcapture=hwnd={window}:capture_cursor=0:max_framerate={FPS}:crop_left={left}:crop_top={top}:crop_right={right}:crop_bottom={bottom},hwdownload,format=bgra,scale={SIZE[0]}:{SIZE[1]},fps={FPS},format=yuv420p'
         self.running=subprocess.Popen(['ffmpeg','-hide_banner','-nostdin','-v','error','-y','-filter_complex',view,'-t',f'{seconds:g}','-c:v','libx264','-preset','veryfast','-crf','18','-movflags','+faststart',str(self.folder/name)])
     def wait(self):
-        if self.running and self.running.wait(timeout=60):print('  the film failed')
+        if self.running is None:return
+        try:failed=self.running.wait(timeout=60)
+        except subprocess.TimeoutExpired:self.running.kill();failed=self.running.wait()      # the window has shown nothing new
+        if failed:print('  the film failed')
         self.running=None
 
+# A flight outruns the plain game: it waits for ever for its squares. With the fixes that most players have it does not.
 def main():
     a=argparse.ArgumentParser(description=__doc__.splitlines()[0]);a.add_argument('target',choices=flat.MASTERS);a.add_argument('mods',type=Path);a.add_argument('films',type=Path)
     a.add_argument('--world',choices=list(FLIGHTS));a.add_argument('--minutes',type=float,default=6);a=a.parse_args()
@@ -131,7 +135,8 @@ def main():
         if kind=='fly':camera.start(f'{titles[key]}.mp4',FLIGHTS[key][-1].at-.5)
         else:camera.wait()
     try:
-        flat.organizer(a.target,{v.title:mods/v.title for v in worlds},[v.plugin for v in worlds],{'Fly':script(worlds)},{'gr_test':flat.clock('Fly',1)},SIZE,FAR)
+        begin,starts=flat.beginning('Fly',1,[name for v in worlds for name in (Path(v.plugin).stem,Path(v.plugin).stem+'Town') if (mods/v.title/f'NVSE/plugins/scripts/ln_{name}.txt').is_file()])
+        flat.organizer(a.target,{**{v.title:mods/v.title for v in worlds},**{n:flat.REAL/'mods'/n for n in flat.FIXES}},[v.plugin for v in worlds],{'Fly':script(worlds),**begin},starts,SIZE,FAR)
         said=flat.play(a.target,a.minutes,told)
     finally:
         camera.wait();flat.clean()

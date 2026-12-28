@@ -1,11 +1,11 @@
-THE WASTE
+THE LONG HAUL
 An optional Filthy Casuals adventure for TTW
 Local playtest
 
 Count the cars coming back.
 
 INSTALL
-Choose The Waste under Expansions, then enable FCTheWaste.esp in the
+Choose The Long Haul under Expansions, then enable FCTheLongHaul.esp in the
 right pane of Mod Organizer. Load it after TTW and YUPTTW. The package
 uses the local TTW 3.4 master set, xNVSE and JIP LN. Use a new save slot.
 
@@ -15,12 +15,12 @@ train remains available. The adventure is intended for solo play.
 
 START
 For the local headset test, connect Virtual Desktop and start Steam.
-Close any running game or MO2 window. Run Play The Waste 1.3.cmd and
+Close any running game or MO2 window. Run Play The Long Haul 1.3.cmd and
 choose Load > FC_The_Waste in FC The Waste Test 1.3 for West Pass.
 For a saloon start, load FC_Stocked. Use a new slot for your saves.
-The older Play The Waste.cmd opens a separate 1.2 profile.
+The older Play The Long Haul.cmd opens a separate 1.2 profile.
 
-Look for The Waste markers on the map. On the Mojave side, head to
+Look for The Long Haul markers on the map. On the Mojave side, head to
 West Pass above Goodsprings or Jean Freight. On the Capital side, head
 to Springvale or Fairfax. A dispatch fire marks each departure.
 
@@ -107,5 +107,5 @@ https://huggingface.co/openbmb/VoxCPM2
 https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign
 https://github.com/thewh1teagle/kokoro-onnx
 Uhmatt Drivable Cars and Tale of Two Wastelands are separate installations.
-The Waste uses their local game records. This playtest includes neither
+The Long Haul uses their local game records. This playtest includes neither
 the game archives nor the vehicle mod.

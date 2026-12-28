@@ -1,4 +1,4 @@
-"""Original narration for The Waste. These lines are trailer-only."""
+"""Original narration for The Long Haul. These lines are trailer-only."""
 import argparse
 from .booth import render
 

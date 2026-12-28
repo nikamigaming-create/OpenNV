@@ -40,7 +40,7 @@ def escarpment(r,x,y,shoulder):
     n=r.number
     cloud=bands(shoulder.shape,773*r.seed+1068)
     # Unequal bands keep nearby gullies from looking like copies. The
-    # Appalachian drainage runs across the road. The plains open outward.
+    # The mountain country drains across the road. The plains open outward.
     a=cloud(9000,12800)
     b=cloud(4700,6700)
     c=cloud(1600,3100)

@@ -62,4 +62,4 @@ def edit():
         Cut('waste-title',0,72,'VEGAS    /    WASHINGTON D.C.')
     ]
 
-if __name__=='__main__':master('The-Waste-Fairfax',edit(),score)
+if __name__=='__main__':master('The-Long-Haul-Fairfax',edit(),score)

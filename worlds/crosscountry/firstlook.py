@@ -24,7 +24,7 @@ def short():
         matte(w/'pass.png','GOODSPRINGS     /     WEST PASS')
         matte(w/'drive.png','SANDY VALLEY     /     EASTBOUND')
         preview(w/'score.wav')
-        output=OUT/'The-Waste-West-Pass.mp4'
+        output=OUT/'The-Long-Haul-West-Pass.mp4'
         cmd=['ffmpeg','-nostdin','-hide_banner','-loglevel','error','-y','-i',str(a),'-i',str(b)]
         for name in ('pass','drive','title'):
             cmd+=['-loop','1','-framerate','24','-t','4' if name=='title' else '6' if name=='pass' else '14','-i',str(w/(name+'.png'))]
@@ -36,7 +36,7 @@ def short():
         graph+='[4:v]setsar=1,format=yuv420p,fade=t=out:st=3.5:d=0.5[end];[ab0][ab1][end]concat=n=3:v=1:a=0[out]'
         cmd+=['-filter_complex',graph,'-map','[out]','-map','5:a','-c:v','libx264','-preset','fast','-crf','16',
               '-maxrate','16M','-bufsize','26M','-c:a','aac','-b:a','224k','-movflags','+faststart','-metadata',
-              'title=The Waste | West Pass','-metadata','artist=Filthy Casuals','-t','24',str(w/'result.mp4')]
+              'title=The Long Haul | West Pass','-metadata','artist=Filthy Casuals','-t','24',str(w/'result.mp4')]
         subprocess.run(cmd,check=True)
         streams=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-of','json',str(w/'result.mp4')]))['streams']
         assert int(streams[0]['nb_frames'])==576 and streams[1]['channels']==2

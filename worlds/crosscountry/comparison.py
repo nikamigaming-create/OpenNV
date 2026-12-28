@@ -24,7 +24,7 @@ def run():
     inputs=[]
     pid=None
     matte=bin/'comparison.png'
-    target=OUT/'The-Waste-Same-Pass.jpg'
+    target=OUT/'The-Long-Haul-Same-Pass.jpg'
     board=Image.new('RGBA',(2080,1360),BLACK)
     d=ImageDraw.Draw(board)
     lettering(d,43,'T H E   W A S T E    /    S A N D Y   V A L L E Y','arialnb',27,SAFFRON,4,1040)

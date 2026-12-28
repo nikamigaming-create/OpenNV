@@ -49,7 +49,7 @@ def winners(mo2, profile, game_data):
     parents = {}
     for line in (folder/'plugins.txt').read_text(encoding='utf-8-sig').splitlines():
         name = line.strip().lstrip('*')
-        if not name or name.startswith('#') or name == 'The Wastes.esp':
+        if not name or name.startswith('#') or name == 'The Long Hauls.esp':
             continue
         plugin = next(root/name for root in roots if (root/name).is_file())
         with plugin.open('rb') as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:

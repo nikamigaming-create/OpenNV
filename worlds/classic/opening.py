@@ -1,4 +1,4 @@
-"""The opening: a camera follows the Waste across a clockwork America while scrap cities crank up out of it and fall apart.
+"""The opening: a camera follows the Long Haul across a clockwork America while scrap cities crank up out of it and fall apart.
 
 Runs inside Blender, on nothing but shapes made here:
   blender -b --factory-startup -P wastes/classic/opening.py -- map.json <folder for frames> <first> <last> [width]

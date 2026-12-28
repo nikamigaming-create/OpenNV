@@ -1,4 +1,4 @@
-# Fallout 1 and Fallout 2 as worlds in New Vegas
+# OpenNV by Filthy Casuals: the Old Worlds Builder
 
 The Old Worlds Builder turns your own copies of Fallout and Fallout 2 into two
 worlds you can walk through in New Vegas. It works like the Tale of Two
@@ -38,7 +38,7 @@ For building you also need:
 2. Start `Build Old Worlds.cmd`. The first start installs three Python packages
    into the builder's own folder and needs the internet for that.
 3. Check the folders. Those that Steam, GOG or Epic know of are filled in.
-   Leave The Waste empty unless you have that mod and want the extra below.
+   Leave The Long Haul empty unless you have that mod and want the extra below.
 4. Choose where the finished mods go. The `mods` folder of Mod Organizer is a
    good place. The builder refuses to write into a game folder.
 5. Press **Build both worlds**.
@@ -59,27 +59,32 @@ names the rest.
 
 ## Play
 
-Press F5 in Mod Organizer. `Fallout 1 World` and `Fallout 2 World` appear at the
-bottom of the left list. Switch them on, and tick `FCFallout1.esp` and
-`FCFallout2.esp` on the right, below every `.esm`. Then start the game through
-xNVSE.
+Press F5 in Mod Organizer. Two mods appear at the bottom of the left list:
+`OpenNV by Filthy Casuals - Southern California`, made from Fallout, and
+`OpenNV by Filthy Casuals - New California`, made from Fallout 2. Switch them on, and tick `FCFallout1.esp` and
+`FCFallout2.esp` on the right. They are master files, so Mod Organizer lists them right after
+the `.esm` files; that is correct. Then start the game through xNVSE.
 
 | World | Way in |
 | --- | --- |
-| Fallout 1 | A road radio beside the old freight yard at Jean |
-| Fallout 2 | A road radio in the west pass above Goodsprings |
+| Southern California | A road radio beside the old freight yard at Jean |
+| New California | A road radio in the west pass above Goodsprings |
 
 Each gate has its own map marker. Use the radio to walk on. In between lies one
 stretch of road, which changes a little on every trip.
 
-## The extra for The Waste
+With the Mod Configuration Menu installed, each world has a page of its own there
+with two switches: news of the road, and raiders on the road. The worlds work the
+same without that menu; both switches are then on.
 
-The Waste is the road between the Mojave and the Capital Wasteland, and needs Tale
-of Two Wastelands. If you have it, choose the folder that holds `FCTheWaste.esp`
-(or add `--waste "that folder"`). Each world then gets a second small mod, for
-example `Fallout 1 World - The Waste`, with a gate at Black Cable's fence in Sandy
+## The extra for The Long Haul
+
+The Long Haul is the road between the Mojave and the Capital Wasteland, and needs Tale
+of Two Wastelands. If you have it, choose the folder that holds `FCTheLongHaul.esp`
+(or add `--long-haul "that folder"`). Each world then gets a second small mod, for
+example `OpenNV by Filthy Casuals - Southern California to The Long Haul`, with a gate at Black Cable's fence in Sandy
 Valley, on foot or by car. Switch it on together with the world, and tick its
-plugin below `FCTheWaste.esp` and the world's own plugin. The worlds themselves
+plugin below `FCTheLongHaul.esp` and the world's own plugin. The worlds themselves
 stay the same and work without it.
 
 ## The voices
@@ -96,10 +101,10 @@ Without them those lines stay on screen for as long as they take to read.
 | --- | --- |
 | "is a game folder" | Choose a folder outside Steam and outside every game |
 | "exists and this builder did not make it" | Rename or move your own folder of that name |
-| "does not hold FCTheWaste.esp" | Choose the folder of The Waste itself, or leave that line empty |
+| "does not hold FCTheLongHaul.esp" | Choose the folder of The Long Haul itself, or leave that line empty |
 | "OpenNV's exporter stopped" | The lines below it say why. Start again: finished maps are kept |
-| The game stops while it starts | A master is not ticked. Tick the three add-ons. For the extras, also tick The Waste |
-| The gate does nothing | xNVSE or JIP LN NVSE Plugin is missing or old |
+| The game stops while it starts | A master is not ticked. Tick the three add-ons. For the extras, also tick The Long Haul |
+| "needs xNVSE" or "needs JIP LN NVSE" in the game | That program is missing or old. Install it, and start the game through xNVSE |
 
 The builder keeps what it read in `work/old-worlds`. Delete that folder when you
 do not want to build again.
@@ -110,5 +115,5 @@ do not want to build again.
   other town in both worlds has its people and its buildings, but nobody to talk to.
 - Underground maps, doors into houses, and some districts of Fallout 2 are missing.
 - A Ferris wheel and a diner sign are left out, because New Vegas has none.
-- The gates are for walking. Driving through needs The Waste and its extra.
+- The gates are for walking. Driving through needs The Long Haul and its extra.
 - In Tale of Two Wastelands the Mojave's water looks as it does in New Vegas alone.

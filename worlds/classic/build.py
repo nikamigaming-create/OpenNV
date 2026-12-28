@@ -4,11 +4,13 @@ import numpy as np
 from pathlib import Path
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
+from ..names import MAKER,NEW,SOUTH
 from ..crosscountry.records import sub,rec,group,ref,marker,children,P
 from .source import Land,Export,EXPORT,M,PX,output
-from .target import MASTERS,OWN as SELF,notes
+from .target import BASE,GAME,MASTERS,OWN as SELF,notes
 from .ground import ground,distant,join,CELL,SEA
 from . import alive,california,gates,pipboy,far as sky
+from .. import options
 from .litter import scatter,arrival
 from .wild import Wild,outskirts,pockets,country,lines
 from .paint import Painter
@@ -16,20 +18,21 @@ from .town import Stand,write
 from .growth import plant,forms
 from .people import Folk
 from .speech import Speech
-from . import junktown,owned
+from . import by_number,junktown,owned
 from .paths import Paths
 from .chart import header,draw
 from ..crosscountry.navigation import index
-BOOKS={'fallout-1':('FCFallout1.esp','FCF1','Southern California','The Hub'),'fallout-2':('FCFallout2.esp','FCF2','New California','NCR')}
+BOOKS={'fallout-1':('FCFallout1.esp','FCF1',SOUTH,'The Hub'),'fallout-2':('FCFallout2.esp','FCF2',NEW,'NCR')}
 # Where the road from the Mojave comes in: on the old interstate east of the Hub, and past Vault 15 on the way to NCR.
 GATES={'fallout-1':(1385,700),'fallout-2':(1390,1430)}
 WORLD,ROOTCELL,CELLS,MODELS,REFS=SELF|0x1000,SELF|0x1001,SELF|0x2000,SELF|0x10000,SELF|0x40000
 
 def described(title):
     """What the mod manager shows about the plugin."""
-    return f"{title} | An optional road out of the Mojave. Made from your own copy of the game."
+    return f"{MAKER} | {title}, made on this PC from your own copy of the game. Do not share it."
 
-def plugin(data,next_id,description,masters=MASTERS):
+MASTER_FILE=1            # without this flag the game leaves out the skin made for each face
+def plugin(data,next_id,description,masters=MASTERS,flags=MASTER_FILE):
     def count(a,b):
         n=0
         while a<b:
@@ -37,9 +40,9 @@ def plugin(data,next_id,description,masters=MASTERS):
             if tag==b'GRUP':n+=count(a+24,a+size);a+=size
             else:a+=24+size
         assert a==b;return n
-    h=sub('HEDR',P('<fII',1.34,count(0,len(data)),next_id))+sub('CNAM','Filthy Casuals')+sub('SNAM',description)
+    h=sub('HEDR',P('<fII',1.34,count(0,len(data)),next_id))+sub('CNAM',MAKER)+sub('SNAM',description)
     for m in masters:h+=sub('MAST',m)+sub('DATA',bytes(8))
-    return rec('TES4',0,h)+data
+    return rec('TES4',0,h,flags)+data
 
 def worldspace(key,title,g,world,cells,fixed,loose):
     """One outdoor world: its header, the persistent cell and every square of land."""
@@ -135,15 +138,16 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
         x,y=arrival(paths,streets,place['name'],land.world(place['at']));z=float(g.z(x,y))+40;fixed+=marker(spots+n,place['name'],(x,y,z),icon=1 if not place['under'] else 5,name=f'{key}Mark{n:02}')
     valley=california.build(road,strip,SELF|0x210000)
     variables,scripts,acts,yard,held=gates.records(road,ways,SELF,strip);gates.functions(road,valley,DATA,esp)
-    said=junktown.speak(talk,junk,DATA,esp) if junk and junk.where else {};needs=alive.records(key,title,SELF|0xc00)
-    if said:fixed+=b''.join(junk.people);junktown.keep(junk,notes(campaign),dict(GLOB=variables+needs['GLOB'],CONT=bytes(folk.boxes),QUST=needs['QUST']),SELF)
+    said=junktown.speak(talk,junk,DATA,esp) if junk and junk.where else {};needs=alive.records(key,title,SELF|0xc00);page=options.records(key,title,SELF|gates.OPTIONS)
+    if said:fixed+=b''.join(junk.people);junktown.keep(junk,notes(campaign),dict(GLOB=variables+needs['GLOB']+page['GLOB'],CONT=bytes(folk.boxes),QUST=needs['QUST']),SELF)
     side=defaultdict(bytearray)
     for x,y,raw in valley.loose:side[(math.floor(x/CELL),math.floor(y/CELL))]+=raw
     worlds=yard+worldspace(road.world,road.title,strip,SELF|0x200000,SELF|0x201000,valley.fixed+held[road.world],side)+worldspace(key,title,g,WORLD,CELLS,fixed+held[key],loose)
     if valley.missing:print('  not in this load order:',sorted(valley.missing))
-    data=b''.join(group(t,0,d) for t,d in (('GLOB',variables+needs['GLOB']+said.get('GLOB',b'')),('FACT',said.get('FACT',b'')),('RACE',folk.own_records['RACE']),('SCPT',scripts+needs['SCPT']),('ACTI',acts),('ARMO',folk.own_records['ARMO']),('CONT',bytes(folk.boxes)+said.get('CONT',b'')),('MISC',said.get('MISC',b'')),('STAT',bytes(stats)),('FURN',folk.own_records['FURN']),('LIGH',folk.own_records['LIGH']),('NPC_',bytes(folk.npcs)),('CREA',bytes(folk.beasts)),('WRLD',worlds),('NAVI',index(listed)),('DIAL',said.get('DIAL',b'')),('QUST',needs['QUST']+said.get('QUST',b'')),('PACK',folk.own_records['PACK']),('MESG',needs['MESG'])) if d)
+    data=b''.join(group(t,0,d) for t,d in (('GLOB',variables+needs['GLOB']+page['GLOB']+said.get('GLOB',b'')),('FACT',said.get('FACT',b'')),('RACE',folk.own_records['RACE']),('SCPT',scripts+needs['SCPT']),('ACTI',acts),('ARMO',folk.own_records['ARMO']),('CONT',bytes(folk.boxes)+said.get('CONT',b'')),('MISC',page['MISC']+said.get('MISC',b'')),('STAT',bytes(stats)),('FURN',folk.own_records['FURN']),('LIGH',folk.own_records['LIGH']),('NPC_',bytes(folk.npcs)),('CREA',bytes(folk.beasts)),('WRLD',worlds),('NAVI',index(listed)),('DIAL',said.get('DIAL',b'')),('QUST',needs['QUST']+said.get('QUST',b'')),('PACK',folk.own_records['PACK']),('MESG',needs['MESG'])) if d)
     serial=max(serial,valley.next,SELF|0x342000,*folk.next.values(),talk.info if talk else 0)
     (DATA/esp).write_bytes(plugin(data,(serial&0xffffff)+1,described(title)))
+    by_number.rewrite(DATA,((esp,(DATA/esp).read_bytes()),),(BASE,(GAME/'Data'/BASE).read_bytes()))
     pipboy.write(land,key,title,DATA);draw(g,key,title,DATA);draw(strip,road.world,road.title,DATA)
     # Distant shapes: everything big enough to be seen past the loaded squares.
     big={n:folder/(n+'.nif') for n,(_,_,b) in stand.jobs.items() if '_floor_' not in n and '_cell_' not in n and b[5]-b[2]>1.6*M and max(b[3]-b[0],b[4]-b[1],b[5]-b[2])>3.2*M};own=sky.ours(big,DATA);theirs=sky.stock([q[6] for q in wild.refs if q[6] and not re.search('trees/|effects/|fence/|playground/|streetdressing/',q[6])]+['architecture/suburban/houseruined01'])

@@ -9,6 +9,7 @@ GLOBALS=(
   'Passes','First','Packed','Survey','Coach','Hour','Traffic','Pickup','Sweep','Cold','Contract',
   'Lamps',
 )
+OPTIONS=SELF+0x840           # three forms for the page in the Mod Configuration Menu
 def g(key):return SELF+0x800+GLOBALS.index(key)
 def quest(r):return f'FCWRoute{r.number:02}'
 def npc(r):return r.key+'Chief'

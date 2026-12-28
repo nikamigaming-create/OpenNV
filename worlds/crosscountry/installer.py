@@ -8,6 +8,7 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile,ZIP_DEFLATED
 
 from tools import ttr_release as ttr_host
+from ..names import ROAD
 from .records import ROOT,OUT,MO,DATA,ESP,WORK
 from .identity import sound
 from .stories import JOBS,REGIONS
@@ -17,24 +18,24 @@ from .signs import catalog
 BASE=OUT/'Filthy-Casuals-TTR-1.2-Gameplay-QA.zip'
 PACKAGE=OUT/f'Filthy-Casuals-TTR-{ttr_host.VERSION}-Playtest.zip'
 KEY='TheWaste'
-NAME='The Waste'
+NAME=ROAD
 TITLE=f'Filthy Casuals for TTR {ttr_host.VERSION} (playtest)'
 OVERVIEW=(
     'Choose the VR features you want for Tale of Two Realities. Adjust reach and movement, use both hands, '
     'manage gear on your wrist, play pool, build a settlement and lead a crew. Optional travel modules add '
-    'riding, driving and flight. The Waste adds a dangerous road between Vegas and D.C. '
+    'riding, driving and flight. The Long Haul adds a dangerous road between Vegas and D.C. '
     'Some modules require separate mods. Check the requirements beside each option.'
 )
 CONFIG='fomod/ModuleConfig.xml'
 INFO='fomod/info.xml'
-ART='fomod/images/the-waste.png'
-PREVIEW=DATA.parent/'the-waste.png'
-GUIDE=ROOT/'docs/wastes/The-Waste.txt'
+ART='fomod/images/the-long-haul.png'
+PREVIEW=DATA.parent/'the-long-haul.png'
+GUIDE=ROOT/'docs/wastes/The-Long-Haul.txt'
 DESCRIPTION=(
     'Walk or drive the long way between Vegas and D.C. Eight regions stay put. Roads and ambushes change with each run. '
     'Take the lower freeway or the bridge into Fairfax. Scavenge wrecks, trade and take 24 voiced quests across eight towns. A breakdown can cost you your car. '
     'Start at Goodsprings West Pass, Jean Freight, '
-    'Springvale or Fairfax. Requires TTW 3.4, YUPTTW, xNVSE and JIP LN. Enable FCTheWaste.esp. '
+    'Springvale or Fairfax. Requires TTW 3.4, YUPTTW, xNVSE and JIP LN. Enable FCTheLongHaul.esp. '
     'For driving in VR also install Uhmatt Drivable Cars 8b and select Ground driving for Uhmatt cars. '
     'The standard train stays available. Includes original dialogue with synthetic voices. Local playtest.'
 )
@@ -72,21 +73,21 @@ def config(raw,art):
 
 def files():
     actual={p.relative_to(DATA).as_posix():p for p in DATA.rglob('*') if p.is_file()}
-    whitelist={ESP,'NVSE/Plugins/Scripts/ln_FCTheWaste.txt','textures/FCTheWaste/steel.dds','textures/FCTheWaste/road_n.dds'}
-    whitelist.update({'meshes/FCTheWaste/track.nif','meshes/FCTheWaste/joint.nif','textures/FCTheWaste/creosote.dds'})
+    whitelist={ESP,'NVSE/Plugins/Scripts/ln_FCTheLongHaul.txt','textures/FCTheLongHaul/steel.dds','textures/FCTheLongHaul/road_n.dds'}
+    whitelist.update({'meshes/FCTheLongHaul/track.nif','meshes/FCTheLongHaul/joint.nif','textures/FCTheLongHaul/creosote.dds'})
     from .printing import assets
     from .cellars import boards
     from .stencils import marks
     for _,name,*_ in marks():
-        whitelist.update({f'meshes/FCTheWaste/{name}.nif',f'textures/FCTheWaste/{name}.dds'})
+        whitelist.update({f'meshes/FCTheLongHaul/{name}.nif',f'textures/FCTheLongHaul/{name}.dds'})
     for _,_,name in boards():
-        whitelist.update({f'meshes/FCTheWaste/{name}.nif',f'textures/FCTheWaste/{name}.dds'})
+        whitelist.update({f'meshes/FCTheLongHaul/{name}.nif',f'textures/FCTheLongHaul/{name}.dds'})
     for _,_,obj,texture in assets():
         whitelist.update(p.relative_to(DATA).as_posix() for p in (obj,texture))
     for idx,*_ in catalog():
-        whitelist.update({f'{folder}/FCTheWaste/road{idx:04x}.{suffix}' for folder,suffix in [('textures','dds'),('meshes','nif')]})
+        whitelist.update({f'{folder}/FCTheLongHaul/road{idx:04x}.{suffix}' for folder,suffix in [('textures','dds'),('meshes','nif')]})
     for r,j in zip(REGIONS,JOBS):
-        whitelist.update({f'meshes/FCTheWaste/front{r.number}.nif',f'textures/FCTheWaste/front{r.number}.dds'})
+        whitelist.update({f'meshes/FCTheLongHaul/front{r.number}.nif',f'textures/FCTheLongHaul/front{r.number}.dds'})
         from .cartography import paths
         from . import horizon,distance
         blocks=json.loads((WORK/'roads.json').read_text())['roads'][r.number-1]['blocks']
@@ -105,12 +106,12 @@ def files():
         for i in range(start,start+len(w.lines())):
             for suffix in ('.lip','.ogg'):
                 whitelist.add(sound(r,w,i).relative_to(DATA).with_suffix(suffix).as_posix())
-    folder='NVSE/user_defined_functions/FCTheWaste/'
+    folder='NVSE/user_defined_functions/FCTheLongHaul/'
     whitelist.update(folder+f.name for f in Path(__file__).with_name('scripts').glob('*.txt') if not f.stem.startswith('ln_'))
     whitelist.update(folder+n+'.txt' for n in ('Dispatch','Zone','Drive','Local','Arrive','Cross','House','Silence',
-        'Testimony',*(f'{part}{n}' for part in ('Roll','Road','Room','Evidence') for n in range(1,9))))
+        'Testimony','Options',*(f'{part}{n}' for part in ('Roll','Road','Room','Evidence') for n in range(1,9))))
     if actual.keys()!=whitelist:raise RuntimeError(('Check generated expansion payload',actual.keys()^whitelist))
-    actual['docs/The-Waste.txt']=GUIDE
+    actual['docs/The-Long-Haul.txt']=GUIDE
     return actual
 
 def verify(z):
@@ -209,7 +210,7 @@ def package():
         assert all(data==items[path.as_posix()].read_bytes() for path,data in picked.items())
         with ZipFile(tmp) as z:
             if z.testzip():raise ValueError('Archive checksum mismatch')
-            print(len(z.namelist()),'archive entries. Off 0. On',len(picked),'The Waste files.')
+            print(len(z.namelist()),'archive entries. Off 0. On',len(picked),'The Long Haul files.')
         tmp.replace(PACKAGE)
         print(PACKAGE,PACKAGE.stat().st_size,hashlib.sha256(PACKAGE.read_bytes()).hexdigest())
     finally:tmp.unlink(missing_ok=True)

@@ -1,4 +1,4 @@
-"""Local performance booth for The Waste.
+"""Local performance booth for The Long Haul.
 
 Use the already verified Neon Deduction studio environment and OpenNV's
 original synthetic cast. Render new dialogue only. No game voices, service

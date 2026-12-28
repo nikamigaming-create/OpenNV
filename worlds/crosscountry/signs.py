@@ -1,4 +1,4 @@
-"""The Waste sign shop. Locally built road furniture and enamel lettering.
+"""The Long Haul sign shop. Locally built road furniture and enamel lettering.
 
 Faces look toward -Y. Scale for the approach, never block a travel lane.
 """
@@ -16,7 +16,7 @@ from pyffi.formats.nif import NifFormat as N
 from .records import sub,rec,P,DATA,SELF,WORK
 from .atlas import REGIONS
 
-FOLDER='FCTheWaste'
+FOLDER='FCTheLongHaul'
 MESH=DATA/'meshes'/FOLDER
 TEX=DATA/'textures'/FOLDER
 INK=(30,32,27)
@@ -212,7 +212,7 @@ def mesh():
     root.flags=14
     root.scale=1
     root.rotation.set_identity()
-    root.name=b'FCTheWaste'
+    root.name=b'FCTheLongHaul'
     data.roots=[root]
     return data,root
 

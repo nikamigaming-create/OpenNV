@@ -2,16 +2,18 @@
 
 A road radio in the Mojave <-> the California road <-> the old land. It is walked. Nothing here exists unless the
 world is switched on, and nothing asks for more than New Vegas. ``waste_link`` adds a second way in, by car, for those
-who have The Waste: for that the road holds one more radio, which stays away until the extra shows it.
+who have The Long Haul: for that the road holds one more radio, which stays away until the extra shows it.
 """
 import math,textwrap
 from dataclasses import dataclass
 from pathlib import Path
+from ..names import ROAD
 from ..crosscountry import records as R
 from ..crosscountry.records import sub,rec,ref,marker,glob
 from ..crosscountry.dialogue import assign
 from ..crosscountry.survey import parent,world_parents
 from .california import GATE,SPOTS
+from .. import options
 from .target import sources
 SCRIPTS=Path(R.__file__).with_name('scripts')
 UDF='NVSE/user_defined_functions/FCWorlds'
@@ -19,6 +21,7 @@ RADIO=0xe7953
 LAMP,POST=0x1dd62,0xbe80b
 AWAY=0x800                                          # a reference that is not there until a script shows it
 NEAR=420
+OPTIONS=0xc10                                        # the first of three forms for the page in the Mod Configuration Menu
 
 @dataclass(frozen=True)
 class Gate:
@@ -31,7 +34,7 @@ class Gate:
 MOJAVE='WastelandNV'
 MOJAVE_GATES={'FCF1':Gate((-60120,-13544,7000),(-60800,-13152,7064),(-60210,-13112,7018),120),    # Jean, where the interstate leaves for California
               'FCF2':Gate((-68400,23184,8992),(-68400,22400,9120),(-68035,22690,9030),0)}          # the west pass above Goodsprings
-WASTE_PUSH=(5,6)                                    # the extra's two radios: in The Waste, and on the road
+WASTE_PUSH=(5,6)                                    # the extra's two radios: in The Long Haul, and on the road
 
 @dataclass(frozen=True)
 class Crossing:
@@ -97,7 +100,7 @@ def records(road,ways,own,strip):
         held[world]=held.get(world,b'')+data
     push=WASTE_PUSH[1]
     scripts+=pushed(k,push,own|0x910,action)
-    acts+=radio(f'{k}PanelWaste',own|0xa10,own|0x910,'Sandy Valley and The Waste',model)
+    acts+=radio(f'{k}PanelWaste',own|0xa10,own|0x910,'Sandy Valley and '+ROAD,model)
     held[road.world]+=ref(own|0xb80,own|0xa10,road_radio(road,strip),270,name=k+'GateWasteWalk',persist=True,flags=AWAY)
     return variables,scripts,acts,parent(R.NV,world_parents(sources()),held.pop(MOJAVE)),held
 
@@ -122,8 +125,8 @@ if eval (IsModLoaded "{esp}"){alone}
 endif'''
 
 def link(esp):
-    """The name of the extra that joins a world to The Waste."""
-    return esp.replace('.esp','Waste.esp')
+    """The name of the extra that joins a world to The Long Haul."""
+    return esp.replace('.esp','LongHaul.esp')
 
 def used(crossing_list):
     """Which radio was pushed, as the running script asks it."""
@@ -145,7 +148,8 @@ endif'''
 def functions(road,scene,data,esp):
     k=road.key
     save(data,UDF,'Reinforce',(SCRIPTS/'Reinforce.txt').read_text(encoding='cp1252'))
-    save(data,'NVSE/Plugins/Scripts','ln_'+esp[:-4],starter(esp,road.title,k+'Main',link(esp)))
+    save(data,'NVSE/Plugins/Scripts','ln_'+esp[:-4],starter(esp,road.title,k+'Main',link(esp))+options.begin(esp,OPTIONS,f'FCWorlds/{k}Options.txt'))
+    save(data,UDF,k+'Options',options.page(esp,k))
     save(data,UDF,k+'Main',f'''int fcHere
 int fcPush
 ref fcDest
@@ -185,10 +189,13 @@ begin function {{}}
         spot='int fcPick\nint fcOn\nbegin function {fcPick}\n'
         for v in range(4):spot+=f'    if fcPick == {v}\n        {k}Spot{n}V{v}.Enable\n    else\n        {k}Spot{n}V{v}.Disable\n    endif\n'
         for g,name in scene.actors:
-            if g.startswith(f'{k}Spot{n}V'):spot+=f'    let fcOn := fcPick == {g[-1]}\n    Call (CompileScript "FCWorlds/Reinforce.txt") {name} {name}Home fcOn\n'
+            if g.startswith(f'{k}Spot{n}V'):spot+=f'    let fcOn := fcPick == {g[-1]} && !{k}{options.CALM.name}\n    Call (CompileScript "FCWorlds/Reinforce.txt") {name} {name}Home fcOn\n'
         save(data,UDF,f'{k}Spot{n}',spot+'end')
     for c in scene.crates:roll+=f'    let fcPick := GetRandomPercent\n    Call (CompileScript "FCWorlds/{k}Fill.txt") {c} fcPick\n'
-    roll+=f'''    if {k}Slide == 0
+    roll+=f'''    if {k}{options.QUIET.name}
+        return
+    endif
+    if {k}Slide == 0
         MessageEx "{road.title}. The hill is down across the cut. Take the lake track."
     elseif {k}Slide == 1
         MessageEx "{road.title}. Wrecks across the lake track. Stay on the interstate."

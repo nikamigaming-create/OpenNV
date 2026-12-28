@@ -2,22 +2,24 @@
 from __future__ import annotations
 import math
 import mmap
+import os
 import struct
 import zlib
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 
+from wastes.names import MAKER, ROAD, ROAD_PLUGIN
 from wastes.plugin_records import records, fields, body
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA = ROOT / 'build/waste/Data'
+DATA = Path(os.environ.get('FC_ROAD_BUILD') or ROOT / 'build/waste/Data')       # build elsewhere first while somebody plays this one
 OUT = ROOT / 'outputs'
 WORK = ROOT / 'work/waste-qa'
 MO = Path('D:/TTWVR/Filthy Flashlight')
 PROFILE = 'FC Private Playtest'
 GAME = Path('D:/SteamLibrary/steamapps/common/Fallout New Vegas/Data')
-ESP = 'FCTheWaste.esp'
+ESP = ROAD_PLUGIN
 MASTERS = ('FalloutNV.esm','DeadMoney.esm','HonestHearts.esm','OldWorldBlues.esm',
            'LonesomeRoad.esm','GunRunnersArsenal.esm','Fallout3.esm','Anchorage.esm',
            'ThePitt.esm','BrokenSteel.esm','PointLookout.esm','Zeta.esm',
@@ -61,7 +63,7 @@ def portal(i,dest,yaw=0):
     return sub('XTEL',P('<I6fI',i,*dest,0,0,math.radians(yaw),0))
 def children(i,kind,contents):
     return group(i,6,group(i,kind,contents))
-def plugin(data,next_id,*,description='The Waste | Eight crossings between the Mojave and the Capital'):
+def plugin(data,next_id,*,description=f'{MAKER} | {ROAD}: eight crossings between the Mojave and the Capital'):
     def count(start,end):
         total=0
         while start<end:
@@ -75,7 +77,7 @@ def plugin(data,next_id,*,description='The Waste | Eight crossings between the M
         assert start==end
         return total
     header=sub('HEDR',P('<fII',1.34,count(0,len(data)),next_id))
-    header+=sub('CNAM','Filthy Casuals')+sub('SNAM',description)
+    header+=sub('CNAM',MAKER)+sub('SNAM',description)
     for m in MASTERS:header+=sub('MAST',m)+sub('DATA',bytes(8))
     return rec('TES4',0,header)+data
 
