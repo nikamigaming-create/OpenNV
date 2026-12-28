@@ -591,10 +591,9 @@ LARGER = {'skull': 1.6, 'jaw R': 1.5, 'jaw L': 1.5, 'skull 2': 1.8, 'jaw 2': 1.7
 
 
 def wanted(p):
-    """The heads, the feet and the burst back need their points, the belly does not."""
+    """The heads, the feet and the burst back need their points most. Left with fewer than this, a flat belly loses all of them."""
     head = ease(p[:, 1], 1.45, 1.65)
     second = 1 - ease(np.linalg.norm((p - np.float32((-.68, 1.36, 1.50))) / (1, 1.3, 1), axis=1), .30, .42)
     feet = (1 - ease(p[:, 2], .10, .20)) * (np.abs(p[:, 0]) > .3)
     top = ease(p[:, 2], 1.10, 1.30) * .62
-    bends = .30 * ((p[:, 2] > .60) | (p[:, 1] < -1.2) | (np.abs(p[:, 0]) > .36))        # flanks, tail and legs
-    return np.clip(np.maximum.reduce([head * .95, second, feet * .85, top + .12, bends]), 0, 1)
+    return np.clip(np.maximum.reduce([head * .95, second, feet * .85, top + .12, np.full(len(p), .30)]), 0, 1)
