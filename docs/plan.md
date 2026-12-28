@@ -474,6 +474,7 @@ place worth going to; all others belong to the road.
 | Fallout Tactics | 2197 | C8 to D4 | Separate missions. One land is being laid out, St. Louis first |
 | New Vegas | 2281 | D2, with Zion in D3 | Finished by its makers. Used as it is |
 | Fallout 3 | 2277 | D10, with C10 and D11 | Finished by its makers. Used through Tale of Two Wastelands |
+| None: ours, High Water | after 2281 | F9, F10, G10, H10 | All of Florida, not only the beach: Miami, the Everglades and the coasts in G10, the Keys in H10, the north in F9 and F10. One street of Miami is begun. The whole peninsula is kept free for this story. The Keys are still missing on the map in the vault |
 | None: ours | after 2281 | The East Coast (B11, B12 and its neighbours), D9 and the rest | The East Coast beyond the Capital Wasteland, the mountain country around D9 and every square not named here. Our own names, places, people and stories, nothing taken from a game |
 
 Two facts shape the joining:
