@@ -10,14 +10,14 @@ def shot(name): return sight(SHOTS / f'tale-{name}.png')
 def look(wide=24): do('if IsPC1stPerson == 0\nToggleFirstPerson 1\nendif', 'player.SetPos X 0', 'player.SetPos Y (0 - 1721)', 'player.SetAngle Z 339', 'player.SetAngle X 14', f'SetCameraFOV {wide}'); time.sleep(.8)      # from the stand to the Mojave
 if __name__ == '__main__':
     only = sys.argv[1:]
-    enter('FCVault'); order('console', 'tm'); do('SetNumericGameSetting iMaxCharacterLevel 1');      # the next level's menu would stop the game
+    enter('FCVault'); order('console', 'tm'); do('SetNumericGameSetting iMaxCharacterLevel 1', 'SetNumericINISetting "bDisableAutoVanityMode:Camera" 1');      # neither the next level's menu nor the camera that circles round whoever stands still
     print('at first', repr(seen()), flush=True)
     quest = lambda number, *lines: do(f'let rQ := GetFormFromMod "FalloutNV.esm" "{number}"', *lines, refs='ref rQ\n')
     for name, change in (('goodsprings', lambda: quest('104C1C', 'SetStage rQ 200')), ('primm', lambda: quest('0842DD', 'StartQuest rQ', 'SetObjectiveDisplayed rQ 40 1')), ('strip', lambda: quest('0842DD', 'SetObjectiveDisplayed rQ 50 1', 'CompleteQuest rQ')),
                          ('lost', lambda: quest('15EC5B', 'SetStage rQ 100')), ('ncr', lambda: order('console', 'set VStoryState to 61')), ('legion', lambda: order('console', 'set VStoryState to 62')), ('house', lambda: order('console', 'set VStoryState to 63')), ('free', lambda: order('console', 'set VStoryState to 64'))):
         if only and name not in only: continue
         change()
-        time.sleep(2.5); back(); look()
+        time.sleep(2.5); do('if MenuMode 1001\nCloseActiveMenu\nendif'); back(); look()
         if name == 'strip': time.sleep(3); print(shot('strip-rising'))
-        time.sleep({'goodsprings': 11, 'primm': 6, 'strip': 11, 'ncr': 16}.get(name, 12)); print(name, shot(name), 'menu', script('MenuMode', 5), repr(seen()), flush=True)
+        time.sleep({'goodsprings': 11, 'primm': 6, 'strip': 11, 'ncr': 24}.get(name, 12)); print(name, shot(name), 'menu', script('MenuMode', 5), repr(seen()), flush=True)
     look(75); print(shot('room')); print(open(LOG).read()[-1500:]); stop(); (WIRE / 'end').touch()
