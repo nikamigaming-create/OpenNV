@@ -188,6 +188,7 @@ public partial class NativeInteractionUiAudit : Node
             if (!recipeClosed) throw new InvalidDataException("The offered recipe close control did not close its owner.");
             sourceRecipeMenu.Free();
             GD.Print("OPENNV_NATIVE_RECIPE_INPUT_PASS sourceIdentity=true selectedRecipe=true quantityOne=true existingCallbacks=true ordinaryInput=unverified questCompletion=unverified");
+            await VerifySpecialBookNextStep(records);
             VerifyRetiredSessionMenu();
             GD.Print("OPENNV_NATIVE_INTERACTION_UI_PASS sourceTemplates=true targetActions=true containerLists=true pickupState=true ordinaryInput=unverified pixels=unverified");
             menu.Free();
@@ -199,6 +200,34 @@ public partial class NativeInteractionUiAudit : Node
             GD.PushError($"OPENNV_NATIVE_INTERACTION_UI_FAIL {error}");
             GetTree().Quit(1);
         }
+    }
+
+    // Somebody who presses only what the book names spends every point, turns every page and finishes.
+    private async Task VerifySpecialBookNextStep(FalloutPluginStack records)
+    {
+        var values = Enumerable.Repeat(5, FalloutSpecialAllocationSession.AttributeCount).ToArray();
+        var finished = false;
+        Exception? failure = null;
+        var book = new NativeOwnedSpecialBookMenu(records, new("audit", slot => values[slot - FalloutSpecialAllocationSession.FirstActorValue],
+            (slot, value) => values[slot - FalloutSpecialAllocationSession.FirstActorValue] = value), 40, () => finished = true, error => failure = error);
+        AddChild(book);
+        try
+        {
+            for (var frame = 0; frame < 3000 && !finished; frame++)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (failure is not null) throw new InvalidDataException("The SPECIAL book failed.", failure);
+                var offered = book.GetChildren().OfType<BaseButton>().SingleOrDefault(button => button.HasMeta("opennv_source_choice_kind"));
+                if (offered is null) continue;
+                if (!RuntimeLiveHarness.HasClickableCenter(offered, out var center)) throw new InvalidDataException($"The SPECIAL book names a button off the screen at {center}.");
+                foreach (var pressed in new[] { true, false })
+                    GetViewport().PushInput(new InputEventMouseButton { Position = center, GlobalPosition = center, ButtonIndex = MouseButton.Left, Pressed = pressed }, true);
+            }
+            if (!finished || values.Sum() != 40)
+                throw new InvalidDataException($"The SPECIAL book could not be finished by the buttons it names: page={book.DisplayedValues.Page} left={book.DisplayedValues.Left}.");
+            GD.Print($"OPENNV_NATIVE_SPECIAL_BOOK_STEPS_PASS finished=true values={string.Join(',', values)}");
+        }
+        finally { book.Free(); }
     }
 
     private void VerifyRetiredSessionMenu()

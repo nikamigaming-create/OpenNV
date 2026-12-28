@@ -24,7 +24,8 @@ internal sealed partial class NativeOwnedSpecialBookMenu : Control
     private readonly FalloutSoundRandomState _soundRandom = new(BitConverter.ToUInt64(System.Security.Cryptography.RandomNumberGenerator.GetBytes(sizeof(ulong))));
     private IReadOnlyList<int> _values = [];
     private int _page, _index = 1;
-    private bool _turning, _submitted;
+    private bool _turning, _submitted, _offerDue;
+    private NativeOwnedTileTarget? _offered;
     internal string? Error { get; private set; }
     internal FalloutSpecialBookPresentation Declaration => _declaration;
     internal RuntimeNifControllerPlayer Animation => _animation;
@@ -158,7 +159,11 @@ internal sealed partial class NativeOwnedSpecialBookMenu : Control
             SetMeta("opennv_ui_source", MenuPath);
             SetMeta("opennv_book_model", identity);
             SetMeta("opennv_menu_id", FalloutSpecialBookPresentation.MenuId);
-            Resized += () => Try(() => _surface.SetExtent(Size));
+            Resized += () => Try(() =>
+            {
+                _surface.SetExtent(Size);
+                _offerDue = true;
+            });
             Refresh();
         }
         catch
@@ -189,6 +194,7 @@ internal sealed partial class NativeOwnedSpecialBookMenu : Control
             Refresh();
         }
         else if (!_session.Values.SequenceEqual(_values)) Refresh();
+        else if (_offerDue && !_turning) OfferNextStep();
     });
 
     public override void _GuiInput(InputEvent input)
@@ -305,6 +311,37 @@ internal sealed partial class NativeOwnedSpecialBookMenu : Control
         _surface.SetTexture("LookInside_Btn:0", _textures.Buttons["BBRTOff"]);
         _surface.SetTexture("Index_LT_Btn:0", _textures.Buttons["BBLTOn"]);
         _surface.SetTexture("AllDone_Btn:0", _textures.Buttons[remaining > 0 ? "BBXOn" : "BBXOff"]);
+        _offerDue = true;
+    }
+
+    /// <summary>Names the button that leads on through the book, for whoever plays without seeing it. The click itself still lands on the page.</summary>
+    private void OfferNextStep()
+    {
+        _offerDue = false;
+        _offered?.Free();
+        _offered = null;
+        if (_submitted || Size.X <= 0 || Size.Y <= 0) return;
+        var attribute = CurrentAttribute;
+        var remaining = _session.Budget - _values.Sum();
+        var spends = remaining > 0 && attribute >= 0 && _values[attribute] < FalloutSpecialAllocationSession.Maximum;
+        var finishes = _page == FalloutSpecialBookPresentation.ReviewPage && remaining == 0;
+        var names = _targetPages.Where(target => target.Value == _page).Select(target => target.Key);
+        var wanted = finishes ? "AllDone_Btn:0" : names.FirstOrDefault(name => name.EndsWith(spends ? "Increase_Btn:0" : "_RT_Btn:0", StringComparison.Ordinal) &&
+            _surface.Geometry(name).Visible) ?? "LookInside_Btn:0";
+        if (Targets.FirstOrDefault(target => target.Geometry == wanted) is not { } target) return;
+        _offered = new()
+        {
+            Name = wanted.Replace(':', '_'),
+            Text = wanted,
+            Position = target.Center - Vector2.One,
+            Size = Vector2.One * 2,
+            FocusMode = FocusModeEnum.None,
+            MouseFilter = MouseFilterEnum.Ignore
+        };
+        _offered.SetMeta("opennv_source_choice_kind", "special");
+        _offered.SetMeta("opennv_source_choice_id", finishes ? "done" : spends ? "increase" : "next");
+        _offered.SetMeta("opennv_source_choice_menu", $"SPECIALBookMenu:{_page}:{remaining}");
+        AddChild(_offered);
     }
     private void Remaining(string prefix, int remaining)
     {
