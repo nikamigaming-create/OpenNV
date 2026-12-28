@@ -1,8 +1,11 @@
 scn HighWaterDrive
-; Moves the trial boat on every frame while the player sits in it. Keys: forward, back, left, right.
+; Moves the boat on every frame while the player sits in it: with the keys for walking, or with the left stick of a gamepad or of a
+; controller in VR. Half a push of the stick is half the power.
 ref rBoat
 float fSeconds
 float fWant
+float fPush
+float fSteer
 float fSpeed
 float fRudder
 float fHeading
@@ -16,13 +19,23 @@ begin function {}
         return
     endif
     ; Power: a fan pushes slowly and there are no brakes. Water slows it down.
-    let fWant := 900 * (IsControlPressed 0) - 300 * (IsControlPressed 1)
+    let fPush := GetLeftStickY
+    if (abs fPush) < 0.15
+        let fPush := (IsControlPressed 0) - (IsControlPressed 1)
+    endif
+    let fSteer := GetLeftStickX
+    if (abs fSteer) < 0.15
+        let fSteer := (IsControlPressed 3) - (IsControlPressed 2)
+    endif
+    let fWant := 900 * fPush
+    if fPush < 0
+        let fWant := 300 * fPush
+    endif
     let fSpeed := rBoat.AuxVarGetFlt "*HWSpeed"
     let fSpeed += (fWant - fSpeed) * (1 - 2.718 ^ (-0.7 * fSeconds))
     ; The rudders stand in the air of the fan, so they turn it best under power.
-    let fWant := (IsControlPressed 3) - (IsControlPressed 2)
     let fRudder := rBoat.AuxVarGetFlt "*HWRudder"
-    let fRudder += (fWant - fRudder) * (1 - 2.718 ^ (-3 * fSeconds))
+    let fRudder += (fSteer - fRudder) * (1 - 2.718 ^ (-3 * fSeconds))
     let fHeading := (rBoat.GetAngle Z) + fRudder * 55 * fSeconds * ((abs fSpeed) / 900 + 0.15)
     let fTime := (rBoat.AuxVarGetFlt "*HWTime") + fSeconds
     rBoat.AuxVarSetFlt "*HWSpeed" fSpeed
