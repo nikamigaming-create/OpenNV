@@ -445,6 +445,13 @@ base game alone, so it works in New Vegas with or without Tale of Two Wastelands
   chests and what the player puts there work the same in all of them.
 - **It is a living place.** Guests come and go, eat, play, quarrel and sleep by the hour of the day. All kinds of incidents happen in it and on
   the road around it, some to join, some only to watch, and they do not wait for the player.
+- **There are more truck stops along The Long Haul.** The owner's wish of 28 December 2026. Ours over the vault is the first. Others lie along the
+  ways between the lands, each with its own look, its own people and its own trouble. Drivers, traders, families and drifters travel
+  from one to the next, so a face met at one stop turns up at another.
+- **The stops are where the work comes from.** People who come in bring news, letters, loads to haul, somebody to take along or somebody to look
+  for. What was done for them is remembered at the next stop. These are real quests of the game, with notes and markers.
+- **Our stop has a shop.** Somebody behind the counter buys and sells: fuel, parts, food, ammunition and what the drivers bring in. What is on
+  the shelf changes with who came by.
 - **Going home is free, going out is not** (first draft). A land never reached costs fuel and the dangers of the road. One already
   reached can be travelled to straight from the vault.
 - **It grows with what is brought home.** Sealed doors open one by one: the truck needs a garage, the dogs a kennel, the crew a
