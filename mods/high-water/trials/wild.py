@@ -25,7 +25,7 @@ class Wild(Camera):
     def shoot(self, name, seconds, during=lambda: None):
         self.film(f'{self.title}-{name}', seconds)
         during()
-        self.tape.communicate()
+        self.taped()
         sheet(f'{self.title}-{name}', seconds)
 
     def where(self, form):

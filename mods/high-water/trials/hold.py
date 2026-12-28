@@ -34,6 +34,8 @@ if __name__ == '__main__':
     with Game(MODS, PLUGINS, minutes) as game:
         game.enter('HWTrial', *ON_DECK)
         print('entered', game.state(), flush=True)
+        # A window that somebody has stretched draws nothing any more, and nothing in it moves.
+        if not isinstance(seen := game.picture(SCRATCH / 'look/first.jpg'), Path): raise SystemExit(f'The game does not draw: {seen}')
         end = time.time() + minutes * 60 - 100
         for name in wanted:
             if time.time() < end and game.until(game.alive, PAUSE): attempt(name)

@@ -44,15 +44,24 @@ class Camera:
 
     def film(self, name, seconds):
         """Begins to record the game's window, and nothing but it. Ends by itself."""
+        if (device := self.game.state().get('device', '0')) != '0': raise SystemExit(f'The game does not draw any more: {device}')
         flat.FAMILY.add(int(self.game.state()['process']))               # a program beside the one that opened the game may film it too
         window = next(h for h, words in flat.windows() if words == 'Fallout: New Vegas')
         HERE.mkdir(exist_ok=True)
         order = ['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i', f'gfxcapture=hwnd={window}:capture_cursor=0:max_framerate=60', '-t', str(seconds), '-vf', 'hwdownload,format=bgra,fps=60', '-c:v', 'h264_nvenc', '-preset', 'p5', '-cq', '17', '-pix_fmt', 'yuv420p', str(HERE / f'{name}.mp4')]
+        self.lasts = seconds
         self.tape = subprocess.Popen(order, stderr=subprocess.PIPE, text=True)
         time.sleep(1)
 
+    def taped(self):
+        """Waits for the end of a film and gives its complaints. When the game stops drawing it would never end."""
+        try: return self.tape.communicate(timeout=self.lasts + 25)[1]
+        except subprocess.TimeoutExpired:
+            self.tape.kill()
+            raise SystemExit(f'The film has stopped, the device says {self.game.state().get("device")}')
+
     def cut(self, name):
-        said(name, self.tape.communicate()[1] or 'filmed')
+        said(name, self.taped() or 'filmed')
         steering(self.game, 0, 0)
 
     def boat(self, x, y, way):

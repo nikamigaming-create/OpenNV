@@ -54,7 +54,7 @@ class Life:
         name = f'{self.animal}-{name}'
         self.camera.film(name, seconds)
         during()
-        self.camera.tape.communicate()
+        self.camera.taped()
         sheet(name, seconds)
 
     def main(self):
