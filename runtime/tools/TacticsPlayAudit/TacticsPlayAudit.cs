@@ -162,7 +162,12 @@ public sealed partial class TacticsPlayAudit : Node3D
         var (scene, play) = (Game, Game.Play!);
         play.Command.Choose(play.Command.Members);
         var leader = play.Command.Chosen[0];
-        play.Command.MoveTo((place with { Y = leader.Spot.Metres().Y }).Units(), runs: true);
+        // A bush may stand on the very spot, so that the next one beside it has to do.
+        foreach (var beside in new[] { Vector3.Zero, Vector3.Right, Vector3.Back, Vector3.Left, Vector3.Forward })
+        {
+            play.Command.MoveTo(OnGround(play, place with { Y = leader.Spot.Metres().Y } + beside * 3), runs: true);
+            if (leader.Task is not null) break;
+        }
         if (leader.Task is null) throw new InvalidOperationException($"There is no way from {leader.Spot.Metres()} to {place}.");
         for (var ends = play.Seconds + seconds; _tour.Scene == scene && scene.Play == play && play.Squad.Any(soldier => soldier.Task is not null);)
         {
@@ -170,6 +175,16 @@ public sealed partial class TacticsPlayAudit : Node3D
             await Pictures(1);
         }
         GD.Print($"TACTICS_PLAY_WENT from={scene.Setup.Name} now={_tour.Scene?.Setup.Name ?? "world map"} at={_tour.Scene?.Play?.Command.Members[0].Spot.Metres()} after={play.Seconds:f0}s");
+    }
+
+    /// <summary>The ground at a place: the first below a height or, where the land is higher than that, the first above it.</summary>
+    private static TacticsSpot OnGround(TacticsPlay play, Vector3 place)
+    {
+        const float Step = 1, Highest = 200;
+        var height = play.Command.Chosen[0].Bearing.Height;
+        for (var up = 0f; up <= Highest; up += Step)
+            if (play.Board.TryLand((place + Vector3.Up * up).Units(), height, out var foothold)) return foothold.Spot;
+        throw new InvalidOperationException($"Nobody can stand at {place}.");
     }
 
     /// <summary>What a mission shows at its beginning comes a moment after the last window is closed.</summary>

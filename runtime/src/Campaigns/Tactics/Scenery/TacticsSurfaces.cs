@@ -11,7 +11,7 @@ internal static class TacticsSurfaces
 
     private const string Head = """
         uniform sampler2DArray stuffs : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-        uniform sampler2DArray bumps : filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform sampler2DArray reliefs : filter_linear_mipmap_anisotropic, repeat_enable;
         // Of every stuff: how wide and high its picture is, how rough and how metallic it is. A picture less than nothing wide is folded back where it ends.
         uniform vec4 ways[32];
         // Its relief, whether it was laid in rows, how far the painted colours show through, and the ground contrast.
@@ -61,7 +61,7 @@ internal static class TacticsSurfaces
             vec2 metres = vec2(dot(place, across), dot(place, down)), at = on_picture(metres, stuff), span = abs(ways[stuff].xy);
             vec2 flip = orientation(metres, stuff);
             vec3 colour = textureGrad(stuffs, vec3(at, float(stuff)), dFdx(metres) * flip / span, dFdy(metres) * flip / span).rgb;
-            vec4 bump = textureGrad(bumps, vec3(at, float(stuff)), dFdx(metres) * flip / span, dFdy(metres) * flip / span);
+            vec4 bump = textureGrad(reliefs, vec3(at, float(stuff)), dFdx(metres) * flip / span, dFdy(metres) * flip / span);
             // The painter's colours without his strokes.
             vec3 guide = textureLod(painted, UV, 3.).rgb;
             float share = habits[stuff].z;
@@ -89,15 +89,15 @@ internal static class TacticsSurfaces
                 vec3 at = vec3(on_picture(metres, stuff), layer);
                 vec2 flip = orientation(metres, stuff);
                 colour = textureGrad(stuffs, at, steps[0] * flip / span, steps[1] * flip / span).rgb;
-                bump = textureGrad(bumps, at, steps[0] * flip / span, steps[1] * flip / span);
+                bump = textureGrad(reliefs, at, steps[0] * flip / span, steps[1] * flip / span);
                 lean = (bump.xy * 2. - 1.) * flip;
             } else {
                 vec2 p = metres / span.x; mat2 near = steps / span.x;
                 mat2 a = from.turn_one * near, b = from.turn_two * near, c = from.turn_three * near;
                 vec3 one = vec3(from.turn_one * p + from.one, layer), two = vec3(from.turn_two * p + from.two, layer), three = vec3(from.turn_three * p + from.three, layer);
                 colour = textureGrad(stuffs, one, a[0], a[1]).rgb * from.shares.x + textureGrad(stuffs, two, b[0], b[1]).rgb * from.shares.y + textureGrad(stuffs, three, c[0], c[1]).rgb * from.shares.z;
-                lean = (textureGrad(bumps, one, a[0], a[1]).xy * 2. - 1.) * from.turn_one * from.shares.x + (textureGrad(bumps, two, b[0], b[1]).xy * 2. - 1.) * from.turn_two * from.shares.y
-                    + (textureGrad(bumps, three, c[0], c[1]).xy * 2. - 1.) * from.turn_three * from.shares.z;
+                lean = (textureGrad(reliefs, one, a[0], a[1]).xy * 2. - 1.) * from.turn_one * from.shares.x + (textureGrad(reliefs, two, b[0], b[1]).xy * 2. - 1.) * from.turn_two * from.shares.y
+                    + (textureGrad(reliefs, three, c[0], c[1]).xy * 2. - 1.) * from.turn_three * from.shares.z;
             }
             colour = mix(vec3(1.), colour / max(usual(stuff), vec3(.01)), habits[stuff].w);
             lean *= habits[stuff].x;
@@ -174,9 +174,9 @@ internal static class TacticsSurfaces
             vec3 way = normalize(facing), colour = vec3(0.), up = way; float rough = .95, metal = 0.;
             if (country < 1.) loose_ground(place, way, COLOR.rgb, colour, up, rough, metal);
             if (country > 0.) {
-                vec3 spot = place + beginning, ground, relief;
+                vec3 on_land = place + beginning, ground, relief;
                 float away = clamp(length(VERTEX) / 260., 0., 1.);
-                land_look(vec2(dot(spot.xz, map_east), dot(spot.xz, map_south)), spot.y, way, away, ground, relief);
+                land_look(vec2(dot(on_land.xz, map_east), dot(on_land.xz, map_south)), on_land.y, way, away, ground, relief);
                 vec3 along = normalize(vec3(.8660254, 0., .5) - way * dot(way, vec3(.8660254, 0., .5)));
                 vec2 lean = (relief.xy * 2. - 1.) * mix(.65, .12, sqrt(away));
                 colour = mix(colour, ground, country);
