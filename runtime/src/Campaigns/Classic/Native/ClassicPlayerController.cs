@@ -618,6 +618,7 @@ internal sealed partial class ClassicPlayerController : Node3D
             if (_reportedSceneryFailures.Add(failure)) _world.ReportPresentationFailure("Campaign source event: " + failure);
         PublishMessages();
         AnswerRequests(delta);
+        if (Player.FreeToLeave()) Arrived();
         SpeakFirst();
         _animation.Tick(Player, delta);
         if (_body is not null && !_walkSoundError && (_animation.Moving || _footfalls is not null))

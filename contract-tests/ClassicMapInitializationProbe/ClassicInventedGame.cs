@@ -29,7 +29,7 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
     /// <summary>The campaign variable a witness writes to.</summary>
     internal const int Seen = 0;
     internal const int Marker = 0x05000001, MarkerTile = 20310;
-    private const int Wall = 0x03000001;
+    private const int Wall = 0x03000001, Exit = 0x05000002, ExitMessage = 1600;
     private const ushort EndCombat = 0x8153, Self = 0x80bc, Target = 0x80be, TileOf = 0x80d4, Explosion = 0x811a, Metarule = 0x810b, SetGlobal = 0x80c6, CreateObject = 0x80b7, Animate = 0x810c,
         TakeControls = 0x8133, GiveControls = 0x8134, WakeLater = 0x80f0;
     private const int DamageTypeOf = 49, Turn = 1000;
@@ -70,8 +70,9 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
         _files["scripts/tripwire.int"] = Program(("start", []), ("spatial_p_proc", [TakeControls, Self, Push(0), Push(0), WakeLater]), ("timed_event_p_proc", [GiveControls]));
         _files["proto/walls/walls.lst"] = Text("00000001.pro\r\n");
         _files["proto/walls/00000001.pro"] = Words([Wall, 100, Wall - 1, 0, 0, 0, 0, 0, 0]);
-        _files["proto/misc/misc.lst"] = Text("00000001.pro\r\n");
+        _files["proto/misc/misc.lst"] = Text("00000001.pro\r\n00000002.pro\r\n");
         _files["proto/misc/00000001.pro"] = Words([Marker, 100, Marker - 1, 0, 0, 0, 0]);
+        _files["proto/misc/00000002.pro"] = Words([Exit, ExitMessage, Marker - 1, 0, 0, 0, 0]);
         _files["art/misc/misc.lst"] = Text("thing.frm\r\n");
         _files["text/english/game/pro_misc.msg"] = Text("{100}{}{A marker}\r\n{101}{}{Made up.}\r\n");
         _files["data/maps.txt"] = Text($"[Map 000]\r\nlookup_name=Floor\r\nmap_name={Path.GetFileNameWithoutExtension(MapName)}\r\n");
@@ -138,6 +139,9 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
 
     /// <summary>Stands a piece of wall on the floor that nobody can enter.</summary>
     internal void Block(int tile) => _placed.Add([.. Placed(Wall, tile, Wall - 1, 0, 0), .. Words([0])]);
+
+    /// <summary>Makes a hex the edge of the map. It leads to another hex of the same floor.</summary>
+    internal void Edge(int tile, int arrival) => _placed.Add([.. Placed(Exit, tile, Marker - 1, 0, 0), .. Words([0, 0, arrival, 0, 0])]);
 
     /// <summary>Stretches a tripwire over one hex.</summary>
     internal void Trip(int tile)

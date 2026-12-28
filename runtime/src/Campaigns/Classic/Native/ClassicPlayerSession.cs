@@ -335,6 +335,7 @@ internal sealed partial class ClassicPlayerSession
         Rotation = rotation;
         StepFraction = 0;
         _redirect = null;
+        _edgeWaits = false;
         // A script can take the player to another town without a journey. A meeting on the road stays where it happened,
         // though the map it is on may belong to some place as well.
         if (journey == 0 && _meeting?.Map != MapPath && _catalog.AreaOf(previousMap) != _catalog.AreaOf(MapPath) && TownPosition is { } town)
@@ -362,9 +363,21 @@ internal sealed partial class ClassicPlayerSession
     /// <summary>Whether the player stands on the edge of the map.</summary>
     internal bool ExitTile => _level.Objects.TopLevelObjects.Any(row => row.Elevation == Elevation && row.Tile == Tile && (row.Flags & 1) == 0 && Fallout1NativeObjectGraphReader.IsExitGrid(row.Prototype));
 
+    // Reached the edge of the map in the middle of a fight, and has not moved since.
+    private bool _edgeWaits;
+    /// <summary>Whether a fight has ended that kept the player on the edge of the map. It says so once.</summary>
+    internal bool FreeToLeave()
+    {
+        if (!_edgeWaits || Combat.Active == true || Moving || Doors.Conversation is not null) return false;
+        _edgeWaits = false;
+        return !Dead && ExitTile;
+    }
+
+    /// <summary>Where the edge of the map under the player's feet leads. Nobody leaves in the middle of a fight.</summary>
     internal ClassicMapExit? ExitAtPlayer(out bool worldMap)
     {
         worldMap = false;
+        if (Combat.Active == true) return null;
         var exits = _level.Objects.TopLevelObjects.Where(row => row.Elevation == Elevation && row.Tile == Tile &&
             Fallout1NativeObjectGraphReader.IsExitGrid(row.Prototype) && (row.Flags & 1) == 0).ToArray();
         if (exits.Length == 0) return null;
@@ -486,8 +499,9 @@ internal sealed partial class ClassicPlayerSession
                 _path.Clear();
                 _redirect = null;
             }
-            if (Spatial.Step() || _level.Objects.TopLevelObjects.Any(row => row.Tile == Tile && row.Elevation == Elevation &&
-                (row.Flags & 1) == 0 && Fallout1NativeObjectGraphReader.IsExitGrid(row.Prototype)))
+            var stopped = Spatial.Step();
+            _edgeWaits = ExitTile && Combat.Active == true;
+            if (stopped || ExitTile)
             {
                 _path.Clear();
                 _redirect = null;
@@ -607,6 +621,7 @@ internal sealed partial class ClassicPlayerSession
         }
         if (save.Items is { } items) result.Inventory.Restore(items);
         else result.Inventory.Restore(save.Inventory ?? []);
+        result._edgeWaits = result.ExitTile && result.Combat.Active == true;
         return result;
     }
 }

@@ -13,6 +13,8 @@ internal sealed partial class ClassicHands(ClassicWorldBrowser browser)
     private const int LongestStride = 8, FramesPerDeed = 3600;
     private static readonly float[] Turns = [-.45f, .97f, 2.25f, -1.45f, -2.8f];
     private static readonly float[] Shares = [0, -.2f, .2f, -.4f, .4f];
+    // Where on a hex to click: its middle, or towards a side when somebody stands in front of the middle.
+    private static readonly Vector3[] Spots = [Vector3.Zero, new(.3f, 0, 0), new(-.3f, 0, 0), new(0, 0, .3f), new(0, 0, -.3f)];
     private static readonly float[] Heights = [1, 1.4f, .6f, .3f, 1.8f, .1f];
     private Viewport Screen => browser.GetViewport();
     internal ClassicPlayerSession Player => browser.PlayerController?.Player ?? throw new InvalidOperationException("Nobody is playing.");
@@ -305,23 +307,28 @@ internal sealed partial class ClassicHands(ClassicWorldBrowser browser)
     // The farthest hex of the way whose floor can be seen from where the camera is.
     private async Task ClickFloor(int[] way)
     {
+        if (!await TryFloor(way)) throw new InvalidOperationException($"No hex of the way from {Player.Tile} on {Player.MapPath} can be clicked.");
+    }
+
+    private async Task<bool> TryFloor(int[] way)
+    {
         foreach (var turn in Turns)
         {
             World.Camera.StopShot();
             World.Camera.Focus = World.Relief.Foot(Fo1HexMath.Center(way[0]));
             World.Camera.InspectOrbit(turn, 1.1f);
             await Frames(1);
-            foreach (var tile in way.Reverse())
+            foreach (var (tile, spot) in way.Reverse().SelectMany(tile => Spots.Select(spot => (tile, spot))))
             {
-                var point = World.Camera.UnprojectPosition(World.Relief.Foot(Fo1HexMath.Center(tile)));
+                var point = World.Camera.UnprojectPosition(World.Relief.Foot(Fo1HexMath.Center(tile) + spot));
                 if (!OnScreen(point) || World.Relief.Pick(World.Camera.ProjectRayOrigin(point), World.Camera.ProjectRayNormal(point)) != tile ||
                     ClassicWorldPicking.Actor(World, Player, point) is not null || ClassicWorldPicking.Item(World, Player, point) is not null) continue;
                 Click(point);
                 await Frames(2);
-                return;
+                return true;
             }
         }
-        throw new InvalidOperationException($"No hex of the way from {Player.Tile} on {Player.MapPath} can be clicked.");
+        return false;
     }
 
     // Places all over the original picture of something, which may be small and stand beside the middle of its hex.

@@ -146,6 +146,7 @@ internal sealed partial class ClassicHands
         if (ClassicHexGrid.Distance(Player.Tile, foe.Tile) == 1) return;
         var way = ClassicHexGrid.Neighbors(foe.Tile).Where(Player.Walkable.Contains).Select(tile => ClassicHexGrid.Path(Player.Tile, tile, Player.Walkable))
             .Where(path => path.Length > 0).MinBy(path => path.Length);
-        if (way is not null) await ClickFloor([.. way.Take(Math.Min(3, Player.Combat.StepsLeft))]);
+        // In a crowd the way can be hidden behind people. Then the turn ends here.
+        if (way is not null) await TryFloor([.. way.Take(Math.Min(3, Player.Combat.StepsLeft))]);
     }
 }

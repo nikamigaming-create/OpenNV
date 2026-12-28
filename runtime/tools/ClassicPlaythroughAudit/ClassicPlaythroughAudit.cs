@@ -38,7 +38,7 @@ public sealed partial class ClassicPlaythroughAudit : Node
             else await TempleToKlamath();
             await _hands.SaveAndReload();
             ClassicHands.Say($"OPENNV_CLASSIC_PLAYTHROUGH_ROAD_PASS campaign={campaign} at={Player.MapPath} steps={Player.CompletedSteps} kills={_hands.Kills} hp={Player.HitPoints} input=pointer+keys saved=true");
-            if (args[3] == "fights") await Fights(campaign == "fallout-1" ? Rifleman : Spearman);
+            if (args[3] == "fights") await Fights(campaign == "fallout-1" ? Rifleman : Loner);
             code = 0;
         }
         catch (Exception error)
@@ -98,8 +98,8 @@ public sealed partial class ClassicPlaythroughAudit : Node
         await _hands.Leave(row => row.InstanceValues[0] == Player.Catalog.MapIndex("maps/arvillag.map"));
     }
 
-    // A guard with a rifle in Shady Sands, and a man with a spear in Klamath.
-    private const int Rifleman = 396, Spearman = 2400;
+    // A guard with a rifle in Shady Sands, and a man with a crowbar in a quiet corner of Klamath, where everybody else would come to his help.
+    private const int Rifleman = 396, Loner = 3146;
     private const int LeatherArmor = 1;
 
     private async Task Fights(int opponent)

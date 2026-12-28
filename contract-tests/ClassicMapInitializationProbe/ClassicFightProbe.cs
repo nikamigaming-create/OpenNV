@@ -18,9 +18,10 @@ internal static class ClassicFightProbe
         Traps();
         Tripwires();
         CalledOffWalk();
+        EdgeOfTheMap();
         Armor();
         Death();
-        Console.WriteLine("OPENNV_CLASSIC_FIGHT_PASS charges=true unnamedRounds=true mismatchedRounds=true calledOff=true damageType=true blast=true trap=true tripwire=true calledOffWalk=true armor=true saves=true death=true");
+        Console.WriteLine("OPENNV_CLASSIC_FIGHT_PASS charges=true unnamedRounds=true mismatchedRounds=true calledOff=true damageType=true blast=true trap=true tripwire=true calledOffWalk=true edge=true armor=true saves=true death=true");
     }
 
     // A creature's fiery breath has a magazine and no ammunition: nothing to look up, load or take out.
@@ -179,6 +180,29 @@ internal static class ClassicFightProbe
         if (!player.ActorMotion.ObstacleContacts.Any()) throw new InvalidOperationException("A wall did not stop a walk.");
         player.ActorMotion.Prepare([], [new(clear, walker)])();
         Reloaded(player, restore);
+    }
+
+    // Nobody leaves the map in the middle of a fight. Whoever stands on its edge leaves once the fight is over, also after a save in between.
+    private static void EdgeOfTheMap()
+    {
+        const int edge = Start + 1, arrival = Start + 40;
+        var game = new ClassicInventedGame();
+        game.Place(game.AddCreature(hitPoints: 60, skill: 0), Start + 5, team: 1, hitPoints: 60, program: ClassicInventedGame.Peacemaker);
+        game.Edge(edge, arrival);
+        var player = game.Begin(Start, out var restore);
+        player.Combat.RequestAttack(ClassicFighter.Player, player.Level.Objects.TopLevelObjects.First(row => row.Prototype.ObjectType == 1).Serial + 1);
+        Settle(player);
+        player.RequestMove(edge);
+        for (var step = 0; step < 5 && player.Tile == Start; step++) player.Advance(1);
+        if (player.Tile != edge || player.Combat.Phase != ClassicCombatPhase.PlayerTurn) throw new InvalidOperationException("The player never reached the edge in the fight.");
+        foreach (var fighter in new[] { player, Reloaded(player, restore) })
+        {
+            if (fighter.ExitAtPlayer(out var outside) is not null || outside || fighter.FreeToLeave()) throw new InvalidOperationException("The player left in the middle of a fight.");
+            fighter.Combat.EndTurn();
+            Settle(fighter);
+            if (fighter.Combat.Active != false) throw new InvalidOperationException("The fight at the edge never ended.");
+            if (!fighter.FreeToLeave() || fighter.FreeToLeave() || fighter.ExitAtPlayer(out _) is not { Tile: arrival }) throw new InvalidOperationException("The player was not let out after the fight.");
+        }
     }
 
     // Whoever puts on armor looks like it says, and still does after a reload.
