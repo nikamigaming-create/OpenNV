@@ -17,9 +17,10 @@ public partial class NativeReferenceEventsAudit
         var scripted = Key(0x922);
         var leading = Key(0x927);
         var following = Key(0x92A);
+        var followingPlain = Key(0x929);
         using var world = new FalloutReferenceWorld(records);
         var source = FalloutCellSceneReader.Read(records, Key(0x800));
-        FalloutFormKey[] placed = [person, plain, scripted, leading, following];
+        FalloutFormKey[] placed = [person, plain, scripted, leading, following, followingPlain];
         var cell = source with { References = source.References.Where(reference => placed.Contains(reference.FormKey)).ToArray() };
         world.LoadCell(cell);
         var root = new Node3D();
@@ -69,7 +70,9 @@ public partial class NativeReferenceEventsAudit
             Frame();
             Require(world.Get(scripted).DoorOpen && !world.Get(plain).DoorOpen, "The frame went on after a script had ended it.");
             Frame();
-            Require(world.Get(plain).DoorOpen && !events.HasPendingActivations, "A request was forgotten because its frame ended early.");
+            Require(world.Get(plain).DoorOpen, "A request was forgotten because its frame ended early.");
+            Frame();
+            Require(world.Get(followingPlain).DoorOpen && !events.HasPendingActivations, "The door behind a late one was forgotten, or still held up the save.");
             GD.Print("OPENNV_NATIVE_PLAIN_DOOR_PASS person=true follower=true endedFrame=true saveFree=true");
         }
         finally { root.Free(); }

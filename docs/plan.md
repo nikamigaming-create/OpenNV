@@ -20,20 +20,25 @@ the games is ours and is called "The Long Haul".
 
 ## Who is on what, 28 December 2026
 
-One line of work each, so that no two build the same thing. "Next" is what that line does now; "yours" waits for the owner's word.
+One line of work each, so that no two build the same thing.
 
-| Work | Where it is kept | Stands | Next |
-| --- | --- | --- | --- |
-| The vault, the story map, the stop, the accidents on the way, the backpack | `codex/vault` | Vault, stop, driver and backpack run flat in New Vegas. On the map the Mojave's and the Capital's stories rise and fall in the right order | The flags and the Capital's places are too dark; then the stop's rooms |
-| The fighting ring | `codex/vault`, `worlds/vault/ring` | The rules alone run, with two faults known. Nothing has been in the game | Two people on one line, seen from the side |
-| Pinball and the arcade | Filthy Casuals, not published yet | Two tables play flat in New Vegas; six machines are designed | The two boxing robots, *Tin Tempers* below |
-| Filthy Casuals' own features, flat | Filthy Casuals, not published yet | Races hold in both games; friends and dogs ride along in Tale of Two Wastelands; bottles, recipes and Easy Pete's hire pass in both | The saloon, then passengers in plain New Vegas, then the headset |
-| High Water | `claude/interesting-albattani-141faa` | Fourteen hotels, a broken causeway and the swamp stand in the game | Light, roofs, and a run past the place where the game once crashed |
-| The builder for Fallout, Fallout 2 and Tactics | `claude/worlds` | Published as its own branch | Trains, helicopters, chimneys and furnaces for Tactics, on `claude/bespoke-towns` |
-| Fallout 3 from Vault 101 to Megaton, in OpenNV | `claude/fo3-vault-to-megaton-eb394f` | Played on by ordinary input, not through yet | People who stop beside a seat or a post |
-| New Vegas from Goodsprings to Primm, in OpenNV | `claude/fnv-goodsprings-to-primm-805b87` | The fight for Goodsprings is not won by ordinary input | The same fight again |
-| Fallout and Fallout 2, fights and scripts | `claude/classic-combat-and-scripts-526d9b` | Done and on GitHub. `SharedContentProbe` still has to run where the model `harry.glb` is | Yours: put it into the main line or not |
-| Tactics as one land | `claude/tactics-one-land-61c5c6` | Done and on GitHub | Yours: whether orders for long walks may take a third of a second |
+**One branch.** OpenNV, the worlds, the vault, High Water and our models are all on `codex/opennv-unified`; Filthy Casuals is on `ttwvr-1.3.1` of its own repository. A session works in a folder of its own, brings the one branch into it before it starts and whenever it moved, and says when a step is ready. The coordinating session checks it, puts it on the one branch and pushes. Nobody else pushes, and no other branch goes to GitHub.
+
+**One folder for what is finished.** Films, pictures and packages go to `outputs/`, one folder a project, with a gallery on top. It holds the newest version only and never goes to GitHub.
+
+**Everybody cleans up.** Test pictures, clips, logs, builds and saves go as soon as they were looked at, after a failed run too.
+
+| Work | Stands | Next |
+| --- | --- | --- |
+| The vault, the story map, the stop, the accidents on the way, the backpack | Vault, stop, driver and backpack run flat in New Vegas. On the map the Mojave's and the Capital's stories rise and fall in the right order | The map's towns stay dark on a first visit; then the stop's rooms |
+| The fighting ring | The rules alone run, with two faults known | Two people on one line in the game, seen from the side |
+| Pinball and the arcade | Two tables play flat in New Vegas; six machines are designed | The two boxing robots, *Tin Tempers* below |
+| Filthy Casuals' own features, flat | Races hold in both games; friends and dogs ride along in Tale of Two Wastelands; bottles, recipes, Easy Pete's hire and the saloon pass there | The saloon and passengers in plain New Vegas, then the headset |
+| High Water | Fourteen hotels, a broken causeway and the swamp stand in the game, and a first film exists | Light, roofs, and a run past the place where the game once crashed |
+| The builder for Fallout, Fallout 2 and Tactics | Builds all three from the player's own games | Trains, helicopters, chimneys and furnaces for Tactics |
+| Fallout 3 from Vault 101 to Megaton, in OpenNV | Played on by ordinary input, not through yet | People who stop beside a seat or a post |
+| New Vegas from Goodsprings to Primm, in OpenNV | The fight for Goodsprings is not won by ordinary input | The same fight again |
+| Fallout and Fallout 2, fights and scripts; Tactics as one land | Done and on the one branch | Rests until New Vegas is through |
 
 Whoever needs New Vegas waits in one line for it; everything else heavy has a line of its own.
 
