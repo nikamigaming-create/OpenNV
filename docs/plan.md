@@ -395,7 +395,11 @@ down the road, a truck out front, a counter, junk with stories behind it. Below 
 base game alone, so it works in New Vegas with or without Tale of Two Wastelands, flat and in the headset.
 
 - **The map room.** In the middle our map of America as real land in miniature, and it lives: trucks crawl along the ways, lamps burn
-  where people hold out. Over it burns the sign "OpenNV by Filthy Casuals". A round door of our own design leads out.
+  where people hold out. Over it burns the sign "OpenNV by Filthy Casuals". The great gear
+  door leads out.
+- **Built from the game's own vault pieces.** The owner's decision of 27 December 2026. Walls, doors, pipes, lamps and furniture are the
+  ones New Vegas already has on the player's PC. The mod only names them and holds none of their files. We make what
+  has to be ours: the living map and its table, the two signs, and what later rooms need and the game lacks.
 - **The opening.** On the first visit the eye sweeps over the map from coast to coast while towns rise out of it. It can be skipped,
   and seen again in the room by whoever is standing there. In the headset the map moves and the player does not.
 - **Picking.** A new game picks its origin on the map. The ways can be seen and not picked. Continue, Load, Settings and
@@ -418,7 +422,8 @@ base game alone, so it works in New Vegas with or without Tale of Two Wastelands
 **How a new game gets there.** On New the game runs the quest that its setting `SCharGenQuest` names. In New Vegas its first stage plays
 the film and moves the player to Doc Mitchell's house. Our quest takes that place and leads to the vault. When the Mojave is picked,
 the quest that stood there before is started as if nothing had happened. So no quest of the game is changed, and other mods that
-change them keep working. To be proven in the game, and with Tale of Two Wastelands.
+change them keep working. Shown in New Vegas so far: walking into our room straight from the start menu, at 60 frames a second and without
+a fault. Not yet shown: the same through New, and with Tale of Two Wastelands.
 
 Still to be shown: the vault as the first thing after New, before a beginning is chosen; reaching it again by road, as an ordinary
 place that the save remembers; fast travel to it from another land, which the game's own map does not offer between lands; that it holds only what is installed; starting Tale of Two Wastelands in the Mojave from it; making a character in
