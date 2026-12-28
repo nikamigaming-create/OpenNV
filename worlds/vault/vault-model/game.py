@@ -46,14 +46,14 @@ def leaning(low, high, colour, lean, turn=0.):
     m.v, m.n = (m.v - mid) @ spin.T + mid, m.n @ spin.T; return m
 def ruined():
     """What a truck of that kind has become: rust, plates over the glass, a plough, spikes, barrels, and wood where the trailer had walls."""
-    g = np.random.default_rng(4); rust, steel, dark, wood = (.30, .12, .05), (.22, .21, .20), (.07, .06, .055), (.24, .16, .09); shade = lambda c: tuple(np.array(c) * g.uniform(.7, 1.25)); body, lamps = rig(rust, (.20, .13, .08))
+    g = np.random.default_rng(4); rust, steel, dark, wood = (.72, .36, .18), (.62, .60, .57), (.24, .21, .19), (.60, .44, .27); shade = lambda c: tuple(np.array(c) * g.uniform(.7, 1.25)); body, lamps = rig(rust, (.52, .36, .24))
     out = body + [leaning((2.50, s * .34 - .42, .10), (2.62, s * .34 + .42, .95), shade(steel), -.35, s * .5) for s in (-1, 1)]                                    # the plough
     out += [leaning((2.72, y - .03, .22), (3.30, y + .03, .29), steel, g.uniform(-.2, .1)) for y in np.linspace(-.55, .55, 6)]                                    # spikes at the front
     out += [leaning((1.50, -.50, 1.30 + .17 * k), (1.60, .50, 1.38 + .17 * k), shade(steel), .3) for k in range(3)]                                              # slats where the glass was
     for x in np.arange(-3.4, .2, .52):
         for s in (-1, 1): out += [leaning((x, s * .60 - .03, .60 + g.uniform(0, .3)), (x + g.uniform(.42, .6), s * .60 + .03, 1.5 + g.uniform(0, .5)), shade((rust, steel, wood)[g.integers(3)]), g.normal(0, .06))]
     out += [box((x, y - .03, 1.92), (x + .05, y + .03, 2.35 + g.uniform(0, .25)), dark) for x in np.arange(-3.4, .3, .45) for y in (-.52, .52)]                    # a crown of iron rods
-    out += [box((x, y, 1.92), (x + .36, y + .36, 2.40), shade((.38, .16, .05) if k % 2 else (.16, .20, .13))) for k, (x, y) in enumerate(((-2.9, -.4), (-2.45, .02), (-1.9, -.35), (-1.2, .0), (-.6, -.38)))]      # barrels
+    out += [box((x, y, 1.92), (x + .36, y + .36, 2.40), shade((.80, .42, .16) if k % 2 else (.40, .52, .34))) for k, (x, y) in enumerate(((-2.9, -.4), (-2.45, .02), (-1.9, -.35), (-1.2, .0), (-.6, -.38)))]      # barrels
     out += [leaning((.6, s * .60 - .03, .62), (1.45, s * .60 + .03, 1.45), shade(steel), .08 * s) for s in (-1, 1)] + [box((.9, -.30, 1.86), (1.2, .30, 2.05), dark), box((1.0, -.04, 2.05), (1.75, .04, 2.13), steel)]      # doors of plate, and the gun on the roof
     for m in out[len(body):]: m.skin = body[0].skin
     return out, lamps[:1] + lamps[2:4]                                      # one headlight is left

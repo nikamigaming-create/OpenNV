@@ -74,7 +74,15 @@ class Play {
             Thing* const thing = scenery.thing(name);
             if (!thing) return "no thing " + name;
             if (what == "lose") thing->seen = false;
-            else if (what == "drive") { if (!(in >> x >> y >> w)) return "drive <thing> <x> <y> <seconds>"; scenery.send(*thing, above(x, y, 0), w, true); }
+            else if (what == "drive") {
+                std::vector<float> all;
+                while (in >> x) all.push_back(x);
+                if (all.size() < 3 || all.size() % 2 == 0) return "drive <thing> <x> <y> ... <seconds>";
+                std::vector<V> stops;
+                for (std::size_t k = 0; k + 2 < all.size(); k += 2) stops.push_back(above(all[k], all[k + 1], 0));
+                if (stops.size() == 1) scenery.send(*thing, stops[0], all.back(), true);
+                else scenery.follow(*thing, stops, all.back());
+            }
             else { if (!(in >> x >> y >> z >> w)) return "fly <thing> <x y z> <seconds>"; scenery.send(*thing, above(x, y, z), w, false); }
             return {};
         }

@@ -31,7 +31,7 @@ A script starts a story, and can see when it is over:
 | `out` or `lit <x> <y> <reach>` | the small lamps of the towns; a nuke puts out those around it |
 | `traffic stops` or `runs` | the trucks, cars and the train of the map |
 | `thing <name> <model> <size> <x> <y> <z> <facing>` | any model of the game or of ours, by its path under meshes |
-| `drive <name> <x> <y> <seconds>` | over the land |
+| `drive <name> <x> <y> ... <seconds>` | over the land; more places than one make a road with rounded bends |
 | `fly <name> <x> <y> <z> <seconds>` | through the air |
 | `lose <name>` | takes the thing away |
 | `end` | |

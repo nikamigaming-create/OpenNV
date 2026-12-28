@@ -7,7 +7,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 made_by = importlib.util.spec_from_file_location('model_parts', HERE.parents[1] / 'vault-model/build.py'); b = importlib.util.module_from_spec(made_by); made_by.loader.exec_module(b)      # the map has a build.py of its own
 from wastes.classic import nif
-PEOPLE, PICTURES = 64, {'Fire': 72, 'Smoke': 260, 'Dust': 110, 'Flash': 24, 'Tracer': 32}          # as in clouds.hpp, scenery.hpp and plugin.cpp
+PEOPLE, PICTURES = 96, {'Fire': 72, 'Smoke': 260, 'Dust': 110, 'Flash': 24, 'Tracer': 32}          # as in clouds.hpp, scenery.hpp and plugin.cpp
 SIDE = 256
 
 

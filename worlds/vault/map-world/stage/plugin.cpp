@@ -9,7 +9,7 @@ namespace {
 using namespace stage;
 using script::log;
 
-constexpr int Places = 64, Bombs = 8;
+constexpr int Places = 96, Bombs = 8;
 constexpr unsigned FirstSound = 0x940;          // in the order of War::Sound
 constexpr unsigned StageNumber = 0x932;         // the stage's own number in OpenNV.esp
 const char* const PictureNames[Picture::KindCount] = {"Fire", "Smoke", "Dust", "Flash", "Tracer"};
