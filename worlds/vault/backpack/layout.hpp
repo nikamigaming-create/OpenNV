@@ -25,12 +25,12 @@ constexpr Vec Middle{0, -16, 35};
 constexpr float Half = 21.5f, Front = -39.5f, Mouth = 4, Bottom = 1, Top = 71;
 constexpr int Across = 4, Rows = 5, Cells = Across * Rows, OnASide = 4, OnTheFront = 4, Hooks = 2 * OnASide + OnTheFront;
 
-// Row by row from the top, as one reads.
+// Row by row from the bottom of the pack, so that a few things stand on its floor.
 inline Place cell(int number) {
     constexpr float Wide = 2 * (Half - 2.5f) / Across, High = (Top - Bottom) / Rows;
     const int column = number % Across, row = number / Across;
     // Whoever looks into the open side has +x at their left hand.
-    return {Side::Inside, {Half - 2.5f - Wide * (float(column) + .5f), Mouth - 13, Top - High * (float(row) + .5f)}, {Wide - 1.4f, 20, High - 2.2f}};
+    return {Side::Inside, {Half - 2.5f - Wide * (float(column) + .5f), Mouth - 13, Bottom + High * (float(row) + .5f)}, {Wide - 1.4f, 20, High - 2.2f}};
 }
 // First both sides, from the mouth on, then the front.
 inline Place hook(int number) {

@@ -48,7 +48,7 @@ void compileCalls() {
     calls.width = script::scripts->expression("GetUIFloat \"HUDMainMenu/FCBackpack/width\"");
     calls.height = script::scripts->expression("GetUIFloat \"HUDMainMenu/FCBackpack/height\"");
     calls.say = compile("pointer", "int iOn\nfloat fX\nfloat fY\nbegin function {iOn, fX, fY}\nSetUIFloat \"HUDMainMenu/FCBackpack/visible\" iOn\nSetUIFloat \"HUDMainMenu/FCBackpack/Pointer/x\" fX\nSetUIFloat \"HUDMainMenu/FCBackpack/Pointer/y\" fY\nend");
-    calls.label = compile("label", "string_var sThing\nstring_var sHint\nbegin function {sThing, sHint}\nSetUIStringEx \"HUDMainMenu/FCBackpack/Thing/string\" \"%z\" sThing\nSetUIStringEx \"HUDMainMenu/FCBackpack/Hint/string\" \"%z\" sHint\nplayer.AuxVarSetStr \"*FCPackThing\" $sThing\nend");
+    calls.label = compile("label", "string_var sThing\nstring_var sHint\nbegin function {sThing, sHint}\nSetUIStringEx \"HUDMainMenu/FCBackpack/Thing/string\" \"%z\" sThing\nSetUIStringEx \"HUDMainMenu/FCBackpack/Hint/string\" \"%z\" sHint\nend");
     contents.compile();
 }
 
@@ -201,7 +201,10 @@ bool eye(Eye& out) {
     if (!camera) return false;
     const auto world = scene::world(camera);
     const auto column = [&](int k) { return Vec{world.r[0][k], world.r[1][k], world.r[2][k]}; };
-    out = {world.p, column(2), column(0), column(1), scene::field<float>(camera, 0xDC + 4), scene::field<float>(camera, 0xDC + 8)};      // it looks along its own x
+    out = {world.p, column(2), column(0), column(1), scene::field<float>(camera, 0xDC + 4), 0};      // it looks along its own x
+    // Its own height is not the one that is drawn; the screen's shape gives the right one.
+    const float width = float(script::number(calls.width)), height = float(script::number(calls.height));
+    out.high = width > 1 ? out.wide * height / width : 0;
     return out.wide > .01f && out.high > .01f;
 }
 

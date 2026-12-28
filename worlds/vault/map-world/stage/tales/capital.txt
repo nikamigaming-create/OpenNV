@@ -1,0 +1,55 @@
+# The story of the Capital Wasteland on the map. README.md says what the words mean. It needs Tale of Two Wastelands.
+from Fallout3.esm
+
+# Escape! is over: out of Vault 101.
+beat vault101 80 -64 .045 0
+when done 014E86
+model dungeons\vault\roomu\vgeardoor01.nif 0 0 0
+
+# Following in His Footsteps: sent on to Galaxy News Radio. Lost when somebody blew the town up.
+beat megaton 106 -52 .0019 0
+when aim 014E87 40 or done 014E87
+lost is MegatonDestroyed == 1
+model architecture\megaton\megatonextwall01.nif -2320 2448 0
+model architecture\megaton\megatonextwall02.nif -3088 -624 10
+model architecture\megaton\megatonextwall03.nif 1008 -3440 -20
+model architecture\megaton\megatonextwall04.nif 3056 -368 -34
+model architecture\megaton\megatonextwall05.nif 1264 2448 11
+
+# Three Dog has told what he knows, or the player found the way without him.
+beat gnr 138 -30 .0026 0
+when done 014E88 or aim 014E89 30 or done 014E89
+model architecture\urban\buildingscomplete\gnrbuilding.nif 0 0 900 135
+model architecture\urban\buildingscomplete\gnrradiotower.nif -128 116 4720 135
+
+# Doctor Li has told where Dad went.
+beat rivetcity 160 -48 .0013 30
+when aim 014E89 30 or done 014E89
+model dungeons\rivetcity\exterior\rcextaircarrier01.nif 0 0 0 60
+model dungeons\rivetcity\exterior\rcextaircarrierback.nif 7095 4096 0 60
+model dungeons\rivetcity\exterior\rcexaircarrierfront.nif -8303 -4333 17 60
+model dungeons\rivetcity\exterior\rcaircarriertower.nif -1261 2183 0 60
+
+# The Waters of Life: Dad is dead, and the scientists are at the Citadel.
+beat citadel 156 -12 .0012 0
+when done 014E8B
+model architecture\pentagon\pentagonexterior01.nif 3336 4884 0 196
+model architecture\pentagon\pentagonexteriorcor01.nif -2828 -8444 0 267
+model architecture\pentagon\pentagonexteriorcor01.nif 4909 -5420 0 196
+model architecture\pentagon\pentagonexteriorcor02.nif -6576 9324 0 196
+model architecture\pentagon\pentagonexteriorwingl.nif 4809 733 0 196
+model architecture\pentagon\pentagonexteriorwingr.nif 68 7419 0 196
+
+# The purifier runs.
+beat memorial 126 -42 .0022 0
+when done 014E91
+model architecture\urban\jeffersonmemorial\jeffersonmemorial01.nif 0 0 900 180
+
+# What stands on the memorial in the end: water, or what somebody put into it.
+ending pure 126 -42 .9 0
+when unless stage 014E93 100 done 014E91
+model dlc03\clutter\aquapura\dlc03aquapura.nif 0 0 5
+
+ending poisoned 126 -42 .5 0
+when stage 014E93 100
+model clutter\fevcanister01.nif 0 0 8

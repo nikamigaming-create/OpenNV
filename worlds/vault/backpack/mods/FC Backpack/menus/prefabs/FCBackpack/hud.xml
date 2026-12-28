@@ -3,6 +3,6 @@
 	<width><copy src="screen()" trait="width"/></width>
 	<height><copy src="screen()" trait="height"/></height>
 	<image name="Pointer"><filename>Interface\Icons\Misc\cursor.dds</filename><x>0</x><y>0</y><width>48</width><height>48</height><depth>9</depth><systemcolor>1</systemcolor></image>
-	<text name="Thing"><string></string><font>3</font><justify>2</justify><systemcolor>1</systemcolor><depth>8</depth><x><copy src="parent()" trait="width"/><div>2</div></x><y><copy src="parent()" trait="height"/><sub>150</sub></y></text>
-	<text name="Hint"><string></string><font>2</font><justify>2</justify><systemcolor>1</systemcolor><depth>8</depth><x><copy src="parent()" trait="width"/><div>2</div></x><y><copy src="parent()" trait="height"/><sub>100</sub></y></text>
+	<text name="Thing"><string></string><font>3</font><justify>2</justify><systemcolor>1</systemcolor><depth>8</depth><x><copy src="parent()" trait="width"/><div>2</div></x><y><copy src="parent()" trait="height"/><sub>84</sub></y></text>
+	<text name="Hint"><string></string><font>2</font><justify>2</justify><systemcolor>1</systemcolor><depth>8</depth><x><copy src="parent()" trait="width"/><div>2</div></x><y><copy src="parent()" trait="height"/><sub>46</sub></y></text>
 </rect>

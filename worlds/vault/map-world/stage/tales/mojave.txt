@@ -1,13 +1,17 @@
 # The story of the Mojave on the map. README.md says what the words mean.
+from FalloutNV.esm
+
 # A place: beat <name> <x> <y> <size> <facing>, when it was reached, when it was lost, and its models as the game itself puts them together.
-beat goodsprings -183 -38 .0075 200
-when GetQuestCompleted VCG01
-lost GetStageDone VMS16b 100
+beat goodsprings -152 -52 .0065 200
+# Out of Doc Mitchell's door. Lost when the Powder Gangers got the town.
+when done 104C1C
+lost stage 15EC5B 100
 model architecture\goodsprings\nv_prospectorsaloon.nif -230 0 0
 model architecture\goodsprings\nv_prospectorsaloon-neon.nif -230 0 0
 
-beat primm -168 -46 .002 90
-when GetObjectiveDisplayed VMQ01 40 || GetObjectiveDisplayed VMQ01 50 || GetQuestCompleted VMQ01
+beat primm -134 -50 .0016 90
+# They Went That-a-Way: sent on to Novac, sent on to Boulder City, over.
+when aim 0842DD 40 or aim 0842DD 50 or done 0842DD
 model architecture\primm\eldiablocoaster.nif -304 -2880 0
 model architecture\primm\eldiablocurvenorth.nif 1187 3726 0
 model architecture\primm\eldiablocurvesouth.nif 1230 -4916 0
@@ -15,17 +19,16 @@ model architecture\primm\bisonstevehotel.nif 544 -2160 648
 model architecture\primm\bisonstevenorthwing.nif 544 -2160 648
 model architecture\primm\bisonsteveentrance.nif -1496 -3248 648
 
-beat novac -150 -52 .0095 180
-when GetObjectiveDisplayed VMQ01 50 || GetQuestCompleted VMQ01
+beat novac -113 -54 .0095 200
+when aim 0842DD 50 or done 0842DD
 model architecture\novac\novac_dino.nif 80 0 0
 
-beat strip -164 -28 .0036 0
-when GetQuestCompleted VMQ01
+beat strip -163 -28 .0036 0
+when done 0842DD
 model architecture\strip\lucky38_wl.nif 0 0 -738
-model architecture\strip\lucky38lightswl.nif 0 0 -738
 
-beat dam -129 -16 .002 0
-when VStoryEventHooverDamBattleStarted == 1
+beat dam -142 -17 .0021 0
+when is VStoryEventHooverDamBattleStarted == 1
 model architecture\hooverdam\nv_hooverdam01a.nif -6654 -2522 2287
 model architecture\hooverdam\nv_hooverdam01b.nif -6210 -2736 0
 model architecture\hooverdam\nv_hooverdam02a.nif -2854 560 2287
@@ -36,18 +39,18 @@ model architecture\hooverdam\nv_hooverdam04a.nif 6653 -2565 2287
 model architecture\hooverdam\nv_hooverdam04b.nif 6204 -2790 -2
 
 # What stands over the dam in the end. By this number the game itself chooses its last film.
-ending ncr -129 -12 .075 0
-when VStoryState == 61
+ending ncr -142 -14 .075 0
+when is VStoryState == 61
 model clutter\flags\nv_ncr_flag_static.nif -167 0 240
 
-ending legion -129 -12 .075 0
-when VStoryState == 62
+ending legion -142 -14 .075 0
+when is VStoryState == 62
 model furniture\nv_legionflagstatic.nif 0 0 130
 
-ending house -129 -12 .7 0 90
-when VStoryState == 63
-model creatures\nvsecuritron\nvsecuritronmrhousescreen01.nif 0 0 0
+ending house -142 -14 .6 180 -90
+when is VStoryState == 63
+model creatures\nvsecuritron\nvsecuritronmrhousescreen01.nif 0 -32 0
 
-ending free -129 -12 .7 0 90
-when VStoryState >= 64
-model creatures\nvsecuritron\nvsecuritronyesmanscreen01.nif 0 0 0
+ending free -142 -14 .6 180 -90
+when is VStoryState >= 64
+model creatures\nvsecuritron\nvsecuritronyesmanscreen01.nif 0 -32 0

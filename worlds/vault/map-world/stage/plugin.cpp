@@ -289,6 +289,7 @@ public:
             else if (what == "map") map = number;
         return map && !names.empty() && !traffic.empty() && !lamps.empty();
     }
+    void lampsOf(bool shine) { for (const unsigned number : lamps) script::number(calls.lamp, int(number), int(shine)); }
     // A lamp looks for the shapes it shines on when it is switched on, so it waits until everybody is dressed.
     void set(bool begins) {
         on = begins, ruined = false;
@@ -309,7 +310,7 @@ public:
         if (now.music != music) music = now.music, script::number(calls.music, int(FirstMusic) + int(music));
         if (now.roomDark == dark) return;
         dark = now.roomDark;
-        for (const unsigned number : lamps) script::number(calls.lamp, int(number), int(!dark));
+        lampsOf(!dark);
     }
 } room;
 
@@ -327,14 +328,14 @@ void finish() {
 // tales/<land>.txt says what is to be seen and when. What the player saw last is kept in the save, an ending in endings.txt beside
 // it: the game goes back to before the last battle once its film is over, and the ending would be forgotten with it.
 class Lands {
-    struct Land { std::string name; Tale tale; std::vector<Script*> when, lost; std::vector<void*> spots; };
+    struct Land { std::string name; Tale tale; std::vector<Script*> when, lost, seen, keep; std::vector<void*> spots; };
     struct Wish { std::size_t land, beat, model; };
     std::vector<Land> lands;
     std::vector<Wish> wishes;                                       // still to be hung up, one in every frame
     std::vector<std::string> endings;                               // "<life> <land> <ending>"
-    Script *life{}, *seen{}, *keep{};
+    Script *life{}, *inTheRoom{};
     void* table = nullptr;
-    float waits = 0, asks = 0;
+    float waits = 0, asks = 0, looks = 0;                          // until the next piece moves, an ending is looked for, the story is asked
     std::size_t moving = std::size_t(-1);
     int beat = -1;
 
@@ -372,7 +373,9 @@ class Lands {
         now.facing -= (1 - out) * Around;
         const float tall = b.tilt || b.ending ? 24 : heights[std::make_pair(&land - lands.data(), k)];
         scene::local(node) = upright(now, ground_ - (1 - out) * (tall > 0 ? tall + 2 : Deep));
-        scene::update(node), native::hide(node, out <= 0);
+        // What is hidden would never be lit, so a place that is still in the table is there as a grain.
+        if (out <= 0) scene::local(node).scale = .001f;
+        scene::update(node), native::hide(node, false);
     }
     struct Pair { std::size_t operator()(const std::pair<std::ptrdiff_t, std::size_t>& p) const { return std::size_t(p.first) * 64 + p.second; } };
     std::unordered_map<std::pair<std::ptrdiff_t, std::size_t>, float, Pair> heights;
@@ -387,13 +390,14 @@ class Lands {
         scene::retain(model), native::everything(model, native::withoutBody);
         void* const plain = reinterpret_cast<void*(__cdecl*)()>(0xA5F030)();
         Transform at{};
-        at.r[0][0] = at.r[1][1] = at.r[2][2] = at.scale = 1;
+        const float turn = b.models[wish.model].turn * -.0174533f;
+        at.r[0][0] = at.r[1][1] = std::cos(turn), at.r[1][0] = std::sin(turn), at.r[0][1] = -at.r[1][0], at.r[2][2] = at.scale = 1;
         const V from = b.models[wish.model].at;
         at.p = {from.x, from.y, from.z};
         scene::local(plain) = at, scene::moveParent(plain, spot);
         native::moveChildren(model, plain);
         scene::release(model);
-        native::meetTheLamps(plain), native::everything(plain, [](void* shape) { native::glow(shape, Doll::Glow); });
+        native::meetTheLamps(plain), native::everything(plain, [](void* shape) { native::glow(shape, .6f); });        // the lamps hang above, and one looks at their fronts
         // How tall it is, so that it comes out of the ground from the first moment on.
         scene::update(spot);
         std::vector<scene::Box> shapes;
@@ -417,7 +421,14 @@ public:
                 Land land;
                 land.name = one.cFileName, land.name.resize(land.name.size() - 4);
                 if (!land.tale.read(folder + "tales\\" + one.cFileName)) { log("%s", land.tale.fault.c_str()); continue; }
-                for (const Beat& b : land.tale.beats) land.when.push_back(b.when.empty() ? nullptr : script::scripts->expression(b.when.c_str())), land.lost.push_back(b.lost.empty() ? nullptr : script::scripts->expression(b.lost.c_str()));
+                if (!script::number(script::scripts->expression(("IsModLoaded \"" + land.tale.from + "\"").c_str()))) continue;        // that game is not here
+                for (const Beat& b : land.tale.beats) {
+                    for (const auto& [words, to] : {std::pair{&b.when, &land.when}, std::pair{&b.lost, &land.lost}}) to->push_back(words->empty() ? nullptr : script::compile(words->c_str(), land.tale.asked(*words).c_str()));
+                    const std::string kept = "player.AuxVar%s \"*FCTale_" + land.name + "_" + b.name + "\"";
+                    char text[200];
+                    snprintf(text, sizeof text, kept.c_str(), "GetFlt"), land.seen.push_back(script::scripts->expression(text));
+                    snprintf(text, sizeof text, ("float fOut\nbegin function {fOut}\n" + kept + " fOut\nend").c_str(), "SetFlt"), land.keep.push_back(script::compile("keep", text));
+                }
                 lands.push_back(std::move(land));
             } while (FindNextFileA(all, &one));
             FindClose(all);
@@ -425,8 +436,7 @@ public:
         std::ifstream file(folder + "endings.txt");
         for (std::string line; std::getline(file, line);) endings.push_back(line);
         life = script::compile("life", "float fLife\nbegin function {}\nlet fLife := player.AuxVarGetFlt \"*FCLife\"\nif fLife == 0\nlet fLife := 1 + (Rand 0 1000000)\nlet fLife := Floor fLife\nplayer.AuxVarSetFlt \"*FCLife\" fLife\nendif\nSetFunctionValue fLife\nend");
-        seen = script::compile("seen", "string_var sLand\nbegin function {sLand}\nSetFunctionValue (player.AuxVarGetStr $sLand)\nend");
-        keep = script::compile("keep", "string_var sLand\nstring_var sWhat\nbegin function {sLand, sWhat}\nplayer.AuxVarSetStr $sLand $sWhat\nend");
+        inTheRoom = script::compile("in the room", "int number\nref rStage\nbegin function {number}\nlet rStage := BuildRef (GetModIndex \"OpenNV.esp\") number\nif eval player.GetParentCell == rStage.GetParentCell\nSetFunctionValue 1\nendif\nend");
         log("%u lands have a story.", unsigned(lands.size()));
     }
     // Wherever the player is: an ending is written down in the moment it comes.
@@ -455,20 +465,28 @@ public:
             ask();
             for (std::size_t l = 0; l < lands.size(); ++l) {
                 Land& land = lands[l];
-                land.tale.recall(script::text(seen, ("*FCTale" + land.name).c_str()));
                 for (std::size_t k = 0; k < land.tale.beats.size(); ++k) {
+                    land.tale.beats[k].out = std::clamp(float(script::number(land.seen[k])), 0.f, 1.f);        // as it was when the player last looked
                     void* const node = reinterpret_cast<void*(__cdecl*)()>(0xA5F030)();
                     scene::retain(node), scene::moveParent(node, root), land.spots.push_back(node), place(land, k);
-                    for (std::size_t m = 0; m < land.tale.beats[k].models.size(); ++m) if (land.tale.beats[k].to > 0 || land.tale.beats[k].out > 0) wishes.push_back({l, k, m});
+                    for (std::size_t m = 0; m < land.tale.beats[k].models.size(); ++m) wishes.push_back({l, k, m});
                 }
             }
-            waits = 2.5f, beat = -1;
+            waits = 2.5f, looks = 0, beat = -1;
         }
         if (!root) return;
-        if (!wishes.empty()) { hang(wishes.front()), wishes.erase(wishes.begin()); return; }
+        if (!wishes.empty()) { hang(wishes.front()), wishes.erase(wishes.begin()), lamps = Off; return; }
+        // The room's lamps shine on what was there when they went on. So they go off and on once, while the picture is still coming up.
+        if (lamps != Shine) { room.lampsOf(lamps == On), lamps = lamps == Off ? On : Shine; return; }
         if (warOnIt) { for (Land& land : lands) for (void* const node : land.spots) native::hide(node, true); hidden = true; return; }
         if (hidden) { hidden = false; for (Land& land : lands) for (std::size_t k = 0; k < land.spots.size(); ++k) place(land, k); }
-        if ((waits -= passed) > 0) return;
+        // The game keeps the room for a while after the player has left it, so the story is asked again and again, and waits for eyes.
+        if ((looks -= passed) <= 0) {
+            looks = 1, there = script::number(inTheRoom, int(StageNumber)) != 0;
+            if (there) ask();
+            else waits = 2.5f;
+        }
+        if (!there || (waits -= passed) > 0) return;
         for (std::size_t l = 0; l < lands.size(); ++l) {
             Land& land = lands[l];
             const int now = land.tale.tick(passed);
@@ -478,14 +496,15 @@ public:
             place(land, std::size_t(now));
             if (b.out == b.to) {
                 script::number(calls.sound, int(Clicking)), beat = -1, waits = .4f;
-                if (land.tale.still()) script::number(keep, ("*FCTale" + land.name).c_str(), land.tale.remember().c_str()), log("%s: %s", land.name.c_str(), land.tale.remember().c_str());
+                script::number(land.keep[std::size_t(now)], script::bits(b.to)), log("%s: %s stands at %.1f.", land.name.c_str(), b.name.c_str(), b.to);
             }
             return;
         }
     }
 
 private:
-    bool hidden = false;
+    enum { Off, On, Shine } lamps = Shine;                          // what they have to do next
+    bool hidden = false, there = false;
 } lands;
 
 std::vector<std::pair<int, Kind>> cast;
