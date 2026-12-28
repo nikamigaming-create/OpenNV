@@ -9,7 +9,7 @@ import time
 import traceback
 from pathlib import Path
 
-from game import SCRATCH, WIRE, Game
+from game import SCRATCH, WATER, WIRE, Game
 
 SQUAD_MOD = Path('D:/TTWVR/Filthy Flashlight/mods/Enclave Commander - Optional Original')
 FUNCTIONS = Path(__file__).parents[1] / 'data'                          # what the finished mod runs too
@@ -31,7 +31,7 @@ def attempt(name):
 
 if __name__ == '__main__':
     minutes, wanted = float(sys.argv[1]), [name for name in sys.argv[2:] if name != 'none'] if sys.argv[2:] else TRIALS
-    with Game(MODS, PLUGINS, minutes) as game:
+    with Game(MODS, PLUGINS, minutes, settings=WATER) as game:
         game.enter('HWTrial', *ON_DECK)
         print('entered', game.state(), flush=True)
         # A window that somebody has stretched draws nothing any more, and nothing in it moves.

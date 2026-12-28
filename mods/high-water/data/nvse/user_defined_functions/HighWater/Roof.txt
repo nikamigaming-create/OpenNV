@@ -53,7 +53,7 @@ begin function { fClock }
         if (rBird.AuxVarGetFlt "*HWPhase") == 0
             rBird.SetRestrained 1
             let rIdle := GetFormFromMod "HighWater.esp" "00091B"
-            rBird.PlayIdle rIdle
+            rBird.PlayIdleEx rIdle
             let iNext := 2
         endif
     elseif iAct == 2

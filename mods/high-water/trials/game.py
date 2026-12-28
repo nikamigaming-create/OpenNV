@@ -23,10 +23,23 @@ SCRATCH = Path(__file__).resolve().parents[3] / 'local/high-water'
 OWN_WIRE = SCRATCH / 'wire-src/mod'                 # a copy that also writes down who called when the game breaks
 WIRE_PLUGIN = OWN_WIRE if OWN_WIRE.exists() else Path('D:/code/OpenNV/local/game-wire/mod')
 WIRE = SCRATCH / 'wire'
+# The window lies outside the screen, out of the way and out of reach of a click. The wire films and photographs what the game draws, wherever that is.
+ASIDE = ('iPresentInterval', 0), ('iLocation X', -6000), ('iLocation Y', 0)
+# The game's own best water.
+WATER = (('bUseWaterReflections', 1), ('bUseWaterDepth', 1), ('bUseWaterDisplacements', 1), ('bAutoWaterSilhouetteReflections', 0), ('iWaterReflectWidth', 1024), ('iWaterReflectHeight', 1024), ('bForceHighDetailReflections', 1), ('bUseWaterHiRes', 1), ('bUseWaterReflectionBlur', 0))
 MAIN_MENU, FRESH = '1013', 2          # the menu's number; seconds after which the game's word is old
 
 
 def said(what, value): print(f'{what}: {value}', flush=True)
+
+
+def wait_for(true, seconds):
+    """Waits for something to become true, and says whether it did."""
+    end = time.time() + seconds
+    while time.time() < end:
+        if true(): return True
+        time.sleep(.2)
+    return False
 
 
 def the(name):
@@ -35,7 +48,7 @@ def the(name):
 
 
 class Game:
-    def __init__(self, mods, plugins, minutes, size=(1600, 900), settings=()):
+    def __init__(self, mods, plugins, minutes, size=(1920, 1080), settings=()):
         """``settings``: names and values to change in the game's settings files."""
         self.mods, self.plugins, self.minutes, self.size, self.settings = mods, plugins, minutes, size, settings
         flat.HOME = flat.ROOT / 'work/high-water-game'
@@ -45,7 +58,7 @@ class Game:
         shutil.rmtree(WIRE, ignore_errors=True)
         for name in ('in', 'out'): (WIRE / name).mkdir(parents=True)
         flat.clean(flat.HOME)
-        flat.organizer('new-vegas', {'Wire': WIRE_PLUGIN, **self.mods}, self.plugins, {}, {}, size=self.size, wishes=self.settings)
+        flat.organizer('new-vegas', {'Wire': WIRE_PLUGIN, **self.mods}, self.plugins, {}, {}, size=self.size, wishes=(*ASIDE, *self.settings))
         self.player = threading.Thread(target=flat.play, args=('new-vegas', self.minutes, lambda line, number: None), kwargs={'OPENNV_WIRE': str(WIRE)}, daemon=True)
         self.player.start()
         return self
@@ -71,12 +84,7 @@ class Game:
         return number in subprocess.run(['tasklist', '/FI', f'PID eq {number}', '/NH'], capture_output=True, text=True).stdout
 
     def until(self, true, seconds):
-        """Waits for something to become true, and says whether it did."""
-        end = time.time() + seconds
-        while time.time() < end:
-            if true(): return True
-            time.sleep(.2)
-        return False
+        return wait_for(true, seconds)
 
     def _order(self, kind, text, seconds=15):
         name = f'{time.time_ns()}.txt'

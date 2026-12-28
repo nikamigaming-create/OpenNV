@@ -23,7 +23,7 @@ begin function { fClock }
         rGlory.SetRestrained 1
         rGlory.SetActorGravityMult 0
         let rIdle := GetFormFromMod "HighWater.esp" "000909"
-        rGlory.PlayIdle rIdle
+        rGlory.PlayIdleEx rIdle
         let rSound := GetFormFromMod "HighWater.esp" "000887"
         rGlory.PlaySound3D rSound
     endif

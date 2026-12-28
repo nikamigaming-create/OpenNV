@@ -53,7 +53,7 @@ begin function {}
         endif
         let iPhase := 2
         let rIdle := rBird.AuxVarGetRef "*HWFly"
-        rBird.PlayIdle rIdle
+        rBird.PlayIdleEx rIdle
         rBird.AuxVarSetFlt "*HWPhase" 2
     endif
     let fTakes := 1.1 + fFar / 430
@@ -69,7 +69,7 @@ begin function {}
     rBird.SetAngleEx 0 0 fTurn
     if iPhase == 2 && fTime > 0.55 + fTakes - 0.55
         let rIdle := rBird.AuxVarGetRef "*HWArrive"
-        rBird.PlayIdle rIdle
+        rBird.PlayIdleEx rIdle
         rBird.AuxVarSetFlt "*HWPhase" 3
     elseif iPhase == 3 && fTime > 0.55 + fTakes + 0.35
         rBird.SetRestrained 0

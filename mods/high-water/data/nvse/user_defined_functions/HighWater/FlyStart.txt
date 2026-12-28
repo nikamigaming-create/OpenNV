@@ -14,6 +14,6 @@ begin function { rBird, rGoal }
     rBird.SetRestrained 1
     rBird.StopCombat
     let rIdle := rBird.AuxVarGetRef "*HWLeave"
-    rBird.PlayIdle rIdle
+    rBird.PlayIdleEx rIdle
     player.AuxVarSetRef "*HWBird" rBird
 end

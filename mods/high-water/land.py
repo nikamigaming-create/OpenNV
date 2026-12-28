@@ -19,7 +19,7 @@ from kit import nif, nights, theirs
 from kit.building import FOLDER, Build, turn
 from kit.models import said, write
 from kit.painting import save
-from kit.records import OWN, P, field, flat_ground, group, placed, plugin, record, world
+from kit.records import OWN, P, field, flat_ground, group, placed, plugin, record, rim, world
 from kit.walkable import listing, meshes as walkable, slopes
 
 PLUGIN, KEY = 'HighWater.esp', 'HW'
@@ -37,6 +37,7 @@ LYING = OWN | 0x1a00                      # what people left on the roofs
 MARKER = 0x3b                             # the game's own point that nobody sees
 REFS = OWN | 0xa00
 CELLS, MESHES, GROUNDS = (OWN | n for n in (0x1000, 0x1100, 0x1200))
+OPEN_SEA = OWN | 0x1c00
 
 PINK, WHITE = (1., .19, .46), (1., .62, .76)
 SIGN_AT = street.SIGN + np.array((0, 0, 0))
@@ -261,11 +262,11 @@ def linked(names):
 
 def light(morning):
     """Tone, weathers, climate and water: the records that make the night of the story, or an early morning."""
-    dark = dict(high=(3, 5, 10), fog=(13, 19, 29), shade=(30, 40, 58), light=(38, 50, 74), low=(6, 9, 14), horizon=(15, 22, 33), stars=(120, 130, 150), far=(12, 18, 27))
+    dark = dict(high=(3, 5, 10), fog=(13, 19, 29), shade=(30, 40, 58), light=(38, 50, 74), low=(13, 19, 29), horizon=(13, 19, 29), stars=(120, 130, 150), far=(12, 18, 27))
     clouds = ('sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\alpha.dds')
-    sky = nights.weather(WEATHER, KEY + 'Night', dark, 900., 15000., clouds, [(10, 14, 20)] * 4)
-    dawn = dict(high=(56, 84, 132), fog=(186, 150, 142), cloud=(214, 160, 150), shade=(112, 112, 138), light=(255, 190, 140), sun=(255, 206, 160), low=(214, 158, 134), horizon=(246, 176, 132), far=(160, 146, 150))
-    sky += nights.weather(MORNING, KEY + 'Morning', dawn, 1500., 42000., (*clouds[:3], 'sky\\NVCloudlight.dds'), [(255, 210, 190)] * 4)
+    sky = nights.weather(WEATHER, KEY + 'Night', dark, 900., nights.HIDDEN, clouds, [(10, 14, 20)] * 4)
+    dawn = dict(high=(56, 84, 132), fog=(186, 150, 142), cloud=(214, 160, 150), shade=(112, 112, 138), light=(255, 190, 140), sun=(255, 206, 160), low=(186, 150, 142), horizon=(186, 150, 142), far=(160, 146, 150))
+    sky += nights.weather(MORNING, KEY + 'Morning', dawn, 1500., nights.HIDDEN, (*clouds[:3], 'sky\\NVCloudlight.dds'), [(255, 210, 190)] * 4)
     tone = nights.tone(TONE, KEY + 'Tone', (1., .86, .76), .06, 1.05) if morning else nights.tone(TONE, KEY + 'Tone', (.55, .70, 1.), .14)
     sea = ((34, 58, 62), (8, 22, 30), (176, 158, 156)) if morning else ((10, 17, 20), (2, 4, 6), (22, 30, 38))
     return {'IMGS': tone, 'WTHR': sky, 'CLMT': nights.climate(CLIMATE, KEY + 'Climate', [(MORNING if morning else WEATHER, 100)]), 'WATR': nights.water(WATER, KEY + 'Water', *sea)}
@@ -298,6 +299,7 @@ def build(out, morning=False):
     spots = places(forms, lamps)
     following = linked([name for name, *_ in spots])
     stays = b''.join(placed(REFS + n, base, tuple(np.array(at) * UNIT), way, kind=kind, name=f'{KEY}{name}Place', persistent=True, flags=0x800 if away else 0, more=field('XLKR', REFS + following[n]) if n in following else b'') for n, (name, base, at, way, kind, away) in enumerate(spots))
+    cells.update(rim(REACH, OPEN_SEA, lambda cell: flat_ground(SEABED, SOIL)))
     miami = world(WORLD, PERSISTENT, KEY + 'Miami', 'High Water', (CLIMATE, WATER, TONE), (SEABED, SEA_LEVEL), REACH, cells, stays)
     glades = swampland.build(out, still, ANIMALS, SOUND['swamp'])
     looks = light(morning)

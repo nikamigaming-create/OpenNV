@@ -7,7 +7,7 @@ import swamp
 from kit import nights, theirs
 from kit.building import FOLDER, UNIT, Skin
 from kit.models import said, write
-from kit.records import CELL, OWN, P, POINTS, SPACING, field, hilly_ground, placed, record, soil, world
+from kit.records import CELL, OWN, P, POINTS, RIM, SPACING, field, hilly_ground, placed, record, rim, soil, world
 from kit.walkable import hills, meshes as walkable
 
 KEY, REACH = 'HWGlades', 2                # cells from the middle to each side
@@ -20,6 +20,7 @@ THINGS, REFS, TILES = OWN | 0x1410, OWN | 0x1420, OWN | 0x1500
 CELLS, MESHES, GROUNDS = (OWN | n for n in (0x1600, 0x1620, 0x1640))
 SCATTERED, NEXT = OWN | 0x1700, 0x2000
 LYING, SKINNERS = OWN | 0x1900, OWN | 0x1b00
+BEYOND, FARTHER = OWN | 0x1830, OWN | 0x1d20     # trees and cells past the edge of what is walked
 
 GLOWS = {name: Skin(f'{FOLDER}{name}.dds', f'{FOLDER}{name}_n.dds', shine=.6, gloss=40., glow=glow) for name, glow in (('egg', (.66, .85, .14)), ('flame', (1., .62, .25)))}
 
@@ -40,10 +41,10 @@ def number(cell): return (cell[1] + REACH) * WIDE + cell[0] + REACH
 
 def looks():
     """A low sun in green fog, the hour in which everything that eats comes out."""
-    colours = dict(high=(46, 62, 66), fog=(104, 112, 84), cloud=(126, 122, 92), shade=(62, 72, 62), light=(232, 178, 104), sun=(255, 206, 130), low=(118, 122, 86), horizon=(168, 146, 92), far=(92, 100, 78))
+    colours = dict(high=(46, 62, 66), fog=(150, 134, 88), cloud=(126, 122, 92), shade=(62, 72, 62), light=(232, 178, 104), sun=(255, 206, 130), low=(150, 134, 88), horizon=(150, 134, 88), far=(92, 100, 78))
     clouds = ('sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\NVCloudlight.dds')
-    return {'IMGS': nights.tone(TONE, KEY + 'Tone', (.86, 1., .72), .10, 1.08), 'WTHR': nights.weather(WEATHER, KEY + 'Haze', colours, 500., 9000., clouds, [(150, 140, 100)] * 4, wind=8),
-            'CLMT': nights.climate(CLIMATE, KEY + 'Climate', [(WEATHER, 100)]), 'WATR': nights.water(WATER, KEY + 'Water', (34, 34, 18), (9, 10, 5), (92, 98, 74)),
+    return {'IMGS': nights.tone(TONE, KEY + 'Tone', (.86, 1., .72), .10, 1.08), 'WTHR': nights.weather(WEATHER, KEY + 'Haze', colours, 500., nights.HIDDEN, clouds, [(150, 140, 100)] * 4, wind=8),
+            'CLMT': nights.climate(CLIMATE, KEY + 'Climate', [(WEATHER, 100)]), 'WATR': nights.water(WATER, KEY + 'Water', (34, 34, 18), (9, 10, 5), (92, 98, 74), murk=110.),
             **{kind: a + b for kind, a, b in zip(('LTEX', 'TXST'), soil(MUD, KEY + 'Mud', MUD_PICTURES, 'mud'), soil(MOSS, KEY + 'Moss', MOSS_PICTURES, 'moss'))}}
 
 
@@ -92,8 +93,8 @@ def places(forms, gator, frogs):
 
 
 def grounds():
-    """The heights of all cells together, in whole steps of 8 units, with their normals and where moss lies on the mud."""
-    line = (np.arange(WIDE * CELL // SPACING + 1) * SPACING - REACH * CELL) / UNIT
+    """The heights of all cells together, those of the rim too, in whole steps of 8 units, with their normals and where moss lies on the mud."""
+    line = (np.arange((WIDE + 2 * RIM) * CELL // SPACING + 1) * SPACING - (REACH + RIM) * CELL) / UNIT
     x, y = np.meshgrid(line, line)
     steps = np.round(swamp.ground(x, y) * UNIT / 8).astype(int)
     south, east = np.gradient(steps * 8., SPACING)
@@ -121,10 +122,11 @@ def build(out, still, animals, frogs):
     lying = {}                                                             # records by the cell they lie in
     def lay(row, base, at, way=0., size=1.):
         spot = tuple(float(v) * UNIT for v in at)
-        cell = tuple(int(np.clip(v // CELL, -REACH, REACH - 1)) for v in spot[:2])
+        cell = tuple(int(v // CELL) for v in spot[:2])
         lying[cell] = lying.get(cell, b'') + placed(SCATTERED + row, base, spot, way, size=size)
     trees = swamp.trees()
     for n, (kind, tx, ty, way, size) in enumerate(trees): lay(n, forms[f'Cypress{kind}'], (tx, ty, float(swamp.ground(tx, ty)) + .15), way, size)
+    for n, (kind, tx, ty, way, size) in enumerate(swamp.trees_beyond()): lay(BEYOND - SCATTERED + n, forms[f'Cypress{kind}'], (tx, ty, float(swamp.ground(tx, ty)) + .15), way, size)
     wide = 2 * swamp.HALF / swamp.TILES
     for n, ((column, row), low) in enumerate(sorted(swamp.undergrowth().items())):
         middle = (column + .5) * wide - swamp.HALF, (row + .5) * wide - swamp.HALF
@@ -137,13 +139,18 @@ def build(out, still, animals, frogs):
 
     x, y, steps, normals, moss = grounds()
     stands = [(tx, ty, 1.2 * size) for _, tx, ty, _, size in trees] + [(*swamp.NEST, 2.6), (*swamp.CAMP, 1.)]
-    paths, listed = walkable(hills(steps * 8, (-REACH * CELL,) * 2, blocked(x, y, stands)), WORLD, lambda c: CELLS + number(c), lambda c: MESHES + number(c))
-    cells = {}
-    for row in range(WIDE):
-        for column in range(WIDE):
-            cell, part = (column - REACH, row - REACH), (slice(row * (POINTS - 1), (row + 1) * (POINTS - 1) + 1), slice(column * (POINTS - 1), (column + 1) * (POINTS - 1) + 1))
-            ground = record('LAND', GROUNDS + number(cell), hilly_ground(steps[part], normals[part], MUD, MOSS, moss[part]), packed=True)
-            cells[cell] = CELLS + number(cell), ground + paths.get(cell, b'') + lying.get(cell, b'')
+    inner = slice(RIM * (POINTS - 1), (RIM + WIDE) * (POINTS - 1) + 1), slice(RIM * (POINTS - 1), (RIM + WIDE) * (POINTS - 1) + 1)
+    paths, listed = walkable(hills(steps[inner] * 8, (-REACH * CELL,) * 2, blocked(x[inner], y[inner], stands)), WORLD, lambda c: CELLS + number(c), lambda c: MESHES + number(c))
+    def ground(cell):
+        """The LAND of a cell, of the rim too."""
+        column, row = ((v + REACH + RIM) * (POINTS - 1) for v in cell)
+        part = slice(row, row + POINTS), slice(column, column + POINTS)
+        return hilly_ground(steps[part], normals[part], MUD, MOSS, moss[part])
+    whole = [(x, y) for y in range(-REACH, REACH) for x in range(-REACH, REACH)]
+    cells = {cell: (CELLS + number(cell), record('LAND', GROUNDS + number(cell), ground(cell), packed=True) + paths.get(cell, b'')) for cell in whole}
+    cells.update(rim(REACH, FARTHER, ground))
+    cells = {cell: (form, inside + lying.pop(cell, b'')) for cell, (form, inside) in cells.items()}
+    if lying: raise ValueError(f'Things lie outside of every cell: {sorted(lying)}')
     stays = b''.join(placed(REFS + n, base, tuple(np.array(at) * UNIT), way, kind=kind, name=f'{KEY}{name}Place', persistent=True, size=size) for n, (name, base, at, way, kind, size) in enumerate(places(forms, animals['gator'], frogs)))
     return Land(world(WORLD, PERSISTENT, 'HWGlades', 'The Glades', (CLIMATE, WATER, TONE), (float(steps.min() * 8), SEA_LEVEL), REACH, cells, stays), looks(),
                 nights.lamp(LANTERN, KEY + 'LanternLight', (255, 168, 78), 620, flickers=True, strength=1.4) + nights.lamp(SHINE, KEY + 'EggLight', (170, 215, 40), 380, strength=1.3),

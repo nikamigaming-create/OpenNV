@@ -64,7 +64,7 @@ class Life:
         self.film('waits', 6, lambda: said('waiting', self.bones(3)))
         for act, form, seconds in self.acts:
             self.look(self.it, (x - self.far * .8, y - self.far, Z + 100))
-            play = f'let rMod := GetFormFromMod "{WORLD_MOD}" "{FORM(self.form + form)}"\nrIt.PlayIdle rMod'
+            play = f'let rMod := GetFormFromMod "{WORLD_MOD}" "{FORM(self.form + form)}"\nrIt.PlayIdleEx rMod'
             self.film(act, seconds + 1, lambda: (self.camera.do(self.it + play), said(act, self.bones(seconds - .4))))
         # It walks up to the camera because it follows the player, who holds it.
         self.look(self.it, (x - 200, y - 1500, Z + 70))
@@ -86,11 +86,11 @@ def sheet(name, seconds):
     said(name, subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', str(HERE / f'{name}.mp4'), '-vf', f'fps={12 / seconds:.3f},scale=640:-1,tile=4x3', '-frames:v', '1', str(HERE / f'{name}.jpg')], capture_output=True, text=True).stderr or 'filmed')
 
 
-def main(animals=('gator',)):
+def main(animals=tuple(LIVES)):
     game = Camera().game
     said('back on the deck', game.move('HWTrial', *ON_DECK))
     Camera().take()
     for animal in animals: Life(animal).main()
 
 
-if __name__ == '__main__': main(sys.argv[1:] or ('gator',))
+if __name__ == '__main__': main(sys.argv[1:] or tuple(LIVES))

@@ -8,6 +8,7 @@ OWN = 1 << 24                 # the first byte of every form of ours
 CELL = 4096                   # units along one side of an outdoor cell
 SPACING = 128                 # units between two points of the ground
 POINTS = CELL // SPACING + 1
+RIM = 3                       # the game holds two cells to each side of the player's; a third for whoever stands in the last one
 
 
 def field(tag, data):
@@ -70,7 +71,7 @@ def world(form, persistent, name, title, looks, levels, reach, cells, stays):
     ``cells``: {(x, y): (form, records that lie in it)}. ``stays``: records that are always there."""
     climate, water, tone = looks
     seabed, sea = levels
-    edge, blocks = reach * CELL, {}
+    edge, blocks = (reach + RIM) * CELL, {}                    # past this the game draws no ground, and holes in the water
     for (x, y), (number, inside) in cells.items():
         head = field('DATA', b'\2') + field('XCLC', P('<iiI', x, y, 0)) + field('XCLW', P('<f', sea))
         blocks.setdefault((y // 32, x // 32), {}).setdefault((y // 8, x // 8), []).append(record('CELL', number, head) + group(number, 6, group(number, 9, inside)))
@@ -80,6 +81,17 @@ def world(form, persistent, name, title, looks, levels, reach, cells, stays):
     for block, parts in sorted(blocks.items()):
         outside += group(P('<hh', *block), 4, b''.join(group(P('<hh', *part), 5, b''.join(rows)) for part, rows in sorted(parts.items())))
     return record('WRLD', form, said) + group(form, 1, outside)
+
+
+def rim(reach, first, ground):
+    """The empty cells round a land, so that its water goes on past everything one can see. ``first``: form of the first of them.
+    ``ground``: gives the LAND of a cell."""
+    wide = 2 * (reach + RIM)
+    made = {}
+    for n in range(wide ** 2):
+        cell = n % wide - reach - RIM, n // wide - reach - RIM
+        if min(cell) < -reach or max(cell) >= reach: made[cell] = first + n, record('LAND', first + wide ** 2 + n, ground(cell), packed=True)
+    return made
 
 
 def count(data):

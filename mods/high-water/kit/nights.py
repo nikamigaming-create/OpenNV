@@ -3,6 +3,7 @@ from .records import P, field, record
 
 TIMES = 6                                 # sunrise, day, sunset, night, noon, midnight: here it is always the same night
 SKY = ('high', 'fog', 'cloud', 'shade', 'light', 'sun', 'stars', 'low', 'horizon', 'far')          # the ten colours of a weather
+HIDDEN = 8000                             # units at which fog hides everything: a little before the last of the cells the game holds
 LOOPS, SMALL = 0x10, 0x1000               # a sound that runs on; one that comes from a place
 
 
@@ -13,7 +14,7 @@ def weather(form, name, colours, clear, thick, clouds, cloud_colours, wind=20):
     """``colours``: {of SKY: (r, g, b)}. ``clear`` and ``thick``: units at which the fog begins and hides everything."""
     said = field('EDID', name) + b''.join(field(tag, picture) for tag, picture in zip(('DNAM', 'CNAM', 'ANAM', 'BNAM'), clouds)) + field('LNAM', 4)
     said += field('ONAM', bytes((14, 22, 0, 0))) + field('PNAM', b''.join(colour(c) * TIMES for c in cloud_colours)) + field('NAM0', b''.join(colour(colours.get(k, (0, 0, 0))) * TIMES for k in SKY))
-    said += field('FNAM', P('<6f', clear, thick, clear, thick, .9, .9)) + field('INAM', P('<76f', *(1.,) * 76))
+    said += field('FNAM', P('<6f', clear, thick, clear, thick, 1.5, 1.5)) + field('INAM', P('<76f', *(1.,) * 76))
     return record('WTHR', form, said + field('DATA', bytes((wind, 40, 40, 0, 0, 0, 0, 0, 0, 255, 1, 0, 0, 0, 0))))
 
 
@@ -30,8 +31,9 @@ def climate(form, name, weathers):
     return record('CLMT', form, said + field('TNAM', bytes((36, 48, 108, 120, 0, 0))))
 
 
-def water(form, name, near, deep, mirrored, ripples='Data\\Textures\\Water\\WastelandWaterPotomac.dds'):
-    head = P('<4f4f2f', 3., 90., .2, .25, 900., .85, .35, 0., -40., 600.) + colour(near) + colour(deep) + colour(mirrored) + bytes(4)
+def water(form, name, near, deep, mirrored, murk=600., ripples='Data\\Textures\\Water\\WastelandWaterPotomac.dds'):
+    """``near``, ``deep`` and ``mirrored``: its colours. ``murk``: units of water behind which nothing is seen any more."""
+    head = P('<4f4f2f', 3., 90., .2, .25, 900., .85, .35, 0., -40., murk) + colour(near) + colour(deep) + colour(mirrored) + bytes(4)
     waves = P('<11f', .1, .6, .985, 2., .01, .4, .6, .985, 10., .05, 13.41) + P('<8f', 180., 12., 70., .07, .034, .03, 0., .012)
     rest = P('<16f', .8, 1000., 1., -1500., 3000., 600., 500., 1., 7000., 140., 0., 0., 0., .35, .5, .16)
     said = field('EDID', name) + field('NNAM', ripples) + field('ANAM', b'\x4b') + field('FNAM', b'\2') + field('MNAM', b'\0') + field('DATA', P('<H', 0))

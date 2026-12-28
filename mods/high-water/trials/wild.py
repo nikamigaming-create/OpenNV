@@ -31,7 +31,7 @@ class Wild(Camera):
     def where(self, form):
         return [round(float(self.game.answer(self.find(form) + f'SetFunctionValue (rIt.GetPos {axis})', 'ref rIt')) / UNIT, 1) for axis in 'XYZ']
 
-    def act(self, form, movement): self.do(self.find(form) + self.find(movement, 'rMod') + 'rIt.PlayIdle rMod')
+    def act(self, form, movement): self.do(self.find(form) + self.find(movement, 'rMod') + 'rIt.PlayIdleEx rMod')
     def calm(self, form, much=0): self.do(self.find(form) + f'rIt.SetAV Aggression {much}\nrIt.StopCombat')
 
     def arrive(self, world, x, y, z):

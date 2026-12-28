@@ -13,6 +13,7 @@ NEST, HUT, HUT_TURN = np.array((0., 14.)), np.array((25., -13.)), 24.
 CAMP = np.array((27., -34.))               # a dry hummock where the skinners sleep
 DECK = 1.15                               # height of the boards of the stand
 WAY_IN = np.array(((-20., -117.), (-12., -84.), (-2., -58.), (6., -36.), (4., -18.), (-14., -7.), (-36., -2.), (-62., 10.), (-90., 4.), (-117., 12.)))      # the deep channel
+CHANNEL = np.vstack([(-20., -500.), WAY_IN, (-500., 12.)])           # and how it goes on, out of sight
 
 
 # ---- the ground ----
@@ -54,7 +55,7 @@ def ground(x, y):
     high = high + (-.95 - high) * (1 - ease(stand, 6, 11))
     camp = np.hypot(x - CAMP[0], y - CAMP[1]) + 1.2 * lumps(x, y, 6, 12)
     high = high + (.52 + .08 * lumps(x, y, 4, 13) - high) * (1 - ease(camp, 5.2, 11.5))
-    deep = beside(x, y, WAY_IN) + .8 * lumps(x, y, 6, 5)
+    deep = beside(x, y, CHANNEL) + .8 * lumps(x, y, 6, 5)
     return high + (-2.35 - high) * (1 - ease(deep, 3.2, 9.5))
 
 
@@ -174,6 +175,19 @@ def trees():
         if beside(x, y, WAY_IN) < 7 or min(np.hypot(x - t[1], y - t[2]) for t in found) < (5.5 if far > 45 else 7.5): continue
         if lumps(x, y, 26, 7) < -.25 and far < 80: continue
         found.append((int(chance.choice((0, 1, 2, 3), p=(.33, .30, .27, .10))), x, y, chance.uniform(0, 360), chance.uniform(.8, 1.25)))
+    return found
+
+
+def trees_beyond():
+    """The same swamp goes on past the edge of what is walked, thinner, as only outlines in the haze are seen of it."""
+    chance, found, end = np.random.default_rng(78), [], HALF + 58
+    near = [t for t in trees() if max(abs(t[1]), abs(t[2])) > HALF - 15]
+    for _ in range(4000):
+        x, y = chance.uniform(-end, end, 2)
+        if len(found) == 130: break
+        if max(abs(x), abs(y)) < HALF or not -1.4 < ground(x, y) < .75 or beside(x, y, CHANNEL) < 7: continue
+        if min(np.hypot(x - t[1], y - t[2]) for t in near + found) < 7: continue
+        found.append((int(chance.integers(0, 3)), x, y, chance.uniform(0, 360), chance.uniform(.8, 1.25)))
     return found
 
 

@@ -3,17 +3,15 @@
 python clip.py hold <minutes> [shots]  opens the game in the morning, films, and keeps it open (through lane.sh)
 python clip.py <names of shots>        films them in the open game: driver outside gator mutant pelican flamingos neon
 """
-import subprocess
 import sys
 import time
 
 from boat import BOAT, LAND, SEAT, TOLD, steering
-from game import SCRATCH, WIRE, Game, flat, said
+from game import SCRATCH, WATER, WIRE, Game, said
 from squad_orders import CHIEF, KNIGHT, ORDERS_MOD
+from tape import Tape
 
 UNIT, HERE = 70, SCRATCH / 'clip'
-SIZE = 1920, 1080
-WATER = (('bUseWaterReflections', 1), ('bUseWaterDepth', 1), ('bUseWaterDisplacements', 1), ('bAutoWaterSilhouetteReflections', 0), ('iWaterReflectWidth', 1024), ('iWaterReflectHeight', 1024), ('bForceHighDetailReflections', 1))
 GATOR, GLIDE, GLORY, THIEF, PERCH, FLOCK, HERD, NIGHT = '000A16', '000909', '000A11', '000A12', '000A14', 0xa20, 30, '000802'
 SIGN = (6, 7, 8, 9, 10, 13)
 EVERYTHING = 'ref rBoat\nref rIt\nref rMod\nref rTo\nref rStart'
@@ -35,7 +33,7 @@ class Camera:
             for switch in ('tgm', 'tcl', 'tm'): self.game.console(switch)
             taken.touch()
         # Two minutes without a key and the game would show the player from outside, with a view that wanders round.
-        self.do(f'SetNumericGameSetting fVanityModeAutoDelay {10 ** 6}\nSetGlobalValue TimeScale 1\nplayer.SetAV Speedmult 100\nToggleFirstPerson 1\nlet rStart := CompileScript "HighWaterTrial/Film.txt"\nSetGameMainLoopCallback rStart 1 1 3')
+        self.do(f'SetNumericGameSetting fVanityModeAutoDelay {10 ** 6}\nSetGlobalValue TimeScale 1\nplayer.SetAV Speedmult 100\nplayer.SetWeaponOut 0\nToggleFirstPerson 1\nlet rStart := CompileScript "HighWaterTrial/Film.txt"\nSetGameMainLoopCallback rStart 1 1 3')
 
     def eye(self, start, end, seconds, at=None, high=0):
         """From one place to another in metres, looking at something of the land. ``high``: units above its feet."""
@@ -43,22 +41,13 @@ class Camera:
         self.do((of_land(at) + 'player.AuxVarSetRef "*HWEyeAt" rIt\n' if at else '') + '\n'.join(f'player.AuxVarSetFlt "*HWEye{name}" ({value})' for name, value in numbers.items()))
 
     def film(self, name, seconds):
-        """Begins to record the game's window, and nothing but it. Ends by itself."""
+        """Begins to record what the game draws, and nothing but it. Ends by itself."""
         if (device := self.game.state().get('device', '0')) != '0': raise SystemExit(f'The game does not draw any more: {device}')
-        flat.FAMILY.add(int(self.game.state()['process']))               # a program beside the one that opened the game may film it too
-        window = next(h for h, words in flat.windows() if words == 'Fallout: New Vegas')
         HERE.mkdir(exist_ok=True)
-        order = ['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i', f'gfxcapture=hwnd={window}:capture_cursor=0:max_framerate=60', '-t', str(seconds), '-vf', 'hwdownload,format=bgra,fps=60', '-c:v', 'h264_nvenc', '-preset', 'p5', '-cq', '17', '-pix_fmt', 'yuv420p', str(HERE / f'{name}.mp4')]
-        self.lasts = seconds
-        self.tape = subprocess.Popen(order, stderr=subprocess.PIPE, text=True)
-        time.sleep(1)
+        if self.game.state().get('any_menu', '0') != '0': self.game.run('CloseAllMenus')
+        self.tape = Tape(self.game, HERE / f'{name}.mp4', seconds)
 
-    def taped(self):
-        """Waits for the end of a film and gives its complaints. When the game stops drawing it would never end."""
-        try: return self.tape.communicate(timeout=self.lasts + 25)[1]
-        except subprocess.TimeoutExpired:
-            self.tape.kill()
-            raise SystemExit(f'The film has stopped, the device says {self.game.state().get("device")}')
+    def taped(self): return self.tape.done()
 
     def cut(self, name):
         said(name, self.taped() or 'filmed')
@@ -116,7 +105,7 @@ def swim(c, form, start, end, seconds, deep):
     way = dict(FromX=start[0] * UNIT, FromY=start[1] * UNIT, ToX=end[0] * UNIT, ToY=end[1] * UNIT, Time=0, Lasts=seconds, Deep=-deep)
     c.do(of_land(form) + 'rIt.Enable 0\nrIt.SetAV Aggression 0\nrIt.SetRestrained 1\nrIt.SetActorGravityMult 0\n' + '\n'.join(f'rIt.AuxVarSetFlt "*HW{k}" ({v})' for k, v in way.items()) + '\nplayer.AuxVarSetRef "*HWSwims" rIt')
     time.sleep(1)
-    c.do(of_land(form) + of_land(GLIDE, 'rMod') + 'rIt.PlayIdle rMod')
+    c.do(of_land(form) + of_land(GLIDE, 'rMod') + 'rIt.PlayIdleEx rMod')
 
 
 def gator(c):
@@ -180,7 +169,7 @@ SHOTS = {f.__name__: f for f in (driver, outside, gator, mutant, pelican, flamin
 
 def hold(minutes, *names):
     from hold import MODS, PLUGINS
-    with Game({'Morning': SCRATCH / 'morning', **MODS}, PLUGINS, minutes, SIZE, WATER) as game:
+    with Game({'Morning': SCRATCH / 'morning', **MODS}, PLUGINS, minutes, settings=WATER) as game:
         game.enter('HWMiami', 210, -7000, 60, f'player.AuxVarSetFlt "*HWBeat" {TOLD}')
         said('entered', game.state())
         ready(Camera())
