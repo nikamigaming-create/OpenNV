@@ -459,6 +459,7 @@ internal static class CampaignBotContracts
         var barterMenu = firstTopics with { Sample = 2, Choices = [new("cancel", "cancel-path", "Cancel", "barter-back", "barter", true)] };
         Require(barter.Tick(barterMenu, Idle, .2f).Path == "cancel-path", "Campaign did not leave the observed barter menu.");
         Require(barter.Tick(afterResponse with { Sample = 3 }, Idle, .2f).Path == "b-path", "Returning from barter lost dialogue choice history.");
+        Require(barter.Tick(barterMenu with { Sample = 4 }, Idle, .2f).Path == "cancel-path", "Campaign could not leave a shop that opened a second time.");
         var tutorial = new ReactiveCampaignBot();
         tutorial.Start();
         var tutorialMenu = State() with

@@ -358,7 +358,8 @@ internal sealed class ReactiveCampaignBot
             if (choice is null)
                 return Fail("bot-policy", "All currently offered source menu choices were attempted without new observable state.");
             if (choice.Kind == "dialogue") _dialogueChoices.Add((observation.Progress, choice.Identity));
-            else _choices.Add(menu + "\n" + choice.Identity);
+            // The way out of a menu is needed again each time that it opens.
+            else if (!choice.Goodbye) _choices.Add(menu + "\n" + choice.Identity);
             _pendingChoice = choice.Identity;
             _choiceBefore = menu;
             ++_choiceAttempts;
