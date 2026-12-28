@@ -85,6 +85,14 @@ def sounds():
 
 def music(): return b''.join(rec('MUSC', OWN | 0x950 + k, sub('EDID', f'FCStageMusic{k}') + (sub('FNAM', piece[0]) + sub('ANAM', P('<f', piece[1])) if piece else b'')) for k, piece in enumerate(MUSIC))
 
+ORDER = 'SOUN SCPT ACTI ARMO CONT DOOR LIGH STAT NPC_ CREA ALCH NOTE NAVI CELL DIAL QUST PACK VTYP MUSC'.split()
+
+def ordered(data):
+    """One list of each kind, in the order New Vegas's own editor writes them."""
+    lists, at = {}, 0
+    while at < len(data): size = struct.unpack_from('<I', data, at + 4)[0]; kind = data[at + 8:at + 12].decode(); lists[kind] = lists.get(kind, b'') + data[at + 24:at + size]; at += size
+    return b''.join(group(kind, 0, lists[kind]) for kind in sorted(lists, key=ORDER.index))
+
 def plugin(out, table, letters, land):
     """``table``: our own models, (name, x, y, z, turn, size)."""
     form = Form(0xc00); refs = b''; room = [('name', 0x937)]           # what the stage has to find in the room
@@ -125,9 +133,9 @@ def plugin(out, table, letters, land):
     doors, hatch, ladder = stop.way_down()
     inside = rec('CELL', cell, said) + group(cell, 6, group(cell, 8, stand + waiting + ladder) + group(cell, 9, refs))
     ground, beam, outside = road.made(out / 'meshes' / b.FOLDER, out / 'nvse/user_defined_functions/FCVault'); stats += ground; lights += beam
-    more, yard = stop.made(out / 'meshes' / b.FOLDER, hatch); stats += more
-    data = things + group('SOUN', 0, sounds()) + group('MUSC', 0, music()) + group('SCPT', 0, script) + group('ACTI', 0, acts) + group('DOOR', 0, doors) + group('STAT', 0, stats) + group('LIGH', 0, lights) + group('CELL', 0, group((road.CELL & 0xffffff) % 10, 2, group((road.CELL & 0xffffff) // 10 % 10, 3, outside)) + group((stop.CELL & 0xffffff) % 10, 2, group((stop.CELL & 0xffffff) // 10 % 10, 3, yard)) + group(number % 10, 2, group(number // 10 % 10, 3, inside))) + b.first_quest(errand)
-    count = sum(1 for _ in b.every(data))
+    more, bulbs, known, (people, talk, words, days), yard = stop.made(out / 'meshes' / b.FOLDER, hatch); stats += more; lights += bulbs
+    data = things + group('SOUN', 0, sounds()) + group('MUSC', 0, music()) + group('SCPT', 0, script) + group('ACTI', 0, acts) + group('DOOR', 0, doors) + group('STAT', 0, stats) + group('LIGH', 0, lights) + group('CELL', 0, group((road.CELL & 0xffffff) % 10, 2, group((road.CELL & 0xffffff) // 10 % 10, 3, outside)) + group((stop.CELL & 0xffffff) % 10, 2, group((stop.CELL & 0xffffff) // 10 % 10, 3, yard)) + group(number % 10, 2, group(number // 10 % 10, 3, inside))) + group('NAVI', 0, known) + people + talk + days + b.first_quest(errand + words)
+    data = ordered(data); count = sum(1 for _ in b.every(data))
     head = sub('HEDR', P('<fII', 1.34, count, 0x1000)) + sub('CNAM', 'Filthy Casuals') + sub('SNAM', 'OpenNV by Filthy Casuals: the vault') + sub('MAST', 'FalloutNV.esm') + sub('DATA', bytes(8))
     (out / b.PLUGIN).write_bytes(rec('TES4', 0, head) + data); print('plugin', count, 'records')
 
@@ -145,6 +153,7 @@ if __name__ == '__main__':
     for name in ('gr_FCVault', 'Enter', 'Hold', 'Gifts', 'Choose', 'ChooseBoth', 'Kit', 'Quest', 'Road', 'Driver'):                      # what a new game does first
         place = 'nvse/plugins/scripts' if name == 'gr_FCVault' else 'nvse/user_defined_functions/FCVault'
         (out / place).mkdir(parents=True, exist_ok=True); shutil.copy2(Path(__file__).with_name('begin') / f'{name}.txt', out / place)
+    shutil.rmtree(out / 'sound', ignore_errors=True); shutil.copytree(Path(__file__).with_name('voices'), out / 'sound/voice' / b.PLUGIN, ignore=shutil.ignore_patterns('*.json'))
     stand.made(out); own, plugins = Path(__file__).with_name('stage'), out / 'nvse/plugins'; shutil.rmtree(plugins / 'OpenNVStage', ignore_errors=True); (plugins / 'OpenNVStage').mkdir(parents=True)
     shutil.copy2(own / 'obj/OpenNVStage.dll', plugins); shutil.copy2(own / 'Ground.bin', plugins / 'OpenNVStage'); shutil.copytree(own / 'plays', plugins / 'OpenNVStage/plays')
     plugin(out, [(name, *TABLE, 0, 0, 1.) for name in PARTS] + SIGNS + [('Names', *TABLE, 0, 0, 1.)], np.load(made.parent / 'out/map.npz')['label plate|v'][:, :3] / begins.M, np.load(made.parent / 'out/map.npz')['land|v'][:, :3].astype(float))
