@@ -1,8 +1,9 @@
 ; Old Glory swims from the west to the east through the light of the sign, between it and the boat. She looks at nobody.
-; Her back is just above the water. fClock: seconds since she came.
+; Her back and her heads are above the water, the rest is a shadow. fClock: seconds since she came.
 float fClock
 float fWay
 float fNorth
+float fRise
 ref rGlory
 ref rIdle
 ref rSound
@@ -30,9 +31,15 @@ begin function { fClock }
     let fNorth := player.AuxVarGetFlt "*HWGloryNorth"
     ; 80 metres in 32 seconds. She rises a little in the middle, and is gone under water at both ends.
     let fWay := fClock / 32
-    rGlory.SetPosEx (-3300 + 5700 * fWay) (fNorth + 160 * (sin (fWay * 180))) (-230 + 112 * (sin (fWay * 180)) ^ 0.6)
-    rGlory.SetAngleEx 0 0 (90 - 14 * (cos (fWay * 180)))
     if fWay >= 1
         rGlory.Disable 0
+        return
     endif
+    let fRise := sin (fWay * 180)
+    ; A root of less than nothing is no number, and nobody can swim there.
+    if fRise < 0
+        let fRise := 0
+    endif
+    rGlory.SetPosEx (-3300 + 5700 * fWay) (fNorth + 160 * fRise) (-420 + 240 * fRise ^ 0.5)
+    rGlory.SetAngleEx 0 0 (90 - 14 * (cos (fWay * 180)))
 end

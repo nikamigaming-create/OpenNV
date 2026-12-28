@@ -11,7 +11,8 @@ from boat import steering
 from game import SCRATCH, Game, said
 
 UNIT, REFS = 70, 0xa00
-BOAT, THIEF, GATORS = REFS + 0x0b, REFS + 0x12, range(REFS + 0x16, REFS + 0x1a)
+BOAT, GLORY, THIEF, GATORS = REFS + 0x0b, REFS + 0x11, REFS + 0x12, range(REFS + 0x16, REFS + 0x1a)
+ARMOUR = '1264FE'                                                       # leather, reinforced
 STRIDE = .42                                                            # metres between two places of somebody who walks here
 BEATS = ('begins', 'dark water', 'the sign', 'Old Glory', 'to the landing', 'the pelican', 'the walkway', 'the fog', 'done')
 WAITING_PLACE, RAFT = (0., -48.), (-4.9, 22.4)                          # metres: where the boat lies while Old Glory swims past; the landing
@@ -61,66 +62,90 @@ class Player:
 
     def steer(self, push, side): steering(self.game, push, side)
 
-    def drive(self, goal, near, seconds=60):
-        """Steers the boat to a place."""
+    def drive(self, goal, near, seconds=60, until=5):
+        """Steers the boat to a place, or until a beat begins."""
         end = time.time() + seconds
         while time.time() < end:
             self.watch()
             x, y, way = self.of(BOAT, 'GetPos X') / UNIT, self.of(BOAT, 'GetPos Y') / UNIT, self.of(BOAT, 'GetAngle Z')
-            if math.dist((x, y), goal) < near or self.beat > 4: break
+            if math.dist((x, y), goal) < near or self.beat >= until: break
             off = (math.degrees(math.atan2(goal[0] - x, goal[1] - y)) - way + 180) % 360 - 180
             self.steer(1, max(-1, min(1, off / 20)))
         self.steer(0, 0)
         return math.dist((x, y), goal) < near
 
-    def walk(self, places, near=.8, seconds=14):
+    def stride(self, east, north):
+        """One step, in one order to the game, so that a walk is as quick as a walk. Says where it led, in metres and the height in units."""
+        x, y, z = self.game.answer(f'''let fX := player.GetPos X
+let fY := player.GetPos Y
+let fZ := player.GetPos Z
+player.SetPosEx (fX + {east * UNIT}) (fY + {north * UNIT}) (fZ + 24)
+SetFunctionValue ("" + $fX + " " + $fY + " " + $fZ)''', 'float fX\nfloat fY\nfloat fZ').split()
+        return float(x) / UNIT, float(y) / UNIT, float(z)
+
+    def walk(self, places, near=.8, seconds=20):
         """Goes from one place to the next in strides. Walls stop it and steps lift it, as they do with a player. Says where it got stuck."""
         for place in places:
-            end = time.time() + seconds
-            while math.dist(self.at(), place) > near:
-                if time.time() > end: return said('stuck', f'at {self.at()} on the way to {place}, height {self.value("player.GetPos Z"):.0f}')
-                self.look_at(*place)
-                self.watch()
-                (x, y), far = self.at(), math.dist(self.at(), place)
-                x, y = (a + (b - a) * min(1, STRIDE / far) for a, b in zip((x, y), place))
-                self.game.run(f'player.SetPosEx {x * UNIT} {y * UNIT} ((player.GetPos Z) + 24)')
+            end, (x, y), n = time.time() + seconds, self.at(), 0
+            self.look_at(*place)
+            while (far := math.dist((x, y), place)) > near:
+                if time.time() > end: return said('stuck', f'at {(x, y)} on the way to {place}')
+                part = min(1, STRIDE / far)
+                x, y, _ = self.stride((place[0] - x) * part, (place[1] - y) * part)
+                if n % 4 == 0: self.watch()
+                n += 1
         return True
+
+
+def squad(player):
+    """Where the three stand, in metres, and whom they fight."""
+    for n in range(3):
+        said(f'mate {n + 1}', player.game.answer(f'''let rMate := player.AuxVarGetRef "*HWMate" {n}
+let rFoe := rMate.GetCombatTarget
+SetFunctionValue ("" + $((rMate.GetPos X) / {UNIT}) + " " + $((rMate.GetPos Y) / {UNIT}) + " " + $((rMate.GetPos Z) / {UNIT}) + " fights " + $rFoe)''', 'ref rMate\nref rFoe'))
 
 
 def sea(player):
     player.wait(lambda: player.beat == 1, 20)
     time.sleep(3)
     player.look(0), player.picture('dark')
-    said('reached the waiting place', player.drive(WAITING_PLACE, 9))
+    said('reached the waiting place', player.drive(WAITING_PLACE, 9, until=2))
     player.look(0)
-    player.wait(lambda: player.beat == 2, 60)
+    player.wait(lambda: player.beat >= 2, 60)
     time.sleep(.6), player.picture('sign-first')
     time.sleep(4.5), player.picture('sign')
-    player.wait(lambda: player.beat == 3, 20)
+    player.wait(lambda: player.beat >= 3, 20)
     for n in range(4):
         time.sleep(6)
-        player.look_at(player.of(REFS + 0x11, 'GetPos X') / UNIT, player.of(REFS + 0x11, 'GetPos Y') / UNIT, 2), player.picture(f'glory{n}')
-    player.wait(lambda: player.beat == 4, 40)
+        x, y, z = (player.of(GLORY, f'GetPos {axis}') / UNIT for axis in 'XYZ')
+        player.look_at(x, y, 2), time.sleep(.3), player.picture(f'glory{n}')
+        said('Old Glory', f'at {x:.0f}, {y:.0f}, {z:.1f}; the player at {player.at()}, away: {player.of(GLORY, "GetDisabled")}')
+    player.wait(lambda: player.beat >= 4, 40)
     said('reached the raft', player.drive(RAFT, 3))
-    player.wait(lambda: player.beat == 5, 10)
+    player.wait(lambda: player.beat >= 5, 10)
 
 
 def terrace(player):
     player.picture('landed')
     said('walked up', player.walk(TO_THE_TERRACE))
     player.look_at(player.of(THIEF, 'GetPos X') / UNIT, player.of(THIEF, 'GetPos Y') / UNIT, 8), player.picture('thief')
-    came = player.wait(lambda: player.kept('Act') == 2, 45)
+    came = player.wait(lambda: player.kept('Act') >= 2, 45)
     player.picture('snatch')
-    player.wait(lambda: player.kept('Act') == 3, 6)
+    squad(player)
+    player.wait(lambda: player.kept('Act') >= 3, 6)
     time.sleep(1.2)
     player.look_at(player.of(THIEF, 'GetPos X') / UNIT, player.of(THIEF, 'GetPos Y') / UNIT), player.picture('flight')
     said('the pelican came', came), said('stolen', player.game.answer('let rGear := player.AuxVarGetRef "*HWGear"\nSetFunctionValue rGear', 'ref rGear'))
-    player.wait(lambda: player.beat == 6, 40)
+    player.wait(lambda: player.beat >= 6, 40)
 
 
 def walkway(player):
     said('walked to the middle', player.walk(TO_THE_ROOF[:3]))
-    for n in range(4): time.sleep(2.5), player.picture(f'gators{n}')
+    for n in range(4):
+        time.sleep(2.5)
+        x, y = (player.of(GATORS[n], f'GetPos {axis}') / UNIT for axis in 'XY')
+        player.look_at(x, y, 12), time.sleep(.2), player.picture(f'gators{n}')
+    squad(player)
     dead = lambda: sum(player.of(g, 'GetDead') for g in GATORS)
     said('the squad killed all', (player.wait(lambda: dead() == 4, 75), dead()))
     player.picture('after')
@@ -129,7 +154,7 @@ def walkway(player):
     said('walked up to the roof', player.walk(TO_THE_ROOF[3:]))
     time.sleep(1.5), player.look(310, 25), player.picture('dropped')
     player.game.run('let rGear := player.AuxVarGetRef "*HWGear"\nif (player.GetItemCount rGear) == 0\nplayer.AddItem rGear 1 1\nendif', 'ref rGear')      # picking up is a key press that needs an eye
-    player.wait(lambda: player.beat == 7, 10)
+    player.wait(lambda: player.beat >= 7, 10)
 
 
 def fog(player):
@@ -149,6 +174,8 @@ def opening(player):
 def main():
     game = Game([], [], 0)
     game.console('tgm')
+    # Dressed, and with their own eyes: two minutes without a key and the game would show the player from outside.
+    game.run(f'SetNumericGameSetting fVanityModeAutoDelay {10 ** 6}\nToggleFirstPerson 1\nlet rArmour := GetFormFromMod "FalloutNV.esm" "{ARMOUR}"\nplayer.AddItem rArmour 1 1\nplayer.EquipItem rArmour 0 1', 'ref rArmour')
     # Another trial may have used the boat and told the story to keep still.
     game.run(f'let rBoat := GetFormFromMod "{Player.LAND}" "{BOAT:06X}"\nrBoat.SetPosEx 210 -7000 4\nrBoat.SetAngleEx 0 0 0\nrBoat.AuxVarSetFlt "*HWSpeed" 0\nplayer.AuxVarSetFlt "*HWClock" 0\nplayer.AuxVarSetFlt "*HWCrew" 0\nplayer.AuxVarSetFlt "*HWAboard" 0\nplayer.AuxVarSetFlt "*HWBeat" 0', 'ref rBoat')
     said('arrived', game.move('HWMiami', 210, -7000, 60))

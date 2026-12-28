@@ -11,6 +11,7 @@ import numpy as np
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE / 'things'), str(HERE / 'animals')]
 import airboat
+import company
 import deco
 import plastic
 import records as animals
@@ -20,6 +21,7 @@ from kit import nif, nights, theirs
 from kit.building import FOLDER, Build, turn
 from kit.models import said, write
 from kit.painting import save
+from kit.people import write_skins
 from kit.records import OWN, P, field, flat_ground, group, placed, plugin, record, rim, world
 from kit.walkable import listing, meshes as walkable, slopes
 
@@ -325,9 +327,10 @@ def build(out, morning=False):
     glades = swampland.build(out, still, ANIMALS, SOUND['swamp'])
     looks = light(morning)
 
-    data = group('SOUN', 0, sounds) + group('ACTI', 0, still['ACTI']) + group('STAT', 0, still['STAT']) + group('CREA', 0, alive) + group('NPC_', 0, glades.people) + group('LIGH', 0, lights + glades.lights)
+    data = group('SOUN', 0, sounds) + group('ACTI', 0, still['ACTI']) + group('STAT', 0, still['STAT']) + group('CREA', 0, alive) + group('NPC_', 0, company.records(KEY)) + group('LIGH', 0, lights + glades.lights)
     data += b''.join(group(kind, 0, rows) for kind, rows in {k: looks.get(k, b'') + glades.looks.get(k, b'') for k in (*looks, *glades.looks)}.items()) + group('NAVI', 0, listing(listed, glades.listed)) + group('WRLD', 0, miami + glades.world)
     data += group('IDLE', 0, acts) + group('BPTD', 0, bodies)
+    write_skins(out, PLUGIN, company.EVERYBODY)
     (out / PLUGIN).write_bytes(plugin(data, swampland.NEXT, 'High Water by Filthy Casuals'))
     print(f'{PLUGIN}: {len(data) >> 10} KB, {len(paths) + glades.paths} walkable meshes')
 
