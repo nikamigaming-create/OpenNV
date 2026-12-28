@@ -437,7 +437,7 @@ are marked as such; a trial replaces them.
 | Part | In New Vegas | In OpenNV's own program |
 | --- | --- | --- |
 | Lands of Fallout and Fallout 2 | Seen loading with Tale of Two Wastelands; plain New Vegas under test | Play in part |
-| Tactics as one land | Expected; not yet built for it | A squad walks the first of it |
+| Tactics as one land | Expected; not yet built for it. Played in person like the other lands, with the squad under orders from the Pip-Boy: follow, hold, go there, attack that, stand, crouch, lie down, hold fire | A squad walks the first of it |
 | America as many lands with the road between | Shown small: gates and a first road work | Expected |
 | Origin stories | Expected; the start itself is unproven | Expected, without limits |
 | Map that picks the origin | The vault with the living map, first thing after New: being built. A picture with places to pick is the fallback | Living map |
