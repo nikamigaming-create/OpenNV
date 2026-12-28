@@ -126,7 +126,7 @@ internal static partial class ClassicFightSurvey
             var there = foe.Tile;
             for (var arrival = 0; arrival < 2; arrival++)
             {
-                if (Near(there, floor) is not { } spot) return null;
+                if (Near(there, ClassicActorMotion.Breadth(foe), floor) is not { } spot) return null;
                 player.ChangeLevel(map, foe.Elevation, spot, foe.Rotation);
                 player.SettleConsequences();
                 if (player.Combat.Active == true) break;
@@ -138,11 +138,11 @@ internal static partial class ClassicFightSurvey
             return player.Combat.IsLivingTarget(serial) ? player : null;
         }
 
-        // The nearest hex a few steps away with a way on foot up to them.
-        private static int? Near(int there, IReadOnlySet<int> floor)
+        // The nearest hex a few steps away with a way on foot up to them, past the hexes they take up themselves.
+        private static int? Near(int there, int breadth, IReadOnlySet<int> floor)
         {
-            var beside = ClassicHexGrid.Neighbors(there).FirstOrDefault(floor.Contains, -1);
-            return beside < 0 ? null : floor.Where(tile => ClassicHexGrid.Distance(tile, there) is >= 2 and <= Farthest && ClassicHexGrid.Path(tile, beside, floor).Length > 0)
+            var beside = ClassicHexGrid.Ring(there, 1 + breadth).FirstOrDefault(floor.Contains, -1);
+            return beside < 0 ? null : floor.Where(tile => ClassicHexGrid.Distance(tile, there) - breadth is >= 2 and <= Farthest && ClassicHexGrid.Path(tile, beside, floor).Length > 0)
                 .OrderBy(tile => ClassicHexGrid.Distance(tile, there)).ThenBy(tile => tile).Cast<int?>().FirstOrDefault();
         }
 
@@ -178,8 +178,8 @@ internal static partial class ClassicFightSurvey
         }
 
         private static int Nearest(ClassicPlayerSession player, int within = int.MaxValue) => player.Combat.Members.Where(row => row.Handle != ClassicFighter.Player && player.Combat.IsLivingTarget(row.Handle - 1))
-            .Select(row => new ClassicFighter(player, row.Handle)).Where(row => row.Team != 0 && ClassicHexGrid.Distance(player.Tile, row.Tile) <= within)
-            .OrderBy(row => ClassicHexGrid.Distance(player.Tile, row.Tile)).Select(row => row.Handle - 1).FirstOrDefault(-1);
+            .Select(row => new ClassicFighter(player, row.Handle)).Where(row => row.Team != 0 && row.Apart(new(player, ClassicFighter.Player)) <= within)
+            .OrderBy(row => row.Apart(new(player, ClassicFighter.Player))).Select(row => row.Handle - 1).FirstOrDefault(-1);
 
         // One deed of a turn: load, strike, or walk closer. False when the turn holds nothing more.
         private static bool Act(ClassicPlayerSession player, int foe, ref string refused)
@@ -198,8 +198,7 @@ internal static partial class ClassicFightSurvey
             }
             refused = player.Combat.RequestPlayerAttack(foe);
             if (player.Combat.PendingStrike is not null) return true;
-            var there = player.ActorMotion.CurrentTile(player.Level.Objects.TopLevelObjects.Single(row => row.Serial == foe));
-            var way = ClassicHexGrid.Neighbors(there).Where(player.Walkable.Contains).Select(tile => ClassicHexGrid.Path(player.Tile, tile, player.Walkable))
+            var way = player.ActorMotion.Beside(player.Level.Objects.TopLevelObjects.Single(row => row.Serial == foe)).Where(player.Walkable.Contains).Select(tile => ClassicHexGrid.Path(player.Tile, tile, player.Walkable))
                 .Where(path => path.Length > 0).OrderBy(path => path.Length).FirstOrDefault();
             if (way is null || player.Combat.StepsLeft == 0) return false;
             var from = player.Tile;
@@ -243,7 +242,7 @@ internal static partial class ClassicFightSurvey
     // Who is still at it, how far from the player, and how healthy.
     private static string Standoff(ClassicPlayerSession player) => $" player={player.Tile}:{player.HitPoints}:{player.Combat.PlayerResults:x}" + string.Concat(player.Combat.Members
         .Where(row => row.Handle != ClassicFighter.Player && player.Combat.IsLivingTarget(row.Handle - 1)).Select(row => new ClassicFighter(player, row.Handle))
-        .Select(row => $" {row.Handle - 1}@{row.Tile}{row.HitPoints}:{row.Results:x} away={ClassicHexGrid.Distance(player.Tile, row.Tile)} mind={row.AiPacket} team={row.Team}"));
+        .Select(row => $" {row.Handle - 1}@{row.Tile}{row.HitPoints}:{row.Results:x} away={row.Apart(new(player, ClassicFighter.Player))} mind={row.AiPacket} team={row.Team}"));
 
     private static void Ended(string how) => Endings.AddOrUpdate(how, 1, (_, count) => count + 1);
     private static void Fault(string lane, string place, string message) =>
