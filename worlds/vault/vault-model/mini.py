@@ -232,6 +232,26 @@ def canyon(k, side, end, back, low, top, seed=0):
         k.faces([(head[i], head[(i + 1) % corners], inner[0])[::side] for i in range(corners)], None, tell=lambda q: np.array((.55, .37, .24)) * g.uniform(.85, 1.1))
 
 
+def vault_hill(k, seed=5):
+    """A hillside with a round concrete collar in its face, for a vault's door of three lengths across. One looks at it from the south."""
+    g = np.random.default_rng(seed); ledges, corners = 7, 28; angle = np.arange(corners) * 2 * math.pi / corners; face = -.05
+    crag = sum(g.uniform(.03, .08) * np.cos(n * angle + g.uniform(0, 6.3)) for n in (2, 3, 5, 8))
+    def ring(z, wide):
+        r = (1 + crag + g.normal(0, .025, corners)) * wide; x, y = np.cos(angle) * r * 4.3, 1.9 + np.sin(angle) * r * 3.1
+        return [(u, max(v, face) if abs(u) < 2.4 else v, z + g.uniform(-.05, .05)) for u, v in zip(x, y)]                 # cut straight where the door sits
+    heights, wide = np.array([-1.5, .75, 1.6, 2.5, 3.25, 3.9, 4.4, 4.7]), np.array([1.12, 1.04, .98, .93, .84, .70, .50, .24])
+    stone = [(.30, .28, .24), (.36, .34, .29), (.27, .26, .21), (.34, .33, .30)]
+    for n in range(ledges):
+        foot, head = ring(heights[n], wide[n]), ring(heights[n + 1], wide[n + 1] + .02); paint = np.array(stone[n % len(stone)])
+        for i in range(corners):
+            j = (i + 1) % corners; k.faces([(foot[i], foot[j], head[j]), (foot[i], head[j], head[i])], None, tell=lambda q: paint * g.uniform(.84, 1.14))
+        k.faces([(head[i], head[(i + 1) % corners], (0, 1.9, heights[n + 1] + .02)) for i in range(corners)], None, tell=lambda q: np.array((.22, .27, .13)) * g.uniform(.8, 1.2))      # grass on every ledge
+    turns = np.arange(21) * 2 * math.pi / 20; at = lambda r, y, a: (r * math.cos(a), y, 1.51 + r * math.sin(a))
+    for a, b in zip(turns[:-1], turns[1:]):
+        k.faces([(at(1.66, -.42, a), at(2.12, -.42, a), at(2.12, -.42, b), at(1.66, -.42, b)), (at(2.12, -.42, a), at(2.12, .9, a), at(2.12, .9, b), at(2.12, -.42, b)), (at(1.66, .9, a), at(1.66, -.42, a), at(1.66, -.42, b), at(1.66, .9, b))], PLASTER)
+    k.faces([[at(1.66, -.06, a) for a in turns[:-1]]], (.05, .05, .05))
+
+
 def dam(k, g):
     rows = []
     for i in range(13):

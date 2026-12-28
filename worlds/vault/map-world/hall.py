@@ -149,7 +149,7 @@ SIGNS = [('Sign', -290, -950, 70, 0, 1.),
 if __name__ == '__main__':
     out, made = Path(sys.argv[1]), Path(__file__).parents[1] / 'vault-model/mod'
     for kind in ('meshes', 'textures'): shutil.rmtree(out / kind, ignore_errors=True); (out / kind / b.FOLDER).mkdir(parents=True)
-    for name in (*PARTS, 'Names', *(sign[0] for sign in SIGNS), 'Cab', 'CabWheel', 'RoadSign', 'StageTruck', 'StageRig', 'StageCanyon'): shutil.copy2(made / 'meshes' / b.FOLDER / f'{name}.nif', out / 'meshes' / b.FOLDER)
+    for name in (*PARTS, 'Names', *(sign[0] for sign in SIGNS), 'Cab', 'CabWheel', 'RoadSign', 'StageTruck', 'StageRig', 'StageCanyon', 'StageVault'): shutil.copy2(made / 'meshes' / b.FOLDER / f'{name}.nif', out / 'meshes' / b.FOLDER)
     shutil.copytree(made / 'textures' / b.FOLDER, out / 'textures' / b.FOLDER, dirs_exist_ok=True)
     for name in ('gr_FCVault', 'Enter', 'Hold', 'Gifts', 'Choose', 'ChooseBoth', 'Kit', 'Quest', 'Road', 'Driver', 'RideOut', 'RideBack', 'Travel'):                      # what a new game does first
         place = 'nvse/plugins/scripts' if name == 'gr_FCVault' else 'nvse/user_defined_functions/FCVault'

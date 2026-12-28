@@ -75,6 +75,7 @@ def the_canyon():
     import mini; kit = mini.Kit(); DAM = 1700.                                # one of the small map's lengths is as long as this on the dam
     for side in (-1, 1): mini.canyon(kit, side, 8820 / DAM, -4200 / DAM, -1200 / DAM, 3425 / DAM, seed=3)
     rock = built(kit); rock.v = rock.v * DAM; write('StageCanyon', [Piece([rock])])
+    kit = mini.Kit(); mini.vault_hill(kit); rock = built(kit); rock.v = rock.v * 100.; write('StageVault', [Piece([rock])])      # the hill of Vault 101 in the measures of its door
 def the_map(d):
     solid = [S(-3.92, -2.72, 0, 3.92, 2.72, .40), S(-3.92, -2.72, .40, 3.92, -2.55, .63), S(-3.92, 2.55, .40, 3.92, 2.72, .63), S(-3.92, -2.55, .40, -3.75, 2.55, .63), S(3.75, -2.55, .40, 3.92, 2.55, .63), S(-4.0, -2.35, .5, -3.90, 2.80, 1.06), S(3.90, -2.35, .5, 4.0, 2.80, 1.06), S(-4.0, 2.70, .5, 4.0, 2.80, 1.06)] + [S(s * 2.62 - .5, -3.42, 0, s * 2.62 + .5, -2.72, 1.0) for s in (-1, 1)]
     write('Table', [Piece([lit(*metals(d, g)[:2], g, dark=metals(d, g)[2]) for g in ('table', 'desk')]), Piece([lamp(d['glow|v'], d['glow|t'], 'glow_d')], bright=True)], solid)

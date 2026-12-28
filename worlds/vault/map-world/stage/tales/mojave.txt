@@ -43,7 +43,7 @@ model OpenNV\StageCanyon.nif 0 0 0
 
 # What stands over the dam in the end. By this number the game itself chooses its last film.
 ending ncr -142 -14 .058 0
-light 1
+light .5
 when is VStoryState == 61
 model clutter\flags\nv_ncr_flag_static.nif -167 0 240
 

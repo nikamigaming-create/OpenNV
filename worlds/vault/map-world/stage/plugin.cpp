@@ -412,6 +412,7 @@ class Lands {
         scene::local(plain) = at, scene::moveParent(plain, spot);
         native::moveChildren(model, plain);
         scene::release(model);
+        if (const std::string& only = b.models[wish.model].only; !only.empty()) native::keepOnly(plain, only);
         native::meetTheLamps(plain);
         // The lamps hang above, and one looks at the fronts, so every piece of the game shines a little. Ours are painted for this room.
         if (b.models[wish.model].path.find("OpenNV") == std::string::npos) native::everything(plain, [&](void* shape) { native::glow(shape, b.light); });

@@ -99,6 +99,12 @@ inline bool glowLikeItself(void* shape) {
     }
     return changed;
 }
+// Some models bring along what only their film needs: sparks, steam, an arm. Takes away every shape whose name begins otherwise.
+inline void keepOnly(void* node, const std::string& name) {
+    std::vector<void*> others;
+    everything(node, [&](void* shape) { if (isShape(shape) && std::string(scene::name(shape)).rfind(name, 0) != 0) others.push_back(shape); });
+    for (void* const shape : others) scene::moveParent(shape, nullptr);
+}
 inline void hide(void* node, bool hidden) {
     if (!node) return;
     auto& flags = scene::field<unsigned>(node, 0x30);
