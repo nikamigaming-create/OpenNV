@@ -17,7 +17,7 @@ enum class Weapon { Rifle, Pistol, Blade };
 struct Trade { const char* name; Weapon weapon; float pace, reach, aim; };      // units a second on foot, units, chance of a hit from close by
 inline const Trade& tradeOf(Kind kind) {
     static constexpr Trade trades[int(Kind::Count)] = {
-        {"trooper", Weapon::Rifle, 3.0f, 42, .19f}, {"ranger", Weapon::Rifle, 3.2f, 60, .40f}, {"soldier", Weapon::Rifle, 3.0f, 42, .22f}, {"paladin", Weapon::Rifle, 2.5f, 40, .50f},
+        {"trooper", Weapon::Rifle, 3.0f, 42, .10f}, {"ranger", Weapon::Rifle, 3.2f, 60, .22f}, {"soldier", Weapon::Rifle, 3.0f, 42, .22f}, {"paladin", Weapon::Rifle, 2.5f, 40, .50f},
         {"legionary", Weapon::Blade, 3.4f, 3, .55f}, {"prime", Weapon::Pistol, 3.3f, 30, .30f}, {"centurion", Weapon::Blade, 3.1f, 3, .80f}, {"raider", Weapon::Pistol, 3.2f, 26, .26f},
         {"fiend", Weapon::Rifle, 3.2f, 36, .28f}, {"settler", Weapon::Rifle, 2.8f, 36, .24f}, {"ganger", Weapon::Pistol, 3.0f, 26, .26f}};
     return trades[int(kind)];
@@ -60,11 +60,12 @@ public:
     std::vector<Bomb> bombs;                   // on their way down
     Clouds clouds{chance};
     // To be heard: what, and where.
-    struct Sound { enum What { Rifle, Pistol, Blast, Nuke } what; V at; };
+    struct Sound { enum What { Rifle, Heavy, Laser, Pistol, Blast, Nuke, Cheer, Count } what; V at; };
     std::vector<Sound> sounds;
+    std::vector<V> nukes;                        // where they came down since somebody last looked
 
     explicit War(const Ground& ground) : ground(ground) {}
-    void clear(std::uint32_t seed) { people.clear(), armies.clear(), bombs.clear(), clouds.clear(), sounds.clear(), chance.start(seed), owed = 0; }
+    void clear(std::uint32_t seed) { people.clear(), armies.clear(), bombs.clear(), nukes.clear(), clouds.clear(), sounds.clear(), chance.start(seed), owed = 0; }
 
     // ---------------------------------------------------------------- orders
     Army* army(const std::string& name) {
@@ -141,7 +142,7 @@ private:
     void land(const Bomb& b) {
         const V at = stood(b.at.x, b.at.y);
         if (!b.great) { blow(at, b.wide); return; }
-        clouds.nuke(at, b.wide), sounds.push_back({Sound::Nuke, at});
+        clouds.nuke(at, b.wide), sounds.push_back({Sound::Nuke, at}), nukes.push_back(at);
         hurl(at, b.wide * .55f);
     }
     void blow(V at, float wide) { clouds.burst(at, wide), sounds.push_back({Sound::Blast, at}), hurl(at, wide * 1.15f); }
@@ -167,7 +168,7 @@ private:
         Army& a = armies[std::size_t(p.army)];
         switch (a.order) {
         case Army::Order::Hold: p.start(Doing::Stands); break;
-        case Army::Order::Cheer: p.start(Doing::Cheers); break;
+        case Army::Order::Cheer: p.start(Doing::Cheers), sounds.push_back({Sound::Cheer, p.at}); break;
         case Army::Order::March: case Army::Order::Flee: march(p, a); break;
         case Army::Order::Attack: case Army::Order::Defend: fight(number, a.order == Army::Order::Defend); break;
         }
@@ -269,7 +270,7 @@ private:
         const V muzzle = placeOf(p, rifle ? V{0, 62, kneels ? 77.f : 108.f} : V{3, 45, kneels ? 74.f : 105.f});
         const bool hits = chance.between(0, 1) < trade.aim * (1 - .6f * far_ / trade.reach);
         const V aim = foe.at + (hits ? V{0, 0, 3} : V{chance.between(-2.5f, 2.5f), chance.between(-2.5f, 2.5f), chance.between(0, 4)});
-        clouds.shot(muzzle, aim), sounds.push_back({rifle ? Sound::Rifle : Sound::Pistol, muzzle});
+        clouds.shot(muzzle, aim), sounds.push_back({p.kind == Kind::Ranger ? Sound::Heavy : p.kind == Kind::Paladin ? Sound::Laser : rifle ? Sound::Rifle : Sound::Pistol, muzzle});
         if (hits) fell(foe, p);
         else if (aim.z - foe.at.z < 1) clouds.strike(stood(aim.x, aim.y));
     }

@@ -9,9 +9,8 @@ from pathlib import Path
 import numpy as np
 import begins
 import build as b
-import road
 sys.path.append(str(Path(__file__).with_name('stage')))
-import stand
+import road, stand
 from wastes.crosscountry.records import group, rec, sub
 
 P, OWN, TILE = struct.pack, 1 << 24, 256
@@ -73,9 +72,18 @@ def foothold(folder, land, step=6.):
 
 LOCKED = sub('XLOC', P('<B19x', 255))
 
+# What the small people are heard with, in the order of War::Sound: the game's own sounds, quieter, since it is a toy war. File and decibels.
+SOUNDS = (('wpn\\riflemarksmancarbine\\fire_3d_dist\\', 13), ('wpn\\rifleantimaterial\\fire_3d\\', 15), ('wpn\\riflelaser\\fire_3d_dist\\', 13), ('wpn\\pistol_9mm\\fire_3d_dist\\', 14),
+          ('fx\\explosion\\artillery\\near\\', 9), ('fx\\explosion\\fx_explosion_nukebig_demo.wav', 3), ('qst\\kimble\\sfx_kimblecrowd_crowdaward.wav', 12))
+
+def sounds():
+    """Heard from 6 metres as loud as from near, and nowhere beyond 40."""
+    shape = lambda quieter: P('<BBbBIhBB5hhiii', 84, 28, 0, 0, 0, quieter * 100, 0, 0, 100, 50, 20, 5, 0, 60, 128, 0, 0)
+    return b''.join(rec('SOUN', OWN | 0x940 + k, sub('EDID', f'FCStageSound{k}') + sub('OBND', bytes(12)) + sub('FNAM', 'fx\\' + file) + sub('RNAM', b'\0') + sub('SNDD', shape(quieter))) for k, (file, quieter) in enumerate(SOUNDS))
+
 def plugin(out, table, letters, land):
     """``table``: our own models, (name, x, y, z, turn, size)."""
-    form = Form(0xc00); refs = b''
+    form = Form(0xc00); refs = b''; room = [('name', 0x937)]           # what the stage has to find in the room
     for base, x, y, turn in ENTRANCE + HALL: refs += put(form, base, x * TILE, y * TILE, 0, turn)
     for row in dressing(): refs += put(form, *row)
     for row in side_doors(): refs += put(form, *row, more=LOCKED)
@@ -83,7 +91,7 @@ def plugin(out, table, letters, land):
     for k, (name, colour, reach, strength, places) in enumerate(LAMPS):
         own = OWN | 0xa80 + k
         lights += rec('LIGH', own, sub('EDID', f'{b.KEY}{name}Light') + sub('OBND', bytes(12)) + sub('DATA', P('<iI4BIffIf', -1, reach, *colour, 0, 0, 1., 90., 0, 0.)) + sub('FNAM', P('<f', strength)))
-        for at in places: refs += put(form, own, *at, 0)
+        for at in places: room.append(('lamp', form.next)); refs += put(form, own, *at, 0)
     # The great door and its desk with the game's shapes, but none of the scripts of the vaults they come from.
     great, desk, named = OWN | 0x910, OWN | 0x911, form
     stats = rec('STAT', great, sub('EDID', 'FCVaultGearDoor') + sub('OBND', P('<6h', -177, -729, -121, 156, 167, 330)) + sub('MODL', 'Dungeons\\VaultRuined\\Doors\\VGearDoorR106.NIF'))
@@ -91,20 +99,23 @@ def plugin(out, table, letters, land):
     refs += put(form, great, 63, 207, 1, 0) + put(form, desk, -139, -208, 0, 90)
     for k, (name, x, y, z, turn, size) in enumerate(table):
         own = OWN | 0x900 + k
-        stats += rec('STAT', own, sub('EDID', b.KEY + name) + sub('OBND', P('<6h', -520, -520, -90, 520, 520, 410)) + sub('MODL', f'{b.FOLDER}\\{name}.nif')); refs += put(form, own, x, y, z, turn, size=size)
+        stats += rec('STAT', own, sub('EDID', b.KEY + name) + sub('OBND', P('<6h', -520, -520, -90, 520, 520, 410)) + sub('MODL', f'{b.FOLDER}\\{name}.nif')); room += [('map', form.next)] if name == 'Map' else [('traffic', form.next)] if name == 'Trucks' else []; refs += put((lambda: OWN | 0x937) if name == 'Names' else form, own, x, y, z, turn, size=size)
     foothold(out / 'meshes' / b.FOLDER, land); stats += rec('STAT', OWN | 0x930, sub('EDID', 'FCFoothold') + sub('OBND', P('<6h', -240, -140, 20, 240, 140, 90)) + sub('MODL', f'{b.FOLDER}\\Foothold.nif'))
     refs += rec('REFR', OWN | 0x931, sub('NAME', P('<I', OWN | 0x930)) + sub('DATA', P('<6f', *TABLE, 0, 0, 0, 0)), 0x800)
     stats += rec('STAT', OWN | 0x933, sub('EDID', 'FCStage') + sub('OBND', P('<6h', -240, -140, 20, 240, 140, 130)) + sub('MODL', f'{b.FOLDER}\\Stage.nif'))      # where the small people live
     refs += rec('REFR', OWN | 0x932, sub('NAME', P('<I', OWN | 0x933)) + sub('DATA', P('<6f', *TABLE, 0, 0, 0, 0)))
+    lights += rec('LIGH', OWN | 0x934, sub('EDID', 'FCStageLight') + sub('OBND', bytes(12)) + sub('DATA', P('<iI4BIffIf', -1, 760, 255, 214, 160, 0, 0, 1., 90., 0, 0.)) + sub('FNAM', P('<f', 1.7)))      # shines while a story plays
+    refs += rec('REFR', OWN | 0x935, sub('NAME', P('<I', OWN | 0x934)) + sub('DATA', P('<6f', TABLE[0] - 130, TABLE[1] - 210, 290, 0, 0, 0)), 0x800)
     script, acts, names = begins.made(out / 'meshes' / b.FOLDER, TABLE, Path(__file__).parents[1] / 'vault-model/words.py', letters)
-    for own, *at in names: refs += put(form, own, *at, 0)
+    for own, *at in names: room.append(('name', form.next)); refs += put(form, own, *at, 0)
+    (out / 'nvse/plugins/OpenNVStage/room.txt').write_text(''.join(f'{what} {number:X}\n' for what, number in room))
     cell = OWN | 0x800; number = cell & 0xffffff
     light = bytes((58, 56, 54, 0)) + bytes((0, 0, 0, 0)) + bytes((38, 40, 42, 0)) + P('<2f2i3f', 200, 3600, 0, 0, 1., 3600, 1.)
     said = sub('EDID', b.KEY) + sub('FULL', 'OpenNV') + sub('DATA', b'\1') + sub('XCLL', light) + sub('XCIM', P('<I', 0x099DCF)) + sub('XCAS', P('<I', 0x1445CB)) + sub('XCMO', P('<I', 0x090907))
     stand = b.ref(OWN | 0x801, 0x34, STAND, name=b.KEY + 'Stand', persist=True)
     inside = rec('CELL', cell, said) + group(cell, 6, group(cell, 8, stand) + group(cell, 9, refs))
     ground, beam, outside = road.made(out / 'meshes' / b.FOLDER, out / 'nvse/user_defined_functions/FCVault'); stats += ground; lights += beam
-    data = group('SCPT', 0, script) + group('ACTI', 0, acts) + group('STAT', 0, stats) + group('LIGH', 0, lights) + group('CELL', 0, group(0, 2, group((road.CELL & 0xffffff) // 10 % 10, 3, outside)) + group(number % 10, 2, group(number // 10 % 10, 3, inside))) + b.first_quest()
+    data = group('SOUN', 0, sounds()) + group('SCPT', 0, script) + group('ACTI', 0, acts) + group('STAT', 0, stats) + group('LIGH', 0, lights) + group('CELL', 0, group(0, 2, group((road.CELL & 0xffffff) // 10 % 10, 3, outside)) + group(number % 10, 2, group(number // 10 % 10, 3, inside))) + b.first_quest()
     count = sum(1 for _ in b.every(data))
     head = sub('HEDR', P('<fII', 1.34, count, 0x1000)) + sub('CNAM', 'Filthy Casuals') + sub('SNAM', 'OpenNV by Filthy Casuals: the vault') + sub('MAST', 'FalloutNV.esm') + sub('DATA', bytes(8))
     (out / b.PLUGIN).write_bytes(rec('TES4', 0, head) + data); print('plugin', count, 'records')
@@ -118,10 +129,10 @@ SIGNS = [('Sign', -290, -950, 70, 0, 1.),
 if __name__ == '__main__':
     out, made = Path(sys.argv[1]), Path(__file__).parents[1] / 'vault-model/mod'
     for kind in ('meshes', 'textures'): shutil.rmtree(out / kind, ignore_errors=True); (out / kind / b.FOLDER).mkdir(parents=True)
-    for name in (*PARTS, *(sign[0] for sign in SIGNS), 'Cab', 'CabWheel'): shutil.copy2(made / 'meshes' / b.FOLDER / f'{name}.nif', out / 'meshes' / b.FOLDER)
+    for name in (*PARTS, 'Names', *(sign[0] for sign in SIGNS), 'Cab', 'CabWheel', 'StageTruck'): shutil.copy2(made / 'meshes' / b.FOLDER / f'{name}.nif', out / 'meshes' / b.FOLDER)
     shutil.copytree(made / 'textures' / b.FOLDER, out / 'textures' / b.FOLDER, dirs_exist_ok=True, ignore=shutil.ignore_patterns('road_*'))      # the road sign stands outside
     for name, place in (('gr_FCVault', 'nvse/plugins/scripts'), ('Enter', 'nvse/user_defined_functions/FCVault'), ('Hold', 'nvse/user_defined_functions/FCVault'), ('Gifts', 'nvse/user_defined_functions/FCVault'), ('Choose', 'nvse/user_defined_functions/FCVault'), ('Road', 'nvse/user_defined_functions/FCVault'), ('Driver', 'nvse/user_defined_functions/FCVault'), ('ChooseBoth', 'nvse/user_defined_functions/FCVault')):      # what a new game does first
         (out / place).mkdir(parents=True, exist_ok=True); shutil.copy2(Path(__file__).with_name('begin') / f'{name}.txt', out / place)
     stand.made(out); own, plugins = Path(__file__).with_name('stage'), out / 'nvse/plugins'; shutil.rmtree(plugins / 'OpenNVStage', ignore_errors=True); (plugins / 'OpenNVStage').mkdir(parents=True)
     shutil.copy2(own / 'obj/OpenNVStage.dll', plugins); shutil.copy2(own / 'Ground.bin', plugins / 'OpenNVStage'); shutil.copytree(own / 'plays', plugins / 'OpenNVStage/plays')
-    plugin(out, [(name, *TABLE, 0, 0, 1.) for name in PARTS] + SIGNS, np.load(made.parent / 'out/map.npz')['label plate|v'][:, :3] / begins.M, np.load(made.parent / 'out/map.npz')['land|v'][:, :3].astype(float))
+    plugin(out, [(name, *TABLE, 0, 0, 1.) for name in PARTS] + SIGNS + [('Names', *TABLE, 0, 0, 1.)], np.load(made.parent / 'out/map.npz')['label plate|v'][:, :3] / begins.M, np.load(made.parent / 'out/map.npz')['land|v'][:, :3].astype(float))

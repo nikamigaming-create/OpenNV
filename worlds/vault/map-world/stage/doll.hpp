@@ -72,6 +72,22 @@ inline void glow(void* shape, float strength) {
     scene::retain(own), scene::release(material);
     material = own;
 }
+// Skin brings a picture of how light goes through it where others have one of what glows. Its ordinary picture takes that place, or
+// the skin would stay black in the shade. Every copy of a model has lists of its own, and the game frees them with it.
+inline void glowAsPainted(void* shader) {
+    constexpr unsigned Count = 0xA8, Painted = 0xAC, Glowing = 0xB4;
+    void** const painted = scene::field<void**>(shader, Painted);
+    void** const glowing = scene::field<void**>(shader, Glowing);
+    if (!painted || !glowing || !painted[0] || !glowing[0]) return;
+    for (unsigned k = 0; k < scene::field<unsigned short>(shader, Count); ++k) scene::retain(painted[k]), scene::release(glowing[k]), glowing[k] = painted[k];
+}
+// The game's lamps do not shine into a model that keeps its own root. So what is under the root moves into a plain node.
+inline void moveChildren(void* from, void* to) {
+    std::vector<void*> all;
+    void** const children = scene::field<void**>(from, 0xA0);
+    for (unsigned k = 0; children && k < scene::field<unsigned short>(from, 0xA6); ++k) if (children[k]) all.push_back(children[k]);
+    for (void* const child : all) scene::moveParent(child, to);
+}
 // Skin is drawn with pictures of one person's face and race, which only somebody alive brings along. Without this mark it
 // is drawn like everything else, and not violet.
 inline void plainSkin(void* shape) {
@@ -84,6 +100,7 @@ inline void plainSkin(void* shape) {
     if ((marks & Expected) != Expected) return;
     marks &= ~OfAFace;
     if (scene::field<int>(shader, Kind) == Skin) scene::field<int>(shader, Kind) = Ordinary;
+    glowAsPainted(shader);
 }
 inline void hide(void* node, bool hidden) {
     if (!node) return;
@@ -113,6 +130,7 @@ class Wardrobe {
 
 public:
     std::vector<std::string> missing;
+    void* plain = nullptr;                     // an empty node, to be copied
     ~Wardrobe() { clear(); }
     void clear() {
         for (auto& [path, model] : models) scene::release(model);
@@ -132,7 +150,8 @@ public:
 class Doll {
     struct Joint { void* node; int bone; Transform home; };
     void* place = nullptr;                     // an empty place of our own model, which carries all the rest
-    std::vector<void*> models;
+    std::vector<void*> models;                 // plain nodes, one for each piece of clothing
+    std::vector<void*> roots;                  // where the pieces came from: the game still measures skin from there
     std::vector<Joint> joints;
     void *hat = nullptr, *gun = nullptr;
 
@@ -159,18 +178,20 @@ class Doll {
         if (!model) return nullptr;
         scene::retain(model);
         native::everything(model, native::withoutBody);
-        scene::moveParent(model, place);
-        scene::release(model);
-        scene::local(model) = transform({});
-        native::everything(model, native::plainSkin);
-        native::meetTheLamps(model);
-        native::everything(model, [](void* shape) { native::glow(shape, Glow); });
-        models.push_back(model);
-        return model;
+        void* const plain = native::copyOf(wardrobe.plain);
+        scene::moveParent(plain, place);
+        scene::local(plain) = transform({});
+        native::moveChildren(model, plain);
+        roots.push_back(model);
+        native::everything(plain, native::plainSkin);
+        native::meetTheLamps(plain);
+        native::everything(plain, [](void* shape) { native::glow(shape, Glow); });
+        models.push_back(plain);
+        return plain;
     }
 
 public:
-    static constexpr float Glow = .22f;        // so that nobody is ever quite black
+    static constexpr float Glow = .34f;        // so that nobody is ever quite black
     static constexpr const char *LeftHand = "characters\\_Male\\LeftHand.nif", *RightHand = "characters\\_Male\\RightHand.nif";
     Kind kind = Kind::Count;
 
@@ -191,7 +212,10 @@ public:
         forget();
     }
     // The room is gone, and everything that hung in it.
-    void forget() { models.clear(), joints.clear(), hat = gun = place = nullptr, kind = Kind::Count; }
+    void forget() {
+        for (void* const root : roots) scene::release(root);
+        roots.clear(), models.clear(), joints.clear(), hat = gun = place = nullptr, kind = Kind::Count;
+    }
 
     void show(const Person& p) {
         const bool seen = p.doing != Person::Doing::Away;
@@ -205,6 +229,7 @@ public:
         if (hat) scene::local(hat) = transform(body.bones[figure::HeadBone] * figure::shift({0, .4f, 112.8f}));
         if (gun) native::hide(gun, !p.alive()), scene::local(gun) = transform(body.gun);
         scene::update(place);
+        for (void* const root : roots) scene::field<Transform>(root, 0x68) = scene::world(place);
     }
 };
 }

@@ -1,6 +1,6 @@
 // A story for the map, told by a text file: at which second who does what, and where the camera is. README.md lists the words.
 #pragma once
-#include "war.hpp"
+#include "scenery.hpp"
 #include <fstream>
 #include <sstream>
 
@@ -57,6 +57,26 @@ class Play {
         if (what == "shell") { if (!(in >> x >> y >> w)) return "shell <x> <y> <size>"; war.shell(x, y, w); return {}; }
         if (what == "burn") { if (!(in >> x >> y >> w >> z)) return "burn <x> <y> <width> <seconds>"; war.burn(x, y, w, z); return {}; }
         if (what == "end") return {};
+        if (what == "room") { if (!(in >> name) || (name != "dark" && name != "light")) return "room dark|light"; scenery.roomDark = name == "dark"; return {}; }
+        if (what == "traffic") { if (!(in >> name) || (name != "stops" && name != "runs")) return "traffic stops|runs"; scenery.still = name == "stops"; return {}; }
+        if (what == "out" || what == "lit") { if (!(in >> x >> y >> w)) return what + " <x> <y> <reach>"; scenery.towns.set(x, y, w, what == "out"); return {}; }
+        if (what == "thing") {
+            Thing t;
+            if (!(in >> t.name >> t.model >> t.size >> x >> y >> z >> w)) return "thing <name> <model> <size> <x y z> <facing>";
+            t.at = above(x, y, z), t.facing = compass(w), t.grounded = z == 0;
+            if (scenery.things.size() >= Thing::Most) return "too many things";
+            scenery.things.push_back(t);
+            return {};
+        }
+        if (what == "drive" || what == "fly" || what == "lose") {
+            in >> name;
+            Thing* const thing = scenery.thing(name);
+            if (!thing) return "no thing " + name;
+            if (what == "lose") thing->seen = false;
+            else if (what == "drive") { if (!(in >> x >> y >> w)) return "drive <thing> <x> <y> <seconds>"; scenery.send(*thing, above(x, y, 0), w, true); }
+            else { if (!(in >> x >> y >> z >> w)) return "fly <thing> <x y z> <seconds>"; scenery.send(*thing, above(x, y, z), w, false); }
+            return {};
+        }
         in >> name;
         Army* const army = war.army(name);
         if (!army) return "no army " + name;
@@ -73,6 +93,7 @@ class Play {
 
 public:
     std::vector<std::string> faults;
+    Scenery scenery;
     double ends = 0;
 
     explicit Play(const Ground& ground) : ground(ground) {}
@@ -101,7 +122,7 @@ public:
         return true;
     }
     Play& operator=(const Play& other) {
-        cues = other.cues, next = other.next, now = other.now, from = other.from, to = other.to, gone = other.gone, lasts = other.lasts, filmed = other.filmed, slow = other.slow, slowTo = other.slowTo, faults = other.faults, ends = other.ends;
+        cues = other.cues, next = other.next, now = other.now, from = other.from, to = other.to, gone = other.gone, lasts = other.lasts, filmed = other.filmed, slow = other.slow, slowTo = other.slowTo, faults = other.faults, ends = other.ends, scenery = other.scenery;
         return *this;
     }
     Play(const Play&) = default;
@@ -118,6 +139,16 @@ public:
             while (in >> kind >> count)
                 for (int k = 0; k < int(Kind::Count); ++k)
                     if (kind == tradeOf(Kind(k)).name) for (int n = 0; n < count; ++n) all.push_back({int(all.size()), Kind(k)});
+        }
+        return all;
+    }
+    // And the models of the things, for the same reason.
+    std::vector<std::string> models() const {
+        std::vector<std::string> all;
+        for (const auto& cue : cues) {
+            std::istringstream in(cue.words);
+            std::string what, name, model;
+            if (in >> what >> name >> model && what == "thing") all.push_back(model);
         }
         return all;
     }
@@ -138,7 +169,9 @@ public:
             const std::string fault = obey(cues[next].words, war);
             if (!fault.empty()) faults.push_back("line " + std::to_string(cues[next].line) + ": " + fault);
         }
-        war.tick(passed);
+        war.tick(passed), scenery.tick(float(passed), ground);
+        for (const V& fallen : war.nukes) scenery.towns.set(fallen.x, fallen.y, 22, true);
+        war.nukes.clear();
     }
 };
 }

@@ -9,13 +9,14 @@ import numpy as np
 import build as b
 from wastes.classic import nif
 from wastes.crosscountry.records import group, rec, sub
+from stand import b as parts
 
 P, OWN = struct.pack, 1 << 24
 CELL, STAND, FIRST = OWN | 0xA00, OWN | 0xA01, OWN | 0x1000        # the place, where the driver is, the first piece of the road
 LONG, COUNT, WIDE = 1024, 14, 7168                                 # one stretch, how many there are, and how far the land reaches to each side
 LANE = 150                                                         # the road lies this far to the left: one drives on the right
 FLOOR, EYE = 44, 117.4                                             # what the driver stands on, unseen, and how high the eyes are over it
-ROAD, POLE, YUCCAS, BOULDER = 0x01DD45, 0x12761F, (0x0E8B32, 0x0E8AA1, 0x0E8A9B), 0x0EA4C4
+ROAD, POLE, YUCCAS = 0x01DD45, 0x12761F, (0x0E8B32, 0x0E8AA1, 0x0E8A9B)
 CLIMATE = 0x08809B
 
 def height(x, y, kind):
@@ -44,11 +45,17 @@ def pieces():
         for _ in range(4):
             x = float(luck.choice((-1, 1)) * luck.uniform(520, 1700)) - LANE; v = float(luck.uniform(80, LONG - 80)); size = float(luck.uniform(.8, 1.5))
             rows.append((int(luck.choice(YUCCAS)), x, y + v, float(height(np.array(x), np.array(v), kind)) + 4, float(luck.uniform(0, 360)), size))
-        if k % 4 == 1: x, v = float(luck.choice((-1, 1)) * 1250), 500.; rows.append((BOULDER, x, y + v, float(height(np.array(x), np.array(v), kind)) + 40, float(luck.uniform(0, 360)), .9))
     return rows
 
-# The beam of the truck, as three pools of light on the road: reach, strength, place. A cold moon is the light of the place itself.
-BEAM = [(620, 1.5, (0, 420, 70)), (1050, 1.5, (-40, 1150, 120)), (1500, 1.1, (-90, 2300, 190))]
+def beam():
+    """The light of the lamps lies on the ground before the truck and never moves: it makes whatever runs through under it brighter.
+    The game's own lamps forget pieces that move. Three sheets, each at most doubles the light. The left lamp shines short, the right one far."""
+    x, y = (k.ravel() for k in np.meshgrid(np.linspace(-1100, 1100, 57), 140 * (4600 / 140) ** np.linspace(0, 1, 49)))
+    pool = lambda aim, wide, near, far, power: power * np.exp(-((x - aim * y) / (wide * (y + 130))) ** 2) * np.clip((y - near) / 260, 0, 1) ** 1.5 * np.exp(-(y / far) ** 1.4)
+    light = np.clip(pool(-.05, .19, 150, 1700, .55) + pool(.02, .14, 170, 3200, .55) + pool(0, .46, 140, 800, .22), 0, 1) * np.clip((1100 - np.abs(x)) / 250, 0, 1)
+    i = (np.arange(56) + np.arange(48)[:, None] * 57).ravel(); colour = light[:, None] * np.array((1., .74, .42))
+    sheet = lambda up: nif.Mesh(nif.Skin(b.art('white'), ''), np.c_[x, y, up + .011 * y], np.tile((0, 0, 1.), (len(x), 1)), np.zeros((len(x), 2)), np.c_[colour, np.ones(len(x))], np.r_[np.c_[i, i + 1, i + 58], np.c_[i, i + 58, i + 57]])
+    return [parts.Piece([sheet(up)], soft=parts.BRIGHTER) for up in (9, 10, 11)]
 
 def made(folder, scripts):
     """Writes the models and the list of the pieces. Gives the records by kind, and the inside of the place."""
@@ -64,10 +71,8 @@ def made(folder, scripts):
     refs += rec('REFR', OWN | 0xA22, sub('NAME', P('<I', OWN | 0xA15)) + sub('DATA', P('<6f', 0, 35, FLOOR + EYE - 35, radians(-62), 0, 0)))      # the wheel lies back
     lights += rec('LIGH', OWN | 0xA34, sub('EDID', 'FCCabDials') + sub('OBND', bytes(12)) + sub('DATA', P('<iI4BIffIf', -1, 110, 255, 168, 88, 0, 0, 1., 90., 0, 0.)) + sub('FNAM', P('<f', 1.1))); refs += put(OWN | 0xA3C, OWN | 0xA34, 6, 26, FLOOR + EYE - 22, 0)
     rows = pieces(); refs += b''.join(put(FIRST + k, *row) for k, row in enumerate(rows)); refs += put(OWN | 0xA20, OWN | 0xA13, 0, 0, FLOOR, 0)
-    for k, (reach, strength, at) in enumerate(BEAM):
-        lights += rec('LIGH', OWN | 0xA30 + k, sub('EDID', f'FCRoadBeam{k}') + sub('OBND', bytes(12)) + sub('DATA', P('<iI4BIffIf', -1, reach, 255, 226, 178, 0, 0, 1., 90., 0, 0.)) + sub('FNAM', P('<f', strength))); refs += put(OWN | 0xA38 + k, OWN | 0xA30 + k, *at, 0)
+    (folder / 'Beam.nif').write_bytes(parts.model('FCBeam', beam())); stats += rec('STAT', OWN | 0xA16, sub('EDID', 'FCBeam') + sub('OBND', P('<6h', -1100, 140, 0, 1100, 4600, 70)) + sub('MODL', f'{b.FOLDER}\\Beam.nif')); refs += put(OWN | 0xA23, OWN | 0xA16, 0, 0, 0, 0)
     listed = [f'\tlet rPiece := GetFormFromMod "OpenNV.esp" "{FIRST + k & 0xffffff:06X}"\n\tplayer.AuxVarSetRef "*FCRoadPieces" rPiece {k}' for k in range(len(rows))]
-    listed += [f'\tlet rPiece := GetFormFromMod "OpenNV.esp" "{0xA38 + k:06X}"\n\tplayer.AuxVarSetRef "*FCRoadBeams" rPiece {k}' for k in range(len(BEAM))]
     (scripts / 'RoadList.txt').write_text('; Written by road.py: every piece of the road by its number. Gives how many there are.\nref rPiece\nbegin function {}\n\tplayer.AuxVarErase "*FCRoadPieces"\n' + '\n'.join(listed) + f'\n\tSetFunctionValue {len(rows)}\nend\n', newline='\r\n')
     # A clear night with stars. The bit 80 gives an inside place the sky of the land.
     night = bytes((14, 18, 30, 0)) + bytes((20, 26, 42, 0)) + bytes((6, 8, 14, 0)) + P('<2f2i3f', 1500, 12000, 220, 40, 1., 12000, 1.)

@@ -9,6 +9,7 @@ P = struct.pack
 HERE = Path(__file__).resolve().parent
 KEY, PLUGIN, FOLDER = 'FCVault', 'OpenNV.esp', 'OpenNV'
 OWN = 1 << 24
+BRIGHTER = 0x1009                                 # a soft piece that multiplies the light of what lies behind it
 
 
 def dds(pixels):
@@ -43,7 +44,7 @@ def model(name, pieces, solid=None):
             if piece.bright or not m.skin.normal:                              # without a relief picture it shines by itself
                 file = m.skin.diffuse.encode()
                 look = f.add('BSShaderNoLightingProperty', P('<iIi', -1, 0, -1) + P('<HIIIfI', 1, 33, 0x82000000, 0x21, 1., 3) + P('<I', len(file)) + file + P('<4f', 0, 0, 1, 1))
-                props = [look] if piece.halo is None and not piece.soft else [f.add('NiAlphaProperty', P('<iIiHB', -1, 0, -1, 0x10ED if piece.soft else 0x100D, 0)), look]
+                props = [look] if piece.halo is None and not piece.soft else [f.add('NiAlphaProperty', P('<iIiHB', -1, 0, -1, (piece.soft if piece.soft is not True else 0x10ED) if piece.soft else 0x100D, 0)), look]
             else:
                 own = getattr(m.skin, 'own', ''); files = (m.skin.diffuse, m.skin.normal, own, '', '', '')
                 cloth = f.add('BSShaderTextureSet', P('<I', 6) + b''.join(P('<I', len(x)) + x.encode() for x in files))

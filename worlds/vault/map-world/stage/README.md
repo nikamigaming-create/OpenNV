@@ -26,6 +26,13 @@ A script starts a story, and can see when it is over:
 | `cut <x y z> <x y z> <wide>` | the camera's place, what it looks at, and its view in degrees |
 | `move <x y z> <x y z> <wide> <seconds>` | from where it is to there |
 | `slow <share>` | slow motion for everybody, but not for the camera |
+| `room dark` or `light` | the lamps of the room; the stage's own lamp stays on |
+| `out` or `lit <x> <y> <reach>` | the small lamps of the towns; a nuke puts out those around it |
+| `traffic stops` or `runs` | the trucks, cars and the train of the map |
+| `thing <name> <model> <size> <x> <y> <z> <facing>` | any model of the game or of ours, by its path under meshes |
+| `drive <name> <x> <y> <seconds>` | over the land |
+| `fly <name> <x> <y> <z> <seconds>` | through the air |
+| `lose <name>` | takes the thing away |
 | `end` | |
 
 In a headset the camera stays with the player's own head.

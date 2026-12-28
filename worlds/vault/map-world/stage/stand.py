@@ -7,7 +7,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 made_by = importlib.util.spec_from_file_location('model_parts', HERE.parents[1] / 'vault-model/build.py'); b = importlib.util.module_from_spec(made_by); made_by.loader.exec_module(b)      # the map has a build.py of its own
 from wastes.classic import nif
-PEOPLE, PICTURES = 64, {'Fire': 48, 'Smoke': 96, 'Dust': 48, 'Flash': 24, 'Tracer': 32}          # as in clouds.hpp and plugin.cpp
+PEOPLE, PICTURES = 64, {'Fire': 72, 'Smoke': 260, 'Dust': 110, 'Flash': 24, 'Tracer': 32}          # as in clouds.hpp, scenery.hpp and plugin.cpp
 SIDE = 256
 
 
@@ -31,7 +31,7 @@ def picture(kind):
     for _ in range(46):
         a, o = g.uniform(0, 2 * pi), g.uniform(0, .56) ** .8; s = g.uniform(.20, .36) * (1.15 - .5 * o); q = 1 - ((x - o * np.cos(a)) ** 2 + (y - o * np.sin(a)) ** 2) / s ** 2; high = np.maximum(high, np.sqrt(np.clip(q, 0, 1)) * s + (1 - o) * .22 * (q > 0)); body = np.maximum(body, np.clip(q * 2.4, 0, 1))
     dy, dx = np.gradient(high + .035 * fine, 2 / SIDE); lit = np.clip(.58 + .42 * (-dx * -.35 + dy * .8) / np.sqrt(1 + dx * dx + dy * dy) + .22 * up + (fine - .5) * .5, 0, 1); lit = cv2.GaussianBlur(lit, (0, 0), 3.2); body = np.clip(cv2.GaussianBlur(body, (0, 0), 6) * 1.5 - .25 - (fine - .5) * 1.1 * (1 - cv2.GaussianBlur(body, (0, 0), 12)), 0, 1)
-    low, top = ((88, 84, 84), (246, 240, 228)) if kind == 'Smoke' else ((70, 54, 40), (190, 160, 122)); return np.dstack([mix(low, top, lit), 255 * np.clip(body, 0, 1)])
+    low, top = ((88, 84, 84), (246, 240, 228)) if kind == 'Smoke' else ((150, 126, 96), (232, 206, 166)); return np.dstack([mix(low, top, lit), (255 if kind == 'Smoke' else 190) * np.clip(body, 0, 1) * np.clip((1 - far) * (6 if kind == 'Smoke' else 1.8), 0, 1)])
 
 
 def quad(kind, flat=False):
@@ -55,7 +55,7 @@ def made(out):
     art, mesh = out / 'textures' / b.FOLDER, out / 'meshes' / b.FOLDER
     for kind in (*PICTURES, 'Shade'): (art / f'{kind.lower()}.dds').write_bytes(b.dds(picture(kind)))
     corners = [b.box((x, y, z), (x + .02, y + .02, z + .02), (0, 0, 0)) for x, y, z in ((-240, -140, 20), (240, 140, 130))]           # the game must not think it is small and leave it out
-    pieces = [b.Piece(corners)] + [b.Piece([], node=f'Person{k:02d}') for k in range(PEOPLE)] + [b.Piece(bomb(), node=f'Bomb{k}') for k in range(8)]
+    pieces = [b.Piece(corners)] + [b.Piece([], node=f'Person{k:02d}') for k in range(PEOPLE)] + [b.Piece(bomb(), node=f'Bomb{k}') for k in range(8)] + [b.Piece([], node=f'Thing{k:02d}') for k in range(16)]
     pieces += [b.Piece([quad('Shade', True)], node=f'Shade{k:02d}', soft=True) for k in range(PEOPLE)] + [b.Piece([quad(kind)], node=f'{kind}{k:02d}', soft=True) for kind, count in PICTURES.items() for k in range(count)]
     (mesh / 'Stage.nif').write_bytes(b.model('FCStage', pieces)); print('stage', len(pieces), 'places')
 

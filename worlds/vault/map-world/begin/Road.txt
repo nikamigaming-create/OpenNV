@@ -56,11 +56,4 @@ begin function { fPush, fSteer }
 		rPiece.SetPosEx ((rPiece.GetPos X) - fShift) fPlace (rPiece.GetPos Z)
 		let iPiece += 1
 	loop
-	; The lamps shake with the truck. The game lights a piece of the road anew only when a lamp has moved.
-	let iPiece := 0
-	while iPiece < 3
-		let rPiece := player.AuxVarGetRef "*FCRoadBeams" iPiece
-		rPiece.SetPosEx (rPiece.GetPos X) (rPiece.GetPos Y) (70 + 60 * iPiece + 1.5 * sin ((player.AuxVarGetFlt "*FCRoadGone") * 1.7))
-		let iPiece += 1
-	loop
 end

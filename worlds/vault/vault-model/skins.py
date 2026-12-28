@@ -92,7 +92,7 @@ def soft(name, tone, alt, rough=.75, weave=0., pale='6d6353', stripe=None, crack
     if stripe:
         q = s.math('PINGPONG', s.lx, .16); col = s.mix(col, rgb(stripe[0]), s.ramp(q, .050, .046)); q2 = s.math('PINGPONG', s.plus(s.lx, .08), .16); col = s.mix(col, rgb(stripe[1]), s.ramp(q2, .020, .016))
     if weave: a, b = s.math('SINE', s.mul(s.lx, weave)), s.math('SINE', s.mul(s.plus(s.lz, s.ly), weave)); high = s.plus(high, s.mul(s.plus(a, b), .0006)); col = s.mix(col, rgb('0d0b09'), s.mul(s.ramp(s.plus(a, b), .2, -1.2), .30))
-    if crack: v = s.n('TexVoronoi', feature='DISTANCE_TO_EDGE'); v.inputs['Scale'].default_value = 38; s.link(s.P, v.inputs['Vector']); k = s.mul(s.ramp(v.outputs[0], .06, .0), s.ramp(s.patch, .48, .60)); col = s.mix(col, rgb('b8a88a'), s.mul(k, .6)); high = s.plus(high, s.mul(k, -.0015)); tear = s.mul(s.ramp(s.noise(s.P, 6, 5, .6), .69, .70), 1.); col = s.mix(col, rgb('c2a878'), tear)
+    if crack: v = s.n('TexVoronoi', feature='DISTANCE_TO_EDGE'); v.inputs['Scale'].default_value = 95; s.link(s.P, v.inputs['Vector']); k = s.mul(s.ramp(v.outputs[0], .05, .0), s.ramp(s.patch, .54, .68)); col = s.mix(col, rgb('8d7a62'), s.mul(k, .42)); high = s.plus(high, s.mul(k, -.0015)); tear = s.mul(s.ramp(s.noise(s.P, 6, 5, .6), .69, .70), 1.); col = s.mix(col, rgb('c2a878'), tear)
     edge = s.far(.02, True); col = s.mix(col, rgb(pale), s.mul(s.ramp(s.plus(edge, s.mul(s.mid, .6)), .5, 1.), .55)); col, r, m, d = s.dirt(col, rough, 0., dirt, .12); return s.done(col, 0., r, high)
 
 def flatpicture(name, pic, w, h, glow=0., wear=True, polar=False):

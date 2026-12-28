@@ -32,6 +32,22 @@ def label_paint(side=512):
 def write(name, pieces, solid=None):
     raw = model(name, pieces, together(solid) if solid else None); (MESH / f'{name}.nif').write_bytes(raw); every_ = np.concatenate([m.v + (p.path[1][0] if p.path is not None else 0) for p in pieces for m in p.meshes]); print(f'{name}: {len(raw) >> 10} KB, {sum(len(m.t) for p in pieces for m in p.meshes)} triangles, {sum(1 for p in pieces for w in p.meshes for _ in nif.split(w))} shapes, from', every_.min(0).round().astype(int), 'to', every_.max(0).round().astype(int), 'checked' + (', stops people' if solid else ''), flush=True)
 S = lambda x0, y0, z0, x1, y1, z1: box((x0 * M, y0 * M, z0 * M), (x1 * M, y1 * M, z1 * M), (.5, .5, .5))
+TOWNS = 7, 5, 64, -234, -160                                              # the lamps of the towns go out by squares: how many across and up, how large, from where
+def by_place(m):
+    """The small lamps of the towns, square by square, each with a name (Town00 in the south-west, then eastward)."""
+    across, up, side, west, south = TOWNS; middle = m.v[m.t].mean(1); cell = np.clip((middle[:, 0] - west) // side, 0, across - 1).astype(int) + across * np.clip((middle[:, 1] - south) // side, 0, up - 1).astype(int); pieces = []
+    for k in range(across * up):
+        if not (cell == k).any(): continue
+        use, t = np.unique(m.t[cell == k], return_inverse=True); pieces.append(Piece([nif.Mesh(m.skin, m.v[use], m.n[use], m.uv[use], m.c[use], t.reshape(-1, 3))], bright=True, node=f'Town{k:02d}'))
+    return pieces
+def the_truck():
+    """The one truck that did not turn round, for the stories on the map. It looks north, and its light lies on the road."""
+    body, lamps = (one(part) for part in rig((.60, .10, .03), (.55, .50, .40)))
+    for m in (body, lamps): m.v, m.n = (m.v * (1.15, .92, 1.1))[:, [1, 0, 2]] * (-1, 1, 1), m.n[:, [1, 0, 2]] * (-1, 1, 1)
+    front = float(lamps.v[:, 1].max()); far = np.linspace(0, 1, 9); v = np.array([(s * (.5 + 4.2 * q), front + 15 * q, .35) for q in far for s in (-1, -.5, 0, .5, 1)]); fade = np.array([(1 - q) ** 1.6 * (1 - abs(s)) ** .7 * .8 * min(1, q * 6 + .3) for q in far for s in (-1, -.5, 0, .5, 1)])
+    i = np.array([5 * a + c for a in range(8) for c in range(4)]); print('front', front, 'back', body.v[:, 1].min())
+    light = nif.Mesh(nif.Skin(art('white'), ''), v, np.tile((0, 0, 1.), (len(v), 1)), np.zeros((len(v), 2)), np.c_[np.tile((1., .80, .48), (len(v), 1)), fade], np.r_[np.c_[i, i + 1, i + 6], np.c_[i, i + 6, i + 5]])
+    write('StageTruck', [Piece([body]), Piece([lamps], bright=True), Piece([light], soft=True)])
 def the_map(d):
     solid = [S(-3.92, -2.72, 0, 3.92, 2.72, .40), S(-3.92, -2.72, .40, 3.92, -2.55, .63), S(-3.92, 2.55, .40, 3.92, 2.72, .63), S(-3.92, -2.55, .40, -3.75, 2.55, .63), S(3.75, -2.55, .40, 3.92, 2.55, .63), S(-4.0, -2.35, .5, -3.90, 2.80, 1.06), S(3.90, -2.35, .5, 4.0, 2.80, 1.06), S(-4.0, 2.70, .5, 4.0, 2.80, 1.06)] + [S(s * 2.62 - .5, -3.42, 0, s * 2.62 + .5, -2.72, 1.0) for s in (-1, 1)]
     write('Table', [Piece([lit(*metals(d, g)[:2], g, dark=metals(d, g)[2]) for g in ('table', 'desk')]), Piece([lamp(d['glow|v'], d['glow|t'], 'glow_d')], bright=True)], solid)
@@ -52,7 +68,8 @@ def the_map(d):
     words_ = []
     for k in range(kind.max() + 1):
         use, back_ = np.unique(t[kind[t[:, 0]] == k], return_inverse=True); q = r[use]; c = q[:, 8:11].astype('f8'); skin = nif.Skin(art('white'), art('flat_n'), glow=tuple(float(x) for x in c[0] * .30)); skin.own = art('white'); words_.append(nif.Mesh(skin, q[:, :3].astype('f8'), q[:, 3:6].astype('f8'), q[:, 6:8].astype('f8'), np.c_[c, np.ones(len(q))], back_.reshape(-1, 3)))
-    write('Map', [Piece([lit(d['land|v'], d['land|t'], 'land', .35, 12.), lit(d['sea|v'], d['sea|t'], 'sea', .8, 30.), *still, painted('label plate', 'label'), built(runs['Steady'])] + words_), Piece([built(small, True), built(runs['Steady'], True)], bright=True)])
+    write('Map', [Piece([lit(d['land|v'], d['land|t'], 'land', .35, 12.), lit(d['sea|v'], d['sea|t'], 'sea', .8, 30.), *still, built(runs['Steady'])]), *by_place(built(small, True)), Piece([built(runs['Steady'], True)], bright=True)])
+    write('Names', [Piece([painted('label plate', 'label'), *words_])])                                                                     # a model of its own: a story on the map puts them away
     for i in (1, 2, 3): write(f'Run{i}', [Piece([built(runs[f'Run{i}'])]), Piece([built(runs[f'Run{i}'], True)], bright=True)])
     paints, loads = [(.60, .10, .03), (.05, .22, .26), (.55, .30, .04)], [(.55, .50, .40), (.30, .32, .33), (.42, .16, .06)]; movers = []; top = lambda name, i: d[f'top {name} {i}']; ways = [np.vstack([top('Run1', 0), top('Run1', 1)[1:]]), np.vstack([top('Run2', 0), top('Run2', 1)[1:]]), np.vstack([top('Run3', 0), top('Run3', 3)[1:]]), top('Steady', 0)]
     for k, way in enumerate(ways):
@@ -67,16 +84,17 @@ def the_map(d):
     for k, way in enumerate(ways):
         lane = mini.there_and_back(way * M - (0, 0, .30))
         for n in range(4 if k < 3 else 2): kit = mini.Kit(); mini.car(kit, [(.42, .08, .05), (.10, .28, .30), (.52, .42, .22), (.30, .32, .33), (.16, .24, .12)][(k * 2 + n) % 5]); movers.append(Piece([built(kit), built(kit, True)], path=mini.ride(lane, 170 + 23 * k, n / 4.3 + .13 * k, .8)[:3]))
-    write('Trucks', movers)
+    write('Trucks', movers); the_truck()
 def the_cab(d):
     """The cab about the driver's eyes, and the steering wheel by itself. The dials and the radio shine on their own."""
     import shutil; bake = HERE / 'out/bake'
     if (bake / 'wheel_g.npy').exists(): shutil.move(bake / 'wheel_g.npy', bake / 'wheel_cab_g.npy')
     if 'pictures' in sys.argv: size = baked(('cab', 'wheel_cab')); size += sum(pictures.colour(np.load(bake / f'{g}_cab_d.npy') * k, ART / f'{g}_cab_d.dds') for g, k in (('dials', .8), ('glow', 1.))); print('pictures', size >> 20, 'MB')
-    write('Cab', [Piece([lit(*metals(d, 'cab')[:2], 'cab', dark=metals(d, 'cab')[2])]), Piece([lamp(d['dials|v'], d['dials|t'], 'dials_cab_d'), lamp(d['glow|v'], d['glow|t'], 'glow_cab_d')], bright=True)])
-    write('CabWheel', [Piece([lit(*metals(d, 'wheel')[:2], 'wheel_cab', dark=metals(d, 'wheel')[2])], node='Wheel')])
+    NIGHT = .42                                                              # inside, little of the sky's light arrives
+    write('Cab', [Piece([lit(*metals(d, 'cab')[:2], 'cab', dark=metals(d, 'cab')[2] * NIGHT)]), Piece([lamp(d['dials|v'], d['dials|t'], 'dials_cab_d'), lamp(d['glow|v'], d['glow|t'], 'glow_cab_d')], bright=True)])
+    write('CabWheel', [Piece([lit(*metals(d, 'wheel')[:2], 'wheel_cab', dark=metals(d, 'wheel')[2] * .7)], node='Wheel')])
 if __name__ == '__main__':
-    what = sys.argv[1]; MESH.mkdir(parents=True, exist_ok=True); ART.mkdir(parents=True, exist_ok=True); d = np.load(HERE / f'out/{what}.npz'); (ART / 'white.dds').write_bytes(dds(np.full((4, 4, 4), 255.))); (ART / 'flat_n.dds').write_bytes(dds(np.dstack([np.full((4, 4), 127.5)] * 2 + [np.full((4, 4), 255.), np.full((4, 4), 20.)])))
+    what = sys.argv[1]; MESH.mkdir(parents=True, exist_ok=True); ART.mkdir(parents=True, exist_ok=True); d = np.load(HERE / f'out/{what}.npz') if what != 'truck' else None; (ART / 'white.dds').write_bytes(dds(np.full((4, 4, 4), 255.))); (ART / 'flat_n.dds').write_bytes(dds(np.dstack([np.full((4, 4), 127.5)] * 2 + [np.full((4, 4), 255.), np.full((4, 4), 20.)])))
     if 'pictures' in sys.argv:
         size = baked({'map': ('table', 'desk', 'step', 'glow')}.get(what, ()))
         if what == 'map':
@@ -85,4 +103,5 @@ if __name__ == '__main__':
         print('pictures', size >> 20, 'MB', flush=True)
     if what == 'map': the_map(d)
     elif what == 'cab': the_cab(d)
+    elif what == 'truck': the_truck()
     else: import game_signs; game_signs.write_(what, d, lit, lamp, baked, write, S)

@@ -13,7 +13,7 @@ struct Picture {
     float width = 1, roll = 0;
     V along;                                   // a tracer's way
 };
-constexpr int MostPictures[Picture::KindCount] = {48, 96, 48, 24, 32};
+constexpr int MostPictures[Picture::KindCount] = {72, 260, 110, 24, 32};
 
 class Clouds {
     struct Puff {
