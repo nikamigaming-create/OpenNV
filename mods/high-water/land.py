@@ -1,6 +1,6 @@
 """High Water, the land: writes the plugin and everything of it that stands still. The story runs in data/nvse.
 
-python land.py <mod folder>
+python land.py <mod folder> [morning]        with the early morning instead of the night of the story
 Animals are written into the same folder by animals/write.py, sounds by kit/sounds.py, materials by kit/surfaces.py.
 """
 import sys
@@ -27,7 +27,7 @@ SEA_LEVEL = 1.                            # the game draws no water in a cell th
 WIDE = 2 * REACH
 
 # Forms. The story asks for them by these numbers, so they never move: places are REFS + their row in places().
-WORLD, PERSISTENT, WEATHER, CLIMATE, WATER, TONE = (OWN | n for n in range(0x800, 0x806))
+WORLD, PERSISTENT, WEATHER, CLIMATE, WATER, TONE, MORNING = (OWN | n for n in range(0x800, 0x807))
 THINGS, SOUNDS, LAMPS = OWN | 0x810, OWN | 0x880, OWN | 0x8c0
 ANIMALS = {'gator': OWN | 0x900, 'pelican': OWN | 0x910, 'flamingo': OWN | 0x920}        # the animal, then its parts, then its acts from +8
 GLORY = OWN | 0x930
@@ -261,7 +261,19 @@ def linked(names):
     return {n: n + 1 for n, (a, b) in enumerate(zip(names, names[1:])) if a != b and kind(a) == kind(b) and a != kind(a)}
 
 
-def build(out):
+def light(morning):
+    """Tone, weathers, climate and water: the records that make the night of the story, or an early morning."""
+    dark = dict(high=(3, 5, 10), fog=(13, 19, 29), shade=(30, 40, 58), light=(38, 50, 74), low=(6, 9, 14), horizon=(15, 22, 33), stars=(120, 130, 150), far=(12, 18, 27))
+    clouds = ('sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\alpha.dds')
+    sky = nights.weather(WEATHER, KEY + 'Night', dark, 900., 15000., clouds, [(10, 14, 20)] * 4)
+    dawn = dict(high=(56, 84, 132), fog=(186, 150, 142), cloud=(214, 160, 150), shade=(112, 112, 138), light=(255, 190, 140), sun=(255, 206, 160), low=(214, 158, 134), horizon=(246, 176, 132), far=(160, 146, 150))
+    sky += nights.weather(MORNING, KEY + 'Morning', dawn, 1500., 42000., (*clouds[:3], 'sky\\NVCloudlight.dds'), [(255, 210, 190)] * 4)
+    tone = nights.tone(TONE, KEY + 'Tone', (1., .86, .76), .06, 1.05) if morning else nights.tone(TONE, KEY + 'Tone', (.55, .70, 1.), .14)
+    sea = ((34, 58, 62), (8, 22, 30), (176, 158, 156)) if morning else ((10, 17, 20), (2, 4, 6), (22, 30, 38))
+    return {'IMGS': tone, 'WTHR': sky, 'CLMT': nights.climate(CLIMATE, KEY + 'Climate', [(MORNING if morning else WEATHER, 100)]), 'WATR': nights.water(WATER, KEY + 'Water', *sea)}
+
+
+def build(out, morning=False):
     pictures(out)
     forms, still = {}, {'STAT': b'', 'ACTI': b''}
     for n, (name, (kind, bounds)) in enumerate(things(out).items()):
@@ -297,14 +309,11 @@ def build(out):
     for block, parts in sorted(blocks.items()):
         outside += group(P('<hh', *block), 4, b''.join(group(P('<hh', *part), 5, b''.join(cells)) for part, cells in sorted(parts.items())))
 
-    dark = dict(high=(3, 5, 10), fog=(13, 19, 29), shade=(30, 40, 58), light=(38, 50, 74), low=(6, 9, 14), horizon=(15, 22, 33), stars=(120, 130, 150), far=(12, 18, 27))
-    clouds = ('sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\alpha.dds')
-    sky = nights.weather(WEATHER, KEY + 'Night', dark, 900., 15000., clouds, [(10, 14, 20)] * 4)
     data = group('SOUN', 0, sounds) + group('ACTI', 0, still['ACTI']) + group('STAT', 0, still['STAT']) + group('CREA', 0, alive) + group('LIGH', 0, lights)
-    data += group('IMGS', 0, nights.tone(TONE, KEY + 'Tone', (.55, .70, 1.), .14)) + group('WTHR', 0, sky) + group('CLMT', 0, nights.climate(CLIMATE, KEY + 'Climate', [(WEATHER, 100)])) + group('NAVI', 0, listed) + group('WRLD', 0, record('WRLD', WORLD, world) + group(WORLD, 1, outside))
-    data += group('IDLE', 0, acts) + group('WATR', 0, nights.water(WATER, KEY + 'Water', (10, 17, 20), (2, 4, 6), (22, 30, 38))) + group('BPTD', 0, bodies)
+    data += b''.join(group(kind, 0, rows) for kind, rows in light(morning).items()) + group('NAVI', 0, listed) + group('WRLD', 0, record('WRLD', WORLD, world) + group(WORLD, 1, outside))
+    data += group('IDLE', 0, acts) + group('BPTD', 0, bodies)
     (out / PLUGIN).write_bytes(plugin(data, 0x1400, 'High Water by Filthy Casuals'))
     print(f'{PLUGIN}: {len(data) >> 10} KB, {len(paths)} walkable meshes')
 
 
-if __name__ == '__main__': build(Path(sys.argv[1]))
+if __name__ == '__main__': build(Path(sys.argv[1]), 'morning' in sys.argv[2:])

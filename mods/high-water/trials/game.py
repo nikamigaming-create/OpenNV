@@ -35,8 +35,9 @@ def the(name):
 
 
 class Game:
-    def __init__(self, mods, plugins, minutes, size=(1600, 900)):
-        self.mods, self.plugins, self.minutes, self.size = mods, plugins, minutes, size
+    def __init__(self, mods, plugins, minutes, size=(1600, 900), settings=()):
+        """``settings``: names and values to change in the game's settings files."""
+        self.mods, self.plugins, self.minutes, self.size, self.settings = mods, plugins, minutes, size, settings
         flat.HOME = flat.ROOT / 'work/high-water-game'
 
     def __enter__(self):
@@ -44,7 +45,7 @@ class Game:
         shutil.rmtree(WIRE, ignore_errors=True)
         for name in ('in', 'out'): (WIRE / name).mkdir(parents=True)
         flat.clean(flat.HOME)
-        flat.organizer('new-vegas', {'Wire': WIRE_PLUGIN, **self.mods}, self.plugins, {}, {}, size=self.size)
+        flat.organizer('new-vegas', {'Wire': WIRE_PLUGIN, **self.mods}, self.plugins, {}, {}, size=self.size, wishes=self.settings)
         self.player = threading.Thread(target=flat.play, args=('new-vegas', self.minutes, lambda line, number: None), kwargs={'OPENNV_WIRE': str(WIRE)}, daemon=True)
         self.player.start()
         return self
@@ -119,11 +120,11 @@ class Game:
         raw.unlink()
         return path
 
-    def enter(self, world, x, y, z):
-        """From the start menu straight into a world."""
+    def enter(self, world, x, y, z, before=''):
+        """From the start menu straight into a world. ``before``: lines of a script that run first."""
         if not self.until(lambda: self.alive() and self.state().get('main_menu') == '1', 150): raise SystemExit('The main menu never came')
         time.sleep(6)
-        self.run(f'player.MoveToCell {world} {x} {y} {z}')
+        self.run(f'{before}\nplayer.MoveToCell {world} {x} {y} {z}')
         if not self.until(lambda: self.alive() and self.state().get('main_menu') == '0' and self.state().get('loading') == '0' and self.state().get('cell') != 'no form', 90): raise SystemExit(f'Never arrived in {world}: {self.state()}')
         time.sleep(3)
         self.close_messages(quiet=12)
