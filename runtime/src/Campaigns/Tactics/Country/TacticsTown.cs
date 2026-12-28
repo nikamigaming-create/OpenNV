@@ -5,10 +5,15 @@ using OpenNV.Runtime.Formats.Tactics;
 
 namespace OpenNV.Runtime.Campaigns.Tactics.Country;
 
-/// <summary>A mission as it stands in the land, with its ground, its houses and all that goes on in it.</summary>
-/// <param name="Shift">Where in the land the beginning of the mission's own space lies, in whole units, so that the squares of both agree.</param>
-internal sealed record TacticsTown(TacticsDistrict District, TacticsMissionSetup Setup, TacticsRim Rim, TacticsPoint Shift)
+/// <summary>A mission as it stands in the land, with its ground, its houses and all that goes on in it. It stays the same town whatever becomes of its doors.</summary>
+/// <param name="shift">Where in the land the beginning of the mission's own space lies, in whole units, so that the squares of both agree.</param>
+internal sealed class TacticsTown(TacticsDistrict district, TacticsMissionSetup setup, TacticsRim rim, TacticsPoint shift)
 {
+    internal TacticsDistrict District { get; } = district;
+    internal TacticsMissionSetup Setup { get; } = setup;
+    internal TacticsRim Rim { get; } = rim;
+    internal TacticsPoint Shift { get; } = shift;
+
     /// <param name="corner">Where the land begins, in metres of the scene.</param>
     internal static TacticsTown Of(TacticsDistrict district, TacticsMissionSetup setup, Vector2 corner)
     {

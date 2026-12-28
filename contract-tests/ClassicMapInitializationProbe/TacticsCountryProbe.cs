@@ -28,6 +28,7 @@ internal static class TacticsCountryProbe
             foreach (var town in land.Towns) CheckSeam(land, town);
             foreach (var lot in stretch.Lots) CheckLot(land.Ground, lot);
             Walk(content, land, roads);
+            foreach (var town in land.Towns) CheckReturn(land, town);
         }
         Console.WriteLine("OPENNV_TACTICS_COUNTRY_PASS");
     }
@@ -58,6 +59,13 @@ internal static class TacticsCountryProbe
                 }
             }
         }
+    }
+
+    /// <summary>A town whose doors were changed by the squad is still found in its land.</summary>
+    private static void CheckReturn(TacticsCountryside land, TacticsTown town)
+    {
+        town.Leave([]);
+        if (!land.Seams.ContainsKey(town)) throw new InvalidDataException($"The land does not know {town.District.Node.File} again after the squad was there.");
     }
 
     /// <summary>What is kept free is level, dry and beside a road, but no part of one.</summary>
