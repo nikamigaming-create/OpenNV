@@ -147,7 +147,8 @@ public partial class RuntimeCoordinator
         return new(checked((long)Engine.GetPhysicsFrames()), scene, binding, Vector3ToNumeric(camera), Vector3ToNumeric(forward),
             Vector3ToNumeric(muzzle), Vector3ToNumeric(muzzleForward), aimed, GetTree().Paused, loading, defeated, player.ModalInput,
             controls.Looking, controls.Fighting, player.CollisionResident, vitals?.ExactHitPoints ?? float.NaN,
-            vitals?.MaximumHitPoints ?? float.NaN, bindings, weapon, firing, targets, fault);
+            vitals?.MaximumHitPoints ?? float.NaN, bindings, weapon, firing, targets, fault)
+        { OutOfMedicine = !loading && !defeated && NativeBotMedicine() is null };
     }
 
     // An actual hostile engagement can threaten a neutral or allied resident

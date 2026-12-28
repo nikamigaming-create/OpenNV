@@ -154,7 +154,7 @@ internal sealed class ReactiveCombatSkill
                 return Refuse("observation-loss", "Combat camera/projectile pose is invalid.");
             if (!float.IsFinite(state.HitPoints) || !float.IsFinite(state.MaximumHitPoints) || state.MaximumHitPoints <= 0)
                 return Refuse("engine-owner", "Player vitals have no finite authoritative owner.");
-            if (state.HitPoints <= Math.Max(1, state.MaximumHitPoints * .15f))
+            if (!state.OutOfMedicine && state.HitPoints <= Math.Max(1, state.MaximumHitPoints * .15f))
                 return Refuse("safety-stop", "Player health requires ordinary healing or retreat.");
             if (state.Sample < _lastSample) return Refuse("observation-loss", "Combat observation revision regressed.");
             _elapsed += seconds;

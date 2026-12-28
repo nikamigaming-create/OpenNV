@@ -2080,6 +2080,7 @@ Each(() => CasinoContracts.Run());
 Each(() => WorldRulesContracts.Run());
 Each(() => MeleeContracts.Run());
 Each(() => BlowContracts.Run());
+Each(() => BotWardrobeContracts.Run());
 Each(() => NoticingContracts.Run());
 Each(() => CompanionContracts.Run());
 Each(() => VatsCameraContracts.Run());
