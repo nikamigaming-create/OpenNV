@@ -1,5 +1,6 @@
 scn HighWaterRide
-; Whoever rides in the boat stays where he stands in it. The engine sounds from the boat, and the light on the water points at the player.
+; Whoever rides in the boat stays where they stand in it. Its fan and rudders turn, the engine sounds from it, and the light on the
+; water points at the player.
 ref rBoat
 ref rMate
 ref rTrack
@@ -7,6 +8,8 @@ ref rSound
 int iMate
 float fSpeed
 float fAngle
+float fFan
+float fRudder
 float fX
 float fY
 string_var sMate
@@ -41,8 +44,18 @@ begin function {}
         endif
     loop
     sv_Destruct sMate
-    ; Two sounds of one engine: which one is heard depends on the speed.
     let fSpeed := abs (rBoat.AuxVarGetFlt "*HWSpeed")
+    ; The fan never stands still while the engine runs. At more than a quarter turn in one frame it would seem to run backwards.
+    let fFan := (rBoat.AuxVarGetFlt "*HWFan") + (700 + fSpeed) * GetSecondsPassed
+    if fFan >= 360
+        let fFan := fFan - 360 * (Floor (fFan / 360))
+    endif
+    rBoat.AuxVarSetFlt "*HWFan" fFan
+    rBoat.SetNifBlockRotation "Fan" 0 fFan 0 1
+    let fRudder := 28 * (rBoat.AuxVarGetFlt "*HWRudder")
+    rBoat.SetNifBlockRotation "RudderL" 0 0 fRudder 1
+    rBoat.SetNifBlockRotation "RudderR" 0 0 fRudder 1
+    ; Two sounds of one engine: which one is heard depends on the speed.
     let rSound := GetFormFromMod "HighWater.esp" "000A0F"
     rSound.SetPosEx (rBoat.GetPos X) (rBoat.GetPos Y) 100
     if fSpeed < 260 && rSound.GetDisabled

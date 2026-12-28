@@ -12,14 +12,15 @@ BODY = np.array([(-.345, .600, .006, .010), (-.315, .606, .022, .024), (-.25, .6
                  (.150, .652, .048, .036), (.176, .706, .031, .024), (.174, .770, .023, .019), (.146, .828, .020, .0165), (.126, .884, .0185, .0155), (.140, .936, .019, .016), (.180, .968, .024, .020),
                  (.224, .966, .027, .022), (.256, .946, .021, .017)])
 BILL = np.array([(.250, .949, .0195, .0165), (.284, .926, .0165, .0135), (.304, .896, .0125, .0105), (.308, .868, .0055, .005)])
-AROUND = 60
+AROUND = 88
 
 
-def spline(rows, times=7):
-    """More places between the given ones, on a smooth way (Catmull-Rom)."""
+def spline(rows, near=.011, fine=.0055):
+    """More places between the given ones, on a smooth way (Catmull-Rom): close together where the wing is pressed in."""
     p = np.vstack([2 * rows[0] - rows[1], rows, 2 * rows[-1] - rows[-2]])
     out = []
     for a, b, c, d in zip(p, p[1:], p[2:], p[3:]):
+        times = max(3, round(np.hypot(*(c - b)[:2]) / (fine if -.27 < b[0] < .09 and b[1] < .63 else near)))
         for t in np.arange(times) / times: out.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t ** 2 + (3 * b - a - 3 * c + d) * t ** 3))
     return np.array([*out, rows[-1]])
 
@@ -55,9 +56,11 @@ def feathers(rows, grid, angle):
     """The wing that is pressed into each side: a raised edge and three rows of scallops."""
     y, z, side = grid[..., 1], grid[..., 2], np.abs(np.sin(angle))
     along, down = (.075 - y) / .33, (.655 - z) / .105
-    inside = np.clip(np.minimum(np.minimum(along, 1 - along) * 9, np.minimum(down + .1, 1.05 - .62 * along - down) * 7), 0, 1)
-    ribs = np.abs(np.sin((along * 6.5 + .5 * down) * np.pi)) ** .5
-    height = (.0075 * inside + .0055 * inside * ribs) * side * (np.abs(grid[..., 0]) > .02)
+    points = .13 * np.abs(np.sin((along * 6.5 + .5 * down) * np.pi)) ** .6                # each feather ends in a round point
+    room = np.minimum(np.minimum(along, 1 - along) * .33, np.minimum(down + .1, .92 + points - .62 * along - down) * .105)
+    inside = np.clip(room / .009, 0, 1)
+    ribs = np.abs(np.sin((along * 6.5 + .5 * down) * np.pi)) ** .35 * np.clip((down - .25) * 5, 0, 1)
+    height = inside * (.0095 + .0060 * ribs) * side * (np.abs(grid[..., 0]) > .02)
     return np.stack([np.sign(grid[..., 0]) * height, np.zeros_like(height), np.zeros_like(height)], -1)
 
 
