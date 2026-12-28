@@ -439,10 +439,7 @@ internal sealed partial class ReactiveReferenceBot
             {
                 if (state.SpeechActive)
                 {
-                    CancelRoute();
-                    _input(default, false);
-                    _steering.Reset();
-                    _phase = "waiting-for-speech";
+                    WaitForSpeech();
                     return;
                 }
                 CancelRoute();
@@ -452,6 +449,19 @@ internal sealed partial class ReactiveReferenceBot
                 _waiting = 0;
                 _input(default, true);
                 return;
+            }
+            if (_mode == "shoot")
+            {
+                if (state.TargetHit)
+                {
+                    Complete("target-already-hit");
+                    return;
+                }
+                if (state.SpeechActive)
+                {
+                    WaitForSpeech();
+                    return;
+                }
             }
             if (move)
             {
@@ -643,19 +653,6 @@ internal sealed partial class ReactiveReferenceBot
             }
             if (_mode == "shoot")
             {
-                if (state.TargetHit)
-                {
-                    Complete("target-already-hit");
-                    return;
-                }
-                if (state.SpeechActive)
-                {
-                    CancelRoute();
-                    _input(default, false);
-                    _steering.Reset();
-                    _phase = "waiting-for-speech";
-                    return;
-                }
                 if (_phase == "firing-at-target")
                 {
                     _waiting += seconds;
@@ -767,6 +764,14 @@ internal sealed partial class ReactiveReferenceBot
         _path = null;
         _steering.Reset();
         _phase = phase;
+    }
+    private void WaitForSpeech()
+    {
+        CancelRoute();
+        _input(default, false);
+        _steering.Reset();
+        _stalled = 0;
+        _phase = "waiting-for-speech";
     }
     private void Replan(string phase)
     {

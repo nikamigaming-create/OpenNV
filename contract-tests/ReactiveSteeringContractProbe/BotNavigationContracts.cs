@@ -8,6 +8,7 @@ internal static class BotNavigationContracts
     {
         ShortApproaches();
         ShortLegAtARun();
+        ListeningBeforeAShot();
         ArrivalRegions();
         ProjectedEndpoints();
         MovingTargetEndpoints();
@@ -22,7 +23,7 @@ internal static class BotNavigationContracts
         ObservedProjectionHandoff();
         WaypointFloorHandoff();
         CameraPullbackNavigation();
-        Console.WriteLine("Reference bot navigation: short/inside endpoints, short legs at a run, partial corridors, projection refinement, moving-target endpoints, queued/stale planning, ordinary route doors, ray result, closing progress and stationary bounds PASS.");
+        Console.WriteLine("Reference bot navigation: short/inside endpoints, short legs at a run, listening before a shot, partial corridors, projection refinement, moving-target endpoints, queued/stale planning, ordinary route doors, ray result, closing progress and stationary bounds PASS.");
     }
 
     private static void CameraPullbackNavigation()
@@ -589,6 +590,25 @@ internal static class BotNavigationContracts
         }
         Require(Phase(bot) == "aiming-at-projected-endpoint",
             "A running player paced back and forth over the end of a short leg without arriving.");
+    }
+
+    // Somebody talks for longer than a stalled walk is allowed to last. The
+    // player stands and listens, then walks on to where it can shoot.
+    private static void ListeningBeforeAShot()
+    {
+        var observation = Observation(8) with { SpeechActive = true };
+        SteeringIntent input = default;
+        var bot = new ReactiveReferenceBot(_ => observation, (_, end, _) => new([end], end, end, true), (intent, _) => input = intent);
+        bot.Start("bottle", "shoot", 6);
+        for (var frame = 0; frame < 600; frame++)
+        {
+            bot.Tick(1f / 60);
+            Require(Phase(bot) == "waiting-for-speech" && input == default,
+                "Standing still to listen was counted as a walk that got nowhere.");
+        }
+        observation = observation with { SpeechActive = false };
+        bot.Tick(1f / 60);
+        Require(Phase(bot) == "approaching" && input.Forward, "The player did not walk on once the speech was over.");
     }
 
     private static void ProjectedEndpoints()
