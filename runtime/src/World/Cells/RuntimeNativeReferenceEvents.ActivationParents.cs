@@ -27,7 +27,6 @@ internal partial class RuntimeNativeReferenceEvents
             }
             Activate(binding, delivery.Child.ActionReference);
             binding.PendingRelay = delivery;
-            binding.PendingPlayerInput = false;
             _activationRelayErrors.Remove(reference);
         }
     }

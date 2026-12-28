@@ -6,12 +6,13 @@ namespace OpenNV.TacticsPlayProbe;
 /// <summary>Two rooms with a door between them. A soldier stands in one, and a target with nothing to defend itself in the other.</summary>
 internal static class SmallRoom
 {
-    private const int Side = 60, Wall = 30, DoorFrom = 28, DoorTo = 34, Soldier = 1, Target = 2, Door = 3, Chest = 4, Bystander = 5;
+    internal const int Side = 60, Wall = 30, DoorFrom = 28, DoorTo = 34, Soldier = 1, Target = 2, Door = 3, Chest = 4, Bystander = 5;
 
     internal static void Run()
     {
         WalksThroughTheDoor();
         StaysOutWhenItIsLocked();
+        GetsToNobodyWithPeopleAllAround();
         ShootsTheTarget();
         SearchesTheChest();
         LoadsAndUnloadsByHand();
@@ -235,6 +236,22 @@ internal static class SmallRoom
         Check.That(Chance(scoped, free + 5) == Chance(mode, free), "a scope sees further");
         var thrown = mode with { Skill = TacticsSkill.Throwing };
         Check.That(TacticsFightRules.ReachOf(soldier, thrown) == soldier.Sheet[TacticsStat.Strength] * 3, "nobody throws further than they are strong");
+    }
+
+    private static void GetsToNobodyWithPeopleAllAround()
+    {
+        const int Away = 6, Apart = 3;
+        var numbers = Abilities(5, 5, 5, 5, 5, 5, 5);
+        var ring = new List<TacticsSoldier>();
+        for (var x = -Away; x <= Away; x += Apart)
+            for (var z = -Away; z <= Away; z += Apart)
+                if (Math.Max(Math.Abs(x), Math.Abs(z)) == Away)
+                    ring.Add(Stand(new(100 + ring.Count, new("friend", "", 2, "Human", "", false, 0, "Dummy", false, numbers)) { HitPoints = 10 }, 31 + x, 48 + z));
+        var play = Begin(locked: false, others: [.. ring]);
+        var (soldier, middle) = (play.Soldier(Soldier)!, new TacticsSpot(31, 1, 48));
+        Check.That(!play.Legs.Send(soldier, middle, 2, runs: false), "nobody gets to somebody who has people all around");
+        ring[^1].IsAway = true;
+        Check.That(play.Legs.Send(soldier, middle, 2, runs: false), "they do as soon as one of those steps aside");
     }
 
     private static void HidesBehindPeopleAndDarkness()
@@ -461,7 +478,7 @@ internal static class SmallRoom
     }
 
     /// <summary>The seven numbers everybody is made of, written as a file has them.</summary>
-    private static TacticsAttributes Abilities(params int[] numbers)
+    internal static TacticsAttributes Abilities(params int[] numbers)
     {
         var file = new MemoryStream();
         var writer = new BinaryWriter(file);
@@ -505,7 +522,7 @@ internal static class SmallRoom
         return soldier;
     }
 
-    private static TacticsMap Map()
+    internal static TacticsMap Map()
     {
         TacticsPlacement[] tiles =
         [

@@ -195,6 +195,7 @@ internal partial class RuntimeNativeReferenceEvents : Node
     private void Unbind(FalloutFormKey key)
     {
         if (!_bindings.Remove(key, out var old)) return;
+        _activated.Remove(key);
         if (old.Trigger is { } trigger)
         {
             GamebryoReferenceEnableRuntime.Apply(trigger, false);
@@ -387,6 +388,7 @@ internal partial class RuntimeNativeReferenceEvents : Node
             return;
         }
         var type = binding.Signature;
+        if (type is "NPC_" or "CREA" && !_world.HearsPlayer(reference)) return;
         if (type is "NPC_" or "CREA" && binding.Instance.PlayerTeammate && CommandCompanion?.Invoke(reference) == true) return;
         if (type is "NPC_" or "CREA" or "TACT" && FalloutDialogueSpeaker.AllowsPlayerDialogue(_records, binding.Reference.Base, binding.Instance.Templates))
         {
@@ -497,17 +499,17 @@ internal partial class RuntimeNativeReferenceEvents : Node
 
     private Binding[] Eventful()
     {
-        // Whoever was not answered yet is asked again: a script can end the frame before their turn comes.
-        _activated.RemoveWhere(reference => _bindings.GetValueOrDefault(reference)?.PendingActivation is null);
         if (_activated.Count == 0 && _world.PendingHitEventCount == 0 && _world.PendingGrabs.Count == 0) return [];
         return _activated.Concat(_world.HitEvents.PendingReferences).Concat(_world.PendingGrabs).Distinct()
             .Select(reference => _bindings.GetValueOrDefault(reference)).OfType<Binding>()
             .Where(binding => !NeedsAttention(binding)).ToArray();
     }
 
+    /// <summary>Somebody uses a thing. It is carried out in the next frame that gets to it, whoever they are and whether or not the thing has a script.</summary>
     private void Activate(Binding binding, FalloutFormKey actor)
     {
         binding.PendingActivation = actor;
+        binding.PendingPlayerInput = false;
         _activated.Add(binding.Reference.FormKey);
     }
 
@@ -594,6 +596,7 @@ internal partial class RuntimeNativeReferenceEvents : Node
             events.Add(new("OnActivate", actor));
             binding.PendingActivation = null;
             binding.PendingRelay = null;
+            _activated.Remove(binding.Reference.FormKey);
             playerInput = binding.PendingPlayerInput;
             binding.PendingPlayerInput = false;
         }

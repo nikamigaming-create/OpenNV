@@ -1,0 +1,115 @@
+"""Four opt-in dispatches in the TTW worlds and paired lanes in each region."""
+from dataclasses import dataclass
+from .atlas import REGIONS
+from .records import *
+from .dialogue import assign
+from .stories import JOBS
+
+@dataclass(frozen=True)
+class Gate:
+    idx:int
+    area:int
+    title:str
+    pos:tuple
+    angle:int
+    home:tuple
+    desk:tuple
+    link:int
+    @property
+    def key(self):return f'FCWGate{self.idx:02}'
+    @property
+    def base(self):return SELF+0x2000+self.idx*16
+    @property
+    def border(self):return self.area in (0,9)
+    @property
+    def flank(self):return 1 if self.idx%2==0 else -1
+
+def gates():
+    # Unlike the regional exits the four main-map sensors are inert unless
+    # the driver has explicitly checked in at this exact dispatch.
+    yield Gate(0,0,'Goodsprings - West Pass',(-68400,23184,8992),0,(-68400,22400,9120),(-68035,22690,9030),4)
+    yield Gate(1,0,'Jean Freight',(-60120,-13544,7000),120,(-60800,-13152,7064),(-60210,-13112,7018),5)
+    yield Gate(2,9,'Springvale',(-8974,-13056,12382),270,(-8058,-13056,12340),(-8639,-12791,12350),34)
+    yield Gate(3,9,'Fairfax',(-9824,-48960,13516),90,(-10910,-48960,13560),(-10060,-49242,13522),35)
+    for r in REGIONS:
+        for j in range(4):
+            hi=j<2
+            side=1 if hi else -1
+            x=r.lane if j%2 else 0
+            n=r.number*4+j
+            link=(j if r.number==1 else n-2) if hi else (j if r.number==8 else n+2)
+            title=REGIONS[r.number-2 if hi else r.number].name if link>=4 else ('Goodsprings','Jean','Springvale','Fairfax')[link]
+            yield Gate(n,r.number,title,(x,r.mouths*side,40),0 if hi else 180,
+                       (x,(r.mouths-1560)*side,56),(x+side*461,(r.mouths-444)*side,0),link)
+
+GATES=tuple(gates())
+assert all(g.idx==n and GATES[g.link].link==n for n,g in enumerate(GATES))
+
+# Number = value left in the action mailbox by a native OnActivate script.
+FOOT=1
+CAR=2
+HIRE=3
+MISSION=4
+CACHE=5
+DEPOT=6
+SUPPLY=7
+STASH=8
+REPORT=9
+
+def posts(files):
+    script=b''
+    acts=b''
+    models={0xe7953,0x35ea,0x9874e,0x17f2d,0x19fa2,0x1eff7,0x31c2e}
+    forms={}
+    for src in files:
+        for t in (b'ACTI',b'CONT'):
+            for i,f in src.named(t):
+                if i in models:forms[i]=dict(f)
+    for n in range(1,11):
+        name='FCWPush'+str(n)
+        script+=rec('SCPT',SELF+0x900+n,sub('EDID',name)+assign('FCWAction',SELF+0x801,n,event=name))
+    def switch(i,model,action,title):
+        d=forms[model]
+        return rec('ACTI',SELF+0xa00+i,sub('EDID','FCWPanel'+str(i))+sub('OBND',d[b'OBND'])+
+            sub('FULL',title)+sub('MODL',d[b'MODL'])+sub('SCRI',SELF+0x900+action))
+    for n,m,title in (
+        (CAR,0x35ea,'Dispatch Terminal'),
+        (HIRE,0x17f2d,'Rental Lockbox (75 Caps)'),
+        (CACHE,0x9874e,'Wrecked Trunk'),
+        (DEPOT,0x35ea,'Service Terminal'),
+        (SUPPLY,0x1eff7,'Road Kit'),
+        (STASH,0x19fa2,'Freight Crate'),
+        (REPORT,0xe7953,'Road Radio')):
+        acts+=switch(n,m,n,title)
+    for r,j in zip(REGIONS,JOBS):
+        acts+=switch(r.number+10,0x35ea,MISSION,j.subject+' - '+r.end)
+    for gate in GATES:
+        acts+=switch(30+gate.idx,0xe7953,FOOT,'On foot - '+gate.title)
+    from .lots import lots,panel,meta
+    for r in REGIONS:
+        for p in lots(r):
+            m=(0x19fa2,0x9874e,0x1eff7)[(r.number+p.number)%3]
+            acts+=switch(panel(r,p),m,10,meta(r,p)[1]+' - '+p.title)
+    return script,acts
+
+def fixtures(gate):
+    g=gate
+    k=g.base
+    heading=(g.angle+180)%360
+    dx,dy=math.cos(math.radians(g.angle)),-math.sin(math.radians(g.angle))
+    def desk(x,y=0,z=0):
+        return g.desk[0]+dx*x-dy*y,g.desk[1]+dy*x+dx*y,g.desk[2]+z
+    def add(i,base,pos,rot=0,suffix='',**kw):
+        return ref(k+i,base,pos,(g.angle+rot)%360,name=g.key+suffix if suffix else '',persist=True,**kw)
+    data=add(0,0x34,g.pos,0,'Sensor')+add(1,0x34,g.home,180,'Arrival')
+    data+=add(2,SELF+0xa00+30+g.idx,g.desk,0,'Walk')
+    data+=add(3,0x1dd62,desk(95,2,-3),0,'Fire')
+    if g.border:
+        data+=add(4,SELF+0xa00+CAR,desk(-95,4),0,'Car')
+        data+=add(5,SELF+0xa00+HIRE,desk(173,0),0,'Loan')
+        data+=add(6,SELF+0x1100+g.idx,desk(47,100,-7),scale=1.1)
+        data+=marker(k+7,'The Long Haul - '+g.title,desk(0,-186,45),icon=3)
+    else:
+        data+=add(6,SELF+0x1108,desk(45,87,-5),scale=.95)
+        data+=marker(k+7,'Exit - '+g.title+(' (low)' if g.idx%2 else ' (high)'),desk(0,-186,34),icon=3)
+    return data

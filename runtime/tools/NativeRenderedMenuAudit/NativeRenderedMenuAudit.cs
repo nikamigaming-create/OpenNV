@@ -16,6 +16,12 @@ public partial class NativeRenderedMenuAudit : Control
                 GetTree().Quit();
                 return;
             }
+            if (args is ["--level-up-menu", var levelRoot])
+            {
+                await LevelUpMenu(levelRoot);
+                GetTree().Quit();
+                return;
+            }
             if (args is ["--script-music", var musicRoot])
             {
                 await ScriptMusic(musicRoot);

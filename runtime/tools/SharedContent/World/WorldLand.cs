@@ -3,9 +3,9 @@ using OpenNV.Runtime.SharedContent;
 
 namespace OpenNV.Runtime.Tools.SharedContent;
 
-[Description("The open land between the towns: the whole map of the world as one piece of ground. Places in it are cells [x, y]. A cell is the ground at x * East + y * South " +
+[Description("The open land between the towns: the whole map of the world as one piece of ground, or one piece out of a larger one. Places in it are cells [x, y]. A cell is the ground at x * East + y * South " +
     "metres, where a row [a, b] is a along X and b along Z.")]
-[SharedDocument("world.land")]
+[SharedDocument("world.land", 1, 1)]
 internal sealed record WorldLand(
     int Width,
     int Height,
@@ -16,7 +16,6 @@ internal sealed record WorldLand(
     WorldCells Cells,
     [property: Description("The surface of the ground, one of the scene's.")] int Look,
     WorldTown[] Towns,
-    WorldPlot Plot,
     WorldRoad[] Roads,
     WorldSite[] Sites,
     WorldSeen[] Seen,
@@ -26,7 +25,10 @@ internal sealed record WorldLand(
     SharedLight Sun,
     SortedDictionary<string, float[]> Air,
     SharedScene Scene,
-    [property: Description("What Seen and Growth are made of, by their path in the player's New Vegas data.")] string[] Models);
+    [property: Description("What Seen and Growth are made of, by their path in the player's New Vegas data.")] string[] Models,
+    [property: Description("How every town's map lies on the land. It is missing where each town Stands in a way of its own.")] WorldPlot? Plot = null,
+    [property: Description("Where one goes from the land into a place or out of the land.")] WorldPassage[]? Passages = null,
+    [property: Description("The cell of the larger land that this piece begins with, as in its province.")] int[]? Corner = null);
 
 [Description("One number for each cell, row by row.")]
 internal sealed record WorldCells(
@@ -36,7 +38,9 @@ internal sealed record WorldCells(
     [property: Description("How much of the bed of a dry stream it is, from 0 to 1.")] SharedArray Washes,
     [property: Description("How many metres it lies below what is around it.")] SharedArray Hollow,
     [property: Description("How rough it is, from 0 to 1.")] SharedArray Rugged,
-    [property: Description("What the ground looks like there from above with neither light nor shade on it, stored as in a picture (sRGB): red, green, blue.")] SharedArray Colours);
+    [property: Description("What the ground looks like there from above with neither light nor shade on it, stored as in a picture (sRGB): red, green, blue.")] SharedArray Colours,
+    [property: Description("One where a town that Stands here brings its own ground or its Strip. Heights are those one walks at there too. Whoever draws both has to keep the land out of " +
+        "sight there.")] SharedArray? Covered = null);
 
 [Description("How the map of a town lies on the land. It is neither turned nor sized: the axes of a map are those of the land.")]
 internal sealed record WorldPlot(
@@ -53,7 +57,8 @@ internal sealed record WorldTown(
     [property: Description("The height of the levelled ground there.")] float Level,
     [property: Description("All of it lies under the ground, and only a way in is seen.")] bool Under,
     [property: Description("Neither road nor foot goes there.")] bool AtSea,
-    WorldEntry[] Entries);
+    WorldEntry[] Entries,
+    WorldStanding? Stands = null);
 
 [Description("One of the ways into a town.")]
 internal sealed record WorldEntry(string Name, WorldSpot Spot, bool KnownAtFirst);
@@ -111,3 +116,32 @@ internal sealed record WorldBeast(
     [property: Description("The room it needs, as a radius in metres.")] float Girth,
     [property: Description("It runs from people.")] bool Timid,
     string[] Hunts);
+
+[Description("How a town that has a size of its own stands in the land. Its axes are those of the land.")]
+internal sealed record WorldStanding(
+    [property: Description("The mission it is the place of.")] string Mission,
+    [property: Description("Everything that stands there: a document of districts.")] string District,
+    [property: Description("Where the point 0, 0, 0 of the mission lies: x and z along East and South as Cells do, y as high as Heights count.")] float[] Origin,
+    [property: Description("The ground it takes up, in metres of the mission: the least x and z.")] float[] From,
+    [property: Description("The same: the most x and z.")] float[] To,
+    [property: Description("How many metres round that ground the land goes over from the height of the town's rim to its own.")] float Seam,
+    [property: Description("The names of the sixteen Materials of the Strip, in their order. The document stuffs says what each is.")] string[] Ground,
+    [property: Description("The ground between the floors of the town and the land, in metres of the mission: what the mission left out along its sides, and the seam round them. The " +
+        "share of the land's own look in it is smoothstep(0, Seam, metres outside of From and To).")] DistrictMesh Strip);
+
+[Description("A spot where one goes from the land into a place, or from this land to whatever lies beyond.")]
+internal sealed record WorldPassage(
+    [property: Description("Town: over the edge of a town's ground, with nothing in the way. Door: a door in the hills to a place that lies under them. Out: where a road crosses the edge " +
+        "of the land.")] WorldPassageKind Kind,
+    [property: Description("The cell.")] float[] At,
+    [property: Description("The same spot in metres, with the height of the ground.")] float[] Place,
+    [property: Description("Which way one goes through it, along x and z.")] float[] Ahead,
+    [property: Description("What it leads into or, for a way out, the next place on that road.")] string? Mission = null,
+    [property: Description("The name of a road that leads out of the whole land and to no place of it.")] string? Way = null);
+
+internal enum WorldPassageKind
+{
+    Town,
+    Door,
+    Out,
+}

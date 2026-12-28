@@ -92,8 +92,11 @@ internal static partial class NativeCapsuleNavigation
                 if (!allowStep) return Reject("flat-clearance", obstacle);
                 if (obstacle is not null)
                 {
+                    // Feet can hold on both sides of a gap with nothing under the middle. The
+                    // mover steps from there, so a way that begins there may as well.
+                    var standing = from == body.GlobalPosition && body.IsOnFloor();
                     if (!NativeCharacterStep.TryQueryAfterObstruction(body, new(basis, from), motion, stepHeight, query, hit,
-                        out var stepped, out var reason, out var contact, stepQueries)) return Reject("step-" + reason, contact ?? obstacle);
+                        out var stepped, out var reason, out var contact, stepQueries, standing)) return Reject("step-" + reason, contact ?? obstacle);
                     drop += stepped.Y - from.Y;
                     supportedFrom = stepped;
                 }

@@ -34,7 +34,7 @@ internal sealed partial class ClassicCountryGrowth : Node3D
     private readonly ClassicPlantObstacles _obstacles = new();
     private const double MillisecondsAFrame = .5;
 
-    private ClassicCountryMap _map = null!;
+    private ClassicCountryTerrain _map = null!;
     private ClassicCountryPlanting _planting = null!;
     private readonly List<Stand> _stands = [];
     private readonly HashSet<(Stand, Vector2I)> _asked = [];
@@ -44,14 +44,14 @@ internal sealed partial class ClassicCountryGrowth : Node3D
     internal List<string> Missing { get; } = [];
     internal string Counts => string.Join("\n", _stands.Select(stand => $"{stand.Kind.Model.Split('/')[^1]} beds={stand.Beds.Count} things={stand.Beds.Values.Sum(bed => bed.Plants.Length)} corners={stand.Model.Shape.GetFaces().Length}"));
 
-    internal void Configure(ClassicCountryMap map, ClassicOwnedWorldAssets assets, IReadOnlyList<Vector2> boards)
+    internal void Configure(ClassicCountryTerrain map, ClassicOwnedWorldAssets assets, IReadOnlyList<Vector2> boards, IReadOnlyList<ClassicCountryKind> kinds)
     {
         Name = "ClassicCountryGrowth";
         _map = map;
         _planting = new(map, boards);
-        for (var index = 0; index < ClassicCountryKind.All.Length; index++)
+        for (var index = 0; index < kinds.Count; index++)
         {
-            var kind = ClassicCountryKind.All[index];
+            var kind = kinds[index];
             try { _stands.Add(new(kind, Model(kind, assets), index * 17 + 3)); }
             catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or InvalidOperationException)
             {

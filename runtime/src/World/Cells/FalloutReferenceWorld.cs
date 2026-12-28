@@ -254,14 +254,12 @@ internal sealed record FalloutReferenceSnapshot(FalloutFormKey Reference, Fallou
 
 internal sealed partial class FalloutReferenceInstance
 {
-    // A newly discovered source reference can already have unloaded package
-    // state before its first native process is materialized. A restored record
-    // with missing process history has a different, explicitly unknown past.
+    // Somebody can be moved about unseen, and saved, before their first native
+    // process is materialized. A restored record that had a process and does
+    // not say how it was aiming has a different, explicitly unknown past.
     internal bool HasRestoredSnapshot { get; set; }
     internal bool MayInitializeLaunchProcess(bool hasNativeOwner) => !hasNativeOwner && ProjectileLaunch is null &&
-        (!HasRestoredSnapshot || Animation.Resource.Length == 0 && PackageAssignment is null && PackageMotion is null &&
-            Engagement is null && AggroWarning is null && Investigation is null && SandboxAdmissionFailure is null && InterruptedSandboxAdmission is null && SandboxMotionFailure is null &&
-            PendingSandboxStart is null);
+        (!HasRestoredSnapshot || LastIdleRequest is { ProcessCreated: false });
     internal FalloutFormKey Reference { get; }
     internal FalloutFormKey Cell { get; }
     internal FalloutFormKey Base { get; }

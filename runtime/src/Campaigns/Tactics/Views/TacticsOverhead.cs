@@ -11,10 +11,12 @@ internal sealed partial class TacticsOverhead : Node3D
     private const float Speed = 1.1f;
     // Whatever is higher than this above somebody's feet goes, when there is a roof over them.
     private const float SeenInside = 2.4f, Sky = 400;
+    /// <summary>How far one can see over open land, in metres.</summary>
+    internal const float Farsighted = 6000;
 
     private static readonly Vector2 Tilt = new(Mathf.DegToRad(25), Mathf.DegToRad(80));
 
-    private readonly Camera3D _camera = new() { Near = .1f, Far = 900, Fov = 40 };
+    private readonly Camera3D _camera = new() { Near = .1f, Far = Farsighted, Fov = 40 };
     // At first it looks from the side the game was painted from.
     private float _distance = 30, _turn = -Mathf.Pi / 4, _tilt = Mathf.DegToRad(52);
 
@@ -22,6 +24,10 @@ internal sealed partial class TacticsOverhead : Node3D
     internal Camera3D Camera => _camera;
 
     internal TacticsOverhead() => AddChild(_camera);
+
+    /// <summary>Looks at a place as another view looked at the same place, which was counted from elsewhere.</summary>
+    internal void GoOnFrom(TacticsOverhead other, Vector3 moved) =>
+        (Focus, _distance, _turn, _tilt) = (other.Focus + moved, other._distance, other._turn, other._tilt);
 
     /// <param name="way">Where the player pushes the view: to the right and forward.</param>
     internal void Advance(Vector2 way, double delta)

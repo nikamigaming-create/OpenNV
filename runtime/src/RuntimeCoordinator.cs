@@ -58,6 +58,7 @@ public partial class RuntimeCoordinator : Node3D
 
     public override void _Ready()
     {
+        World.Cells.NativeWorkerClasses.Prepare();
         Content.FalloutPackageParts.Observer ??= (package, part) => GD.Print($"OPENNV_PACKAGE_PART_DIVERGENCE package={package} {part}");
         AddChild(new Formats.Gamebryo.RuntimeNifApplicationClock());
         _flight = Presentation.FreeFlight.Attach(this, () => _nativePlayer is not null && !GetTree().Paused, () => GroundWholeAroundPlayer);
@@ -139,7 +140,7 @@ public partial class RuntimeCoordinator : Node3D
                     id => _nativeManualSaves.History.SingleOrDefault(receipt => receipt.Slot == id));
                 harness.ConfigureRig(ResolveNativeRigReference, ControlNativeRig);
                 harness.ConfigureCampaign(ObserveNativeCampaign, _configuration.Player.DesktopInput.Save.Action,
-                    _configuration.Player.DesktopInput.Cancel.Action);
+                    _configuration.Player.DesktopInput.Cancel.Action, _configuration.Player.DesktopInput.PipBoy.Action);
                 AddChild(harness);
                 LiveHarness = harness;
             }

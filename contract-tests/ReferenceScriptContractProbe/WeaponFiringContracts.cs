@@ -227,7 +227,10 @@ internal static class WeaponFiringContracts
             var rechargeableAmmo = (byte[])ammo.Clone();
             UInt(rechargeableAmmo, 12, 0);
             Float(rechargeableAmmo, 16, 0);
+            var binocularsDnam = (byte[])weaponData.Clone();
+            UInt(binocularsDnam, 36, 0);
             File.WriteAllBytes(Path.Combine(directory, "Test.esm"), Record("TES4", 0, Field("HEDR", header))
+                .Concat(Record("WEAP", 0x970, Field("EDID", Text("TestBinoculars")), Field("DATA", unarmedData), Field("DNAM", binocularsDnam)))
                 .Concat(Record("WEAP", 1, Field("EDID", Text("TestGun")), Field("MODL", Text("test.nif")),
                     Field("NNAM", Text("SourceEmitter")),
                     Field("DATA", economics), Field("ETYP", BitConverter.GetBytes(1)), Field("DNAM", weaponData), Field("NAM0", BitConverter.GetBytes(2u)), Field("MOD2", Text("Projectiles/test-case.nif")),
@@ -532,6 +535,10 @@ internal static class WeaponFiringContracts
                 FalloutInventoryItemStatistics.RoundIncrement(.15f, .1f) == .2f &&
                 FalloutInventoryItemStatistics.RoundIncrement(1.4999999f, 1) == 1,
                 "Inventory value lost condition scaling, fractional values or its native rounding boundaries.");
+            Require(FalloutInventoryItemStatistics.WholeHit(records, Key(0x970), null).Damage == 0 &&
+                FalloutInventoryItemStatistics.WholeHit(records, Key(1), Key(2)).Damage >= shot.BaseDamage,
+                "A carried thing that fires nothing has no damage to show.");
+            Reject(() => FalloutWeaponShot.Read(records, Key(0x970), null, false));
             Reject(() => FalloutInventoryItemStatistics.ConditionValue(100, float.NaN, .2f, .08f, 2));
             Reject(() => FalloutInventoryItemStatistics.RoundIncrement(float.PositiveInfinity, .1f));
             var mixedCondition = worn.Resolve(shot).Condition;

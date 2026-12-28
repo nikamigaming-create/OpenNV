@@ -89,7 +89,7 @@ internal sealed partial class ClassicScenerySprite : Sprite3D
             ProcessMode = ProcessModeEnum.Always;
         }
         _clock = 0;
-        _fps = source.StoredFps == 0 ? (ushort)10 : source.StoredFps;
+        _fps = (ushort)source.FramesPerSecond;
         SetProcess(true);
         _lidDestination = open ? source.FramesPerDirection - 1 : _lidRest;
         if (!open && _frame == _lidRest)

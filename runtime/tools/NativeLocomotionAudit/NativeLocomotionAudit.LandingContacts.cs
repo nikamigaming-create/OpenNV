@@ -159,6 +159,38 @@ public partial class NativeLocomotionAudit
         finally { scene.Free(); }
     }
 
+    /// <summary>Somebody caught between two curbs, with their feet on both sides of a slot, steps out though nothing lies under their middle.</summary>
+    private async Task CheckWayOutOfAWedge()
+    {
+        var scene = new Node3D();
+        AddChild(scene);
+        foreach (var side in new[] { -1, 1 })
+        {
+            LandingBox(scene, new(0, -.5f, side * 2.1f), new(40, 1, 4));
+            LandingBox(scene, new(0, .15f, side * 2.3195f), new(40, .3f, 4));
+        }
+        var body = CorridorBody(scene, new(0, .1f, 0));
+        try
+        {
+            await SettleCorridorBody(body);
+            var pose = body.GlobalTransform;
+            if (!body.IsOnFloor() || NativeCharacterStep.TrySupport(body, pose.Origin, .4f, out _))
+                throw new InvalidOperationException("The wedge fixture does not stand across its slot.");
+            var target = new Vector3(0, .3f, -2);
+            using (var edge = new NativeCapsuleNavigation.EdgeQuery(body, .4f, .3f, _ => true))
+                if (!edge.TrySingleEdge(pose.Origin, pose.Origin + Vector3.Forward * .3f, pose.Basis, out _))
+                    throw new InvalidOperationException($"The first step out of the wedge at {pose.Origin} was refused: {edge.RejectionReason} {edge.RejectedContact}.");
+            var path = NativeCapsuleNavigation.Find(body, pose.Origin, target, .4f, .3f, _ => true);
+            if (body.GlobalTransform != pose) throw new InvalidOperationException("Looking for a way out of the wedge moved the body.");
+            await WalkCorridorBody(body, path, .05f);
+            await SettleCorridorBody(body);
+            if (!body.IsOnFloor() || body.GlobalPosition.DistanceTo(target) > .15f)
+                throw new InvalidOperationException($"The way out of the wedge could not be walked: {body.GlobalPosition}.");
+            GD.Print("OPENNV_NATIVE_WEDGE_PASS feetHold=true nothingUnderTheMiddle=true stepsOut=true walked=true fixture=synthetic");
+        }
+        finally { scene.Free(); }
+    }
+
     private static Vector3 CornerPose(float x)
     {
         const float radius = .32f;

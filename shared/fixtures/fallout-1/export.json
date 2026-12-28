@@ -76,8 +76,8 @@
      "Files": [
       {
        "Path": "creatures/models.json",
-       "Bytes": 7334,
-       "Sha256": "d29ffe33381e6683351b6d5f5f1b004e1c9d6b4ba0f6da7524911ad4a7e27c5a",
+       "Bytes": 8120,
+       "Sha256": "f24c170fa0a0eb2431ae041010f544bd66a7f2925f1759af5a7a3502fc7b7aea",
        "Origin": "authored",
        "Schema": "opennv-shared/creatures.models/v1.0"
       }
@@ -115,7 +115,7 @@
   },
   {
    "Name": "world",
-   "Version": 1,
+   "Version": 5,
    "Parts": [
     {
      "Name": "grid",
@@ -188,14 +188,14 @@
  "Models": [
   {
    "Path": "models/creatures/gizmo.glb",
-   "Bytes": 9133416,
-   "Sha256": "7cf1a5160e2bddbc58bbe344835bb3c16a9c7a12f9af0e898799f61964d6d69f",
+   "Bytes": 39655200,
+   "Sha256": "ac03540c5bd282cf2bb6ae5e26aeaf710ff458f6dbd5a2d8c43631b550ec1f1e",
    "Origin": "authored"
   },
   {
    "Path": "models/props/hunting_rifle.glb",
    "Bytes": 1008860,
-   "Sha256": "65dd4dbb7225812dfceeca58ab6e4e8ed7efec37b19ab45278a1b6105eb28cd0",
+   "Sha256": "17224c3dc320f46f442dae1afacf38d1aa88b6bcd12d13579d7b558537cb7f79",
    "Origin": "authored"
   }
  ]

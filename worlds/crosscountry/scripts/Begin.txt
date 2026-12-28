@@ -1,0 +1,31 @@
+int fcZone
+int fcID
+int fcDice
+begin function {fcZone,fcID}
+    if eval fcZone != 0 && fcZone != 9
+        return
+    endif
+    set FCWActive to 1
+    let FCWTrip := FCWTrip + 1
+    let fcDice := GetRandomPercent
+    let FCWSeed := 100 * fcDice + GetRandomPercent + 7 * FCWTrip
+    let FCWOrigin := fcZone
+    let FCWDirection := 1
+    if fcZone == 9
+        set FCWDirection to -1
+    endif
+    set FCWFirst to 0
+    set FCWPasses to 0
+    set FCWHeat to 0
+    set FCWMiles to 0
+    set FCWPayout to 0
+    set FCWPacked to 0
+    set FCWLastStop to 0
+    let FCWDay := floor GameDaysPassed
+    set FCWLastExit to fcID
+    if FCWOrigin == 0
+        MessageEx "Eastbound for D.C. Eight districts ahead — keep a spare."
+    else
+        MessageEx "Westbound for Vegas. Eight districts ahead — keep a spare."
+    endif
+end

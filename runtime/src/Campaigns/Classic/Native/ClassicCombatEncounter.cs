@@ -146,7 +146,7 @@ internal sealed partial class ClassicCombatEncounter
         var cost = option.Cost + (location == Uncalled ? 0 : 1);
         var available = Active == true ? PlayerActionPoints : me.Stat(8);
         if (!option.Loaded) return "Out of ammunition. Press R to reload.";
-        if (ClassicHexGrid.Distance(me.Tile, target.Tile) > option.Range) return "That target is out of range.";
+        if (me.Apart(target) > option.Range) return "That target is out of range.";
         if (Sheltered(me.Tile, target.Tile, me.Elevation)) return "Something blocks the way to that target.";
         if (cost > available) return $"That takes {cost} action points. You have {available}.";
         if (Active == false) Begin(PlayerHandle, serial + 1);
@@ -226,6 +226,8 @@ internal sealed partial class ClassicCombatEncounter
 
     private void Provoke(int handle, int target)
     {
+        // A blow may have ended the fight through the program of whoever took it.
+        if (Active != true) return;
         if (_order.All(row => row.Handle != handle)) _order.Add(new(handle, 0, target, true));
         else Update(handle, member => member with { Target = target, Fighting = true });
     }
@@ -315,7 +317,7 @@ internal sealed partial class ClassicCombatEncounter
 
     private bool Notices(ClassicFighter observer, ClassicFighter other)
     {
-        var distance = ClassicHexGrid.Distance(observer.Tile, other.Tile);
+        var distance = observer.Apart(other);
         var perception = (observer.Results & ClassicHitFlags.Blind) != 0 ? 1 : observer.Stat(1);
         return distance <= ClassicSight.Range(perception, false, true) ||
             distance <= ClassicSight.Range(perception, true, true) && !Sheltered(observer.Tile, other.Tile, observer.Elevation);
@@ -388,7 +390,10 @@ internal sealed partial class ClassicCombatEncounter
                 return;
             }
             Phase = ClassicCombatPhase.ActorTurn;
-            if (Notify(member.Handle, 13, 4) || !Fighter(member.Handle).Living || !_order[_turn].Fighting)
+            var handled = Notify(member.Handle, 13, 4);
+            // Its own script may have called the fight off.
+            if (Active != true) return;
+            if (handled || !Fighter(member.Handle).Living || !_order[_turn].Fighting)
             {
                 if (!Advanceable()) return;
                 continue;
@@ -408,14 +413,16 @@ internal sealed partial class ClassicCombatEncounter
     }
 
     /// <summary>Runs a character's own procedure. A procedure that cannot run is reported and the ordinary behavior continues.</summary>
-    private bool Notify(int handle, int action, int? parameter = null, int source = 0, int? hitPoints = null)
+    private bool Notify(int handle, int action, int? parameter = null, int source = 0, int? hitPoints = null, int target = 0)
     {
         if (handle == PlayerHandle || !_player.Actors.Contains(handle - 1)) return false;
-        try { return _player.Actors.Dispatch(handle - 1, action, parameter, source, hitPoints: hitPoints); }
+        var handled = false;
+        try { _player.Doors.AnswerBlow(target, () => handled = _player.Actors.Dispatch(handle - 1, action, parameter, source, hitPoints: hitPoints)); }
         catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or FileNotFoundException or OverflowException)
         {
             return false;
         }
+        return handled;
     }
 
     internal void AdvanceAction(double seconds)
@@ -465,6 +472,7 @@ internal sealed partial class ClassicCombatEncounter
     private void Commit(ClassicStrike strike)
     {
         var report = new List<string>();
+        var weapon = strike.Option.Item is { } held ? ClassicInventory.StackHandle(held.Id) : 0;
         foreach (var wound in strike.Wounds)
         {
             var body = Fighter(wound.Handle);
@@ -477,7 +485,7 @@ internal sealed partial class ClassicCombatEncounter
             var left = wound.HitPoints == 0 ? 0 : Math.Max(0, body.HitPoints - wound.Damage);
             if (!body.IsPlayer)
             {
-                if (wound.Damage > 0) Notify(wound.Handle, 14, wound.Damage, strike.Attacker, left);
+                if (wound.Damage > 0) Notify(wound.Handle, 14, wound.Damage, strike.Attacker, left, weapon);
                 if (left == 0) Notify(wound.Handle, 18, null, strike.Attacker, 0);
             }
             SetBody(wound.Handle, left, body.Results | wound.Flags & ClassicHitFlags.Lasting, left == 0 || (wound.Flags & 3) != 0 ? wound.Animation : 0);
@@ -496,7 +504,7 @@ internal sealed partial class ClassicCombatEncounter
         }
         // Being shot at is reason enough to fight back.
         if (strike.Target != PlayerHandle && Fighter(strike.Target).Living && strike.Target != strike.Attacker) Provoke(strike.Target, strike.Attacker);
-        if (strike.Hit) Notify(strike.Attacker, 13, 2, strike.Target);
+        if (strike.Hit) Notify(strike.Attacker, 13, 2, strike.Target, target: strike.Target);
         Suffer(strike);
         if (report.Count != 0) ActionChanged?.Invoke(string.Join("\n", report));
         WorldChanged?.Invoke();

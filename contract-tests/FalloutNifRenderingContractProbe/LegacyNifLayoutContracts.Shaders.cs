@@ -56,8 +56,11 @@ internal static partial class LegacyNifLayoutContracts
         var userOffset = "Gamebryo File Format, Version 20.2.0.7\n".Length + sizeof(uint) + sizeof(byte);
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(laterFamily.AsSpan(userOffset), 12);
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(laterFamily.AsSpan(userOffset + 8), 83);
+        // User versions 12 and 83 are read. A cut-off lighting block in such a file is not, nor is any other version beside 12.
+        Reject(() => FalloutNifFile.Read(laterFamily).ReadObject(0));
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(laterFamily.AsSpan(userOffset + 8), 100);
         Reject(() => FalloutNifFile.Read(laterFamily));
-        Console.WriteLine("OPENNV_NIF_SHADER_LAYOUT_CONTRACT_PASS streams=14,21,26,30,31,32,33,34 refractionGate=true parallaxGate=true exactExtents=true sourceImmutable=true binaryExtraDataRead=true laterFamilyRefused=true");
+        Console.WriteLine("OPENNV_NIF_SHADER_LAYOUT_CONTRACT_PASS streams=14,21,26,30,31,32,33,34 refractionGate=true parallaxGate=true exactExtents=true sourceImmutable=true binaryExtraDataRead=true cutLaterBlockRefused=true unknownLaterVersionRefused=true");
     }
 
     private static byte[] Lighting(uint version) => Bytes(w =>

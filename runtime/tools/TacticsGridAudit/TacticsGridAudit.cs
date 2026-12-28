@@ -11,8 +11,8 @@ namespace OpenNV.Runtime.Tools;
 /// <summary>
 /// Cuts a mission of an owned Fallout Tactics into sectors and photographs each: as the game painted it, as it is now from the same side, and as
 /// somebody sees it who stands there. The three lie beside each other in one picture. A table lists the sectors for whoever judges them.
-/// Arguments: install folder, New Vegas data folder, mission, folder for pictures, and then the sectors as COLUMN,ROW.
-/// Without any, all of them. "paint" photographs the writing on the actual walls instead.
+/// Arguments: install folder, New Vegas data folder, mission, folder for pictures, and then the sectors as COLUMN,ROW
+/// or, where houses stand over cellars, as COLUMN,ROW,LOWEST FLOOR. Without any, all of them. "paint" photographs the writing on the actual walls instead.
 /// </summary>
 public sealed partial class TacticsGridAudit : Node3D
 {
@@ -43,16 +43,19 @@ public sealed partial class TacticsGridAudit : Node3D
             var paint = Furnish(install, file, maker);
             if (travel)
             {
-                _made.Show(false, null);
-                _made.ShowSky(true);
+                _made.Show(_camera.GlobalPosition, false, null);
                 await RegionalCamera.Run(folder, _camera, Vector3.Zero);
             }
             else if (arguments.ElementAtOrDefault(4) == "paint") await Paint(paint, folder);
             else
             {
                 _sight = new(file.Map);
-                var sectors = arguments.Length > 4 ? arguments[4..].Select(Sector) : _sight.Sectors(Side);
-                foreach (var sector in sectors) await Photograph(sector, folder);
+                var sectors = arguments.Length > 4 ? arguments[4..].Select(Sector) : _sight.Sectors(Side).Select(sector => (sector, int.MinValue));
+                foreach (var (sector, least) in sectors)
+                {
+                    _sight.Least = least;
+                    await Photograph(sector, folder);
+                }
                 File.WriteAllLines(Path.Combine(folder, "sectors.csv"), _rows.Prepend("sector,frame ms,draws,stood,eye x,eye y,eye z"));
             }
             foreach (var what in maker.StillMissing) GD.Print($"TACTICS_GRID_MISSING {what}");
@@ -72,10 +75,11 @@ public sealed partial class TacticsGridAudit : Node3D
         }
     }
 
-    private static Vector2I Sector(string word)
+    private static (Vector2I Place, int Least) Sector(string word)
     {
         var parts = word.Split(',');
-        return new(int.Parse(parts[0], CultureInfo.InvariantCulture), int.Parse(parts[1], CultureInfo.InvariantCulture));
+        int Number(int at) => int.Parse(parts[at], CultureInfo.InvariantCulture);
+        return (new(Number(0), Number(1)), parts.Length > 2 ? Number(2) : int.MinValue);
     }
 
     private TacticsWallPaint Furnish(TacticsInstall install, TacticsMission mission, TacticsBodyMaker maker)
@@ -88,7 +92,7 @@ public sealed partial class TacticsGridAudit : Node3D
         GD.Print($"TACTICS_GRID_READ {Time.GetTicksMsec() - began} ms");
         AddChild(_camera);
         AddChild(_made);
-        foreach (var step in _made.Furnish(maker))
+        foreach (var step in _made.Furnish(maker, []))
         {
             var start = Time.GetTicksMsec();
             step();
@@ -107,8 +111,7 @@ public sealed partial class TacticsGridAudit : Node3D
 
     private async Task Paint(TacticsWallPaint paint, string folder)
     {
-        _made.Show(false, null);
-        _made.ShowSky(true);
+        _made.Show(_camera.GlobalPosition, false, null);
         var number = 0;
         foreach (var mark in paint.Marks)
         {
@@ -129,6 +132,7 @@ public sealed partial class TacticsGridAudit : Node3D
 
     private async Task Photograph(Vector2I sector, string folder)
     {
+        var name = $"{sector.X:00}-{sector.Y:00}" + (_sight.Least == int.MinValue ? "" : $"-{_sight.Least}");
         var middle = _sight.Ground(new Vector2(sector.X + .5f, sector.Y + .5f) * Side);
         var back = new Vector3(0, Mathf.Sin(Mathf.DegToRad(52)), Mathf.Cos(Mathf.DegToRad(52))).Rotated(Vector3.Up, -Mathf.Pi / 4);
         _camera.Fov = 40;
@@ -136,15 +140,12 @@ public sealed partial class TacticsGridAudit : Node3D
         // Houses are cut open a little above whoever would stand there.
         var cut = middle.Y + 2.6f;
         Swap(_painted, _made);
-        _painted.ShowSky(false);
-        _painted.Show(true, cut);
+        _painted.Show(_camera.GlobalPosition, true, cut);
         using var original = await Shot();
         Swap(_made, _painted);
-        _made.ShowSky(false);
-        _made.Show(true, cut);
+        _made.Show(_camera.GlobalPosition, true, cut);
         using var above = await Shot();
-        _made.Show(false, null);
-        _made.ShowSky(true);
+        _made.Show(_camera.GlobalPosition, false, null);
         var (eye, way, stood) = _sight.Best(new Rect2(new Vector2(sector.X, sector.Y) * Side, Vector2.One * Side), EyeHeight);
         if (!stood) GD.Print($"TACTICS_GRID_NO_FOOTHOLD {sector}");
         eye = _made.Ground(eye - Vector3.Up * EyeHeight) + Vector3.Up * EyeHeight;
@@ -153,13 +154,12 @@ public sealed partial class TacticsGridAudit : Node3D
         var began = Time.GetTicksUsec();
         using var inside = await Shot();
         var took = (Time.GetTicksUsec() - began) / 1000f / (Settling + 1);
-        _made.ShowSky(false);
         using var all = Image.CreateEmpty(View.X * 3, View.Y, false, Image.Format.Rgb8);
         Image[] three = [original, above, inside];
         for (var one = 0; one < three.Length; one++) all.BlitRect(three[one], new(Vector2I.Zero, View), new(View.X * one, 0));
         all.Resize(View.X * 3 * 3 / 4, View.Y * 3 / 4, Image.Interpolation.Lanczos);
-        if (all.SaveJpg(Path.Combine(folder, $"{sector.X:00}-{sector.Y:00}.jpg"), .88f) != Error.Ok) throw new IOException("The picture could not be written.");
-        _rows.Add(string.Create(CultureInfo.InvariantCulture, $"{sector.X:00}-{sector.Y:00},{took:f1},{Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)},{stood},{eye.X:f2},{eye.Y:f2},{eye.Z:f2}"));
+        if (all.SaveJpg(Path.Combine(folder, $"{name}.jpg"), .88f) != Error.Ok) throw new IOException("The picture could not be written.");
+        _rows.Add(string.Create(CultureInfo.InvariantCulture, $"{name},{took:f1},{Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)},{stood},{eye.X:f2},{eye.Y:f2},{eye.Z:f2}"));
     }
 
     private void Swap(TacticsWorld shown, TacticsWorld hidden)

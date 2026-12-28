@@ -4,6 +4,7 @@ using Godot;
 using OpenNV.Runtime.Campaigns.Classic.Native;
 using OpenNV.Runtime.Campaigns.Tactics;
 using OpenNV.Runtime.Campaigns.Tactics.Content;
+using OpenNV.Runtime.Campaigns.Tactics.Country;
 using OpenNV.Runtime.Campaigns.Tactics.Bodies;
 using OpenNV.Runtime.Campaigns.Tactics.Play;
 using OpenNV.Runtime.Formats.Tactics;
@@ -15,7 +16,11 @@ namespace OpenNV.Runtime.Tools;
 /// Arguments: install folder, mission or saved game, folder for pictures, New Vegas data folder, steps behind each other with semicolons between them:
 /// wait SECONDS; clear (answers every window and passes over films until none is left); skip (ends a running film, as Escape does); do FUNCTION (what a key stands for, by its name in the game); key NAME; down NAME; up NAME; answer (the first button of the open window); point X Y (as shares of the screen); click; turn X Y (dots);
 /// talk SLOT (sends the nearest to somebody); leave (sends the squad to the nearest exits); travel NAME (on the world map, by the end of a place's key);
-/// hunt (sends the squad towards the nearest enemy); attack (everybody attacks the enemy the first hits best); leader SLOT (looks from above at somebody); door (sends the squad to the nearest door that is not locked); see (writes down how things stand); time NAME (writes down how long the pictures since the last time took); hide NAME (takes a part of the mission out, by the name of its node, to see what it costs); picture NAME.
+/// hunt (sends the squad towards the nearest enemy); attack (everybody attacks the enemy the first hits best); leader SLOT (looks from above at somebody); door (sends the squad to the nearest door that is not locked); see (writes down how things stand); time NAME (writes down how long the pictures since the last time took); hide NAME (takes parts of the land or the mission out, by the name or the kind of their nodes, to see what they cost); picture NAME.
+/// go X Z [SECONDS] (sends the squad to a place, in metres of where it is counted now, and waits until all stand there or a mission takes over);
+/// until NAME SECONDS (waits until the squad is in a mission or a land that is called so);
+/// open MISSION, end and pace TIMES (diagnostic only: lets the journey know of a mission, ends the one that is played as if it were won, and lets time go faster).
+/// A sixth argument names the file a new game is saved to. If it exists, that game goes on.
 /// Fails when an error comes up or a step is not known.
 /// </summary>
 public sealed partial class TacticsPlayAudit : Node3D
@@ -23,8 +28,12 @@ public sealed partial class TacticsPlayAudit : Node3D
     // Those who are in the squad at the end of the first mission. A bunker that is entered without a saved game would have nobody in it.
     private static readonly string[] FirstSquad = ["entities/characters/demo/bos_03_smg.ent", "entities/recruits/hf03.ent", "entities/recruits/hm09.ent"];
 
+    // A picture that takes longer than this many milliseconds is written down by itself.
+    private const double Noticeable = 100;
+
     private readonly List<double> _frames = [], _scripts = [], _drawing = [];
     private long _lastFrame, _begun;
+    private TacticsContent _content = null!;
     private TacticsTour _tour = null!;
     private string? _pictures;
     private Vector2 _mouse;
@@ -36,7 +45,7 @@ public sealed partial class TacticsPlayAudit : Node3D
         {
             var arguments = OS.GetCmdlineUserArgs();
             _pictures = arguments.ElementAtOrDefault(2);
-            await Begin(arguments[0], arguments[1], arguments.ElementAtOrDefault(3));
+            await Begin(arguments[0], arguments[1], arguments.ElementAtOrDefault(3), arguments.ElementAtOrDefault(5));
             foreach (var step in arguments[4].Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)) await Do(step.Split(' ', StringSplitOptions.RemoveEmptyEntries));
             Time("PASS");
             GetTree().Quit();
@@ -48,20 +57,20 @@ public sealed partial class TacticsPlayAudit : Node3D
         }
     }
 
-    private async Task Begin(string installRoot, string mission, string? newVegasRoot)
+    private async Task Begin(string installRoot, string mission, string? newVegasRoot, string? saveFile)
     {
         var clock = Stopwatch.StartNew();
         var install = new TacticsInstall(installRoot);
-        var content = new TacticsContent(install);
-        var maker = new TacticsBodyMaker(content, newVegasRoot);
+        _content = new TacticsContent(install);
+        var maker = new TacticsBodyMaker(_content, newVegasRoot);
         TreeExited += maker.Dispose;
         TreeExited += install.Dispose;
         var isSave = mission.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
-        _tour = new(content, maker, isSave ? mission : null, atEyeLevel: false);
+        _tour = new(_content, maker, isSave ? mission : saveFile, atEyeLevel: false);
         AddChild(_tour);
         AddChild(new Last(EndOfScripts) { ProcessPriority = int.MaxValue });
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
-        await _tour.Begin(mission, IsBunker(mission) ? FirstSquad : null);
+        await _tour.Begin(mission, IsBunker(mission) || TacticsStretch.Named(mission) is not null ? FirstSquad : null);
         GD.Print($"TACTICS_PLAY_WORLD people={_tour.Scene?.Play!.Soldiers.Count} in {clock.ElapsedMilliseconds} ms");
     }
 
@@ -73,7 +82,12 @@ public sealed partial class TacticsPlayAudit : Node3D
     public override void _Process(double delta)
     {
         _begun = Stopwatch.GetTimestamp();
-        if (_tour?.Scene?.Play is not null && _lastFrame != 0) _frames.Add(Stopwatch.GetElapsedTime(_lastFrame, _begun).TotalMilliseconds);
+        if (_tour?.Scene?.Play is { } play && _lastFrame != 0)
+        {
+            var took = Stopwatch.GetElapsedTime(_lastFrame, _begun).TotalMilliseconds;
+            _frames.Add(took);
+            if (took > Noticeable) GD.Print($"TACTICS_PLAY_STUTTER {took:f0}ms {_tour.Scene.Setup.Name} {play.Seconds:f1}s at {play.Command.Members.FirstOrDefault()?.Spot.Metres()} scripts={(_scripts.Count > 0 ? _scripts[^1] : 0):f0}ms");
+        }
         _lastFrame = _begun;
     }
 
@@ -103,6 +117,7 @@ public sealed partial class TacticsPlayAudit : Node3D
                 Press(step[1], false);
                 break;
             case "down": Press(step[1], true); break;
+            case "until": await Until(step[1], Number(2)); break;
             case "up": Press(step[1], false); break;
             case "talk":
                 Game.Play!.Command.Choose(Game.Play.Command.Members);
@@ -115,10 +130,18 @@ public sealed partial class TacticsPlayAudit : Node3D
                 var goal = _tour.Journey.Open.Single(place => place.Name!.EndsWith(step[1], StringComparison.OrdinalIgnoreCase));
                 _tour.Atlas!.Go(goal);
                 break;
+            case "go": await Go(new(Number(1), 0, Number(2)), step.Length > 3 ? Number(3) : 90); break;
+            case "open": Game.Play!.Story.ForCampaign.Add(new(TacticsNewsKind.Open, _content.Campaign.Nodes.Single(place => Path.GetFileNameWithoutExtension(place.File) == step[1]).Name!)); break;
+            case "pace": Engine.TimeScale = Number(1); break;
+            case "end": End(Game.Play!.Story); break;
             case "answer": Game.Windows.Answer(); break;
             case "clear": await Clear(); break;
             case "skip": await Skip(); break;
-            case "do": Game.Do(step[1]); break;
+            case "do":
+                Game.Do(step[1]);
+                // What is asked for may take the squad behind the curtain.
+                while (_tour.Scene is null && _tour.Atlas is null) await Pictures(1);
+                break;
             case "hunt": Hunt(); break;
             case "attack": Attack(); break;
             case "point":
@@ -138,14 +161,51 @@ public sealed partial class TacticsPlayAudit : Node3D
             case "time": Time(step[1]); break;
             case "track": await Track(); break;
             case "hide":
-                var part = Game.FindChild(step[1], recursive: true, owned: false) as Node3D ?? throw new ArgumentException($"There is no {step[1]}.");
-                part.Visible = false;
-                part.ProcessMode = ProcessModeEnum.Disabled;
+                var parts = _tour.FindChildren(step[1], owned: false).Concat(_tour.FindChildren("*", step[1], owned: false)).OfType<Node3D>().ToArray();
+                if (parts.Length == 0) throw new ArgumentException($"There is no {step[1]}.");
+                foreach (var part in parts) (part.Visible, part.ProcessMode) = (false, ProcessModeEnum.Disabled);
                 break;
             case "picture": await Picture(step[1]); break;
             default: throw new ArgumentException($"Nobody knows how to {step[0]}.");
         }
         await Pictures(2);
+    }
+
+    /// <summary>Waits until the squad is in a mission or in a land, whatever brings it there.</summary>
+    private async Task Until(string name, double seconds)
+    {
+        for (var begun = Stopwatch.GetTimestamp(); _tour.Scene?.Setup.Name.Contains(name, StringComparison.OrdinalIgnoreCase) != true; await Pictures(1))
+            if (Stopwatch.GetElapsedTime(begun).TotalSeconds > seconds) throw new InvalidOperationException($"The squad does not come to {name}. It is in {_tour.Scene?.Setup.Name ?? "no mission"} at {_tour.Scene?.Play?.Command.Members[0].Spot.Metres()}.");
+    }
+
+    private async Task Go(Vector3 place, float seconds)
+    {
+        var (scene, play) = (Game, Game.Play!);
+        play.Command.Choose(play.Command.Members);
+        var leader = play.Command.Chosen[0];
+        // A bush may stand on the very spot, so that the next one beside it has to do.
+        foreach (var beside in new[] { Vector3.Zero, Vector3.Right, Vector3.Back, Vector3.Left, Vector3.Forward })
+        {
+            play.Command.MoveTo(OnGround(play, place with { Y = leader.Spot.Metres().Y } + beside * 3), runs: true);
+            if (leader.Task is not null) break;
+        }
+        if (leader.Task is null) throw new InvalidOperationException($"There is no way from {leader.Spot.Metres()} to {place}.");
+        for (var ends = play.Seconds + seconds; _tour.Scene == scene && scene.Play == play && play.Squad.Any(soldier => soldier.Task is not null);)
+        {
+            if (play.Seconds > ends) throw new InvalidOperationException($"The squad is still at {leader.Spot.Metres()} on its way to {place}.");
+            await Pictures(1);
+        }
+        GD.Print($"TACTICS_PLAY_WENT from={scene.Setup.Name} now={_tour.Scene?.Setup.Name ?? "world map"} at={_tour.Scene?.Play?.Command.Members[0].Spot.Metres()} after={play.Seconds:f0}s");
+    }
+
+    /// <summary>The ground at a place: the first below a height or, where the land is higher than that, the first above it.</summary>
+    private static TacticsSpot OnGround(TacticsPlay play, Vector3 place)
+    {
+        const float Step = 1, Highest = 200;
+        var height = play.Command.Chosen[0].Bearing.Height;
+        for (var up = 0f; up <= Highest; up += Step)
+            if (play.Board.TryLand((place + Vector3.Up * up).Units(), height, out var foothold)) return foothold.Spot;
+        throw new InvalidOperationException($"Nobody can stand at {place}.");
     }
 
     /// <summary>What a mission shows at its beginning comes a moment after the last window is closed.</summary>
@@ -335,6 +395,13 @@ public sealed partial class TacticsPlayAudit : Node3D
 
     private IEnumerable<TacticsSoldier> Enemies(TacticsSoldier member) => Game.Play!.Soldiers.Where(other => other.IsHere && Game.Play.AreEnemies(member, other));
 
+    /// <summary>A mission tells the world map that it is done as soon as it is won, and ends when the squad has heard about it.</summary>
+    private void End(TacticsStory story)
+    {
+        foreach (var done in Game.Setup.Mission.Rules.SelectMany(rule => rule.Actions).OfType<TacticsAction.CompleteMission>()) story.ForCampaign.Add(new(TacticsNewsKind.Complete, done.Mission ?? ""));
+        story.End = "World Map";
+    }
+
     private void Hunt()
     {
         var play = Game.Play!;
@@ -375,7 +442,7 @@ public sealed partial class TacticsPlayAudit : Node3D
     private void See()
     {
         var play = Game.Play!;
-        GD.Print($"TACTICS_PLAY_SEE {play.Seconds:f1}s window={Game.Windows.IsOpen} end={play.Story.End ?? "none"} open={play.Board.Gates.Count(gate => gate.IsOpen)} pointed={Game.Hand.Pointed.Target} {Game.Hand.Pointed.Spot.Metres()} cut={Game.Hand.CutHeight}");
+        GD.Print($"TACTICS_PLAY_SEE {Game.Setup.Name} {play.Seconds:f1}s window={Game.Windows.IsOpen} end={play.Story.End ?? "none"} open={play.Board.Gates.Count(gate => gate.IsOpen)} pointed={Game.Hand.Pointed.Target} {Game.Hand.Pointed.Spot.Metres()} cut={Game.Hand.CutHeight}");
         foreach (var soldier in play.Command.Members)
             GD.Print($"TACTICS_PLAY_SQUAD {soldier.Slot} {soldier.Sheet.Name} at {soldier.Spot.Metres()} {soldier.Stance} hp={soldier.HitPoints} ap={soldier.ActionPoints:f0} task={soldier.Task?.GetType().Name ?? "none"} chosen={play.Command.IsChosen(soldier)}");
     }

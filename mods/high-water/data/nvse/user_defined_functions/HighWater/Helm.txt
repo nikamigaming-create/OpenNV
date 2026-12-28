@@ -1,0 +1,17 @@
+; What the player wants of the boat: the keys for walking, or the left stick of a gamepad or of a controller in VR. Half a push of the
+; stick is half the power.
+float fPush
+float fSteer
+ref rDrive
+begin function {}
+    let fPush := GetLeftStickY
+    if (abs fPush) < 0.15
+        let fPush := (IsControlPressed 0) - (IsControlPressed 1)
+    endif
+    let fSteer := GetLeftStickX
+    if (abs fSteer) < 0.15
+        let fSteer := (IsControlPressed 3) - (IsControlPressed 2)
+    endif
+    let rDrive := CompileScript "HighWater/Drive.txt"
+    Call rDrive fPush fSteer
+end

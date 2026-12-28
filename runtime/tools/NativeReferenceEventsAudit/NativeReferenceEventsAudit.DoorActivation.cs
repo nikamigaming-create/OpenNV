@@ -14,13 +14,14 @@ public partial class NativeReferenceEventsAudit
         AddChild(root);
         try
         {
-            foreach (var id in Enumerable.Range(0x920, 9))
+            foreach (var id in Enumerable.Range(0x920, 10))
             {
                 var node = new Node3D();
                 node.SetMeta("opennv_reference_form_key", Key((uint)id).ToString());
                 root.AddChild(node);
             }
             var interactions = new List<(FalloutFormKey Door, FalloutFormKey Actor)>();
+            var leavesOnScript = false;
             var events = new RuntimeNativeReferenceEvents { ReportDivergence = _ => { } };
             events.SetProcess(false);
             events.Interact = (reference, _, signature, actor) =>
@@ -31,6 +32,7 @@ public partial class NativeReferenceEventsAudit
             events.Configure(records, world, new(records), cell, root, new((_, _) => false, effect =>
             {
                 Require(effect.Kind == FalloutReferenceEffectKind.DefaultActivate, "Door activation produced another effect.");
+                if (leavesOnScript && effect.Source == Key(0x922)) events.SetProcess(false);
                 events.DefaultActivate(effect.Target!.Value, effect.Argument);
             }), _ => Transform3D.Identity, 1, 1);
             root.AddChild(events);
@@ -84,7 +86,24 @@ public partial class NativeReferenceEventsAudit
             Require(events.PlayerRouteDoor(npc).Reference is null && interactions.Count == 0,
                 "Player route observation admitted an actor as a door or performed activation.");
             Require(!world.Get(Key(0x927)).DoorOpen && !world.Get(parentOnly).DoorOpen, "An unrelated door received activation.");
-            GD.Print("OPENNV_NATIVE_NPC_DOOR_ACTIVATION_PASS actorIdentity=true sourceSuppression=true scriptDefault=true sourceFailure=true lockedRefused=true inaccessibleToPlayer=true portalWithoutJourneyRefused=true parentOnlyRefused=true unrelatedDoorUntouched=true fixture=synthetic parity=unverified");
+            // The door behind the first one has no script of its own, so nothing but its being used brings it up.
+            var follows = Key(0x929);
+            Require(world.Get(follows).DoorOpen, "A door without a script stayed shut after the door it hangs on was used.");
+            // The frame ends early when a script opens a menu or leaves the place. What was used in it is still carried out afterwards.
+            var plain = Key(0x921);
+            events.ScriptActivate(plain, npc, true);
+            events.ScriptActivate(Key(0x922), npc, true);
+            leavesOnScript = true;
+            events.SetProcess(true);
+            events._Process(0);
+            Require(!events.IsProcessing() && world.Get(plain).DoorOpen, "The script of the first door did not end the frame before the plain one.");
+            leavesOnScript = false;
+            events.SetProcess(true);
+            events._Process(0);
+            events._Process(0);
+            events.SetProcess(false);
+            Require(!world.Get(plain).DoorOpen && !world.Get(follows).DoorOpen && !events.HasPendingActivations, "A door used in a frame that ended early was forgotten.");
+            GD.Print("OPENNV_NATIVE_NPC_DOOR_ACTIVATION_PASS actorIdentity=true sourceSuppression=true scriptDefault=true sourceFailure=true lockedRefused=true inaccessibleToPlayer=true portalWithoutJourneyRefused=true parentOnlyRefused=true unrelatedDoorUntouched=true plainDoorFollows=true endedFrameKeepsUse=true fixture=synthetic parity=unverified");
         }
         finally { root.Free(); }
     }
@@ -99,7 +118,8 @@ public partial class NativeReferenceEventsAudit
             .Concat(Placed(0x923, 0x723)).Concat(inaccessible).Concat(Placed(0x925, 0x721, Field("XAPD", [1])))
             .Concat(Placed(0x926, 0x721, Field("XLOC", new byte[12]))).Concat(Placed(0x927, 0x721))
             .Concat(Placed(0x928, 0x721, Field("XTEL", [.. BitConverter.GetBytes(0x927u), .. new byte[28]])))
-            .Concat(Placed(0x929, 0x721, Field("XAPR", [.. BitConverter.GetBytes(0x927u), .. BitConverter.GetBytes(0f)]))).ToArray();
+            .Concat(Placed(0x929, 0x721, Field("XAPR", [.. BitConverter.GetBytes(0x921u), .. new byte[4]])))
+            .Concat(Placed(0x92A, 0x721, Field("XAPR", [.. BitConverter.GetBytes(0x927u), .. BitConverter.GetBytes(0f)]))).ToArray();
     }
     private static byte[] DoorActivationFixture()
     {
@@ -109,7 +129,7 @@ public partial class NativeReferenceEventsAudit
             .Concat(Record("DOOR", 0x722, Field("SCRI", BitConverter.GetBytes(0x540u))))
             .Concat(Record("DOOR", 0x723, Field("SCRI", BitConverter.GetBytes(0x541u))))
             .Concat(Record("SCPT", 0x540, Local(1, "actor"), Local(2, "activations"), Field("SCTX", Encoding.ASCII.GetBytes(
-                "ref actor\nshort activations\nbegin OnActivate\nset actor to GetActionRef\nset activations to activations + 1\nif activations == 2\nActivate\nendif\nend"))))
+                "ref actor\nshort activations\nbegin OnActivate\nset actor to GetActionRef\nset activations to activations + 1\nif activations >= 2\nActivate\nendif\nend"))))
             .Concat(Record("SCPT", 0x541, Field("SCTX", Encoding.ASCII.GetBytes("begin OnActivate\nUnsupportedDoorCommand\nend")))).ToArray();
     }
 }

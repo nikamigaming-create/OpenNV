@@ -3,6 +3,7 @@ using OpenNV.Runtime.Campaigns.Tactics;
 using OpenNV.Runtime.Campaigns.Tactics.Bodies;
 using OpenNV.Runtime.Campaigns.Tactics.Scenery;
 using OpenNV.Runtime.Formats.Tactics;
+using TacticsFabric = OpenNV.Runtime.Campaigns.Tactics.Scenery.TacticsFabric;
 
 internal static class TacticsSceneryProbe
 {

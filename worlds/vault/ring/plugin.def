@@ -1,0 +1,4 @@
+LIBRARY FCRing
+EXPORTS
+ NVSEPlugin_Query
+ NVSEPlugin_Load

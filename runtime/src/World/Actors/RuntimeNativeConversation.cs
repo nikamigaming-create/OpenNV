@@ -169,6 +169,12 @@ internal partial class RuntimeNativeConversation : Node
                 }
                 throw new InvalidOperationException(error);
             }
+            if (_conversation.Phase != "closed" && SpeakerDied)
+            {
+                GD.Print($"OPENNV_NATIVE_CONVERSATION_SPEAKER_DIED speaker={_speaker}");
+                BreakOff();
+                return;
+            }
             if (_releaseView is not null) _player.PublishDialogueView(delta);
             if (_pending.Count == 0 || _conversation.Phase != "closed" || _layer is not null || _speech.IsDialogueBusy(_pending.Peek().Speaker)) return;
             var request = _pending.Dequeue();
@@ -315,9 +321,10 @@ internal partial class RuntimeNativeConversation : Node
         return bounds?.GetCenter() ?? throw new NotSupportedException("Talking activator has no visible source geometry target.");
     }
     public override void _ExitTree() => ReleaseFacing();
+    // A radio or another talking thing speaks for somebody who need not be alive.
+    private bool SpeakerDied => _world is { } world && _records.GetEffective(_speaker).Signature is "ACHR" or "ACRE" && world.IsDead(_speaker);
     private void Fail(Exception error)
     {
-        // It costs this one talk. The controls go back to the player, whoever waited for its end goes on, and the next one may begin.
         if (error is FalloutNothingToSayException or RuntimeNativeSpeech.SpeakerAwayException) GD.Print($"OPENNV_NATIVE_CONVERSATION_SILENT speaker={_speaker}: {error.Message}");
         else
         {
@@ -325,6 +332,12 @@ internal partial class RuntimeNativeConversation : Node
             _lastFailure = error.Message;
             GD.PushError($"OPENNV_NATIVE_CONVERSATION_DIVERGENCE speaker={_speaker}: {error}");
         }
+        BreakOff();
+    }
+
+    // It costs this one talk. The controls go back to the player, whoever waited for its end goes on, and the next one may begin.
+    private void BreakOff()
+    {
         var open = _layer is not null;
         _conversation.Abandon();
         _speech.AbandonResponse();

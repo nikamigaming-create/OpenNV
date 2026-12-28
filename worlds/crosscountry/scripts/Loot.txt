@@ -1,0 +1,91 @@
+int fcSource
+int fcZone
+int fcRoll
+int fcAmount
+int fcValue
+begin function {fcSource,fcZone}
+    let fcRoll := (FCWSeed + fcZone * 71 + fcSource * 19 + FCWNight * 11) % 12
+    let fcValue := 14 + fcRoll * 3
+    let fcAmount := 1 + (fcRoll % 3)
+    if fcSource >= 10
+        if fcRoll <= 1
+            player.AddItem SpareParts 1 1
+            MessageEx "One serviceable part."
+        elseif fcRoll <= 4
+            player.AddItem WaterPurified 1 1
+            MessageEx "A sealed canteen."
+        elseif fcRoll <= 6
+            player.AddItem Ammo10mm 12 1
+            MessageEx "One magazine of 10mm."
+        elseif fcRoll <= 8
+            player.AddItem Stimpak 1 1
+            MessageEx "Emergency stimpak."
+        elseif fcRoll == 9
+            player.AddItem Caps001 28 1
+            let FCWPayout := FCWPayout + 28
+            MessageEx "Loose change. 28 caps."
+        elseif fcRoll == 10
+            player.AddItem RadAway 1 1
+            MessageEx "One dose of RadAway."
+        else
+            MessageEx "Just dust and roaches."
+        endif
+        return
+    endif
+    if fcSource == 7
+        player.AddItem SpareParts fcAmount 1
+        player.AddItem WaterPurified 1 1
+        MessageEx "Road kit. Water and %g scrap metal." fcAmount
+        return
+    endif
+    if fcSource == 8
+        let FCWPacked := FCWPacked + 1
+        let fcValue := fcValue + 22
+        MessageEx "Bonded freight %g. Bonus on delivery. More cargo draws heavier fire." FCWPacked
+    endif
+    if fcRoll == 0
+        player.AddItem WeapHuntingRifle 1 1
+        player.AddItem Ammo308 18 1
+        MessageEx "Hunting rifle and a box of .308 rounds."
+    elseif fcRoll == 1
+        player.AddItem RadAway 2 1
+        player.AddItem RadX 2 1
+        MessageEx "Sealed radiation kit."
+    elseif fcRoll == 2
+        player.AddItem NVNukaColaQuartz 1 1
+        player.AddItem NVNukaColaVictory 1 1
+        MessageEx "Two rare bottles, still cold."
+    elseif fcRoll == 3
+        player.AddItem Weap10mmPistol 1 1
+        player.AddItem Ammo10mm 36 1
+        MessageEx "10mm pistol and three magazines."
+    elseif fcRoll == 4
+        player.AddItem NVRepairKit 1 1
+        player.AddItem SpareParts 2 1
+        MessageEx "Tools and scrap metal."
+    elseif fcRoll == 5
+        player.AddItem Ammo556mm 40 1
+        player.AddItem Ammo308 16 1
+        MessageEx "Rifle ammunition."
+    elseif fcRoll == 6
+        player.AddItem WaterPurified 3 1
+        player.AddItem NukaCola 2 1
+        MessageEx "Driver's cooler."
+    elseif fcRoll == 7
+        player.AddItem Buffout 1 1
+        player.AddItem Morphine 2 1
+        MessageEx "An old combat medic's bag."
+    elseif fcRoll == 8
+        let fcValue := fcValue + 120
+        MessageEx "Payday. A driver's payroll in small bills."
+    elseif fcRoll == 9
+        player.AddItem MagazineNVRepair 1 1
+        player.AddItem SpareParts 3 1
+        MessageEx "Mechanic's manual and scrap metal."
+    else
+        player.AddItem Stimpak fcAmount 1
+        MessageEx "First aid. %g stimpaks." fcAmount
+    endif
+    player.AddItem Caps001 fcValue 1
+    let FCWPayout := FCWPayout + fcValue
+end

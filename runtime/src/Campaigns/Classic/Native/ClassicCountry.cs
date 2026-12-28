@@ -64,7 +64,7 @@ internal sealed partial class ClassicCountry : Node3D
         var signs = Lap();
         Growth = new();
         AddChild(Growth);
-        Growth.Configure(Map, assets, Signs.Standing);
+        Growth.Configure(Map, assets, Signs.Standing, ClassicCountryKind.All);
         GD.Print($"OPENNV_CLASSIC_COUNTRY_RAISED map={raised}ms ground={drawn}ms signs={signs}ms growth={Lap()}ms missing={string.Join(" | ", Growth.Missing)}");
         Lap();
         FarTowns = new();
@@ -79,14 +79,21 @@ internal sealed partial class ClassicCountry : Node3D
         Tumbleweeds.Configure(this, assets);
         foreach (var place in Map.Places.Where(place => place.Under))
         {
-            var mouth = new Node3D { Name = "WayIn" + place.Area };
+            var mouth = WayIn(place, assets);
             AddChild(mouth);
-            var ground = ClassicCountryMap.Ground(place.At);
-            mouth.Position = new(ground.X, place.Level - .1f, ground.Y);
-            mouth.Rotation = new(0, Mathf.Atan2(place.Opens.X, place.Opens.Y), 0);
-            foreach (var (mesh, at) in assets.Parts("meshes/landscape/rocks/cliffs/canyoncavesentrance03anv.nif", false)) mouth.AddChild(new MeshInstance3D { Mesh = mesh, Transform = at, Layers = ClassicWorldPreview.PresentationLayer });
             _doors.Add(mouth);
         }
+    }
+
+    /// <summary>What shows on the land of a place that lies under it.</summary>
+    internal static Node3D WayIn(ClassicCountryPlace place, ClassicOwnedWorldAssets assets)
+    {
+        var mouth = new Node3D { Name = "WayIn" + place.Area };
+        var ground = ClassicCountryMap.Ground(place.At);
+        mouth.Position = new(ground.X, place.Level - .1f, ground.Y);
+        mouth.Rotation = new(0, Mathf.Atan2(place.Opens.X, place.Opens.Y), 0);
+        foreach (var (mesh, at) in assets.Parts("meshes/landscape/rocks/cliffs/canyoncavesentrance03anv.nif", false)) mouth.AddChild(new MeshInstance3D { Mesh = mesh, Transform = at, Layers = ClassicWorldPreview.PresentationLayer });
+        return mouth;
     }
 
     /// <summary>Lays the map of a place, or of a chance meeting where the traveller stands, over its ground.</summary>

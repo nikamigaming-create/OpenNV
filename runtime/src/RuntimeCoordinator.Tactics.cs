@@ -13,7 +13,7 @@ public partial class RuntimeCoordinator
         try
         {
             SetLoadingStatus("READING THE GAME");
-            var mission = _options.GetValueOrDefault("tactics-mission", TacticsSetup.FirstMission);
+            var mission = _options.GetValueOrDefault("tactics-mission", TacticsMissionSetup.FirstMission);
             var content = await Task.Run(() => new TacticsContent(new TacticsInstall(installRoot)));
             TreeExited += content.Install.Dispose;
             var maker = new TacticsBodyMaker(content, _options.GetValueOrDefault("appearance-data-root"));

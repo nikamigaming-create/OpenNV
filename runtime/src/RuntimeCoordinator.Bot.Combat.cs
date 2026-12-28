@@ -147,7 +147,8 @@ public partial class RuntimeCoordinator
         return new(checked((long)Engine.GetPhysicsFrames()), scene, binding, Vector3ToNumeric(camera), Vector3ToNumeric(forward),
             Vector3ToNumeric(muzzle), Vector3ToNumeric(muzzleForward), aimed, GetTree().Paused, loading, defeated, player.ModalInput,
             controls.Looking, controls.Fighting, player.CollisionResident, vitals?.ExactHitPoints ?? float.NaN,
-            vitals?.MaximumHitPoints ?? float.NaN, bindings, weapon, firing, targets, fault);
+            vitals?.MaximumHitPoints ?? float.NaN, bindings, weapon, firing, targets, fault)
+        { OutOfMedicine = !loading && !defeated && NativeBotMedicine() is null };
     }
 
     // An actual hostile engagement can threaten a neutral or allied resident
@@ -197,11 +198,8 @@ public partial class RuntimeCoordinator
             ? magazine.UsesInventoryAmmo ? Math.Min(magazine.Loaded, _nativeInventory.Item(magazine.Ammunition)?.Count ?? 0) : magazine.Loaded : 0;
         var total = ammo is { } ammunition ? _nativeInventory.Item(ammunition)?.Count ?? 0 : 0;
         var range = source.MaximumRange * _configuration.World.GameUnitsToMeters;
-        string? limit = null;
+        var limit = NativeBotGunLimit(source);
         string? error = BotCombatTelemetry.Error(view, "error") ?? BotCombatTelemetry.Error(handling, "error");
-        if (source.Automatic || source.AmmoUse != 1 || source.ClipSize == 0 || !source.HasAmmunitionSource ||
-            source.IsMeleeWeapon || source.IsThrownWeapon || source.IsMine)
-            limit = "Bot skill scope is nonautomatic, one-round magazine-fed instant rays; other original weapon owners remain independent.";
         FalloutWeaponShot? shot = null;
         if (limit is null && ammo is { } selected)
         {
@@ -213,14 +211,8 @@ public partial class RuntimeCoordinator
                 _botCombatShotSource = prepared;
             }
             shot = _botCombatShotSource;
-            if (shot!.Projectiles != 1 || !shot.Projectile.IsInstantRayAttack || shot.Projectile.ExplosionSource is not null)
-                limit = "Bot skill scope requires exactly one nonexplosive instant-ray projectile.";
-            else
-            {
-                try { shot.RequireInstantRay(); }
-                catch (NotSupportedException refusal) { limit = refusal.Message; }
-                range = Math.Min(range, shot.Projectile.Range * _configuration.World.GameUnitsToMeters);
-            }
+            limit = NativeBotShotLimit(shot!);
+            if (shot!.Projectile.IsInstantRayAttack) range = Math.Min(range, shot.Projectile.Range * _configuration.World.GameUnitsToMeters);
         }
         else if (limit is null) limit = "Bot skill requires carried source ammunition; ordinary inventory or retreat is required.";
         if (!float.IsFinite(range) || range <= 0) error ??= "Source weapon/projectile range is not finite and positive.";

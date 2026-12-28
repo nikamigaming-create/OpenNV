@@ -67,7 +67,6 @@ internal partial class RuntimeNativeReferenceEvents
         if (!hit.TryGetValue("collider", out var collider) || collider.AsGodotObject() is not Node contact ||
             CollisionReference(contact.GetInstanceId()) != door) return false;
         Activate(binding, actor);
-        binding.PendingPlayerInput = false;
         GD.Print($"OPENNV_NATIVE_NPC_PORTAL_ACTIVATE actor={actor} door={door} queued=true");
         return true;
     }
@@ -121,7 +120,6 @@ internal partial class RuntimeNativeReferenceEvents
             if (activate && !binding.Instance.DoorOpen && binding.Instance.DoorMotion?.Moving != true && binding.PendingActivation is null)
             {
                 Activate(binding, actor);
-                binding.PendingPlayerInput = false;
                 admitted = true;
                 GD.Print($"OPENNV_NATIVE_NPC_DOOR_ACTIVATE actor={actor} reference={reference.FormKey} collider={collider} queued=true");
             }

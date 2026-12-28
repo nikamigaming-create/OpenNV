@@ -1,0 +1,54 @@
+; With Tale of Two Wastelands: does what its own first question does after the answer. Says whether the beginning is there.
+ref rBase
+ref rQuest
+ref rRadio
+ref rThing
+ref rKit
+begin function {rBase}
+	if rBase != (GetFormFromMod "OpenNV.esp" "0009A0") && rBase != (GetFormFromMod "OpenNV.esp" "0009A1")
+		SetFunctionValue 0
+		return
+	endif
+	let rQuest := GetFormFromMod "OpenNV.esp" "000B00"
+	StopQuest rQuest
+	player.AuxiliaryVariableSetFloat "*FCVaultEntered" 3
+	let rKit := CompileScript "FCVault/Kit.txt"
+	if rBase == (GetFormFromMod "OpenNV.esp" "0009A1")
+		Call rKit 2
+	else
+		Call rKit 1
+	endif
+	; The gifts of the four packs stay stopped: its own first question stops them too.
+	ToggleFirstPerson 1
+	let rRadio := GetFormFromMod "FalloutNV.esm" "16B74C"
+	if rBase == (GetFormFromMod "OpenNV.esp" "0009A1")
+		rRadio.Disable
+		set bInDCWasteland to 1
+		set bInNVWasteland to 0
+		TTW_EnableRadioFix 1
+		let rQuest := GetFormFromMod "FalloutNV.esm" "01F388"
+		StartQuest rQuest
+		SetStage rQuest 0
+	else
+		set bInDCWasteland to 0
+		set bInNVWasteland to 1
+		let rThing := GetFormFromMod "Fallout3.esm" "0A6A47"
+		player.AddItem rThing 1
+		let rQuest := GetFormFromMod "Fallout3.esm" "014E87"
+		StartQuest rQuest
+		rRadio.Enable
+		set GameHour to 12
+		set GameYear to 2281
+		set GameMonth to 9
+		set GameDay to 12
+		let rThing := GetFormFromMod "Fallout3.esm" "067944"
+		rThing.SetVariable "DoOnce" 1
+		let rThing := GetFormFromMod "Fallout3.esm" "0ACD96"
+		rThing.SetVariable "DoOnce" 1
+		TTW_EnableRadioFix 0
+		let rQuest := GetFormFromMod "FalloutNV.esm" "102037"
+		StartQuest rQuest
+		SetStage rQuest 0
+	endif
+	SetFunctionValue 1
+end

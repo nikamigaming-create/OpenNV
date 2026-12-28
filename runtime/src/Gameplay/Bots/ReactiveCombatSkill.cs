@@ -154,7 +154,7 @@ internal sealed class ReactiveCombatSkill
                 return Refuse("observation-loss", "Combat camera/projectile pose is invalid.");
             if (!float.IsFinite(state.HitPoints) || !float.IsFinite(state.MaximumHitPoints) || state.MaximumHitPoints <= 0)
                 return Refuse("engine-owner", "Player vitals have no finite authoritative owner.");
-            if (state.HitPoints <= Math.Max(1, state.MaximumHitPoints * .15f))
+            if (!state.OutOfMedicine && state.HitPoints <= Math.Max(1, state.MaximumHitPoints * .15f))
                 return Refuse("safety-stop", "Player health requires ordinary healing or retreat.");
             if (state.Sample < _lastSample) return Refuse("observation-loss", "Combat observation revision regressed.");
             _elapsed += seconds;
@@ -272,7 +272,7 @@ internal sealed class ReactiveCombatSkill
         var shot = state.Firing.Last;
         if (shot is null || shot.Ordinal != state.Firing.Shots || shot.Weapon != _weapon ||
             shot.Ammunition != _ammunition || shot.Projectile != _projectile || shot.Projectiles != 1 ||
-            weapon.Loaded != before.Weapon!.Loaded - 1 || weapon.Reserve != before.Weapon.Reserve)
+            !BotCombatReceipt.SpentOneRound(before.Weapon!.Loaded, before.Weapon.Reserve, weapon.Loaded, weapon.Reserve))
             return Refuse("receipt-refusal", "Actual shot/source/ammunition receipt does not match this ordinary fire attempt.");
         if (shot.PendingAtDischarge is < 0 or > 1 || state.Firing.PendingImpacts is < 0 or > 1)
             return Refuse("receipt-refusal", "The single-ray skill observed ambiguous impact ownership.");

@@ -1,0 +1,15 @@
+begin function {}
+    set FCWTrack to 1
+    set FCWAction to 0
+    set FCWGuard to 0
+    if FCWLamps
+        Call (CompileScript "FCTheLongHaul/Headlamps.txt") 0
+    endif
+    if FCWR3HouseStep == 1
+        set FCWR3HouseStep to 0
+    endif
+    if eval !FCWLock && FCWActive && (IsModLoaded "UmDrivingVIIIb.esp")
+        Call (CompileScript "FCTheLongHaul/Restore.txt")
+    endif
+    PrintToConsole "The Long Haul - eight districts ready"
+end

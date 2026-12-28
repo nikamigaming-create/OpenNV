@@ -3,110 +3,113 @@ using OpenNV.Runtime.Formats.Tactics;
 
 namespace OpenNV.Runtime.Campaigns.Tactics.Content;
 
-/// <summary>One two-way route in the continuous country. Course is in metres east and south.</summary>
+/// <summary>One two-way route in the continuous country, from a door of one place to one of another. Course is in metres east and south.</summary>
 internal sealed record TacticsRoad(int A, int B, Vector2[] Course, float Metres, float Grade);
 
+/// <summary>A road that leaves the land. The country between the lands begins where it ends.</summary>
+/// <param name="From">The place it is the road out of. It branches off where that is shorter than a road of its own all the way.</param>
+internal sealed record TacticsWayOut(string Name, int From, Vector2[] Course);
+
 /// <summary>
-/// Build a connected network over the campaign's physical relief. All districts grow outwards at
-/// the same time. The cheapest meeting of two frontiers defines a possible crossing. Only routes
-/// which can be followed on dry ground in both directions survive. This is the route network of
-/// the 3D adaptation, not an interpretation of campaign encounter probabilities as roads.
+/// Build a connected network over the campaign's physical relief. The game paints no roads on its map,
+/// only where they run off the maps of its missions, and there the roads of the land go on. All
+/// districts grow outwards at the same time. The cheapest meeting of two frontiers defines a possible
+/// crossing. Only routes which can be followed on dry ground in both directions survive. This is the
+/// route network of the 3D adaptation, not an interpretation of campaign encounter probabilities as roads.
 /// </summary>
 internal sealed class TacticsRoads
 {
     internal const float GradeLimit = .59f, WaterMargin = .55f;
-    private const int Step = 3 * TacticsProvince.Scale;
+    // A road rather starts where the game painted one, even if that is so many metres longer.
+    private const float Unpaved = 60;
+    // Roads out of the land end within so many metres of where they are headed.
+    private const float Astray = 450;
+    // Going along a road that is there already costs that much of what a new one does.
+    private const float AlongRoad = .8f;
+    // St. Louis lies on the great road through the continent. The first mission has a way out of its own, so that nobody has to
+    // cross half the land for one, and so has the last town before the mountains.
+    private static readonly (string Name, string From, Vector2 Way)[] Out =
+    [
+        ("West", "mission09", new(-1, 1)),
+        ("East", "mission09", new(1, 0)),
+        ("Northeast", "mission01", new(1, 0)),
+        ("Mountains", "mission22", new(-1, 0)),
+    ];
+
     private readonly TacticsProvince _country;
     internal TacticsProvince Country => _country;
     internal TacticsRoad[] Links { get; }
+    /// <summary>The roads on which one leaves for the other lands of the continent.</summary>
+    internal TacticsWayOut[] WaysOut { get; }
 
     internal TacticsRoads(TacticsProvince country)
     {
         _country = country;
-        Links = Build();
+        var field = new TacticsRoadField(country);
+        Links = Build(field);
         if (Links.Length == 0 && country.Places.Length > 1) throw new InvalidDataException("The campaign has no connected roads.");
         for (int n = 1; n < country.Places.Length; n++)
             if (float.IsInfinity(Cost(0, n, Links))) throw new InvalidDataException($"Unreachable campaign location {country.Places[n].Node.File}.");
+        WaysOut = [.. Out.Select(way => Leave(field, way.Name, Array.FindIndex(country.Places, place => place.Survey.Mission == way.From), way.Way)).OfType<TacticsWayOut>()];
     }
 
-    private TacticsRoad[] Build()
+    private TacticsRoad[] Build(TacticsRoadField field)
     {
         if (_country.Places.Length < 2) return [];
-        int width = _country.Width / Step + 1, depth = _country.Depth / Step + 1, size = checked(width * depth);
-        int Number(Vector2 p) => Math.Min(depth - 1, (int)MathF.Round(p.Y / Step)) * width + Math.Min(width - 1, (int)MathF.Round(p.X / Step));
-        Vector2 Point(int i) => new(i % width * Step, i / width * Step);
-        float[] elevation = new float[size], cost = new float[size];
-        int[] owner = new int[size], parent = new int[size];
+        var cost = new float[field.Size];
+        int[] owner = new int[field.Size], parent = new int[field.Size];
         Array.Fill(cost, float.PositiveInfinity);
         Array.Fill(parent, -1);
         Array.Fill(owner, -1);
-        Parallel.For(0, depth, new ParallelOptions { MaxDegreeOfParallelism = 4 }, y =>
-        {
-            for (int x = 0; x < width; x++) elevation[y * width + x] = _country.Sample(new(x * Step, y * Step)).Height;
-        });
+        var doors = new Dictionary<int, Vector2>();
         var waiting = new PriorityQueue<int, (float, int)>();
         for (int place = 0; place < _country.Places.Length; place++)
-        {
-            int tile = Number(_country.Places[place].Centre);
-            if (owner[tile] != -1 || elevation[tile] < WaterMargin) throw new InvalidDataException("Invalid starting point of a road");
-            cost[tile] = 0;
-            owner[tile] = place;
-            waiting.Enqueue(tile, (0, tile));
-        }
-        bool[] settled = new bool[size];
+            foreach (var (tile, door, dearer) in Beginnings(field, place))
+            {
+                if (owner[tile] != -1) continue;
+                cost[tile] = Vector2.Distance(door, field.Point(tile)) + dearer;
+                owner[tile] = place;
+                doors[tile] = door;
+                waiting.Enqueue(tile, (cost[tile], tile));
+            }
+        bool[] settled = new bool[field.Size];
         var meet = new Dictionary<(int A, int B), (float Cost, int Left, int Right)>();
         while (waiting.TryDequeue(out int tile, out _))
         {
             if (settled[tile]) continue;
             settled[tile] = true;
-            int x = tile % width, y = tile / width;
-            for (int dy = -1; dy <= 1; dy++)
-                for (int dx = -1; dx <= 1; dx++)
+            foreach (var (next, added) in field.Around(tile))
+            {
+                if (settled[next] && owner[tile] == owner[next]) continue;
+                float travel = cost[tile] + added;
+                // Refine the edges we actually need. A high or flooded point
+                // between two grid vertices must not be stepped across.
+                if (settled[next])
                 {
-                    if (dx == 0 && dy == 0 || (uint)(x + dx) >= width || (uint)(y + dy) >= depth) continue;
-                    int next = tile + dx + dy * width;
-                    if (elevation[next] < WaterMargin || settled[next] && owner[tile] == owner[next]) continue;
-                    bool diagonal = dx != 0 && dy != 0;
-                    if (diagonal && (elevation[tile + dx] < WaterMargin || elevation[tile + dy * width] < WaterMargin)) continue;
-                    float run = diagonal ? Step * 1.41421356f : Step;
-                    float grade = MathF.Abs(elevation[next] - elevation[tile]) / run;
-                    if (grade > GradeLimit) continue;
-                    float added = run * (1 + 24 * grade * grade);
-                    float travel = cost[tile] + added;
-                    // Refine the edges we actually need. A high or flooded point
-                    // between two grid vertices must not be stepped across.
-                    if (settled[next])
-                    {
-                        int a = tile, b = next;
-                        if (owner[a] > owner[b]) (a, b) = (b, a);
-                        var key = (owner[a], owner[b]);
-                        float joined = travel + cost[next];
-                        if ((!meet.TryGetValue(key, out var old) || joined < old.Cost) && Clear(Point(a), Point(b), out _))
-                            meet[key] = (joined, a, b);
-                    }
-                    else if (travel < cost[next] && Clear(Point(tile), Point(next), out _))
-                    {
-                        cost[next] = travel;
-                        parent[next] = tile;
-                        owner[next] = owner[tile];
-                        waiting.Enqueue(next, (travel, next));
-                    }
+                    int a = tile, b = next;
+                    if (owner[a] > owner[b]) (a, b) = (b, a);
+                    var key = (owner[a], owner[b]);
+                    float joined = travel + cost[next];
+                    if ((!meet.TryGetValue(key, out var old) || joined < old.Cost) && _country.IsPassable(field.Point(a), field.Point(b)))
+                        meet[key] = (joined, a, b);
                 }
+                else if (travel < cost[next] && _country.IsPassable(field.Point(tile), field.Point(next)))
+                {
+                    cost[next] = travel;
+                    parent[next] = tile;
+                    owner[next] = owner[tile];
+                    waiting.Enqueue(next, (travel, next));
+                }
+            }
         }
         List<TacticsRoad> kept = [];
         foreach (var (pair, hit) in meet.OrderBy(entry => entry.Value.Cost).ThenBy(entry => entry.Key))
         {
-            var chain = new List<Vector2>();
-            for (int i = hit.Left; i >= 0; i = parent[i]) chain.Add(Point(i));
-            chain.Add(_country.Places[pair.A].Centre);
-            chain.Reverse();
-            for (int i = hit.Right; i >= 0; i = parent[i]) chain.Add(Point(i));
-            chain.Add(_country.Places[pair.B].Centre);
-            var line = Simplify(chain);
+            var line = Simplify([.. Trace(field, parent, doors, hit.Left), .. Trace(field, parent, doors, hit.Right).AsEnumerable().Reverse()]);
             float length = 0, steepest = 0;
             for (int i = 1; i < line.Length; i++)
             {
-                if (!Clear(line[i - 1], line[i], out float grade)) throw new InvalidDataException("Route changed during validation.");
+                if (!_country.IsPassable(line[i - 1], line[i], out float grade)) throw new InvalidDataException("Route changed during validation.");
                 length += Vector2.Distance(line[i - 1], line[i]);
                 steepest = MathF.Max(steepest, grade);
             }
@@ -116,6 +119,76 @@ internal sealed class TacticsRoads
         return [.. kept];
     }
 
+    /// <summary>The points of the net before the doors of a place, and how much dearer it is to begin there.</summary>
+    private IEnumerable<(int Tile, Vector2 Door, float Dearer)> Beginnings(TacticsRoadField field, int number)
+    {
+        var place = _country.Places[number];
+        var found = place.Doors.Select((door, way) => (Tile: field.Before(door, place.Outward(way)), Door: door, Dearer: place.IsBeneath || place.Survey.Ways[way].Paved ? 0 : Unpaved))
+            .Where(door => door.Tile is not null).Select(door => (door.Tile!.Value, door.Door, door.Dearer)).ToArray();
+        return found.Length > 0 ? found : throw new InvalidDataException($"No road can begin at {place.Node.File}.");
+    }
+
+    private static List<Vector2> Trace(TacticsRoadField field, int[] parent, Dictionary<int, Vector2> begins, int end)
+    {
+        var chain = new List<Vector2>();
+        int tile = end;
+        for (; parent[tile] >= 0; tile = parent[tile]) chain.Add(field.Point(tile));
+        chain.Add(field.Point(tile));
+        if (begins[tile] != field.Point(tile)) chain.Add(begins[tile]);
+        chain.Reverse();
+        return chain;
+    }
+
+    /// <summary>The road out of a place and the land, headed one way. It begins at a door on that side, or branches off a road that does.</summary>
+    private TacticsWayOut? Leave(TacticsRoadField field, string name, int from, Vector2 way)
+    {
+        if (from < 0) return null;
+        var place = _country.Places[from];
+        var room = (way.X < 0 ? place.Centre.X : _country.Width - place.Centre.X, way.Y < 0 ? place.Centre.Y : _country.Depth - place.Centre.Y);
+        var goal = place.Centre + way * Math.Min(way.X == 0 ? float.PositiveInfinity : room.Item1 / MathF.Abs(way.X), way.Y == 0 ? float.PositiveInfinity : room.Item2 / MathF.Abs(way.Y));
+
+        var cost = Enumerable.Repeat(float.PositiveInfinity, field.Size).ToArray();
+        var parent = Enumerable.Repeat(-1, field.Size).ToArray();
+        var begins = new Dictionary<int, Vector2>();
+        var waiting = new PriorityQueue<int, (float, int)>();
+        void Begin(int tile, Vector2 at, float before)
+        {
+            if (before >= cost[tile]) return;
+            cost[tile] = before;
+            begins[tile] = at;
+            waiting.Enqueue(tile, (before, tile));
+        }
+        var facing = place.Doors.Where((_, door) => Vector2.Dot(place.Outward(door), way) > 0).ToHashSet();
+        foreach (var (tile, door, dearer) in Beginnings(field, from))
+            if (facing.Contains(door)) Begin(tile, door, dearer);
+        foreach (var link in Links.Where(link => link.A == from || link.B == from))
+        {
+            var course = link.A == from ? link.Course : [.. link.Course.Reverse()];
+            if (!facing.Contains(course[0])) continue;
+            float along = 0;
+            for (int i = 1; i < course.Length; i++)
+            {
+                along += Vector2.Distance(course[i - 1], course[i]);
+                if (field.Before(course[i], Vector2.Zero) is { } tile) Begin(tile, course[i], AlongRoad * along);
+            }
+        }
+        bool[] settled = new bool[field.Size];
+        while (waiting.TryDequeue(out int tile, out _))
+        {
+            if (settled[tile]) continue;
+            settled[tile] = true;
+            if (field.IsBorder(tile) && Vector2.Distance(field.Point(tile), goal) < Astray) return new(name, from, Simplify(Trace(field, parent, begins, tile)));
+            foreach (var (next, added) in field.Around(tile))
+            {
+                if (settled[next] || cost[tile] + added >= cost[next] || !_country.IsPassable(field.Point(tile), field.Point(next))) continue;
+                cost[next] = cost[tile] + added;
+                parent[next] = tile;
+                waiting.Enqueue(next, (cost[next], next));
+            }
+        }
+        throw new InvalidDataException($"No road leads out of the land to the {name}.");
+    }
+
     private Vector2[] Simplify(List<Vector2> points)
     {
         List<Vector2> result = [points[0]];
@@ -123,30 +196,15 @@ internal sealed class TacticsRoads
         while (start < points.Count - 1)
         {
             int last = Math.Min(start + 10, points.Count - 1);
-            while (last > start + 1 && (!Clear(points[start], points[last], out var grade) || grade > .25f)) last--;
+            while (last > start + 1 && (!_country.IsPassable(points[start], points[last], out var grade) || grade > .25f)) last--;
             if (points[last] != result[^1]) result.Add(points[last]);
             start = last;
         }
         return [.. result];
     }
 
-    internal bool Clear(Vector2 from, Vector2 to, out float steepest)
-    {
-        steepest = 0;
-        if (!_country.Contains(from) || !_country.Contains(to)) return false;
-        float run = Vector2.Distance(from, to);
-        int slices = Math.Max(1, (int)MathF.Ceiling(run / 2.5f));
-        float last = _country.Sample(from).Height;
-        if (last < WaterMargin) return false;
-        for (int i = 1; i <= slices; i++)
-        {
-            float height = _country.Sample(Vector2.Lerp(from, to, (float)i / slices)).Height;
-            steepest = MathF.Max(steepest, MathF.Abs(height - last) * slices / MathF.Max(run, .001f));
-            if (height < WaterMargin || steepest > GradeLimit) return false;
-            last = height;
-        }
-        return true;
-    }
+    /// <summary>Whether a squad gets straight from one point to another, also right through the grounds of a place.</summary>
+    internal bool Clear(Vector2 from, Vector2 to, out float steepest) => _country.IsClear(from, to, throughPlaces: true, out steepest);
 
     private float Cost(int start, int finish, IReadOnlyList<TacticsRoad> roads, List<Vector2>? course = null)
     {
@@ -176,8 +234,7 @@ internal sealed class TacticsRoads
             for (int at = finish; at != start;)
             {
                 var link = via[at]!;
-                if (at == link.A) back.AddRange(link.Course.SkipLast(1));
-                else back.AddRange(link.Course.Reverse().SkipLast(1));
+                back.AddRange(at == link.A ? link.Course : link.Course.Reverse());
                 at = at == link.A ? link.B : link.A;
             }
             course.AddRange(back.AsEnumerable().Reverse());
@@ -198,9 +255,8 @@ internal sealed class TacticsRoads
         if (here >= 0)
         {
             var path = new List<Vector2>();
-            if (!float.IsFinite(Cost(here, end, Links, path)) || path.Count == 0 || path[^1] != goal)
-                throw new InvalidOperationException("Unreachable destination.");
-            return [.. path.Select(TacticsProvince.Locate)];
+            if (!float.IsFinite(Cost(here, end, Links, path)) || path.Count == 0) throw new InvalidOperationException("Unreachable destination.");
+            return Located(path, goal);
         }
         var best = float.PositiveInfinity;
         var route = new List<Vector2>();
@@ -228,7 +284,16 @@ internal sealed class TacticsRoads
                 Cost(start ? link.A : link.B, end, Links, route);
             }
         }
-        if (route.Count == 0 || route[^1] != goal) throw new InvalidOperationException("The squad cannot reach the road from here.");
-        return [.. route.Select(TacticsProvince.Locate)];
+        if (route.Count == 0) throw new InvalidOperationException("The squad cannot reach the road from here.");
+        return Located(route, goal);
+    }
+
+    /// <summary>A course on the map, from the last door on into the middle of the place.</summary>
+    private static TacticsPlaceOnMap[] Located(List<Vector2> course, Vector2 goal)
+    {
+        var located = new List<TacticsPlaceOnMap>();
+        foreach (var point in course.Append(goal).Select(TacticsProvince.Locate))
+            if (located.Count == 0 || located[^1] != point) located.Add(point);
+        return [.. located];
     }
 }

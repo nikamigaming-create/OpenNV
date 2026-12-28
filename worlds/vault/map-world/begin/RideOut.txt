@@ -1,0 +1,6 @@
+; Somebody asked a driver for a ride to the stop. It starts when the talk is over.
+ref rLine
+ref rWho
+begin function {rLine, rWho}
+	player.AuxVarSetFlt "*FCRide" 1
+end

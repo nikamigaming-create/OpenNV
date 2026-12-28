@@ -8,6 +8,7 @@ public partial class NativeDefaultActivationAudit : Node3D
         {
             GD.Print("OPENNV_DEFAULT_ACTIVATION_OWNER mvid=" + typeof(OpenNV.Runtime.World.Cells.RuntimeNativeReferenceEvents).Assembly.ManifestModule.ModuleVersionId);
             ExerciseSynthetic();
+            ExerciseTalk();
             if (OS.GetCmdlineUserArgs() is ["--owned-default-loot", var game, var mod, var root, var checkpoint, var reference, .. var dependencies])
                 await ExerciseOwned(game, mod, root, checkpoint, reference, dependencies);
             else if (OS.GetCmdlineUserArgs() is ["--owned-corpse-ray-skin", var rayGame, var rayMod, var rayRoot, var rayCheckpoint, var rayReference, .. var rayDependencies])

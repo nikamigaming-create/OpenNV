@@ -11,7 +11,7 @@ internal sealed partial class TacticsEyes : Node3D
     // How quickly the eyes follow when somebody crouches or lies down.
     private const float Lowering = 9;
 
-    private readonly Camera3D _camera = new() { Near = .05f, Far = 900, Fov = 75 };
+    private readonly Camera3D _camera = new() { Near = .05f, Far = TacticsOverhead.Farsighted, Fov = 75 };
     private float _turn, _tilt, _height;
 
     internal Camera3D Camera => _camera;
@@ -24,6 +24,8 @@ internal sealed partial class TacticsEyes : Node3D
         var ahead = soldier.Ahead.Way();
         (_turn, _tilt, _height) = (Mathf.Atan2(-ahead.X, -ahead.Z), 0, soldier.Bearing.EyeHeight * TacticsPoint.Metres);
     }
+
+    internal void GoOnFrom(TacticsEyes other) => (_turn, _tilt, _height) = (other._turn, other._tilt, other._height);
 
     internal void Turn(Vector2 radians)
     {

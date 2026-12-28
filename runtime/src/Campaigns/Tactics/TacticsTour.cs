@@ -1,6 +1,7 @@
 using Godot;
 using OpenNV.Runtime.Campaigns.Tactics.Content;
 using OpenNV.Runtime.Campaigns.Tactics.Bodies;
+using OpenNV.Runtime.Campaigns.Tactics.Country;
 using OpenNV.Runtime.Campaigns.Tactics.Play;
 using OpenNV.Runtime.Campaigns.Tactics.Scenery;
 using OpenNV.Runtime.Campaigns.Tactics.Screens;
@@ -11,6 +12,8 @@ namespace OpenNV.Runtime.Campaigns.Tactics;
 internal sealed partial class TacticsTour : Node
 {
     private const string WonAll = "Win Screen";
+    // Nobody sees how evenly the pictures come while a painting hides everything.
+    private const ulong MillisecondsBehindCurtain = 60;
 
     private readonly TacticsContent _content;
     private readonly TacticsBodyMaker _maker;
@@ -49,27 +52,65 @@ internal sealed partial class TacticsTour : Node
     internal Task Begin(string mission, IReadOnlyList<string>? companions = null)
     {
         if (_saveFile is not null && File.Exists(_saveFile)) return Load();
-        _journey.Begin(companions ?? TacticsSetup.CompanionsOf(mission));
+        _journey.Begin(companions ?? TacticsMissionSetup.CompanionsOf(mission));
         return Enter(mission, null);
     }
 
-    private async Task Enter(string mission, TacticsSave? saved)
+    /// <param name="arrivals">How the squad comes in. Null when it comes from the world map or from a save.</param>
+    private async Task Enter(string mission, TacticsSave? saved, IReadOnlyList<TacticsArrival>? arrivals = null)
     {
         ClearStage();
         _curtain.Begin();
         if (saved is null) _before = _journey.Save();
-        var squad = saved?.Squad ?? _journey.Squad.ToArray();
-        var setup = await Task.Run(() => TacticsSetup.Read(_content, mission, squad, _scenery));
-        var scene = new TacticsScene(setup, _journey, _desk, _atEyeLevel) { Name = "TacticsScene" };
-        AddChild(scene);
-        scene.Asked += function => Answer(function);
-        await scene.Begin(_maker, static (_, _) => { }, saved);
+        await Raise(mission);
+        var scene = await Place(mission, saved?.Squad ?? [.. _journey.Squad], arrivals ?? []);
+        var play = await Task.Run(scene.NewPlay);
+        await Carry(scene.Embody(play));
+        await Populate(mission);
+        foreach (var what in _maker.StillMissing) GD.Print($"OPENNV_TACTICS_NO_MODEL {what}");
+        if (saved is not null) scene.GoOn(saved);
+        else scene.Start(play);
+        SettleCountry(scene);
         Scene = scene;
         _curtain.Hide();
     }
 
+    /// <summary>Sets up a mission with all that stands round it, in the land if it lies in the stretch that is built.</summary>
+    private async Task<TacticsScene> Place(string mission, IReadOnlyList<TacticsTraveller> squad, IReadOnlyList<TacticsArrival> arrivals)
+    {
+        if (InCountry(mission, out var town)) return Stage(SetupOf(town) with { Squad = squad, Arrivals = arrivals }, _country!.Around(town));
+        var setup = await Task.Run(() => TacticsMissionSetup.Read(_content, mission, squad, _scenery));
+        var world = new TacticsWorld(setup.World);
+        var scene = Stage(setup, world);
+        scene.AddChild(world);
+        await Carry(world.Furnish(_maker, setup.Mission.Fixtures));
+        return scene;
+    }
+
+    private TacticsScene Stage(TacticsSetup setup, ITacticsSurroundings surroundings)
+    {
+        var scene = new TacticsScene(setup, surroundings, _maker, _journey, _desk, _atEyeLevel) { Name = $"TacticsScene {setup.Name}" };
+        AddChild(scene);
+        scene.Asked += function => Answer(function);
+        return scene;
+    }
+
+    /// <summary>Does one step after the other behind the curtain, and lets a picture come now and then.</summary>
+    private async Task Carry(IEnumerable<Action> steps)
+    {
+        var begun = Time.GetTicksMsec();
+        foreach (var step in steps)
+        {
+            step();
+            if (Time.GetTicksMsec() - begun < MillisecondsBehindCurtain) continue;
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            begun = Time.GetTicksMsec();
+        }
+    }
+
     private void ClearStage()
     {
+        SendAway();
         Scene?.QueueFree();
         _desk.Pages.Close();
         (Scene, Atlas) = (null, null);
@@ -79,17 +120,19 @@ internal sealed partial class TacticsTour : Node
     {
         ClearStage();
         _curtain.Begin();
+        PutAway();
         if (_map is null)
         {
             using var painting = await Task.Run(() => TacticsAtlas.Paint(_content.Install, _content.Campaign.File));
             _map = ImageTexture.CreateFromImage(painting);
         }
-        _roads ??= await Task.Run(() => new TacticsRoads(TacticsProvince.Read(_content.Install, _content.Campaign)));
-        Atlas = new(_desk.Pieces, _journey, _roads, _map, pointer => _desk.Pointing = pointer, OpenMenu);
+        Atlas = new(_desk.Pieces, _journey, await Roads(), _map, pointer => _desk.Pointing = pointer, OpenMenu);
         Atlas.Arrived += place => Do(() => Enter(place.File, null));
         _desk.Pages.Show(Atlas);
         _curtain.Hide();
     }
+
+    private async Task<TacticsRoads> Roads() => _roads ??= await Task.Run(() => new TacticsRoads(TacticsProvince.Read(_content.Install, _content.Campaign)));
 
     private void OpenMenu()
     {
@@ -139,13 +182,15 @@ internal sealed partial class TacticsTour : Node
     private Task Finish()
     {
         var scene = Scene!;
+        if (scene.Setup is TacticsAfieldSetup) return LeaveCountry(scene);
         _journey.Return(scene.Play!, scene.Setup.Name);
         if (scene.Play!.Story.End == WonAll || !_journey.IsPartOf(scene.Setup.Name))
         {
             Left?.Invoke();
             return Task.CompletedTask;
         }
-        return _journey.Next is { } next ? Enter(next.File, null) : ShowMap();
+        if (_journey.Next is { } next) return Enter(next.File, null);
+        return _journey.Squad.Count > 0 && Stretch(scene.Setup.Name) is { } stretch ? WalkOn(scene, stretch) : ShowMap();
     }
 
     private void Save()
@@ -155,6 +200,7 @@ internal sealed partial class TacticsTour : Node
             Scene?.Windows.Say(_content.Texts["reason"]["log_cannotDoThat"] ?? "");
             return;
         }
+        if (Scene is { Setup: TacticsAfieldSetup } afield) Locate(afield);
         var mission = Scene is { Play: { } play } scene ? play.Save(scene.Setup.Name, scene.Setup.Squad) : null;
         new TacticsGameSave(TacticsGameSave.CurrentVersion, _before, _journey.Save(), mission).Write(_saveFile);
         Scene?.Windows.Say(_desk.Pieces.Text("log_gameSaved"));
@@ -171,7 +217,7 @@ internal sealed partial class TacticsTour : Node
         _before = save.Before;
         _journey.Restore(save.Journey);
         if (save.Mission is not { } mission) await ShowMap();
-        else if (Scene is { } scene && scene.Setup.Name == mission.Mission && TacticsGameSave.AreSame(scene.Setup.Squad, mission.Squad)) scene.GoOn(mission);
+        else if (Scene is { } scene && scene.Setup.Name == mission.Mission && TacticsGameSave.AreSame(scene.Setup.Squad, mission.Squad) && IsPopulated(mission.Mission)) scene.GoOn(mission);
         else await Enter(mission.Mission, mission);
         Scene?.Windows.Say(_desk.Pieces.Text("log_gameLoaded"));
     }

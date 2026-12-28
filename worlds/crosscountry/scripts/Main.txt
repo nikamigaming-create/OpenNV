@@ -1,0 +1,61 @@
+int fcZone
+int fcAction
+int fcHour
+begin function {}
+    if eval (player.GetDead) || (FCWTrack == 0)
+        if FCWLamps
+            Call (CompileScript "FCTheLongHaul/Headlamps.txt") 0
+        endif
+        return
+    endif
+    if FCWLock
+        Call (CompileScript "FCTheLongHaul/Landing.txt")
+        return
+    endif
+    if eval GameHour < 6 || GameHour >= 19
+        set FCWNight to 1
+    else
+        set FCWNight to 0
+    endif
+    let fcZone := Call (CompileScript "FCTheLongHaul/Zone.txt")
+    if eval FCWLamps || (FCWActive && FCWNight && fcZone > 0 && fcZone < 9)
+        Call (CompileScript "FCTheLongHaul/Headlamps.txt") fcZone
+    endif
+    if eval fcZone < 0
+        if eval FCWActive && player.IsInInterior
+            Call (CompileScript "FCTheLongHaul/House.txt")
+        endif
+        return
+    endif
+    if FCWRegion != fcZone
+        set FCWRegion to fcZone
+        set FCWAtGate to 0
+    endif
+    if FCWAction
+        let fcAction := FCWAction
+        set FCWAction to 0
+        if eval fcAction < 4
+            Call (CompileScript "FCTheLongHaul/Dispatch.txt") fcAction
+        elseif eval fcZone >= 1 && fcZone <= 8 && FCWActive
+            Call (CompileScript "FCTheLongHaul/Local.txt") fcZone fcAction
+        endif
+        return
+    endif
+    if eval fcZone > 0 && fcZone < 9
+        if eval !FCWActive
+            return
+        endif
+        Call (CompileScript "FCTheLongHaul/Testimony.txt") fcZone
+        let fcHour := floor GameHour
+        if eval fcZone != FCWFirst || fcHour != FCWHour
+            set FCWHour to fcHour
+            Call (CompileScript "FCTheLongHaul/Arrive.txt") fcZone 0
+        endif
+        Call (CompileScript "FCTheLongHaul/Local.txt") fcZone 0
+    elseif eval !FCWAtGate
+        return
+    endif
+    if IsModLoaded "UmDrivingVIIIb.esp"
+        Call (CompileScript "FCTheLongHaul/Drive.txt") fcZone
+    endif
+end

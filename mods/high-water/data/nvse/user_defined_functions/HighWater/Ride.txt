@@ -1,0 +1,69 @@
+; Whoever rides in the boat stays where they stand in it. Its fan and rudders turn, the engine sounds from it, and the light on the
+; water points at the player.
+ref rBoat
+ref rMate
+ref rTrack
+ref rSound
+int iMate
+float fSpeed
+float fAngle
+float fFan
+float fRudder
+float fX
+float fY
+begin function {}
+    ; The light of the sign lies on the water between it and whoever looks.
+    let rTrack := GetFormFromMod "HighWater.esp" "000A08"
+    let fX := (player.GetPos X) - (rTrack.GetPos X)
+    let fY := (player.GetPos Y) - (rTrack.GetPos Y)
+    rTrack.SetAngleEx 0 0 (57.29578 * (ATan2 fX fY) + 180)
+
+    let rBoat := player.AuxVarGetRef "*HWBoat"
+    if eval !(IsReference rBoat)
+        return
+    endif
+    let fAngle := rBoat.GetAngle Z
+    while iMate < 3
+        let iMate += 1
+        let rMate := player.AuxVarGetRef "*HWMate" (iMate - 1)
+        if eval (IsReference rMate)
+            ; Two in front, one behind the driver at the right side.
+            let fX := -31
+            let fY := 55
+            if iMate == 2
+                let fX := 31
+            elseif iMate == 3
+                let fX := 50
+                let fY := -43
+            endif
+            rMate.SetPosEx ((rBoat.GetPos X) + fX * (cos fAngle) + fY * (sin fAngle)) ((rBoat.GetPos Y) - fX * (sin fAngle) + fY * (cos fAngle)) ((rBoat.GetPos Z) + 7)
+            rMate.SetAngleEx 0 0 (fAngle + 24 * (iMate == 3) - 9 * (iMate == 1))
+        endif
+    loop
+    let fSpeed := abs (rBoat.AuxVarGetFlt "*HWSpeed")
+    ; The fan never stands still while the engine runs. At more than a quarter turn in one frame it would seem to run backwards.
+    let fFan := (rBoat.AuxVarGetFlt "*HWFan") + (700 + fSpeed) * GetSecondsPassed
+    if fFan >= 360
+        let fFan := fFan - 360 * (Floor (fFan / 360))
+    endif
+    rBoat.AuxVarSetFlt "*HWFan" fFan
+    rBoat.SetNifBlockRotation "Fan" 0 fFan 0 1
+    let fRudder := 28 * (rBoat.AuxVarGetFlt "*HWRudder")
+    rBoat.SetNifBlockRotation "RudderL" 0 0 fRudder 1
+    rBoat.SetNifBlockRotation "RudderR" 0 0 fRudder 1
+    ; Two sounds of one engine: which one is heard depends on the speed.
+    let rSound := GetFormFromMod "HighWater.esp" "000A0F"
+    rSound.SetPosEx (rBoat.GetPos X) (rBoat.GetPos Y) 100
+    if fSpeed < 260 && rSound.GetDisabled
+        rSound.Enable 0
+    elseif fSpeed > 320 && (rSound.GetDisabled == 0)
+        rSound.Disable 0
+    endif
+    let rSound := GetFormFromMod "HighWater.esp" "000A10"
+    rSound.SetPosEx (rBoat.GetPos X) (rBoat.GetPos Y) 100
+    if fSpeed > 260 && rSound.GetDisabled
+        rSound.Enable 0
+    elseif fSpeed < 200 && (rSound.GetDisabled == 0)
+        rSound.Disable 0
+    endif
+end

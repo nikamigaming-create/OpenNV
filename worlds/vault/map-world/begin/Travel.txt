@@ -1,0 +1,12 @@
+; The ride itself, for now without what can happen on the way: some hours later one gets out at the other end.
+ref rThere
+begin function {}
+	if player.AuxVarGetFlt "*FCRide" == 1
+		let rThere := GetFormFromMod "OpenNV.esp" "000D01"
+	else
+		let rThere := GetFormFromMod "OpenNV.esp" "000B24"
+	endif
+	player.AuxVarSetFlt "*FCRide" 0
+	set GameHour to GameHour + 3
+	player.MoveTo rThere
+end

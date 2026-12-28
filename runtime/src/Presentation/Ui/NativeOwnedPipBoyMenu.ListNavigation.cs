@@ -57,6 +57,11 @@ internal sealed partial class NativeOwnedPipBoyMenu
                 {
                     Publish(offset + direction * (page ? visible : smallStep));
                 });
+                if (direction > 0 && !page)
+                {
+                    button.SetMeta("opennv_source_choice_kind", "list-further");
+                    button.SetMeta("opennv_source_choice_id", name);
+                }
                 AddChild(button);
                 _buttons.Add((tile, button));
             }
