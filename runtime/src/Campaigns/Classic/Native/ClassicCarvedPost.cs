@@ -12,13 +12,26 @@ internal static partial class ClassicCarvedPost
 {
     private const float Half = .27f, Tall = 2.50f, InTheGround = -.03f, Foot = .42f, Proud = .035f;
 
-    private static readonly Color Stone = new(.12f, .12f, .13f), Worn = new(.19f, .19f, .20f), Bronze = new(.52f, .24f, .09f), Pale = new(.55f, .38f, .24f), Glass = new(.05f, .05f, .06f);
+    private static readonly Color Stone = new(.07f, .07f, .08f), Worn = new(.11f, .11f, .12f), Bronze = new(.40f, .18f, .07f), Pale = new(.40f, .28f, .18f), Glass = new(.05f, .05f, .06f);
 
     private static readonly Dictionary<string, Action<Carving>> Kinds = new()
     {
-        ["idol"] = Idol, ["fan"] = Fan, ["eye"] = Eye, ["bound"] = Bound, ["slats"] = Slats, ["banded"] = Banded, ["ribbed"] = Ribbed, ["lamp"] = Lamp, ["drum"] = Drum, ["pier"] = Pier,
-        ["face wn"] = into => Face(into, new(-1, 0, 1)), ["face en"] = into => Face(into, new(1, 0, 1)), ["face ws"] = into => Face(into, new(-1, 0, -1)),
-        ["atlas wn"] = into => Atlas(into, new(-1, 0, 1)), ["atlas en"] = into => Atlas(into, new(1, 0, 1)), ["atlas ws"] = into => Atlas(into, new(-1, 0, -1))
+        ["idol"] = Idol,
+        ["fan"] = Fan,
+        ["eye"] = Eye,
+        ["bound"] = Bound,
+        ["slats"] = Slats,
+        ["banded"] = Banded,
+        ["ribbed"] = Ribbed,
+        ["lamp"] = Lamp,
+        ["drum"] = Drum,
+        ["pier"] = Pier,
+        ["face wn"] = into => Face(into, new(-1, 0, 1)),
+        ["face en"] = into => Face(into, new(1, 0, 1)),
+        ["face ws"] = into => Face(into, new(-1, 0, -1)),
+        ["atlas wn"] = into => Atlas(into, new(-1, 0, 1)),
+        ["atlas en"] = into => Atlas(into, new(1, 0, 1)),
+        ["atlas ws"] = into => Atlas(into, new(-1, 0, -1))
     };
 
     private sealed class Carving(ClassicTownMesh into)
@@ -80,11 +93,11 @@ internal static partial class ClassicCarvedPost
 
     internal static bool Knows(string kind) => Kinds.ContainsKey(kind);
 
-    internal static Mesh Build(string kind)
+    internal static Mesh Build(string kind, Material surface)
     {
         var mesh = new ClassicTownMesh();
         Kinds[kind](new(mesh));
-        return mesh.Close(ClassicTownSurface.Wear(NativeHold.Keep(new StandardMaterial3D())));
+        return mesh.Close(surface);
     }
 
     // A squared post on a block, with a bronze eye under the cap and a knob between two bullets at the foot.

@@ -174,11 +174,13 @@ internal sealed class ClassicInteriorKit(ClassicOwnedWorldAssets assets, List<Sh
     private const float SootBlack = .36f;
 
     private readonly Dictionary<string, Mesh> _carvings = [];
+    private ShaderMaterial? _carved;
     private readonly Dictionary<string, ShaderMaterial> _glass = [];
 
     private MeshInstance3D Carving(string kind, Vector3 at)
     {
-        if (!_carvings.TryGetValue(kind, out var mesh)) _carvings.Add(kind, mesh = ClassicCarvedPost.Build(kind));
+        if (_carved is null) cuts.Add(_carved = ClassicTownSurface.New());
+        if (!_carvings.TryGetValue(kind, out var mesh)) _carvings.Add(kind, mesh = ClassicCarvedPost.Build(kind, _carved));
         return new() { Name = "Carving", Mesh = mesh, Position = at };
     }
 

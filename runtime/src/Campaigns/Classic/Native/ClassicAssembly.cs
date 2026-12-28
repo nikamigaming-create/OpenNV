@@ -66,7 +66,7 @@ internal static class ClassicAssembly
         uniform bool cloth;
         uniform bool aged_paper;
         uniform bool joinery;
-        uniform bool stained;
+        uniform bool stained_glass;
         uniform bool reveal_player = false;
         uniform vec3 camera_world;
         uniform vec3 player_world;
@@ -172,7 +172,7 @@ internal static class ClassicAssembly
                 AO = .93 + .07*mottling;
             }
             EMISSION = paint.rgb * glow;
-            if (stained) {
+            if (stained_glass) {
                 vec2 glass = pane(point.xy * vec2(9.0, 6.5));
                 ALBEDO = mix(vec3(.015), paint.rgb * glass.x, glass.y);
                 EMISSION *= glass.x * glass.y;
@@ -218,7 +218,7 @@ internal static class ClassicAssembly
         var glass = NativeHold.Keep((ShaderMaterial)pane.Duplicate());
         glass.SetShaderParameter("paint", colour);
         glass.SetShaderParameter("glow", glow);
-        glass.SetShaderParameter("stained", true);
+        glass.SetShaderParameter("stained_glass", true);
         return glass;
     }
 

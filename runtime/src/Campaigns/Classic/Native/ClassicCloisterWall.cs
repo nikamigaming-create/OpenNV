@@ -7,7 +7,7 @@ internal static class ClassicCloisterWall
 {
     private const float Half = .15f, InTheGround = -.05f, Beam = .34f, Spring = 1.52f, Reach = .72f, PorchColumn = .55f;
 
-    private static readonly Color Stone = new(.12f, .12f, .13f), Worn = new(.19f, .19f, .205f), Copper = new(.24f, .10f, .06f);
+    private static readonly Color Stone = new(.060f, .062f, .070f), Worn = new(.095f, .098f, .108f), Copper = new(.24f, .10f, .06f);
 
     internal static void Build(ClassicWallPlan plan, ClassicTownMesh into)
     {

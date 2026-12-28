@@ -100,10 +100,9 @@ internal static class ClassicTownSurface
         return material;
     }
 
-    internal static ShaderMaterial New(float radius)
+    internal static ShaderMaterial New()
     {
         var material = NativeHold.Keep(new ShaderMaterial { Shader = Program.Value });
-        material.SetShaderParameter("reveal_radius", radius);
         Fill(material);
         return material;
     }
