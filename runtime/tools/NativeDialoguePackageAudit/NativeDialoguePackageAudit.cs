@@ -60,15 +60,20 @@ public partial class NativeDialoguePackageAudit : Node3D
                 return true;
             };
             quests.EnterStage(quest, 115);
+            // The command chooses the routine; the actor's next frame begins it.
             actor.EvaluatePackages(false);
-            if (actor.SittingState != 4) throw new InvalidOperationException("Dialogue package skipped the chair exit.");
+            actor._Process(1d / 60);
+            if (actor.SittingState != 4)
+                throw new InvalidOperationException("Dialogue package skipped the chair exit: " + JsonSerializer.Serialize(actor.AiState));
             for (var frame = 0; frame < 7200 && requests == 0; frame++)
             {
                 actor._Process(1d / 60);
                 if (actor.AiError is not null || actor.AnimationError is not null) throw new InvalidOperationException(actor.AiError ?? actor.AnimationError);
             }
             bool Done() => JsonSerializer.SerializeToElement(actor.AiState).GetProperty("packageEvents").GetProperty("Done").GetBoolean();
-            if (requests != 1 || complete is null || Done()) throw new InvalidOperationException("Dialogue package completed before its conversation.");
+            if (requests != 1 || complete is null || Done())
+                throw new InvalidOperationException($"Dialogue package began {requests} conversations after {refusals} refusals: " +
+                    JsonSerializer.Serialize(actor.AiState));
             if (world.CurrentPackage(source.FormKey) != package.FormKey)
                 throw new InvalidOperationException("Shared package query lost the native Dialogue assignment.");
             complete();
