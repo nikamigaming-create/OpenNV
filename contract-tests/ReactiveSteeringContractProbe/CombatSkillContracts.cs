@@ -41,11 +41,12 @@ internal static class CombatSkillContracts
         SelectionAndPose();
         AttributedImmediateAndDelayedDeaths();
         ReloadAndMissRecovery();
+        WeaponReloadsItselfAfterItsLastRound();
         CancellationAndObservationLoss();
         ReceiptNegatives();
         RetainedVerifiedLibrary();
         NativeObservationShape();
-        Console.WriteLine("Combat skill: resident source threats/BPNT, ordinary look/fire/reload, raw health/death attribution, obstruction, bounded recovery, cancellation/stale observations, negative receipts and scoped persisted feedback PASS.");
+        Console.WriteLine("Combat skill: resident source threats/BPNT, ordinary look/fire/reload, a weapon reloading itself after its last round, raw health/death attribution, obstruction, bounded recovery, cancellation/stale observations, negative receipts and scoped persisted feedback PASS.");
     }
 
     private static ReactiveCombatSkill Start(BotCombatObservation observation, VerifiedBotSkillLibrary? library = null)
@@ -268,6 +269,36 @@ internal static class CombatSkillContracts
         }
         Require(skill.Feedback is { Success: false, FailureKind: "bot-policy", AimRecoveries: 3 },
             "Repeated actual misses received unbounded input or victory.");
+    }
+
+    private static void WeaponReloadsItselfAfterItsLastRound()
+    {
+        BotCombatObservation LastRound(int loaded) =>
+            Observation() with { Weapon = Observation().Weapon! with { Loaded = loaded } };
+        BotCombatObservation Refilled(BotCombatObservation before, int reserve, string? action, long sample)
+        {
+            var fired = Discharge(before, damage: 10);
+            return fired with { Sample = sample, Weapon = fired.Weapon! with { Loaded = 4, Reserve = reserve, Action = action } };
+        }
+        var state = LastRound(1);
+        var skill = Start(state);
+        skill.Tick(state, .016f);
+        Require(!skill.Tick(Refilled(state, 4, "reload", 2), .016f).Finished && skill.Active,
+            "A weapon that reloaded itself after its last round was taken for a mismatched shot.");
+        var settled = Refilled(state, 4, null, 3);
+        skill.Tick(settled, .016f);
+        Require(skill.Tick(settled with { Sample = 4 }, .016f).Input.Combat?.Fire == true,
+            "The fight did not go on after the weapon had reloaded itself.");
+
+        foreach (var (loaded, reserve) in new[] { (1, 8), (1, 3), (2, 5) })
+        {
+            state = LastRound(loaded);
+            skill = Start(state);
+            skill.Tick(state, .016f);
+            skill.Tick(Refilled(state, reserve, null, 2), .016f);
+            Require(skill.Feedback is { Success: false, FailureKind: "receipt-refusal" },
+                "Rounds gained, lost or reloaded before the magazine was empty passed for one shot.");
+        }
     }
 
     private static void CancellationAndObservationLoss()
