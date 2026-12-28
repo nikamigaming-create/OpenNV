@@ -1,6 +1,7 @@
 using Godot;
 using OpenNV.Runtime.Campaigns.Classic.Native;
 using OpenNV.Runtime.Campaigns.Tactics;
+using OpenNV.Runtime.Campaigns.Tactics.Country;
 using OpenNV.Runtime.Campaigns.Tactics.Scenery;
 using OpenNV.Runtime.Formats.Tactics;
 using OpenNV.Runtime.SharedContent;
@@ -38,7 +39,7 @@ internal sealed class DistrictParts : IPartMaker
                 else part.MadeFrom(SharedStore.Game, path, data);
             }
         };
-        try { world = TacticsWorld.Prepare(_install, TacticsMission.Read(_install.Read(file), file), table); }
+        try { world = TacticsWorld.Prepare(_install, TacticsMission.Read(_install.Read(file), file), table, IsTown(file)); }
         finally { _install.Observer = null; }
 
         var map = world.Mission.Map;
@@ -69,6 +70,9 @@ internal sealed class DistrictParts : IPartMaker
             [.. scenery.Land.Stuffs], [.. scenery.Stuffs], [.. surfaces.Meshes], [.. surfaces.Marks], groups,
             [.. scenery.Carvings.Select(surfaces.Carving)], book.Close()), SharedOrigin.Local);
     }
+
+    // Round a town of the built land lies that land, so that none is made up for it.
+    private static bool IsTown(string file) => TacticsStretch.With(file)?.HasTown(file) == true;
 
     private DistrictGroup[] Models(TacticsScenery scenery, SceneBook book, SharedPart part)
     {

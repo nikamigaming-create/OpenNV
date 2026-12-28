@@ -148,8 +148,7 @@ public partial class RuntimeCoordinator
             // Preparation may lead the player, but CELL/gameplay ownership may
             // change only after ordinary movement reaches the requested cell.
             if (_nativeGridTarget is { } requested && coordinates != requested && coordinates != _nativeActiveCell.Cell.Coordinates &&
-                // Land the eye has only just passed is still worth finishing; starting over at every border would never finish.
-                !((flying || _nativeGridUploads is { Count: < 400 }) && Math.Abs(requested.X - coordinates.Item1) <= 2 && Math.Abs(requested.Y - coordinates.Item2) <= 2))
+                !FalloutExteriorStreamTarget.WorthFinishing(requested, coordinates, _nativeGridUploads?.Count, flying))
             {
                 GD.Print($"OPENNV_EXTERIOR_STREAM_ABANDONED target={requested} at={coordinates} uploads={_nativeGridUploads?.Count} ready={_nativeGridModels.Count} seconds={(Time.GetTicksMsec() - _nativeGridStagedAt) / 1000.0:F1}");
                 Retarget();

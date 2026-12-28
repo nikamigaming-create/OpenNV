@@ -8,13 +8,15 @@ internal sealed record BotObservation(string Scene, Vector3 Position, Vector3 Ca
     BotDoorObservation? Door = null, long ProgressRevision = 0, string ActiveMenus = "", int ControlMask = 0,
     bool ModalInput = false, bool Loading = false, string? ExecutionFault = null, bool Defeated = false,
     BotCombatObservation? Combat = null, bool InteractionPending = false, bool SpeechActive = false,
-    bool FurnitureActive = false, int FurniturePhase = 0, bool TargetHit = false);
+    bool FurnitureActive = false, int FurniturePhase = 0, bool TargetHit = false, bool ClearShot = false,
+    string? StandingFault = null);
 
 internal sealed record BotDoorObservation(bool Open, bool Moving, bool Pending, string? Error = null);
 
 internal sealed record BotNavigationRoute(IReadOnlyList<Vector3> Waypoints, Vector3 RequestedEndpoint,
     Vector3 ProjectedEndpoint, bool ReachesProjectedEndpoint, string? SourceIdentity = null, float ProjectionRadiusMeters = 0,
-    string? RequiredDoor = null, BotNavigationRefinement? Refinement = null, Action<Vector3>? ObserveArrival = null);
+    string? RequiredDoor = null, BotNavigationRefinement? Refinement = null, Action<Vector3>? ObserveArrival = null,
+    bool Searching = false);
 
 internal sealed record BotNavigationRefinement(string Scope, Vector3 Target, float ArrivalRadiusMeters,
     string SourceSha256, BotNavigationProjection? Projection = null);
@@ -57,6 +59,7 @@ internal sealed partial class ReactiveReferenceBot
     }
     private string? _error;
     private Vector3 _plannedTarget;
+    private const float PassedEndRadius = .2f;
     private Vector3 _segmentStart;
     private Vector3? _motionPosition;
     private int _waypoint, _replans, _movingTargetReplans;
@@ -76,6 +79,7 @@ internal sealed partial class ReactiveReferenceBot
     private sealed record RouteRequest(Vector3 Start, Vector3 Endpoint, Vector3 Target);
     private RouteRequest? _request;
     private string? _routeDoor, _resumeMode;
+    private bool Shooting => _mode == "shoot";
     internal BotCampaignSkill CampaignSkill => new(_reference is not null, _phase, _error, _failureKind);
     /// <summary>What it is about, and what it waits for when it stands still.</summary>
     internal string Doing => _reference is null ? "" : _controlWaitReason is { } reason && _phase == "waiting-for-player-control" ? $"{_phase}: {reason}" : _phase;
@@ -413,13 +417,16 @@ internal sealed partial class ReactiveReferenceBot
                 _endpointReplans = 0;
             }
 
+            // A thing to walk up to needs floor beside it; a thing to shoot at only needs to be hit.
+            if (state.StandingFault is { } standing && !Shooting) throw new NotSupportedException(standing);
             var offset = state.Target - state.Position;
             offset.Y = 0;
             // Route waypoints have a 20 cm arrival radius. Use that same
             // tolerance at the requested standoff instead of stopping just
             // short and subsequently declaring the completed route blocked.
             var near = Vector3.Distance(state.Target, state.Position) <= _approachDistance +
-                (_phase == "following-at-distance" ? .3f : Math.Min(.2f, _approachDistance * .25f));
+                (_phase == "following-at-distance" ? .3f : Math.Min(.2f, _approachDistance * .25f)) ||
+                Shooting && state.ClearShot;
             if (near && !state.Resident)
             {
                 _input(default, false);
@@ -438,10 +445,7 @@ internal sealed partial class ReactiveReferenceBot
             {
                 if (state.SpeechActive)
                 {
-                    CancelRoute();
-                    _input(default, false);
-                    _steering.Reset();
-                    _phase = "waiting-for-speech";
+                    WaitForSpeech();
                     return;
                 }
                 CancelRoute();
@@ -451,6 +455,19 @@ internal sealed partial class ReactiveReferenceBot
                 _waiting = 0;
                 _input(default, true);
                 return;
+            }
+            if (_mode == "shoot")
+            {
+                if (state.TargetHit)
+                {
+                    Complete("target-already-hit");
+                    return;
+                }
+                if (state.SpeechActive)
+                {
+                    WaitForSpeech();
+                    return;
+                }
             }
             if (move)
             {
@@ -469,13 +486,21 @@ internal sealed partial class ReactiveReferenceBot
                 {
                     if (_request is { } pending && (Vector3.Distance(pending.Start, state.Position) > .2f ||
                         !movingTarget && Vector3.Distance(pending.Target, state.Target) > .4f)) CancelRoute();
+                    if (_request is { } outlived && LeftBehind(outlived, state.Target))
+                    {
+                        CancelRoute();
+                        _projectionRadius = 2;
+                        _endpointReplans = 0;
+                    }
                     _request ??= new(state.Position, state.Target - (offset.Length() > .001f ? Vector3.Normalize(offset) * _approachDistance : Vector3.Zero), state.Target);
                     var request = _request;
                     var destination = request.Endpoint;
                     var navigation = _approachRoute is not null
                         ? _approachRoute(request.Start, destination, request.Target, _projectionRadius, _approachDistance)
                         : _route(request.Start, destination, _projectionRadius);
-                    if (navigation is null)
+                    // The door that is to be opened is no obstacle on the way to itself.
+                    var doorIsTheGoal = navigation?.RequiredDoor is { } met && (_routeDoor is not null || met == _reference);
+                    if (navigation is null || navigation.Searching && doorIsTheGoal)
                     {
                         _input(default, false);
                         _steering.Reset();
@@ -492,7 +517,7 @@ internal sealed partial class ReactiveReferenceBot
                     CancelRoute();
                     if (navigation.RequiredDoor is { } requiredDoor)
                     {
-                        if (_routeDoor is not null || requiredDoor == _reference)
+                        if (doorIsTheGoal)
                             throw new InvalidOperationException("Route door has no executable ordinary activation approach.");
                         _routeDoor = requiredDoor;
                         _resumeMode = _mode;
@@ -519,7 +544,7 @@ internal sealed partial class ReactiveReferenceBot
                 }
                 // A waypoint on another floor is not observed movement. Match
                 // the native source-height admission used by route planning.
-                while (_waypoint < _path.Count && FlatDistance(state.Position, _path[_waypoint]) <= (_waypoint == _path.Count - 1 ? _arrivalRadius : .4f) &&
+                while (_waypoint < _path.Count && Reached(state.Position, _path) &&
                     MathF.Abs(state.Position.Y - _path[_waypoint].Y) < .6f) _waypoint++;
                 if (_waypoint == _path.Count)
                 {
@@ -642,19 +667,6 @@ internal sealed partial class ReactiveReferenceBot
             }
             if (_mode == "shoot")
             {
-                if (state.TargetHit)
-                {
-                    Complete("target-already-hit");
-                    return;
-                }
-                if (state.SpeechActive)
-                {
-                    CancelRoute();
-                    _input(default, false);
-                    _steering.Reset();
-                    _phase = "waiting-for-speech";
-                    return;
-                }
                 if (_phase == "firing-at-target")
                 {
                     _waiting += seconds;
@@ -767,6 +779,14 @@ internal sealed partial class ReactiveReferenceBot
         _steering.Reset();
         _phase = phase;
     }
+    private void WaitForSpeech()
+    {
+        CancelRoute();
+        _input(default, false);
+        _steering.Reset();
+        _stalled = 0;
+        _phase = "waiting-for-speech";
+    }
     private void Replan(string phase)
     {
         CancelRoute();
@@ -781,10 +801,11 @@ internal sealed partial class ReactiveReferenceBot
         if (++_endpointReplans > 3)
             throw new InvalidOperationException("Navigation endpoint cannot reach the requested target after bounded closing replans.");
         if (closer) _approachDistance *= .5f;
-        // Keep the observed source floor's vertical offset admissible while
-        // reducing horizontal projection slack for an elevated object.
-        var floorOffset = _navigation is { } navigation ? MathF.Abs(navigation.RequestedEndpoint.Y - navigation.ProjectedEndpoint.Y) : 0;
-        _projectionRadius = Math.Max(_projectionRadius * .25f, floorOffset + .01f);
+        // Only the room sideways shrinks. The floor may lie well below a raised
+        // object, and that height must not use up the room to stand beside it.
+        var floorOffset = _navigation is { } navigation ? navigation.RequestedEndpoint.Y - navigation.ProjectedEndpoint.Y : 0;
+        var sideways = 2 * MathF.Pow(.25f, _endpointReplans);
+        _projectionRadius = new Vector2(sideways, floorOffset).Length();
         Replan("replanning-endpoint");
     }
     private void ReplanObstruction(string reason)
@@ -795,6 +816,25 @@ internal sealed partial class ReactiveReferenceBot
             throw new InvalidOperationException("Navigation obstructed after bounded replans: " + reason);
         Replan("replanning-obstruction");
     }
+    private bool Reached(Vector3 position, IReadOnlyList<Vector3> path)
+    {
+        var distance = FlatDistance(position, path[_waypoint]);
+        if (_waypoint < path.Count - 1) return distance <= .4f;
+        return distance <= _arrivalRadius || distance <= PassedEndRadius && WalkedPastEnd(position, path);
+    }
+    // One running step can be longer than a short leg's arrival radius, so the
+    // end also counts as reached when the player has just walked past it.
+    private bool WalkedPastEnd(Vector3 position, IReadOnlyList<Vector3> path)
+    {
+        var legStart = path.Count > 1 ? path[^2] : _segmentStart;
+        var leg = path[^1] - legStart;
+        var beyond = position - path[^1];
+        return leg.X * beyond.X + leg.Z * beyond.Z > 0;
+    }
+    // Small steps leave a long search useful. Once the target has gone further
+    // than the whole way to it, the search answers where it used to be.
+    private static bool LeftBehind(RouteRequest request, Vector3 target) =>
+        Vector3.Distance(request.Target, target) > Vector3.Distance(request.Start, request.Target);
     private static bool Finite(Vector3 value) => float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
     private static float[] Coordinates(Vector3 value) => [value.X, value.Y, value.Z];
     private static float FlatDistance(Vector3 a, Vector3 b) => new Vector2(a.X - b.X, a.Z - b.Z).Length();

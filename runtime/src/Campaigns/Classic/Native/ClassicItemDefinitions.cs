@@ -8,7 +8,16 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 internal sealed record ClassicArmorDefinition(int ArmorClass, int[] Resistance, int[] Threshold, int Perk, int MaleArt, int FemaleArt);
 internal sealed record ClassicWeaponDefinition(int Animation, int MinimumDamage, int MaximumDamage, int DamageType,
     int PrimaryRange, int SecondaryRange, int ProjectilePid, int MinimumStrength, int PrimaryAp, int SecondaryAp,
-    int CriticalFailure, int Perk, int BurstRounds, int Caliber, int AmmoPid, int Capacity, byte Sound);
+    int CriticalFailure, int Perk, int BurstRounds, int Caliber, int AmmoPid, int Capacity, byte Sound)
+{
+    /// <summary>Runs on charges of its own, like a creature's fiery breath or a turret's cannon. No ammunition goes into it or comes out.</summary>
+    internal bool Charged => Capacity > 0 && AmmoPid < 0;
+
+    /// <summary>The kind of rounds in the magazine of one that says <paramref name="loaded"/>, or a negative number for charges.</summary>
+    internal int Rounds(int loaded) => loaded >= 0 ? loaded : AmmoPid;
+
+    internal bool Takes(ClassicAmmoDefinition? ammunition) => !Charged && ammunition is not null && ammunition.Caliber == Caliber;
+}
 internal sealed record ClassicAmmoDefinition(int Caliber, int PackSize, int ArmorClassModifier, int ResistanceModifier, int Multiplier, int Divisor);
 internal sealed record ClassicDrugDefinition(int[] Stats, int[] Immediate, int FirstDelay, int[] FirstEffect,
     int SecondDelay, int[] SecondEffect, int AddictionChance, int AddictionPerk, int AddictionDelay);
@@ -68,6 +77,8 @@ internal sealed class ClassicItemDefinitions(ClassicMapCatalog source)
             return BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(offset));
         }
         int[] Words(int offset, int count) => Enumerable.Range(0, count).Select(index => Word(offset + index * 4)).ToArray();
+        // Who wears it looks like the creature it names. The number of its picture stands behind the mark of a creature.
+        int Body(int offset) => unchecked((uint)Word(offset)) is var body && body >> 24 == 1 ? (int)(body & 0xfff) : -1;
         if (bytes.Length < 57 || Word(0) != pid || (uint)pid >> 24 != 0) throw new InvalidDataException("Item PRO identity/common header is invalid.");
         var subtype = Word(32);
         var fid = unchecked((uint)Word(52));
@@ -95,7 +106,7 @@ internal sealed class ClassicItemDefinitions(ClassicMapCatalog source)
         return new(pid, messages.GetValueOrDefault(message, $"Item {pid}"), messages.GetValueOrDefault(message + 1, ""),
             icon, Word(44), Word(40), subtype, Word(28), subtype == 1 ? unchecked((uint)Word(61)) : 0,
             subtype == 1 ? Word(57) : 0, unchecked((uint)Word(24)),
-            subtype == 0 ? new(Word(57), Words(61, 7), Words(89, 7), Word(117), Word(121), Word(125)) : null,
+            subtype == 0 ? new(Word(57), Words(61, 7), Words(89, 7), Word(117), Body(121), Body(125)) : null,
             subtype == 3 ? new(Word(57), Word(61), Word(65), Word(69), Word(73), Word(77), Word(81), Word(85),
                 Word(89), Word(93), Word(97), Word(101), Word(105), Word(109), Word(113), Word(117), bytes[121]) : null,
             subtype == 4 ? new(Word(57), Word(61), Word(65), Word(69), Word(73), Word(77)) : null,

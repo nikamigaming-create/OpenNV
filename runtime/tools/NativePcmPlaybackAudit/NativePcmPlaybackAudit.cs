@@ -181,8 +181,8 @@ public partial class NativePcmPlaybackAudit : Node
                     var failed = events.Capture();
                     FalloutAnimationSoundEvents.ValidateSource(failed, records, events.Reference);
                     if (callbacks != 0 || owner.ActiveNativeVoices.Count != 0 || records.SoundVoices.ActiveVoices != 0 ||
-                        failed.Events.Single().End != FalloutAnimationSoundEnd.Faulted ||
-                        failed.Faults is not { Count: 1 } || !failed.Events.Single().Error!.Contains("PCM mixer failed", StringComparison.Ordinal) ||
+                        events.Events.Single().End != FalloutAnimationSoundEnd.Faulted || failed.Events.Count != 0 ||
+                        failed.Faults is not { Count: 1 } || !events.Events.Single().Error!.Contains("PCM mixer failed", StringComparison.Ordinal) ||
                         !owner.Unbound.Any(lane => lane.Contains("PCM mixer failed", StringComparison.Ordinal)))
                         throw new InvalidDataException("A failed native SOUN mixer became a successful or repeated source completion, or retained its voice.");
                 }

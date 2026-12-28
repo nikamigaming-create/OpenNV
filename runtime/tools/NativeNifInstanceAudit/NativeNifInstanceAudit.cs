@@ -38,6 +38,12 @@ public partial class NativeNifInstanceAudit : Node
                 GetTree().Quit();
                 return;
             }
+            if (OS.GetCmdlineUserArgs() is ["--worker-classes"])
+            {
+                ExerciseWorkerClasses();
+                GetTree().Quit();
+                return;
+            }
             if (OS.GetCmdlineUserArgs() is ["--reference-disable-lifecycle"])
             {
                 ExerciseReferenceDisableLifecycle();

@@ -47,10 +47,9 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer : Node3D
         activeVoices = _voices.Count,
         unbound = _unbound.ToArray(),
         last = LastEvent,
-        sourceEvents = _events?.RecentDiagnosticEvents,
-        sourceEventsTotalCount = _events?.EventCount ?? 0,
-        sourceEventsTruncated = (_events?.EventCount ?? 0) > FalloutAnimationSoundEvents.DiagnosticEventLimit,
-        sourceEventsScope = "recent-diagnostic-tail;authoritative-save-history-unchanged",
+        sourceEvents = _events?.Events,
+        sourceEventsTotalCount = _events?.Generation ?? 0,
+        sourceEventsScope = "playing-or-unsettled;settled-until-the-next-sound",
         pcmContinuations = _voices.Where(pair => pair.Value.Pcm is not null).Select(pair => new
         {
             generation = pair.Value.Generation,

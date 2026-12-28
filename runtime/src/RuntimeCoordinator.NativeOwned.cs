@@ -381,7 +381,11 @@ public partial class RuntimeCoordinator
         var source = RuntimeLiveContentSource.Current ??
             throw new InvalidOperationException("Live retail source was not configured.");
         SetLoadingStatus("Reading game data");
-        if (headlessLive) GD.Print("OPENNV_NATIVE_HEADLESS_LIVE route=ordinary-session harness=explicit");
+        if (headlessLive)
+        {
+            RuntimeLiveHarness.LayOutWithoutAWindow(GetWindow());
+            GD.Print("OPENNV_NATIVE_HEADLESS_LIVE route=ordinary-session harness=explicit");
+        }
         if ((headless && !headlessLive) || _options.ContainsKey("new-game"))
         {
             if (_options.ContainsKey("new-game"))
@@ -1234,7 +1238,7 @@ public partial class RuntimeCoordinator
                     _nativePlayer : _nativeReferencePresentation?.Nodes.GetValueOrDefault(target);
                 actor.BeginPackageDialogue = (package, completed) => (_nativeOpeningStageDriver ??
                     throw new InvalidOperationException("Package dialogue has no gameplay owner."))
-                    .RequestPackageDialogue(reference.FormKey, package, completed);
+                    .TryBeginPackageDialogue(reference.FormKey, package, completed);
                 if (_nativeOpeningStageDriver is not null)
                 {
                     actor.PackageSpeechBusy = () => _nativeOpeningStageDriver.IsDialogueBusy(reference.FormKey);
@@ -1336,7 +1340,7 @@ public partial class RuntimeCoordinator
                     .ExecutePackageEvent(program, caller);
                 actor.BeginPackageDialogue = (package, completed) => (_nativeOpeningStageDriver ??
                     throw new InvalidOperationException("Creature dialogue has no gameplay owner."))
-                    .RequestPackageDialogue(reference.FormKey, package, completed);
+                    .TryBeginPackageDialogue(reference.FormKey, package, completed);
                 if (root.IsInsideTree()) RequireNativeActorPublication(actor);
                 MarkPublication("source-publication");
                 AddNativeReferenceEmittance(actor, reference);

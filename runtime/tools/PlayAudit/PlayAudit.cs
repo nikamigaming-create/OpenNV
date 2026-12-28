@@ -149,7 +149,7 @@ public sealed partial class PlayAudit : Node
             {
                 _next = now + 100;
                 var status = $"quest={_opening.QuestEditorId} stage={_opening.Stage} menus={string.Join(',', _opening.ActiveMenus())} " +
-                    $"pending={string.Join(',', _opening.PendingBlockers)} speech={_opening.SpeechActive} hex={_player.HexWorldView} camera={GetViewport().GetCamera3D()?.Name} input={_player.HexViewActive} " +
+                    $"pending={string.Join(',', _opening.PendingBlockers)} speech={_opening.PeopleTalking} hex={_player.HexWorldView} camera={GetViewport().GetCamera3D()?.Name} input={_player.HexViewActive} " +
                     $"paused={GetTree().Paused} cell={_opening.ActiveCell} movement={_player.SourceControls.Movement} pov={_player.SourceControls.PointOfView} fight={_player.SourceControls.Fighting} drawn={_player.WeaponDrawn} fault={_opening.ExecutionFault}";
                 if (status != _previous)
                 {

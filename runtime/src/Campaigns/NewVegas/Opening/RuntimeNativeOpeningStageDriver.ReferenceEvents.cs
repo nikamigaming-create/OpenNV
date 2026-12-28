@@ -265,15 +265,19 @@ internal partial class RuntimeNativeOpeningStageDriver
             .TryStartNpcConversation(actor, target, null);
     internal bool IsInCombat(FalloutFormKey actor) => _scripts.References!.IsInCombat(actor,
         _scripts.References.PlayerInCombat);
-    internal void RequestPackageDialogue(FalloutFormKey speaker, FalloutDialoguePackage package, Action completed)
+    /// <summary>Begins the conversation a routine asks for. Two people begin only when neither is still talking; until then the answer is no.</summary>
+    internal bool TryBeginPackageDialogue(FalloutFormKey speaker, FalloutDialoguePackage package, Action completed)
     {
+        var withPlayer = _pluginStack.RuntimeFormId(package.Target) == 0x14;
+        if (IsDialogueBusy(speaker) || package.Type != 1 && !withPlayer && IsDialogueBusy(package.Target)) return false;
         if (package.Type == 1)
             (_speech ?? throw new InvalidOperationException("Speech owner is absent.")).StartPackageSpeech(speaker, package.Target,
                 package.Topic ?? throw new InvalidDataException("SayTo dialogue package has no source topic."), completed);
-        else if (_pluginStack.RuntimeFormId(package.Target) != 0x14)
+        else if (!withPlayer)
             (_speech ?? throw new InvalidOperationException("Speech owner is absent.")).StartNpcConversation(speaker, package.Target,
                 package.Topic, completed);
         else (_conversation ?? throw new InvalidOperationException("Conversation owner is absent.")).Request(speaker, package.Target, package.Topic, completed);
+        return true;
     }
     internal double ActorValue(FalloutFormKey actor, string name) => _pluginStack.RuntimeFormId(actor) == 0x14 ?
         _scriptHost.PlayerActorValue(name) : _scripts.References!.ActorValue(actor, name);

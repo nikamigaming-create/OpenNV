@@ -223,7 +223,7 @@ internal sealed partial class ClassicInventory(ClassicPlayerSession player)
     internal void CheckAccess(int serial)
     {
         var host = Host(serial);
-        if (player.Moving || ClassicHexGrid.Distance(player.Tile, host.Tile) > 1) throw new InvalidOperationException("Walk next to the object first.");
+        if (player.Moving || player.ActorMotion.Apart(player.Tile, host) > 1) throw new InvalidOperationException("Walk next to the object first.");
         if (!IsLootHost(host) && !player.Combat.Dead(host.Serial)) throw new InvalidOperationException("That character is alive.");
         if (host.Prototype.ObjectType == 1) return;
         var definition = Definition(host);

@@ -195,6 +195,7 @@ internal partial class RuntimeNativeReferenceEvents : Node
     private void Unbind(FalloutFormKey key)
     {
         if (!_bindings.Remove(key, out var old)) return;
+        _activated.Remove(key);
         if (old.Trigger is { } trigger)
         {
             GamebryoReferenceEnableRuntime.Apply(trigger, false);
@@ -387,6 +388,7 @@ internal partial class RuntimeNativeReferenceEvents : Node
             return;
         }
         var type = binding.Signature;
+        if (type is "NPC_" or "CREA" && !_world.HearsPlayer(reference)) return;
         if (type is "NPC_" or "CREA" && binding.Instance.PlayerTeammate && CommandCompanion?.Invoke(reference) == true) return;
         if (type is "NPC_" or "CREA" or "TACT" && FalloutDialogueSpeaker.AllowsPlayerDialogue(_records, binding.Reference.Base, binding.Instance.Templates))
         {
@@ -481,7 +483,7 @@ internal partial class RuntimeNativeReferenceEvents : Node
         QueueActivationRelays((float)delta);
         // Only a script can unload this cell or open a menu, so the engine is asked again after one ran and not once for every object.
         _scriptRan = true;
-        foreach (var binding in _attended.Concat(TakeEventful()))
+        foreach (var binding in _attended.Concat(Eventful()))
         {
             if (!StillAdmitted(tree)) return;
             ProcessBinding(binding, tree, delta);
@@ -495,19 +497,19 @@ internal partial class RuntimeNativeReferenceEvents : Node
     private static bool NeedsAttention(Binding binding) =>
         binding.Trigger is not null || binding.Instance.Script is not null || binding.Signature is "NPC_" or "CREA" or "CONT";
 
-    private Binding[] TakeEventful()
+    private Binding[] Eventful()
     {
         if (_activated.Count == 0 && _world.PendingHitEventCount == 0 && _world.PendingGrabs.Count == 0) return [];
-        var eventful = _activated.Concat(_world.HitEvents.PendingReferences).Concat(_world.PendingGrabs).Distinct()
+        return _activated.Concat(_world.HitEvents.PendingReferences).Concat(_world.PendingGrabs).Distinct()
             .Select(reference => _bindings.GetValueOrDefault(reference)).OfType<Binding>()
             .Where(binding => !NeedsAttention(binding)).ToArray();
-        _activated.Clear();
-        return eventful;
     }
 
+    /// <summary>Somebody uses a thing. It is carried out in the next frame that gets to it, whoever they are and whether or not the thing has a script.</summary>
     private void Activate(Binding binding, FalloutFormKey actor)
     {
         binding.PendingActivation = actor;
+        binding.PendingPlayerInput = false;
         _activated.Add(binding.Reference.FormKey);
     }
 
@@ -594,6 +596,7 @@ internal partial class RuntimeNativeReferenceEvents : Node
             events.Add(new("OnActivate", actor));
             binding.PendingActivation = null;
             binding.PendingRelay = null;
+            _activated.Remove(binding.Reference.FormKey);
             playerInput = binding.PendingPlayerInput;
             binding.PendingPlayerInput = false;
         }

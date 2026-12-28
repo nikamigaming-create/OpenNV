@@ -1,0 +1,37 @@
+; Writes down on every frame where the animal in *HWWatched is and where its feet are. Nine drawers a frame in *HWTrack:
+; seconds, x and y of the animal, x y z of the left foot, x y z of the right foot. feet.py reads them.
+ref rWho
+int iFoot
+int iNext
+array_var aAt
+float fIs
+begin function {}
+    let rWho := player.AuxVarGetRef "*HWWatched"
+    if eval !(IsReference rWho)
+        return
+    endif
+    let fIs := GetSecondsPassed
+    let iNext := rWho.AuxVarGetFlt "*HWCount"
+    rWho.AuxVarSetFlt "*HWTrack" fIs iNext
+    let fIs := rWho.GetPos X
+    rWho.AuxVarSetFlt "*HWTrack" fIs (iNext + 1)
+    let fIs := rWho.GetPos Y
+    rWho.AuxVarSetFlt "*HWTrack" fIs (iNext + 2)
+    let iNext += 3
+    while iFoot < 2
+        if iFoot
+            let aAt := rWho.GetNifBlockTranslation "Bip01 R Foot" 1 0
+        else
+            let aAt := rWho.GetNifBlockTranslation "Bip01 L Foot" 1 0
+        endif
+        let fIs := aAt[0]
+        rWho.AuxVarSetFlt "*HWTrack" fIs iNext
+        let fIs := aAt[1]
+        rWho.AuxVarSetFlt "*HWTrack" fIs (iNext + 1)
+        let fIs := aAt[2]
+        rWho.AuxVarSetFlt "*HWTrack" fIs (iNext + 2)
+        let iNext += 3
+        let iFoot += 1
+    loop
+    rWho.AuxVarSetFlt "*HWCount" iNext
+end

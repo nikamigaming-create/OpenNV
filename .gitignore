@@ -79,3 +79,5 @@
 
 # The sample export names its models by hash. The command `fixture` puts them there.
 /shared/fixtures/*/models/
+
+__pycache__/

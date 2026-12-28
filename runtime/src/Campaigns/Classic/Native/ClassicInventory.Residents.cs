@@ -201,7 +201,7 @@ internal sealed partial class ClassicInventory
         var loaded = weapon.Object.InstanceValues[0];
         rounds = Math.Min(rounds, loaded);
         if (rounds <= 0) return;
-        var pid = weapon.Object.InstanceValues[1];
+        var pid = weapon.Definition.Weapon!.Rounds(weapon.Object.InstanceValues[1]);
         Edit(weapon, stack => stack.Amount == 1 ? [stack with { InstanceValues = [loaded - rounds, pid] }]
             : [stack with { Amount = 1, InstanceValues = [loaded - rounds, pid] }, stack with { Id = NewId(weapon.Origin), Amount = stack.Amount - 1 }],
             () => _expenditures.Add(new(_expenditures.Count == 0 ? 0 : _expenditures[^1].ActionSequence + 1, weapon.Id, weapon.Origin, pid, rounds)));
@@ -210,8 +210,8 @@ internal sealed partial class ClassicInventory
     internal ClassicAmmoDefinition? LoadedAmmunition(ClassicInventoryEntry? weapon)
     {
         if (weapon?.Definition.Weapon is not { Capacity: > 0 } gun || weapon.Object.InstanceValues.Count != 2) return null;
-        var pid = weapon.Object.InstanceValues[1];
-        return Definition(pid >= 0 ? pid : gun.AmmoPid).Ammo;
+        var pid = gun.Rounds(weapon.Object.InstanceValues[1]);
+        return pid < 0 ? null : Definition(pid).Ammo;
     }
 
     /// <summary>Loads a resident's weapon from what it carries. Returns false with nothing to load.</summary>
@@ -219,7 +219,7 @@ internal sealed partial class ClassicInventory
     {
         var gun = weapon.Definition.Weapon!;
         if (gun.Capacity <= 0 || weapon.Amount != 1 || weapon.Object.InstanceValues is not [0, _]) return false;
-        var ammunition = At(ClassicItemLocation.Container(player.MapPath, serial)).FirstOrDefault(row => row.Definition.Ammo?.Caliber == gun.Caliber);
+        var ammunition = At(ClassicItemLocation.Container(player.MapPath, serial)).FirstOrDefault(row => gun.Takes(row.Definition.Ammo));
         if (ammunition is null) return false;
         var rounds = Math.Min(ammunition.Amount, gun.Capacity);
         var pid = ammunition.Object.Pid;

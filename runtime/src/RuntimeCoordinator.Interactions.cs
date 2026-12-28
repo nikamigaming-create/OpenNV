@@ -236,6 +236,7 @@ public partial class RuntimeCoordinator
         {
             name = _nativeReferences!.ActorDisplayName(reference.FormKey);
             if (name.Length == 0) return null;
+            if (!_nativeReferences.IsDead(reference.FormKey) && !_nativeReferences.HearsPlayer(reference.FormKey)) return null;
         }
         if (name is null && full.IsEmpty) return null;
         name ??= FalloutDialogueTopic.Text(full.Span);

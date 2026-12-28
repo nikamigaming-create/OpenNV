@@ -112,9 +112,13 @@ internal sealed partial class RuntimeLiveHarness
 
     private void PulseBotAction(string action)
     {
-        var physical = PhysicalBotAction(action);
-        try { DeliverPhysicalBotInput(physical, true); }
-        finally { DeliverPhysicalBotInput(physical, false); }
+        PulseBotInput(PhysicalBotAction(action));
+    }
+
+    private void PulseBotInput(BotPhysicalInput input)
+    {
+        try { DeliverPhysicalBotInput(input, true); }
+        finally { DeliverPhysicalBotInput(input, false); }
     }
 
     private void DeliverPhysicalBotInput(BotPhysicalInput input, bool pressed)

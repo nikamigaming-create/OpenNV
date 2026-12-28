@@ -72,15 +72,22 @@ internal sealed class ClassicCast(FalloutPluginStack records, string stack)
         var members = new List<Member>();
         // Nobody in the crowd has the face of somebody known by name.
         var known = ClassicPeople.Known.Select(row => row.Face).ToHashSet();
-        foreach (var record in records.EffectiveRecordsInRegistrationOrder("NPC_"))
+        var people = records.EffectiveRecordsInRegistrationOrder("NPC_").Where(row => row.FormKey.OwnerPlugin.Equals(Owner, StringComparison.OrdinalIgnoreCase)).ToArray();
+        // A trooper or a settler is one of many with that name; Doc Mitchell and Caesar are not.
+        var common = people.Select(row => (Name: Text(row, "FULL"), Face: Convert.ToHexString(row.ReadSubrecords().FirstOrDefault(field => field.Signature == "FGGS").Data.Span)))
+            .Distinct().GroupBy(row => row.Name).Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet();
+        foreach (var record in people)
         {
-            if (!record.FormKey.OwnerPlugin.Equals(Owner, StringComparison.OrdinalIgnoreCase) || known.Contains(record.FormKey.ObjectId)) continue;
+            if (known.Contains(record.FormKey.ObjectId)) continue;
             var fields = record.ReadSubrecords().ToArray();
             var basis = fields.FirstOrDefault(row => row.Signature == "ACBS").Data;
             if (basis.Length != 24) continue;
-            // Whoever borrows a face from somebody else is not another person, and the well-known stay who they are.
+            // Whoever borrows a face from somebody else is not another person.
             var flags = BinaryPrimitives.ReadUInt32LittleEndian(basis.Span);
             if ((flags & 0x22) != 0 || fields.Any(row => row.Signature == "TPLT") && (BinaryPrimitives.ReadUInt16LittleEndian(basis.Span[22..]) & 65) != 0) continue;
+            // The well-known stay who they are: no name of their own, or they come back when they die.
+            const uint respawns = 8;
+            if ((flags & respawns) == 0 && !common.Contains(Text(record, "FULL"))) continue;
             var shape = fields.FirstOrDefault(row => row.Signature == "FGGS").Data;
             if (shape.Length == 0) continue;
             var race = races.GetValueOrDefault(FalloutDialogueTopic.RequiredForm(record, "RNAM")) ?? "";

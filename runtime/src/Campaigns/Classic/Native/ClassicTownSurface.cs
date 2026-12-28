@@ -4,7 +4,7 @@ using OpenNV.Runtime.SceneGraph;
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 /// <summary>What a town is built of, in the order in which the painter of the town surfaces lays the surfaces out.</summary>
-internal enum ClassicTownStuff { Iron, Timber, Ply, Adobe, Concrete, Brick, Rubble, Ashlar, Steel, Hide, Lime, Felt, Gravel, Tiles, Earth, Boards }
+internal enum ClassicTownStuff { Iron, Timber, Ply, Adobe, Concrete, Brick, Rubble, Ashlar, Steel, Hide, Lime, Felt, Gravel, Tiles, Panel, Boards }
 
 /// <summary>How a face takes its surface: anywhere on it, or on from its neighbours along one of the two ways walls run.</summary>
 internal enum ClassicTownLie { Loose, AlongX, AlongZ }
@@ -100,10 +100,9 @@ internal static class ClassicTownSurface
         return material;
     }
 
-    internal static ShaderMaterial New(float radius)
+    internal static ShaderMaterial New()
     {
         var material = NativeHold.Keep(new ShaderMaterial { Shader = Program.Value });
-        material.SetShaderParameter("reveal_radius", radius);
         Fill(material);
         return material;
     }

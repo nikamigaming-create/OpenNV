@@ -24,9 +24,24 @@ internal sealed partial class TacticsPeople : Node3D
 
     internal void Add(TacticsSoldier soldier, ITacticsBody body, string? worn)
     {
-        _people[soldier.Slot] = new(body, soldier, worn);
         AddChild(body.Node);
+        _people[soldier.Slot] = new(body, soldier, worn);
     }
+
+    /// <summary>Somebody comes over from where they were, in the body they have.</summary>
+    /// <param name="now">What they are here.</param>
+    internal void Welcome(TacticsSoldier before, TacticsPeople from, TacticsSoldier now)
+    {
+        if (!from._people.Remove(before.Slot, out var person)) throw new InvalidOperationException($"{before.Sheet.Name} has no body to come over in.");
+        from.RemoveChild(person.Body.Node);
+        Add(now, person.Body, person.Worn);
+    }
+
+    /// <summary>All the bodies, for whoever clears them away.</summary>
+    internal IEnumerable<Node3D> Bodies => _people.Values.Select(person => person.Body.Node);
+
+    /// <summary>Lets everybody move for the first time, in steps. That takes long, so it is done before anybody sees them.</summary>
+    internal IEnumerable<Action> Rouse() => _people.Values.Select(person => (Action)(() => person.Show(0, 0, isSeen: true)));
 
     /// <summary>Shows another play of the same mission, which has the same people.</summary>
     internal void Take(TacticsPlay play)
@@ -57,7 +72,7 @@ internal sealed partial class TacticsPeople : Node3D
             var node = person.Body.Node;
             var place = node.Position;
             node.Visible = person.Soldier.Slot != Within && IsShown(person.Soldier) && place.Y < (cut ?? float.PositiveInfinity);
-            var near = node.Visible && camera.GlobalPosition.DistanceSquaredTo(place) < SeenBreathing * SeenBreathing && camera.IsPositionInFrustum(place + Vector3.Up);
+            var near = node.Visible && camera.GlobalPosition.DistanceSquaredTo(ToGlobal(place)) < SeenBreathing * SeenBreathing && camera.IsPositionInFrustum(ToGlobal(place) + Vector3.Up);
             person.Show(delta, _play.Between, near);
             node.Position = Ground(node.Position);
         }

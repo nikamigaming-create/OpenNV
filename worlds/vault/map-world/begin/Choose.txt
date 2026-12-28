@@ -1,0 +1,35 @@
+; Somebody pressed a name on the map. A beginning that is built starts the way its own game starts it.
+ref rName
+ref rWho
+ref rBase
+ref rQuest
+ref rBoth
+ref rKit
+begin function {rName, rWho}
+	if rWho != player
+		return
+	endif
+	let rBase := rName.GetBaseForm
+	let rBoth := GetFormFromMod "TaleOfTwoWastelands.esm" "001E0F"
+	if IsFormValid rBoth
+		; Both games in one: its own start has more to set right, whichever of the two one begins in.
+		let rBoth := CompileScript "FCVault/ChooseBoth.txt"
+		if Call rBoth rBase
+			return
+		endif
+	elseif rBase == (GetFormFromMod "OpenNV.esp" "0009A0")
+		let rQuest := GetFormFromMod "OpenNV.esp" "000B00"
+		StopQuest rQuest
+		player.AuxiliaryVariableSetFloat "*FCVaultEntered" 3
+		let rKit := CompileScript "FCVault/Kit.txt"
+		Call rKit 1
+		; From here on this is an ordinary New Vegas, from its film and its grave on.
+		; Whoever looked at the map for long is seen from behind by now. The story starts through their own eyes.
+		ToggleFirstPerson 1
+		let rQuest := GetFormFromMod "FalloutNV.esm" "102037"
+		StartQuest rQuest
+		SetStage rQuest 0
+		return
+	endif
+	MessageBoxEx "%n%r%rThe road there is not open yet.|Back to the map" rBase
+end

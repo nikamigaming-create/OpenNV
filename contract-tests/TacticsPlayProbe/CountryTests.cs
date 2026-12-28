@@ -41,15 +41,15 @@ internal static class CountryTests
         TacticsSquare sample = new([], [], [5], 0);
         TacticsDistrictKind kind = new(.4f, .2f, .1f, .6f);
         var node = new TacticsNode("A", "A.mis", new(38, 40), 2, null, false, false, []);
-        var field = new TacticsDistrict(node, TacticsProvince.Project(node.Place!.Value), new(21, 30), new(10, 32, -12), true, 0);
+        var field = new TacticsDistrict(node, TacticsProvince.Project(node.Place!.Value), new(21, 30), new(10, 32, -12), new("A", node.Place.Value, 168, 240, 128, true, (1, 1, 1, 1), (0, 0), [new(TacticsSide.West, 40, 128, false)]), 0);
         TacticsProvince Map(TacticsSquare row, TacticsDistrict[] places) => new(data, 2, 1, 75, [sample, row], [kind], places);
         var terrain = Map(new([], [], [0], 0), [field]);
-        Require(terrain.Unweighted == 1 && terrain.Width == 750 && terrain.Depth == 375, "ground dimensions");
+        Require(terrain.Unweighted == 1 && terrain.Width == 450 && terrain.Depth == 225, "ground dimensions");
         var placed = terrain.Places.Single();
         var point = new Vector3(3, 3, -5);
         Require(placed.Local(placed.World(point)) == point, "round trip of a 3D placement");
-        Require(terrain.Sample(placed.Centre + placed.Half).Height == placed.Level && TacticsProvince.Locate(placed.Centre) == node.Place, "level occupied area");
-        Require(MathF.Abs(terrain.Sample(new(375.0001f, 46)).Height - terrain.Sample(new(374.9999f, 46)).Height) < .01f, "continuous country");
+        Require(terrain.Sample(placed.Centre + TacticsProvince.ToMap(placed.Half)).Height == placed.Level && TacticsProvince.Locate(placed.Centre) == node.Place, "level occupied area");
+        Require(MathF.Abs(terrain.Sample(new(225.0001f, 46)).Height - terrain.Sample(new(224.9999f, 46)).Height) < .01f, "continuous country");
         Require(!terrain.Contains(new(float.NaN, 2)), "NaN point rejected");
         Reject(() => Map(sample with { Landscapes = [] }, [field]));
         Reject(() => Map(sample, [field, field]));
@@ -119,17 +119,23 @@ internal static class CountryTests
             var centre = place.Node.Place!.Value;
             Require(TacticsProvince.Locate(place.Centre) == centre, place.Node.File);
             Require(world.Sample(place.Centre).Height == place.Level, "mission centre");
-            if (place.Outdoors)
+            if (!place.IsBeneath)
             {
                 foreach (var off in new Vector2[] { new(-1, -1), new(-1, 1), new(1, -1), new(1, 1) })
-                    Require(world.Sample(place.Centre + place.Half * off).Height == place.Level, place.Node.File);
+                    Require(world.Sample(place.Centre + TacticsProvince.ToMap(place.Half * off)).Height == place.Level, place.Node.File);
             }
             var local = new Vector3(13, 12, 151);
             Require(Vector3.Distance(place.Local(place.World(local)), local) <= .002f, "mission coordinates");
             return new
             {
-                place.Node.File, place.Node.Name, place.Node.IsBunker, Title = place.Node.Name is { } k ? text[k] : null,
-                place.Level, place.Outdoors, Centre = new[] { place.Centre.X, place.Centre.Y }, Half = new[] { place.Half.X, place.Half.Y },
+                place.Node.File,
+                place.Node.Name,
+                place.Node.IsBunker,
+                Title = place.Node.Name is { } k ? text[k] : null,
+                place.Level,
+                place.IsBeneath,
+                Centre = new[] { place.Centre.X, place.Centre.Y },
+                Half = new[] { place.Half.X, place.Half.Y },
                 Datum = new[] { place.Datum.X, place.Datum.Y, place.Datum.Z },
             };
         }).ToArray();
@@ -150,7 +156,7 @@ internal static class CountryTests
             Require(world.Sample(a * Step) == world.Sample(b * Step + delta * Step), "difference at common edge");
             seams++;
         }
-        Console.WriteLine($"OPENNV_TACTICS_GROUND metres={world.Width}x{world.Depth} places={slots.Length} withSky={slots.Count(n => n.Outdoors)} squares={world.Squares} unweighted={world.Unweighted} edges={seams}");
+        Console.WriteLine($"OPENNV_TACTICS_GROUND metres={world.Width}x{world.Depth} places={slots.Length} beneath={slots.Count(n => n.IsBeneath)} squares={world.Squares} unweighted={world.Unweighted} edges={seams}");
         var roads = new TacticsRoads(world);
         var links = roads.Links.Select(r => new { r.A, r.B, r.Metres, r.Grade, Course = r.Course.Select(point => new[] { point.X, point.Y }).ToArray() }).ToArray();
         foreach (var target in world.Places)
@@ -181,6 +187,7 @@ internal static class CountryTests
                 pairs++;
             }
         Console.WriteLine($"OPENNV_TACTICS_ROADS pairs={pairs} segments={tested.Count} links={links.Length} metres={links.Sum(r => r.Metres):f1} steepest={links.Max(r => r.Grade):f3}");
+        LayoutTests.Check(roads, chart.Nodes.Where(node => node.Place is not null).Select(node => node.File));
         TestTravel(content, roads);
         if (folder is null) return;
         Directory.CreateDirectory(folder);
@@ -214,7 +221,7 @@ internal static class CountryTests
                 }
                 Require(file.Length == width * depth * 8L, "missing sample");
             }
-            var report = new { Schema = "opennv-tactics-country/v1", source.Columns, source.Rows, source.SquareSide, Width = width, Depth = depth, Step, Places = slots, Roads = links };
+            var report = new { Schema = "opennv-tactics-country/v1", source.Columns, source.Rows, source.SquareSide, Width = width, Depth = depth, Step, Places = slots, Roads = links, WaysOut = roads.WaysOut.Select(way => new { way.Name, Course = way.Course.Select(point => new[] { point.X, point.Y }) }) };
             File.WriteAllText(doc + ".writing", JsonSerializer.Serialize(report));
             File.Move(bin + ".writing", bin, true);
             File.Move(doc + ".writing", doc, true);

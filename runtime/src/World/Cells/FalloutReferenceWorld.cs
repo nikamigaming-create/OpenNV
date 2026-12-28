@@ -254,14 +254,12 @@ internal sealed record FalloutReferenceSnapshot(FalloutFormKey Reference, Fallou
 
 internal sealed partial class FalloutReferenceInstance
 {
-    // A newly discovered source reference can already have unloaded package
-    // state before its first native process is materialized. A restored record
-    // with missing process history has a different, explicitly unknown past.
+    // Somebody can be moved about unseen, and saved, before their first native
+    // process is materialized. A restored record that had a process and does
+    // not say how it was aiming has a different, explicitly unknown past.
     internal bool HasRestoredSnapshot { get; set; }
     internal bool MayInitializeLaunchProcess(bool hasNativeOwner) => !hasNativeOwner && ProjectileLaunch is null &&
-        (!HasRestoredSnapshot || Animation.Resource.Length == 0 && PackageAssignment is null && PackageMotion is null &&
-            Engagement is null && AggroWarning is null && Investigation is null && SandboxAdmissionFailure is null && InterruptedSandboxAdmission is null && SandboxMotionFailure is null &&
-            PendingSandboxStart is null);
+        (!HasRestoredSnapshot || LastIdleRequest is { ProcessCreated: false });
     internal FalloutFormKey Reference { get; }
     internal FalloutFormKey Cell { get; }
     internal FalloutFormKey Base { get; }
@@ -475,6 +473,12 @@ internal sealed partial class FalloutReferenceInstance
     internal FalloutActorPackageStartLocation? PackageStartLocation { get; set; }
     internal FalloutPackageEventIdle? PackageIdle { get; set; }
     internal string? ProcedureCaptureBlocker { get; set; }
+    /// <summary>
+    /// Whoever was drawn into a fight, or died, before the first step of a routine has only the choice of it to keep. The fight or the body
+    /// tells where they are, and whoever lives sets out anew.
+    /// </summary>
+    internal bool NotSetOutCaptureReady => ProcedureCaptureBlocker == FalloutScriptPackage.NotSetOutBlocker &&
+        (Injury?.Dead == true || Engagement is not null);
     internal FalloutActorHeadTrackingSnapshot? HeadTracking { get; set; }
     internal bool HeadTrackingRequired { get; set; }
     internal string? HeadTrackingCaptureBlocker { get; set; }
@@ -642,7 +646,7 @@ internal sealed partial class FalloutReferenceInstance
             throw new NotSupportedException($"Reference {Reference} cannot save its active creature script idle.");
         var failureReady = bindingOverride is not null || PackageBindingFailureCaptureReady;
         var selectionReady = selectionOverride is not null || SelectionFailureCaptureReady;
-        if (ProcedureCaptureBlocker is { } blocker && !failureReady && !FurnitureCaptureReady && !SandboxMarkerCaptureReady && !selectionReady && !DialogueCaptureReady && !PendingPackageSelectionCaptureReady && !SandboxAdmissionFailureCaptureReady && !InterruptedSandboxAdmissionCaptureReady && !SandboxMotionFailureCaptureReady && !PendingSandboxStartCaptureReady &&
+        if (ProcedureCaptureBlocker is { } blocker && !failureReady && !FurnitureCaptureReady && !SandboxMarkerCaptureReady && !selectionReady && !DialogueCaptureReady && !PendingPackageSelectionCaptureReady && !SandboxAdmissionFailureCaptureReady && !InterruptedSandboxAdmissionCaptureReady && !SandboxMotionFailureCaptureReady && !PendingSandboxStartCaptureReady && !NotSetOutCaptureReady &&
             DeferredPackageContinuation?.CanCapture(this) != true)
             throw new NotSupportedException($"Reference {Reference} cannot save: {blocker}");
         var bindingFailure = bindingOverride?.Copy() ?? (failureReady ? CapturePackageBindingFailure is { } captureFailure
@@ -962,7 +966,7 @@ internal sealed partial class FalloutReferenceWorld(FalloutPluginStack records,
         if (instance.ProcedureCaptureBlocker is null) return false;
         bindingReady = instance.PackageBindingFailureCaptureReady;
         return !bindingReady.Value && !instance.FurnitureCaptureReady && !instance.SandboxMarkerCaptureReady &&
-            !instance.SelectionFailureCaptureReady && !instance.DialogueCaptureReady && !instance.PendingPackageSelectionCaptureReady && !instance.SandboxAdmissionFailureCaptureReady && !instance.InterruptedSandboxAdmissionCaptureReady && !instance.SandboxMotionFailureCaptureReady && !instance.PendingSandboxStartCaptureReady &&
+            !instance.SelectionFailureCaptureReady && !instance.DialogueCaptureReady && !instance.PendingPackageSelectionCaptureReady && !instance.SandboxAdmissionFailureCaptureReady && !instance.InterruptedSandboxAdmissionCaptureReady && !instance.SandboxMotionFailureCaptureReady && !instance.PendingSandboxStartCaptureReady && !instance.NotSetOutCaptureReady &&
             (IsResident(instance.Reference) || instance.DeferredPackageContinuation?.CanCapture(instance) != true);
     }
 

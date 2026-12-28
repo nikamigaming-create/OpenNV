@@ -56,14 +56,11 @@ public partial class NativeReferenceTargetAudit : Node3D
         var original = player.GlobalTransform;
         var placed = target.GlobalTransform;
         NativeReferenceGeometryObservation result;
+        var surface = NativeReferenceGeometryTarget.ObserveSurface(target, player, player.ActivationOrigin,
+            player.CombatCollisionRids, collider => target.IsAncestorOf(collider), _ => true);
         if (doorApproach)
-        {
-            var surface = NativeReferenceGeometryTarget.ObserveSurface(target, player, player.ActivationOrigin,
-                player.CombatCollisionRids, collider => target.IsAncestorOf(collider), _ => true);
             result = new(target.GlobalPosition, surface.Aim, surface.Bounds, surface.Collider, surface.Shape, 0, -1);
-        }
-        else result = NativeReferenceGeometryTarget.Observe(target, player, player.ActivationOrigin,
-            player.CombatCollisionRids, collider => target.IsAncestorOf(collider), _ => true,
+        else result = NativeReferenceGeometryTarget.ObserveFloor(surface, target, player, player.CombatCollisionRids, _ => true,
             configuration.Player.ActivationDistanceMeters + configuration.Player.CapsuleHeightMeters + configuration.Player.StepHeightMeters);
         Require(player.GlobalTransform == original && target.GlobalTransform == placed,
             "Geometry/floor queries moved the actual capsule or reference placement.");
@@ -159,6 +156,14 @@ public partial class NativeReferenceTargetAudit : Node3D
             Require(embeddedGoal.Bounds.Position.Y < 0 && embeddedGoal.Target.IsEqualApprox(embedded.GlobalPosition) &&
                 embeddedGoal.FloorCollider == floor.GetInstanceId(),
                 "An embedded object skipped the real support above its mesh bottom or supplied a pivot as floor.");
+            var stand = new Node3D { Position = new(-2, 0, 0) };
+            fixture.AddChild(stand);
+            stand.AddChild(new MeshInstance3D { Position = Vector3.Up, Mesh = new BoxMesh { Size = new(1, 2, .2f) } });
+            var board = Box(stand, new(.35f, 1.8f, 0), new(.25f, .25f, .05f));
+            await Sync();
+            var boardGoal = Observe(stand, player);
+            Require(boardGoal.AimCollider == board.GetInstanceId() && boardGoal.Aim.DistanceTo(board.GlobalPosition) < .2f,
+                "A small target away from the middle of its model could not be aimed at.");
             floor.Free();
             await Sync();
             var refused = false;
@@ -177,7 +182,7 @@ public partial class NativeReferenceTargetAudit : Node3D
             await SyntheticXrActivation();
             GD.Print($"OPENNV_NATIVE_REFERENCE_GEOMETRY_PASS runtimeMvid={typeof(RuntimeConfiguration).Assembly.ManifestModule.ModuleVersionId} " +
                 "offsetMesh=true actualFloor=true actualCapsuleApproach=true ordinaryRayAndRange=true occlusionRefused=true childMotion=true " +
-                "queryNoMutation=true missingFloorRefused=true embeddedObjectFloor=true embeddedDoorApproach=true doorFloorStillRequired=true " +
+                "queryNoMutation=true missingFloorRefused=true embeddedObjectFloor=true offCenterTarget=true embeddedDoorApproach=true doorFloorStillRequired=true " +
                 "wristOrigin=true xrVisualRangeDistinct=true remotePickupPreserved=true xrOcclusionRefused=true fixture=synthetic campaign=false parity=false recording=false");
         }
         finally { fixture.Free(); }

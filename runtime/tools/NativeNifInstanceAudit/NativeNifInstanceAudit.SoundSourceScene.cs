@@ -62,10 +62,10 @@ public partial class NativeNifInstanceAudit
             Require(!warm.HasMeta("opennv_nif_fixed_strings") && emitter.GetViewport() != warm.GetViewport(),
                 "Source-space fixture accidentally provided a proxy NIF root or a shared viewport.");
             warmOwner.DispatchSound(sound, emitter);
-            Require(warmOwner.ActiveNativeVoices.Count == 0 && !warmOwner.CanCaptureSilent && events.Events.Count == 0,
+            Require(warmOwner.ActiveNativeVoices.Count == 0 && !warmOwner.CanCaptureSilent && events.Generation == 0,
                 "Deferred source sound played, drew RNG or admitted capture before actual pose publication.");
             BoneEmitterReject(warmOwner.PublishSourcePose);
-            Require(events.Events.Count == 0 && random.State == 7331 && warmOwner.ActiveNativeVoices.Count == 0 &&
+            Require(events.Generation == 0 && random.State == 7331 && warmOwner.ActiveNativeVoices.Count == 0 &&
                 !warmOwner.CanCaptureSilent, "Failed actual source pose admitted RNG, generation, playback or capture.");
             sourcePoseReady = true;
             warmOwner.PublishSourcePose();
@@ -86,13 +86,13 @@ public partial class NativeNifInstanceAudit
             var randomAfter = random.State;
             var sourceCameraTransform = sourceCamera.Transform;
             NativeOwnedAnimationSoundPlayer.UnloadSourceLoops(warm);
-            var beforeRetiredKey = events.Events.Count;
+            var beforeRetiredKey = events.Generation;
             Require(warmOwner.DispatchSound(finite, emitter) == "source-sound-awaiting-pose-publication" &&
-                warmOwner.ActiveNativeVoices.Count == 0 && events.Events.Count == beforeRetiredKey,
+                warmOwner.ActiveNativeVoices.Count == 0 && events.Generation == beforeRetiredKey,
                 "Explicit original-scene bone was not actually queued while opposite POV was current.");
             actor.Free();
             BoneEmitterReject(warmOwner.PublishSourcePose);
-            Require(events.Events.Count == beforeRetiredKey && random.State == randomAfter && !warmOwner.CanCaptureSilent,
+            Require(events.Generation == beforeRetiredKey && random.State == randomAfter && !warmOwner.CanCaptureSilent,
                 "Queued retired source bone drew RNG/published a generation or bypassed controlled source-owner refusal.");
             warm.Free();
             warm = null;
@@ -166,19 +166,19 @@ public partial class NativeNifInstanceAudit
                 worldAdmission == "source-sound-playing" && coldOwner.ActiveNativeVoices.Count == 1,
                 "Published world sound unnecessarily depended on the failed actor-palette pose.");
             records.SoundVoices.Stop(finite, reference);
-            var beforeWorldQueue = coldEvents.Events.Count;
+            var beforeWorldQueue = coldEvents.Generation;
             worldAdmission = null;
             coldOwner.DispatchSound(sound, finiteEmitter);
             Require(coldOwner.DispatchWorldSound(finite, worldEmitter, admitted: actual => worldAdmission = actual) == "source-sound-awaiting-pose-publication" &&
-                worldAdmission is null && !coldOwner.CanRetireEmitter(worldEmitter) && coldEvents.Events.Count == beforeWorldQueue,
+                worldAdmission is null && !coldOwner.CanRetireEmitter(worldEmitter) && coldEvents.Generation == beforeWorldQueue,
                 "World sound reordered earlier actor keys, claimed deferred playback, or released its pending emitter.");
             BoneEmitterReject(coldOwner.PublishSourcePose);
-            Require(coldEvents.Events.Count == beforeWorldQueue && worldAdmission is null && !coldOwner.CanRetireEmitter(worldEmitter),
+            Require(coldEvents.Generation == beforeWorldQueue && worldAdmission is null && !coldOwner.CanRetireEmitter(worldEmitter),
                 "Failed actor publication advanced a later world generation or released its actual emitter.");
             coldPoseReady = true;
             coldOwner.PublishSourcePose();
-            Require(worldAdmission == "source-sound-playing" && coldEvents.Events.Count == beforeWorldQueue + 2 &&
-                coldEvents.Events[beforeWorldQueue].Sound == sound && coldEvents.Events[beforeWorldQueue + 1].Sound == finite,
+            Require(worldAdmission == "source-sound-playing" && coldEvents.Generation == beforeWorldQueue + 2 &&
+                coldEvents.RequireEvent(beforeWorldQueue + 1).Sound == sound && coldEvents.RequireEvent(beforeWorldQueue + 2).Sound == finite,
                 "Deferred world admission lost actual playback disposition or source event order.");
             NativeOwnedAnimationSoundPlayer.UnloadSourceLoops(cold);
             records.SoundVoices.Stop(finite, reference);

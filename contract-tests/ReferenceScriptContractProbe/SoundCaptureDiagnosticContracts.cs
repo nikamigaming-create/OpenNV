@@ -63,8 +63,9 @@ internal static class SoundCaptureDiagnosticContracts
         unloaded.Complete(unloadGeneration, FalloutAnimationSoundEnd.SourceUnloaded);
         var coldUnloaded = new FalloutAnimationSoundEvents(caller);
         coldUnloaded.Restore(unloaded.Capture(), records);
-        Require(coldUnloaded.CaptureDiagnostic.Ready && coldUnloaded.Events.Single().End == FalloutAnimationSoundEnd.SourceUnloaded,
-            "Committed source unload lost its terminal audio state during cold capture.");
+        Require(unloaded.Events.Single().End == FalloutAnimationSoundEnd.SourceUnloaded &&
+            coldUnloaded.CaptureDiagnostic.Ready && !coldUnloaded.ActiveEvents.Any() && coldUnloaded.Generation == unloadGeneration,
+            "Committed source unload came back as a playing sound or lost its place in the order.");
         var opaque = new FalloutAnimationSoundEvents(caller);
         opaque.Fail(null, "Missing source owner.");
         Require(!opaque.CaptureDiagnostic.Ready && opaque.CaptureDiagnostic.Unsettled.Count == 0 &&

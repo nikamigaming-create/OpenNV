@@ -14,13 +14,17 @@ internal readonly record struct ClassicWallLine(bool AlongX, float At)
 }
 
 /// <summary>A doorway or window: from where to where, from its sill to its head, and whether its two sides belong to this wall or to the next.</summary>
-internal sealed record ClassicWallOpening(float From, float To, float Low, float High, bool LeftSide, bool RightSide)
+internal sealed record ClassicWallOpening(float From, float To, float Low, float High, bool LeftSide, bool RightSide, ClassicWallFeature? Shape = null)
 {
     internal bool Door => Low <= 0;
 }
 
-/// <summary>One stretch of wall to be built. The number makes this one differ from others of its kind.</summary>
-internal sealed record ClassicWallPlan(ClassicWallLine Line, float From, float To, float Height, ClassicWallOpening[] Openings, int Number)
+/// <summary>
+/// One stretch of wall to be built. The number makes this one differ from others of its kind. Left and Right say how it ends,
+/// and World is where its own zero lies along the whole map.
+/// </summary>
+internal sealed record ClassicWallPlan(ClassicWallLine Line, float From, float To, float Height, ClassicWallOpening[] Openings, int Number,
+    ClassicWallEnd Left = ClassicWallEnd.Straight, ClassicWallEnd Right = ClassicWallEnd.Straight, float World = 0)
 {
     internal float Middle => (From + To) / 2;
     internal float Length => To - From;
@@ -50,6 +54,19 @@ internal sealed record ClassicWallPlan(ClassicWallLine Line, float From, float T
             if (right - left > .01f && head - sill > .01f) openings.Add(new(left, right, sill, head, begins, ends));
         }
         return new(line, from, to, high, [.. openings.OrderBy(opening => opening.From)], number);
+    }
+
+    /// <summary>A stretch whose openings are known by its picture. From and to are where it begins and ends, and at tells where a column of the picture is.</summary>
+    internal static ClassicWallPlan FromList(ClassicWallLine line, float from, float to, float height, ClassicWallPiece? piece, Func<float, float> at, int number, ClassicWallEnd left, ClassicWallEnd right, float world)
+    {
+        ClassicWallOpening[] openings = [];
+        if (piece?.Kind is { } kind)
+        {
+            var middle = kind != "corner" ? at(piece.Column) : right is ClassicWallEnd.Outer or ClassicWallEnd.Inner ? to : from;
+            var shape = ClassicWallFeature.Of(kind, middle, line.AlongX);
+            openings = [new(shape.From, shape.To, 0, 0, shape.From > from, shape.To < to, shape)];
+        }
+        return new(line, from, to, height, openings, number, left, right, world);
     }
 
     /// <summary>A dice throw of this wall, the same every time.</summary>

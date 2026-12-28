@@ -24,10 +24,12 @@ internal sealed class TacticsPerson
     {
         (_body, _soldier, _ahead, _worn) = (body, soldier, soldier.Ahead.Way(), worn);
         body.Reset();
-        body.Hold(null);
+        body.Hold(_held = soldier.IsHere ? InHand : null);
         body.Take(soldier.Stance, atOnce: true);
         if (soldier.IsDead) body.Die(TacticsDeath.Plain, atOnce: true);
     }
+
+    private TacticsGear? InHand => _soldier.Resting || _soldier.Weapon == _soldier.Fist ? null : _soldier.Weapon;
 
     internal ITacticsBody Body => _body;
     internal TacticsSoldier Soldier => _soldier;
@@ -81,8 +83,7 @@ internal sealed class TacticsPerson
     {
         if (_body is TacticsHumanBody human) human.Resting = _soldier.Resting;
         if (_soldier.Stance != _body.Stance) _body.Take(_soldier.Stance);
-        var weapon = _soldier.Resting || _soldier.Weapon == _soldier.Fist ? null : _soldier.Weapon;
-        if (weapon != _held) _body.Hold(_held = weapon);
+        if (InHand != _held) _body.Hold(_held = InHand);
         if (_soldier.Armour?.Kind.Sprite == _worn) return;
         _worn = _soldier.Armour?.Kind.Sprite;
         _body.Wear(_soldier.Armour);

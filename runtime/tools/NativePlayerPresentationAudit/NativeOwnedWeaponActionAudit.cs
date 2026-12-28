@@ -156,12 +156,12 @@ public partial class NativePlayerPresentationAudit
                         actor.PrepareMuzzle(shot.Projectile, sounds);
                         var muzzle = actor.ProjectileTransform();
                         if (!muzzle.Origin.IsFinite() || !muzzle.Basis.IsFinite()) throw new InvalidDataException("Source projectile socket is invalid.");
-                        var beforeAudio = effectEvents.EventCount;
+                        var beforeAudio = effectEvents.Generation;
                         actor.FlashMuzzle();
                         AdvanceOwnedWeapon(actor, .1, true);
                         var muzzleState = JsonSerializer.SerializeToElement(actor.MuzzleState);
                         var addons = muzzleState.ValueKind == JsonValueKind.Null ? 0 : muzzleState.GetProperty("addonSounds").GetInt32();
-                        var emitted = effectEvents.Events.Skip(beforeAudio).ToArray();
+                        var emitted = effectEvents.Events.Where(entry => entry.Generation > beforeAudio).ToArray();
                         if (sounds.Unbound.Count != 0 || emitted.Length != addons ||
                             emitted.Any(entry => entry.Error is not null || entry.End is FalloutAnimationSoundEnd.Faulted or FalloutAnimationSoundEnd.Cancelled) ||
                             muzzleState.ValueKind != JsonValueKind.Null && muzzleState.GetProperty("addonAudioError").ValueKind != JsonValueKind.Null)

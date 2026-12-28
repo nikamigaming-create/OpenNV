@@ -29,7 +29,8 @@ internal sealed class TacticsScenery
     internal SortedSet<string> Missing { get; } = new(StringComparer.Ordinal);
 
     /// <param name="lights">Where the mission is lit from.</param>
-    internal TacticsScenery(TacticsSceneryTable table, TacticsMap map, TacticsGround ground, IEnumerable<Vector3> lights, IReadOnlyDictionary<int, TacticsTile> tiles, IReadOnlyDictionary<int, TacticsSheetPlace> pictures, TacticsInstall? install = null)
+    /// <param name="standsInLand">Whether real land lies around it, so that none has to be made up.</param>
+    internal TacticsScenery(TacticsSceneryTable table, TacticsMap map, TacticsGround ground, IEnumerable<Vector3> lights, IReadOnlyDictionary<int, TacticsTile> tiles, IReadOnlyDictionary<int, TacticsSheetPlace> pictures, TacticsInstall? install = null, bool standsInLand = false)
     {
         Table = table;
         var rows = map.Placements.Select(placed => placed.Tile).Distinct().ToDictionary(tile => tile, tile => table.Of(map.Names[tile]));
@@ -56,6 +57,8 @@ internal sealed class TacticsScenery
             Ceiling = new(ground.Highest, _stuffs.IndexOf(table.Rows.Rooms.Ceiling), _stuffs.IndexOf(table.Rows.Rooms.Beam), lights);
             return;
         }
+        if (standsInLand) return;
+        Land.Continue(ground.Highest.ContainsKey);
         if (Edge() is not { } edge) return;
         Beyond = new(edge);
         Standing.GrowBeyond(Beyond, Around(edge));
@@ -76,7 +79,10 @@ internal sealed class TacticsScenery
                 Land.Add(placed, open);
                 if (open.Growth is { } growth) Standing.Grow(placed, growth);
                 break;
-            case TacticsSolidRow solid: Masonry.Add(placed, solid, tile, picture); break;
+            case TacticsSolidRow solid:
+                Masonry.Add(placed, solid, tile, picture);
+                if (tile.Shape.Kind == TacticsTileKind.Floor) Land.Meet(placed);
+                break;
             case TacticsWallPaintRow: Masonry.Paint.Add(placed, picture); return;
             case TacticsThingRow thing: Standing.Add(placed, name, thing); break;
             case TacticsMissingRow missing:

@@ -33,7 +33,15 @@ internal sealed class ClassicLikeness(RuntimeLiveContentSource source, FalloutPl
     /// <summary>The donor's head moved by our words, or the head somebody fitted on this computer.</summary>
     private FalloutNpcFaceGen Head(ClassicPerson person, FalloutNpcAppearance donor) => localFaces?.Of(person) is { } fitted
         ? donor.FaceGen with { SymmetricGeometry = Bytes(fitted.Even), AsymmetricGeometry = Bytes(fitted.Uneven) }
-        : _shape.Value.Move(donor.FaceGen, donor.RaceFaceGen, person.Years, person.Features ?? []);
+        : _shape.Value.Move(donor.FaceGen, donor.RaceFaceGen, person.Years, person.Features ?? ClassicFaceShape.Invented(person.Identity, Ghoul(donor)));
+
+    /// <summary>Somebody of the crowd: the borrowed head with bones of its own. One borrowed head always becomes the same person.</summary>
+    internal FalloutNpcAppearance Stranger(FalloutNpcAppearance donor) => donor with
+    {
+        FaceGen = _shape.Value.Move(donor.FaceGen, donor.RaceFaceGen, years: null, ClassicFaceShape.Invented(donor.Npc.ToString(), Ghoul(donor)))
+    };
+
+    private bool Ghoul(FalloutNpcAppearance donor) => FalloutDialogueTopic.Text(records.GetEffective(donor.Race).ReadSubrecords().First(row => row.Signature == "EDID").Data.Span).Contains("Ghoul", StringComparison.OrdinalIgnoreCase);
 
     private static byte[] Bytes(float[] numbers) => MemoryMarshal.AsBytes(numbers.AsSpan()).ToArray();
 

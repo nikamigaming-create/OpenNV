@@ -8,6 +8,12 @@ if (args.Length >= 3 && args[0] == "--tactics-terrain")
     return;
 }
 
+if (args.Length == 3 && args[0] == "--tactics-country")
+{
+    TacticsCountryProbe.Owned(args[1], args[2]);
+    return;
+}
+
 if (args.Length == 2 && args[0] == "--tactics-shape-view")
 {
     TacticsFittingProbe.Inspect(args[1]);
@@ -69,6 +75,7 @@ if (args.Length != 0 && args[0] == "--approaches")
 }
 
 ClassicPaintProbe.Run();
+ClassicWallProbe.Run();
 ClassicSignProbe.Run();
 ClassicCanvasProbe.Run();
 ClassicSpatialProbe.Run();
@@ -540,6 +547,8 @@ ClassicScriptSoundsProbe.Run();
 ClassicComparisonProbe.Run(gameContext);
 ClassicFo1StartingSkillsProbe.Run(gameContext);
 ClassicItemTransferProbe.Run(gameContext);
+ClassicFightProbe.Run();
+ClassicWalkProbe.Run();
 
 var procedureProgram = ClassicIntProcedureVm.Parse(
     intDocument.RootElement.GetProperty("liveScriptSlots")[0]

@@ -1,0 +1,5 @@
+# stills of the fist and thrown weapons in the hand: hands.sh <out name>; reads fists.txt
+W=${W:-D:/code/OpenNV/runtime}; S=D:/code/OpenNV/local/weapon-models/work; cd $W; export DOTNET_ROOT=/d/code/gd/dotnet PATH=/d/code/gd/dotnet:$PATH; dotnet build OpenNV.csproj -c Debug -v q -nologo 2>&1 | grep -E " error " | sort -u | cut -c1-250
+I=D:/SteamLibrary/steamapps/common
+for v in 1 2; do ( D=$S/v$v; mkdir -p $D; cp D:/code/OpenNV/local/weapon-models/originals/o*.png $D/; cp $S/fists.txt $D/show.txt; SIDE=$v timeout 100 /d/code/gd/Godot_v4.8-dev7_mono_win64/Godot_v4.8-dev7_mono_win64_console.exe --path . --resolution 1920x1080 res://tools/WeaponShow/WeaponShow.tscn -- "$I/Fallout 2" "$I/Fallout New Vegas/Data" $D stills 2>&1 | grep -E "DONE|Exception|SHADER" | head -3
+i=0; while IFS='|' read p n x; do i=$((i+1)); ffmpeg -nostdin -v error -y -i $D/show$p.jpg -vf "crop=1160:1080:760:0,scale=380:-1" $D/t$(printf %02d $i).jpg; done < $D/show.txt; ffmpeg -nostdin -v error -y -framerate 1 -i $D/t%02d.jpg -vf "tile=5x4" -frames:v 1 -q:v 3 $S/$1$v.jpg ) & done; wait

@@ -68,6 +68,8 @@ public sealed partial class ClassicWorldAudit : Node
                 JsonSerializer.Deserialize<ClassicAuthoredSceneryRecipe>(File.ReadAllText(args[5])) ??
                     throw new InvalidDataException("Candidate recipe is absent."), args[6]) : null;
             using var shared = donor is null ? null : new ClassicOwnedWorldAssets(donor);
+            // The rules for a few pictures differ between the two games, so the towns are asked for through the game they belong to.
+            var catalog = new ClassicMapCatalog(source, args.Length > 3 ? args[3] : "fallout-1");
             foreach (var path in maps)
             {
                 try
@@ -75,7 +77,7 @@ public sealed partial class ClassicWorldAudit : Node
                     var map = Fallout1NativeMapReader.Read(source.Read(path, out _));
                     foreach (var elevation in map.Elevations.Keys)
                     {
-                        var world = ClassicWorldPreview.Build(this, source, path, elevation, sharedAssets: shared, sharedAuthored: authored);
+                        var world = ClassicWorldPreview.Build(this, catalog, path, elevation, sharedAssets: shared, sharedAuthored: authored);
                         try
                         {
                             if (world.Unresolved.Count != 0) failures.Add($"{path}/{elevation}: {world.Unresolved.Count} unresolved objects");

@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><AssemblyName>OpenNV.DevelopmentLab</AssemblyName><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+  <ItemGroup><Reference Include="OpenNV"><HintPath>../engine/OpenNV.dll</HintPath></Reference><Reference Include="GodotSharp"><HintPath>../engine/GodotSharp.dll</HintPath></Reference></ItemGroup>
+</Project>

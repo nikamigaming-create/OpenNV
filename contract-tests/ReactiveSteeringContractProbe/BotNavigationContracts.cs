@@ -7,6 +7,8 @@ internal static class BotNavigationContracts
     internal static void Run()
     {
         ShortApproaches();
+        ShortLegAtARun();
+        ListeningBeforeAShot();
         ArrivalRegions();
         ProjectedEndpoints();
         MovingTargetEndpoints();
@@ -16,12 +18,15 @@ internal static class BotNavigationContracts
         QueuedPlanning();
         PlanningProgressBound();
         MovingTargetQueuedSegments();
+        TargetLeavesDuringASearch();
         RouteDoors();
+        ShootingFromAfar();
         RefinementProvenance();
         ObservedProjectionHandoff();
+        LeavesRoomBesideARaisedDoor();
         WaypointFloorHandoff();
         CameraPullbackNavigation();
-        Console.WriteLine("Reference bot navigation: short/inside endpoints, partial corridors, projection refinement, moving-target endpoints, queued/stale planning, ordinary route doors, ray result, closing progress and stationary bounds PASS.");
+        Console.WriteLine("Reference bot navigation: short/inside endpoints, short legs at a run, listening before a shot, partial corridors, projection refinement, moving-target endpoints, searches outlived by their target, queued/stale planning, ordinary route doors, ray result, closing progress and stationary bounds PASS.");
     }
 
     private static void CameraPullbackNavigation()
@@ -334,6 +339,31 @@ internal static class BotNavigationContracts
         }
     }
 
+    private static void ShootingFromAfar()
+    {
+        var observation = Observation(20) with { StandingFault = "no floor", ClearShot = true };
+        SteeringIntent input = default;
+        var routes = 0;
+        var bot = new ReactiveReferenceBot(_ => observation, (_, end, _) =>
+        {
+            routes++;
+            return new([end], end, end, true);
+        }, (intent, _) => input = intent);
+        bot.Start("board", "shoot", 6);
+        bot.Tick(.016f);
+        Require(routes == 0 && !input.Forward && Phase(bot) == "drawing-weapon",
+            "A thing in the line of fire was walked up to before it was shot at.");
+        observation = observation with { ClearShot = false };
+        bot.Tick(.016f);
+        Require(routes == 1 && input.Forward, "A thing out of the line of fire was shot at from where it cannot be hit.");
+        bot.Stop();
+        bot.Start("board", "interact", 1.5f);
+        bot.Tick(.016f);
+        using var state = State(bot);
+        Require(state.RootElement.GetProperty("error").GetString() == "no floor",
+            "A thing without floor beside it was walked up to by hand.");
+    }
+
     private static void RouteDoors()
     {
         var destination = Observation(6);
@@ -393,6 +423,19 @@ internal static class BotNavigationContracts
         bot.Tick(.016f);
         bot.Tick(8.1f);
         Require(Phase(bot) == "blocked" && activations == 1 && input == default, "Missing source door response allowed repeated activation or unbounded waiting.");
+        bot.Stop();
+
+        var searches = 0;
+        door = Observation(6) with { Door = new(false, false, false) };
+        var opener = new ReactiveReferenceBot(Observe, (_, _, _) => throw new Exception("Unexpected synchronous route."),
+            (intent, _) => input = intent,
+            (_, end, _, _, _) => ++searches == 1 ? new([Vector3.Zero], end, end, false, RequiredDoor: "door", Searching: true) : new([end], end, end, true));
+        opener.Start("door", "interact", 1.5f);
+        opener.Tick(.016f);
+        Require(Phase(opener) == "planning" && input == default, "A door was taken for an obstacle on the way to itself.");
+        opener.Tick(.016f);
+        Require(searches == 2 && input.Forward, "The search for the way up to a closed door did not go on.");
+        opener.Stop();
     }
 
     private static void ArrivalRegions()
@@ -428,6 +471,34 @@ internal static class BotNavigationContracts
         bot.Tick(.016f);
         Require(Phase(bot) == "interaction-observed" && activations == 1,
             "Supported region approach lost the actual activation outcome.");
+    }
+
+    // Somebody pauses just out of reach where there is no room to stand any
+    // closer, then walks off while the player is still looking for a way.
+    private static void TargetLeavesDuringASearch()
+    {
+        var observation = Observation(2.2f);
+        var searches = new List<(Vector3 Target, float Radius)>();
+        var searching = false;
+        SteeringIntent input = default;
+        var bot = new ReactiveReferenceBot(_ => observation,
+            (_, _, _) => throw new InvalidOperationException("Async reference navigation used a synchronous fallback."),
+            (intent, _) => input = intent,
+            (start, end, target, radius, _) =>
+            {
+                if (!searching) searches.Add((target, radius));
+                searching = true;
+                return radius == 2 ? new([target.Z > 3 ? end : start], end, end, true) : null;
+            }, () => searching = false);
+        bot.Start("actor", "follow", 1.5f);
+        for (var frame = 0; frame < 10; frame++) bot.Tick(1f / 60);
+        Require(Phase(bot) == "planning" && searches[^1].Radius < 2,
+            "The search for a closer place to stand did not begin.");
+        observation = observation with { Target = new(0, 0, 12), Aim = new(0, 1, 12) };
+        for (var frame = 0; frame < 3; frame++) bot.Tick(1f / 60);
+        Require(searches[^1] == (observation.Target, 2) && input.Forward && Phase(bot) == "approaching",
+            "The player kept looking for a way to where somebody used to be after they had walked off.");
+        bot.Stop();
     }
 
     private static void MovingTargetEndpoints()
@@ -564,6 +635,51 @@ internal static class BotNavigationContracts
         Require(Phase(bot) == "arrival-observed", "Slow ordinary approach never observed target range.");
     }
 
+    // A running step is longer than the arrival radius of a very short leg.
+    // The player must notice that it walked past the end instead of turning
+    // round to miss it again.
+    private static void ShortLegAtARun()
+    {
+        const float frame = 1f / 60;
+        const float runningStep = 4.5f * frame;
+        var end = new Vector3(.02f, 0, .143f);
+        var heading = 2f;
+        var observation = Observation(3.4f) with { Forward = new(MathF.Sin(heading), 0, MathF.Cos(heading)) };
+        SteeringIntent input = default;
+        var bot = new ReactiveReferenceBot(_ => observation, (_, requested, _) => new([end], requested, end, true),
+            (intent, _) => input = intent);
+        bot.Start("door", "interact", 1.5f);
+        for (var step = 0; step < 300 && Phase(bot) != "aiming-at-projected-endpoint"; step++)
+        {
+            bot.Tick(frame);
+            heading += input.YawRadians;
+            var forward = new Vector3(MathF.Sin(heading), 0, MathF.Cos(heading));
+            var position = observation.Position + (input.Forward ? forward * runningStep : Vector3.Zero);
+            observation = observation with { Position = position, Camera = position + Vector3.UnitY, Forward = forward };
+        }
+        Require(Phase(bot) == "aiming-at-projected-endpoint",
+            "A running player paced back and forth over the end of a short leg without arriving.");
+    }
+
+    // Somebody talks for longer than a stalled walk is allowed to last. The
+    // player stands and listens, then walks on to where it can shoot.
+    private static void ListeningBeforeAShot()
+    {
+        var observation = Observation(8) with { SpeechActive = true };
+        SteeringIntent input = default;
+        var bot = new ReactiveReferenceBot(_ => observation, (_, end, _) => new([end], end, end, true), (intent, _) => input = intent);
+        bot.Start("bottle", "shoot", 6);
+        for (var frame = 0; frame < 600; frame++)
+        {
+            bot.Tick(1f / 60);
+            Require(Phase(bot) == "waiting-for-speech" && input == default,
+                "Standing still to listen was counted as a walk that got nowhere.");
+        }
+        observation = observation with { SpeechActive = false };
+        bot.Tick(1f / 60);
+        Require(Phase(bot) == "approaching" && input.Forward, "The player did not walk on once the speech was over.");
+    }
+
     private static void ProjectedEndpoints()
     {
         var observation = Observation(3);
@@ -645,6 +761,25 @@ internal static class BotNavigationContracts
         bot.Tick(.016f);
         Require(queries == 1 && Phase(bot) == "blocked" && input == default,
             "Matching horizontal coordinates on a different floor bypassed source navigation.");
+    }
+
+    // A door sill stands .58 m above broken ground, and the ground nearest the sill is a little lower than where the player stopped.
+    private static void LeavesRoomBesideARaisedDoor()
+    {
+        const float floor = -.58f, lowest = -.6f;
+        var observation = Observation(4);
+        var radii = new List<float>();
+        var bot = new ReactiveReferenceBot(_ => observation, (_, end, radius) =>
+        {
+            radii.Add(radius);
+            return new([Vector3.Zero], end, new(0, floor, 0), true);
+        }, (_, _) => { });
+        bot.Start("door", "interact", 1);
+        bot.Tick(.016f);
+        bot.Tick(3.1f);
+        bot.Tick(.016f);
+        Require(radii.Count == 2 && radii[1] < radii[0] && radii[1] > new Vector2(.4f, lowest).Length(),
+            "The height of a raised door used up the room to stand beside it.");
     }
 
     private static void ClosingAndStationaryBounds()

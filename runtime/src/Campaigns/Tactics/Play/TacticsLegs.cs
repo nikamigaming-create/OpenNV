@@ -34,6 +34,9 @@ internal sealed class TacticsLegs(TacticsPlay play)
         return true;
     }
 
+    /// <summary>Looks for the way of somebody who will soon be sent to a place.</summary>
+    internal void Prepare(TacticsSoldier soldier, TacticsSpot target, float nearEnough) => play.Ways.Prepare(soldier.Foothold, target, nearEnough, Needs(soldier));
+
     private TacticsWalkerNeeds Needs(TacticsSoldier soldier) => new(soldier.Bearing.Height, gate => !gate.IsLocked || HasKey(soldier, gate), Others(soldier));
 
     internal static bool HasKey(TacticsSoldier soldier, TacticsGate gate) =>

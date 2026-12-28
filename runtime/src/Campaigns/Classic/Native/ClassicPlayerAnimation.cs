@@ -22,7 +22,7 @@ internal sealed class ClassicPlayerAnimation
     internal double? WalkPhase => _moving ? _walkCycles + Phase : null;
     internal bool Moving => _moving;
     internal Fallout1NativeFrmFrame Frame => _actionFrame ?? (_moving ? _walk : _idle)[Rotation][FrameIndex];
-    internal double Phase => (FrameIndex + _seconds * Frame.StoredFps) / Frame.FramesPerDirection;
+    internal double Phase => (FrameIndex + _seconds * Frame.FramesPerSecond) / Frame.FramesPerDirection;
 
     internal static (string Prefix, int Weapon, int Index) SourceArt(Func<string, byte[]> read, bool female, string campaign, ClassicInventory? inventory)
     {
@@ -62,7 +62,6 @@ internal sealed class ClassicPlayerAnimation
         {
             var bytes = read(path);
             var header = Fallout1NativeFrmReader.ReadFirstFrame(bytes);
-            if (header.StoredFps == 0) throw new InvalidDataException("Player animation requires an authored frame rate.");
             return Enumerable.Range(0, 6).Select(rotation => Enumerable.Range(0, header.FramesPerDirection)
                 .Select(index => Fallout1NativeFrmReader.ReadFrame(bytes, rotation, index)).ToArray()).ToArray();
         }
@@ -101,9 +100,9 @@ internal sealed class ClassicPlayerAnimation
         }
         Rotation = player.Rotation;
         _seconds += seconds;
-        while (_seconds >= 1.0 / Frame.StoredFps)
+        while (_seconds >= 1.0 / Frame.FramesPerSecond)
         {
-            _seconds -= 1.0 / Frame.StoredFps;
+            _seconds -= 1.0 / Frame.FramesPerSecond;
             if (_moving)
             {
                 // Classic screen-space hex offsets are (+/-16,+/-12) or

@@ -50,7 +50,9 @@ internal static class ClassicScriptLanguageProbe
         // Each call answers 4 - 5 + 101, and the caller still reads its own 30.
         var result = Execute(Program((0, caller.ToArray()), (2, called)), context, World());
         Require(result.State.ValueStack[^1] == 100 + 100 + 30, "A called procedure shared or lost its caller's locals or arguments.");
-        Refuse(Program((0, caller.ToArray()), (1, called)), context, World(), "call-arguments");
+        // Shipped programs call a procedure with fewer arguments than it declares. The caller's count is what counts.
+        Require(Execute(Program((0, caller.ToArray()), (1, called)), context, World()).State.ValueStack[^1] == 100 + 100 + 30, "A procedure ran by its declared arguments instead of those it was called with.");
+        Refuse(Program((0, [(0x802b, null), (0xc001, 20), (0x800d, null), (0xc001, 9), (0xc001, 1), (0x8005, null), (0x801c, null)]), (9, called)), context, World(), "call-arguments");
         Refuse(Program((0, [(0x802b, null), (0xc001, 3), (0x8032, null), (0x801c, null)])), context, World(), "procedure-local-index");
     }
 

@@ -3,20 +3,64 @@ using OpenNV.Runtime.Formats.Tactics;
 
 namespace OpenNV.Runtime.Campaigns.Tactics.Content;
 
-/// <summary>A mission in the shared east/south coordinates of the Midwest. The height reference is
-/// the mission's own datum, not the average of roofs, gantries and tunnel floors.</summary>
-internal sealed record TacticsDistrict(TacticsNode Node, Vector2 Centre, Vector2 Half, Vector3 Datum, bool Outdoors, float Level)
+/// <summary>
+/// A mission in the land. Its place is in metres east and south on the map; what stands in it keeps to the axes of the scene, which the
+/// map is turned against. The height reference is the mission's own datum, not the average of roofs, gantries and tunnel floors.
+/// </summary>
+internal sealed record TacticsDistrict(TacticsNode Node, Vector2 Centre, Vector2 Half, Vector3 Datum, TacticsPlaceSurvey Survey, float Level)
 {
-    internal Vector3 World(Vector3 local) =>
-        local - Datum + new Vector3(Centre.X, Level, Centre.Y);
+    internal static TacticsDistrict Of(TacticsNode node, TacticsPlaceSurvey survey, Vector3 datum) =>
+        new(node, TacticsProvince.Project(survey.Place), new Vector2(survey.Across, survey.Along) * TacticsPoint.Metres / 2, datum, survey, 0);
 
-    internal Vector3 Local(Vector3 world) =>
-        world + Datum - new Vector3(Centre.X, Level, Centre.Y);
+    // The hillock over the door of a place beneath the land, from its middle to its foot.
+    private const float Hillock = 10;
 
+    /// <summary>Whether only its door shows on the land, and the place itself lies below.</summary>
+    internal bool IsBeneath => Survey.IsBeneath;
+
+    /// <summary>What it takes up on the land, from its middle to its edges.</summary>
+    internal Vector2 Yard => IsBeneath ? new(Hillock) : Half;
+
+    /// <summary>Where its ways in lie on the land: at its edges, or its door in the middle.</summary>
+    internal IEnumerable<Vector2> Doors => IsBeneath ? [Centre] : Survey.Ways.Select(way => Centre + TacticsProvince.ToMap(Edge(way)));
+
+    /// <summary>The way out of the place at one of its doors.</summary>
+    internal Vector2 Outward(int door) => IsBeneath ? Vector2.Zero : TacticsProvince.ToMap(Away(Survey.Ways[door].Side));
+
+    /// <summary>From the mission's own metres to those of the land's scene.</summary>
+    internal Vector3 World(Vector3 local)
+    {
+        var middle = TacticsProvince.ToScene(Centre);
+        return local - Datum + new Vector3(middle.X, Level, middle.Y);
+    }
+
+    internal Vector3 Local(Vector3 world)
+    {
+        var middle = TacticsProvince.ToScene(Centre);
+        return world + Datum - new Vector3(middle.X, Level, middle.Y);
+    }
+
+    /// <summary>How far a point of the map is outside of it. Inside the number is negative.</summary>
     internal float Distance(Vector2 point)
     {
-        Vector2 delta = Vector2.Abs(point - Centre) - Half;
+        Vector2 delta = Vector2.Abs(TacticsProvince.ToScene(point - Centre)) - Yard;
         return Vector2.Max(delta, Vector2.Zero).Length() + Math.Min(0, Math.Max(delta.X, delta.Y));
+    }
+
+    // The north of a mission is where its Z ends, and that points against the Z of the scene.
+    private static Vector2 Away(TacticsSide side) => side switch
+    {
+        TacticsSide.East => Vector2.UnitX,
+        TacticsSide.North => -Vector2.UnitY,
+        TacticsSide.South => Vector2.UnitY,
+        _ => -Vector2.UnitX,
+    };
+
+    private Vector2 Edge(TacticsWay way)
+    {
+        var at = way.At * TacticsPoint.Metres;
+        var along = way.Side is TacticsSide.North or TacticsSide.South ? new Vector2(at - Half.X, 0) : new(0, Half.Y - at);
+        return Away(way.Side) * Half + along;
     }
 }
 
@@ -53,13 +97,23 @@ internal readonly record struct TacticsDistrictKind(float Rough, float Snow, flo
 /// <summary>
 /// One continuous, authored landscape for travel between the original missions. The coordinates,
 /// encounter weights, materials, map bounds and coastline image come from the installed campaign.
-/// Units per map dot and vertical relief are choices of this adaptation, not original game data.
+/// Units per map dot and vertical relief are choices of this adaptation, not original game data. At three
+/// metres to a dot a dot is one cell of the lands of Fallout and Fallout 2, the way across the country is
+/// shortened about as much as theirs, and every place of the campaign has room where the game puts it.
 /// Terrain is sampled globally so independently requested pieces share the same boundary.
 /// </summary>
 internal sealed class TacticsProvince
 {
-    internal const int Scale = 5;
-    private const float Blend = 72;
+    internal const int Scale = 3;
+    // Missions keep to the axes of the scene, and the map lies turned under them, as those of Fallout and Fallout 2 do.
+    private static readonly Vector2 East = new(.8660254f, .5f), South = new(-.5f, .8660254f);
+    private static readonly Vector2[] Around = [new(1, 0), new(1, 1), new(0, 1), new(-1, 1), new(-1, 0), new(-1, -1), new(0, -1), new(1, -1)];
+    // So far round a place the land comes up or down to it. No two places are nearer to each other.
+    private const float Blend = 60;
+    // People settle where the land is gentle. So far round a place it already keeps near to the height of it, and that much of the way.
+    private const float Calm = 300, Calmed = .8f;
+    // The doors of a place lie on its edge, and a road may touch them.
+    private const float Edge = .5f;
     private readonly TacticsHighlands _land;
     private readonly Vector4[] _regions;
     private readonly int _columns, _rows;
@@ -79,10 +133,11 @@ internal sealed class TacticsProvince
         var plots = chart.Nodes.Where(node => node.Place is not null).Select(node =>
         {
             var map = Map(node.File);
-            const float half = TacticsPoint.Metres / 2;
-            var extent = new Vector2(map.To.X - map.From.X, map.To.Z - map.From.Z) * half;
-            var datum = new Vector3(map.From.X + map.To.X, map.From.Y * 2, -map.From.Z - map.To.Z) * half;
-            return new TacticsDistrict(node, Project(node.Place!.Value), extent, datum, new TacticsGround(map).UnderSky, 0);
+            var survey = TacticsSurvey.Of(node.File);
+            if (node.Place != survey.Place || map.To.X - map.From.X != survey.Across || map.To.Z - map.From.Z != survey.Along)
+                throw new InvalidDataException($"{node.File} is not the mission that was surveyed.");
+            var datum = new Vector3(map.From.X + map.To.X, survey.Ground * 2, -map.From.Z - map.To.Z) * TacticsPoint.Metres / 2;
+            return TacticsDistrict.Of(node, survey, datum);
         }).ToArray();
         var file = chart.File;
         return new(picture, file.Columns, file.Rows, file.SquareSide, file.Squares, kinds, plots);
@@ -118,7 +173,8 @@ internal sealed class TacticsProvince
         }
         Places = [.. places.Select(place =>
         {
-            if (!Contains(place.Centre - place.Half) || !Contains(place.Centre + place.Half) || place.Half.X <= 0 || place.Half.Y <= 0)
+            var edge = Around.Select(way => place.Centre + ToMap(place.Yard * way)).ToArray();
+            if (place.Half.X <= 0 || place.Half.Y <= 0 || !edge.All(Contains))
                 throw new InvalidDataException($"Mission {place.Node.File} extends beyond the map.");
             var level = MathF.Round(MathF.Max(3, Raw(place.Centre).Height) * 8) / 8;
             return place with { Level = level };
@@ -126,19 +182,22 @@ internal sealed class TacticsProvince
         for (int i = 0; i < Places.Length; i++)
             for (int j = 0; j < i; j++)
             {
-                var gap = Vector2.Abs(Places[i].Centre - Places[j].Centre) - Places[i].Half - Places[j].Half;
-                if (gap.X <= 2 * Blend && gap.Y <= 2 * Blend) throw new InvalidDataException($"Overlapping campaign plots {Places[i].Node.File} and {Places[j].Node.File}");
+                var gap = Vector2.Abs(ToScene(Places[i].Centre - Places[j].Centre)) - Places[i].Yard - Places[j].Yard;
+                if (gap.X <= Blend && gap.Y <= Blend) throw new InvalidDataException($"Overlapping campaign plots {Places[i].Node.File} and {Places[j].Node.File}");
             }
         _nearby = new TacticsDistrict[Squares][];
         for (int i = 0; i < Squares; i++)
         {
             var centre = new Vector2(i % columns + .5f, i / columns + .5f) * _span;
-            _nearby[i] = [.. Places.Where(place => place.Distance(centre) <= Blend + _span * .708f)];
+            _nearby[i] = [.. Places.Where(place => place.Distance(centre) <= Calm + _span * .708f)];
         }
     }
 
     internal static Vector2 Project(TacticsPlaceOnMap place) => new(place.X * Scale, place.Y * Scale);
     internal static TacticsPlaceOnMap Locate(Vector2 metres) => new(metres.X / Scale, metres.Y / Scale);
+    /// <summary>From metres east and south on the map to metres along the axes of the scene, which missions keep to.</summary>
+    internal static Vector2 ToScene(Vector2 map) => East * map.X + South * map.Y;
+    internal static Vector2 ToMap(Vector2 scene) => new(Vector2.Dot(East, scene), Vector2.Dot(South, scene));
     internal bool Contains(Vector2 metres) => metres.X >= 0 && metres.Y >= 0 && metres.X <= Width && metres.Y <= Depth;
 
     private int Square(Vector2 point) =>
@@ -160,15 +219,53 @@ internal sealed class TacticsProvince
     {
         if (!Contains(point)) throw new ArgumentOutOfRangeException(nameof(point));
         var sample = Raw(point);
-        foreach (var place in _nearby[Square(point)])
+        var places = _nearby[Square(point)];
+        if (places.Length == 0) return sample;
+        var calm = Settled(point, sample.Height, places, Calm, Calmed);
+        return sample with { Height = Settled(point, calm, places, Blend, 1) };
+    }
+
+    /// <summary>A height drawn towards that of the places round it. Between two of them the land goes from the height of one to that of the other.</summary>
+    private static float Settled(Vector2 point, float height, TacticsDistrict[] places, float reach, float most)
+    {
+        // A short shoulder leaves room for a transition from the source mission to open land.
+        const float Shoulder = 4;
+        float strongest = 0, sum = 0, level = 0;
+        foreach (var place in places)
         {
-            float distance = place.Outdoors ? place.Distance(point) : Vector2.Distance(place.Centre, point) - 10;
-            if (distance >= Blend) continue;
-            // A short shoulder leaves room for a transition from the source mission to open land.
-            float reach = Ease((distance - 4) / (Blend - 4));
-            return sample with { Height = float.Lerp(place.Level, sample.Height, reach) };
+            float near = 1 - Ease((place.Distance(point) - Shoulder) / (reach - Shoulder));
+            strongest = Math.Max(strongest, near);
+            sum += near;
+            level += near * place.Level;
         }
-        return sample;
+        return sum > 0 ? float.Lerp(height, level / sum, strongest * most) : height;
+    }
+
+    /// <summary>Whether a point lies in a place, where its own ground is and no road of the land goes.</summary>
+    internal bool IsTaken(Vector2 point) => Contains(point) && _nearby[Square(point)].Any(place => !place.IsBeneath && place.Distance(point) < -Edge);
+
+    /// <summary>Whether a road can go straight from one point to another: on dry ground, not too steep and past every place.</summary>
+    internal bool IsPassable(Vector2 from, Vector2 to, out float steepest) => IsClear(from, to, throughPlaces: false, out steepest);
+
+    internal bool IsPassable(Vector2 from, Vector2 to) => IsPassable(from, to, out _);
+
+    internal bool IsClear(Vector2 from, Vector2 to, bool throughPlaces, out float steepest)
+    {
+        steepest = 0;
+        if (!Contains(from) || !Contains(to)) return false;
+        float run = Vector2.Distance(from, to);
+        int slices = Math.Max(1, (int)MathF.Ceiling(run / 2.5f));
+        float last = Sample(from).Height;
+        if (last < TacticsRoads.WaterMargin) return false;
+        for (int i = 1; i <= slices; i++)
+        {
+            var point = Vector2.Lerp(from, to, (float)i / slices);
+            float height = Sample(point).Height;
+            steepest = MathF.Max(steepest, MathF.Abs(height - last) * slices / MathF.Max(run, .001f));
+            if (height < TacticsRoads.WaterMargin || steepest > TacticsRoads.GradeLimit || !throughPlaces && IsTaken(point)) return false;
+            last = height;
+        }
+        return true;
     }
 
     private Surface Raw(Vector2 point)

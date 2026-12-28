@@ -14,8 +14,8 @@ $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
 $runtime = Join-Path $repository "runtime"
 $solution = Join-Path $runtime "OpenNV.sln"
 
-# Only `worlds` may hold such files: it makes mods for New Vegas and is never part of OpenNV's own program.
-$pythonFiles = @(& git -C $repository ls-files --cached --others --exclude-standard -- "*.py" "*.pyw" "*.spec" ":(exclude)worlds/**" |
+# Only what is never part of OpenNV's own program may hold such files: the mods for New Vegas and the workshop our own models come from.
+$pythonFiles = @(& git -C $repository ls-files --cached --others --exclude-standard -- "*.py" "*.pyw" "*.spec" ":(exclude)worlds/**" ":(exclude)mods/**" ":(exclude)models/**" ":(exclude)art/**" |
     Where-Object { Test-Path -LiteralPath (Join-Path $repository $_) -PathType Leaf })
 if ($pythonFiles.Count -ne 0) {
     throw "Python files are not allowed in the OpenNV product tree: $($pythonFiles -join ', ')"
@@ -99,6 +99,7 @@ $probes = @(
     "ClassicCastProbe",
     "SharedContentProbe",
     "FalloutTacticsProbe",
+    "TacticsPlayProbe",
     "ReferenceScriptContractProbe",
     "ActorAnimationPlaybackProbe",
     "ClassicMapInitializationProbe",
@@ -192,6 +193,14 @@ if ($LASTEXITCODE -ne 0 -or $instanceText -match $godotFailurePattern -or
     throw "OpenNV native instance binding failed:`n$instanceText"
 }
 Write-Output "OPENNV_NIF_INSTANCE_AUDIT_PASS controllers=independent targets=instance-owned prototype=unchanged"
+
+$workerClassOutput = & $Godot --headless --verbose --path $runtime res://tools/NativeNifInstanceAudit/NativeNifInstanceAudit.tscn -- --worker-classes 2>&1
+$workerClassText = $workerClassOutput | Out-String
+if ($LASTEXITCODE -ne 0 -or $workerClassText -match $godotFailurePattern -or
+    $workerClassText -notmatch "OPENNV_WORKER_CLASSES_PASS") {
+    throw "OpenNV workers would bring a Godot class first:`n$workerClassText"
+}
+Write-Output "OPENNV_WORKER_CLASSES_PASS readBeforeWorkers=true"
 
 $convexOutput = & $Godot --headless --verbose --path $runtime res://tools/NativeNifInstanceAudit/NativeNifInstanceAudit.tscn -- --convex-lists 2>&1
 $convexText = $convexOutput | Out-String

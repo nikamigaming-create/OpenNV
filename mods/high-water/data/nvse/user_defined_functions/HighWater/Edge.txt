@@ -1,0 +1,47 @@
+; Nobody leaves the land that is built: whoever goes on into the haze stands still there, by foot or by boat. The open water that one
+; sees past this line is only looked at.
+ref rLand
+ref rBoat
+float fEnd
+float fX
+float fY
+float fZ
+begin function {}
+    let rLand := GetFormFromMod "HighWater.esp" "000800"
+    if (IsFormValid rLand) == 0 || MenuMode
+        return
+    elseif player.GetInWorldspace rLand
+        let fEnd := 12200
+        let rBoat := GetFormFromMod "HighWater.esp" "000A0B"
+        let fX := rBoat.GetPos X
+        let fY := rBoat.GetPos Y
+        let fZ := rBoat.GetPos Z
+        if fX > fEnd
+            rBoat.SetPosEx fEnd fY fZ
+        elseif fX < 0 - fEnd
+            rBoat.SetPosEx (0 - fEnd) fY fZ
+        elseif fY > fEnd
+            rBoat.SetPosEx fX fEnd fZ
+        elseif fY < 0 - fEnd
+            rBoat.SetPosEx fX (0 - fEnd) fZ
+        endif
+    else
+        let rLand := GetFormFromMod "HighWater.esp" "001400"
+        if (player.GetInWorldspace rLand) == 0
+            return
+        endif
+        let fEnd := 8100
+    endif
+    let fX := player.GetPos X
+    let fY := player.GetPos Y
+    let fZ := player.GetPos Z
+    if fX > fEnd
+        player.SetPosEx fEnd fY fZ
+    elseif fX < 0 - fEnd
+        player.SetPosEx (0 - fEnd) fY fZ
+    elseif fY > fEnd
+        player.SetPosEx fX fEnd fZ
+    elseif fY < 0 - fEnd
+        player.SetPosEx fX (0 - fEnd) fZ
+    endif
+end

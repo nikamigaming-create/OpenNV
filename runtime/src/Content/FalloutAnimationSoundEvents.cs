@@ -34,20 +34,24 @@ internal sealed record FalloutAnimationSoundEvent(long Generation, FalloutFormKe
 }
 
 internal sealed record FalloutAnimationSoundEventsSnapshot(FalloutSpatialReferenceId Reference, long Generation,
-    IReadOnlyList<FalloutAnimationSoundEvent> Events, string? OpaqueError = null, IReadOnlyList<FalloutAnimationSoundFault>? Faults = null)
+    IReadOnlyList<FalloutAnimationSoundEvent> Events, string? OpaqueError = null, IReadOnlyList<FalloutAnimationSoundFault>? Faults = null,
+    IReadOnlyList<string>? PartialLanes = null)
 {
     internal void Validate()
     {
         Reference.Validate();
-        if (Generation < 0 || Events is null || Events.Count != Generation)
+        if (Generation < 0 || Events is null)
             throw new InvalidDataException("Saved animation sound history has invalid owner or generations.");
+        if (PartialLanes is not null && (PartialLanes.Any(string.IsNullOrWhiteSpace) ||
+            PartialLanes.Distinct(StringComparer.Ordinal).Count() != PartialLanes.Count))
+            throw new InvalidDataException("Saved partial sound lanes are blank or repeated.");
         if (Faults?.Any(fault => fault is null || string.IsNullOrWhiteSpace(fault.TextKey) || string.IsNullOrWhiteSpace(fault.Error)) == true ||
             OpaqueError is not null && Faults?.Any(fault => fault.Error == OpaqueError) != true)
             throw new InvalidDataException("Saved animation sound failure has no original source event.");
         long previous = 0;
         foreach (var entry in Events)
         {
-            if (entry is null || entry.Generation != ++previous || !Hash(entry.SoundSha256) ||
+            if (entry is null || entry.Generation <= previous || entry.Generation > Generation || !Hash(entry.SoundSha256) ||
                 string.IsNullOrWhiteSpace(entry.Sound.OwnerPlugin) || entry.Sound.ObjectId is 0 or > FalloutFormKey.ObjectIdMask ||
                 string.IsNullOrWhiteSpace(entry.TextKey) || !Path(entry.LogicalPath) || entry.Variants is not { Count: > 0 } ||
                 entry.Variants.Any(path => !Path(path)) || entry.Variants.Distinct(StringComparer.OrdinalIgnoreCase).Count() != entry.Variants.Count ||
@@ -63,6 +67,7 @@ internal sealed record FalloutAnimationSoundEventsSnapshot(FalloutSpatialReferen
                     entry.End is FalloutAnimationSoundEnd.ChanceSkipped or FalloutAnimationSoundEnd.Cancelled :
                     entry.End != FalloutAnimationSoundEnd.ChanceSkipped || entry.Path is not null || entry.MediaSha256 is not null))
                 throw new InvalidDataException("Saved animation sound lacks a genuine settled source receipt.");
+            previous = entry.Generation;
             if (entry.End == FalloutAnimationSoundEnd.Faulted &&
                 Faults?.Any(fault => fault.TextKey == entry.TextKey && fault.Error == entry.Error) != true)
                 throw new InvalidDataException("Failed sound has no matching original source event.");
@@ -91,23 +96,23 @@ internal sealed record FalloutAnimationSoundEventsSnapshot(FalloutSpatialReferen
 
 // Native Finished and authored Stop are independent from a zero voice count.
 // The ledger schedules no playback and never executes a saved request.
+// A settled sound can be asked for until its reference begins another one, so
+// that is when it is released. A save keeps only the sounds still playing.
 internal sealed class FalloutAnimationSoundEvents(FalloutSpatialReferenceId reference, Func<bool>? referenceEnabled = null)
 {
-    private readonly List<FalloutAnimationSoundEvent> _events = [];
+    private readonly SortedList<long, FalloutAnimationSoundEvent> _events = [];
     private long _generation;
     private string? _opaqueError;
     private readonly List<FalloutAnimationSoundFault> _faults = [];
     private readonly Dictionary<long, Func<FalloutAnimationSoundPlaybackSnapshot>> _playbackCaptures = [];
     private readonly SortedList<long, FalloutAnimationSoundEvent> _activeEvents = [];
-    private readonly SortedList<long, FalloutAnimationSoundEvent> _diagnosticEvents = [];
     private readonly HashSet<long> _cancelledGenerations = [], _unreceiptedFaults = [];
     private readonly HashSet<string> _faultErrors = new(StringComparer.Ordinal), _ownedLanes = new(StringComparer.Ordinal);
     private readonly HashSet<(string TextKey, string Error)> _faultPairs = [];
     private readonly List<string> _partialLanes = [], _faultLanes = [];
     private readonly HashSet<string> _partialLaneSet = new(StringComparer.Ordinal);
     internal IEnumerable<FalloutAnimationSoundEvent> ActiveEvents => _activeEvents.Values;
-    internal FalloutAnimationSoundEvent? FindEvent(long generation) => generation > 0 && generation <= _events.Count
-        ? _events[checked((int)generation - 1)] : null;
+    internal FalloutAnimationSoundEvent? FindEvent(long generation) => _events.GetValueOrDefault(generation);
     internal FalloutAnimationSoundEvent RequireEvent(long generation) => Find(generation);
     internal bool OwnsLane(string lane) => _ownedLanes.Contains(lane);
     private bool FaultsOwned => (_opaqueError is null || _faultErrors.Contains(_opaqueError)) &&
@@ -129,24 +134,15 @@ internal sealed class FalloutAnimationSoundEvents(FalloutSpatialReferenceId refe
     // Reuse this publication's observed readiness without probing a native
     // emitter again. This diagnostic never grants persistent capture.
     internal FalloutAnimationSoundHistoryDiagnostic ObserveCaptureDiagnostic(bool observedReady) => new(reference, _generation, observedReady, _opaqueError,
-        _diagnosticEvents.Values
+        _events.Values
+            .Where(entry => entry.End is FalloutAnimationSoundEnd.Active or FalloutAnimationSoundEnd.Faulted or FalloutAnimationSoundEnd.Cancelled)
             .Select(entry => new FalloutAnimationSoundCaptureBlocker(entry.Generation, entry.Sound, entry.SoundSha256,
                 entry.TextKey, entry.Path, entry.MediaSha256, entry.End, entry.Error)).ToArray());
     internal bool CanCapture => FaultsOwned && (_activeEvents.Count == 0 ||
         _activeEvents.Values.All(entry => CanCapturePlayback(entry.Generation)));
-    internal IReadOnlyList<FalloutAnimationSoundEvent> Events => _events.AsReadOnly();
-    internal const int DiagnosticEventLimit = 32;
-    internal int EventCount => _events.Count;
-    internal IReadOnlyList<FalloutAnimationSoundEvent> RecentDiagnosticEvents
-    {
-        get
-        {
-            var count = Math.Min(DiagnosticEventLimit, _events.Count);
-            var tail = new FalloutAnimationSoundEvent[count];
-            _events.CopyTo(_events.Count - count, tail, 0, count);
-            return Array.AsReadOnly(tail);
-        }
-    }
+    internal IReadOnlyList<FalloutAnimationSoundEvent> Events => _events.Values.AsReadOnly();
+    /// <summary>The newest sound's number, which is also how many this reference ever began.</summary>
+    internal long Generation => _generation;
     // This is admission to wait in the live session, never admission to capture.
     internal bool CanAwaitNativeCompletion => FaultsOwned && _activeEvents.Count != 0 &&
         _activeEvents.Values.All(entry => entry.Played && entry.Path is not null && FalloutAnimationSoundEventsSnapshot.Hash(entry.MediaSha256));
@@ -189,13 +185,15 @@ internal sealed class FalloutAnimationSoundEvents(FalloutSpatialReferenceId refe
     {
         var source = records.GetEffective(selected.Source.FormKey);
         if (source.Signature != "SOUN") throw new InvalidDataException("Animation sound event has no winning SOUN.");
+        ReleaseSettled();
         var generation = checked(_generation + 1);
-        _events.Add(new(generation, source.FormKey, source.ReadDataHash(), textKey,
+        var entry = new FalloutAnimationSoundEvent(generation, source.FormKey, source.ReadDataHash(), textKey,
             selected.Source.LogicalPath, Array.AsReadOnly(variants.Select(FalloutBsaArchive.CanonicalPath).ToArray()),
             selected.Play, selected.Play ? FalloutBsaArchive.CanonicalPath(selected.Path!) : null, null, selected.PitchScale,
             selected.RandomBefore, selected.RandomAfter, stereoOutput, Array.AsReadOnly(selected.Unbound.ToArray()),
-            selected.Play ? FalloutAnimationSoundEnd.Active : FalloutAnimationSoundEnd.ChanceSkipped));
-        IndexEvent(_events[^1]);
+            selected.Play ? FalloutAnimationSoundEnd.Active : FalloutAnimationSoundEnd.ChanceSkipped);
+        _events.Add(generation, entry);
+        IndexEvent(entry);
         _generation = generation;
         return generation;
     }
@@ -212,6 +210,7 @@ internal sealed class FalloutAnimationSoundEvents(FalloutSpatialReferenceId refe
     {
         if (end is not (FalloutAnimationSoundEnd.NativeFinished or FalloutAnimationSoundEnd.SourceStopped or FalloutAnimationSoundEnd.SourceUnloaded))
             throw new ArgumentException("A voice can end through native Finished, authored Stop or source unload.", nameof(end));
+        if (Released(generation)) return false;
         var entry = Find(generation);
         if (entry.End == end) return false;
         if (entry.End != FalloutAnimationSoundEnd.Active || !FalloutAnimationSoundEventsSnapshot.Hash(entry.MediaSha256))
@@ -222,6 +221,7 @@ internal sealed class FalloutAnimationSoundEvents(FalloutSpatialReferenceId refe
 
     internal void Cancel(long generation, string error)
     {
+        if (Released(generation)) return;
         var entry = Find(generation);
         if (entry.End != FalloutAnimationSoundEnd.Active) return;
         Replace(entry with { End = FalloutAnimationSoundEnd.Cancelled, Error = error });
@@ -232,11 +232,9 @@ internal sealed class FalloutAnimationSoundEvents(FalloutSpatialReferenceId refe
         _opaqueError = error;
         if (!string.IsNullOrWhiteSpace(textKey))
         {
-            var fault = new FalloutAnimationSoundFault(textKey, error);
-            _faults.Add(fault);
-            IndexFault(fault);
+            AddFault(new(textKey, error));
         }
-        if (generation is { } id && Find(id) is { End: FalloutAnimationSoundEnd.Active } entry)
+        if (generation is { } id && !Released(id) && Find(id) is { End: FalloutAnimationSoundEnd.Active } entry)
             Replace(entry with { End = FalloutAnimationSoundEnd.Faulted, Error = error });
     }
 
@@ -250,9 +248,9 @@ internal sealed class FalloutAnimationSoundEvents(FalloutSpatialReferenceId refe
                 (first is null ? $"opaque={_opaqueError}" : $"generation={first.Generation} sound={first.Sound} end={first.End} " +
                     $"sourceSha256={first.SoundSha256} error={first.Error ?? _opaqueError ?? "none"} unsettled={diagnostic.Unsettled.Count}"));
         }
-        var snapshot = new FalloutAnimationSoundEventsSnapshot(reference, _generation, _events.Select(entry => entry.Copy() with
-        { Playback = entry.End == FalloutAnimationSoundEnd.Active ? _playbackCaptures[entry.Generation]() : null }).ToArray(),
-            _opaqueError, _faults.Count == 0 ? null : _faults.ToArray());
+        var playing = _activeEvents.Values.Select(entry => entry.Copy() with { Playback = _playbackCaptures[entry.Generation]() }).ToArray();
+        var snapshot = new FalloutAnimationSoundEventsSnapshot(reference, _generation, playing,
+            _opaqueError, _faults.Count == 0 ? null : _faults.ToArray(), _partialLanes.Count == 0 ? null : _partialLanes.ToArray());
         snapshot.Validate();
         return snapshot;
     }
@@ -262,24 +260,30 @@ internal sealed class FalloutAnimationSoundEvents(FalloutSpatialReferenceId refe
         if (_events.Count != 0 || _generation != 0 || _opaqueError is not null)
             throw new InvalidDataException("Cannot replace an existing animation sound history.");
         ValidateSource(snapshot, records, reference);
-        _events.AddRange(snapshot.Events.Select(entry => entry.Copy()));
         _generation = snapshot.Generation;
         _opaqueError = snapshot.OpaqueError;
-        _faults.AddRange(snapshot.Faults ?? []);
-        foreach (var fault in _faults) IndexFault(fault);
-        foreach (var entry in _events) IndexEvent(entry);
+        foreach (var fault in snapshot.Faults ?? []) AddFault(fault);
+        foreach (var lane in snapshot.PartialLanes ?? []) AddPartialLane(lane);
+        // Older saves also hold every sound that had ended. Of those only what
+        // could not be reproduced is still of use.
+        foreach (var entry in snapshot.Events.Select(saved => saved.Copy()))
+        {
+            _events.Add(entry.Generation, entry);
+            IndexEvent(entry);
+        }
+        ReleaseSettled();
     }
 
     internal static void ValidateSource(FalloutAnimationSoundEventsSnapshot snapshot, FalloutPluginStack records, FalloutSpatialReferenceId reference)
     {
         snapshot.Validate();
         if (snapshot.Reference != reference) throw new InvalidDataException("Animation sound history belongs to another reference.");
-        foreach (var entry in snapshot.Events)
+        foreach (var entry in snapshot.Events.Where(entry => entry.End == FalloutAnimationSoundEnd.Active))
         {
             var record = records.GetEffective(entry.Sound);
             if (record.Signature != "SOUN" || !record.ReadDataHash().Equals(entry.SoundSha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Saved animation sound differs from the winning SOUN.");
-            // Mutable source file overrides may change again after this ended
+            // Mutable source file overrides may change again after this
             // request. Retain that request's actual path and variant population.
             var source = FalloutSoundRecordReader.Read(record) with { LogicalPath = entry.LogicalPath };
             if (!FalloutAnimationSound.Variants(source, entry.Variants).SequenceEqual(entry.Variants, StringComparer.OrdinalIgnoreCase))
@@ -296,27 +300,38 @@ internal sealed class FalloutAnimationSoundEvents(FalloutSpatialReferenceId refe
 
     internal void ValidateMedia(RuntimeLiveContentSource content)
     {
-        foreach (var entry in _events.Where(entry => entry.Played && entry.MediaSha256 is not null).DistinctBy(entry => (entry.Path, entry.MediaSha256)))
+        foreach (var entry in _events.Values.Where(entry => entry.Played && entry.MediaSha256 is not null).DistinctBy(entry => (entry.Path, entry.MediaSha256)))
             if (!content.TryRead(entry.Path!, null, out var bytes, out _) ||
                 !Convert.ToHexString(SHA256.HashData(bytes)).Equals(entry.MediaSha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Saved animation sound media differs from its owned resource.");
     }
 
-    private FalloutAnimationSoundEvent Find(long generation) => generation > 0 && generation <= _events.Count
-        ? _events[checked((int)generation - 1)] : throw new InvalidDataException("Unknown animation sound generation.");
+    private FalloutAnimationSoundEvent Find(long generation) =>
+        FindEvent(generation) ?? throw new InvalidDataException("Unknown animation sound generation.");
+    private bool Released(long generation) => generation > 0 && generation <= _generation && !_events.ContainsKey(generation);
+
+    // A cancelled sound, and a failure without its source event, still forbid the save and stay.
+    private void ReleaseSettled()
+    {
+        foreach (var generation in _events.Keys.ToArray())
+            if (!_activeEvents.ContainsKey(generation) && !_cancelledGenerations.Contains(generation) && !_unreceiptedFaults.Contains(generation))
+                _events.Remove(generation);
+    }
     private void Replace(FalloutAnimationSoundEvent entry)
     {
-        _events[checked((int)entry.Generation - 1)] = entry;
+        _events[entry.Generation] = entry;
         IndexEvent(entry);
         // Ended generations never capture PCM again. Release the retired
         // emitter/node closure without removing its authoritative receipt.
         if (entry.End != FalloutAnimationSoundEnd.Active) _playbackCaptures.Remove(entry.Generation);
     }
 
-    private void IndexFault(FalloutAnimationSoundFault fault)
+    // The same sound can fail at every step: it is one fault, however often it is heard.
+    private void AddFault(FalloutAnimationSoundFault fault)
     {
+        if (!_faultPairs.Add((fault.TextKey, fault.Error))) return;
+        _faults.Add(fault);
         _faultErrors.Add(fault.Error);
-        _faultPairs.Add((fault.TextKey, fault.Error));
         var lane = fault.TextKey + ":" + fault.Error;
         _faultLanes.Add(lane);
         _ownedLanes.Add(lane);
@@ -331,20 +346,18 @@ internal sealed class FalloutAnimationSoundEvents(FalloutSpatialReferenceId refe
     {
         var generation = entry.Generation;
         _activeEvents.Remove(generation);
-        _diagnosticEvents.Remove(generation);
         _cancelledGenerations.Remove(generation);
         _unreceiptedFaults.Remove(generation);
         if (entry.End == FalloutAnimationSoundEnd.Active) _activeEvents.Add(generation, entry);
-        if (entry.End is FalloutAnimationSoundEnd.Active or FalloutAnimationSoundEnd.Faulted or FalloutAnimationSoundEnd.Cancelled)
-            _diagnosticEvents.Add(generation, entry);
         if (entry.End == FalloutAnimationSoundEnd.Cancelled) _cancelledGenerations.Add(generation);
         if (entry.End == FalloutAnimationSoundEnd.Faulted && !_faultPairs.Contains((entry.TextKey, entry.Error!)))
             _unreceiptedFaults.Add(generation);
-        foreach (var partial in entry.PartialLanes)
-        {
-            var lane = entry.Sound + ":" + partial;
-            if (_partialLaneSet.Add(lane)) _partialLanes.Add(lane);
-            _ownedLanes.Add(lane);
-        }
+        foreach (var partial in entry.PartialLanes) AddPartialLane(entry.Sound + ":" + partial);
+    }
+
+    private void AddPartialLane(string lane)
+    {
+        if (_partialLaneSet.Add(lane)) _partialLanes.Add(lane);
+        _ownedLanes.Add(lane);
     }
 }

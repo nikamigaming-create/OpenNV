@@ -143,6 +143,9 @@ internal partial class RuntimeNativeSpeech : Node
             voice.Info is not null && (voice.Radio is null || !voice.Radio.Transient && !CanCaptureRadioVoice(voice)) &&
             (voice.SourcePlaying || voice.Advance || voice.Unrecorded is not null)));
     internal bool Active => Error is not null || _deferredRequests.Count != 0 || _npcDialogueParticipants.Count != 0 || _channels.Values.Any(voice => voice.Info is not null && voice.Radio is not { Transient: true }) || _emptyCompletions.Active;
+    /// <summary>Whether people speak just now. A station somewhere broadcasts without end and keeps nobody waiting.</summary>
+    internal bool PeopleTalking => _deferredRequests.Count != 0 || _npcDialogueParticipants.Count != 0 || _emptyCompletions.Active ||
+        _channels.Values.Any(voice => voice.Info is not null && voice.Radio is null);
     internal bool IsTalking(FalloutFormKey reference)
     {
         return _channels.TryGetValue(reference, out var voice) && voice.Info is not null;

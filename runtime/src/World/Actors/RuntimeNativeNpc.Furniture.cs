@@ -119,9 +119,8 @@ internal partial class RuntimeNativeNpc
             var running = travelMovement?.Running ?? (_furnitureSandboxActivity ? _sandboxPackage!.Running :
                 _findFurniture?.Running == true || _eatPackage?.Running == true || _sleepPackage?.Running == true);
             var weaponDrawn = travelMovement?.WeaponDrawn ?? (_furnitureSandboxActivity && _sandboxPackage!.WeaponDrawn);
-            Combat.AdvancePackageMotion(_aiPackage!, authored, .08f, running,
-                delta, weaponDrawn: weaponDrawn, requireArrivalHeight: true, sneaking: travelMovement?.Sneaking == true);
-            if (!IsOnFloor() || GlobalPosition.DistanceTo(authored) > .1f) return;
+            if (!Combat.WalkToSpot(_aiPackage!, authored, reach: .08f, slack: .02f, running, delta, weaponDrawn,
+                travelMovement?.Sneaking == true)) return;
             var direction = -(parent.GlobalBasis * _furnitureApproach.Basis.Z).Normalized();
             Combat.FacePackageDirection(direction, delta);
             if (GlobalBasis.Orthonormalized().Z.AngleTo(-direction) > .04f) return;

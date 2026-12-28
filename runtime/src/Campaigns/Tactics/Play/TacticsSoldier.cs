@@ -142,6 +142,13 @@ internal sealed class TacticsSoldier(int slot, TacticsSheet sheet)
 
     internal void Heal(int points) => HitPoints = Math.Min(HitPoints + points, Sheet.MostHitPoints);
 
+    /// <summary>Stands at a place from now on, without having walked there.</summary>
+    internal void StandAt(TacticsFoothold foothold)
+    {
+        (Foothold, Spot, Home) = (foothold, foothold.Spot, foothold.Spot);
+        Before = Spot;
+    }
+
     internal void Face(TacticsSpot target)
     {
         var way = target - Spot;

@@ -245,8 +245,8 @@
     "HoodedWool": {"File": "town_cloth", "Pieces": ["woman_trousers", "woman_boots", "woman_waist", "catechumen_coat", "catechumen_sleeves"], "Over": "OutfitPrewarCasualwear", "Hides": "Clothes"},
     "BlackRider": {"File": "town_cloth", "Pieces": ["woman_trousers", "woman_boots", "woman_waist", "rider_coat", "rider_sleeves"], "Over": "OutfitPrewarCasualwear", "Hides": "Clothes"},
     "BunkerPlate": {"File": "bunker_plate", "Pieces": ["armour", "hull", "padding", "pauldron_left", "pauldron_right"], "Over": "ArmorPowerBrotherhoodOfSteelT51B", "Hides": "Body"},
-    "Mark1PowerArmor": {"File": "mark1", "Pieces": ["armour", "padding"], "Over": "ArmorPowerRemnants", "Hides": "Body"},
-    "Mark1PowerHelmet": {"File": "mark1", "Pieces": ["helmet", "helmet_eyes"], "Over": "ArmorPowerRemnantsHelmet", "Hides": "Everything"},
+    "Mark1PowerArmor": {"File": "mark1", "Pieces": ["armour", "padding"], "Over": "ArmorPowerRemnants", "Hides": "Body", "Dye": "8c9098"},
+    "Mark1PowerHelmet": {"File": "mark1", "Pieces": ["helmet", "helmet_eyes"], "Over": "ArmorPowerRemnantsHelmet", "Hides": "Everything", "Dye": "8c9098"},
     "ArroyoElder": {"File": "elder", "Pieces": ["elder_dress", "elder_leggings", "elder_cape", "elder_belt", "elder_beads", "elder_wraps"], "Over": "NVDLC02SorrowOutfit", "Hides": "Clothes"},
     "ElderHood": {"File": "elder_hood", "Pieces": ["elder_hood", "elder_hood_pin"]}
   }

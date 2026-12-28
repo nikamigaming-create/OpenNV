@@ -16,7 +16,7 @@ internal sealed record ClassicActionClip(string Path, int Frames, int Fps, int C
         if (bytes.Length < 62) throw new InvalidDataException("Action FRM header is truncated.");
         var first = Fallout1NativeFrmReader.ReadFirstFrame(bytes);
         if (first.FramesPerDirection <= 0) throw new InvalidDataException("Action FRM has no frames.");
-        return new(path, first.FramesPerDirection, first.StoredFps == 0 ? 10 : first.StoredFps,
+        return new(path, first.FramesPerDirection, first.FramesPerSecond,
             Math.Min(BinaryPrimitives.ReadUInt16BigEndian(bytes.AsSpan(6)), first.FramesPerDirection - 1));
     }
 }

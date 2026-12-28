@@ -57,6 +57,9 @@ internal sealed class ClassicFighter
     internal int? BodyType => IsPlayer ? null : Word(408);
     private int NaturalDamage => _prototype is { Length: 416 } ? Word(412) : 0;
     internal int Tile => IsPlayer ? _player.Tile : _player.ActorMotion.CurrentTile(Source!);
+    internal int Breadth => IsPlayer ? 0 : ClassicActorMotion.Breadth(Source!);
+    /// <summary>How far this fighter would be from another at a hex, counted between the nearest hexes the two take up.</summary>
+    internal int Apart(ClassicFighter other, int? from = null) => Math.Max(0, ClassicHexGrid.Distance(from ?? Tile, other.Tile) - Breadth - other.Breadth);
     internal int Elevation => IsPlayer ? _player.Elevation : Source!.Elevation;
     internal int Rotation => IsPlayer ? _player.Rotation : _player.ActorMotion.Rotation(_player.MapPath, Source!);
     internal int HitPoints => IsPlayer ? _player.HitPoints : _player.Combat.ActorHitPoints(Handle - 1) ?? ClassicCritterInstance.Read(Source!).HitPoints;

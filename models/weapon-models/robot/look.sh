@@ -1,0 +1,3 @@
+# look.sh <campaign> <guns> [extra engine flags]: pictures into v/
+S=D:/code/OpenNV/local/weapon-models/work; A="D:/SteamLibrary/steamapps/common"; I="$A/Fallout 2"; [ $1 = fallout-1 ] && I="$A/Fallout"; export DOTNET_ROOT=/d/code/gd/dotnet; V=${OUTV:-$S/v}; mkdir -p $V; c=$1; g=$2; shift 2
+timeout -k 5 ${LIMIT:-110} /d/code/gd/Godot_v4.8-dev7_mono_win64/Godot_v4.8-dev7_mono_win64_console.exe --xr-mode off --windowed --position -8000,-8000 --resolution 960x720 --fixed-fps 60 --audio-driver Dummy "$@" --path D:/code/OpenNV/runtime res://tools/ClassicGunHandsAudit/ClassicGunHandsAudit.tscn -- "$I" $c "$A/Fallout New Vegas/Data" $V $g 0/1 2>&1 | grep -E "FAIL|PASS|Exception|from empty|error" | cut -c1-300

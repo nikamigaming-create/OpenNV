@@ -30,6 +30,8 @@ internal sealed class NativeNavigationProbe(NativeNavigationContact? corridorCon
         corridorContact with { Reference = source?.Invoke(corridorContact.Collider) };
     internal NativeNavigationContact? RejectedContact { get; private set; }
     internal Vector3[] Approach { get; private set; } = [];
+    /// <summary>The reference that stands on the intended way, once the search has found how to get up to it.</summary>
+    internal FalloutFormKey? ReachedOnTheWay => Approach.Length == 0 ? null : RejectedContact?.Reference;
     internal int RejectedEdges { get; private set; }
     internal long SampledEdges { get; private set; }
     internal NativeNavigationRejection? LastRejection { get; private set; }

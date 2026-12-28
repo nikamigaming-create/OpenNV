@@ -25,6 +25,8 @@ internal sealed class TacticsLand
     private readonly TacticsSceneryTable _table;
     private readonly IReadOnlyDictionary<int, TacticsTile> _tiles;
     private readonly Dictionary<(int X, int Z), List<Floor>> _floors = [];
+    // How high the floors lie that somebody built. The land ends on them.
+    private readonly Dictionary<(int X, int Z), List<int>> _built = [];
     private readonly Dictionary<(int X, int Z), List<Say>> _said = [];
     private Dictionary<(int X, int Z), TacticsLandJoint[]> _joints = [];
     private readonly Dictionary<(int Tile, int Row), TacticsSoil[]> _soils = [];
@@ -38,9 +40,14 @@ internal sealed class TacticsLand
     internal TacticsLand(TacticsSceneryTable table, IReadOnlyDictionary<int, TacticsTile> tiles) => (_table, _tiles) = (table, tiles);
 
     internal TacticsCraters Craters { get; } = new();
+
+    /// <summary>Whether somebody can walk under the land somewhere.</summary>
+    internal bool HasCellars => _floors.Values.Any(floors => floors.Max(floor => floor.Placed.To.Y) - floors.Min(floor => floor.Placed.To.Y) > Storey);
     // Refine only the quarter-tiles which intersect a crater. The outside
     // edge remains on the original straight terrain edge at every vertex.
     private const int Divisions = 6;
+    // How far apart two floors are at least when one is the cellar of the other, in units.
+    private const int Storey = 8;
     private readonly Dictionary<(int X, int Z), List<float[,]>> _detail = [];
 
     private void Bases()
@@ -76,7 +83,43 @@ internal sealed class TacticsLand
                 }
     }
 
-    private void Refine((TacticsLandFabric Fabric, Dictionary<Vector3, int> Points) piece, int x, int z, int height)
+    private void Refine((TacticsLandFabric Fabric, Dictionary<Vector3, int> Points) piece, int x, int z, int height) =>
+        Divide(piece, x, z, height, (joint, _, _) => Craters.Sculpt(x, z, joint, true));
+
+    /// <summary>
+    /// Asphalt and paving end in hard edges, ragged where they are broken. There the land takes what lies on it from the
+    /// picture itself instead of from the corners of the tile.
+    /// </summary>
+    private void Pave((TacticsLandFabric Fabric, Dictionary<Vector3, int> Points) piece, int x, int z, int height, Floor[] level)
+    {
+        Divide(piece, x, z, height, (joint, across, back) => joint with { Soil = Painted(level, (x + across) * Half, (z + back) * Half) });
+    }
+
+    /// <summary>What the picture of the floor that covers a place shows there, or of the nearest where none does.</summary>
+    private TacticsSoil Painted(Floor[] level, float x, float z)
+    {
+        const float Look = Half / (float)Divisions;
+        static float Beyond(float at, int from, int to) => Math.Max(0, Math.Max(from - at, at - to));
+        var (placed, row) = level.MinBy(floor => Beyond(x, floor.Placed.From.X, floor.Placed.To.X) + Beyond(z, floor.Placed.From.Z, floor.Placed.To.Z));
+        var size = placed.To - placed.From;
+        return SoilOf(row, new TacticsTileView(_tiles[placed.Tile]).Top(
+            Math.Clamp(x - placed.From.X - Look / 2, 0, size.X - Look), Math.Clamp(z - placed.From.Z - Look / 2, 0, size.Z - Look), Look), true);
+    }
+
+    private bool IsPaved(string stuff) => _table.Rows.Stuffs[stuff].Paved;
+
+    /// <summary>Whether something people laid ends on a floor or at its side, or two kinds of ground meet sharply.</summary>
+    private bool ShowsAnEdge((int X, int Z) cell, TacticsGroundRow row)
+    {
+        if (row.Ragged) return true;
+        if (!row.Stuffs.Any(IsPaved)) return false;
+        if (!row.Stuffs.All(IsPaved)) return true;
+        (int X, int Z)[] beside = [(cell.X + 1, cell.Z), (cell.X - 1, cell.Z), (cell.X, cell.Z + 1), (cell.X, cell.Z - 1)];
+        return beside.Any(near => _floors.TryGetValue(near, out var floors) && floors.Exists(floor => floor.Row != row));
+    }
+
+    /// <summary>Makes many small squares of one quarter of a tile, each corner of which may be changed.</summary>
+    private void Divide((TacticsLandFabric Fabric, Dictionary<Vector3, int> Points) piece, int x, int z, int height, Func<TacticsLandJoint, float, float, TacticsLandJoint> change)
     {
         var a = JointAt(x, z, height);
         var b = JointAt(x + 1, z, height);
@@ -96,7 +139,7 @@ internal sealed class TacticsLand
                     (a.Place.Y * wa + b.Place.Y * wb + c.Place.Y * wc + d.Place.Y * wd) / TacticsPoint.Metres,
                     z * Half + v * Half);
                 var soil = a.Soil * wa + b.Soil * wb + c.Soil * wc + d.Soil * wd;
-                var result = Craters.Sculpt(x, z, a with { Place = point, Soil = soil }, true);
+                var result = change(a with { Place = point, Soil = soil }, u, v);
                 heights[i, j] = result.Place.Y;
                 corners[i, j] = Weld(piece, result.Place, result.Soil);
                 if (i == 0 || j == 0) continue;
@@ -122,12 +165,27 @@ internal sealed class TacticsLand
 
     internal void Add(TacticsPlacement placed, TacticsGroundRow row)
     {
+        foreach (var cell in Cells(placed))
+        {
+            if (!_floors.TryGetValue(cell, out var here)) _floors[cell] = here = [];
+            here.Add(new(placed, row));
+        }
+    }
+
+    /// <summary>Tells the land of a floor that is no part of it, such as the roof some snow lies on.</summary>
+    internal void Meet(TacticsPlacement built)
+    {
+        foreach (var cell in Cells(built))
+        {
+            if (!_built.TryGetValue(cell, out var here)) _built[cell] = here = [];
+            here.Add(built.To.Y);
+        }
+    }
+
+    private static IEnumerable<(int X, int Z)> Cells(TacticsPlacement placed)
+    {
         for (var x = placed.From.X / Cell; x <= (placed.To.X - 1) / Cell; x++)
-            for (var z = placed.From.Z / Cell; z <= (placed.To.Z - 1) / Cell; z++)
-            {
-                if (!_floors.TryGetValue((x, z), out var here)) _floors[(x, z)] = here = [];
-                here.Add(new(placed, row));
-            }
+            for (var z = placed.From.Z / Cell; z <= (placed.To.Z - 1) / Cell; z++) yield return (x, z);
     }
 
     /// <param name="bottom">How deep a cliff goes where the mission has nothing below it.</param>
@@ -142,10 +200,10 @@ internal sealed class TacticsLand
         Craters.Aprons(_joints, Half);
         _perimeter = null;
         foreach (var (cell, floors) in _floors)
-            foreach (var floor in floors)
+            foreach (var level in floors.GroupBy(floor => floor.Placed.To.Y))
             {
-                Cover(cell, floor.Placed.To.Y);
-                foreach (var (outX, outZ) in ((int, int)[])[(1, 0), (-1, 0), (0, 1), (0, -1)]) Fall(cell, floor, outX, outZ, bottom);
+                Cover(cell, level.Key, [.. level]);
+                foreach (var (outX, outZ) in ((int, int)[])[(1, 0), (-1, 0), (0, 1), (0, -1)]) Fall(cell, level.First(), outX, outZ, bottom);
             }
         foreach (var fabric in Fabrics) fabric.JoinFaces();
         Craters.Finish();
@@ -176,6 +234,31 @@ internal sealed class TacticsLand
         return (TacticsWorldShape.Metres(x * Half, 0, z * Half) with { Y = joints[^1].Place.Y }, joints[^1].Soil);
     }
 
+    /// <summary>The highest ground at a corner, or null where there is none.</summary>
+    internal (Vector3 Place, TacticsSoil Soil)? Corner(int x, int z) => _joints.TryGetValue((x, z), out var joints) ? (joints[^1].Place, joints[^1].Soil) : null;
+
+    /// <summary>Goes on over the empty cells between the ragged edge of the mission and the straight line at which <see cref="TacticsBeyond"/> begins.</summary>
+    internal void Continue(Predicate<(int X, int Z)> isFloor)
+    {
+        if (Bounds is not { } bounds) return;
+        var open = TacticsMargin.Open((bounds.Position.X / Halves, bounds.Position.Y / Halves), (bounds.End.X / Halves - 1, bounds.End.Y / Halves - 1), isFloor);
+        var corners = open.SelectMany(cell => from x in Enumerable.Range(cell.X * Halves, Halves + 1) from z in Enumerable.Range(cell.Z * Halves, Halves + 1) select (X: x, Z: z)).ToHashSet();
+        bool OnTheLine((int X, int Z) at) => at.X == bounds.Position.X || at.X == bounds.End.X || at.Z == bounds.Position.Y || at.Z == bounds.End.Y;
+        var known = corners.Where(at => _joints.ContainsKey(at) || OnTheLine(at)).ToDictionary(at => at, at => Nearest(at.X, at.Z));
+        TacticsMargin.Spread(known, corners);
+        foreach (var cell in open)
+        {
+            var piece = PieceOf(cell);
+            int At(int x, int z)
+            {
+                var (place, soil) = known[(x, z)];
+                return Weld(piece, TacticsWorldShape.Metres(x * Half, 0, z * Half) with { Y = place.Y }, soil);
+            }
+            for (var x = cell.X * Halves; x < (cell.X + 1) * Halves; x++)
+                for (var z = cell.Z * Halves; z < (cell.Z + 1) * Halves; z++) piece.Fabric.Square(At(x, z), At(x, z + 1), At(x + 1, z + 1), At(x + 1, z));
+        }
+    }
+
     /// <summary>How high the land lies near a place somebody stands on, or null where they stand on something else.</summary>
     internal float? Height(Vector3 near)
     {
@@ -199,10 +282,11 @@ internal sealed class TacticsLand
         }
     }
 
-    /// <summary>Index in the terrain texture array. Each material must retain its own weights.</summary>
+    /// <summary>Index in the terrain texture array. Each material must retain its own weights; those that differ in colour alone share one.</summary>
     internal int NumberOf(string stuff)
     {
         var known = Stuffs.IndexOf(stuff);
+        if (known < 0) known = Stuffs.FindIndex(other => _table.Rows.Stuffs[other].IsLike(_table.Rows.Stuffs[stuff]));
         if (known >= 0) return known;
         if (Stuffs.Count == TacticsSoil.Most)
             throw new InvalidDataException($"Terrain cannot represent {stuff} alongside {string.Join(", ", Stuffs)}.");
@@ -248,7 +332,8 @@ internal sealed class TacticsLand
         return _soils[(floor.Placed.Tile, part)] = quarters;
     }
 
-    private TacticsSoil SoilOf(TacticsGroundRow row, Vector3? painted)
+    /// <param name="hard">Whether one of two stuffs lies there alone, but for a narrow edge.</param>
+    private TacticsSoil SoilOf(TacticsGroundRow row, Vector3? painted, bool hard = false)
     {
         var first = UsualColour(row.Stuffs[0]);
         var colour = painted ?? first;
@@ -256,6 +341,7 @@ internal sealed class TacticsLand
         if (row.Stuffs.Length == 1) return soil;
         var way = UsualColour(row.Stuffs[1]) - first;
         var share = way.LengthSquared() > 0 ? Math.Clamp((colour - first).Dot(way) / way.LengthSquared(), 0, 1) : .5f;
+        if (hard) share = Mathf.SmoothStep(.3f, .7f, share);
         return TacticsSoil.Mixed(soil, TacticsSoil.Of(NumberOf(row.Stuffs[1]), colour), share);
     }
 
@@ -298,15 +384,22 @@ internal sealed class TacticsLand
     private static int Weld((TacticsLandFabric Fabric, Dictionary<Vector3, int> Points) piece, Vector3 place, TacticsSoil soil) =>
         piece.Points.TryGetValue(place, out var known) ? known : piece.Points[place] = piece.Fabric.Point(place, soil);
 
-    private void Cover((int X, int Z) cell, int height)
+    /// <param name="level">All floors that lie in the cell at this height. Where the tiles are laid off the cells, they share it.</param>
+    private void Cover((int X, int Z) cell, int height, Floor[] level)
     {
         var piece = PieceOf(cell);
+        var edged = level.Any(floor => ShowsAnEdge(cell, floor.Row));
         for (var x = cell.X * Halves; x < (cell.X + 1) * Halves; x++)
             for (var z = cell.Z * Halves; z < (cell.Z + 1) * Halves; z++)
             {
                 if (Craters.Near(x, z))
                 {
                     Refine(piece, x, z, height);
+                    continue;
+                }
+                if (edged)
+                {
+                    Pave(piece, x, z, height, level);
                     continue;
                 }
                 int At(int right, int back)
@@ -324,9 +417,11 @@ internal sealed class TacticsLand
         var height = floor.Placed.To.Y;
         var beside = _floors.GetValueOrDefault((cell.X + outX, cell.Z + outZ));
         if (beside is not null && beside.Exists(other => Math.Abs(other.Placed.To.Y - height) <= Step)) return;
+        var built = _built.GetValueOrDefault((cell.X + outX, cell.Z + outZ)) ?? [];
+        if (built.Exists(level => level >= height && level <= height + Step)) return;
         // The edge of the whole mission goes on as open land.
-        if (beside is null && !_floors.ContainsKey((cell.X + 2 * outX, cell.Z + 2 * outZ))) return;
-        var foot = beside?.Where(other => other.Placed.To.Y < height).Select(other => other.Placed.To.Y).DefaultIfEmpty(bottom).Max() ?? bottom;
+        if (beside is null && built.Count == 0 && !_floors.ContainsKey((cell.X + 2 * outX, cell.Z + 2 * outZ))) return;
+        var foot = (beside ?? []).Select(other => other.Placed.To.Y).Concat(built).Where(level => level < height).DefaultIfEmpty(bottom).Max();
         if (foot >= height) return;
         // Seen from outside, right is where Z turned by a quarter points.
         var (alongX, alongZ) = (-outZ, outX);

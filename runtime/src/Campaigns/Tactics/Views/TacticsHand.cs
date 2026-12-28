@@ -53,6 +53,21 @@ internal sealed partial class TacticsHand : Node3D
         Begin();
     }
 
+    /// <summary>Looks on and leads on as another hand did, whose squad has come here from a space that is counted from elsewhere.</summary>
+    internal void GoOnFrom(TacticsHand other, Vector3 moved)
+    {
+        (IsAbove, _isInside) = (other.IsAbove, other._isInside);
+        Begin();
+        _overhead.GoOnFrom(other._overhead, moved);
+        _held.UnionWith(other._held);
+        if (!IsAbove)
+        {
+            Lead();
+            _eyes.GoOnFrom(other._eyes);
+        }
+        Advance(0, free: true);
+    }
+
     internal void SwitchView()
     {
         IsAbove = !IsAbove;

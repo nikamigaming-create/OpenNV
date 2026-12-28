@@ -667,7 +667,7 @@ internal partial class RuntimeNativeNpc
                 _nativeMarkerTravelDestination = null;
                 _nativeMarkerTravelRestored = false;
                 _pendingCurrentLocationTravel = null;
-                if (_aiReferenceState?.ProcedureCaptureBlocker == MarkerTravelCaptureBlocker)
+                if (_aiReferenceState?.ProcedureCaptureBlocker == FalloutScriptPackage.NotSetOutBlocker)
                     _aiReferenceState.ProcedureCaptureBlocker = null;
             }
             if (selected is null) return;

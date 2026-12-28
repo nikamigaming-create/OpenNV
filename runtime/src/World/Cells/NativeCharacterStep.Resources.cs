@@ -11,7 +11,8 @@ internal static partial class NativeCharacterStep
         if (!float.IsFinite(offset) || offset < 0) throw new InvalidDataException("Character root contact offset is invalid.");
         body.SetMeta(RootContactOffsetKey, offset);
     }
-    private static float RootContactOffset(CharacterBody3D body) => body.HasMeta(RootContactOffsetKey)
+    /// <summary>How far above its root a body touches the ground. Long, low animals hang a little above theirs.</summary>
+    internal static float RootContactOffset(CharacterBody3D body) => body.HasMeta(RootContactOffsetKey)
         ? body.GetMeta(RootContactOffsetKey).AsSingle() : 0;
 
     private static PhysicsRayQueryParameters3D CreateSupportRay(Vector3 from, Vector3 to, uint mask, Rid excluded)

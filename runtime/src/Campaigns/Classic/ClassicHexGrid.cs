@@ -30,6 +30,18 @@ internal static class ClassicHexGrid
     }
 
     internal static IEnumerable<int> Neighbors(int tile) => Enumerable.Range(0, 6).Select(rotation => Neighbor(tile, rotation)).Where(value => value >= 0);
+    /// <summary>The hexes that lie exactly so many steps from one.</summary>
+    internal static IEnumerable<int> Ring(int tile, int steps)
+    {
+        IEnumerable<int> ring = [tile];
+        for (var step = 1; step <= steps; step++)
+        {
+            var away = step;
+            ring = ring.SelectMany(Neighbors).Where(next => Distance(tile, next) == away).Distinct();
+        }
+        return ring;
+    }
+
     internal static int Rotation(int from, int to) => Enumerable.Range(0, 6).Single(rotation => Neighbor(from, rotation) == to);
     internal static int FloorIndex(int tile) => (tile / Width / 2) * 100 + tile % Width / 2;
 

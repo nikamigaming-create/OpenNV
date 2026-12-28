@@ -88,23 +88,28 @@
    "Paved": true
   },
   "pavement": {
-   "Picture": "textures/landscape/pavement.dds",
+   "Picture": "textures/landscape/asphaltwasteland02.dds",
    "Metres": [
-    2.6,
-    2.6
+    3.2,
+    3.2
    ],
-   "Colour": "#7d7a72",
-   "Rough": 0.9,
-   "Paved": true
-  },
-  "light_concrete": {
-   "Picture": "textures/landscape/pavement.dds",
-   "Metres": [2.6, 2.6],
-   "Colour": "#7d7a72",
+   "Colour": "#746d62",
    "Rough": 0.9,
    "Paved": true,
-   "Relief": 0.4,
-   "Contrast": 0.29
+   "Relief": 0.37,
+   "Contrast": 0.26
+  },
+  "light_concrete": {
+   "Picture": "textures/landscape/asphaltwasteland02.dds",
+   "Metres": [
+    3.2,
+    3.2
+   ],
+   "Colour": "#635f58",
+   "Rough": 0.9,
+   "Paved": true,
+   "Relief": 0.37,
+   "Contrast": 0.26
   },
   "dark_concrete": {
    "Picture": "textures/landscape/asphaltwasteland02.dds",
@@ -115,23 +120,54 @@
    "Relief": 0.37,
    "Contrast": 0.26
   },
-  "slabs": {
-   "Picture": "textures/architecture/citadel/citadelsidewalkquad01.dds",
+  "floor_panel": {
+   "Picture": "textures/landscape/asphaltwasteland02.dds",
+   "Metres": [3.2, 3.2],
+   "Rough": 0.8,
+   "Guided": 1,
+   "Blur": 0.5,
+   "Relief": 0.25,
+   "Contrast": 0.3
+  },
+  "pale_concrete": {
+   "Picture": "textures/landscape/asphaltwasteland02.dds",
    "Metres": [
-    3,
-    1.5
+    3.2,
+    3.2
    ],
-   "Part": [
-    0.001953125,
-    0.001953125,
-    0.748046875,
-    0.373046875
+   "Colour": "#c9bda8",
+   "Rough": 0.9,
+   "Paved": true,
+   "Relief": 0.37,
+   "Contrast": 0.5
+  },
+
+  "herringbone": {
+   "Picture": "textures/landscape/asphaltwasteland02.dds",
+   "Metres": [
+    2.4,
+    2.4
    ],
-   "Colour": "#cbc0ab",
+   "Colour": "#a99579",
    "Laid": true,
    "Rough": 0.9,
-   "Paved": true
+   "Paved": true,
+   "Guided": 0.6,
+   "Laying": "Herringbone"
   },
+  "cell_concrete": {
+   "Picture": "textures/landscape/asphaltwasteland02.dds",
+   "Metres": [
+    3.2,
+    3.2
+   ],
+   "Colour": "#aea177",
+   "Rough": 0.9,
+   "Paved": true,
+   "Relief": 0.37,
+   "Contrast": 0.5
+  },
+
   "water": {
    "Picture": "textures/landscape/watersandnv01.dds",
    "Metres": [
@@ -437,13 +473,26 @@
    "Laid": true
   },
   "tiles": {
-   "Picture": "textures/dungeons/neoclassical/neoclassicalmaintile01.dds",
+   "Picture": "textures/landscape/asphaltwasteland02.dds",
    "Metres": [
-    2,
-    2
+    2.4,
+    2.4
    ],
-   "Rough": 0.6,
-   "Laid": true
+   "Colour": "#8d8574",
+   "Laid": true,
+   "Rough": 0.7,
+   "Paved": true,
+   "Laying": "Squares"
+  },
+  "tar": {
+   "Picture": "textures/landscape/asphaltwasteland02.dds",
+   "Metres": [
+    3.2,
+    3.2
+   ],
+   "Colour": "#3b3430",
+   "Rough": 0.9,
+   "Paved": true
   },
   "boards": {
    "Picture": "textures/architecture/wasteland/alt_shack_texture.dds",
@@ -546,7 +595,12 @@
   "qa_black",
   "mountain_cap_",
   "mountain_wall_stone_rockruff",
-  "floor_gravel_slope\\w*top"
+  "floor_gravel_slope\\w*top",
+  "_concrete_coolingtower(?!\\w*base1_a1_)",
+  "_metal_blastingfurnace(?!l1_o8_07_)",
+  "_metal_brewingvat(?!3q1_)",
+  "metal_mir(?!middle1_c1_)",
+  "zeppelin_o(?!1_1_)"
  ],
  "Power": [
   {"Tiles": ["_metal_electricity_o[2-4]_[0-9]+_sw[.]til$"], "AlongZ": true},
@@ -567,10 +621,6 @@
  },
  "Missing": [
   {
-   "Tiles": ["_metal_truckcab_"],
-   "What": "The truck cab requires separate wheels and chassis."
-  },
-  {
    "Tiles": [
     "wood_cactus(?!_o[1-7]_)"
    ],
@@ -578,6 +628,4341 @@
   }
  ],
  "Things": [
+  {
+   "Tiles": [
+    "traincargo_o2_1_"
+   ],
+   "Models": [
+    "own:tac_diesel_front"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "traincargo_o1_"
+   ],
+   "Models": [
+    "own:tac_diesel_middle"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "traincargo(rust)?_o2_2_"
+   ],
+   "Models": [
+    "own:tac_diesel_back"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "traintanker_o1_2_"
+   ],
+   "Models": [
+    "own:tac_tank_wagon_front"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "traintanker_o1_1_"
+   ],
+   "Models": [
+    "own:tac_tank_wagon_back"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "traintankerside_o1_2_"
+   ],
+   "Models": [
+    "own:tac_tank_wagon_fallen_front"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "traintankerside_o1_1_"
+   ],
+   "Models": [
+    "own:tac_tank_wagon_fallen_back"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "trainelecrust_o1_"
+   ],
+   "Models": [
+    "own:tac_electric_front"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "trainelecrust_o2_"
+   ],
+   "Models": [
+    "own:tac_electric_middle"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "trainelecfallenend_o1_1_"
+   ],
+   "Models": [
+    "own:tac_electric_fallen_front"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "trainelecfallenmid_"
+   ],
+   "Models": [
+    "own:tac_electric_fallen_middle"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "trainelecfallenend_o1_2_"
+   ],
+   "Models": [
+    "own:tac_electric_fallen_back"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "trainelecside_o2_2_"
+   ],
+   "Models": [
+    "own:tac_streamlined_front"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "trainelecside_o1_"
+   ],
+   "Models": [
+    "own:tac_streamlined_middle"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "trainelecside_o2_1_"
+   ],
+   "Models": [
+    "own:tac_streamlined_back"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "traincargorust_o1_1_"
+   ],
+   "Models": [
+    "own:tac_carriage_front"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "traincargorust_o1_2_"
+   ],
+   "Models": [
+    "own:tac_carriage_back"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "traincargorustside_o1_"
+   ],
+   "Models": [
+    "own:tac_carriage_fallen_right"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "traincargorustside_o2_"
+   ],
+   "Models": [
+    "own:tac_carriage_fallen_left"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "traincarrustside_o1_3_"
+   ],
+   "Models": [
+    "own:tac_goods_van_front"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "traincarrustside_o1_2_"
+   ],
+   "Models": [
+    "own:tac_goods_van_middle"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "traincarrustside_o1_1_"
+   ],
+   "Models": [
+    "own:tac_goods_van_back"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "smokestack_o1_1_"
+   ],
+   "Models": [
+    "own:tac_chimney_foot"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "smokestack_o1_2_"
+   ],
+   "Models": [
+    "own:tac_chimney_low"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "smokestack_o3_"
+   ],
+   "Models": [
+    "own:tac_chimney_middle"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "smokestack_o4_4_"
+   ],
+   "Models": [
+    "own:tac_chimney_high"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "smokestack_o4_5_"
+   ],
+   "Models": [
+    "own:tac_chimney_higher"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "smokestack_o5_"
+   ],
+   "Models": [
+    "own:tac_chimney_neck"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "smokestack_o2_"
+   ],
+   "Models": [
+    "own:tac_chimney_mouth"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "coolingtower\\w*base1_a1_"
+   ],
+   "Models": [
+    "own:tac_cooling_tower"
+   ],
+   "Turn": 90,
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "blastingfurnacel1_o8_07_"
+   ],
+   "Models": [
+    "own:tac_blast_furnace"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "brewingvat3q1_"
+   ],
+   "Models": [
+    "own:tac_brewing_vat"
+   ],
+   "Turn": -90,
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "mirmiddle1_c1_"
+   ],
+   "Models": [
+    "own:tac_space_station"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "zeppelin_o1_1_"
+   ],
+   "Models": [
+    "own:tac_airship"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_coke train_"
+   ],
+   "Models": [
+    "own:tac_coke_wagon"
+   ]
+  },
+  {
+   "Tiles": [
+    "_steel train base_"
+   ],
+   "Models": [
+    "own:tac_ladle_wagon"
+   ]
+  },
+  {
+   "Tiles": [
+    "_steel train vat_"
+   ],
+   "Models": [
+    "own:tac_ladle"
+   ]
+  },
+  {
+   "Tiles": [
+    "_mould train_"
+   ],
+   "Models": [
+    "own:tac_flat_wagon"
+   ]
+  },
+  {
+   "Tiles": [
+    "metal_huey_o1_"
+   ],
+   "Models": [
+    "own:tac_helicopter"
+   ]
+  },
+  {
+   "Tiles": [
+    "metal_hueybrocken_"
+   ],
+   "Models": [
+    "own:tac_helicopter_wreck"
+   ]
+  },
+  {
+   "Tiles": [
+    "_largenukatruck_"
+   ],
+   "Models": [
+    "own:tac_cola_lorry"
+   ]
+  },
+  {
+   "Tiles": [
+    "_smallnukatruck_"
+   ],
+   "Models": [
+    "own:tac_cola_lorry_old"
+   ]
+  },
+  {
+   "Tiles": [
+    "_loggingcab_o2_1_nw"
+   ],
+   "Models": [
+    "own:tac_logging_cab"
+   ],
+   "Turn": 180
+  },
+  {
+   "Tiles": [
+    "_loggingcab_"
+   ],
+   "Models": [
+    "own:tac_logging_cab"
+   ]
+  },
+  {
+   "Tiles": [
+    "_loggingtrailer_"
+   ],
+   "Models": [
+    "own:tac_logging_trailer"
+   ]
+  },
+  {
+   "Tiles": [
+    "_largecolatank_"
+   ],
+   "Models": [
+    "own:tac_cola_tank"
+   ]
+  },
+  {
+   "Tiles": [
+    "_crashedhummer_"
+   ],
+   "Models": [
+    "own:tac_crashed_army_car"
+   ]
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_cockpit_"
+   ],
+   "Models": [
+    "own:tac_bomber_nose"
+   ],
+   "Turn": 180
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_prop_o2_"
+   ],
+   "Models": [
+    "own:tac_bomber_engine"
+   ],
+   "Turn": 180
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_propnjunk_"
+   ],
+   "Models": [
+    "own:tac_bomber_scrap"
+   ]
+  },
+  {
+   "Tiles": [
+    "_metal_powertower_"
+   ],
+   "Models": [
+    "own:tac_power_tower"
+   ]
+  },
+  {
+   "Tiles": [
+    "raider_object_steel_roofsuport_o2_"
+   ],
+   "Models": [
+    "own:tac_roof_support"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "raider_object_steel_roofsuportlow_o2_"
+   ],
+   "Models": [
+    "own:tac_roof_support_low"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wall_metal_streetlight_o1_"
+   ],
+   "Models": [
+    "own:tac_street_light"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "hutroofsupport_o1_"
+   ],
+   "Models": [
+    "own:tac_hut_posts"
+   ]
+  },
+  {
+   "Tiles": [
+    "industrial_object_wood_logbrace_o1_"
+   ],
+   "Models": [
+    "own:tac_log_on_trestles"
+   ]
+  },
+  {
+   "Tiles": [
+    "metal_logbarrier_o1_"
+   ],
+   "Models": [
+    "own:tac_log_barrier"
+   ]
+  },
+  {
+   "Tiles": [
+    "wood_powerlinesfallen_o4_"
+   ],
+   "Models": [
+    "own:tac_pole_broken"
+   ]
+  },
+  {
+   "Tiles": [
+    "village_step_stone_dirttall_a_"
+   ],
+   "Models": [
+    "own:tac_dirt_step_6"
+   ]
+  },
+  {
+   "Tiles": [
+    "village_step_stone_dirttall_b_"
+   ],
+   "Models": [
+    "own:tac_dirt_step_4"
+   ]
+  },
+  {
+   "Tiles": [
+    "village_step_stone(?:in)?_dirttall(?:out|plain)?_ct?_"
+   ],
+   "Models": [
+    "own:tac_dirt_step_2"
+   ]
+  },
+  {
+   "Tiles": [
+    "metal_trucktank_o1_"
+   ],
+   "Models": [
+    "own:tac_tanker"
+   ]
+  },
+  {
+   "Tiles": [
+    "metal_dozerjunk_o1_"
+   ],
+   "Models": [
+    "own:tac_bulldozer"
+   ]
+  },
+  {
+   "Tiles": [
+    "metal_caravanjunk_o1_"
+   ],
+   "Models": [
+    "own:tac_caravan"
+   ]
+  },
+  {
+   "Tiles": [
+    "largeunexplodedbomb_o1_"
+   ],
+   "Models": [
+    "own:tac_dud_bomb"
+   ]
+  },
+  {
+   "Tiles": [
+    "wood_newsstand_o1_"
+   ],
+   "Models": [
+    "own:tac_news_stand"
+   ]
+  },
+  {
+   "Tiles": [
+    "metal_framednuka_o1_"
+   ],
+   "Models": [
+    "own:tac_cola_plate"
+   ]
+  },
+  {
+   "Tiles": [
+    "metal_subwaysignpost_o2_"
+   ],
+   "Models": [
+    "own:tac_subway_post"
+   ]
+  },
+  {
+   "Tiles": [
+    "metal_subwaysign_o1_"
+   ],
+   "Models": [
+    "own:tac_subway_sign"
+   ]
+  },
+  {
+   "Tiles": [
+    "city_object_metal_smallsign_o1_"
+   ],
+   "Models": [
+    "own:tac_small_sign"
+   ]
+  },
+  {
+   "Tiles": [
+    "metal_coffeemachine_o1_"
+   ],
+   "Models": [
+    "own:tac_coffee_machine"
+   ]
+  },
+  {
+   "Tiles": [
+    "metal_electrialscales_o5_"
+   ],
+   "Models": [
+    "own:tac_balance_scale"
+   ]
+  },
+  {
+   "Tiles": [
+    "wood_oldradio_o1_1_"
+   ],
+   "Models": [
+    "own:tac_radio_arched"
+   ]
+  },
+  {
+   "Tiles": [
+    "wood_oldradio_o1_2_"
+   ],
+   "Models": [
+    "own:tac_radio_box"
+   ]
+  },
+  {
+   "Tiles": [
+    "metal_toaster_o1_"
+   ],
+   "Models": [
+    "own:tac_toaster"
+   ]
+  },
+  {
+   "Tiles": [
+    "metal_instrumentpile_o2_"
+   ],
+   "Models": [
+    "own:tac_instrument_heap"
+   ]
+  },
+  {
+   "Tiles": [
+    "metal_pinmachine_o1_"
+   ],
+   "Models": [
+    "own:tac_pin_setter"
+   ]
+  },
+  {
+   "Tiles": [
+    "wood_fallencabinet_o1_"
+   ],
+   "Models": [
+    "own:tac_cabinet_fallen"
+   ]
+  },
+  {
+   "Tiles": [
+    "generic_object_metal_trolley_o1_"
+   ],
+   "Models": [
+    "own:tac_log_skid"
+   ]
+  },
+  {
+   "Tiles": [
+    "generic_object_metal_trolley_o2_"
+   ],
+   "Models": [
+    "own:tac_lifting_jack"
+   ]
+  },
+  {
+   "Tiles": [
+    "raider_object_wood_dryingrack_o1_"
+   ],
+   "Models": [
+    "own:tac_hide_pole"
+   ]
+  },
+  {
+   "Tiles": [
+    "junk_wall_metal_carpile"
+   ],
+   "Models": [
+    "own:tac_car_pile"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "junk_wall_metal_truckcarpile"
+   ],
+   "Models": [
+    "own:tac_truck_wall"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "junk_wall_metal_dozerbustbarrels"
+   ],
+   "Models": [
+    "own:tac_dozer_wall"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "junk_wall_metal_tankbusted"
+   ],
+   "Models": [
+    "own:tac_tank_wall"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "junk_wall_metal_slicedford"
+   ],
+   "Models": [
+    "own:tac_half_car_wall"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "junk_wall_metal_truckframeside"
+   ],
+   "Models": [
+    "own:tac_frame_wall"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "junk_wall_metal_carhalfbarrels"
+   ],
+   "Models": [
+    "own:tac_plate_wall"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "junk_wall_metal_rustedcars"
+   ],
+   "Models": [
+    "own:tac_cars_on_end_wall"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "junk_wall_metal_catwalkshortwall_a_"
+   ],
+   "Models": [
+    "own:tac_walk_rail_6"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "junk_wall_metal_catwalkshortwall_b_"
+   ],
+   "Models": [
+    "own:tac_walk_rail_4"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "junk_wall_metal_catwalkshortwall_c_"
+   ],
+   "Models": [
+    "own:tac_walk_rail_drum"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "junk_wall_metal_catwalkshortwall_d_"
+   ],
+   "Models": [
+    "own:tac_walk_rail_pole"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "junk_wall_metal_catwalkside_a_"
+   ],
+   "Models": [
+    "own:tac_walk_side_6"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "junk_wall_metal_catwalkside_b_"
+   ],
+   "Models": [
+    "own:tac_walk_side_4"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "junk_wall_metal_catwalkside_c_"
+   ],
+   "Models": [
+    "own:tac_walk_side_post"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "junk_wall_metal_shortwall_a_"
+   ],
+   "Models": [
+    "own:tac_scrap_wall_6"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "junk_wall_metal_shortwall_b_"
+   ],
+   "Models": [
+    "own:tac_scrap_wall_4"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "robot_object_metal_chryochamber"
+   ],
+   "Models": [
+    "own:tac_cold_chamber"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "robot_object_metal_cyrochamber"
+   ],
+   "Models": [
+    "own:tac_cold_locker"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "robot_object_metal_wallstorageunit"
+   ],
+   "Models": [
+    "own:tac_wall_cabinet"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "robot_object_metal_storageunit"
+   ],
+   "Models": [
+    "own:tac_storage_tower"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "robot_object_metal_sensordomeexternal"
+   ],
+   "Models": [
+    "own:tac_sensor_dome_brown"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "robot_object_metal_sensordome_"
+   ],
+   "Models": [
+    "own:tac_sensor_dome_grey"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "robot_object_metal_sensorlargedomeexternal"
+   ],
+   "Models": [
+    "own:tac_sensor_field_brown"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "robot_object_metal_sensorlargedome_"
+   ],
+   "Models": [
+    "own:tac_sensor_field_grey"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "robot_object_metal_sensortowerexternal"
+   ],
+   "Models": [
+    "own:tac_sensor_tower_brown"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "robot_object_metal_sensortower_"
+   ],
+   "Models": [
+    "own:tac_sensor_tower_grey"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "robot_object_metal_thawingbed"
+   ],
+   "Models": [
+    "own:tac_thaw_bed"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "robot_object_metal_thawingtable_o2_"
+   ],
+   "Models": [
+    "own:tac_thaw_table"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "robot_object_metal_thawingtable_"
+   ],
+   "Models": [
+    "own:tac_thaw_table_short"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "robot_object_metal_powergeneratorfnt"
+   ],
+   "Models": [
+    "own:tac_arc_generator"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "robot_object_metal_powergeneratorbk"
+   ],
+   "Models": [
+    "own:tac_turbine_generator"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "robot_object_metal_roboticarm_o4_"
+   ],
+   "Models": [
+    "own:tac_robot_arm_feet"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "robot_object_metal_roboticarm_"
+   ],
+   "Models": [
+    "own:tac_robot_arm"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "robot_object_metal_medicalmonitor"
+   ],
+   "Models": [
+    "own:tac_sick_bed_monitor"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_stone_conveyerbelt"
+   ],
+   "Models": [
+    "own:tac_conveyor"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_secondgenerator"
+   ],
+   "Models": [
+    "own:tac_wall_generator"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_turbinemedium"
+   ],
+   "Models": [
+    "own:tac_standing_turbine"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_pump machine"
+   ],
+   "Models": [
+    "own:tac_pump_engine"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_tesla battery"
+   ],
+   "Models": [
+    "own:tac_spark_battery"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_largepumpvalve"
+   ],
+   "Models": [
+    "own:tac_twin_pump"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_power unit"
+   ],
+   "Models": [
+    "own:tac_power_block"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_steel roller track flank"
+   ],
+   "Models": [
+    "own:tac_roller_flank"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_steel roller track_"
+   ],
+   "Models": [
+    "own:tac_roller_bed"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_crane track"
+   ],
+   "Models": [
+    "own:tac_crane_rail"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_robotcarman_o2_"
+   ],
+   "Models": [
+    "own:tac_welding_robot_long"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_(?:robotcarman|robtocarman)_"
+   ],
+   "Models": [
+    "own:tac_welding_robot"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_thin twin simple"
+   ],
+   "Models": [
+    "own:tac_twin_rail"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_thin twin powered"
+   ],
+   "Models": [
+    "own:tac_twin_rail_driven"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_(?:rollesrthin|rollersthin_|rollersjoiner)"
+   ],
+   "Models": [
+    "own:tac_roller_table"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_rollersthincorner"
+   ],
+   "Models": [
+    "own:tac_roller_curve"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_wood_colacrate"
+   ],
+   "Models": [
+    "own:tac_bottle_crate"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_\\[?object_wood_pallet_"
+   ],
+   "Models": [
+    "own:tac_pallet"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_\\[?object_wood_palletbroken"
+   ],
+   "Models": [
+    "own:tac_pallet_broken_a",
+    "own:tac_pallet_broken_b"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_holdingtanks"
+   ],
+   "Models": [
+    "own:tac_tank_rack"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_wmachine"
+   ],
+   "Models": [
+    "own:tac_boiler_box"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_chemicalvatbroken"
+   ],
+   "Models": [
+    "own:tac_chemical_vat_burst"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_chemicalvat_"
+   ],
+   "Models": [
+    "own:tac_chemical_vat"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_largefurnace_o3_"
+   ],
+   "Models": [
+    "own:tac_great_furnace_wide"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_largefurnace_"
+   ],
+   "Models": [
+    "own:tac_great_furnace"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_smallfurnace"
+   ],
+   "Models": [
+    "own:tac_small_furnace"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_wood_logsingle_o9_|industrial_object_wood_debarklog"
+   ],
+   "Models": [
+    "own:tac_log_thin"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_wood_logsingle"
+   ],
+   "Models": [
+    "own:tac_log_long"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_wood_oldlog"
+   ],
+   "Models": [
+    "own:tac_log_short"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_wood_smalllogpile"
+   ],
+   "Models": [
+    "own:tac_log_pile"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_steel rods_o2_"
+   ],
+   "Models": [
+    "own:tac_steel_rods_long"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_steel rods_"
+   ],
+   "Models": [
+    "own:tac_steel_rods"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_steel slabs_o1_"
+   ],
+   "Models": [
+    "own:tac_steel_slabs"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_steel slabs_o2_"
+   ],
+   "Models": [
+    "own:tac_steel_slabs_long"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_steel slabs_o3_"
+   ],
+   "Models": [
+    "own:tac_steel_slabs_short"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_steelvatcranetrack_d_"
+   ],
+   "Models": [
+    "own:tac_vat_crane_leg"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_steelvatcranetrack_c_"
+   ],
+   "Models": [
+    "own:tac_vat_crane_narrow"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_steelvatcranetrack"
+   ],
+   "Models": [
+    "own:tac_vat_crane"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_fanbroken"
+   ],
+   "Models": [
+    "own:tac_floor_fan_broken"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_fan_"
+   ],
+   "Models": [
+    "own:tac_floor_fan"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_hydrofoot"
+   ],
+   "Models": [
+    "own:tac_press_foot"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_channel start girder"
+   ],
+   "Models": [
+    "own:tac_chute_on_frame"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_channel (?:start|mid|term)_"
+   ],
+   "Models": [
+    "own:tac_chute"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "waste_object_stone_pipejunction"
+   ],
+   "Models": [
+    "own:tac_pipe_junction"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_oilstorage"
+   ],
+   "Models": [
+    "own:tac_oil_store"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_stone_basin_"
+   ],
+   "Models": [
+    "own:tac_washbasin"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_stone_sink_o2_"
+   ],
+   "Models": [
+    "own:tac_basin_on_pipe"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_stone_sink_"
+   ],
+   "Models": [
+    "own:tac_basin_on_pipe_rusty"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_metal_dblcarseat"
+   ],
+   "Models": [
+    "own:tac_car_bench_worn"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_metal_longseat"
+   ],
+   "Models": [
+    "own:tac_car_bench"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_metal_vlongseat"
+   ],
+   "Models": [
+    "own:tac_car_bench_long"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_metal_fixed plastic seats"
+   ],
+   "Models": [
+    "own:tac_plastic_seats"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_metal_patiochair"
+   ],
+   "Models": [
+    "own:tac_garden_chair"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "town_object_metal_largechair"
+   ],
+   "Models": [
+    "own:tac_swivel_armchair"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "vault_object_metal_chair_"
+   ],
+   "Models": [
+    "own:tac_command_chair"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "junk_object_wood_chairbrokensmall"
+   ],
+   "Models": [
+    "own:tac_broken_chair"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "town_object_wood_bigdesk"
+   ],
+   "Models": [
+    "own:tac_big_desk"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_wood_schooldesk"
+   ],
+   "Models": [
+    "own:tac_school_desk"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_wood_makeshifttable"
+   ],
+   "Models": [
+    "own:tac_trestle_table"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_wood_desknjunk"
+   ],
+   "Models": [
+    "own:tac_littered_desk"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_wood_bookshelfdam"
+   ],
+   "Models": [
+    "own:tac_bookcase_broken"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_wood_bookshelf_"
+   ],
+   "Models": [
+    "own:tac_bookcase"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_wood_smallshelves"
+   ],
+   "Models": [
+    "own:tac_fallen_shelves"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_wood_grandpaclock"
+   ],
+   "Models": [
+    "own:tac_long_case_clock"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "town_object_wood_drinkscupboard"
+   ],
+   "Models": [
+    "own:tac_drinks_cupboard"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "raider_object_wood_woodbed"
+   ],
+   "Models": [
+    "own:tac_plank_bed"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "vault_object_metal_bed_o1_"
+   ],
+   "Models": [
+    "own:tac_vault_bed"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "vault_object_metal_bed_o3_"
+   ],
+   "Models": [
+    "own:tac_vault_couch"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_wood_childbunk"
+   ],
+   "Models": [
+    "own:tac_child_bunk"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "town_object_wood_usflagdam"
+   ],
+   "Models": [
+    "own:tac_flag_hung"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "town_object_wood_usflag_"
+   ],
+   "Models": [
+    "own:tac_flag_framed"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "town_object_wood_flagstand"
+   ],
+   "Models": [
+    "own:tac_flag_on_stand"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "town_object_wood_wallmap"
+   ],
+   "Models": [
+    "own:tac_wall_map"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "town_object_wood_picture_"
+   ],
+   "Models": [
+    "own:tac_eagle_picture"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "town_object_stone_useagle"
+   ],
+   "Models": [
+    "own:tac_state_seal"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "town_object_wood_pokertable"
+   ],
+   "Models": [
+    "own:tac_poker_table"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "town_object_wood_blackjacktable"
+   ],
+   "Models": [
+    "own:tac_blackjack_table"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "vault_object_metal_walldeco"
+   ],
+   "Models": [
+    "own:tac_wall_console"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "vault_object_metal_wallmonitrs2"
+   ],
+   "Models": [
+    "own:tac_ceiling_screens"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "vault_object_metal_wallmonitor_"
+   ],
+   "Models": [
+    "own:tac_wall_screens"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "vault_object_metal_airduct"
+   ],
+   "Models": [
+    "own:tac_air_duct"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "vault_object_metal_vaultcomputer"
+   ],
+   "Models": [
+    "own:tac_hanging_computer"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "vault_object_metal_wallspeeker"
+   ],
+   "Models": [
+    "own:tac_wall_speaker"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_confscreen"
+   ],
+   "Models": [
+    "own:tac_great_screen"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_hallmonitormkii"
+   ],
+   "Models": [
+    "own:tac_hall_guard"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_garagepump"
+   ],
+   "Models": [
+    "own:tac_fuel_pump"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_garagetrolley"
+   ],
+   "Models": [
+    "own:tac_garage_servant"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_medrobot"
+   ],
+   "Models": [
+    "own:tac_surgeon_machine"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_stone_spa"
+   ],
+   "Models": [
+    "own:tac_tiled_spa"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_metal_analysiscomputer"
+   ],
+   "Models": [
+    "own:tac_test_bench_wreck"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_wood_phonebooth"
+   ],
+   "Models": [
+    "own:tac_phone_box"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_metal_mailbox"
+   ],
+   "Models": [
+    "own:tac_letter_box"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_metal_thinsign"
+   ],
+   "Models": [
+    "own:tac_thin_sign"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_metal_roadbarrierend"
+   ],
+   "Models": [
+    "own:tac_road_barrier_end"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_metal_roadbarrier"
+   ],
+   "Models": [
+    "own:tac_road_barrier"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "junk_object_stone_milkcrate"
+   ],
+   "Models": [
+    "own:tac_milk_crate"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "junk_object_wood_picnictable"
+   ],
+   "Models": [
+    "own:tac_picnic_table"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "generic_object_wood_(?:bos)?pole_"
+   ],
+   "Models": [
+    "own:tac_wooden_pole"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_metal_aircompressor"
+   ],
+   "Models": [
+    "own:tac_compressor"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_wood_barrow"
+   ],
+   "Models": [
+    "own:tac_barrow"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "village_object_wood_wheel barrow"
+   ],
+   "Models": [
+    "own:tac_barrow_wooden"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_metal_foodcart"
+   ],
+   "Models": [
+    "own:tac_food_cart"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "town_object_wood_marketstallmeats"
+   ],
+   "Models": [
+    "own:tac_meat_stall"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "town_object_wood_marketstallrugs"
+   ],
+   "Models": [
+    "own:tac_hide_stall"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "town_object_wood_marketstall_"
+   ],
+   "Models": [
+    "own:tac_market_stall"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "town_object_metal_casinolights"
+   ],
+   "Models": [
+    "own:tac_bulb_strip"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "generic_object_wood_billboard_o2_"
+   ],
+   "Models": [
+    "own:tac_workers_billboard"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "raider_object_steel_roofsign"
+   ],
+   "Models": [
+    "own:tac_roof_sign"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "waste_doorcap_stone_jailcellbars"
+   ],
+   "Models": [
+    "own:tac_board_cap"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "raider_object_steel_roofironcorner"
+   ],
+   "Models": [
+    "own:tac_raised_corner"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "raider_object_steel_roofironedge"
+   ],
+   "Models": [
+    "own:tac_ribbed_edge"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_wall_gravel_stairwalldirt_a_"
+   ],
+   "Models": [
+    "own:tac_dug_wall"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_metal_gympress"
+   ],
+   "Models": [
+    "own:tac_bar_bench"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_metal_gymcycle"
+   ],
+   "Models": [
+    "own:tac_exercise_cycle"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_metal_gymweights_o5_"
+   ],
+   "Models": [
+    "own:tac_weight_rack_small"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_metal_gymweights"
+   ],
+   "Models": [
+    "own:tac_weight_rack"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_metal_farmtool_o1_"
+   ],
+   "Models": [
+    "own:tac_horse_plough"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_metal_farmtool_o2_"
+   ],
+   "Models": [
+    "own:tac_broken_tool"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_metal_farmtool_o3_"
+   ],
+   "Models": [
+    "own:tac_wide_rake"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_metal_monkeybarstop"
+   ],
+   "Models": [
+    "own:tac_climbing_frame_top"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_metal_monkeybars(?:left|right)"
+   ],
+   "Models": [
+    "own:tac_climbing_frame_side"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_metal_manholecover"
+   ],
+   "Models": [
+    "own:tac_manhole"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_metal_seats&fridge"
+   ],
+   "Models": [
+    "own:tac_roadside_heap"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "mountain_object_gravel_snowpile_o5_"
+   ],
+   "Models": [
+    "own:tac_snow_heap_small"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "mountain_object_gravel_snowpile_o4_"
+   ],
+   "Models": [
+    "own:tac_snow_heap"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "mountain_object_gravel_snowpile_o1_"
+   ],
+   "Models": [
+    "own:tac_snow_heap_wide"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "mountain_object_gravel_snowpile_o[23]_"
+   ],
+   "Models": [
+    "own:tac_snow_heap_great"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "mountain_object_gravel_snowcap_a_"
+   ],
+   "Models": [
+    "own:tac_snow_crust"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "mountain_object_gravel_snowcap"
+   ],
+   "Models": [
+    "own:tac_snow_crust_short"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "mountain_object_stone_snowrock"
+   ],
+   "Models": [
+    "own:tac_snow_rock"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "mountain_object_gravel_snowslide_o2_"
+   ],
+   "Models": [
+    "own:tac_snow_spire"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "mountain_object_gravel_snowslide_o3_"
+   ],
+   "Models": [
+    "own:tac_snow_spires"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "mountain_object_gravel_snowslide_o1_"
+   ],
+   "Models": [
+    "own:tac_snow_spire_high"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "mountain_object_wood_willowtree_"
+   ],
+   "Models": [
+    "own:tac_weeping_tree_snow"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "city_object_wood_fattree_"
+   ],
+   "Models": [
+    "own:tac_fat_tree"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "metal_footlocker"
+   ],
+   "Models": [
+    "own:tac_foot_locker"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wood_trunk_"
+   ],
+   "Models": [
+    "own:tac_trunk_wood"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "metal_trunk_"
+   ],
+   "Models": [
+    "own:tac_trunk_steel"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "metal_dumpsterupright"
+   ],
+   "Models": [
+    "own:tac_dumpster_upright"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "industrial_object_metal_bin_"
+   ],
+   "Models": [
+    "own:tac_silo_bin"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_metal_bin_"
+   ],
+   "Models": [
+    "own:tac_litter_bin"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_stone_toilet"
+   ],
+   "Models": [
+    "own:tac_toilet"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wood_couchold"
+   ],
+   "Models": [
+    "own:tac_old_couch"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "metal_television"
+   ],
+   "Models": [
+    "own:tac_television"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "metal_telephone"
+   ],
+   "Models": [
+    "own:tac_telephone"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "metal_nukacolamac|metal_vendingmachine"
+   ],
+   "Models": [
+    "own:tac_drinks_machine"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "metal_labtable"
+   ],
+   "Models": [
+    "own:tac_lab_table"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_table_|bos_object_metal_workbench"
+   ],
+   "Models": [
+    "own:tac_work_table"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wood_largeoldcabinet"
+   ],
+   "Models": [
+    "own:tac_wide_cabinet"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_mediv"
+   ],
+   "Models": [
+    "own:tac_drip_stand"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_medbed"
+   ],
+   "Models": [
+    "own:tac_wheeled_bed"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "fireextingbig"
+   ],
+   "Models": [
+    "own:tac_extinguisher_cart"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "fireexting"
+   ],
+   "Models": [
+    "own:tac_extinguisher"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "buicksidebarrels"
+   ],
+   "Models": [
+    "own:tac_saloon_side_drums"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "metal_buickside|metal_37fordside|buick shell"
+   ],
+   "Models": [
+    "own:tac_saloon_side"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "metal_buickover"
+   ],
+   "Models": [
+    "own:tac_saloon_over"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "metal_buick"
+   ],
+   "Models": [
+    "own:tac_saloon"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "village_object_wood_oldtree_o2_"
+   ],
+   "Models": [
+    "own:tac_old_tree"
+   ]
+  },
+  {
+   "Tiles": [
+    "wood_treebench"
+   ],
+   "Models": [
+    "own:tac_tree_in_bench"
+   ]
+  },
+  {
+   "Tiles": [
+    "wood_willowtree_"
+   ],
+   "Models": [
+    "own:tac_weeping_tree"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "wood_fattree(?!fallen)"
+   ],
+   "Models": [
+    "own:tac_dead_tree_1",
+    "own:tac_dead_tree_4"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "_chair[1-4]messedup"
+   ],
+   "Models": [
+    "own:tac_chair_fallen"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "vault_object_metal_chair2_"
+   ],
+   "Models": [
+    "own:tac_chair_swivel"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "wood_hutstool"
+   ],
+   "Models": [
+    "own:tac_hut_bench"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "indhandrail\\w*_a_"
+   ],
+   "Models": [
+    "own:tac_rail_iron_6"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "indhandrail\\w*_b_"
+   ],
+   "Models": [
+    "own:tac_rail_iron_4"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "indhandrail\\w*_c_"
+   ],
+   "Models": [
+    "own:tac_rail_iron_2"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "indhandrail"
+   ],
+   "Models": [
+    "own:tac_rail_iron_end"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "robot_wall_metal_handrail\\w*_a_"
+   ],
+   "Models": [
+    "own:tac_rail_steel_6"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "robot_wall_metal_handrail\\w*_b_"
+   ],
+   "Models": [
+    "own:tac_rail_steel_4"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "robot_wall_metal_handrail"
+   ],
+   "Models": [
+    "own:tac_rail_steel_2"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wall_wood_handrail\\w*_a_"
+   ],
+   "Models": [
+    "own:tac_rail_wood_6"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wall_wood_handrail\\w*_b_"
+   ],
+   "Models": [
+    "own:tac_rail_wood_4"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wall_wood_handrail\\w*_c_"
+   ],
+   "Models": [
+    "own:tac_rail_wood_2"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wall_wood_handrail"
+   ],
+   "Models": [
+    "own:tac_rail_wood_post"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "raidercatwalkhandrail(?!conv|conc)\\w*_[ab]_"
+   ],
+   "Models": [
+    "own:tac_rail_plate"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "raidercatwalkhandrail"
+   ],
+   "Models": [
+    "own:tac_rail_plate_post"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bridgehandrail\\w*_[ab]c_"
+   ],
+   "Models": [
+    "own:tac_bridge_beam"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "bridgehandrail"
+   ],
+   "Models": [
+    "own:tac_rail_bridge"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_wall_metal_rail_"
+   ],
+   "Models": [
+    "own:tac_guard_rail"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "stone_mediumrubble_o1_"
+   ],
+   "Models": [
+    "own:tac_small_rubble_ochre"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "stone_mediumrubble_o2_"
+   ],
+   "Models": [
+    "own:tac_small_rubble_grey"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "stone_mediumrubble|t2rubb?le"
+   ],
+   "Models": [
+    "own:tac_small_rubble_pale"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "rubblepilep?_o11_"
+   ],
+   "Models": [
+    "own:tac_rubble_ochre"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "rubblepilep?_o[56]_"
+   ],
+   "Models": [
+    "own:tac_rubble_boards"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "rubblepile_o(?:7|9|10)_|rubblepilep_o2_"
+   ],
+   "Models": [
+    "own:tac_rubble_walls"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "rubblepilep_o1_"
+   ],
+   "Models": [
+    "own:tac_rubble_girders"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "rubblepile"
+   ],
+   "Models": [
+    "own:tac_rubble_slabs"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "fatsnowtree"
+   ],
+   "Models": [
+    "own:tac_snow_tree_6"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "snowtree_o1_"
+   ],
+   "Models": [
+    "own:tac_snow_tree_1"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "snowtree_o2_"
+   ],
+   "Models": [
+    "own:tac_snow_tree_2"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "snowtree_o4_"
+   ],
+   "Models": [
+    "own:tac_snow_tree_4"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "snowtree_o5_"
+   ],
+   "Models": [
+    "own:tac_snow_tree_5"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "snowtree"
+   ],
+   "Models": [
+    "own:tac_snow_tree_1",
+    "own:tac_snow_tree_4"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+   {
+   "Tiles": [
+    "object_metal_trafficlight_"
+   ],
+   "Models": [
+    "own:tac_traffic_light"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "wall_metal_shortfence"
+   ],
+   "Models": [
+    "own:tac_short_fence"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "stone_tirestack_o5_"
+   ],
+   "Models": [
+    "own:tac_tyre_stack_leaning"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "stone_tirestack"
+   ],
+   "Models": [
+    "own:tac_tyre_stack_pair"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "tireslargeupright"
+   ],
+   "Models": [
+    "own:tac_tyre_big"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "tireslargeheap|stone_tireheap"
+   ],
+   "Models": [
+    "own:tac_tyre_heap"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_gravel_shrub_o1_"
+   ],
+   "Models": [
+    "own:tac_potted_scrub_a",
+    "own:tac_potted_scrub_b"
+   ],
+   "Loose": true,
+   "Plant": true,
+   "Scale": 0.5
+  },
+  {
+   "Tiles": [
+    "object_gravel_shrub"
+   ],
+   "Models": [
+    "own:tac_potted_scrub_a",
+    "own:tac_potted_scrub_b"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "burning barrel"
+   ],
+   "Models": [
+    "own:tac_burning_drum"
+   ]
+  },
+  {
+   "Tiles": [
+    "object_metal_barrel_o3_"
+   ],
+   "Models": [
+    "own:tac_oil_drum_pale"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "object_metal_44gallondrum|object_metal_barrel_"
+   ],
+   "Models": [
+    "own:tac_oil_drum_rusty",
+    "own:tac_oil_drum_pale",
+    "own:tac_oil_drum_ochre"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "raider_object_metal_tank_o2_"
+   ],
+   "Models": [
+    "own:tac_round_cask"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "metal_gastank"
+   ],
+   "Models": [
+    "own:tac_gas_tank"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "town_object_wood_chair2_"
+   ],
+   "Models": [
+    "own:tac_chair_padded"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "wood_barchair|wood_oldchair|object_wood_chair[1-4]_"
+   ],
+   "Models": [
+    "own:tac_chair_plain"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "barstool|wood_stoolbacktall|wood_stooltall"
+   ],
+   "Models": [
+    "own:tac_stool_tall"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "metal_labshelf|shelfpatchmetal|city_object_wood_shelves_o1_"
+   ],
+   "Models": [
+    "own:tac_shelf_steel"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_shelves"
+   ],
+   "Models": [
+    "own:tac_shelf_wood"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_parkbench"
+   ],
+   "Models": [
+    "own:tac_park_bench"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wood_officedesk"
+   ],
+   "Models": [
+    "own:tac_office_desk"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "metal_dumpster(?!upright)"
+   ],
+   "Models": [
+    "own:tac_dumpster"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "metal_37ford_o[12]_"
+   ],
+   "Models": [
+    "own:tac_car_blue"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_stone_fire_"
+   ],
+   "Models": [
+    "own:tac_fire_ring"
+   ]
+  },
+  {
+   "Tiles": [
+    "object_stone_sculpture_b1_"
+   ],
+   "Models": [
+    "own:tac_stone_crucifix"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_stone_sculpture_b2_"
+   ],
+   "Models": [
+    "own:tac_stone_mother"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "smashedbmwwithseats"
+   ],
+   "Models": [
+    "own:tac_car_grey"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "smashedbmw_"
+   ],
+   "Models": [
+    "own:tac_car_blue"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_metal_burnthummer"
+   ],
+   "Models": [
+    "own:tac_burnt_army_car"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_metal_smallbaracade"
+   ],
+   "Models": [
+    "own:tac_barricade_small"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_metal_largebaracade"
+   ],
+   "Models": [
+    "own:tac_barricade_large"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_metal_carseat"
+   ],
+   "Models": [
+    "own:tac_car_seat"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_newradio"
+   ],
+   "Models": [
+    "own:tac_small_radio"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_metal_oldrecordplayer"
+   ],
+   "Models": [
+    "own:tac_record_player"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_guitar"
+   ],
+   "Models": [
+    "own:tac_guitar"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_violin"
+   ],
+   "Models": [
+    "own:tac_violin"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "44gallondrumdam"
+   ],
+   "Models": [
+    "own:tac_oil_drum_pale"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "44gallondrum_"
+   ],
+   "Models": [
+    "own:tac_oil_drum_rusty",
+    "own:tac_oil_drum_ochre"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "city_object_wood_crate_o5_"
+   ],
+   "Models": [
+    "own:tac_slat_crate"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "village_object_stone_pot_o1_"
+   ],
+   "Models": [
+    "own:tac_clay_jug"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "village_object_stone_pot_o2_"
+   ],
+   "Models": [
+    "own:tac_clay_urn"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "village_object_stone_pot_o3_"
+   ],
+   "Models": [
+    "own:tac_clay_jar"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "raider_object_wood_table_o2_"
+   ],
+   "Models": [
+    "own:tac_table_low"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "raider_object_wood_table_o3_"
+   ],
+   "Models": [
+    "own:tac_table_green"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "raider_object_wood_table_o4_"
+   ],
+   "Models": [
+    "own:tac_table_tin"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "village_object_wood_table_o3_"
+   ],
+   "Models": [
+    "own:tac_table_square"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "village_object_wood_table_o1_"
+   ],
+   "Models": [
+    "own:tac_table_work"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_bigtable"
+   ],
+   "Models": [
+    "own:tac_table_big"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_bartable"
+   ],
+   "Models": [
+    "own:tac_bar_table"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_stoolshort"
+   ],
+   "Models": [
+    "own:tac_round_stool"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "raider_object_wood_stool_"
+   ],
+   "Models": [
+    "own:tac_block_seat"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "raider_object_wood_sleepingmat"
+   ],
+   "Models": [
+    "own:tac_sleeping_mat_a",
+    "own:tac_sleeping_mat_b"
+   ]
+  },
+  {
+   "Tiles": [
+    "object_stone_firepit_o2_"
+   ],
+   "Models": [
+    "own:tac_fire_ring_pot"
+   ]
+  },
+  {
+   "Tiles": [
+    "object_stone_firepit_"
+   ],
+   "Models": [
+    "own:tac_fire_ring"
+   ]
+  },
+  {
+   "Tiles": [
+    "object_metal_barbedwire_o1_"
+   ],
+   "Models": [
+    "own:tac_wire_coil_a",
+    "own:tac_wire_coil_b"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_fallenpowerline"
+   ],
+   "Models": [
+    "own:tac_power_pole_fallen"
+   ]
+  },
+  {
+   "Tiles": [
+    "object_wood_powerlinedam_"
+   ],
+   "Models": [
+    "own:tac_power_pole_torn"
+   ]
+  },
+  {
+   "Tiles": [
+    "object_wood_powerlinesdamex_"
+   ],
+   "Models": [
+    "own:tac_power_pole_old"
+   ]
+  },
+  {
+   "Tiles": [
+    "object_wood_powerline"
+   ],
+   "Models": [
+    "own:tac_power_pole"
+   ]
+  },
+  {
+   "Tiles": [
+    "trench rubble short_o1|trench rubble_o1|t[14]rubb?le"
+   ],
+   "Models": [
+    "own:tac_red_rubble_a"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "trench rubble short_o2"
+   ],
+   "Models": [
+    "own:tac_red_rubble_b"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "trench rubble"
+   ],
+   "Models": [
+    "own:tac_red_rubble_c"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "cave_object_wood_brace_o1_"
+   ],
+   "Models": [
+    "own:tac_cave_fall_a"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "cave_object_wood_brace_o2_"
+   ],
+   "Models": [
+    "own:tac_cave_fall_b"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_gravel_opengrave"
+   ],
+   "Models": [
+    "own:tac_open_grave"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_metal_unexplodedbombs"
+   ],
+   "Models": [
+    "own:tac_bomb_hole"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_stone_cryptwall"
+   ],
+   "Models": [
+    "own:tac_crypt_wall"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_stone_cryptfront"
+   ],
+   "Models": [
+    "own:tac_crypt_front"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_stone_cryptroof"
+   ],
+   "Models": [
+    "own:tac_crypt_roof"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_metal_censign_"
+   ],
+   "Models": [
+    "own:tac_cemetery_sign"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "raider_object_wood_shrineshort"
+   ],
+   "Models": [
+    "own:tac_plank_shrine_short"
+   ]
+  },
+  {
+   "Tiles": [
+    "raider_object_wood_shrine_o1_"
+   ],
+   "Models": [
+    "own:tac_rocket_shrine"
+   ]
+  },
+  {
+   "Tiles": [
+    "raider_object_wood_shrine_"
+   ],
+   "Models": [
+    "own:tac_plank_shrine"
+   ]
+  },
+  {
+   "Tiles": [
+    "village_object_wood_shrine_o1_"
+   ],
+   "Models": [
+    "own:tac_skin_shrine"
+   ]
+  },
+  {
+   "Tiles": [
+    "village_object_wood_shrine_"
+   ],
+   "Models": [
+    "own:tac_branch_shrine"
+   ]
+  },
+  {
+   "Tiles": [
+    "object_wood_weapon ?rack_o2"
+   ],
+   "Models": [
+    "own:tac_weapon_rack"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_ccdryingrack"
+   ],
+   "Models": [
+    "own:tac_drying_rack"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_oldthrone"
+   ],
+   "Models": [
+    "own:tac_old_throne"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_beastlordthrone"
+   ],
+   "Models": [
+    "own:tac_bone_throne"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_bannera_"
+   ],
+   "Models": [
+    "own:tac_beast_banner"
+   ]
+  },
+  {
+   "Tiles": [
+    "object_metal_hook_o3_"
+   ],
+   "Models": [
+    "own:tac_hook_post_low"
+   ]
+  },
+  {
+   "Tiles": [
+    "object_metal_hook_o4_"
+   ],
+   "Models": [
+    "own:tac_hook_post_full"
+   ]
+  },
+  {
+   "Tiles": [
+    "object_metal_hook_o5_"
+   ],
+   "Models": [
+    "own:tac_hook_post"
+   ]
+  },
+  {
+   "Tiles": [
+    "object_metal_hook_o6_"
+   ],
+   "Models": [
+    "own:tac_hook_board_bones"
+   ]
+  },
+  {
+   "Tiles": [
+    "object_metal_hook_o7_"
+   ],
+   "Models": [
+    "own:tac_hook_board_meat"
+   ]
+  },
+  {
+   "Tiles": [
+    "object_metal_hook_o8_"
+   ],
+   "Models": [
+    "own:tac_hook_board"
+   ]
+  },
+  {
+   "Tiles": [
+    "object_metal_wallchains"
+   ],
+   "Models": [
+    "own:tac_wall_chains"
+   ]
+  },
+  {
+   "Tiles": [
+    "object_metal_oldbone_b1_"
+   ],
+   "Models": [
+    "own:tac_wall_chains_bones"
+   ]
+  },
+  {
+   "Tiles": [
+    "cave_object_wood_rockdoorclpse"
+   ],
+   "Models": [
+    "own:tac_mine_boards"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_minesine_o2_"
+   ],
+   "Models": [
+    "own:tac_mine_sign_tall"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_minesine_o3_"
+   ],
+   "Models": [
+    "own:tac_mine_sign"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_metal_stopsign_"
+   ],
+   "Models": [
+    "own:tac_stop_sign"
+   ]
+  },
+  {
+   "Tiles": [
+    "object_wood_pumphousedam_o5_"
+   ],
+   "Models": [
+    "own:tac_pump_house"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_pumpdrilltower_"
+   ],
+   "Models": [
+    "own:tac_drill_tower"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_largepumphutdam_o3_"
+   ],
+   "Models": [
+    "own:tac_long_pump_hut"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_metal_valverusty_"
+   ],
+   "Models": [
+    "own:tac_rusty_valve"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "raider_object_metal_waterpump_"
+   ],
+   "Models": [
+    "own:tac_water_pump"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_metal_artifact_o1_"
+   ],
+   "Models": [
+    "own:tac_relic_canister"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_metal_artifact_o2_"
+   ],
+   "Models": [
+    "own:tac_relic_roll"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_metal_artifact_o3_"
+   ],
+   "Models": [
+    "own:tac_relic_head"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_metal_artifact_o4_"
+   ],
+   "Models": [
+    "own:tac_relic_figure"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "city_object_metal_firehydrant_"
+   ],
+   "Models": [
+    "own:hydrant"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "raider_object_stone_well_o4_"
+   ],
+   "Models": [
+    "own:covered_well"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wall_gravel_sandbags_a_[12]_"
+   ],
+   "Models": [
+    "own:tac_sandbags_1"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wall_gravel_sandbags_a_3_"
+   ],
+   "Models": [
+    "own:tac_sandbags_3"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wall_gravel_sandbags_a_4_"
+   ],
+   "Models": [
+    "own:tac_sandbags_4"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wall_gravel_sandbags_a_5_"
+   ],
+   "Models": [
+    "own:tac_sandbags_5"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wall_gravel_sandbags_a_6_"
+   ],
+   "Models": [
+    "own:tac_sandbags_6"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wall_gravel_sandbags_a_7_"
+   ],
+   "Models": [
+    "own:tac_sandbags_7"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wall_gravel_sandbags_a_8_"
+   ],
+   "Models": [
+    "own:tac_sandbags_8"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wall_gravel_sandbags_b_"
+   ],
+   "Models": [
+    "own:tac_sandbags_post"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wall_wood_sandbags_[cd]_"
+   ],
+   "Models": [
+    "own:tac_sandbag_post"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "sandbagwire_o2_1_"
+   ],
+   "Models": [
+    "own:tac_sandbags_wire_1"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "sandbagwire_o2_2_"
+   ],
+   "Models": [
+    "own:tac_sandbags_wire_2"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "sandbagwire_o2_3_"
+   ],
+   "Models": [
+    "own:tac_sandbags_wire_3"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_gravel_sandbagwall"
+   ],
+   "Models": [
+    "own:tac_sandbag_heap"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_metal_barbedwire_o2_"
+   ],
+   "Models": [
+    "own:tac_wire_drum_a",
+    "own:tac_wire_drum_b"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "object_wood_barbedwire_"
+   ],
+   "Models": [
+    "own:tac_wire_cross_a",
+    "own:tac_wire_cross_b"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "floor_metal_ttrackbent_o1_1_"
+   ],
+   "Models": [
+    "own:tac_tram_track_1"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_metal_ttrackbent_o1_2_"
+   ],
+   "Models": [
+    "own:tac_tram_track_2"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_metal_ttrackbent_o1_3_"
+   ],
+   "Models": [
+    "own:tac_tram_track_3"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_metal_ttrackdam_"
+   ],
+   "Models": [
+    "own:tac_tram_track_broken"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_metal_ttrack(?:bent)?_o1_"
+   ],
+   "Models": [
+    "own:tac_tram_track_4"
+   ]
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_fence(?:dam)?_o1_1_"
+   ],
+   "Models": [
+    "own:tac_iron_fence_1"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_fence(?:dam)?_o1_2_"
+   ],
+   "Models": [
+    "own:tac_iron_fence_2"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_fence(?:dam)?_o1_3_"
+   ],
+   "Models": [
+    "own:tac_iron_fence_3"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_fence(?:dam)?_o1_5_"
+   ],
+   "Models": [
+    "own:tac_iron_fence_5"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_fence(?:dam)?_o1_6_"
+   ],
+   "Models": [
+    "own:tac_iron_fence_6"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_fence(?:dam)?_o1_7_"
+   ],
+   "Models": [
+    "own:tac_iron_fence_7"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_fence_o1_"
+   ],
+   "Models": [
+    "own:tac_iron_fence_2",
+    "own:tac_iron_fence_3"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_fencecorner_"
+   ],
+   "Models": [
+    "own:tac_iron_fence_post"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "wall_metal_wirefence_a_4_"
+   ],
+   "Models": [
+    "own:tac_wire_fence_3"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wall_metal_wirefence_a_7_"
+   ],
+   "Models": [
+    "own:tac_wire_fence_4"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wall_metal_wirefence_a_(?:8|11)_"
+   ],
+   "Models": [
+    "own:tac_wire_fence_2"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wall_metal_wirefence_[ab]_"
+   ],
+   "Models": [
+    "own:tac_wire_fence_1",
+    "own:tac_wire_fence_2",
+    "own:tac_wire_fence_1",
+    "own:tac_wire_fence_3"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "wall_metal_wirefence"
+   ],
+   "Models": [
+    "own:tac_wire_fence_post"
+   ],
+   "Fit": "Height"
+  },
+  {
+   "Tiles": [
+    "trees&plants/tree/village_object_wood_tree_o1"
+   ],
+   "Models": [
+    "own:tac_gum_tree"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "village_object_wood_tree_o1_1_"
+   ],
+   "Models": [
+    "own:tac_sapling_1"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "village_object_wood_tree_o1_2_"
+   ],
+   "Models": [
+    "own:tac_sapling_2"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "village_object_wood_tree_o1_3_"
+   ],
+   "Models": [
+    "own:tac_sapling_3"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "village_object_wood_tree_o1_4_"
+   ],
+   "Models": [
+    "own:tac_sapling_4"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "village_object_wood_tree_o1_5_"
+   ],
+   "Models": [
+    "own:tac_sapling_5"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "village_object_wood_tree_o1_6_"
+   ],
+   "Models": [
+    "own:tac_sapling_6"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "city_object_wood_tree_o[12]_"
+   ],
+   "Models": [
+    "own:tac_dead_tree_1"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "city_object_wood_tree_o4_"
+   ],
+   "Models": [
+    "own:tac_dead_tree_4"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "city_object_wood_tree_o5_"
+   ],
+   "Models": [
+    "own:tac_dead_tree_5"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "city_object_wood_willowtree"
+   ],
+   "Models": [
+    "own:tac_weeping_tree"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "object_wood_largeshrub"
+   ],
+   "Models": [
+    "own:tac_thorn_bush_a",
+    "own:tac_thorn_bush_b"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "object_wood_shrub_|object_wood_deadshrub"
+   ],
+   "Models": [
+    "own:tac_thorn_bush_c"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "object_wood_smallbush|object_wood_desertflowers"
+   ],
+   "Models": [
+    "own:tac_thorn_small_a",
+    "own:tac_thorn_small_b"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "object_wood_greenshrub|object_wood_flowers"
+   ],
+   "Models": [
+    "own:tac_low_scrub_a",
+    "own:tac_low_scrub_b"
+   ],
+   "Loose": true,
+   "Plant": true
+  },
+  {
+   "Tiles": [
+    "village_object_stone_boulders_o(?:[1789]|1[012])_"
+   ],
+   "Models": [
+    "own:tac_field_stone"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "village_object_stone_boulders_"
+   ],
+   "Models": [
+    "own:tac_field_stones_a",
+    "own:tac_field_stones_b",
+    "own:tac_field_stones_c",
+    "own:tac_field_stones_d"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "cave_object_stone_boulders_o(?:7|1[12])_"
+   ],
+   "Models": [
+    "own:tac_cave_stone"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "cave_object_stone_boulders_"
+   ],
+   "Models": [
+    "own:tac_cave_rock_a",
+    "own:tac_cave_rock_b",
+    "own:tac_cave_rock_c"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "stone_rockformation(?:pillars)?_o[13]_|stone_rockformationpillars_o2_"
+   ],
+   "Models": [
+    "own:tac_cliff_pillar"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "stone_rockformation_o2_"
+   ],
+   "Models": [
+    "own:tac_cliff_rock_c"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "stone_rockformation_o6_"
+   ],
+   "Models": [
+    "own:tac_cliff_rock_b"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "stone_rockformation_o7_"
+   ],
+   "Models": [
+    "own:tac_cliff_rock_a"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_gravel_pit_"
+   ],
+   "Models": [
+    "own:tac_gravel_pit"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_gravel_shallowgrave"
+   ],
+   "Models": [
+    "own:tac_ringed_grave"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_stone_tomb_"
+   ],
+   "Models": [
+    "own:tac_stone_coffin"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_stone_firelamp"
+   ],
+   "Models": [
+    "own:tac_skull_brazier"
+   ]
+  },
+  {
+   "Tiles": [
+    "object_wood_skullwalllamp_"
+   ],
+   "Models": [
+    "own:tac_skull_lamp"
+   ]
+  },
+  {
+   "Tiles": [
+    "object_metal_walllampon_"
+   ],
+   "Models": [
+    "own:tac_wall_lamp_lit"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_metal_walllamp_"
+   ],
+   "Models": [
+    "own:tac_wall_lamp"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "flame normal"
+   ],
+   "Models": [
+    "own:tac_open_flame"
+   ]
+  },
+  {
+   "Tiles": [
+    "object_wood_gardenseat"
+   ],
+   "Models": [
+    "own:tac_garden_seat"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "object_wood_sportsbench_"
+   ],
+   "Models": [
+    "own:tac_plank_bench"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "_metal_truckcab_"
+   ],
+   "Models": [
+    "own:tac_truck_cab"
+   ],
+   "Fit": "Box",
+   "Turn": 180
+  },
+  {
+   "Tiles": [
+    "_metal_destroyedtruck_o1_"
+   ],
+   "Models": [
+    "own:tac_burnt_lorry_fallen"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "_metal_destroyedtruck_o2_"
+   ],
+   "Models": [
+    "own:tac_burnt_lorry"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "_metal_powershed_o6_"
+   ],
+   "Models": [
+    "own:tac_switch_house"
+   ],
+   "Fit": "Box"
+  },
+  {
+   "Tiles": [
+    "_metal_powershed_o5_"
+   ],
+   "Models": [
+    "own:tac_transformer_house"
+   ]
+  },
+  {
+   "Tiles": [
+    "_wood_smallpumphut_"
+   ],
+   "Models": [
+    "own:tac_pump_hut"
+   ],
+   "Fit": "Box"
+  },
   {
    "Tiles": [
     "wood_cactus_o1_"
@@ -725,21 +5110,21 @@
   },
   {
    "Tiles": [
-    "oildrumsdam"
+    "oildrumsdam_o1"
    ],
    "Models": [
-    "own:drift_barrels"
+    "own:tac_drums_three"
    ],
    "Fit": "Box"
   },
   {
    "Tiles": [
-    "raider_object_metal_tank_o2|gastank"
+    "oildrumsdam_o2"
    ],
    "Models": [
-    "meshes/clutter/barrel01.nif"
+    "own:tac_drums_two"
    ],
-   "Fit": "Height"
+   "Fit": "Box"
   },
   {
    "Tiles": [
@@ -758,25 +5143,6 @@
     "own:counter_wood"
    ],
    "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "barchair|oldchair|_chair[1-4]"
-   ],
-   "Models": [
-    "meshes/furniture/chair01.nif",
-    "meshes/furniture/chair02.nif"
-   ],
-   "Fit": "Height"
-  },
-  {
-   "Tiles": [
-    "barstool"
-   ],
-   "Models": [
-    "meshes/furniture/stool01.nif"
-   ],
-   "Fit": "Height"
   },
   {
    "Tiles": [
@@ -802,15 +5168,6 @@
    ],
    "Models": [
     "own:wire_loops"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "wood_officedesk"
-   ],
-   "Models": [
-    "meshes/furniture/officeruined/desk01.nif"
    ],
    "Fit": "Box"
   },
@@ -960,30 +5317,11 @@
   },
   {
    "Tiles": [
-    "object_wood_shelves|metal_labshelf|shelfpatchmetal|bos_object_metal_shelf"
-   ],
-   "Models": [
-    "meshes/clutter/office/metalshelving01.nif",
-    "meshes/clutter/office/metalshelving02.nif"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
     "object_wood_shelf|shelfwoodbrick|object_wood_cupboard"
    ],
    "Models": [
     "own:bookshelf",
     "own:dish_shelf"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "largeoldcabinet|walldrobe|wardrobe"
-   ],
-   "Models": [
-    "meshes/furniture/officeruined/cabinet01.nif"
    ],
    "Fit": "Box"
   },
@@ -1007,10 +5345,10 @@
   },
   {
    "Tiles": [
-    "bartable|smalloldtable|object_wood_table|raider_object_wood_table|bigtable|labtable"
+    "smalloldtable|object_wood_table"
    ],
    "Models": [
-    "meshes/furniture/table01.nif"
+    "own:tac_table_work"
    ],
    "Fit": "Box"
   },
@@ -1020,34 +5358,6 @@
    ],
    "Models": [
     "own:table_war"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "bos_object_metal_table"
-   ],
-   "Models": [
-    "meshes/furniture/enclavetable01.nif"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "tiresLargeheap|tireheap|tireslargeupright"
-   ],
-   "Models": [
-    "meshes/clutter/junk/tirepile01.nif",
-    "meshes/clutter/junk/tirepile02.nif"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "object_stone_toilet"
-   ],
-   "Models": [
-    "meshes/clutter/bathroom/toilet01.nif"
    ],
    "Fit": "Box"
   },
@@ -1089,15 +5399,6 @@
   },
   {
    "Tiles": [
-    "couchold"
-   ],
-   "Models": [
-    "meshes/furniture/suburban/subcouchdirty01.nif"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
     "bonepile"
    ],
    "Models": [
@@ -1134,42 +5435,6 @@
   },
   {
    "Tiles": [
-    "metal_television"
-   ],
-   "Models": [
-    "meshes/clutter/tv02/tv02.nif"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "metal_dumpster"
-   ],
-   "Models": [
-    "meshes/clutter/dumpster/dumpster02.nif"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "metal_telephone"
-   ],
-   "Models": [
-    "meshes/clutter/junk/telephone01.nif"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "nukacolamac"
-   ],
-   "Models": [
-    "meshes/clutter/vendingmachine/vendingmachinestatic.nif"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
     "elecbox"
    ],
    "Models": [
@@ -1185,25 +5450,6 @@
     "own:generator_block"
    ],
    "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "metal_37ford|metal_buick"
-   ],
-   "Models": [
-    "meshes/vehicles/wreckage/car01hulkbodystatic.nif",
-    "meshes/vehicles/wreckage/car03hulkbodystatic.nif"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "trafficlight"
-   ],
-   "Models": [
-    "meshes/dlc03/clutter/traffic lights/dlc03streettraffic01.nif"
-   ],
-   "Fit": "Height"
   },
   {
    "Tiles": [
@@ -1256,15 +5502,6 @@
    ],
    "Models": [
     "own:screen_stack"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "bos_object_metal_workbench"
-   ],
-   "Models": [
-    "meshes/furniture/workbench.nif"
    ],
    "Fit": "Box"
   },
@@ -1438,15 +5675,6 @@
   },
   {
    "Tiles": [
-    "handrail"
-   ],
-   "Models": [
-    "meshes/architecture/megaton/megatondeckrailstraightsml.nif"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
     "wirefence"
    ],
    "Models": [
@@ -1502,17 +5730,6 @@
    ],
    "Fit": "Height",
    "Loose": true
-  },
-  {
-   "Tiles": [
-    "greenshrub|object_gravel_shrub"
-   ],
-   "Models": [
-    "meshes/landscape/plants/nvsagebrush.nif"
-   ],
-   "Loose": true,
-   "Plant": true,
-   "Scale": 0.7
   },
   {
    "Tiles": [
@@ -1595,47 +5812,6 @@
   },
   {
    "Tiles": [
-    "stone_mediumrubble|t2rubble"
-   ],
-   "Models": [
-    "meshes/architecture/urban/rubblepiles/rubblepile04brick.nif",
-    "meshes/architecture/urban/rubblepiles/rubblepile05brick.nif"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "rubblepile|t1rub"
-   ],
-   "Models": [
-    "meshes/architecture/urban/rubblepiles/rubblepile01brick.nif",
-    "meshes/architecture/urban/rubblepiles/rubblepile02brick.nif",
-    "meshes/architecture/urban/rubblepiles/rubblepile03brick.nif"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "object_metal_44gallondrum",
-    "object_metal_barrel_"
-   ],
-   "Models": [
-    "meshes/clutter/barrel01.nif",
-    "meshes/clutter/barrel02.nif"
-   ],
-   "Fit": "Height"
-  },
-  {
-   "Tiles": [
-    "burning barrel"
-   ],
-   "Models": [
-    "meshes/clutter/barrel02firelight.nif"
-   ],
-   "Fit": "Height"
-  },
-  {
-   "Tiles": [
     "barrelside"
    ],
    "Models": [
@@ -1664,15 +5840,6 @@
   },
   {
    "Tiles": [
-    "object_metal_footlocker|_trunk"
-   ],
-   "Models": [
-    "meshes/clutter/footlocker/footlocker01.nif"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
     "object_stone_pot"
    ],
    "Models": [
@@ -1690,16 +5857,6 @@
     "own:stake_skull"
    ],
    "Fit": "Height",
-   "Loose": true
-  },
-  {
-   "Tiles": [
-    "object_stone_fire_|firepit"
-   ],
-   "Models": [
-    "meshes/clutter/camps/campfire01.nif",
-    "meshes/clutter/camps/campfire02.nif"
-   ],
    "Loose": true
   },
   {
@@ -1731,46 +5888,10 @@
   },
   {
    "Tiles": [
-    "wall_metal_shortfence"
-   ],
-   "Models": [
-    "meshes/clutter/clfence/clfence01.nif"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
     "wood_fencepost"
    ],
    "Models": [
     "own:post_snapped"
-   ],
-   "Fit": "Height"
-  },
-  {
-   "Tiles": [
-    "streetlight"
-   ],
-   "Models": [
-    "meshes/architecture/urban/streetdressing/streetlight01.nif"
-   ],
-   "Fit": "Height"
-  },
-  {
-   "Tiles": [
-    "object_wood_parkbench"
-   ],
-   "Models": [
-    "meshes/furniture/bench01.nif"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "object_wood_stool|hutstool"
-   ],
-   "Models": [
-    "meshes/furniture/stool01.nif"
    ],
    "Fit": "Height"
   },
@@ -1810,42 +5931,6 @@
   },
   {
    "Tiles": [
-    "fireexting"
-   ],
-   "Models": [
-    "meshes/clutter/fireextinguisher/fireextinguisher01.nif"
-   ],
-   "Fit": "Height"
-  },
-  {
-   "Tiles": [
-    "bos_object_metal_medbed"
-   ],
-   "Models": [
-    "meshes/clutter/hospital/gurney01.nif"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "bos_object_metal_mediv"
-   ],
-   "Models": [
-    "meshes/clutter/hospital/ivstand01.nif"
-   ],
-   "Fit": "Height"
-  },
-  {
-   "Tiles": [
-    "vendingmachine"
-   ],
-   "Models": [
-    "meshes/clutter/vendingmachine/vendingmachinestatic.nif"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
     "bos_object_metal_tapebank"
    ],
    "Models": [
@@ -1873,15 +5958,6 @@
   },
   {
    "Tiles": [
-    "object_metal_bin_"
-   ],
-   "Models": [
-    "meshes/clutter/trashbin01.nif"
-   ],
-   "Fit": "Height"
-  },
-  {
-   "Tiles": [
     "object_wood_largeolddesk"
    ],
    "Models": [
@@ -1906,18 +5982,18 @@
     "own:covered_well"
    ],
    "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "tirestack"
-   ],
-   "Models": [
-    "meshes/clutter/junk/tirestack01.nif"
-   ],
-   "Fit": "Height"
   }
  ],
  "Grounds": [
+  {
+   "Tiles": [
+    "floor_stone_jail"
+   ],
+   "Stuffs": [
+    "dirt",
+    "cell_concrete"
+   ]
+  },
   {
    "Tiles": [
     "floor_gravel_dirtgrass(?!side|conv|conc)"
@@ -1985,7 +6061,8 @@
    "Stuffs": [
     "dirt",
     "sand"
-   ]
+   ],
+   "Ragged": true
   },
   {
    "Tiles": [
@@ -2002,7 +6079,7 @@
    ],
    "Stuffs": [
     "sand",
-    "slabs"
+    "pale_concrete"
    ]
   },
   {
@@ -2021,7 +6098,19 @@
     "dirt",
     "snow"
    ],
-   "Cliff": "rock"
+   "Cliff": "rock",
+   "Ragged": true
+  },
+  {
+   "Tiles": [
+    "floor_gravel_snowtorock"
+   ],
+   "Stuffs": [
+    "stony",
+    "snow"
+   ],
+   "Cliff": "rock",
+   "Ragged": true
   },
   {
    "Tiles": [
@@ -2127,6 +6216,16 @@
   },
   {
    "Tiles": [
+    "floor_stone_roadtar"
+   ],
+   "Stuffs": [
+    "tar",
+    "asphalt"
+   ],
+   "Ragged": true
+  },
+  {
+   "Tiles": [
     "floor_stone_road(?:dirt)(?!centre)"
    ],
    "Stuffs": [
@@ -2183,7 +6282,7 @@
    ],
    "Stuffs": [
     "asphalt",
-    "slabs"
+    "pale_concrete"
    ]
   },
   {
@@ -2191,16 +6290,32 @@
     "floor_stone_pave(?:centre|side|conc|conv)"
    ],
    "Stuffs": [
-    "slabs"
+    "pale_concrete"
    ]
   },
   {
    "Tiles": [
-    "floor_stone_plaza",
+    "floor_stone_plazabrkn"
+   ],
+   "Stuffs": [
+    "dirt",
+    "herringbone"
+   ]
+  },
+  {
+   "Tiles": [
+    "floor_stone_plaza"
+   ],
+   "Stuffs": [
+    "herringbone"
+   ]
+  },
+  {
+   "Tiles": [
     "floor_stone_sflat"
    ],
    "Stuffs": [
-    "slabs"
+    "dirt"
    ]
   }
  ],
@@ -2657,20 +6772,44 @@
   },
   {
    "Tiles": [
+    "industrial_floor_stone_plcontodirt"
+   ],
+   "Face": "light_concrete",
+   "Ground": [
+    "dirt",
+    "light_concrete"
+   ]
+  },
+  {
+   "Tiles": [
+    "industrial_floor_stone_plcontodark"
+   ],
+   "Face": "light_concrete",
+   "Ground": [
+    "dark_concrete",
+    "light_concrete"
+   ]
+  },
+  {
+   "Tiles": [
     "industrial_floor_stone_plainconcrete_f_"
    ],
-   "Face": "concrete",
+   "Face": "light_concrete",
    "Ground": ["light_concrete"]
   },
   {
    "Tiles": ["industrial_floor_stone_darkconcrete_f_"],
-   "Face": "concrete",
+   "Face": "dark_concrete",
    "Ground": ["dark_concrete"]
   },
   {
    "Tiles": ["industrial_floor_metal_paneltodirt(?:side|concave|convex)_f_"],
-   "Face": "rusty_plate",
+   "Face": "floor_panel",
    "Ground": ["dirt", "light_concrete"]
+  },
+  {
+   "Tiles": ["industrial_floor_metal_panel"],
+   "Face": "floor_panel"
   },
   {
    "Tiles": [
@@ -2700,15 +6839,21 @@
   },
   {
    "Tiles": [
-    "_floor_stone_(?:large)?tile|_floor_stone_pool"
+    "_floor_stone_(?:large)?tile"
    ],
    "Face": "tiles"
   },
   {
    "Tiles": [
+    "_floor_stone_pool"
+   ],
+   "Face": "cell_concrete"
+  },
+  {
+   "Tiles": [
     "_floor_stone_"
    ],
-   "Face": "concrete",
+   "Face": "light_concrete",
    "Breaks": true
   },
   {

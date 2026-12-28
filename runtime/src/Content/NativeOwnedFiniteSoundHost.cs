@@ -98,7 +98,7 @@ internal sealed partial class NativeOwnedFiniteSoundHost : Node3D
     {
         if (!GodotObject.IsInstanceValid(emitter) || !emitter.IsInsideTree())
             throw new NotSupportedException("Finite sound requires its actual resident emitter at creation.");
-        var entry = events.Events.SingleOrDefault(entry => entry.Generation == generation);
+        var entry = events.FindEvent(generation);
         var stream = voice is AudioStreamPlayer3D spatial ? spatial.Stream : (voice as AudioStreamPlayer)?.Stream;
         if (entry is not { Played: true, End: FalloutAnimationSoundEnd.Active, Error: null } ||
             loop.Mode != FalloutSoundLoopMode.None || NativeOwnedSoundVoice.Identity(records, emitter) != events.Identity ||

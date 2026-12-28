@@ -45,7 +45,8 @@ internal sealed partial class RuntimeNativeCreature
     private long _aiQuestRevision = -1;
     private string? _aiError;
     private FalloutFormKey? _waitingForTarget;
-    internal Action<FalloutDialoguePackage, Action>? BeginPackageDialogue { get; set; }
+    /// <summary>Begins the conversation, or says no while somebody it needs is still talking.</summary>
+    internal Func<FalloutDialoguePackage, Action, bool>? BeginPackageDialogue { get; set; }
     private readonly NativeFollowGap _followGap = new();
     internal bool FollowingPlayer => _aiError is null && _followPackage is { } follow && follow.Target == _aiRecords?.RuntimeFormKey(0x14);
     internal void StepBack(Vector3 spot) => _followGap.StepBack(spot);
@@ -428,7 +429,7 @@ internal sealed partial class RuntimeNativeCreature
                 throw new NotSupportedException("Guard requires its other-cell route owner.");
             _guardPackage = guard;
             _guardProgress = progress;
-            _aiState!.ProcedureCaptureBlocker = restoreGuard ? null : "Guard approach has no first native motion observation.";
+            _aiState!.ProcedureCaptureBlocker = restoreGuard ? null : FalloutScriptPackage.NotSetOutBlocker;
         }
         else
         {
@@ -654,7 +655,7 @@ internal sealed partial class RuntimeNativeCreature
                 if (GlobalPosition.DistanceTo(target) <= distance && IsOnFloor() && Combat.PackagePlayer?.ModalInput != true)
                 {
                     _dialogueRequested = true;
-                    (BeginPackageDialogue ?? throw new NotSupportedException("Creature dialogue has no conversation owner."))
+                    var begun = (BeginPackageDialogue ?? throw new NotSupportedException("Creature dialogue has no conversation owner."))
                         (dialogue, () =>
                         {
                             if (!IsInstanceValid(this) || !IsInsideTree() || !ReferenceEquals(_dialoguePackage, dialogue)) return;
@@ -665,6 +666,7 @@ internal sealed partial class RuntimeNativeCreature
                                 _aiState!.ProcedureCaptureBlocker == DialogueCaptureBlocker)
                                 _aiState.ProcedureCaptureBlocker = null;
                         });
+                    if (!begun) _dialogueRequested = false;
                 }
             }
         }

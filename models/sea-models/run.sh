@@ -1,0 +1,3 @@
+#!/bin/bash
+# run.sh script args...
+"/d/SteamLibrary/steamapps/common/Blender/blender.exe" -b -t 3 --python "$1" -- "${@:2}" 2>&1 | grep -v '^Fra\|^Saved\|^ Time\|^$\|^Info\|^Read blend\|INFO'

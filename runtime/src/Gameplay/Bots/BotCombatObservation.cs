@@ -43,6 +43,8 @@ internal sealed record BotCombatObservation(long Sample, string Scene, BotSkillB
     BotCombatWeapon? Weapon, BotCombatFiring Firing, IReadOnlyList<BotCombatTarget> Targets,
     string? ExecutionFault = null)
 {
+    /// <summary>Nothing carried mends a wound any more, so that leaving off to tend it helps nobody.</summary>
+    internal bool OutOfMedicine { get; init; }
     internal bool CanPause => !Paused && !Loading && !Defeated && !ModalInput;
     internal object State => new
     {
@@ -121,7 +123,12 @@ internal sealed record BotCombatReceipt(long BeforeSample, long Sample, long Bef
     float? ObservedHealthBefore = null, float? ObservedHealthAfter = null)
 {
     internal bool VerifiedShot => Error is null && Sample > BeforeSample && Shot == BeforeShots + 1 &&
-        LoadedBefore > 0 && LoadedAfter == LoadedBefore - 1 && ReserveBefore >= 0 && ReserveAfter == ReserveBefore;
+        LoadedBefore > 0 && ReserveBefore >= 0 && SpentOneRound(LoadedBefore, ReserveBefore, LoadedAfter, ReserveAfter);
+
+    // A weapon reloads itself from the reserve once its last round is gone.
+    internal static bool SpentOneRound(int loadedBefore, int reserveBefore, int loadedAfter, int reserveAfter) =>
+        loadedAfter + reserveAfter == loadedBefore + reserveBefore - 1 && reserveAfter >= 0 &&
+        (loadedAfter == loadedBefore - 1 || loadedBefore == 1 && loadedAfter > 0);
     internal bool VerifiedContact => VerifiedShot && Contact && !string.IsNullOrWhiteSpace(Collider) &&
         float.IsFinite(HealthBefore) && float.IsFinite(HealthAfter) && float.IsFinite(HealthDamage) &&
         HealthBefore > 0 && HealthDamage > 0 && HealthAfter < HealthBefore &&
