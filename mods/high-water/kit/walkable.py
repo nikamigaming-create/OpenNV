@@ -1,4 +1,5 @@
-"""Tells people and animals where they can walk: level, rectangular floors, cut along the cells they lie in."""
+"""Tells people and animals where they can walk: rectangular floors, level or sloping, cut along the cells they lie in."""
+import math
 from collections import defaultdict
 from dataclasses import dataclass
 
@@ -29,9 +30,37 @@ def triangles(floors):
     return cells
 
 
+def slopes(floors, holes, longest=STEP * 1.6):
+    """Triangles by cell for floors (west, south, east, north, height at the four corners against the clock) without the holes.
+
+    ``holes``: (height of the floor, west, south, east, north). All floors are cut along the same lines, so that neighbours share corners.
+    """
+    def lines(axis):
+        ends = {round(f[k], 2) for f in floors for k in (axis, axis + 2)} | {round(h[k + 1], 2) for h in holes for k in (axis, axis + 2)}
+        first, last = min(ends), max(ends)
+        ends |= {n * CELL for n in range(math.ceil(first / CELL), math.floor(last / CELL) + 1)}
+        ends = sorted(ends)
+        return [a + (b - a) * k / n for a, b in zip(ends, ends[1:]) for n in (math.ceil((b - a) / longest),) for k in range(n)] + ends[-1:]
+    across, up, cells = lines(0), lines(1), defaultdict(list)
+    for west, south, east, north, *corners in floors:
+        west, south, east, north = (round(v, 2) for v in (west, south, east, north))
+        def point(x, y):
+            u, v = (x - west) / (east - west), (y - south) / (north - south)
+            z = (corners[0] * (1 - u) + corners[1] * u) * (1 - v) + (corners[3] * (1 - u) + corners[2] * u) * v
+            return round(x, 2), round(y, 2), round(z, 2)
+        for x0, x1 in zip(across, across[1:]):
+            for y0, y1 in zip(up, up[1:]):
+                x, y = (x0 + x1) / 2, (y0 + y1) / 2
+                if not (west < x < east and south < y < north): continue
+                if len(set(corners)) == 1 and any(abs(h - corners[0]) < 1 and a < x < c and b < y < d for h, a, b, c, d in holes): continue
+                a, b, c, d = point(x0, y0), point(x1, y0), point(x1, y1), point(x0, y1)
+                cells[int(x // CELL), int(y // CELL)] += [(a, b, c), (c, d, a)]
+    return cells
+
+
 def meshes(floors, world, cell_form, mesh_form):
-    """The NAVM record of every cell with a floor, and the NAVI record that lists them."""
-    cells = triangles(floors)
+    """The NAVM record of every cell with a floor, and the NAVI record that lists them. ``floors``: Floors, or triangles by cell."""
+    cells = floors if isinstance(floors, dict) else triangles(floors)
     owner = {(t[e], t[(e + 1) % 3]): (cell, i) for cell, ts in cells.items() for i, t in enumerate(ts) for e in range(3)}
     made, listed, linked = {}, b'', b''
     for cell, ts in sorted(cells.items()):

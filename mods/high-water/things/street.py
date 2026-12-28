@@ -18,7 +18,9 @@ WALK, WALK_FROM, WALK_TO = (36.4, 39.6), -8., 10.
 POOL = (-28., 27., -17., 33.5)
 SIGN = np.array((-10.6, 21.2, TOP))       # the foot of the sign
 SIGN_TURN = 38.                           # degrees that it looks away from south, towards the street
-RAMPS = {'east': ((-8., 41.2), (-3.4, 43.6), TOP, -2.6), 'south': ((1.2, 36.6), (4.6, 30.2), TOP - .05, -2.8)}       # fallen slabs that lead into the water
+RAMPS = {'east': ((-8., 41.8), (-2.2, 41.8), TOP, -2.6), 'south': ((5.2, 36.4), (5.2, 30.2), TOP, -2.8)}     # fallen slabs that lead into the water
+RAMP_HALF = 1.35
+STEPS, STEP_RUN, STAIR_WIDE, STAIR_TOP = 13, .36, 1.45, 2.3                              # of the stairs on the far house
 
 
 def wall(b, paint, a, c, low, high, openings=(), thick=.32):
@@ -171,7 +173,7 @@ def ramp(b, name):
     aside = np.cross((0, 0, 1.), way)
     aside /= np.linalg.norm(aside)
     up = np.cross(way, aside)
-    m, long, half = np.stack([way, aside, up], 1), np.linalg.norm(c - a), 1.35
+    m, long, half = np.stack([way, aside, up], 1), np.linalg.norm(c - a), RAMP_HALF
     wet = -high / way[2]                                                   # where it goes under
     for s0, s1, material, shade in ((0, wet - .5, 'concrete', .95), (wet - .5, long, 'slime', .8)):
         b.box(material, (s0, -half, -.26), (s1, half, 0), .03, shade, turned=m, at=a, open_='+x' if s0 == 0 else '-x')
@@ -199,7 +201,7 @@ def walkway(b):
         b.sheet('planks', grid, 1., thick=.045)
     b.solid_box((hole[0], y0 + .3, TOP - .10), (hole[1], y1 - .3, TOP + .02))
     for y in (y0 + .06, y1 - .06):                                         # rails: here and there still up
-        for x0, x1, bent in ((WALK_FROM + .1, -4.2, 0), (-4.2, -2.1, .5 if y > 38 else -.4), (3.8, 7., 0), (7., WALK_TO - .1, 0)):
+        for x0, x1, bent in ((WALK_FROM + .1, -4.2, 0), (-4.2, -2.1, .5 if y > 38 else -.4), (3.8, 7., 0) if y > 38 else (6.8, 7.2, 0), (7.2, WALK_TO - .1, 0)):
             for x in (x0, x1): b.rod('turquoise', [(x, y, TOP - .05), (x, y + bent * .3 * (x == x1), TOP + 1.0 - abs(bent) * .5 * (x == x1))], .024)
             for h in (1., .66, .33): b.rod('turquoise', [(x0, y, TOP + h), (x1, y + bent * .3, TOP + h - abs(bent) * .5 * h)], .016, 8)
     for name in RAMPS: ramp(b, name)
@@ -220,7 +222,7 @@ def hotel():
     px0, py0, px1, py1 = POOL
     for low, high in (((x0, y0), (px0, y1)), ((px1, y0), (x1, y1)), ((px0, y0), (px1, py0)), ((px0, py1), (px1, y1))): b.solid_box((*low, TOP - .4), (*high, TOP))
     parapet(b, 'pink', (x0, y0), (x1, y0), TOP, gaps=[(21.4, 24.2)])
-    parapet(b, 'pink', (x1, y0 + .3), (x1, y1 - .3), TOP, gaps=[(1.2, 5.2), (16.1, 19.3), (20.6, 23.2)])
+    parapet(b, 'pink', (x1, y0 + .3), (x1, y1 - .3), TOP, gaps=[(1.2, 5.2), (16.1, 19.3), (20.1, 22.9)])
     parapet(b, 'pink', (x1, y1), (x0, y1), TOP)
     parapet(b, 'pink', (x0, y1 - .3), (x0, y0 + .3), TOP)
     pool(b)
@@ -279,8 +281,8 @@ def house():
     parapet(b, 'cream', (x0, y0), (x1, y0), ROOF, .6), parapet(b, 'cream', (x1, y0 + .3), (x1, y1 - .3), ROOF, .6), parapet(b, 'cream', (x1, y1), (x0, y1), ROOF, .6, gaps=[(7, 10.5)])
     parapet(b, 'cream', (x0, y1 - .3), (x0, y0 + .3), ROOF, .6, gaps=[(18.4, 20.4)])
     # Stairs go up along the wall from north to south: 13 steps of 30 centimetres.
-    steps, rise, run = 13, (ROOF - TOP) / 13, .36
-    first = y0 + 2.3 + steps * run
+    steps, rise, run = STEPS, (ROOF - TOP) / STEPS, STEP_RUN
+    first = y0 + STAIR_TOP + steps * run
     for n in range(steps):
         y = first - (n + 1) * run
         b.box('steel', (x0 - 1.45, y, TOP + (n + 1) * rise - .05), (x0 - .06, y + run + .03, TOP + (n + 1) * rise), .008, .9)
@@ -323,7 +325,7 @@ def bridge():
 
 STROKES = {                               # letters of one bent glass tube each, in a box 4 wide and 6 high
     'P': [[(0, 0), (0, 6), (2.4, 6), (3.7, 5.4), (4, 4.4), (3.7, 3.3), (2.4, 2.7), (.3, 2.7)]],
-    'O': [[(2, 0), (.7, .5), (0, 2), (0, 4), (.7, 5.5), (2, 6), (3.3, 5.5), (4, 4), (4, 2), (3.3, .5), (2.1, 0)]],
+    'O': [[(2 + 2 * np.sin(a), 3 - 3 * np.cos(a)) for a in np.linspace(.03, 2 * np.pi - .03, 30)]],
     'L': [[(0, 6), (0, 0), (3.7, 0)]], 'E': [[(3.8, 6), (0, 6), (0, 0), (3.8, 0)], [(.3, 3.1), (3.1, 3.1)]], 'N': [[(0, 0), (0, 6), (4, 0), (4, 6)]]}
 
 
@@ -433,6 +435,29 @@ def shoal():
     parapet(b, 'mint', (x0, y0), (x1, y0), z, .5, gaps=[(4, 9), (14, 27), (31, 36)]), parapet(b, 'mint', (x1, y1), (x0, y1), z, .5, gaps=[(8, 20)])
     for x, y in ((-9, 80), (15, 74), (12, 90)): machine(b, (x, y, z), 20 * x % 90)
     return b
+
+
+def ways():
+    """Where people and animals can walk: (west, south, east, north, height at each corner in that turn), and what is cut out of it.
+
+    Neighbours meet at edges of the same height. The game goes from one to the next only there.
+    """
+    level = lambda x0, y0, x1, y1, z: (x0, y0, x1, y1, z, z, z, z)
+    x0, y0, x1, y1 = HOTEL
+    hx, hy, hx1, hy1 = HOUSE
+    foot = hy + STAIR_TOP + STEPS * STEP_RUN
+    (ex, ey), (ex1, _), top, low = RAMPS['east']
+    (sx, sy), (_, sy1), _, deep = RAMPS['south']
+    px0, py0, px1, py1 = POOL
+    floors = [
+        level(x0 + .6, y0 + .6, x1 - .6, y1 - .6, TOP), level(x1 - .6, WALK[0] + .4, WALK_FROM, WALK[1] - .4, TOP), level(x1 - .6, ey - .9, ex, ey + .9, TOP),
+        level(WALK_FROM, WALK[0] + .4, WALK_TO, WALK[1] - .4, TOP), level(WALK_TO, WALK[0] + .4, WALK_TO + .6, WALK[1] - .4, TOP), level(WALK_TO + .6, hy + .6, hx - .4, hy1 - .6, TOP),
+        (ex, ey - .9, ex1, ey + .9, top, low, low, top), level(sx - .9, sy, sx + .9, WALK[0] + .4, TOP), (sx - .9, sy1, sx + .9, sy, deep, deep, TOP, TOP),
+        (hx - STAIR_WIDE + .2, hy + STAIR_TOP, hx - .2, foot, ROOF, ROOF, TOP, TOP), level(hx - STAIR_WIDE + .2, hy + 1.3, hx - .2, hy + STAIR_TOP, ROOF),
+        level(hx - .2, hy + 1.3, hx + .6, hy + STAIR_TOP, ROOF), level(hx + .6, hy + .6, hx1 - .6, hy1 - .6, ROOF)]
+    holes = [(TOP, px0 - .8, py0 - .8, px1 + .8, py1 + .8), (TOP, px1 + .3, 29.2, px1 + 2., 31.3), (TOP, x0, 36.1, -28., 43.4), (TOP, -24.6, 39.4, -18.4, 41.), (TOP, -13.6, 20., -8.6, 23.8), (TOP, -10.6, 33.2, -8.6, 35.2),
+             (TOP, hx - STAIR_WIDE - .1, hy, hx, foot), (ROOF, 23.8, 26.8, 28.8, 31.4), (ROOF, 26., 41.6, 29.2, 44.8), (ROOF, 17.2, 40.6, 26., 46.4)]
+    return floors, holes
 
 
 def everything():

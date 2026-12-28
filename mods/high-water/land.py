@@ -1,0 +1,231 @@
+"""High Water, the land: writes the plugin and everything of it that stands still. The story runs in data/nvse.
+
+python land.py <mod folder>
+Animals are written into the same folder by animals/write.py, sounds by kit/sounds.py, materials by kit/surfaces.py.
+"""
+import sys
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).parent
+sys.path[:0] = [str(HERE), str(HERE / 'things'), str(HERE / 'animals')]
+import airboat
+import records as animals
+import street
+from kit import nif, nights
+from kit.building import FOLDER, Build, turn
+from kit.painting import save
+from kit.records import CELL, OWN, P, field, flat_ground, group, placed, plugin, record
+from kit.walkable import meshes as walkable, slopes
+
+PLUGIN, KEY, MODELS = 'HighWater.esp', 'HW', 'HighWater'
+UNIT, REACH = 70, 3                       # units in a metre; cells from the middle to each side
+SEABED, SOIL = -984, 0x103ff7
+WIDE = 2 * REACH
+
+# Forms. The story asks for them by these numbers, so they never move: see data/nvse/user_defined_functions/HighWater/Forms.txt.
+WORLD, PERSISTENT, WEATHER, CLIMATE, WATER = (OWN | n for n in range(0x800, 0x805))
+THINGS, SOUNDS, LAMPS = OWN | 0x810, OWN | 0x880, OWN | 0x8c0
+ANIMALS = {'gator': OWN | 0x900, 'pelican': OWN | 0x910, 'flamingo': OWN | 0x920}        # the animal, then its parts, then its acts from +8
+GLORY = OWN | 0x930
+REFS = OWN | 0xa00
+CELLS, MESHES, GROUNDS = (OWN | n for n in (0x1000, 0x1100, 0x1200))
+
+PINK, WHITE = (1., .19, .46), (1., .62, .76)
+SIGN_AT = street.SIGN + np.array((0, 0, 0))
+
+
+def cell_number(cell): return (cell[1] + REACH) * WIDE + cell[0] + REACH
+def cell_form(cell): return CELLS + cell_number(cell)
+def mesh_form(cell): return MESHES + cell_number(cell)
+
+
+# ---- the sign ----
+
+def lines_of(word):
+    """The tubes of a word on the wall of the sign: rows of (across, up) in metres."""
+    foot, size = next((f, s) for w, f, s in street.WORDS if w == word)
+    return [line + (0, foot) for _, line in street.lettering(word, size)]
+
+
+CARD = (-3.9, 2.9, 3.9, 8.5)              # the sheet that carries the glow: west, foot, east, top
+DOTS = 128                                # of the glow, in a metre
+
+
+def glow(word):
+    """The light round the tubes of a word as a picture: colour, and how much of it covers what is behind."""
+    x0, z0, x1, z1 = CARD
+    wide, high = 1024, 768
+    x, z = np.meshgrid(np.linspace(x0, x1, wide), np.linspace(z1, z0, high))
+    far = np.full(x.shape, 9.)
+    for line in lines_of(word):
+        for a, b in zip(line, line[1:]):
+            d, long = b - a, max(((b - a) ** 2).sum(), 1e-9)
+            t = np.clip(((x - a[0]) * d[0] + (z - a[1]) * d[1]) / long, 0, 1)
+            far = np.minimum(far, np.hypot(x - a[0] - t * d[0], z - a[1] - t * d[1]))
+    cover = .62 * np.exp(-far / .055) + .26 * np.exp(-far / .30) + .10 * np.exp(-far / .85)
+    edge = np.clip(np.minimum(np.minimum(x - x0, x1 - x), np.minimum(z - z0, z1 - z)) / .8, 0, 1)
+    hot = np.exp(-far / .05)[..., None]
+    return np.uint8(255 * np.clip(np.dstack([np.array(PINK) * (1 - hot) + np.array(WHITE) * hot, cover * edge ** 1.5]), 0, 1))
+
+
+def track():
+    """The way of the light over the water, from the foot of the sign (below) to the eye (above): torn into flakes by the waves."""
+    from kit.surfaces import rough, soft
+    v, u = (np.indices((1024, 256)) + .5) / (1024, 256)[0]
+    u = (np.indices((1024, 256))[1] + .5) / 256
+    side, on = (u - .5) * 2, 1 - v
+    waves = soft(u, v, 5, 90, 201) * .55 + soft(u, v, 9, 170, 202) * .45 + rough(u, v, 3, 4, 203) * .3
+    body = np.exp(-(side / (.22 + .30 * on)) ** 2)
+    flakes = np.clip((waves + .75 * body - .35) * 2.4, 0, 1)
+    fade = np.clip(on / .04, 0, 1) * np.clip((1 - on) / .25, 0, 1)
+    cover = flakes * body * fade * (.75 - .35 * on)
+    return np.uint8(255 * np.clip(np.dstack([np.broadcast_to(np.array(PINK) * .9 + .06, (*u.shape, 3)), cover]), 0, 1))
+
+
+def shining(picture, blend=True): return nif.Skin(f'{FOLDER}{picture}.dds', f'{FOLDER}plain_n.dds', blend=blend, alpha=0 if blend else -1, glow=(1., 1., 1.), colours=True)
+
+
+def sheet(skin, corners, places):
+    """Four corners against the clock with their places on the picture. Seen from both sides."""
+    p, n = np.array(corners, float) * UNIT, np.cross(np.subtract(corners[1], corners[0]), np.subtract(corners[2], corners[0]))
+    n = np.repeat([n / np.linalg.norm(n)], 4, 0)
+    white = np.ones((4, 4))
+    return nif.Mesh(skin, np.r_[p, p], np.r_[n, -n], np.r_[places, places].astype(float), np.r_[white, white], np.array([(0, 1, 2), (0, 2, 3), (4, 6, 5), (4, 7, 6)]))
+
+
+def lit(word):
+    """A word that shines: its tubes, a hair thicker than the dark ones they lie on, and the glow round them."""
+    tube = Build()
+    for line in lines_of(word): tube.rod('glass', np.c_[line[:, 0], np.full(len(line), -.115), line[:, 1]], .031, 10)
+    x0, z0, x1, z1 = CARD
+    card = sheet(shining(f'glow_{word.lower()}'), [(x0, -.17, z0), (x1, -.17, z0), (x1, -.17, z1), (x0, -.17, z1)], [(0, 1), (1, 1), (1, 0), (0, 0)])
+    return [*tube.meshes({'glass': shining('tube', False)}), card]
+
+
+def pictures(out):
+    folder = out / 'textures' / 'highwater'
+    folder.mkdir(parents=True, exist_ok=True)
+    flat = np.zeros((16, 16, 4), 'u1') + np.uint8((128, 128, 255, 0))
+    save(folder / 'plain_n.dds', flat), save(folder / 'tube.dds', np.zeros((16, 16, 3), 'u1') + np.uint8(np.array(WHITE) * 255))
+    for word, *_ in street.WORDS: save(folder / f'glow_{word.lower()}.dds', glow(word))
+    save(folder / 'track.dds', track())
+
+
+# ---- things ----
+
+def write(out, name, build, extra=(), nodes=(), solid=True):
+    """A thing as a model of the game. Gives its bounds."""
+    path = out / 'meshes' / MODELS / f'{name}.nif'
+    path.parent.mkdir(parents=True, exist_ok=True)
+    made = (build.meshes() if build else []) + list(extra)
+    path.write_bytes(nif.static(KEY + name, made, build.solid() if build and solid else None, nodes=nodes))
+    points = np.concatenate([m.v for m in made])
+    return tuple(np.clip(np.floor(points.min(0)), -32000, 32000).astype(int)), tuple(np.clip(np.ceil(points.max(0)), -32000, 32000).astype(int))
+
+
+def things(out):
+    """Every thing with its record: {name: (kind, bounds)} in the order of their forms."""
+    frame, tubes = street.sign()
+    for tube in tubes.values(): frame.add(tube)
+    boat, loose = airboat.airboat()
+    nodes = [(name, np.array(at) * UNIT, part.meshes()) for name, (at, part) in loose.items()] + [(name, np.array(at) * UNIT, []) for name, at in airboat.SEATS.items()]
+    long, half = 62., 5.2
+    way = sheet(shining('track'), [(-half * .35, 0, 0), (half * .35, 0, 0), (half, -long, 0), (-half, -long, 0)][::-1], [(0, 0), (1, 0), (1, 1), (0, 1)])
+    return {
+        'Hotel': ('STAT', write(out, 'Hotel', street.hotel())), 'House': ('STAT', write(out, 'House', street.house())), 'Bridge': ('STAT', write(out, 'Bridge', street.bridge())),
+        'Skyline': ('STAT', write(out, 'Skyline', street.skyline(), solid=False)), 'Shoal': ('STAT', write(out, 'Shoal', street.shoal())), 'Sign': ('STAT', write(out, 'Sign', frame)),
+        'Pool': ('ACTI', write(out, 'Pool', None, lit('POOL'))), 'Open': ('ACTI', write(out, 'Open', None, lit('OPEN'))), 'Track': ('ACTI', write(out, 'Track', None, [way])),
+        'Boat': ('ACTI', write(out, 'Boat', boat, nodes=nodes))}
+
+
+NAMES = {'Boat': 'Airboat'}
+
+
+def said(name, kind, form, bounds):
+    text = field('EDID', KEY + name) + field('OBND', P('<6h', *bounds[0], *bounds[1])) + (field('FULL', NAMES[name]) if name in NAMES else b'') + field('MODL', f'{MODELS}\\{name}.nif')
+    return record(kind, form, text)
+
+
+# ---- sounds: name: (where it begins to fade, where it is gone, does it run on, decibels off) ----
+
+HEARD = {
+    'gator_bellow': (700, 7000, False, 0), 'gator_bellow2': (700, 7000, False, 0), 'gator_hiss1': (250, 2200, False, 4), 'gator_hiss2': (250, 2200, False, 4), 'gator_snap1': (300, 3000, False, 0), 'gator_snap2': (300, 3000, False, 0),
+    'glory_bellow': (1200, 20000, False, 0), 'glory_deep': (1200, 9000, False, 0), 'pelican_bill1': (250, 2600, False, 3), 'pelican_bill2': (250, 2600, False, 3), 'pelican_croak1': (300, 3000, False, 2), 'pelican_croak2': (300, 3000, False, 2),
+    'pelican_wing1': (250, 2400, False, 3), 'pelican_wing2': (250, 2400, False, 3), 'flamingo_honk1': (600, 7000, False, 3), 'flamingo_honk2': (600, 7000, False, 3), 'flamingo_honk3': (600, 7000, False, 3),
+    'splash1': (400, 4000, False, 0), 'splash2': (400, 4000, False, 3), 'boat_idle': (400, 5000, True, 6), 'boat_run': (500, 9000, True, 5), 'sign_buzz': (200, 1800, True, 10), 'sign_strike': (600, 6000, False, 0),
+    'sea': (6000, 20000, True, 13), 'radio_dies': (300, 2000, False, 2)}
+SOUND = {name: SOUNDS + n for n, name in enumerate(HEARD)}
+ATTACKS, HURT, DIES, NEAR = 8, 9, 10, 4                                      # when an animal makes a noise
+
+
+def voices(*pairs): return tuple((when, SOUND[name]) for when, name in pairs)
+
+
+VOICES = {'gator': voices((ATTACKS, 'gator_snap1'), (HURT, 'gator_hiss1'), (DIES, 'gator_bellow2'), (NEAR, 'gator_hiss2')),
+          'pelican': voices((ATTACKS, 'pelican_bill1'), (HURT, 'pelican_croak2'), (DIES, 'pelican_croak1')),
+          'flamingo': voices((ATTACKS, 'flamingo_honk2'), (HURT, 'flamingo_honk1'), (DIES, 'flamingo_honk3'))}
+
+
+# ---- where everything is, in metres. Order gives the forms of the places: never move one, add at the end ----
+
+def places(forms, lamps):
+    """(name, base, place in metres, way it looks, kind, starts away)."""
+    x, y, z = SIGN_AT
+    face = -street.SIGN_TURN                                               # the game turns with the clock
+    front = turn('z', street.SIGN_TURN) @ np.array((0, -1.6, 5.4))
+    here = (0, 0, 0)
+    return [
+        *((name, forms[name], here, 0, 'REFR', False) for name in ('Hotel', 'House', 'Bridge', 'Skyline', 'Shoal')),
+        ('Sign', forms['Sign'], (x, y, z), face, 'REFR', False), ('Pool', forms['Pool'], (x, y, z), face, 'REFR', True), ('Open', forms['Open'], (x, y, z), face, 'REFR', True),
+        ('Track', forms['Track'], (-7.4, 19.4, .05), 0, 'REFR', True), ('Glow', lamps['Sign'], SIGN_AT + front, 0, 'REFR', True), ('GlowLow', lamps['Terrace'], (-12.5, 25.5, 4.2), 0, 'REFR', True),
+        ('Boat', forms['Boat'], (3., -100., 0), 0, 'REFR', False),
+        ('Sea', SOUND['sea'], (-2., 20., 1.), 0, 'REFR', False), ('Buzz', SOUND['sign_buzz'], (x, y, z + 5), 0, 'REFR', True)]
+
+
+def build(out):
+    pictures(out)
+    forms, still = {}, {'STAT': b'', 'ACTI': b''}
+    for n, (name, (kind, bounds)) in enumerate(things(out).items()):
+        forms[name] = THINGS + n
+        still[kind] += said(name, kind, forms[name], bounds)
+    lamps = {'Sign': LAMPS, 'Terrace': LAMPS + 1, 'Eyes': LAMPS + 2}
+    lights = nights.lamp(LAMPS, KEY + 'SignLight', (255, 62, 128), 2100, strength=1.6) + nights.lamp(LAMPS + 1, KEY + 'TerraceLight', (255, 74, 138), 1300, strength=1.1) + nights.lamp(LAMPS + 2, KEY + 'EyeLight', (255, 92, 150), 420)
+    sounds = b''.join(nights.sound(SOUND[name], KEY + ''.join(w.capitalize() for w in name.split('_')), f'fx\\highwater\\{name}.wav', near, far, loops, quiet) for name, (near, far, loops, quiet) in HEARD.items())
+
+    alive = bodies = acts = b''
+    for name, form in ANIMALS.items():
+        bodies += animals.body(name, form + 1, KEY)
+        alive += getattr(animals, name)(form, KEY + name.capitalize(), form + 1, sounds=VOICES[name])
+        acts += animals.acts(name, form + 8, KEY)[0]
+    alive += animals.gator(GLORY, KEY + 'OldGlory', ANIMALS['gator'] + 1, 'Old Glory', size=5.2, health=9000, harm=300)
+
+    floors, holes = street.ways()
+    paths, listed = walkable(slopes([tuple(v * UNIT for v in f) for f in floors], [tuple(v * UNIT for v in h) for h in holes]), WORLD, cell_form, mesh_form)
+    blocks = {}
+    for y in range(-REACH, REACH):
+        for x in range(-REACH, REACH):
+            cell = x, y
+            inside = record('LAND', GROUNDS + cell_number(cell), flat_ground(SEABED, SOIL), packed=True) + paths.get(cell, b'')
+            head = field('DATA', b'\2') + field('XCLC', P('<iiI', x, y, 0)) + field('XCLW', P('<f', 0.))
+            blocks.setdefault((y // 32, x // 32), {}).setdefault((y // 8, x // 8), []).append(record('CELL', cell_form(cell), head) + group(cell_form(cell), 6, group(cell_form(cell), 9, inside)))
+    edge = REACH * CELL
+    world = field('EDID', KEY + 'Miami') + field('FULL', 'High Water') + field('CNAM', CLIMATE) + field('NAM2', WATER) + field('NAM3', WATER) + field('NAM4', P('<f', 0.))
+    world += field('DNAM', P('<2f', SEABED, 0)) + field('DATA', b'\x12') + field('NAM0', P('<2f', -edge, -edge)) + field('NAM9', P('<2f', edge, edge))
+    stays = b''.join(placed(REFS + n, base, tuple(np.array(at) * UNIT), way, kind=kind, name=f'{KEY}{name}Place', persistent=True, flags=0x800 if away else 0) for n, (name, base, at, way, kind, away) in enumerate(places(forms, lamps)))
+    outside = record('CELL', PERSISTENT, field('DATA', b'\2'), 0x400) + group(PERSISTENT, 6, group(PERSISTENT, 8, stays))
+    for block, parts in sorted(blocks.items()):
+        outside += group(P('<hh', *block), 4, b''.join(group(P('<hh', *part), 5, b''.join(cells)) for part, cells in sorted(parts.items())))
+
+    dark = dict(high=(3, 5, 10), fog=(9, 13, 20), shade=(17, 23, 34), light=(20, 26, 38), low=(6, 9, 14), horizon=(11, 16, 24), stars=(120, 130, 150), far=(8, 12, 18))
+    clouds = ('sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\alpha.dds')
+    sky = nights.weather(WEATHER, KEY + 'Night', dark, 350., 8200., clouds, [(10, 14, 20)] * 4)
+    data = group('SOUN', 0, sounds) + group('ACTI', 0, still['ACTI']) + group('STAT', 0, still['STAT']) + group('CREA', 0, alive) + group('LIGH', 0, lights)
+    data += group('WTHR', 0, sky) + group('CLMT', 0, nights.climate(CLIMATE, KEY + 'Climate', [(WEATHER, 100)])) + group('NAVI', 0, listed) + group('WRLD', 0, record('WRLD', WORLD, world) + group(WORLD, 1, outside))
+    data += group('IDLE', 0, acts) + group('WATR', 0, nights.water(WATER, KEY + 'Water', (10, 17, 20), (2, 4, 6), (22, 30, 38))) + group('BPTD', 0, bodies)
+    (out / PLUGIN).write_bytes(plugin(data, 0x1400, 'High Water by Filthy Casuals'))
+    print(f'{PLUGIN}: {len(data) >> 10} KB, {len(paths)} walkable meshes')
+
+
+if __name__ == '__main__': build(Path(sys.argv[1]))

@@ -38,7 +38,7 @@ def main():
     said('bird', bird)
     time.sleep(2)
     said('bird stands', game.picture(HERE / 'bird.jpg'))
-    said('bones', [squads.of(bird, f'GetNifBlockTranslation "{name}" {axis} 1') for name in ('Bip01 L Foot', 'Bip01 R Foot') for axis in (0, 1, 2)])
+    said('bones', [game.answer(f'let r := GetForm "{bird}"\nlet a := r.GetNifBlockTranslation "{name}" 0 1\nlet n := a[{axis}]\nSetFunctionValue n', 'ref r\narray_var a\nfloat n') for name in ('Bip01 L Foot', 'Bip01 R Foot') for axis in (0, 1, 2)])
 
 
 if __name__ == '__main__': main()

@@ -121,7 +121,7 @@ class Build:
             other = np.cross(w, aside)
             out = np.cos(angle)[:, None] * aside + np.sin(angle)[:, None] * other
             rings.append(p + r * out), normals.append(out)
-        if closed: rings.append(rings[0]), normals.append(normals[0]), 
+        if closed: rings.append(rings[0]), normals.append(normals[0])
         far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.vstack([line, line[:1]]) if closed else line, axis=0), axis=1))]
         metres = MATERIALS[material][1]
         round_ = max(1, round(2 * np.pi * radius.max() / metres * 4)) / 4

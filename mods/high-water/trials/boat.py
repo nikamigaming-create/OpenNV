@@ -3,7 +3,6 @@
 python boat.py        while hold.py holds the game
 """
 import math
-import sys
 import time
 
 from first_look import said
@@ -37,7 +36,7 @@ class Boat:
         said(name, f'{math.dist(before[:2], now[:2]):.0f} units, turned {(now[6] - before[6] + 180) % 360 - 180:.0f} degrees, speed {speed:.0f}, player at most {worst:.0f} units from the middle, frames {self.game.state().get("fps")}')
 
 
-if __name__ == '__main__':
+def main():
     game = Game([], [], 0)
     boat = Boat(game)
     time.sleep(1)
@@ -47,3 +46,6 @@ if __name__ == '__main__':
         boat.drive(*leg)
         if n in (0, 3): game.picture(HERE / f'boat{n + 1}.jpg')
     boat.do('player.SyncPos b 0 0 "Null"\nplayer.AuxVarErase "*HWBoat"')
+
+
+if __name__ == '__main__': main()

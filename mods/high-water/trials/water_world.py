@@ -2,6 +2,7 @@
 
 python water_world.py <mod folder>
 """
+import shutil
 import sys
 from pathlib import Path
 
@@ -73,6 +74,9 @@ def build(out):
     boats = record('ACTI', BOAT, field('EDID', KEY + 'Boat') + bounds((-90, -190, -12), (90, 190, 150)) + field('FULL', 'Trial boat') + field('MODL', f'{FOLDER}\\Boat.nif'))
 
     thin_legs.build(out)
+    functions = out / 'nvse/user_defined_functions/HighWaterTrial'
+    functions.mkdir(parents=True, exist_ok=True)
+    for script in (Path(__file__).parent / 'scripts').glob('*.txt'): shutil.copy(script, functions)
     bodies = body_parts(FLAMINGO_PARTS, KEY + 'FlamingoParts', thin_legs.FOLDER + '\\skeleton.nif', [Part('Torso', 'Bip01 Pelvis')])
     animals, acts = b''.join(creature(form, animal) for form, animal in ANIMALS), b''
     for name, (form, made) in OURS.items():

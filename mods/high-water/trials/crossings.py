@@ -42,9 +42,9 @@ class Bird:
         return took, math.dist(self.place(), self.roofs[goal]), top
 
 
-if __name__ == '__main__':
+def main(many=20):
     game, good = Game([], [], 0), 0
-    bird, many = Bird(game), int(sys.argv[1]) if len(sys.argv) > 1 else 20
+    bird = Bird(game)
     said('bird', bird.place())
     for n in range(many):
         goal = (n + 1) % 3 if n % 4 else (n + 2) % 3
@@ -53,3 +53,6 @@ if __name__ == '__main__':
         print(f'{n + 1}: to roof {goal}, {took:.1f} s, {off:.0f} units off, highest {top:.0f}', flush=True)
         if n in (1, 4): game.picture(SCRATCH / f'look/crossing{n}.jpg')
     said('landed', f'{good} of {many}')
+
+
+if __name__ == '__main__': main(*map(int, sys.argv[1:2]))
