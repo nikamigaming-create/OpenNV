@@ -487,6 +487,9 @@ base game alone, so it works in New Vegas with or without Tale of Two Wastelands
 - **The player has a room of their own, and it looks like where they came from.** It is one room with one door, furnished by the origin that
   was picked: Vault 101, the Mojave, Vault 13, Arroyo, the Brotherhood. Another origin gives another look in the same place. The bed, the
   chests and what the player puts there work the same in all of them.
+- **Whoever acts has a face and clothes of their own.** The owner's rule of 28 December 2026, for all our lands and mods: everybody with a part or a
+  voice gets a new head and an outfit made for them, and nobody looks like somebody known from the games. No placeholders. People in the background may be ordinary people of
+  the game. First in line: the cook, the shopkeeper, the two drivers and the two guests of the stop.
 - **It is a living place.** Guests come and go, eat, play, quarrel and sleep by the hour of the day. All kinds of incidents happen in it and on
   the road around it, some to join, some only to watch, and they do not wait for the player.
 - **The way out of every land is a truck stop.** The owner's rule of 28 December 2026. Every town with a way out has a station: one that
