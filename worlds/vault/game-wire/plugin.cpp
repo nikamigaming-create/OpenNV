@@ -11,10 +11,16 @@
 //   stuck.txt      where the game stands when it no longer comes round
 #include "flat_script.hpp"
 #include <algorithm>
+#include <array>
 #include <atomic>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <d3d9.h>
+#define DIRECTINPUT_VERSION 0x0800
+#include <dinput.h>
+#include <mmsystem.h>
+#include <dsound.h>
 #include <sstream>
 #include <vector>
 namespace fs = std::filesystem;
@@ -72,6 +78,9 @@ std::string picture(const std::string& path) {
     return "taken";
 }
 
+double seconds();
+#include "film.hpp"
+
 std::string obey(const std::string& order) {
     std::istringstream lines(order);
     std::string kind, line, said;
@@ -81,6 +90,14 @@ std::string obey(const std::string& order) {
         return said;
     }
     if (kind == "picture") { std::getline(lines, line); return picture(line); }
+    if (kind == "film") { std::getline(lines, line); return film.start(line); }
+    if (kind == "end film") { film.stop(); return "ended"; }
+    if (kind == "keys") {                                // the keys that are down from now on, by their numbers
+        std::memset(keysDown, 0, sizeof keysDown), keyboard = true;
+        int key;
+        while (lines >> key) if (key > 0 && key < 256) keysDown[key] = 0x80;
+        return joined;
+    }
     if (kind != "script") return "unknown kind: " + kind;
     std::string body((std::istreambuf_iterator<char>(lines)), {});
     Script* script = flat::compile("order", body.c_str());
@@ -114,6 +131,7 @@ void frame() {
     static unsigned frames = 0, since = 0;
     const double now = seconds();
     slowest = std::max(slowest, now - before);
+    film.frame();
     before = now;
     ++frames, ++since;
     if (!ready || now - told < .25) return;
@@ -210,5 +228,6 @@ extern "C" bool __cdecl NVSEPlugin_Load(const NVSE* nvse) {
     wire = folder;
     console = static_cast<Console*>(nvse->queryInterface(1));
     AddVectoredExceptionHandler(1, fault);
+    CloseHandle(CreateThread(nullptr, 0, [](void*) -> DWORD { joined = joinDevices(); return 0; }, nullptr, 0, nullptr));      // waits by itself until the plugins are loaded
     return console && flat::start(nvse, "OpenNVWire", heard);
 }
