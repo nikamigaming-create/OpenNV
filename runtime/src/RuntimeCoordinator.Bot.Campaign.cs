@@ -100,7 +100,7 @@ public partial class RuntimeCoordinator
                                 NativeBotHostileToPlayer(world, world.Get(target.Reference), records.RuntimeFormKey(0x14));
                             var mode = ReactiveCampaignBot.SourceTargetMode(basis.Signature is "STAT" or "LIGH" or "TREE",
                                 actorTarget, ReactiveCampaignBot.RequestsArrival(objectiveText), defeatObjective, hostile,
-                                ReactiveCampaignBot.RequestsShooting(objectiveText));
+                                ReactiveCampaignBot.RequestsShooting(objectiveText), source.Signature == "ACRE");
                             if (actorTarget && ReactiveCampaignBot.RequestsFollow(objectiveText) &&
                                 world.CurrentPackage(target.Reference) is { } targetPackage &&
                                 FalloutPackageData.Read(records.GetEffective(targetPackage)).Procedure is 1 or 2 or 6)

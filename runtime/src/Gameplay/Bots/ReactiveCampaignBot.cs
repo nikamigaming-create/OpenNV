@@ -425,7 +425,9 @@ internal sealed class ReactiveCampaignBot
         objective.TrimStart().StartsWith("Talk to ", StringComparison.OrdinalIgnoreCase);
 
     internal static bool RequestsDefeat(string objective) =>
-        objective.TrimStart().StartsWith("Kill ", StringComparison.OrdinalIgnoreCase);
+        objective.TrimStart().StartsWith("Kill ", StringComparison.OrdinalIgnoreCase) ||
+        objective.TrimStart().StartsWith("Use ", StringComparison.OrdinalIgnoreCase) &&
+        objective.Contains(" to kill ", StringComparison.OrdinalIgnoreCase);
 
     internal static bool RequestsShooting(string objective) =>
         objective.TrimStart().StartsWith("Shoot ", StringComparison.OrdinalIgnoreCase);
@@ -439,13 +441,15 @@ internal sealed class ReactiveCampaignBot
         objective.TrimStart().StartsWith("Walk to ", StringComparison.OrdinalIgnoreCase) ||
         objective.TrimStart().StartsWith("Stand next to ", StringComparison.OrdinalIgnoreCase);
 
-    // A quest marker naming an actor is not permission to attack it. Combat
-    // goals require both displayed defeat intent and observed hostility.
-    internal static string SourceTargetMode(bool staticMarker, bool actor, bool arrival, bool defeat, bool hostile, bool shooting = false)
+    // A quest marker naming a person is not permission to attack them: that
+    // takes both displayed defeat intent and observed hostility. An animal the
+    // objective wants killed may be harmless, such as one behind a counter.
+    internal static string SourceTargetMode(bool staticMarker, bool actor, bool arrival, bool defeat, bool hostile,
+        bool shooting = false, bool creature = false)
     {
         if (staticMarker || actor && arrival) return "travel";
         if (!actor && shooting) return "shoot";
-        return actor && defeat && hostile ? "shoot" : "interact";
+        return actor && defeat && (hostile || creature) ? "shoot" : "interact";
     }
 
     internal static bool EndsTutorial(string text) =>
