@@ -1,0 +1,40 @@
+ref car
+ref rider
+int field
+begin function {car,rider,field}
+    if field == 0
+        SetFunctionValue (car.GetItemCount SpareParts)
+    elseif field == 1
+        SetFunctionValue (car.GetRefVariable "Passenger")
+    elseif field == 2
+        SetFunctionValue (car.GetVariable "Driving")
+    elseif field == 3
+        SetFunctionValue (car.GetVariable "PassMode")
+    elseif field == 4
+        SetFunctionValue (rider.GetPlayerTeammate)
+    elseif field == 5
+        SetFunctionValue (car.GetScript)
+    elseif field == 6
+        SetFunctionValue (car.GetParentWorldspace)
+    elseif field == 7
+        SetFunctionValue (rider.GetParentWorldspace)
+    elseif field == 8
+        SetFunctionValue (car.GetPos X)
+    elseif field == 9
+        SetFunctionValue (car.GetPos Y)
+    elseif field == 10
+        SetFunctionValue (car.GetAngle Z)
+    elseif field == 11
+        SetFunctionValue (car.GetDistance rider)
+    elseif field == 12
+        SetFunctionValue (car.HasLoaded3D)
+    elseif field == 13
+        SetFunctionValue (car.GetParentCell)
+    elseif field == 14
+        SetFunctionValue (player.GetParentCell)
+    elseif field == 15
+        SetFunctionValue (car.GetDistance player)
+    elseif field == 16
+        SetFunctionValue (car.GetPos Z)
+    endif
+end

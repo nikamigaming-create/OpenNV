@@ -14,7 +14,8 @@ $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
 $runtime = Join-Path $repository "runtime"
 $solution = Join-Path $runtime "OpenNV.sln"
 
-$pythonFiles = @(& git -C $repository ls-files --cached --others --exclude-standard -- "*.py" "*.pyw" "*.spec" |
+# Only `worlds` may hold such files: it makes mods for New Vegas and is never part of OpenNV's own program.
+$pythonFiles = @(& git -C $repository ls-files --cached --others --exclude-standard -- "*.py" "*.pyw" "*.spec" ":(exclude)worlds/**" |
     Where-Object { Test-Path -LiteralPath (Join-Path $repository $_) -PathType Leaf })
 if ($pythonFiles.Count -ne 0) {
     throw "Python files are not allowed in the OpenNV product tree: $($pythonFiles -join ', ')"
