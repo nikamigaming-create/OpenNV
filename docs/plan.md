@@ -524,6 +524,14 @@ base game alone, so it works in New Vegas with or without Tale of Two Wastelands
   emblem on its side hints at the land it goes to. Legion slavers block the road, super mutants want somebody for the vats, the NCR
   drafts at a checkpoint. Each of them remembers it when the player meets them again.
 
+  **Being taken is played, not watched.** The model is the pelican: its chicks take the driver for one of their own. One wears feathers, squawks when
+  it is time, swallows what the mother brings, and gets away by "learning to fly", which ends in Arroyo.
+
+  **Few, good and never the same twice.** The owner's rule of 28 December 2026: nothing boring, nothing padded, nothing that smells of a machine. Each accident is
+  written by hand, with its own joke, people and way out. What changes from life to life is which one comes, who is in it and how it goes; the
+  same one never comes twice running. Six are made first, one for each land above. Everything else here is an idea and is only built if it is as good as those. A
+  line that could stand in any game is cut.
+
   On any road: a town that is gone in the morning, and the truck with it; a station that says in one's own voice where to turn off; one's own truck coming the
   other way; a two-headed bear that drives off with the player in the trailer; three days lost after Skillet's Dare; red gas at a rest stop and a collar
   on waking; a satellite of Big MT that beams one away in the middle of a sentence; a town full of Garys that votes on who stays. Robbers, slavers, a
