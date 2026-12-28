@@ -258,6 +258,8 @@ def motions():
            'swimmtidle.kf': Motion('Idle', 5., floating), 'swimmtforward.kf': Motion('Forward', 1.8, swimming(1.8, 13, 2.2), (0, 95., 0)),
            'swimmtfastforward.kf': Motion('FastForward', .8, swimming(.8, 17, 3.), (0, 260., 0)),
            'swimmtturnleft.kf': Motion('TurnLeft', 1.8, swimming(1.8, 12, 2, bend=7), turn=90), 'swimmtturnright.kf': Motion('TurnRight', 1.8, swimming(1.8, 12, 2, bend=-7), turn=-90),
+           # Old Glory passes the sign once. An animal of that size beats its tail slowly.
+           'idleanims\\specialidle_glide.kf': Motion('SpecialIdle', 33.6, swimming(4.2, 8, 1.4, tilt=-2), loops=False),
            'idleanims\\specialidle_deathroll.kf': Motion('SpecialIdle', 2.4, death_roll, loops=False),
            'idleanims\\hitreaction_left.kf': struck(-1), 'idleanims\\hitreaction_right.kf': struck(1)}
     for name, group, side, seconds, far, deep in (('h2hattackleft', 'AttackLeft', 1, .85, .10, .5), ('h2hattackright', 'AttackRight', -1, .85, .10, .5), ('h2hattackpower', 'AttackPower', 0, 1.1, .30, 1.),

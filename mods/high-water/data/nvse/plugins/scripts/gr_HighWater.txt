@@ -1,0 +1,4 @@
+; From the start of the program on, the story looks on every frame whether the player is in Miami.
+ref rStory
+let rStory := CompileScript "HighWater/Story.txt"
+SetGameMainLoopCallback rStory 1 1 3

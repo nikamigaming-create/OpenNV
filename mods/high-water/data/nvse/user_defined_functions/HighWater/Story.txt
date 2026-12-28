@@ -1,0 +1,76 @@
+scn HighWaterStory
+; The opening of High Water, beat by beat. *HWBeat on the player says which one runs, *HWClock how many seconds it has run.
+;   0 not begun   1 dark water   2 the sign comes on   3 Old Glory   4 to the landing   5 on the roof
+ref rLand
+ref rBoat
+ref rDrive
+ref rRide
+ref rFly
+ref rSign
+ref rGlory
+ref rSound
+int iBeat
+int iNext
+float fClock
+float fNorth
+begin function {}
+    let rLand := GetFormFromMod "HighWater.esp" "000800"
+    if (IsFormValid rLand) == 0
+        return
+    elseif (player.GetInWorldspace rLand) == 0 || MenuMode
+        return
+    endif
+    let rBoat := GetFormFromMod "HighWater.esp" "000A0B"
+    let iBeat := player.AuxVarGetFlt "*HWBeat"
+    let iNext := iBeat
+    let fClock := (player.AuxVarGetFlt "*HWClock") + GetSecondsPassed
+    player.AuxVarSetFlt "*HWClock" fClock
+
+    let rDrive := CompileScript "HighWater/Drive.txt"
+    let rRide := CompileScript "HighWater/Ride.txt"
+    let rFly := CompileScript "HighWater/Fly.txt"
+    Call rDrive
+    Call rRide
+    Call rFly
+    let fNorth := player.GetPos Y
+
+    if iBeat == 0
+        let rSound := CompileScript "HighWater/Begin.txt"
+        Call rSound rBoat
+        let iNext := 1
+    elseif iBeat == 1
+        ; The radio dies on the way. The sign waits until the boat is near enough to see it, or until the dark has lasted long enough.
+        if fClock > 5 && (player.AuxVarGetFlt "*HWRadio") == 0
+            player.AuxVarSetFlt "*HWRadio" 1
+            let rSound := GetFormFromMod "HighWater.esp" "000898"
+            rBoat.PlaySound3D rSound
+        endif
+        if fClock > 12 && (fNorth > -3700 || fClock > 60)
+            let iNext := 2
+        endif
+    elseif iBeat == 2
+        let rSign := CompileScript "HighWater/Sign.txt"
+        Call rSign fClock
+        if fClock > 7
+            let iNext := 3
+        endif
+    elseif iBeat == 3
+        let rGlory := CompileScript "HighWater/Glory.txt"
+        Call rGlory fClock
+        if fClock > 33
+            let iNext := 4
+        endif
+    elseif iBeat == 4
+        ; The raft lies at the south-east corner of the hotel.
+        if (player.GetPos X) > -900 && (player.GetPos X) < 250 && fNorth > 1330 && fNorth < 1900
+            let rSound := CompileScript "HighWater/Land.txt"
+            Call rSound rBoat
+            let iNext := 5
+        endif
+    endif
+
+    if iNext != iBeat
+        player.AuxVarSetFlt "*HWBeat" iNext
+        player.AuxVarSetFlt "*HWClock" 0
+    endif
+end

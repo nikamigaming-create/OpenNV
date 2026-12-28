@@ -11,6 +11,7 @@ import numpy as np
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE / 'things'), str(HERE / 'animals')]
 import airboat
+import plastic
 import records as animals
 import street
 from kit import nif, nights
@@ -24,7 +25,7 @@ UNIT, REACH = 70, 3                       # units in a metre; cells from the mid
 SEABED, SOIL = -984, 0x103ff7
 WIDE = 2 * REACH
 
-# Forms. The story asks for them by these numbers, so they never move: see data/nvse/user_defined_functions/HighWater/Forms.txt.
+# Forms. The story asks for them by these numbers, so they never move: places are REFS + their row in places().
 WORLD, PERSISTENT, WEATHER, CLIMATE, WATER = (OWN | n for n in range(0x800, 0x805))
 THINGS, SOUNDS, LAMPS = OWN | 0x810, OWN | 0x880, OWN | 0x8c0
 ANIMALS = {'gator': OWN | 0x900, 'pelican': OWN | 0x910, 'flamingo': OWN | 0x920}        # the animal, then its parts, then its acts from +8
@@ -137,7 +138,7 @@ def things(out):
         'Hotel': ('STAT', write(out, 'Hotel', street.hotel())), 'House': ('STAT', write(out, 'House', street.house())), 'Bridge': ('STAT', write(out, 'Bridge', street.bridge())),
         'Skyline': ('STAT', write(out, 'Skyline', street.skyline(), solid=False)), 'Shoal': ('STAT', write(out, 'Shoal', street.shoal())), 'Sign': ('STAT', write(out, 'Sign', frame)),
         'Pool': ('ACTI', write(out, 'Pool', None, lit('POOL'))), 'Open': ('ACTI', write(out, 'Open', None, lit('OPEN'))), 'Track': ('ACTI', write(out, 'Track', None, [way])),
-        'Boat': ('ACTI', write(out, 'Boat', boat, nodes=nodes))}
+        'Boat': ('ACTI', write(out, 'Boat', boat, nodes=nodes)), 'Plastic': ('STAT', write(out, 'Plastic', plastic.flamingo(), solid=False))}
 
 
 NAMES = {'Boat': 'Airboat'}
@@ -181,7 +182,10 @@ def places(forms, lamps):
         ('Sign', forms['Sign'], (x, y, z), face, 'REFR', False), ('Pool', forms['Pool'], (x, y, z), face, 'REFR', True), ('Open', forms['Open'], (x, y, z), face, 'REFR', True),
         ('Track', forms['Track'], (-7.4, 19.4, .05), 0, 'REFR', True), ('Glow', lamps['Sign'], SIGN_AT + front, 0, 'REFR', True), ('GlowLow', lamps['Terrace'], (-12.5, 25.5, 4.2), 0, 'REFR', True),
         ('Boat', forms['Boat'], (3., -100., 0), 0, 'REFR', False),
-        ('Sea', SOUND['sea'], (-2., 20., 1.), 0, 'REFR', False), ('Buzz', SOUND['sign_buzz'], (x, y, z + 5), 0, 'REFR', True)]
+        ('Sea', SOUND['sea'], (-2., 20., 1.), 0, 'REFR', False), ('Buzz', SOUND['sign_buzz'], (x, y, z + 5), 0, 'REFR', True),
+        ('Plastic', forms['Plastic'], street.PLASTIC, -street.PLASTIC_TURN, 'REFR', False),
+        ('EngineIdle', SOUND['boat_idle'], (3., -100., 1.4), 0, 'REFR', True), ('EngineRun', SOUND['boat_run'], (3., -100., 1.4), 0, 'REFR', True),
+        ('OldGlory', GLORY, (-47., -10., -3.3), 90, 'ACRE', True)]
 
 
 def build(out):

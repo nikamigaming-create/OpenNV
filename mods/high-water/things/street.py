@@ -9,6 +9,7 @@ they stand, so what is built here can be laid into the world as it is.
 """
 import numpy as np
 
+import plastic
 from kit.building import Build, turn
 
 DEEP = -14.                               # where walls end, far below anything that can be seen
@@ -18,6 +19,7 @@ WALK, WALK_FROM, WALK_TO = (36.4, 39.6), -8., 10.
 POOL = (-28., 27., -17., 33.5)
 SIGN = np.array((-10.6, 21.2, TOP))       # the foot of the sign
 SIGN_TURN = 38.                           # degrees that it looks away from south, towards the street
+PLASTIC, PLASTIC_TURN = (-13.2, 35.7, TOP), -14.            # the one plastic flamingo, and where it looks: into the fog in the north
 RAMPS = {'east': ((-8., 41.8), (-2.2, 41.8), TOP, -2.6), 'south': ((5.2, 36.4), (5.2, 30.2), TOP, -2.8)}     # fallen slabs that lead into the water
 RAMP_HALF = 1.35
 STEPS, STEP_RUN, STAIR_WIDE, STAIR_TOP = 13, .36, 1.45, 2.3                              # of the stairs on the far house
@@ -464,5 +466,6 @@ def everything():
     """All of it in its place, to look at."""
     b, (frame, tubes) = Build(), sign()
     for part in (hotel(), house(), bridge(), skyline(), shoal()): b.add(part)
+    b.add(plastic.flamingo(), PLASTIC, turn('z', PLASTIC_TURN))
     for part in (frame, *tubes.values()): b.add(part, SIGN, turn('z', SIGN_TURN))
     return b

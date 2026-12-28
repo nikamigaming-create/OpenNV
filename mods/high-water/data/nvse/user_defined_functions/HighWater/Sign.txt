@@ -1,0 +1,46 @@
+scn HighWaterSign
+; POOL OPEN comes on: it tries, fails, tries again, catches. OPEN is a second later than POOL, and its light never gets quite steady.
+; fClock: seconds since the first click.
+float fClock
+int iPool
+int iOpen
+int iWord
+int iWanted
+string_var sForm
+ref rThing
+ref rSound
+begin function { fClock }
+    let iPool := (fClock > .03 && fClock < .10) || (fClock > .2 && fClock < .31) || fClock > .46
+    let iOpen := (fClock > 1.30 && fClock < 1.36) || (fClock > 1.52 && fClock < 1.60) || (fClock > 2.1 && fClock < 2.9) || (fClock > 2.98 && fClock < 4.4) || fClock > 4.5
+    if (player.AuxVarGetFlt "*HWStruck") == 0
+        player.AuxVarSetFlt "*HWStruck" 1
+        let rThing := GetFormFromMod "HighWater.esp" "000A05"
+        let rSound := GetFormFromMod "HighWater.esp" "000896"
+        rThing.PlaySound3D rSound
+    endif
+    ; 6 POOL, 7 OPEN, 8 its track on the water, 9 and A its light on the walls, D the buzz
+    while iWord < 6
+        let sForm := "000A06"
+        let iWanted := iPool
+        if iWord == 1
+            let sForm := "000A07"
+            let iWanted := iOpen
+        elseif iWord == 2
+            let sForm := "000A08"
+        elseif iWord == 3
+            let sForm := "000A09"
+        elseif iWord == 4
+            let sForm := "000A0A"
+        elseif iWord == 5
+            let sForm := "000A0D"
+        endif
+        let rThing := GetFormFromMod "HighWater.esp" $sForm
+        if iWanted && rThing.GetDisabled
+            rThing.Enable 0
+        elseif iWanted == 0 && (rThing.GetDisabled == 0)
+            rThing.Disable 0
+        endif
+        let iWord += 1
+    loop
+    sv_Destruct sForm
+end

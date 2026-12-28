@@ -10,7 +10,7 @@ from .surfaces import MATERIALS
 
 UNIT = 70.
 FOLDER = 'textures\\highwater\\'
-SHINE = {'glass': (.9, 60.), 'hull': (.8, 40.), 'steel': (.6, 30.), 'turquoise': (.5, 25.), 'red': (.6, 30.), 'tiles': (.8, 50.), 'slime': (.7, 30.), 'leather': (.4, 20.), 'tar': (.5, 25.)}
+SHINE = {'glass': (.9, 60.), 'hull': (.8, 40.), 'steel': (.6, 30.), 'turquoise': (.5, 25.), 'red': (.6, 30.), 'tiles': (.8, 50.), 'slime': (.7, 30.), 'leather': (.4, 20.), 'tar': (.5, 25.), 'plastic': (.5, 30.), 'yolk': (.5, 30.)}
 
 
 def skin(material):

@@ -1,0 +1,29 @@
+scn HighWaterBegin
+; One o'clock at night, always. The player sits in the boat, three knights stand in it, and the engine runs.
+ref rBoat
+ref rChief
+ref rKnight
+ref rMate
+int iMate
+string_var sMate
+begin function { rBoat }
+    SetGlobalValue GameHour 1
+    SetGlobalValue TimeScale 1
+    player.AuxVarSetRef "*HWBoat" rBoat
+    player.SyncPos rBoat 0 0 "Seat"
+    ; The knights and their orders come from Enclave Commander: whoever is made while squad 1 is active belongs to it.
+    let rChief := GetFormFromMod "EnclaveCommanderNV.esm" "00F73B"
+    let rKnight := GetFormFromMod "EnclaveCommanderNV.esm" "034EB6"
+    if (IsFormValid rChief) == 0
+        return
+    endif
+    SetVariable "iActiveSquad" 1 rChief
+    while iMate < 3
+        let iMate += 1
+        let sMate := "*HWMate" + $iMate
+        let rMate := player.PlaceAtMe rKnight 1 100
+        rMate.SetRestrained 1
+        player.AuxVarSetRef $sMate rMate
+    loop
+    sv_Destruct sMate
+end

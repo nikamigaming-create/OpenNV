@@ -1,0 +1,39 @@
+scn HighWaterGlory
+; Old Glory swims from the west to the east through the light of the sign, between it and the boat. She looks at nobody.
+; Her back is just above the water. fClock: seconds since she came.
+float fClock
+float fWay
+float fNorth
+ref rGlory
+ref rIdle
+ref rSound
+begin function { fClock }
+    let rGlory := GetFormFromMod "HighWater.esp" "000A11"
+    if (player.AuxVarGetFlt "*HWGlory") == 0
+        player.AuxVarSetFlt "*HWGlory" 1
+        ; Half way between the boat and the hotel, but never so near that the boat could touch her.
+        let fNorth := ((player.GetPos Y) + 1400) / 2
+        if fNorth < (player.GetPos Y) + 900
+            let fNorth := (player.GetPos Y) + 900
+        endif
+        if fNorth > 900
+            let fNorth := 900
+        endif
+        player.AuxVarSetFlt "*HWGloryNorth" fNorth
+        rGlory.Enable 0
+        rGlory.SetRestrained 1
+        rGlory.SetActorGravityMult 0
+        let rIdle := GetFormFromMod "HighWater.esp" "000909"
+        rGlory.PlayIdle rIdle
+        let rSound := GetFormFromMod "HighWater.esp" "000887"
+        rGlory.PlaySound3D rSound
+    endif
+    let fNorth := player.AuxVarGetFlt "*HWGloryNorth"
+    ; 80 metres in 32 seconds. She rises a little in the middle, and is gone under water at both ends.
+    let fWay := fClock / 32
+    rGlory.SetPosEx (-3300 + 5700 * fWay) (fNorth + 160 * (sin (fWay * 180))) (-230 + 112 * (sin (fWay * 180)) ^ .6)
+    rGlory.SetAngleEx 0 0 (90 - 14 * (cos (fWay * 180)))
+    if fWay >= 1
+        rGlory.Disable 0
+    endif
+end

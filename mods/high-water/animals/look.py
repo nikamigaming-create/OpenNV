@@ -12,7 +12,7 @@ from mathutils import Vector
 
 # The word 'night' before the views takes the daylight away.
 folder, width, *views = sys.argv[sys.argv.index('--') + 1:]
-folder, width, night = Path(folder), int(width), views[0] == 'night'
+folder, width, night = Path(folder).resolve(), int(width), views[0] == 'night'
 views, SHINES = views[night:], 2.2 if night else .8
 for thing in list(bpy.data.objects): bpy.data.objects.remove(thing)
 

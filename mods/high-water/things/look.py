@@ -50,7 +50,7 @@ def main():
         images = {}
         for ending in ('', '_n'):
             n = nodes.new('ShaderNodeTexImage')
-            n.image = bpy.data.images.load(str(Path(materials) / f'{name}{ending}.dds'))
+            n.image = bpy.data.images.load(str(Path(materials).resolve() / f'{name}{ending}.dds'))
             if ending: n.image.colorspace_settings.name = 'Non-Color'
             images[ending] = n
         dark, many = nodes.new('ShaderNodeVertexColor'), nodes.new('ShaderNodeMixRGB')

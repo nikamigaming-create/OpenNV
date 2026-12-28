@@ -187,12 +187,26 @@ def plain(colour, gloss, seed, roughness=.3):
     return draw
 
 
+def faded(colour, seed):
+    """Old garden plastic: bleached in patches, scratched, dirty in what is low, hair cracks where the sun has eaten it."""
+    def draw(u, v):
+        sun = ease(rough(u, v, 2, 5, seed), -.4, .6)
+        split = cracks(u, v, 6, seed + 20, .02)
+        scratch = ease(soft(u, v, 200, 9, seed + 30) * soft(u, v, 30, 6, seed + 31), .35, .6)
+        height = .22 * rough(u, v, 24, 3, seed + 40) - split * .8 - scratch * .3
+        tone = blend(np.broadcast_to(tint(colour), (*u.shape, 3)), tint(colour) * .45 + .47, sun * .75)
+        tone = blend(tone, tint((.27, .22, .18)), np.clip(split * .6 + ease(rough(u, v, 5, 5, seed + 50), .1, .8) * .5, 0, 1))
+        return height, blend(tone, tint((.86, .72, .70)), scratch * .5), .55 - .3 * sun
+    return draw
+
+
 # name: drawing, metres that one picture covers, how deep its heights are
 MATERIALS = {
     'pink': (stucco((.70, .40, .40), 1), 3., 3.), 'mint': (stucco((.40, .60, .52), 101), 3., 3.), 'cream': (stucco((.70, .63, .48), 61), 3., 3.), 'concrete': (concrete, 2.5, 3.),
     'slime': (slime, 2., 3.6), 'tar': (tar, 2., 3.), 'planks': (planks, 1.2, 2.6), 'tiles': (tiles, .8, 2.4), 'glass': (glass, 2., 1.5),
     'steel': (metal((.40, .41, .41), .42, .55, 31), 1.5, 2.6), 'rust': (metal((.33, .27, .22), .85, .4, 51), 1.5, 3.), 'hull': (metal((.52, .54, .54), .22, .75, 71), 1.6, 2.2),
     'turquoise': (metal((.16, .42, .42), .45, .5, 91), 1.5, 2.6), 'red': (metal((.50, .095, .07), .40, .6, 111), 1.2, 2.4),
+    'plastic': (faded((.80, .27, .36), 161), .5, 1.2), 'yolk': (faded((.70, .47, .13), 181), .5, 1.2),
     'awning': (cloth((.22, .47, .45), 131), 2., 2.), 'rubber': (plain((.045, .045, .047), .30, 141), .6, 2.), 'leather': (plain((.19, .10, .065), .42, 151, .6), .5, 2.4)}
 
 
