@@ -65,11 +65,6 @@ inline void meetTheLamps(void* node) {
     reinterpret_cast<void(__cdecl*)(void*, int, int, int)>(0xB57BD0)(node, 0, 0, 0);
 }
 // Gives a shape a material of its own that shines a little. Copies of a model share theirs with everything else in the game.
-inline bool takesLight(void* shape) {
-    constexpr unsigned WithLamps = 0x10AE0D0;
-    void* const shader = isShape(shape) ? scene::field<void*>(shape, 0xA8) : nullptr;
-    return shader && scene::field<unsigned>(shader, 0) == WithLamps;
-}
 inline void glow(void* shape, float strength) {
     constexpr unsigned Specular = 0x1C, Emissive = 0x28, Shine = 0x38, Strength = 0x40;
     if (!isShape(shape)) return;

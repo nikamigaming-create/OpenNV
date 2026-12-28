@@ -56,7 +56,6 @@ class Stand {
     std::array<void*, Places> places{}, shades{};
     std::array<void*, Bombs> bombs{};
     std::array<void*, Thing::Most> spots{};
-    int again = 0;
     std::array<std::string, Thing::Most> standing;          // which model hangs in each spot
     std::array<std::vector<void*>, Picture::KindCount> pictures;
     std::array<Doll, Places> dolls;
@@ -126,15 +125,17 @@ public:
         native::moveChildren(model, node);
         scene::release(model);
         native::meetTheLamps(node);
-        const bool ours = path.find("OpenNV") != path.npos;                   // ours have lamps and beams of their own, which stay as they are
-        native::everything(node, [ours](void* shape) { if (!ours || native::takesLight(shape)) native::glow(shape, Doll::Glow); });
+        if (path.find("OpenNV") == path.npos) native::everything(node, [](void* shape) { native::glow(shape, Doll::Glow); });
     }
-    // Things look for their lamps once, when they are hung. After another lamp went on they look again, a few frames later.
-    void lightsChange() { again = 10; }
     void show(const std::vector<Thing>& things) {
-        if (again > 0 && --again == 0) for (void* const spot : spots) if (spot) native::meetTheLamps(spot);
         for (std::size_t k = 0; k < spots.size(); ++k) {
-            if (k >= things.size() || !things[k].seen) { native::hide(spots[k], true); continue; }
+            // A lamp that goes on passes over what is hidden. So a thing whose turn has not come is there all the time, as small as a grain.
+            constexpr float Grain = .001f;
+            if (k >= things.size()) {
+                if (standing[k].empty()) native::hide(spots[k], true);
+                else put(spots[k], facing({0, -60, 39}, {0, 1, 0}, {0, 0, 1}, Grain));
+                continue;
+            }
             const Thing& t = things[k];
             hang(k, t.model);
             const V ahead{-std::sin(t.facing), std::cos(t.facing), 0};
@@ -144,7 +145,7 @@ public:
                 up = figure::unit(figure::cross(across, along));
             }
             const V right = figure::unit(figure::cross(ahead, up));
-            put(spots[k], facing(t.at, figure::cross(up, right), up, t.size));
+            put(spots[k], facing(t.at, figure::cross(up, right), up, t.seen ? t.size : Grain));
         }
     }
 
@@ -297,7 +298,7 @@ public:
     void show(const Scenery& now) {
         for (int k = 0; k < Towns::Count; ++k) native::hide(towns[std::size_t(k)], now.towns.dark[std::size_t(k)]);
         for (const unsigned number : traffic) native::hide(root(number), now.still);
-        if (on && now.ruined != ruined) ruined = now.ruined, stand.lightsChange(), script::number(calls.lamp, Clean, int(!ruined)), script::number(calls.lamp, Ruined, int(ruined));
+        if (on && now.ruined != ruined) ruined = now.ruined, script::number(calls.lamp, Clean, int(!ruined)), script::number(calls.lamp, Ruined, int(ruined));
         if (now.roomDark == dark) return;
         dark = now.roomDark;
         for (const unsigned number : lamps) script::number(calls.lamp, int(number), int(!dark));
