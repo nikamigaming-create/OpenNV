@@ -7,7 +7,7 @@ namespace OpenNV.Runtime.Tools;
 /// <summary>What the hands do when somebody attacks or talks.</summary>
 internal sealed partial class ClassicHands
 {
-    private const int MostRounds = 80;
+    private const int MostRounds = 80, Pursuit = 8;
     private readonly HashSet<int> _met = [];
 
     /// <summary>Which answer to give, by the lines on offer. The last one ends most conversations.</summary>
@@ -74,11 +74,13 @@ internal sealed partial class ClassicHands
     /// <summary>Picks a fight and only ever ends the turn, until the player falls.</summary>
     internal async Task Lose()
     {
-        var bystanders = Player.Level.Objects.TopLevelObjects.Where(row => row.Prototype.ObjectType == 1 && Player.Combat.IsLivingTarget(row.Serial))
-            .Select(row => (row.Serial, Way: WayBeside(row.Serial))).Where(row => row.Way is not null).OrderBy(row => row.Way!.Length).Select(row => row.Serial).ToArray();
-        foreach (var serial in bystanders)
+        const int fights = 20;
+        for (var fight = 0; fight < fights && !Player.Dead; fight++)
         {
-            if (Player.Dead) break;
+            // People move about in a fight, so whom to provoke next is only known after the last one.
+            var nearest = Player.Level.Objects.TopLevelObjects.Where(row => row.Prototype.ObjectType == 1 && Player.Combat.IsLivingTarget(row.Serial))
+                .Select(row => (row.Serial, Way: WayBeside(row.Serial))).Where(row => row.Way is not null).OrderBy(row => row.Way!.Length).Select(row => (int?)row.Serial).FirstOrDefault();
+            if (nearest is not { } serial) break;
             await Beside(serial);
             if (Player.Combat.Active != true && Player.Combat.IsLivingTarget(serial)) await ClickThing(serial, attack: true);
             while (Player.Combat.Active == true && !Player.Dead)
@@ -143,8 +145,9 @@ internal sealed partial class ClassicHands
         await ClickThing(foe.Handle - 1, attack: true);
         if (!MyTurn || Player.Combat.PlayerActionPoints != points || Player.Combat.StepsLeft == 0) return;
         // Whoever stands next to the foe already can only wait for the next turn.
-        if (ClassicHexGrid.Distance(Player.Tile, foe.Tile) == 1) return;
-        var way = ClassicHexGrid.Neighbors(foe.Tile).Where(Player.Walkable.Contains).Select(tile => ClassicHexGrid.Path(Player.Tile, tile, Player.Walkable))
+        // Running after somebody who flees only brings in the rest of the town.
+        if (Player.ActorMotion.Apart(Player.Tile, foe.Source!) is <= 1 or > Pursuit) return;
+        var way = Player.ActorMotion.Beside(foe.Source!).Where(Player.Walkable.Contains).Select(tile => ClassicHexGrid.Path(Player.Tile, tile, Player.Walkable))
             .Where(path => path.Length > 0).MinBy(path => path.Length);
         // In a crowd the way can be hidden behind people. Then the turn ends here.
         if (way is not null) await TryFloor([.. way.Take(Math.Min(3, Player.Combat.StepsLeft))]);

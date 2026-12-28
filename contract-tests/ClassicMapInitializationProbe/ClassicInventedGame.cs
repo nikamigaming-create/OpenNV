@@ -123,7 +123,7 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
     }
 
     /// <summary>Puts a creature on the floor with a loaded weapon in its hand, and perhaps a program that speaks for it.</summary>
-    internal void Place(int creature, int tile, int team, int hitPoints, int? gun = null, int rounds = 0, int loaded = -1, int? program = null)
+    internal void Place(int creature, int tile, int team, int hitPoints, int? gun = null, int rounds = 0, int loaded = -1, int? program = null, bool large = false)
     {
         const int creatureScript = 0x04000000;
         var script = -1;
@@ -132,7 +132,7 @@ internal sealed class ClassicInventedGame : IFalloutClassicOwnedSource
             script = creatureScript + _scripts.Count;
             _scripts.Add([script, -1, 0, index, 0, _placed.Count + 1, .. new int[ScriptWords - 6]]);
         }
-        var body = Placed(creature, tile, Creature, 0, gun is null ? 0 : 1, script).Concat(Words([0, 0, 0, 8, 0, creature - Creature, team, -1, hitPoints, 0, 0]));
+        var body = Placed(creature, tile, Creature, large ? 0x800 : 0, gun is null ? 0 : 1, script).Concat(Words([0, 0, 0, 8, 0, creature - Creature, team, -1, hitPoints, 0, 0]));
         if (gun is { } held) body = body.Concat(Words([1])).Concat(Placed(held, -1, 0, 0x02000000, 0)).Concat(Words([0, rounds, loaded]));
         _placed.Add([.. body]);
     }

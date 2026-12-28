@@ -23,6 +23,8 @@ internal sealed partial class ClassicWorldTravelScreen : Control
     private Vector2 _extent, _origin;
     private float _scale, _fit;
     private string? _failure;
+    /// <summary>How far a journey has come, for the report of one that never ends.</summary>
+    internal string State => $"underway={_underway} departed={_departed} refused={_failure}";
     private int _held = -1;
     private Vector2? _drag;
     private bool _moving, _underway, _departed;
@@ -259,6 +261,13 @@ internal sealed partial class ClassicWorldTravelScreen : Control
         else if (Go.HasPoint(point)) Finish(true);
     }
 
+    private void Refuse(Exception error)
+    {
+        _failure = error.Message;
+        QueueRedraw();
+        GD.PushError($"OPENNV_CLASSIC_JOURNEY_REFUSED {error}");
+    }
+
     private void Finish(bool accept)
     {
         ClassicMapExit? target;
@@ -266,8 +275,7 @@ internal sealed partial class ClassicWorldTravelScreen : Control
         catch (Exception error) when (error is InvalidDataException or InvalidOperationException or
             FileNotFoundException or NotSupportedException)
         {
-            _failure = error.Message;
-            QueueRedraw();
+            Refuse(error);
             return;
         }
         if (target is not null && _offers[_selected] is { X: { } x, Y: { } y }) Travel(new(x, y), () => Close(target));
@@ -303,8 +311,7 @@ internal sealed partial class ClassicWorldTravelScreen : Control
         try { trip = _player.SetOff((int)to.X, (int)to.Y); }
         catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or FileNotFoundException)
         {
-            _failure = error.Message;
-            QueueRedraw();
+            Refuse(error);
             return;
         }
         var goal = to;
@@ -359,9 +366,8 @@ internal sealed partial class ClassicWorldTravelScreen : Control
             try { exit = _player.Meet(meeting); }
             catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or FileNotFoundException)
             {
-                _failure = error.Message;
                 _underway = false;
-                QueueRedraw();
+                Refuse(error);
                 return;
             }
             Close(exit);

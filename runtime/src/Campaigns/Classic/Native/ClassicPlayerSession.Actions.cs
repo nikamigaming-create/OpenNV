@@ -250,7 +250,7 @@ internal sealed partial class ClassicPlayerSession
         Combat.RequireExploration();
         if (!Combat.IsLivingTarget(serial)) throw new InvalidOperationException("There is nobody to steal from.");
         var body = _level.Objects.TopLevelObjects.Single(row => row.Serial == serial);
-        if (Moving || body.Elevation != Elevation || ClassicHexGrid.Distance(Tile, ActorMotion.CurrentTile(body)) > 1) throw new InvalidOperationException("Walk up to them first.");
+        if (Moving || body.Elevation != Elevation || ActorMotion.Apart(Tile, body) > 1) throw new InvalidOperationException("Walk up to them first.");
         var entry = (plant ? Inventory.Carried : Pockets(serial)).Single(row => row.Id == id);
         var count = _theft is { } known && known.Map == MapPath && known.Serial == serial ? known.Count + 1 : 1;
         var victim = new ClassicFighter(this, serial + 1);

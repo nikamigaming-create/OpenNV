@@ -35,7 +35,7 @@ internal sealed partial class ClassicHands(ClassicWorldBrowser browser)
     {
         for (var frame = 0; !done(); frame++)
         {
-            if (frame == most) throw new InvalidOperationException($"{what} Status: {browser.PlayerController?.Player.Status}");
+            if (frame == most) throw new InvalidOperationException($"{what} Status: {browser.PlayerController?.Player.Status} {Obstacles()}");
             await Frames(1);
         }
     }
@@ -52,8 +52,12 @@ internal sealed partial class ClassicHands(ClassicWorldBrowser browser)
             Screen.PushInput(new InputEventMouseButton { Position = point, GlobalPosition = point, ButtonIndex = MouseButton.Left, Pressed = pressed, CtrlPressed = attack }, true);
     }
 
-    // Every screen lies on a layer of its own right under the player.
-    private T? Shown<T>() where T : Node => browser.PlayerController?.GetChildren().OfType<CanvasLayer>().SelectMany(layer => layer.GetChildren()).OfType<T>().FirstOrDefault(row => !row.IsQueuedForDeletion());
+    // Every screen lies on a layer of its own right under the player, or on one over the screen that opened it.
+    private T? Shown<T>() where T : Node
+    {
+        static IEnumerable<Node> On(Node owner) => owner.GetChildren().OfType<CanvasLayer>().SelectMany(layer => layer.GetChildren().Concat(On(layer)));
+        return browser.PlayerController is { } player ? On(player).OfType<T>().FirstOrDefault(row => !row.IsQueuedForDeletion()) : null;
+    }
 
     private async Task ClickButton(string name)
     {
@@ -140,9 +144,16 @@ internal sealed partial class ClassicHands(ClassicWorldBrowser browser)
 
     private async Task Loot(int host)
     {
-        await Beside(host);
-        if (!await ClickThing(host)) throw Unclickable(host);
-        await Until(() => Shown<ClassicInventoryScreen>() is not null, $"{host} on {Player.MapPath} did not open.");
+        // Whoever is attacked while reaching for it fights first and then reaches again.
+        const int tries = 5;
+        for (var attempt = 0; attempt < tries && Shown<ClassicInventoryScreen>() is null; attempt++)
+        {
+            await Beside(host);
+            if (Player.Dead) return;
+            if (!await ClickThing(host)) throw Unclickable(host);
+            await Until(() => Shown<ClassicInventoryScreen>() is not null || Player.Combat.Active == true, $"{host} on {Player.MapPath} did not open.");
+        }
+        if (Shown<ClassicInventoryScreen>() is null) throw new InvalidOperationException($"{host} on {Player.MapPath} could not be opened in peace.");
     }
 
     internal async Task TakeAll(int host)
@@ -186,7 +197,12 @@ internal sealed partial class ClassicHands(ClassicWorldBrowser browser)
         await Drop(lit);
         await Go(Player.Walkable.Where(tile => ClassicHexGrid.Distance(tile, there) is >= 12 and <= 16 && Way(tile).Length is > 0 and < 30).Min());
         var way = Player.Level.Objects.TopLevelObjects.Single(row => row.Serial == door).Tile;
-        await Until(() => Player.Walkable.Contains(way), "The blast did not open the way.");
+        // No fuse burns while somebody fights.
+        while (!Player.Dead && !Player.Walkable.Contains(way))
+        {
+            await Until(() => Player.Walkable.Contains(way) || Player.Combat.Active == true || Player.Dead, "The blast did not open the way.");
+            await Calm();
+        }
         await Calm();
         Say($"OPENNV_PLAYTHROUGH_BLAST door={door} hp={Player.HitPoints}");
     }
@@ -251,34 +267,50 @@ internal sealed partial class ClassicHands(ClassicWorldBrowser browser)
             if (Player.Dead || Shown<ClassicWorldTravelScreen>() is not null || Player.MapPath != map || Player.Elevation != floor || Player.Tile == goal) return;
             var from = Player.Tile;
             var way = Way(goal);
-            if (way.Length == 0) throw new InvalidOperationException($"No way on foot from {from} to {goal} on {map}.");
+            if (way.Length == 0) throw new InvalidOperationException($"No way on foot from {from} to {goal} on {map}: {Standstill(from, goal)}");
             var clear = way.TakeWhile(Player.Walkable.Contains).Take(LongestStride).ToArray();
             if (clear.Length == 0 && Player.Doors.Serials.FirstOrDefault(serial => Player.Doors.Definition(serial).Object.Tile == way[0], -1) is >= 0 and var door) await Open(door, way[0]);
             else if (clear.Length > 0) await ClickFloor(clear);
             await Calm();
             if (browser.PlayerController is not null && Player.Tile == from && Player.MapPath == map)
             {
-                if (++refused == 12) throw new InvalidOperationException($"The walk from {from} to {goal} on {map} was refused: {Player.Status} {Obstacles()}");
+                if (++refused == 12) throw new InvalidOperationException($"The walk from {from} to {goal} on {map} was refused: {Player.Status} {Obstacles()} {Standstill(from, way[0])}");
                 await Frames(30);
             }
             else refused = 0;
         }
     }
 
+    // Why nobody could walk there, even past other people: what stands on both ends, and whether they are open at all.
+    private string Standstill(int from, int goal)
+    {
+        var open = new ClassicMapNavigation(Player.Level.Map, Player.Level.Objects, Player.Elevation, row => row.Prototype.ObjectType == 1 || ClassicDoorWorld.IsDoor(row) ? false : null,
+            row => Player.ActorMotion.Tile(Player.MapPath, row)).Walkable;
+        string On(int tile) => $"{tile} open={open.Contains(tile)} edge={Exits.Contains(tile)} neighbors={ClassicHexGrid.Neighbors(tile).Count(open.Contains)} things=" +
+            string.Join(",", Player.Level.Objects.TopLevelObjects.Where(row => row.Elevation == Player.Elevation && Player.ActorMotion.CurrentTile(row) == tile).Select(row => $"{row.Serial}/{row.Pid:x}"));
+        return On(from) + "; " + On(goal);
+    }
+
     // What can keep a click on the floor from being a walk, for the report of a walk that never began.
     private string Obstacles() =>
-        $"over={Screen.GuiGetHoveredControl()?.GetPath()} choosing={browser.PlayerController?.StackPicker.Visible} scene={Player.Progress.InterfaceDisabled} fight={Player.Combat.Active} phase={Player.Combat.Phase}";
+        $"over={Screen.GuiGetHoveredControl()?.GetPath()} choosing={browser.PlayerController?.StackPicker.Visible} scene={Player.Progress.InterfaceDisabled} fight={Player.Combat.Active} phase={Player.Combat.Phase} dead={Player.Dead}";
 
-    private int Standing(int serial) => Player.ActorMotion.CurrentTile(Player.Level.Objects.TopLevelObjects.Single(row => row.Serial == serial));
+    private Fallout1NativeMapObject Thing(int serial) => Player.Level.Objects.TopLevelObjects.Single(row => row.Serial == serial);
+    private int Standing(int serial) => Player.ActorMotion.CurrentTile(Thing(serial));
+    private bool Near(int serial) => Player.ActorMotion.Apart(Player.Tile, Thing(serial)) <= 1;
 
-    // The way to the nearest hex next to something. Null when there is none.
-    private int[]? WayBeside(int serial) => ClassicHexGrid.Neighbors(Standing(serial)).Select(Way).Where(way => way.Length > 0).MinBy(way => way.Length);
+    // Large creatures fill the hexes around them, and nobody can be walked to there.
+    private bool Free(int tile) => !Player.Level.Objects.TopLevelObjects.Any(row => row.Prototype.ObjectType == 1 && row.Elevation == Player.Elevation && (row.Flags & 0x11) == 0 &&
+        ClassicActorMotion.Breadth(row) > 0 && !Player.Combat.Dead(row.Serial) && Player.ActorMotion.Apart(tile, row) == 0);
+
+    // The way to the nearest hex next to something. Null when there is none, and empty for whoever is there already.
+    private int[]? WayBeside(int serial) => Near(serial) ? [] : Player.ActorMotion.Beside(Thing(serial)).Where(Free).Select(Way).Where(way => way.Length > 0).MinBy(way => way.Length);
 
     /// <summary>Walks up to something that stands on the map.</summary>
     internal async Task Beside(int serial)
     {
         await Calm();
-        while (!Player.Dead && ClassicHexGrid.Distance(Player.Tile, Standing(serial)) > 1)
+        while (!Player.Dead && !Near(serial))
         {
             var way = WayBeside(serial) ?? throw new InvalidOperationException($"No way on foot from {Player.Tile} up to {serial} on {Player.MapPath}.");
             await Go(way[^1]);
@@ -312,13 +344,16 @@ internal sealed partial class ClassicHands(ClassicWorldBrowser browser)
 
     private async Task<bool> TryFloor(int[] way)
     {
+        // The walk takes the shortest way to the hex that is clicked. That must not lead over the edge of the map.
+        var exits = Exits;
+        var safe = way.Where(tile => !ClassicHexGrid.Path(Player.Tile, tile, Player.Walkable).SkipLast(1).Any(exits.Contains)).Reverse().ToArray();
         foreach (var turn in Turns)
         {
             World.Camera.StopShot();
             World.Camera.Focus = World.Relief.Foot(Fo1HexMath.Center(way[0]));
             World.Camera.InspectOrbit(turn, 1.1f);
             await Frames(1);
-            foreach (var (tile, spot) in way.Reverse().SelectMany(tile => Spots.Select(spot => (tile, spot))))
+            foreach (var (tile, spot) in safe.SelectMany(tile => Spots.Select(spot => (tile, spot))))
             {
                 var point = World.Camera.UnprojectPosition(World.Relief.Foot(Fo1HexMath.Center(tile) + spot));
                 if (!OnScreen(point) || World.Relief.Pick(World.Camera.ProjectRayOrigin(point), World.Camera.ProjectRayNormal(point)) != tile ||
@@ -438,7 +473,7 @@ internal sealed partial class ClassicHands(ClassicWorldBrowser browser)
             Press(Key.Enter);
             for (var frame = 0; Player.MapPath == from; frame++)
             {
-                if (frame == FramesPerDeed * 4) throw new InvalidOperationException($"The journey to {town} did not end.");
+                if (frame == FramesPerDeed * 4) throw new InvalidOperationException($"The journey to {town} did not end: {Shown<ClassicWorldTravelScreen>()?.State ?? "the map is closed"} drive={Shown<ClassicWorldDrive>() is not null} at={Player.WorldPosition} hp={Player.HitPoints} travel={Player.PendingTravel}");
                 if (Shown<ClassicChoiceScreen>() is not null) await Choose(0);
                 await Frames(1);
             }

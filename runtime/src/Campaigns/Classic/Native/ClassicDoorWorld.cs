@@ -859,7 +859,7 @@ internal sealed partial class ClassicDoorWorld(ClassicPlayerSession player)
     {
         var entry = Get(serial);
         var source = entry.Definition.Object;
-        if (player.Moving || source.Elevation != player.Elevation || ClassicHexGrid.Distance(player.Tile, source.Tile) > 1 || !player.Actors.Visible(player.MapPath, source))
+        if (player.Moving || source.Elevation != player.Elevation || player.ActorMotion.Apart(player.Tile, source) > 1 || !player.Actors.Visible(player.MapPath, source))
             throw new InvalidOperationException("Move next to the door first.");
         if (entry.Failure is not null) throw new NotSupportedException(entry.Failure);
         if (entry.Pose.Direction != 0) throw new InvalidOperationException("The door is moving.");

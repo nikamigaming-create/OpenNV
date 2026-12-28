@@ -216,14 +216,14 @@ internal sealed class ClassicObjectAnimation(ClassicPlayerSession player)
                 player.Doors.DescribeScenery(way);
                 return;
             }
-            if (player.Moving || ClassicHexGrid.Distance(player.Tile, way.Tile) > 1) throw new InvalidOperationException("Move next to the control first.");
+            if (player.Moving || player.ActorMotion.Apart(player.Tile, way) > 1) throw new InvalidOperationException("Move next to the control first.");
             player.Climb(way);
             return;
         }
         var entry = _entries[Key(player.MapPath, serial)];
         if (!entry.Entered || entry.Failure is not null)
             throw new NotSupportedException(entry.Failure ?? "Scenery has no completed map-entry state.");
-        if (!examine && (player.Moving || ClassicHexGrid.Distance(player.Tile, entry.Source.Tile) > 1))
+        if (!examine && (player.Moving || player.ActorMotion.Apart(player.Tile, entry.Source) > 1))
             throw new InvalidOperationException("Move next to the control first.");
         var overrides = false;
         if (!Dispatch(entry, examine ? 3 : 6, onOverride: value => overrides = value))

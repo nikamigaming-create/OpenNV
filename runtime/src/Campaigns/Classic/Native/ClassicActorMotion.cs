@@ -37,6 +37,15 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
     internal int Tile(string map, Fallout1NativeMapObject source) =>
         _walks.TryGetValue((map, source.Serial), out var row) ? row.Tile : player.Actors?.Tile(map, source) ?? source.Tile;
     internal int CurrentTile(Fallout1NativeMapObject actor) => Tile(player.MapPath, actor);
+
+    /// <summary>How many hexes something takes up on each side of its middle.</summary>
+    internal static int Breadth(Fallout1NativeMapObject source) => (source.Flags & 0x800) != 0 ? 1 : 0;
+    /// <summary>How far a hex is from the nearest one that something takes up.</summary>
+    internal int Apart(int tile, Fallout1NativeMapObject source) => Math.Max(0, ClassicHexGrid.Distance(tile, CurrentTile(source)) - Breadth(source));
+    /// <summary>The hexes from which something is within reach of a hand.</summary>
+    internal IEnumerable<int> Beside(Fallout1NativeMapObject source) =>
+        Enumerable.Range(1, 1 + Breadth(source)).SelectMany(steps => ClassicHexGrid.Ring(CurrentTile(source), steps));
+
     internal void Relocate(Fallout1NativeMapObject source, int tile)
     {
         var key = (player.MapPath, source.Serial);

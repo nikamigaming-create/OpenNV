@@ -107,10 +107,11 @@ public sealed partial class ClassicPlaythroughAudit : Node
         // Neither opening leads past armor that a new character could win, so the check hands it over.
         Player.Inventory.Give(LeatherArmor, 1);
         await _hands.Equip(row => row.Definition.Armor is not null, "EquipArmor");
-        var kills = _hands.Kills;
+        // A fumble can cost the weapon in the middle of the fight.
+        var (kills, weapon) = (_hands.Kills, Player.Inventory.Held?.Object.Pid ?? throw new InvalidDataException("The fight would begin with bare hands."));
         await _hands.Through("armed-fight", () => _hands.Attack(opponent));
-        if (_hands.Kills == kills || Player.Combat.Active != false || Player.Inventory.Worn is null || Player.Inventory.Held is null) throw new InvalidDataException("The armed fight ended without being won.");
-        ClassicHands.Say($"OPENNV_CLASSIC_PLAYTHROUGH_WON campaign={Player.Choice.Campaign} weapon={Player.Inventory.Held.Object.Pid} armor={Player.Inventory.Worn.Object.Pid} hp={Player.HitPoints} " +
+        if (_hands.Kills == kills || Player.Combat.Active != false || Player.Inventory.Worn is null) throw new InvalidDataException("The armed fight ended without being won.");
+        ClassicHands.Say($"OPENNV_CLASSIC_PLAYTHROUGH_WON campaign={Player.Choice.Campaign} weapon={weapon} stillHeld={Player.Inventory.Held is not null} armor={Player.Inventory.Worn.Object.Pid} hp={Player.HitPoints} " +
             $"kills={_hands.Kills - kills} experience={Player.Experience} armorFrom=diagnostic-setup");
         await _hands.SaveAndReload();
         await _hands.Lose();

@@ -44,7 +44,7 @@ internal sealed partial class ClassicCombatEncounter
         if (member.Target != 0 && enemies.All(row => row.Handle != member.Target) && Fighter(member.Target) is { Living: true } sworn) enemies.Add(sworn);
         var seen = enemies.Where(row => Notices(self, row) || row.Handle == member.Target).ToArray();
         if (seen.Length == 0) return null;
-        int Near(ClassicFighter row) => ClassicHexGrid.Distance(self.Tile, row.Tile);
+        int Near(ClassicFighter row) => self.Apart(row);
         int Strength(ClassicFighter row) => row.HitPoints + 10 * row.Stat(11) + (row.Held?.Definition.Weapon?.MaximumDamage ?? 0);
         return packet.Text("attack_who") switch
         {
@@ -57,7 +57,7 @@ internal sealed partial class ClassicCombatEncounter
 
     private void Fight(ClassicFighter self, ClassicFightMember member, ClassicFighter target, ClassicAiPacket packet)
     {
-        var distance = ClassicHexGrid.Distance(self.Tile, target.Tile);
+        var distance = self.Apart(target);
         var clear = !Sheltered(self.Tile, target.Tile, self.Elevation);
         var held = self.Held;
         var arm = Arm(self, target, packet, distance);
@@ -155,11 +155,11 @@ internal sealed partial class ClassicCombatEncounter
         var steps = member.ActionPoints / StepCost(self.Results);
         if (steps <= 0) return false;
         var clearance = _player.ActorMotion.Clearance(self.Source!);
-        var route = ClassicHexGrid.Neighbors(target.Tile).Where(clearance).Select(tile => ClassicHexGrid.Path(self.Tile, tile, clearance))
+        var route = ClassicHexGrid.Ring(target.Tile, 1 + self.Breadth + target.Breadth).Where(clearance).Select(tile => ClassicHexGrid.Path(self.Tile, tile, clearance))
             .Where(path => path.Length != 0).MinBy(path => path.Length);
         if (route is null) return false;
         // Stop at the first hex that can already make the attack.
-        var end = Array.FindIndex(route, tile => ClassicHexGrid.Distance(tile, target.Tile) <= reach && !Sheltered(tile, target.Tile, self.Elevation));
+        var end = Array.FindIndex(route, tile => self.Apart(target, tile) <= reach && !Sheltered(tile, target.Tile, self.Elevation));
         return Walk(self, member, route[..Math.Min(steps, end < 0 ? route.Length : end + 1)]);
     }
 
@@ -175,7 +175,7 @@ internal sealed partial class ClassicCombatEncounter
     private void Flee(ClassicFighter self, ClassicFightMember member, ClassicAiPacket packet)
     {
         var threat = member.Target != 0 ? Fighter(member.Target) : Fighter(PlayerHandle);
-        var distance = ClassicHexGrid.Distance(self.Tile, threat.Tile);
+        var distance = self.Apart(threat);
         if (distance >= Math.Max(1, packet.Number("max_dist", 10)) && !Notices(threat, self))
         {
             Update(member.Handle, row => row with { Fighting = false, Target = 0 });
@@ -190,7 +190,7 @@ internal sealed partial class ClassicCombatEncounter
             {
                 var goal = self.Tile;
                 for (var step = 0; step < length && goal >= 0; step++) goal = ClassicHexGrid.Neighbor(goal, (away + turn) % 6);
-                if (goal < 0 || !clearance(goal) || ClassicHexGrid.Distance(goal, threat.Tile) <= distance) continue;
+                if (goal < 0 || !clearance(goal) || self.Apart(threat, goal) <= distance) continue;
                 var route = ClassicHexGrid.Path(self.Tile, goal, clearance);
                 if (route.Length != 0 && route.Length <= steps && Walk(self, member, route)) return;
             }

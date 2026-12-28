@@ -146,7 +146,7 @@ internal sealed partial class ClassicCombatEncounter
         var cost = option.Cost + (location == Uncalled ? 0 : 1);
         var available = Active == true ? PlayerActionPoints : me.Stat(8);
         if (!option.Loaded) return "Out of ammunition. Press R to reload.";
-        if (ClassicHexGrid.Distance(me.Tile, target.Tile) > option.Range) return "That target is out of range.";
+        if (me.Apart(target) > option.Range) return "That target is out of range.";
         if (Sheltered(me.Tile, target.Tile, me.Elevation)) return "Something blocks the way to that target.";
         if (cost > available) return $"That takes {cost} action points. You have {available}.";
         if (Active == false) Begin(PlayerHandle, serial + 1);
@@ -317,7 +317,7 @@ internal sealed partial class ClassicCombatEncounter
 
     private bool Notices(ClassicFighter observer, ClassicFighter other)
     {
-        var distance = ClassicHexGrid.Distance(observer.Tile, other.Tile);
+        var distance = observer.Apart(other);
         var perception = (observer.Results & ClassicHitFlags.Blind) != 0 ? 1 : observer.Stat(1);
         return distance <= ClassicSight.Range(perception, false, true) ||
             distance <= ClassicSight.Range(perception, true, true) && !Sheltered(observer.Tile, other.Tile, observer.Elevation);

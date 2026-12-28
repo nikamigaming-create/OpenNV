@@ -188,14 +188,14 @@ internal sealed partial class ClassicPlayerController
             Hud.Message("There is nothing to use that on.");
             return true;
         }
-        var there = Player.ActorMotion.CurrentTile(Player.Level.Objects.TopLevelObjects.Single(row => row.Serial == serial));
-        if (!Player.Moving && ClassicHexGrid.Distance(Player.Tile, there) <= 1)
+        var thing = Player.Level.Objects.TopLevelObjects.Single(row => row.Serial == serial);
+        if (!Player.Moving && Player.ActorMotion.Apart(Player.Tile, thing) <= 1)
         {
             Apply(serial, use.Skill, use.Item);
             return true;
         }
         var from = Player.Moving ? Player.NextTile : Player.Tile;
-        var way = ClassicHexGrid.Neighbors(there).Append(there).Where(Player.Walkable.Contains).Select(to => (To: to, Path: ClassicHexGrid.Path(from, to, Player.Walkable)))
+        var way = Player.ActorMotion.Beside(thing).Append(Player.ActorMotion.CurrentTile(thing)).Where(Player.Walkable.Contains).Select(to => (To: to, Path: ClassicHexGrid.Path(from, to, Player.Walkable)))
             .Where(row => row.Path.Length > 0 || row.To == from).OrderBy(row => row.Path.Length).ToArray();
         if (way.Length == 0)
         {

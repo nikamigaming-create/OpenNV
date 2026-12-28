@@ -19,9 +19,10 @@ internal static class ClassicFightProbe
         Tripwires();
         CalledOffWalk();
         EdgeOfTheMap();
+        LargeCreatures();
         Armor();
         Death();
-        Console.WriteLine("OPENNV_CLASSIC_FIGHT_PASS charges=true unnamedRounds=true mismatchedRounds=true calledOff=true damageType=true blast=true trap=true tripwire=true calledOffWalk=true edge=true armor=true saves=true death=true");
+        Console.WriteLine("OPENNV_CLASSIC_FIGHT_PASS charges=true unnamedRounds=true mismatchedRounds=true calledOff=true damageType=true blast=true trap=true tripwire=true calledOffWalk=true edge=true large=true armor=true saves=true death=true");
     }
 
     // A creature's fiery breath has a magazine and no ammunition: nothing to look up, load or take out.
@@ -203,6 +204,28 @@ internal static class ClassicFightProbe
             if (fighter.Combat.Active != false) throw new InvalidOperationException("The fight at the edge never ended.");
             if (!fighter.FreeToLeave() || fighter.FreeToLeave() || fighter.ExitAtPlayer(out _) is not { Tile: arrival }) throw new InvalidOperationException("The player was not let out after the fight.");
         }
+    }
+
+    // Something large takes up the hexes around it. From beside those it can be touched, and it reaches as far itself.
+    private static void LargeCreatures()
+    {
+        const int health = 60;
+        var game = new ClassicInventedGame();
+        game.Place(game.AddCreature(health, skill: 200), Start + 8, team: 1, health, large: true);
+        var player = game.Begin(Start, out _);
+        var beast = player.Level.Objects.TopLevelObjects.Single();
+        var beside = player.ActorMotion.Beside(beast).Where(player.Walkable.Contains).ToArray();
+        if (beside.Length != 12 || beside.Any(tile => player.ActorMotion.Apart(tile, beast) != 1))
+            throw new InvalidOperationException("Nobody can stand beside something large.");
+        var strength = player.HitPoints;
+        player.Combat.RequestAttack(beast.Serial + 1, ClassicFighter.Player);
+        for (var turn = 0; turn < 40 && !player.Dead && (player.HitPoints == strength || player.Combat.HitPointsOf(beast.Serial + 1) == health); turn++)
+        {
+            Settle(player);
+            if (player.Combat.Phase == ClassicCombatPhase.PlayerTurn && player.Combat.RequestPlayerAttack(beast.Serial) is not null && player.Combat.Phase == ClassicCombatPhase.PlayerTurn) player.Combat.EndTurn();
+        }
+        if (player.HitPoints == strength) throw new InvalidOperationException("Something large never came close enough to bite.");
+        if (player.Combat.HitPointsOf(beast.Serial + 1) == health) throw new InvalidOperationException("A fist never reached something large.");
     }
 
     // Whoever puts on armor looks like it says, and still does after a reload.

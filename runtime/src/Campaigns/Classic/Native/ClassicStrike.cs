@@ -45,7 +45,7 @@ internal sealed partial class ClassicCombatEncounter
         if (!option.Melee)
         {
             var perception = Math.Max(1, attacker.Stat(1) - ((attacker.Results & ClassicHitFlags.Blind) != 0 ? 5 : 0));
-            var distance = ClassicHexGrid.Distance(from, target.Tile);
+            var distance = attacker.Apart(target, from);
             var multiplier = option.Perk switch { 58 => 4, 64 => 5, _ => 2 };
             if (option.Perk == 64 && distance < 8) distance += 8;
             var excess = Math.Max(-2 * perception, distance - (attacker.IsPlayer ? perception - 2 : perception) * multiplier) - 2 * attacker.Perk(14);
