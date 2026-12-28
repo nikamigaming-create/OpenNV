@@ -75,11 +75,11 @@ def stucco(paint, seed):
 
 
 def concrete(u, v):
-    pores = ease(soft(u, v, 60, 60, 5) * .6 + soft(u, v, 130, 130, 6) * .5, .55, .8)
+    pores = ease(soft(u, v, 110, 110, 5) * .6 + soft(u, v, 220, 220, 6) * .5, .55, .8)
     split = cracks(u, v, 3, 8)
     height = .35 * rough(u, v, 14, 5, 1) - pores * .8 - split * 1.4
     tone = tint((.43, .415, .38)) * (1 + .16 * rough(u, v, 4, 5, 2))[..., None]
-    tone = blend(tone, tint((.20, .19, .155)), np.clip(ease(rough(u, v, 3, 5, 3), .1, .8) * .6 + pores * .5 + split * .7, 0, 1))
+    tone = blend(tone, tint((.20, .19, .155)), np.clip(ease(rough(u, v, 6, 5, 3), .1, .8) * .35 + pores * .5 + split * .7, 0, 1))
     return height, tone, .14 + .05 * rough(u, v, 6, 3, 4)
 
 
@@ -98,9 +98,9 @@ def slime(u, v):
 
 def tar(u, v):
     """A flat roof: gravel in tar, bald where water stands."""
-    lump, number = grains(u, v, 58, 24)
-    bald = ease(rough(u, v, 3, 5, 27), .12, .30)
-    seam = np.exp(-((((v * 2) % 1) - .5) / .012) ** 2)
+    lump, number = grains(u, v, 128, 24)
+    bald = ease(rough(u, v, 6, 5, 27), .20, .38) * .8
+    seam = np.exp(-((((v * 4) % 1) - .5) / .02) ** 2)
     height = lump * 1.5 * (1 - bald) + bald * (-.4 + .3 * rough(u, v, 12, 3, 28)) + seam * .9
     tone = blend(np.broadcast_to(tint((.075, .072, .068)), (*u.shape, 3)), tint((.34, .32, .285)) * (.55 + .8 * number)[..., None], ease(lump, .1, .45) * (1 - bald))
     tone = blend(tone, tint((.16, .20, .10)), ease(rough(u, v, 6, 4, 29), .25, .7) * .45)
@@ -202,8 +202,8 @@ def faded(colour, seed):
 
 # name: drawing, metres that one picture covers, how deep its heights are
 MATERIALS = {
-    'pink': (stucco((.70, .40, .40), 1), 3., 3.), 'mint': (stucco((.40, .60, .52), 101), 3., 3.), 'cream': (stucco((.70, .63, .48), 61), 3., 3.), 'concrete': (concrete, 2.5, 3.),
-    'slime': (slime, 2., 3.6), 'tar': (tar, 2., 3.), 'planks': (planks, 1.2, 2.6), 'tiles': (tiles, .8, 2.4), 'glass': (glass, 2., 1.5),
+    'pink': (stucco((.70, .40, .40), 1), 4.6, 3.), 'mint': (stucco((.40, .60, .52), 101), 4.6, 3.), 'cream': (stucco((.70, .63, .48), 61), 4.6, 3.), 'concrete': (concrete, 5., 3.),
+    'slime': (slime, 2., 3.6), 'tar': (tar, 4.4, 3.), 'planks': (planks, 1.2, 2.6), 'tiles': (tiles, .8, 2.4), 'glass': (glass, 2., 1.5),
     'steel': (metal((.40, .41, .41), .42, .55, 31), 1.5, 2.6), 'rust': (metal((.33, .27, .22), .85, .4, 51), 1.5, 3.), 'hull': (metal((.52, .54, .54), .22, .75, 71), 1.6, 2.2),
     'turquoise': (metal((.16, .42, .42), .45, .5, 91), 1.5, 2.6), 'red': (metal((.50, .095, .07), .40, .6, 111), 1.2, 2.4),
     'plastic': (faded((.80, .27, .36), 161), .5, 1.2), 'yolk': (faded((.70, .47, .13), 181), .5, 1.2),

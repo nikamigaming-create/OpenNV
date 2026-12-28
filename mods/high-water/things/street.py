@@ -77,7 +77,9 @@ def deck(b, material, x0, y0, x1, y1, z, holes=(), step=2.):
     """A level floor in squares, darker towards its edges."""
     xs = np.unique(np.r_[np.linspace(x0, x1, max(2, round((x1 - x0) / step) + 1)), [v for h in holes for v in (h[0], h[2])]])
     ys = np.unique(np.r_[np.linspace(y0, y1, max(2, round((y1 - y0) / step) + 1)), [v for h in holes for v in (h[1], h[3])]])
-    shade = lambda x, y: .72 + .28 * min(1., min(x - x0, x1 - x, y - y0, y1 - y) / 1.2)
+    # Dirt gathers along the walls. Broad stains, wider than one picture, keep the eye from finding where the picture repeats.
+    stain = lambda x, y: .5 + .25 * (np.sin(x * .71 + 2.1 * np.sin(y * .37)) + np.sin(y * .83 + 1.7 * np.sin(x * .29 + 1)))
+    shade = lambda x, y: (.72 + .28 * min(1., min(x - x0, x1 - x, y - y0, y1 - y) / 1.2)) * (.66 + .34 * stain(x, y))
     faces, shades = [], []
     for a, c in zip(xs, xs[1:]):
         for d, e in zip(ys, ys[1:]):

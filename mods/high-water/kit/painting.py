@@ -41,12 +41,15 @@ def cover(uv, faces, size):
     return found[(found[:, :2] >= 0).all(1) & (found[:, :2] < size).all(1)]
 
 
-def paint(shape, points, uv, faces, size, grain=.0007):
-    """Colour, relief and, for a shape that has a ``glow``, its light, as whole numbers from 0 to 255.
+STEEPEST = 1.1                            # slope of the relief that is never passed: the game's light turns black beyond it
 
-    ``grain``: metres over which the slope of the drawing is measured.
-    """
+
+def paint(shape, points, uv, faces, size):
+    """Colour, relief and, for a shape that has a ``glow``, its light, as whole numbers from 0 to 255."""
     up = normals(points, faces)
+    # The slope of the drawing is measured over as many metres as one point of the picture covers: finer lines would only flicker.
+    side, other, flat, flat_other = points[faces[:, 1]] - points[faces[:, 0]], points[faces[:, 2]] - points[faces[:, 0]], uv[faces[:, 1]] - uv[faces[:, 0]], uv[faces[:, 2]] - uv[faces[:, 0]]
+    grain = float(np.sqrt(np.linalg.norm(np.cross(side, other), axis=1).sum() / np.abs(flat[:, 0] * flat_other[:, 1] - flat[:, 1] * flat_other[:, 0]).sum()) / size)
     aside, below = tangents(Mesh(None, points, up, uv, None, faces))
     spots = cover(uv, faces, size)
     corner, share = faces[spots[:, 2].astype(int)], spots[:, 3:, None].astype('f4')
@@ -67,7 +70,10 @@ def paint(shape, points, uv, faces, size, grain=.0007):
 
     skin, colour, gloss, shade, light = shape.in_parts(rows, read)
     relief = np.stack([(skin * unit(between(t))).sum(1) for t in (aside, below)] + [np.maximum((skin * n).sum(1), .05)], 1)
-    relief = np.c_[unit(relief) * .5 + .5, gloss]
+    slope = relief[:, :2] / relief[:, 2:]
+    steep = np.linalg.norm(slope, axis=1, keepdims=True)
+    slope *= STEEPEST * np.tanh(steep / STEEPEST) / np.maximum(steep, 1e-6)
+    relief = np.c_[unit(np.c_[slope, np.ones(len(slope))]) * .5 + .5, gloss]
     y, x = spots[:, 0].astype(int), spots[:, 1].astype(int)
     # In the shade the colour goes down less than the light does: the game adds its own shadows.
     tables = [(colour * (shade[:, None] ** .8), (.2,) * 3), (relief, (.5, .5, 1, 0))] + [(light, (0, 0, 0))] * bool(light.shape[1])

@@ -34,7 +34,7 @@ def peel(whole, low, size):
     grid.copyFromArray(whole)
     points, quads = grid.convertToQuads(isovalue=0.)
     mesh = bpy.data.meshes.new('skin')
-    mesh.from_pydata((np.asarray(points) * size + low).tolist(), [], np.asarray(quads)[:, ::-1].tolist())
+    mesh.from_pydata((np.asarray(points) * size + low).tolist(), [], np.asarray(quads).tolist())
     thing = bpy.data.objects.new('skin', mesh)
     bpy.context.collection.objects.link(thing)
     return thing
@@ -160,4 +160,7 @@ def cast(shape, low, high, size, triangles, wanted, cuts, larger):
     alone, back = np.unique(corner, axis=0, return_inverse=True)
     uv = np.c_[alone[:, 1] / 16384, 1 - alone[:, 2] / 16384].astype('f4')
     bpy.data.objects.remove(thing)
-    return points.reshape(-1, 3)[alone[:, 0]], uv, back.reshape(-1, 3).astype('i4')
+    points, faces = points.reshape(-1, 3)[alone[:, 0]], back.reshape(-1, 3).astype('i4')
+    a, b, c = (points[faces[:, k]].astype(float) for k in range(3))
+    if (a * np.cross(b, c)).sum() < 0: raise SystemExit('The skin is inside out')
+    return points, uv, faces
