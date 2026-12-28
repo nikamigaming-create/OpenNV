@@ -66,7 +66,7 @@ def main():
         if name in ('hull', 'steel', 'turquoise', 'red', 'rust'): skin.inputs['Metallic'].default_value = .35
         if name == 'neon':
             for wire in list(skin.inputs['Base Color'].links): links.remove(wire)
-            skin.inputs['Emission Color'].default_value, skin.inputs['Emission Strength'].default_value = (1., .06, .22, 1), 55. if night else 6.
+            skin.inputs['Emission Color'].default_value, skin.inputs['Emission Strength'].default_value = (1., .10, .42, 1), 70. if night else 6.
         mesh.materials.append(stuff)
         bpy.context.collection.objects.link(bpy.data.objects.new(name, mesh))
     bpy.ops.mesh.primitive_plane_add(size=400)
@@ -76,10 +76,11 @@ def main():
     w.inputs['Base Color'].default_value, w.inputs['Roughness'].default_value = (.012, .022, .024, 1), .08
     ripple, relief = water.node_tree.nodes.new('ShaderNodeTexNoise'), water.node_tree.nodes.new('ShaderNodeBump')
     ripple.inputs['Scale'].default_value, relief.inputs['Strength'].default_value = 260, .12
+    if night: ripple.inputs['Scale'].default_value, relief.inputs['Strength'].default_value, relief.inputs['Distance'].default_value = 1.6, .5, .12
     water.node_tree.links.new(ripple.outputs[0], relief.inputs['Height']), water.node_tree.links.new(relief.outputs[0], w.inputs['Normal'])
     bpy.context.object.data.materials.append(water)
     sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN'))
-    sun.data.energy, sun.data.angle, sun.rotation_euler = (.12 if night else 3.4), .03, (math.radians(50), math.radians(8), math.radians(140))
+    sun.data.energy, sun.data.angle, sun.rotation_euler = (.20 if night else 3.4), .03, (math.radians(50), math.radians(8), math.radians(140))
     bpy.context.collection.objects.link(sun)
     if night:                                                              # thin mist, so that light can be seen in the air
         bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 40, 24.9))

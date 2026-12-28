@@ -484,5 +484,5 @@ def night():
         b.add(tube, SIGN, turn('z', SIGN_TURN))
     boat, loose = airboat.airboat()
     for at, part in loose.values(): boat.add(part, at)
-    b.add(boat, (3.4, -12., 0), turn('z', 14))
+    b.add(boat, (6.4, -12., 0), turn('z', 22))
     return b

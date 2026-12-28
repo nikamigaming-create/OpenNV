@@ -48,8 +48,10 @@ def moulded(b, material, rows, relief=None, ends=(True, True)):
     along = np.r_[0, np.cumsum(np.linalg.norm(np.diff(rows[:, :2], axis=0), axis=1))]
     uv = np.stack(np.broadcast_arrays(angle[None] / (2 * np.pi) * .5, along[:, None]), -1) / .5
     b.points(material, p, n.reshape(-1, 3), uv.reshape(-1, 2), faces, (.72 + .28 * np.clip(n[..., 2] + .8, 0, 1)).reshape(-1))
-    for end, wanted in zip((0, -1), ends):
-        if wanted: b.faces(material, grid[end, :-1] if end else grid[end, :-1][::-1], .9)
+    for end, inner, wanted in zip((0, -1), (1, -2), ends):                           # the lids look away from the bird
+        ring = grid[end, :-1]
+        away = np.cross(ring[AROUND // 4] - ring[0], ring[AROUND // 2] - ring[0]) @ (ring.mean(0) - grid[inner, :-1].mean(0))
+        if wanted: b.faces(material, ring if away > 0 else ring[::-1], .9)
 
 
 def feathers(rows, grid, angle):
