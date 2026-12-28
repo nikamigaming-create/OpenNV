@@ -93,15 +93,16 @@ def thin(thing, triangles, wanted):
     form = bmesh.new()
     form.from_mesh(mesh)
     bmesh.ops.triangulate(form, faces=form.faces[:])
-    longest = max(e.calc_length() for e in form.edges)
+    side = max(form.edges, key=lambda e: e.calc_length())
+    longest, ends = side.calc_length(), [tuple(round(c, 2) for c in v.co) for v in side.verts]
     form.to_mesh(mesh)
     form.free()
     print('thinned to', len(mesh.polygons), 'triangles, longest side', round(longest, 3), 'm')
-    if longest > LONGEST: raise SystemExit('A limb has collapsed')
+    if longest > LONGEST: raise SystemExit(f'A limb has collapsed between {ends[0]} and {ends[1]}')
 
 
 def flatten(thing, shape, cuts, larger):
-    """Cuts the skin and lays it flat. ``cuts``: {limb: metres along it where it is cut round}. ``larger``: {limb: how much finer it is drawn}."""
+    """Cuts the skin and lays it flat. ``cuts``: {limb: metres along it where it is cut round; such a limb is also cut along its top}. ``larger``: {limb: how much finer it is drawn}."""
     mesh = thing.data
     places = np.empty(len(mesh.vertices) * 3, 'f4')
     mesh.vertices.foreach_get('co', places)
@@ -113,7 +114,7 @@ def flatten(thing, shape, cuts, larger):
     owner = where.share.argmax(0)
     pick = np.arange(len(owner))
     along, round_ = where.s[owner, pick], where.angle[owner, pick]
-    piece = np.zeros(len(owner), int)
+    piece, halved = np.zeros(len(owner), int), np.isin(owner, [shape.index[name] for name in cuts])
     for name, places_ in cuts.items():
         n = shape.index[name]
         piece[owner == n] = np.searchsorted(places_, along[owner == n])
@@ -124,12 +125,13 @@ def flatten(thing, shape, cuts, larger):
     for edge in form.edges:
         if len(edge.link_faces) != 2: edge.seam = True; continue
         a, b = (f.index for f in edge.link_faces)
-        edge.seam = bool(owner[a] != owner[b] or piece[a] != piece[b] or (side[a] != side[b] and abs(round_[a]) > 1.6))
+        edge.seam = bool(owner[a] != owner[b] or piece[a] != piece[b] or (side[a] != side[b] and (abs(round_[a]) > 1.6 or halved[a])))
     form.to_mesh(mesh)
     form.free()
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.unwrap(method='ANGLE_BASED', margin=.002)
+    # The other ways squeeze a piece with holes in it until a flank has only a few points of the picture left.
+    bpy.ops.uv.unwrap(method='MINIMUM_STRETCH', iterations=30, margin=.002)
     bpy.ops.uv.select_all(action='SELECT')
     bpy.ops.uv.average_islands_scale()
     bpy.ops.object.mode_set(mode='OBJECT')
@@ -143,7 +145,18 @@ def flatten(thing, shape, cuts, larger):
     bpy.ops.object.mode_set(mode='OBJECT')
     flat = np.empty(len(faces) * 6, 'f4')
     mesh.uv_layers.active.data.foreach_get('uv', flat)
-    return faces, flat.reshape(-1, 3, 2)
+    flat = flat.reshape(-1, 3, 2)
+    squeezed(places.reshape(-1, 3)[faces], flat)
+    return faces, flat
+
+
+def squeezed(corner, flat):
+    """Says how much of the skin has less than a third of the picture that it should have."""
+    skin = np.linalg.norm(np.cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0]), axis=1)
+    a, b = flat[:, 1] - flat[:, 0], flat[:, 2] - flat[:, 0]
+    area = np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0])
+    share = area / np.maximum(skin, 1e-12)
+    print(f'laid flat: {skin[share < np.median(share) / 3].sum() / skin.sum():.1%} of the skin is squeezed, {area.sum() / 2:.0%} of the picture is used')
 
 
 def cast(shape, low, high, size, triangles, wanted, cuts, larger):

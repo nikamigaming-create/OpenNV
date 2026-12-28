@@ -9,7 +9,7 @@ import numpy as np
 from kit import gait
 from kit.animal import Bone, Motion, about, times
 from kit.posing import Pose, Rig, chain, pulse, wave
-from shape import BACK, BOILS, CLUSTERS, GAPE, GAPE_2, HEAD, HEAD_2, HINGE, LEGS, NECK_2, PLATES, SPREAD, TAIL_L, TAIL_R, upright
+from shape import BACK, BOILS, CLUSTERS, GAPE, GAPE_2, HEAD, HEAD_2, HINGE, LEGS, NECK_2, PLATES, SPREAD, TAIL_L, TAIL_R, TIPS, TONGUE, upright
 
 UNIT = 70.
 SHINE = .60, 32.                                                            # how strongly and how sharply its wet skin shines
@@ -21,6 +21,7 @@ FORWARD = tuple(SPINE)
 TAIL = {'Bip01 Tail1': (0, -1.18, .64), 'Bip01 Tail2': (.01, -1.50, .54), 'Bip01 Tail3': (0, -1.82, .43)}
 FORK_R = {f'Bip01 TailR{n + 1}': TAIL_R[k][:3] for n, k in enumerate((1, 2, 3, 4))}
 FORK_L = {f'Bip01 TailL{n + 1}': TAIL_L[k][:3] for n, k in enumerate((1, 2, 3))}
+LICK = {f'Bip01 Tongue{n + 1}': tuple(HEAD.out(TONGUE[k][:3])) for n, k in enumerate((0, 2, 4))}
 OTHER = {'Bip01 Nape1': NECK_2[0][:3], 'Bip01 Nape2': NECK_2[1][:3], 'Bip01 Nape3': NECK_2[2][:3], 'Bip01 Head 2': tuple(HEAD_2.at)}
 PARTS = {'front': ('UpperArm', 'Forearm', 'Hand'), 'mid': ('Mid1', 'Mid2', 'Mid3'), 'hind': ('Thigh', 'Calf', 'Foot')}
 LIMBS = {name: tuple(f'Bip01 {name[-1]} {part}' for part in PARTS[name.split()[0]]) for name in LEGS}
@@ -62,6 +63,7 @@ def bones():
     for side, mark in ((1, 'R'), (-1, 'L')):
         hinge = HEAD.out(HINGE + (side * .082, 0, 0))
         out.append(Bone(f'Bip01 Jaw {mark}', 'Bip01 Head', metres(hinge), metres(HEAD.out(HINGE + (side * .14, .42 * c, -.42 * s))), .045 * UNIT, .3))
+    line(LICK, 'Bip01 Head', HEAD.out(TIPS['tongue R'][-1][:3]), (.04, .035, .025), .5)
     out.append(Bone('Bip01 Jaw 2', 'Bip01 Head 2', metres(HEAD_2.out(HINGE))))
     out.append(Bone('Bip01 Sac', 'Bip01 Neck1', metres(HEAD.out((0, .72, .27)))))
     for (name, (at, _)), above in zip(GROWTHS.items(), HOLDERS): out.append(Bone(name, above, metres(at)))
@@ -107,6 +109,10 @@ def weights(shape, points):
         firm = np.clip((frame.home(points.astype('f4'))[:, 1] - HINGE[1] + .01) / .075, 0, 1)
         give([(bone, firm), (head, 1 - firm)], w.of(limb_)[0])
     give([('Bip01 Sac', .72), ('Bip01 Neck1', .28)], w.of('sac')[0])
+    share, s, *_ = w.of('tongue')
+    limb = shape.limbs[shape.index['tongue']]
+    give(zip(LICK, chain(s, [near(limb, p) for p in LICK.values()], .07).T), share)
+    for name in TIPS: give([('Bip01 Tongue3', 1.)], w.of(name)[0])
     for n, of in enumerate(CLUSTERS):
         share = w.of(f'boil {n}')[0] + w.among(f'boil {n} ')
         give([(f'Bip01 Growth{of + 1}', .85)], share), give(trunk(y), share * .15)
@@ -162,6 +168,8 @@ def mouth(pose, open_, spread=0., late=0.):
         less = 1 - late * (side < 0)
         pose.turn(f'Bip01 Jaw {mark}', HEAD.way((0, np.sin(down), np.cos(down))), side * (SPREAD - spread * less))
         pose.turn(f'Bip01 Jaw {mark}', HEAD.way((1, 0, 0)), GAPE + 1 - open_ * less)
+    # The tongue is drawn in as the jaw closes.
+    for name, much in zip(LICK, (.85, .55, .55)): pose.turn(name, HEAD.way((1, 0, 0)), much * (GAPE - open_))
 
 
 def second_mouth(pose, open_): pose.turn('Bip01 Jaw 2', HEAD_2.way((1, 0, 0)), GAPE_2 + 1 - open_)
@@ -207,6 +215,9 @@ def life(pose, t, seconds, beats, breaths, fear=0., rattle=0., seed=20):
         shake = rattle * np.sin(2 * np.pi * (round(8.5 * seconds) * t / seconds) + 1.9 * n)
         pose.turn(name, (0, 1, 0), 4.2 * shake + .9 * breath)
         pose.turn(name, (1, 0, 0), 2.6 * shake * (1 - 2 * n) - 5. * rattle)
+    for n, name in enumerate(LICK):                                       # the tongue feels about
+        pose.turn(name, HEAD.way((1, 0, 0)), (3 + 3 * n) * drift(t - .05 * n * seconds, seconds, seed + 9))
+        pose.turn(name, HEAD.way((0, 0, 1)), (5 + 4 * n) * drift(t - .06 * n * seconds, seconds, seed + 10))
     # The withered arm hangs, follows late, and jerks.
     first, middle, hand = LIMBS['mid R']
     jerk = quiet(t, seconds) * (twitch(t, .18 * seconds, 15) + twitch(t, .22 * seconds, 9, 47) + twitch(t, .63 * seconds, 12, 41))

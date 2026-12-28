@@ -215,10 +215,10 @@ def tiles(along, across, shift=.5):
 
 
 def mix(a, b, t):
-    """Colours or heights: a where t is 0, b where it is 1."""
+    """Heights, or colours when ``a`` has one for each place: a where t is 0, b where it is 1."""
     a, b = np.asarray(a, 'f4'), np.asarray(b, 'f4')
     t = np.asarray(t, 'f4')
-    return a * (1 - t[:, None]) + b * t[:, None] if a.ndim == 2 or a.shape == (3,) else a * (1 - t) + b * t
+    return a * (1 - t[:, None]) + b * t[:, None] if a.ndim == 2 else a * (1 - t) + b * t
 
 
 def patchwork(w, parts):

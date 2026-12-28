@@ -62,14 +62,11 @@ def main(folder):
         pieces.spike(line, (thick * .95, thick * .84, thick * .52, .0004), HORN, foot(name), 9, .82, np.cross(way, (0, 0, 1.)))
     for side in (-1, 1): pieces.eye(HEAD.out(EYE * (side, 1, 1)), HEAD.way((side, .30, .30)), EYE_SIZE * HEAD.size, EYES, 'Bip01 Head', 22, 10)
     pieces.eye(HEAD_2.out(BLIND * (-1, 1, 1)), HEAD_2.way((-1, .35, .35)), BLIND_SIZE * HEAD_2.size, MILK, 'Bip01 Head 2', 26, 12)
-    # The tongue is split like the jaw: a half on each side.
-    for side, mark in ((1, 'R'), (-1, 'L')):
-        tongue(pieces, HEAD, ((.04, side * .050, .034, 0), (.14, side * .062, .036, 0), (.24, side * .060, .030, 0), (.33, side * .062, .020, 0), (.385, side * .072, .004, 0)), GAPE, f'Bip01 Jaw {mark}')
     tongue(pieces, HEAD_2, ((.06, 0, .046, 0), (.16, 0, .054, 0), (.28, -.012, .046, 0), (.38, -.034, .032, 0), (.46, -.060, .006, 0)), GAPE_2, 'Bip01 Jaw 2')
     many = pieces.save(folder / 'extras.npz')
     amber = eye_strip((.80, .72, .12), (.30, .30, .06), (.10, .10, .07), .20)
     colour, gloss = picture({IVORY: bone_strip((.42, .33, .18), (.84, .78, .62), (.16, .09, .05)), HORN: bone_strip((.08, .07, .055), (.27, .24, .18), (.04, .04, .03), 5),
-                             EYES: amber, TONGUE: bone_strip((.30, .11, .105), (.46, .21, .19), (.16, .05, .05), 9), MILK: eye_strip((.66, .62, .48), (.68, .46, .36), (.56, .24, .20), .55)})
+                             EYES: amber, TONGUE: bone_strip((.38, .19, .18), (.52, .32, .29), (.22, .09, .09), 9), MILK: eye_strip((.74, .72, .50), (.44, .40, .20), (.70, .58, .46), .42)})
     # The eyes give back a little of the sick light.
     across = (np.arange(SIZE * 2) + .5) / (SIZE * 2) * STRIPS
     light = np.zeros_like(colour)

@@ -25,6 +25,10 @@ SKULL_2 = [(0, .74, .350, .108, .080, .062, 2.2), (0, .84, .366, .128, .092, .04
            (.056, 1.11, .334, .082, .037, .028, 2.7), (.075, 1.165, .328, .066, .033, .024, 2.4), (.084, 1.198, .327, .028, .013, .012, 2.)]
 JAW_2 = [(0, -.05, -.010, .100, .028, .052, 2.4), (0, .05, -.012, .106, .020, .050, 2.6), (-.004, .16, -.012, .098, .016, .044, 2.8), (-.004, .27, -.008, .086, .015, .036, 2.8), (.004, .36, .000, .074, .015, .030, 2.6),
          (.012, .43, .010, .056, .013, .024, 2.3), (.016, .462, .016, .022, .006, .009, 2.)]
+# One tongue for a mouth in two halves: thick, forked, too long, hanging out through the gap.
+TONGUE = [(0, .79, .292, .046, .024, .030), (.002, .89, .270, .052, .023, .028), (0, .99, .226, .049, .021, .025), (-.006, 1.09, .168, .045, .019, .022), (.002, 1.175, .104, .041, .016, .019), (.010, 1.225, .055, .036, .013, .016)]
+TIPS = {'tongue R': [(.018, 1.205, .075, .020, .012, .014), (.032, 1.250, .020, .018, .010, .012), (.045, 1.285, -.030, .013, .008, .009), (.050, 1.320, -.060, .003, .002, .002)],
+        'tongue L': [(-.006, 1.205, .072, .020, .012, .014), (-.016, 1.240, .010, .017, .010, .012), (-.022, 1.252, -.055, .012, .008, .009), (-.034, 1.250, -.105, .003, .002, .002)]}
 HINGE = np.array((0, .80, .315))          # where a lower jaw turns
 GAPE, SPREAD, GAPE_2 = 24., 11., 26.      # degrees: how far the jaw hangs open in the model, how far its halves stand apart, and the small one
 EYE, EYE_SIZE = np.array((.071, .930, .426)), .0205
@@ -33,10 +37,10 @@ TEETH_APART = .0245
 
 BLACK, OLIVE, ASH = (.085, .088, .070), (.215, .220, .145), (.48, .47, .38)
 SICK, PALE, MUD = (.56, .51, .35), (.66, .52, .42), (.125, .105, .080)
-RAW, DEEP, FAT, BRUISE = (.43, .135, .105), (.17, .035, .035), (.72, .52, .37), (.30, .15, .20)
+RAW, DEEP, FAT, BRUISE = (.43, .165, .13), (.17, .048, .045), (.72, .52, .37), (.30, .15, .20)
 BONE, OLD_BONE = (.62, .56, .43), (.23, .195, .145)
 BOIL, VEIN = (.62, .40, .25), (.27, .07, .08)
-MOUTH, GUM = (.45, .22, .19), (.36, .12, .11)
+MOUTH, GUM, LICK = (.50, .31, .27), (.40, .20, .185), (.47, .27, .26)
 SHELL, SCAR, WEED = (.62, .60, .53), (.50, .40, .36), (.095, .135, .065)
 LIGHT = np.float32((.74, .95, .16))       # the sick light
 
@@ -77,7 +81,7 @@ def hung(rows, gape, spread=0., side=1):
 # Legs: shoulder or hip, elbow or knee, wrist or heel, the root of the toes on the ground; then how thick, how large the foot, and how
 # many toes. The withered one ends in the air.
 LEGS = {
-    'front R': ((.27, .66, .98), (.66, .44, .66), (.60, .76, .175), (.62, .90, .045), (.200, .160, .130, .110), 2.15, 4),
+    'front R': ((.27, .66, .98), (.66, .42, .66), (.61, .69, .245), (.63, 1.02, .058), (.200, .160, .122, .112), 2.9, 4),
     'front L': ((-.27, .52, .94), (-.60, .30, .58), (-.53, .56, .125), (-.55, .67, .035), (.140, .100, .078, .060), 1.2, 5),
     'mid L': ((-.27, -.06, .80), (-.63, -.20, .55), (-.60, -.02, .085), (-.62, .07, .025), (.092, .058, .040, .034), .82, 3),
     'mid R': ((.30, .04, .86), (.52, -.10, .70), (.55, .08, .55), (.55, .14, .51), (.062, .040, .027, .022), .55, 3),
@@ -105,7 +109,7 @@ def leg(name):
         low = [z, z * .92, thick * 1.05, thick * .75] if flat else [z + d_ * far for d_ in drop]
         at = lambda u: (root[0] + side * s_ * u, root[1] + c_ * u)
         limbs.append(Limb(f'{name} toe {n}', [(*at(-.03 * size), low[0], thick * 1.35, thick * 1.2, thick), (*at(far * .38), low[1], thick * 1.25, thick * 1.2, thick), (*at(far * .72), low[2], thick * 1.1, thick * 1.1, thick * .9),
-                                              (*at(far), low[3], thick * .85, thick * .8, thick * .7), (*at(far + .009 * size), low[3], thick * .4, thick * .4, thick * .4)], blend=.016 * size))
+                                              (*at(far), low[3], thick * .85, thick * .8, thick * .7), (*at(far + .009 * size), low[3], thick * .4, thick * .4, thick * .4)], blend=.024 * size))
     return limbs
 
 
@@ -219,9 +223,9 @@ def drawing(w):
     second = np.clip(w.of('skull 2')[0] + w.of('jaw 2')[0], 0, 1)
     legs = np.clip(w.among('front') + w.among('mid') + w.among('hind'), 0, 1)
     plates, boils = np.clip(w.among('plate') + w.among('horn'), 0, 1), np.clip(w.among('boil'), 0, 1)
-    sac = w.of('sac')[0]
-    rest = np.clip(1 - heads - legs - plates - boils - sac, 0, 1)
-    lift, tone, gloss = patchwork(w, ((rest, body_skin), (legs, leg_skin), (heads - second, first_head), (second, second_head), (plates, plate_skin), (boils, boil_skin), (sac, sac_skin)))
+    sac, tongue = w.of('sac')[0], np.clip(w.among('tongue'), 0, 1)
+    rest = np.clip(1 - heads - legs - plates - boils - sac - tongue, 0, 1)
+    lift, tone, gloss = patchwork(w, ((rest, body_skin), (legs, leg_skin), (heads - second, first_head), (second, second_head), (plates, plate_skin), (boils, boil_skin), (sac, sac_skin), (tongue, tongue_skin)))
     # Raw flesh wherever the skin has burst, with a torn edge that stands up round it.
     open_ = opened(w)
     some = np.nonzero(open_ > .003)[0]
@@ -409,7 +413,7 @@ def head_skin(w, frame, skull, jaws, young):
 
 def eyes(p, lift, tone, young):
     """Lids round the eyes. The young head has one that is far too large, and only a scar on the other side."""
-    if young: rows = ((BLIND, BLIND_SIZE, RAW),)
+    if young: rows = ((BLIND, BLIND_SIZE, BRUISE),)
     else: rows = ((EYE, EYE_SIZE, BLACK), (EYE * (-1, 1, 1), EYE_SIZE, BLACK))
     for at, size, rim in rows:
         at = at * ((-1, 1, 1) if young else (1, 1, 1))
@@ -477,6 +481,20 @@ def sac_skin(w):
     return .0045 * folds + .0030 * veins, tone, np.full(len(p), .72, 'f4')
 
 
+def tongue_skin(w):
+    """Wet and knobbly, with a furrow down its middle, blue veins, and white sores."""
+    p = w.p
+    _, s, arc, _ = w.of('tongue')
+    bud, number = pebbles(p, .011, 231)
+    furrow = np.exp(-(arc / .012) ** 2) * w.of('tongue')[0]
+    waves = np.sin(s * 95 + 4 * noise(p, .05, 232))
+    sore = ease(rough(p, .045, 2, 233), .30, .50)
+    veins = 1 - ease(np.abs(noise(p, .050, 234)), 0, .10)
+    tone = mix(np.tile(np.float32(LICK), (len(p), 1)), GUM, np.clip(.45 - .35 * waves + .5 * furrow, 0, 1))
+    tone = mix(mix(tone, BRUISE, veins * .55), FAT, sore * .5)
+    return .0028 * ease(bud, .1, .7) * (.3 + number) + .0032 * waves - .0090 * furrow - .0040 * sore, tone, np.full(len(p), .90, 'f4')
+
+
 def glow(w):
     """What shines by itself: cracks in the flesh, the growths, the throat, deep in both mouths."""
     p = w.p
@@ -489,10 +507,10 @@ def glow(w):
     light += ease(boils, .4, .8) * (1 - .85 * veins) * (1 - .95 * kept) * (.10 + .40 * ease(rough(p, .10, 2, 221), -.25, .55)) * (1 - ease(t, .35, .8))
     folds = .5 + .5 * np.sin(w.of('sac')[2] * 130 + 5 * noise(p, .06, 211))
     light += w.of('sac')[0] * (.10 + .30 * folds)
-    for frame, skull, jaws, much in ((HEAD, 'skull', ('jaw R', 'jaw L'), .85), (HEAD_2, 'skull 2', ('jaw 2',), .55)):
+    for frame, skull, jaws, much in ((HEAD, 'skull', ('jaw R', 'jaw L'), .75), (HEAD_2, 'skull 2', ('jaw 2',), .55)):
         mine = np.clip(w.of(skull)[0] + sum(w.of(j)[0] for j in jaws), 0, 1)
         q = frame.home(p)
-        light += mine * in_mouth(w, frame, skull, jaws)[0] * (1 - ease(q[:, 1] + .02 * noise(q, .03, 223), .82, 1.04)) * much
+        light += mine * in_mouth(w, frame, skull, jaws)[0] * (1 - ease(q[:, 1] + .05 * rough(q, .05, 3, 223), .80, .98)) * much * (.12 + .88 * ease(np.abs(noise(q, .030, 224) + .5 * noise(q, .013, 225)), .0, .42))
     light = np.clip(light, 0, 1)[:, None]
     return light * (LIGHT * (1 - light) + np.float32((1., 1., .55)) * light)
 
@@ -549,13 +567,14 @@ def swells():
 
 
 def shape(skin=drawing):
-    limbs = [TRUNK, Limb('neck', NECK, blend=.09), Limb('neck 2', NECK_2, blend=.07), Limb('tail R', TAIL_R, blend=.045), Limb('tail L', TAIL_L, blend=.045)]
+    limbs = [TRUNK, Limb('neck', NECK, blend=.09), Limb('neck 2', NECK_2, blend=.09), Limb('tail R', TAIL_R, blend=.045), Limb('tail L', TAIL_L, blend=.045)]
     for n, row in enumerate(BOILS): limbs += boil(n, *row)
     limbs += [plate(n, *row) for n, row in enumerate(PLATES)]
     sac = [(0, .60, .245, .070, .05, .060), (0, .70, .232, .100, .05, .098), (0, .79, .235, .092, .05, .090), (0, .87, .245, .055, .03, .045)]
     limbs += [HEAD.limb('sac', sac, .05), HEAD.limb('skull', SKULL, .055)]
     for name, side in (('jaw R', 1), ('jaw L', -1)): limbs.append(HEAD.limb(name, hung(HALF_JAW, GAPE, SPREAD, side), .035))
-    limbs += [HEAD_2.limb('skull 2', SKULL_2, .036), HEAD_2.limb('jaw 2', hung(JAW_2, GAPE_2), .028)]
+    limbs += [HEAD_2.limb('skull 2', SKULL_2, .060), HEAD_2.limb('jaw 2', hung(JAW_2, GAPE_2), .028)]
+    limbs += [HEAD.limb('tongue', TONGUE, .022)] + [HEAD.limb(name, rows, .018) for name, rows in TIPS.items()]
     for name in LEGS: limbs += leg(name)
     limbs += [horn(n, *row) for n, row in enumerate(HORNS)]
     whole = Shape(limbs, swells(), skin)
@@ -567,8 +586,8 @@ def shape(skin=drawing):
 # round, and what is drawn finer than the rest.
 FINISHED = .0055, 56000
 BOX = (-1.08, -3.40, -.02), (1.02, 2.54, 2.12)
-CUTS = {'back': (.62, 1.30, 2.1), 'neck': (.25,)}
-LARGER = {'skull': 1.6, 'jaw R': 1.5, 'jaw L': 1.5, 'skull 2': 1.8, 'jaw 2': 1.7, 'sac': 1.3}
+CUTS = {'back': (.32, .66, 1.0, 1.34, 1.70, 2.1, 2.6), 'neck': (.25,)}
+LARGER = {'skull': 1.6, 'jaw R': 1.5, 'jaw L': 1.5, 'skull 2': 1.8, 'jaw 2': 1.7, 'sac': 1.3, 'tongue': 1.4}
 
 
 def wanted(p):
@@ -577,4 +596,5 @@ def wanted(p):
     second = 1 - ease(np.linalg.norm((p - np.float32((-.68, 1.36, 1.50))) / (1, 1.3, 1), axis=1), .30, .42)
     feet = (1 - ease(p[:, 2], .10, .20)) * (np.abs(p[:, 0]) > .3)
     top = ease(p[:, 2], 1.10, 1.30) * .62
-    return np.clip(np.maximum.reduce([head * .95, second, feet * .85, top + .12]), 0, 1)
+    bends = .30 * ((p[:, 2] > .60) | (p[:, 1] < -1.2) | (np.abs(p[:, 0]) > .36))        # flanks, tail and legs
+    return np.clip(np.maximum.reduce([head * .95, second, feet * .85, top + .12, bends]), 0, 1)
