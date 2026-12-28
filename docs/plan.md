@@ -307,12 +307,17 @@ The owner's decision of 27 December 2026:
 
 ## Everything fits the lore, and whoever wants can bend it
 
-The owner's rule of 28 December 2026: one complete pass over everything of ours, Filthy Casuals included. It has to fit the world of
-Fallout, and it can be switched, to some extent, by those who want it wilder.
+The owner's rule of 28 December 2026: one complete pass over everything of ours, Filthy Casuals included. The pass is not there to take things
+out. It gives each thing a reason to be in this world:
+
+1. **What can make sense, does.** Each thing gets a short answer to three questions: who made it, how it came here, and how the player finds or earns it.
+   Kupo's book, the pool tables, the pinball machines, Buttercup and the mutated animals all stay and all get theirs.
+2. **What never can is optional,** and says so in the menu.
+3. **Everything can be had without earning it.** A cheat menu gives any thing of ours straight away, also when there is a proper way to it.
 
 **What the pass looks at,** in every feature, place, person, line, note, thing and picture: names, years, who was where, what can exist
-and how it works, the tone, and whether it takes something away from a quest or a person of the game. Each finding is fits, small fix or
-clash. A clash is mended or goes behind a switch that is off. Nothing new is released without this check.
+and how it works, the tone, and whether it takes something away from a quest or a person of the game. Each finding is fits, needs a
+reason, or never fits. Nothing new is released without this check.
 
 **What counts as true.** What the player's own games say, in this order: New Vegas, then Fallout, Fallout 2 and Fallout 3, then Tactics
 where the others do not say otherwise. We take nothing from Fallout 4 or 76. Where the games say nothing, as about Florida, we are free, but not against them.
@@ -327,21 +332,22 @@ where the others do not say otherwise. We take nothing from Fallout 4 or 76. Whe
 | The opening shows armies landing on both coasts | The war was fought in Alaska and overseas; bombs ended it on 23 October 2077 | **To be changed:** soldiers leave, the front is in the north, and then the bombs fall |
 | Astr0's Funhouse | Fits: amusement halls, robots and machines of before the war | Tables show this world, no game or company of ours |
 | Crazy food | Fits: the game cooks ants and geckos itself | Names stay in the world's tone |
-| Mutated animals of Florida | Fits, with radiation and what the war spilled | More than two heads or six legs belongs to the wild setting |
+| Mutated animals of Florida | Fits, with radiation and what the war spilled | As wild as they are |
 | Stations in the towns | Goodsprings has its own people and its own quest | Only the place by the pumps is ours |
 
-**The switch.** One setting in the mod menu, with three steps, and below it each piece by itself:
+**The cheat menu.** A page of its own in the mod menu, and the same list inside the game for whoever has no menu mod:
 
-- **By the book:** only what the games could have had themselves.
-- **The Long Haul:** the way we mean it, and the way it comes. Fits the lore, with the strange things that only happen on the road.
-- **Wild:** everything, also what is only fun.
+- One line for each thing of ours: the pinball table, the pool table, Kupo's book, clothes, vehicles, dishes, dogs. "Give it to me" puts it into the bag
+  or, when it is too big for that, on the ground in front of the player.
+- **Whole or in parts.** Buttercup is the example: all her parts at once without hunting for them, or Buttercup herself, finished.
+- Places too: go to the stop, open the vault's doors, all rides free.
+- Taking something this way ends no quest and breaks none. Whoever later finds the proper way still gets its story, and its reward in caps in place
+  of a second one of the same.
+- Nothing is given unasked, and the menu never nags about cheating.
 
-| Can be switched at any time | Is picked when a new game starts |
-| --- | --- |
-| Crazy dishes in the shop, strange meetings on the road, how mutated new animals look, jokes and posters, the Funhouse door, fuel, comfort in the headset | The opening, who the driver is and what race, dying and coming back, the ways between the lands |
-
-What is switched off in a running game stops coming. It takes nothing out of a save that is already there: things in the bag stay, and quests
-begun can be finished. Comfort and controls have nothing to do with lore and are never touched by it.
+**Optional is only what can never fit.** It is listed after the pass, each piece with its own switch, and each says whether it can be switched at any time or
+only for a new game. Switching off takes nothing out of a save that is already there: things in the bag stay, and quests begun can
+be finished.
 
 ## A proper New Vegas mod
 
