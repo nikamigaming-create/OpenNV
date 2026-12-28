@@ -294,6 +294,21 @@ internal sealed partial class RuntimeNativeActorCombat
         RestorePackageAnimationLayers(motion);
     }
 
+    /// <summary>
+    /// Walks to a spot where one then turns a certain way, and says whether one stands there. Within the slack nobody walks on: walking
+    /// turns the body to the last centimetres while the caller turns it the spot's way, and against each other neither ever gets there.
+    /// </summary>
+    internal bool WalkToSpot(FalloutPluginRecord package, Vector3 spot, float reach, float slack, bool running, double delta,
+        bool weaponDrawn, bool sneaking = false)
+    {
+        var there = StandsWithin(spot, reach + slack);
+        AdvancePackageMotion(package, spot, there ? reach + slack : reach, running, delta, weaponDrawn, requireArrivalHeight: true, sneaking);
+        return StandsWithin(spot, reach + slack);
+    }
+
+    private bool StandsWithin(Vector3 spot, float distance) =>
+        _mover?.IsOnFloor() == true && _actor.GlobalPosition.DistanceTo(spot) <= distance;
+
     internal bool AdvancePackageMotion(FalloutPluginRecord package, Vector3 target, float distance,
         bool running, double delta, bool weaponDrawn = false, bool requireArrivalHeight = false, bool sneaking = false,
         string? navigationSha256 = null)
