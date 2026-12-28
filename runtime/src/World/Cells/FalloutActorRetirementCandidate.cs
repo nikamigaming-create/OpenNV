@@ -11,6 +11,7 @@ internal sealed class FalloutActorRetirementCandidate
     private readonly FalloutReferenceInstance _state;
     private readonly FalloutReferenceSnapshot _snapshot;
     private readonly IReadOnlyList<FalloutAnimationSoundEvent> _history;
+    private readonly long _soundGeneration;
     private readonly IReadOnlyList<FalloutFiniteSoundVoice> _voices;
     private readonly string _stamp;
     private readonly string _blocker;
@@ -42,6 +43,7 @@ internal sealed class FalloutActorRetirementCandidate
         NativeOwner = nativeOwner;
         _snapshot = JsonSerializer.Deserialize<FalloutReferenceSnapshot>(JsonSerializer.Serialize(snapshot))!;
         _history = Array.AsReadOnly(state.AnimationSoundEvents.Events.Select(entry => entry.Copy()).ToArray());
+        _soundGeneration = state.AnimationSoundEvents.Generation;
         _voices = Array.AsReadOnly(voices.ToArray());
         _blocker = state.ProcedureCaptureBlocker!;
         _initialFailure = FailureStamp();
@@ -155,7 +157,7 @@ internal sealed class FalloutActorRetirementCandidate
         remaining = [];
         if (!Unchanged) return false;
         var ledger = _state.AnimationSoundEvents;
-        if (ledger.Events.Count != _history.Count) return false;
+        if (ledger.Generation != _soundGeneration) return false;
         var active = new List<FalloutFiniteSoundVoice>();
         for (var index = 0; index < _history.Count; index++)
         {

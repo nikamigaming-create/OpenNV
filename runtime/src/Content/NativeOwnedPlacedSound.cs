@@ -130,7 +130,7 @@ internal sealed partial class NativeOwnedPlacedSound : Node3D, IGamebryoReferenc
                 }
                 if (_sounds.DispatchSound(_source.FormKey, this) == "unbound-source-sound")
                     throw new NotSupportedException($"Placed SOUN {_source.FormKey} failed: {string.Join(" | ", _sounds.Unbound)}");
-                _generation = _events.Events.Last().Generation;
+                _generation = _events.Generation;
             }
             _started = true;
         }

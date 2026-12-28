@@ -10,6 +10,7 @@ internal static class NativeEventHistoryContracts
         FiniteSoundCompletionWaitContracts.Run(records);
         FiniteSoundRegistryContracts.Run(records);
         AllLedgerFiniteSoundWaitContracts.Run(records);
+        SettledSoundReleaseContracts.Run(records);
         var caller = new FalloutFormKey("Pose.esm", 0x900);
         var sound = new FalloutFormKey("Pose.esm", 0x68);
         var idle = new FalloutFormKey("Pose.esm", 0x69);
@@ -42,14 +43,17 @@ internal static class NativeEventHistoryContracts
             "Cold native history replayed source selection, erased faults or changed random state.");
         var before = JsonSerializer.Serialize(cold.Capture());
         var original = saved.Single(value => value.Reference == caller);
-        var sounds = original.AnimationSoundEvents!;
+        // Older saves also hold sounds that had ended.
+        var sounds = original.AnimationSoundEvents! with { Events = events.Events.ToArray() };
         foreach (var invalid in new[]
         {
             sounds with { Reference = new("Pose.esm", 0x902) },
             sounds with { Events = [sounds.Events[0] with { End = FalloutAnimationSoundEnd.Active }] },
             sounds with { Events = [sounds.Events[0] with { End = FalloutAnimationSoundEnd.Cancelled }] },
-            sounds with { Events = [sounds.Events[0] with { SoundSha256 = new string('0', 64) }] },
-            sounds with { Events = [sounds.Events[0] with { PartialLanes = [] }] },
+            sounds with { Events = [sounds.Events[0] with { SoundSha256 = "missing" }] },
+            sounds with { Events = [sounds.Events[0], sounds.Events[0]] },
+            sounds with { Generation = 0 },
+            sounds with { PartialLanes = [""] },
             sounds with { Events = [sounds.Events[0] with { MediaSha256 = "missing" }] }
         })
         {
@@ -74,30 +78,7 @@ internal static class NativeEventHistoryContracts
         var stopGeneration = stoppedVoice.Begin(records, selected, "Sound: FixturePartial", true, [source.LogicalPath]);
         stoppedVoice.BindMedia(stopGeneration, new string('a', 64));
         stoppedVoice.Complete(stopGeneration, FalloutAnimationSoundEnd.SourceStopped);
-        Require(stoppedVoice.Capture().Events[0].End == FalloutAnimationSoundEnd.SourceStopped, "Authored stop lost its distinct source receipt.");
-        var boundedHistory = new FalloutAnimationSoundEvents(caller);
-        var oldestFault = boundedHistory.Begin(records, selected, "Sound: oldest-fault", true, [source.LogicalPath]);
-        boundedHistory.Fail(oldestFault, "Original retained source failure.", "Sound: oldest-fault");
-        for (var index = 0; index < FalloutAnimationSoundEvents.DiagnosticEventLimit + 5; ++index)
-        {
-            var completed = boundedHistory.Begin(records, selected, "Sound: completed-tail", true, [source.LogicalPath]);
-            boundedHistory.BindMedia(completed, new string('a', 64));
-            boundedHistory.Complete(completed, FalloutAnimationSoundEnd.NativeFinished);
-        }
-        var fullHistory = boundedHistory.Capture();
-        var fullHistoryJson = JsonSerializer.Serialize(fullHistory);
-        var diagnosticTail = boundedHistory.RecentDiagnosticEvents;
-        Require(diagnosticTail.Count == FalloutAnimationSoundEvents.DiagnosticEventLimit &&
-            diagnosticTail[0].Generation == 7 && diagnosticTail[^1].Generation == boundedHistory.EventCount &&
-            fullHistory.Events.Count == FalloutAnimationSoundEvents.DiagnosticEventLimit + 6 &&
-            fullHistory.Events[0].End == FalloutAnimationSoundEnd.Faulted && fullHistory.Faults!.Count == 1 &&
-            fullHistoryJson == JsonSerializer.Serialize(boundedHistory.Capture()),
-            "Bounded diagnostic tail erased/reordered authoritative history, old faults or source random receipts.");
-        var coldHistory = new FalloutAnimationSoundEvents(caller);
-        coldHistory.Restore(fullHistory, records);
-        Require(JsonSerializer.Serialize(coldHistory.Capture()) == fullHistoryJson &&
-            coldHistory.RecentDiagnosticEvents.Select(entry => entry.Generation).SequenceEqual(diagnosticTail.Select(entry => entry.Generation)),
-            "Diagnostic history tail changed cold authoritative continuation or its observed recent generations.");
+        Require(stoppedVoice.Events[0].End == FalloutAnimationSoundEnd.SourceStopped, "Authored stop lost its distinct source receipt.");
         var failed = new FalloutAnimationSoundEvents(caller);
         failed.Fail(null, "Missing source emitter.");
         Reject(() => failed.Capture());
@@ -125,17 +106,16 @@ internal static class NativeEventHistoryContracts
             Events = [activePcm.Events[0] with
             { Playback = playback with { Samples = samples with { Position = double.NaN } } }]
         }).Validate());
+        foreach (var invalid in new[]
+        {
+            activePcm.Events[0] with { SoundSha256 = new string('0', 64) }, activePcm.Events[0] with { PartialLanes = [] }
+        }) Reject(() => new FalloutAnimationSoundEvents(caller).Restore(activePcm with { Events = [invalid] }, records));
         Require(ownedPcm.ActiveEvents.Single().Generation == pcmGeneration && ownedPcm.HasPlaybackBinding(pcmGeneration),
             "Live ledger index lost its actual active playback generation.");
         ownedPcm.Complete(pcmGeneration, FalloutAnimationSoundEnd.NativeFinished);
         Require(!ownedPcm.ActiveEvents.Any() && !ownedPcm.HasPlaybackBinding(pcmGeneration) && ownedPcm.CanCapture &&
             ownedPcm.Events.Single().End == FalloutAnimationSoundEnd.NativeFinished,
             "Native completion retained a dead playback closure or erased its authoritative receipt.");
-        Require(boundedHistory.PartialLanes.SequenceEqual(fullHistory.Events.SelectMany(entry => entry.PartialLanes.Select(lane => entry.Sound + ":" + lane)).Distinct(StringComparer.Ordinal)) &&
-            boundedHistory.OwnedLanes.SequenceEqual(boundedHistory.PartialLanes.Concat(fullHistory.Faults!.Select(fault => fault.TextKey + ":" + fault.Error))) &&
-            boundedHistory.OwnedLanes.All(boundedHistory.OwnsLane) && !boundedHistory.OwnsLane("unowned-lane") &&
-            !boundedHistory.ActiveEvents.Any() && boundedHistory.CanCapture && !boundedHistory.CanAwaitNativeCompletion,
-            "Derived live/lane indexes changed full-history ownership or its original lane order.");
         var orderedLive = new FalloutAnimationSoundEvents(caller);
         var observedOrder = new List<long>();
         long StartIndexedVoice()
@@ -172,8 +152,10 @@ internal static class NativeEventHistoryContracts
         Require(coldFault.CanCapture && coldFault.OwnedLanes.Contains("Sound: FixturePartial:Original decoder failed.") &&
             JsonSerializer.Serialize(coldFault.Capture()) == JsonSerializer.Serialize(failedSnapshot),
             "A consumed source failure was erased or replayed while restoring.");
-        Reject(() => (failedSnapshot with { Faults = [new("Sound: DifferentEvent", "Original decoder failed.")] }).Validate());
-        Reject(() => (failedSnapshot with { Events = [failedSnapshot.Events[0] with { MediaSha256 = "invalid" }] }).Validate());
+        var olderFault = failedSnapshot with { Events = sourceFault.Events.ToArray() };
+        olderFault.Validate();
+        Reject(() => (olderFault with { Faults = [new("Sound: DifferentEvent", "Original decoder failed.")] }).Validate());
+        Reject(() => (olderFault with { Events = [olderFault.Events[0] with { MediaSha256 = "invalid" }] }).Validate());
         state.HitReactionFaultCaptureBlocker = "Opaque post-selection pose failure.";
         Reject(() => world.Capture());
         Console.WriteLine("OPENNV_NATIVE_EVENT_HISTORY_CONTRACT_PASS activeRefused=true missingReceiptRefused=true finishedOnce=true partialRetained=true cancelledRefused=true sourceStop=true sourceHash=true coldNoReplay=true rng=true failedRead=true invalidAtomic=true opaqueRefused=true parity=unverified");

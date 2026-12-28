@@ -164,7 +164,7 @@ public partial class NativeReferenceEventsAudit
                         keys = selected.Select(key => new
                         { key.Text, key.Time, key.Name, sound = key.Source.FormKey.ToString(), flags = (ushort)key.Source.Flags }),
                         dispatched,
-                        nativeFinished = ledger.Events.Count,
+                        nativeFinished = ledger.Generation,
                         defaultLookup = "AttachSound",
                         preparationNoDraw = true,
                         sourceNullPositionOnly = !completionEdge && !pausedSave,
