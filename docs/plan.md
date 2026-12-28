@@ -325,6 +325,21 @@ What players expect of any good mod, checked before each release:
 First settings for the menu: how hard the haul is hunted, how fast loads spoil, fuel on or off, subtitles for the old voices, and a
 button that brings a stuck player back to the last hub.
 
+## Which games a player needs
+
+The owner's rules of 28 December 2026. **New Vegas is the only must-have.** Every other game is optional, and nobody has to own Fallout 3 to take part.
+Each combination has to work flat and in the headset, and each gets its own check in the headset before we say that it does.
+
+| The player owns | How it runs | In the headset |
+| --- | --- | --- |
+| New Vegas | The vault, The Long Haul, High Water and the features, on the base game | To be proven: our headset tests so far all ran on Tale of Two Wastelands |
+| New Vegas and Fallout 1, 2 or Tactics | Those lands are built on the player's own PC and run in New Vegas | To be proven, each by itself |
+| New Vegas and Fallout 3 | Through Tale of Two Wastelands, for now | Works in our tests |
+| Fallout 3 alone | Later. Fallout 3 is a close relative of New Vegas but another program, so the hooks of the headset mod have to be found and tested there again | First a small test: do the picture and the hands work there at all? |
+
+People ask for Fallout 3 alone in VR, so the last row is meant seriously. It comes after the others. The headset mod is Kupo's: what we change or
+pass on of it needs his consent.
+
 ## One setup to test in, flat or VR
 
 The owner tests everything in one profile of Mod Organizer 2, named OpenNV: Tale of Two Wastelands, all worlds, The Long Haul and
