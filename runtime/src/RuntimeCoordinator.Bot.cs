@@ -164,11 +164,13 @@ public partial class RuntimeCoordinator
         var interaction = _botInteractions.ObserveInteraction(key.ToString(), NativeBotInteractionSnapshot(key));
         var geometryRequired = interaction.RequiresNativeGeometry(loading);
         var node = _nativeReferencePresentation?.Nodes.GetValueOrDefault(key);
-        var resident = node is not null && GodotObject.IsInstanceValid(node) && node.IsInsideTree() && node.IsVisibleInTree();
-        var sourcePoint = resident && node!.GetMeta("opennv_internal_static", false).AsBool() &&
+        var seen = node is not null && GodotObject.IsInstanceValid(node) && node.IsInsideTree() && node.IsVisibleInTree();
+        var standing = seen ? null : _nativeReferenceEvents?.StandingPoint(key, player.GlobalPosition);
+        var resident = seen || standing is not null;
+        var sourcePoint = seen && node!.GetMeta("opennv_internal_static", false).AsBool() &&
             _nativePluginStack!.GetEffective(key).Signature == "REFR" &&
             _nativePluginStack.GetEffective(referenceState.Base).Signature == "STAT";
-        var target = resident ? node!.GlobalPosition : Vector3.Zero;
+        var target = seen ? node!.GlobalPosition : standing ?? Vector3.Zero;
         var travelReady = false;
         if (!resident && _nativeActiveCell?.Cell.Worldspace is { } worldspace)
         {
@@ -183,7 +185,7 @@ public partial class RuntimeCoordinator
         }
         var aim = target;
         var activationOrigin = player.ActivationOrigin;
-        if (resident && geometryRequired && !sourcePoint)
+        if (seen && geometryRequired && !sourcePoint)
         {
             if (RuntimeNativeActorCombat.Find(node) is { Dead: true } combat)
             {
