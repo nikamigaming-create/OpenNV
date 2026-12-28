@@ -76,6 +76,8 @@ internal static class TacticsSurfaces
         varying vec4 third;
         varying vec4 fourth;
 
+        uniform bool only_from_below = false;
+
         void vertex() {
             place = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz;
             facing = NORMAL;
@@ -109,6 +111,9 @@ internal static class TacticsSurfaces
 
         void fragment() {
             if (place.y > cut_above) discard;
+            // From a cellar the ground overhead is its earth ceiling. The back of a bank is never seen.
+            float side = FRONT_FACING ? 1. : -1.;
+            if (side < 0. && normalize(facing).y < .5 || only_from_below && side > 0.) discard;
             vec3 across, down;
             measures(normalize(facing), across, down);
             vec2 metres = vec2(dot(place, across), dot(place, down)); mat2 steps = mat2(dFdx(metres), dFdy(metres));
@@ -128,7 +133,7 @@ internal static class TacticsSurfaces
             // Wind and feet have left lighter and darker ground.
             // The colours come as roots, for dark ones would show steps otherwise.
             ALBEDO = colour * COLOR.rgb * COLOR.rgb * mix(.84, 1.16, field(metres * .06 + 3.));
-            NORMAL = normalize((VIEW_MATRIX * vec4(normalize(facing) + across * lean.x + down * lean.y, 0.)).xyz);
+            NORMAL = side * normalize((VIEW_MATRIX * vec4(normalize(facing) + across * lean.x + down * lean.y, 0.)).xyz);
             ROUGHNESS = ways[most].z;
             METALLIC = ways[most].w;
             SPECULAR = .25;
@@ -193,9 +198,11 @@ internal static class TacticsSurfaces
         return material;
     }
 
-    internal static ShaderMaterial OfLand(TacticsStuffs stuffs)
+    /// <param name="ceiling">Whether this is the land as the ceiling of a cellar, which nobody sees from above.</param>
+    internal static ShaderMaterial OfLand(TacticsStuffs stuffs, bool ceiling = false)
     {
-        var material = NativeHold.Keep(new ShaderMaterial { Shader = _land ??= NativeHold.Keep(new Shader { Code = Land }) });
+        var material = NativeHold.Keep(new ShaderMaterial { Shader = _land ??= NativeHold.Keep(new Shader { Code = Land.Replace("shader_type spatial;", "shader_type spatial;\nrender_mode cull_disabled;", StringComparison.Ordinal) }) });
+        material.SetShaderParameter("only_from_below", ceiling);
         stuffs.Lend(material);
         return material;
     }

@@ -48,6 +48,14 @@ internal sealed class TacticsLandForm(Dictionary<(int X, int Z), TacticsLandJoin
         return share;
     }
 
+    /// <summary>How much of two corners is the same stuff.</summary>
+    private float Alike(TacticsSoil one, TacticsSoil other)
+    {
+        var same = 0f;
+        for (var stuff = 0; stuff < paved.Count; stuff++) same += Math.Min(one.Share(stuff), other.Share(stuff));
+        return same;
+    }
+
     private TacticsLandJoint? At(int x, int z, TacticsLandJoint near)
     {
         if (!_joints.TryGetValue((x, z), out var here)) return null;
@@ -63,8 +71,8 @@ internal sealed class TacticsLandForm(Dictionary<(int X, int Z), TacticsLandJoin
         foreach (var (x, z) in Beside)
         {
             if (At(corner.X + x, corner.Z + z, joint) is not { } other) continue;
-            // Nothing flows across the edge of a road.
-            var share = Taken * Math.Max(0, 1 - 2 * Math.Abs(Paved(other.Soil) - built));
+            // Nothing flows across the edge of a road, nor from the road to the pavement beside it.
+            var share = Taken * Math.Max(0, 1 - 2 * Math.Abs(Paved(other.Soil) - built)) * Mathf.Lerp(1, Alike(joint.Soil, other.Soil), built);
             soil += other.Soil * share;
             height += other.Place.Y * share;
             all += share;

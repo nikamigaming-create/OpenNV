@@ -11,7 +11,13 @@ namespace OpenNV.Runtime.Campaigns.Tactics.Scenery;
 /// <param name="Paved">Whether people made it, so that it is even and has true edges.</param>
 /// <param name="Guided">How far the painted colours of a tile show through.</param>
 /// <param name="Contrast">The share of fine albedo variation a ground surface retains over its painted base.</param>
-internal sealed record TacticsStuff(string Picture, float[] Metres, float[]? Part = null, string? Bumps = null, string? Colour = null, float Rough = .95f, float Metal = 0, float Relief = 1, bool Laid = false, bool Paved = false, float Guided = .9f, float Contrast = 1);
+internal sealed record TacticsStuff(string Picture, float[] Metres, float[]? Part = null, string? Bumps = null, string? Colour = null, float Rough = .95f, float Metal = 0, float Relief = 1, bool Laid = false, bool Paved = false, float Guided = .9f, float Contrast = 1)
+{
+    /// <summary>Whether both are the same but for their colour. Open ground carries its colour itself.</summary>
+    internal bool IsLike(TacticsStuff other) =>
+        this with { Metres = other.Metres, Part = other.Part, Colour = other.Colour } == other &&
+        Metres.SequenceEqual(other.Metres) && (Part ?? []).SequenceEqual(other.Part ?? []);
+}
 
 /// <summary>What grows on a kind of ground.</summary>
 /// <param name="Each">How many stand on one tile.</param>
@@ -20,7 +26,8 @@ internal sealed record TacticsGrowth(string[] Models, float Each);
 /// <summary>Floors that are open ground. All of them together make one land.</summary>
 /// <param name="Stuffs">What lies there. Of two, the colours of the tile say which lies where.</param>
 /// <param name="Cliff">What its edges are made of where it ends above lower ground.</param>
-internal sealed record TacticsGroundRow(string[] Tiles, string[] Stuffs, TacticsGrowth? Growth = null, string Cliff = "rock");
+/// <param name="Ragged">Whether its two stuffs end sharply against each other, though neither is paved.</param>
+internal sealed record TacticsGroundRow(string[] Tiles, string[] Stuffs, TacticsGrowth? Growth = null, string Cliff = "rock", bool Ragged = false);
 
 /// <summary>How something fills the box of its tile.</summary>
 internal enum TacticsShape

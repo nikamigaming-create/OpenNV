@@ -17,6 +17,9 @@ internal sealed class TacticsGridSight
     private readonly TacticsBoard _board;
     private readonly int _level;
 
+    /// <summary>How high a floor must lie to count, in units: what is above a cellar is looked at from there on.</summary>
+    internal int Least { get; set; } = int.MinValue;
+
     internal TacticsGridSight(TacticsMap map)
     {
         _board = new(map, []);
@@ -49,8 +52,8 @@ internal sealed class TacticsGridSight
         // Keep the cut at the room's floor even when the sector centre falls on a wall, crate or roof.
         if (_full.TryGetValue((x, z), out var column))
             foreach (var tile in column)
-                if (tile.Floor) return new(at.X, tile.To * Unit, -at.Y);
-        return new(at.X, _level * Unit, -at.Y);
+                if (tile.Floor && tile.To >= Least) return new(at.X, tile.To * Unit, -at.Y);
+        return new(at.X, Math.Max(_level, Least) * Unit, -at.Y);
     }
 
     /// <summary>The place in a part of the mission from which one sees farthest, with the direction. The eye is that high above the ground.</summary>
@@ -83,7 +86,7 @@ internal sealed class TacticsGridSight
     {
         if (!_full.TryGetValue((x, z), out var column)) return null;
         foreach (var tile in column)
-            if (tile.Floor && _board.TryStand(x, z, tile.To, Room, out var spot)) return spot.Y;
+            if (tile.Floor && tile.To >= Least && _board.TryStand(x, z, tile.To, Room, out var spot)) return spot.Y;
         return null;
     }
 

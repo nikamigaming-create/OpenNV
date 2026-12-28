@@ -309,17 +309,30 @@ The hides of the tents already hang as cloth from their roof with their torn
 edges, from the original picture. They count as picture here.
 
 Tactics builds its houses from solid blocks, so its doors and windows are really
-open. What is wrong there are the things between the houses, seen in the first
-and the seventh mission:
+open. The things between the houses are now our own models, made by the scripts
+in `art/tactics` and bound in `runtime/config/tactics-scenery-v1.json`. Counted
+over all 116 missions, 192,285 pieces show a model of our own, 45 still borrow
+one from New Vegas and 4,699 of 552 kinds have none. "Seen" means
+compared with the original picture in the running game.
 
-| Seen as | Should be |
-|---|---|
-| Brown slabs beside red cactus | Railway track with sleepers |
-| Low hedges of boulders | Pale walls of stacked straw and stone |
-| Grey smears | Broken asphalt road |
-| A garden fence of bars | The raiders' fence of iron plates with signs |
-| Dark blobs | Thin dead trees |
-| Nothing | Truck cab, stone fire lamp, gravel pit, two garden seats |
+| Thing | Was | Now | Seen |
+|---|---|---|---|
+| Railway | Brown slabs beside red cactus | Track with rails and sleepers | Missions 01, 04, 07 |
+| Walls of stacked sandbags | Low hedges of boulders | Bags in courses, some with wire and posts | Missions 07, 09, 19 |
+| Broken asphalt and paving | Grey smears | Hard ragged edges, read from the original floor | Missions 01, 04 |
+| The raiders' fence | A garden fence of bars | Rusted plates between pipes, with signs | Missions 01, 07, 16, 19 |
+| Thin dead trees | Dark blobs | Bare saplings and dead trees | Missions 01, 07, 19 |
+| Truck cab, garden seats, gravel pit | Nothing | Models of our own | Mission 07 |
+| Stone fire lamp | Nothing | A bowl of skulls with a fire in it | Missions 01, 07 |
+| Wrecked cars, burnt army car, barricades | Nothing | Models of our own | Missions 04, 09, 16 |
+| Cellars | Sky and floating trees above | Earth above | Mission 07 |
+| Handrails, rubble, tyres, snow trees, street lights | New Vegas models | Models of our own | Missions 04, 16, 19, 22 |
+
+Left: 37 small power poles and 8 dead trees still come from New Vegas. The 552
+kinds without a model are mostly machines of the factories and of the robots,
+and heaps of snow. Wires between corner power poles are not drawn. Nobody has
+compared the new lockers, medical beds, saloon cars and drinks machines close
+up; the other 109 missions have not been photographed since these changes.
 
 The Tactics actor audit covers 2,593 mission placements. It found body
 bindings for 2,546. The 47 unresolved placements request the same missing
@@ -342,8 +355,7 @@ soldier can stand. Review each warning alongside the owned placement. Of 2,063
 living soldiers and creatures checked at mission start, one turret in Mission
 21 still intersects a solid invisible ceiling. Do not lower that ceiling or
 shrink the turret without resolving the original collision rule. The scenery
-table has 50 placements awaiting body models and 9,595 without a rule. It
-identifies 245 wall markings. In the first three missions, 21 of 22 found an
+table identifies 245 wall markings. In the first three missions, 21 of 22 found an
 actual wall surface. Investigate missing supports and incomplete coverage.
 
 ## Two homes

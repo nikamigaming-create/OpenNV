@@ -38,9 +38,14 @@ internal sealed class TacticsLand
     internal TacticsLand(TacticsSceneryTable table, IReadOnlyDictionary<int, TacticsTile> tiles) => (_table, _tiles) = (table, tiles);
 
     internal TacticsCraters Craters { get; } = new();
+
+    /// <summary>Whether somebody can walk under the land somewhere.</summary>
+    internal bool HasCellars => _floors.Values.Any(floors => floors.Max(floor => floor.Placed.To.Y) - floors.Min(floor => floor.Placed.To.Y) > Storey);
     // Refine only the quarter-tiles which intersect a crater. The outside
     // edge remains on the original straight terrain edge at every vertex.
     private const int Divisions = 6;
+    // How far apart two floors are at least when one is the cellar of the other, in units.
+    private const int Storey = 8;
     private readonly Dictionary<(int X, int Z), List<float[,]>> _detail = [];
 
     private void Bases()
@@ -76,7 +81,43 @@ internal sealed class TacticsLand
                 }
     }
 
-    private void Refine((TacticsLandFabric Fabric, Dictionary<Vector3, int> Points) piece, int x, int z, int height)
+    private void Refine((TacticsLandFabric Fabric, Dictionary<Vector3, int> Points) piece, int x, int z, int height) =>
+        Divide(piece, x, z, height, (joint, _, _) => Craters.Sculpt(x, z, joint, true));
+
+    /// <summary>
+    /// Asphalt and paving end in hard edges, ragged where they are broken. There the land takes what lies on it from the
+    /// picture itself instead of from the corners of the tile.
+    /// </summary>
+    private void Pave((TacticsLandFabric Fabric, Dictionary<Vector3, int> Points) piece, int x, int z, int height, Floor[] level)
+    {
+        Divide(piece, x, z, height, (joint, across, back) => joint with { Soil = Painted(level, (x + across) * Half, (z + back) * Half) });
+    }
+
+    /// <summary>What the picture of the floor that covers a place shows there, or of the nearest where none does.</summary>
+    private TacticsSoil Painted(Floor[] level, float x, float z)
+    {
+        const float Look = Half / (float)Divisions;
+        static float Beyond(float at, int from, int to) => Math.Max(0, Math.Max(from - at, at - to));
+        var (placed, row) = level.MinBy(floor => Beyond(x, floor.Placed.From.X, floor.Placed.To.X) + Beyond(z, floor.Placed.From.Z, floor.Placed.To.Z));
+        var size = placed.To - placed.From;
+        return SoilOf(row, new TacticsTileView(_tiles[placed.Tile]).Top(
+            Math.Clamp(x - placed.From.X - Look / 2, 0, size.X - Look), Math.Clamp(z - placed.From.Z - Look / 2, 0, size.Z - Look), Look), true);
+    }
+
+    private bool IsPaved(string stuff) => _table.Rows.Stuffs[stuff].Paved;
+
+    /// <summary>Whether something people laid ends on a floor or at its side, or two kinds of ground meet sharply.</summary>
+    private bool ShowsAnEdge((int X, int Z) cell, TacticsGroundRow row)
+    {
+        if (row.Ragged) return true;
+        if (!row.Stuffs.Any(IsPaved)) return false;
+        if (!row.Stuffs.All(IsPaved)) return true;
+        (int X, int Z)[] beside = [(cell.X + 1, cell.Z), (cell.X - 1, cell.Z), (cell.X, cell.Z + 1), (cell.X, cell.Z - 1)];
+        return beside.Any(near => _floors.TryGetValue(near, out var floors) && floors.Exists(floor => floor.Row != row));
+    }
+
+    /// <summary>Makes many small squares of one quarter of a tile, each corner of which may be changed.</summary>
+    private void Divide((TacticsLandFabric Fabric, Dictionary<Vector3, int> Points) piece, int x, int z, int height, Func<TacticsLandJoint, float, float, TacticsLandJoint> change)
     {
         var a = JointAt(x, z, height);
         var b = JointAt(x + 1, z, height);
@@ -96,7 +137,7 @@ internal sealed class TacticsLand
                     (a.Place.Y * wa + b.Place.Y * wb + c.Place.Y * wc + d.Place.Y * wd) / TacticsPoint.Metres,
                     z * Half + v * Half);
                 var soil = a.Soil * wa + b.Soil * wb + c.Soil * wc + d.Soil * wd;
-                var result = Craters.Sculpt(x, z, a with { Place = point, Soil = soil }, true);
+                var result = change(a with { Place = point, Soil = soil }, u, v);
                 heights[i, j] = result.Place.Y;
                 corners[i, j] = Weld(piece, result.Place, result.Soil);
                 if (i == 0 || j == 0) continue;
@@ -142,10 +183,10 @@ internal sealed class TacticsLand
         Craters.Aprons(_joints, Half);
         _perimeter = null;
         foreach (var (cell, floors) in _floors)
-            foreach (var floor in floors)
+            foreach (var level in floors.GroupBy(floor => floor.Placed.To.Y))
             {
-                Cover(cell, floor.Placed.To.Y);
-                foreach (var (outX, outZ) in ((int, int)[])[(1, 0), (-1, 0), (0, 1), (0, -1)]) Fall(cell, floor, outX, outZ, bottom);
+                Cover(cell, level.Key, [.. level]);
+                foreach (var (outX, outZ) in ((int, int)[])[(1, 0), (-1, 0), (0, 1), (0, -1)]) Fall(cell, level.First(), outX, outZ, bottom);
             }
         foreach (var fabric in Fabrics) fabric.JoinFaces();
         Craters.Finish();
@@ -199,10 +240,11 @@ internal sealed class TacticsLand
         }
     }
 
-    /// <summary>Index in the terrain texture array. Each material must retain its own weights.</summary>
+    /// <summary>Index in the terrain texture array. Each material must retain its own weights; those that differ in colour alone share one.</summary>
     internal int NumberOf(string stuff)
     {
         var known = Stuffs.IndexOf(stuff);
+        if (known < 0) known = Stuffs.FindIndex(other => _table.Rows.Stuffs[other].IsLike(_table.Rows.Stuffs[stuff]));
         if (known >= 0) return known;
         if (Stuffs.Count == TacticsSoil.Most)
             throw new InvalidDataException($"Terrain cannot represent {stuff} alongside {string.Join(", ", Stuffs)}.");
@@ -248,7 +290,8 @@ internal sealed class TacticsLand
         return _soils[(floor.Placed.Tile, part)] = quarters;
     }
 
-    private TacticsSoil SoilOf(TacticsGroundRow row, Vector3? painted)
+    /// <param name="hard">Whether one of two stuffs lies there alone, but for a narrow edge.</param>
+    private TacticsSoil SoilOf(TacticsGroundRow row, Vector3? painted, bool hard = false)
     {
         var first = UsualColour(row.Stuffs[0]);
         var colour = painted ?? first;
@@ -256,6 +299,7 @@ internal sealed class TacticsLand
         if (row.Stuffs.Length == 1) return soil;
         var way = UsualColour(row.Stuffs[1]) - first;
         var share = way.LengthSquared() > 0 ? Math.Clamp((colour - first).Dot(way) / way.LengthSquared(), 0, 1) : .5f;
+        if (hard) share = Mathf.SmoothStep(.3f, .7f, share);
         return TacticsSoil.Mixed(soil, TacticsSoil.Of(NumberOf(row.Stuffs[1]), colour), share);
     }
 
@@ -298,15 +342,22 @@ internal sealed class TacticsLand
     private static int Weld((TacticsLandFabric Fabric, Dictionary<Vector3, int> Points) piece, Vector3 place, TacticsSoil soil) =>
         piece.Points.TryGetValue(place, out var known) ? known : piece.Points[place] = piece.Fabric.Point(place, soil);
 
-    private void Cover((int X, int Z) cell, int height)
+    /// <param name="level">All floors that lie in the cell at this height. Where the tiles are laid off the cells, they share it.</param>
+    private void Cover((int X, int Z) cell, int height, Floor[] level)
     {
         var piece = PieceOf(cell);
+        var edged = level.Any(floor => ShowsAnEdge(cell, floor.Row));
         for (var x = cell.X * Halves; x < (cell.X + 1) * Halves; x++)
             for (var z = cell.Z * Halves; z < (cell.Z + 1) * Halves; z++)
             {
                 if (Craters.Near(x, z))
                 {
                     Refine(piece, x, z, height);
+                    continue;
+                }
+                if (edged)
+                {
+                    Pave(piece, x, z, height, level);
                     continue;
                 }
                 int At(int right, int back)
