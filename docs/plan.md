@@ -335,6 +335,30 @@ where the others do not say otherwise. We take nothing from Fallout 4 or 76. Whe
 | Mutated animals of Florida | Fits, with radiation and what the war spilled | As wild as they are |
 | Stations in the towns | Goodsprings has its own people and its own quest | Only the place by the pumps is ours |
 
+**What the pass over Filthy Casuals found,** 28 December 2026, read from its files and not checked in the game. Almost nothing says yet who made it or why it is here.
+The reasons are first drafts for the owner to change.
+
+| Ours | What is missing or wrong | Reason and way to earn it, first draft |
+| --- | --- | --- |
+| Kupo's Controls book | Its pages name headsets and programs of our time | The handbook of a training simulator from before the war, copied out by a wastelander called Kupo. The pages on headsets become an operator's appendix |
+| Astr0's pinball table | It plays the Courier's shooting and Lanius at the Dam before they happen | Astr0 is a tinkerer in Goodsprings who builds from news on the radio. Those scenes light up only after the player lived them |
+| Night Haul, the second table | Fits: built from three dead trucks by the drivers of this stop | It stands in the Funhouse |
+| Pool | Tables fit. Cues that shoot light, sparks and fire have no maker | A maker's mark on each, and beating the named players as now |
+| Buttercup | Parts lie in ten shops and nothing tells of them | A life-size model from a toy shop window. A flyer names the sellers. That she fits into a pocket is optional |
+| Bows and crossbows | No maker | A bowyer at Coyote Run, with a note at the range |
+| Tack for bighorners | "Power armor" for an animal | Plates salvaged from power armor, by a saddler in Goodsprings |
+| Riding deathclaws and the like | No reason | A control collar, as the Enclave used on them. The collar is what one has to find |
+| Cars and the Vertibird | No story of ours | A rebuilt wreck, for parts and Repair skill |
+| Playable races | No origin | One line at the doctor's for each. A mutant or a robot born in Vault 101 can never fit: optional |
+| Enclave Commander | The Mojave has only a few old remnants left | The radio is earned after their own quest |
+| Robot Easy Pete | Speaks lines of a robot from a television series | Can never fit as written: optional, or new lines of our own |
+| Towns of The Long Haul | Kingman and Albuquerque lie in the Legion's land, and nobody mentions the Legion. Petrol is sold | The Legion lets haulers pass for a toll. Petrol becomes cells |
+| Eyebot camera | "Save colour MP4" | "Save holotape" |
+
+**The cheat menu starts from what exists:** the sandbox rows in the headset's menu give the four parts of Buttercup, scrap and every bow. Cues, tack, armor, the
+book, dishes and the tables are missing. The menu has no room left, so those rows become one that opens a page of its own. Two faults to check in the
+game first: a restock of a shop may remove Buttercup's parts for good, and parts taken from the sandbox may never be used up.
+
 **The cheat menu.** A page of its own in the mod menu, and the same list inside the game for whoever has no menu mod:
 
 - One line for each thing of ours: the pinball table, the pool table, Kupo's book, clothes, vehicles, dishes, dogs. "Give it to me" puts it into the bag
