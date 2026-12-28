@@ -1,0 +1,38 @@
+; The four packs give their things when a game starts, each with a message. 0 lets them wait, 1 lets them come.
+; Their quests are New Vegas's own; the packs only switch them on.
+ref rQuest
+int iCome
+begin function {iCome}
+	if IsModLoaded "CaravanPack.esm"
+		let rQuest := GetFormFromMod "FalloutNV.esm" "172A1E"
+		if iCome
+			StartQuest rQuest
+		else
+			StopQuest rQuest
+		endif
+	endif
+	if IsModLoaded "ClassicPack.esm"
+		let rQuest := GetFormFromMod "FalloutNV.esm" "1674D4"
+		if iCome
+			StartQuest rQuest
+		else
+			StopQuest rQuest
+		endif
+	endif
+	if IsModLoaded "MercenaryPack.esm"
+		let rQuest := GetFormFromMod "FalloutNV.esm" "172A1D"
+		if iCome
+			StartQuest rQuest
+		else
+			StopQuest rQuest
+		endif
+	endif
+	if IsModLoaded "TribalPack.esm"
+		let rQuest := GetFormFromMod "FalloutNV.esm" "172A1F"
+		if iCome
+			StartQuest rQuest
+		else
+			StopQuest rQuest
+		endif
+	endif
+end

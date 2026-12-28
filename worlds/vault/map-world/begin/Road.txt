@@ -1,0 +1,59 @@
+; On every frame of the drive: how fast the truck goes, and everything on the road moved towards it by that much.
+; fPush: 1 is the pedal, -1 the brake. fSteer: 1 is to the right.
+float fPush
+float fSteer
+float fSeconds
+float fSpeed
+float fWheel
+float fSide
+float fAhead
+float fPlace
+float fShift
+int iPiece
+int iCount
+ref rPiece
+begin function { fPush, fSteer }
+	let fSeconds := GetSecondsPassed
+	if fSeconds > 0.1
+		let fSeconds := 0.1
+	endif
+	let fSpeed := player.AuxVarGetFlt "*FCRoadSpeed"
+	; A loaded truck: slow to get going, and it does not stop on the spot either. 1700 is ninety kilometres an hour.
+	if fPush < 0
+		let fSpeed += fPush * 700 * fSeconds
+	else
+		let fSpeed += (fPush * 1700 - fSpeed) * (1 - 2.718 ^ ((0 - 0.25) * fSeconds))
+	endif
+	if fSpeed < 0
+		let fSpeed := 0
+	endif
+	player.AuxVarSetFlt "*FCRoadSpeed" fSpeed
+	let fWheel := player.AuxVarGetFlt "*FCRoadWheel"
+	let fWheel += (fSteer - fWheel) * (1 - 2.718 ^ ((0 - 2.5) * fSeconds))
+	player.AuxVarSetFlt "*FCRoadWheel" fWheel
+	; A turn and a half from side to side, and never quite still.
+	let rPiece := GetFormFromMod "OpenNV.esp" "000A22"
+	rPiece.SetNifBlockRotation "Wheel" 0 0 (0 - fWheel * 85 + 1.2 * sin ((player.AuxVarGetFlt "*FCRoadGone") * 0.31)) 1
+	; The verge holds the truck: it can wander over both lanes and no further.
+	let fSide := player.AuxVarGetFlt "*FCRoadSide"
+	let fShift := fSide + fWheel * fSpeed * 0.16 * fSeconds
+	if fShift > 90
+		let fShift := 90
+	elseif fShift < (0 - 390)
+		let fShift := 0 - 390
+	endif
+	player.AuxVarSetFlt "*FCRoadSide" fShift
+	let fShift := fShift - fSide
+	let fAhead := fSpeed * fSeconds
+	player.AuxVarSetFlt "*FCRoadGone" ((player.AuxVarGetFlt "*FCRoadGone") + fAhead)
+	let iCount := player.AuxVarGetFlt "*FCRoadCount"
+	while iPiece < iCount
+		let rPiece := player.AuxVarGetRef "*FCRoadPieces" iPiece
+		let fPlace := (rPiece.GetPos Y) - fAhead
+		if fPlace < (0 - 2048)
+			let fPlace += 14336
+		endif
+		rPiece.SetPosEx ((rPiece.GetPos X) - fShift) fPlace (rPiece.GetPos Z)
+		let iPiece += 1
+	loop
+end
