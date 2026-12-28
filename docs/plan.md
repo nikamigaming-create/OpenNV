@@ -651,6 +651,8 @@ later games, from a cancelled sequel or from another mod about Miami. It works w
 - Miami stands deep in the ocean. The first thing that lights up in the dark city is a hotel's sign: POOL OPEN.
 - Animals, most important first: gators, crazy pelicans, mutated flamingos. Then giant crabs and mutated sea cows. No crab wears a
   vehicle or a house.
+- **Way mutated.** The owner's rule of 28 December 2026, after seeing the first ones in the game. Nobody takes one of them for a real animal,
+  not even as an outline in bad light: changed bodies, with heads, limbs and sizes that are wrong, not only a changed skin.
 - Airboats.
 - No placeholders. An animal goes in with its finished model, movement, sounds and behaviour, or not at all. No borrowed animal stands
   in for a missing one, and no room is empty.
