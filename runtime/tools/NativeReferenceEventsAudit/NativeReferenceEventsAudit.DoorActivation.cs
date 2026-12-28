@@ -98,7 +98,8 @@ public partial class NativeReferenceEventsAudit
         return Placed(0x920, 0x720).Concat(Placed(0x921, 0x721)).Concat(Placed(0x922, 0x722))
             .Concat(Placed(0x923, 0x723)).Concat(inaccessible).Concat(Placed(0x925, 0x721, Field("XAPD", [1])))
             .Concat(Placed(0x926, 0x721, Field("XLOC", new byte[12]))).Concat(Placed(0x927, 0x721))
-            .Concat(Placed(0x928, 0x721, Field("XTEL", [.. BitConverter.GetBytes(0x927u), .. new byte[28]]))).ToArray();
+            .Concat(Placed(0x928, 0x721, Field("XTEL", [.. BitConverter.GetBytes(0x927u), .. new byte[28]])))
+            .Concat(Placed(0x929, 0x721, Field("XAPR", [.. BitConverter.GetBytes(0x927u), .. BitConverter.GetBytes(0f)]))).ToArray();
     }
     private static byte[] DoorActivationFixture()
     {

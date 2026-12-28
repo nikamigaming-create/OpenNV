@@ -221,6 +221,7 @@ public partial class NativeReferenceEventsAudit : Node
             if (OS.GetCmdlineUserArgs() is ["--animated-activators"])
             {
                 AnimatedActivators(records);
+                PeopleAtPlainDoors(records);
                 GetTree().Quit();
                 return;
             }
