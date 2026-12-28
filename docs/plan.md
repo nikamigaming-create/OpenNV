@@ -611,8 +611,9 @@ the main road, the north, the bayou, Mexico. Which further squares become places
 
 ## High Water
 
-Our story in Florida, played like Tactics: a squad in a flooded Miami. Nothing of it is built. The name, the place, the squad and
-everything under "Decided" are the owner's words of 27 December 2026. It is ours from the story to the animals. Nothing comes from the
+Our story in Florida, played like Tactics: a squad in a flooded Miami. The name, the place, the squad and
+everything under "Decided" are the owner's words of 27 and 28 December 2026. The street, the boat and a first version of the animals stand in the
+game; the opening does not run through yet. It is ours from the story to the animals. Nothing comes from the
 later games, from a cancelled sequel or from another mod about Miami. It works with New Vegas alone, flat and in VR.
 
 **Decided**
@@ -621,6 +622,9 @@ later games, from a cancelled sequel or from another mod about Miami. It works w
 - Miami stands deep in the ocean. The first thing that lights up in the dark city is a hotel's sign: POOL OPEN.
 - Animals, most important first: gators, crazy pelicans, mutated flamingos. Then giant crabs and mutated sea cows. No crab wears a
   vehicle or a house.
+- The animals are mutants, "WAY mutated": nobody takes one for a real animal, not even as an outline at twenty metres in bad light. Changed
+  bodies, not only changed skin. How they move, and how their growths and second heads move, has to be top quality.
+- All of Florida, not only the beach. Swamp is part of it.
 - Airboats.
 - No placeholders. An animal goes in with its finished model, movement, sounds and behaviour, or not at all. No borrowed animal stands
   in for a missing one, and no room is empty.
@@ -648,6 +652,15 @@ airboat.
 | Do a flamingo's thin legs stand and walk without sliding? | Our own bones and walk, looked at from one metre | Other proportions |
 
 Test pieces for these questions stay in the test world and never ship.
+
+**After the opening: the rest of Florida.** The order and the places are suggested, not decided. Each is built like the street, one finished
+piece at a time.
+
+1. The Everglades: sawgrass and black water west of Miami, cypress domes, mangroves, a drowned airboat stand on stilts. The airboat is the
+   way in, and the gators and flamingos breed here.
+2. The Keys: broken bridges between islands, giant crabs and sea cows.
+3. The lake and the sugar fields in the middle, then the Atlantic coast up to the launch pads.
+4. The Gulf coast, and the pine woods of the north, where the roads of the other lands arrive.
 
 **Suggested, not decided:** the squad belongs to the Brotherhood of the Midwest and looks for a lost airship crew; its base is the top of
 the hotel; hotel robots, ghoul retirees and smugglers are the groups; the pumps can keep one tower standing and the player chooses whose;
