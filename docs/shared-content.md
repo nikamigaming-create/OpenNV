@@ -40,6 +40,7 @@ A face fitted to an original portrait is `local`, also when only its numbers are
 | `items` | Weapons, ammunition, armour and things: model, moving parts, grips, how a gun is loaded, sounds |
 | `creatures` | Bodies, bones, clips and what they are for, habits of the wild |
 | `talk` | Conversations as a graph, scripts as readable steps, quests, factions, encounters, shops, what a save remembers |
+| `districts` | Tactics: everything that stands in one mission, as surfaces and models |
 | `films` | Every staged film: places, camera, actors, light and sound on one clock |
 | `missions` | Tactics: every mission with its scenery, people, things, zones, speeches and triggers, the kinds everybody and everything is made from, rules, texts, world map, sounds and films |
 
@@ -91,13 +92,14 @@ part of an identity, letters are small and blanks are `_`. A retired identity st
 dotnet run --project tools/OpenNV.SharedContent -c Release -- export fallout-1 --install <folder> --stage <New Vegas data> --to <folder>
 ... export fallout-1 --only people,items ...      some modules
 ... export fallout-1 --only world/junkent ...     one part of a module
-... export fallout-tactics --install <folder> --to <folder>    Tactics, which needs no New Vegas data and has only `missions`
+... export fallout-tactics --install <folder> --to <folder>    `missions` of Tactics, which needs no New Vegas data
+... export fallout-tactics --only world,districts/mission09 --stage <New Vegas data> --godot <program> ...    its land and what stands in it
 ... check <folder>                                 schemas, hashes, identities, references, missing files, origin
 ... compare <older folder> <newer folder>          what came, went and changed, and whether a reader has to change
 ```
 
 A second run only writes what changed. Each part remembers the hashes of everything it was made from: owned files,
-configuration, models and the exporter's own version. `world` and `films` start Godot in a small window for the time of the
+configuration, models and the exporter's own version. `world`, `districts` and `films` start Godot in a small window for the time of the
 export, because the rooms and scenes they describe are built there. A model that is missing is reported with the person or
 thing that needs it, and an export that fails leaves the older one as it was.
 
@@ -110,6 +112,31 @@ Faces fitted to the original portraits come from a file on the player's computer
 ... local-faces <older cast of T4WVR> <new local file>    turns their numbers into such a file
 ... export <game> ... --local-faces <local file>          uses them instead of our own words; the looks stay `local`
 ```
+
+## The land of Tactics
+
+Every place of the campaign lies in one land, 14.6 by 7.7 km at 3 m for each dot of the game's own map. That is too large for one
+document and for one New Vegas world, so it is built in pieces. All lengths, axes and cells are those of the other lands.
+
+| Document | Holds |
+| --- | --- |
+| `world/province.json` | Every place with its middle, size, height and ways in, every road, the roads that leave the land, and which pieces are built |
+| `world/lands/<piece>.json` | One piece in the shape of `world/land.json`: ground, roads, plants, light, towns and passages. `Corner` is the cell of the province it begins with. |
+| `world/stuffs.json` | What the names of materials in `districts` and in the strips round towns mean |
+| `districts/<mission>.json` | What stands in one mission |
+
+What is different from `world/land.json` of Fallout and Fallout 2:
+
+- Towns have sizes of their own. There is no `Plot`; each town `Stands` with its `Origin`, the ground from `From` to `To`, and a
+  document of `districts`. A point of the mission lies at `Origin` plus that point.
+- The land rises or sinks to the rim of each town within `Seam` metres. `Heights` already has that. The `Strip` of a town is the
+  ground to be seen there; where `Covered` is one, the land itself has to stay out of sight if both are drawn.
+- `Sites` are pieces kept level and free for something of our own, such as The Long Haul on the west road out of St. Louis.
+- `Passages` say where one goes: over the edge of a `town`, through a `door` to what lies under the hills, or `out` along a road that
+  crosses the edge. An `out` names the next place on its road, or the `Way` out of the whole land.
+
+`check` also follows a land: every cell has a height, roads and passages lie in it and on the ground, a road that crosses the edge has
+its passage, and every place of the province is there once and can be reached by road.
 
 ## From the first export to this one
 
@@ -203,6 +230,7 @@ Nothing in the export is a New Vegas file. A reader that makes plugins has to bu
 | `items` | Models as named moving parts, grips, steps and times of loading, sounds, numbers of the original | Its own model format with the same part names, its own hand movements along those steps, the balance of its game |
 | `creatures` | Bodies, bones, clips with their purpose, habits | Skeleton and clips in its own format, packages that follow the habits |
 | `talk` | Graph of every conversation, every script as steps, quests, shops, encounters, what a save remembers | Topics, conditions and scripts that do the same steps; whatever has no counterpart is listed there by its identity |
+| `districts` | Surfaces, models and carvings of a mission, solid or not | Collision and a navigation mesh out of what is solid, interior cells for what has no sky |
 | `films` | Places, camera, light, actors and sound on one clock | A player for them in a headset. The camera is a proposal there: a person must not be turned by it |
 | `missions` | Everything a mission of Tactics holds, with one named record for every condition and action | A squad, its orders and the campaign around the missions |
 

@@ -45,6 +45,7 @@ public sealed partial class SharedContentHost : Node3D
 
     private IPartMaker Maker(SharedRequest request) => request.Module switch
     {
+        WorldParts.Module when request.Game == CountryParts.Game => new CountryParts(request, this),
         WorldParts.Module => new WorldParts(request, this),
         DistrictParts.Module => new DistrictParts(request),
         FilmParts.Module => new FilmParts(request, this),

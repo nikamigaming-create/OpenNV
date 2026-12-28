@@ -53,9 +53,11 @@ internal static class SharedDocument
 
     internal static JsonNode? Parse(byte[] bytes) => JsonNode.Parse(bytes, documentOptions: new() { MaxDepth = Deepest });
 
-    internal static T Read<T>(byte[] bytes)
+    internal static T Read<T>(byte[] bytes) => Read<T>(Parse(bytes) ?? throw new InvalidDataException("The document is empty."));
+
+    internal static T Read<T>(JsonNode document)
     {
-        var content = Parse(bytes)?.AsObject() ?? throw new InvalidDataException("The document is empty.");
+        var content = document.DeepClone().AsObject();
         var schema = (string?)content["Schema"];
         if (schema != Kind(typeof(T)).Schema) throw new InvalidDataException($"Expected {Kind(typeof(T)).Schema}, but found {schema ?? "no schema"}.");
         content.Remove("Schema");

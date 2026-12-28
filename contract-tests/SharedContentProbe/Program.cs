@@ -8,6 +8,7 @@ using (var scratch = new Scratch())
 {
     KeptFiles.Check(scratch);
     BrokenExports.Check(scratch);
+    BrokenLands.Check(scratch);
     RepeatedExports.Check(scratch);
 }
 CompiledScripts.Check();

@@ -1,0 +1,89 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/world.stuffs/v1.0",
+ "description": "What the ground and the buildings of Tactics are made of, by the names that districts and the strips round towns use.",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/world.stuffs/v1.0"
+  },
+  "Stuffs": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "properties": {
+     "Picture": {
+      "description": "Its colours: a path in the player\u0027s New Vegas data.",
+      "type": "string"
+     },
+     "Bumps": {
+      "description": "Its bumps, in the same way.",
+      "type": "string"
+     },
+     "Metres": {
+      "description": "How wide and how high the part of the picture is in the world.",
+      "type": "array",
+      "items": {
+       "type": "number"
+      }
+     },
+     "Rough": {
+      "type": "number"
+     },
+     "Metal": {
+      "type": "number"
+     },
+     "Relief": {
+      "description": "How strong the bumps are.",
+      "type": "number"
+     },
+     "Laid": {
+      "description": "It was laid in rows, such as planks. Everything else lies in patches that repeat nowhere.",
+      "type": "boolean"
+     },
+     "Paved": {
+      "description": "People made it, so that it is even and has true edges.",
+      "type": "boolean"
+     },
+     "Guided": {
+      "description": "How far the colours given with the points show through, from 0 to 1.",
+      "type": "number"
+     },
+     "Contrast": {
+      "description": "How much of the picture\u0027s own light and dark stays over those colours.",
+      "type": "number"
+     },
+     "Part": {
+      "description": "Which part of the picture shows it: left, top, right and bottom, as shares. A part is folded back on itself where it ends.",
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "number"
+      },
+      "default": null
+     }
+    },
+    "required": [
+     "Picture",
+     "Bumps",
+     "Metres",
+     "Rough",
+     "Metal",
+     "Relief",
+     "Laid",
+     "Paved",
+     "Guided",
+     "Contrast"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "Stuffs"
+ ],
+ "additionalProperties": false
+}

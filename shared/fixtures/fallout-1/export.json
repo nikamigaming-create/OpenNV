@@ -115,7 +115,7 @@
   },
   {
    "Name": "world",
-   "Version": 1,
+   "Version": 5,
    "Parts": [
     {
      "Name": "grid",

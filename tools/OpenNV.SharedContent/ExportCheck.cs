@@ -78,6 +78,13 @@ internal sealed partial class ExportCheck(string folder, string shared)
         if ((string?)document["Schema"] != file.Schema) _complaints.Add($"{file.Path} is not the {file.Schema} it is listed as.");
         // What is unsupported may well be missing.
         if (file.Schema != SharedDocument.Kind(typeof(UnsupportedList)).Schema) Walk(document, game, file.Path);
+        CheckLand(document, file.Path);
+    }
+
+    private void CheckLand(JsonNode document, string path)
+    {
+        try { Complain(new LandCheck(folder).Complaints(document).Select(complaint => $"{path}: {complaint}")); }
+        catch (Exception error) when (error is JsonException or IOException) { _complaints.Add($"{path} cannot be followed: {error.Message}"); }
     }
 
     private JsonNode? CheckSchema(string path)
@@ -162,7 +169,7 @@ internal sealed partial class ExportCheck(string folder, string shared)
     [GeneratedRegex(@"^fallout-(1|2|tactics)/(person|placed|item|creature|critter|map|talk|film|mission|entity)/\S+$")]
     private static partial Regex Identity();
 
-    [GeneratedRegex(@"^(models|world|people|items|creatures|talk|films|missions)/\S+\.(glb|png|bin|json)$")]
+    [GeneratedRegex(@"^(models|world|districts|people|items|creatures|talk|films|missions)/\S+\.(glb|png|bin|json)$")]
     private static partial Regex ExportedPath();
 }
 
