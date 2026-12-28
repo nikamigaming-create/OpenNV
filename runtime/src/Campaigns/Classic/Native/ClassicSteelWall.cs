@@ -198,7 +198,7 @@ internal static class ClassicSteelWall
         Part(.62f, .74f, .29f, .15f, steel, 4);
         for (var disc = 0; disc < 3; disc++) Part(.75f + disc * .06f, .79f + disc * .06f, .10f - disc * .02f, .09f - disc * .02f, dark, 5 + disc);
         Part(.74f, tip - gap, .035f, .012f, steel, 8);
-        Part(-(site.Plan.Height - 2 * tip) , InTheGround, .21f, .21f, dark, 9);
+        Part(-(site.Plan.Height - 2 * tip), InTheGround, .21f, .21f, dark, 9);
     }
 
     // A bent bar that keeps passers-by out of the field.

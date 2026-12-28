@@ -45,7 +45,13 @@ internal sealed class ClassicFaceShape(FalloutCtlFile sliders)
 
     private static readonly Dictionary<string, float> Wasted = new()
     {
-        ["FaceHeavy"] = -6, ["FaceGaunt"] = 7, ["CheeksHollow"] = 7, ["CheekbonesStrong"] = 5, ["LipsFull"] = -1, ["EyesLarge"] = -2, ["NoseLong"] = -4,
+        ["FaceHeavy"] = -6,
+        ["FaceGaunt"] = 7,
+        ["CheeksHollow"] = 7,
+        ["CheekbonesStrong"] = 5,
+        ["LipsFull"] = -1,
+        ["EyesLarge"] = -2,
+        ["NoseLong"] = -4,
     };
 
     /// <summary>
