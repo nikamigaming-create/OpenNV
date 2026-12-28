@@ -2,13 +2,17 @@ using OpenNV.SharedContent;
 
 namespace OpenNV.SharedContentProbe;
 
-/// <summary>What lies in shared/ has to be what the exporter would write today.</summary>
+/// <summary>
+/// What lies in shared/ has to be what the exporter would write today. Models are not kept there: they come with
+/// the release that art/models.json names, and export.json holds their hashes.
+/// </summary>
 internal static class KeptFiles
 {
     internal static readonly string Shared = Path.Combine(OurRepository.Root, "shared");
     internal static readonly string Fixture = Path.Combine(Shared, "fixtures", OpenNV.SharedContent.Fixture.Game);
 
-    internal static void Check(Scratch scratch)
+    /// <summary>Checks the kept files and returns the same fixture with its models, for the checks that follow.</summary>
+    internal static string Check(Scratch scratch)
     {
         Expect.None(SchemaFiles.Drift(Path.Combine(Shared, "schemas")), "Run the command schemas");
         var today = scratch.Folder();
@@ -20,11 +24,12 @@ internal static class KeptFiles
             "The same sculpt used by two modules should be written only once.");
         foreach (var game in OpenNV.SharedContent.Fixture.Games)
         {
-            var kept = Path.Combine(Shared, "fixtures", game);
-            Expect.None(new ExportCheck(kept, Shared).Run(forPackage: true), $"The fixture of {game}");
-            Expect.None(Differences(kept, Path.Combine(today, game)), "Run the command fixture");
+            var whole = Path.Combine(today, game);
+            Expect.None(Differences(Path.Combine(Shared, "fixtures", game), whole), "Run the command fixture");
+            Expect.None(new ExportCheck(whole, Shared).Run(forPackage: true), $"The fixture of {game}");
         }
         NoticesChangedSchemas(scratch);
+        return Path.Combine(today, OpenNV.SharedContent.Fixture.Game);
     }
 
     private static void NoticesChangedSchemas(Scratch scratch)
@@ -38,7 +43,9 @@ internal static class KeptFiles
 
     private static IEnumerable<string> Differences(string kept, string today)
     {
-        var (before, now) = (ExportFolder.Files(kept).ToHashSet(), ExportFolder.Files(today).ToHashSet());
+        static HashSet<string> WithoutModels(string folder) =>
+            [.. ExportFolder.Files(folder).Where(file => !file.StartsWith("models/", StringComparison.Ordinal))];
+        var (before, now) = (WithoutModels(kept), WithoutModels(today));
         return before.Except(now).Select(file => $"{file} is no longer written.")
             .Concat(now.Except(before).Select(file => $"{file} is new."))
             .Concat(now.Intersect(before).Where(file => !File.ReadAllBytes(Path.Combine(kept, file)).AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(today, file))))

@@ -76,3 +76,6 @@
 # Local capture scripts. The product tree holds no scripts of this kind; the last tracked copy is in 7c65fed5.
 /tools/OpenNV.FlatCapture/*.py
 /art/classic/geology/fragment_levels.py
+
+# The sample export names its models by hash. The command `fixture` puts them there.
+/shared/fixtures/*/models/

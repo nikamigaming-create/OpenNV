@@ -209,7 +209,8 @@ Nothing in the export is a New Vegas file. A reader that makes plugins has to bu
 
 To take over an export: run `check` on it, run `compare` against the one pinned so far, rebuild what it names, then pin the
 hash of the new `export.json`. The first run needs no games: `shared/fixtures` holds a room, a film,
-people, a gun and the list of steps of a Tactics mission, small enough to test a reader with.
+people, a gun and the list of steps of a Tactics mission, small enough to test a reader with. Its models are not in Git:
+`scripts/Get-Models.ps1` fetches them, and the command `fixture` puts them there.
 
 ### What stays in OpenNV
 

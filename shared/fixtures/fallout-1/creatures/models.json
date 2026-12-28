@@ -341,13 +341,55 @@
      "IsBone": false
     },
     {
-     "Name": "gizmo_mouth",
+     "Name": "gizmo_linen",
      "HasMesh": true,
      "Parent": "gizmo_bones",
      "IsBone": false
     },
     {
      "Name": "gizmo_trimmings",
+     "HasMesh": true,
+     "Parent": "gizmo_bones",
+     "IsBone": false
+    },
+    {
+     "Name": "Left eye",
+     "HasMesh": true,
+     "Parent": "gizmo_bones",
+     "IsBone": false
+    },
+    {
+     "Name": "Lower gums",
+     "HasMesh": true,
+     "Parent": "gizmo_bones",
+     "IsBone": false
+    },
+    {
+     "Name": "Lower teeth",
+     "HasMesh": true,
+     "Parent": "gizmo_bones",
+     "IsBone": false
+    },
+    {
+     "Name": "Right eye",
+     "HasMesh": true,
+     "Parent": "gizmo_bones",
+     "IsBone": false
+    },
+    {
+     "Name": "Tongue",
+     "HasMesh": true,
+     "Parent": "gizmo_bones",
+     "IsBone": false
+    },
+    {
+     "Name": "Upper gums",
+     "HasMesh": true,
+     "Parent": "gizmo_bones",
+     "IsBone": false
+    },
+    {
+     "Name": "Upper teeth",
      "HasMesh": true,
      "Parent": "gizmo_bones",
      "IsBone": false

@@ -5,13 +5,13 @@ using OpenNV.SharedContent;
 namespace OpenNV.SharedContentProbe;
 
 /// <summary>Damages copies of the fixture, each in one way, and expects the check to say so.</summary>
-internal sealed class BrokenExports(Scratch scratch)
+internal sealed class BrokenExports(Scratch scratch, string fixture)
 {
     private const string Described = "people/described.json", Rifle = "models/props/hunting_rifle.glb";
 
-    internal static void Check(Scratch scratch)
+    internal static void Check(Scratch scratch, string fixture)
     {
-        var broken = new BrokenExports(scratch);
+        var broken = new BrokenExports(scratch, fixture);
         broken.Files();
         broken.Origins();
         broken.Documents();
@@ -60,9 +60,9 @@ internal sealed class BrokenExports(Scratch scratch)
         Refused("who is not there.", folder => EditPeople(folder, people => people[0]!["Who"] = "fallout-1/person/nobody"));
 
         var shared = scratch.CopyOf(KeptFiles.Shared);
-        var first = SharedDocument.Read<OpenNV.SharedContent.People.DescribedPeople>(File.ReadAllBytes(Path.Combine(KeptFiles.Fixture, Described))).People[0].Id;
+        var first = SharedDocument.Read<OpenNV.SharedContent.People.DescribedPeople>(File.ReadAllBytes(Path.Combine(fixture, Described))).People[0].Id;
         File.WriteAllBytes(Path.Combine(shared, "retired.json"), SharedDocument.Write(new RetiredIdentities([new(first, "A try.")])));
-        var complaints = new ExportCheck(KeptFiles.Fixture, shared).Run();
+        var complaints = new ExportCheck(fixture, shared).Run();
         Expect.That(complaints is [var only] && only.Contains("was retired"), "A retired identity came back unnoticed.");
     }
 
@@ -85,9 +85,11 @@ internal sealed class BrokenExports(Scratch scratch)
 
     private IReadOnlyList<string> Complaints(Action<string> damage, bool forPackage = false)
     {
-        var folder = scratch.CopyOf(KeptFiles.Fixture);
+        var folder = scratch.CopyOf(fixture);
         damage(folder);
-        return new ExportCheck(folder, KeptFiles.Shared).Run(forPackage: forPackage);
+        var complaints = new ExportCheck(folder, KeptFiles.Shared).Run(forPackage: forPackage);
+        Directory.Delete(folder, recursive: true); // the models are large
+        return complaints;
     }
 
     private static void EditPeople(string folder, Action<JsonArray> edit) => EditDocument(folder, Described, document => edit(document["People"]!.AsArray()));
