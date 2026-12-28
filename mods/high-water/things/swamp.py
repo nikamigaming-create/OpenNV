@@ -10,6 +10,7 @@ from kit.surfaces import MATERIALS
 
 HALF = 117.                               # from the middle to the edge of what is built
 NEST, HUT, HUT_TURN = np.array((0., 14.)), np.array((25., -13.)), 24.
+CAMP = np.array((27., -34.))               # a dry hummock where the skinners sleep
 DECK = 1.15                               # height of the boards of the stand
 WAY_IN = np.array(((-20., -117.), (-12., -84.), (-2., -58.), (6., -36.), (4., -18.), (-14., -7.), (-36., -2.), (-62., 10.), (-90., 4.), (-117., 12.)))      # the deep channel
 
@@ -51,6 +52,8 @@ def ground(x, y):
     high = high + (.95 + .14 * lumps(x, y, 4, 4) - high) * (1 - ease(bank, 8.5, 16.))
     stand = np.hypot(x - HUT[0], y - HUT[1])
     high = high + (-.95 - high) * (1 - ease(stand, 6, 11))
+    camp = np.hypot(x - CAMP[0], y - CAMP[1]) + 1.2 * lumps(x, y, 6, 12)
+    high = high + (.52 + .08 * lumps(x, y, 4, 13) - high) * (1 - ease(camp, 5.2, 11.5))
     deep = beside(x, y, WAY_IN) + .8 * lumps(x, y, 6, 5)
     return high + (-2.35 - high) * (1 - ease(deep, 3.2, 9.5))
 
@@ -167,7 +170,7 @@ def trees():
         x, y = chance.uniform(-HALF + 4, HALF - 4, 2)
         z, far = ground(x, y), np.hypot(x, y - 5)
         if len(found) >= 150: break
-        if not -1.4 < z < .75 or far < 21 or np.hypot(x - HUT[0], y - HUT[1]) < 12: continue
+        if not -1.4 < z < .75 or far < 21 or np.hypot(x - HUT[0], y - HUT[1]) < 12 or np.hypot(x - CAMP[0], y - CAMP[1]) < 7: continue
         if beside(x, y, WAY_IN) < 7 or min(np.hypot(x - t[1], y - t[2]) for t in found) < (5.5 if far > 45 else 7.5): continue
         if lumps(x, y, 26, 7) < -.25 and far < 80: continue
         found.append((int(chance.choice((0, 1, 2, 3), p=(.33, .30, .27, .10))), x, y, chance.uniform(0, 360), chance.uniform(.8, 1.25)))
@@ -183,7 +186,7 @@ def undergrowth():
     wide = 2 * HALF / TILES
     piece = lambda x, y: made.setdefault((int((x + HALF) // wide), int((y + HALF) // wide)), Build(1))
     inside = lambda x, y: abs(x) < HALF - 1 and abs(y) < HALF - 1
-    clear = lambda x, y: np.hypot((x - NEST[0]) / 1.2, y - NEST[1] + 2) > 6.5 and np.hypot(x - HUT[0], y - HUT[1]) > 6.2
+    clear = lambda x, y: np.hypot((x - NEST[0]) / 1.2, y - NEST[1] + 2) > 6.5 and np.hypot(x - HUT[0], y - HUT[1]) > 6.2 and np.hypot(x - CAMP[0], y - CAMP[1]) > 5.6
     for _, x, y, _, size in trees():
         for _ in range(chance.integers(4, 11)):
             a, r = chance.uniform(0, 2 * np.pi), chance.uniform(1.3, 3.6) * size

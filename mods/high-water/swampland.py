@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import numpy as np
 
 import swamp
-from kit import nights
+from kit import nights, theirs
 from kit.building import FOLDER, UNIT, Skin
 from kit.models import said, write
 from kit.records import CELL, OWN, P, POINTS, SPACING, field, hilly_ground, placed, record, soil, world
@@ -19,7 +19,7 @@ MUD, MUD_PICTURES, MOSS, MOSS_PICTURES, LANTERN, SHINE = (OWN | n for n in range
 THINGS, REFS, TILES = OWN | 0x1410, OWN | 0x1420, OWN | 0x1500
 CELLS, MESHES, GROUNDS = (OWN | n for n in (0x1600, 0x1620, 0x1640))
 SCATTERED, NEXT = OWN | 0x1700, 0x2000
-WANDERS = 0x1fd89                         # a package of the game: walk about near the place where it began
+LYING, SKINNERS = OWN | 0x1900, OWN | 0x1b00
 
 GLOWS = {name: Skin(f'{FOLDER}{name}.dds', f'{FOLDER}{name}_n.dds', shine=.6, gloss=40., glow=glow) for name, glow in (('egg', (.66, .85, .14)), ('flame', (1., .62, .25)))}
 
@@ -30,6 +30,7 @@ class Land:
     world: bytes
     looks: dict
     lights: bytes
+    people: bytes
     listed: tuple
     paths: int
 
@@ -54,18 +55,40 @@ def things(out):
     return {name: write(out, KEY, name, build, skins=GLOWS) for name, build in made.items()}
 
 
+def on(x, y, over=0.): return x, y, float(swamp.ground(x, y)) + over
+
+
+def of_hut(x, y, z=swamp.DECK):
+    """A place on the boat stand, seen from the stand."""
+    angle = np.radians(swamp.HUT_TURN)
+    return swamp.HUT[0] + x * np.cos(angle) - y * np.sin(angle), swamp.HUT[1] + x * np.sin(angle) + y * np.cos(angle), z
+
+
+def belongings():
+    """What people have brought here and left: the camp of the skinners, their shop, and those who came before them."""
+    camp = lambda x, y, over=0.: on(swamp.CAMP[0] + x, swamp.CAMP[1] + y, over)
+    counter = swamp.DECK + .95
+    shop = [('nuka machine', (3.55, 2.75), 180), ('till', (1.0, -.80, counter), 180), ('radio', (2.3, -.78, counter), 170), ('beer', (1.6, -.85, counter), 0), ('beer', (1.72, -.76, counter), 40), ('whiskey', (.72, -.85, counter), 80),
+            ('mattress', (-1.6, 2.2), 90), ('locker', (.6, 2.85), 90), ('rounds', (1.6, 2.9), 90), ('first aid', (3.9, 1.2, swamp.DECK + 1.3), 90), ('chair', (-2.6, -2.6), 160), ('soda crate', (.2, -2.9), 100),
+            ('toolbox', (-3.9, -1.5), 20), ('rifle', (-2.0, -3.2), 60), ('cigarettes', (2.7, -.80, counter), 30), ('nuka-cola', (.6, -2.6), 0)]
+    fire = [('campfire', (0, 0), 0), ('bedroll', (-2.5, .8), 80), ('bedroll', (.4, 2.7), 170), ('bedroll', (2.6, -.6), 262), ('soda crate', (-1.1, -1.9), 25), ('wooden crate', (2.4, 2.3), 310), ('duffle bag', (-2.7, -1.0), 60),
+            ('shells', (2.3, 2.0, .50), 20), ('whiskey', (-1.0, -1.7, .52), 0), ('squirrel', (-1.2, -2.0, .52), 45), ('machete', (.95, -1.5), 100), ('grill', (3.1, -2.6), 200), ('beer', (-.5, 1.6), 0), ('beer', (-.3, 1.75), 0)]
+    lost = [('duffle bag', on(-3.6, 9.4), 200), ('shotgun', on(-2.9, 9.0), 70), ('stimpak', on(-3.2, 8.8), 10), ('suitcase', on(6.4, 6.2), 40), ('radaway', on(-8.2, 8.3), 0), ('barrel', on(9.6, -2.2), 0)]
+    here = lambda at: of_hut(*at)
+    return [(name, here(at), way - swamp.HUT_TURN) for name, at, way in shop] + [(name, camp(*at), way) for name, at, way in fire] + lost
+
+
 def places(forms, gator, frogs):
     """What scripts and other records can ask for: (name, base, place in metres, way it looks, kind, size)."""
-    on = lambda x, y, over=0.: (x, y, float(swamp.ground(x, y)) + over)
-    angle = np.radians(swamp.HUT_TURN)
-    of_hut = lambda x, y, z: (swamp.HUT[0] + x * np.cos(angle) - y * np.sin(angle), swamp.HUT[1] + x * np.sin(angle) + y * np.cos(angle), z)
     lantern = of_hut(-3.6, -2.3, swamp.DECK + 2.6)
     return [
         ('Nest', forms['Nest'], on(*swamp.NEST, .02), 0, 'REFR', 1.), ('Eggs', forms['Eggs'], on(*swamp.NEST, .02), 0, 'REFR', 1.), ('EggLight', SHINE, on(*swamp.NEST, 1.3), 0, 'REFR', 1.),
         ('Stand', forms['Stand'], (*swamp.HUT, 0), -swamp.HUT_TURN, 'REFR', 1.), ('Lantern', LANTERN, lantern, 0, 'REFR', 1.),
         ('Log', forms['Log'], on(-6.5, 6.6), -25, 'REFR', 1.), ('SunkBoat', forms['SunkBoat'], (*swamp.SUNK, -.42), 160, 'REFR', 1.),
         ('Mother', gator, on(3.9, 9.6, .1), 200, 'ACRE', 1.3), ('Gator1', gator, on(-7.6, 12.6, .1), 130, 'ACRE', 1.), ('Gator2', gator, on(-3.4, 3.4, .1), 260, 'ACRE', .85), ('Gator3', gator, on(-15.5, -4.5, .1), 60, 'ACRE', 1.05), ('Gator4', gator, on(13.5, -8.5, .1), 300, 'ACRE', .9),
-        ('Frogs', frogs, (0, 0, 2.), 0, 'REFR', 1.)]
+        ('Frogs', frogs, (0, 0, 2.), 0, 'REFR', 1.), ('CampLight', LANTERN, on(*swamp.CAMP, .6), 0, 'REFR', 1.),
+        *((f'Skinner{n + 1}', SKINNERS + n % 3, at, way, 'ACHR', 1.) for n, (at, way) in enumerate(((on(25.6, -35.6, .1), 40), (on(28.6, -31.6, .1), 220), (on(30., -35., .1), 290), (of_hut(-3.4, -2.6, swamp.DECK + .05), 200)))),
+        ('Lost', theirs.DEAD, on(-2.6, 8.2, .3), 120, 'ACHR', 1.)]
 
 
 def grounds():
@@ -110,8 +133,10 @@ def build(out, still, animals, frogs):
         still['STAT'] += said(KEY, f'Low{n}', 'STAT', TILES + n, write(out, KEY, f'Low{n}', part, solid=False))
         lay(len(trees) + n, TILES + n, (*middle, 0))
 
+    for cell, rows in theirs.laid(belongings(), LYING, UNIT, REACH).items(): lying[cell] = lying.get(cell, b'') + rows
+
     x, y, steps, normals, moss = grounds()
-    stands = [(tx, ty, 1.2 * size) for _, tx, ty, _, size in trees] + [(*swamp.NEST, 2.6)]
+    stands = [(tx, ty, 1.2 * size) for _, tx, ty, _, size in trees] + [(*swamp.NEST, 2.6), (*swamp.CAMP, 1.)]
     paths, listed = walkable(hills(steps * 8, (-REACH * CELL,) * 2, blocked(x, y, stands)), WORLD, lambda c: CELLS + number(c), lambda c: MESHES + number(c))
     cells = {}
     for row in range(WIDE):
@@ -121,4 +146,5 @@ def build(out, still, animals, frogs):
             cells[cell] = CELLS + number(cell), ground + paths.get(cell, b'') + lying.get(cell, b'')
     stays = b''.join(placed(REFS + n, base, tuple(np.array(at) * UNIT), way, kind=kind, name=f'{KEY}{name}Place', persistent=True, size=size) for n, (name, base, at, way, kind, size) in enumerate(places(forms, animals['gator'], frogs)))
     return Land(world(WORLD, PERSISTENT, 'HWGlades', 'The Glades', (CLIMATE, WATER, TONE), (float(steps.min() * 8), SEA_LEVEL), REACH, cells, stays), looks(),
-                nights.lamp(LANTERN, KEY + 'LanternLight', (255, 168, 78), 620, flickers=True, strength=1.4) + nights.lamp(SHINE, KEY + 'EggLight', (170, 215, 40), 380, strength=1.3), listed, len(paths))
+                nights.lamp(LANTERN, KEY + 'LanternLight', (255, 168, 78), 620, flickers=True, strength=1.4) + nights.lamp(SHINE, KEY + 'EggLight', (170, 215, 40), 380, strength=1.3),
+                b''.join(theirs.person(SKINNERS + n, f'{KEY}Skinner{pick.capitalize()}', 'Gator Skinner', pick) for n, pick in enumerate(theirs.RAIDERS)), listed, len(paths))

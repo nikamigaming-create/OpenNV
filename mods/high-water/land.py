@@ -15,7 +15,7 @@ import plastic
 import records as animals
 import street
 import swampland
-from kit import nif, nights
+from kit import nif, nights, theirs
 from kit.building import FOLDER, Build, turn
 from kit.models import said, write
 from kit.painting import save
@@ -33,6 +33,7 @@ WORLD, PERSISTENT, WEATHER, CLIMATE, WATER, TONE, MORNING = (OWN | n for n in ra
 THINGS, SOUNDS, LAMPS = OWN | 0x810, OWN | 0x880, OWN | 0x8c0
 ANIMALS = {'gator': OWN | 0x900, 'pelican': OWN | 0x910, 'flamingo': OWN | 0x920}        # the animal, then its parts, then its acts from +8
 GLORY = OWN | 0x930
+LYING = OWN | 0x1a00                      # what people left on the roofs
 MARKER = 0x3b                             # the game's own point that nobody sees
 REFS = OWN | 0xa00
 CELLS, MESHES, GROUNDS = (OWN | n for n in (0x1000, 0x1100, 0x1200))
@@ -242,6 +243,16 @@ def flock():
     return [(x, y, np.degrees(np.arctan2(20. - x, 40. - y)) + chance.normal(0, 14) + (150 if n % 9 == 7 else 0)) for n, (x, y) in enumerate(at)]
 
 
+def belongings():
+    """What the last guests and the first scavengers left on the two roofs."""
+    top, roof, bar = street.TOP, street.ROOF, street.TOP + 1.14
+    guests = [('jukebox', (-26.6, 38.2, top), 90), ('nuka machine', (-27.75, 41.6, top), 90), ('whiskey', (-22.9, 40.1, bar), 0), ('whiskey', (-22.7, 40.3, bar), 60), ('beer', (-21.0, 40.0, bar), 0), ('nuka-cola', (-20.2, 40.2, bar), 0),
+              ('till', (-19.4, 40.2, bar), 180), ('suitcase', (-16.2, 25.2, top), 70), ('suitcase', (-23.6, 23.2, top), 10), ('cigarettes', (-15.8, 28.9, top), 0), ('nuka-cola', (-14.2, 27.1, top), 0), ('first aid', (-28.35, 38., top + 1.3), 90)]
+    lookout = [('mattress', (21.0, 35.2, roof), 60), ('locker', (22.6, 34.2, roof), 150), ('rounds', (20.0, 34.0, roof), 20), ('rifle', (15.2, 37.0, roof), 85), ('chair', (15.6, 38.4, roof), 270), ('ham radio', (22.9, 35.6, roof), 200),
+               ('beer', (16.1, 37.7, roof), 0), ('beer', (16.2, 37.9, roof), 0), ('duffle bag', (20.4, 36.9, roof), 110), ('stimpak', (22.0, 36.2, roof), 40), ('toolbox', (12.6, 45.6, top), 30), ('wooden crate', (11.6, 46.6, top), 5)]
+    return guests + lookout
+
+
 def linked(names):
     """Which place leads to which: every gator, lamp and flamingo to the next one of its kind, so that a script can go through them."""
     kind = lambda name: name.rstrip('0123456789')
@@ -283,6 +294,7 @@ def build(out, morning=False):
     for y in range(-REACH, REACH):
         for x in range(-REACH, REACH):
             cells[x, y] = cell_form((x, y)), record('LAND', GROUNDS + cell_number((x, y)), flat_ground(SEABED, SOIL), packed=True) + paths.get((x, y), b'')
+    for cell, rows in theirs.laid(belongings(), LYING, UNIT, REACH).items(): cells[cell] = cells[cell][0], cells[cell][1] + rows
     spots = places(forms, lamps)
     following = linked([name for name, *_ in spots])
     stays = b''.join(placed(REFS + n, base, tuple(np.array(at) * UNIT), way, kind=kind, name=f'{KEY}{name}Place', persistent=True, flags=0x800 if away else 0, more=field('XLKR', REFS + following[n]) if n in following else b'') for n, (name, base, at, way, kind, away) in enumerate(spots))
@@ -290,7 +302,7 @@ def build(out, morning=False):
     glades = swampland.build(out, still, ANIMALS, SOUND['swamp'])
     looks = light(morning)
 
-    data = group('SOUN', 0, sounds) + group('ACTI', 0, still['ACTI']) + group('STAT', 0, still['STAT']) + group('CREA', 0, alive) + group('LIGH', 0, lights + glades.lights)
+    data = group('SOUN', 0, sounds) + group('ACTI', 0, still['ACTI']) + group('STAT', 0, still['STAT']) + group('CREA', 0, alive) + group('NPC_', 0, glades.people) + group('LIGH', 0, lights + glades.lights)
     data += b''.join(group(kind, 0, rows) for kind, rows in {k: looks.get(k, b'') + glades.looks.get(k, b'') for k in (*looks, *glades.looks)}.items()) + group('NAVI', 0, listing(listed, glades.listed)) + group('WRLD', 0, miami + glades.world)
     data += group('IDLE', 0, acts) + group('BPTD', 0, bodies)
     (out / PLUGIN).write_bytes(plugin(data, swampland.NEXT, 'High Water by Filthy Casuals'))

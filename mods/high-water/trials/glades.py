@@ -12,6 +12,7 @@ from wild import UNIT, Wild
 WORLD = 'HWGlades'
 MOTHER, GATORS, LOG = '001427', ('001428', '001429', '00142A', '00142B'), '001425'
 QUARREL = '00090A'
+SKINNERS = '00142E', '00142F', '001430'     # those at the fire; the fourth keeps watch at the stand
 
 
 def wide(c):
@@ -52,13 +53,24 @@ def hunts(c):
     c.calm(form)
 
 
-SHOTS = {f.__name__: f for f in (wide, stand, mother, swims, hunts)}
+def camp(c):
+    """The skinners round their fire. One of the gators has smelled them."""
+    form = GATORS[3]
+    c.look(SKINNERS[0], (20.6, -40.2, 1.9), (22.4, -39.4, 1.7), 6, 70)
+    c.shoot('camp', 6)
+    c.do(c.find(form) + f'rIt.SetPosEx {18 * UNIT} {-29 * UNIT} 20')
+    c.look(form, (21.2, -40.4, 2.2), (25.4, -41.2, 1.8), 16, 50)
+    c.shoot('attack', 16, lambda: [c.do(c.find(form) + c.find(who, 'rTo') + 'rIt.SetAV Aggression 2\nrIt.StartCombat rTo\nrTo.StartCombat rIt') for who in SKINNERS])
+    said('left standing', [c.game.answer(c.find(who) + 'SetFunctionValue (rIt.GetDead)', 'ref rIt') for who in (*SKINNERS, form)])
+
+
+SHOTS = {f.__name__: f for f in (wide, stand, mother, camp, swims, hunts)}
 
 
 def main(names=tuple(SHOTS)):
     c = Wild('swamp')
     c.arrive(WORLD, 0, -36 * UNIT, 100)
-    for form in (MOTHER, *GATORS): c.calm(form)
+    for form in (MOTHER, *GATORS, *SKINNERS): c.calm(form)                 # nobody minds the camera
     time.sleep(3)
     said('gators', [c.where(form) for form in (MOTHER, *GATORS)])
     c.shots(SHOTS, names)
