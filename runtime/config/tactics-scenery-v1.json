@@ -595,7 +595,12 @@
   "qa_black",
   "mountain_cap_",
   "mountain_wall_stone_rockruff",
-  "floor_gravel_slope\\w*top"
+  "floor_gravel_slope\\w*top",
+  "_concrete_coolingtower(?!\\w*base1_a1_)",
+  "_metal_blastingfurnace(?!l1_o8_07_)",
+  "_metal_brewingvat(?!3q1_)",
+  "metal_mir(?!middle1_c1_)",
+  "zeppelin_o(?!1_1_)"
  ],
  "Power": [
   {"Tiles": ["_metal_electricity_o[2-4]_[0-9]+_sw[.]til$"], "AlongZ": true},
@@ -623,6 +628,453 @@
   }
  ],
  "Things": [
+  {
+   "Tiles": [
+    "traincargo_o2_1_"
+   ],
+   "Models": [
+    "own:tac_diesel_front"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "traincargo_o1_"
+   ],
+   "Models": [
+    "own:tac_diesel_middle"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "traincargo(rust)?_o2_2_"
+   ],
+   "Models": [
+    "own:tac_diesel_back"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "traintanker_o1_2_"
+   ],
+   "Models": [
+    "own:tac_tank_wagon_front"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "traintanker_o1_1_"
+   ],
+   "Models": [
+    "own:tac_tank_wagon_back"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "traintankerside_o1_2_"
+   ],
+   "Models": [
+    "own:tac_tank_wagon_fallen_front"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "traintankerside_o1_1_"
+   ],
+   "Models": [
+    "own:tac_tank_wagon_fallen_back"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "trainelecrust_o1_"
+   ],
+   "Models": [
+    "own:tac_electric_front"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "trainelecrust_o2_"
+   ],
+   "Models": [
+    "own:tac_electric_middle"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "trainelecfallenend_o1_1_"
+   ],
+   "Models": [
+    "own:tac_electric_fallen_front"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "trainelecfallenmid_"
+   ],
+   "Models": [
+    "own:tac_electric_fallen_middle"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "trainelecfallenend_o1_2_"
+   ],
+   "Models": [
+    "own:tac_electric_fallen_back"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "trainelecside_o2_2_"
+   ],
+   "Models": [
+    "own:tac_streamlined_front"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "trainelecside_o1_"
+   ],
+   "Models": [
+    "own:tac_streamlined_middle"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "trainelecside_o2_1_"
+   ],
+   "Models": [
+    "own:tac_streamlined_back"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "traincargorust_o1_1_"
+   ],
+   "Models": [
+    "own:tac_carriage_front"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "traincargorust_o1_2_"
+   ],
+   "Models": [
+    "own:tac_carriage_back"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "traincargorustside_o1_"
+   ],
+   "Models": [
+    "own:tac_carriage_fallen_right"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "traincargorustside_o2_"
+   ],
+   "Models": [
+    "own:tac_carriage_fallen_left"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "traincarrustside_o1_3_"
+   ],
+   "Models": [
+    "own:tac_goods_van_front"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "traincarrustside_o1_2_"
+   ],
+   "Models": [
+    "own:tac_goods_van_middle"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "traincarrustside_o1_1_"
+   ],
+   "Models": [
+    "own:tac_goods_van_back"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "smokestack_o1_1_"
+   ],
+   "Models": [
+    "own:tac_chimney_foot"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "smokestack_o1_2_"
+   ],
+   "Models": [
+    "own:tac_chimney_low"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "smokestack_o3_"
+   ],
+   "Models": [
+    "own:tac_chimney_middle"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "smokestack_o4_4_"
+   ],
+   "Models": [
+    "own:tac_chimney_high"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "smokestack_o4_5_"
+   ],
+   "Models": [
+    "own:tac_chimney_higher"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "smokestack_o5_"
+   ],
+   "Models": [
+    "own:tac_chimney_neck"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "smokestack_o2_"
+   ],
+   "Models": [
+    "own:tac_chimney_mouth"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "coolingtower\\w*base1_a1_"
+   ],
+   "Models": [
+    "own:tac_cooling_tower"
+   ],
+   "Turn": 90,
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "blastingfurnacel1_o8_07_"
+   ],
+   "Models": [
+    "own:tac_blast_furnace"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "brewingvat3q1_"
+   ],
+   "Models": [
+    "own:tac_brewing_vat"
+   ],
+   "Turn": -90,
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "mirmiddle1_c1_"
+   ],
+   "Models": [
+    "own:tac_space_station"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "zeppelin_o1_1_"
+   ],
+   "Models": [
+    "own:tac_airship"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_coke train_"
+   ],
+   "Models": [
+    "own:tac_coke_wagon"
+   ]
+  },
+  {
+   "Tiles": [
+    "_steel train base_"
+   ],
+   "Models": [
+    "own:tac_ladle_wagon"
+   ]
+  },
+  {
+   "Tiles": [
+    "_steel train vat_"
+   ],
+   "Models": [
+    "own:tac_ladle"
+   ]
+  },
+  {
+   "Tiles": [
+    "_mould train_"
+   ],
+   "Models": [
+    "own:tac_flat_wagon"
+   ]
+  },
+  {
+   "Tiles": [
+    "metal_huey_o1_"
+   ],
+   "Models": [
+    "own:tac_helicopter"
+   ]
+  },
+  {
+   "Tiles": [
+    "metal_hueybrocken_"
+   ],
+   "Models": [
+    "own:tac_helicopter_wreck"
+   ]
+  },
+  {
+   "Tiles": [
+    "_largenukatruck_"
+   ],
+   "Models": [
+    "own:tac_cola_lorry"
+   ]
+  },
+  {
+   "Tiles": [
+    "_smallnukatruck_"
+   ],
+   "Models": [
+    "own:tac_cola_lorry_old"
+   ]
+  },
+  {
+   "Tiles": [
+    "_loggingcab_o2_1_nw"
+   ],
+   "Models": [
+    "own:tac_logging_cab"
+   ],
+   "Turn": 180
+  },
+  {
+   "Tiles": [
+    "_loggingcab_"
+   ],
+   "Models": [
+    "own:tac_logging_cab"
+   ]
+  },
+  {
+   "Tiles": [
+    "_loggingtrailer_"
+   ],
+   "Models": [
+    "own:tac_logging_trailer"
+   ]
+  },
+  {
+   "Tiles": [
+    "_largecolatank_"
+   ],
+   "Models": [
+    "own:tac_cola_tank"
+   ]
+  },
+  {
+   "Tiles": [
+    "_crashedhummer_"
+   ],
+   "Models": [
+    "own:tac_crashed_army_car"
+   ]
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_cockpit_"
+   ],
+   "Models": [
+    "own:tac_bomber_nose"
+   ],
+   "Turn": 180
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_prop_o2_"
+   ],
+   "Models": [
+    "own:tac_bomber_engine"
+   ],
+   "Turn": 180
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_propnjunk_"
+   ],
+   "Models": [
+    "own:tac_bomber_scrap"
+   ]
+  },
+  {
+   "Tiles": [
+    "_metal_powertower_"
+   ],
+   "Models": [
+    "own:tac_power_tower"
+   ]
+  },
   {
    "Tiles": [
     "raider_object_steel_roofsuport_o2_"

@@ -311,8 +311,8 @@ edges, from the original picture. They count as picture here.
 Tactics builds its houses from solid blocks, so its doors and windows are really
 open. The things between the houses are now our own models, made by the scripts
 in `art/tactics` and bound in `runtime/config/tactics-scenery-v1.json`. Counted
-over all 116 missions, 199,233 pieces show a model of our own, 45 still borrow
-one from New Vegas, and 889 pieces of 351 kinds have none. Those are carved
+over all 116 missions, 199,393 pieces show a model of our own, 45 still borrow
+one from New Vegas, and 531 pieces of 214 kinds have none. Those are carved
 roughly from their picture, or not shown. "Seen" means compared with the original
 picture in the running game.
 
@@ -334,11 +334,17 @@ picture in the running game.
 | Pavements and halls | Large slabs with joints | Poured concrete with fine cracks | Missions 04, 06, Z01 |
 | Plaza paving | Plain squares | Herringbone | Missions 04, 06, Z01 |
 | Factory floor panels | Vault plates | The painted panels with their yellow stripes | Mission 16 |
+| Trains and wagons | Carved from pictures, or nothing | Models of our own, whole and fallen over | Missions 04, 10, 12, 15, 16, 23, Z11 |
+| Helicopters, cola lorries, logging trailer | Carved from pictures, or nothing | Models of our own | Missions 11, 12, 16, 21, 24 |
+| Chimneys, blast furnace, cooling towers, brewing vats | Carved from pictures, or nothing | Models of our own | Missions 08, 16, 21 |
+| Crashed space station, airship and bombers | Carved from pictures, or nothing | Models of our own | Missions 12, Z17 |
+| Land beside a ragged mission edge | A hole one could look through | Closed | Mission 04 |
 | Snow and earth on roofs | Fell through the building to the ground | Ends at the roof | Mission 22 |
 
-Left: 37 small power poles and 8 dead trees still come from New Vegas. The 351
-kinds without a model are mostly large single things: trains, the helicopters,
-chimneys and blast furnaces, the space station and the airship. Wires between
+Left: 37 small power poles and 8 dead trees still come from New Vegas. The 214
+kinds without a model are collapsed buildings, two kinds of crashed plane, an oil
+pump, presses, bottling machines, billboards, log piles, and about 140 small
+things such as signs, chests and musical instruments. Wires between
 corner power poles are not drawn. The walls of the robots' bunkers are flat where
 the original has reliefs and machinery. Two notes here were wrong: the tree
 planters of mission 04 are low mesh fences in the original too, and the tanks of

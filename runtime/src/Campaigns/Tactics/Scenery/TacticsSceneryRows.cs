@@ -89,7 +89,7 @@ internal sealed record TacticsRoomsRow(string Ceiling, string Beam, string Lamp)
 /// <summary>Things that are models: plants, rocks, furniture.</summary>
 /// <param name="Models">One of them stands for each tile, chosen by where it stands.</param>
 /// <param name="Loose">Whether it was turned by nature: then each stands another way, and is a little larger or smaller.</param>
-/// <param name="ByFoot">Whether its tile is only its foot and it reaches out beyond, as a lamp on an arm does. The foot of such a model lies at its origin.</param>
+/// <param name="ByFoot">Whether its tile is only its foot or one part of it, as with a lamp on an arm or a train painted in sections. The origin of such a model is the middle of the floor of its tile, and only the name of the tile and the row turn it.</param>
 /// <param name="Hangs">Whether it hangs from its place instead of standing on it.</param>
 /// <param name="Plant">Whether it goes on growing beyond the edge of the mission.</param>
 internal sealed record TacticsThingRow(string[] Tiles, string[] Models, TacticsFit Fit = TacticsFit.None, float Turn = 0, float Scale = 1, bool Loose = false, bool Plant = false, bool Hangs = false, string? Remaining = null, bool ByFoot = false);
